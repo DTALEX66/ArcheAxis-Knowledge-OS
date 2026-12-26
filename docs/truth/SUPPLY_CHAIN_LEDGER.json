@@ -2,7 +2,7 @@
   "schema_version": 2,
   "ledger_name": "ArcheAxis Knowledge — Open Source Absorption Decision Ledger",
   "created": "2026-08-11",
-  "updated": "2026-11-12",
+  "updated": "2026-12-25",
   "source": "ArcheAxis_Workspace_Project_History_and_OSS_Absorption_Master_Atlas_v1.md",
   "product_boundary": "Local-first personal knowledge, research and Human–AI learning workspace. Convert reusable AI work content and experience from any domain into governed knowledge for authorized use, feedback, revision and retest; raw Agent context stays external. Professional production remains external (SUP-030/031).",
   "disposition_labels": {
@@ -1605,7 +1605,7 @@
       "id": "C058",
       "name": "Radix Primitives",
       "canonical_url": "https://github.com/radix-ui/primitives",
-      "version": "dialog 1.2.0 / tabs 1.1.22 (frontend/package-lock.json)",
+      "version": "dialog 1.2.0 / tabs 1.1.22 / select 2.3.8 (frontend/package-lock.json)",
       "code_license": "MIT",
       "model_license": null,
       "disposition": "CURRENT",
@@ -1613,10 +1613,99 @@
         "source"
       ],
       "capability": "accessible-primitives",
-      "product_path": "frontend/package.json",
-      "decision": "Reuse existing focus/dialog/tab primitives; add only missing components.",
-      "evidence": "2026-11-12 source/document review only; see reports/AAOS-AUDIT-20261112-OSS.md",
-      "upstream_note": "No dependency install, provider activation, runtime qualification or upgrade in this audit.",
+      "product_path": "frontend/src/design-system/AaosPrimitives.tsx (dialog/tabs); frontend/src/design-system/AaosSelect.tsx (select); frontend/src/styles/radix-select.css; frontend/public/RadixSelect-LICENSE.txt; frontend/public/RadixSelect-NOTICE.md",
+      "evidence": {
+        "package_lock": {
+          "path": "frontend/package-lock.json",
+          "bytes": 213619,
+          "sha256": "7e373baa1ccd39795a19322eaa2f7f1cb41820d7e3ba79c491ad056540456b7f"
+        },
+        "packages": {
+          "@radix-ui/react-dialog": {
+            "version": "1.2.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/@radix-ui/react-dialog/-/react-dialog-1.2.0.tgz",
+            "integrity": "sha512-l5CX8HdNL+9cc4s7HkNyplumSA3FIx68sg9dttBHKr286fRBwq1MBniDVTeI/tkof92/APntMQvC1YG1Khb0Cg=="
+          },
+          "@radix-ui/react-tabs": {
+            "version": "1.1.22",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/@radix-ui/react-tabs/-/react-tabs-1.1.22.tgz",
+            "integrity": "sha512-GmVH+P3wx1ZPMuH7WajQzygZIbqgnsb5h8z4Ow3sQMuDqgcqISSBNom6MLVNJvfrkuJTtqfXc3ZolHjX+w0CHg=="
+          },
+          "@radix-ui/react-select": {
+            "version": "2.3.8",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-select/-/react-select-2.3.8.tgz",
+            "integrity": "sha512-Tz9xOpV9Rbca5WTk7pzmfAECV3zb++uScT9mP3Px7ziAhH7SlK53b0uwMw8VubPhRK4x7uDKCy5fwevT8I0fAg=="
+          },
+          "@radix-ui/number": {
+            "version": "1.1.3",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/number/-/number-1.1.3.tgz",
+            "integrity": "sha512-Road2bidD0uu/1BGDOWNdPI06g0lIRy6IF9GZcIrDK2KGItfor8IQwQa+yM2ERgHM1MmHxaxpTzk0/Jp42lNfA=="
+          },
+          "@radix-ui/react-arrow": {
+            "version": "1.1.16",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-arrow/-/react-arrow-1.1.16.tgz",
+            "integrity": "sha512-nXPI1tzJsnQw8oXvB2r49rO9TIbbJ8VFeaWDiBsqY8+iwO5xb7WjUsrXDagjAgPKTdhW8WODQnAltUhBx8I+sg=="
+          },
+          "@radix-ui/react-popper": {
+            "version": "1.3.8",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-popper/-/react-popper-1.3.8.tgz",
+            "integrity": "sha512-y92/9iIdG1FyNvow0Y0qP5WJZ7oRTAKDVKCy9kJnhZfItwIKYtt0KKQeOhBKfXz0ETizduKwDRbrQHrTQScs5A=="
+          },
+          "@radix-ui/react-use-previous": {
+            "version": "1.1.4",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-use-previous/-/react-use-previous-1.1.4.tgz",
+            "integrity": "sha512-XoSLhbRbqxFtgJoi2fNHA3C6pDlY34x508vUpUGoFZfvePfHXHbE1lC4FYFMnJWgiCRroSTw6fOsXQoVS9RwZg=="
+          },
+          "@radix-ui/react-use-rect": {
+            "version": "1.1.4",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-use-rect/-/react-use-rect-1.1.4.tgz",
+            "integrity": "sha512-cSOCh6JlkmfjLyNcLiu2nB4v+nm+dkZ+Q5KHWk/soo4U7ZLiEQFKHK9/YmtBHjfCEaU43IBKQOc4/uJmCaiCTQ=="
+          },
+          "@radix-ui/react-use-size": {
+            "version": "1.1.5",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-use-size/-/react-use-size-1.1.5.tgz",
+            "integrity": "sha512-V1McDQkMGzgivwqdu7u96APs7oi0Jvj9LTzgq3WWrDZqxWdAqU9yZnZQqk5OizGFR8badUQwZsrlao7MOlWYOA=="
+          },
+          "@radix-ui/react-visually-hidden": {
+            "version": "1.2.12",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/react-visually-hidden/-/react-visually-hidden-1.2.12.tgz",
+            "integrity": "sha512-/iPLVHRBzKWvekN+5xaDmXw80f+nleYYceomVORrGjuJe0LF2SCbSH4f/LG4hu32q92QSuPZx4hmSACYBVBfzQ=="
+          },
+          "@radix-ui/rect": {
+            "version": "1.1.3",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@radix-ui/rect/-/rect-1.1.3.tgz",
+            "integrity": "sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw=="
+          }
+        },
+        "license_file": {
+          "path": "frontend/public/RadixSelect-LICENSE.txt",
+          "bytes": 1063,
+          "sha256": "0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138"
+        },
+        "license_sha256_matches_installed_dialog_tabs": true,
+        "notice_file": {
+          "path": "frontend/public/RadixSelect-NOTICE.md",
+          "bytes": 991,
+          "sha256": "a8d2bfd9544274b35f916e72bd3d7f32d9ec30748c8747d80fd2dd3753e27864"
+        },
+        "third_party_notices": "THIRD_PARTY_NOTICES.md:233-246 records only the 2026-10-07 dialog/tabs source note; no select row there as of 2026-12-25. Public RadixSelect-NOTICE.md/License exist in frontend/public (Vite publicDir), not referenced from code/config.",
+        "installed_check": "frontend/node_modules has @radix-ui/react-dialog 1.2.0 and @radix-ui/react-tabs 1.1.22; @radix-ui/react-select 2.3.8 and the nine select-path Radix packages are ABSENT (MODULE_NOT_FOUND). Declared+locked only in this checkout; installation qualification not claimed.",
+        "observed": "2026-12-25",
+        "scope": "Lock/source inventory and byte hashes only; task-4 did not run the React/Vitest AaosSelect tests or a Vite build."
+      },
+      "decision": "Reuse existing focus/dialog/tab primitives; add only missing components. Select 2.3.8 is the published @radix-ui/react-select package used through the thin AAOS wrapper; Radix owns portal, listbox, keyboard/typeahead, focus return, dismissal and its native form bubble input.",
+      "upstream_note": "MIT. Select 2.3.8 adds nine Radix select-path packages plus transitive @floating-ui/react-dom 2.1.9; existing dialog/tabs stay at their previous lock versions. No install, provider activation, runtime qualification or upstream upgrade in this supplement.",
       "audit_20261112": {
         "observed_at": "2026-11-12",
         "report": "reports/AAOS-AUDIT-20261112-OSS.md",
@@ -1624,7 +1713,38 @@
         "upstream_version": "UNKNOWN_OR_LOCAL_PIN_ONLY",
         "upstream_maintenance": "UNKNOWN_NOT_REFRESHED",
         "qualification_effect": "NONE; source and historical receipt scopes only"
-      }
+      },
+      "history": [
+        {
+          "recorded_at": "2026-12-25",
+          "reason": "2026-12-25 UI integration reconciliation: record select 2.3.8, @floating-ui transitive and current product/notice paths; prior 2026-11-12 record retained below.",
+          "original_record": {
+            "id": "C058",
+            "name": "Radix Primitives",
+            "canonical_url": "https://github.com/radix-ui/primitives",
+            "version": "dialog 1.2.0 / tabs 1.1.22 (frontend/package-lock.json)",
+            "code_license": "MIT",
+            "model_license": null,
+            "disposition": "CURRENT",
+            "qualification": [
+              "source"
+            ],
+            "capability": "accessible-primitives",
+            "product_path": "frontend/package.json",
+            "decision": "Reuse existing focus/dialog/tab primitives; add only missing components.",
+            "evidence": "2026-11-12 source/document review only; see reports/AAOS-AUDIT-20261112-OSS.md",
+            "upstream_note": "No dependency install, provider activation, runtime qualification or upgrade in this audit.",
+            "audit_20261112": {
+              "observed_at": "2026-11-12",
+              "report": "reports/AAOS-AUDIT-20261112-OSS.md",
+              "decision_authority": "AUDIT_PROPOSAL; existing approvals and runtime controls unchanged",
+              "upstream_version": "UNKNOWN_OR_LOCAL_PIN_ONLY",
+              "upstream_maintenance": "UNKNOWN_NOT_REFRESHED",
+              "qualification_effect": "NONE; source and historical receipt scopes only"
+            }
+          }
+        }
+      ]
     },
     {
       "id": "A055",
@@ -2108,11 +2228,320 @@
         "upstream_maintenance": "UNKNOWN_NOT_REFRESHED",
         "qualification_effect": "NONE; source and historical receipt scopes only"
       }
+    },
+    {
+      "id": "C059",
+      "name": "react-colorful",
+      "version": "5.8.0 (vendored source; upstream commit d914e7647c40a8bbdb286985176e769d76061732)",
+      "canonical_url": "https://github.com/omgovich/react-colorful",
+      "capability": "appearance-color-picker",
+      "code_license": "MIT",
+      "model_license": null,
+      "disposition": "CURRENT",
+      "qualification": [
+        "source"
+      ],
+      "product_path": "frontend/src/vendor/react-colorful (16 files, 27346 bytes); frontend/src/components/SharedColorPicker.tsx; frontend/src/styles/shared-color-picker.css",
+      "evidence": {
+        "upstream_commit": "d914e7647c40a8bbdb286985176e769d76061732",
+        "upstream_url_at_commit": "https://github.com/omgovich/react-colorful/tree/d914e7647c40a8bbdb286985176e769d76061732",
+        "vendor_dir": "frontend/src/vendor/react-colorful",
+        "vendor_file_count": 16,
+        "vendor_bytes": 27346,
+        "vendor_tree_sha256_v1": "fbdf56a33f0205b220fb4988650aa0b60c3824a60fbc282b2ae0c79b4ae9559a",
+        "vendor_tree_sha256_method": "sha256 over sorted lines '<repo-relative-path>:<file-sha256>\\n'",
+        "vendor_files": {
+          "frontend/src/vendor/react-colorful/LICENSE": {
+            "bytes": 1093,
+            "sha256": "c779efe5dfb04b7b7cac35c4898725e4d22e98b86bc81c9556311d067bf97af5"
+          },
+          "frontend/src/vendor/react-colorful/src/components/common/ColorPicker.tsx": {
+            "bytes": 1118,
+            "sha256": "31c59486996edd14880e9644711e1efea3f577e5d514f014039eaac5c41b1d30"
+          },
+          "frontend/src/vendor/react-colorful/src/components/common/Hue.tsx": {
+            "bytes": 1473,
+            "sha256": "91f3963a77c34410b9dcbcd8c5dc3c4618360d4e275a2006e29edbd128f3a3db"
+          },
+          "frontend/src/vendor/react-colorful/src/components/common/Interactive.tsx": {
+            "bytes": 6277,
+            "sha256": "25b40a792037550fcecde39fe68542e69f4e1a1fcd0dea747b98f90becb16434"
+          },
+          "frontend/src/vendor/react-colorful/src/components/common/Pointer.tsx": {
+            "bytes": 599,
+            "sha256": "fc1567fe462bb287f7ba44a81449325fdd5974e145886cf236a153618cfbcc60"
+          },
+          "frontend/src/vendor/react-colorful/src/components/common/Saturation.tsx": {
+            "bytes": 1693,
+            "sha256": "4523067beaa3aef66bc6cda08f98050e9a25a7ef98277f5cc4c05ce6d7332735"
+          },
+          "frontend/src/vendor/react-colorful/src/components/HexColorPicker.tsx": {
+            "bytes": 567,
+            "sha256": "80b1bacebd5475a0097f3d4547df522f6e32ba6620d6988857f2f788558cee94"
+          },
+          "frontend/src/vendor/react-colorful/src/css/styles.css": {
+            "bytes": 2532,
+            "sha256": "a30615171a131910003a2c23903d3aa9de5bdbb1f7424d8601d2b3f0ba85ebd9"
+          },
+          "frontend/src/vendor/react-colorful/src/hooks/useColorManipulation.ts": {
+            "bytes": 2481,
+            "sha256": "e8c33b214272b488b4bbb021bf069d41e2145484d893f2160d2fa4aad58796b4"
+          },
+          "frontend/src/vendor/react-colorful/src/hooks/useEventCallback.ts": {
+            "bytes": 388,
+            "sha256": "304e90c1bca1a56171de0e0e95759dd83c115392ba4a3c3efe0c585598b96395"
+          },
+          "frontend/src/vendor/react-colorful/src/types.ts": {
+            "bytes": 1312,
+            "sha256": "f0e5d80109c028af69c1c43018a4d82c78a84324590f8c928a1ff37bbe8e96b2"
+          },
+          "frontend/src/vendor/react-colorful/src/utils/clamp.ts": {
+            "bytes": 298,
+            "sha256": "b4821c826299040dd46162f68b3f73c327c43a35c70c03ef7f5423c3a68eb7d2"
+          },
+          "frontend/src/vendor/react-colorful/src/utils/compare.ts": {
+            "bytes": 1376,
+            "sha256": "795ea7c87f577bc0d3f2acd49c227187d6f75ba57dc821abb4c1e9492a0d5f52"
+          },
+          "frontend/src/vendor/react-colorful/src/utils/convert.ts": {
+            "bytes": 5907,
+            "sha256": "91472af7a296d74dec5e3f9818b662a3e3f8a097db568dc432844938481086e3"
+          },
+          "frontend/src/vendor/react-colorful/src/utils/format.ts": {
+            "bytes": 94,
+            "sha256": "1f41d614b765a85892f01e4afbf1cfadad190d837d8171cf86ff51a947bd4af6"
+          },
+          "frontend/src/vendor/react-colorful/src/utils/round.ts": {
+            "bytes": 138,
+            "sha256": "7c55fee1ddc6cf1f89ff4ffcb0f8b044edbac90ba206321e691d4d5c242d90dd"
+          }
+        },
+        "license_file": {
+          "path": "frontend/src/vendor/react-colorful/LICENSE",
+          "bytes": 1093,
+          "sha256": "c779efe5dfb04b7b7cac35c4898725e4d22e98b86bc81c9556311d067bf97af5"
+        },
+        "public_license_copy": {
+          "path": "frontend/public/ReactColorful-LICENSE.txt",
+          "bytes": 1093,
+          "sha256": "c779efe5dfb04b7b7cac35c4898725e4d22e98b86bc81c9556311d067bf97af5"
+        },
+        "notice_file": {
+          "path": "frontend/public/ReactColorful-NOTICE.md",
+          "bytes": 825,
+          "sha256": "6097e98d677524d3b9ca22bee0235d79ccf9d325ecf543a0851e6291c0e1921f"
+        },
+        "third_party_notices": "THIRD_PARTY_NOTICES.md:429-453",
+        "npm_dependency": false,
+        "node_modules_react_colorful": "ABSENT (intentional; vendored source, not an installed npm package)",
+        "sri": null,
+        "sri_note": "Not an npm registry dependency in this project; identity is the pinned upstream commit plus per-file byte hashes above. No registry integrity/SRI exists to cite.",
+        "observed": "2026-12-25",
+        "scope": "Task-4 re-read and hashed the source bytes/licence/notice at HEAD 77bb2f9f; no fresh component test, build, pixel or release qualification was run by task-4."
+      },
+      "decision": "Keep upstream HexColorPicker saturation/hue interaction, color conversions and hooks as vendored source at the pinned commit; AAOS owns strict six-digit HEX validation, the existing Radix dialog, preview/cancel/save semantics, palette draft/persistence and optical theming. No second color library, provider, external resource or model.",
+      "upstream_note": "MIT (Copyright 2020-present Vlad Shilov). Only stylesheet loading and localized accessible labels were adapted; copied files keep upstream notices. No npm install performed."
+    },
+    {
+      "id": "C060",
+      "name": "LiquiKit GlassControls (local MIT source adaptation)",
+      "version": "pinned source commit 78ade0b99c46001f568cd1e4870c07d7d43bdafc (not an npm dependency)",
+      "canonical_url": "https://github.com/aggarwal-h/liquikit",
+      "capability": "appearance-segmented-and-range-controls",
+      "code_license": "MIT",
+      "model_license": null,
+      "disposition": "CURRENT",
+      "qualification": [
+        "source"
+      ],
+      "product_path": "frontend/src/design-system/GlassControls.tsx; frontend/src/styles/glass-controls.css; consumers: frontend/src/components/AppearanceEditor.tsx, MaterialControls.tsx, SurfaceAppearanceEditor.tsx, ConversationPanel.tsx",
+      "evidence": {
+        "upstream_commit": "78ade0b99c46001f568cd1e4870c07d7d43bdafc",
+        "upstream_url_at_commit": "https://github.com/aggarwal-h/liquikit/tree/78ade0b99c46001f568cd1e4870c07d7d43bdafc",
+        "upstream_paths": [
+          "packages/liquikit/src/segmented-control.tsx",
+          "packages/liquikit/src/segments.tsx",
+          "packages/liquikit/src/types.ts",
+          "packages/liquikit/src/slider.tsx",
+          "packages/liquikit/src/glass/motion.ts",
+          "packages/liquikit/src/glass/use-glass-segmented.ts",
+          "packages/liquikit/src/glass/use-glass-slider.ts"
+        ],
+        "product_files": {
+          "frontend/src/design-system/GlassControls.tsx": {
+            "path": "frontend/src/design-system/GlassControls.tsx",
+            "bytes": 12160,
+            "sha256": "78190411b5427c1eca235f527469c8b1bea9c3c9b8780ce16b5e4ef1e7ee207b"
+          },
+          "frontend/src/styles/glass-controls.css": {
+            "path": "frontend/src/styles/glass-controls.css",
+            "bytes": 11757,
+            "sha256": "951ae2a0fe25ad0d1ce0eb53ba3f8ac8163cb3e0835a6d18a12d99025214f9c0"
+          }
+        },
+        "notice_file": {
+          "path": "frontend/public/LiquiKit-controls-NOTICE.txt",
+          "bytes": 1818,
+          "sha256": "473241a23f1daffa1c09bd2b9912b697049c877cdc74bbc43c9f90ffae6dbc3b"
+        },
+        "notice_contains_full_mit_text": true,
+        "third_party_notices": "THIRD_PARTY_NOTICES.md:395-427",
+        "interfaces": [
+          "GlassSegmentedControl",
+          "GlassRangeControl"
+        ],
+        "npm_dependency": false,
+        "sri": null,
+        "sri_note": "Selective local source adaptation, not an installed package.",
+        "observed": "2026-12-25",
+        "scope": "Task-4 re-read and hashed product files/notice at HEAD 77bb2f9f; no fresh component, visual, keyboard or reduced-motion run was performed by task-4."
+      },
+      "decision": "Reuse only the selected pill/press/drag mechanics and motion constants from LiquiKit through local React 18 components GlassSegmentedControl and GlassRangeControl; the existing OpticalLayer stays the only renderer. Do not install React 19/Base UI, add a second optical renderer or add another provider.",
+      "upstream_note": "MIT (Copyright 2026 Himanshu Aggarwal). Selective source adaptation; not a package install; no release qualification."
+    },
+    {
+      "id": "C061",
+      "name": "Floating UI (@floating-ui/react-dom via Radix Popper)",
+      "version": "react-dom 2.1.9 / dom 1.8.0 / core 1.8.0 / utils 0.2.12 (frontend/package-lock.json)",
+      "canonical_url": "https://github.com/floating-ui/floating-ui",
+      "capability": "accessible-popover-positioning",
+      "code_license": "MIT",
+      "model_license": null,
+      "disposition": "CURRENT",
+      "qualification": [
+        "source"
+      ],
+      "product_path": "frontend/package-lock.json (transitive); consumed through @radix-ui/react-select 2.3.8 -> @radix-ui/react-popper 1.3.8 -> @floating-ui/react-dom 2.1.9; frontend/src/design-system/AaosSelect.tsx",
+      "evidence": {
+        "dependency_chain": "@radix-ui/react-select 2.3.8 -> @radix-ui/react-popper 1.3.8 -> @floating-ui/react-dom 2.1.9 -> @floating-ui/dom 1.8.0 -> @floating-ui/core 1.8.0 + @floating-ui/utils 0.2.12",
+        "package_lock": {
+          "path": "frontend/package-lock.json",
+          "bytes": 213619,
+          "sha256": "7e373baa1ccd39795a19322eaa2f7f1cb41820d7e3ba79c491ad056540456b7f"
+        },
+        "packages": {
+          "@floating-ui/react-dom": {
+            "version": "2.1.9",
+            "license": "MIT",
+            "resolved": "https://registry.npmjs.org/@floating-ui/react-dom/-/react-dom-2.1.9.tgz",
+            "integrity": "sha512-JDjEFGCpImxDCA7JJKviA0M9+RtmJdj0m/NVU5IMgBK+AmZouAQQ7/+2GLH0GXXY0YMw9oXPB8hKdbPYg5QLYg=="
+          },
+          "@floating-ui/dom": {
+            "version": "1.8.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/@floating-ui/dom/-/dom-1.8.0.tgz",
+            "integrity": "sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg=="
+          },
+          "@floating-ui/core": {
+            "version": "1.8.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/@floating-ui/core/-/core-1.8.0.tgz",
+            "integrity": "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="
+          },
+          "@floating-ui/utils": {
+            "version": "0.2.12",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/@floating-ui/utils/-/utils-0.2.12.tgz",
+            "integrity": "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="
+          }
+        },
+        "license_file": {
+          "path": "frontend/public/FloatingUIReactDOM-LICENSE.txt",
+          "bytes": 1089,
+          "sha256": "0e4c9a9b6c71019cbbea3bdc20b01223110a9035700f9c960c8fcbf78c2325ce"
+        },
+        "license_sha256_matches_installed_dom_core_utils": true,
+        "notice_reference": "frontend/public/RadixSelect-NOTICE.md lists @floating-ui/react-dom 2.1.9 — MIT and package-lock integrities",
+        "third_party_notices": "No Floating UI row in THIRD_PARTY_NOTICES.md as of 2026-12-25; the public licence file is Vite publicDir content and is not referenced from code/config.",
+        "installed_check": "frontend/node_modules has @floating-ui/dom 1.8.0, core 1.8.0, utils 0.2.12; @floating-ui/react-dom is ABSENT (MODULE_NOT_FOUND). Source+lock only in this checkout.",
+        "sri": "recorded per-package as package-lock integrity (see packages)",
+        "observed": "2026-12-25",
+        "scope": "Lock/source inventory and byte hashes only; not runtime-qualified. No install or frontend test run by task-4."
+      },
+      "decision": "Keep Floating UI only as the locked transitive positioning engine under Radix Popper/Select; do not add a direct application dependency, fork or second positioning layer.",
+      "upstream_note": "MIT (Copyright 2021-present Floating UI contributors). Transitive package pulled by Radix Popper; no bespoke copy."
+    },
+    {
+      "id": "C062",
+      "name": "Motion (motion / framer-motion)",
+      "version": "motion 14.6.0 / framer-motion 14.6.0 (frontend/package-lock.json exact integrity)",
+      "canonical_url": "https://github.com/motiondivision/motion",
+      "capability": "accessible-ui-motion",
+      "code_license": "MIT",
+      "model_license": null,
+      "disposition": "CURRENT",
+      "qualification": [
+        "source"
+      ],
+      "product_path": "frontend/package.json dependency motion 14.6.0; frontend/src/design-system/GlassControls.tsx; frontend/src/components/StitchWorkspaceChrome.tsx; frontend/src/app/App.tsx",
+      "evidence": {
+        "package_json": {
+          "path": "frontend/package.json",
+          "bytes": 1514,
+          "sha256": "156e6f8871af98bc8b3cb18cabe47e98e026fd4adcac5d01448303d8ab733741"
+        },
+        "package_lock": {
+          "path": "frontend/package-lock.json",
+          "bytes": 213619,
+          "sha256": "7e373baa1ccd39795a19322eaa2f7f1cb41820d7e3ba79c491ad056540456b7f"
+        },
+        "packages": {
+          "motion": {
+            "version": "14.6.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/motion/-/motion-14.6.0.tgz",
+            "integrity": "sha512-qqaZbyubgk7x3zxjPgP1l3Br/KQXol/IIV1uqb358SoN4ApcqNuV7+wyDPg/XLErmuyQL5lL8JVI/fOmDsmBKQ=="
+          },
+          "framer-motion": {
+            "version": "14.6.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/framer-motion/-/framer-motion-14.6.0.tgz",
+            "integrity": "sha512-MzBgZxGgoHPfSLEXmo4o5XlZvb+nVRFdHtGjVhm6LMIEJKTt/8hNO023euL5mYyzc8llV/hQTfjnN68tNRHalw=="
+          },
+          "motion-dom": {
+            "version": "14.6.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/motion-dom/-/motion-dom-14.6.0.tgz",
+            "integrity": "sha512-lIojTl9aYSPIkeOOSzBliy1nNvpdO3JtVzW2WgTXQlOP4ZMuJhtWO3fP7OD4TVFwlRucdvxlDSMkL+fEQnQ52A=="
+          },
+          "motion-utils": {
+            "version": "14.6.0",
+            "license": "MIT",
+            "resolved": "https://registry.npmmirror.com/motion-utils/-/motion-utils-14.6.0.tgz",
+            "integrity": "sha512-bZJo2AmQ2aOFkaato6VXrTbkPG0XhMzivWUWSaI59pxyllj8QMQUFZ84MYRQnPkK+7dr4KldyJwF2+RM0sdq/w=="
+          }
+        },
+        "imports": [
+          "frontend/src/design-system/GlassControls.tsx: motion, useReducedMotion from motion/react",
+          "frontend/src/components/StitchWorkspaceChrome.tsx: motion, useReducedMotion from motion/react",
+          "frontend/src/app/App.tsx: MotionConfig from motion/react"
+        ],
+        "node_modules_observation": {
+          "motion": {
+            "version": "14.6.0",
+            "license": "MIT",
+            "license_file_in_node_modules": "frontend/node_modules/motion/LICENSE.md",
+            "license_md_sha256": "1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1"
+          },
+          "framer-motion": {
+            "version": "14.6.0",
+            "license": "MIT",
+            "license_file_in_node_modules": "frontend/node_modules/framer-motion/LICENSE.md",
+            "license_md_sha256": "5ff46083b88563822b0560dd6221ab89d2f74bc97a52d4c97a75020fd62c6f32"
+          }
+        },
+        "license_notice": "NO dedicated tracked Motion licence/notice file found under frontend/public and no Motion row in THIRD_PARTY_NOTICES.md as of 2026-12-25. The package's MIT text exists only inside untracked node_modules. Add a tracked MIT notice before distribution (outside task-4 write scope).",
+        "sri": "recorded per-package as package-lock integrity (see packages)",
+        "observed": "2026-12-25",
+        "scope": "Source/lock inventory plus node_modules version/licence observation; no motion/reduced-motion behavioural, visual or build run by task-4."
+      },
+      "decision": "Keep pinned motion 14.6.0 for existing shared control and shell transitions; existing components keep useReducedMotion handling. Do not add a second animation library or a Motion-based business write path.",
+      "upstream_note": "MIT. Direct dependency pinned at 14.6.0; framer-motion/motion-dom/motion-utils/tslib are locked transitives. Missing tracked notice is a documentation action item, not a licence change."
     }
   ],
-  "component_count": 79,
+  "component_count": 83,
   "disposition_summary": {
-    "CURRENT": 23,
+    "CURRENT": 27,
     "ADOPT_PRODUCT_BASE": 0,
     "ADOPT": 12,
     "EVALUATE": 12,

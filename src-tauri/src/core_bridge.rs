@@ -140,6 +140,16 @@ pub enum Operation {
     PublicResearchList,
     PublicResearchCancel,
     PublicResearchMaterialize,
+    // B01 R3: the only two egress grant commands the desktop host may issue; both map
+    // to the existing human-only Core routes and accept only their strict body fields.
+    PublicResearchEgressGrant,
+    PublicResearchEgressRevoke,
+    // R4 P19: two fixed same-origin read-only model-provider commands. The list command is a
+    // GET with an empty payload; the resolve command accepts only the strict ResolveRequest
+    // body whitelist (purpose/lane/model/fallback_mode/fallback) checked in `route` before any
+    // HTTP client exists. Neither command invokes a model, SDK or worker.
+    ModelProvidersList,
+    ModelProviderResolve,
     OperationReadiness,
     CharacterMemoryGet,
     CharacterMemoryApply,
@@ -168,6 +178,14 @@ pub enum Operation {
     MachineEvaluationsList,
     MachineEvaluationCreate,
     MachineAnswerSnapshot,
+    // B04 unseen-task blind benchmark: finite read-only records plus human-only
+    // case freeze and trial planning. No result-writing command exists in this slice.
+    BenchmarkCasesList,
+    BenchmarkCaseGet,
+    BenchmarkCaseCreate,
+    BenchmarkTrialsList,
+    BenchmarkTrialGet,
+    BenchmarkTrialPlan,
     SourceJobTransform,
     KnowledgeFromTransform,
     KnowledgeFromResearchTransform,
@@ -266,6 +284,25 @@ fn reference_id(payload: &Value, key: &str) -> Result<String, String> {
     Ok(value.to_owned())
 }
 
+// B04 benchmark identifiers use Core's frozen snapshot token vocabulary:
+// ASCII alphanumeric plus '_', '-', '.', up to 128 characters.
+fn benchmark_id(payload: &Value, key: &str) -> Result<String, String> {
+    let value = payload
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or("CORE_COMMAND_ID_REQUIRED")?;
+    if value.is_empty()
+        || value.len() > 128
+        || matches!(value, "." | "..")
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+    {
+        return Err("CORE_COMMAND_ID_INVALID".into());
+    }
+    Ok(value.to_owned())
+}
+
 fn learning_item_key(payload: &Value) -> Result<String, String> {
     let value = payload
         .get("item_key")
@@ -288,6 +325,314 @@ fn learning_item_key(payload: &Value) -> Result<String, String> {
         return Err("CORE_COMMAND_ID_INVALID".into());
     }
     id(payload, "item_key")
+}
+
+const PUBLIC_RESEARCH_EGRESS_DESTINATION: &str = "public_research";
+const PUBLIC_RESEARCH_EGRESS_TTL_MAX_SECONDS: u64 = 3600;
+const PUBLIC_RESEARCH_PAYLOAD_INVALID: &str = "CORE_COMMAND_PUBLIC_RESEARCH_PAYLOAD_INVALID";
+const PUBLIC_RESEARCH_EGRESS_INVALID: &str = "CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_INVALID";
+const PUBLIC_RESEARCH_EGRESS_REQUIRED: &str = "CORE_COMMAND_PUBLIC_RESEARCH_EGRESS_REQUIRED";
+
+fn public_research_hex32(value: &str) -> bool {
+    value.len() == 32
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn public_research_purpose(value: &str) -> bool {
+    // Mirrors valid_purpose in crates/archeaxis-domain/src/public_research.rs. There is no
+    // enumerated purpose list in Core; the bound is nonblank/trimmed/128 bytes/no controls.
+    !value.trim().is_empty()
+        && value.len() <= 128
+        && value == value.trim()
+        && !value.chars().any(char::is_control)
+}
+
+fn public_research_egress_id(value: &str) -> bool {
+    value
+        .strip_prefix("eg_")
+        .is_some_and(|hex| hex.len() == 32 && public_research_hex32(hex))
+}
+
+fn public_research_query(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= 4000
+        && value.chars().count() <= 1000
+        && !value.chars().any(char::is_control)
+}
+
+fn public_research_families(value: &Value) -> bool {
+    let Some(items) = value.as_array() else {
+        return false;
+    };
+    if items.is_empty() || items.len() > 3 {
+        return false;
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    items.iter().all(|item| {
+        let Some(family) = item.as_str() else {
+            return false;
+        };
+        let allowed = matches!(family, "encyclopedia" | "community" | "research");
+        let fresh = !seen.contains(&family);
+        seen.push(family);
+        allowed && fresh
+    })
+}
+
+/// Public research commands carry exactly one strict `body` object. Any outer url/endpoint/
+/// headers/extra key is a transport override and is refused before an HTTP request exists.
+fn public_research_body(payload: &Value) -> Result<&serde_json::Map<String, Value>, String> {
+    let fields = payload
+        .as_object()
+        .ok_or(PUBLIC_RESEARCH_PAYLOAD_INVALID)?;
+    if fields.len() != 1 || !fields.contains_key("body") {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    fields["body"]
+        .as_object()
+        .ok_or_else(|| PUBLIC_RESEARCH_PAYLOAD_INVALID.to_owned())
+}
+
+/// The plan fields shared by grant creation and search, bounded exactly like Core's Request.
+/// `allow` is the full field whitelist; `required` is the subset that must be present.
+fn validate_public_research_plan(
+    body: &serde_json::Map<String, Value>,
+    allow: &[&str],
+    required: &[&str],
+) -> Result<(), String> {
+    if body.keys().any(|key| !allow.contains(&key.as_str()))
+        || required.iter().any(|key| !body.contains_key(*key))
+        || !body
+            .get("workspace_id")
+            .and_then(Value::as_str)
+            .is_some_and(public_research_hex32)
+        || !body
+            .get("restore_epoch")
+            .and_then(Value::as_str)
+            .is_some_and(|value| value == "initial" || public_research_hex32(value))
+        || !body
+            .get("query")
+            .and_then(Value::as_str)
+            .is_some_and(public_research_query)
+        || !body.get("families").is_some_and(public_research_families)
+        || !body
+            .get("limit")
+            .and_then(Value::as_u64)
+            .is_some_and(|value| (1..=3).contains(&value))
+        || body
+            .get("community_site")
+            .is_some_and(|value| !matches!(value.as_str(), Some("academia" | "stats")))
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(())
+}
+
+fn public_research_egress_grant_body(payload: &Value) -> Result<Value, String> {
+    let body = public_research_body(payload)?;
+    validate_public_research_plan(
+        body,
+        &[
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "community_site",
+            "purpose",
+            "destination",
+            "ttl_seconds",
+        ],
+        &[
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "purpose",
+            "destination",
+            "ttl_seconds",
+        ],
+    )?;
+    let purpose = body
+        .get("purpose")
+        .and_then(Value::as_str)
+        .ok_or(PUBLIC_RESEARCH_PAYLOAD_INVALID)?;
+    if !public_research_purpose(purpose)
+        || body.get("destination").and_then(Value::as_str)
+            != Some(PUBLIC_RESEARCH_EGRESS_DESTINATION)
+        || !body
+            .get("ttl_seconds")
+            .and_then(Value::as_u64)
+            .is_some_and(|value| (1..=PUBLIC_RESEARCH_EGRESS_TTL_MAX_SECONDS).contains(&value))
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
+}
+
+fn public_research_egress_revoke_body(payload: &Value) -> Result<Value, String> {
+    let body = public_research_body(payload)?;
+    if body.len() != 1
+        || !body
+            .get("grant_id")
+            .and_then(Value::as_str)
+            .is_some_and(public_research_egress_id)
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
+}
+
+/// Search preflight: a new public query must name both its purpose and a well-formed one-time
+/// egress grant. Missing values are `..._EGRESS_REQUIRED`; malformed values are
+/// `..._EGRESS_INVALID`; any of them is refused in `route`, before execute builds a client.
+fn public_research_search_body(payload: &Value) -> Result<Value, String> {
+    let body = public_research_body(payload)?;
+    let purpose = body.get("purpose").filter(|value| !value.is_null());
+    let grant = body.get("egress_grant").filter(|value| !value.is_null());
+    let (Some(purpose), Some(grant)) = (purpose, grant) else {
+        return Err(PUBLIC_RESEARCH_EGRESS_REQUIRED.into());
+    };
+    let purpose = purpose
+        .as_str()
+        .ok_or(PUBLIC_RESEARCH_EGRESS_INVALID)?;
+    let grant = grant.as_str().ok_or(PUBLIC_RESEARCH_EGRESS_INVALID)?;
+    if purpose.trim().is_empty() || grant.is_empty() {
+        return Err(PUBLIC_RESEARCH_EGRESS_REQUIRED.into());
+    }
+    if !public_research_purpose(purpose) || !public_research_egress_id(grant) {
+        return Err(PUBLIC_RESEARCH_EGRESS_INVALID.into());
+    }
+    validate_public_research_plan(
+        body,
+        &[
+            "request_id",
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "community_site",
+            "purpose",
+            "egress_grant",
+        ],
+        &[
+            "request_id",
+            "workspace_id",
+            "restore_epoch",
+            "query",
+            "families",
+            "limit",
+            "purpose",
+            "egress_grant",
+        ],
+    )?;
+    let request_id = body
+        .get("request_id")
+        .and_then(Value::as_str)
+        .ok_or(PUBLIC_RESEARCH_PAYLOAD_INVALID)?;
+    if request_id.is_empty()
+        || request_id.len() > 128
+        || !request_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    {
+        return Err(PUBLIC_RESEARCH_PAYLOAD_INVALID.into());
+    }
+    Ok(Value::Object(body.clone()))
+}
+
+const MODEL_PROVIDER_PAYLOAD_INVALID: &str = "CORE_COMMAND_MODEL_PROVIDER_PAYLOAD_INVALID";
+
+/// Mirrors `ModelId` in `packages/contracts/v1/model-provider.schema.json` and
+/// `model_provider::model_id_is_valid` in the domain: provider token, slash, model token,
+/// at most 160 characters. Kept local so the bridge does not depend on the domain crate.
+fn model_provider_model_id(value: &str) -> bool {
+    if value.chars().count() > 160 || !value.is_ascii() {
+        return false;
+    }
+    let Some((provider, model)) = value.split_once('/') else {
+        return false;
+    };
+    let provider = provider.as_bytes();
+    let model = model.as_bytes();
+    if provider.is_empty() || model.is_empty() {
+        return false;
+    }
+    (provider[0].is_ascii_lowercase() || provider[0].is_ascii_digit())
+        && provider[1..]
+            .iter()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+        && model[0].is_ascii_alphanumeric()
+        && model[1..]
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+/// R4 P19 strict whitelist for `model_provider_resolve`. Exactly one outer `body` object; any
+/// outer url/endpoint/headers/extra key is refused. The inner keys are only
+/// purpose/lane/model/fallback_mode/fallback with the same types, enums, ModelId pattern/length
+/// and fallback maxItems=8 as the HTTP `ResolveRequest` schema. Runs in `route`, before execute
+/// builds any HTTP client or opens a socket.
+fn model_provider_resolve_body(payload: &Value) -> Result<Value, String> {
+    let fields = payload
+        .as_object()
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    if fields.len() != 1 || !fields.contains_key("body") {
+        return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+    }
+    let body = fields["body"]
+        .as_object()
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    if body.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "purpose" | "lane" | "model" | "fallback_mode" | "fallback"
+        )
+    }) {
+        return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+    }
+    let purpose = body
+        .get("purpose")
+        .and_then(Value::as_str)
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    let lane = body
+        .get("lane")
+        .and_then(Value::as_str)
+        .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+    if !matches!(
+        purpose,
+        "answer" | "retest" | "material" | "document_check" | "embedding" | "companion" | "speech"
+    ) || !matches!(lane, "fast" | "deep")
+    {
+        return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+    }
+    if let Some(model) = body.get("model") {
+        if !model.is_null() && !model.as_str().is_some_and(model_provider_model_id) {
+            return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+        }
+    }
+    if let Some(mode) = body.get("fallback_mode") {
+        if !matches!(mode.as_str(), Some("none" | "explicit")) {
+            return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+        }
+    }
+    if let Some(fallback) = body.get("fallback") {
+        let items = fallback
+            .as_array()
+            .ok_or(MODEL_PROVIDER_PAYLOAD_INVALID)?;
+        if items.len() > 8
+            || !items
+                .iter()
+                .all(|item| item.as_str().is_some_and(model_provider_model_id))
+        {
+            return Err(MODEL_PROVIDER_PAYLOAD_INVALID.into());
+        }
+    }
+    Ok(Value::Object(body.clone()))
 }
 
 fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), String> {
@@ -902,7 +1247,7 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
         PublicResearchSearch => (
             "POST",
             "/api/v1/research/public/search".into(),
-            Some(body()?),
+            Some(public_research_search_body(p)?),
         ),
         PublicResearchRead => ("POST", "/api/v1/research/public/read".into(), Some(body()?)),
         PublicResearchList => ("POST", "/api/v1/research/public/list".into(), Some(body()?)),
@@ -915,6 +1260,29 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             "POST",
             "/api/v1/research/public/materialize".into(),
             Some(body()?),
+        ),
+        PublicResearchEgressGrant => (
+            "POST",
+            "/api/v1/research/public/egress-grants".into(),
+            Some(public_research_egress_grant_body(p)?),
+        ),
+        PublicResearchEgressRevoke => (
+            "POST",
+            "/api/v1/research/public/egress-grants/revoke".into(),
+            Some(public_research_egress_revoke_body(p)?),
+        ),
+        // R4 P19: fixed same-origin, read-only model-provider commands. Neither accepts any
+        // transport override; the resolve body is whitelisted before a client is created.
+        ModelProvidersList => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED".into());
+            }
+            ("GET", "/api/v1/model-providers".into(), None)
+        }
+        ModelProviderResolve => (
+            "POST",
+            "/api/v1/model-providers/resolve".into(),
+            Some(model_provider_resolve_body(p)?),
         ),
         MaterialContextPrepare => ("POST", "/api/v1/material/context".into(), Some(body()?)),
         MaterialQuestionCancel => (
@@ -993,6 +1361,84 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             format!("/api/v1/machine/answers/{}/snapshot", id(p, "task_id")?),
             None,
         ),
+        // B04 benchmark: fixed paths, bounded identifiers, no arbitrary URL/SQL.
+        // Read commands accept only their declared filters; POST commands forward
+        // exactly one object body (Core still enforces the strict DTO and human actor).
+        BenchmarkCasesList | BenchmarkTrialsList => {
+            let listing = matches!(request.operation, BenchmarkCasesList);
+            let allowed: &[&str] = if listing {
+                &["cursor"]
+            } else {
+                &["case_id", "cursor"]
+            };
+            if p.as_object()
+                .is_none_or(|fields| fields.keys().any(|key| !allowed.contains(&key.as_str())))
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            let mut query = Vec::new();
+            if !listing && p.get("case_id").is_some_and(|value| !value.is_null()) {
+                query.push(format!("case_id={}", benchmark_id(p, "case_id")?));
+            }
+            if p.get("cursor").is_some_and(|value| !value.is_null()) {
+                query.push(format!("cursor={}", benchmark_id(p, "cursor")?));
+            }
+            let base = if listing {
+                "/api/v1/machine/benchmark-cases"
+            } else {
+                "/api/v1/machine/benchmark-trials"
+            };
+            let path = if query.is_empty() {
+                base.to_owned()
+            } else {
+                format!("{base}?{}", query.join("&"))
+            };
+            ("GET", path, None)
+        }
+        BenchmarkCaseGet => {
+            if p.as_object()
+                .is_none_or(|fields| fields.len() != 1 || !fields.contains_key("case_id"))
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/machine/benchmark-cases/{}",
+                    benchmark_id(p, "case_id")?
+                ),
+                None,
+            )
+        }
+        BenchmarkTrialGet => {
+            if p.as_object()
+                .is_none_or(|fields| fields.len() != 1 || !fields.contains_key("trial_id"))
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/machine/benchmark-trials/{}",
+                    benchmark_id(p, "trial_id")?
+                ),
+                None,
+            )
+        }
+        BenchmarkCaseCreate | BenchmarkTrialPlan => {
+            if p.as_object()
+                .is_none_or(|fields| fields.len() != 1 || !fields.contains_key("body"))
+                || !p.get("body").is_some_and(Value::is_object)
+            {
+                return Err("CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID".into());
+            }
+            let path = if matches!(request.operation, BenchmarkCaseCreate) {
+                "/api/v1/machine/benchmark-cases"
+            } else {
+                "/api/v1/machine/benchmark-trials"
+            };
+            ("POST", path.into(), Some(body()?))
+        }
         AiAssetsList => {
             let mut path = "/api/v1/ai/assets".to_owned();
             if p.get("cursor").is_some_and(|v| !v.is_null()) {
@@ -1556,6 +2002,1019 @@ mod ingest_batch_routes {
     }
 }
 
+#[cfg(test)]
+mod benchmark_routes {
+    use super::*;
+    use serde_json::json;
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation":operation,"payload":payload})).unwrap()
+    }
+    #[test]
+    fn benchmark_read_commands_map_to_finite_paths_and_reject_transport_overrides() {
+        for (operation, payload, expected) in [
+            ("benchmark_cases_list", json!({}), "/api/v1/machine/benchmark-cases"),
+            ("benchmark_cases_list", json!({"cursor":"case.1"}), "/api/v1/machine/benchmark-cases?cursor=case.1"),
+            ("benchmark_case_get", json!({"case_id":"case.1"}), "/api/v1/machine/benchmark-cases/case.1"),
+            ("benchmark_trials_list", json!({}), "/api/v1/machine/benchmark-trials"),
+            ("benchmark_trials_list", json!({"case_id":"case.1"}), "/api/v1/machine/benchmark-trials?case_id=case.1"),
+            ("benchmark_trials_list", json!({"case_id":"case.1","cursor":"trial_1"}), "/api/v1/machine/benchmark-trials?case_id=case.1&cursor=trial_1"),
+            ("benchmark_trial_get", json!({"trial_id":"trial_1"}), "/api/v1/machine/benchmark-trials/trial_1"),
+        ] {
+            let (method, path, body) = route(&request(operation, payload)).unwrap();
+            assert_eq!((method, path.as_str()), ("GET", expected), "{operation}");
+            assert!(body.is_none());
+        }
+        // A null optional list filter is ignored, matching the read routes; an
+        // unknown field, query injection or non-token id is refused.
+        assert_eq!(
+            route(&request("benchmark_trials_list", json!({"case_id":null,"cursor":null})))
+                .unwrap()
+                .1,
+            "/api/v1/machine/benchmark-trials"
+        );
+        for (operation, payload) in [
+            ("benchmark_cases_list", json!({"url":"http://127.0.0.1/private"})),
+            ("benchmark_cases_list", json!({"sql":"SELECT * FROM benchmark_cases"})),
+            ("benchmark_cases_list", json!({"limit":10})),
+            ("benchmark_cases_list", json!({"cursor":"../other"})),
+            ("benchmark_cases_list", json!({"cursor":"a&limit=100"})),
+            ("benchmark_cases_list", json!({"cursor":"a".repeat(129)})),
+            ("benchmark_case_get", json!({"case_id":"../other"})),
+            ("benchmark_case_get", json!({"case_id":"case.1","body":{}})),
+            ("benchmark_case_get", json!({"trial_id":"trial_1"})),
+            ("benchmark_case_get", json!({})),
+            ("benchmark_trials_list", json!({"url":"http://127.0.0.1/private"})),
+            ("benchmark_trials_list", json!({"case_id":"../other"})),
+            ("benchmark_trials_list", json!({"limit":100})),
+            ("benchmark_trial_get", json!({"trial_id":"."})),
+            ("benchmark_trial_get", json!({"trial_id":"trial_1","body":{}})),
+            ("benchmark_trial_get", json!({"case_id":"case_1"})),
+            ("benchmark_trial_get", json!({})),
+        ] {
+            assert!(route(&request(operation, payload)).is_err(), "{operation}");
+        }
+    }
+    #[test]
+    fn benchmark_create_and_plan_forward_one_object_body_only() {
+        for (operation, expected) in [
+            ("benchmark_case_create", "/api/v1/machine/benchmark-cases"),
+            ("benchmark_trial_plan", "/api/v1/machine/benchmark-trials"),
+        ] {
+            let (method, path, body) = route(&request(
+                operation,
+                json!({"body":{"case_id":"case.1","round":1}}),
+            ))
+            .unwrap();
+            assert_eq!((method, path.as_str()), ("POST", expected));
+            assert_eq!(body.unwrap()["case_id"], "case.1");
+            for payload in [
+                json!({}),
+                json!({"body":[]}),
+                json!({"body":null}),
+                json!({"body":{},"url":"http://127.0.0.1/private"}),
+                json!({"body":{},"sql":"DELETE FROM benchmark_cases"}),
+                json!({"body":{},"operation":"benchmark_case_create"}),
+                json!({"body":{},"expected_sha256":"a".repeat(64)}),
+            ] {
+                assert_eq!(
+                    route(&request(operation, payload)).unwrap_err(),
+                    "CORE_COMMAND_BENCHMARK_PAYLOAD_INVALID",
+                    "{operation}"
+                );
+            }
+        }
+        // Unknown operation and a non-object payload are rejected by the request extractor.
+        assert!(serde_json::from_value::<Request>(json!({
+            "operation":"benchmark_result_write","payload":{}
+        }))
+        .is_err());
+        assert!(serde_json::from_value::<Request>(json!({
+            "operation":"benchmark_case_create","payload":[]
+        }))
+        .is_err());
+        let parsed: Request = serde_json::from_value(json!({
+            "operation":"benchmark_trial_plan","payload":{"body":{}}
+        }))
+        .unwrap();
+        assert!(matches!(parsed.operation, Operation::BenchmarkTrialPlan));
+        assert_eq!(request_byte_limit(&Operation::BenchmarkCaseCreate), 8 * 1024 * 1024);
+        assert_eq!(transport_timeout(&Operation::BenchmarkTrialPlan).as_secs(), 30);
+    }
+}
+
+#[cfg(test)]
+mod public_research_egress_routes {
+    use super::*;
+    use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    const WORKSPACE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const EPOCH: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const GRANT: &str = "eg_cccccccccccccccccccccccccccccccc";
+
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation":operation,"payload":payload})).unwrap()
+    }
+
+    fn with(body: &Value, key: &str, value: Value) -> Value {
+        let mut next = body.clone();
+        next[key] = value;
+        next
+    }
+
+    fn without(body: &Value, key: &str) -> Value {
+        let mut next = body.clone();
+        next.as_object_mut().unwrap().remove(key);
+        next
+    }
+
+    fn grant_body() -> Value {
+        json!({
+            "workspace_id": WORKSPACE,
+            "restore_epoch": EPOCH,
+            "query": "spaced repetition",
+            "families": ["community"],
+            "limit": 1,
+            "purpose": "synthetic public egress test",
+            "destination": "public_research",
+            "ttl_seconds": 300
+        })
+    }
+
+    fn search_body() -> Value {
+        json!({
+            "request_id": "search_one",
+            "workspace_id": WORKSPACE,
+            "restore_epoch": EPOCH,
+            "query": "spaced repetition",
+            "families": ["community"],
+            "limit": 1,
+            "purpose": "synthetic public egress test",
+            "egress_grant": GRANT
+        })
+    }
+
+    /// An owned synthetic loopback fixture (not a real Core): captures one POST request and
+    /// returns a fixed JSON reply. Used only to check finite routing/forwarding and the
+    /// absence of a connection when preflight refuses a payload.
+    fn serve_once(
+        status: u16,
+        response: &'static str,
+    ) -> (u16, std::thread::JoinHandle<(String, Value)>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut socket = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(Duration::from_millis(5))
+                    }
+                    Err(error) => panic!("synthetic loopback fixture accept: {error}"),
+                }
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut wire = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            let (headers, body) = loop {
+                let count = socket.read(&mut chunk).unwrap();
+                assert!(count > 0);
+                wire.extend_from_slice(&chunk[..count]);
+                assert!(wire.len() < 16_384);
+                if let Some(end) = wire.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+                    let headers = String::from_utf8(wire[..end].to_vec()).unwrap();
+                    let lower = headers.to_ascii_lowercase();
+                    let length = lower
+                        .lines()
+                        .find_map(|line| {
+                            line.strip_prefix("content-length:")
+                                .map(|value| value.trim().parse::<usize>().unwrap())
+                        })
+                        .unwrap();
+                    if wire.len() >= end + 4 + length {
+                        let body: Value =
+                            serde_json::from_slice(&wire[end + 4..end + 4 + length]).unwrap();
+                        break (headers, body);
+                    }
+                }
+            };
+            let first = headers.lines().next().unwrap();
+            assert!(first.starts_with("POST "), "{first}");
+            let path = first.split_whitespace().nth(1).unwrap().to_owned();
+            assert!(headers
+                .to_ascii_lowercase()
+                .lines()
+                .any(|line| line == "x-archeaxis-launch-token: synthetic-host-token"));
+            write!(
+                socket,
+                "HTTP/1.1 {status} Synthetic\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                response.len(),
+                response
+            )
+            .unwrap();
+            (path, body)
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn search_without_valid_purpose_and_grant_is_refused_before_http() {
+        let valid = search_body();
+        // The exact complete bound plan is forwarded unchanged.
+        let (method, path, body) =
+            route(&request("public_research_search", json!({"body": valid.clone()}))).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/research/public/search");
+        assert_eq!(body.unwrap(), valid);
+        // A bounded free-form purpose (Core has no enum) is accepted at its 128-byte limit.
+        assert!(route(&request(
+            "public_research_search",
+            json!({"body": with(&valid, "purpose", json!("p".repeat(128)))})
+        ))
+        .is_ok());
+        assert!(route(&request(
+            "public_research_search",
+            json!({"body": with(&valid, "purpose", json!(format!("a{}", "用".repeat(42))))})
+        ))
+        .is_ok());
+
+        let required = PUBLIC_RESEARCH_EGRESS_REQUIRED;
+        let invalid = PUBLIC_RESEARCH_EGRESS_INVALID;
+        let payload_invalid = PUBLIC_RESEARCH_PAYLOAD_INVALID;
+        let legacy = json!({
+            "request_id": "legacy_shape", "workspace_id": WORKSPACE, "restore_epoch": EPOCH,
+            "query": "spaced repetition", "families": ["community"], "limit": 1
+        });
+        let mut cases: Vec<(&str, Value, &str)> = vec![
+            ("legacy body without egress", json!({"body": legacy}), required),
+            ("missing purpose", json!({"body": without(&valid, "purpose")}), required),
+            ("null purpose", json!({"body": with(&valid, "purpose", Value::Null)}), required),
+            ("empty purpose", json!({"body": with(&valid, "purpose", json!(""))}), required),
+            ("blank purpose", json!({"body": with(&valid, "purpose", json!("   "))}), required),
+            ("missing grant", json!({"body": without(&valid, "egress_grant")}), required),
+            ("null grant", json!({"body": with(&valid, "egress_grant", Value::Null)}), required),
+            ("empty grant", json!({"body": with(&valid, "egress_grant", json!(""))}), required),
+            ("numeric purpose", json!({"body": with(&valid, "purpose", json!(7))}), invalid),
+            ("numeric grant", json!({"body": with(&valid, "egress_grant", json!(7))}), invalid),
+            ("padded purpose", json!({"body": with(&valid, "purpose", json!(" public"))}), invalid),
+            ("trailing purpose", json!({"body": with(&valid, "purpose", json!("public "))}), invalid),
+            ("control purpose", json!({"body": with(&valid, "purpose", json!("public\nquery"))}), invalid),
+            ("long purpose", json!({"body": with(&valid, "purpose", json!("p".repeat(129)))}), invalid),
+            ("multibyte long purpose", json!({"body": with(&valid, "purpose", json!("用".repeat(43)))}), invalid),
+            ("short grant", json!({"body": with(&valid, "egress_grant", json!("eg_cccccccccccccccccccccccccccccc"))}), invalid),
+            ("uppercase grant", json!({"body": with(&valid, "egress_grant", json!("eg_CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"))}), invalid),
+            ("nonhex grant", json!({"body": with(&valid, "egress_grant", json!("eg_gggggggggggggggggggggggggggggggg"))}), invalid),
+            ("search grant without prefix", json!({"body": with(&valid, "egress_grant", json!("cc".repeat(16)))}), invalid),
+            ("body url", json!({"body": with(&valid, "url", json!("http://127.0.0.1/private"))}), payload_invalid),
+            ("body endpoint", json!({"body": with(&valid, "endpoint", json!("http://127.0.0.1/private"))}), payload_invalid),
+            ("body headers", json!({"body": with(&valid, "headers", json!({"x":"y"}))}), payload_invalid),
+            ("body sql", json!({"body": with(&valid, "sql", json!("SELECT 1"))}), payload_invalid),
+            ("outer url", json!({"body": valid, "url": "http://127.0.0.1/private"}), payload_invalid),
+            ("outer endpoint", json!({"body": valid, "endpoint": "http://127.0.0.1/private"}), payload_invalid),
+            ("outer headers", json!({"body": valid, "headers": {"x": "y"}}), payload_invalid),
+            ("request_id dot", json!({"body": with(&valid, "request_id", json!("bad.id"))}), payload_invalid),
+            ("limit out of range", json!({"body": with(&valid, "limit", json!(4))}), payload_invalid),
+            ("empty families", json!({"body": with(&valid, "families", json!([]))}), payload_invalid),
+            ("duplicate families", json!({"body": with(&valid, "families", json!(["community", "community"]))}), payload_invalid),
+            ("blank query", json!({"body": with(&valid, "query", json!("   "))}), payload_invalid),
+            ("unknown site", json!({"body": with(&valid, "community_site", json!("stackoverflow"))}), payload_invalid),
+        ];
+        // Refused grant/revoke payloads are also included: none may open a TCP connection.
+        cases.extend([
+            ("grant outer url", json!({"body": grant_body(), "url": "http://127.0.0.1/private"}), payload_invalid),
+            ("grant ttl zero", json!({"body": with(&grant_body(), "ttl_seconds", json!(0))}), payload_invalid),
+            ("grant missing body", json!({}), payload_invalid),
+            ("revoke bad id", json!({"body": {"grant_id": "not-a-grant"}}), payload_invalid),
+        ]);
+
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        for (label, payload, expected) in cases {
+            let operation = if label.starts_with("grant") {
+                "public_research_egress_grant"
+            } else if label.starts_with("revoke") {
+                "public_research_egress_revoke"
+            } else {
+                "public_research_search"
+            };
+            let error = execute(port, "synthetic-host-token", request(operation, payload))
+                .err()
+                .unwrap_or_else(|| panic!("{label}: expected a preflight refusal"));
+            assert_eq!(error, expected, "{label}");
+        }
+        let deadline = Instant::now() + Duration::from_millis(150);
+        let mut accepted = false;
+        while Instant::now() < deadline {
+            match listener.accept() {
+                Ok(_) => {
+                    accepted = true;
+                    break;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                Err(error) => panic!("synthetic listener: {error}"),
+            }
+        }
+        assert!(
+            !accepted,
+            "a refused public research command opened a TCP connection"
+        );
+    }
+
+    #[test]
+    fn egress_grant_and_revoke_are_the_only_new_commands_with_strict_bodies() {
+        let parsed: Request =
+            serde_json::from_value(json!({"operation":"public_research_egress_grant","payload":{"body":grant_body()}})).unwrap();
+        assert!(matches!(parsed.operation, Operation::PublicResearchEgressGrant));
+        let parsed: Request =
+            serde_json::from_value(json!({"operation":"public_research_egress_revoke","payload":{"body":{"grant_id":GRANT}}})).unwrap();
+        assert!(matches!(parsed.operation, Operation::PublicResearchEgressRevoke));
+        for unknown in [
+            "public_research_egress_delete",
+            "public_research_egress_list",
+            "public_research_egress_issue_arbitrary",
+            "public_research_egress_grant_any",
+            "http_request",
+        ] {
+            assert!(
+                serde_json::from_value::<Request>(json!({"operation":unknown,"payload":{}})).is_err(),
+                "{unknown}"
+            );
+        }
+        assert!(serde_json::from_value::<Request>(json!({
+            "operation":"public_research_egress_grant","payload":[]
+        }))
+        .is_err());
+
+        let (method, path, body) =
+            route(&request("public_research_egress_grant", json!({"body": grant_body()}))).unwrap();
+        assert_eq!((method, path.as_str()), ("POST", "/api/v1/research/public/egress-grants"));
+        assert_eq!(body.unwrap(), grant_body());
+        assert_eq!(
+            route(&request(
+                "public_research_egress_grant",
+                json!({"body": with(&grant_body(), "community_site", json!("stats"))})
+            ))
+            .unwrap()
+            .1,
+            "/api/v1/research/public/egress-grants"
+        );
+        let revoke = json!({"grant_id": GRANT});
+        let (method, path, body) =
+            route(&request("public_research_egress_revoke", json!({"body": revoke.clone()}))).unwrap();
+        assert_eq!((method, path.as_str()), ("POST", "/api/v1/research/public/egress-grants/revoke"));
+        assert_eq!(body.unwrap(), revoke);
+
+        let payload_invalid = PUBLIC_RESEARCH_PAYLOAD_INVALID;
+        for payload in [
+            json!({}),
+            json!({"body": []}),
+            json!({"body": null}),
+            json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH}),
+            json!({"body": grant_body(), "url": "http://127.0.0.1/private"}),
+            json!({"body": grant_body(), "endpoint": "http://127.0.0.1/private"}),
+            json!({"body": grant_body(), "headers": {"x": "y"}}),
+            json!({"body": grant_body(), "operation": "public_research_egress_grant"}),
+        ] {
+            assert_eq!(
+                route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                payload_invalid
+            );
+        }
+        let base = grant_body();
+        for body in [
+            with(&base, "url", json!("http://127.0.0.1/private")),
+            with(&base, "endpoint", json!("http://127.0.0.1/private")),
+            with(&base, "headers", json!({"x": "y"})),
+            with(&base, "extra", json!("x")),
+            with(&base, "destination", json!("arbitrary_public_host")),
+            with(&base, "ttl_seconds", json!(0)),
+            with(&base, "ttl_seconds", json!(3601)),
+            with(&base, "ttl_seconds", json!("300")),
+            with(&base, "purpose", json!("")),
+            with(&base, "purpose", json!(" public")),
+            with(&base, "purpose", json!("public ")),
+            with(&base, "purpose", json!("public\nquery")),
+            with(&base, "purpose", json!("p".repeat(129))),
+            with(&base, "families", json!([])),
+            with(&base, "families", json!(["community", "community"])),
+            with(&base, "families", json!(["arbitrary"])),
+            with(&base, "limit", json!(0)),
+            with(&base, "limit", json!(4)),
+            with(&base, "query", json!("   ")),
+            with(&base, "query", json!("spaced\nrepetition")),
+            with(&base, "query", json!("q".repeat(1001))),
+            with(&base, "community_site", json!("stackoverflow")),
+            with(&base, "workspace_id", json!("workspace")),
+            with(&base, "restore_epoch", json!("restored")),
+            without(&base, "workspace_id"),
+            without(&base, "restore_epoch"),
+            without(&base, "query"),
+            without(&base, "families"),
+            without(&base, "limit"),
+            without(&base, "purpose"),
+            without(&base, "destination"),
+            without(&base, "ttl_seconds"),
+        ] {
+            assert_eq!(
+                route(&request("public_research_egress_grant", json!({"body": body}))).unwrap_err(),
+                payload_invalid,
+                "{body}"
+            );
+        }
+        let uppercase_grant = format!("eg_{}", "C".repeat(32));
+        for payload in [
+            json!({}),
+            json!({"body": {}}),
+            json!({"body": {"grant_id": "not-a-grant"}}),
+            json!({"body": {"grant_id": uppercase_grant}}),
+            json!({"body": {"grant_id": 7}}),
+            json!({"body": {"grant_id": null}}),
+            json!({"body": {"grant_id": GRANT, "extra": "x"}}),
+            json!({"body": {"grant_id": GRANT}, "workspace_id": WORKSPACE}),
+            json!({"body": {"grant_id": GRANT}, "url": "http://127.0.0.1/private"}),
+            json!({"body": {"grant_id": GRANT}, "headers": {"x": "y"}}),
+        ] {
+            assert_eq!(
+                route(&request("public_research_egress_revoke", payload)).unwrap_err(),
+                payload_invalid
+            );
+        }
+
+        assert_eq!(request_byte_limit(&Operation::PublicResearchEgressGrant), 8_192);
+        assert_eq!(request_byte_limit(&Operation::PublicResearchEgressRevoke), 2_048);
+        assert_eq!(request_byte_limit(&Operation::PublicResearchSearch), 8 * 1024 * 1024);
+        assert_eq!(transport_timeout(&Operation::PublicResearchEgressGrant).as_secs(), 30);
+        assert_eq!(transport_timeout(&Operation::PublicResearchEgressRevoke).as_secs(), 30);
+        assert_eq!(transport_timeout(&Operation::PublicResearchSearch).as_secs(), 135);
+    }
+
+    #[test]
+    fn egress_commands_forward_exact_paths_and_bodies_and_old_receipt_reads_stay_unchanged() {
+        let grant = grant_body();
+        let (port, server) = serve_once(201, r#"{"schema":"archeaxis.public-research-egress-grant/v1","state":"granted"}"#);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("public_research_egress_grant", json!({"body": grant.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 201);
+        assert_eq!(reply.body["state"], "granted");
+        let (path, forwarded) = server.join().unwrap();
+        assert_eq!(path, "/api/v1/research/public/egress-grants");
+        assert_eq!(forwarded, grant);
+
+        let revoke = json!({"grant_id": GRANT});
+        let (port, server) = serve_once(200, r#"{"state":"revoked","request_id":null}"#);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("public_research_egress_revoke", json!({"body": revoke.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["state"], "revoked");
+        let (path, forwarded) = server.join().unwrap();
+        assert_eq!(path, "/api/v1/research/public/egress-grants/revoke");
+        assert_eq!(forwarded, revoke);
+
+        let search = search_body();
+        let (port, server) = serve_once(200, r#"{"state":"complete"}"#);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("public_research_search", json!({"body": search.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["state"], "complete");
+        let (path, forwarded) = server.join().unwrap();
+        assert_eq!(path, "/api/v1/research/public/search");
+        assert_eq!(forwarded, search);
+        assert_eq!(forwarded["purpose"], "synthetic public egress test");
+        assert_eq!(forwarded["egress_grant"], GRANT);
+
+        // The historical receipt commands keep their old body pass-through and fixed paths.
+        let scope = json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH});
+        let target = json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH, "request_id": "old_complete"});
+        for (operation, body, expected) in [
+            ("public_research_read", target.clone(), "/api/v1/research/public/read"),
+            ("public_research_list", scope.clone(), "/api/v1/research/public/list"),
+            ("public_research_cancel", target.clone(), "/api/v1/research/public/cancel"),
+            (
+                "public_research_materialize",
+                json!({"workspace_id": WORKSPACE, "restore_epoch": EPOCH, "request_id": "old_complete", "family": "community", "hit_id": "stackexchange:academia:question:69100"}),
+                "/api/v1/research/public/materialize",
+            ),
+        ] {
+            let (method, path, forwarded) =
+                route(&request(operation, json!({"body": body.clone()}))).unwrap();
+            assert_eq!((method, path.as_str()), ("POST", expected), "{operation}");
+            assert_eq!(forwarded.unwrap(), body, "{operation}");
+        }
+    }
+
+    /// R4.1: the P05 preflight mirrors Rust's valid_purpose / Request::validate exactly for
+    /// control characters, lone surrogates (rejected when the command JSON is parsed, before
+    /// route), Unicode White_Space trim and UTF-8 byte bounds. Every refusal happens in `route`
+    /// before any HTTP request exists; legal boundary payloads forward unchanged.
+    #[test]
+    fn public_research_unicode_and_utf8_bounds_match_core() {
+        // Singleton and valid Unicode boundaries: one-char strings, astral emoji, combining marks,
+        // interior NBSP and literal U+FEFF (Rust str::trim does not remove it) are accepted.
+        assert!(public_research_query("a"));
+        assert!(public_research_query("😀"));
+        assert!(public_research_query("e\u{0301}"));
+        assert!(public_research_query("a\u{00a0}b"));
+        assert!(public_research_query("\u{feff}"));
+        assert!(public_research_query("  spaced repetition  "));
+        assert!(public_research_query(&"a".repeat(1000)));
+        assert!(public_research_query(&"😀".repeat(1000)));
+        assert!(public_research_query("\u{00a0}ab"));
+        // C0/C1 controls (char::is_control) anywhere: leading, middle and trailing.
+        for control in ["\u{0000}", "\u{0001}", "\u{001f}", "\u{007f}", "\u{0085}", "\u{009f}"] {
+            for value in [format!("{control}ab"), format!("a{control}b"), format!("ab{control}")] {
+                assert!(!public_research_query(&value), "query {value:?}");
+            }
+            for value in [format!("{control}why"), format!("wh{control}y"), format!("why{control}")] {
+                assert!(!public_research_purpose(&value), "purpose {value:?}");
+            }
+        }
+        // Whitespace-only / trim rules and byte-vs-code-point boundaries.
+        for value in ["", "   ", "\u{00a0}", "\u{2003}", "\u{3000}", "\t", "\n", "\r\n"] {
+            assert!(!public_research_query(value), "query {value:?}");
+            assert!(!public_research_purpose(value), "purpose {value:?}");
+        }
+        for value in [" why", "why ", "\u{00a0}why", "why\u{00a0}", "\u{3000}why", "why\u{3000}", "why\n", "why\t"] {
+            assert!(!public_research_purpose(value), "purpose {value:?}");
+        }
+        assert!(!public_research_query(&"a".repeat(1001)));
+        assert!(!public_research_query(&"a".repeat(4000)), "4000 code points exceed 1000");
+        assert!(!public_research_query(&format!("{}a", "😀".repeat(1000))), "4001 UTF-8 bytes");
+        assert!(!public_research_query(&"检".repeat(1001)));
+        assert!(public_research_purpose(&"p".repeat(128)));
+        assert!(!public_research_purpose(&"p".repeat(129)));
+        // 42 three-byte CJK + 2 ASCII = 128 bytes accepted; 43 three-byte CJK = 129 bytes refused
+        // (43 code points < 128, so this is the UTF-8 byte bound, not the code-point maxLength).
+        assert!(public_research_purpose(&format!("{}ab", "检".repeat(42))));
+        assert!(!public_research_purpose(&"检".repeat(43)));
+        assert!(public_research_purpose("why\u{00a0}now"));
+        assert!(public_research_purpose("\u{feff}why"));
+        assert!(public_research_purpose("why\u{feff}"));
+        assert!(public_research_purpose("\u{feff}"));
+        assert!(public_research_purpose("a"));
+        assert!(public_research_purpose("用"));
+
+        // Lone UTF-16 surrogates cannot exist in a Rust &str; they are refused when the command
+        // JSON is parsed, before route/preflight, so no Value or HTTP request exists for them.
+        for raw in [
+            r#"{"operation":"public_research_search","payload":{"body":{"request_id":"r","workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"a\ud800b","families":["community"],"limit":1,"purpose":"synthetic public egress test","egress_grant":"eg_cccccccccccccccccccccccccccccccc"}}}"#,
+            r#"{"operation":"public_research_search","payload":{"body":{"request_id":"r","workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"a\udc00b","families":["community"],"limit":1,"purpose":"synthetic public egress test","egress_grant":"eg_cccccccccccccccccccccccccccccccc"}}}"#,
+            r#"{"operation":"public_research_egress_grant","payload":{"body":{"workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"spaced repetition","families":["community"],"limit":1,"purpose":"wh\ud800y","destination":"public_research","ttl_seconds":300}}}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<Request>(raw).is_err(),
+                "a lone surrogate must fail JSON deserialization: {raw}"
+            );
+        }
+        // A valid surrogate pair (astral emoji) parses to one scalar and forwards unchanged.
+        let astral = serde_json::from_str::<Request>(r#"{"operation":"public_research_search","payload":{"body":{"request_id":"r","workspace_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","restore_epoch":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","query":"\ud83d\ude00","families":["community"],"limit":1,"purpose":"synthetic public egress test","egress_grant":"eg_cccccccccccccccccccccccccccccccc"}}}"#).unwrap();
+        let (_, path, body) = route(&astral).unwrap();
+        assert_eq!(path, "/api/v1/research/public/search");
+        assert_eq!(body.unwrap()["query"], "😀");
+
+        // Route-level: NUL/C0/C1 controls anywhere and over-bound lengths are refused by
+        // preflight, before any HTTP client exists; legal whitespace/Unicode forward exactly.
+        let payload_invalid = PUBLIC_RESEARCH_PAYLOAD_INVALID;
+        let invalid = PUBLIC_RESEARCH_EGRESS_INVALID;
+        let valid_search = search_body();
+        for control in ["\u{0000}", "\u{0001}", "\u{001f}", "\u{007f}", "\u{0085}", "\u{009f}"] {
+            for query in [format!("{control}ab"), format!("a{control}b"), format!("ab{control}")] {
+                let payload = json!({"body": with(&valid_search, "query", json!(query))});
+                assert_eq!(
+                    route(&request("public_research_search", payload)).unwrap_err(),
+                    payload_invalid,
+                    "search query {query:?}"
+                );
+                let payload = json!({"body": with(&grant_body(), "query", json!(query))});
+                assert_eq!(
+                    route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                    payload_invalid,
+                    "grant query {query:?}"
+                );
+            }
+            for purpose in [format!("{control}why"), format!("wh{control}y"), format!("why{control}")] {
+                let payload = json!({"body": with(&valid_search, "purpose", json!(purpose))});
+                assert_eq!(
+                    route(&request("public_research_search", payload)).unwrap_err(),
+                    invalid,
+                    "search purpose {purpose:?}"
+                );
+                let payload = json!({"body": with(&grant_body(), "purpose", json!(purpose))});
+                assert_eq!(
+                    route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                    payload_invalid,
+                    "grant purpose {purpose:?}"
+                );
+            }
+        }
+        let over_bound: Vec<(&str, Value)> = vec![
+            ("query", json!("a".repeat(1001))),
+            ("query", json!("a".repeat(4000))),
+            ("query", json!(format!("{}a", "😀".repeat(1000)))),
+            ("query", json!("\u{00a0}")),
+            ("query", json!("\u{2003}")),
+            ("purpose", json!("p".repeat(129))),
+            ("purpose", json!("检".repeat(43))),
+            ("purpose", json!(" why")),
+            ("purpose", json!("why ")),
+            ("purpose", json!("why\u{00a0}")),
+            ("purpose", json!("why\n")),
+        ];
+        for (field, value) in over_bound {
+            let payload = json!({"body": with(&valid_search, field, value.clone())});
+            let expected = if field == "purpose" { invalid } else { payload_invalid };
+            assert_eq!(
+                route(&request("public_research_search", payload)).unwrap_err(),
+                expected,
+                "{field} {value:?}"
+            );
+            let payload = json!({"body": with(&grant_body(), field, value.clone())});
+            assert_eq!(
+                route(&request("public_research_egress_grant", payload)).unwrap_err(),
+                payload_invalid,
+                "{field} {value:?}"
+            );
+        }
+
+        // Legal boundary payloads forward unchanged (no whitespace normalization or rewrite).
+        let spaced = json!("  spaced repetition  ");
+        for (operation, base) in [
+            ("public_research_search", &valid_search),
+            ("public_research_egress_grant", &grant_body()),
+        ] {
+            let payload = json!({"body": with(base, "query", spaced.clone())});
+            let (method, path, body) = route(&request(operation, payload)).unwrap();
+            assert_eq!(method, "POST");
+            assert!(path.starts_with("/api/v1/research/public/"));
+            assert_eq!(body.unwrap()["query"], spaced);
+        }
+        let cjk_purpose = json!(format!("{}ab", "检".repeat(42)));
+        let payload = json!({"body": with(&grant_body(), "purpose", cjk_purpose.clone())});
+        let (_, _, body) = route(&request("public_research_egress_grant", payload)).unwrap();
+        assert_eq!(body.unwrap()["purpose"], cjk_purpose);
+        let feff_purpose = json!("\u{feff}why");
+        let payload = json!({"body": with(&valid_search, "purpose", feff_purpose.clone())});
+        let (_, _, body) = route(&request("public_research_search", payload)).unwrap();
+        assert_eq!(body.unwrap()["purpose"], feff_purpose);
+        let nbsp_purpose = json!("why\u{00a0}now");
+        let payload = json!({"body": with(&valid_search, "purpose", nbsp_purpose.clone())});
+        let (_, _, body) = route(&request("public_research_search", payload)).unwrap();
+        assert_eq!(body.unwrap()["purpose"], nbsp_purpose);
+    }
+}
+
+/// R4 P19: the two fixed same-origin read-only model-provider commands. Every refusal here is
+/// decided in `route`, before `execute` can build an HTTP client or open a socket; the only
+/// loopback fixture is an owned synthetic capture server, not a real Core or model.
+mod model_provider_routes {
+    use super::*;
+    use serde_json::json;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation": operation, "payload": payload})).unwrap()
+    }
+
+    fn resolve_request() -> Value {
+        json!({"purpose": "answer", "lane": "deep"})
+    }
+
+    /// Owned synthetic loopback capture for the exact success path. Serves one response per
+    /// accepted connection and returns `(method, path, forwarded body)` tuples.
+    fn serve_responses(
+        responses: Vec<&'static str>,
+    ) -> (u16, std::thread::JoinHandle<Vec<(String, String, Option<Value>)>>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let mut captured = Vec::new();
+            for response in responses {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                let mut wire = Vec::new();
+                let mut chunk = [0_u8; 1024];
+                let (headers, body) = loop {
+                    let count = socket.read(&mut chunk).unwrap();
+                    assert!(count > 0, "connection closed before a complete request");
+                    wire.extend_from_slice(&chunk[..count]);
+                    assert!(wire.len() < 16_384);
+                    if let Some(end) = wire.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+                        let headers = String::from_utf8(wire[..end].to_vec()).unwrap();
+                        let lower = headers.to_ascii_lowercase();
+                        let length = lower
+                            .lines()
+                            .find_map(|line| {
+                                line.strip_prefix("content-length:")
+                                    .map(|value| value.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap_or(0);
+                        if wire.len() >= end + 4 + length {
+                            let body = if length == 0 {
+                                None
+                            } else {
+                                Some(
+                                    serde_json::from_slice(&wire[end + 4..end + 4 + length])
+                                        .unwrap(),
+                                )
+                            };
+                            break (headers, body);
+                        }
+                    }
+                };
+                let first = headers.lines().next().unwrap();
+                let mut parts = first.split_whitespace();
+                let method = parts.next().unwrap().to_owned();
+                let path = parts.next().unwrap().to_owned();
+                assert!(headers
+                    .to_ascii_lowercase()
+                    .lines()
+                    .any(|line| line == "x-archeaxis-launch-token: synthetic-host-token"));
+                write!(
+                    socket,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    response.len(),
+                    response
+                )
+                .unwrap();
+                captured.push((method, path, body));
+            }
+            captured
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn model_provider_routes_are_fixed_and_forward_exact_paths_and_bodies() {
+        // Enum parsing is additive and the names are snake_case.
+        let list: Request = serde_json::from_value(json!({"operation": "model_providers_list"})).unwrap();
+        assert!(matches!(list.operation, Operation::ModelProvidersList));
+        let resolve: Request =
+            serde_json::from_value(json!({"operation": "model_provider_resolve"})).unwrap();
+        assert!(matches!(resolve.operation, Operation::ModelProviderResolve));
+
+        // GET list takes no payload fields at all.
+        let (method, path, body) = route(&request("model_providers_list", json!({}))).unwrap();
+        assert_eq!((method, path.as_str()), ("GET", "/api/v1/model-providers"));
+        assert!(body.is_none());
+
+        // The whole strict resolve body is forwarded unchanged (defaults are NOT added here).
+        let full = json!({
+            "purpose": "answer", "lane": "deep", "model": "openai/gpt-5",
+            "fallback_mode": "explicit", "fallback": ["anthropic/claude-sonnet-4-5"]
+        });
+        let (method, path, body) =
+            route(&request("model_provider_resolve", json!({"body": full.clone()}))).unwrap();
+        assert_eq!((method, path.as_str()), ("POST", "/api/v1/model-providers/resolve"));
+        assert_eq!(body.unwrap(), full);
+        // Minimal body (purpose+lane) is accepted and forwarded as-is.
+        let minimal = resolve_request();
+        let (_, _, body) =
+            route(&request("model_provider_resolve", json!({"body": minimal.clone()}))).unwrap();
+        assert_eq!(body.unwrap(), minimal);
+        // Boundary positives: model null, exactly 160-char ModelId, exactly eight fallbacks.
+        let at_limit = "openai/".to_owned() + &"a".repeat(153);
+        assert_eq!(at_limit.len(), 160);
+        for body in [
+            json!({"purpose": "answer", "lane": "deep", "model": null}),
+            json!({"purpose": "answer", "lane": "deep", "model": at_limit}),
+            json!({"purpose": "answer", "lane": "deep", "fallback_mode": "explicit", "fallback": []}),
+            json!({"purpose": "answer", "lane": "deep", "fallback_mode": "explicit",
+                   "fallback": ["openai/m0", "openai/m1", "openai/m2", "openai/m3", "openai/m4", "openai/m5", "openai/m6", "openai/m7"]}),
+            json!({"purpose": "embedding", "lane": "fast", "model": "lmstudio/text-embedding-qwen3-embedding-0.6b"}),
+        ] {
+            assert!(
+                route(&request("model_provider_resolve", json!({"body": body.clone()}))).is_ok(),
+                "boundary body {body} must pass route validation"
+            );
+        }
+
+        // Success path through a synthetic capture server: exact paths/bodies, no rewriting.
+        let (port, server) = serve_responses(vec![
+            r#"{"schema":"synthetic-capture/list"}"#,
+            r#"{"schema":"synthetic-capture/resolve"}"#,
+        ]);
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("model_providers_list", json!({})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["schema"], "synthetic-capture/list");
+        let forwarded_body = json!({
+            "purpose": "answer", "lane": "deep", "model": "openai/gpt-5",
+            "fallback_mode": "explicit", "fallback": ["anthropic/claude-sonnet-4-5"]
+        });
+        let reply = execute(
+            port,
+            "synthetic-host-token",
+            request("model_provider_resolve", json!({"body": forwarded_body.clone()})),
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert_eq!(reply.body["schema"], "synthetic-capture/resolve");
+        let captured = server.join().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert_eq!(captured[0].0, "GET");
+        assert_eq!(captured[0].1, "/api/v1/model-providers");
+        assert!(captured[0].2.is_none());
+        assert_eq!(captured[1].0, "POST");
+        assert_eq!(captured[1].1, "/api/v1/model-providers/resolve");
+        assert_eq!(captured[1].2.as_ref().unwrap(), &forwarded_body);
+    }
+
+    #[test]
+    fn model_provider_payloads_reject_non_whitelisted_fields_types_and_bounds_before_http() {
+        let valid = resolve_request();
+        let with = |key: &str, value: Value| {
+            let mut body = valid.clone();
+            body[key] = value;
+            body
+        };
+        let without = |key: &str| {
+            let mut body = valid.clone();
+            body.as_object_mut().unwrap().remove(key);
+            body
+        };
+        let invalid = MODEL_PROVIDER_PAYLOAD_INVALID;
+        let long = "openai/".to_owned() + &"a".repeat(154);
+        assert_eq!(long.len(), 161);
+        let nine: Vec<String> = (0..9).map(|i| format!("openai/m{i}")).collect();
+        let mut too_many = valid.clone();
+        too_many["fallback_mode"] = json!("explicit");
+        too_many["fallback"] = json!(nine);
+        let mut fallback_null = valid.clone();
+        fallback_null["fallback_mode"] = json!("explicit");
+        fallback_null["fallback"] = Value::Null;
+        let mut fallback_string = valid.clone();
+        fallback_string["fallback_mode"] = json!("explicit");
+        fallback_string["fallback"] = json!("anthropic/claude-sonnet-4-5");
+        let mut fallback_object = valid.clone();
+        fallback_object["fallback_mode"] = json!("explicit");
+        fallback_object["fallback"] = json!([{"model_id": "anthropic/claude-sonnet-4-5"}]);
+        let mut fallback_number = valid.clone();
+        fallback_number["fallback_mode"] = json!("explicit");
+        fallback_number["fallback"] = json!([7]);
+        let mut fallback_bad_item = valid.clone();
+        fallback_bad_item["fallback_mode"] = json!("explicit");
+        fallback_bad_item["fallback"] = json!(["anthropic/claude-sonnet-4-5", "bad-id"]);
+        let mut fallback_long = valid.clone();
+        fallback_long["fallback_mode"] = json!("explicit");
+        fallback_long["fallback"] = json!([long.clone()]);
+        let mut model_long = valid.clone();
+        model_long["model"] = json!(long.clone());
+
+        let cases: Vec<(&str, Value)> = vec![
+            // outer envelope: only `body` allowed; no url/endpoint/headers/extra keys.
+            ("outer url", json!({"body": valid.clone(), "url": "http://127.0.0.1/private"})),
+            ("outer endpoint", json!({"body": valid.clone(), "endpoint": "http://127.0.0.1/private"})),
+            ("outer headers", json!({"body": valid.clone(), "headers": {"x": "y"}})),
+            ("outer extra key", json!({"body": valid.clone(), "route": "/api/v1/model-providers"})),
+            ("missing body", json!({})),
+            ("body array", json!({"body": []})),
+            ("body null", json!({"body": null})),
+            ("body string", json!({"body": "answer"})),
+            // inner body whitelist and enums
+            ("body allow_fallback", json!({"body": with("allow_fallback", json!(true))})),
+            ("body url", json!({"body": with("url", json!("http://127.0.0.1/private"))})),
+            ("body endpoint", json!({"body": with("endpoint", json!("http://127.0.0.1/private"))})),
+            ("body headers", json!({"body": with("headers", json!({"x": "y"}))})),
+            ("body sql", json!({"body": with("sql", json!("SELECT 1"))})),
+            ("body extra", json!({"body": with("extra", json!(1))})),
+            ("missing purpose", json!({"body": without("purpose")})),
+            ("missing lane", json!({"body": without("lane")})),
+            ("unknown purpose", json!({"body": with("purpose", json!("transcribe"))})),
+            ("null purpose", json!({"body": with("purpose", Value::Null)})),
+            ("numeric purpose", json!({"body": with("purpose", json!(7))})),
+            ("unknown lane", json!({"body": with("lane", json!("turbo"))})),
+            ("null lane", json!({"body": with("lane", Value::Null)})),
+            ("numeric lane", json!({"body": with("lane", json!(1))})),
+            // model: null allowed, everything else must be a bounded ModelId string
+            ("model number", json!({"body": with("model", json!(7))})),
+            ("model empty", json!({"body": with("model", json!(""))})),
+            ("model no slash", json!({"body": with("model", json!("gpt-5"))})),
+            ("model uppercase provider", json!({"body": with("model", json!("OpenAI/gpt-5"))})),
+            ("model space", json!({"body": with("model", json!("openai/gpt 5"))})),
+            ("model trailing slash", json!({"body": with("model", json!("openai/"))})),
+            ("model 161 chars", json!({"body": model_long})),
+            // fallback_mode: none/explicit only; null and other strings refused
+            ("fallback_mode auto", json!({"body": with("fallback_mode", json!("auto"))})),
+            ("fallback_mode null", json!({"body": with("fallback_mode", Value::Null)})),
+            ("fallback_mode number", json!({"body": with("fallback_mode", json!(7))})),
+            ("fallback_mode empty", json!({"body": with("fallback_mode", json!(""))})),
+            // fallback: array of <=8 bounded ModelId strings; null/other types refused
+            ("fallback null", json!({"body": fallback_null})),
+            ("fallback string", json!({"body": fallback_string})),
+            ("fallback object item", json!({"body": fallback_object})),
+            ("fallback number item", json!({"body": fallback_number})),
+            ("fallback null item", json!({"body": {"purpose": "answer", "lane": "deep", "fallback_mode": "explicit", "fallback": [null]}})),
+            ("fallback bad item", json!({"body": fallback_bad_item})),
+            ("fallback long item", json!({"body": fallback_long})),
+            ("fallback nine items", json!({"body": too_many})),
+        ];
+
+        // A bound-but-never-accepted loopback listener proves no connection is opened for a
+        // refused payload: all refusals must come from `route` before execute builds a client.
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // A non-object payload never even becomes a `Request`: the envelope boundary refuses it.
+        for operation in ["model_provider_resolve", "model_providers_list"] {
+            assert!(
+                serde_json::from_value::<Request>(
+                    json!({"operation": operation, "payload": []})
+                )
+                .is_err(),
+                "{operation}: non-object payload must be refused at the envelope boundary"
+            );
+        }
+        for (label, payload) in cases {
+            // The domain serializer can only observe the whitelisted body; assert the route-level
+            // message and the absence of any connection for every negative case.
+            let error = execute(
+                port,
+                "synthetic-host-token",
+                request("model_provider_resolve", payload.clone()),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{label}: expected a preflight refusal"));
+            assert_eq!(error, invalid, "{label}");
+        }
+        // `model_providers_list` accepts an empty payload object only.
+        for (label, payload) in [
+            ("list url", json!({"url": "http://127.0.0.1/private"})),
+            ("list endpoint", json!({"endpoint": "http://127.0.0.1/private"})),
+            ("list headers", json!({"headers": {"x": "y"}})),
+            ("list body", json!({"body": {}})),
+            ("list query", json!({"query": {"purpose": "answer", "lane": "deep"}})),
+        ] {
+            let error = execute(
+                port,
+                "synthetic-host-token",
+                request("model_providers_list", payload),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{label}: expected a preflight refusal"));
+            assert_eq!(error, "CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED", "{label}");
+        }
+        assert!(
+            listener.accept().is_err(),
+            "no refused model-provider payload may open a TCP connection"
+        );
+
+        // The resolve envelope is also bounded: an oversized (but whitelisted) body stops before HTTP.
+        let mut oversized = valid.clone();
+        oversized["fallback_mode"] = json!("explicit");
+        let mut huge = Vec::new();
+        for _ in 0..9 {
+            huge.push("openai/".to_owned() + &"a".repeat(153));
+        }
+        // 9 items is refused by the maxItems rule; build a <=8 item body near the 16 KiB limit
+        // by using 8 maximal ModelIds (8 * 165 bytes) — still below the limit, so a real giant
+        // body is assembled via `request_byte_limit` directly.
+        let _ = huge;
+        assert_eq!(request_byte_limit(&Operation::ModelProviderResolve), 16_384);
+        assert_eq!(transport_timeout(&Operation::ModelProviderResolve).as_secs(), 30);
+        let mut eight = Vec::new();
+        for _ in 0..8 {
+            eight.push("openai/".to_owned() + &"a".repeat(153));
+        }
+        oversized["fallback"] = json!(eight);
+        assert!(route(&request("model_provider_resolve", json!({"body": oversized}))).is_ok());
+        // A syntactically valid but oversized payload cannot fit the whitelist anyway: the largest
+        // possible route-accepted body is far below 16 KiB, so no body-size refusal is reachable
+        // through the whitelist; the limit is a defensive transport ceiling.
+    }
+}
+
 fn validate_export_binding(payload: &Value) -> Result<(), String> {
     let values = payload.as_object().ok_or("CORE_EXPORT_BINDING_INVALID")?;
     if values.keys().any(|key| {
@@ -1950,6 +3409,13 @@ fn request_byte_limit(operation: &Operation) -> usize {
         Operation::SourceImport | Operation::IngestMemberImport
     ) {
         90 * 1024 * 1024
+    } else if matches!(operation, Operation::PublicResearchEgressGrant) {
+        8_192
+    } else if matches!(operation, Operation::PublicResearchEgressRevoke) {
+        2_048
+    } else if matches!(operation, Operation::ModelProviderResolve) {
+        // purpose/lane + model + at most eight bounded ModelIds: a strict 16 KiB envelope.
+        16_384
     } else if matches!(
         operation,
         Operation::LayoutWrite

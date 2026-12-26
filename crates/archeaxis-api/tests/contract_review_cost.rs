@@ -1,8 +1,15 @@
 //! What a review costs, and the behavioural difference behind the cost.
 //!
-//! `docs/architecture/CURRENT_ARCHITECTURE.md` records a known limitation: the review route waits
-//! for the FSRS worker **inside** the single-writer callback, so the writer is occupied for the
-//! duration. Measured on this host with five reviews each way:
+//! `POST /api/v1/learning/reviews` computes FSRS scheduling **outside** the single writer
+//! (`record_stateful_review` in `crates/archeaxis-api/src/lib.rs`): a short writer read snapshots
+//! the prior card and the effective instant, the scheduler subprocess runs in the writer-free
+//! phase, and a short writer transaction re-checks access, the schedule basis and the worker
+//! answer before committing. This file therefore measures only the remaining end-to-end cost of
+//! asking for a real schedule; it does **not** prove writer occupancy or isolation - that is
+//! pinned separately by `contract_review_writer_isolation.rs`.
+//!
+//! Measured on this host with five reviews each way (recorded with the original contract; the
+//! end-to-end route still pays the subprocess round trip):
 //!
 //! | Launch | `schedule_authority` | median |
 //! | --- | --- | --- |
@@ -11,9 +18,21 @@
 //!
 //! The assertion is deliberately about the **difference**, not the milliseconds: a machine that
 //! spawns a subprocess takes measurably longer than one that does not, and that is what makes the
-//! writer-occupancy claim true. A tight millisecond bound would fail on a loaded CI runner for
-//! reasons that say nothing about the contract, so the bound here is generous and the ratio does
-//! the work.
+//! cost real for a caller. A tight millisecond bound would fail on a loaded CI runner for reasons
+//! that say nothing about the contract, so the bound here is generous and the ratio does the work.
+//!
+//! Concurrency semantics that sit beside this cost (and are exercised end to end by
+//! `contract_review_writer_isolation.rs`):
+//! - the FSRS subprocess is asked only after the short snapshot transaction has released the
+//!   writer, and its answer is applied in a separate short transaction;
+//! - that final transaction re-reads `latest_fsrs_state_json` and refuses a schedule computed from
+//!   a moved card with `409 schedule basis conflict` instead of overwriting the newer state;
+//! - a replay of the same `client_event_id` and payload returns the original receipt (`200`,
+//!   `duplicate: true`) without a second event; the same key with a changed payload is
+//!   `409 event_key conflict`;
+//! - a worker error or the 20 s scheduler timeout is recorded as `schedule_authority:
+//!   "unavailable"` with a null `next_review`, keeping the prior FSRS state - never a fabricated
+//!   interval.
 //!
 //! The `fsrs` side is skipped where the launcher's interpreter cannot import `fsrs`, so this runs
 //! everywhere; `crates/archeaxis-application/tests/scheduler_adapter.rs` requires it and covers the
@@ -232,8 +251,9 @@ fn a_review_that_spawns_a_scheduler_takes_longer_than_one_that_does_not() {
     );
     let scheduled = median(times_with);
 
-    // The difference is the point: one spawns a subprocess inside the writer callback and the
-    // other does not. The bound is generous so a loaded runner does not fail for its own reasons.
+    // The difference is the point: one pays for a real subprocess round trip and the other does
+    // not. The bound is generous so a loaded runner does not fail for its own reasons. Writer
+    // occupancy is not measured here; `contract_review_writer_isolation.rs` pins that separately.
     assert!(
         scheduled > baseline,
         "a scheduled review ({scheduled:?}) must not be faster than an unscheduled one ({baseline:?})"

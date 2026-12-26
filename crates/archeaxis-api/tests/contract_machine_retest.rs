@@ -95,6 +95,40 @@ fn body(knowledge_id: &str, retest_of: &str, question: &str) -> String {
     )
 }
 
+fn body_with_grant(
+    knowledge_id: &str,
+    retest_of: &str,
+    question: &str,
+    grant: &serde_json::Value,
+) -> String {
+    serde_json::json!({
+        "knowledge_id": knowledge_id,
+        "retest_of": retest_of,
+        "question": question,
+        "timeout_s": 120,
+        "context_grant": grant
+    })
+    .to_string()
+}
+
+// Each retest names an explicit, independently pinned grant of the current knowledge for `retest`.
+// The grant is created through the real documents route so it is a canonical versioned Document.
+async fn authorize(router: &Router, id: &str) -> serde_json::Value {
+    let purpose = "isolated retest contract";
+    let body = serde_json::json!({"title":"Test retest authorization","editor_json":{
+        "type":"doc","content":[],"attrs":{"archeaxis_context_grant":{
+            "schema":"archeaxis.context-grant/v1","state":"granted","purpose":purpose,
+            "consumer":"local-machine","knowledge_id":id,"operations":["answer","retest"],
+            "authorization_basis":"synthetic test only","provenance":[],"expires_at":null
+        }}
+    }});
+    let (status, raw) = post(router, "/api/v1/documents", &body.to_string()).await;
+    assert_eq!(status, 201, "{raw}");
+    let doc: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    serde_json::json!({"document_id":doc["document_id"],"version":doc["version"],
+        "content_sha256":doc["content_sha256"],"purpose":purpose})
+}
+
 async fn post(router: &Router, path: &str, body: &str) -> (u16, String) {
     let response = router
         .clone()
@@ -116,10 +150,16 @@ async fn post(router: &Router, path: &str, body: &str) -> (u16, String) {
 #[tokio::test]
 async fn a_retest_must_name_what_it_retests() {
     let fixture = fixture().await;
+    let grant = authorize(&fixture.router, &fixture.knowledge_id).await;
     let (status, text) = post(
         &fixture.router,
         "/api/v1/machine/retests",
-        &body(&fixture.knowledge_id, "   ", "what writes the store?"),
+        &body_with_grant(
+            &fixture.knowledge_id,
+            "   ",
+            "what writes the store?",
+            &grant,
+        ),
     )
     .await;
     assert_eq!(status, 422, "{text}");
@@ -129,10 +169,11 @@ async fn a_retest_must_name_what_it_retests() {
 #[tokio::test]
 async fn a_retest_needs_a_question() {
     let fixture = fixture().await;
+    let grant = authorize(&fixture.router, &fixture.knowledge_id).await;
     let (status, text) = post(
         &fixture.router,
         "/api/v1/machine/retests",
-        &body(&fixture.knowledge_id, &fixture.prior_task_id, "  "),
+        &body_with_grant(&fixture.knowledge_id, &fixture.prior_task_id, "  ", &grant),
     )
     .await;
     assert_eq!(status, 422, "{text}");
@@ -144,13 +185,15 @@ async fn retesting_a_task_that_does_not_exist_is_a_not_found_before_any_model_ca
     // Checked before the model runs, so a typo in the task id cannot spend a model call or produce
     // an answer that is then thrown away.
     let fixture = fixture().await;
+    let grant = authorize(&fixture.router, &fixture.knowledge_id).await;
     let (status, text) = post(
         &fixture.router,
         "/api/v1/machine/retests",
-        &body(
+        &body_with_grant(
             &fixture.knowledge_id,
             "task_does_not_exist",
             "what writes the store?",
+            &grant,
         ),
     )
     .await;
@@ -159,7 +202,10 @@ async fn retesting_a_task_that_does_not_exist_is_a_not_found_before_any_model_ca
 }
 
 #[tokio::test]
-async fn an_unknown_knowledge_item_is_a_not_found() {
+async fn an_unauthorized_retest_does_not_disclose_unknown_knowledge() {
+    // R19c made every machine consumption carry a current context grant. A request without one is
+    // refused before knowledge lookup, so a typo cannot learn whether the knowledge exists, and it
+    // cannot spend a model call. Mirrors the answer route's `an_unauthorized_request_does_not_disclose_unknown_knowledge`.
     let fixture = fixture().await;
     let (status, text) = post(
         &fixture.router,
@@ -171,13 +217,15 @@ async fn an_unknown_knowledge_item_is_a_not_found() {
         ),
     )
     .await;
-    assert_eq!(status, 404, "{text}");
-    assert!(text.contains("no knowledge item"), "{text}");
+    assert_eq!(status, 403, "{text}");
+    assert!(!text.contains("no knowledge item"), "{text}");
+    assert!(!fixture._dir.path().join("answer.count").exists());
 }
 
 #[tokio::test]
 async fn a_disabled_capability_refuses_before_the_model_runs() {
     let fixture = fixture().await;
+    let grant = authorize(&fixture.router, &fixture.knowledge_id).await;
     let response = fixture
         .router
         .clone()
@@ -196,10 +244,11 @@ async fn a_disabled_capability_refuses_before_the_model_runs() {
     let (status, text) = post(
         &fixture.router,
         "/api/v1/machine/retests",
-        &body(
+        &body_with_grant(
             &fixture.knowledge_id,
             &fixture.prior_task_id,
             "what writes the store?",
+            &grant,
         ),
     )
     .await;
@@ -212,11 +261,17 @@ async fn a_recorded_retest_links_to_the_task_it_retests() {
     // and linked; without one the route fails by name and records nothing, because a task that could
     // not run is not a measurement.
     let fixture = fixture().await;
+    let grant = authorize(&fixture.router, &fixture.knowledge_id).await;
     let question = "what writes the store?";
     let (status, text) = post(
         &fixture.router,
         "/api/v1/machine/retests",
-        &body(&fixture.knowledge_id, &fixture.prior_task_id, question),
+        &body_with_grant(
+            &fixture.knowledge_id,
+            &fixture.prior_task_id,
+            question,
+            &grant,
+        ),
     )
     .await;
 
@@ -247,11 +302,17 @@ async fn a_recorded_retest_links_to_the_task_it_retests() {
 #[tokio::test]
 async fn different_question_and_unrelated_knowledge_are_rejected_before_inference() {
     let f = fixture().await;
+    let grant = authorize(&f.router, &f.knowledge_id).await;
     assert_eq!(
         post(
             &f.router,
             "/api/v1/machine/retests",
-            &body(&f.knowledge_id, &f.prior_task_id, "a different question")
+            &body_with_grant(
+                &f.knowledge_id,
+                &f.prior_task_id,
+                "a different question",
+                &grant
+            )
         )
         .await
         .0,
@@ -268,11 +329,18 @@ async fn different_question_and_unrelated_knowledge_are_rejected_before_inferenc
         "human",
     )
     .unwrap();
+    drop(conn);
+    let other_grant = authorize(&f.router, &other).await;
     assert_eq!(
         post(
             &f.router,
             "/api/v1/machine/retests",
-            &body(&other, &f.prior_task_id, "what writes the store?")
+            &body_with_grant(
+                &other,
+                &f.prior_task_id,
+                "what writes the store?",
+                &other_grant
+            )
         )
         .await
         .0,
@@ -284,7 +352,13 @@ async fn different_question_and_unrelated_knowledge_are_rejected_before_inferenc
 #[tokio::test]
 async fn concurrent_retests_and_restart_replay_one_persisted_answer() {
     let f = fixture().await;
-    let request = body(&f.knowledge_id, &f.prior_task_id, "what writes the store?");
+    let grant = authorize(&f.router, &f.knowledge_id).await;
+    let request = body_with_grant(
+        &f.knowledge_id,
+        &f.prior_task_id,
+        "what writes the store?",
+        &grant,
+    );
     let (a, b) = tokio::join!(
         post(&f.router, "/api/v1/machine/retests", &request),
         post(&f.router, "/api/v1/machine/retests", &request)
@@ -338,21 +412,72 @@ async fn a_reviewed_successor_remains_comparable_to_the_original() {
         [&f.knowledge_id, &successor],
     )
     .unwrap();
-    let request = body(&successor, &f.prior_task_id, "what writes the store?");
+    let grant = authorize(&f.router, &successor).await;
+    let request = body_with_grant(
+        &successor,
+        &f.prior_task_id,
+        "what writes the store?",
+        &grant,
+    );
     let first = post(&f.router, "/api/v1/machine/retests", &request).await;
     assert_eq!(first.0, 200, "{}", first.1);
+    let first_value: serde_json::Value = serde_json::from_str(&first.1).unwrap();
+    // The recorded retest can be compared with the original failed baseline it retests.
+    assert_eq!(
+        first_value["schema"], "archeaxis.machine-retest/v1",
+        "{}",
+        first.1
+    );
+    assert_eq!(first_value["retest_of"], f.prior_task_id, "{}", first.1);
+    assert_eq!(
+        first_value["prior"]["knowledge_version"],
+        format!("{}@v1", f.knowledge_id),
+        "{}",
+        first.1
+    );
+    assert_eq!(first_value["prior"]["outcome"], "failed", "{}", first.1);
+    assert_eq!(
+        first_value["prior"]["model_version"], "some-model",
+        "{}",
+        first.1
+    );
+    let retest_id = first_value["retest_task_id"].as_str().unwrap().to_string();
+    assert!(retest_id.starts_with("retest_"), "{}", first.1);
+    // While the consent is current, asking the same retest again replays the persisted result.
+    assert_eq!(
+        first,
+        post(&f.router, "/api/v1/machine/retests", &request).await
+    );
     conn.execute(
         "UPDATE knowledge SET status='deprecated' WHERE knowledge_id=?1",
         [successor],
     )
     .unwrap();
-    // Replaying the immutable historical result does not infer from deprecated knowledge.
-    assert_eq!(
-        first,
-        post(&f.router, "/api/v1/machine/retests", &request).await
-    );
+    // R19c: a replay request also needs its own current, scoped authorization. Deprecated knowledge
+    // is no longer currently eligible, so the retest is refused and does not infer anew.
+    let replay = post(&f.router, "/api/v1/machine/retests", &request).await;
+    assert_eq!(replay.0, 403, "{}", replay.1);
     assert_eq!(
         std::fs::read_to_string(f._dir.path().join("answer.count")).unwrap(),
         "1"
     );
+    // The immutable historical result stays readable and unchanged: the refusal renews nothing and
+    // does not rewrite the receipt that was already recorded.
+    let response = f
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/machine/tasks/{retest_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let stored: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let conditions: serde_json::Value =
+        serde_json::from_str(stored["conditions"].as_str().unwrap()).unwrap();
+    assert_eq!(conditions, first_value);
 }

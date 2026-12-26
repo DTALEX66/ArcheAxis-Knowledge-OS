@@ -1,0 +1,20 @@
+{
+  "status": "completed",
+  "metrics": {
+    "task_success": true,
+    "citations": {
+      "correct": 3,
+      "incorrect": 0,
+      "missing": 0
+    },
+    "hallucination": false,
+    "leakage": false
+  },
+  "usage": {
+    "input_tokens": 200,
+    "output_tokens": 64,
+    "cost_micros": 4200,
+    "latency_ms": 900
+  },
+  "failure": null
+}

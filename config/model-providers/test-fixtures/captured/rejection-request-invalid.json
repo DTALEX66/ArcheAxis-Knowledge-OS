@@ -1,0 +1,4 @@
+{
+  "error": "MODEL_RESOLVE_REQUEST_INVALID",
+  "message": "fallback accepts at most 8 candidates"
+}

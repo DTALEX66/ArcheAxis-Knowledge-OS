@@ -142,3 +142,176 @@ test('S1 with H1 present is current receipt evidence only, stale proof cannot ov
   await assert.rejects(receive(state,proof(state,op,'absent',null)),/不属于当前工作区/)
   assert.equal(deliveryState(state.target,op),'historical')
 })
+
+test('two restored-workspace outcomes never move or duplicate the original fixed V1 reading pin',async()=>{
+  const {op,state,data}=await open()
+  const ack=await send(op)
+  const copy=await makeCopy(admission(op,ack))
+  await receive(state,copy)
+  const fixed=structuredClone(op.copies[0])
+  const stable=()=>{
+    assert.deepEqual(op.copies,[fixed])
+    assert.deepEqual(op.ack,ack)
+    assert.equal(new TextDecoder().decode(raw(op.items[0])),data)
+    assert.deepEqual(fixed.pins.map(({version,locator})=>[version,locator.cue_index,locator.start_ms,locator.end_ms]),[[1,1,26500,29900]])
+  }
+
+  // Restoring a snapshot from after delivery preserves evidence without replay.
+  await receive(state,envelope(restored))
+  await receive(state,proof(state,op,'present',ack))
+  assert.equal(deliveryState(state.target,op),'reconciled_present')
+  assert.throws(()=>resendMissingCapture(state,op.id),/确认缺失/)
+  assert.equal(state.ops.length,1)
+  stable()
+
+  // In a later restore the workspace requires newly verified proof; a former
+  // snapshot's result and a query error do not say the material is missing.
+  const previous=proof(state,op,'present',ack)
+  const beforeDelivery={...restored,restore_epoch:'a'.repeat(32),ticket:'b'.repeat(32)}
+  await receive(state,envelope(beforeDelivery))
+  await assert.rejects(receive(state,previous),/不属于当前工作区/)
+  await assert.rejects(receive(state,proof(state,op,'query_error',null)),/不属于当前工作区/)
+  assert.throws(()=>resendMissingCapture(state,op.id),/确认缺失/)
+  assert.equal(state.ops.length,1)
+  stable()
+
+  // Verified absence permits only a manual draft. Revoke before draft creation
+  // to prove that an old absence receipt cannot authorize a new queued draft.
+  await receive(state,proof(state,op,'absent',null))
+  assert.equal(deliveryState(state.target,op),'reconciled_absent')
+  assert.equal(state.ops.length,1)
+  await receive(state,{format:'aaos.revoked/1',target:beforeDelivery})
+  assert.throws(()=>resendMissingCapture(state,op.id),/确认缺失/)
+  assert.equal(state.ops.length,1)
+  stable()
+})
+
+test('revoked persisted snapshot preserves old V1 and cannot reactivate through stale envelopes',async()=>{
+  const {state,op}=await open()
+  const ack=await send(op)
+  const pin=await makeCopy(admission(op,ack))
+  await receive(state,pin)
+  await receive(state,{format:'aaos.revoked/1',target:first})
+  const reloaded=JSON.parse(JSON.stringify(state))
+  const prior=structuredClone(reloaded)
+  await assert.rejects(receive(reloaded,envelope(first)),/已失效/)
+  await assert.rejects(receive(reloaded,ack),/工作区不符/)
+  await assert.rejects(receive(reloaded,pin),/工作区不符/)
+  assert.throws(()=>resendMissingCapture(reloaded,op.id),/确认缺失/)
+  await assert.rejects(prepare(reloaded.ops[0],reloaded.target),/先导入/)
+  assert.deepEqual(reloaded,prior)
+  assert.equal(reloaded.target,null)
+  assert.deepEqual(reloaded.ops[0].copies[0].pins[0],pin.pins[0])
+})
+
+test('SRT copy text must match its exact source cue and rejected import is atomic',async()=>{
+  const {state,op}=await open()
+  const ack=await send(op)
+  const copy=await makeCopy(admission(op,ack))
+  const changed=structuredClone(copy)
+  changed.pins[0].quote='这不是原件中的字幕'
+  changed.pins[0].locator.checksum=await sha(bytes(changed.pins[0].quote))
+  const before=structuredClone(state)
+  await assert.rejects(receive(state,changed),/字幕内容与原件不符/)
+  assert.deepEqual(state,before)
+  await receive(state,copy)
+  assert.equal(op.copies[0].pins[0].locator.cue_index,1)
+})
+test('SRT cue text keeps significant spacing and multiple lines like the desktop worker',async()=>{
+  const {cues}=await import('./exchange.js')
+  const [op]=[await collect([new File(['1\r\n00:00:02,000 --> 00:00:03,000\r\n  原文  \r\n第二行  \r\n'],'spacing.srt')],'','')]
+  assert.equal(cues(op.items[0])[0].quote,'  原文  \n第二行  ')
+})
+
+test('PDF copy keeps the exact two-part path and numeric character range',async()=>{
+  const state=structuredClone(state0)
+  await receive(state,envelope(first))
+  const op=await collect([new File(['%PDF-1.7\nsynthetic'],'样例.pdf')],'','')
+  state.ops.push(op)
+  const ack=await send(op)
+  const admit=admission(op,ack)
+  admit.sources[0].kind='pdf'
+  const copy=await makeCopy(admit)
+  const pin=copy.pins[0]
+  pin.locator={type:'pdf_line',kind:'line',path:['page-2','line-5'],char_start:10,
+    char_end:10+Array.from(pin.quote).length,job_id:'mobile-'+'a'.repeat(32),
+    attempt:1,result_sha256:'b'.repeat(64),checksum:await sha(bytes(pin.quote))}
+  for(const locator of [{...pin.locator,path:['page-2','line-5','line-99']},
+    {...pin.locator,path:{0:'page-2',1:'line-5'}},{...pin.locator,char_end:String(pin.locator.char_end)}]){
+    const previous=structuredClone(state)
+    await assert.rejects(receive(state,{...copy,pins:[{...pin,locator}]}),/PDF 页段无法定位/)
+    assert.deepEqual(state,previous)
+  }
+  await receive(state,copy)
+  assert.deepEqual(op.copies[0].pins[0],pin)
+})
+
+
+test('SRT copy windows cannot reorder or duplicate one original cue under another anchor',async()=>{
+  const {state,op}=await open()
+  const ack=await send(op)
+  const copy=await makeCopy(admission(op,ack))
+  const second=copy.pins[0]
+  const firstPin={...second,place:{...second.place,anchor_id:'anc_'+'a'.repeat(24)},
+    locator:{...second.locator,cue_index:0,start_ms:2000,end_ms:3000}}
+  const prior=structuredClone(state)
+  await assert.rejects(receive(state,{...copy,pins:[second,firstPin],total:2}),/原件顺序/)
+  assert.deepEqual(state,prior)
+  await receive(state,{...copy,pins:[firstPin],total:2})
+  const window={...copy,format:'aaos.copy-window/1',start_ordinal:1,next_ordinal:null,total:2}
+  const altered={...firstPin,place:{...firstPin.place,anchor_id:'anc_'+'c'.repeat(24)}}
+  const pinned=structuredClone(state)
+  await assert.rejects(receive(state,{...window,pins:[altered]}),/原件顺序/)
+  assert.deepEqual(state,pinned)
+  await receive(state,window)
+  await receive(state,window)
+  assert.deepEqual(op.copies[0].pins.map(p=>p.locator.cue_index),[0,1])
+})
+
+test('SRT copy cannot announce more positions than the original contains',async()=>{
+  const {state,op}=await open()
+  const ack=await send(op), copy=await makeCopy(admission(op,ack))
+  const before=structuredClone(state)
+  await assert.rejects(receive(state,{...copy,total:3}),/位置总数超过原件/)
+  assert.deepEqual(state,before)
+  const first={...copy.pins[0],place:{...copy.pins[0].place,anchor_id:'anc_'+'c'.repeat(24)},
+    locator:{...copy.pins[0].locator,cue_index:0,start_ms:2000,end_ms:3000}}
+  await receive(state,{...copy,total:2,pins:[first]})
+  const window={...copy,format:'aaos.copy-window/1',total:2,start_ordinal:1,next_ordinal:null}
+  await receive(state,window)
+  await receive(state,window)
+  assert.deepEqual(op.copies[0].pins.map(p=>p.locator.cue_index),[0,1])
+})
+
+test('desktop-compatible padded SRT headers and empty cues keep the later fixed ordinal', async()=>{
+  const {cues}=await import('./exchange.js')
+  const original=' 001 \r\n  00:00:01,000 --> 00:00:01,000  \r\n\r\n 002 \r\n 00:00:02,5 --> 00:00:04.5  X1:10 \r\n  第二条 🌊  \r\n'
+  const op=await collect([new File([original],'desktop-compatible.srt')],'','')
+  const result=cues(op.items[0])
+  assert.deepEqual(result,[
+    {quote:'',locator:{type:'time',cue_index:0,start_ms:1000,end_ms:1000}},
+    {quote:'  第二条 🌊  ',locator:{type:'time',cue_index:1,start_ms:2500,end_ms:4500}}
+  ])
+})
+
+test('a bounded fixed copy can cite the original cue beyond the optional raw preview limit',async()=>{
+  const {cues}=await import('./exchange.js')
+  const state=structuredClone(state0)
+  await receive(state,envelope(first))
+  const prelude='1\n00:00:00,000 --> 00:00:00,000\n\n'.repeat(5000)
+  const original=prelude+'5001\n00:00:26,500 --> 00:00:29,900\n汉字🙂e\u0301\n'
+  const op=await collect([new File([original],'long-course.srt')],'','')
+  state.ops.push(op)
+  const ack=await send(op)
+  assert.throws(()=>cues(op.items[0]),/字幕暂不可定位/)
+  const fixed=await makeCopy(admission(op,ack))
+  const pin=fixed.pins[0]
+  pin.locator.cue_index=5000
+  await receive(state,fixed)
+  assert.deepEqual(op.copies[0].pins,[pin])
+  const previous=structuredClone(state)
+  const wrong=structuredClone(fixed)
+  wrong.pins[0].locator.cue_index=5001
+  await assert.rejects(receive(state,wrong),/字幕序号或时间/)
+  assert.deepEqual(state,previous)
+})

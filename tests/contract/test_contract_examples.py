@@ -25,11 +25,32 @@ POSITIVE = {
     "learning-feedback.ok": "learning-feedback.schema.json",
     "machine-feedback.ok": "machine-feedback.schema.json",
     "quality-report.ok": "quality-report.schema.json",
+    # B04 unseen-task blind benchmark records (formal v1 schema, 2026-12-25).
+    "benchmark-case.ok": "benchmark.schema.json",
+    "benchmark-case-readback.ok": "benchmark.schema.json",
+    "benchmark-case-readback-created.ok": "benchmark.schema.json",
+    "benchmark-case-page.ok": "benchmark.schema.json",
+    "benchmark-trial-plan-request.ok": "benchmark.schema.json",
+    "benchmark-trial-plan.ok": "benchmark.schema.json",
+    "benchmark-trial-readback.ok": "benchmark.schema.json",
+    "benchmark-trial-page.ok": "benchmark.schema.json",
+    "benchmark-human-review.ok": "benchmark.schema.json",
+    "benchmark-fixture-outcome.ok": "benchmark.schema.json",
+    "benchmark-error.ok": "benchmark.schema.json",
 }
 NEGATIVE = {
     "job-status-unknown-verdict.bad": "job-status.schema.json",
     "anchor-unknown-kind.bad": "anchor-coordinate.schema.json",
     "worker-success-with-error.bad": "worker-protocol.schema.json",
+    "benchmark-case-extra-field.bad": "benchmark.schema.json",
+    "benchmark-case-wrong-arms.bad": "benchmark.schema.json",
+    "benchmark-case-bad-sha.bad": "benchmark.schema.json",
+    "benchmark-trial-request-cold-start-false.bad": "benchmark.schema.json",
+    "benchmark-trial-request-zero-version.bad": "benchmark.schema.json",
+    "benchmark-trial-readback-real-model-claim.bad": "benchmark.schema.json",
+    "benchmark-trial-readback-called.bad": "benchmark.schema.json",
+    "benchmark-human-review-unknown-verdict.bad": "benchmark.schema.json",
+    "benchmark-fixture-outcome-blocked.bad": "benchmark.schema.json",
 }
 
 

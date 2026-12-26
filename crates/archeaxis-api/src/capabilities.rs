@@ -12,8 +12,9 @@
 //! * `health` observes a live protocol hello without submitting a task. It does
 //!   not claim engine availability or correct output, which require a real job.
 //! * `enabled` comes from the workspace's own capability record, not from a guess. When that record
-//!   cannot be read the field falls back to the launch's registration state and the response says
-//!   so, rather than reporting a decision nobody made.
+//!   cannot be read, the state is unknown: the field is `false` with `enabled_known: false` and an
+//!   `enabled_basis` that says so, rather than reporting a decision nobody made. Execution is
+//!   refused in that state, because a record that cannot be read is not permission to run.
 //! * A disabled capability is refused by the execute path, so the field is not decoration: turning a
 //!   capability off actually stops it running.
 
@@ -40,9 +41,10 @@ fn file_exists(path: &Path) -> bool {
 
 /// The capabilities this workspace has explicitly disabled, and whether that record could be read.
 ///
-/// A store failure yields an empty set plus `false`, and every record then says its `enabled` value
-/// is the launch's registration rather than a decision. The alternative - defaulting silently to
-/// "enabled" - would turn a database problem into a claim that nothing was ever turned off.
+/// A store failure yields an empty set plus `false`, and every record then says its enabled state
+/// is unknown (`enabled: false`, `enabled_known: false`). The refusal path treats the same failure
+/// as a refusal: the alternative - defaulting silently to "enabled" - would turn a database problem
+/// into permission to execute.
 pub async fn disabled_and_readable(executor: &Executor) -> (HashSet<String>, bool) {
     let read = executor
         .store()
@@ -89,12 +91,15 @@ pub fn capability_record(
             "interpreter_present": python_present,
             "uses_site_packages": site_packages,
         },
-        "enabled": !disabled.contains(capability),
+        // Unknown is not enabled. A record that could not be read yields `false`, and
+        // `enabled_known` keeps that distinguishable from a recorded decision to disable.
+        "enabled": record_readable && !disabled.contains(capability),
+        "enabled_known": record_readable,
         "enabled_basis": if record_readable {
             "the workspace's capability record; an absent record means enabled"
         } else {
-            "the capability record could not be read, so this is the launch's registration rather \
-             than a decision"
+            "UNKNOWN: the capability record could not be read, so whether this capability is \
+             enabled is unknown; execution is refused until the record is readable"
         },
         "registered": true,
         "health": health,
@@ -317,15 +322,20 @@ pub async fn list(executor: &Executor) -> Response {
                     && record["health"] == "declared")
         })
         .count();
+    // Only a known record may be counted as a decision to disable; unknown state (`enabled_known:
+    // false`) is not a decision. Records from other first-party sources (the bundled template
+    // projection) keep their original shape and have no `enabled_known` field; they are recorded
+    // decisions, so a missing field counts as known rather than dropping out of the total.
     let disabled_count = capabilities
         .iter()
-        .filter(|record| record["enabled"] == false)
+        .filter(|record| record["enabled_known"] != false && record["enabled"] == false)
         .count();
     Json(json!({
         "schema": "archeaxis.capabilities/v1",
         "source": "capability routes declared at launch and registered by the Core",
         "count": capabilities.len(),
         "disabled": disabled_count,
+        "enabled_known": readable,
         "unhealthy": unhealthy,
         "declared_only": false,
         "execution_verified": false,
@@ -474,13 +484,43 @@ pub async fn set_enabled(executor: &Executor, capability: &str, enabled: bool) -
     }
 }
 
+/// The refusal receipt for a capability whose enablement cannot be established.
+///
+/// `503` separates "permission unknown" from the recorded `409` conflict below and from an ordinary
+/// local degradation, which is decided elsewhere and records its own outcome. The body is fixed to
+/// bounded fields: it names the capability and never echoes the store error text.
+pub(crate) fn settings_unavailable(capability: &str) -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "schema": "archeaxis.capability-refusal/v1",
+            "code": "AAK-CAP-002",
+            "message": format!(
+                "capability {capability} cannot run: the workspace capability settings could not \
+                 be read, so its permission state is unknown; execution is refused until the \
+                 record is readable"
+            ),
+            "capability": capability,
+            "capability_state": "UNKNOWN",
+            "retryable": true,
+        })),
+    )
+        .into_response()
+}
+
 /// Whether the execute path should refuse this capability.
 ///
-/// A store that cannot be read does **not** block execution: refusing to run because a settings read
-/// failed would turn a diagnosable problem into an outage, and the capability is enabled by default.
+/// A recorded disable is a `409` conflict with the workspace's own decision. A record that cannot
+/// be read is refused with `503` and an explicit receipt: the permission state is unknown, so
+/// starting a new execution would be a guess. This is only the capability switch; external
+/// network, model and data use still require their own current grants, which `enabled` never
+/// substitutes for.
 pub async fn refusal(executor: &Executor, capability: &str) -> Option<Response> {
     let (disabled, readable) = disabled_and_readable(executor).await;
-    if readable && disabled.contains(capability) {
+    if !readable {
+        return Some(settings_unavailable(capability));
+    }
+    if disabled.contains(capability) {
         return Some(
             (
                 StatusCode::CONFLICT,

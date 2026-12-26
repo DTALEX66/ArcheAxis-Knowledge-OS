@@ -1,0 +1,72 @@
+{
+  "authorization": "NOT_GRANTED",
+  "embedding_identity": null,
+  "execution": {
+    "invoked": false,
+    "real_calls": 0,
+    "sdk_installed": false,
+    "state": "EXISTING_CHANNEL_NOT_WIRED"
+  },
+  "fallback": {
+    "attempted": [],
+    "candidates": [],
+    "mode": "none"
+  },
+  "lane": "fast",
+  "legacy_configuration": {
+    "binding_present": false,
+    "credential_bound": false,
+    "execution": "EXISTING_CHANNEL_NOT_WIRED",
+    "model_match": null,
+    "note": "Read-only snapshot of the existing v1 model-configuration (no transport address, credential reference or key). This resolver does not write it or wire its channel; only answer and embedding have a known capability gate.",
+    "permission_gate": null,
+    "permission_gate_state": "NO_KNOWN_GATE",
+    "profile_id": null,
+    "protocol_match": null,
+    "read": true,
+    "revision": 0,
+    "source": "v1_model_configuration",
+    "v1_purpose": "none"
+  },
+  "model": {
+    "capabilities": [
+      "speech"
+    ],
+    "context_window": null,
+    "display_name": "Kokoro v1.1 zh (existing local voice)",
+    "id": "local-kokoro/kokoro-v1_1-zh",
+    "max_output_tokens": null,
+    "model_id": "kokoro-v1_1-zh",
+    "provider_id": "local-kokoro",
+    "qualification": "EXISTING_LOCAL_CHANNEL",
+    "source": "src-tauri/src/xiaoqi_voice.rs"
+  },
+  "provider": {
+    "adapter": "existing-local-kokoro",
+    "display_name": "Local Kokoro voice",
+    "execution": "EXISTING_CHANNEL_NOT_WIRED",
+    "id": "local-kokoro",
+    "kind": "local",
+    "license": "LicenseRef-AAOS-Local-Channel"
+  },
+  "purpose": "speech",
+  "readiness": {
+    "authorization": "NOT_GRANTED",
+    "classification": [
+      "REGISTERED",
+      "SDK_NOT_APPLICABLE",
+      "EXISTING_CHANNEL_NOT_WIRED",
+      "NOT_GRANTED"
+    ],
+    "execution": "EXISTING_CHANNEL_NOT_WIRED",
+    "invoked": false,
+    "real_calls": 0,
+    "registered": true,
+    "sdk_installed": false,
+    "sdk_pin_required": false,
+    "wired": false
+  },
+  "required_capability": "speech",
+  "schema": "archeaxis.model-provider-resolution/v1",
+  "sdk": null
+}

@@ -77,6 +77,50 @@ impl Cancellation {
     }
 }
 
+/// Why a job could not be durably admitted. Kept structured so the HTTP layer can answer a
+/// capability refusal as such instead of guessing from a free-form message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartError {
+    /// The capability is recorded as disabled; no attempt row was written.
+    CapabilityDisabled { capability: String, job: String },
+    /// The capability record could not be read; permission state is unknown and no attempt was written.
+    CapabilitySettingsUnavailable { capability: String, job: String },
+    /// The job could not be claimed for any other reason (unknown job, settled state, conflict, storage).
+    Other(String),
+}
+impl std::fmt::Display for StartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::CapabilityDisabled { capability, job } => write!(
+                f,
+                "capability {capability} is disabled in this workspace, so {job} cannot run"
+            ),
+            Self::CapabilitySettingsUnavailable { capability, job } => write!(
+                f,
+                "capability {capability} settings are unavailable, so {job} cannot run"
+            ),
+            Self::Other(reason) => write!(f, "{reason}"),
+        }
+    }
+}
+impl std::error::Error for StartError {}
+impl From<String> for StartError {
+    fn from(reason: String) -> Self {
+        Self::Other(reason)
+    }
+}
+impl From<&str> for StartError {
+    fn from(reason: &str) -> Self {
+        Self::Other(reason.to_owned())
+    }
+}
+
+/// A durably claimed job together with the capability its attempt was admitted under.
+pub struct StartedJob {
+    pub task: tokio::task::JoinHandle<Result<(), StartError>>,
+    pub capability: String,
+}
+
 /// Generic model execution remains local. Cloud Material requires the separate
 /// journal-bound owned bridge, never a profile passed to this local executor.
 pub fn require_material_local_transport(
@@ -1044,10 +1088,13 @@ impl Executor {
         split: bool,
         words: bool,
     ) -> Result<(), String> {
-        self.start_splitting(job_id, request_id, deadline_ms, cancel, split, words)
-            .await?
+        let task = self
+            .start_splitting(job_id, request_id, deadline_ms, cancel, split, words)
             .await
+            .map_err(|e| e.to_string())?;
+        task.await
             .map_err(|e| format!("execution task failed: {e}"))?
+            .map_err(|e| e.to_string())
     }
     /// Returns only after durable claim; dropping the caller never abandons work.
     pub async fn start(
@@ -1056,9 +1103,11 @@ impl Executor {
         request_id: &str,
         deadline_ms: u64,
         cancel: &Cancellation,
-    ) -> Result<tokio::task::JoinHandle<Result<(), String>>, String> {
-        self.start_splitting(job_id, request_id, deadline_ms, cancel, false, false)
-            .await
+    ) -> Result<tokio::task::JoinHandle<Result<(), StartError>>, StartError> {
+        Ok(self
+            .start_splitting_admitted(job_id, request_id, deadline_ms, cancel, false, false)
+            .await?
+            .task)
     }
     /// `start` for a split transcription. The staging directory is Core-owned and derived here, so
     /// a caller says only whether the recording should be split.
@@ -1070,7 +1119,24 @@ impl Executor {
         cancel: &Cancellation,
         split: bool,
         words: bool,
-    ) -> Result<tokio::task::JoinHandle<Result<(), String>>, String> {
+    ) -> Result<tokio::task::JoinHandle<Result<(), StartError>>, StartError> {
+        Ok(self
+            .start_splitting_admitted(job_id, request_id, deadline_ms, cancel, split, words)
+            .await?
+            .task)
+    }
+    /// Like [`Self::start_splitting`], but also reports the capability the durable claim was
+    /// admitted under, so the HTTP runtime can cancel this exact job when that capability is
+    /// disabled while it runs.
+    pub async fn start_splitting_admitted(
+        &self,
+        job_id: &str,
+        request_id: &str,
+        deadline_ms: u64,
+        cancel: &Cancellation,
+        split: bool,
+        words: bool,
+    ) -> Result<StartedJob, StartError> {
         // Accepted jobs outlive a disconnected HTTP/UI waiter. Explicit owner
         // cancellation still propagates through the shared cancellation handle.
         let owned = self.clone();
@@ -1080,19 +1146,19 @@ impl Executor {
         let split = split.then(|| attempts::Split {
             root: self.staging.clone(),
         });
-        let (ack, accepted) = tokio::sync::oneshot::channel();
+        let (ack, accepted) = tokio::sync::oneshot::channel::<String>();
         let task = tokio::spawn(async move {
             owned
                 .execute_owned(&job, &request, deadline_ms, &cancel, ack, split, words)
                 .await
         });
         match accepted.await {
-            Ok(()) => Ok(task),
-            Err(_) => Err(task
-                .await
-                .map_err(|e| format!("execution task failed: {e}"))?
-                .err()
-                .unwrap_or_else(|| "claim was not acknowledged".into())),
+            Ok(capability) => Ok(StartedJob { task, capability }),
+            Err(_) => match task.await {
+                Ok(Err(error)) => Err(error),
+                Ok(Ok(())) => Err(StartError::Other("claim was not acknowledged".into())),
+                Err(error) => Err(StartError::Other(format!("execution task failed: {error}"))),
+            },
         }
     }
     async fn execute_owned(
@@ -1101,10 +1167,10 @@ impl Executor {
         request_id: &str,
         deadline_ms: u64,
         cancel: &Cancellation,
-        ack: tokio::sync::oneshot::Sender<()>,
+        ack: tokio::sync::oneshot::Sender<String>,
         split: Option<attempts::Split>,
         words: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), StartError> {
         // Keep the one write to the child's pipe small enough to fit its initial
         // buffer. Configuration and IDs are Core-owned, not shell commands.
         if job_id.len() > 200 || request_id.len() > 200 || deadline_ms > 300_000 {
@@ -1112,15 +1178,26 @@ impl Executor {
         }
         let job = job_id.to_owned();
         let id = request_id.to_owned();
-        let req = self
+        let claimed = self
             .store
             .submit_wait(move |conn| {
                 attempts::claim_split(conn, &job, &id, deadline_ms, split, words)
             })
             .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
-        let _ = ack.send(());
+            .map_err(|e| StartError::Other(e.to_string()))?;
+        let req = match claimed {
+            Ok(req) => req,
+            Err(crate::jobs::JobError::CapabilityDisabled { capability, job }) => {
+                return Err(StartError::CapabilityDisabled { capability, job });
+            }
+            Err(crate::jobs::JobError::CapabilitySettingsUnavailable { capability, job }) => {
+                return Err(StartError::CapabilitySettingsUnavailable { capability, job });
+            }
+            Err(error) => return Err(StartError::Other(error.to_string())),
+        };
+        // The claim is durable: report the capability it was admitted under before any worker can
+        // start, so withdrawal can find this active job.
+        let _ = ack.send(req.capability.clone());
         let digest = req.inputs[0].sha256.clone();
         let input = self
             .store
@@ -1136,7 +1213,8 @@ impl Executor {
                         return Err(format!(
                             "no worker registered for capability {}",
                             req.capability
-                        ));
+                        )
+                        .into());
                     }
                 };
                 let artifact_root = if matches!(
@@ -1240,13 +1318,24 @@ impl Executor {
                         }
                         Err(error)=>{
                             let detail=error.to_string();
-                            if let Err(storage)=attempts::terminate(conn,&req,"failed",&detail){
+                            // A commit refused because the capability was withdrawn is recorded as
+                            // cancelled (the worker's candidate is discarded); an unreadable
+                            // capability record is a failure with an explicit reason. Neither
+                            // publishes outputs or artifacts.
+                            let state = if matches!(&error, crate::jobs::JobError::CapabilityDisabled { .. }) {
+                                "cancelled"
+                            } else {
+                                "failed"
+                            };
+                            if let Err(storage)=attempts::terminate(conn,&req,state,&detail){
                                 return Err(format!("{detail}; terminal state not recorded: {storage}"));
                             }
                             Err(detail)
                         }
                     }
-                }).await.map_err(|e|e.to_string())?
+                }).await.map_err(|e| StartError::Other(e.to_string()))?
+                    .map_err(StartError::Other)?;
+                Ok(())
             }
             Err(error) => {
                 let state = match error {
@@ -1261,7 +1350,7 @@ impl Executor {
                     .await
                     .map_err(|e| e.to_string())?
                     .map_err(|e| e.to_string())?;
-                Err(message)
+                Err(message.into())
             }
         }
     }

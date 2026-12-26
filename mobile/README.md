@@ -2,7 +2,20 @@
 
 **P0 只使用合成资料和隔离库。** 跨设备真机、原生系统分享、正式宿主和 P1 直连尚未放行。云端请先读 [本轮 DOT 接续说明](DOT-20261221.md)。
 
-## 本次接收与证据索引
+## 现行状态（2026-12-25 · SUP-044 共享资产权威）
+
+现行 UI 权威已由 SUP-044 `OWNER-SIDEGLASS-AUTHORITY-20261225` 替代 SUP-042 `tide-liquid-r6`。手机服务改为校验 [现行 UI 登记](../docs/current/AAOS-UI-AUTHORITY.json)、其绑定视觉源清单、共享品牌 `AAOS-2.svg` 与 [手机共享资产合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md) 下的 [assets.manifest.json](assets.manifest.json)；旧 r6 归档 `.project-local/archives/frontend-ui/current/index.html` 不再被读取，也不作回退。
+
+- **当前结论：Provider 合同通过；手机视觉待 DOT/MUSE。** 清单 `visuals` 目前为空（0/6）。`node mobile/server.mjs` 与 `--portable` 均以退出码 1 输出 `MOBILE ASSETS UNVERIFIED [MOBILE_VISUALS_PENDING]`；这是有意的 fail-closed，不是视觉通过。补齐 6 个槽位后服务才会启动。
+- **所有权**：DSH 只维护权威/哈希校验与回环服务，不改 `frontend/src` 或手机布局；6 个手机视觉槽位（`sea`、`night`、`arch`、`wave`、`leaf`、`city`）及清单中的画面/字节哈希由 DOT/MUSE 交接。字段、URL 映射与步骤见 [合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md) 与 [SUP-044 接续说明](DOT-20261225-SUP044.md)。
+- **协议修复**：已复核并入 DOT 工作树未提交手机 SRT 协议补丁（`.project-local/worktrees/dot-aaos-recovery-1223/mobile/` 只读来源）：BOM/头部缩进/空字幕保持原序号与正文空格、固定副本正文校验、窗口顺序/总数、5001 条长 SRT 分段窗口与拒绝跳段、PDF 路径/字符范围收紧、`commit()` 完成后再回写 `seq`。`check-lifecycle.mjs` 由 6 增至 15 用例；`check-protocol.mjs` 用真实 Core+Chromium 通过。
+- **DOT 资产清单工具**：`node mobile/build-assets-manifest.mjs` 只读取 `mobile/assets/<slot>.webp` 计算并写 `mobile/assets.manifest.json`；`--check` 只核不写。当前仓库无成品时退出 1（`PENDING_DOT_MUSE`）且不改清单；旧 r6/tide 原字节按精确 SHA-256 拒绝（`MANIFEST_VISUAL_RETIRED`）。`node mobile/check-authority.mjs` 现覆盖 25 个用例（含 helper 与退役字节）。
+- **新增验证**：`node mobile/check-authority.mjs` 覆盖 SUP-044 接受、缺失/坏哈希/未知或旧 r6 权威拒绝、隔离夹具下的服务与 portable 冒烟。非视觉回归 `check-lifecycle.mjs`（15/15）、`check-protocol.mjs`、`check-desk.mjs` 通过；`check.mjs` 与 `check-portable.mjs` 因 `MOBILE_VISUALS_PENDING` 被阻断，不能算通过。真实命令/退出码/日志在 `.project-local/runs/b07-mobile-sup044-20261225/` 与 `.project-local/runs/b07-task11-mobile-protocol-20261225/`（本机忽略目录，不随 Git 上传）。
+- **未验项**：手机视觉画面是否符合 SUP-044、浏览器整页、真实离线单文件、真机/宿主/系统分享、Owner 视觉签收均未验证；真机可执行步骤见 [B07 真机验收 handoff](../docs/current/AAOS-DSH-PUBLIC-ACCEPTANCE-INDEX.md#b07)（本轮未执行，需授权设备）。
+
+以下 2026-12-21 的 Windows/Linux r6 证据与命令属于 **SUP-042 历史基线**，保留回查；当前运行不得据此宣称通过，旧 r6/tide 图片也不得复制进 `mobile/assets/` 充作现行资产。
+
+## 历史接收与证据索引（SUP-042 r6 基线）
 
 手机原始交接分支 `work/aaos-mobile-companion-20261221` 的封签基线为 `68c9d8ef1a07fedd582ee83512d87e80b0f1ad93`。Windows 核验从该提交的独立候选开始。初次应用附件保留 17 个路径，Git 树为 `5b755b59266a421bdb56a48170aca58a6e13b0c0`。之后本机修正 6 个文件，并新增本轮交接说明。接续前核对实际分支和 HEAD，避免重复套用补丁。
 
@@ -39,10 +52,10 @@
 
 Windows 本地生成物为 `.project-local/portable/AAOS-mobile-a764c7f5fdc4.html`，没有随仓库发布。如果换入口后找不到旧副本，请回到原浏览器配置和原来的 `AAOS-mobile-896241561011.html`，先核对本机书签和交接队列，保留旧入口和原件，不自动重交。该文件内含经过核验的设计资源，按 Owner 要求留在本地。单文件和网页服务的浏览器存储彼此独立。保持同一个浏览器配置和入口地址，不要清除站点数据。单文件在手机文件管理器中的执行、存储和下载权限未核。
 
-确认依赖、Rust 示例和授权原件齐全后，在手机工作树根目录运行以下命令。静态页只在 `http://127.0.0.1:4178/` 开放，用 Ctrl+C 停止。单文件模式无需本地服务。桌面菜单在另一终端运行，不监听端口。
+确认依赖、Rust 示例、SUP-044 权威原件与 DOT/MUSE 手机视觉清单齐全后，在手机工作树根目录运行以下命令。静态页只在 `http://127.0.0.1:4178/` 开放，用 Ctrl+C 停止；清单未齐时服务 fail-closed。单文件模式无需本地服务。桌面菜单在另一终端运行，不监听端口。
 
 ```powershell
-# AAOS_DESIGN_ROOT 应指向已通过 SUP-042 校验的主仓根目录
+# AAOS_DESIGN_ROOT 应指向已通过 SUP-044 校验、并含完整 mobile/assets.manifest.json 的仓库根目录；当前清单待 DOT/MUSE，服务会 fail-closed
 node mobile/server.mjs
 node mobile/desk.mjs manual
 ```
@@ -82,7 +95,7 @@ node mobile/desk.mjs manual
 在新的 Windows 工作树中需要本机可用的 MSVC、Rust、Python、Node、Chrome 和有效 UI 材料。使用仓库批准的依赖源和独立 Python 环境。若使用已有依赖，略过相应安装。缓存不全时离线构建会失败，保持锁文件。该工作树直接设置专用 target 和 tmp，避免默认 dev.py 把产物放回主工作树。
 
 ```powershell
-# AAOS_DESIGN_ROOT 应指向已通过 SUP-042 校验的主仓根目录
+# AAOS_DESIGN_ROOT 应指向已通过 SUP-044 校验、并含完整 mobile/assets.manifest.json 的仓库根目录
 $env:CARGO_TARGET_DIR = "$PWD\.project-local\build\cargo"
 $env:CARGO_INCREMENTAL = '0'
 $env:CARGO_PROFILE_DEV_DEBUG = '0'
@@ -96,13 +109,18 @@ npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
 scripts/ci/cargo_test.bat build --offline --locked -p archeaxis-api --example mobile
 scripts/ci/cargo_test.bat test --offline --locked -p archeaxis-api --example mobile
 node mobile/check-desk.mjs
-node mobile/check.mjs
-node mobile/check-portable.mjs
 node --test mobile/check-lifecycle.mjs
 node mobile/check-protocol.mjs
+# 现行供应商合同（不需要完整手机视觉即可运行）：
+node mobile/check-authority.mjs
+node mobile/build-assets-manifest.mjs --check       # 当前应退出 1：PENDING_DOT_MUSE；有 6 张真实 WebP 后先跑写入模式
+node mobile/build-assets-manifest.mjs               # 仅哈希 mobile/assets/<slot>.webp 并写清单；无资产时退出 1 且不改清单
+# 下列整页/单文件检查在 mobile/assets.manifest.json 补齐 6 个 DOT/MUSE 视觉前会因 MOBILE_VISUALS_PENDING 退出 1：
+node mobile/check.mjs
+node mobile/check-portable.mjs
 ```
 
-需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认在相邻的原仓只读找 UI 材料，也可用 AAOS_DESIGN_ROOT 指向具备同一登记与档案的授权仓库。**只检出此分支不足以运行原稿视觉服务。** DOT 先看 [实施次序](DOT.md)，不要用旧稿或空图替代。
+需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认以本 `mobile/` 所属检出为设计根，校验 SUP-044 登记、品牌、底图与 `mobile/assets.manifest.json`；也可用 AAOS_DESIGN_ROOT 指向具备同一 pin 与清单的授权检出。**只检出此分支不足以运行手机视觉服务：还需要 DOT/MUSE 的 6 个清单视觉。** 现行交接见 [SUP-044 接续说明](DOT-20261225-SUP044.md)；[旧 DOT 提示](DOT.md) 仅作历史线索，不要用旧稿或空图替代。
 
 ### 旧 Windows 环境与结果，仅供回查
 
@@ -119,7 +137,7 @@ node mobile/check-protocol.mjs
 
 ## 云端 Linux 非视觉接续验证
 
-保留上面的 Windows 封签证据；以下是同一手机分支增量的新验证入口，不替代 Windows 或真机。运行前仍需按权威登记核验原件才能用 `check.mjs` / `check-portable.mjs` 做整页验收。没有权威稿时可独立运行下面的真实 Core、菜单与协议测试，禁止给视觉入口喂替代图片。
+保留上面的 Windows 封签证据；以下是同一手机分支增量的新验证入口，不替代 Windows 或真机。运行前仍需按 SUP-044 权威与完整 `mobile/assets.manifest.json` 核验，才能用 `check.mjs` / `check-portable.mjs` 做整页验收。没有完整手机视觉时可独立运行下面的真实 Core、菜单、协议测试与 `node mobile/check-authority.mjs`，禁止给视觉入口喂替代图片。
 
 ```bash
 export CARGO_TARGET_DIR="$PWD/.project-local/build/cargo"
@@ -134,6 +152,7 @@ cargo build --locked --offline -p archeaxis-api --example mobile
 node --test mobile/check-lifecycle.mjs
 node mobile/check-desk.mjs
 node mobile/check-protocol.mjs
+node mobile/check-authority.mjs
 ```
 
 若 Cargo 缓存还不完整，先经批准的依赖源执行一次带 `--locked` 的同目标构建，再使用 `--offline`；不要改锁。若没有默认 Playwright Chromium，可将 `AAOS_CHROMIUM_PATH` 指向经验证的绝对二进制路径。Windows 未显式指定时仍使用已安装 Chrome。协议试验只提供测试页及测试专用缓存，真正运行 `exchange.js`、IndexedDB 和 Rust Core，**不包括正式手机界面、生产 Service Worker、PDF 的绘制或宿主**。测试输出仍在独立工作树 `.project-local/`。

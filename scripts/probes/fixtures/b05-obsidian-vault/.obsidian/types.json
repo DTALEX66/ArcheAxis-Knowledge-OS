@@ -1,0 +1,7 @@
+{
+  "types": {
+    "title": "text",
+    "done": "checkbox",
+    "due": "date"
+  }
+}

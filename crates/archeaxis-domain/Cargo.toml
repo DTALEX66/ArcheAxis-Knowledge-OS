@@ -6,7 +6,10 @@ description = "ArcheAxis vNext domain Core (sole business writer via store)"
 
 [dependencies]
 rusqlite = { version = "=0.39.0", features = ["bundled", "backup"] }
-serde_json = "1"
+# float_roundtrip: F09 experiment hashes are taken over shortest-round-trip f64
+# text. Without this feature serde_json's fast parser can land one ULP away when
+# re-reading its own output, so stored canonical bytes would not verify.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 hex = "0.4"

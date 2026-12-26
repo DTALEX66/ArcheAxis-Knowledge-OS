@@ -1,0 +1,421 @@
+{
+  "allowed_licenses": [
+    "Apache-2.0",
+    "MIT",
+    "LicenseRef-AAOS-Local-Channel"
+  ],
+  "catalog": {
+    "commit": "6db105e3e575aae1e969d04e8d0c827e26f1f48a",
+    "license": "MIT",
+    "license_blob": "b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6",
+    "license_file": "LICENSE",
+    "license_sha256": "7f87440f001716646259295ac197ef608a541a8eb099c26e4e159a2f95080438",
+    "local_duplicates": [
+      {
+        "blob": "b8c915daf96917b7480865d4117818d0886b8b4e",
+        "local_duplicate_of": "data/providers.json",
+        "note": "Local byte-identical copy of data/providers.json kept for path compatibility; not a distinct upstream path and never counted in source_files.",
+        "path": "providers.json",
+        "sha256": "1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218",
+        "vendored_as": "upstream/providers.json"
+      }
+    ],
+    "package": "@cherrystudio/provider-registry",
+    "package_path": "packages/provider-registry",
+    "repository": "https://github.com/CherryHQ/cherry-studio",
+    "source_files": [
+      {
+        "blob": "eba871110ac1ffae0e8816ecc49d6c37080b6156",
+        "path": "package.json",
+        "sha256": "bb8e9e4322966be4260da1bccbf108159c9972430282cfab58e14562eeb4ce58",
+        "vendored_as": "upstream/package.json"
+      },
+      {
+        "blob": "b8c915daf96917b7480865d4117818d0886b8b4e",
+        "path": "data/providers.json",
+        "sha256": "1e0a0851baf4a192063427ad878ebce8a66e906735ad9448cd22ed1fc2cb6218",
+        "vendored_as": "upstream/data/providers.json"
+      },
+      {
+        "blob": "f857e8fffc07a6afab8e92fb6155e2b726334eec",
+        "path": "data/models.json",
+        "sha256": "3228ffc661a50fdc0336d7cab1615beb406cf25fc258bad3f190456bfe292938",
+        "vendored_as": "upstream/data/models.json"
+      },
+      {
+        "blob": "00ce1b9d6223aebdc7cf9696db2b920c500e1e69",
+        "path": "data/provider-models.json",
+        "sha256": "922e0a605c2d02d8dc02d79ffe7780e1186675bfb391104d989d7000ea8bf4a4",
+        "vendored_as": "upstream/data/provider-models.json"
+      },
+      {
+        "blob": "e8115c09af06df1f33a4c64457c935891b5819a3",
+        "path": "src/registry.ts",
+        "sha256": "f6b2278d8f500628c26c7663bd7e187fb6efdee1b3c05167e7fc0ac875f85c48",
+        "vendored_as": "upstream/src/registry.ts"
+      },
+      {
+        "blob": "38e8efba4c4587498ec835081660bba830f28f7f",
+        "path": "src/registry-loader.ts",
+        "sha256": "4554a20c3d2ee016de942cc5e3a9f637628e31e831f447eac0fec54ad5a6a78a",
+        "vendored_as": "upstream/src/registry-loader.ts"
+      },
+      {
+        "blob": "c6c64189bbb0d015dba3d023efc5aa8d91d54131",
+        "path": "src/schemas/provider.ts",
+        "sha256": "5165428f4211f6bf112a0c55269ad6bb443f596ee28062d82c31852d244b4d0f",
+        "vendored_as": "upstream/src/schemas/provider.ts"
+      },
+      {
+        "blob": "9ff0cce146caf46914b7a1f1b2966cdfe364bc09",
+        "path": "src/schemas/model.ts",
+        "sha256": "fd05d529a3829273fce8b61b30aa57e5f807f5211ae12d3e763e6e51add8b447",
+        "vendored_as": "upstream/src/schemas/model.ts"
+      }
+    ],
+    "version": "0.11.3"
+  },
+  "models": [
+    {
+      "capabilities": [
+        "text",
+        "vision",
+        "structured_output",
+        "tool_use"
+      ],
+      "context_window": 400000,
+      "display_name": "GPT-5",
+      "id": "openai/gpt-5",
+      "max_output_tokens": 128000,
+      "model_id": "gpt-5",
+      "provider_id": "openai",
+      "qualification": "NOT_QUALIFIED",
+      "source": "cherry:data/models.json"
+    },
+    {
+      "capabilities": [
+        "text",
+        "vision",
+        "structured_output",
+        "tool_use"
+      ],
+      "context_window": 128000,
+      "display_name": "GPT-4o mini",
+      "id": "openai/gpt-4o-mini",
+      "max_output_tokens": 16384,
+      "model_id": "gpt-4o-mini",
+      "provider_id": "openai",
+      "qualification": "NOT_QUALIFIED",
+      "source": "cherry:data/models.json"
+    },
+    {
+      "capabilities": [
+        "embedding"
+      ],
+      "context_window": 8192,
+      "display_name": "text-embedding-3-small",
+      "id": "openai/text-embedding-3-small",
+      "max_output_tokens": 1536,
+      "model_id": "text-embedding-3-small",
+      "provider_id": "openai",
+      "qualification": "NOT_QUALIFIED",
+      "source": "cherry:data/models.json"
+    },
+    {
+      "capabilities": [
+        "text",
+        "vision",
+        "structured_output",
+        "tool_use"
+      ],
+      "context_window": 1000000,
+      "display_name": "Claude Sonnet 4.5",
+      "id": "anthropic/claude-sonnet-4-5",
+      "max_output_tokens": 64000,
+      "model_id": "claude-sonnet-4-5",
+      "provider_id": "anthropic",
+      "qualification": "NOT_QUALIFIED",
+      "source": "cherry:data/models.json"
+    },
+    {
+      "capabilities": [
+        "text",
+        "vision",
+        "structured_output",
+        "tool_use"
+      ],
+      "context_window": 1048576,
+      "display_name": "Gemini 2.5 Flash",
+      "id": "gemini/gemini-2-5-flash",
+      "max_output_tokens": 65536,
+      "model_id": "gemini-2-5-flash",
+      "provider_id": "gemini",
+      "qualification": "NOT_QUALIFIED",
+      "source": "cherry:data/models.json"
+    },
+    {
+      "capabilities": [
+        "text",
+        "vision",
+        "structured_output",
+        "tool_use"
+      ],
+      "context_window": 1048576,
+      "display_name": "Gemini 2.5 Pro",
+      "id": "gemini/gemini-2-5-pro",
+      "max_output_tokens": 65536,
+      "model_id": "gemini-2-5-pro",
+      "provider_id": "gemini",
+      "qualification": "NOT_QUALIFIED",
+      "source": "cherry:data/models.json"
+    },
+    {
+      "capabilities": [
+        "text"
+      ],
+      "context_window": 4096,
+      "display_name": "qwen3.5-4b (existing local FAST profile)",
+      "id": "lmstudio/qwen3.5-4b",
+      "max_output_tokens": null,
+      "model_id": "qwen3.5-4b",
+      "provider_id": "lmstudio",
+      "qualification": "EXISTING_LOCAL_CHANNEL",
+      "source": "config/model-profiles/lm-studio.json"
+    },
+    {
+      "capabilities": [
+        "text"
+      ],
+      "context_window": 2048,
+      "display_name": "qwen3.8-27b (existing local deep-mtp profile)",
+      "id": "lmstudio/qwen3.8-27b",
+      "max_output_tokens": null,
+      "model_id": "qwen3.8-27b",
+      "provider_id": "lmstudio",
+      "qualification": "EXISTING_LOCAL_CHANNEL",
+      "source": "config/model-profiles/lm-studio.json"
+    },
+    {
+      "capabilities": [
+        "embedding"
+      ],
+      "context_window": null,
+      "display_name": "qwen3 embedding 0.6b (existing fixed identity)",
+      "id": "lmstudio/text-embedding-qwen3-embedding-0.6b",
+      "max_output_tokens": null,
+      "model_id": "text-embedding-qwen3-embedding-0.6b",
+      "provider_id": "lmstudio",
+      "qualification": "EXISTING_FIXED_IDENTITY",
+      "source": "crates/archeaxis-api/src/runtime/semantic.rs"
+    },
+    {
+      "capabilities": [
+        "speech"
+      ],
+      "context_window": null,
+      "display_name": "Kokoro v1.1 zh (existing local voice)",
+      "id": "local-kokoro/kokoro-v1_1-zh",
+      "max_output_tokens": null,
+      "model_id": "kokoro-v1_1-zh",
+      "provider_id": "local-kokoro",
+      "qualification": "EXISTING_LOCAL_CHANNEL",
+      "source": "src-tauri/src/xiaoqi_voice.rs"
+    }
+  ],
+  "policy": {
+    "auto_authorize": false,
+    "auto_enable": false,
+    "credentials_included": false,
+    "implicit_fallback": false,
+    "notes": [
+      "Catalog metadata only: the generated snapshot drops upstream price, credential, endpoint and account fields. Historical research price information in the source materials is not a real-time price; this registry declares no prices and makes no cost promise.",
+      "The vendored upstream raw files (upstream/) include historical public catalog data: historical public price fields and endpoint/documentation URLs. They are kept only for provenance and recomputation; the generated runtime snapshot drops price, endpoint and documentation URL fields.",
+      "Official repository/documentation links are provenance only, not API keys or credentials. The registry contains no secrets, grants no call authorization, and any outbound call still needs the existing per-call owner grant and credential.",
+      "The registry and resolver never enable, authorize or invoke a model. Real calls: 0; cloud use needs separate per-call owner authorization.",
+      "Only the pinned SDK versions in sdk_pins are accepted; installed means that exact pinned version is present. No pinned SDK is confirmed installed in this checkout; the existing LM Studio worker's ignored package directory is absent, so every installed flag is false.",
+      "Default routing names one provider. Implicit cross-provider fallback is refused; explicit candidates are listed but never attempted by this resolver.",
+      "Embedding index identity = fixed model on local LM Studio OpenAI-compatible endpoint (v1 protocol openai, http://127.0.0.1:1234/v1, no credential). preserved=true requires every existing v1 embedding binding to match that complete identity; no persistent vector index exists or is migrated.",
+      "R4: catalog.source_files pins the eight real upstream paths; the root providers.json is recorded separately under local_duplicates as a byte-identical copy of data/providers.json. LICENSE is vendored separately as license_file and is not a source component.",
+      "document_check worker configuration and the existing local Kokoro voice channel are not wired to this resolver.",
+      "Only the MIT provider-registry package data is vendored; the Cherry Studio application (AGPL-3.0) is not copied."
+    ],
+    "read_only": true,
+    "real_calls": false,
+    "real_prices": false
+  },
+  "providers": [
+    {
+      "adapter": "python-openai-sdk",
+      "catalog_provider_id": "openai",
+      "display_name": "OpenAI",
+      "execution": "NOT_WIRED",
+      "id": "openai",
+      "kind": "cloud",
+      "license": "Apache-2.0",
+      "notes": "Catalog candidate only; official SDK 3.76.1 pin not installed, no credential, endpoint or call."
+    },
+    {
+      "adapter": "python-anthropic-sdk",
+      "catalog_provider_id": "anthropic",
+      "display_name": "Anthropic",
+      "execution": "NOT_WIRED",
+      "id": "anthropic",
+      "kind": "cloud",
+      "license": "Apache-2.0",
+      "notes": "Catalog candidate only; official SDK 2.25.0 pin not installed, no credential, endpoint or call."
+    },
+    {
+      "adapter": "python-google-genai-sdk",
+      "catalog_provider_id": "gemini",
+      "display_name": "Google Gemini",
+      "execution": "NOT_WIRED",
+      "id": "gemini",
+      "kind": "cloud",
+      "license": "Apache-2.0",
+      "notes": "Catalog candidate only (catalog provider id gemini); official google-genai 3.12.0 pin not installed, no credential, endpoint or call."
+    },
+    {
+      "adapter": "python-ollama-sdk",
+      "catalog_provider_id": "ollama",
+      "display_name": "Ollama",
+      "execution": "NOT_WIRED",
+      "id": "ollama",
+      "kind": "local",
+      "license": "MIT",
+      "notes": "Catalog candidate only; official ollama 0.6.5 pin not installed. Existing loopback HTTP paths are not wired to this resolver."
+    },
+    {
+      "adapter": "existing-lmstudio-node-sdk",
+      "catalog_provider_id": "lmstudio",
+      "display_name": "LM Studio",
+      "execution": "EXISTING_CHANNEL_NOT_WIRED",
+      "id": "lmstudio",
+      "kind": "local",
+      "license": "MIT",
+      "notes": "Existing @lmstudio/sdk 2.0.0 worker channel retained unchanged; this resolver lists candidate models and never loads or calls them."
+    },
+    {
+      "adapter": "existing-local-kokoro",
+      "catalog_provider_id": null,
+      "display_name": "Local Kokoro voice",
+      "execution": "EXISTING_CHANNEL_NOT_WIRED",
+      "id": "local-kokoro",
+      "kind": "local",
+      "license": "LicenseRef-AAOS-Local-Channel",
+      "notes": "Existing local Kokoro channel in src-tauri/src/xiaoqi_voice.rs; no external SDK, no network, not invoked by this resolver."
+    }
+  ],
+  "purposes": [
+    {
+      "capability": "text",
+      "purpose": "answer",
+      "routes": {
+        "deep": "openai/gpt-5",
+        "fast": "lmstudio/qwen3.5-4b"
+      }
+    },
+    {
+      "capability": "text",
+      "purpose": "retest",
+      "routes": {
+        "deep": "openai/gpt-5",
+        "fast": "lmstudio/qwen3.5-4b"
+      }
+    },
+    {
+      "capability": "text",
+      "purpose": "material",
+      "routes": {
+        "deep": "anthropic/claude-sonnet-4-5",
+        "fast": "lmstudio/qwen3.5-4b"
+      }
+    },
+    {
+      "capability": "text",
+      "purpose": "document_check",
+      "routes": {
+        "deep": "gemini/gemini-2-5-pro",
+        "fast": "gemini/gemini-2-5-flash"
+      }
+    },
+    {
+      "capability": "embedding",
+      "purpose": "embedding",
+      "routes": {
+        "deep": "lmstudio/text-embedding-qwen3-embedding-0.6b",
+        "fast": "lmstudio/text-embedding-qwen3-embedding-0.6b"
+      }
+    },
+    {
+      "capability": "text",
+      "purpose": "companion",
+      "routes": {
+        "deep": "anthropic/claude-sonnet-4-5",
+        "fast": "lmstudio/qwen3.5-4b"
+      }
+    },
+    {
+      "capability": "speech",
+      "purpose": "speech",
+      "routes": {
+        "deep": "local-kokoro/kokoro-v1_1-zh",
+        "fast": "local-kokoro/kokoro-v1_1-zh"
+      }
+    }
+  ],
+  "registry_id": "aaos-model-provider-registry/cherry-6db105e3+local",
+  "schema": "archeaxis.model-provider-registry/v1",
+  "sdk_pins": {
+    "anthropic": {
+      "installation_evidence": null,
+      "installed": false,
+      "language": "python",
+      "license": "Apache-2.0",
+      "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3: anthropic-sdk-python v2.25.0, Apache-2.0, pinned commit; license text not vendored in this slice",
+      "name": "anthropic",
+      "upstream_commit": "d95e7cfb36b3e0096bb969283ec6e069e849c8b1",
+      "version": "2.25.0"
+    },
+    "gemini": {
+      "installation_evidence": null,
+      "installed": false,
+      "language": "python",
+      "license": "Apache-2.0",
+      "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3: python-genai v3.12.0, Apache-2.0, pinned commit; license text not vendored in this slice",
+      "name": "google-genai",
+      "upstream_commit": "fbf8b6b61fd370863164474307e48c71bcbc0962",
+      "version": "3.12.0"
+    },
+    "lmstudio": {
+      "installation_evidence": null,
+      "installed": false,
+      "language": "node",
+      "license": "MIT",
+      "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3 and config/model-profiles/lm-studio.json: @lmstudio/sdk 2.0.0, MIT; existing worker channel retained, ignored package dir absent in this checkout",
+      "name": "@lmstudio/sdk",
+      "upstream_commit": null,
+      "version": "2.0.0"
+    },
+    "local-kokoro": null,
+    "ollama": {
+      "installation_evidence": null,
+      "installed": false,
+      "language": "python",
+      "license": "MIT",
+      "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3: ollama-python v0.6.5, MIT, pinned commit; license text not vendored in this slice",
+      "name": "ollama",
+      "upstream_commit": "e49895cccdcb4d97550563519482d78baadf2cbc",
+      "version": "0.6.5"
+    },
+    "openai": {
+      "installation_evidence": null,
+      "installed": false,
+      "language": "python",
+      "license": "Apache-2.0",
+      "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3: openai-python v3.76.1, Apache-2.0, pinned commit; license text not vendored in this slice",
+      "name": "openai",
+      "upstream_commit": "81c165b9793f72bc6d5f1d55ba318b2adde8a27f",
+      "version": "3.76.1"
+    }
+  }
+}

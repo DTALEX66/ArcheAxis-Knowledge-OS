@@ -1045,6 +1045,504 @@ paths:
         "409": {description: Stale restore or template state epoch}
         "422": {description: Malformed strict request}
         "503": {description: Core store unavailable}
+  /api/v1/machine/benchmark-cases:
+    get:
+      operationId: listBenchmarkCases
+      summary: Read frozen unseen-task benchmark cases
+      description: >
+        Bounded case page (50; cursor is a case id). Read-only: no worker or model is
+        invoked. Each item carries the frozen definition, case_sha256, task_sha256,
+        unseen_scope and real_model_evaluation=false. Built-in page size is fixed.
+      x-contract-status: implemented-source-slice-not-real-model-evaluation
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$'}
+      responses:
+        "200":
+          description: Frozen benchmark case page
+          content:
+            application/json:
+              schema: {$ref: './benchmark.schema.json#/$defs/BenchmarkCasePage'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Browser Origin refused; AAK-AUTH-002}
+        "422": {description: Invalid page cursor; AAK-BENCH-001, written false}
+        "503": {description: Core store unavailable; no write; AAK-BENCH-006}
+    post:
+      operationId: createBenchmarkCase
+      summary: Freeze an unseen-task BenchmarkCase
+      description: >
+        Human-only. Strict archeaxis.benchmark-case/v1 body freezes the prompt, pinned
+        sources, real machine-rubric snapshot, model/version/engine, budget, rounds and
+        the four arms (none, approved, withdrawn, updated). Identical replay returns the
+        stored record with duplicate=true; the same id with different content is 409;
+        a seen prompt, bad pin/reference or out-of-bounds value is 422 and writes nothing.
+        Does not author grants, adopt assets or invoke any model. Malformed JSON syntax or
+        an extractor-level body rejection is a plain-text 400/422 before the handler;
+        handler refusals use the BenchmarkError object with written=false.
+      x-contract-status: implemented-source-slice-not-real-model-evaluation
+      x-allowed-actor: human
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './benchmark.schema.json#/$defs/BenchmarkCase'}
+      responses:
+        "201":
+          description: Frozen case readback; duplicate=false on first write, true on identical replay
+          content:
+            application/json:
+              schema: {$ref: './benchmark.schema.json#/$defs/BenchmarkCaseReadback'}
+        "400": {description: Malformed JSON syntax or extractor body rejection; no write}
+        "401": {description: Invalid launch credential}
+        "403": {description: Trusted human actor required; AAK-BENCH-004, written false}
+        "409": {description: Case id already frozen with different content; AAK-BENCH-003, written false}
+        "422": {description: Strict body/unknown field, bad pin/reference or already-seen prompt; AAK-BENCH-001, written false}
+        "503": {description: Core store unavailable; no write; AAK-BENCH-006}
+  /api/v1/machine/benchmark-cases/{case_id}:
+    get:
+      operationId: readBenchmarkCase
+      summary: Read one frozen unseen-task benchmark case
+      description: Read-only frozen definition with case_sha256, task_sha256 and real_model_evaluation=false. No worker or model is invoked.
+      x-contract-status: implemented-source-slice-not-real-model-evaluation
+      parameters:
+        - name: case_id
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$'}
+      responses:
+        "200":
+          description: One frozen benchmark case
+          content:
+            application/json:
+              schema: {$ref: './benchmark.schema.json#/$defs/BenchmarkCaseReadback'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Browser Origin refused; AAK-AUTH-002}
+        "404": {description: Unknown benchmark case; AAK-BENCH-002}
+        "422": {description: Invalid case id token; AAK-BENCH-001, written false}
+        "503": {description: Core store unavailable; no write; AAK-BENCH-006}
+  /api/v1/machine/benchmark-trials:
+    get:
+      operationId: listBenchmarkTrials
+      summary: Read frozen cold-start benchmark trial plans and records
+      description: >
+        Bounded trial page (50). Optional case_id filter and cursor (a trial id). Each
+        item carries the frozen plan, status, model_execution, metrics/usage if any and
+        immutable human reviews. readback always reports real_model_evaluation=false.
+      x-contract-status: implemented-source-slice-not-real-model-evaluation
+      parameters:
+        - name: case_id
+          in: query
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$'}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$'}
+      responses:
+        "200":
+          description: Frozen benchmark trial page
+          content:
+            application/json:
+              schema: {$ref: './benchmark.schema.json#/$defs/TrialPage'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Browser Origin refused; AAK-AUTH-002}
+        "422": {description: Invalid page filter/cursor token; AAK-BENCH-001, written false}
+        "503": {description: Core store unavailable; no write; AAK-BENCH-006}
+    post:
+      operationId: planBenchmarkTrial
+      summary: Freeze one cold-start BenchmarkTrial plan before any execution exists
+      description: >
+        Human-only. Strict TrialPlanRequest freezes case digest, arm, round, a fresh
+        cold-start session and the asset-grant/asset snapshots. approved/updated must pass
+        the current asset-grant admission (current grant version/SHA, state granted,
+        purpose/consumer/operation, expiry, adopted current asset, restore fence); updated
+        must revise the approved asset snapshot. withdrawn requires a current revoked grant
+        that cannot produce a packet. none must not carry a binding. No worker or model is
+        invoked: the new record is planned + NOT_INVOKED. There is deliberately no
+        result-writing route in this slice.
+      x-contract-status: implemented-source-slice-not-real-model-evaluation
+      x-allowed-actor: human
+      x-max-request-bytes: 8388608
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './benchmark.schema.json#/$defs/TrialPlanRequest'}
+      responses:
+        "201":
+          description: Frozen trial plan readback; duplicate=true only on identical frozen-plan replay
+          content:
+            application/json:
+              schema: {$ref: './benchmark.schema.json#/$defs/TrialReadback'}
+        "400": {description: Malformed JSON syntax or extractor body rejection; no write}
+        "401": {description: Invalid launch credential}
+        "403": {description: Trusted human actor required; AAK-BENCH-004, written false}
+        "404": {description: Unknown benchmark case, grant or pinned reference; AAK-BENCH-002, written false}
+        "409": {description: Same trial id with a different plan, or this case/arm/round or cold-start session is already frozen; AAK-BENCH-003, written false}
+        "422": {description: Strict body/unknown field, invalid or admission-ineligible binding (revoked, stale, expired or fenced grant; wrong/cross-object/version snapshot; cold_start false; none arm with a binding); AAK-BENCH-001, written false}
+        "503": {description: Core store unavailable; no write; AAK-BENCH-006}
+  /api/v1/machine/benchmark-trials/{trial_id}:
+    get:
+      operationId: readBenchmarkTrial
+      summary: Read one frozen benchmark trial plan, status and evidence class
+      description: Read-only. Returns the frozen plan, status (planned/completed/failed/blocked), model_execution (NOT_INVOKED or SYNTHETIC_FIXTURE), metrics/usage if any, human reviews and real_model_evaluation=false. Unknown trial is 404. No worker or model is invoked.
+      x-contract-status: implemented-source-slice-not-real-model-evaluation
+      parameters:
+        - name: trial_id
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_.-]+$'}
+      responses:
+        "200":
+          description: One frozen benchmark trial record
+          content:
+            application/json:
+              schema: {$ref: './benchmark.schema.json#/$defs/TrialReadback'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Browser Origin refused; AAK-AUTH-002}
+        "404": {description: Unknown benchmark trial; AAK-BENCH-002}
+        "422": {description: Invalid trial id token; AAK-BENCH-001, written false}
+        "503": {description: Core store unavailable; no write; AAK-BENCH-006}
+  /api/v1/research/experiments:
+    post:
+      operationId: freezeReproducibleExperiment
+      summary: Freeze one harmless reproducible experiment definition
+      description: >
+        F09, human actor only (machine/Observer denied 403). Strict
+        archeaxis.experiment/v1 request: explicit units and initial conditions,
+        pinned algorithm pendulum.rk4 version 1, workspace_id and restore_epoch.
+        Normalises submitted units to SI and freezes the canonical definition and
+        its SHA-256. Identical replay returns duplicate=true with the same digest;
+        the same experiment_id with a different definition is 409. Missing input is
+        422 missing_input with the field name; bad/missing units, unsupported
+        algorithm or out-of-range values are 422. No worker, model, network, paid
+        service or external solver is invoked. Evidence level A2 local Core on a
+        synthetic teaching example.
+      x-contract-status: implemented-source-slice-synthetic-newtonian-example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './reproducible-experiment.schema.json#/$defs/ExperimentRequest'}
+      responses:
+        "201":
+          description: Frozen definition (duplicate=true on identical replay)
+          content:
+            application/json:
+              schema: {$ref: './reproducible-experiment.schema.json#/$defs/ExperimentCreateResponse'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human actor required; AAK-EXP-004, written false}
+        "409": {description: Scope mismatch or definition conflict; AAK-EXP-003, written false}
+        "422": {description: Missing/invalid input, unit or algorithm; AAK-EXP-001, written false}
+        "503": {description: Core store unavailable; AAK-EXP-006, written false}
+  /api/v1/research/experiments/run:
+    post:
+      operationId: runReproducibleExperiment
+      summary: Recompute a frozen definition and append one immutable result version
+      description: >
+        F09, human actor only. Recomputes the pendulum model locally from the frozen
+        definition and appends result version 1..64. The response carries the canonical
+        output, output SHA-256, full-trajectory SHA-256, and verification booleans from
+        an independent Core recomputation. Replaying the same run_id for the same
+        experiment and definition returns the existing version with duplicate=true and
+        adds nothing. Wrong definition hash, stale workspace/restore epoch, or a record
+        frozen under an earlier epoch are 409; unknown experiment is 404; machine actor
+        is 403. No network/model/external solver.
+      x-contract-status: implemented-source-slice-synthetic-newtonian-example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './reproducible-experiment.schema.json#/$defs/RunRequest'}
+      responses:
+        "201":
+          description: Result version with recomputation verification (duplicate=true on run_id replay)
+          content:
+            application/json:
+              schema: {$ref: './reproducible-experiment.schema.json#/$defs/ExperimentRunResponse'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human actor required; AAK-EXP-004, written false}
+        "404": {description: Unknown experiment; AAK-EXP-002, written false}
+        "409": {description: Hash/scope/epoch/run_id conflict; AAK-EXP-003, written false}
+        "422": {description: Malformed token or digest; AAK-EXP-001, written false}
+        "503": {description: Core store unavailable; AAK-EXP-006, written false}
+  /api/v1/research/experiments/read:
+    post:
+      operationId: readReproducibleExperimentPack
+      summary: Read the evidence pack for one reproducible experiment
+      description: >
+        F09, human actor only, read-only. Returns the frozen definition, every
+        immutable result version, the exact canonical JSON bytes behind the definition
+        and output hashes, and a fresh Core recomputation. `verified` is false with
+        named issues when stored bytes, hashes or recomputation disagree. After a
+        restore-epoch change the pack remains readable and verified but reports
+        scope_current=false and runnable=false. Unknown id is 404. No network, model or
+        external solver is invoked; no write is made.
+      x-contract-status: implemented-source-slice-synthetic-newtonian-example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './reproducible-experiment.schema.json#/$defs/ReadRequest'}
+      responses:
+        "200":
+          description: Evidence pack (experiment, results, verification)
+          content:
+            application/json:
+              schema: {$ref: './reproducible-experiment.schema.json#/$defs/EvidencePackResponse'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human actor required; AAK-EXP-004, written false}
+        "404": {description: Unknown experiment; AAK-EXP-002, written false}
+        "422": {description: Malformed experiment id; AAK-EXP-001, written false}
+        "503": {description: Core store unavailable; AAK-EXP-006, written false}
+  /api/v1/research/experiments/list:
+    post:
+      operationId: listReproducibleExperiments
+      summary: List reproducible experiments frozen under the current workspace and epoch
+      description: >
+        F09, human actor only, read-only. Bounded to 100 current-scope records with
+        their result versions and latest output hash. A stale workspace/restore epoch
+        is 409. An empty workspace returns count=0 and is not modified. No network,
+        model or external solver is invoked; no write is made.
+      x-contract-status: implemented-source-slice-synthetic-newtonian-example
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './reproducible-experiment.schema.json#/$defs/ListRequest'}
+      responses:
+        "200":
+          description: Current-scope experiment list
+          content:
+            application/json:
+              schema: {$ref: './reproducible-experiment.schema.json#/$defs/ExperimentListResponse'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human actor required; AAK-EXP-004, written false}
+        "409": {description: Workspace/restore-epoch scope mismatch; AAK-EXP-003, written false}
+        "422": {description: Malformed request; AAK-EXP-001, written false}
+        "503": {description: Core store unavailable; AAK-EXP-006, written false}
+  /api/v1/research/public/egress-grants:
+    post:
+      operationId: issuePublicResearchEgressGrant
+      x-tauri-operation: public_research_egress_grant
+      x-contract-schema: ./public-research-egress.schema.json
+      summary: Issue a one-time, plan-bound authorization for one public query
+      description: >
+        B01 R6. Human actor only. Binds workspace_id, restore_epoch, query, ordered families, limit,
+        effective community_site (academia when absent), purpose and the fixed destination
+        public_research to one Core-clock deadline (ttl_seconds 1..=3600). The record is persisted
+        in Core-owned workspace_meta; it is not a generic credential. Only the fixed public provider
+        worker channels can be reached; arbitrary endpoints/hosts are not accepted. Issuing a grant
+        sends no query, starts no worker and makes no network call.
+        R4.1 refusal contract: the complete handler refusal set for the egress grant/revoke/search
+        endpoints is the 34-code PublicResearchEgressRefusal enum in public-research-egress.schema.json;
+        P05Refusal / P05RefusalReasonCode (49 codes) in public-research-p05.schema.json is the
+        authoritative seven-route contract and also covers read/list/cancel/materialize.
+      x-contract-status: implemented-source-slice-b01-r6-egress-grant
+      x-allowed-actor: human
+      x-max-request-bytes: 8192
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [workspace_id, restore_epoch, query, families, limit, purpose, destination, ttl_seconds]
+              properties:
+                workspace_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+                restore_epoch: {type: string, pattern: '^(initial|[a-f0-9]{32})$'}
+                query:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  pattern: '^(?=[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*$(?!\n)'
+                  x-max-utf8-bytes: 4000
+                  x-aaos-max-utf8-bytes: 4000
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors Request::validate: Rust trim non-empty, <=1000 Unicode code points, <=4000 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates. Legal leading, interior and trailing Unicode White_Space is kept; all-whitespace is refused. x-aaos-max-utf8-bytes and x-aaos-well-formed-unicode are enforced by the generated DTO validator (plain Draft 2020-12 validators ignore x-* annotations); x-max-utf8-bytes is retained for existing consumers.'
+                families:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  uniqueItems: true
+                  items: {type: string, enum: [encyclopedia, community, research]}
+                limit: {type: integer, minimum: 1, maximum: 3}
+                community_site: {type: string, enum: [academia, stats]}
+                purpose:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  pattern: '^(?![\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff](?:[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\ud800-\udfff])?$(?!\n)'
+                  x-aaos-max-utf8-bytes: 128
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors valid_purpose: nonblank, equal to its own Rust trim (no leading/trailing Unicode White_Space), <=128 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates; legal interior whitespace is allowed. x-aaos-max-utf8-bytes (128) and x-aaos-well-formed-unicode are enforced by the generated DTO validator; the 128-code-point maxLength alone would accept 43 CJK characters (129 UTF-8 bytes), which Core and Tauri refuse.'
+                destination: {type: string, enum: [public_research]}
+                ttl_seconds: {type: integer, minimum: 1, maximum: 3600}
+      responses:
+        "201":
+          description: One persisted one-time egress grant record
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schema, grant_id, workspace_id, restore_epoch, query, families, limit, community_site, purpose, destination, binding_sha256, issued_at, expires_at, state, request_id]
+                properties:
+                  schema: {const: archeaxis.public-research-egress-grant/v1}
+                  grant_id: {type: string, pattern: '^eg_[a-f0-9]{32}$'}
+                  workspace_id: {type: string}
+                  restore_epoch: {type: string}
+                  query: {type: string}
+                  families: {type: array, items: {type: string}}
+                  limit: {type: integer}
+                  community_site: {type: string, enum: [academia, stats]}
+                  purpose: {type: string}
+                  destination: {const: public_research}
+                  binding_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+                  issued_at: {type: integer}
+                  expires_at: {type: integer}
+                  state: {type: string, enum: [granted]}
+                  request_id: {type: 'null'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human actor required}
+        "409": {description: Workspace/restore epoch does not match the current scope; reason_code workspace_identity_or_restore_changed}
+        "422": {description: 'Invalid query plan, purpose, destination or TTL; body is {reason_code, knowledge_admission}'}
+        "503": {description: 'Core store unavailable; body is {reason_code, knowledge_admission}'}
+  /api/v1/research/public/egress-grants/revoke:
+    post:
+      operationId: revokePublicResearchEgressGrant
+      x-tauri-operation: public_research_egress_revoke
+      x-contract-schema: ./public-research-egress.schema.json
+      summary: Revoke a public-query egress grant monotonically
+      description: >
+        B01 R6. Human actor only. Moves a granted or consumed grant to state revoked and records
+        revoked_at. Re-enabling research.public never revives it. If the grant was consumed by a
+        running request in the same restore epoch, the request's cancellation is signalled; any
+        late result is also refused inside the publication transaction. Old receipts are not altered.
+        R4.1: the complete grant/revoke/search refusal set is the 34-code PublicResearchEgressRefusal
+        enum in public-research-egress.schema.json; P05Refusal (49 codes) in public-research-p05.schema.json
+        is the seven-route authority.
+      x-contract-status: implemented-source-slice-b01-r6-egress-grant
+      x-allowed-actor: human
+      x-max-request-bytes: 2048
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant_id]
+              properties:
+                grant_id: {type: string, pattern: '^eg_[a-f0-9]{32}$'}
+      responses:
+        "200":
+          description: The grant record with state revoked (idempotent for an already revoked grant)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [schema, grant_id, workspace_id, restore_epoch, query, families, limit, community_site, purpose, destination, binding_sha256, issued_at, expires_at, state, request_id]
+                properties:
+                  schema: {const: archeaxis.public-research-egress-grant/v1}
+                  grant_id: {type: string}
+                  workspace_id: {type: string}
+                  restore_epoch: {type: string}
+                  query: {type: string}
+                  families: {type: array, items: {type: string}}
+                  limit: {type: integer}
+                  community_site: {type: string, enum: [academia, stats]}
+                  purpose: {type: string}
+                  destination: {const: public_research}
+                  binding_sha256: {type: string}
+                  issued_at: {type: integer}
+                  expires_at: {type: integer}
+                  state: {type: string, enum: [revoked]}
+                  request_id: {type: [string, 'null']}
+                  revoked_at: {type: integer}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human actor required}
+        "404": {description: Unknown or malformed grant id; reason_code public_query_egress_unknown}
+        "422": {description: Malformed body or invalid grant id shape}
+        "503": {description: Core store unavailable}
+  /api/v1/research/public/search:
+    post:
+      operationId: publicResearchSearch
+      x-tauri-operation: public_research_search
+      x-contract-schema: ./public-research-egress.schema.json
+      summary: Send one explicitly authorized public query to the launch-owned provider worker
+      description: >
+        B01 R6. Human actor only. Every new request identity requires purpose and egress_grant issued
+        by POST /api/v1/research/public/egress-grants for this exact plan, purpose and current
+        workspace/restore epoch. The admission transaction consumes the one-time grant atomically
+        with the pending run; the publication transaction re-checks it after the worker returns.
+        Missing/unknown/revoked/expired/mis-bound grants are 403 with {reason_code,
+        knowledge_admission}; an unreadable grant record is 503. A terminal request-id replay returns
+        the stored receipt without new network I/O and therefore needs no new grant. Only the
+        explicit query plan reaches the worker: no document/source text, caller URL, credential or
+        model fallback. Old receipts keep the existing archeaxis.public-research-receipt/v1 shape.
+        R4.1 query/purpose bounds mirror Rust Core and the Tauri preflight exactly (C0/C1 controls,
+        lone surrogates, Unicode White_Space trim and UTF-8 byte limits), as declared by the field
+        patterns and x-aaos-* extensions below. The 34-code egress refusal enum covers
+        grant/revoke/search; P05Refusal (49 codes) is the seven-route authority, and the
+        read/list/cancel/materialize refusals are represented only there.
+      x-contract-status: implemented-source-slice-b01-r6-egress-grant
+      x-allowed-actor: human
+      x-max-request-bytes: 16384
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_id, workspace_id, restore_epoch, query, families, limit, purpose, egress_grant]
+              properties:
+                request_id: {type: string, pattern: '^[A-Za-z0-9_-]+$', minLength: 1, maxLength: 128, description: 'Core finite_id / P05RequestId: 1..128 ASCII alphanumerics, underscore or hyphen; a dot is not accepted (R4.1 aligns this OpenAPI field with the real Core/Tauri implementation).'}
+                workspace_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+                restore_epoch: {type: string, pattern: '^(initial|[a-f0-9]{32})$'}
+                query:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  pattern: '^(?=[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*$(?!\n)'
+                  x-max-utf8-bytes: 4000
+                  x-aaos-max-utf8-bytes: 4000
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors Request::validate: Rust trim non-empty, <=1000 Unicode code points, <=4000 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates. Legal leading, interior and trailing Unicode White_Space is kept; all-whitespace is refused. x-aaos-max-utf8-bytes and x-aaos-well-formed-unicode are enforced by the generated DTO validator (plain Draft 2020-12 validators ignore x-* annotations); x-max-utf8-bytes is retained for existing consumers.'
+                families:
+                  type: array
+                  minItems: 1
+                  maxItems: 3
+                  uniqueItems: true
+                  items: {type: string, enum: [encyclopedia, community, research]}
+                limit: {type: integer, minimum: 1, maximum: 3}
+                community_site: {type: string, enum: [academia, stats]}
+                purpose:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  pattern: '^(?![\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])[^\u0000-\u001f\u007f-\u009f\ud800-\udfff](?:[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]*[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\u0000-\u001f\u007f-\u009f\ud800-\udfff])?$(?!\n)'
+                  x-aaos-max-utf8-bytes: 128
+                  x-aaos-well-formed-unicode: true
+                  description: 'Mirrors valid_purpose: nonblank, equal to its own Rust trim (no leading/trailing Unicode White_Space), <=128 UTF-8 bytes, no C0/C1 controls (U+0000-U+001F, U+007F-U+009F) and no lone UTF-16 surrogates; legal interior whitespace is allowed. x-aaos-max-utf8-bytes (128) and x-aaos-well-formed-unicode are enforced by the generated DTO validator; the 128-code-point maxLength alone would accept 43 CJK characters (129 UTF-8 bytes), which Core and Tauri refuse.'
+                egress_grant: {type: string, pattern: '^eg_[a-f0-9]{32}$'}
+      responses:
+        "200":
+          description: Durable archeaxis.public-research-receipt/v1 with complete/partial/failed/cancelled state and channels (contract R206-R210); publication-time egress refusal is recorded as a failed receipt with null channels
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {description: Invalid launch credential}
+        "403":
+          description: 'Human actor required, or egress authorization refused. Handler body is {reason_code, knowledge_admission}; reason_code is one of public_query_egress_required, public_query_egress_unknown, public_query_egress_scope_changed, public_query_egress_destination_mismatch, public_query_egress_binding_mismatch, public_query_egress_revoked, public_query_egress_consumed, public_query_egress_expired, public_query_egress_purpose_invalid'
+        "409": {description: 'Workspace/restore scope changed or request identity conflict; handler body is {reason_code, knowledge_admission}'}
+        "422": {description: Invalid query plan or unknown fields}
+        "503": {description: 'Grant record, capability settings or worker unavailable; pending/unknown retained and reported as {reason_code, knowledge_admission}'}
 components:
   securitySchemes:
     launchToken:

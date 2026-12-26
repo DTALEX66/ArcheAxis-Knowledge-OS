@@ -1,0 +1,84 @@
+{
+  "authorization": "NOT_GRANTED",
+  "embedding_identity": null,
+  "execution": {
+    "invoked": false,
+    "real_calls": 0,
+    "sdk_installed": false,
+    "state": "NOT_WIRED"
+  },
+  "fallback": {
+    "attempted": [],
+    "candidates": [],
+    "mode": "none"
+  },
+  "lane": "deep",
+  "legacy_configuration": {
+    "binding_present": false,
+    "credential_bound": false,
+    "execution": "NOT_WIRED",
+    "model_match": null,
+    "note": "Read-only snapshot of the existing v1 model-configuration (no transport address, credential reference or key). This resolver does not write it or wire its channel; only answer and embedding have a known capability gate.",
+    "permission_gate": "machine.answer",
+    "permission_gate_state": "ENABLED",
+    "profile_id": null,
+    "protocol_match": null,
+    "read": true,
+    "revision": 0,
+    "source": "v1_model_configuration",
+    "v1_purpose": "answer"
+  },
+  "model": {
+    "capabilities": [
+      "text",
+      "vision",
+      "structured_output",
+      "tool_use"
+    ],
+    "context_window": 400000,
+    "display_name": "GPT-5",
+    "id": "openai/gpt-5",
+    "max_output_tokens": 128000,
+    "model_id": "gpt-5",
+    "provider_id": "openai",
+    "qualification": "NOT_QUALIFIED",
+    "source": "cherry:data/models.json"
+  },
+  "provider": {
+    "adapter": "python-openai-sdk",
+    "display_name": "OpenAI",
+    "execution": "NOT_WIRED",
+    "id": "openai",
+    "kind": "cloud",
+    "license": "Apache-2.0"
+  },
+  "purpose": "answer",
+  "readiness": {
+    "authorization": "NOT_GRANTED",
+    "classification": [
+      "REGISTERED",
+      "SDK_NOT_INSTALLED",
+      "NOT_WIRED",
+      "NOT_GRANTED"
+    ],
+    "execution": "NOT_WIRED",
+    "invoked": false,
+    "real_calls": 0,
+    "registered": true,
+    "sdk_installed": false,
+    "sdk_pin_required": true,
+    "wired": false
+  },
+  "required_capability": "text",
+  "schema": "archeaxis.model-provider-resolution/v1",
+  "sdk": {
+    "installation_evidence": null,
+    "installed": false,
+    "language": "python",
+    "license": "Apache-2.0",
+    "license_evidence": "reports/history/aaos-model-provider-reuse-20261225.md §3: openai-python v3.76.1, Apache-2.0, pinned commit; license text not vendored in this slice",
+    "name": "openai",
+    "upstream_commit": "81c165b9793f72bc6d5f1d55ba318b2adde8a27f",
+    "version": "3.76.1"
+  }
+}
