@@ -127,10 +127,8 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {!onReadSource && findPanel}
     {!onReadSource && (docsState.state === "error" || studyState.state === "error") &&
       <div className="stitch-workbench-status">
-        <div className="sideglass-read-errors">
-          {docsState.state==="error"&&<div role="alert"><span>文档列表读取失败。</span><RawReceiptButton label="读取文档列表" payload={docsState.cause}/></div>}
-          {studyState.state==="error"&&<div role="alert"><span>复习队列读取失败。</span><RawReceiptButton label="读取复习队列" payload={studyState.cause}/></div>}
-        </div>
+        {docsState.state==="error"&&<div role="alert"><span>文档列表读取失败。</span><RawReceiptButton label="读取文档列表" payload={docsState.cause}/></div>}
+        {studyState.state==="error"&&<div role="alert"><span>复习队列读取失败。</span><RawReceiptButton label="读取复习队列" payload={studyState.cause}/></div>}
         <button type="button" onClick={() => setRetry(value => value + 1)}>重新读取工作区</button>
       </div>}
     {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
