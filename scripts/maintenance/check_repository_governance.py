@@ -125,8 +125,10 @@ def main() -> int:
     present = git("cat-file", "-e", f"{archive_commit}^{{commit}}").returncode == 0
     if present:
         prefix = "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a"
+        # -l needs each blob's size. Limit traversal to the retired donor so a
+        # partial clone never fetches unrelated snapshots just to size them.
         listing = git("-c", "core.quotepath=false", "ls-tree", "-r", "-l", "-z",
-                      f"{archive_commit}:{prefix}")
+                      f"{archive_commit}:{prefix}", "--", astryn["original_prefix"])
         if listing.returncode != 0:
             failures.append("archive snapshot tree is missing from the archive commit")
         else:
@@ -136,7 +138,12 @@ def main() -> int:
                     continue
                 meta, path = raw.split(b"\t", 1)
                 parts = meta.split()
+                if len(parts) != 4 or parts[1] != b"blob" or not parts[3].isdigit():
+                    failures.append(f"archive blob unavailable: {path.decode('utf-8')}")
+                    continue
                 archived[path.decode("utf-8")] = (parts[2].decode("ascii"), int(parts[3]))
+            if set(archived) != {item["original_path"] for item in entries}:
+                failures.append("archive donor path set differs from locator")
             for entry in entries:
                 relative = entry["original_path"]
                 if relative not in archived:

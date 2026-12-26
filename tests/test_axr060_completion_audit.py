@@ -102,6 +102,71 @@ def _receipt_schema_of(path: Path, root: Path = ROOT) -> str | None:
 _CI_OBSERVATION_SURFACE = "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
 _COMPATIBILITY_MATRIX = "docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json"
 _HTTP_CONTRACT = "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md"
+_BLUEPRINT = "docs/current/AAOS-CAPABILITY-BLUEPRINT.md"
+_LEARNING = "docs/current/AAOS-LEARNING-ABSORPTION.json"
+# These reviewed files exist at their respective foreign commits. Classify an
+# individual citation, never the same hash elsewhere in the current document.
+_BLUEPRINT_SOURCES = (
+    ("Hanhan758/talosbrain", "2e6ec711da47f6b9c7059d4d983bfbf978727bdf", "README.md#L8"),
+    ("WAINAO-Haaper/talos-plugin", "f318f184713e47e1a0733ba20ecd7a4530ac3d52", "LICENSE"),
+    ("microsoft/PromptWizard", "a1d43f876ef4468b0549a3ceff8bd691b80cd667", "LICENSE"),
+    ("stanfordnlp/dspy", "f1b0fb5ce239916654423297555ea364bb83818e", "LICENSE"),
+    ("gepa-ai/gepa", "a1c0d0339aaac1b547448c3b7f0aa7eab63ecc47", "LICENSE"),
+    ("promptfoo/promptfoo", "6260a04d67f56f3f509023d2f088f87428e965d5", "LICENSE"),
+    ("langfuse/langfuse-docs", "4ca89d7c44e5cc9f256c760fede70f51f7a0bbaf", "LICENSE"),
+    ("langfuse/langfuse", "0b54cdd89b16953849bc375f0471cac05edd36b1", "LICENSE"),
+    ("jorgepb96/nodus-research", "2f0400321d9187f326421f73cc4b3b6730f6b515", "docs/global-library.md"),
+)
+_LEARNING_RELEASES = {
+    "THU-MAIC/OpenMAIC": ("v1.7.1", "5452b1bd5e4ad4c6488da237aaccaca23882ab82"),
+    "HKUDS/DeepTutor": ("v1.7.7", "1961fbe95a16f03c9e0b79834c4b9344454e42a0"),
+}
+# CherryHQ/cherry-studio v2.2.11, packages/provider-registry. The accompanying
+# LICENSE blob is also tracked in AAOS and must still pass the local object gate.
+_PROVIDER_COMMIT = "6db105e3e575aae1e969d04e8d0c827e26f1f48a"
+_PROVIDER_CITATION = (
+    "vendored MIT `@cherrystudio/provider-registry` `0.11.3` package "
+    f"(`config/model-providers/upstream/`, fixed commit `{_PROVIDER_COMMIT}`, "
+    "LICENSE blob `b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6`, "
+    "SHA-256 `7f87440f001716646259295ac197ef608a541a8eb099c26e4e159a2f95080438`)"
+)
+
+
+def _mask_learning_releases(text: str) -> str:
+    """Only upstream[].commit belongs to the reviewed SUP-047 release pair."""
+    def unique_fields(pairs: list[tuple]) -> dict:
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate learning provenance field")
+        return fields
+
+    try:
+        document = json.loads(text, object_pairs_hook=unique_fields)
+        rows = document["upstream"]
+        if (document["decision"] != "SUP-047" or not isinstance(rows, list)
+                or len(rows) != len(_LEARNING_RELEASES)
+                or {row["repository"]: (row["release"], row["commit"]) for row in rows}
+                != _LEARNING_RELEASES):
+            return text
+    except (ValueError, KeyError, TypeError):
+        return text
+    for row in rows:
+        row["commit"] = ""
+    return json.dumps(document, ensure_ascii=False)
+
+
+def _mask_reviewed_sources(relative: str, text: str) -> str:
+    if relative == _LEARNING:
+        return _mask_learning_releases(text)
+    if relative == _BLUEPRINT:
+        for repo, sha, path in _BLUEPRINT_SOURCES:
+            link = f"](https://github.com/{repo}/blob/{sha}/{path})"
+            text = text.replace(link, link.replace(sha, " " * 40), 1)
+    elif relative == _HTTP_CONTRACT:
+        text = text.replace(_PROVIDER_CITATION, _PROVIDER_CITATION.replace(_PROVIDER_COMMIT, " " * 40), 1)
+    return text
+
+
 # Reviewed upstream revisions and the surfaces that cite them as source material.
 _UPSTREAM_PINS = (
     ("siyuan-note/siyuan", "e6794a0c44976269591c2e1633c29dc44ca379e4", {_COMPATIBILITY_MATRIX, _CI_OBSERVATION_SURFACE, _HTTP_CONTRACT}),
@@ -292,6 +357,7 @@ def _surface_shas(root: Path) -> set[str]:
         text = path.read_text(encoding="utf-8", errors="replace")
         relative = path.relative_to(root).as_posix()
         scan_text = _mask_ci_observation_values(relative, text)
+        scan_text = _mask_reviewed_sources(relative, scan_text)
         scan_text = _mask_upstream_pins(relative, scan_text)
         scan_text = _mask_interop_provenance(relative, scan_text)
         found.update(set(re.findall(r"\b[0-9a-f]{40}\b", scan_text)) - _external_source_shas(relative, scan_text))
@@ -792,6 +858,83 @@ def test_interop_provenance_does_not_mask_unscoped_sha_claims(tmp_path: Path):
     report.write_text(link, encoding="utf-8")
     (root / _LOCKED_SURFACES[0]).write_text(link, encoding="utf-8")
     assert sha in _surface_shas(root)
+
+
+def test_reviewed_provenance_matches_current_sources_and_provider_catalog():
+    blueprint = (ROOT / _BLUEPRINT).read_text(encoding="utf-8")
+    for repo, sha, path in _BLUEPRINT_SOURCES:
+        assert blueprint.count(f"](https://github.com/{repo}/blob/{sha}/{path})") == 1
+    learning = (ROOT / _LEARNING).read_text(encoding="utf-8")
+    assert _mask_learning_releases(learning) != learning
+    contract = (ROOT / _HTTP_CONTRACT).read_text(encoding="utf-8")
+    assert contract.count(_PROVIDER_CITATION) == 1
+    registry = ROOT / "config/model-providers/registry.json"
+    catalog = json.loads(registry.read_text(encoding="utf-8"))["catalog"]
+    assert catalog["repository"] == "https://github.com/CherryHQ/cherry-studio"
+    assert catalog["package_path"] == "packages/provider-registry"
+    assert catalog["commit"] == _PROVIDER_COMMIT
+    for key in ("package", "version", "license_blob", "license_sha256"):
+        assert f"`{catalog[key]}`" in _PROVIDER_CITATION
+
+
+@pytest.mark.parametrize("repo,sha,path", _BLUEPRINT_SOURCES)
+def test_blueprint_links_never_exempt_other_occurrences(tmp_path: Path, repo: str, sha: str, path: str):
+    root = _fixture_root(tmp_path)
+    report = root / _BLUEPRINT
+    link = f"[source](https://github.com/{repo}/blob/{sha}/{path})"
+    report.write_text(link, encoding="utf-8")
+    assert not _surface_shas(root)
+    for extra in (link, f"main@{sha}", link.replace(repo, "other/project"), link.replace(path, "unreviewed")):
+        report.write_text(f"{link}\n{extra}", encoding="utf-8")
+        assert sha in _surface_shas(root)
+    report.write_text(link.replace(sha, _FAKE_FULL_ID), encoding="utf-8")
+    assert _FAKE_FULL_ID in _surface_shas(root)
+    (root / _LOCKED_SURFACES[0]).write_text(link, encoding="utf-8")
+    assert sha in _surface_shas(root)
+
+
+def test_learning_pin_requires_unique_repository_release_and_field(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    report = root / _LEARNING
+    rows = [{"repository": repo, "release": version, "commit": sha}
+            for repo, (version, sha) in _LEARNING_RELEASES.items()]
+    text = json.dumps({"decision": "SUP-047", "upstream": rows})
+    report.write_text(text, encoding="utf-8")
+    assert not _surface_shas(root)
+    for row in rows:
+        sha = row["commit"]
+        for altered in (
+            text.replace(row["repository"], "other/repository"),
+            text.replace(row["release"], "v0.0.0"),
+            text.replace("SUP-047", "other"),
+            text.replace('"commit":', '"release_sha":'),
+            text.replace('"commit":', '"commit": "shadow", "commit":'),
+            json.dumps({"decision": "SUP-047", "upstream": [row, row]}),
+            json.dumps({"decision": "SUP-047", "upstream": rows, "release_sha": sha}),
+            text + " trailing data",
+        ):
+            report.write_text(altered, encoding="utf-8")
+            assert sha in _surface_shas(root)
+        report.write_text(text.replace(sha, _FAKE_FULL_ID), encoding="utf-8")
+        assert _FAKE_FULL_ID in _surface_shas(root)
+        assert sha in _mask_reviewed_sources("docs/current/other.json", text)
+
+
+def test_provider_pin_keeps_license_blob_and_local_release_claims(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    report = root / _HTTP_CONTRACT
+    report.write_text(_PROVIDER_CITATION, encoding="utf-8")
+    assert _surface_shas(root) == {"b2f4df218c7b30f3e5fbe5b4905174c1feee6ce6"}
+    for altered in (
+        _PROVIDER_CITATION.replace("0.11.3", "0.11.4"),
+        _PROVIDER_CITATION.replace("@cherrystudio", "@other"),
+        _PROVIDER_CITATION.replace("fixed commit", "release commit"),
+        _PROVIDER_CITATION + f"\nmain@{_PROVIDER_COMMIT}",
+        _PROVIDER_CITATION + _PROVIDER_CITATION,
+    ):
+        report.write_text(altered, encoding="utf-8")
+        assert _PROVIDER_COMMIT in _surface_shas(root)
+    assert _PROVIDER_COMMIT in _mask_reviewed_sources(_BLUEPRINT, _PROVIDER_CITATION)
 
 
 def test_F_remote_absence_is_a_three_way_classification() -> None:
