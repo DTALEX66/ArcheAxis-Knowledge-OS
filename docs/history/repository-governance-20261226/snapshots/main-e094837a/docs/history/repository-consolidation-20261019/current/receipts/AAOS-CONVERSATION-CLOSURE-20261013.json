@@ -1,0 +1,392 @@
+{
+  "schema": "archeaxis.conversation-closure/v1",
+  "status": "RUNNING_BY_OWNER / PARTIAL",
+  "authority": "docs/current/AAOS-ACTIVE-EXECUTION.json",
+  "progress": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
+  "scope": "Current conversation unresolved implementation and evidence; not a second execution queue",
+  "baseline": {
+    "main_sha": "23f22a4928c69db2667b76b9c5cb84a2cd24252c",
+    "ci_run": 38274429552,
+    "ci": "PASS_VERIFIED_20261013",
+    "remote_branches_at_observation": [
+      "main"
+    ],
+    "cosmic_remote": "DELETED_BY_OWNER_REQUEST",
+    "dirty_local_worktrees": "PRESERVED; not declared merged or equivalent"
+  },
+  "issues": [
+    {
+      "id": "machine-cancellation",
+      "status": "IMPLEMENTED_INTEGRATED; REAL_CURRENT_NATIVE_4B_AND_27B_SYNTHETIC_MATERIAL_PASS",
+      "required": "Formal answer/retest cancel, owned cleanup, race-safe final publication, frozen journal/epoch binding, bounded drain"
+    },
+    {
+      "id": "outbound-dispatch",
+      "status": "IMPLEMENTED_INTEGRATED; SYNTHETIC_TARGETED_PASS; REAL_PROVIDER_NOT_EXECUTED",
+      "required": "Revalidate every search/article/model dispatch, exact scope and material binding; approved in-flight requests cannot be promised recoverable",
+      "interim_python_tests": {
+        "passed": 39,
+        "run": ".project-local/runs/f59505525f/e5913a2bcfb3",
+        "level": "SYNTHETIC_NOT_REAL_CLOUD"
+      },
+      "tests": {
+        "python": 68,
+        "rust_dispatch": 3,
+        "api": 8,
+        "scope": "Isolated same-source formal worker and adapter with synthetic HTTP/SDK PASS; integrated source CI PASS. No real cloud supplier qualification."
+      }
+    },
+    {
+      "id": "portable-restore",
+      "status": "IMPLEMENTED_INTEGRATED; REAL_CURRENT_NATIVE_4B_AND_27B_SYNTHETIC_MATERIAL_PASS",
+      "required": "Core-owned import/export, unknown editor nodes and media CAS hashes, validate before publication, transactional/idempotent document restore, formal Exchange UI"
+    },
+    {
+      "id": "model-tool-roles",
+      "status": "IMPLEMENTED_INTEGRATED; REAL_CURRENT_NATIVE_4B_AND_27B_SYNTHETIC_MATERIAL_PASS",
+      "required": "Existing capability catalog presents conversion, daily learning, and research roles, configuration versus real availability and user admission boundary"
+    },
+    {
+      "id": "current-native-loop",
+      "status": "IMPLEMENTED_INTEGRATED; REAL_CURRENT_NATIVE_4B_AND_27B_SYNTHETIC_MATERIAL_PASS",
+      "required": "After integrating changes, stable current-source Tauri/Core build and synthetic formal application loop with real local inference"
+    },
+    {
+      "id": "27b-fit-and-acceleration",
+      "status": "REAL_SHORT_MATCHED_MTP_AND_CURRENT_NATIVE_PRODUCT_PASS; INDEPENDENT_QUALITY_AND_SUSTAINED_PERFORMANCE_UNVERIFIED",
+      "required": "Existing model only; distinguish supported MTP/load config, measured latency/resource observation and independent quality; previous SDK or native evidence cannot qualify later code",
+      "receipt": "docs/current/receipts/AAOS-27B-MATCHED-MTP-20261013.json"
+    },
+    {
+      "id": "bounded-video-vision",
+      "status": "BOUNDED_IMPLEMENTATION; AUTHORIZED_4B_27B_REGISTERED_NONVISION; REAL_VISION_NOT_EXECUTED",
+      "required": "Existing bounded frames are not continuous video understanding; transport regression is not actual vision-model output qualification"
+    },
+    {
+      "id": "authority-and-cloud-continuity",
+      "status": "MERGED_VERIFIED_THROUGH_PR189; NO_AUTHORIZED_ENGINEERING_BLOCKER",
+      "required": "Update live navigation, receipts, contracts and public cloud source without uploading private runtime or model files"
+    },
+    {
+      "id": "cloud-provider-real-call",
+      "status": "NOT_EXECUTED_AUTHORIZATION_BOUNDARY",
+      "required": "No paid API or private material outward call authorized; local synthetic dispatch tests cannot qualify real suppliers"
+    },
+    {
+      "id": "owner-and-installed-acceptance",
+      "status": "NOT_EXECUTED_AUTHORIZATION_BOUNDARY",
+      "required": "Owner acceptance, real data overwrite and Green replacement cannot be inferred from engineering actors or CI installation"
+    },
+    {
+      "id": "independent-learning-effect",
+      "status": "UNVERIFIED",
+      "required": "Engineering tests do not establish answer accuracy or learning effectiveness"
+    }
+  ],
+  "limitations": [
+    "Historical interim tests do not bind final source; current native model qualification binds 5cfeb176 and its exact-SHA CI. Subsequent implementation changes require new binding.",
+    "Source fixes, local synthetic execution, exact-SHA CI, installed runtime, actual models and Owner acceptance remain separate",
+    "No downloads, global configuration changes, paid requests, private uploads, Green replacement or history rewrite"
+  ],
+  "frontend_tests": {
+    "files": 129,
+    "passed": 1235,
+    "run": ".project-local/runs/be268a2d33/9401f4bdb979",
+    "level": "SIMULATED_FRONTEND",
+    "scope": "Integrated roles, portable package and cancellation UI; not subsequent egress-source qualification"
+  },
+  "historical_dirty_worktrees_audit": {
+    "scope": "Tracked diff only, nine registered project-local worktrees; no private/runtime/untracked content read",
+    "result": "No unmerged required current Tauri implementation identified; source increments already absorbed, strengthened or superseded",
+    "cleanup": "NOT_EXECUTED; preserve unknown untracked materials and local donor differences"
+  },
+  "cloud_settings_readback": {
+    "actions_enabled": true,
+    "default_workflow_permissions": "read",
+    "main_ruleset": 20849492,
+    "required_check": "a0-gates",
+    "tag_ruleset": 20849089,
+    "repository_variables_count": 0,
+    "environments_count": 0,
+    "release": "FROZEN; formal host references corrected to Tauri/React; not published",
+    "nightly_heavy": "Scheduled heavy jobs disabled unless ENABLE_NIGHTLY_HEAVY is true; variable absent"
+  },
+  "integrated_upload_checks": {
+    "status": "PASS",
+    "python_targeted": 54,
+    "run": ".project-local/runs/be268a2d33/b7d436ffaad5",
+    "resource_catalog": "PASS",
+    "diff_check": "PASS",
+    "native_helper": "Historical batch: SYNTAX_ONLY; superseded for current source by current_native_qualification",
+    "exact_sha_ci": "PR186 candidate 010ca3ac PASS run 38283199871; PR187 candidate 5cfeb176 PASS run 38289331035"
+  },
+  "delivery_20261013": {
+    "pr": 186,
+    "candidate_sha": "010ca3ac3cfa97dd42a18d0936031ab2fd4843c5",
+    "candidate_ci": 38283199871,
+    "candidate_ci_status": "PASS",
+    "merge_sha": "c7c631a6afa86660679d8ab5439170503f89ea29",
+    "main_ci": 38284588835,
+    "main_ci_status": "PASS_VERIFIED",
+    "independent_ui": "PRESERVED; this task writes only its isolated checkout"
+  },
+  "current_native_attempts": [
+    {
+      "model": "qwen3.5-4b",
+      "material": "SYNTHETIC",
+      "source_patch": "original integrated candidate",
+      "status": "PARTIAL",
+      "answer": "REAL_APPLICATION_PASS",
+      "retest": "REAL_APPLICATION_PASS",
+      "owned_worker_cancel": "REAL_DURABLE_AUDIT_PASS; PROVIDER_STOP_UNKNOWN",
+      "remaining_error": "closure probe attempted hidden detail page 18; corrected to catalog tab",
+      "cleanup": "OWNED_MODEL_UNLOADED; PORTS_RELEASED; PREEXISTING_INSTANCES_PRESERVED"
+    },
+    {
+      "model": "qwen3.5-4b",
+      "material": "SYNTHETIC",
+      "status": "PARTIAL",
+      "error": "Windows socket resource error 10055 during native navigation; no completion claim",
+      "cleanup": "OWNED_MODEL_UNLOADED; PORTS_RELEASED; PREEXISTING_INSTANCES_PRESERVED",
+      "repair": "Owned WebDriver persistent numeric-loopback connection; bounded responses, no redirects or command replay"
+    },
+    {
+      "model": "qwen3.5-4b",
+      "material": "SYNTHETIC",
+      "status": "PARTIAL",
+      "answer": "REAL_APPLICATION_PASS",
+      "retest": "REAL_APPLICATION_PASS",
+      "remaining_error": "Closure probe used nav element for Radix tablist; corrected to actual role=tablist",
+      "cleanup": "OWNED_MODEL_UNLOADED; PORTS_RELEASED; PREEXISTING_INSTANCES_PRESERVED",
+      "transport": "Persistent connection used; no socket resource error observed in this attempt"
+    }
+  ],
+  "probe_transport_checks": {
+    "passed": 41,
+    "subtests": 124,
+    "run": ".project-local/runs/7d522a2a69/3259f699377d",
+    "level": "SYNTHETIC_REAL_LOOPBACK_AND_SIMULATED_GUARDS",
+    "native_repeat": "PASS_CURRENT_4B_AND_27B; see current_native_qualification"
+  },
+  "local_model_capability_readback": {
+    "observed_local_date": "2026-10-13",
+    "source": "LM Studio SDK system.listDownloadedModels; existing registered files only",
+    "models": [
+      {
+        "model_key": "qwen3.5-4b",
+        "vision": false,
+        "size_bytes": 2740937888
+      },
+      {
+        "model_key": "qwen3.8-27b",
+        "vision": false,
+        "size_bytes": 14252845984
+      },
+      {
+        "model_key": "qwen2.5-vl-7b-instruct",
+        "vision": true,
+        "size_bytes": 5536191744
+      }
+    ],
+    "boundary": "Metadata is not inference qualification. Existing temporary test grants name 4B/27B; do not silently load or switch to the 7B vision candidate."
+  },
+  "current_native_qualification": [
+    {
+      "source_commit": "5cfeb17622b77598c9ba7e08c5b49369ebf52759",
+      "status": "PASS",
+      "level": "REAL_NATIVE_LOCAL_MODEL_SYNTHETIC_MATERIAL",
+      "model_catalog_name": "qwen3.5-4b",
+      "effective_load_config": {
+        "gpu": {
+          "splitStrategy": "evenly",
+          "disabledGpus": [],
+          "ratio": 1,
+          "numCpuExpertLayersRatio": "off"
+        },
+        "gpuStrictVramCap": true,
+        "offloadKVCacheToGpu": false,
+        "contextLength": 2048,
+        "maxParallelPredictions": 1,
+        "flashAttention": true,
+        "speculativeDraftMtp": false
+      },
+      "answer_status": "EXECUTED_CANDIDATE_NOT_EVALUATED",
+      "retest_status": "EXECUTED_CANDIDATE_NOT_EVALUATED",
+      "answer_elapsed_s": 32.97,
+      "metering": {
+        "usage": {
+          "input_tokens": 157,
+          "output_tokens": 928,
+          "total_tokens": 1085
+        },
+        "usage_status": "REPORTED",
+        "cost": null,
+        "cost_status": "UNKNOWN"
+      },
+      "gpu_observation": {
+        "sample_count": 71,
+        "maximum_total_used_mib": 4532,
+        "minimum_total_free_mib": 3364
+      },
+      "closure_features": {
+        "status": "PASS",
+        "roles": "REAL_RENDERED_CURRENT_NATIVE_UI",
+        "import_status": "TRUSTED_UI_CONFIRMATION_PASS",
+        "media_cas": "FORMAL_CORE_BYTES_AND_HASH_PASS",
+        "unknown_nodes": "PASS",
+        "source_bound_originals": "PASS",
+        "admission": "NOT_EXECUTED",
+        "media_sha256": "050538c71fc63ee2d0e8327f2fbdffad6f8cab135d35069aa86dc371300f68c8",
+        "downloaded_file_readback": "NOT_EXECUTED; export route only, no browser disk claim",
+        "cold_restart": "PASS",
+        "repeated_ui_import": "IDEMPOTENT_PASS",
+        "qualification": "REAL_CURRENT_NATIVE_UI_AND_CORE_SYNTHETIC_MATERIAL; not Owner acceptance"
+      },
+      "local_worker_cancellation": "PASS",
+      "provider_stop": "UNKNOWN",
+      "source_consistent": true,
+      "owned_ports_released": true,
+      "owned_instance_unloaded": true,
+      "preexisting_instances_preserved": true,
+      "native_receipt": ".project-local/runs/7d522a2a69/webdriver-acef40d9fe43/tmp/journey/receipt.json",
+      "native_receipt_sha256": "e4e711a3d6c17aa85b8ea52c8efa0c0e66a6530855e095a78de5031dd290fdcc",
+      "local_worker_cancellation_operation": "answer: REAL_NATIVE_PASS; retest cancellation remains targeted-test evidence, not native qualification"
+    },
+    {
+      "source_commit": "5cfeb17622b77598c9ba7e08c5b49369ebf52759",
+      "status": "PASS",
+      "level": "REAL_NATIVE_LOCAL_MODEL_SYNTHETIC_MATERIAL",
+      "model_catalog_name": "qwen3.8-27b",
+      "effective_load_config": {
+        "gpu": {
+          "splitStrategy": "evenly",
+          "disabledGpus": [],
+          "ratio": 0.4,
+          "numCpuExpertLayersRatio": "off"
+        },
+        "gpuStrictVramCap": true,
+        "offloadKVCacheToGpu": false,
+        "contextLength": 2048,
+        "maxParallelPredictions": 1,
+        "flashAttention": true,
+        "speculativeDraftMtp": true
+      },
+      "answer_status": "EXECUTED_CANDIDATE_NOT_EVALUATED",
+      "retest_status": "EXECUTED_CANDIDATE_NOT_EVALUATED",
+      "answer_elapsed_s": 84.58,
+      "metering": {
+        "usage": {
+          "input_tokens": 200,
+          "output_tokens": 229,
+          "total_tokens": 429
+        },
+        "usage_status": "REPORTED",
+        "cost": null,
+        "cost_status": "UNKNOWN"
+      },
+      "gpu_observation": {
+        "sample_count": 104,
+        "maximum_total_used_mib": 7521,
+        "minimum_total_free_mib": 375
+      },
+      "closure_features": {
+        "status": "PASS",
+        "roles": "REAL_RENDERED_CURRENT_NATIVE_UI",
+        "import_status": "TRUSTED_UI_CONFIRMATION_PASS",
+        "media_cas": "FORMAL_CORE_BYTES_AND_HASH_PASS",
+        "unknown_nodes": "PASS",
+        "source_bound_originals": "PASS",
+        "admission": "NOT_EXECUTED",
+        "media_sha256": "050538c71fc63ee2d0e8327f2fbdffad6f8cab135d35069aa86dc371300f68c8",
+        "downloaded_file_readback": "NOT_EXECUTED; export route only, no browser disk claim",
+        "cold_restart": "PASS",
+        "repeated_ui_import": "IDEMPOTENT_PASS",
+        "qualification": "REAL_CURRENT_NATIVE_UI_AND_CORE_SYNTHETIC_MATERIAL; not Owner acceptance"
+      },
+      "local_worker_cancellation": "PASS",
+      "provider_stop": "UNKNOWN",
+      "source_consistent": true,
+      "owned_ports_released": true,
+      "owned_instance_unloaded": true,
+      "preexisting_instances_preserved": true,
+      "native_receipt": ".project-local/runs/7d522a2a69/webdriver-ea9a6798b397/tmp/journey/receipt.json",
+      "native_receipt_sha256": "294542ff6ef6c3b9b9f1e941f0985c24ea479fa78dd2c85eeab18b622d9ca8c4",
+      "local_worker_cancellation_operation": "answer: REAL_NATIVE_PASS; retest cancellation remains targeted-test evidence, not native qualification"
+    }
+  ],
+  "probe_delivery": {
+    "pr": 187,
+    "candidate_sha": "5cfeb17622b77598c9ba7e08c5b49369ebf52759",
+    "candidate_ci_run": 38289331035,
+    "candidate_ci": "PASS_VERIFIED",
+    "merge_sha": "e8e28efba00aee464f10ba4ba44fb2d950641543",
+    "main_ci": "Run 38290466178 CANCELLED after subsequent main push; not PASS"
+  },
+  "qualification_limits": [
+    "REAL is local execution with synthetic material, not independent accuracy or Owner acceptance",
+    "4B/27B vision metadata false; 7B vision candidate not loaded under current grant",
+    "No real cloud provider qualification or paid/private outward call",
+    "No installed Green replacement or real user data overwrite",
+    "Browser download and actual file reimport PASS in separate current portable_file_qualification; model journeys retain their original evidence scope",
+    "GPU observations are total device; RAM peak and actual layer placement UNVERIFIED"
+  ],
+  "document_sync_validation": {
+    "document_authority": "PASS",
+    "historical_m0_sha_checker": "NOT_APPLICABLE_TO_CURRENT_UI_EXECUTION_ROUTE; historical M0/R6 defaults fail live-HEAD claim and were not counted as PASS"
+  },
+  "document_delivery_20261013": {
+    "pr": 188,
+    "candidate_sha": "a75e8aa3f100525128766df9bcbec56411501627",
+    "candidate_ci": 38290938545,
+    "candidate_ci_status": "PASS",
+    "main_sha": "d714e613fcb348f6ab10b5341ce2ab305e8e31d3",
+    "main_ci": 38291083446,
+    "main_ci_status": "PASS_DOCUMENT_CHANGE_GATES; not a replacement for PR187 full source CI"
+  },
+  "portable_file_qualification": {
+    "status": "PASS",
+    "level": "REAL_NATIVE_UI_CORE_SYNTHETIC_FILE",
+    "source_commit": "882ca784ec3f10f6eadef42f380e05415761601a",
+    "native_receipt": ".project-local/runs/7d522a2a69/webdriver-426c16909fb6/tmp/journey/receipt.json",
+    "native_receipt_sha256": "dcd68bee7c5a4adca0f9245734682c19602c23dab4c82ca961ad6ad9ea5604d1",
+    "source_consistent": true,
+    "owned_ports_released": true,
+    "model_invocation": "NOT_EXECUTED_IN_THIS_RUN",
+    "checks": {
+      "status": "PASS",
+      "roles": "REAL_RENDERED_CURRENT_NATIVE_UI",
+      "import_status": "TRUSTED_UI_CONFIRMATION_PASS",
+      "media_cas": "FORMAL_CORE_BYTES_AND_HASH_PASS",
+      "unknown_nodes": "PASS",
+      "source_bound_originals": "PASS",
+      "admission": "NOT_EXECUTED",
+      "media_sha256": "050538c71fc63ee2d0e8327f2fbdffad6f8cab135d35069aa86dc371300f68c8",
+      "downloaded_file_readback": "REAL_OWNED_WEBVIEW_FILE_PASS",
+      "downloaded_file_sha256": "2a4e0a881c3e8325d891e9a65a85e48a5e9f8951e9d4b977055c848d8fb5969b",
+      "downloaded_file_reimport": "TRUSTED_UI_PASS",
+      "downloaded_file_cold_restart": "PASS",
+      "downloaded_file_repeat": "IDEMPOTENT_PASS",
+      "cold_restart": "PASS",
+      "repeated_ui_import": "IDEMPOTENT_PASS",
+      "qualification": "REAL_CURRENT_NATIVE_UI_AND_CORE_SYNTHETIC_MATERIAL; not Owner acceptance"
+    }
+  },
+  "latest_checks": {
+    "grouped_and_transport_tests": 41,
+    "subtests": 124,
+    "run": ".project-local/runs/7d522a2a69/6af8618abe9b",
+    "native_file": "PASS",
+    "delivery": "MERGED_PR189; candidate and main required gates PASS"
+  },
+  "engineering_closure": "COMPLETE_AUTHORIZED_SCOPE; overall product remains PARTIAL at declared unqualified or unauthorized boundaries",
+  "final_delivery_observation": {
+    "pr": 189,
+    "candidate_sha": "37dd42c499ed045b1b92d21519452a862d1bfa87",
+    "candidate_ci": 38292668155,
+    "main_sha": "eaaa2c2ce0677febe9d88550d510da1c20d65bb3",
+    "main_ci": 38292838799,
+    "ci": "PASS_REQUIRED_CHANGED_PATH_GATES; heavy jobs intentionally skipped",
+    "runtime_qualification": "Unchanged product runtime from 5cfeb176; current model and file qualification retain their exact source identities",
+    "current_refs": "Read Git/remote live; this is a dated delivery observation, not a self-referential future SHA claim"
+  }
+}

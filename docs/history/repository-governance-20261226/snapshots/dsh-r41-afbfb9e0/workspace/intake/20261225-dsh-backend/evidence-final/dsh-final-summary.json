@@ -1,0 +1,285 @@
+[
+  {
+    "run_id": "dsh-final-01-capability",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-01-capability\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-01-capability\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "capability_fail_closed",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "capability_settings_process",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "contract_capability_registry",
+        "status": "ok",
+        "passed": 17,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "contract_general_course",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "contract_machine_answer",
+        "status": "ok",
+        "passed": 22,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-02-fsrs",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-02-fsrs\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-02-fsrs\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "contract_review_cost",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "contract_review_writer_isolation",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-03a-retest",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-03a-retest\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-03a-retest\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "contract_machine_retest",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-03b-benchmark-domain",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-03b-benchmark-domain\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-03b-benchmark-domain\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "blind_benchmark",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-03c-benchmark-api",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-03c-benchmark-api\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-03c-benchmark-api\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "blind_benchmark_api",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-04a-b02b03",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-04a-b02b03\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-04a-b02b03\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "deeptutor_learning_journey",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "fixed_material",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "format_location_anchor_api",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "learning_state_api",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "protected_document_restore",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "provider_learning_retake",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "target": "ui_working_state_api",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-04b-mobile-example",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-04b-mobile-example\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-04b-mobile-example\\logs\\execution.log",
+    "cargo_targets": [
+      {
+        "target": "mobile\\main",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "pytest": []
+  },
+  {
+    "run_id": "dsh-final-05-pytest",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-05-pytest\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-05-pytest\\logs\\execution.log",
+    "cargo_targets": [],
+    "pytest": [
+      [
+        207,
+        0
+      ]
+    ]
+  },
+  {
+    "run_id": "dsh-final-06-oss-manifest-red",
+    "status": "failed",
+    "exit_code": 1,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-06-oss-manifest-red\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-06-oss-manifest-red\\logs\\execution.log",
+    "cargo_targets": [],
+    "pytest": [
+      [
+        13,
+        0
+      ]
+    ]
+  },
+  {
+    "run_id": "dsh-final-07b-mobile-build",
+    "status": "finished",
+    "exit_code": 0,
+    "child_exit_code": null,
+    "source_consistent": true,
+    "source_dirty": false,
+    "source_commit": "31f0480b284fea3550b9928dca4e5d35b704faa3",
+    "source_tree": "033fa71bf73512a4c25f93202089e8fe26b09c4d",
+    "receipt": ".project-local\\runs\\be268a2d33\\dsh-final-07b-mobile-build\\artifacts\\execution.json",
+    "log": ".project-local\\runs\\be268a2d33\\dsh-final-07b-mobile-build\\logs\\execution.log",
+    "cargo_targets": [],
+    "pytest": []
+  }
+]

@@ -1,0 +1,17 @@
+MOBILE ASSETS UNVERIFIED [MOBILE_VISUALS_PENDING] 6/6 DOT/MUSE mobile visual slots are not in mobile/assets.manifest.json: sea, night, arch, wave, leaf, city. Fill the hash-verified slots per docs/current/AAOS-MOBILE-ASSET-CONTRACT.md; SUP-042/r6 archive assets and placeholders are not used.
+file:///D:/All%20projects/ArcheAxis-Knowledge-OS/mobile/authority.mjs:22
+const fail = (code, message) => { throw new AssetContractError(code, message) }
+                                        ^
+
+AssetContractError: 6/6 DOT/MUSE mobile visual slots are not in mobile/assets.manifest.json: sea, night, arch, wave, leaf, city. Fill the hash-verified slots per docs/current/AAOS-MOBILE-ASSET-CONTRACT.md; SUP-042/r6 archive assets and placeholders are not used.
+    at fail (file:///D:/All%20projects/ArcheAxis-Knowledge-OS/mobile/authority.mjs:22:41)
+    at buildRoutes (file:///D:/All%20projects/ArcheAxis-Knowledge-OS/mobile/authority.mjs:297:5)
+    at file:///D:/All%20projects/ArcheAxis-Knowledge-OS/mobile/server.mjs:18:12
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  code: 'MOBILE_VISUALS_PENDING'
+}
+
+Node.js v24.21.0
+

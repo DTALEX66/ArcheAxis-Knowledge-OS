@@ -1,0 +1,144 @@
+/* One selector row on both themes. The white theme's general button treatment
+   must not make every tab look selected. */
+.aaos-learning-library-tabs {
+  width: 100%; min-width: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 20px;
+  container: learning-library / inline-size;
+}
+.aaos-learning-library-tabs .aaos-learning-tablist {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+  box-sizing: border-box; width: fit-content; max-width: 100%; padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--ax-border), transparent 50%);
+  background: var(--rail, var(--ax-raised)); border-radius: 24px;
+  box-shadow: inset 0 1px 2px #142c2110, 0 1px var(--shine, transparent);
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] {
+  flex: none; min-height: 34px; padding: 7px clamp(10px,1.15vw,19px);
+  border: 0; border-radius: 99px; box-shadow: none;
+  background: transparent; color: var(--ax-fg-secondary); white-space: nowrap;
+  font: inherit; font-size: 14px; font-weight: 550; line-height: 1.45; cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] {
+    transition: background-color .16s, color .16s, box-shadow .21s;
+  }
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"]::before { content: none; }
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="false"]:hover {
+  color: var(--sea,var(--ax-fg)); background: var(--low,var(--ax-hover));
+}
+.aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
+  background: linear-gradient(160deg,var(--sheen, transparent),var(--mist,transparent)), var(--wash,var(--ax-panel));
+  color: var(--sea,var(--ax-fg)); font-weight: 700;
+  box-shadow: var(--bevel,none), var(--depth,none);
+}
+.learning-knowledge > div, .learning-knowledge .ui-pinned-reference {
+  display: grid; gap: 16px; grid-template-columns:minmax(0,1fr);
+}
+.learning-knowledge > div > button { justify-self: start; }
+.learning-interactive-catalog {display:grid;gap:16px;min-width:0;align-content:start;overflow-wrap:anywhere}
+.learning-interactive-catalog > p {max-width:78ch;margin:0;color:var(--commercial-muted,var(--ax-fg-secondary))}
+.interactive-catalog-actions {display:flex;gap:8px;flex-wrap:wrap}
+.learning-interactive-catalog > .stitch-learning-course-list {margin:0}
+.interactive-sample-disclosure {border-block-start:1px solid var(--commercial-edge,var(--ax-border));padding-block-start:14px}
+.interactive-sample-disclosure > summary {cursor:pointer;width:fit-content;max-width:100%}
+.interactive-sample-disclosure[open] > summary {margin-bottom:14px}
+.learning-knowledge .ui-pinned-reference { border: none; padding: 0; }
+.learning-knowledge .ui-pinned-reference pre {
+  margin: 0; padding: 0; color: var(--ax-fg); background: none;
+  font: inherit; font-size: 17px; line-height: 1.9;
+}
+.aaos-learning-library-tabs :is([role="tab"], [role="tabpanel"], summary, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--ax-focus-ring); outline-offset: 3px;
+}
+.aaos-learning-library-tabs [role="tabpanel"] { min-width: 0; }
+.aaos-learning-library-tabs [hidden] { display: none !important; }
+/* Keep the tabs and the task on a single reading measure as the pane grows. */
+@container learning-library (min-width: 720px) {
+  .aaos-learning-library-tabs > [role="tabpanel"] {
+    box-sizing: border-box; width: 100%; max-inline-size: 64rem; margin-inline: auto;
+  }
+  .aaos-learning-library-tabs > .aaos-learning-tablist { margin-inline-start: max(0px, (100% - 64rem) / 2); }
+}
+@container learning-library (max-width: 520px) {
+  .aaos-learning-tablist { gap: 4px; justify-content: space-between; }
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] { flex: 1 0 auto; padding-inline: 5px; }
+}
+@container learning-library (max-width: 316px) {
+  .aaos-learning-tablist { overflow-x: auto; padding: 5px; }
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"] { padding-inline: 9px; }
+}
+@media (forced-colors: active) {
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
+    border-color: Highlight; outline: 2px solid Highlight; outline-offset: -4px; text-decoration: underline;
+  }
+  .aaos-learning-library-tabs .aaos-learning-tablist button[role="tab"]:focus-visible {
+    outline: 2px dashed CanvasText; outline-offset: 2px;
+  }
+}
+.stitch-learning-course-options > summary { width: fit-content; max-width: 100%; cursor: pointer; }
+
+/* The learning library keeps the same left secondary rail as every other
+   space: one vertical list, one line per entry, icon beside the text. The
+   former horizontal pill row is retired here, not hidden. */
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs {
+  display: grid;
+  grid-template-columns: var(--section-width, 184px) minmax(0, 1fr);
+  gap: 0 var(--section-gap, 24px);
+  align-items: start;
+  width: 100%;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs > .aaos-learning-rail {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  position: sticky;
+  inset-block-start: 0;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-library-tabs > [role="tabpanel"] {
+  grid-column: 2;
+  max-inline-size: none;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist {
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist button[role="tab"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--commercial-fg);
+  font: 500 14px/1.55 var(--commercial-text);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* The shared lens carries the selection; the old embossed pill is removed. */
+html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist button[role="tab"][aria-selected="true"] {
+  background: none;
+  box-shadow: none;
+  color: var(--aaos-text);
+  font-weight: 650;
+}

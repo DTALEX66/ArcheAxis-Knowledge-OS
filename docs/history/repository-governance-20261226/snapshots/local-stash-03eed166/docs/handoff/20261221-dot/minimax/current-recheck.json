@@ -1,0 +1,485 @@
+{
+  "qualification": "Corrected static pointers for this snapshot only. No execution claim.",
+  "issues": [
+    {
+      "batch": "ALIAS-01",
+      "key": "04/ai_asset_packet",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/spaces/CanonicalControlledAiSpace.tsx::prepareAssetPacket:37",
+      "path": "frontend/src/spaces/CanonicalControlledAiSpace.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        38
+      ],
+      "all_exact_candidates": [
+        38
+      ],
+      "basis": "identical line",
+      "path_sha256": "6b32383c66dbd1c532186acac12a48773649dc9d664aa1d4962f4899b2e4581f"
+    },
+    {
+      "batch": "ALIAS-01",
+      "key": "04/character_memory_apply",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/components/CharacterMemoryPanel.tsx::applyMemory:51",
+      "path": "frontend/src/components/CharacterMemoryPanel.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        105
+      ],
+      "all_exact_candidates": [],
+      "basis": "same call with new event dispatch",
+      "path_sha256": "517ae12ffccf8c159200ba842453901d3e426bedee4bd99362636540462dd083"
+    },
+    {
+      "batch": "ALIAS-01",
+      "key": "04/character_memory_export",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/components/CharacterMemoryPanel.tsx::exportMemory:75",
+      "path": "frontend/src/components/CharacterMemoryPanel.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        130
+      ],
+      "all_exact_candidates": [
+        130
+      ],
+      "basis": "identical line",
+      "path_sha256": "517ae12ffccf8c159200ba842453901d3e426bedee4bd99362636540462dd083"
+    },
+    {
+      "batch": "ALIAS-01",
+      "key": "04/character_memory_get",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/components/CharacterMemoryPanel.tsx::readMemoryProfile:32",
+      "path": "frontend/src/components/CharacterMemoryPanel.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        83
+      ],
+      "all_exact_candidates": [
+        83,
+        107,
+        113
+      ],
+      "basis": "same position in read, apply, exception branches",
+      "path_sha256": "517ae12ffccf8c159200ba842453901d3e426bedee4bd99362636540462dd083"
+    },
+    {
+      "batch": "ALIAS-01",
+      "key": "04/character_memory_get",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/components/CharacterMemoryPanel.tsx::readMemoryProfile:52",
+      "path": "frontend/src/components/CharacterMemoryPanel.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        107
+      ],
+      "all_exact_candidates": [
+        83,
+        107,
+        113
+      ],
+      "basis": "same position in read, apply, exception branches",
+      "path_sha256": "517ae12ffccf8c159200ba842453901d3e426bedee4bd99362636540462dd083"
+    },
+    {
+      "batch": "ALIAS-01",
+      "key": "04/character_memory_get",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/components/CharacterMemoryPanel.tsx::readMemoryProfile:58",
+      "path": "frontend/src/components/CharacterMemoryPanel.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        113
+      ],
+      "all_exact_candidates": [
+        83,
+        107,
+        113
+      ],
+      "basis": "same position in read, apply, exception branches",
+      "path_sha256": "517ae12ffccf8c159200ba842453901d3e426bedee4bd99362636540462dd083"
+    },
+    {
+      "batch": "ALIAS-02",
+      "key": "04/knowledge_ledger_list",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/spaces/CanonicalKnowledgeSpace.tsx::listKnowledgeLedger:3",
+      "path": "frontend/src/spaces/CanonicalKnowledgeSpace.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        4
+      ],
+      "all_exact_candidates": [
+        4
+      ],
+      "basis": "identical line",
+      "path_sha256": "816f0343f34a533de233010065734bad6b42113780c2ba3ceee52e530f07c612"
+    },
+    {
+      "batch": "ALIAS-02",
+      "key": "04/knowledge_ledger_list",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/spaces/CanonicalKnowledgeSpace.tsx::listKnowledgeLedger:156",
+      "path": "frontend/src/spaces/CanonicalKnowledgeSpace.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        157
+      ],
+      "all_exact_candidates": [
+        157
+      ],
+      "basis": "identical line",
+      "path_sha256": "816f0343f34a533de233010065734bad6b42113780c2ba3ceee52e530f07c612"
+    },
+    {
+      "batch": "API-03",
+      "key": "04/document_get",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/presentation/openMaicSceneReader.ts::readInitialScenePosition:619",
+      "path": "frontend/src/presentation/openMaicSceneReader.ts",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        625
+      ],
+      "all_exact_candidates": [
+        625
+      ],
+      "basis": "identical line",
+      "path_sha256": "78374f20ae47fb1cafb6a4e6bbd4549f41e1046ad76641f4263a0ca210fc3e44"
+    },
+    {
+      "batch": "API-06",
+      "key": "04/learning_deeptutor_question_accept",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-06",
+      "key": "04/learning_deeptutor_question_accept",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-06",
+      "key": "04/learning_deeptutor_question_turn",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-06",
+      "key": "04/learning_deeptutor_question_turn",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-07",
+      "key": "04/learning_deeptutor_question_turn_cancel",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-07",
+      "key": "04/learning_deeptutor_question_turn_cancel",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-07",
+      "key": "04/learning_deeptutor_question_turn_status",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-07",
+      "key": "04/learning_deeptutor_question_turn_status",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-07",
+      "key": "04/learning_deeptutor_teaching_feedback",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-07",
+      "key": "04/learning_deeptutor_teaching_feedback",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-10",
+      "key": "04/operation_failure_log_append",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-10",
+      "key": "04/operation_failure_log_append",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-10",
+      "key": "04/operation_failure_log_clear",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-10",
+      "key": "04/operation_failure_log_clear",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-11",
+      "key": "04/operation_failure_log_read",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:16",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        17
+      ],
+      "all_exact_candidates": [
+        17
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-11",
+      "key": "04/operation_failure_log_read",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::coreCommand:73",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        74
+      ],
+      "all_exact_candidates": [
+        74
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-13",
+      "key": "04/system_version",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::verifyCanonicalCore:58",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        59
+      ],
+      "all_exact_candidates": [
+        59
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-13",
+      "key": "04/system_version",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::verifyCanonicalCore:701",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        703
+      ],
+      "all_exact_candidates": [
+        703
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    },
+    {
+      "batch": "API-13",
+      "key": "04/system_version",
+      "pick": "全部行",
+      "field": "evidence",
+      "ref": "frontend/src/app/App.tsx::verifyCanonicalCore:833",
+      "path": "frontend/src/app/App.tsx",
+      "status": "SYMBOL_MISMATCH",
+      "lines_now": [
+        835
+      ],
+      "all_exact_candidates": [
+        835
+      ],
+      "basis": "identical line",
+      "path_sha256": "802e0abf8d88635c34c500e1545b65e8e6b79ce5b7e5927dcbd422e6027c73d2"
+    }
+  ]
+}

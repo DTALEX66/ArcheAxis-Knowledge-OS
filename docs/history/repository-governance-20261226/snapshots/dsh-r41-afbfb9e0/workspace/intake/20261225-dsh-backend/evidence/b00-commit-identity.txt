@@ -1,0 +1,4 @@
+77bb2f9fccc7c4b235f715d0e7543436c93d8ccd
+06fac0a79a73753c139f707e8621b22a31bc8eed
+288df06ecb9eb338271d0f4b2dbed0c6c85bc7f3
+Expose direct background customization and unified appearance controls

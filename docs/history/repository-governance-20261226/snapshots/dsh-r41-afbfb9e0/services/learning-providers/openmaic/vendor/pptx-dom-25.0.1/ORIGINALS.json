@@ -1,0 +1,869 @@
+{
+  "bundled_source_count": 714,
+  "bundled_sources_sha256": "c972801944d211f89ae8fd104ae146b6e180143f0bea66fa38e8498cf6f2aa8d",
+  "bundler": {
+    "entry": "frontend/node_modules/jsdom/lib/api.js",
+    "options": [
+      "--bundle",
+      "--platform=node",
+      "--format=cjs",
+      "--target=node24",
+      "--legal-comments=inline",
+      "--minify",
+      "--external:canvas",
+      "--external:./xhr-sync-worker.js"
+    ],
+    "version": "0.21.5"
+  },
+  "canvas_scope": "Optional canvas peer not included; this host has no browser rendering surface.",
+  "dependencies": [
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/@asamuzakjp/css-color",
+      "name": "@asamuzakjp/css-color",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1092,
+          "sha256": "1156c4bf9aa3982ff6157a4a8615906f225e4f46126dc41bf14df9aa7d74601b",
+          "source": "frontend/node_modules/@asamuzakjp/css-color/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==",
+      "version": "3.2.0"
+    },
+    {
+      "license": "ISC",
+      "lock_key": "node_modules/@asamuzakjp/css-color/node_modules/lru-cache",
+      "name": "lru-cache",
+      "notices": {
+        "LICENSE": {
+          "bytes": 775,
+          "sha256": "451ec07eeb9c4e1b86de9abdaa426462a8be48f887ec7421cf0bbb9c769555ab",
+          "source": "frontend/node_modules/@asamuzakjp/css-color/node_modules/lru-cache/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==",
+      "version": "10.4.3"
+    },
+    {
+      "license": "MIT-0",
+      "lock_key": "node_modules/@csstools/color-helpers",
+      "name": "@csstools/color-helpers",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 930,
+          "sha256": "947e32047a166cd05f04e45938d172b412c07cbee0b9735afd14bae30e02c2f6",
+          "source": "frontend/node_modules/@csstools/color-helpers/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==",
+      "version": "5.1.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/@csstools/css-calc",
+      "name": "@csstools/css-calc",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1111,
+          "sha256": "d00d032f517721b45c56c70c46bf904ebb71ad313df4d4db7722266b38069665",
+          "source": "frontend/node_modules/@csstools/css-calc/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-3N8oaj+0juUw/1H3YwmDDJXCgTB1gKU6Hc/bB502u9zR0q2vd786XJH9QfrKIEgFlZmhZiq6epXl4rHqhzsIgQ==",
+      "version": "2.1.4"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/@csstools/css-color-parser",
+      "name": "@csstools/css-color-parser",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1111,
+          "sha256": "d00d032f517721b45c56c70c46bf904ebb71ad313df4d4db7722266b38069665",
+          "source": "frontend/node_modules/@csstools/css-color-parser/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-nbtKwh3a6xNVIp/VRuXV64yTKnb1IjTAEEh3irzS+HkKjAOYLTGNb9pmVNntZ8iVBHcWDA2Dof0QtPgFI1BaTA==",
+      "version": "3.1.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/@csstools/css-parser-algorithms",
+      "name": "@csstools/css-parser-algorithms",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1111,
+          "sha256": "d00d032f517721b45c56c70c46bf904ebb71ad313df4d4db7722266b38069665",
+          "source": "frontend/node_modules/@csstools/css-parser-algorithms/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-DaDeUkXZKjdGhgYaHNJTV9pV7Y9B3b644jCLs9Upc3VeNGg6LWARAT6O+Q+/COo+2gg/bM5rhpMAtf70WqfBdQ==",
+      "version": "3.0.5"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/@csstools/css-tokenizer",
+      "name": "@csstools/css-tokenizer",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1111,
+          "sha256": "d00d032f517721b45c56c70c46bf904ebb71ad313df4d4db7722266b38069665",
+          "source": "frontend/node_modules/@csstools/css-tokenizer/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==",
+      "version": "3.0.4"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/agent-base",
+      "name": "agent-base",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1101,
+          "sha256": "8d8c55319c7729d57be811c747452636688d54f19701ee0752b6b15ad3771d9a",
+          "source": "frontend/node_modules/agent-base/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==",
+      "version": "7.1.4"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/asynckit",
+      "name": "asynckit",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1078,
+          "sha256": "1953150d5d4b10c7542cee6f6e0c613b2682545233f069d75cfff1936386ce10",
+          "source": "frontend/node_modules/asynckit/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==",
+      "version": "0.4.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/call-bind-apply-helpers",
+      "name": "call-bind-apply-helpers",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292",
+          "source": "frontend/node_modules/call-bind-apply-helpers/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==",
+      "version": "1.0.2"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/combined-stream",
+      "name": "combined-stream",
+      "notices": {
+        "License": {
+          "bytes": 1085,
+          "sha256": "47eb8ca82c798246774946d1be0f9aa08f025fa8325ced0947aeeb4c05fe5547",
+          "source": "frontend/node_modules/combined-stream/License"
+        }
+      },
+      "npm_integrity": "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==",
+      "version": "1.0.8"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/cssstyle",
+      "name": "cssstyle",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1050,
+          "sha256": "768faff9f6908c78d848b18770b2a93e3361d6e2ee35edf45c6a5ddf1f7cb185",
+          "source": "frontend/node_modules/cssstyle/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-2z+rWdzbbSZv6/rhtvzvqeZQHrBaqgogqt85sqFNbabZOuFbCVFb8kPeEtZjiKkbrm395irpNKiYeFeLiQnFPg==",
+      "version": "4.6.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/cssstyle/node_modules/rrweb-cssom",
+      "name": "rrweb-cssom",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1054,
+          "sha256": "e539937c489c4928ad7461669ec017f4d916fb3565fc26f5b8a0ce816d2ed23c",
+          "source": "frontend/node_modules/cssstyle/node_modules/rrweb-cssom/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-guoltQEx+9aMf2gDZ0s62EcV8lsXR+0w8915TC3ITdn2YueuNjdAYh/levpU9nFaoChh9RUS5ZdQMrKfVEN9tw==",
+      "version": "0.8.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/data-urls",
+      "name": "data-urls",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1069,
+          "sha256": "528eec83cb836a0adda9f8fc3d6a2a70a710d6cc0be9a155f92212c8df28acfa",
+          "source": "frontend/node_modules/data-urls/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-ZYP5VBHshaDAiVZxjbRVcFJpc+4xGgT0bK3vzy1HLN8jTO975HEbuYzZJcHoQEY5K1a0z8YayJkyVETa08eNTg==",
+      "version": "5.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/debug",
+      "name": "debug",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1139,
+          "sha256": "3a61c6c96caf5c1d9b623fb9b04c822b783dfcb78aa7e49c76a3f643e6ed7f95",
+          "source": "frontend/node_modules/debug/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==",
+      "version": "4.4.3"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/decimal.js",
+      "name": "decimal.js",
+      "notices": {
+        "LICENCE.md": {
+          "bytes": 1104,
+          "sha256": "3108b546bcff5d346923a82f48b2d252ca722f9088076db6d145f6b67757ad6c",
+          "source": "frontend/node_modules/decimal.js/LICENCE.md"
+        }
+      },
+      "npm_integrity": "sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==",
+      "version": "10.6.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/delayed-stream",
+      "name": "delayed-stream",
+      "notices": {
+        "License": {
+          "bytes": 1085,
+          "sha256": "47eb8ca82c798246774946d1be0f9aa08f025fa8325ced0947aeeb4c05fe5547",
+          "source": "frontend/node_modules/delayed-stream/License"
+        }
+      },
+      "npm_integrity": "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==",
+      "version": "1.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/dunder-proto",
+      "name": "dunder-proto",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1073,
+          "sha256": "2b770a704c15de238c3f622b01b0044ddd60b49ee30608ea6991ebf19db7a7a1",
+          "source": "frontend/node_modules/dunder-proto/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==",
+      "version": "1.0.1"
+    },
+    {
+      "license": "BSD-2-Clause",
+      "lock_key": "node_modules/entities",
+      "name": "entities",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1260,
+          "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164",
+          "source": "frontend/node_modules/entities/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==",
+      "version": "6.0.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/es-define-property",
+      "name": "es-define-property",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292",
+          "source": "frontend/node_modules/es-define-property/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g==",
+      "version": "1.0.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/es-errors",
+      "name": "es-errors",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292",
+          "source": "frontend/node_modules/es-errors/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==",
+      "version": "1.3.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/es-object-atoms",
+      "name": "es-object-atoms",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292",
+          "source": "frontend/node_modules/es-object-atoms/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==",
+      "version": "1.1.2"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/es-set-tostringtag",
+      "name": "es-set-tostringtag",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1073,
+          "sha256": "1a3aeb1f1398bd697d57c3c585faadf59d825aca6e3162cd7eeb72ff76eb2466",
+          "source": "frontend/node_modules/es-set-tostringtag/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA==",
+      "version": "2.1.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/form-data",
+      "name": "form-data",
+      "notices": {
+        "License": {
+          "bytes": 1118,
+          "sha256": "e5b780d4f38d1d3328e3e53186c4e62d3fa149ea6f2bacd5de5ad0c30ac85343",
+          "source": "frontend/node_modules/form-data/License"
+        }
+      },
+      "npm_integrity": "sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==",
+      "version": "4.0.6"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/function-bind",
+      "name": "function-bind",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1052,
+          "sha256": "773e131a7684726005a7e4688a80b4620033bc08499bc1404dd1a1eb3bca725e",
+          "source": "frontend/node_modules/function-bind/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==",
+      "version": "1.1.2"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/get-intrinsic",
+      "name": "get-intrinsic",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "39c5ec504cf6bd5cd782a7c695828e09189df79f5d94840e4f08feb97b9fd416",
+          "source": "frontend/node_modules/get-intrinsic/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==",
+      "version": "1.3.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/get-proto",
+      "name": "get-proto",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "be46ce1e3b0479af9ce82d22b465a6d7d2ff084fca0aaf3d54172da2b5eb5781",
+          "source": "frontend/node_modules/get-proto/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==",
+      "version": "1.0.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/gopd",
+      "name": "gopd",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "d90bf0a089da4cf43d644ed240a0b3825dcdb705e64e38371d56995a4cc9e4c5",
+          "source": "frontend/node_modules/gopd/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==",
+      "version": "1.2.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/has-symbols",
+      "name": "has-symbols",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1071,
+          "sha256": "206c1adcf206dc0031b11232f5b054ec5f1662407ab1ca415247921cab2068ab",
+          "source": "frontend/node_modules/has-symbols/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==",
+      "version": "1.1.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/has-tostringtag",
+      "name": "has-tostringtag",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1067,
+          "sha256": "e2560e002e13281578c75c850061d9255c33d16d732939e8c2db64c2506642fa",
+          "source": "frontend/node_modules/has-tostringtag/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw==",
+      "version": "1.0.2"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/hasown",
+      "name": "hasown",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1083,
+          "sha256": "bf9b0d665be2a689851eea667ca9f42066ea1d903b38349c51e6a44b2577680a",
+          "source": "frontend/node_modules/hasown/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==",
+      "version": "2.0.4"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/html-encoding-sniffer",
+      "name": "html-encoding-sniffer",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1069,
+          "sha256": "528eec83cb836a0adda9f8fc3d6a2a70a710d6cc0be9a155f92212c8df28acfa",
+          "source": "frontend/node_modules/html-encoding-sniffer/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==",
+      "version": "4.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/http-proxy-agent",
+      "name": "http-proxy-agent",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1102,
+          "sha256": "71368fd0f5b4129191e9afcd1e1ef2dc89a9090d3e4d80bbab92dafd032b3bef",
+          "source": "frontend/node_modules/http-proxy-agent/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig==",
+      "version": "7.0.2"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/https-proxy-agent",
+      "name": "https-proxy-agent",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1101,
+          "sha256": "8d8c55319c7729d57be811c747452636688d54f19701ee0752b6b15ad3771d9a",
+          "source": "frontend/node_modules/https-proxy-agent/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==",
+      "version": "7.0.6"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/iconv-lite",
+      "name": "iconv-lite",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1064,
+          "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d",
+          "source": "frontend/node_modules/iconv-lite/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==",
+      "version": "0.6.3"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/is-potential-custom-element-name",
+      "name": "is-potential-custom-element-name",
+      "notices": {
+        "LICENSE-MIT.txt": {
+          "bytes": 1077,
+          "sha256": "483acb265f182907d1caf6cff9c16c96f31325ed23792832cc5d8b12d5f88c8a",
+          "source": "frontend/node_modules/is-potential-custom-element-name/LICENSE-MIT.txt"
+        }
+      },
+      "npm_integrity": "sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==",
+      "version": "1.0.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/jsdom",
+      "name": "jsdom",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1056,
+          "sha256": "242d37e7cab25cbafc36cc973ee88f9345fddf066afe4f72b7ac3d9ad4e24cce",
+          "source": "frontend/node_modules/jsdom/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-8i7LzZj7BF8uplX+ZyOlIz86V6TAsSs+np6m1kpW9u0JWi4z/1t+FzcK1aek+ybTnAC4KhBL4uXCNT0wcUIeCw==",
+      "version": "25.0.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/math-intrinsics",
+      "name": "math-intrinsics",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1073,
+          "sha256": "2b770a704c15de238c3f622b01b0044ddd60b49ee30608ea6991ebf19db7a7a1",
+          "source": "frontend/node_modules/math-intrinsics/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==",
+      "version": "1.1.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/mime-db",
+      "name": "mime-db",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1172,
+          "sha256": "cc1dfd4dafa27271e8212cd3b274eeb3f262e40a6fdab36ddc3f9696f706f58b",
+          "source": "frontend/node_modules/mime-db/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg==",
+      "version": "1.52.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/mime-types",
+      "name": "mime-types",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1167,
+          "sha256": "71f83c4c0621102a56d9853812777b85751bce7e9726f686f5b056c1f8a4b0e6",
+          "source": "frontend/node_modules/mime-types/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==",
+      "version": "2.1.35"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/ms",
+      "name": "ms",
+      "notices": {
+        "license.md": {
+          "bytes": 1079,
+          "sha256": "1662fae9b5314d11cf51284e2dcd1f006a354f7343f08712a730fcff9a359801",
+          "source": "frontend/node_modules/ms/license.md"
+        }
+      },
+      "npm_integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
+      "version": "2.1.3"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/nwsapi",
+      "name": "nwsapi",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1084,
+          "sha256": "2aebdf8ae67777ccb2fa66b32066c1a16bd71085011bb4085dc7408e2947d2c2",
+          "source": "frontend/node_modules/nwsapi/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-IlVB7OS7qrOsVYlpnFIkETjMwT9jwvmocJmmM+GZU/PAB3uGi9Ezd7vcWhWBUnSc0ya4ppmQITOyP1ez9gg8cg==",
+      "version": "2.2.28"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/parse5",
+      "name": "parse5",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1109,
+          "sha256": "8c535800331e1e4439835555b3f9edc7fe9dee2fab0d8bbbd5a982e8b8343d4d",
+          "source": "frontend/node_modules/parse5/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==",
+      "version": "7.3.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/punycode",
+      "name": "punycode",
+      "notices": {
+        "LICENSE-MIT.txt": {
+          "bytes": 1077,
+          "sha256": "483acb265f182907d1caf6cff9c16c96f31325ed23792832cc5d8b12d5f88c8a",
+          "source": "frontend/node_modules/punycode/LICENSE-MIT.txt"
+        }
+      },
+      "npm_integrity": "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==",
+      "version": "2.3.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/rrweb-cssom",
+      "name": "rrweb-cssom",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1054,
+          "sha256": "e539937c489c4928ad7461669ec017f4d916fb3565fc26f5b8a0ce816d2ed23c",
+          "source": "frontend/node_modules/rrweb-cssom/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-TrEMa7JGdVm0UThDJSx7ddw5nVm3UJS9o9CCIZ72B1vSyEZoziDqBYP3XIoi/12lKrJR8rE3jeFHMok2F/Mnsg==",
+      "version": "0.7.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/safer-buffer",
+      "name": "safer-buffer",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1094,
+          "sha256": "4bc935e71be198c67ddf3c2b5fddb195f6edc182bfc155a96a6db61b44b494b9",
+          "source": "frontend/node_modules/safer-buffer/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
+      "version": "2.1.2"
+    },
+    {
+      "license": "ISC",
+      "lock_key": "node_modules/saxes",
+      "name": "saxes",
+      "notices": {
+        "saxes-6.0.0-LICENSE": {
+          "bytes": 3011,
+          "sha256": "0fac2374380621b22e6b50451057721a9c52935b02d16d106a9f04897f061d0e",
+          "source": "https://raw.githubusercontent.com/lddubeau/saxes/211fa0ebec9b628affc09219199639887174bfc3/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==",
+      "version": "6.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/symbol-tree",
+      "name": "symbol-tree",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1084,
+          "sha256": "9ea1eccdabe469767a9edb9249a840b2461cf91b2434bf8a3e2fc1f414311cb1",
+          "source": "frontend/node_modules/symbol-tree/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-9QNk5KwDF+Bvz+PyObkmSYjI5ksVUYtjW7AU22r2NKcfLJcXp96hkDWU3+XndOsUb+AQ9QhfzfCT2O+CNWT5Tw==",
+      "version": "3.2.4"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/tldts",
+      "name": "tldts",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1078,
+          "sha256": "c64182d48160db948b6aa97a984f1a32974ce4d2053900361264cd33853796cb",
+          "source": "frontend/node_modules/tldts/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-WMi/OQ2axVTf/ykqCQgXiIct+mSQDFdH2fkwhPwgEwvJ1kSzZRiinb0zF2Xb8u4+OqPChmyI6MEu4EezNJz+FQ==",
+      "version": "6.1.86"
+    },
+    {
+      "license": "BSD-3-Clause",
+      "lock_key": "node_modules/tough-cookie",
+      "name": "tough-cookie",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1485,
+          "sha256": "22ec6791c91ba42c0516a05f4cbdde019aae4687f8a38c5ca7e8a69ee68f851d",
+          "source": "frontend/node_modules/tough-cookie/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-FVDYdxtnj0G6Qm/DhNPSb8Ju59ULcup3tuJxkFb5K8Bv2pUXILbf0xZWU8PX8Ov19OXljbUyveOFwRMwkXzO+A==",
+      "version": "5.1.2"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/tr46",
+      "name": "tr46",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1076,
+          "sha256": "499d6d466d064e0460427967a344e2a32fcb86ea8c6cd1a285ec4f1fa03fba67",
+          "source": "frontend/node_modules/tr46/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-hdF5ZgjTqgAntKkklYw0R03MG2x/bSzTtkxmIRw/sTNV8YXsCJ1tfLAX23lhxhHJlEf3CRCOCGGWw3vI3GaSPw==",
+      "version": "5.1.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/w3c-xmlserializer",
+      "name": "w3c-xmlserializer",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1105,
+          "sha256": "ab654de803cdaa9e2819ab2e934bdf7f757e308649ec231d78e80e92425cdc34",
+          "source": "frontend/node_modules/w3c-xmlserializer/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-o8qghlI8NZHU1lLPrpi2+Uq7abh4GGPpYANlalzWxyWteJOCsr/P+oPBA49TOLu5FTZO4d3F9MnWJfiMo4BkmA==",
+      "version": "5.0.0"
+    },
+    {
+      "license": "BSD-2-Clause",
+      "lock_key": "node_modules/webidl-conversions",
+      "name": "webidl-conversions",
+      "notices": {
+        "LICENSE.md": {
+          "bytes": 1323,
+          "sha256": "a889cc4dbee2ae172c179856b25d75b0b7a5a136e1b97109b9b590b2ff1a879c",
+          "source": "frontend/node_modules/webidl-conversions/LICENSE.md"
+        }
+      },
+      "npm_integrity": "sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g==",
+      "version": "7.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/whatwg-encoding",
+      "name": "whatwg-encoding",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1069,
+          "sha256": "528eec83cb836a0adda9f8fc3d6a2a70a710d6cc0be9a155f92212c8df28acfa",
+          "source": "frontend/node_modules/whatwg-encoding/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-6qN4hJdMwfYBtE3YBTTHhoeuUrDBPZmbQaxWAqSALV/MeEnR5z1xd8UKud2RAkFoPkmB+hli1TZSnyi84xz1vQ==",
+      "version": "3.1.1"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/whatwg-mimetype",
+      "name": "whatwg-mimetype",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1069,
+          "sha256": "528eec83cb836a0adda9f8fc3d6a2a70a710d6cc0be9a155f92212c8df28acfa",
+          "source": "frontend/node_modules/whatwg-mimetype/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-QaKxh0eNIi2mE9p2vEdzfagOKHCcj1pJ56EEHGQOVxp8r9/iszLUUV7v89x9O1p/T+NlTM5W7jW6+cz4Fq1YVg==",
+      "version": "4.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/whatwg-url",
+      "name": "whatwg-url",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 1076,
+          "sha256": "db480f236292a093e77a83c35431a8496624e1e664a3547768a9ce2bdde39877",
+          "source": "frontend/node_modules/whatwg-url/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-De72GdQZzNTUBBChsXueQUnPKDkg/5A5zp7pFDuQAj5UFoENpiACU0wlCvzpAGnTkj++ihpKwKyYewn/XNUbKw==",
+      "version": "14.2.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/ws",
+      "name": "ws",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1183,
+          "sha256": "2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef",
+          "source": "frontend/node_modules/ws/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==",
+      "version": "8.22.0"
+    },
+    {
+      "license": "Apache-2.0",
+      "lock_key": "node_modules/xml-name-validator",
+      "name": "xml-name-validator",
+      "notices": {
+        "LICENSE.txt": {
+          "bytes": 10173,
+          "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+          "source": "frontend/node_modules/xml-name-validator/LICENSE.txt"
+        }
+      },
+      "npm_integrity": "sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==",
+      "version": "5.0.0"
+    },
+    {
+      "license": "MIT",
+      "lock_key": "node_modules/xmlchars",
+      "name": "xmlchars",
+      "notices": {
+        "LICENSE": {
+          "bytes": 1086,
+          "sha256": "45d196313c2647d313cc65ca9b093d2d6974b64d35ee7346f2c60c9d518dff2c",
+          "source": "frontend/node_modules/xmlchars/LICENSE"
+        }
+      },
+      "npm_integrity": "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==",
+      "version": "2.2.0"
+    }
+  ],
+  "files": {
+    "THIRD_PARTY_LICENSES.txt": {
+      "bytes": 78402,
+      "sha256": "f31db8a619f7968eb39b109ac6cc1877acfae33dd5638fa5205d07d235541e9a"
+    },
+    "dom-host.cjs": {
+      "bytes": 3338599,
+      "sha256": "1a8de62b6336e1eb96c44ead682055a3baef692c826f4762ad0e9975aba60a32"
+    },
+    "xhr-sync-worker.js": {
+      "bytes": 1641,
+      "sha256": "a0498e247544e66795565a474d50a6b1566acacafc1339bcc43587ca1f9a9a50"
+    }
+  },
+  "notice_line_endings": "LF",
+  "schema": "archeaxis.openmaic-pptx-dom-vendor/v1",
+  "source_lock": {
+    "bytes": 206125,
+    "path": "frontend/package-lock.json",
+    "sha256": "72da152d6873f221888ec0bdc0f1eb7062e3e580eee7dc7022e88fd90a302050"
+  },
+  "xhr_worker_file_scope": "Present for jsdom require.resolve only. The production Node permission and local XHR configuration disable worker execution."
+}

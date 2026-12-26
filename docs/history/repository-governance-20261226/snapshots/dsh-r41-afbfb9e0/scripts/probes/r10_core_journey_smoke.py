@@ -1,0 +1,99 @@
+"""R10 live smoke: run the host adapter journey against the REAL Core process.
+
+It spawns `archeaxis-api <db> 0` with a launch JSON on stdin (the Core's
+launch-session model), reads the readiness line for its port, creates one accepted
+fact, then runs `shared/core_client.run_journey` through the Core's HTTP API.
+
+Exit 0 only when every step succeeded; the JSON receipt is printed for evidence.
+No token is ever printed.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+core = _load("core_client_smoke", REPO / "shared" / "core_client.py")
+
+TOKEN = "c" * 64
+SESSION = "d" * 32
+
+
+def main() -> int:
+    with __import__("contextlib").suppress(Exception):
+        sys.stdout.reconfigure(encoding="utf-8")
+    binary = REPO / ".project-local" / "build" / "cargo" / "debug" / "archeaxis-api.exe"
+    if not binary.is_file():
+        print(json.dumps({"ok": False, "blocked": "core binary not built", "path": str(binary)}))
+        return 2
+
+    runtime = _load("runtime_r10_smoke", REPO / "scripts/runtime/dev.py")
+    workdir = runtime.artifact_directory(REPO, "r10-smoke")
+    db = workdir / "core.sqlite"
+    worker = {
+        "python": str(Path(sys.executable).resolve()),
+        "script": str((REPO / "services/python-workers/transport/text_ndjson.py").resolve()),
+        "staging": str((workdir / "worker-staging").resolve()),
+    }
+    child = subprocess.Popen(
+        [str(binary), str(db), "0"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+    )
+    try:
+        child.stdin.write(json.dumps({"launch_token": TOKEN, "session_id": SESSION, "text_worker": worker}) + "\n")
+        child.stdin.flush()
+        # The Core reads its launch claim to EOF, so stdin must be closed here or
+        # it waits forever and never reports readiness.
+        child.stdin.close()
+        deadline = time.time() + 15
+        line = ""
+        while time.time() < deadline:
+            line = child.stdout.readline()
+            if "127.0.0.1:" in line:
+                break
+        if "127.0.0.1:" not in line:
+            print(json.dumps({"ok": False, "blocked": "core did not report readiness", "line": line[:80]}))
+            return 3
+        port = line.split("127.0.0.1:", 1)[1].split()[0].strip()
+        base = f"http://127.0.0.1:{port}"
+
+        result = core.run_conversion_journey(
+            core.call,
+            base,
+            TOKEN,
+            "smoke.md",
+            b"radius 6371 km",
+            "6371",
+        )
+        result["core_port"] = port
+        receipt_path = workdir / "r10-core-conversion.json"
+        receipt_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        result["receipt_path"] = str(receipt_path)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result.get("ok") else 1
+    finally:
+        child.kill()
+        child.wait()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

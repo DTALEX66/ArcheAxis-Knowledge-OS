@@ -1,0 +1,65 @@
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import type { SpaceId } from "../spaces/spaces";
+import { CommandPalette } from "./CommandPalette";
+import { ThemePicker } from "./ThemePicker";
+import { DiagnosticCenterTrigger } from "./DiagnosticConsole";
+import { AaosDialog } from "../design-system/AaosPrimitives";
+import { AaosIcon } from "./AaosIcon";
+import { AAOS_THEME_REGISTRY } from "../design-system/theme";
+import { useAaosTheme } from "../design-system/ThemeProvider";
+import type { ObjectReference } from "../api/generated/research-contract";
+import "./StitchWindowToolbar.css";
+
+export type BackendDisplayState = "checking" | "available" | "unavailable" | "web";
+interface StatusBarProps {
+  auxiliaryActions?: ReactNode;
+  mastActions?: ReactNode;
+  activeSpace: SpaceId;
+  backendState: BackendDisplayState;
+  externalDev?: boolean;
+  onPage?: (id: string) => void;
+  onOpenObject?: (reference: ObjectReference, contentSha?: string) => void;
+  onNavigate?: (id: SpaceId) => void;
+  onOpenCapability?: (id: string) => void;
+  selectedCapabilityId?: string | null;
+  onCommandPaletteOpenChange?: (open: boolean) => void;
+  commandPaletteOpenRequest?: number;
+  inspectorOpen?: boolean;
+  onToggleInspector?: () => void;
+}
+const BACKEND_LABELS: Record<BackendDisplayState, string> = {
+  checking: "正在检查本地连接…", available: "本地连接可用", unavailable: "本地连接不可用", web: "浏览器预览",
+};
+
+/** App still owns readiness, recovery, commands and guarded navigation. No parallel state. */
+export function StatusBar({ auxiliaryActions, mastActions, backendState, externalDev = false, onNavigate = () => {}, onPage, onOpenObject, onOpenCapability, selectedCapabilityId, onCommandPaletteOpenChange, commandPaletteOpenRequest, inspectorOpen = true, onToggleInspector = () => {} }: StatusBarProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { theme } = useAaosTheme();
+  const connection = <span className="stitch-connection-state" data-state={backendState} role="status" title={BACKEND_LABELS[backendState]}>{BACKEND_LABELS[backendState]}{externalDev ? " · 开发" : ""}</span>;
+  const inspector = !selectedCapabilityId ? <button type="button" className="inspector-trigger stitch-window-icon" aria-keyshortcuts="Control+Alt+I" aria-label={inspectorOpen ? "收起相关资料" : "显示相关资料"} aria-expanded={inspectorOpen} onClick={onToggleInspector} title="相关资料（Ctrl+Alt+I）"><AaosIcon name="Panel" size={18} /><span className="research-inspector-caption">相关资料</span></button> : null;
+  const settings = <AaosDialog brief title="界面与工具" description="选择主题或打开设置。" open={settingsOpen} onOpenChange={setSettingsOpen} trigger={<button type="button" className="stitch-window-tool-settings" aria-label="界面与工具设置" title="主题与设置"><SlidersHorizontal size={18}/>{auxiliaryActions && "主题与设置"}</button>} contentClassName="stitch-window-settings-dialog"><ThemePicker/><button type="button" onClick={()=>setSettingsOpen(false)}>关闭工具</button><button type="button" onClick={() => { setSettingsOpen(false); onPage?.("19"); }}>打开设置</button></AaosDialog>;
+  const label = backendState === "available" ? "本机空间" : backendState === "web" ? "浏览预览" : backendState === "unavailable" ? "本机离线" : "连接中";
+  return <div className="stitch-window-tools" role="group" aria-label="搜索与工作空间工具">
+    <span className="status-bar-brand" aria-hidden="true" style={{display:"none"}}><img src={AAOS_THEME_REGISTRY[theme].brandMark} alt=""/></span>
+    <CommandPalette openRequest={commandPaletteOpenRequest} onPage={onPage} onOpenObject={onOpenObject} onNavigate={onNavigate} onOpenCapability={onOpenCapability} onOpenChange={onCommandPaletteOpenChange}/>
+    {mastActions}
+    {!auxiliaryActions && <>{connection}{inspector}</>}
+    {auxiliaryActions ? <details className="orbit-utilities"
+      onBlur={event => {
+        // Dialogs and unsaved-draft guards restore focus to their originating control.
+        if (event.relatedTarget?.closest?.('[role="dialog"],[role="alertdialog"]')) return;
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={event => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}>
+      <summary title="更多" aria-label={label + "，更多工具"}><i aria-hidden="true"/>{label}{externalDev && " · 开发"}<ChevronDown size={14} aria-hidden="true"/></summary>
+      <div>{auxiliaryActions}{inspector}{settings}<DiagnosticCenterTrigger showLabel/>{connection}</div>
+    </details> : <><DiagnosticCenterTrigger/>{settings}</>}
+  </div>;
+}

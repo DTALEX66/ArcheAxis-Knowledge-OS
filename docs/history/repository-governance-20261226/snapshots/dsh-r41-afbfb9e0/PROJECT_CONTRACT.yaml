@@ -1,0 +1,208 @@
+schema: archeaxis.project-contract/v1
+schema_version: 1
+contract_version: 1.0.2-draft
+effective_at: "2026-11-01T00:00:00Z"
+project: ArcheAxis Knowledge
+stage: aaos-ui-first-2026-10-09
+closed_loop_definition:
+  id: AAOS-SHORTEST-COMPLETE-LOOP-V3
+  source: docs/truth/CLOSED_LOOP_DEFINITION.md
+  owner_decided_at: "2026-11-01"
+  role: normative-scope-and-acceptance-not-implementation-receipt
+  precedence: supersedes-prior-goal-interpretations-with-owner-selected-v3-r6-preserve-unconflicted-requirements-and-safety-contracts
+# Owner-selected queue and acceptance routing: docs/current/AAOS-ACTIVE-EXECUTION.json.
+# The immutable 10/09 planning package and inherited AAOS-01 evidence remain dated sources.
+# V01 paused; this contract declares product requirements, never a remote/installation grant.
+scope:
+  included:
+    - All frontend UI changes follow the single design registered in docs/current/AAOS-UI-AUTHORITY.json (SUP-044)
+    - knowledge-learning object workspace with five stable entry projections and 22 historical page identities, qualified slice by slice
+    - official desktop uses dark by default and pure white as the alternative; migration and exact accepted values follow config/product/UI_CONTRACT_V2.json theme_policy, SUP-037 and SUP-041
+    - bounded recovery contract and capability discoverability without promoting intent to qualification
+    - local Windows desktop knowledge workflow
+    - trustworthy import, anchor, review, retrieval, learning, restart, export and restore
+    - bounded full-web research with cloud cross-check (advanced into this round per SUP-008)
+    - source-independence clustering, claim-level comparison and source localization
+    - human gold sets, CoverageReceipt and MachineCompetenceReceipt
+    - domain-independent AI knowledge conversion from authorized work content, outcomes, problems, errors, solutions, workflows, methods, rules and updates; programming is one example rather than a domain restriction
+    - existing Document and AiAsset candidate governance, applicability and versioned revision, authorized real use, feedback, correction and independent retest; raw Agent sessions and runtime context remain in their source systems (SUP-031)
+    # Current user direction extends the immutable AAOS-01 baseline; this is a requirement, not a PASS receipt.
+    - audio decoding and local transcription with preserved raw results, valid time anchors, losses and retryable failures
+    - video decoding, audio transcription and bounded LM Studio frame recognition with explicit sampling coverage
+    - media results persisted by Rust Core and verified after restart; header probing alone does not qualify audio or video
+    - reuse the declared shared model library and real learning material; missing sample formats may use traceable public sources or documented conversions
+  excluded_until_v01_go:
+    - system-level platform
+    # V01 does not change the product dependency boundary; AI-WORK-LAB remains independent.
+    - AI-WORK-LAB runtime contracts are outside AAOS scope and never an AAOS runtime or acceptance prerequisite; optional evidence exchange is separately authorized (SUP-032)
+    - public plugin distribution and paid marketplace; built-in capability catalog and controlled integrations follow the closed_loop_definition
+    - online collaboration and cross-device sync
+    - graph database and full event sourcing
+    - unbounded autonomous web verification without budget
+  planned_after_v01:
+    - additional nonbaseline formats explicitly deferred under the closed_loop_definition; missing common-format engines remain tracked gaps
+# Normative requirements, not a receipt of implemented or verified behavior.
+content_policy:
+  # SUP-029 / OWNER-MULTISOURCE-CORRECTION-REUSE-20261026:
+  # Originals establish recognition fidelity, not exclusive factual truth.
+  evidence_uses:
+    recognition_fidelity: original_vs_local_extraction
+    professional_support: claim_vs_support_and_counterevidence
+  source_role:
+    purpose: traceable-and-revisable-clue
+    authority: no-preset-high-authority-or-exclusive-truth
+  ordinary_save:
+    missing_external_source_or_evidence: allow
+    missing_cloud_verification: allow
+    failed_or_suspect_verification: allow
+    unsupported_claim: allow
+    not_human_reviewed: allow
+    permissions_structure_integrity: required
+    ui: no-mandatory-evidence-form-or-cloud-wait
+  preservation:
+    originals: retain
+    raw_results: retain
+    positions: retain
+    version_history: retain
+    source_traceability: preserve-original-revision-and-location
+  cloud_verification:
+    source_recognition_search_fact_check: separate
+    unconfigured_or_failed: retryable-not-fabricated
+    uncertainty_conflicts: retain
+    judgment_basis: original-for-recognition-fidelity-only
+    empty_search: not-proof-of-falsehood
+    online_answers: never-overwrite-original
+  multi_source_comparison:
+    targets: facts-and-recognition-doubts
+    sources: encyclopedia-community-academic-independent-origins
+    independence: compare-origins-not-duplicate-counts
+    disagreement: retain-with-source-and-version
+    no_result_single_source_rate_limit_timeout: per-source-status-continue-others
+    unavailable: never-block-local-save-display-or-learning
+    originals: never-auto-overwrite
+  knowledge_admission:
+    final_choice: human-only
+    source_authority_annotation: independent-of-admission
+    factual_verification: independent-of-admission
+    model_conclusion: never-permission-or-mandatory-preapproval
+    originals_and_staging: not-formal-knowledge-admission
+  egress:
+    consent: explicit-purpose-material-destination
+    public_query: independent-no-document-fallback
+    local_authorization: never-implies-cloud-authorization
+    local_only: no-silent-cloud-fallback
+    withdrawal: deny-subsequent-starts-and-retries
+    already_sent_material: cannot-be-recalled
+    after_workspace_restore: fresh-preview-and-confirmation
+    unreported_usage_and_cost: unknown-never-fabricated-zero
+  ai_use:
+    state: visible
+    hypotheses: allow-exploration
+    strict_evidence: filter-for-task-context
+  architecture: existing-tauri-finite-bridge-rust-single-writer-isolated-python-workers
+language_authority:
+  desktop:
+    # SUP-022: frontend/ + src-tauri/; UI reaches Core through finite host commands.
+    language: rust
+    runtime: tauri-2
+    framework: react-typescript-vite
+    may_authoritative_write: false
+  core:
+    language: rust
+    edition: "2024"
+    toolchain: pinned-stable
+    responsibilities:
+      - domain
+      - application
+      - local-api
+      - sqlite-store
+      - migration
+      - backup-restore
+      - job-orchestration
+    may_authoritative_write: true
+  capability_workers:
+    language: python
+    runtime_policy: isolated-per-pack
+    may_authoritative_write: false
+  contracts:
+    http: openapi-3.1
+    messages: json-schema-2020-12
+data_authority:
+  database: sqlite
+  writer: rust-writer-actor
+  readers: core-managed-readonly
+  raw_objects: sha256-content-addressed-storage
+  projections:
+    first: sqlite-fts5
+    later_when_measured: vector-index
+  prohibited:
+    - ui-direct-sql
+    - worker-direct-sql
+    - agent-direct-sql
+    - dual-write
+    - copy-live-sqlite-wal-shm
+legacy:
+  product_paths: maintenance-only
+  frozen_release: v0.6.14
+  frozen_commit: c202c5b5a4789f0dc21accaa7ccbfed4676f0573
+  role:
+    - recoverable-baseline
+    - behavior-oracle
+    - migration-source
+  migration: consistent-snapshot-to-read-only-export-to-rust-import
+  prohibited:
+    - rust-write-to-legacy-database
+    - shared-writable-database
+    - live-sync
+    - dual-write
+runtime:
+  ui_to_core: loopback-http-json
+  core_to_worker: stdio-ndjson
+  ffi_initially: false
+  local_auth:
+    bind: 127.0.0.1
+    port: random
+    token: per-launch
+delivery:
+  preview_day: 20
+  release_candidate_week: 6
+  supported_product_platform_initially:
+    - windows-11-x64
+  mandatory_journey: tests/journey/tauri-common-format-owner-loop.yaml
+agent_protocol:
+  project_contract_schema: .project/schemas/project-contract.schema.json
+  directory_authority_schema: .project/schemas/directory-authority.schema.json
+  decision_supersession_ledger_schema: .project/schemas/decision-supersession-ledger.schema.json
+  legacy_manifest_schema: .project/schemas/legacy-manifest.schema.json
+  program_graph: .project/TASK-GRAPH.yaml
+  program_graph_schema: .project/schemas/task-graph.schema.json
+  execution_slice_blueprints: .project/EXECUTION-SLICE-BLUEPRINTS.yaml
+  execution_slice_blueprints_schema: .project/schemas/execution-slice-blueprints.schema.json
+  gate_registry: .project/GATE-REGISTRY.yaml
+  gate_registry_schema: .project/schemas/gate-registry.schema.json
+  gate_plan_schema: .project/schemas/gate-plan.schema.json
+  task_template: .project/schemas/task-template.schema.json
+  issued_task_envelope: .project/schemas/task-envelope.schema.json
+  receipt: .project/schemas/task-receipt.schema.json
+  program_completion_receipt: .project/schemas/program-completion-receipt.schema.json
+  authority_grant: .project/schemas/authority-grant.schema.json
+  authority_revocation: .project/schemas/authority-revocation.schema.json
+  digest_profile: docs/vnext-seed/operations/digest-canonicalization.md
+  trusted_source: protected-metadata-only-activation-commit
+  one_task_one_branch_one_worktree_one_agent: true
+  authority_changes_require_remote_grant: true
+  same_machine_coordination_lock_backend: git-common-dir/archeaxis-agent/state.sqlite
+  per_worktree_scratch: .project-local
+  canonical_receipt: external-exact-sha-ci-attestation
+  issued_envelope_path: .project/tasks/issued/<plan-id>/<task-id>/<issuance-id>.json
+  issued_grant_path: .project/leases/issued/<plan-id>/<task-id>/<issuance-id>/<grant-id>.json
+  bootstrap: pr00-through-pr03-owner-only-then-replay-with-installed-validator
+  required_remote_checks:
+    - vnext-scope-gate
+    - vnext-required
+licensing:
+  first_party: MIT
+  intended_use: personal-research-noncommercial
+  intended_use_is_not_a_license_restriction: true
+  third_party_obligations_remain: true
+  optional_restricted_components: capability-packs

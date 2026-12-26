@@ -1,0 +1,57 @@
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test contract_review_writer_isolation --test contract_review_cost
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 1.35s
+     Running tests\contract_review_cost.rs (.project-local\build\cargo\release\deps\contract_review_cost-6b56f7586d55dbf8.exe)
+
+running 1 test
+test a_review_that_spawns_a_scheduler_takes_longer_than_one_that_does_not ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.49s
+
+     Running tests\contract_review_writer_isolation.rs (.project-local\build\cargo\release\deps\contract_review_writer_isolation-db0b06ecbbfcc5fa.exe)
+
+running 4 tests
+test concurrent_reviews_from_one_prior_state_commit_once_and_conflict_the_other ... ok
+test replaying_a_client_event_returns_the_original_receipt_without_adding_an_event ... ok
+test negative_control_an_occupied_writer_delays_a_queued_write ... ok
+test a_slow_scheduler_does_not_hold_the_writer_for_independent_http_writes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.23s
+

@@ -1,0 +1,38 @@
+{
+  "schema_version": "v1",
+  "purpose": "AXW-054A: multi-lingual, multi-source evaluation corpus with human-labelled truth/prediction pairs for grounded-answer and retrieval evaluation. CER/WER pairs are consumed by shared/accuracy_benchmark.py (evaluate_golden_pairs).",
+  "samples": [
+    {
+      "sample_id": "zh-science-001",
+      "language": "zh",
+      "source": "self-authored public-domain-style test sentence (no third-party text)",
+      "license": "public-domain (self-authored test material)",
+      "sha256_truth": "db4ccb23c4e13c186c117ee5ecea91bfa6b4136fbcc7777fbdd94c290b72d271",
+      "privacy": "no personal data; constructed sample",
+      "kind": "ocr"
+    },
+    {
+      "sample_id": "en-science-001",
+      "language": "en",
+      "source": "self-authored public-domain-style test sentence",
+      "license": "public-domain (self-authored test material)",
+      "sha256_truth": "9b22fb82f213b131408d107160b619e9794bcfbc2a8a381ae06ad563348665e6",
+      "privacy": "no personal data; constructed sample",
+      "kind": "ocr"
+    },
+    {
+      "sample_id": "mixed-bilingual-001",
+      "language": "zh+en",
+      "source": "self-authored public-domain-style mixed test sentence",
+      "license": "public-domain (self-authored test material)",
+      "sha256_truth": "ebd033a944c04c886ec2b96ba852ea1be489395c6a6f57f2a7ee0486360d5bb7",
+      "privacy": "no personal data; constructed sample",
+      "kind": "ocr"
+    }
+  ],
+  "grounding": {
+    "kind": "retrieval-grounded-answer",
+    "truth_format": "statement + source anchor (evidence_id)",
+    "note": "grounded-answer samples are evaluated by the AXW-050A/050B gates (anchor resolvability, scope, freshness, conflict); the text pairs below drive CER/WER for OCR/ASR engines."
+  }
+}

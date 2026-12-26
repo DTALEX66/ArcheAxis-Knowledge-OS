@@ -1,0 +1,424 @@
+{
+  "archive_date": "2026-12-25",
+  "target_path": "reports/history/aaos-research-20261225",
+  "research_original_sha256": "441c8d07e012675d1dc33df752df9417de0981cc27f53bd8cb84598400619766",
+  "followup_original_sha256": {
+    "01-现有业务增强与调研融入审计.md": "101e770a2cb9d81e616158ac873bb4653ec95ac21749844cfdbda5674422c4a2",
+    "02-未来能力与前端扩展接入蓝图.md": "cc972ad85e651954b576761480e5bf3e1dca9dbc893d6039e98a72ec5a00c296"
+  },
+  "input_members": 26,
+  "source_code_qualification": "historical research and planning, not current executable status",
+  "source_bases": [
+    "c367786f73b24e6843622601f8d027109e6ae30d",
+    "288df06ecb9eb338271d0f4b2dbed0c6c85bc7f3"
+  ],
+  "original_manifest_members_verified": 23,
+  "research_records": {
+    "domains": [
+      22,
+      40,
+      24,
+      24
+    ],
+    "official_supplement": 14,
+    "independent_supplement": 8,
+    "total_with_overlap": 132
+  },
+  "counts": {
+    "EXACT_ORIGINAL_BYTES": 13,
+    "EXACT_ORIGINAL_SOURCE_MANIFEST_HISTORICAL_ONLY": 1,
+    "REDACTED_PUBLIC_DERIVATIVE": 12
+  },
+  "redaction_totals": {
+    "third_party_opaque_share_removed": 1,
+    "project_private_owner_url_to_revision_relative": 4146,
+    "project_owner_name_removed": 2,
+    "private_chat_provenance_neutralized": 1,
+    "private_original_not_in_archive": 1
+  },
+  "entries": [
+    {
+      "path": "00-总论-双向学习系统竞争力与执行路线.md",
+      "original_path": "00-总论-双向学习系统竞争力与执行路线.md",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 17265,
+      "original_sha256": "28767be4cc4cbc5a7690f94562c5c40ad312ed66a68303df420ed85dd2b1137d",
+      "archive_bytes": 17265,
+      "archive_sha256": "28767be4cc4cbc5a7690f94562c5c40ad312ed66a68303df420ed85dd2b1137d",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {}
+    },
+    {
+      "path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-16族覆盖判据-20261225.csv",
+      "original_path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-16族覆盖判据-20261225.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 8432,
+      "original_sha256": "4180ffd81ed1a8c3381384ea01d1cf14ab3520b0fa857f04b5f5dc921dfaefe5",
+      "archive_bytes": 8432,
+      "archive_sha256": "4180ffd81ed1a8c3381384ea01d1cf14ab3520b0fa857f04b5f5dc921dfaefe5",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 16,
+      "columns": 11
+    },
+    {
+      "path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-22竞品矩阵-20261225.csv",
+      "original_path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-22竞品矩阵-20261225.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 25118,
+      "original_sha256": "1029b3d5c6419f4e6fcc56a34fccec51f6e3406f33b80497060691592af90487",
+      "archive_bytes": 25118,
+      "archive_sha256": "1029b3d5c6419f4e6fcc56a34fccec51f6e3406f33b80497060691592af90487",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 22,
+      "columns": 16
+    },
+    {
+      "path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-37平台185方向原资格-20261225.csv",
+      "original_path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-37平台185方向原资格-20261225.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 29079,
+      "original_sha256": "e0b2782e4b964762cdf0b183d3d61a8e6c387387d553dd57605d3defad702b3c",
+      "archive_bytes": 29084,
+      "archive_sha256": "2da47898445732c2e7b8cde7cd9d780eaf8bbb3f7b7048f56626c49aab80c048",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "third_party_opaque_share_removed": 1
+      },
+      "dataRows": 37,
+      "columns": 16
+    },
+    {
+      "path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-深度竞争研究-20261225.md",
+      "original_path": "01-竞品分域/01-PKM-知识与资料/AAOS-PKM-深度竞争研究-20261225.md",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 63748,
+      "original_sha256": "4a4d828f634527640888146737b1fe63b4059e182d57401149d9a35d21edd1fd",
+      "archive_bytes": 62714,
+      "archive_sha256": "93b763e6d6593f4f38d053b2cf9cb4b8ad7a8c2d6aae61933abb873e56285876",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 29,
+        "project_owner_name_removed": 1
+      }
+    },
+    {
+      "path": "01-竞品分域/02-教学与人的学习/01-竞品矩阵.csv",
+      "original_path": "01-竞品分域/02-教学与人的学习/01-竞品矩阵.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 34758,
+      "original_sha256": "61e6ffb4ccef1b3379fcb4afaa7cf56c091393c1a4f52989369c5c6ea6dd4f76",
+      "archive_bytes": 34758,
+      "archive_sha256": "61e6ffb4ccef1b3379fcb4afaa7cf56c091393c1a4f52989369c5c6ea6dd4f76",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 40,
+      "columns": 11
+    },
+    {
+      "path": "01-竞品分域/02-教学与人的学习/02-AAOS学习能力逐项交叉.csv",
+      "original_path": "01-竞品分域/02-教学与人的学习/02-AAOS学习能力逐项交叉.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 55284,
+      "original_sha256": "0270343cb376610b1095dc657b23e53b39180114c8e6b7108b95c3bd1b407c56",
+      "archive_bytes": 51672,
+      "archive_sha256": "d95ce55047e3d49a24b2265d65e750794c83163e5e280192a76585ed7743a36d",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 86
+      },
+      "dataRows": 86,
+      "columns": 17
+    },
+    {
+      "path": "01-竞品分域/02-教学与人的学习/03-工程与学习验证矩阵.csv",
+      "original_path": "01-竞品分域/02-教学与人的学习/03-工程与学习验证矩阵.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 7705,
+      "original_sha256": "79b4e29007680d3608a30ed0fd0627d8eaa08423eb2e6ba71d022a036a13d4f1",
+      "archive_bytes": 7705,
+      "archive_sha256": "79b4e29007680d3608a30ed0fd0627d8eaa08423eb2e6ba71d022a036a13d4f1",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 27,
+      "columns": 8
+    },
+    {
+      "path": "01-竞品分域/02-教学与人的学习/04-正式台账品牌关键词对照.csv",
+      "original_path": "01-竞品分域/02-教学与人的学习/04-正式台账品牌关键词对照.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 4378,
+      "original_sha256": "88147e5d50e9830cfdf475ed5069b7299700c6a2596a8abb0176be256ef0f843",
+      "archive_bytes": 4378,
+      "archive_sha256": "88147e5d50e9830cfdf475ed5069b7299700c6a2596a8abb0176be256ef0f843",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 40,
+      "columns": 4
+    },
+    {
+      "path": "01-竞品分域/02-教学与人的学习/05-证据清单.json",
+      "original_path": "01-竞品分域/02-教学与人的学习/05-证据清单.json",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 1483,
+      "original_sha256": "5f2da9566a5a95897a051df4e1eb29104668cf978b209e4d9f959da58312d7a4",
+      "archive_bytes": 1483,
+      "archive_sha256": "5f2da9566a5a95897a051df4e1eb29104668cf978b209e4d9f959da58312d7a4",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "top_level_keys": [
+        "competitor_rows",
+        "verification_rows",
+        "selected_exact_ids",
+        "selected_unique_ids",
+        "family_counts",
+        "source_sha256",
+        "source_commit",
+        "source_counts",
+        "leaf_execution_qualified_here",
+        "evidence_boundary",
+        "files"
+      ]
+    },
+    {
+      "path": "01-竞品分域/02-教学与人的学习/AAOS-教学学习深度竞品研究.md",
+      "original_path": "01-竞品分域/02-教学与人的学习/AAOS-教学学习深度竞品研究.md",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 27692,
+      "original_sha256": "aa75d917637ec4e94896f613a3cd48439aef60eff764e63c869f9d8023290f47",
+      "archive_bytes": 27171,
+      "archive_sha256": "652a876365791e6f5c662d050e27b7bfac29866c4e2f96f7148885cb8ea8de0e",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 17
+      }
+    },
+    {
+      "path": "01-竞品分域/03-AI双向学习/AAOS-24对标项目矩阵.csv",
+      "original_path": "01-竞品分域/03-AI双向学习/AAOS-24对标项目矩阵.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 24394,
+      "original_sha256": "d6997e4c8d334a1a41f661fa938f9799c60cecb665400a46156c62c9bd8c8f0e",
+      "archive_bytes": 24394,
+      "archive_sha256": "d6997e4c8d334a1a41f661fa938f9799c60cecb665400a46156c62c9bd8c8f0e",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 24,
+      "columns": 12
+    },
+    {
+      "path": "01-竞品分域/03-AI双向学习/AAOS-535能力-双向学习交叉映射.csv",
+      "original_path": "01-竞品分域/03-AI双向学习/AAOS-535能力-双向学习交叉映射.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 372417,
+      "original_sha256": "a8cd342905731bfa50ea3b5dfe23e60bc2fe73c160b1a8494abf4465c44e22fc",
+      "archive_bytes": 327477,
+      "archive_sha256": "cacd099b0dae9c8e7d18ba2984b33d620104f431ffc022266bb3d7cd9b865e36",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 1070
+      },
+      "dataRows": 535,
+      "columns": 19
+    },
+    {
+      "path": "01-竞品分域/03-AI双向学习/AAOS-双向学习与AI知识复用-深度研究-20261225.md",
+      "original_path": "01-竞品分域/03-AI双向学习/AAOS-双向学习与AI知识复用-深度研究-20261225.md",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 34921,
+      "original_sha256": "f3920b3e0aa1f2b8c98687df5f818bbac82693d0ad68d23cd00d8c3aaabeee5e",
+      "archive_bytes": 34559,
+      "archive_sha256": "82ed5b45273c6baf93862a754da668188bee0bd2e05595ff44fa58aeb300c9e9",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 13,
+        "project_owner_name_removed": 1
+      }
+    },
+    {
+      "path": "01-竞品分域/03-AI双向学习/AAOS-映射校验.json",
+      "original_path": "01-竞品分域/03-AI双向学习/AAOS-映射校验.json",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 561,
+      "original_sha256": "762bb1b9e6aad6cfab83f57fc6641688fbfb9a3b9e30d1f50733a7d1a1fb3ade",
+      "archive_bytes": 561,
+      "archive_sha256": "762bb1b9e6aad6cfab83f57fc6641688fbfb9a3b9e30d1f50733a7d1a1fb3ade",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "top_level_keys": [
+        "original_sha256",
+        "rows",
+        "unique",
+        "direct",
+        "unchanged_outside_topic",
+        "with_explicit_comparator",
+        "weights",
+        "ai_library",
+        "ai_library_direct",
+        "phases",
+        "all_status_preserved"
+      ]
+    },
+    {
+      "path": "01-竞品分域/03-AI双向学习/AAOS-源码与研究证据.json",
+      "original_path": "01-竞品分域/03-AI双向学习/AAOS-源码与研究证据.json",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 15634,
+      "original_sha256": "bcb4a0477b059cde2a65210950e663d17f6a94a84e72cab106b47a602a227b64",
+      "archive_bytes": 15172,
+      "archive_sha256": "e3a1de47bf7622685fdde4c4b560230b7cfd5e5a5239413e538348de550cfb98",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 11
+      },
+      "top_level_keys": [
+        "checked",
+        "aaos_HEAD",
+        "original_capability_csv_sha256",
+        "source_review",
+        "aaos_source_files",
+        "license_sources",
+        "upstream_feature_sources",
+        "boundary",
+        "local_source_bytes_read"
+      ]
+    },
+    {
+      "path": "01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现实践竞品深研.md",
+      "original_path": "01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现实践竞品深研.md",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 40751,
+      "original_sha256": "444b222d14011575b967b151d55f94b198301f8b504a4f256a687bbaa64c8248",
+      "archive_bytes": 40524,
+      "archive_sha256": "718b31280e58f7eab3ac71403e135a74c44297b558e5b162ec6a94cd6127754f",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 10
+      }
+    },
+    {
+      "path": "01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现竞品矩阵.csv",
+      "original_path": "01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现竞品矩阵.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 20147,
+      "original_sha256": "0589cd294a4820ac3719736c4e46f2d35a2a5dbd98a68a05ec5c7fe049eac5e8",
+      "archive_bytes": 20147,
+      "archive_sha256": "0589cd294a4820ac3719736c4e46f2d35a2a5dbd98a68a05ec5c7fe049eac5e8",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 24,
+      "columns": 13
+    },
+    {
+      "path": "01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11独立复核补充.md",
+      "original_path": "01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11独立复核补充.md",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 14369,
+      "original_sha256": "4993e36c41f79c9297046668898b53dcd3e4826032feb39b45e9a9599e24a3ed",
+      "archive_bytes": 14583,
+      "archive_sha256": "baffde196ae9c03d1187deefed8ee776af98bf7f51178ab0fed1e33b8f0a9f3f",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "private_chat_provenance_neutralized": 1,
+        "private_original_not_in_archive": 1
+      }
+    },
+    {
+      "path": "01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11非重复补充8项.csv",
+      "original_path": "01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11非重复补充8项.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 9812,
+      "original_sha256": "1aae28b44c186f29d374fbe8c72fe24c83f0daf7df324669c0fc0dce0a8a00c3",
+      "archive_bytes": 9812,
+      "archive_sha256": "1aae28b44c186f29d374fbe8c72fe24c83f0daf7df324669c0fc0dce0a8a00c3",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 8,
+      "columns": 12
+    },
+    {
+      "path": "02-未来26项能力逐项对标.csv",
+      "original_path": "02-未来26项能力逐项对标.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 7044,
+      "original_sha256": "fd475fbf20963030dbc3b4da1d62393f792aa1a184a9b217735d0cbed800b1ee",
+      "archive_bytes": 7044,
+      "archive_sha256": "fd475fbf20963030dbc3b4da1d62393f792aa1a184a9b217735d0cbed800b1ee",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 26,
+      "columns": 7
+    },
+    {
+      "path": "03-原535能力与证据边界.json",
+      "original_path": "03-原535能力与证据边界.json",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 1681467,
+      "original_sha256": "621033ca699ce5494173a7ab639f074adc772bcb56352d91df4bb7c635e38aab",
+      "archive_bytes": 1559835,
+      "archive_sha256": "ac739fcde696f685fcf1d8dfc45f0444c1934fef126dbcbed3ae2859929d3f32",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 2896
+      },
+      "entries": 535
+    },
+    {
+      "path": "04-补充官方基准.csv",
+      "original_path": "04-补充官方基准.csv",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 4996,
+      "original_sha256": "21a2af0a52d7988d7d89ec568ebd5ae816eacfc9ac648d4fd9db456d8bdac279",
+      "archive_bytes": 4996,
+      "archive_sha256": "21a2af0a52d7988d7d89ec568ebd5ae816eacfc9ac648d4fd9db456d8bdac279",
+      "status": "EXACT_ORIGINAL_BYTES",
+      "redactions": {},
+      "dataRows": 14,
+      "columns": 6
+    },
+    {
+      "path": "SOURCE-MANIFEST.original.json",
+      "original_path": "MANIFEST.json",
+      "original_container": "20261225-global-research-original-zip",
+      "original_bytes": 4992,
+      "original_sha256": "61444cfb7a485d057c2c5f27d03b065e059d244f5618618f48a8f24c4afdba61",
+      "archive_bytes": 4992,
+      "archive_sha256": "61444cfb7a485d057c2c5f27d03b065e059d244f5618618f48a8f24c4afdba61",
+      "status": "EXACT_ORIGINAL_SOURCE_MANIFEST_HISTORICAL_ONLY",
+      "redactions": {},
+      "entries": 23
+    },
+    {
+      "path": "05-当前业务与扩展规划/01-现有业务增强与调研融入审计.md",
+      "original_path": "01-现有业务增强与调研融入审计.md",
+      "original_container": "20261225-followup-planning-original-md",
+      "original_bytes": 14327,
+      "original_sha256": "101e770a2cb9d81e616158ac873bb4653ec95ac21749844cfdbda5674422c4a2",
+      "archive_bytes": 14184,
+      "archive_sha256": "0165f7a68752e7a7663a9b3a38bec3c870d778ff02955a3090c9247be3f668a5",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 8
+      }
+    },
+    {
+      "path": "05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md",
+      "original_path": "02-未来能力与前端扩展接入蓝图.md",
+      "original_container": "20261225-followup-planning-original-md",
+      "original_bytes": 20012,
+      "original_sha256": "cc972ad85e651954b576761480e5bf3e1dca9dbc893d6039e98a72ec5a00c296",
+      "archive_bytes": 19953,
+      "archive_sha256": "88ae8ccb4dba48a33f3fae49e9ae83fce14cc53076085a48929d593c67ba5d62",
+      "status": "REDACTED_PUBLIC_DERIVATIVE",
+      "redactions": {
+        "project_private_owner_url_to_revision_relative": 6
+      }
+    }
+  ],
+  "generated_readme": {
+    "path": "README.md",
+    "sha256": "699f2fd42625b18d23ba97f7768119262630142da83f380acf28d045c739c244",
+    "bytes": 2921
+  }
+}

@@ -1,0 +1,50 @@
+
+body.F.P .vista{top:-28px;background-position:46% center}
+body.F.P .glass:is(.notch,.optic,nav,aside,.jsuggest .pill,.tools .orb){
+background:linear-gradient(128deg,#ffffffe0 0%,#ffffff77 38%,#f5faff62 63%,#ffffffb3);
+backdrop-filter:blur(19px) saturate(150%);
+border-color:#ffffffb3;box-shadow:0 1px 3px #223c6238,0 6px 14px #34548312,0 14px 29px #25497218,inset 0 1px 2px #fff,inset 0 0 8px #fff8,inset 0 -1px 6px #bdd2ed88
+}
+body.F.P .glass:is(.notch,.optic,nav,aside,.jsuggest .pill,.tools .orb):after{
+padding:1.9px;background:linear-gradient(131deg,#fffe 5%,#ffffffbd 16%,#fff0 24%,#fff 33%,#fffa 45%,#ffffff4d 64%,#ffffffd9 76%,#fff3 90%,#fff 97%)}
+body.F.P .glass.optic{backdrop-filter:blur(31px) saturate(143%);background:linear-gradient(148deg,#ffffffc9,#eff8ff87 35%,#ffffff86 67%,#f5fbffb0);box-shadow:0 15px 34px #183f7326,0 3px 7px #0d285e17,inset 0 2px 6px #fff,inset 0 -3px 9px #fff8}
+body.F.P .glass.notch{height:86px;padding:0 16px 0 21px;gap:22px;background:linear-gradient(146deg,#ffffffdc,#ffffff77 70%,#eef9ff85);box-shadow:0 2px 5px #223c6226,0 16px 30px #24569126,inset 0 2px 4px white,inset 0 0 8px #fff8}
+body.F.P .notch .orb{background:linear-gradient(145deg,#fff,#ffffff58);box-shadow:0 3px 8px #1a39591c,inset 0 -2px 3px #afcce455,inset 0 2px 3px white}
+body.F.P .notch .send{width:51px;height:51px}
+body.F.P .notch .grow{color:#465e79}
+body.F.P .jsuggest .pill{height:44px;backdrop-filter:blur(14px) saturate(143%);font-size:15.5px;padding:0 22px}
+body.F.P .others .name{font-weight:590}.listToday .task{font-size:16.4px}.listToday .task small{color:#455c79}.listToday .task>svg{color:#4d6886}
+.F.P .listToday .task{height:76px}
+.Q .first{top:166px;left:121px;width:783px}
+.Q .peninsula{left:61px;right:61px;height:345px;bottom:38px;padding:32px 41px;grid-template-columns:1fr 397px}
+.Q .others .jacket{height:163px}
+.R .high{position:absolute;left:210px;top:176px}
+.R .high h1{font-size:50px;margin:14px 0 28px;letter-spacing:-1.6px}.R .high .scope{margin-left:3px}.R .jsuggest{justify-content:flex-start}
+.R .notch{position:absolute;left:330px;top:491px;width:1028px}
+body.F.P.R .vista{top:-61px;background-position:40% center}
+body.F.P.R .notch{background:linear-gradient(149deg,#ffffffef,#f7fbffb8 68%,#ffffff9c);backdrop-filter:saturate(145%) blur(30px)}
+.R aside{top:221px}
+
+
+body.F.P.S .vista{background-position:3% center;top:-36px}.S .first{width:858px;top:168px;left:371px}.S .first h1{text-align:center;font-size:48px;margin:12px 0 25px}.S .first .jsuggest,.S .first .scope{justify-content:center;margin-left:0}.S .first .jsuggest{margin-top:23px;gap:15px}
+.S .peninsula{bottom:37px;height:338px;left:66px;right:66px;grid-template-columns:1fr 425px;padding:0;gap:24px}
+.S .shelfP,.S .day{border-radius:38px;padding:30px 35px}.S .day .listToday{border:none;padding:0}.S .others .books{gap:23px}.S .others .jacket{height:157px}
+.S .vista:after{background:linear-gradient(120deg,#f4fbff5e,transparent 65%),radial-gradient(ellipse 392px 220px at 55% 33%,#eff6ff63,transparent)}
+.S .notch{margin-top:31px}
+body.F.P.S .day{background:linear-gradient(148deg,#ffffffd2,#f4fbffa6 65%,#ffffff8f)}
+.T .slot{position:absolute;top:112px;left:33px;bottom:33px;border-radius:35px;width:269px;display:flex;flex-direction:column;padding:26px 16px 22px}
+.T .slot>.line:first-child{margin:2px 11px 25px 12px;font-size:18px;font-weight:615}.T .slot>.line:first-child .row{gap:10px}.T .slot>.line:first-child .row svg{color:var(--a)}
+.T .slot .s{height:47px;min-height:47px;font-size:16px}.T .slot .cat{margin:27px 16px 9px;color:#455d7b;font-weight:520}.T .backbook{margin:0 9px 4px;border-top:1px solid #43618730;padding-top:20px}.T .backbook .row:nth-child(2){font-weight:580;font-size:16px;margin:15px 0 18px;gap:13px}.backbook .prev{height:55px;width:50px;box-shadow:0 3px 7px #27456c26}.backbook small{display:block;margin-top:4px}.T .backbook .primary{justify-content:center}
+.T .first{left:375px;width:652px;top:181px}.T .first h1{font-size:44px;margin-bottom:23px}.hello{font-size:17px;gap:9px;color:#24548b}.T .notch .grow{font-size:17px}.T .notch .pick{font-size:14px}
+body.F.P.T .vista{background-position:1% center;top:-15px}
+.T .peninsula{left:327px;right:33px;bottom:33px;height:337px;grid-template-columns:1fr 352px;padding:31px 34px;gap:28px;border-radius:36px}
+.T .listToday{padding-left:27px}.T .others .books{gap:17px}.T .others .jacket{height:150px}.T .others .wave{transform:scale(.78)}.T .others .book .ink{padding-left:17px;padding-right:13px}.T .others .book .bkname{font-size:21px}.T .others .arch .bkname{font-size:24px}
+.T .listToday .task{height:74px}
+
+
+.R .first{top:135px;left:198px;width:744px}.R .notch{position:relative;left:auto;top:auto;width:100%}.R .first h1{margin:8px 0 21px;font-size:46px}.R .first .jsuggest{margin-top:18px}
+.R .resumeNow{position:absolute;top:494px;left:488px;height:80px;width:708px;border-radius:42px;gap:19px;padding:0 16px 0 15px}
+.R .resumeNow .prev{height:49px;width:49px;border-radius:50%;box-shadow:0 2px 4px #12336428}.R .resumeNow .subbook{font-size:15px;color:#314b6c;gap:7px}.resumeNow strong{font-size:17px;font-weight:620}.R .resumeNow .pill{margin-left:auto;height:44px}.R .resumeNow small{font-size:15px;color:#2b486c}
+body.F.P.R .resumeNow{background:linear-gradient(142deg,#fffe,#ecf6ffad 70%,#f9fcffdf);backdrop-filter:blur(22px) saturate(130%)}
+body.F.P.R .vista{top:-47px}
+

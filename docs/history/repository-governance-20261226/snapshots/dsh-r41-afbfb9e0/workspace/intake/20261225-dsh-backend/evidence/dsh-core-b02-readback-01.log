@@ -1,0 +1,51 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b02-readback-01
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test source_transform_readback
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 1.13s
+     Running tests\source_transform_readback.rs (.project-local\build\cargo\release\deps\source_transform_readback-bae703376d5ee63a.exe)
+
+running 4 tests
+test a_pdf_transform_is_readable_through_the_source_scoped_route ... ok
+test a_source_that_does_not_own_the_job_is_refused ... ok
+test a_job_that_did_not_succeed_is_still_not_readable ... ok
+test every_extraction_kind_that_stores_a_projection_is_readable ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+

@@ -1,0 +1,6 @@
+compatibility inventory: 35 inherited platforms retained; 37 selected source identities mapped; local authored receipts verified 0, unavailable/UNVERIFIED 166; no external parity inferred
+input hashes: verified 7, outside/private UNVERIFIED 4
+document authority drift:
+  live entry lacks document identity route: docs/current/AAOS-VISUAL-SOURCE-INDEX.json
+  live entry lacks document identity route: docs/current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json
+  live entry lacks document identity route: docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json

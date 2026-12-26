@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from "react";
+import { coreCommand } from "../api/core";
+import { Button, EmptyState } from "../design-system/shell";
+import { History } from "lucide-react";
+import { FolderBatchTasks } from "../components/FolderBatchTasks";
+import type { FolderBatchSelection } from "../presentation/ingestRelations";
+import { BoundedJobPanel, type BoundedJobCommand } from "../components/BoundedJobPanel";
+import type { MachineTaskRowDto, MachineTasksPageDto } from "../api/generated/core-contract";
+import { machineTime, machineSummary } from "../presentation/machineHistory";
+import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
+import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { projectReceiptReadSlot, verifiedReceiptIdentity } from "../presentation/existingExtensionReadSlot";
+import { ExistingReceiptReadSlot } from "../components/ExistingExtensionReadSlot";
+import "./machine-receipts.css";
+
+const outcomeLabel = { succeeded: "已完成", failed: "失败", unmeasured: "未测评" };
+function taskKind(scope: string): string {
+  return ({ "runtime.material.answer": "材料提问", "runtime.answer": "AI 回答", "runtime.retest": "纠正后复测", "runtime.evaluation.failed": "回答评测", "runtime.execution.withheld": "未发布的 AI 运行" } as Record<string, string>)[scope] ?? "AI 任务";
+}
+// Parent updates must not replace the port and reset an accepted running job.
+const boundedJobCommand: BoundedJobCommand = (operation,payload) => coreCommand(operation,payload);
+
+/** List metadata is not an identity-checked receipt. Do not preview its answer. */
+function unverifiedQuestionPreview(row: MachineTaskRowDto) {
+  const question = Array.from(machineSummary(row)?.question ?? "");
+  const preview = question.slice(0,48).join("");
+  if (!preview) return "";
+  return (question.length > 48 ? "问题预览（前 48 字）：" : "问题预览：") + preview;
+}
+
+/** Durable Core history, separate from human mastery and general agent execution. */
+type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
+export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenFolderBatch}:{initialTaskId?:string;active?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+  const [rows, setRows] = useState<MachineTaskRowDto[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [selected, setSelected] = useState<TaskIdentity | null>(null);
+  const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
+  const [reading, setReading] = useState(false);
+  const [detailError, setDetailError] = useState<unknown>(null);
+  const [pane, setPane] = useState<"history"|"processing"|"folder">("history");
+  useEffect(()=>{if(active&&initialTaskId)setPane("history");},[active,initialTaskId]);
+  const listEpoch = useRef(0), detailEpoch = useRef(0);
+
+  async function load(next?: string) {
+    const epoch = ++listEpoch.current;
+    setLoading(true); setError(null);
+    try {
+      const page = await coreCommand<MachineTasksPageDto>("machine_tasks_list", next ? { cursor: next } : {});
+      if (new Set(page.items.map(row => row.task_id)).size !== page.items.length) throw new Error("duplicate receipt identity");
+      if (epoch !== listEpoch.current) return;
+      setRows(previous => next ? [...previous, ...page.items.filter(row => !previous.some(old => old.task_id === row.task_id))] : page.items);
+      setCursor(page.next_cursor); setLoaded(true);
+    } catch (reason) { if (epoch === listEpoch.current) setError(reason); }
+    finally { if (epoch === listEpoch.current) setLoading(false); }
+  }
+  useEffect(() => { void load(); return () => { listEpoch.current++; detailEpoch.current++; }; }, []);
+
+  async function open(row: TaskIdentity) {
+    const epoch = ++detailEpoch.current;
+    setSelected(row); setReceipt(null); setDetailError(null); setReading(true);
+    try {
+      const proof = await coreCommand<Record<string, unknown>>("machine_task_get", { task_id: row.task_id });
+      if(projectReceiptReadSlot(row,proof).state!=="historical") throw new Error("receipt readback identity mismatch");
+      if (epoch === detailEpoch.current) setReceipt(proof);
+    } catch (reason) { if (epoch === detailEpoch.current) setDetailError(reason); }
+    finally { if (epoch === detailEpoch.current) setReading(false); }
+  }
+
+  useEffect(()=>{if(!initialTaskId)return;const epoch=++detailEpoch.current;setReceipt(null);setSelected(null);setReading(true);setDetailError(null);void coreCommand<Record<string,unknown>>("machine_task_get",{task_id:initialTaskId}).then(proof=>{if(epoch!==detailEpoch.current)return;if(!verifiedReceiptIdentity(proof)||proof.task_id!==initialTaskId)throw new Error("pinned task identity mismatch");setSelected(proof as TaskIdentity);setReceipt(proof);}).catch(reason=>{if(epoch===detailEpoch.current)setDetailError(reason);}).finally(()=>{if(epoch===detailEpoch.current)setReading(false);});return()=>{detailEpoch.current++;};},[initialTaskId]);
+  const receiptSlot=selected?projectReceiptReadSlot(selected,receipt):null;
+  let conditions: Record<string, unknown> | null = null;
+  if (receiptSlot?.state==="historical" && receipt && selected?.scope!=="runtime.execution.withheld" && typeof receipt.conditions === "string") {
+    try { const parsed: unknown = JSON.parse(receipt.conditions); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) conditions = parsed as Record<string, unknown>; }
+    catch { /* Non-JSON conditions are retained in the immutable receipt below. */ }
+  }
+  const answer = conditions?.answer && typeof conditions.answer === "object" ? (conditions.answer as Record<string, unknown>).answer : null;
+  const fixedKnowledgeId = typeof conditions?.knowledge_id === "string"
+    && (selected?.scope === "runtime.answer" || selected?.scope === "runtime.retest")
+    && conditions.answer_id === selected.task_id
+    && selected.knowledge_version === `${conditions.knowledge_id}@v1`
+    ? conditions.knowledge_id : null;
+  const historyEmpty=loaded&&!loading&&error==null&&rows.length===0&&!cursor&&!initialTaskId&&!selected&&!reading&&detailError==null;
+  return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
+    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></header>
+    {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
+    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
+    <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined}><div className="machine-task-list">
+
+      {historyEmpty ? <EmptyState compact icon={History} title="还没有 AI 任务记录"
+        description="运行一次回答后可查看记录。这里不发起模型调用，也不会重发以前的任务。"
+        action={<Button variant="secondary" onClick={()=>void load()}>刷新任务记录</Button>}/>
+      : <button disabled={loading} onClick={() => void load()}>刷新任务记录</button>}
+      {loading ? <p role="status">正在读取任务记录…</p> : null}
+      {error!=null ? <><p role="alert">任务读取失败，请刷新记录。</p><RawReceiptButton label="任务读取失败" payload={error}/></> : null}
+      <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
+        const preview = unverifiedQuestionPreview(row);
+        return <li key={row.task_id}>
+          <button type="button" aria-pressed={selected?.task_id === row.task_id} onClick={() => void open(row)}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
+          <p className="machine-receipt-observation">列表记录 · 未核对</p>
+          {preview && <p className="machine-task-question-preview">{preview}</p>}
+          <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>
+        </li>;
+      })}</ul>
+      {cursor ? <button disabled={loading} onClick={() => void load(cursor)}>查看更多任务记录</button> : null}
+
+    </div>
+    <aside hidden={historyEmpty} aria-label="任务记录详情" className="machine-task-detail">
+      {!selected&&reading?<p role="status">正在读取指定 AI 任务…</p>:null}{detailError!=null?<><p role="alert">任务记录尚未确认，请重新选择。</p><RawReceiptButton label="任务详情读取失败" payload={detailError}/></>:null}
+      {selected ? <>
+        <h3>{taskKind(selected.scope)} · {outcomeLabel[selected.outcome]}</h3>
+        {reading ? <p role="status">正在检查已保存的记录…</p> : null}
+        {receiptSlot?.state!=="historical" && <p className="machine-receipt-observation">记录身份尚未核对。</p>}
+
+        {receipt && receiptSlot?.state==="historical" ? <>
+          <p className="machine-receipt-observation">已确认的历史记录；当前授权未读取。</p>
+          <ExistingReceiptReadSlot slot={receiptSlot}/>
+          {selected.recorded_at&&<p>记录时间 · {machineTime(selected.recorded_at)}</p>}
+          {machineSummary(selected)?.question ? <><h4>原问题</h4><p>{machineSummary(selected)?.question}</p></> : null}
+          {typeof answer === "string" ? <><h4>原机器回答</h4><pre aria-label="历史机器回答">{answer}</pre></> : null}
+          {fixedKnowledgeId ? <KnowledgeCurrentnessNotice knowledgeId={fixedKnowledgeId}/> : null}
+          {selected.outcome==="failed" && <p><span>任务失败，请查看诊断。</span>历史记录已保留，查看记录不会重发。{selected.scope==="runtime.material.answer"?"请回到材料，先恢复本版上次提问并核对模型设置。":"请检查知识授权与模型设置后再决定是否新建任务。"}</p>}
+          <details><summary>查看说明</summary><p>历史只读，撤回授权会保留先前回答。</p><p>运行完成不代表回答正确。</p></details>
+          <RawReceiptButton label="完整任务详细信息" payload={{ ...receipt, principal: selected.principal, recorded_at: selected.recorded_at }} />
+        </> : null}
+        <button onClick={() => { detailEpoch.current++; setSelected(null); setReceipt(null); setReading(false); setDetailError(null); }}>关闭任务详情</button>
+      </> : rows.length && !reading && !detailError ? <div className="machine-task-empty"><h3>选择一条任务记录</h3></div> : null}
+    </aside>
+    </div>
+  </section>;
+}

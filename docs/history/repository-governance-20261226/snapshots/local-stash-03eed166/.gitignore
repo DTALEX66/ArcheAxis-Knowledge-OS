@@ -1,0 +1,92 @@
+# Python
+# 供体应用的本地运行状态及旧测试日志不属于可提交源码。
+**/.hilo/
+/test-results.log
+
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Local env
+.venv/
+venv/
+.env
+.env.*
+!.env.container.example
+.tmp/
+/desktop/src-tauri/gen/
+/desktop/src-tauri/target/
+
+
+# Runtime data
+data/
+!data/.gitkeep
+logs/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / frontend references
+node_modules/
+.next/
+dist/
+build/
+release-assets/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Codex/Hermes local state
+.codex/
+.zcode/
+.mimosa/
+.hermes/
+.project-local/
+.playwright-cli/
+/tools/tesseract/tessdata/
+workspace/.loop-status.md
+
+# Sub-project runtime data
+Inspiration-Research/data/
+knowledge_base/data/
+
+# Tauri build artifacts (current src-tauri layout)
+/src-tauri/target/
+/src-tauri/gen/android/
+/src-tauri/gen/apple/
+/target/
+
+# Generated at the repository root by ad-hoc local runs; the sanctioned build output lives under
+# .project-local/build. Kept ignorant on purpose so these never enter version control again.
+/build/
+__pycache__/
+*.egg-info/
+
+# These are retained original npm package members, not local build output.
+!/services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/dist/
+!/services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/dist/**
+!/services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/dist/
+!/services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/dist/**
+!/services/learning-providers/openmaic/vendor/npm/entities-6.0.1/dist/
+!/services/learning-providers/openmaic/vendor/npm/entities-6.0.1/dist/**
+!/services/learning-providers/openmaic/vendor/npm/svg-pathdata-8.0.0/dist/
+!/services/learning-providers/openmaic/vendor/npm/svg-pathdata-8.0.0/dist/**
+!/services/learning-providers/openmaic/vendor/npm/tinycolor2-1.6.0/dist/
+!/services/learning-providers/openmaic/vendor/npm/tinycolor2-1.6.0/dist/**
+!/services/learning-providers/openmaic/vendor/npm/parse5-8.0.1/dist/
+!/services/learning-providers/openmaic/vendor/npm/parse5-8.0.1/dist/**
+!/services/learning-providers/openmaic/vendor/npm/entities-8.0.0/dist/
+!/services/learning-providers/openmaic/vendor/npm/entities-8.0.0/dist/**
+
+# Agent-private planning files and generated report share packages.
+/.trae/
+/.trae-html-share-packages/

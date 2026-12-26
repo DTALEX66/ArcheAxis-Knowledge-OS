@@ -1,0 +1,425 @@
+{
+  "grant_issued": {
+    "binding_sha256": "37b7e736c0373443a36dc0ccbff617fd86d93e2454fc3f4e0de363457fae9176",
+    "community_site": "academia",
+    "destination": "public_research",
+    "expires_at": 1798216403,
+    "families": [
+      "community"
+    ],
+    "grant_id": "eg_cad3135ef8bdc08f0f45dd42d157765c",
+    "issued_at": 1798216103,
+    "limit": 1,
+    "purpose": "synthetic public egress test",
+    "query": "spaced repetition",
+    "request_id": null,
+    "restore_epoch": "initial",
+    "schema": "archeaxis.public-research-egress-grant/v1",
+    "state": "granted",
+    "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+  },
+  "grant_revoked": {
+    "binding_sha256": "37b7e736c0373443a36dc0ccbff617fd86d93e2454fc3f4e0de363457fae9176",
+    "community_site": "academia",
+    "consumed_at": 1798216103,
+    "destination": "public_research",
+    "expires_at": 1798216403,
+    "families": [
+      "community"
+    ],
+    "grant_id": "eg_cad3135ef8bdc08f0f45dd42d157765c",
+    "issued_at": 1798216103,
+    "limit": 1,
+    "purpose": "synthetic public egress test",
+    "query": "spaced repetition",
+    "request_id": "p05_capture",
+    "restore_epoch": "initial",
+    "revoked_at": 1798216103,
+    "schema": "archeaxis.public-research-egress-grant/v1",
+    "state": "revoked",
+    "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+  },
+  "search_complete": {
+    "channels": [
+      {
+        "error_code": null,
+        "family": "community",
+        "hits": [
+          {
+            "content": "full_text",
+            "excerpt": "Synthetic public text",
+            "family": "community",
+            "free_access": "free",
+            "id": "stackexchange:academia:question:69100",
+            "license": "CC BY-SA 3.0",
+            "locator": "question_id=69100;body",
+            "provider": "stackexchange",
+            "representation": "html_text",
+            "retrieved_at": "2026-10-21T00:00:00Z",
+            "title": "Synthetic question",
+            "truncated": false,
+            "upstream_revision": null,
+            "url": "https://academia.stackexchange.com/questions/69100"
+          }
+        ],
+        "provider": "stackexchange",
+        "raw_representation": "http_entity_body_bytes",
+        "raw_source": {
+          "kind": "source",
+          "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+          "source_id": "src_262859eda5cc699df656d896"
+        },
+        "request_url": "https://api.stackexchange.com/2.3/search/advanced?site=academia&q=spaced+repetition&pagesize=1&sort=relevance&filter=withbody",
+        "retrieved_at": "2026-10-21T00:00:00Z",
+        "retry_after_seconds": null,
+        "status": "complete"
+      }
+    ],
+    "families": [
+      "community"
+    ],
+    "knowledge_admission": "not_executed",
+    "limit": 1,
+    "provider_stop_state": "unknown",
+    "query": "spaced repetition",
+    "reason_code": null,
+    "request_id": "p05_capture",
+    "restore_epoch": "initial",
+    "schema": "archeaxis.public-research-receipt/v1",
+    "state": "complete",
+    "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+  },
+  "read_complete": {
+    "channels": [
+      {
+        "error_code": null,
+        "family": "community",
+        "hits": [
+          {
+            "content": "full_text",
+            "excerpt": "Synthetic public text",
+            "family": "community",
+            "free_access": "free",
+            "id": "stackexchange:academia:question:69100",
+            "license": "CC BY-SA 3.0",
+            "locator": "question_id=69100;body",
+            "provider": "stackexchange",
+            "representation": "html_text",
+            "retrieved_at": "2026-10-21T00:00:00Z",
+            "title": "Synthetic question",
+            "truncated": false,
+            "upstream_revision": null,
+            "url": "https://academia.stackexchange.com/questions/69100"
+          }
+        ],
+        "provider": "stackexchange",
+        "raw_representation": "http_entity_body_bytes",
+        "raw_source": {
+          "kind": "source",
+          "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+          "source_id": "src_262859eda5cc699df656d896"
+        },
+        "request_url": "https://api.stackexchange.com/2.3/search/advanced?site=academia&q=spaced+repetition&pagesize=1&sort=relevance&filter=withbody",
+        "retrieved_at": "2026-10-21T00:00:00Z",
+        "retry_after_seconds": null,
+        "status": "complete"
+      }
+    ],
+    "families": [
+      "community"
+    ],
+    "knowledge_admission": "not_executed",
+    "limit": 1,
+    "provider_stop_state": "unknown",
+    "query": "spaced repetition",
+    "reason_code": null,
+    "request_id": "p05_capture",
+    "restore_epoch": "initial",
+    "schema": "archeaxis.public-research-receipt/v1",
+    "state": "complete",
+    "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+  },
+  "list_after_search": {
+    "limit": 16,
+    "receipts": [
+      {
+        "channels": [
+          {
+            "error_code": null,
+            "family": "community",
+            "hits": [
+              {
+                "content": "full_text",
+                "excerpt": "Synthetic public text",
+                "family": "community",
+                "free_access": "free",
+                "id": "stackexchange:academia:question:69100",
+                "license": "CC BY-SA 3.0",
+                "locator": "question_id=69100;body",
+                "provider": "stackexchange",
+                "representation": "html_text",
+                "retrieved_at": "2026-10-21T00:00:00Z",
+                "title": "Synthetic question",
+                "truncated": false,
+                "upstream_revision": null,
+                "url": "https://academia.stackexchange.com/questions/69100"
+              }
+            ],
+            "provider": "stackexchange",
+            "raw_representation": "http_entity_body_bytes",
+            "raw_source": {
+              "kind": "source",
+              "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+              "source_id": "src_262859eda5cc699df656d896"
+            },
+            "request_url": "https://api.stackexchange.com/2.3/search/advanced?site=academia&q=spaced+repetition&pagesize=1&sort=relevance&filter=withbody",
+            "retrieved_at": "2026-10-21T00:00:00Z",
+            "retry_after_seconds": null,
+            "status": "complete"
+          }
+        ],
+        "families": [
+          "community"
+        ],
+        "knowledge_admission": "not_executed",
+        "limit": 1,
+        "provider_stop_state": "unknown",
+        "query": "spaced repetition",
+        "reason_code": null,
+        "request_id": "p05_capture",
+        "restore_epoch": "initial",
+        "schema": "archeaxis.public-research-receipt/v1",
+        "state": "complete",
+        "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+      }
+    ],
+    "schema": "archeaxis.public-research-journal/v1",
+    "scope": "latest_requests_only"
+  },
+  "materialize_complete": {
+    "family": "community",
+    "hit_id": "stackexchange:academia:question:69100",
+    "knowledge_admission": "not_executed",
+    "note": "公开资料的派生内容快照：Synthetic question；原API来源/指纹及取得时间在快照中保留；未核验、未采用为知识。",
+    "raw_reference": {
+      "kind": "source",
+      "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+      "source_id": "src_262859eda5cc699df656d896"
+    },
+    "reference": {
+      "kind": "source",
+      "sha256": "0db819b2f7867a5c084be22bcfeb0e558f895ce2efd344a407383e661e4fd43e",
+      "source_id": "src_5aa81bafbbaf207778e1231a"
+    },
+    "representation": "html_text",
+    "request_id": "p05_capture",
+    "schema": "archeaxis.public-research-selection/v1",
+    "title": "Synthetic question",
+    "truncated": false
+  },
+  "cancel_terminal": {
+    "cancel_requested": false,
+    "execution_state": "unknown",
+    "provider_stop_state": "unknown",
+    "request_id": "p05_capture",
+    "schema": "archeaxis.public-research-cancel/v1"
+  },
+  "refusal_revoked": {
+    "knowledge_admission": "not_executed",
+    "reason_code": "public_query_egress_revoked"
+  },
+  "refusal_egress_required": {
+    "knowledge_admission": "not_executed",
+    "reason_code": "public_query_egress_required"
+  },
+  "refusal_grant_invalid_purpose": {
+    "knowledge_admission": "not_executed",
+    "reason_code": "public_egress_purpose_invalid"
+  },
+  "refusal_revoke_unknown": {
+    "knowledge_admission": "not_executed",
+    "reason_code": "public_query_egress_unknown"
+  },
+  "refusal_settings_503": {
+    "knowledge_admission": "not_executed",
+    "reason_code": "public_query_result_unknown_retain_request"
+  },
+  "legacy_read": {
+    "channels": [
+      {
+        "error_code": null,
+        "family": "community",
+        "hits": [
+          {
+            "content": "full_text",
+            "excerpt": "Synthetic public text",
+            "family": "community",
+            "free_access": "free",
+            "id": "stackexchange:academia:question:69100",
+            "license": "CC BY-SA 3.0",
+            "locator": "question_id=69100;body",
+            "provider": "stackexchange",
+            "representation": "html_text",
+            "retrieved_at": "2026-10-21T00:00:00Z",
+            "title": "Synthetic question",
+            "truncated": false,
+            "upstream_revision": null,
+            "url": "https://academia.stackexchange.com/questions/69100"
+          }
+        ],
+        "provider": "stackexchange",
+        "raw_representation": "http_entity_body_bytes",
+        "raw_source": {
+          "kind": "source",
+          "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+          "source_id": "src_262859eda5cc699df656d896"
+        },
+        "request_url": "https://api.stackexchange.com/2.3/search/advanced?site=academia&q=spaced+repetition&pagesize=1&sort=relevance&filter=withbody",
+        "retrieved_at": "2026-10-21T00:00:00Z",
+        "retry_after_seconds": null,
+        "status": "complete"
+      }
+    ],
+    "families": [
+      "community"
+    ],
+    "knowledge_admission": "not_executed",
+    "limit": 1,
+    "provider_stop_state": "unknown",
+    "query": "spaced repetition",
+    "reason_code": null,
+    "request_id": "legacy_complete",
+    "restore_epoch": "initial",
+    "schema": "archeaxis.public-research-receipt/v1",
+    "state": "complete",
+    "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+  },
+  "legacy_list": {
+    "limit": 16,
+    "receipts": [
+      {
+        "channels": [
+          {
+            "error_code": null,
+            "family": "community",
+            "hits": [
+              {
+                "content": "full_text",
+                "excerpt": "Synthetic public text",
+                "family": "community",
+                "free_access": "free",
+                "id": "stackexchange:academia:question:69100",
+                "license": "CC BY-SA 3.0",
+                "locator": "question_id=69100;body",
+                "provider": "stackexchange",
+                "representation": "html_text",
+                "retrieved_at": "2026-10-21T00:00:00Z",
+                "title": "Synthetic question",
+                "truncated": false,
+                "upstream_revision": null,
+                "url": "https://academia.stackexchange.com/questions/69100"
+              }
+            ],
+            "provider": "stackexchange",
+            "raw_representation": "http_entity_body_bytes",
+            "raw_source": {
+              "kind": "source",
+              "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+              "source_id": "src_262859eda5cc699df656d896"
+            },
+            "request_url": "https://api.stackexchange.com/2.3/search/advanced?site=academia&q=spaced+repetition&pagesize=1&sort=relevance&filter=withbody",
+            "retrieved_at": "2026-10-21T00:00:00Z",
+            "retry_after_seconds": null,
+            "status": "complete"
+          }
+        ],
+        "families": [
+          "community"
+        ],
+        "knowledge_admission": "not_executed",
+        "limit": 1,
+        "provider_stop_state": "unknown",
+        "query": "spaced repetition",
+        "reason_code": null,
+        "request_id": "legacy_complete",
+        "restore_epoch": "initial",
+        "schema": "archeaxis.public-research-receipt/v1",
+        "state": "complete",
+        "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+      }
+    ],
+    "schema": "archeaxis.public-research-journal/v1",
+    "scope": "latest_requests_only"
+  },
+  "legacy_materialize": {
+    "family": "community",
+    "hit_id": "stackexchange:academia:question:69100",
+    "knowledge_admission": "not_executed",
+    "note": "公开资料的派生内容快照：Synthetic question；原API来源/指纹及取得时间在快照中保留；未核验、未采用为知识。",
+    "raw_reference": {
+      "kind": "source",
+      "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+      "source_id": "src_262859eda5cc699df656d896"
+    },
+    "reference": {
+      "kind": "source",
+      "sha256": "0db819b2f7867a5c084be22bcfeb0e558f895ce2efd344a407383e661e4fd43e",
+      "source_id": "src_5aa81bafbbaf207778e1231a"
+    },
+    "representation": "html_text",
+    "request_id": "legacy_complete",
+    "schema": "archeaxis.public-research-selection/v1",
+    "title": "Synthetic question",
+    "truncated": false
+  },
+  "legacy_replay": {
+    "channels": [
+      {
+        "error_code": null,
+        "family": "community",
+        "hits": [
+          {
+            "content": "full_text",
+            "excerpt": "Synthetic public text",
+            "family": "community",
+            "free_access": "free",
+            "id": "stackexchange:academia:question:69100",
+            "license": "CC BY-SA 3.0",
+            "locator": "question_id=69100;body",
+            "provider": "stackexchange",
+            "representation": "html_text",
+            "retrieved_at": "2026-10-21T00:00:00Z",
+            "title": "Synthetic question",
+            "truncated": false,
+            "upstream_revision": null,
+            "url": "https://academia.stackexchange.com/questions/69100"
+          }
+        ],
+        "provider": "stackexchange",
+        "raw_representation": "http_entity_body_bytes",
+        "raw_source": {
+          "kind": "source",
+          "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1",
+          "source_id": "src_262859eda5cc699df656d896"
+        },
+        "request_url": "https://api.stackexchange.com/2.3/search/advanced?site=academia&q=spaced+repetition&pagesize=1&sort=relevance&filter=withbody",
+        "retrieved_at": "2026-10-21T00:00:00Z",
+        "retry_after_seconds": null,
+        "status": "complete"
+      }
+    ],
+    "families": [
+      "community"
+    ],
+    "knowledge_admission": "not_executed",
+    "limit": 1,
+    "provider_stop_state": "unknown",
+    "query": "spaced repetition",
+    "reason_code": null,
+    "request_id": "legacy_complete",
+    "restore_epoch": "initial",
+    "schema": "archeaxis.public-research-receipt/v1",
+    "state": "complete",
+    "workspace_id": "3dbe5c8bc1b098a6c18e185e345a733b"
+  }
+}

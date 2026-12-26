@@ -1,0 +1,145 @@
+# AAOS 手机伴侣 · P0 文件交接
+
+**P0 只使用合成资料和隔离库。** 跨设备真机、原生系统分享、正式宿主和 P1 直连尚未放行。云端请先读 [本轮 DOT 接续说明](DOT-20261221.md)。
+
+## 本次接收与证据索引
+
+手机原始交接分支 `work/aaos-mobile-companion-20261221` 的封签基线为 `68c9d8ef1a07fedd582ee83512d87e80b0f1ad93`。Windows 核验从该提交的独立候选开始。初次应用附件保留 17 个路径，Git 树为 `5b755b59266a421bdb56a48170aca58a6e13b0c0`。之后本机修正 6 个文件，并新增本轮交接说明。接续前核对实际分支和 HEAD，避免重复套用补丁。
+
+- `AAOS-Mobile-P0-68c9d8ef.patch` 的 SHA-256 为 `95500f5af5a9988f60c7b9b99dc4ad5eff3ac7538aca81e1a2072a9742ab46bb`，随附 [Linux 非视觉记录](evidence/p0-linux.md) 的 SHA-256 为 `13330c52db14bd08e1e0222ede3aca4fe354a0e57fe45ceb408224fd732de6fe`。
+- Windows 已核 SUP-042 `20261221-tide-liquid-r6`，入口 SHA-256 为 `82d5a13b930343dfff69d036f4ca389b343edea3f2ea3e6ad715340bbb1d24d1`。沿父版复核 7 个登记版本和源码快照。r6 核对 21 个片段、6 张 WebP 及用户完整 AAOS-2.svg 后重新运行整页和离线单文件。手机 P0 未接入桌面小栖朗读。
+- 仓库内保留 [Windows 初版封签](evidence/p0-windows.json)、[初版交接记录](DOT.md) 和 [Linux 增量记录](evidence/p0-linux.md)。实际状态和阻断以本轮接续说明及复验为准。
+
+### Windows 本地证据
+
+下表路径均相对于 Windows 手机候选根目录的 `.project-local/`。这些日志、截图和生成物没有上传到 Git。完整索引在 `acceptance/index.json`，r4 和 r5 的旧索引在 `acceptance/index-r5.json`。
+
+| 检查 | 本次结果 | 仅 Windows 本地可查 |
+| --- | --- | --- |
+| 原稿与名称 | r6 通过。检查 10 个文件，未命中所查的 25 个旧名称。保留星环、AAOS、ArcheAxis Knowledge、用户原件和协议标识 | `acceptance/ui-r6-check.json`、`acceptance/ui-r6-name-audit.json` |
+| Rust 示例与桌面菜单 | 7/7，菜单实跑通过。覆盖并发重交、S0/S1 恢复、明确准入与撤销 | `acceptance/cargo-test1.log`、`desk-1797821854139/desk.txt` |
+| 协议和恢复 | 生命周期 6/6，实际 Core 和浏览器通过。同文字幕第 65 条、错回执、撤权、显式选择与旧版定位通过。低配额时执行真实写入，失败前后已存状态一致 | `acceptance/lifecycle1.log`、`mobile-protocol-yox2HS/protocol.json` |
+| r6 手机页面模拟 | 16 张截图，含双主题、旧版 PDF 第 2 页、重复字幕第 2 条和批注冷启、长名与空间不足 | `qa-1797823649955/browser.json` 及同目录 PNG |
+| 长短标题并排 | 修正前卡片内部落差 11.625 像素，两档手机尺寸与双主题复验均为 0。滚动到底仍可操作 | `acceptance/pair-YHJUZ2/pair.json`、`acceptance/pair-DW8vr7/pair.json` |
+| 离线单文件 | r6 同一入口重开回到 PDF 第 2 页。相同生成物另验旧入口→新入口→旧入口，均能读回。仅限同一隔离 Chrome 配置 | `portable-1797823654361/result.json`、`acceptance/entry-TNgk8u/recovery.json` |
+| 真机 | 未检测到已连接的手机接口。未验真实关机、跨设备传输、权限与磁盘空间、系统分享或原生接收 | `acceptance/phone-count.json` |
+
+**操作边界。** 应用内可以选文件、导入回件和导出交接包。导出后由用户手动复制或自行调用系统分享。本候选未注册为系统分享目标。正式接入还需共享 Core 在同一写事务内复核授权和撤销，补宿主级文件选择、角色与恢复验证。P1 直连另需安全配对和撤权实测。真机清单见 [放行条件](evidence/p0-linux.md)。仅在该候选停用和保留证据即可回退，需原始基线时另建分离副本。不要对含本机修正的工作目录直接反向应用补丁。
+
+## 历史 Windows 封签基线
+
+| 项目 | 本轮边界 |
+| --- | --- |
+| 独立工作树 | Windows 初版隔离候选，分支 `work/aaos-mobile-companion-20261221` |
+| 原分支 | `codex/aaos-orbit-v31-win-local`，从提交 `dcaa6d223414a99fa53a3ffdd4ac384a2a312ff2` 分出 |
+| UI 设计依据 | 原仓只读核验 SUP-042，`20261221-tide-liquid`，21 个片段，入口 SHA-256 为 `bc0d63fdf74e0f62dd9b2f9f35948a01c2712a466507604bf5b0de4ed3268264` |
+| 代码 | 本目录及 [Rust Core 独立入口](../crates/archeaxis-api/examples/mobile/main.rs)。未改生产路由、共享 schema、正式客户端、模型、Green 或真实主库 |
+
+## 本机打开与交接
+
+Windows 本地生成物为 `.project-local/portable/AAOS-mobile-a764c7f5fdc4.html`，没有随仓库发布。如果换入口后找不到旧副本，请回到原浏览器配置和原来的 `AAOS-mobile-896241561011.html`，先核对本机书签和交接队列，保留旧入口和原件，不自动重交。该文件内含经过核验的设计资源，按 Owner 要求留在本地。单文件和网页服务的浏览器存储彼此独立。保持同一个浏览器配置和入口地址，不要清除站点数据。单文件在手机文件管理器中的执行、存储和下载权限未核。
+
+确认依赖、Rust 示例和授权原件齐全后，在手机工作树根目录运行以下命令。静态页只在 `http://127.0.0.1:4178/` 开放，用 Ctrl+C 停止。单文件模式无需本地服务。桌面菜单在另一终端运行，不监听端口。
+
+```powershell
+# AAOS_DESIGN_ROOT 应指向已通过 SUP-042 校验的主仓根目录
+node mobile/server.mjs
+node mobile/desk.mjs manual
+```
+
+1. 手机打开「收集」，选合成 PDF、SRT，或输入链接、说明。无需工作区即可保存和阅读。示例在本机 `.project-local/qa-1797823649955/`，也可用 `mobile/fixture.py` 生成。
+2. 桌面菜单 1 导出工作区文件。手机在「桌面交接」导入该文件，从队列导出选中批次，再用手动复制或系统分享搬运。输出保存在桌面工作树 `.project-local/handoff-out/`，手机导出位置由浏览器选择。
+3. 桌面菜单 2 接收手机包，先把回执带回手机。若丢失，重送原包或用菜单 7 补发。菜单 3 单独确认入库。菜单 4 按附件解析或选择已有版号，将入库记录与阅读副本带回手机。原件仍取自手机原有批次，副本文件不含另一份原件。
+4. 手机选择固定版的页行或字幕，保存「读到这里」和批注。该候选另行导出。桌面菜单 2 接收，菜单 5 比较并明确选择工作台续点，直接回车保留桌面原选择。菜单 6 撤销当前交接标识，撤销文件可手动带回，手机已存副本不会远程擦除。
+5. 在没有直连的状态下，手机无法得知桌面开关机、处理实时进度或即时撤销。手动文件包含明文原件或批注，摘要仅校验内容，未签名、未加密。只用自己控制的合成包。不得外发真实资料。
+
+## 界面对应
+
+| 桌面来源 | 手机承接 | 留在桌面 |
+| --- | --- | --- |
+| 工作台、最近打开、主题和搜索 | 继续、固定旧版、暗浅主题、本机检索 | 全局安排、布局和诊断 |
+| 资料库 | 收集、原件、收件队列、独立收件与入库状态 | 正式入库、复杂 ODS 校对、OCR、转写及核对 |
+| 学习库 | 学习、固定页行或时间、批注与作答、续点候选 | 工作台选择、课程生成和完整评阅 |
+| 研究库 | 查看资料来源、版本和定位 | 证据编辑、多源比较及图谱配置 |
+| AI 库与设置 | 显示未带回授权和纠错状态，收集不授予 AI 权限 | 模型配置、授权、治理、纠错与复测 |
+
+## Core 文件契约
+
+浏览器用 IndexedDB 保存草稿、阅读副本及本机续点，Service Worker 缓存静态资源。桌面用 `node mobile/core.mjs <lab> <action> [参数] [--out 新文件]` 按字节转交 Rust。lab 只接受 1–32 位 ASCII 字母、数字和连字符，根固定在 `.project-local/mobile-labs/lab-<lab>/`。程序引用编译时仓库位置，移动工作树后应重新编译。
+
+| 操作 | 行为 |
+| --- | --- |
+| `target`、`revoke` | 由 Core 决定 workspace_id、restore_epoch、ticket。单个活动交接标识，无账号和设备认证 |
+| `receive 文件`、`receipt OP`、`list` | `aaoshandoff/1` 包含 operation_id、target、items 和可空 progress。材料与进度二选一。最多 8 个附件、解码合计 8 MiB、包 12 MiB。附件给出 name、kind、sha256、size、content_base64。文件名只作元数据。收件回执 `aaos.receipt/1` 包含首次包字节摘要、回执 ID、状态、时间与适用的桌面候选。当前列表最多显示最近 50 条 |
+| `admit OP` | Core 在入库前独立保存原件与隔离收件记录。显式批准才用 source::import_source_tx 进入正式来源表。返回 `aaos.admitted/1` |
+| `parse OP ITEM`、`copy OP ITEM VERSION` | ITEM 从 0 开始，VERSION 从 1 开始。每次解析新 job，保留旧 job。读取同一 attempt 的 text 加 document_structure 或 loss_report，经原 Core anchors 创建与 resolve 复验。返回 `aaos.copy/1`。首段最多 64 个可用位置，后续用 `copy-window` 带同一版结果摘要按序续取，单处引文上限 4096 字节，文本和结构输出各限 2 MiB |
+| `current`、`choose ANCHOR EXPECTED_REV` | 进程内走 /api/v1/reading-place 的 GET、PUT。手机候选不自动覆盖。选择时带工作区、恢复代次和预期修订号。过期修订会冲突 |
+
+独立入口使用 Store 单写入队列和现有 Executor。新增的 mobile_target、mobile_inbox、mobile_jobs、mobile_pins 只在示例隔离库初始化。原件由 raw_objects::persist 落地后，收件事务保存原包与回执，未批准的附件仍可由收件原包追溯。操作指纹按类型化 JSON 规范重编码，回执另记首次 wire SHA-256。不得把文件摘要当业务资料 ID，或把本地 V1 标签当解析身份。精确定位依靠 source_id、source_revision、anchor_id、job_id、attempt、result_sha256、位置和引文 checksum。PDF 行号为全局行号，字符范围按 Unicode 标量值。SRT cue_index 从 0 开始，时间为毫秒。文本字节切片和 UTF-16 选区不得混用。
+
+## 复现与证据
+
+在新的 Windows 工作树中需要本机可用的 MSVC、Rust、Python、Node、Chrome 和有效 UI 材料。使用仓库批准的依赖源和独立 Python 环境。若使用已有依赖，略过相应安装。缓存不全时离线构建会失败，保持锁文件。该工作树直接设置专用 target 和 tmp，避免默认 dev.py 把产物放回主工作树。
+
+```powershell
+# AAOS_DESIGN_ROOT 应指向已通过 SUP-042 校验的主仓根目录
+$env:CARGO_TARGET_DIR = "$PWD\.project-local\build\cargo"
+$env:CARGO_INCREMENTAL = '0'
+$env:CARGO_PROFILE_DEV_DEBUG = '0'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$env:TEMP = "$PWD\.project-local\tmp"
+$env:TMP = $env:TEMP
+New-Item -ItemType Directory -Force $env:TEMP | Out-Null
+python -m venv .project-local/py
+.project-local/py/Scripts/python.exe -m pip install "pymupdf==2.3"
+npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
+scripts/ci/cargo_test.bat build --offline --locked -p archeaxis-api --example mobile
+scripts/ci/cargo_test.bat test --offline --locked -p archeaxis-api --example mobile
+node mobile/check-desk.mjs
+node mobile/check.mjs
+node mobile/check-portable.mjs
+node --test mobile/check-lifecycle.mjs
+node mobile/check-protocol.mjs
+```
+
+需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认在相邻的原仓只读找 UI 材料，也可用 AAOS_DESIGN_ROOT 指向具备同一登记与档案的授权仓库。**只检出此分支不足以运行原稿视觉服务。** DOT 先看 [实施次序](DOT.md)，不要用旧稿或空图替代。
+
+### 旧 Windows 环境与结果，仅供回查
+
+| 验收层次 | 结果和证据 |
+| --- | --- |
+| 真 Core 已验 | Windows 11 企业版 LTSC 26100，rustc 1.97.1，Python 3.13.14，PyMuPDF 2.3。Rust 4/4 通过，含故障、恢复与重试。菜单实跑覆盖链接、说明、字幕和撤销。真实 Core 与 Worker，数据均为合成 |
+| 浏览器及合成通过 | Node 24.21.0，Chrome 159.0.8154.59，playwright-core 1.56.1，pdfjs-dist 6.4.299。320×700 和 390×844，丢回复、双版本、冲突、无服务离线重开、长中文名、超过文件限制及 Chrome 配额覆盖。单文件断网重载返回 PDF 第 2 页。非物理磁盘耗尽测试 |
+| 真手机待验 | Windows 检查时未发现连接的手机接口。系统分享、实际跨设备传输、强退、断公网、桌面关机、权限拒绝、设备撤销与重连均需真机 |
+| 未做 | 正式 Tauri/React 接线、正式库迁移、线上或同网传输、原生 Android/iOS、真实模型与授权回传、完整课程成果、正式发布和 Owner 签收 |
+
+以下为 Windows 历史封签工作树的本地证据，在该树的 `.project-local/` 中，未随 Git 上传。保留 `mobile-rust-tests.txt`、`desk-1797791802992/desk.txt`、`portable-1797791804637/result.json` 和 `qa-1797791819948/browser.json`。最后一个目录中同名 PNG 对应摘要 JSON 的 shots，含首次、浅色、回访、收件前后、未直连、旧版 PDF/SRT、冲突、撤销、长名和容量不足。无真实在线截图。未提交运行目录、图包、UI 原件、生成 HTML、数据库、票据、浏览器配置、依赖缓存、解释器或可执行文件。
+
+本次仅两处新增目录，潜在冲突集中在后续共享 Core 路由、迁移、前端导航与 SUP-042 登记。若停止使用，退出菜单和本地静态进程，保留分支与证据即可。无需重置、清库或覆盖其他工作树。
+
+## 云端 Linux 非视觉接续验证
+
+保留上面的 Windows 封签证据；以下是同一手机分支增量的新验证入口，不替代 Windows 或真机。运行前仍需按权威登记核验原件才能用 `check.mjs` / `check-portable.mjs` 做整页验收。没有权威稿时可独立运行下面的真实 Core、菜单与协议测试，禁止给视觉入口喂替代图片。
+
+```bash
+export CARGO_TARGET_DIR="$PWD/.project-local/build/cargo"
+export TMPDIR="$PWD/.project-local/tmp" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export PYTHONDONTWRITEBYTECODE=1
+mkdir -p "$TMPDIR"
+python3 -m venv .project-local/py
+.project-local/py/bin/python -m pip install "pymupdf==2.3"
+npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
+cargo test --locked --offline -p archeaxis-api --example mobile
+cargo build --locked --offline -p archeaxis-api --example mobile
+node --test mobile/check-lifecycle.mjs
+node mobile/check-desk.mjs
+node mobile/check-protocol.mjs
+```
+
+若 Cargo 缓存还不完整，先经批准的依赖源执行一次带 `--locked` 的同目标构建，再使用 `--offline`；不要改锁。若没有默认 Playwright Chromium，可将 `AAOS_CHROMIUM_PATH` 指向经验证的绝对二进制路径。Windows 未显式指定时仍使用已安装 Chrome。协议试验只提供测试页及测试专用缓存，真正运行 `exchange.js`、IndexedDB 和 Rust Core，**不包括正式手机界面、生产 Service Worker、PDF 的绘制或宿主**。测试输出仍在独立工作树 `.project-local/`。
+
+- **旧回执核查**：桌面恢复后先用菜单 1 导出当前工作区文件。手机导入后只把旧回执当历史，不删除原件。旧材料条目可导出只包含操作 ID、原工作区和包摘要的核查请求；桌面菜单 8 只读核查，将结果带回手机。明确缺失且原件还在，才可手动创建一条待发草稿；如果确认原操作仍在，不重录，不等于准入。无法连接、核查失败、不同工作区及撤销均不是「缺失」。
+- **固定版续段**：桌面菜单 4 输入 `1:64` 导出固定 V1 的第 65 处起后续窗口（冒号后的数字等于已带回的定位数量）。同一位置第一次导出前仍执行原 Core 的原件和语义校验。手机从首段起依次合并，已有重叠必须完全相同；缺前段时提示，不挪到近似位置。历史书签保存的索引不因续段导入改变。
+- **选择回件**：明确选择手机候选后菜单 5 可导出桌面实际读回的决定，只带所选候选和范围。手机不改自身书签，显示桌面曾采用此续点，不宣称一直实时同步。错锚、错库、旧授权或回件冲突拒绝。
+
+完整版本、验收边界与真机放行条件见 [Linux 非视觉验证](evidence/p0-linux.md)。

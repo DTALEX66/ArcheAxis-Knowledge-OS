@@ -1,0 +1,292 @@
+/* 仅 black / white 两个主题（UI_CONTRACT_V2.json#/themes）。令牌真源是 tokens.css，
+   此处只覆盖主题取值；不再包含 cosmic / blueprint 遗留分支。 */
+:root[data-aaos-theme="black"] {
+  color-scheme: dark;
+  --ax-on-accent: #101010;
+  --ax-control-hover: #ffffff12;
+  --ax-control-hover-border: #ffffff24;
+  --ax-control-gloss: #ffffff10;
+  --aaos-background: #050505;
+  --aaos-on-primary: #101010;
+  --aaos-overlay: #000000d8;
+  --aaos-sidebar: #0b0b0b;
+  --aaos-surface: #0b0b0b;
+  --aaos-raised: #121212;
+  /* 非文本对比度 ≥3:1：#636363 在 #0b0b0b 上约 3.27:1，#8f8f8f 约 6.08:1。 */
+  --aaos-border: #636363;
+  --aaos-control-border: #8f8f8f;
+  --aaos-text: #f5f5f5;
+  --aaos-muted: #a3a3a3;
+  --aaos-primary: #f5f5f5;
+  --ax-brand-glow: #f5f5f559;
+  --aaos-ornament: #a3a3a3;
+  /* 纯黑白决策：语义色与正文同源，状态靠图标形状 + 中文文案 + 结构差异区分。 */
+  --aaos-success: #f5f5f5;
+  --aaos-warning: #f5f5f5;
+  --aaos-danger: #f5f5f5;
+  --aaos-info: #a3a3a3;
+  --aaos-selected: #242424;
+  --aaos-focus: #f5f5f5;
+  --ax-focus-ring: #f5f5f5;
+  --ax-canvas: var(--aaos-background);
+  --ax-panel: var(--aaos-surface);
+  --ax-raised: var(--aaos-raised);
+  --ax-bg-inset: #0d0d0d;
+  --ax-elevated: #1a1a1a;
+  --ax-fg: var(--aaos-text);
+  --ax-fg-secondary: #d4d4d4;
+  --ax-fg-tertiary: var(--aaos-muted);
+  --ax-fg-quaternary: #a3a3a3;
+  --ax-accent: var(--aaos-primary);
+  --ax-on-accent: var(--aaos-on-primary);
+  --ax-accent-bright: #ffffff;
+  --ax-accent-hover: #ffffff;
+  --ax-accent-soft: #ffffff2e;
+  --ax-success: var(--aaos-success);
+  --ax-success-soft: #ffffff1c;
+  --ax-warning: var(--aaos-warning);
+  --ax-warning-soft: #ffffff1c;
+  --ax-danger: var(--aaos-danger);
+  --ax-danger-soft: #ffffff1c;
+  --ax-border: #636363;
+  --ax-border-strong: #8f8f8f;
+  --ax-border-subtle: #ffffff0d;
+  --ax-control-border: var(--aaos-control-border);
+  --ax-hover: #ffffff12;
+  --ax-active: #ffffff1c;
+}
+
+/* 白主题与黑主题共用同一纯中性色板，仅明暗反转。 */
+:root[data-aaos-theme="white"] {
+  color-scheme: light;
+  --ax-on-accent: #ffffff;
+  --ax-control-hover: #0000000a;
+  --ax-control-hover-border: #0000001f;
+  --ax-control-gloss: #ffffff60;
+  --aaos-background: #ffffff;
+  --aaos-on-primary: #ffffff;
+  --aaos-overlay: #00000088;
+  --aaos-sidebar: #ffffff;
+  --aaos-surface: #ffffff;
+  --aaos-raised: #f6f6f6;
+  --aaos-border: #dedede;
+  --aaos-control-border: #898989;
+  --aaos-text: #191919;
+  --aaos-muted: #565656;
+  --aaos-primary: #191919;
+  --ax-brand-glow: #19191933;
+  --aaos-ornament: #565656;
+  --aaos-success: #191919;
+  --aaos-warning: #191919;
+  --aaos-danger: #191919;
+  --aaos-info: #565656;
+  --aaos-selected: #ebebeb;
+  --aaos-focus: #191919;
+  --ax-focus-ring: #191919;
+  --ax-canvas: var(--aaos-background);
+  --ax-panel: var(--aaos-surface);
+  --ax-raised: var(--aaos-raised);
+  --ax-bg-inset: #f6f6f6;
+  --ax-elevated: #ffffff;
+  --ax-fg: var(--aaos-text);
+  --ax-fg-secondary: #191919;
+  --ax-fg-tertiary: var(--aaos-muted);
+  --ax-fg-quaternary: #565656;
+  --ax-accent: var(--aaos-primary);
+  --ax-on-accent: var(--aaos-on-primary);
+  --ax-accent-bright: #191919;
+  --ax-accent-hover: #191919;
+  --ax-accent-soft: #1919192e;
+  --ax-success: var(--aaos-success);
+  --ax-success-soft: #00000014;
+  --ax-warning: var(--aaos-warning);
+  --ax-warning-soft: #00000014;
+  --ax-danger: var(--aaos-danger);
+  --ax-danger-soft: #00000014;
+  --ax-border: #dedede;
+  --ax-border-strong: #898989;
+  --ax-border-subtle: #ebebeb;
+  --ax-control-border: var(--aaos-control-border);
+  --ax-hover: #0000000a;
+  --ax-active: #00000014;
+  --ax-edge-light: #ffffffd9;
+  --ax-material-shadow: 0 12px 36px #0000000b, inset 0 1px 0 var(--ax-edge-light);
+  --ax-orbit-secondary: #565656;
+  --ax-space-haze: #00000005;
+}
+
+/* 白主题控件覆盖：只引用令牌，不出现任何硬编码彩色。 */
+:root[data-aaos-theme="white"] button,
+:root[data-aaos-theme="white"] .btn {
+  color: var(--aaos-text);
+  border-color: var(--aaos-control-border);
+  background-color: var(--aaos-surface);
+  box-shadow: var(--ax-shadow-sm);
+}
+:root[data-aaos-theme="white"] button:hover:not(:disabled),
+:root[data-aaos-theme="white"] .btn:hover:not(:disabled) {
+  color: var(--aaos-text);
+  border-color: var(--aaos-control-border);
+  background-color: var(--aaos-raised);
+}
+:root[data-aaos-theme="white"] button::before,
+:root[data-aaos-theme="white"] .btn::before { background: none; }
+:root[data-aaos-theme="white"] button[type="submit"],
+:root[data-aaos-theme="white"] button.primary,
+:root[data-aaos-theme="white"] .btn-primary {
+  color: var(--aaos-on-primary);
+  background: var(--aaos-primary);
+  border-color: var(--aaos-primary);
+  text-shadow: none;
+}
+:root[data-aaos-theme="white"] button[type="submit"]:hover:not(:disabled),
+:root[data-aaos-theme="white"] button.primary:hover:not(:disabled),
+:root[data-aaos-theme="white"] .btn-primary:hover:not(:disabled) {
+  color: var(--aaos-on-primary);
+  background: var(--aaos-primary);
+  border-color: var(--aaos-primary);
+}
+:root[data-aaos-theme="white"] button.danger,
+:root[data-aaos-theme="white"] .btn-danger {
+  color: var(--aaos-danger);
+  background: var(--ax-danger-soft);
+  border-color: var(--aaos-control-border);
+}
+:root[data-aaos-theme="white"] button.ghost,
+:root[data-aaos-theme="white"] .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--aaos-muted);
+}
+:root[data-aaos-theme="white"] button:focus-visible,
+:root[data-aaos-theme="white"] .btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--ax-focus-ring), 0 0 0 4px var(--ax-focus-ring);
+  border-color: var(--aaos-focus);
+}
+:root[data-aaos-theme="white"] input,
+:root[data-aaos-theme="white"] textarea,
+:root[data-aaos-theme="white"] select {
+  color: var(--aaos-text);
+  background-color: var(--aaos-surface);
+  border-color: var(--aaos-control-border);
+}
+:root[data-aaos-theme="white"] .space-rail-item[aria-current="page"] {
+  color: var(--aaos-primary);
+  background: var(--aaos-selected);
+  box-shadow: inset 0 0 0 1px var(--aaos-border);
+}
+:root[data-aaos-theme="white"] .status-pill {
+  background: var(--aaos-raised);
+}
+:root[data-aaos-theme="white"] button.danger:hover:not(:disabled),
+:root[data-aaos-theme="white"] .btn-danger:hover:not(:disabled) {
+  color: var(--aaos-danger);
+  border-color: var(--aaos-control-border);
+  background: var(--ax-danger-soft);
+}
+:root[data-aaos-theme="white"] .badge-success { color: var(--aaos-success); background: var(--ax-success-soft); }
+:root[data-aaos-theme="white"] .badge-warning { color: var(--aaos-warning); background: var(--ax-warning-soft); }
+:root[data-aaos-theme="white"] .badge-danger { color: var(--aaos-danger); background: var(--ax-danger-soft); }
+.capability-rail { margin-top: 12px; }
+.capability-rail > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ax-panel);
+  padding: 8px 10px;
+  color: var(--ax-fg-secondary);
+  font-size: var(--ax-text-ui);
+  font-weight: 650;
+  cursor: pointer;
+  border-top: 1px solid var(--ax-border);
+}
+.capability-rail section h3 {
+  padding: 8px 10px 3px;
+  color: var(--ax-fg-quaternary);
+  font-size: var(--ax-text-caption);
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: none;
+}
+.capability-rail-list { list-style: none; display: grid; gap: 1px; }
+.capability-nav-group > summary { padding: 6px 10px 3px; color: var(--ax-fg-quaternary); font-size: var(--ax-text-caption); font-weight: 600; cursor: pointer; }
+.capability-nav-group[open] > summary { color: var(--ax-fg-secondary); }
+.capability-rail-item { min-height: 32px; padding: 5px 8px; font-size: var(--ax-text-ui); }
+.capability-rail-item > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.theme-picker { display: inline-flex; align-items: center; min-width: 0; }
+.capability-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; color: var(--aaos-muted); }
+.capability-directory { display: grid; gap: 8px; margin: 14px 0; padding: 0; list-style: none; }
+.capability-directory > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--aaos-border); border-radius: var(--ax-radius-md); background: var(--aaos-surface); }
+.capability-directory > li > button { display: grid; justify-items: start; gap: 3px; min-width: 0; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.capability-directory > li > button small { color: var(--aaos-muted); font-size: var(--ax-text-caption); }
+.capability-directory > li > span { color: var(--aaos-muted); font-size: var(--ax-text-ui); }
+.aaos-action-reason { display: block; max-width: 100%; color: var(--aaos-muted); font-size: var(--ax-text-ui); font-weight: 400; white-space: normal; }
+.aaos-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.theme-picker { flex-shrink: 0; }
+.theme-picker select {
+  min-width: 96px;
+  flex-shrink: 0;
+  max-width: 158px;
+  min-height: 30px;
+  padding: 4px 26px 4px 8px;
+  border: 1px solid var(--ax-control-border);
+  border-radius: var(--ax-radius);
+  background: var(--ax-panel);
+  color: var(--ax-fg);
+  font: inherit;
+  font-size: var(--ax-text-ui);
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+@media (max-width: 900px) {
+  .status-bar-brand { min-width: 0; flex-shrink: 0; }
+  .command-trigger kbd { display: none; }
+  .theme-picker select { width: 96px; }
+  .navigation-sidebar { flex-basis: 220px; }
+  .navigation-sidebar .context-subnav { max-height: 24%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ax-motion-fast: 0ms; --ax-motion-panel: 0ms; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .aaos-motion { animation: none !important; transition: none !important; }
+}
+
+/* UI-02: the secondary object groups and the tertiary object path. */
+.space-section-group { display: grid; gap: var(--ax-space-2); margin: 0 0 10px; }
+.space-section-group h3 { margin: 0; color: var(--ax-fg-quaternary); font-size: var(--ax-text-caption); font-weight: 600; }
+.space-section-group ul { list-style: none; display: grid; gap: 1px; margin: 0; padding: 0; }
+/* 主标题与副标题必须垂直堆叠；此规则曾带 .context-subnav 死前缀，被清理脚本误删。 */
+.space-section-button { display: grid; justify-items: start; gap: 4px; width: 100%; min-height: 36px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--ax-radius); background: transparent; color: inherit; font-size: var(--ax-text-ui); line-height: 1.5; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.space-section-button small { color: var(--ax-fg-secondary); font-size: var(--ax-text-caption); }
+.space-section-button[aria-current="location"] { border-color: var(--ax-border); background: var(--ax-panel); }
+.space-section-todo { display: grid; gap: 2px; min-height: 34px; padding: 5px 8px; border: 1px dashed var(--ax-border); border-radius: var(--ax-radius); color: var(--ax-fg-secondary); }
+.space-section-todo small { font-size: var(--ax-text-caption); overflow-wrap: anywhere; }
+.space-section-badge { margin-left: 6px; padding: 1px 5px; border: 1px solid var(--ax-control-border); border-radius: var(--ax-radius); font-size: var(--ax-text-caption); font-weight: 600; }
+.space-section-region { scroll-margin-block: 12px; }
+.space-section-region:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.nav-trail { margin: 0 0 10px; }
+.nav-trail-list { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.nav-trail-item { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.nav-trail-separator { color: var(--ax-fg-quaternary); padding: 0 2px; }
+.nav-trail-link, .nav-trail-current { display: grid; gap: 1px; max-width: 100%; padding: 3px 7px; border-radius: var(--ax-radius); font-size: var(--ax-text-ui); text-align: left; overflow-wrap: anywhere; }
+.nav-trail-link { border: 1px solid var(--ax-border); background: var(--ax-panel); color: inherit; cursor: pointer; }
+.nav-trail-current { border: 1px solid transparent; color: var(--ax-fg-secondary); }
+.nav-trail-detail { color: var(--ax-fg-quaternary); font-size: var(--ax-text-caption); }
+.nav-trail-notice { margin: 6px 0; color: var(--ax-fg-secondary); font-size: var(--ax-text-ui); }
+/* UI-03: the classified failure reason sits beside the generic sentence, never replacing it. */
+.state-reason { margin: 6px 0; padding-left: 8px; border-left: 2px solid var(--ax-border); color: var(--ax-fg-secondary); font-size: var(--ax-text-ui); overflow-wrap: anywhere; }
+
+/* Restored: .context-subnav is live (ContextNav is rendered by App.tsx). */
+:root[data-aaos-theme="white"] .status-bar,
+:root[data-aaos-theme="white"] .space-rail,
+:root[data-aaos-theme="white"] .context-subnav,
+:root[data-aaos-theme="white"] .activity-dock,
+:root[data-aaos-theme="white"] .card,
+:root[data-aaos-theme="white"] .setup-card,
+:root[data-aaos-theme="white"] .command-palette {
+  color: var(--aaos-text);
+  background-color: var(--aaos-surface);
+  border-color: var(--aaos-border);
+}
+.context-subnav .space-section-button { display: grid; justify-items: start; gap: 4px; width: 100%; min-height: 36px; padding: 8px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--ax-radius); background: transparent; color: inherit; font-size:var(--ax-text-ui); line-height:1.5; white-space:normal; overflow-wrap:anywhere; cursor: pointer; }

@@ -1,0 +1,221 @@
+* text=auto eol=lf
+
+# Preserve the exact licensed upstream source and license bytes in every checkout.
+services/learning-providers/deeptutor/upstream/answers.py -text
+services/learning-providers/deeptutor/upstream/importing.py -text
+services/learning-providers/deeptutor/upstream/question_pipeline.py -text
+services/learning-providers/deeptutor/upstream/question_pipeline.en.yaml -text
+services/learning-providers/deeptutor/upstream/question_pipeline.zh.yaml -text
+services/learning-providers/deeptutor/upstream/question_language.py -text
+services/learning-providers/deeptutor/upstream/teaching.py -text
+services/learning-providers/deeptutor/upstream/learning_models.py -text
+services/learning-providers/deeptutor/upstream/agentic_labels.py -text
+services/learning-providers/deeptutor/upstream/THIRD_PARTY_NOTICES.md -text
+services/learning-providers/deeptutor/LICENSE -text
+services/learning-providers/openmaic/vendor/generation-0.3.28/LICENSE -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-outline/LICENSE -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-outline/ORIGINALS.json -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-outline/src/** -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-outline/templates/** -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-outline/snippets/** -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/LICENSE -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/package.json -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/src/scene-generator.ts -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/templates/quiz-content/system.md -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/templates/quiz-content/user.md -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/snippets/json-output-rules.md -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/quiz-functions.ts -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz/ORIGINALS.json -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/LICENSE -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/package.json -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/src/action-parser.ts -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/src/prompt-formatters.ts -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/templates/quiz-actions/system.md -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/templates/quiz-actions/user.md -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/snippets/speech-tts-readability.md -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/quiz-actions-functions.ts -text
+services/learning-providers/openmaic/vendor/generation-0.3.28-quiz-actions/ORIGINALS.json -text
+services/learning-providers/openmaic/vendor/dsl-0.12.0-actions/LICENSE -text
+services/learning-providers/openmaic/vendor/dsl-0.12.0-actions/package.json -text
+services/learning-providers/openmaic/vendor/dsl-0.12.0-actions/src/action.ts -text
+services/learning-providers/openmaic/vendor/dsl-0.12.0-actions/ORIGINALS.json -text
+services/learning-providers/openmaic/vendor/npm/jsonrepair-3.13.3/** -text
+services/learning-providers/openmaic/vendor/npm/nanoid-5.1.14/** -text
+services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/LICENSE -text
+services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/package.json -text
+services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/SOURCE.json -text
+services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/dist/index.js -text
+services/learning-providers/openmaic/vendor/npm/partial-json-0.1.7/dist/options.js -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/LICENSE -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/README.md -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/package.json -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/SOURCE.json -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/lib/index.d.ts -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/lib/index.js -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/lib/parse.js -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/lib/stringify.js -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/lib/unit.js -text
+services/learning-providers/openmaic/vendor/npm/postcss-value-parser-4.2.0/lib/walk.js -text
+
+# DOT v3.1 supplied originals retain manifest-pinned bytes, including CSV CRLF.
+workspace/intake/20261101-cloud-integration-v3-1-review/source/** -text whitespace=cr-at-eol,-blank-at-eol
+
+# Frozen handoff CSV originals retain BOM/CRLF; checks pin each exact source hash.
+workspace/intake/20261029-stitch-zcode-handoff/ZCODE-仅本地/04-186项能力归并映射-冻结输入.csv -text whitespace=cr-at-eol,-blank-at-eol
+workspace/intake/20261029-stitch-zcode-handoff/ZCODE-仅本地/05-22职责归并-冻结输入.csv -text whitespace=cr-at-eol,-blank-at-eol
+
+# Owner 原始开发附件按 ARCHIVE-RECEIPT 的 SHA 保留 CRLF、末行和原字节。
+assets/astryn-full/docs/tasks/archive/ASTRYN-DEVELOPMENT-START-V1.0.txt -text whitespace=cr-at-eol,-blank-at-eol
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# This distributed script is identified by its LF bytes in the fast-local manifest.
+scripts/release/fast_local_profile/start-fast-local.cmd text eol=lf
+*.ps1 text eol=crlf
+
+*.7z binary
+*.db binary
+*.dll binary
+*.doc binary
+*.docx binary
+*.exe binary
+*.gif binary
+*.gz binary
+*.ico binary
+*.jpeg binary
+*.jpg binary
+*.mp3 binary
+*.mp4 binary
+*.pdf binary
+*.png binary
+*.ppt binary
+*.pptx binary
+*.pyc binary
+*.sqlite binary
+*.tar binary
+*.wav binary
+*.webm binary
+*.webp binary
+*.xls binary
+*.xlsx binary
+*.zip binary
+
+# Preserve owner-supplied historical package members and the B10 reference bytes.
+docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/** -text
+docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/*.csv whitespace=cr-at-eol
+docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/AAOS_完整历史规划蓝图吸收池与当前状态总报告_2026-09-29.md whitespace=-blank-at-eol
+tests/fixtures/aaos-ui-mother/index.html -text
+
+# Manifest-bound Oct09/10 originals retain their bytes in every checkout.
+"docs/history/authority-repair-20261010/AAOS-AGENT-HANDOFF-before-repair.md" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/authority-repair-20261010/SYSTEM_BOUNDARY-before-repair.md" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/conversation-summary-20261010/sources/AAOS_Conversation_Summary_20261010.md" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/ui-design-increment-20261009/sources/zip-members/02_旧22页新入口与职责映射.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/ui-design-increment-20261009/sources/zip-members/03_核心操作流程.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/ui-design-increment-20261009/sources/zip-members/04_公共组件状态规格.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/ui-design-increment-20261009/sources/zip-members/05_按钮动作与真实接线清单.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/history/ui-design-increment-20261009/sources/zip-members/06_成熟度验收场景.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/taskpacks/aaos-ui-first-20261009/DESIGN-DETAIL-CROSSWALK.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/taskpacks/aaos-ui-first-20261009/OLD-TASK-DISPOSITION.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/taskpacks/aaos-ui-first-20261009/ORIGINAL-CONTRACT-DEPENDENCIES.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/taskpacks/aaos-ui-first-20261009/REQUIREMENT-CROSSWALK.csv" -text whitespace=cr-at-eol,-blank-at-eol
+
+# Original authored capability strings: byte identity is a tested source contract.
+frontend/src/__tests__/fixtures/ui-capability-details-original.json -text
+
+# 当前可变 capability manifest 仍遵循上方 LF 规则；其原字节身份变化须重新生成 details。
+# 下列精确目录是已封存证据，-text 保全 MANIFEST 约束的原字节，不能按源码重新排版。
+# 后继归档须在首次 git add 前登记自己的精确目录并做 clean/checkout 字节回读；此处不通配全部 history。
+docs/history/oss-absorption-evidence/20261019-capability-course/** -text
+docs/history/oss-absorption-evidence/20261019-companion-policy/** -text
+docs/history/oss-absorption-evidence/20261019-companion-recovery/** -text
+docs/history/oss-absorption-evidence/20261019-consumer-integration/** -text
+docs/history/oss-absorption-evidence/20261019-continuation-checkpoint/** -text
+docs/history/oss-absorption-evidence/20261019-handoff-manifest-native/** -text
+docs/history/oss-absorption-evidence/20261019-machine-deadline/** -text
+docs/history/oss-absorption-evidence/20261019-material-companion/** -text
+docs/history/oss-absorption-evidence/20261019-material-companion-final/** -text
+docs/history/oss-absorption-evidence/20261019-material-companion-qualified/** -text
+docs/history/oss-absorption-evidence/20261019-material-companion-recovery/** -text
+docs/history/oss-absorption-evidence/20261019-observer-learning/** -text
+docs/history/oss-absorption-evidence/20261019-review-cancellation/** -text
+docs/history/oss-absorption-evidence/20261019-review-title/** -text
+docs/history/oss-absorption-evidence/20261019-timeout-metadata/** -text
+docs/history/owner-dialogue-20261019/** -text
+docs/history/oss-absorption-evidence/20261019-checkout-and-measurement/** -text
+docs/history/oss-absorption-evidence/20261019-continuity-native-pdf/** -text
+docs/history/oss-absorption-evidence/20261019-handoff-snapshot-reader/** -text
+
+# Oct13 immutable taskpack CSV: preserve the original CHECKSUMS bytes.
+"docs/authority/taskpack-20261013-backend-host/OPEN-SOURCE-REUSE-MATRIX.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-backend-host/TASK-CROSSWALK.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/AUDIT-CLOSURE.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/FEATURE-STATE-MATRIX.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/OPEN-SOURCE-REUSE-MATRIX.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/PAGE-MATRIX.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/TASK-CROSSWALK.csv" -text whitespace=cr-at-eol,-blank-at-eol
+"docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/design/COMPONENT-STATES.csv" -text whitespace=cr-at-eol,-blank-at-eol
+
+# 中文：有限迁移清单保全历史原字节，逐文件核 SHA，不按源码重排。
+docs/history/repository-consolidation-20261019/** -text
+
+# 小栖来源清单由 PROVENANCE 绑定原始 CRLF 字节，不能随 checkout 改写。
+docs/history/xiaoqi-source-20261018/STATE-ASSET-INDEX.json -text whitespace=cr-at-eol,-blank-at-eol
+
+# Exact archived sources and receipts retain their manifest-pinned bytes across checkout.
+docs/history/oss-absorption-evidence/20261102-resource-source-binding/source/scripts/release_sbom.py -text
+docs/history/rules-entry-repair-20261023/MANIFEST.json -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/rules-entry-repair-20261023/before/AGENTS.md -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/rules-entry-repair-20261023/before/AUTHORITY.md -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/rules-entry-repair-20261023/before/CLAUDE.md -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/rules-entry-repair-20261023/before/GEMINI.md -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/rules-entry-repair-20261023/before/docs/DOCUMENTATION_AUTHORITY_INDEX.md -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/owner-dialogue-20261022-desktop-launcher/MANIFEST.json -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/owner-dialogue-20261022-desktop-launcher/verify_archive.ps1 -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/owner-dialogue-20261023-thread-handoff/MANIFEST.json -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/oss-absorption-evidence/20261024-resource-source-binding/MANIFEST.json -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/frontend/package.json -text whitespace=cr-at-eol,-blank-at-eol
+docs/history/oss-absorption-evidence/20261024-resource-source-binding/source/THIRD_PARTY_NOTICES.md -text whitespace=cr-at-eol,-blank-at-eol
+
+# Exact small historical source; never normalize its bytes into current instructions.
+workspace/intake/20261101-project-archiving-reconciliation/source/AAOS_AI_Context_Separation_Codex_Task_20261023.md -text
+
+# OpenMAIC original source-only slices retain the selected ZIP member bytes.
+services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/generation/** -text
+services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/dsl/** -text
+services/learning-providers/openmaic/vendor/scene-content-0.3.28-original/geometry/** -text
+
+# The retained es-module-lexer archive members and their identity manifest.
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/LICENSE -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/README.md -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/SOURCE.json -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/package.json -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/lexer.js -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/dist/lexer.asm.js -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/dist/lexer.cjs -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/dist/lexer.js -text
+services/learning-providers/openmaic/vendor/npm/es-module-lexer-2.0.0/types/lexer.d.ts -text
+
+# Exact geometry npm archive members and their pinned identity manifests.
+services/learning-providers/openmaic/vendor/npm/entities-6.0.1/** -text
+services/learning-providers/openmaic/vendor/npm/svg-pathdata-8.0.0/** -text
+services/learning-providers/openmaic/vendor/npm/tinycolor2-1.6.0/** -text
+services/learning-providers/openmaic/vendor/npm/parse5-8.0.1/** -text
+services/learning-providers/openmaic/vendor/npm/entities-8.0.0/** -text
+services/learning-providers/openmaic/vendor/npm/commander-8.3.0/** -text
+services/learning-providers/openmaic/vendor/npm/postcss-8.5.23/** -text
+services/learning-providers/openmaic/vendor/npm/nanoid-3.3.19/** -text
+services/learning-providers/openmaic/vendor/npm/picocolors-1.1.1/** -text
+services/learning-providers/openmaic/vendor/npm/source-map-js-1.2.1/** -text
+
+# Preserve the Owner's exported AAOS logo byte for byte.
+frontend/src/assets/brand/AAOS-2.svg -text whitespace=cr-at-eol
+
+# Keep upstream snapshots separate from AAOS-authored code in GitHub language statistics.
+services/learning-providers/deeptutor/upstream/DeepTutor-1.7.1/** linguist-vendored
+services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/** linguist-vendored
+
+# SUP-044 exact selected visual-source inputs and predecessor registry; never normalize source bytes.
+workspace/intake/20261225-sideglass-authority/reference/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+docs/history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json -text

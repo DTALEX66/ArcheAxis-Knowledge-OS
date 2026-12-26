@@ -1,0 +1,1020 @@
+import { CoreWorkingStateSession, teachingDraftNeedsProtection, type WorkingRead } from "../presentation/coreWorkingState";
+import { CoreWorkingStateProvider, useCoreWorkingState } from "../presentation/useCoreWorkingState";
+import {CompanionSessionProvider} from "../companion/CompanionSessionProvider";
+import {ConversationPanel} from "../components/ConversationPanel";
+import {FrontendFailureNotice} from "../components/FrontendFailureNotice";
+import {DiagnosticCenter, DiagnosticCenterTrigger, RawReceiptButton} from "../components/DiagnosticConsole";
+import {userErrorMessage} from "../presentation/labels";
+import { updateDraftOwners } from "../workspace/draftProtection";
+import { DraftRecoveryScope, useDraftRecoveryRegistry, type RecoveryDraft } from "../workspace/draftRecovery";
+import { installNativeCloseProtection } from "../workspace/nativeCloseProtection";
+import {DocumentSnapshot} from "../components/DocumentSnapshot";
+import type {JSONContent} from "@tiptap/core";
+import { coreCommand } from "../api/core";
+import { AaosDialog } from "../design-system/AaosPrimitives";
+import { useAaosTheme } from "../design-system/ThemeProvider";
+import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT } from "../design-system/theme";
+import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
+import type { ObjectReference } from "../api/generated/research-contract";
+import type { FolderBatchSelection } from "../presentation/ingestRelations";
+import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
+import { findUiPage, uiEntryForPage, UI_PAGES } from "../presentation/uiPages";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SpaceId, SPACES } from "../spaces/spaces";
+import { StatusBar } from "../components/StatusBar";
+import { SpaceRail } from "../components/SpaceRail";
+import { MotionConfig } from "motion/react";
+import { ActivityDock } from "../components/ActivityDock";
+import { Inspector, type InspectionTarget } from "../components/Inspector";
+import { SpaceView, canonicalSurface } from "../spaces/SpaceView";
+import type {ReaderFocusRequest} from "../spaces/CanonicalLibrarySpace";
+import { DockWorkspace, type DockNavigationTarget } from "../workspace/DockWorkspace";
+import { RecoveryShell } from "../components/RecoveryShell";
+import { AaosIcon } from "../components/AaosIcon";
+import { FusionWorkspaceRail } from "../components/FusionWorkspaceRail";
+import { WorkspaceContextMenu } from "../components/WorkspaceContextMenu";
+import { FirstUseGuide, requestFirstUseGuide } from "../components/FirstUseGuide";
+import { ContextNav } from "../components/ContextNav";
+import { NavTrail, type ObjectTrailLevel } from "../components/NavTrail";
+import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
+import { focusSpaceSection, spaceSectionsFor, type SpaceSectionDef } from "../presentation/spaceSections";
+import { EFFECTIVE_NAVIGATION_ENTRIES, resolveNavigationHash } from "../presentation/navigation";
+import {
+  enterRecoverySafeMode,
+  getRecoveryStatus,
+  waitForCoreExit,
+  getStatus,
+  resetRuntimeClient,
+  restoreRecoveryBackup,
+  retryDesktopBackend,
+} from "../api/workspace";
+import { runtimeProjectionMessage } from "../api/client";
+import { verifyCanonicalCore } from "../api/core";
+import {
+  checkingRecoveryStatus,
+  failedRecoveryStatus,
+  isRecoveryReady,
+  type RecoveryStatusDto,
+} from "../runtime/recovery";
+
+const DESKTOP_LIVENESS_INTERVAL_MS = 10_000;
+const RECOVERY_BOOT_POLL_MS = 250;
+const RECOVERY_BOOT_TIMEOUT_MS = 30_000;
+// AXW-UI-802: composite left navigation, central task area, on-demand inspector,
+// and activity dock. Capability entries share one generated navigation projection.
+function createWorkingSession() {
+  return new CoreWorkingStateSession({
+    read:()=>coreCommand<WorkingRead>("ui_state_read"),
+    write:body=>coreCommand<WorkingRead>("ui_state_write",{body}),
+    clearMachine:body=>coreCommand<WorkingRead>("ui_state_clear_machine",{body}),
+    clearJob:body=>coreCommand<WorkingRead>("ui_state_clear_job",{body}),
+    clearSaved:body=>coreCommand<WorkingRead>("ui_state_clear_saved",{body}),
+    recover:body=>coreCommand<WorkingRead>("ui_state_recover",{body}),
+  });
+}
+export function App() {
+  const [session,setSession]=useState(createWorkingSession);
+  useEffect(()=>{
+    // Only a confirmed workspace replacement owns a new session. CAS/permission
+    // refusals and ambiguous restore receipts retain the App-owned local drafts.
+    const reset=(event:Event)=>{if((event as CustomEvent<{confirmed?:boolean}>).detail?.confirmed===true)setSession(createWorkingSession());};
+    window.addEventListener("workspace-invalidated",reset);
+    return()=>window.removeEventListener("workspace-invalidated",reset);
+  },[]);
+  return <CoreWorkingStateProvider session={session}><DraftRecoveryScope><CompanionSessionProvider><AppBody /><FrontendFailureNotice /><DiagnosticCenter /></CompanionSessionProvider></DraftRecoveryScope></CoreWorkingStateProvider>;
+}
+function AppBody() {
+  const working=useCoreWorkingState();
+  const { theme } = useAaosTheme();
+  const recoverySources = useDraftRecoveryRegistry();
+  const [recoveryDrafts, setRecoveryDrafts] = useState<RecoveryDraft[] | null>(null);
+  const recoveryText = useRef<HTMLTextAreaElement>(null);
+  const hydratedSession=useRef<CoreWorkingStateSession|null>(null);
+  const adoptingWorkingScene=useRef(false);
+  const [workingEntered,setWorkingEntered]=useState(false);
+  // A ready work area owns live editors. A lost Core connection or a fresh
+  // handshake must not unmount those editors and publish their cleanup as saved.
+  const workspaceMounted = useRef(false);
+  useLayoutEffect(() => { if (workingEntered) workspaceMounted.current = true; }, [workingEntered]);
+  const desktop = Boolean(window.__TAURI__?.core?.invoke);
+  const [initialNavigation] = useState(() => resolveNavigationHash(window.location.hash));
+  const [activeSpace, setActiveSpace] = useState<SpaceId>(initialNavigation?.spaceId ?? "workspace");
+  const [navigationOpen,setNavigationOpen] = useState(false);
+  const [companionOpen, setCompanionOpen] = useState(false);
+  const companionPanel = useRef<HTMLElement>(null);
+  const focusNextAuxiliary = useRef(false);
+  const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? (initialNavigation ? undefined : "01"));
+  const [openedDocumentId,setOpenedDocumentId] = useState<string|undefined>();
+  const [activeDockPanelId,setActiveDockPanelId] = useState<string>();
+  const [dockNavigationRevision,setDockNavigationRevision] = useState(0);
+  const [railKeyboardPage, setRailKeyboardPage] = useState<string | null>(null);
+  const requestDockNavigation = useCallback(() => {setActiveDockPanelId(undefined);setDockNavigationRevision(value=>value+1);},[]);
+  const [initialLearningItemKey, setInitialLearningItemKey] = useState<string|undefined>();
+  const [initialPracticePreparation, setInitialPracticePreparation] = useState<PblPracticeSnapshot>();
+  useEffect(()=>{ if (uiPageId !== "08") setInitialPracticePreparation(undefined); }, [uiPageId]);
+  const composing = useRef(false);
+  // A section chosen inside the drawer runs after the modal has released focus. Radix's
+  // close callback is the fast path; the timer is the fallback when it does not fire, so
+  // the section either opens and receives focus or the drawer's return-to-trigger wins.
+  const pendingSection = useRef<SpaceSectionDef | null>(null);
+  const [selectedCapabilityId, setSelectedCapabilityId] = useState<string | null>(initialNavigation?.capabilityId ?? null);
+  const [sectionNavigation, setSectionNavigation] = useState<{ spaceId: SpaceId; section: string; sequence: number }>({ spaceId: "library", section: "sources", sequence: 0 });
+  const [objectTrail, setObjectTrail] = useState<readonly ObjectTrailLevel[]>([]);
+  const [sectionNotice, setSectionNotice] = useState<string | null>(null);
+  const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
+  // Empty inspection never claims a desktop column until explicitly requested.
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [researchPreviewOpen, setResearchPreviewOpen] = useState(false);
+  const [learningFocus, setLearningFocus] = useState(false);
+  const [desktopReady, setDesktopReady] = useState(!desktop);
+  const [verificationPending, setVerificationPending] = useState(desktop);
+  const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatusDto | null>(
+    desktop ? checkingRecoveryStatus() : null,
+  );
+  const recoveryOverWorkspace = desktop && !desktopReady && Boolean(recoveryStatus) && workspaceMounted.current;
+  useEffect(() => { if (!recoveryOverWorkspace) setRecoveryDrafts(null); }, [recoveryOverWorkspace]);
+  const recoveryBarrier = useRef(false);
+  recoveryBarrier.current = recoveryOverWorkspace;
+  const contentEntered = !desktop || workingEntered || workspaceMounted.current;
+  const operation = useRef({ epoch: 0, mounted: true });
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [searchedObject,setSearchedObject]=useState<ObjectReference|null>(null);
+  const [searchedContentSha,setSearchedContentSha]=useState<string>();
+  const draftDirty = useRef(false);
+  const draftOwners = useRef(new Set<string>());
+  const [unsavedDrafts, setUnsavedDrafts] = useState(false);
+  const [nativeClosePending, setNativeClosePending] = useState(false);
+  const [nativeCloseError, setNativeCloseError] = useState("");
+  useEffect(() => {
+    if (!window.__TAURI__?.core?.invoke || !("__TAURI_INTERNALS__" in window)) return;
+    return installNativeCloseProtection({
+      isDirty: () => draftDirty.current,
+      pending: value => { setNativeClosePending(value); if (value) setNativeCloseError(""); },
+      error: setNativeCloseError,
+    });
+  }, []);
+  const [workspaceRestoring, setWorkspaceRestoring] = useState(false);
+  const restoringRef = useRef(false);
+  const [restoreNotice, setRestoreNotice] = useState<{confirmed:boolean;message:string}|null>(null);
+  const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
+  const [folderBatch, setFolderBatch] = useState<{selection:FolderBatchSelection;workspaceEpoch:number}>();
+  useEffect(()=>{if(uiPageId!=="16")setFolderBatch(undefined);},[uiPageId]);
+  const requestedBatch=folderBatch?.workspaceEpoch===workspaceEpoch?folderBatch.selection:undefined;
+  const researchReference = uiPageId === "05" && contentEntered;
+  const showResearchPreview = researchReference && !inspectorOpen;
+  const referenceOpen = showResearchPreview ? researchPreviewOpen : inspectorOpen;
+  const referenceVisible = referenceOpen && !selectedCapabilityId && !learningFocus && !workspaceRestoring;
+  const companionVisible = contentEntered && companionOpen && !learningFocus && !referenceVisible && !workspaceRestoring;
+  useLayoutEffect(() => {
+    if (!focusNextAuxiliary.current) return;
+    if (companionVisible) companionPanel.current?.focus();
+    else if (referenceVisible) document.querySelector<HTMLElement>('.fusion-reference button[aria-label="关闭相关资料"]')?.focus();
+    focusNextAuxiliary.current = false;
+  }, [companionVisible, referenceVisible]);
+  const [dockToolsHost, setDockToolsHost] = useState<HTMLDivElement | null>(null);
+  const [researchMaterialsHost, setResearchMaterialsHost] = useState<HTMLDivElement | null>(null);
+  const closeReference = useCallback(() => {
+    if (document.activeElement?.closest(".fusion-reference")) {
+      document.querySelector<HTMLElement>("button.inspector-trigger")?.focus();
+    }
+    if (showResearchPreview) setResearchPreviewOpen(false);
+    else setInspectorOpen(false);
+  }, [showResearchPreview]);
+  const openResearchPreview = useCallback(() => {
+    if (!restoringRef.current && !recoveryBarrier.current) {
+      setCompanionOpen(false);
+      setInspectorOpen(false);
+      setResearchPreviewOpen(true);
+    }
+  }, []);
+  const navigationHash = useRef(window.location.hash);
+  const liveness = useRef<{
+    generation: number;
+    timeout: ReturnType<typeof globalThis.setTimeout> | null;
+  }>({ generation: 0, timeout: null });
+
+  useEffect(() => {
+    const start = () => { composing.current = true; };
+    const end = () => { composing.current = false; };
+    window.addEventListener("compositionstart", start, true);
+    window.addEventListener("compositionend", end, true);
+    return () => {
+      window.removeEventListener("compositionstart", start, true);
+      window.removeEventListener("compositionend", end, true);
+      composing.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    operation.current.mounted = true;
+    return () => {
+      operation.current.mounted = false;
+      operation.current.epoch += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const value = (event as CustomEvent<unknown>).detail;
+      draftDirty.current = updateDraftOwners(draftOwners.current, value);
+      setUnsavedDrafts(draftDirty.current);
+    };
+    window.addEventListener("archeaxis-draft-dirty", listener);
+    return () => window.removeEventListener("archeaxis-draft-dirty", listener);
+  }, []);
+
+  useEffect(() => {
+    const lock = () => {
+      restoringRef.current = true;
+      setRestoreNotice(null); setNavigationOpen(false); setInspectorOpen(false);
+      liveness.current.generation += 1;
+      if (liveness.current.timeout !== null) globalThis.clearTimeout(liveness.current.timeout);
+      for (const area of document.querySelectorAll(".app-body, .status-bar, .activity-dock, .ui-navigation-trigger, .aaos-dialog-overlay, .aaos-dialog-content")) area.setAttribute("inert", "");
+      setWorkspaceRestoring(true);
+    };
+    const unlock = () => {
+      restoringRef.current = false;
+      for (const area of document.querySelectorAll(".app-body, .status-bar, .activity-dock, .ui-navigation-trigger, .aaos-dialog-overlay, .aaos-dialog-content")) area.removeAttribute("inert");
+      setWorkspaceRestoring(false);
+    };
+    const invalidate = (event:Event) => {
+      const detail=(event as CustomEvent<{confirmed?:boolean;message?:string}>).detail;
+      setRestoreNotice({confirmed:detail?.confirmed===true,message:typeof detail?.message==="string"?detail.message:"恢复结果尚未确认，旧视图已失效，请核对当前工作区。"});
+      composing.current = false;
+      resetRuntimeClient();
+      // Every mounted data view and editor belongs to the replaced workspace.
+      draftOwners.current.clear(); draftDirty.current = false; setUnsavedDrafts(false);
+      workspaceMounted.current = false; setWorkingEntered(false);
+      setWorkspaceEpoch(value => value + 1);
+      requestDockNavigation();
+      setUiPageId("01"); setActiveSpace("workspace"); setOpenedDocumentId(undefined); setInitialLearningItemKey(undefined);
+      setSelectedCapabilityId(null); setInspectionTarget(null); setObjectTrail([]);
+      setSearchedObject(null);
+      setLearningFocus(false); setNavigationOpen(false);
+      const hash = "#page=01";
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+      navigationHash.current = hash;
+    };
+    // Capture before portal/CommandPalette/window listeners, even in the same
+    // dispatch turn before React has applied the restoring state render.
+    const blockInteraction=(event:Event)=>{
+      if (!restoringRef.current) {
+        if (!recoveryBarrier.current) return;
+        const insideRecovery = event.target instanceof Element && Boolean(event.target.closest(".runtime-recovery-dialog"));
+        // The recovery controls remain live. Global palettes/Inspector shortcuts
+        // cannot escape the modal and activate an unavailable business view.
+        const shortcut = event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey)
+          && ["k", "i"].includes(event.key.toLowerCase());
+        if (insideRecovery && !shortcut) return;
+      }
+      event.preventDefault();event.stopImmediatePropagation();
+    };
+    const blockedEvents=["keydown","pointerdown","click","beforeinput","input","change","submit"];
+    for(const name of blockedEvents)window.addEventListener(name,blockInteraction,true);
+    window.addEventListener("workspace-restore-start", lock);
+    window.addEventListener("workspace-restore-finish", unlock);
+    window.addEventListener("workspace-invalidated", invalidate);
+    return () => {
+      for(const name of blockedEvents)window.removeEventListener(name,blockInteraction,true);
+      unlock();
+      window.removeEventListener("workspace-restore-start", lock);
+      window.removeEventListener("workspace-restore-finish", unlock);
+      window.removeEventListener("workspace-invalidated", invalidate);
+    };
+  }, []);
+
+  useEffect(() => {
+    const protectDocumentClose = (event: BeforeUnloadEvent) => {
+      if (!draftDirty.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protectDocumentClose);
+    return () => window.removeEventListener("beforeunload", protectDocumentClose);
+  }, []);
+
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const focused = (event as CustomEvent<boolean>).detail === true;
+      setLearningFocus(focused);
+      if (focused) setInspectorOpen(false);
+    };
+    window.addEventListener("archeaxis-learning-focus", listener);
+    return () => window.removeEventListener("archeaxis-learning-focus", listener);
+  }, []);
+
+  const navigate = useCallback((id: SpaceId) => {
+    if (restoringRef.current || recoveryBarrier.current || composing.current) return false;
+    if (draftDirty.current && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) return false;
+    requestDockNavigation();
+    setRailKeyboardPage(null);
+    setNavigationOpen(false);
+    setUiPageId(id === "workspace" ? "01" : undefined);
+    setActiveSpace(id);
+    if(id!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
+    setSelectedCapabilityId(null);
+    setInspectionTarget(null);
+    setObjectTrail([]);
+    setSectionNotice(null);
+    const nextHash = `#space=${encodeURIComponent(id)}`;
+    if (window.location.hash !== nextHash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+    navigationHash.current = nextHash;
+    return true;
+  }, [learningFocus, workspaceRestoring]);
+
+  const openPage = useCallback((id:string, keepRailFocus = false) => {
+    const page=findUiPage(id);
+    if (!page || restoringRef.current || recoveryBarrier.current || composing.current) return false;
+    if (uiPageId === id && activeSpace === page.space && !selectedCapabilityId) {
+      requestDockNavigation();
+      setRailKeyboardPage(keepRailFocus ? id : null);
+      setNavigationOpen(false);
+      const hash=`#page=${encodeURIComponent(id)}`;
+      if(window.location.hash!==hash) window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
+      navigationHash.current=hash;
+      return true;
+    }
+    // These pages share one mounted journey; changing its visible panel retains
+    // frozen requests and dirty owners. Leaving the family still uses navigate.
+    const retainedAiJourney = uiPageId !== undefined &&
+      ["13", "14", "22"].includes(uiPageId) && ["13", "14", "22"].includes(id) &&
+      activeSpace === "ai-assets" && page.space === "ai-assets" && !selectedCapabilityId;
+    if (retainedAiJourney) {setNavigationOpen(false);requestDockNavigation();}
+    else if (!navigate(page.space)) return false;
+    setRailKeyboardPage(keepRailFocus ? id : null);
+    setUiPageId(id);
+    const hash=`#page=${encodeURIComponent(id)}`;
+    window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
+    navigationHash.current=hash;
+    return true;
+  },[navigate, uiPageId, activeSpace, selectedCapabilityId]);
+  const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
+    if (openPage("08")) setInitialPracticePreparation(preparation);
+  }, [openPage]);
+  const openFolderBatch = useCallback((selection:FolderBatchSelection) => {
+    if(openPage("16"))setFolderBatch({selection,workspaceEpoch});
+  }, [openPage,workspaceEpoch]);
+  const activateDockView = useCallback((target:DockNavigationTarget) => {
+    if(restoringRef.current||recoveryBarrier.current||composing.current)return false;
+    const page=findUiPage(target.uiPageId??"");if(!page)return false;
+    const capability=target.selectedCapabilityId??null;
+    const reader=["02","03","20"].includes(page.id);
+    const same=uiPageId===page.id&&activeSpace===target.spaceId&&selectedCapabilityId===capability&&(!reader||openedDocumentId===target.initialDocumentId);
+    const retainedAiJourney=uiPageId!==undefined&&["13","14","22"].includes(uiPageId)&&["13","14","22"].includes(page.id)&&activeSpace==="ai-assets"&&target.spaceId==="ai-assets"&&!selectedCapabilityId&&!capability;
+    if(!same&&!retainedAiJourney&&draftDirty.current&&!window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？"))return false;
+    setRailKeyboardPage(null);
+    // Dock 已完成激活；这里只采纳显示状态，保留完整对象面板身份，不发送打开请求。
+    setActiveDockPanelId(target.panelId);setUiPageId(page.id);setActiveSpace(target.spaceId);setSelectedCapabilityId(capability);
+    if(reader)setOpenedDocumentId(target.initialDocumentId);
+    setNavigationOpen(false);
+    if(!same){setInspectionTarget(null);setObjectTrail([]);setSectionNotice(null);}
+    if(target.spaceId!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
+    const hash=capability?`#capability/${encodeURIComponent(capability)}`:`#page=${encodeURIComponent(page.id)}`;
+    window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);navigationHash.current=hash;
+    return true;
+  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus]);
+  const pendingReaderFocus=useRef<ReaderFocusRequest>();
+  const [readerFocusRequest,setReaderFocusRequest]=useState<ReaderFocusRequest>();
+  const cancelReaderFocus=useCallback(()=>pendingReaderFocus.current?.cancel(),[]);
+  useLayoutEffect(()=>{
+    if(uiPageId!=="03"||pendingReaderFocus.current?.documentId!==openedDocumentId) cancelReaderFocus();
+  },[uiPageId,openedDocumentId,cancelReaderFocus]);
+  useLayoutEffect(()=>cancelReaderFocus,[workspaceEpoch,cancelReaderFocus]);
+  const openDocument = useCallback((id:string, keyboardTrigger?:HTMLButtonElement) => {
+    if(!navigate("library"))return;
+    cancelReaderFocus();
+    if(keyboardTrigger&&uiPageId==="02") {
+      const listener=new AbortController();
+      const cancel=()=>{listener.abort();if(pendingReaderFocus.current===request)pendingReaderFocus.current=undefined;};
+      const request:ReaderFocusRequest={documentId:id,cancel,claim:()=>{
+        const active=document.activeElement;
+        const accepted=pendingReaderFocus.current===request&&window.location.hash==="#page=03"&&
+          (active===document.body||active===keyboardTrigger||!active?.isConnected);
+        cancel(); return accepted;
+      }};
+      const withdraw=(event:Event)=>{if(event.isTrusted)cancel();};
+      const options={capture:true,signal:listener.signal};
+      window.addEventListener("keydown",withdraw,options);
+      window.addEventListener("pointerdown",withdraw,options);
+      window.addEventListener("blur",cancel,{signal:listener.signal});
+      pendingReaderFocus.current=request; setReaderFocusRequest(request);
+    }else setReaderFocusRequest(undefined);
+    setUiPageId("03");setOpenedDocumentId(id);
+    const hash = "#page=03";
+    window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
+    navigationHash.current = hash;
+  },[navigate,uiPageId,cancelReaderFocus]);
+  const openReviewItem = useCallback((itemKey: string) => {
+    if (!itemKey || !navigate("learning")) return;
+    setUiPageId("06"); setInitialLearningItemKey(itemKey);
+    const hash = "#page=06";
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+    navigationHash.current = hash;
+  }, [navigate]);
+  const openCapability = useCallback((id: string) => {
+    if(restoringRef.current || recoveryBarrier.current || composing.current)return false;
+    const entry = EFFECTIVE_NAVIGATION_ENTRIES.find((item) => item.entry_id === id && item.capability);
+    if (!entry?.capability) return false;
+    if (draftDirty.current && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) return false;
+    requestDockNavigation();
+    setNavigationOpen(false);
+    setUiPageId("18");
+    setActiveSpace("settings");
+    if(learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
+    setSelectedCapabilityId(id);
+    setInspectionTarget(null);
+    setObjectTrail([]);
+    setSectionNotice(null);
+    const nextHash = `#capability/${encodeURIComponent(id)}`;
+    if (window.location.hash !== nextHash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+    navigationHash.current = nextHash;
+    return true;
+  }, [learningFocus]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if(restoringRef.current || recoveryBarrier.current || composing.current){window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${navigationHash.current}`);return;}
+      const target = resolveNavigationHash(window.location.hash);
+      if (!target) return;
+      const retainedAiJourney = uiPageId !== undefined && ["13", "14", "22"].includes(uiPageId) &&
+        target.pageId !== undefined && ["13", "14", "22"].includes(target.pageId) &&
+        activeSpace === "ai-assets" && target.spaceId === "ai-assets" && !selectedCapabilityId && !target.capabilityId;
+      if (draftDirty.current && !retainedAiJourney && !window.confirm("草稿尚未保存，请先保留文字。仍要离开吗？")) {
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${navigationHash.current}`);
+        return;
+      }
+      if(target.spaceId!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
+      navigationHash.current = window.location.hash;
+      requestDockNavigation();
+      setRailKeyboardPage(null);
+      setUiPageId(target.capabilityId ? "18" : target.pageId);
+      setActiveSpace(target.spaceId);
+      setSelectedCapabilityId(target.capabilityId);
+      setInspectionTarget(null);
+      setObjectTrail([]);
+      setSectionNotice(null);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [learningFocus, uiPageId, activeSpace, selectedCapabilityId]);
+
+  const inspect = useCallback((target: InspectionTarget, options?: { reveal?: boolean }) => {
+    if(restoringRef.current||recoveryBarrier.current)return;
+    setInspectionTarget(target);
+    // Synchronising the current object never takes the reading area; an explicit
+    // inspection reveals the auxiliary window at any size, and an open one keeps updating.
+    if (options?.reveal === false) return;
+    setCompanionOpen(false);
+    setInspectorOpen(true);
+  }, []);
+
+  const surface = canonicalSurface(activeSpace, desktop);
+  const sections = spaceSectionsFor(activeSpace, surface);
+  const activeSection = sectionNavigation.spaceId === activeSpace
+    ? sectionNavigation.section
+    : sections.find((section) => section.state === "ready")?.id;
+
+  const focusRegion = useCallback((region: string) => {
+    if (focusSpaceSection(region)) { setSectionNotice(null); return; }
+    // A tab-mounted region only exists after the surface re-renders, so retry once
+    // before telling the user the group has nothing open.
+    globalThis.setTimeout(() => {
+      if (!focusSpaceSection(region)) setSectionNotice("这个分组当前没有可打开的区域；请先在当前视图选择具体对象。");
+    }, 0);
+  }, []);
+
+  const activateSection = useCallback((section: SpaceSectionDef) => {
+    if(restoringRef.current||recoveryBarrier.current)return;
+    if (section.state !== "ready") return;
+    if (section.goto) {
+      const target = section.goto;
+      if (!navigate(target.space)) return;
+      setSectionNavigation((previous) => ({ spaceId: target.space, section: target.section, sequence: previous.sequence + 1 }));
+      const region = spaceSectionsFor(target.space, canonicalSurface(target.space, desktop))
+        .find((item) => item.id === target.section)?.region;
+      if (region) focusRegion(region);
+      return;
+    }
+    setSectionNavigation((previous) => ({ spaceId: activeSpace, section: section.id, sequence: previous.sequence + 1 }));
+    if (section.region) focusRegion(section.region);
+  }, [activeSpace, desktop, focusRegion, navigate]);
+
+  const toggleInspector = useCallback(() => {
+    if (restoringRef.current || recoveryBarrier.current) return;
+    if (referenceVisible) closeReference();
+    else {
+      focusNextAuxiliary.current = Boolean(document.activeElement?.closest(".fusion-companion"));
+      if (researchReference) openResearchPreview();
+      else {
+        setCompanionOpen(false);
+        setInspectorOpen(true);
+      }
+    }
+  }, [referenceVisible, researchReference, closeReference, openResearchPreview]);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (restoringRef.current || recoveryBarrier.current || commandPaletteOpen || event.repeat || event.isComposing || event.getModifierState("AltGraph")) return;
+      if (event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === "i") {
+        event.preventDefault(); toggleInspector();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [commandPaletteOpen, toggleInspector]);
+
+  const beginOperation = useCallback(() => {
+    recoveryBarrier.current = workspaceMounted.current;
+    liveness.current.generation += 1;
+    if (liveness.current.timeout !== null) {
+      globalThis.clearTimeout(liveness.current.timeout);
+      liveness.current.timeout = null;
+    }
+    operation.current.epoch += 1;
+    setVerificationPending(true);
+    return operation.current.epoch;
+  }, []);
+
+  const isCurrent = useCallback((epoch: number) => (
+    operation.current.mounted && operation.current.epoch === epoch
+  ), []);
+
+  const finishOperation = useCallback((epoch: number) => {
+    if (isCurrent(epoch)) setVerificationPending(false);
+  }, [isCurrent]);
+
+  const verifyReadyStatus = useCallback(async (status: RecoveryStatusDto, epoch: number) => {
+    if (!isCurrent(epoch)) return false;
+    setRecoveryStatus(status);
+    setDesktopReady(false);
+    if (!isRecoveryReady(status)) {
+      return false;
+    }
+    try {
+      if (desktop) await verifyCanonicalCore();
+      else await getStatus();
+      if (!isCurrent(epoch)) return false;
+      setDesktopReady(true);
+      return true;
+    } catch (error) {
+      if (!isCurrent(epoch)) return false;
+      setDesktopReady(false);
+      const message = runtimeProjectionMessage(error);
+      setRecoveryStatus(failedRecoveryStatus(message, status));
+      try {
+        const freshStatus = await getRecoveryStatus();
+        if (!isCurrent(epoch)) return false;
+        setRecoveryStatus(failedRecoveryStatus(message, freshStatus));
+      } catch {
+        if (!isCurrent(epoch)) return false;
+        setRecoveryStatus(failedRecoveryStatus(message, status));
+      }
+      return false;
+    }
+  }, [desktop, isCurrent]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    const epoch = beginOperation();
+    void (async () => {
+      try {
+        let status = await getRecoveryStatus();
+        const bootDeadline = Date.now() + RECOVERY_BOOT_TIMEOUT_MS;
+        if (!isCurrent(epoch)) return;
+        while (status.state === "booting") {
+          if (Date.now() >= bootDeadline) {
+            setDesktopReady(false);
+            setRecoveryStatus({
+              ...status,
+              state: "failed",
+              backend_available: false,
+              message: "本地核心启动超时；可查看安全诊断或重试。",
+            });
+            return;
+          }
+          setRecoveryStatus(status);
+          setDesktopReady(false);
+          const remaining = bootDeadline - Date.now();
+          await new Promise((resolve) => globalThis.setTimeout(
+            resolve,
+            Math.min(RECOVERY_BOOT_POLL_MS, remaining),
+          ));
+          if (!isCurrent(epoch)) return;
+          status = await getRecoveryStatus();
+          if (!isCurrent(epoch)) return;
+        }
+        await verifyReadyStatus(status, epoch);
+      } catch {
+        if (isCurrent(epoch)) {
+          setDesktopReady(false);
+          setRecoveryStatus(failedRecoveryStatus("桌面恢复状态不可用。"));
+        }
+      } finally {
+        finishOperation(epoch);
+      }
+    })();
+  }, [beginOperation, desktop, finishOperation, isCurrent, verifyReadyStatus]);
+
+  useEffect(() => {
+    if (!desktop || !desktopReady || verificationPending || workspaceRestoring) return;
+
+    const generation = ++liveness.current.generation;
+    const epoch = operation.current.epoch;
+    const loopIsCurrent = () => (
+      operation.current.mounted
+      && operation.current.epoch === epoch
+      && liveness.current.generation === generation
+    );
+    const claimRecovery = (fallback: RecoveryStatusDto, pending: boolean) => {
+      if (!loopIsCurrent()) return null;
+      recoveryBarrier.current = workspaceMounted.current;
+      const recoveryEpoch = ++operation.current.epoch;
+      const recoveryGeneration = ++liveness.current.generation;
+      if (liveness.current.timeout !== null) {
+        globalThis.clearTimeout(liveness.current.timeout);
+        liveness.current.timeout = null;
+      }
+      setDesktopReady(false);
+      setNavigationOpen(false);
+      setVerificationPending(pending);
+      setRecoveryStatus(fallback);
+      return { epoch: recoveryEpoch, generation: recoveryGeneration };
+    };
+    const recoveryIsCurrent = (claim: { epoch: number; generation: number }) => (
+      operation.current.mounted
+      && operation.current.epoch === claim.epoch
+      && liveness.current.generation === claim.generation
+    );
+    const schedule = () => {
+      if (!loopIsCurrent()) return;
+      liveness.current.timeout = globalThis.setTimeout(() => {
+        liveness.current.timeout = null;
+        void check();
+      }, DESKTOP_LIVENESS_INTERVAL_MS);
+    };
+    const recoverHandshakeFailure = async (status: RecoveryStatusDto, error: unknown) => {
+      const claim = claimRecovery(
+        failedRecoveryStatus(runtimeProjectionMessage(error), status),
+        true,
+      );
+      if (!claim) return;
+      try {
+        const freshStatus = await getRecoveryStatus();
+        if (!recoveryIsCurrent(claim)) return;
+        setRecoveryStatus(failedRecoveryStatus(runtimeProjectionMessage(error), freshStatus));
+      } catch {
+        if (!recoveryIsCurrent(claim)) return;
+      } finally {
+        if (recoveryIsCurrent(claim)) setVerificationPending(false);
+      }
+    };
+    const check = async () => {
+      let status: RecoveryStatusDto;
+      try {
+        status = await getRecoveryStatus();
+      } catch {
+        if (!loopIsCurrent()) return;
+        claimRecovery(failedRecoveryStatus("桌面恢复状态不可用。"), false);
+        return;
+      }
+      if (!loopIsCurrent()) return;
+      if (!isRecoveryReady(status)) {
+        claimRecovery(status, false);
+        return;
+      }
+      try {
+        await verifyCanonicalCore();
+      } catch (error) {
+        if (!loopIsCurrent()) return;
+        await recoverHandshakeFailure(status, error);
+        return;
+      }
+      if (!loopIsCurrent()) return;
+      schedule();
+    };
+
+    // The native snapshot arrives without enumerating backups. Show the
+    // interruption first, then populate backup choices for this recovery epoch.
+    void (async () => {
+      try {
+        const status = await waitForCoreExit();
+        if (!loopIsCurrent() || isRecoveryReady(status)) return;
+        const claim = claimRecovery(status, false);
+        if (!claim) return;
+        const detail = await getRecoveryStatus();
+        if (recoveryIsCurrent(claim)) setRecoveryStatus(detail);
+      } catch {
+        // Older hosts and unavailable wait handles retain the authenticated timer.
+      }
+    })();
+    schedule();
+    return () => {
+      if (liveness.current.timeout !== null) {
+        globalThis.clearTimeout(liveness.current.timeout);
+        liveness.current.timeout = null;
+      }
+      if (liveness.current.generation === generation) {
+        liveness.current.generation += 1;
+      }
+    };
+  }, [desktop, desktopReady, verificationPending, workspaceRestoring]);
+
+  const runRetry = useCallback(async (epoch: number) => {
+    let retryFailed = false;
+    try {
+      await retryDesktopBackend();
+    } catch {
+      retryFailed = true;
+    }
+    if (!isCurrent(epoch)) return false;
+    resetRuntimeClient();
+    const status = await getRecoveryStatus();
+    if (!isCurrent(epoch)) return false;
+    const ready = await verifyReadyStatus(status, epoch);
+    return !retryFailed && ready;
+  }, [isCurrent, verifyReadyStatus]);
+
+  const retry = useCallback(async () => {
+    const epoch = beginOperation();
+    setDesktopReady(false);
+    try {
+      const ready = await runRetry(epoch);
+      if (isCurrent(epoch) && !ready) throw new Error("本地核心重试未完成");
+    } finally {
+      finishOperation(epoch);
+    }
+  }, [beginOperation, finishOperation, isCurrent, runRetry]);
+
+  const enterSafeMode = useCallback(async () => {
+    const epoch = beginOperation();
+    setDesktopReady(false);
+    try {
+      const status = await enterRecoverySafeMode();
+      if (!isCurrent(epoch)) return;
+      setRecoveryStatus(status);
+    } finally {
+      finishOperation(epoch);
+    }
+  }, [beginOperation, finishOperation, isCurrent]);
+
+  const reloadCurrentCore = useCallback(async () => {
+    const epoch = beginOperation();
+    setDesktopReady(false);
+    try {
+      const status = await enterRecoverySafeMode();
+      if (!isCurrent(epoch)) return;
+      setRecoveryStatus(status);
+      resetRuntimeClient();
+      const ready = await runRetry(epoch);
+      if (isCurrent(epoch) && !ready) throw new Error("当前核心重新加载未完成");
+    } finally {
+      finishOperation(epoch);
+    }
+  }, [beginOperation, finishOperation, isCurrent, runRetry]);
+
+  const restoreBackup = useCallback(async (
+    name: string,
+    onReceipt: () => void,
+  ): Promise<"refreshed" | "refresh-unavailable" | "not-started-status-refreshed" | "failed-status-refreshed" | "failed-status-unavailable"> => {
+    if (draftDirty.current) throw new Error("草稿尚未保存，请先保存或保留文字后恢复备份。");
+    const epoch = beginOperation();
+    setDesktopReady(false);
+    try {
+      try {
+        await restoreRecoveryBackup(name);
+      } catch (error) {
+        // A refusal can precede shutdown, while another failure can follow
+        // it. Read the host observation, but do not automatically reopen the
+        // workspace or turn a ready report into a verified handshake.
+        if (!isCurrent(epoch)) return "failed-status-unavailable";
+        try {
+          const status = await getRecoveryStatus();
+          if (!isCurrent(epoch)) return "failed-status-unavailable";
+          setRecoveryStatus(status);
+          // Tauri rejects the command with this exact primitive only when the
+          // host refused before shutdown or staging. Similar text and Error
+          // objects are not evidence that a restore did not run.
+          return error === "CORE_UNAVAILABLE" ? "not-started-status-refreshed" : "failed-status-refreshed";
+        } catch {
+          if (isCurrent(epoch)) {
+            setRecoveryStatus(failedRecoveryStatus("备份恢复未完成；本地核心状态无法确认。", recoveryStatus ?? undefined));
+          }
+          return "failed-status-unavailable";
+        }
+      }
+      if (!isCurrent(epoch)) return "refresh-unavailable";
+      onReceipt();
+      try {
+        const status = await getRecoveryStatus();
+        if (!isCurrent(epoch)) return "refresh-unavailable";
+        await verifyReadyStatus(status, epoch);
+        if (!isCurrent(epoch)) return "refresh-unavailable";
+        return "refreshed";
+      } catch {
+        if (!isCurrent(epoch)) return "refresh-unavailable";
+        setRecoveryStatus(failedRecoveryStatus("备份已恢复，但本地核心状态无法确认。", recoveryStatus ?? undefined));
+        return "refresh-unavailable";
+      }
+    } finally {
+      finishOperation(epoch);
+    }
+  }, [beginOperation, finishOperation, isCurrent, recoveryStatus, verifyReadyStatus]);
+
+  useEffect(()=>{
+    if(!desktop||!desktopReady||verificationPending||workspaceRestoring)return;
+    let alive=true;
+    setWorkingEntered(false);
+    void working.session.load().then(read=>{
+      if(!alive||read.recovery_requires_confirmation)return;
+      const snapshot=working.session.getSnapshot();
+      if(snapshot.status==="blocked")return;
+      if(hydratedSession.current!==working.session) {
+        hydratedSession.current=working.session;
+        requestDockNavigation();
+        const page=findUiPage(snapshot.state.page_id??"");
+        if(page){setUiPageId(page.id);setActiveSpace(page.space);setSelectedCapabilityId(null);}
+        setOpenedDocumentId(snapshot.state.active_document??undefined);
+      }
+      setWorkingEntered(true);
+    }).catch(()=>{});
+    return()=>{alive=false;};
+  },[desktop,desktopReady,verificationPending,workspaceRestoring,working.session]);
+  useEffect(()=>{
+    if(!desktop)return;
+    // Scene CAS status also includes page/opened-object bookkeeping. Only actual
+    // content drafts or a frozen create request own the content navigation guard.
+    const dirty=Object.values(working.state.teaching_drafts??{}).some(teachingDraftNeedsProtection)||Object.keys(working.state.drafts).length>0||Boolean(working.state.pending_original)||Object.keys(working.state.pending_jobs??{}).length>0||Object.keys(working.state.pending_reviews??{}).length>0||Object.keys(working.state.learning_drafts??{}).length>0||Object.keys(working.state.pending_machine??{}).length>0;
+    if(dirty)draftOwners.current.add("core-working-state");else draftOwners.current.delete("core-working-state");
+    draftDirty.current=draftOwners.current.size>0;setUnsavedDrafts(draftDirty.current);
+  },[desktop,working.state,working.status,workspaceEpoch]);
+  useEffect(()=>{
+    if(!desktop||!workingEntered||adoptingWorkingScene.current||working.status==="blocked"||working.status==="recovery")return;
+    if(working.state.page_id!==(uiPageId??null))working.session.rememberScene(uiPageId??null);
+  },[desktop,workingEntered,uiPageId,working.session,working.state.page_id,working.status]);
+  useEffect(()=>{
+    if(!desktop||working.status!=="unsaved"||workspaceRestoring)return;
+    const timer=window.setTimeout(()=>{void working.session.flush().catch(()=>{});},250);
+    return()=>window.clearTimeout(timer);
+  },[desktop,working.state,working.status,workspaceRestoring,working.session]);
+  async function rereadWorkingState() {
+    try {
+      const read=await working.session.load();
+      const view=working.session.getSnapshot();
+      if(!read.recovery_requires_confirmation&&view.status!=="blocked") {
+        if(hydratedSession.current!==working.session){requestDockNavigation();setSelectedCapabilityId(null);const page=findUiPage(view.state.page_id??"");if(page){setUiPageId(page.id);setActiveSpace(page.space);}setOpenedDocumentId(view.state.active_document??undefined);hydratedSession.current=working.session;}
+        setWorkingEntered(true);
+      }
+    }catch{/* Session retains the exact local draft and displays the refusal. */}
+  }
+  async function decideWorkingRecovery(action:"preserve"|"discard") {
+    // 恢复回执发布到采纳页面之间，禁止旧页面把恢复场景写回覆盖。
+    adoptingWorkingScene.current=true;
+    try {
+      await working.session.recover(action);
+      const view=working.session.getSnapshot();
+      if(view.status!=="ready")return;
+      requestDockNavigation();setSelectedCapabilityId(null);
+      const page=findUiPage(view.state.page_id??"");
+      if(page){setUiPageId(page.id);setActiveSpace(page.space);const hash=`#page=${encodeURIComponent(page.id)}`;window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);navigationHash.current=hash;}
+      setOpenedDocumentId(view.state.active_document??undefined);
+      hydratedSession.current=working.session;setWorkingEntered(true);
+    }catch{/* Explicit choice may still be refused; no candidate replaces local input. */}
+    finally{adoptingWorkingScene.current=false;}
+  }
+  // Page-only autosaves must not insert a banner between pointer movement and
+  // click. Keep real draft saves, recovery actions and errors visible.
+  const workingNoticeVisible = Boolean(
+    unsavedDrafts || working.error || working.server?.recovery_requires_confirmation
+    || working.status === "blocked" || (working.status === "saving" && working.state.pending_openmaic));
+  const recovery = working.server?.recovery_candidates;
+  const sceneOnly = recovery && !working.error && !unsavedDrafts && !working.server?.pending_document_id
+    && !recovery.pending_openmaic && !recovery.pending_original
+    && [recovery.drafts, recovery.learning_drafts, recovery.teaching_drafts, recovery.pending_jobs,
+        recovery.pending_machine, recovery.pending_reviews].every(group => !Object.keys(group ?? {}).length);
+  const recoveryPage = findUiPage(recovery?.page_id ?? "")?.label;
+  const workingNotice=desktop&&workingNoticeVisible?<section aria-label="工作草稿状态" data-working-state={working.status} role={working.error?"alert":"status"}>
+    <p>{working.server?.recovery_requires_confirmation && sceneOnly
+      ? `要恢复上次的浏览位置吗？${recoveryPage ? "上次打开了「" + recoveryPage + "」。" : ""}保留或丢弃浏览位置都不会删除已保存的资料和作答。`
+      : working.status==="ready"?"工作进度已保存；正文保存状态请查看文档版本。":working.status==="saving"?"正在保存工作草稿…":working.status==="loading"?"正在读取工作草稿，请稍候…":"草稿仍在当前页面中，尚未确认全部保存。"}</p>
+    {working.error?<><p>{userErrorMessage(working.error)}</p><RawReceiptButton label="工作草稿保存错误" payload={{status:working.status,error:working.error}} category="runtime"/></>:null}
+    {["blocked","loading","unsaved"].includes(working.status)?<><button onClick={()=>void rereadWorkingState()}>核对工作状态</button><button disabled={working.status!=="unsaved"} onClick={()=>void working.session.flush().catch(()=>{})}>重试保存工作草稿</button></>:null}
+    {working.server?.recovery_requires_confirmation?<>{!sceneOnly && <><p>待恢复内容包括 {Object.keys(working.server.recovery_candidates?.drafts??{}).length} 份独立草稿、{Object.keys(working.server.recovery_candidates?.pending_jobs??{}).length} 个转换任务、{Object.keys(working.server.recovery_candidates?.pending_machine??{}).length} 个 AI 任务及 {Object.keys(working.server.recovery_candidates?.pending_reviews??{}).length} 个复习任务。正文尚未应用；请核对后选择。</p><p>另有 {Object.keys(working.server.recovery_candidates?.learning_drafts??{}).length} 份未提交学习草稿，以及 {Object.keys(working.server.recovery_candidates?.teaching_drafts??{}).length} 份教学正文草稿。</p>
+      <details><summary>预览待恢复草稿</summary><div className="working-recovery-preview" role="region" aria-label="待恢复草稿预览" tabIndex={0}>
+        {Object.entries(working.server.recovery_candidates?.drafts??{}).map(([key,draft],index)=><DocumentSnapshot key={key} value={draft.editor_json as JSONContent} label={`文档草稿 ${index+1}`} showRaw={false}/>)}
+        {Object.entries(working.server.recovery_candidates?.learning_drafts??{}).map(([key,draft],index)=><p key={key}>学习草稿 {index+1}：{draft.answer||"尚未填写回答"}</p>)}
+        {Object.entries(working.server.recovery_candidates?.teaching_drafts??{}).map(([key,draft],index)=><p key={key}>教学草稿 {index+1}：{draft.form.content||"尚未填写正文"}</p>)}
+      </div></details></>}
+      <button onClick={()=>void decideWorkingRecovery("preserve")}>保留恢复候选</button><button disabled={!!(working.server.recovery_candidates?.pending_openmaic||Object.keys(working.server.recovery_candidates?.pending_machine??{}).length||Object.keys(working.server.recovery_candidates?.pending_reviews??{}).length||Object.values(working.server.recovery_candidates?.teaching_drafts??{}).some(draft=>draft.pending_record||draft.preparation_attempt))} onClick={()=>void decideWorkingRecovery("discard")}>丢弃恢复候选</button>{working.server.recovery_candidates?.pending_openmaic||Object.keys(working.server.recovery_candidates?.pending_machine??{}).length||Object.keys(working.server.recovery_candidates?.pending_reviews??{}).length||Object.values(working.server.recovery_candidates?.teaching_drafts??{}).some(draft=>draft.pending_record||draft.preparation_attempt)?<p>有 AI、课件、复习或教学任务结果尚未确认。请先保留恢复内容，再核对任务结果；不能用丢弃草稿代替取消任务。</p>:null}</>:null}
+  </section>:null;
+
+  const recoveryContent = !desktopReady && recoveryStatus ? (
+      <>
+      {nativeClosePending ? <p role="status">正在确认退出，页面编辑已暂停；取消退出后可继续。</p> : null}
+      {nativeCloseError ? <p role="alert">{nativeCloseError}</p> : null}
+      {restoreNotice ? <p role={restoreNotice.confirmed ? "status" : "alert"} className="workspace-restore-notice">{restoreNotice.message}</p> : null}
+      <RecoveryShell
+        status={recoveryStatus}
+        hasUnsavedDrafts={unsavedDrafts}
+        verificationPending={verificationPending}
+        onEnterSafeMode={enterSafeMode}
+        onRetry={retry}
+        onRestoreBackup={restoreBackup}
+        onReloadCurrentCore={reloadCurrentCore}
+      />
+      {!workspaceMounted.current ? <DiagnosticCenterTrigger /> : null}
+      </>
+    ) : null;
+  if (recoveryContent && !workspaceMounted.current) return recoveryContent;
+
+  const currentSpaceLabel = uiEntryForPage(uiPageId ?? "")?.label ?? SPACES.find((space) => space.id === activeSpace)?.label ?? "";
+  const firstReadyRegion = sections.find((section) => section.state === "ready" && section.region)?.region;
+  const trailLevels: readonly ObjectTrailLevel[] = objectTrail.length === 0 ? [] : [
+    { id: `space:${activeSpace}`, label: currentSpaceLabel, ...(firstReadyRegion ? { region: firstReadyRegion } : {}) },
+    ...objectTrail,
+  ];
+  const toggleCompanion = () => {
+    if (restoringRef.current || recoveryBarrier.current) return;
+    if (companionOpen) document.querySelector<HTMLElement>(".fusion-companion-trigger")?.focus();
+    else {
+      closeReference();
+      if (researchReference) setResearchPreviewOpen(false);
+      focusNextAuxiliary.current = true;
+    }
+    setCompanionOpen(!companionOpen);
+  };
+  return (
+    <MotionConfig reducedMotion="user">
+    <StitchResearchOutlet.Provider value={researchReference ? { host: referenceVisible && showResearchPreview ? researchMaterialsHost : null, onLocate: openResearchPreview, onPreview: openResearchPreview } : null}>
+    <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
+      ref={element => { if (element) element.inert = recoveryOverWorkspace; }}>
+      <header className="fusion-header">
+        <div className="fusion-brand"><img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} /></div>
+        <div className="fusion-location" aria-label="当前工作位置">个人工作区 <span aria-hidden="true">/</span> {findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</div>
+        {!learningFocus && <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={toggleCompanion}><AaosIcon name="HumanAi" size={17} /></button>}
+        {!learningFocus && <button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={requestFirstUseGuide}><AaosIcon name="Help" size={17}/></button>}
+        {desktop && <div className="fusion-view-tools" ref={setDockToolsHost} />}
+      <StatusBar
+        key={desktopReady ? "connected-tools" : "unavailable-tools"}
+        activeSpace={activeSpace}
+        backendState={!desktop
+          ? "web"
+          : verificationPending ? "checking" : desktopReady ? "available" : "unavailable"}
+        externalDev={recoveryStatus?.external_dev === true}
+        onPage={openPage} onNavigate={navigate}
+        onOpenCapability={openCapability}
+        selectedCapabilityId={selectedCapabilityId}
+        onCommandPaletteOpenChange={setCommandPaletteOpen}
+        onOpenObject={(reference,sha)=>{if(!restoringRef.current&&!recoveryBarrier.current){setSearchedObject(reference);setSearchedContentSha(sha);}}}
+        inspectorOpen={referenceVisible}
+        onToggleInspector={toggleInspector}
+      />
+      </header>
+      {nativeClosePending ? <p role="status">正在确认退出，页面编辑已暂停；取消退出后可继续。</p> : null}
+      {nativeCloseError ? <p role="alert">{nativeCloseError}</p> : null}
+      {restoreNotice?<p role={restoreNotice.confirmed?"status":"alert"} className="workspace-restore-notice">{restoreNotice.message}</p>:null}
+      {workspaceRestoring ? <div role="status" className="workspace-restore-overlay">正在恢复工作区，请等待读取完成…</div> : null}
+      {workingNotice}
+
+      {!learningFocus && <AaosDialog title="产品导航" description="选择页面；Esc关闭并返回导航按钮。" open={navigationOpen} onOpenChange={setNavigationOpen} onCloseAutoFocus={event=>{const pending=pendingSection.current;pendingSection.current=null;event.preventDefault();if(pending){activateSection(pending);return;}document.querySelector<HTMLButtonElement>('button[aria-label="全部页面，打开产品导航"]')?.focus();}} contentClassName="ui-navigation-drawer"><button onClick={()=>setNavigationOpen(false)}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
+        <details className="fusion-all-pages">
+          <summary>所有页面</summary>
+          <ul>{UI_PAGES.map(page => <li key={page.id}><button type="button" data-page-id={page.id}
+            aria-current={page.id === uiPageId ? "page" : undefined} onClick={() => openPage(page.id)}>{page.label}</button></li>)}</ul>
+        </details>
+        {!selectedCapabilityId && ["02","03","16","17","19","20"].includes(uiPageId ?? "03") && <ContextNav active={activeSpace} onNavigate={navigate} sections={sections} activeSection={activeSection} onSection={section=>{if(restoringRef.current||section.state!=="ready")return;pendingSection.current=section;setNavigationOpen(false);globalThis.setTimeout(()=>{if(pendingSection.current!==section)return;pendingSection.current=null;activateSection(section);},120);}} />}</AaosDialog>}
+      <div className="app-body" key={`workspace:${workspaceEpoch}`} aria-busy={workspaceRestoring}>
+        {!learningFocus && <FusionWorkspaceRail pageId={uiPageId} onPage={openPage} onNavigation={() => setNavigationOpen(true)} />}
+        <div className="fusion-desk" data-side-by-side={referenceVisible || companionVisible || undefined} data-research-workspace={researchReference || undefined}>
+        <main className="app-center" role="main" aria-label="当前空间内容">
+          {searchedObject?<PinnedReferencePanel reference={searchedObject} expectedDocumentSha={searchedContentSha} onClose={()=>setSearchedObject(null)} onOpenReference={reference=>{setSearchedObject(reference);setSearchedContentSha(undefined);}}/>:null}
+
+          {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
+          <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
+          {contentEntered?(desktop?<DockWorkspace toolsHost={dockToolsHost} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail}/>:<SpaceView initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} onOpenPage={openPage} hasUnsavedDrafts={unsavedDrafts} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+        </main>
+        {referenceVisible && <div className="fusion-reference"
+          onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); closeReference(); } }}>
+          {showResearchPreview ? <section aria-label="研究原件预览"><div className="fusion-panel-bar"><strong>资料对照</strong><button type="button" aria-label="关闭相关资料" onClick={closeReference}>收起 <span aria-hidden="true"><AaosIcon name="Next" size={14} /></span></button></div><div ref={setResearchMaterialsHost} /></section> : <Inspector target={inspectionTarget} onClose={closeReference} />}
+        </div>}
+        {contentEntered && <aside className="fusion-reference fusion-companion" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
+          onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); toggleCompanion(); } }}>
+          <div className="fusion-panel-bar"><strong>伴学助手</strong><button type="button" onClick={toggleCompanion}>收起伴学</button></div>
+          <ConversationPanel slot="sidebar" />
+        </aside>}
+        </div>
+      </div>
+      {!learningFocus && <ActivityDock key={`activity:${workspaceEpoch}`} onInspect={inspect} commandPaletteOpen={commandPaletteOpen} />}
+      <WorkspaceContextMenu onPage={openPage} onCompanion={toggleCompanion} onInspector={toggleInspector} companionOpen={companionVisible} inspectorOpen={referenceVisible} disabled={workspaceRestoring} workspaceActions={!learningFocus}/>
+      <FirstUseGuide onPage={openPage} enabled={!workspaceRestoring && !recoveryOverWorkspace && contentEntered} autoOpen={false}/>
+    </div>
+    {recoveryOverWorkspace ? <AaosDialog open title="本地核心暂不可用" description="打开的页面与未保存文字仍保留。可先查看并手动复制原稿，或重试启动；未保存草稿仍会阻止恢复备份。" onOpenChange={() => {}} contentClassName="runtime-recovery-dialog">
+      <section aria-label="保留未保存原稿">
+        <button type="button" onClick={() => setRecoveryDrafts(recoverySources?.read() ?? [])}>查看已登记编辑区的未保存原稿</button>
+        {recoveryDrafts !== null ? <><p>下方只包含已登记编辑区的原稿，供手动复制；查看和复制不等于保存，不解除草稿保护，也不会自动恢复。请把原稿粘贴到你选择的安全位置。</p>
+          {recoveryDrafts.length ? <><label>未保存原稿（只读）<textarea ref={recoveryText} readOnly rows={12} value={recoveryDrafts.map(draft => `【${draft.label}】\n${draft.text}`).join("\n\n")} /></label><button type="button" onClick={() => { recoveryText.current?.focus(); recoveryText.current?.select(); }}>全选原稿，按 Ctrl+C 复制</button></> : <p role="status">当前没有可读取的未保存内容原稿；不会读取设置或诊断信息。</p>}</> : null}
+      </section>
+      {recoveryContent}
+    </AaosDialog> : null}
+    </StitchResearchOutlet.Provider>
+    </MotionConfig>
+  );
+}

@@ -1,0 +1,91 @@
+import { readFileSync } from "node:fs";
+import { basename, resolve } from "node:path";
+import { beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
+import { resolveNavigationHash } from "../presentation/navigation";
+import { UI_PAGES } from "../presentation/uiPages";
+import { capabilityTasks } from "../spaces/CapabilityTaskIndex";
+import { platformHistory } from "../spaces/capabilityTaskGroups";
+import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
+import { scopedReadiness } from "../test/fixtures/readiness";
+
+const core = vi.hoisted(() => vi.fn());
+vi.mock("../api/core", () => ({ coreCommand: core }));
+beforeEach(() => { core.mockReset().mockImplementation(async (_op,p) => scopedReadiness(p.body)); });
+
+it("covers every authored identity, page and directional result without translating them into execution grants", () => {
+  const rows = capabilityTasks.flatMap(group => group.rows);
+  expect(rows).toHaveLength(535);
+  for (const {id, source} of rows) {
+    const kind = source === "兼容方向" ? "direction" : "entry";
+    expect(resolveNavigationHash("#" + kind + "=" + encodeURIComponent(id))).toEqual({
+      spaceId:"settings", capabilityId:null, pageId:"17", taskId:id, view:"index",
+    });
+  }
+  for (const hash of ["#entry=%X","#direction=F14","#entry=markdown%2Fimport","#entry=CAP-0050%230","#entry=F14&run=true","#view=run"]) {
+    expect(resolveNavigationHash(hash)).toBeNull();
+  }
+  expect(resolveNavigationHash("#view=models")).toMatchObject({pageId:"19",view:"models"});
+  expect(resolveNavigationHash("#view=index")).toMatchObject({pageId:"17",view:"index"});
+  expect(new Set(rows.map(row => row.id)).size).toBe(535);
+  expect(new Set(capabilityTasks.map(group => group.area)).size).toBe(7);
+  expect(new Set(capabilityTasks.map(group => group.step)).size).toBe(38);
+  const ids = (source:string) => rows.filter(row => row.source === source).map(row => row.id).sort();
+  expect(ids("原始能力")).toEqual(Object.entries(UI_CAPABILITY_INTENT).flatMap(([family, items]) =>
+    items.map((_, i) => family + "#" + (i+1))).sort());
+  expect(ids("页面职责")).toEqual(UI_PAGES.map(page => "UI-" + page.id));
+  expect(ids("未来扩展")).toEqual(Array.from({length:26},(_, i) => "F"+String(i+1).padStart(2,"0")));
+  expect(ids("兼容方向")).toHaveLength(185);
+  const root = basename(process.cwd()) === "frontend" ? resolve("..") : process.cwd();
+  const matrix = JSON.parse(readFileSync(resolve(root,"docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json"), "utf8"));
+  expect(platformHistory).toEqual(matrix.platforms.map((platform:{platform_key:string; name:string; direction_results:Record<string,{state:string}>}) =>
+    [platform.platform_key,platform.name,matrix.directions.map((direction:string) => platform.direction_results[direction].state)]));
+  expect(ids("兼容方向")).toEqual(platformHistory.flatMap(([key]) =>
+    matrix.directions.map((direction:string) => key + "/" + direction)).sort());
+});
+
+it("searches by old ID and opens the existing scoped family inspector only on explicit selection", async () => {
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"CAP-0050#1 " + UI_CAPABILITY_INTENT["CAP-0050"][0]}});
+  expect(core).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"查看所属能力"}));
+  expect(await screen.findByRole("article",{name:"能力详情"})).toBeVisible();
+  expect(core.mock.calls.map(([op,p])=>[op,p.body.scope])).toEqual([["operation_readiness","view:CAP-0050"]]);
+});
+
+it("filters, pages and routes to the existing exchange surface without attempting sync or installing an extension", async () => {
+  const user=userEvent.setup(), open=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open}/>);
+  const view = within(screen.getByRole("region",{name:"按区域与环节查找"}));
+  await user.selectOptions(view.getByLabelText("按来源筛选"), "兼容方向");
+  await user.click(view.getByText("知识库兼容性 · 185"));
+  await user.click(view.getByText("下一页"));
+  expect(view.getByText("2 / 31")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"markdown/incremental_sync"}});
+  expect(view.getByText(/尚无运行验证/)).toBeVisible();
+  await user.click(view.getByRole("button",{name:/相关页面 · 导入导出/}));
+  expect(open.mock.calls).toEqual([["16"]]);
+  await user.selectOptions(view.getByLabelText("按来源筛选"),"未来扩展");
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"F03"}});
+  expect(view.getByText(/Zotero.*PaperQA2/)).toBeVisible();
+  expect(view.getByText(/完整扩展尚未接入/)).toBeVisible();
+  expect(core).not.toHaveBeenCalled();
+});
+
+it("selects only the linked item and opens settings without probing models", async () => {
+  const section=vi.fn(), open=vi.fn();
+  const props={onSettingsSection:section, onOpenPage:open, onNavigate:vi.fn()};
+  const {container, rerender}=render(<CanonicalCapabilitiesSpace {...props} catalogRequest={1} taskId="CAP-0050#1"/>);
+  expect(container.querySelectorAll("[data-task-id]")).toHaveLength(1);
+  expect(container.querySelector("[data-task-id]")).toHaveAttribute("data-task-id","CAP-0050#1");
+  rerender(<CanonicalCapabilitiesSpace {...props} catalogRequest={2} taskId="F14"/>);
+  const target=await screen.findByText(/未来扩展 · F14/);
+  await vi.waitFor(()=>expect(target.closest("[data-task-id]")).toHaveFocus());
+  fireEvent.click(screen.getByRole("button",{name:"相关页面 · 模型与匹配"}));
+  expect(section).toHaveBeenCalledWith("models");
+  expect(open).not.toHaveBeenCalled();
+  expect(core).not.toHaveBeenCalled();
+});

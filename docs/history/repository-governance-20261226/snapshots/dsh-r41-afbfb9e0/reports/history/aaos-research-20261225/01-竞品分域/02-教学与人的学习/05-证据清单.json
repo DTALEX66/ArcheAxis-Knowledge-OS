@@ -1,0 +1,45 @@
+{
+  "competitor_rows": 40,
+  "verification_rows": 27,
+  "selected_exact_ids": 86,
+  "selected_unique_ids": 86,
+  "family_counts": {
+    "CAP-0100": 2,
+    "CAP-0040": 16,
+    "CAP-0060": 14,
+    "CAP-0070": 9,
+    "CAP-0080": 12,
+    "CAP-0090": 1
+  },
+  "source_sha256": "621033ca699ce5494173a7ab639f074adc772bcb56352d91df4bb7c635e38aab",
+  "source_commit": "c367786f73b24e6843622601f8d027109e6ae30d",
+  "source_counts": {
+    "SOURCE_REGISTERED": 350,
+    "PARTIAL": 104,
+    "NOT_EXECUTED": 81
+  },
+  "leaf_execution_qualified_here": 0,
+  "evidence_boundary": "独立正式源静态核与官方资料对照；没有新运行真实教学、付费、患者/学生数据或设备验收。",
+  "files": {
+    "AAOS-教学学习深度竞品研究.md": {
+      "bytes": 27692,
+      "sha256": "aa75d917637ec4e94896f613a3cd48439aef60eff764e63c869f9d8023290f47"
+    },
+    "01-竞品矩阵.csv": {
+      "bytes": 34758,
+      "sha256": "61e6ffb4ccef1b3379fcb4afaa7cf56c091393c1a4f52989369c5c6ea6dd4f76"
+    },
+    "02-AAOS学习能力逐项交叉.csv": {
+      "bytes": 55284,
+      "sha256": "0270343cb376610b1095dc657b23e53b39180114c8e6b7108b95c3bd1b407c56"
+    },
+    "03-工程与学习验证矩阵.csv": {
+      "bytes": 7705,
+      "sha256": "79b4e29007680d3608a30ed0fd0627d8eaa08423eb2e6ba71d022a036a13d4f1"
+    },
+    "04-正式台账品牌关键词对照.csv": {
+      "bytes": 4378,
+      "sha256": "88147e5d50e9830cfdf475ed5069b7299700c6a2596a8abb0176be256ef0f843"
+    }
+  }
+}

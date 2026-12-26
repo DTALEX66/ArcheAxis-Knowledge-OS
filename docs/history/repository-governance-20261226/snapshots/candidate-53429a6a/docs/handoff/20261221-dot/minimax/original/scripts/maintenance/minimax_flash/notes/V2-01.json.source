@@ -1,0 +1,10 @@
+{
+  "04/workspace_restore_preview": {
+    "level": "STATIC",
+    "action": "核 V2 恢复预检的独立通道，并确认没有把 V2 开放进 V1",
+    "expected": "workspace_restore_preview 只经独立 V2 通道运行，前端有消费者，且不出现在 V1 schema 与 TS CoreOperation 联合集中",
+    "negative": "审计确认它既不在 packages/contracts/v1/core-command.schema.json 的枚举内，也不在 frontend/src/api/generated/core-contract.ts 的 CoreOperation 联合内（V2 没有泄漏进 V1）；适配在 frontend/src/api/workspaceRestore.ts 的 previewWorkspaceRestore，消费者是 frontend/src/components/BackupPanel.tsx:2,29，Rust 侧 src-tauri/src/core_bridge.rs:196 与 :348",
+    "gap": "未核：真实恢复预检回执、workspace 与 restore_epoch 的新旧约束、以及与 workspace_backup/backups 的先后关系；仓内没有该操作的测试",
+    "owner": "主会话接线（真实恢复与冷启由主开发执行）；本人可继续核 V2 桥接合同与预检字段"
+  }
+}

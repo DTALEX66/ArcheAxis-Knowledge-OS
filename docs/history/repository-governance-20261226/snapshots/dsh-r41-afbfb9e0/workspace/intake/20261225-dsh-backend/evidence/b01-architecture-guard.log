@@ -1,0 +1,9 @@
+scripts/maintenance/minimax_flash/verify_batch_rows.py:29: forbidden-absolute-path: runtime string hardcodes an external absolute path: '(?P<file>(?:[A-Za-z]:)?[\\w./\\\\$-]+\\.(?:tsx?|rs|py|json|md|ya?ml|css|m?js|toml|pa'
+scripts/maintenance/verify_ui_authority.py:46: forbidden-absolute-path: runtime string hardcodes an external absolute path: '//[^\\r\\n]*|/\\*[\\s\\S]*?\\*/|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|`(?:\\\\[\\'
+scripts/maintenance/verify_ui_authority.py:83: forbidden-absolute-path: runtime string hardcodes an external absolute path: '/workspace/scratch/'
+scripts/maintenance/verify_ui_authority.py:83: forbidden-absolute-path: runtime string hardcodes an external absolute path: 'D:\\\\All projects'
+scripts/probes/aaos_document_tags_runtime.py:33: forbidden-sys-path-mutation: new sys.path mutation: sys.path.insert(0, str(Path(__file__).resolve().parent))
+scripts/probes/aaos_document_tags_runtime.py:39: forbidden-sys-path-mutation: new sys.path mutation: sys.path.pop(0)
+scripts/probes/aaos_ui_coverage.py:24: forbidden-sys-path-mutation: new sys.path mutation: sys.path.insert(0, str(ROOT))
+scripts/probes/stitch_ui_browser.py:27: forbidden-sys-path-mutation: new sys.path mutation: sys.path.insert(0, str(ROOT))
+architecture guard failed: 8 issue(s)

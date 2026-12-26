@@ -1,0 +1,111 @@
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test format_location_anchor_api --test fixed_material --test protected_document_restore --test provider_learning_retake --test learning_state_api --test ui_working_state_api --test deeptutor_learning_journey
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 4.90s
+     Running tests\deeptutor_learning_journey.rs (.project-local\build\cargo\release\deps\deeptutor_learning_journey-92f7c29f2b472032.exe)
+
+running 1 test
+test human_journey_imports_answers_grades_and_replays_after_restart ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+
+     Running tests\fixed_material.rs (.project-local\build\cargo\release\deps\fixed_material-fc3aeebcd81cf163.exe)
+
+running 2 tests
+test review_unit_boundaries_allow_numbers_and_chinese_prose ... ok
+test fixed_review_requires_located_independent_sources_and_explicit_transitions ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests\format_location_anchor_api.rs (.project-local\build\cargo\release\deps\format_location_anchor_api-204f3893bd5d0123.exe)
+
+running 7 tests
+test a_location_whose_value_the_projection_does_not_contain_is_refused ... ok
+test a_delimited_cell_can_be_narrowed_by_the_column_the_header_named ... ok
+test an_ambiguous_path_is_refused_until_the_reported_fields_narrow_it ... ok
+test a_wrong_digest_or_a_superseded_attempt_stops_the_locator ... ok
+test a_heading_or_paragraph_named_by_the_receipt_is_addressable ... ok
+test research_preserves_the_exact_ods_cell_and_refuses_odt_or_a_swapped_position ... ok
+test typed_jsonl_anchors_require_the_original_scalar_in_the_selected_record ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests\learning_state_api.rs (.project-local\build\cargo\release\deps\learning_state_api-7e00be255daf5033.exe)
+
+running 8 tests
+test learning_items_includes_referenced_cards_before_the_first_review ... ok
+test learning_items_display_title_preserves_snapshot_unicode_fallback_and_read_only_reopen ... ok
+test learning_items_display_title_requires_exact_course_artifact_membership ... ok
+test machine_and_client_supplied_schedule_cannot_write_human_state ... ok
+test learning_items_returns_one_latest_deadline_per_item ... ok
+test submitted_answer_is_readable_after_core_restart ... ok
+test core_creates_and_reads_back_assessment_bound_to_accepted_knowledge ... ok
+test core_persists_real_worker_state_and_continues_after_reopen ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+     Running tests\protected_document_restore.rs (.project-local\build\cargo\release\deps\protected_document_restore-2e4102fd7476f3e8.exe)
+
+running 4 tests
+test ordinary_restore_keeps_exact_history_and_actor_conflict_contract ... ok
+test exact_keys_current_or_historical_and_unknown_schema_are_protected ... ok
+test tampered_historical_digest_fails_before_write ... ok
+test reserved_candidates_and_rubric_restore_refused_but_dedicated_draft_survives ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests\provider_learning_retake.rs (.project-local\build\cargo\release\deps\provider_learning_retake-735d523373258399.exe)
+
+running 1 test
+test fixed_course_retake_preserves_the_first_answer_and_rejects_cross_version_creation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\ui_working_state_api.rs (.project-local\build\cargo\release\deps\ui_working_state_api-392e8cc47ac8cb9f.exe)
+
+running 6 tests
+test extra_fields_and_machine_recovery_are_rejected ... ok
+test human_release_preserves_frozen_body_and_retires_late_create_through_existing_write_route ... ok
+test clear_saved_verifies_the_committed_document_before_removing_only_that_draft ... ok
+test unbound_teaching_text_survives_core_store_reopen_without_publishing_a_record ... ok
+test human_ui_state_survives_reopen_but_machine_cannot_read_or_replace_it ... ok
+test frozen_preparation_survives_reopen_and_requires_exact_current_document_before_clear ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+

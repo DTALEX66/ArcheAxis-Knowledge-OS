@@ -1,0 +1,176 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-capgate-03
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-api --test contract_capability_registry --test capability_settings_process --test contract_course_unavailable --test contract_semantic_search --test public_research_api --test openmaic_capabilities --test contract_machine_answer --test contract_machine_retest
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+   Compiling archeaxis-api v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-api)
+    Finished `release` profile [optimized] target(s) in 12.19s
+     Running tests\capability_settings_process.rs (.project-local\build\cargo\release\deps\capability_settings_process-668f0018512113da.exe)
+
+running 2 tests
+test legacy_machine_launch_cannot_change_host_policy ... ok
+test machine_cannot_change_host_capability_settings_even_with_forged_human_header ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests\contract_capability_registry.rs (.project-local\build\cargo\release\deps\contract_capability_registry-dcb5198a31ed5396.exe)
+
+running 17 tests
+test a_capability_that_does_not_exist_cannot_be_switched ... ok
+test a_capability_whose_worker_is_absent_is_unusable_rather_than_unhealthy ... ok
+test an_unknown_capability_is_a_not_found_rather_than_the_nearest_match ... ok
+test health_rejects_a_valid_hello_for_a_foreign_capability ... ok
+test an_existing_broken_worker_is_not_reported_as_healthy ... ok
+test health_sends_no_job_and_does_not_change_provider_selection ... ok
+test enable_is_recorded_rather_than_asserted_and_fallback_is_still_absent ... ok
+test the_registry_answers_even_when_no_extra_worker_was_declared ... ok
+test an_empty_or_misspelled_body_never_silently_disables_a_capability ... ok
+test health_reports_handshake_evidence_without_claiming_a_working_engine ... ok
+test the_registry_reports_the_routes_the_core_registered ... ok
+test a_single_provider_capability_reports_no_fallback ... ok
+test a_registered_capability_names_the_worker_that_would_answer ... ok
+test the_usable_provider_answers_even_when_a_broken_one_was_registered_first ... ok
+test disabling_a_capability_is_recorded_and_reported_back ... ok
+test a_disabled_capability_is_refused_by_the_execute_path ... ok
+test health_bounds_a_worker_that_never_sends_a_hello ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.76s
+
+     Running tests\contract_course_unavailable.rs (.project-local\build\cargo\release\deps\contract_course_unavailable-293eb937d85e8772.exe)
+
+running 1 test
+test unavailable_donor_is_an_explicit_worker_outcome_without_a_course_write ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests\contract_machine_answer.rs (.project-local\build\cargo\release\deps\contract_machine_answer-5a867a7cc72f5fd4.exe)
+
+running 22 tests
+test machine_journal_clear_is_human_only_and_does_not_invoke_worker ... ok
+test a_disabled_capability_refuses_before_the_model_runs ... ok
+test configuration_read_never_executes_worker_or_creates_machine_tasks ... ok
+test a_free_text_context_is_refused_because_grounding_is_the_point ... ok
+test a_question_is_required_rather_than_answering_nothing ... ok
+test an_unauthorized_request_does_not_disclose_unknown_knowledge ... ok
+test unfinished_durable_claim_refuses_before_worker_invocation ... ok
+test journal_cancellation_is_attempt_bound_and_terminal_readback_follows_owned_cleanup ... ok
+test candidate_and_deprecated_knowledge_are_refused_before_inference ... ok
+test inventory_is_input_free_and_projects_no_private_worker_fields ... ok
+test structured_answer_rejects_worker_that_drops_format_without_success_publication ... ok
+test failed_worker_measurements_survive_api_history_and_restart ... ok
+test an_answer_is_either_a_labelled_candidate_or_a_named_failure ... ok
+test unfinished_retest_claim_cannot_be_bypassed_by_changing_knowledge_body ... ok
+test active_personal_knowledge_is_allowed_but_superseded_knowledge_is_not ... ok
+test failed_retest_measurements_survive_api_history_and_restart ... ok
+test structured_answer_binds_real_worker_file_cache_correction_and_retest ... ok
+test failed_worker_diagnostic_is_safe_and_never_creates_success_task ... ok
+test actual_failure_status_and_clear_do_not_repeat_worker ... ok
+test failed_answer_retry_budget_stops_before_fourth_worker_invocation ... ok
+test persisted_answer_correction_review_and_retest_form_one_chain ... ok
+test explicit_model_is_verified_frozen_and_retest_cache_is_model_bound ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests\contract_machine_retest.rs (.project-local\build\cargo\release\deps\contract_machine_retest-6c1aa40905c1d5dd.exe)
+
+running 9 tests
+test different_question_and_unrelated_knowledge_are_rejected_before_inference ... FAILED
+test retesting_a_task_that_does_not_exist_is_a_not_found_before_any_model_call ... ok
+test a_retest_must_name_what_it_retests ... ok
+test concurrent_retests_and_restart_replay_one_persisted_answer ... FAILED
+test a_retest_needs_a_question ... ok
+test a_disabled_capability_refuses_before_the_model_runs ... FAILED
+test an_unknown_knowledge_item_is_a_not_found ... FAILED
+test a_recorded_retest_links_to_the_task_it_retests ... FAILED
+test a_reviewed_successor_remains_comparable_to_the_original ... FAILED
+
+failures:
+
+---- different_question_and_unrelated_knowledge_are_rejected_before_inference stdout ----
+
+thread 'different_question_and_unrelated_knowledge_are_rejected_before_inference' (3636) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:271:5:
+assertion `left == right` failed
+  left: 403
+ right: 409
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- concurrent_retests_and_restart_replay_one_persisted_answer stdout ----
+
+thread 'concurrent_retests_and_restart_replay_one_persisted_answer' (18860) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:292:5:
+assertion `left == right` failed: context grant does not authorize current consumption
+  left: 403
+ right: 200
+
+---- a_disabled_capability_refuses_before_the_model_runs stdout ----
+
+thread 'a_disabled_capability_refuses_before_the_model_runs' (37112) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:206:5:
+assertion `left == right` failed: context grant does not authorize current consumption
+  left: 403
+ right: 409
+
+---- an_unknown_knowledge_item_is_a_not_found stdout ----
+
+thread 'an_unknown_knowledge_item_is_a_not_found' (35892) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:174:5:
+assertion `left == right` failed: context grant does not authorize current consumption
+  left: 403
+ right: 404
+
+---- a_recorded_retest_links_to_the_task_it_retests stdout ----
+
+thread 'a_recorded_retest_links_to_the_task_it_retests' (12632) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:243:18:
+unexpected status 403: context grant does not authorize current consumption
+
+---- a_reviewed_successor_remains_comparable_to_the_original stdout ----
+
+thread 'a_reviewed_successor_remains_comparable_to_the_original' (25312) panicked at crates\archeaxis-api\tests\contract_machine_retest.rs:343:5:
+assertion `left == right` failed: context grant does not authorize current consumption
+  left: 403
+ right: 200
+
+
+failures:
+    a_disabled_capability_refuses_before_the_model_runs
+    a_recorded_retest_links_to_the_task_it_retests
+    a_reviewed_successor_remains_comparable_to_the_original
+    an_unknown_knowledge_item_is_a_not_found
+    concurrent_retests_and_restart_replay_one_persisted_answer
+    different_question_and_unrelated_knowledge_are_rejected_before_inference
+
+test result: FAILED. 3 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `-p archeaxis-api --test contract_machine_retest`
+EXIT=3

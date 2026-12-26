@@ -1,0 +1,41 @@
+﻿关键词,真实标题原标签ID命中数,实际命中ID,解释边界
+OpenMAIC,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+DeepTutor,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+NotebookLM,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Gemini Notebook,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Khanmigo,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Anki,11,H30 | H31 | H32 | H33 | H34 | CAP-0100#13 | anki/import | anki/export | anki/external_aaos_external | anki/aaos_external_aaos | anki/incremental_sync,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+FSRS,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+RemNote,7,CAP-0100#19 | H67 | remnote/import | remnote/export | remnote/external_aaos_external | remnote/aaos_external_aaos | remnote/incremental_sync,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+SuperMemo,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Moodle,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Canvas LMS,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+H5P,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+GeoGebra,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+PhET,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Labster,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Livebook,1,DEMO-LIVE,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Jupyter,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+BigBlueButton,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Jitsi,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Open edX,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Oppia,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+ASSISTments,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Brilliant,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Kolibri,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+CODAP,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+SageModeler,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Godot,1,CAP-0080#12,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+A-Frame,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Three.js,1,CAP-0080#11,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+pyKT,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+讯飞,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+作业帮,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+小猿,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+豆包爱学,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+学而思,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+有道,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+夸克,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+ChatGPT,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Claude,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格
+Perplexity,0,,仅名称检索；不代表是否存在显式provider源、通用能力或执行资格

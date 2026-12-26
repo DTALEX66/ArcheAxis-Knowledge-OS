@@ -1,0 +1,98 @@
+/* SUP-042 current/src/workspace.js ai(), base.css split/equal, glass.css
+   and organize.css .tide-pair. Keep each saved editor and its lease mounted. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .stitch-ai-space {
+  --ai-gap:clamp(18px,2vw,32px);
+  --ai-pad:clamp(18px,2vw,32px);
+  --ai-edge:1px solid var(--commercial-edge);
+  width:min(90vw,1520px,100%);margin-inline:auto;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr);
+  color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  & .commercial-ai-heading {border:0;padding:0}
+  & .commercial-ai-heading h2 {font-size:clamp(24px,2.1vw,30px);color:inherit}
+  & .commercial-ai-heading p {color:var(--commercial-muted);font-size:14px}
+  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) {
+    display:flex;gap:4px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:5px;
+    border:0;border-radius:26px;background:var(--commercial-subtle);
+  }
+  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) button {
+    padding:6px 14px;min-height:34px;border-radius:30px;border:0;background:none;
+    font:600 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--commercial-muted);
+  }
+  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) button:is([aria-current=page],[aria-pressed=true],:hover) {
+    background:var(--commercial-panel);color:var(--sea);box-shadow:var(--depth)
+  }
+  & .stitch-ai-object-switcher {padding:0}
+  & .stitch-ai-card {background:var(--commercial-panel);border:var(--ai-edge);border-radius:16px;padding:var(--ai-pad)}
+  & .tide-ai-pair {
+    display:grid;grid-template-columns:minmax(0,2.2fr) minmax(318px,1fr);
+    align-items:stretch;min-width:0;gap:var(--ai-gap);
+  }
+  & .tide-memory-forms {grid-template-columns:repeat(2,minmax(0,1fr));margin-block:16px}
+  & .tide-ai-panel {
+    min-width:0;min-height:0;box-sizing:border-box;max-height:max(22rem,calc(100dvh - 356px));
+    display:flex;flex-direction:column;gap:14px;margin:0;padding:var(--ai-pad);
+    background:var(--commercial-panel);border:var(--ai-edge);border-radius:16px;
+    box-shadow:0 1px 2px var(--low);overflow-wrap:anywhere;
+  }
+  & .tide-ai-panel>:is(h2,h3) {flex:none;margin:0;font-size:20px;line-height:1.5;color:inherit}
+  & .tide-ai-body {
+    min-width:0;min-height:0;flex:1 1 auto;overflow:auto;scrollbar-width:thin;
+    padding:4px 6px;border:0;margin:0 -6px;scroll-padding:8px;
+  }
+  & :is(.tide-ai-body,.tide-memories):focus-visible {outline:2px solid var(--ring);outline-offset:-2px;border-radius:8px}
+  & .tide-ai-actions {
+    display:flex;align-items:center;flex-wrap:wrap;gap:10px;flex:none;min-width:0;
+  }
+  & .tide-ai-grant>.tide-ai-feedback {
+    display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:6px;
+    flex:none;max-height:min(21dvh,15rem);overflow:auto;scrollbar-width:thin;
+    margin:-4px -6px;padding:4px 6px;scroll-padding:6px;
+  }
+  & .tide-ai-feedback:empty {display:none}
+  & .tide-ai-feedback>p {margin:0;font-size:14px}
+  & .tide-packet-controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  & .tide-packet-controls button {padding-inline:11px;font-size:13px}
+  & .tide-packet-result article p {white-space:pre-wrap;font-size:14px}
+  & .tide-asset-rows {display:flex;list-style:none;gap:8px;flex-wrap:wrap;padding:0;margin:10px 0}
+  & .tide-asset-rows:empty,& .tide-memories:empty {display:none}
+  & :is(.tide-ai-pair,.tide-memory) :is(button,summary):not(:disabled) {cursor:pointer}
+  & :is(.tide-ai-pair,.tide-memory) button {
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    min-height:39px;height:auto;max-width:100%;padding:8px 16px;border-radius:16px;
+    background:linear-gradient(160deg,var(--mist),transparent),var(--wash);color:inherit;
+    border:var(--ai-edge);box-shadow:var(--bevel),var(--depth);
+    font:550 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:normal;overflow-wrap:anywhere;
+  }
+  & :is(.tide-ai-body,.tide-memories) button,& .tide-memory>button {margin:5px 8px 5px 0}
+  & :is(.tide-ai-pair,.tide-memory) button:disabled {opacity:.54;cursor:not-allowed}
+  & :is(.tide-ai-pair,.tide-memory) button:not(:disabled):hover {background-color:var(--rail)}
+  & :is(.tide-ai-pair,.tide-memory) button.tide-primary {
+    background:var(--filled);color:var(--filled-ink);border:0;border-radius:40px;box-shadow:var(--fill-shadow)
+  }
+  & .tide-ai-body :is(h3,h4) {font-size:17px;margin:8px 0}
+  & :is(.tide-ai-pair,.tide-memory) :is(p,small,summary,legend,pre) {overflow-wrap:anywhere;color:inherit}
+  & .tide-ai-body pre {white-space:pre-wrap}
+  & .tide-ai-body fieldset {padding:12px;border:var(--ai-edge);border-radius:12px;min-width:0;margin:10px 0}
+  & .tide-ai-body label {display:block;margin:0 0 12px;font-size:14px;font-weight:550}
+  & .tide-ai-body :is(textarea,select,input:not([type=checkbox])) {
+    display:block;min-width:0;width:100%;margin:6px 0 0;padding:10px 13px;
+    border:var(--ai-edge);border-radius:9px;background:var(--commercial-panel);
+    color:inherit;font:400 15px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  }
+  & .tide-ai-body textarea {resize:vertical;line-height:1.8;min-height:76px}
+  & .tide-memories,& .tide-memory>details[open] {
+    max-height:min(24rem,42dvh);overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere;
+  }
+  & .tide-memories {padding:0 6px;list-style:none}
+  & .tide-memories li {border-top:var(--ai-edge);padding:12px 0}
+  @container content (max-width:940px) {
+    & .tide-ai-pair {grid-template-columns:minmax(0,1fr)}
+    & .tide-ai-panel {max-height:max(24rem,68dvh)}
+  }
+  @media (max-height:720px) {
+    & .tide-ai-panel {max-height:max(24rem,68dvh)}
+    & .tide-ai-grant>.tide-ai-feedback {max-height:8rem}
+  }
+  @media (forced-colors:active) {
+    & .tide-ai-panel,& :is(.tide-ai-pair,.tide-memory) button {border:1px solid ButtonText}
+  }
+}

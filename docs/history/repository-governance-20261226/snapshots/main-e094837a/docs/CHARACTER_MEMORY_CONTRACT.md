@@ -1,0 +1,1 @@
+[docs/contracts/CHARACTER_MEMORY_CONTRACT.md](contracts/CHARACTER_MEMORY_CONTRACT.md)

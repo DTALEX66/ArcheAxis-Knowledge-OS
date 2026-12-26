@@ -1,0 +1,23 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b0203-frontend-focused-01
+
+ RUN  v2.1.9 D:/All projects/ArcheAxis-Knowledge-OS/frontend
+
+ ✓ src/__tests__/CoreReadingPlace.test.ts (8 tests) 6ms
+ ✓ src/__tests__/WorkbenchDocuments.test.tsx (3 tests) 143ms
+ ✓ src/__tests__/subtitleLocation.test.ts (7 tests) 5ms
+ ✓ src/__tests__/minimax_flash/readingPlaceLocator.test.ts (6 tests) 5ms
+ ✓ src/__tests__/minimax_flash/readingPlaceOdsCell.test.ts (8 tests) 10ms
+ ✓ src/__tests__/SubtitleCitationCreate.test.tsx (3 tests) 205ms
+ ✓ src/__tests__/OpenMaicCourseV2Panel.test.tsx (7 tests) 3306ms
+   ✓ keeps an unconfirmed quiz answer protected, retries exactly, and restores the same input after a cold mount 460ms
+   ✓ saved OpenMAIC pending attempts > only uses the explicitly selected original ID to submit 426ms
+   ✓ saved OpenMAIC pending attempts > only uses the explicitly selected original ID to cancel 418ms
+   ✓ limited offline v2 course view > restores the explicit fixed-course position on cold reopen and reads the original quiz attempt 848ms
+   ✓ limited offline v2 course view > plays a positioned text slide followed by quiz feedback without a Core write 376ms
+   ✓ limited offline v2 course view > records a version-bound answer and reads it again after remount without replay 622ms
+
+ Test Files  7 passed (7)
+      Tests  42 passed (42)
+   Start at  22:17:19
+   Duration  6.04s (transform 1.04s, setup 759ms, collect 3.25s, tests 3.68s, environment 2.57s, prepare 481ms)
+

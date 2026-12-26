@@ -1,0 +1,556 @@
+{
+  "schema": "archeaxis.authority-routes/v1",
+  "scope": "Public repository document routing; not new business authority or global software configuration",
+  "authority": "AUTHORITY.md",
+  "active_pointer": "docs/current/AAOS-ACTIVE-EXECUTION.json",
+  "decision_order": [
+    "platform instructions",
+    "current explicit Owner decision",
+    "applicable AGENTS.md",
+    "approved concern-specific normative contracts and supersession",
+    "selected TaskPack within its explicit scope",
+    "dated receipts and historical source inputs"
+  ],
+  "resolution_order": [
+    "reject private/outside/traversal/reparse targets",
+    "exact entry",
+    "first matching rule",
+    "UNCLASSIFIED_REFERENCE: no authority inferred"
+  ],
+  "entries": [
+    {
+      "path": "docs/history/2026-11-01-preoct-archive-batch3/MANIFEST.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/2026-11-01-preoct-archive-batch3/README.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/2026-11-01-preoct-archive-batch2/MANIFEST.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/2026-11-01-preoct-archive-batch2/README.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/branch-donors/execution-reliability-20260926/ARCHIVE.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/DOCUMENT-CONSOLIDATION-20260927.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/owner-dialogue-20261022-desktop-launcher/README.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/owner-dialogue-20261022-desktop-launcher/DESIGN.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/examples/codex/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/history/handoff-archive-20261018/AAOS-后续执行交接提示词-20261009.md",
+      "role": "HISTORICAL_HANDOFF"
+    },
+    {
+      "path": "AAOS-资料索引.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "AGENTS.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "AUTHORITY.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "CLAUDE.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "DECISION_SUPERSESSION_LEDGER.yaml",
+      "role": "SUPERSESSION_LEDGER"
+    },
+    {
+      "path": "DIRECTORY_AUTHORITY.yaml",
+      "role": "NORMATIVE_DIRECTORY"
+    },
+    {
+      "path": "GEMINI.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/history/handoff-archive-20261018/HERMES_HANDOFF.md",
+      "role": "HISTORICAL_HANDOFF"
+    },
+    {
+      "path": "PROJECT_CONTRACT.yaml",
+      "role": "NORMATIVE_CONTRACT"
+    },
+    {
+      "path": "README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/root/SYSTEM_BOUNDARY.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "apps/desktop/README.md",
+      "role": "FROZEN_DONOR_REFERENCE"
+    },
+    {
+      "path": "config/product/UI_CONTRACT_V2.json",
+      "role": "NORMATIVE_UI_CONTRACT_REQUIRES_CURRENT_TASK_MAPPING"
+    },
+    {
+      "path": "crates/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "desktop/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/CONFIGURATION_AUTHORITY_INDEX.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/DIRECTORY_AUTHORITY_INDEX.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/DOCUMENTATION_AUTHORITY_INDEX.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/LANGUAGE_BOUNDARY_AUTHORITY_INDEX.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/SHARED_RESOURCE_PATH_INDEX.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/SYSTEM_BOUNDARY.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/VERIFICATION_POLICY.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/architecture/CURRENT_ARCHITECTURE.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/current/AAOS-ACTIVE-EXECUTION.json",
+      "role": "ACTIVE_ROUTER"
+    },
+    {
+      "path": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/AAOS-AUTHORITY-REPAIR-20261010.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/current/AAOS-AUTHORITY-ROUTES.json",
+      "role": "NAVIGATION_REGISTRY"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/AAOS-REPOSITORY-SYNC-20261010.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/current/AAOS-UI-DESIGN-INCREMENT-20261010.json",
+      "role": "DESIGN_OVERLAY"
+    },
+    {
+      "path": "docs/current/AAOS-UI-DESIGN-INCREMENT-20261010.md",
+      "role": "DESIGN_OVERLAY"
+    },
+    {
+      "path": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
+      "role": "SCOPED_PROGRESS"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/AAOS01-Q00-Q15-LEDGER-FINAL-20261005.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/current/UI_V3_PRODUCT_ROADMAP.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/taskpacks/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/truth-snapshots/ARCHITECTURE_FINAL.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/truth-snapshots/AUTHORITY_AND_STATUS_RULES_V1.md",
+      "role": "INHERITED_STATUS_RULES"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/truth-snapshots/AUTHORITY_CONTRACT.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/truth-snapshots/CURRENT_STATE_TRUTH.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/truth/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/vnext-seed/operations/digest-canonicalization.md",
+      "role": "NORMATIVE_DIGEST"
+    },
+    {
+      "path": "frontend/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "services/python-workers/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "src-tauri/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "docs/current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json",
+      "role": "OWNER_SCOPE_OVERLAY_NOT_REPLACEMENT_TASKPACK"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/M0-DIRECTION-OVERRIDE-20260920.md",
+      "role": "INHERITED_CONSTRAINT_NOT_ACTIVE_QUEUE"
+    },
+    {
+      "path": "docs/history/repository-consolidation-20261019/current/R6-VERSION-RELEASE-FREEZE.md",
+      "role": "INHERITED_CONSTRAINT_NOT_ACTIVE_QUEUE"
+    },
+    {
+      "path": "docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json",
+      "role": "SCOPED_ACCEPTANCE_INVENTORY_NOT_PRODUCT_QUALIFICATION"
+    },
+    {
+      "path": "docs/truth/CLOSED_LOOP_DEFINITION.md",
+      "role": "CONCERN_RULE_REQUIRES_INDEX_AND_SUPERSESSION"
+    },
+    {
+      "path": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md",
+      "role": "OWNER_SCOPE_OVERLAY_NOT_REPLACEMENT_TASKPACK"
+    },
+    {
+      "path": "docs/current/AAOS-AI-CONTEXT-BOUNDARY-20261023.md",
+      "role": "DATED_SCOPED_RECORD_NOT_AUTOMATIC_AUTHORITY"
+    },
+    {
+      "path": "docs/history/owner-dialogue-20261023-thread-handoff/README.md",
+      "role": "HISTORICAL_HANDOFF"
+    },
+    {
+      "path": "docs/history/owner-dialogue-20261023-thread-handoff/MANIFEST.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "docs/history/README.md",
+      "role": "LIVE_NAVIGATION"
+    },
+    {
+      "path": "workspace/intake/20261101-positioning-loop-update/README.md",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/full-audit-20261024.html",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/metrics.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/reference-resolution.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/reference-rot.json",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "path": "reports/history/audit-20261024/ui-novice-flow-audit-20261024.html",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    }
+  ],
+  "rules": [
+    {
+      "pattern": "docs/history/conversation-summary-20261010/**",
+      "role": "FROZEN_SOURCE_INPUT"
+    },
+    {
+      "pattern": "docs/history/**",
+      "role": "HISTORICAL_SOURCE_OR_RECEIPT"
+    },
+    {
+      "pattern": "docs/authority/**",
+      "role": "INHERITED_OR_FROZEN_CONTRACT_NOT_ACTIVE_QUEUE"
+    },
+    {
+      "pattern": "docs/taskpacks/aaos-ui-first-20261009/**",
+      "role": "SELECTED_IMMUTABLE_TASK_SOURCE_NOT_LIVE_STATE"
+    },
+    {
+      "pattern": "docs/taskpacks/**",
+      "role": "HISTORICAL_TASK_SOURCE_NOT_ACTIVE_QUEUE"
+    },
+    {
+      "pattern": "docs/current/receipts/**",
+      "role": "VERSION_BOUND_SCOPED_RECEIPT"
+    },
+    {
+      "pattern": "docs/current/**",
+      "role": "DATED_SCOPED_RECORD_NOT_AUTOMATIC_AUTHORITY"
+    },
+    {
+      "pattern": "docs/architecture/imported-designs/**",
+      "role": "IMPORTED_REFERENCE_NOT_AUTHORITY"
+    },
+    {
+      "pattern": "docs/truth/**",
+      "role": "CONCERN_RULE_REQUIRES_INDEX_AND_SUPERSESSION"
+    },
+    {
+      "pattern": "docs/vnext-seed/**",
+      "role": "INHERITED_SPEC_REQUIRES_CURRENT_CONTRACT"
+    },
+    {
+      "pattern": "*.md",
+      "role": "REFERENCE_REQUIRES_CONCERN_AUTHORITY"
+    },
+    {
+      "pattern": "*.txt",
+      "role": "SOURCE_INPUT_NOT_EXECUTION_GRANT"
+    },
+    {
+      "pattern": "docs/**",
+      "role": "REFERENCE_REQUIRES_CONCERN_AUTHORITY"
+    }
+  ],
+  "aliases": [
+    {
+      "old_path": "docs/operations/digest-canonicalization.md",
+      "canonical_path": "docs/vnext-seed/operations/digest-canonicalization.md",
+      "policy": "locator migration only; never recreate duplicate normative text"
+    },
+    {
+      "old_path": "DONE.txt",
+      "canonical_path": "docs/history/handoff-archive-20261018/DONE.txt",
+      "policy": "Archived original bytes; historical source only; current execution uses docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "old_path": "AUTONOMOUS-EXECUTION-SUMMARY.md",
+      "canonical_path": "docs/history/handoff-archive-20261018/AUTONOMOUS-EXECUTION-SUMMARY.md",
+      "policy": "Archived original bytes; historical source only; current execution uses docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "old_path": "NIGHT-EXECUTION-SUMMARY.md",
+      "canonical_path": "docs/history/handoff-archive-20261018/NIGHT-EXECUTION-SUMMARY.md",
+      "policy": "Archived original bytes; historical source only; current execution uses docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "old_path": "AAOS-后续执行交接提示词-20261009.md",
+      "canonical_path": "docs/history/handoff-archive-20261018/AAOS-后续执行交接提示词-20261009.md",
+      "policy": "Archived original bytes; historical source only; current execution uses docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "old_path": "HERMES_HANDOFF.md",
+      "canonical_path": "docs/history/handoff-archive-20261018/HERMES_HANDOFF.md",
+      "policy": "Archived original bytes; historical source only; current execution uses docs/current/AAOS-AGENT-HANDOFF-CURRENT.md"
+    },
+    {
+      "old_path": ".codex.example/README.md",
+      "canonical_path": "docs/examples/codex/README.md",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": ".codex.example/config.example.toml",
+      "canonical_path": "docs/examples/codex/config.example.toml",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "CONTRIBUTING.md",
+      "canonical_path": "docs/CONTRIBUTING.md",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "GITHUB_DELIVERY.md",
+      "canonical_path": "docs/history/root-entry-normalization-20261213/GITHUB_DELIVERY.md",
+      "policy": "Historical delivery example only; current delivery follows docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md"
+    },
+    {
+      "old_path": "LEGACY_MANIFEST.example.yaml",
+      "canonical_path": "docs/examples/LEGACY_MANIFEST.example.yaml",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "LESSONS_LEARNED.md",
+      "canonical_path": "docs/LESSONS_LEARNED.md",
+      "policy": "Repository path migration only; retain dated references without reviving an old root copy"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/ASSET_DELTA.md",
+      "canonical_path": "docs/history/migrations/current-reconciliation/ASSET_DELTA.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/CURRENT_DIFF.stat",
+      "canonical_path": "docs/history/migrations/current-reconciliation/CURRENT_DIFF.stat",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/CURRENT_PHASE_EVIDENCE.md",
+      "canonical_path": "docs/history/migrations/current-reconciliation/CURRENT_PHASE_EVIDENCE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/LOCAL_BRANCHES.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/LOCAL_BRANCHES.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/LOCAL_COMMITS.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/LOCAL_COMMITS.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/LOCAL_REMOTE_STATE.md",
+      "canonical_path": "docs/history/migrations/current-reconciliation/LOCAL_REMOTE_STATE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/STASH_STATE.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/STASH_STATE.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/current-reconciliation/WORKTREE_STATE.txt",
+      "canonical_path": "docs/history/migrations/current-reconciliation/WORKTREE_STATE.txt",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/API_ROUTE_MAP.json",
+      "canonical_path": "docs/history/migrations/phase-0/API_ROUTE_MAP.json",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/ARCHITECTURE_GAPS.md",
+      "canonical_path": "docs/history/migrations/phase-0/ARCHITECTURE_GAPS.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/ASSET_MAP.md",
+      "canonical_path": "docs/history/migrations/phase-0/ASSET_MAP.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/DEPENDENCY_REPORT.md",
+      "canonical_path": "docs/history/migrations/phase-0/DEPENDENCY_REPORT.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/FILE_INVENTORY.csv",
+      "canonical_path": "docs/history/migrations/phase-0/FILE_INVENTORY.csv",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/REUSE_DECISIONS.md",
+      "canonical_path": "docs/history/migrations/phase-0/REUSE_DECISIONS.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/SECURITY_BASELINE.md",
+      "canonical_path": "docs/history/migrations/phase-0/SECURITY_BASELINE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "migrations/reports/phase-0/TEST_BASELINE.md",
+      "canonical_path": "docs/history/migrations/phase-0/TEST_BASELINE.md",
+      "policy": "Archived migration report only; retain historical provenance, not database schema or current delivery status"
+    },
+    {
+      "old_path": "reports/full-audit-20261024/full-audit-20261024.html",
+      "canonical_path": "reports/history/audit-20261024/full-audit-20261024.html",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/full-audit-20261024/metrics.json",
+      "canonical_path": "reports/history/audit-20261024/metrics.json",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/full-audit-20261024/reference-resolution.json",
+      "canonical_path": "reports/history/audit-20261024/reference-resolution.json",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/full-audit-20261024/reference-rot.json",
+      "canonical_path": "reports/history/audit-20261024/reference-rot.json",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    },
+    {
+      "old_path": "reports/ui-novice-flow-audit-20261024/ui-novice-flow-audit-20261024.html",
+      "canonical_path": "reports/history/audit-20261024/ui-novice-flow-audit-20261024.html",
+      "policy": "2026-10-24 audit snapshot, retained byte for byte. Not a current execution or release claim."
+    }
+  ],
+  "consumer_policy": {
+    "search_hit": "classify path before accepting rules/status/authorization",
+    "old_branch_or_export": "require fresh repository snapshot or mark stale/unverified; no promise of rewriting immutable third-party copies",
+    "local_absolute_path": "machine-local locator only; cloud consumers use repository-relative public paths",
+    "unknown_reference": "AUTHORITY_REFERENCE_MISSING or UNVERIFIED; do not invent authority",
+    "frozen_source": "never auto-activate",
+    "product_execution": "resolve active_pointer.execution_control; selected_tasks alone never resumes",
+    "retired_paths": "Resolve through migration_manifest; original locations stay absent. Frozen text retains its original date and base path."
+  },
+  "software_adapters": {
+    "AGENTS.md": "Codex/Qoder/AGENTS-compatible tools",
+    "CLAUDE.md": "Claude Code project instructions",
+    "GEMINI.md": "Gemini CLI project context",
+    ".github/copilot-instructions.md": "GitHub Copilot repository instructions",
+    "qualification": "Files wired and checked; actual per-software context load/runtime not tested"
+  },
+  "migration_manifest": "docs/history/repository-consolidation-20261019/MANIFEST.json"
+}

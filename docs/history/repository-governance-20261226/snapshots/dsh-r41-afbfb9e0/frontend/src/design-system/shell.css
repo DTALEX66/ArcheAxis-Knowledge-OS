@@ -1,0 +1,287 @@
+/* Unified page shell. One grid, one rail, one control language.
+   This file is imported last so it settles the legacy page overrides. */
+
+/* ---------- page frame ---------- */
+.aaos-page-shell {
+  box-sizing:border-box;
+  display:grid;
+  grid-template-columns:var(--aaos-rail-width) minmax(0,1fr);
+  gap:0 var(--aaos-page-gap);
+  align-items:start;
+  align-content:start;
+  width:100%;
+  min-width:0;
+  padding-block:22px 40px;
+}
+.aaos-page-rail {grid-column:1;grid-row:1 / span 12;align-self:start;position:sticky;inset-block-start:0;min-width:0;}
+.aaos-page-content {grid-column:2;min-width:0;max-width:100%;}
+
+/* Every legacy space with a left rail joins the same content grid, so the
+   text start line never moves when the page changes. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) {
+  display:grid;
+  grid-template-columns:var(--aaos-rail-width) minmax(0,1fr);
+  gap:0 var(--aaos-page-gap);
+  align-items:start;
+  align-content:start;
+  width:100%;
+  min-width:0;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) > :is(.tide-section-rail,.aaos-secondary-rail) {
+  grid-column:1;grid-row:1 / span 12;justify-self:stretch;align-self:start;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) > :not(:is(.tide-section-rail,.aaos-secondary-rail)) {
+  grid-column:2;min-width:0;max-width:100%;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .stitch-settings-layout {grid-template-columns:var(--aaos-rail-width) minmax(0,1fr);}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .orbit-workbench[data-tide-desk] {grid-template-columns:var(--aaos-rail-width) minmax(0,1.85fr) minmax(272px,1fr);gap:18px var(--aaos-page-gap);}
+
+@container content (max-width:980px) {
+  .aaos-page-shell {grid-template-columns:minmax(0,1fr);}
+  .aaos-page-rail {grid-column:1;grid-row:auto;position:static;}
+  .aaos-page-content {grid-column:1;}
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) {grid-template-columns:minmax(0,1fr);}
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) > :not(:is(.tide-section-rail,.aaos-secondary-rail)) {grid-column:1;}
+}
+
+/* The workbench uses the same content grid as every other page: the same
+   left edge, the same rail width and the same page gap. Its old wide gutter
+   moved the body text and made the start line jump between pages. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] > .orbit-workbench {padding-inline:24px;}
+
+/* ---------- secondary rail ---------- */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) {
+  box-sizing:border-box;
+  display:flex;flex-direction:column;gap:2px;
+  width:100%;min-width:0;
+  padding:12px 10px;
+  isolation:isolate;position:relative;
+  border:1px solid var(--glass-rim);border-radius:18px;
+  background:linear-gradient(145deg,var(--glass-highlight),transparent 58%),var(--glass-base,var(--commercial-subtle));
+  box-shadow:inset 0 1px 0 var(--glass-highlight),0 8px 22px -11px var(--glass-contact);
+}
+/* Keep the shared optical film visible on the rail; it sits behind all text. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > .optical-film {opacity:1;}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > strong {
+  display:block;margin:0 10px 10px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--aaos-text);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > .aaos-rail-title {
+  display:block;margin:0 10px 10px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--aaos-text);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) nav strong {
+  margin:16px 10px 6px;font-size:12px;font-weight:600;color:var(--aaos-muted);
+}
+.aaos-rail-list {display:flex;flex-direction:column;gap:2px;}
+.aaos-rail-group {margin-top:14px;}
+.aaos-rail-group > strong {display:block;margin:0 10px 6px;font-size:12px;font-weight:600;color:var(--aaos-muted);}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) .aaos-rail-item,
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > button,
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) [role=tab] {
+  display:flex;align-items:center;gap:10px;
+  width:100%;min-height:38px;padding:8px 10px;
+  border:0;border-radius:10px;background:none;box-shadow:none;
+  color:var(--aaos-text);font:500 14px/1.5 var(--commercial-text);
+  text-align:start;white-space:nowrap;overflow:hidden;text-decoration:none;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) button > svg {flex:none;width:18px;height:18px;color:var(--aaos-muted);}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) button:hover:not(:disabled) {background:var(--aaos-selected);}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) button:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:1px;}
+/* Primary and secondary selected controls share one palette/ink. The optical
+   lens remains the only selection surface; text and icons share its accent. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail)
+  button:is([data-lens-target],[aria-current=page],[aria-current=location],[aria-selected=true],[aria-pressed=true]):not(:disabled) {
+  color:var(--sea,var(--aaos-primary));font-weight:700;
+  & > svg {color:currentColor;}
+}
+/* Rail group headings remain subordinate after removing nested legacy navs. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) .aaos-rail-group > strong {
+  margin:0 10px 6px;font:600 12px/1.5 var(--commercial-text);color:var(--aaos-muted);
+}
+.aaos-rail-label {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ---------- page header, toolbar, panel ---------- */
+.aaos-page-header {
+  display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;
+  margin:0 0 20px;padding:0 0 14px;
+  border-block-end:1px solid var(--aaos-shell-line);
+}
+.aaos-page-heading {flex:1 1 auto;min-width:0;}
+.aaos-page-eyebrow {display:block;margin:0 0 4px;font:500 12px/1.5 var(--commercial-text);letter-spacing:.02em;color:var(--aaos-muted);}
+.aaos-page-title {margin:0;font:650 24px/1.35 var(--commercial-text);letter-spacing:-.015em;color:var(--aaos-text);}
+.aaos-page-description {margin:4px 0 0;font:400 14px/1.6 var(--commercial-text);color:var(--aaos-muted);}
+.aaos-page-meta {margin-top:6px;font-size:13px;color:var(--aaos-muted);}
+.aaos-page-actions {flex:0 1 auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0;}
+.aaos-toolbar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+/* A field inside a control row carries no outer margin: the row owns the rhythm. */
+.aaos-toolbar .aaos-field,.aaos-page-actions .aaos-field {margin:0;}
+.aaos-panel {
+  box-sizing:border-box;display:flex;flex-direction:column;gap:12px;
+  padding:18px;border-radius:var(--aaos-radius-panel);
+  border:1px solid var(--aaos-shell-line);
+  background:var(--aaos-shell-surface);
+  box-shadow:inset 0 1px 0 var(--glass-highlight),0 10px 30px -26px var(--glass-contact);
+}
+.aaos-panel-header {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.aaos-panel-heading {min-width:0;}
+.aaos-panel-title {margin:0;font:650 17px/1.5 var(--commercial-text);color:var(--aaos-text);}
+.aaos-panel-description {margin:2px 0 0;font:400 13px/1.6 var(--commercial-text);color:var(--aaos-muted);}
+.aaos-panel-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.aaos-panel-body {min-width:0;}
+
+/* ---------- empty state and status ---------- */
+.aaos-empty {
+  display:flex;align-items:center;gap:14px;
+  padding:18px 20px;border-radius:var(--aaos-radius-panel);
+  border:1px solid var(--aaos-shell-line);background:var(--aaos-shell-surface);
+}
+.aaos-empty--compact {padding:12px 14px;}
+.aaos-empty-mark {
+  display:grid;place-items:center;flex:none;
+  inline-size:34px;block-size:34px;border-radius:11px;
+  background:var(--aaos-selected);color:var(--aaos-muted);
+}
+.aaos-empty-text {min-width:0;}
+.aaos-empty-text strong {display:block;font:600 15px/1.5 var(--commercial-text);color:var(--aaos-text);}
+.aaos-empty-text p {margin:2px 0 0;font:400 14px/1.6 var(--commercial-text);color:var(--aaos-muted);}
+.aaos-empty-action {margin-inline-start:auto;flex:none;}
+.aaos-banner {
+  display:flex;align-items:flex-start;gap:10px;
+  padding:10px 14px;border-radius:12px;
+  border:1px solid var(--aaos-shell-line);background:var(--aaos-shell-surface);
+  color:var(--aaos-text);
+}
+.aaos-banner-mark {flex:none;inline-size:8px;block-size:8px;border-radius:50%;margin-block-start:7px;background:var(--aaos-muted);}
+.aaos-banner-text {min-width:0;}
+.aaos-banner-text strong {display:block;font:600 14px/1.5 var(--commercial-text);}
+.aaos-banner-text p {margin:2px 0 0;font:400 14px/1.6 var(--commercial-text);color:var(--aaos-muted);}
+.aaos-banner-action {margin-inline-start:auto;flex:none;}
+.aaos-banner[data-tone="danger"] {
+  border-color:color-mix(in srgb,var(--aaos-danger) 42%,transparent);
+  background:color-mix(in srgb,var(--aaos-danger) 10%,var(--aaos-shell-surface));
+}
+.aaos-banner[data-tone="danger"] .aaos-banner-mark {background:var(--aaos-danger);}
+.aaos-banner[data-tone="warning"] {border-color:color-mix(in srgb,var(--aaos-warning-ink) 42%,transparent);}
+.aaos-banner[data-tone="warning"] .aaos-banner-mark {background:var(--aaos-warning-ink);}
+.aaos-banner[data-tone="success"] {border-color:color-mix(in srgb,var(--aaos-success) 42%,transparent);}
+.aaos-banner[data-tone="success"] .aaos-banner-mark {background:var(--aaos-success);}
+
+/* ---------- one control language ---------- */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(button,[role=button]):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .aaos-dialog-content *,
+    .fusion-window-tools *, .fusion-classroom *, .tide-original-scroll *, .research-original-view *)) {
+  box-sizing:border-box;
+  min-height:var(--aaos-control-h);
+  padding:0 14px;
+  border:1px solid var(--aaos-control-border);
+  border-radius:var(--aaos-radius-control);
+  background:var(--aaos-raised);
+  color:var(--aaos-text);
+  font:500 14px/1.45 var(--commercial-text);
+  text-align:center;
+  white-space:nowrap;
+  box-shadow:none;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(button,[role=button]):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .aaos-dialog-content *,
+    .fusion-window-tools *, .fusion-classroom *, .tide-original-scroll *, .research-original-view *)):hover:not(:disabled) {
+  border-color:var(--aaos-focus);color:var(--aaos-text);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(button,[role=button]):focus-visible:not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .aaos-dialog-content *,
+    .fusion-window-tools *, .fusion-classroom *, .tide-original-scroll *, .research-original-view *)) {
+  outline:2px solid var(--aaos-focus);outline-offset:2px;
+}
+/* One accent treatment for every primary action. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(button,[role=button]):is(.tide-primary,.orbit-primary,.stitch-library-primary,
+    .stitch-workbench-primary,.learning-primary,.learning-path-primary,
+    .course-check-answer,.course-submit-answer,
+    .aaos-button[data-variant="primary"],[data-variant="primary"]):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .aaos-dialog-content *, .fusion-window-tools *)) {
+  background:var(--aaos-primary);color:var(--aaos-on-primary);border-color:var(--aaos-primary);font-weight:600;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(button,[role=button]):is(.tide-primary,.orbit-primary,.stitch-library-primary,
+    .stitch-workbench-primary,.learning-primary,.learning-path-primary,
+    .course-check-answer,.course-submit-answer,
+    .aaos-button[data-variant="primary"],[data-variant="primary"]):hover:not(:disabled) {
+  color:var(--aaos-on-primary);filter:brightness(1.06);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(button,[role=button]):is([data-variant="danger"],.aaos-button[data-variant="danger"]):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .aaos-dialog-content *, .fusion-window-tools *)) {
+  background:color-mix(in srgb,var(--aaos-danger) 14%,var(--aaos-raised));
+  color:var(--aaos-danger);border-color:color-mix(in srgb,var(--aaos-danger) 46%,transparent);
+}
+
+/* Native web form chrome is replaced by one field shape. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .aaos-dialog-content *)) {
+  box-sizing:border-box;
+  min-height:var(--aaos-control-h);
+  padding:7px 12px;
+  border:1px solid var(--aaos-control-border);
+  border-radius:var(--aaos-radius-control);
+  background:var(--aaos-surface);
+  color:var(--aaos-text);
+  font:400 14px/1.5 var(--commercial-text);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page]
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):focus-visible:not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .aaos-dialog-content *)) {
+  outline:2px solid var(--aaos-focus);outline-offset:1px;border-color:var(--aaos-focus);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] label {font-size:13px;color:var(--aaos-muted);}
+/* An icon in a control keeps its size. A squeezed icon reads as a broken glyph. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(button,[role=button]) > svg {flex:none;}
+/* 列表项里的按钮是标题，不是居中标签。 */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+  .space-view[data-space-page] :is(ul,ol) li > button {text-align:start;}
+/* 学习库的练习区：状态与空状态按内容宽度铺满。 */
+.practice-start > :is(.aaos-empty,.aaos-banner) {justify-self:stretch;}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  & .space-view[data-space-page] :is(.aaos-toolbar,.aaos-page-actions,.appearance-actions) button:not([data-variant=primary],[data-variant=danger],.primary) {
+    min-height:36px;padding:7px 12px;border:1px solid var(--aaos-shell-line);border-radius:10px;
+    background:var(--aaos-shell-surface);color:var(--aaos-text);
+  }
+  & .space-view[data-space-page] :is(.aaos-toolbar,.aaos-page-actions,.appearance-editor) :is(select,input:not([type=range],[type=color],[type=file])) {
+    min-height:36px;border:1px solid var(--aaos-shell-line);border-radius:10px;
+    background:var(--aaos-shell-surface);color:var(--aaos-text);
+  }
+  & .aaos-page-header {padding-block-end:10px;margin-block-end:16px}
+  & .aaos-empty {min-block-size:0;box-shadow:none}
+}
+.aaos-appearance-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.65fr);gap:20px;align-items:start}
+.aaos-appearance-preview {align-self:start;padding:16px;border-radius:15px;border:1px solid var(--aaos-shell-line);background:var(--glass-paper);color:var(--aaos-text)}
+.aaos-appearance-preview p {margin:.5em 0;color:var(--aaos-muted)}
+.aaos-appearance-preview [data-glass-surface] {margin-top:12px;padding:10px;border:1px solid var(--glass-rim);border-radius:12px;background:var(--glass-base)}
+@container content (max-width:900px) {.aaos-appearance-layout {grid-template-columns:minmax(0,1fr)}}

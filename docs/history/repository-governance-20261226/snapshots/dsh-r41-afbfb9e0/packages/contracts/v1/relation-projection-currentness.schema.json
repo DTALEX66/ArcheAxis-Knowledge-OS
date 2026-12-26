@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://archeaxis.local/contracts/v1/relation-projection-currentness.schema.json",
+  "$ref": "#/$defs/RelationNodeCurrentness",
+  "$defs": {
+    "RelationNodeCurrentness": {
+      "description": "Currentness of a resolved fixed knowledge reference. A historic target remains addressable.",
+      "enum": ["current", "superseded", "not_current"]
+    }
+  }
+}

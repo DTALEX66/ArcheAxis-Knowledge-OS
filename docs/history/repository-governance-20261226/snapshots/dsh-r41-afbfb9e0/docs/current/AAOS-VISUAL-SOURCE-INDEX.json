@@ -1,0 +1,207 @@
+{
+  "schema": "aaos.visual-source-index/v1",
+  "decision": "SUP-044",
+  "baseline_commit": "c367786f73b24e6843622601f8d027109e6ae30d",
+  "selection": "OWNER_SELECTED_SIDEGLASS_FORMAL_IMPLEMENTATION_TARGET_NOT_PRODUCT_ACCEPTANCE",
+  "primary_source": {
+    "entry": "frontend/src/main.tsx",
+    "app": "frontend/src/app/App.tsx",
+    "layout_style": "frontend/src/styles/sideglass-authority.css",
+    "router": "frontend/src/presentation/uiPages.ts",
+    "workspace_rail": "frontend/src/components/FusionWorkspaceRail.tsx",
+    "existing_brand": {
+      "path": "frontend/src/assets/brand/AAOS-2.svg",
+      "bytes": 18083,
+      "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb"
+    },
+    "approved_wallpaper": {
+      "path": "frontend/src/assets/sideglass/approved-lake-orbit.png",
+      "bytes": 1753871,
+      "sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
+      "width": 1672,
+      "height": 941,
+      "source_data_url_sha256": "3a1383a9830ba3b5e9048e7dab05ebd3579cbe95570c5e0b05050362b25c0138",
+      "role": "ONE_SHARED_EXACT_RASTER_WITH_NO_UI; workspace renders separately"
+    }
+  },
+  "reference_inputs": [
+    {
+      "path": "workspace/intake/20261225-sideglass-authority/reference/optics.js",
+      "bytes": 2371,
+      "sha256": "47174515baee3e6fa02ea94eaa29e96265cfb180b205591102ee9fb236109cb3",
+      "role": "EXACT_OWNER_VISUAL_SOURCE_REFERENCE_ONLY_NOT_RUNTIME_IMPORT"
+    },
+    {
+      "path": "workspace/intake/20261225-sideglass-authority/reference/mp.css",
+      "bytes": 5379,
+      "sha256": "911cbb7839180cde5b5b879c47c197c5d4c1deead6ee066803663ef102588957",
+      "role": "EXACT_OWNER_VISUAL_SOURCE_REFERENCE_ONLY_NOT_RUNTIME_IMPORT"
+    },
+    {
+      "path": "workspace/intake/20261225-sideglass-authority/reference/room.css",
+      "bytes": 11073,
+      "sha256": "8affbe025cd904906e4e171e20a5b0aa0a30cf08ea8d367208901d803b6cf7ab",
+      "role": "EXACT_OWNER_VISUAL_SOURCE_REFERENCE_ONLY_NOT_RUNTIME_IMPORT"
+    }
+  ],
+  "reference_source_bundle": {
+    "files": 52,
+    "sha256": "6790cce6609287d06a4cea54e3309ca9cfdb2a313b4a4e156f866792cc2a66f9",
+    "role": "Preserved exact original design materials outside current runtime; no private identifiers or whole package in current source."
+  },
+  "other_reference_screens": "Owner-confirmed final 230 reference images are indexed by final_design_delivery; prior 71/101 and other intermediate or alternative sheets remain historical. Exact source/reference integrity is not same-candidate runtime qualification or owner acceptance of the product.",
+  "navigation": {
+    "daily": [
+      "工作台",
+      "资料库",
+      "学习库",
+      "研究库",
+      "AI 库"
+    ],
+    "global_read_only": [
+      "协作"
+    ],
+    "independent_tools": [
+      "设置",
+      "知知"
+    ],
+    "page_responsibilities": [
+      {
+        "id": "P01",
+        "label": "今日工作台",
+        "space": "workspace"
+      },
+      {
+        "id": "P02",
+        "label": "知识库",
+        "space": "library"
+      },
+      {
+        "id": "P03",
+        "label": "阅读与编辑",
+        "space": "library"
+      },
+      {
+        "id": "P04",
+        "label": "双链与图谱",
+        "space": "vault"
+      },
+      {
+        "id": "P05",
+        "label": "研究空间",
+        "space": "vault"
+      },
+      {
+        "id": "P06",
+        "label": "学习路径",
+        "space": "learning"
+      },
+      {
+        "id": "P07",
+        "label": "课程与视觉教学",
+        "space": "learning"
+      },
+      {
+        "id": "P08",
+        "label": "教学需求",
+        "space": "learning"
+      },
+      {
+        "id": "P09",
+        "label": "表达方案",
+        "space": "learning"
+      },
+      {
+        "id": "P10",
+        "label": "交付与版本",
+        "space": "learning"
+      },
+      {
+        "id": "P11",
+        "label": "复述练习",
+        "space": "learning"
+      },
+      {
+        "id": "P12",
+        "label": "反馈与修订",
+        "space": "learning"
+      },
+      {
+        "id": "P13",
+        "label": "项目记忆与上下文",
+        "space": "ai-assets"
+      },
+      {
+        "id": "P14",
+        "label": "纠正、评测与复测",
+        "space": "ai-assets"
+      },
+      {
+        "id": "P15",
+        "label": "资源与扩展",
+        "space": "settings"
+      },
+      {
+        "id": "P16",
+        "label": "导入导出与互通",
+        "space": "exchange"
+      },
+      {
+        "id": "P17",
+        "label": "全部能力与未来蓝图",
+        "space": "settings"
+      },
+      {
+        "id": "P18",
+        "label": "能力详情",
+        "space": "settings"
+      },
+      {
+        "id": "P19",
+        "label": "设置、权限与恢复",
+        "space": "settings"
+      },
+      {
+        "id": "P20",
+        "label": "版本、来源与历史",
+        "space": "library"
+      },
+      {
+        "id": "P21",
+        "label": "画布与视觉表达",
+        "space": "learning"
+      },
+      {
+        "id": "P22",
+        "label": "任务与记录",
+        "space": "ai-assets"
+      }
+    ],
+    "placement_catalog": {
+      "path": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json",
+      "sha256": "aa00f1ec2bde95f9f6209a696307069e366b381bc2316ab9f9154107fa8f01e2",
+      "bytes": 876709
+    },
+    "source_contract": "SUP-041, SUP-044. Dialogs do not create P23; P04/P21 route to existing pages. The personal library dock is not the task secondary menu."
+  },
+  "readback": "Source/reference integrity is not runtime fidelity; true same-candidate default and fullscreen, two themes, keyboard, safe fallback, existing business and Owner visual acceptance remain separate.",
+  "final_design_delivery": {
+    "path": "docs/current/AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json",
+    "bytes": 177924,
+    "sha256": "e9779aebfef9558584569ed6e304b998e3297fe07e72b99605c9f3badbaa50c3",
+    "role": "CHILD_OF_SOLE_CURRENT_VISUAL_SOURCE_INDEX; EARLIER_71_101_HISTORICAL_ONLY",
+    "final_images": 230
+  },
+  "historical_home_selection_evidence": [
+    {
+      "state": "dock-open",
+      "sha256": "892fdc2aab2b32e20aec2f39e9b8476c1f04595ff877ddb0759549b932463743",
+      "role": "Exact earlier owner selection ancestry; final current target is the single final_design_delivery, not a second current screenshot set."
+    },
+    {
+      "state": "dock-closed",
+      "sha256": "7e3357b3208bb664f71f2372124a8ffca18c0e5d7eb8ef040ea2df71658b7e84",
+      "role": "Exact earlier owner selection ancestry; final current target is the single final_design_delivery, not a second current screenshot set."
+    }
+  ]
+}

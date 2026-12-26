@@ -1,0 +1,223 @@
+/* 课程选项在局部控制输入宽度，避免通用表单样式将单选框与文字拆成两行。 */
+.imported-course-panel fieldset { min-width:0; margin:16px 0; padding:12px; }
+.imported-course-panel legend { max-width:100%; overflow-wrap:anywhere; }
+.imported-course-panel .imported-course-option { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:center; gap:8px; min-height:44px; overflow-wrap:anywhere; cursor:pointer; }
+.imported-course-panel .imported-course-option input { width:auto; min-width:0; margin:0; justify-self:center; }
+/* 已存储的作答尝试列表：纵向紧凑排列，允许长文本换行，不与选项网格争宽。 */
+.imported-course-attempts { display:grid; gap:8px; margin:12px 0; overflow-wrap:anywhere; }
+.imported-course-panel nav[aria-label="课程场景"] { display:flex; align-items:center; gap:12px; margin:12px 0; }
+.imported-course-slide { position:relative; width:100%; max-width:1000px; overflow:hidden; border:1px solid currentColor; }
+.imported-course-slide-text { position:absolute; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere;
+  white-space:pre-wrap; font-family:system-ui,"Microsoft YaHei",sans-serif; font-size:clamp(.7rem,1.4vw,1.15rem); }
+.imported-visual-pptx-slide table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
+.imported-visual-pptx-slide td { border:1px solid currentColor; padding:.15em .35em; }
+
+/* Shared by saved scenes and imported courses, including the narrow reader pane. */
+.course-question {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 54rem;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  box-sizing: border-box;
+  border: 0;
+  container-type: inline-size;
+}
+.course-question > legend { max-width: 100%; font-size: 1.08rem; font-weight: 600; overflow-wrap: anywhere; }
+.course-question > label { display: grid; gap: 8px; min-width: 0; }
+.course-question textarea { box-sizing: border-box; width: 100%; min-height: 6em; resize: vertical; }
+.course-question .imported-course-option { border-radius: 6px; white-space: normal; }
+.course-question .imported-course-option input { flex: none; }
+.course-question > button, .course-answer-actions button {
+  height: auto; white-space: normal; overflow-wrap: anywhere; max-width: 100%;
+}
+.course-question > button, .course-question > .imported-course-attempts { margin-block-start: 12px; }
+.course-question .imported-course-option:is(:hover, :focus-within, :has(input:checked)) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.course-answer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.course-answer-actions button { max-width: 100%; }
+.course-attempt-history ul { padding: 0; margin: 8px 0; list-style: none; }
+.course-attempt-history li {
+  padding: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.course-attempt-history li p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.course-attempt-history li > p { margin-top: 6px; }
+.course-attempt-history li > button { margin-top: 8px; }
+
+/* Keep conversion notes readable without introducing a nested scroll region. */
+.course-original-info { min-width: 0; overflow-wrap: anywhere; }
+.course-original-info > summary { cursor: pointer; }
+.course-original-info[open] > ul { margin-block: 8px; }
+
+/* Shared question structure; non-Tide callers keep a natural vertical option flow. */
+.course-option-grid {display:contents}
+.course-question-action-row {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block-start:12px}
+.course-question-action-row > .course-answer-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.course-question > .imported-course-attempts:empty {display:none}
+
+/* Read-only review is a compact, wrapping continuation of the same lesson. */
+.course-review-panel { min-inline-size: 0; overflow-wrap: anywhere; margin-block: 12px; border-block-start: 1px solid color-mix(in srgb,currentColor 18%,transparent); padding-block-start: 12px; }
+.course-review-counts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-block: 8px; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.course-review-counts > li { display: inline-flex; align-items: baseline; gap: 8px; }
+.course-review-panel > [role="group"] { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.course-review-panel > [role="group"] > button { max-inline-size: 100%; white-space: normal; }
+
+.course-review-panel[hidden] { display: none; }
+
+/* Formal learning workbench: actual lesson and actions, no sample facts or
+   new imported-script runtime. Shared material tokens follow both themes
+   and classic-flat. Ordinary standalone readers keep their previous layout. */
+[data-course-panel-workbench] .course-replace-file {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+[data-course-panel-workbench] .course-replace-file > summary {cursor:pointer;padding-block:8px}
+[data-course-panel-workbench] .course-file-control {
+  position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+  max-inline-size:100%;min-width:0;
+}
+[data-course-panel-workbench] .course-file-control p {flex:1 1 18rem;max-width:70ch}
+[data-course-panel-workbench] .course-file-native[hidden] {display:none}
+[data-course-panel-workbench] .course-import-status {
+  color:var(--commercial-muted,var(--ax-fg-secondary));font-size:13px;overflow-wrap:anywhere;
+}
+[data-course-panel-workbench] .course-management-actions {
+  display:flex;gap:8px 12px;flex-wrap:wrap;align-items:flex-start;
+  border-block-start:1px solid var(--sideglass-edge,var(--commercial-edge,var(--ax-border)));
+  padding-block-start:8px;
+}
+[data-course-panel-workbench] .course-management-actions > details {min-width:0;max-width:100%;flex:0 1 auto}
+[data-course-panel-workbench] .course-management-actions > details[open] {flex:1 1 100%}
+[data-course-panel-workbench] .course-management-actions > details > summary {
+  min-height:36px;display:list-item;line-height:36px;color:var(--commercial-link,var(--ax-accent));
+  cursor:pointer;
+}
+.imported-course-player[data-course-workbench] {
+  min-width:0;min-height:0;display:grid;gap:10px;color:var(--commercial-fg,var(--ax-fg));
+}
+.imported-course-player[data-course-workbench] .course-player-head {
+  display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;
+  padding-block-end:12px;border-block-end:1px solid var(--sideglass-edge,var(--commercial-edge,var(--ax-border)));
+}
+.imported-course-player[data-course-workbench] .course-player-head > div {min-width:0;flex:1 1 22rem}
+html[data-aaos-theme] .app-shell .imported-course-player[data-course-workbench] .course-player-head h4 {
+  font-size:clamp(20px,1.55vw,26px);line-height:1.35;font-weight:670;
+  margin:0 0 5px;
+}
+.imported-course-player[data-course-workbench] .course-player-head p {
+  max-width:80ch;color:var(--commercial-muted,var(--ax-fg-secondary));font-size:13px;line-height:1.55;
+}
+.imported-course-player[data-course-workbench] .course-player-head nav {
+  margin:0;gap:8px;display:flex;align-items:center;flex-wrap:wrap;
+}
+.imported-course-player[data-course-workbench] .course-player-head nav span {
+  font-variant-numeric:tabular-nums;font-weight:600;
+}
+.imported-course-player[data-course-workbench] .course-player-body {
+  min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,33%);
+  gap:clamp(12px,1.25vw,20px);align-items:start;
+}
+.imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side) {
+  min-width:0;min-height:0;padding:clamp(12px,1.3vw,20px);
+  border:1px solid var(--sideglass-edge,var(--commercial-edge,var(--ax-border)));
+  border-radius:calc(18px + var(--aaos-advanced-stage-radius-delta,0px));
+  background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 24%,transparent);
+  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--commercial-fg,var(--ax-fg)) 42%,transparent) transparent;
+  overflow-wrap:anywhere;
+}
+.imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side):focus-visible {
+  outline:2px solid var(--aaos-focus,var(--ax-focus-ring));outline-offset:-2px;
+}
+.imported-course-player[data-course-workbench] .course-player-main > section:not([hidden]) {
+  display:grid;gap:12px;align-content:start;min-width:0;
+}
+.imported-course-player[data-course-workbench] :is(.course-player-main h5,.course-player-side .course-review-panel h5) {
+  font-size:clamp(17px,1.25vw,21px);font-weight:650;line-height:1.4;
+}
+.imported-course-player[data-course-workbench] .course-question {
+  margin:8px 0;padding:clamp(12px,1.4vw,24px);border-radius:14px;
+  border:1px solid var(--commercial-edge,var(--ax-border));
+  background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 36%,transparent);
+}
+.imported-course-player[data-course-workbench] .course-question > legend {font-size:clamp(17px,1.25vw,21px)}
+.imported-course-player[data-course-workbench] .course-question .course-option-grid {
+  display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+}
+.imported-course-player[data-course-workbench] .course-question .imported-course-option {
+  border:1px solid var(--commercial-edge,var(--ax-border));border-radius:9px;padding:8px 10px;
+}
+.imported-course-player[data-course-workbench] .course-player-side {display:grid;gap:12px;align-content:start}
+.imported-course-player[data-course-workbench] .course-player-side > .learning-scene-directory > summary {
+  font-size:16px;font-weight:650;cursor:pointer;
+}
+.imported-course-player[data-course-workbench] .learning-scene-directory > ol {
+  display:grid;gap:7px;padding-inline-start:20px;margin:6px 0 0;
+}
+.imported-course-player[data-course-workbench] .learning-scene-directory li > button {
+  width:100%;text-align:start;white-space:normal;
+}
+.imported-course-player[data-course-workbench] .learning-scene-directory li > button[aria-current="step"] {
+  border-color:var(--aaos-primary,var(--ax-accent));color:var(--aaos-primary,var(--ax-accent));
+  background:color-mix(in srgb,var(--aaos-primary,var(--ax-accent)) 13%,transparent);
+}
+.imported-course-player[data-course-workbench] .course-review-panel:not([hidden]) {
+  display:grid;gap:9px;margin:0;padding:12px 0 0;align-content:start;
+  border-block-start:1px solid var(--commercial-edge,var(--ax-border));
+}
+.imported-course-player[data-course-workbench] .course-review-panel > p {
+  color:var(--commercial-muted,var(--ax-fg-secondary));font-size:13px;
+}
+.imported-course-player[data-course-workbench] .course-review-counts {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:6px;margin:0;
+}
+.imported-course-player[data-course-workbench] .course-review-counts > li {
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 10px;border-radius:9px;
+  border:1px solid var(--commercial-edge,var(--ax-border));
+  background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 34%,transparent);
+  font-size:12px;color:var(--commercial-muted,var(--ax-fg-secondary));
+}
+.imported-course-player[data-course-workbench] .course-review-counts strong {
+  color:var(--commercial-fg,var(--ax-fg));font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;
+}
+.imported-course-player[data-course-workbench] .course-review-panel > [role="group"] {margin:0;gap:7px}
+.imported-course-player[data-course-workbench] .course-review-panel > [role="group"][aria-label="复盘后续操作"] > button:first-child {
+  width:100%;white-space:normal;
+}
+@media(max-width:1239px) {
+  .imported-course-player[data-course-workbench] .course-player-body {grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  .imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side,.course-question,.course-review-counts > li) {
+    background:var(--commercial-panel,var(--ax-panel));
+  }
+}
+@media(forced-colors:active) {
+  .imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side,.course-question,.course-review-counts > li) {
+    background:Canvas;color:CanvasText;border-color:ButtonText;
+  }
+}
+html[data-aaos-surface-style="classic-flat"] .imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side,.course-question,.course-review-counts > li),
+html[data-sideglass-solid="true"] .imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side,.course-question,.course-review-counts > li) {
+  background:var(--commercial-panel,var(--ax-panel));
+}
+.imported-course-player[data-course-workbench] .course-player-side > button[aria-expanded="true"] {display:none}
+
+/* Preserve the real imported static slide aspect ratio inside the allocated
+   course stage. On smaller/non-supporting views ordinary inner scrolling
+   remains; a user can explicitly enlarge to the existing width mode. */
+@media(min-width:1240px) and (min-height:640px) {
+  @supports (width:1cqh) and (container-type:size) {
+    .imported-course-player[data-course-workbench] .course-player-main[data-slide-fit="window"] {container-type:size}
+    .imported-course-player[data-course-workbench] .course-player-main[data-slide-fit="window"] .imported-course-slide:not([data-reflow]) {
+      --course-fit-safe:48px;
+      width:min(100%,1000px,calc(max(180px,100cqh - var(--course-fit-safe)) * var(--course-slide-ratio,1.7778)));
+      margin-inline:auto;justify-self:center;
+    }
+    .imported-course-player[data-course-workbench] .course-player-main[data-slide-fit="window"]:has(> p[role="status"],> p[role="alert"]) .imported-course-slide:not([data-reflow]) {--course-fit-safe:84px}
+  }
+}
+@media(max-width:1239px),(max-height:639px) {
+  .imported-course-player[data-course-workbench] [data-course-fit-toggle] {display:none}
+}

@@ -1,0 +1,290 @@
+# Secret scanning for this repository (gitleaks v8.30.1, MIT).
+#
+# The default ruleset is kept on: this file only removes known-good findings, so a
+# genuinely new secret is still reported. The allowlist is deliberately narrow - it
+# names the exact fake values used by the fallback/gateway/hardening tests rather
+# than whole files, so a real credential added to those files would still fail.
+title = "ArcheAxis Knowledge secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Static Protobuf field-label expression reviewed in Apple Notes exchange history"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+paths = ['''^scripts/ingest/apple_notes_exchange\.py$''']
+regexes = ['''^\s*item = msg\.field\.add\(number=number, name=key, label=kind\.LABEL_REPEATED if repeated else kind\.LABEL_OPTIONAL\)\s*$''']
+
+[[allowlists]]
+description = "Three public CSS tokenizer assignments in the checked-in jsdom bundle"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = ['''^services/learning-providers/openmaic/vendor/pptx-dom-25\.0\.1/dom-host\.cjs$''']
+regexes = ['''^vi\.Close(?:Paren|Square|Curly)=$''']
+
+[[allowlists]]
+description = "Exact public upstream commit recorded by the AXR060 provenance test"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = ['''^tests/test_axr060_completion_audit\.py$''']
+regexes = ['''^2bff3fbf434a9b6514fc882f7e4bc36ade355bcf$''']
+
+[[allowlists]]
+description = "deliberately fake credentials in the test fixtures"
+regexTarget = "match"
+regexes = [
+  '''sk-1234567890abcdef1234567890abcdef''',
+  '''test-api-key-0123456789abcdef-ABCDEFGH''',
+  '''test-jwt-secret-fedcba9876543210-HGFEDCBA''',
+  '''-----BEGIN RSA PRIVATE KEY-----''',
+  '''eyJhbGciOiJIUzI1NiJ9''',
+  # An Avalonia theme resource key (apps/ArcheAxis.Desktop/Themes/AaosTheme.axaml)
+  # whose name is high-entropy enough for the generic-api-key rule. It is a brush
+  # name, not a credential; the exact literal is named so a real secret in the same
+  # attribute shape would still fail.
+  '''AaosSurface2Brush''',
+  # Synthetic sentinel markers that tests/integrations/test_openmaic_outline_replay.py
+  # passes through request/binding frames and then asserts are never echoed back. The
+  # "secret"-shaped prefix makes the generic-api-key entropy rule fire on the assertion
+  # tuple; the two exact values are named here so any other value in the same shape, and
+  # any real credential elsewhere in the file, still fails.
+  '''SYN_SECRET_PROMPT_37''',
+  '''SYN_SECRET_PROMPT_91''',
+]
+# Stopwords target the extracted secret itself. "REDACTED" in a sentence of an
+# already-committed reconciliation doc is a redaction marker, not a credential.
+stopwords = [
+  '''REDACTED''',
+]
+
+[[allowlists]]
+description = "one historical docs commit whose only finding is the word REDACTED"
+# 2026-07-18 reconciliation report (migrations/reports/current-reconciliation/
+# DEEPSEEK_TASK_CATALOG.md:274). The finding is the literal word "REDACTED"; the
+# commit is named because a value-level rule does not suppress a history finding.
+# This is the one deliberate blind spot, and it is a docs-only commit.
+commits = [
+  "7846f90620811f5b52f8a114f09b23c6f4d88a85",
+]
+
+[[allowlists]]
+description = "build output, dependency and development trees are not source"
+paths = [
+  '''\.project-local/''',
+  '''node_modules/''',
+  '''__pycache__/''',
+  '''\.venv/''',
+  '''target/''',
+]
+
+# Verified receipt source-file SHA256 digests, never file-wide exclusions.
+# 22 historical findings map exactly to committed public bytes; proof records each commit.
+[[allowlists]]
+description = "exact verified receipt source digests"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS\-CHARACTER\-MEMORY\-UI\-20261015\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS\-CHARACTER\-MEMORY\-UI\-20261015\.json$''',
+  '''^docs/current/receipts/AAOS\-CONFIGURATION\-PLANS\-20261015\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS\-CONFIGURATION\-PLANS\-20261015\.json$''',
+  '''^docs/current/receipts/AAOS\-AI\-STAGE\-20261010\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS\-AI\-STAGE\-20261010\.json$''',
+  '''^docs/current/receipts/AAOS\-CANVAS\-STAGE\-20261010\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS\-CANVAS\-STAGE\-20261010\.json$''',
+  '''^docs/current/receipts/AAOS\-RESEARCH\-STAGE\-20261010\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS\-RESEARCH\-STAGE\-20261010\.json$''',
+  '''^docs/current/receipts/AAOS\-TEACHING\-STAGE\-20261010\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS\-TEACHING\-STAGE\-20261010\.json$''',
+]
+regexes = [
+  '''^32779d275e481f45155191cd0bb4a3b4fe204927fb69394c6c8b65daa0983a45$''',
+  '''^1faa7429c7b4b7c46ba2888c01ba34bcd9f95f7b50de4e777e2f2aae2edc3ae3$''',
+  '''^4c35d8878a18a4da737eff80a82c7cad38a3840eb8f2ce5487526694c32311a4$''',
+  '''^4cc8047b67a9d174558e3700e8b81df9c04230cdd209049b367ba3619d673191$''',
+  '''^5f8393df1b41965895501782d904efac05b7f6793d739f29351096b9c514859d$''',
+  '''^82d161388b707b36b49ac87b12bdbc272901fe616a8889791cebcc2fd2adc751$''',
+  '''^9e14d6c214222823c4ac4ddcd34d5dda943b89a14e78666252fbf276618c0826$''',
+  '''^b8adf28fe7567f830d5267ced9bffb756042d8df6e519bf84afb824a193a8e8b$''',
+  '''^cd3036cd93ebd26d0be1d882936630a4ea5df3f2a5248f42feeb06142c7ee564$''',
+  '''^d3fe0a2d071b8770e5f8a6d71d8dccc3e2a73819e7f676621795095bad2dfb67$''',
+]
+
+# CI 38085061981 finding independently equals committed public test-source bytes.
+# Match one exact digest in one receipt; keep every other finding enforcing.
+[[allowlists]]
+description = "exact verified context-grant test source digest in integration receipt"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS-DOCUMENT-GRANT-RECOVERY-INTEGRATION-20261011\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS-DOCUMENT-GRANT-RECOVERY-INTEGRATION-20261011\.json$''',
+]
+regexes = [
+  '''^9eeaa0bba3b60043179b9873b72a20bc63c6a28029fdf1397e49b28f03588d22$''',
+]
+
+[[allowlists]]
+description = "synthetic assessment UUID item key in the multi-review native receipt; not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS-MULTI-REVIEW-NATIVE-20261012\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS-MULTI-REVIEW-NATIVE-20261012\.json$''',
+]
+regexes = ['''^assessment_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+
+[[allowlists]]
+description = "exact public LM Studio model catalog key in the closure receipt; not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS-CONVERSATION-CLOSURE-20261013\.json$''',
+  '''^docs/history/repository-consolidation-20261019/current/receipts/AAOS-CONVERSATION-CLOSURE-20261013\.json$''',
+]
+regexes = ['''^qwen2\.5-vl-7b-instruct$''']
+
+# Exact public evidence digest fields from the 41-location historical scan.
+# Each value remains paired with its reviewed full paths; no commit or directory waiver.
+
+[[allowlists]]
+description = "verified material-question test source digest"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS\-MACHINE\-DEADLINE\-20261019\.json$''',
+  '''^docs/history/repository\-consolidation\-20261019/current/receipts/AAOS\-MACHINE\-DEADLINE\-20261019\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-machine\-deadline/MANIFEST\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-machine\-deadline/RECEIPT\.json$''',
+]
+regexes = ['''^f8e69401363eccd634e9b2ce3a669516630d0f5b42dc00a72b207be4a2374d2f$''']
+
+[[allowlists]]
+description = "verified conversation test source digest"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS\-REVIEW\-CANCELLATION\-20261019\.json$''',
+  '''^docs/history/repository\-consolidation\-20261019/current/receipts/AAOS\-REVIEW\-CANCELLATION\-20261019\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-review\-cancellation/MANIFEST\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-review\-cancellation/RECEIPT\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-review\-cancellation/source\-identities\.json$''',
+]
+regexes = ['''^f4f036ecbe4149aaa31cdcb253fc7f4a4eaf6c8a5a1c63f315140632392f1988$''']
+
+[[allowlists]]
+description = "verified learning-state test source digest"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/receipts/AAOS\-REVIEW\-TITLE\-20261019\.json$''',
+  '''^docs/history/repository\-consolidation\-20261019/current/receipts/AAOS\-REVIEW\-TITLE\-20261019\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-review\-title/MANIFEST\.json$''',
+  '''^docs/history/oss\-absorption\-evidence/20261019\-review\-title/RECEIPT\.json$''',
+]
+regexes = ['''^0555193f4b9aa3d0c40473029f3c37cc600ee81494f84e95816d5e430ec3143e$''']
+
+[[allowlists]]
+description = "frozen public OpenAPI candidate digest"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/oss\-absorption\-evidence/20261019\-checkout\-and\-measurement/measurement/CANDIDATE\-HASHES\.json$''',
+]
+regexes = ['''^a02f211226733e8ead395a080395c9165cddefc051d8bcd6d5d7673e0e905e09$''']
+
+[[allowlists]]
+description = "verified historical readiness test source digest"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/oss\-absorption\-evidence/20261019\-continuity\-native\-pdf/pdf/FINAL\-VERIFICATION\.json$''',
+]
+regexes = ['''^7191ad414ea5ba210088f7b3b30d76ceee6247ca34a2c0370a80582aa58b66ee$''']
+
+[[allowlists]]
+description = "verified public machine-deadline regression log digest"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/oss\-absorption\-evidence/20261019\-machine\-deadline/MANIFEST\.json$''',
+]
+regexes = ['''^18662aaea3db5e1fcd3fe97c18121db33d27023a4c62e66a9c98e78940091692$''']
+
+# Exact file digests recorded in the current closure evidence. Each value is a
+# SHA-256 of a committed source/executable member, not a credential; the path and
+# value are both named so a different high-entropy value in the same document
+# still fails.
+[[allowlists]]
+description = "verified current candidate Core digest in the active pointer"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/current/AAOS\-ACTIVE\-EXECUTION\.json$''',
+]
+regexes = ['''^f91515b42c18c96de1c4b5973206f21106b0fa8ff9f8bac74e1c61916c537b6a$''']
+
+[[allowlists]]
+description = "verified candidate Core digest in the dual-loop resume receipt"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/project\-drift\-audit\-20261021/dual\-loop\-resume\-20261024\.json$''',
+]
+regexes = ['''^f91515b42c18c96de1c4b5973206f21106b0fa8ff9f8bac74e1c61916c537b6a$''']
+
+[[allowlists]]
+description = "verified external-context test source digest in the AI context boundary receipt"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/project\-drift\-audit\-20261021/ai\-context\-separation\-20261023\.json$''',
+]
+regexes = ['''^386e54884561c14bcb03a81133239b2380946427a5e0ab468d691cbabd1cce25$''']
+
+[[allowlists]]
+description = "verified credential test source digest in the cloud blocker receipt"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/project\-drift\-audit\-20261021/cloud\-execution\-blocker\-20261023\.json$''',
+]
+regexes = ['''^ba22326220a51c7e8347c047454592e3198bf22051abe0172d7b5191da9b4212$''']
+
+[[allowlists]]
+description = "verified material-question test source digest in the cloud blocker receipt"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/project\-drift\-audit\-20261021/cloud\-execution\-blocker\-20261023\.json$''',
+]
+regexes = ['''^b5d56b1fe3470687fa6a0047c1471cb1a14da761feca0119d082af269582bc14$''']
+
+[[allowlists]]
+description = "verified teaching-state regression source digest in the root review receipt"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+paths = [
+  '''^docs/history/teaching\-plan\-observation\-20261031/ROOT\-REVIEW\.json$''',
+]
+regexes = ['''^502b9f8e30172d41b977d064940d59231b1aba7117f71ae406a9b8ba6478f7ae$''']

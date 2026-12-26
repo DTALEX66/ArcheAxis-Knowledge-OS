@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://archeaxis.local/contracts/v1/extension-manifest.schema.json",
+  "title": "ArcheAxis typed worker extension manifest (B08 read-only registry)",
+  "description": "A0 contract for GET /api/v1/extensions and GET /api/v1/extensions/{extension_id}. A manifest is derived at read time from the worker routes the Core registered at launch and the actual worker file, route manifest, capability map, worker-protocol contract and dependency lock. It is a read-only registration fact: grants_execution and grants_knowledge_acceptance are always false, execution_verified is always false, and no manifest stores or starts a worker. Only kind=worker exists in this slice; plugin/skill/provider/tool manifests are refused as unknown kinds. There is no HTTP registration endpoint.",
+  "oneOf": [
+    {"$ref": "#/$defs/ListResponse"},
+    {"$ref": "#/$defs/DetailResponse"},
+    {"$ref": "#/$defs/Refusal"},
+    {"$ref": "#/$defs/Manifest"}
+  ],
+  "$defs": {
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Kind": {
+      "enum": ["worker"]
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "path_basis", "sha256", "bytes"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 512},
+        "path_basis": {
+          "enum": ["repository-relative", "install-root-relative", "worker-root-relative"]
+        },
+        "sha256": {"$ref": "#/$defs/Sha256"},
+        "bytes": {"type": "integer", "minimum": 1, "maximum": 8388608}
+      }
+    },
+    "Route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "capability",
+        "registered_by",
+        "default_route",
+        "declared_in_route_manifest",
+        "declared_worker",
+        "declaration_path",
+        "declaration_sha256",
+        "site_packages"
+      ],
+      "properties": {
+        "capability": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "registered_by": {"const": "launch"},
+        "default_route": {"type": "boolean"},
+        "declared_in_route_manifest": {"type": "boolean"},
+        "declared_worker": {
+          "oneOf": [
+            {"type": "string", "minLength": 1, "maxLength": 256},
+            {"type": "null"}
+          ]
+        },
+        "declaration_path": {"type": "string", "minLength": 1, "maxLength": 512},
+        "declaration_sha256": {"$ref": "#/$defs/Sha256"},
+        "site_packages": {"type": "boolean"}
+      }
+    },
+    "Host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host_id", "api_version", "os", "arch", "platform", "worker_protocol"],
+      "properties": {
+        "host_id": {"const": "archeaxis-core"},
+        "api_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "os": {"enum": ["windows", "linux", "macos"]},
+        "arch": {"type": "string", "minLength": 1, "maxLength": 32},
+        "platform": {"type": "string", "pattern": "^[a-z0-9]+-[a-z0-9_]+$"},
+        "worker_protocol": {"const": "archeaxis.worker-hello/v1"}
+      }
+    },
+    "ApiRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimum", "maximum_exclusive"],
+      "properties": {
+        "minimum": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "maximum_exclusive": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}
+      }
+    },
+    "Compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api_range", "platforms", "worker_protocol_major"],
+      "properties": {
+        "api_range": {"$ref": "#/$defs/ApiRange"},
+        "platforms": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-z0-9]+-[a-z0-9_]+$"}
+        },
+        "worker_protocol_major": {"const": 1}
+      }
+    },
+    "CapabilityMapRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": {"const": "config/capability-map.v1.json"},
+            "sha256": {"$ref": "#/$defs/Sha256"}
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "Refs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability_ids", "future_ids", "capability_map", "future_refs_basis"],
+      "properties": {
+        "capability_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 16,
+          "items": {"type": "string", "pattern": "^CAP-[0-9]{4}$"}
+        },
+        "future_ids": {"type": "array", "maxItems": 0, "items": {"type": "string"}},
+        "capability_map": {"$ref": "#/$defs/CapabilityMapRef"},
+        "future_refs_basis": {"type": "string", "minLength": 1, "maxLength": 512}
+      }
+    },
+    "Dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "sha256", "present"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "worker_source",
+            "python_interpreter",
+            "route_manifest",
+            "capability_map",
+            "worker_protocol",
+            "dependency_lock"
+          ]
+        },
+        "id": {"type": "string", "minLength": 1, "maxLength": 512},
+        "sha256": {
+          "oneOf": [
+            {"$ref": "#/$defs/Sha256"},
+            {"type": "null"}
+          ]
+        },
+        "present": {"const": true}
+      }
+    },
+    "ContractRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256"],
+          "properties": {
+            "path": {"const": "packages/contracts/v1/worker-protocol.schema.json"},
+            "sha256": {"$ref": "#/$defs/Sha256"}
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "Io": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_schema", "response_schema", "hello_schema", "contract"],
+      "properties": {
+        "request_schema": {"const": "archeaxis.worker-request/v1"},
+        "response_schema": {"const": "archeaxis.worker-response/v1"},
+        "hello_schema": {"const": "archeaxis.worker-hello/v1"},
+        "contract": {"$ref": "#/$defs/ContractRef"}
+      }
+    },
+    "Permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grants_execution",
+        "grants_knowledge_acceptance",
+        "canonical_writer",
+        "network",
+        "destinations",
+        "cost",
+        "basis"
+      ],
+      "properties": {
+        "grants_execution": {"const": false},
+        "grants_knowledge_acceptance": {"const": false},
+        "canonical_writer": {"const": "rust_core_only"},
+        "network": {"const": "NOT_DECLARED_PER_ROUTE"},
+        "destinations": {"const": "NOT_DECLARED_PER_ROUTE"},
+        "cost": {"const": "NOT_DECLARED_PER_ROUTE"},
+        "basis": {"type": "string", "minLength": 1, "maxLength": 512}
+      }
+    },
+    "ResourceBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["declared", "input_max_bytes", "timeout_ms", "basis"],
+      "properties": {
+        "declared": {"const": false},
+        "input_max_bytes": {"type": "null"},
+        "timeout_ms": {"type": "null"},
+        "basis": {"type": "string", "minLength": 1, "maxLength": 512}
+      }
+    },
+    "Lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cancel", "unknown_result", "disable", "rollback"],
+      "properties": {
+        "cancel": {"const": "host_propagated"},
+        "unknown_result": {"const": "preserve_unknown_no_auto_retry"},
+        "disable": {"const": "capability_setting_refuses_new_execution"},
+        "rollback": {"const": "preserve_previous_identity_and_originals"}
+      }
+    },
+    "Fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "automatic"],
+      "properties": {
+        "mode": {"const": "unavailable"},
+        "automatic": {"const": false}
+      }
+    },
+    "Migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonical_data_migration", "rollback"],
+      "properties": {
+        "canonical_data_migration": {"const": false},
+        "rollback": {"const": "preserve_previous_identity_and_originals"}
+      }
+    },
+    "License": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expression", "review"],
+      "properties": {
+        "expression": {"type": "null"},
+        "review": {"const": "UNVERIFIED"}
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["execution_verified", "health_observed", "scope"],
+      "properties": {
+        "execution_verified": {"const": false},
+        "health_observed": {"const": false},
+        "scope": {
+          "const": "READ_ONLY_REGISTRATION; no worker was started and no job was executed by this read"
+        }
+      }
+    },
+    "Manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "manifest_version",
+        "extension_id",
+        "kind",
+        "publisher",
+        "version",
+        "version_basis",
+        "source",
+        "route",
+        "host",
+        "compatibility",
+        "refs",
+        "dependencies",
+        "allowed_actions",
+        "io",
+        "permissions",
+        "resource_budget",
+        "lifecycle",
+        "fallback",
+        "migration",
+        "license",
+        "evidence"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.extension-manifest/v1"},
+        "manifest_version": {"const": 1},
+        "extension_id": {
+          "type": "string",
+          "pattern": "^worker\\.[a-z0-9][a-z0-9._-]*$",
+          "maxLength": 120
+        },
+        "kind": {"$ref": "#/$defs/Kind"},
+        "publisher": {"const": "archeaxis-first-party"},
+        "version": {"type": "string", "pattern": "^0\\.0\\.0\\+sha256\\.[0-9a-f]{12}$"},
+        "version_basis": {"type": "string", "minLength": 1, "maxLength": 512},
+        "source": {"$ref": "#/$defs/Source"},
+        "route": {"$ref": "#/$defs/Route"},
+        "host": {"$ref": "#/$defs/Host"},
+        "compatibility": {"$ref": "#/$defs/Compatibility"},
+        "refs": {"$ref": "#/$defs/Refs"},
+        "dependencies": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 8,
+          "items": {"$ref": "#/$defs/Dependency"}
+        },
+        "allowed_actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {"enum": ["health.observe"]}
+        },
+        "io": {"$ref": "#/$defs/Io"},
+        "permissions": {"$ref": "#/$defs/Permissions"},
+        "resource_budget": {"$ref": "#/$defs/ResourceBudget"},
+        "lifecycle": {"$ref": "#/$defs/Lifecycle"},
+        "fallback": {"$ref": "#/$defs/Fallback"},
+        "migration": {"$ref": "#/$defs/Migration"},
+        "license": {"$ref": "#/$defs/License"},
+        "evidence": {"$ref": "#/$defs/Evidence"}
+      }
+    },
+    "Rejected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["extension_id", "capability", "code"],
+      "properties": {
+        "extension_id": {"type": "string", "minLength": 1, "maxLength": 140},
+        "capability": {"type": "string", "minLength": 1, "maxLength": 120},
+        "code": {
+          "enum": [
+            "EXT_CAPABILITY_INVALID",
+            "EXT_WORKER_MISSING",
+            "EXT_WORKER_TOO_LARGE",
+            "EXT_READ_FAILED",
+            "EXT_ROUTE_REGISTRY_MISSING",
+            "EXT_ROUTE_REGISTRY_INVALID",
+            "EXT_ROUTE_UNDECLARED",
+            "EXT_ROUTE_DECLARATION_MISMATCH",
+            "EXT_DEPENDENCY_MISSING",
+            "EXT_DEPENDENCY_HASH_MISMATCH",
+            "EXT_HASH_MISMATCH",
+            "EXT_VERSION_MISMATCH",
+            "EXT_UNKNOWN_SCHEMA",
+            "EXT_UNKNOWN_KIND",
+            "EXT_UNKNOWN_EXTENSION",
+            "EXT_UNEXPECTED_FIELD",
+            "EXT_HOST_MISMATCH",
+            "EXT_CAPABILITY_REF_MISMATCH",
+            "EXT_AUTHORITY_CLAIM",
+            "EXT_DUPLICATE"
+          ]
+        }
+      }
+    },
+    "ListResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "source",
+        "manifest_schema",
+        "read_only",
+        "execution_verified",
+        "count",
+        "rejected_count",
+        "extensions",
+        "rejected"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.extensions/v1"},
+        "source": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "manifest_schema": {"const": "archeaxis.extension-manifest/v1"},
+        "read_only": {"const": true},
+        "execution_verified": {"const": false},
+        "count": {"type": "integer", "minimum": 0},
+        "rejected_count": {"type": "integer", "minimum": 0},
+        "extensions": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Manifest"}
+        },
+        "rejected": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Rejected"}
+        }
+      }
+    },
+    "DetailResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "read_only", "execution_verified", "extension"],
+      "properties": {
+        "schema": {"const": "archeaxis.extension/v1"},
+        "read_only": {"const": true},
+        "execution_verified": {"const": false},
+        "extension": {"$ref": "#/$defs/Manifest"}
+      }
+    },
+    "Refusal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "code", "extension_id", "admission_code", "message"],
+      "properties": {
+        "schema": {"const": "archeaxis.extension-refusal/v1"},
+        "code": {"const": "EXTENSION_NOT_ADMITTED"},
+        "extension_id": {"type": "string", "minLength": 1, "maxLength": 160},
+        "admission_code": {"$ref": "#/$defs/Rejected/properties/code"},
+        "message": {"type": "string", "minLength": 1, "maxLength": 512}
+      }
+    }
+  }
+}

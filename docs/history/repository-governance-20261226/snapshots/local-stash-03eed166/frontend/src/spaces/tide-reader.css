@@ -1,0 +1,86 @@
+/* SUP-042 reader split, paper, byline and passage. The pinned version and
+   editable document remain separate. The reader owns the two scroll areas. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
+.stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
+  --reader-edge:1px solid var(--commercial-edge);
+  --reader-serif:"Noto Serif SC","Songti SC",SimSun,serif;
+  width:min(90vw,1520px,100%);margin-inline:auto;gap:12px;min-width:0;
+  color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  & .tide-reader-top,& .tide-reader-meta,& .orbit-paragraph-pin {
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;min-width:0
+  }
+  & .orbit-paragraph-pin label {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  & .orbit-paragraph-pin select {margin:0;max-width:min(36ch,100%);padding:7px 10px}
+  & .stitch-reader-toolbar {padding:0;border:0;align-items:center}
+  & .stitch-reader-modes {align-items:center;gap:8px}
+  & :is(.tide-reader-top,.stitch-reader-toolbar,.tide-reader-meta,.material-question) button,
+  & .document-editor>nav button {
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:8px 15px;border-radius:16px;min-height:38px;max-width:100%;height:auto;
+    border:var(--reader-edge);color:inherit;white-space:normal;overflow-wrap:anywhere;
+    background:linear-gradient(160deg,var(--mist),transparent),var(--wash);
+    font:550 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;
+    box-shadow:var(--bevel),var(--depth);
+  }
+  & :is(.tide-reader-top,.stitch-reader-toolbar,.tide-reader-meta,.material-question,.document-editor>nav) button:not(:disabled):hover {
+    background-color:var(--rail);cursor:pointer
+  }
+  & .tide-reader-top .commercial-back,& .tide-reader-meta button {
+    box-shadow:none;border:0;background:none;padding:6px 0;margin:0;color:var(--commercial-muted)
+  }
+  & .commercial-back::before {content:"←";font:18px/1 "Segoe UI",sans-serif}
+  & .stitch-reader-modes button:is([aria-pressed=true],[aria-expanded=true]) {
+    color:var(--sea);background:var(--commercial-subtle);border-color:var(--commercial-edge)
+  }
+  & .orbit-paragraph-pin>button:first-of-type,& .document-editor>nav button[data-context-command=save],
+  & .material-readback>button {
+    background:var(--filled);box-shadow:var(--fill-shadow);color:var(--filled-ink);border-radius:40px;border:0
+  }
+  & :is(.tide-reader-top,.document-editor>nav,.material-question) button:disabled {opacity:.55;cursor:not-allowed}
+  & .stitch-reader-workspace {gap:clamp(18px,2vw,32px);min-width:0}
+  & :is(.stitch-reader-spread,.stitch-reader-details) {
+    min-width:0;border:var(--reader-edge);border-radius:16px;
+    background:var(--commercial-panel);color:inherit;box-shadow:0 1px 2px var(--low);
+    scroll-padding:16px;scrollbar-width:thin;
+  }
+  & .stitch-reader-spread {align-content:start;grid-template-rows:max-content}
+  & .stitch-reader-spread>.stitch-reader-document {
+    border:none;background:none;min-width:0;box-shadow:none;padding:26px clamp(24px,3.1vw,56px)
+  }
+  & .stitch-reader-document>.tide-reader-title {border:0;padding:0;margin:0 0 14px}
+  & .tide-reader-meta {font-size:14px;color:var(--commercial-muted)}
+  & .tide-reader-title h2 {
+    margin:8px 0 0;font:700 clamp(25px,2.4vw,36px)/1.4 var(--reader-serif);overflow-wrap:anywhere;color:inherit;
+  }
+  & .document-editor>nav {display:flex;gap:8px;flex-wrap:wrap;background:none;border:0;padding:8px 0}
+  & .document-editor .tiptap {
+    font:400 clamp(18px,1.4vw,23px)/2.05 var(--reader-serif);padding:4px;margin:0;min-height:12rem;max-width:70ch
+  }
+  & .document-editor .tiptap p {margin-block:10px}
+  & .stitch-reader-details {padding:20px;overflow-wrap:anywhere}
+  & .stitch-reader-details summary {cursor:pointer;color:var(--commercial-muted)}
+  & .stitch-reader-details details[open]>summary {color:var(--sea)}
+  & .stitch-reader-details .reader-material-tools .material-question {min-width:0;border-color:var(--commercial-edge)}
+  & .material-question :is(textarea,input:not([type=checkbox]),select),& .orbit-paragraph-pin select {
+    box-sizing:border-box;min-width:0;max-width:100%;border:var(--reader-edge);
+    border-radius:9px;background:var(--commercial-panel);color:inherit;font-size:15px;font-weight:400
+  }
+  & .material-question :is(textarea,input:not([type=checkbox]),select) {padding:10px 13px;margin-top:6px}
+  & .material-readback pre {padding:10px 13px;background:var(--commercial-subtle);border:var(--reader-edge)}
+  & .reader-batch-tools {border-color:var(--commercial-edge)}
+  @container content (width > 960px) {
+    &[data-details-open=true]>.stitch-reader-workspace {grid-template-columns:minmax(0,2.2fr) minmax(320px,1fr)}
+  }
+  @container content (max-width:960px) {
+    & .stitch-reader-spread,& .stitch-reader-details {max-height:max(22rem,70dvh);overflow:auto}
+    & .stitch-reader-spread>.stitch-reader-document {padding:16px}
+  }
+  @container console (max-height:520px) {
+    & .tide-reader-top,& .stitch-reader-toolbar {gap:6px}
+    & :is(.stitch-reader-spread,.stitch-reader-details) {max-height:max(20rem,78dvh);overflow:auto}
+  }
+  @media (forced-colors:active) {
+    & :is(.stitch-reader-spread,.stitch-reader-details,button) {border:1px solid ButtonText}
+  }
+}
+.stitch-reader-page[hidden] {display:none!important}

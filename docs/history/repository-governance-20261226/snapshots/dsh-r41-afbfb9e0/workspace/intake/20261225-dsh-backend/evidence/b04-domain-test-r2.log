@@ -1,0 +1,79 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-benchmark-domain-r2
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-domain --test blind_benchmark -- --nocapture
+    Blocking waiting for file lock on build directory
+   Compiling archeaxis-domain v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-domain)
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 5 warnings
+    Finished `release` profile [optimized] target(s) in 1m 41s
+     Running tests\blind_benchmark.rs (.project-local\build\cargo\release\deps\blind_benchmark-68bfc9c5b03ef6e9.exe)
+
+running 7 tests
+
+thread 'withdrawn_authorization_rejects_late_results_and_keeps_records_read_only' (5064) panicked at crates\archeaxis-domain\tests\blind_benchmark.rs:1005:5:
+Document(Invalid("revoked asset grant cannot be reactivated"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test withdrawn_authorization_rejects_late_results_and_keeps_records_read_only ... FAILED
+
+thread 'grant_version_change_and_restore_epoch_block_late_writes' (16912) panicked at crates\archeaxis-domain\tests\blind_benchmark.rs:1141:5:
+Document(Invalid("AI asset reference is stale or hash differs"))
+
+thread 'trial_plan_refuses_missing_unknown_expired_and_cross_object_grants' (39396) panicked at crates\archeaxis-domain\tests\blind_benchmark.rs:815:5:
+Conflict("this benchmark case, arm and round already has a frozen trial")
+test grant_version_change_and_restore_epoch_block_late_writes ... FAILED
+test case_refuses_conflicts_bad_pins_references_and_seen_tasks ... ok
+test session_isolation_and_trial_identity_are_enforced ... ok
+test trial_plan_refuses_missing_unknown_expired_and_cross_object_grants ... FAILED
+test human_review_requires_measured_trial_and_preserves_correction_delta ... ok
+
+thread 'frozen_four_arm_benchmark_persists_and_reads_back_without_model_claims' (4196) panicked at crates\archeaxis-domain\tests\blind_benchmark.rs:546:5:
+assertion `left == right` failed
+  left: 2
+ right: 3
+test frozen_four_arm_benchmark_persists_and_reads_back_without_model_claims ... FAILED
+
+failures:
+
+failures:
+    frozen_four_arm_benchmark_persists_and_reads_back_without_model_claims
+    grant_version_change_and_restore_epoch_block_late_writes
+    trial_plan_refuses_missing_unknown_expired_and_cross_object_grants
+    withdrawn_authorization_rejects_late_results_and_keeps_records_read_only
+
+test result: FAILED. 3 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+error: test failed, to rerun pass `-p archeaxis-domain --test blind_benchmark`

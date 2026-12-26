@@ -1,0 +1,3705 @@
+//! Finite UI commands. Launch credentials and transport addresses stay in the host.
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::io::Read;
+
+// The integration test also includes this bridge by path.
+#[path = "core_bridge/providers.rs"]
+mod providers;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Request {
+    pub operation: Operation,
+    #[serde(default = "empty_payload", deserialize_with = "object_payload")]
+    pub payload: Value,
+}
+
+fn empty_payload() -> Value {
+    serde_json::json!({})
+}
+
+fn object_payload<'de, D>(deserializer: D) -> Result<Value, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Value::deserialize(deserializer)?;
+    if value.is_object() {
+        Ok(value)
+    } else {
+        Err(serde::de::Error::custom(
+            "CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED",
+        ))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Operation {
+    SystemVersion,
+    ProjectHandoffPreview,
+    ProjectHandoffSnapshot,
+    SourceImport,
+    IngestBatchRegister,
+    IngestBatchesList,
+    IngestBatchGet,
+    IngestMemberImport,
+    IngestMemberEnqueue,
+    IngestMemberRelationsApply,
+    SourcesList,
+    SourceGet,
+    SourceJobs,
+    SourceJobFormatQualification,
+    SourceMembers,
+    SourcePages,
+    SourceOriginal,
+    DocumentsList,
+    DocumentCreate,
+    DocumentGet,
+    DocumentGraph,
+    CollectionQuery,
+    DocumentDraft,
+    DocumentVersion,
+    DocumentRestore,
+    DocumentChecks,
+    DocumentCheckRecord,
+    DocumentCheckExecute,
+    JobsGet,
+    JobQuality,
+    AnchorsList,
+    AnchorCreate,
+    AnchorResolve,
+    DocumentExport,
+    DocumentPackageExport,
+    DocumentPackageImport,
+    DocumentExportSave,
+    Search,
+    SemanticSearch,
+    KnowledgeLedgerList,
+    KnowledgeGet,
+    KnowledgeQualification,
+    KnowledgeReview,
+    CourseFromKnowledge,
+    CourseGet,
+    CourseList,
+    CourseOpenmaicSceneCreate,
+    CourseOpenmaicOutlineGenerate,
+    CourseOpenmaicInteractiveOutlineGenerate,
+    CourseOpenmaicSceneGenerate,
+    CourseOpenmaicPackageProjection,
+    CourseOpenmaicPptxVisualImport,
+    TeachingList,
+    TeachingGet,
+    TeachingCreate,
+    TeachingWithdraw,
+    TeachingExport,
+    TeachingImportPreview,
+    TeachingImport,
+    CourseRender,
+    CourseLessonSnapshotSave,
+    CourseLessonSnapshotRead,
+    LearningItems,
+    LearningState,
+    LearningHistory,
+    LearningReview,
+    LearningDeeptutorPracticeImport,
+    LearningDeeptutorPracticeGrade,
+    LearningDeeptutorQuestionView,
+    LearningDeeptutorQuestionTurn,
+    LearningDeeptutorQuestionTurnStatus,
+    LearningDeeptutorQuestionTurnCancel,
+    LearningDeeptutorQuestionAccept,
+    LearningDeeptutorTeachingFeedback,
+    LearningProviderActivityCreate,
+    LearningProviderActivityGet,
+    LearningProviderAttemptStart,
+    LearningProviderAttemptSubmit,
+    LearningProviderAttemptCancel,
+    LearningProviderAnswerDraftRead,
+    LearningProviderAnswerDraftWrite,
+    CapabilitiesList,
+    CapabilitySetEnabled,
+    CapabilityTemplateChange,
+    CapabilityTemplateRead,
+    JobEnqueue,
+    JobExecute,
+    JobExecutionStatus,
+    JobExecutionCancel,
+    JobOutput,
+    AssessmentCreate,
+    AssessmentGet,
+    LearningReference,
+    MachineAnswer,
+    MaterialQuestion,
+    MaterialQuestionSubmit,
+    MaterialContextPrepare,
+    MaterialQuestionCancel,
+    MaterialQuestionStatus,
+    PublicResearchSearch,
+    PublicResearchRead,
+    PublicResearchList,
+    PublicResearchCancel,
+    PublicResearchMaterialize,
+    OperationReadiness,
+    CharacterMemoryGet,
+    CharacterMemoryApply,
+    CharacterMemoryContext,
+    CharacterMemoryExport,
+    ConfigurationPlansRead,
+    ModelConfigurationGet,
+    ModelConfigurationPut,
+    ModelConfigurationResolve,
+    ConversationSessionCreate,
+    ConversationHistory,
+    ConversationRequest,
+    ConversationCancel,
+    ConversationStatus,
+    MachineConfiguration,
+    MachineInventory,
+    MachineCorrection,
+    MachineRetest,
+    MachineTaskGet,
+    MachineTasksList,
+    MachineContextsList,
+    AiAssetsList,
+    AiAssetPacket,
+    MachineRubricsList,
+    MachineRubricCreate,
+    MachineEvaluationsList,
+    MachineEvaluationCreate,
+    MachineAnswerSnapshot,
+    SourceJobTransform,
+    KnowledgeFromTransform,
+    KnowledgeFromResearchTransform,
+    WorkspaceBackup,
+    WorkspaceBackups,
+    LayoutRead,
+    LayoutWrite,
+    LayoutRecover,
+    UiStateRead,
+    ReadingPlaceRead,
+    ReadingPlaceWrite,
+    MaterialReviewRead,
+    MaterialReviewRecord,
+    OperationFailureLogRead,
+    OperationFailureLogAppend,
+    OperationFailureLogClear,
+    UiStateWrite,
+    UiStateClearSaved,
+    UiStateClearJob,
+    UiStateClearMachine,
+    UiStateMachineStatus,
+    UiStateCancelMachine,
+    UiStateRecover,
+    // Constructed only by version 2 host commands; strict v1 JSON cannot select it.
+    #[serde(skip)]
+    WorkspaceRestorePreview,
+}
+
+#[derive(Serialize)]
+pub struct Reply {
+    pub status: u16,
+    pub body: Value,
+}
+
+fn id(payload: &Value, key: &str) -> Result<String, String> {
+    let value = payload
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or("CORE_COMMAND_ID_REQUIRED")?;
+    // Core-generated archive jobs contain a file suffix and may be longer than
+    // source IDs. Match Core's bounded ASCII job vocabulary only for job_id.
+    let job_id = key == "job_id";
+    if value.is_empty()
+        || value.len() > if job_id { 200 } else { 128 }
+        || matches!(value, "." | "..")
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_' || (job_id && c == b'.'))
+    {
+        return Err("CORE_COMMAND_ID_INVALID".into());
+    }
+    Ok(value.to_owned())
+}
+
+fn execution_request_id(payload: &Value) -> Result<String, String> {
+    if payload.get("request_id").is_some() {
+        id(payload, "request_id")
+    } else {
+        id(payload, "job_id")
+    }
+}
+
+fn teaching_id(payload: &Value, key: &str) -> Result<String, String> {
+    let value = payload
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or("CORE_COMMAND_ID_REQUIRED")?;
+    if value.is_empty()
+        || value.len() > 128
+        || matches!(value, "." | "..")
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+    {
+        return Err("CORE_COMMAND_ID_INVALID".into());
+    }
+    Ok(value.to_owned())
+}
+
+// Document references and graph cursors use the Core reference vocabulary.
+// This does not relax unrelated legacy route identifiers.
+fn reference_id(payload: &Value, key: &str) -> Result<String, String> {
+    let value = payload
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or("CORE_COMMAND_ID_REQUIRED")?;
+    if value.is_empty()
+        || value.len() > 256
+        || matches!(value, "." | "..")
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+    {
+        return Err("CORE_COMMAND_ID_INVALID".into());
+    }
+    Ok(value.to_owned())
+}
+
+fn learning_item_key(payload: &Value) -> Result<String, String> {
+    let value = payload
+        .get("item_key")
+        .and_then(Value::as_str)
+        .ok_or("CORE_COMMAND_ID_REQUIRED")?;
+    // Only Core's exact course/artifact vocabulary needs colons and 159 bytes.
+    // Other identifiers keep the original bounded path-segment contract.
+    if let Some(rest) = value.strip_prefix("course:course-") {
+        if let Some((course, lesson)) = rest.split_once(":artifact:lesson-") {
+            let digest = |part: &str| {
+                part.len() == 64
+                    && part
+                        .bytes()
+                        .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+            };
+            if digest(course) && digest(lesson) {
+                return Ok(value.to_owned());
+            }
+        }
+        return Err("CORE_COMMAND_ID_INVALID".into());
+    }
+    id(payload, "item_key")
+}
+
+fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), String> {
+    use Operation::*;
+    let p = &request.payload;
+    let body = || {
+        p.get("body")
+            .cloned()
+            .ok_or_else(|| "CORE_COMMAND_BODY_REQUIRED".to_owned())
+    };
+    Ok(match request.operation {
+        SystemVersion => ("GET", "/api/v1/system/version".into(), None),
+        SemanticSearch => {
+            let fields = p
+                .as_object()
+                .ok_or("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID")?;
+            let body = fields
+                .get("body")
+                .and_then(Value::as_object)
+                .ok_or("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID")?;
+            let q = body
+                .get("q")
+                .and_then(Value::as_str)
+                .ok_or("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID")?;
+            if fields.len() != 1
+                || body.len() != 1 + usize::from(body.contains_key("reranker"))
+                || body
+                    .get("reranker")
+                    .is_some_and(|value| value != "local-classifier")
+                || q.trim().is_empty()
+                || q.chars().count() > 2048
+            {
+                return Err("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID".into());
+            }
+            (
+                "POST",
+                "/api/v1/search/semantic".into(),
+                Some(Value::Object(body.clone())),
+            )
+        }
+        ProjectHandoffPreview | ProjectHandoffSnapshot => {
+            // 仅已有human会话的本地metadata预览；无URL、凭据或任意命令入口。
+            if p.as_object().is_none_or(|fields| fields.len() != 1)
+                || !p.get("body").is_some_and(Value::is_object)
+            {
+                return Err("CORE_COMMAND_PREVIEW_PAYLOAD_INVALID".into());
+            }
+            (
+                "POST",
+                if matches!(request.operation, ProjectHandoffSnapshot) {
+                    "/api/v1/project-handoff/snapshot".into()
+                } else {
+                    "/api/v1/project-handoff/preview".into()
+                },
+                Some(body()?),
+            )
+        }
+        WorkspaceRestorePreview => (
+            "POST",
+            "/api/v2/workspace/restore/preview".into(),
+            Some(body()?),
+        ),
+        SourceImport => ("POST", "/api/v1/imports".into(), Some(body()?)),
+        IngestMemberRelationsApply => {
+            if p.as_object().is_none_or(|fields| {
+                fields
+                    .keys()
+                    .any(|key| !["batch_id", "ordinal", "body"].contains(&key.as_str()))
+            }) || !p.get("body").is_some_and(Value::is_object)
+            {
+                return Err("CORE_COMMAND_RELATION_PAYLOAD_INVALID".into());
+            }
+            let ordinal = p
+                .get("ordinal")
+                .and_then(Value::as_u64)
+                .filter(|v| *v < 10000)
+                .ok_or("CORE_COMMAND_MEMBER_ORDINAL_INVALID")?;
+            (
+                "POST",
+                format!(
+                    "/api/v1/ingest-batches/{}/members/{ordinal}/relations",
+                    id(p, "batch_id")?
+                ),
+                Some(body()?),
+            )
+        }
+        IngestBatchRegister | IngestMemberImport | IngestMemberEnqueue => {
+            let register = matches!(request.operation, IngestBatchRegister);
+            let keys = if register {
+                vec!["body"]
+            } else {
+                vec!["batch_id", "body"]
+            };
+            if p.as_object()
+                .is_none_or(|fields| fields.keys().any(|key| !keys.contains(&key.as_str())))
+                || !p.get("body").is_some_and(Value::is_object)
+            {
+                return Err("CORE_COMMAND_BATCH_PAYLOAD_INVALID".into());
+            }
+            let path = if register {
+                "/api/v1/ingest-batches".into()
+            } else {
+                format!(
+                    "/api/v1/ingest-batches/{}/{}",
+                    id(p, "batch_id")?,
+                    if matches!(request.operation, IngestMemberImport) {
+                        "imports"
+                    } else {
+                        "jobs"
+                    }
+                )
+            };
+            ("POST", path, Some(body()?))
+        }
+        IngestBatchesList | IngestBatchGet => {
+            let listing = matches!(request.operation, IngestBatchesList);
+            let keys = if listing {
+                vec!["cursor", "limit"]
+            } else {
+                vec!["batch_id", "after_ordinal", "limit"]
+            };
+            if p.as_object()
+                .is_none_or(|fields| fields.keys().any(|key| !keys.contains(&key.as_str())))
+            {
+                return Err("CORE_COMMAND_BATCH_PAYLOAD_INVALID".into());
+            }
+            let limit = p
+                .get("limit")
+                .map(|v| {
+                    v.as_u64()
+                        .filter(|n| (1..=200).contains(n))
+                        .ok_or_else(|| "CORE_COMMAND_BATCH_LIMIT_INVALID".to_owned())
+                })
+                .transpose()?
+                .unwrap_or(200);
+            let mut path = if listing {
+                "/api/v1/ingest-batches".into()
+            } else {
+                format!("/api/v1/ingest-batches/{}", id(p, "batch_id")?)
+            };
+            path.push_str(&format!("?limit={limit}"));
+            if listing && p.get("cursor").is_some() {
+                path.push_str(&format!("&cursor={}", id(p, "cursor")?));
+            }
+            if !listing {
+                if let Some(value) = p.get("after_ordinal") {
+                    let after = value
+                        .as_u64()
+                        .filter(|n| *n < 10000)
+                        .ok_or("CORE_COMMAND_BATCH_CURSOR_INVALID")?;
+                    path.push_str(&format!("&after_ordinal={after}"));
+                }
+            }
+            ("GET", path, None)
+        }
+        SourcesList => ("GET", "/api/v1/sources".into(), None),
+        SourceGet => (
+            "GET",
+            format!("/api/v1/sources/{}", id(p, "source_id")?),
+            None,
+        ),
+        SourceJobs => (
+            "GET",
+            format!("/api/v1/sources/{}/jobs", id(p, "source_id")?),
+            None,
+        ),
+        SourceJobFormatQualification => (
+            "GET",
+            format!(
+                "/api/v1/sources/{}/jobs/{}/format-qualification",
+                id(p, "source_id")?,
+                id(p, "job_id")?
+            ),
+            None,
+        ),
+        SourceMembers => (
+            "GET",
+            format!("/api/v1/sources/{}/members", id(p, "source_id")?),
+            None,
+        ),
+        SourcePages => (
+            "GET",
+            format!("/api/v1/sources/{}/pages", id(p, "source_id")?),
+            None,
+        ),
+        SourceOriginal => (
+            "GET",
+            format!("/api/v1/sources/{}/original", id(p, "source_id")?),
+            None,
+        ),
+        DocumentsList | KnowledgeLedgerList => {
+            let ledger = matches!(request.operation, KnowledgeLedgerList);
+            if ledger
+                && p.as_object()
+                    .is_some_and(|fields| fields.keys().any(|key| key != "cursor"))
+            {
+                return Err("CORE_COMMAND_LEDGER_PAYLOAD_INVALID".into());
+            }
+            let base = if ledger {
+                "/api/v1/knowledge-items"
+            } else {
+                "/api/v1/documents"
+            };
+            let mut path = if let Some(cursor) = p.get("cursor") {
+                let cursor = cursor.as_str().ok_or("cursor must be a string")?;
+                if cursor.is_empty()
+                    || cursor.len() > 1024
+                    || !cursor
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                {
+                    return Err(if ledger {
+                        "invalid knowledge cursor".into()
+                    } else {
+                        "invalid document cursor".into()
+                    });
+                }
+                format!("{base}?cursor={cursor}")
+            } else {
+                base.into()
+            };
+            if let Some(value) = p.get("include_research") {
+                if value.as_bool().ok_or("CORE_COMMAND_RESEARCH_FLAG_INVALID")? {
+                    path.push(if p.get("cursor").is_some() { '&' } else { '?' });
+                    path.push_str("include_research=true");
+                }
+            }
+            ("GET", path, None)
+        }
+        DocumentCreate => ("POST", "/api/v1/documents".into(), Some(body()?)),
+        DocumentChecks => {
+            let base = format!("/api/v1/documents/{}/checks", id(p, "document_id")?);
+            let mut query = Vec::new();
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_u64()
+                    .filter(|v| *v > 0)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                query.push(format!("version={version}"));
+            }
+            if let Some(value) = p.get("offset") {
+                let offset = value
+                    .as_u64()
+                    .filter(|v| *v <= i64::MAX as u64)
+                    .ok_or("CORE_COMMAND_OFFSET_INVALID")?;
+                query.push(format!("offset={offset}"));
+            }
+            let path = if query.is_empty() {
+                base
+            } else {
+                format!("{base}?{}", query.join("&"))
+            };
+            ("GET", path, None)
+        }
+        DocumentCheckRecord => (
+            "POST",
+            format!("/api/v1/documents/{}/checks", id(p, "document_id")?),
+            Some(body()?),
+        ),
+        DocumentCheckExecute => (
+            "POST",
+            format!("/api/v1/documents/{}/checks/execute", id(p, "document_id")?),
+            Some(body()?),
+        ),
+        DocumentGet => (
+            "GET",
+            format!("/api/v1/documents/{}", id(p, "document_id")?),
+            None,
+        ),
+        DocumentGraph => {
+            let mut query = Vec::new();
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_u64()
+                    .filter(|v| *v > 0 && *v <= i64::MAX as u64)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                query.push(format!("version={version}"));
+            }
+            if p.get("cursor").is_some() {
+                query.push(format!("cursor={}", reference_id(p, "cursor")?));
+            }
+            if let Some(value) = p.get("provenance") {
+                let provenance = value.as_bool().ok_or("CORE_COMMAND_PROVENANCE_INVALID")?;
+                if provenance {
+                    query.push("provenance=true".into());
+                }
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/documents/{}/relations{}",
+                    reference_id(p, "document_id")?,
+                    if query.is_empty() {
+                        String::new()
+                    } else {
+                        format!("?{}", query.join("&"))
+                    }
+                ),
+                None,
+            )
+        }
+        CollectionQuery => {
+            let mut query = vec![format!("view_id={}", teaching_id(p, "view_id")?)];
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_u64()
+                    .filter(|v| *v > 0 && *v <= i64::MAX as u64)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                query.push(format!("version={version}"));
+            }
+            for (key, min, max) in [("offset", 0, 500), ("limit", 1, 100)] {
+                if let Some(value) = p.get(key) {
+                    let value = value
+                        .as_u64()
+                        .filter(|v| *v >= min && *v <= max)
+                        .ok_or("CORE_COLLECTION_PAGE_INVALID")?;
+                    query.push(format!("{key}={value}"));
+                }
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/documents/{}/collection?{}",
+                    reference_id(p, "document_id")?,
+                    query.join("&")
+                ),
+                None,
+            )
+        }
+        DocumentDraft => (
+            "PUT",
+            format!("/api/v1/documents/{}/draft", id(p, "document_id")?),
+            Some(body()?),
+        ),
+        DocumentRestore => (
+            "POST",
+            format!("/api/v1/documents/{}/restore", id(p, "document_id")?),
+            Some(body()?),
+        ),
+        DocumentVersion => {
+            let version = p
+                .get("version")
+                .and_then(Value::as_u64)
+                .filter(|v| *v > 0)
+                .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+            (
+                "GET",
+                format!(
+                    "/api/v1/documents/{}/versions/{version}",
+                    id(p, "document_id")?
+                ),
+                None,
+            )
+        }
+        DocumentPackageExport => {
+            let mut path = format!("/api/v1/documents/{}/package", id(p, "document_id")?);
+            if let Some(value) = p.get("version") {
+                let version = value
+                    .as_i64()
+                    .filter(|version| *version > 0)
+                    .ok_or("CORE_COMMAND_VERSION_INVALID")?;
+                path.push_str(&format!("?version={version}"));
+            }
+            ("GET", path, None)
+        }
+        DocumentPackageImport => (
+            "POST",
+            "/api/v1/document-packages/import".into(),
+            Some(p.clone()),
+        ),
+        DocumentExport | DocumentExportSave => {
+            if matches!(request.operation, DocumentExportSave) {
+                validate_export_binding(p)?;
+            }
+            let format = p
+                .get("format")
+                .and_then(Value::as_str)
+                .filter(|v| matches!(*v, "markdown" | "obsidian" | "canvas"))
+                .ok_or("CORE_EXPORT_FORMAT_INVALID")?;
+            let bound_files = if matches!(format, "canvas" | "markdown")
+                && matches!(request.operation, DocumentExportSave)
+            {
+                "&include_bound_files=true"
+            } else {
+                ""
+            };
+            (
+                "GET",
+                format!(
+                    "/api/v1/documents/{}/export?format={format}{bound_files}",
+                    id(p, "document_id")?
+                ),
+                None,
+            )
+        }
+        JobsGet => ("GET", format!("/api/v1/jobs/{}", id(p, "job_id")?), None),
+        JobQuality => (
+            "GET",
+            format!("/api/v1/jobs/{}/quality", id(p, "job_id")?),
+            None,
+        ),
+        AnchorsList => (
+            "GET",
+            format!("/api/v1/sources/{}/anchors", id(p, "source_id")?),
+            None,
+        ),
+        AnchorCreate => (
+            "POST",
+            format!("/api/v1/sources/{}/anchors", id(p, "source_id")?),
+            Some(body()?),
+        ),
+        AnchorResolve => (
+            "GET",
+            format!(
+                "/api/v1/sources/{}/anchors/{}/resolve",
+                id(p, "source_id")?,
+                id(p, "anchor_id")?
+            ),
+            None,
+        ),
+        Search => {
+            let q = p
+                .get("q")
+                .and_then(Value::as_str)
+                .filter(|q| !q.trim().is_empty() && q.len() <= 1024)
+                .ok_or("CORE_SEARCH_INVALID")?;
+            let query = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("q", q)
+                .append_pair(
+                    "active_only",
+                    if p.get("active_only")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                    {
+                        "true"
+                    } else {
+                        "false"
+                    },
+                )
+                .finish();
+            ("GET", format!("/api/v1/search?{query}"), None)
+        }
+        KnowledgeGet => (
+            "GET",
+            format!("/api/v1/knowledge-items/{}/v3", id(p, "id")?),
+            None,
+        ),
+        KnowledgeQualification => (
+            "GET",
+            format!("/api/v1/knowledge-items/{}/qualification", id(p, "id")?),
+            None,
+        ),
+        KnowledgeReview => (
+            "POST",
+            format!("/api/v1/knowledge/{}/review/versioned", id(p, "id")?),
+            Some(body()?),
+        ),
+        CourseFromKnowledge => (
+            "POST",
+            "/api/v1/courses/from-knowledge".into(),
+            Some(body()?),
+        ),
+        CourseList => {
+            let suffix = if p.get("cursor").is_some() {
+                format!("?cursor={}", id(p, "cursor")?)
+            } else {
+                String::new()
+            };
+            ("GET", format!("/api/v1/courses{suffix}"), None)
+        }
+        TeachingList => {
+            let suffix = if p.get("cursor").is_some() {
+                format!("?cursor={}", teaching_id(p, "cursor")?)
+            } else {
+                String::new()
+            };
+            ("GET", format!("/api/v2/teaching/records{suffix}"), None)
+        }
+        TeachingGet => (
+            "GET",
+            format!("/api/v2/teaching/records/{}", teaching_id(p, "record_id")?),
+            None,
+        ),
+        TeachingExport => (
+            "GET",
+            format!(
+                "/api/v2/teaching/records/{}/export",
+                teaching_id(p, "record_id")?
+            ),
+            None,
+        ),
+        TeachingCreate => ("POST", "/api/v2/teaching/records".into(), Some(body()?)),
+        TeachingWithdraw => ("POST", "/api/v2/teaching/withdrawals".into(), Some(body()?)),
+        TeachingImportPreview => (
+            "POST",
+            "/api/v2/teaching/imports/preview".into(),
+            Some(body()?),
+        ),
+        TeachingImport => ("POST", "/api/v2/teaching/imports".into(), Some(body()?)),
+        CourseGet => (
+            "GET",
+            format!("/api/v1/courses/{}", id(p, "course_id")?),
+            None,
+        ),
+        CourseLessonSnapshotSave | CourseLessonSnapshotRead => {
+            if !p.as_object().is_some_and(|v| v.len() == 2 && v.contains_key("course_id") && v.contains_key("body")) {
+                return Err("CORE_COURSE_SNAPSHOT_INVALID".into());
+            }
+            let suffix = if matches!(request.operation, CourseLessonSnapshotRead) { "/read" } else { "" };
+            ("POST", format!("/api/v1/courses/{}/lesson-snapshot{}", id(p, "course_id")?, suffix), Some(body()?))
+        }
+        CourseRender => (
+            "POST",
+            format!("/api/v1/courses/{}/render", id(p, "course_id")?),
+            Some(body()?),
+        ),
+        CourseOpenmaicSceneCreate
+        | CourseOpenmaicOutlineGenerate
+        | CourseOpenmaicInteractiveOutlineGenerate
+        | CourseOpenmaicSceneGenerate
+        | CourseOpenmaicPackageProjection
+        | CourseOpenmaicPptxVisualImport
+        | LearningDeeptutorPracticeImport
+        | LearningDeeptutorPracticeGrade
+        | LearningDeeptutorQuestionView
+        | LearningDeeptutorQuestionTurn
+        | LearningDeeptutorQuestionTurnStatus
+        | LearningDeeptutorQuestionTurnCancel
+        | LearningDeeptutorQuestionAccept
+        | LearningDeeptutorTeachingFeedback => providers::route(request)?,
+        LearningItems => ("GET", "/api/v1/learning/items".into(), None),
+        LearningState => (
+            "GET",
+            format!("/api/v1/learning/items/{}/state", learning_item_key(p)?),
+            None,
+        ),
+        LearningHistory => (
+            "GET",
+            format!("/api/v1/learning/events/{}", learning_item_key(p)?),
+            None,
+        ),
+        LearningReview => ("POST", "/api/v1/learning/reviews".into(), Some(body()?)),
+        LearningProviderActivityCreate => (
+            "POST",
+            "/api/v1/learning/provider-activities".into(),
+            Some(body()?),
+        ),
+        LearningProviderActivityGet => {
+            let mut path = format!(
+                "/api/v1/learning/provider-activities/{}",
+                id(p, "activity_id")?
+            );
+            if p.get("after_attempt_id").is_some() {
+                path.push_str(&format!("?after_attempt_id={}", id(p, "after_attempt_id")?));
+            }
+            ("GET", path, None)
+        }
+        LearningProviderAttemptStart => (
+            "POST",
+            format!(
+                "/api/v1/learning/provider-activities/{}/attempts",
+                id(p, "activity_id")?
+            ),
+            Some(body()?),
+        ),
+        LearningProviderAttemptSubmit | LearningProviderAttemptCancel => (
+            "POST",
+            format!(
+                "/api/v1/learning/provider-activities/{}/attempts/{}/{}",
+                id(p, "activity_id")?,
+                id(p, "attempt_id")?,
+                if matches!(request.operation, LearningProviderAttemptSubmit) {
+                    "submit"
+                } else {
+                    "cancel"
+                }
+            ),
+            Some(body()?),
+        ),
+        LearningProviderAnswerDraftRead | LearningProviderAnswerDraftWrite => {
+            let path = format!(
+                "/api/v1/learning/provider-activities/{}/attempts/{}/answer-draft",
+                id(p, "activity_id")?,
+                id(p, "attempt_id")?
+            );
+            if matches!(request.operation, LearningProviderAnswerDraftRead) {
+                ("GET", path, None)
+            } else {
+                ("PUT", path, Some(body()?))
+            }
+        }
+        ConversationSessionCreate => (
+            "POST",
+            "/api/v1/conversation/sessions".into(),
+            Some(body()?),
+        ),
+        ConversationHistory => ("POST", "/api/v1/conversation/history".into(), Some(body()?)),
+        ConversationRequest => (
+            "POST",
+            "/api/v1/conversation/requests".into(),
+            Some(body()?),
+        ),
+        ConversationCancel => ("POST", "/api/v1/conversation/cancel".into(), Some(body()?)),
+        ConversationStatus => ("POST", "/api/v1/conversation/status".into(), Some(body()?)),
+        MachineAnswer => ("POST", "/api/v1/machine/answers".into(), Some(body()?)),
+        MaterialQuestion => ("POST", "/api/v1/material/questions".into(), Some(body()?)),
+        MaterialQuestionSubmit => (
+            "POST",
+            "/api/v1/material/questions/submissions".into(),
+            Some(body()?),
+        ),
+        PublicResearchSearch => (
+            "POST",
+            "/api/v1/research/public/search".into(),
+            Some(body()?),
+        ),
+        PublicResearchRead => ("POST", "/api/v1/research/public/read".into(), Some(body()?)),
+        PublicResearchList => ("POST", "/api/v1/research/public/list".into(), Some(body()?)),
+        PublicResearchCancel => (
+            "POST",
+            "/api/v1/research/public/cancel".into(),
+            Some(body()?),
+        ),
+        PublicResearchMaterialize => (
+            "POST",
+            "/api/v1/research/public/materialize".into(),
+            Some(body()?),
+        ),
+        MaterialContextPrepare => ("POST", "/api/v1/material/context".into(), Some(body()?)),
+        MaterialQuestionCancel => (
+            "POST",
+            "/api/v1/material/questions/cancel".into(),
+            Some(body()?),
+        ),
+        MaterialQuestionStatus => (
+            "POST",
+            "/api/v1/material/questions/status".into(),
+            Some(body()?),
+        ),
+        OperationReadiness => ("POST", "/api/v1/operation-readiness".into(), Some(body()?)),
+        CharacterMemoryGet | CharacterMemoryContext | CharacterMemoryExport => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_COMMAND_FIELDS_INVALID".into());
+            }
+            (
+                "GET",
+                match request.operation {
+                    CharacterMemoryContext => "/api/v1/character-memory/context",
+                    CharacterMemoryExport => "/api/v1/character-memory/export",
+                    _ => "/api/v1/character-memory",
+                }
+                .into(),
+                None,
+            )
+        }
+        CharacterMemoryApply => ("POST", "/api/v1/character-memory".into(), Some(body()?)),
+        ConfigurationPlansRead => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED".into());
+            }
+            ("GET", "/api/v1/configuration-plans".into(), None)
+        }
+        ModelConfigurationGet => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED".into());
+            }
+            ("GET", "/api/v1/model-configuration".into(), None)
+        }
+        ModelConfigurationPut => ("PUT", "/api/v1/model-configuration".into(), Some(body()?)),
+        ModelConfigurationResolve => (
+            "POST",
+            "/api/v1/model-configuration/resolve".into(),
+            Some(body()?),
+        ),
+        MachineConfiguration => {
+            if !request
+                .payload
+                .as_object()
+                .is_some_and(|value| value.is_empty())
+            {
+                return Err("CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED".into());
+            }
+            ("GET", "/api/v1/machine/configuration".into(), None)
+        }
+        MachineInventory => {
+            if !request
+                .payload
+                .as_object()
+                .is_some_and(|value| value.is_empty())
+            {
+                return Err("CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED".into());
+            }
+            (
+                "POST",
+                "/api/v1/machine/inventory".into(),
+                Some(serde_json::json!({})),
+            )
+        }
+        MachineRubricCreate => ("POST", "/api/v1/machine/rubrics".into(), Some(body()?)),
+        MachineEvaluationCreate => ("POST", "/api/v1/machine/evaluations".into(), Some(body()?)),
+        MachineAnswerSnapshot => (
+            "GET",
+            format!("/api/v1/machine/answers/{}/snapshot", id(p, "task_id")?),
+            None,
+        ),
+        AiAssetsList => {
+            let mut path = "/api/v1/ai/assets".to_owned();
+            if p.get("cursor").is_some_and(|v| !v.is_null()) {
+                path.push_str(&format!("?cursor={}", reference_id(p, "cursor")?));
+            }
+            ("GET", path, None)
+        }
+        AiAssetPacket => ("POST", "/api/v1/ai/context-packets".into(), Some(body()?)),
+        MachineContextsList | MachineRubricsList | MachineEvaluationsList => {
+            let path = match request.operation {
+                MachineContextsList => "contexts",
+                MachineRubricsList => "rubrics",
+                _ => "evaluations",
+            };
+            let suffix = if p.get("cursor").is_some() {
+                format!("?cursor={}", reference_id(p, "cursor")?)
+            } else {
+                String::new()
+            };
+            ("GET", format!("/api/v1/machine/{path}{suffix}"), None)
+        }
+        MachineCorrection => ("POST", "/api/v1/machine/corrections".into(), Some(body()?)),
+        MachineRetest => ("POST", "/api/v1/machine/retests".into(), Some(body()?)),
+        MachineTasksList => {
+            let mut query = Vec::new();
+            if p.get("cursor").is_some() {
+                query.push(format!("cursor={}", reference_id(p, "cursor")?));
+            }
+            if let Some(value) = p.get("limit") {
+                let limit = value
+                    .as_u64()
+                    .filter(|n| (1..=100).contains(n))
+                    .ok_or("invalid receipt page limit")?;
+                query.push(format!("limit={limit}"));
+            }
+            (
+                "GET",
+                format!(
+                    "/api/v1/machine/tasks{}",
+                    if query.is_empty() {
+                        String::new()
+                    } else {
+                        format!("?{}", query.join("&"))
+                    }
+                ),
+                None,
+            )
+        }
+        MachineTaskGet => (
+            "GET",
+            format!("/api/v1/machine/tasks/{}", id(p, "task_id")?),
+            None,
+        ),
+        SourceJobTransform => (
+            "GET",
+            format!(
+                "/api/v1/sources/{}/jobs/{}/transform",
+                id(p, "source_id")?,
+                id(p, "job_id")?
+            ),
+            None,
+        ),
+        KnowledgeFromTransform => (
+            "POST",
+            "/api/v1/knowledge-items/from-transform".into(),
+            Some(body()?),
+        ),
+        KnowledgeFromResearchTransform => (
+            "POST",
+            "/api/v1/knowledge-items/from-research-transform".into(),
+            Some(body()?),
+        ),
+        WorkspaceBackup => (
+            "POST",
+            "/api/v1/workspace/backups".into(),
+            Some(serde_json::json!({})),
+        ),
+        WorkspaceBackups => ("GET", "/api/v1/workspace/backups".into(), None),
+        LayoutRead => {
+            if !p
+                .as_object()
+                .is_some_and(|object| object.len() == 1 && object.contains_key("device_id"))
+            {
+                return Err("CORE_LAYOUT_PAYLOAD_INVALID".into());
+            }
+            let device = p["device_id"]
+                .as_str()
+                .ok_or("CORE_LAYOUT_DEVICE_INVALID")?;
+            if device.is_empty()
+                || device.len() > 64
+                || !device
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            {
+                return Err("CORE_LAYOUT_DEVICE_INVALID".into());
+            }
+            (
+                "GET",
+                format!("/api/v1/workspace/layout?device_id={device}"),
+                None,
+            )
+        }
+        LayoutWrite | LayoutRecover => {
+            if !p
+                .as_object()
+                .is_some_and(|object| object.len() == 1 && object.contains_key("body"))
+            {
+                return Err("CORE_LAYOUT_PAYLOAD_INVALID".into());
+            }
+            let value = body()?;
+            if !value.is_object() {
+                return Err("CORE_LAYOUT_PAYLOAD_INVALID".into());
+            }
+            if matches!(request.operation, LayoutWrite) {
+                ("PUT", "/api/v1/workspace/layout".into(), Some(value))
+            } else {
+                (
+                    "POST",
+                    "/api/v1/workspace/layout/recover".into(),
+                    Some(value),
+                )
+            }
+        }
+        OperationFailureLogRead | OperationFailureLogAppend | OperationFailureLogClear => {
+            if !p
+                .as_object()
+                .is_some_and(|object| object.len() == 1 && object.contains_key("body"))
+            {
+                return Err("CORE_FAILURE_LOG_PAYLOAD_INVALID".into());
+            }
+            let value = body()?;
+            if !value.is_object() {
+                return Err("CORE_FAILURE_LOG_PAYLOAD_INVALID".into());
+            }
+            let action = match request.operation {
+                OperationFailureLogRead => "read",
+                OperationFailureLogAppend => "append",
+                _ => "clear",
+            };
+            (
+                "POST",
+                format!("/api/v1/workspace/operation-failures/{action}"),
+                Some(value),
+            )
+        }
+        ReadingPlaceRead => {
+            if !p.as_object().is_some_and(|v| v.is_empty()) {
+                return Err("CORE_READING_PAYLOAD_INVALID".into());
+            }
+            ("GET", "/api/v1/reading-place".into(), None)
+        }
+        ReadingPlaceWrite | MaterialReviewRead | MaterialReviewRecord => {
+            if !p.as_object().is_some_and(|v| v.len()==1 && v.get("body").is_some_and(|b| b.is_object())) {
+                return Err("CORE_MATERIAL_PAYLOAD_INVALID".into());
+            }
+            let (method, path) = match request.operation {
+                ReadingPlaceWrite => ("PUT", "/api/v1/reading-place"),
+                MaterialReviewRead => ("POST", "/api/v1/material-reviews/read"),
+                MaterialReviewRecord => ("POST", "/api/v1/material-reviews/record"),
+                _ => unreachable!(),
+            };
+            (method, path.into(), Some(body()?))
+        }
+        UiStateRead => {
+            if !p.as_object().is_some_and(|object| object.is_empty()) {
+                return Err("CORE_UI_STATE_PAYLOAD_INVALID".into());
+            }
+            ("GET", "/api/v1/workspace/ui-state".into(), None)
+        }
+        UiStateWrite | UiStateClearSaved | UiStateClearJob | UiStateClearMachine
+        | UiStateMachineStatus | UiStateCancelMachine | UiStateRecover => {
+            if !p
+                .as_object()
+                .is_some_and(|object| object.len() == 1 && object.contains_key("body"))
+            {
+                return Err("CORE_UI_STATE_PAYLOAD_INVALID".into());
+            }
+            let value = body()?;
+            if !value.is_object() {
+                return Err("CORE_UI_STATE_PAYLOAD_INVALID".into());
+            }
+            let (method, path) = match request.operation {
+                UiStateWrite => ("PUT", "/api/v1/workspace/ui-state"),
+                UiStateClearMachine => ("POST", "/api/v1/workspace/ui-state/clear-machine"),
+                UiStateMachineStatus => ("POST", "/api/v1/workspace/ui-state/machine-status"),
+                UiStateCancelMachine => ("POST", "/api/v1/workspace/ui-state/cancel-machine"),
+                UiStateClearJob => ("POST", "/api/v1/workspace/ui-state/clear-job"),
+                UiStateClearSaved => ("POST", "/api/v1/workspace/ui-state/clear-saved"),
+                UiStateRecover => ("POST", "/api/v1/workspace/ui-state/recover"),
+                _ => unreachable!(),
+            };
+            (method, path.into(), Some(value))
+        }
+        AssessmentCreate => (
+            "POST",
+            format!(
+                "/api/v1/learning/items/{}/assessment",
+                learning_item_key(p)?
+            ),
+            Some(body()?),
+        ),
+        AssessmentGet => (
+            "GET",
+            format!(
+                "/api/v1/learning/items/{}/assessment",
+                learning_item_key(p)?
+            ),
+            None,
+        ),
+        LearningReference => (
+            "POST",
+            format!(
+                "/api/v1/learning/items/{}/references",
+                learning_item_key(p)?
+            ),
+            Some(body()?),
+        ),
+        CapabilitiesList => ("GET", "/api/v1/capabilities".into(), None),
+        CapabilityTemplateRead => {
+            if request
+                .payload
+                .as_object()
+                .is_none_or(|object| !object.is_empty())
+            {
+                return Err("CORE_COMMAND_TEMPLATE_READ_EMPTY_PAYLOAD_REQUIRED".into());
+            }
+            ("GET", "/api/v1/capabilities/template.T3".into(), None)
+        }
+        CapabilityTemplateChange => {
+            let object = request
+                .payload
+                .as_object()
+                .ok_or("CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED")?;
+            if object.len() != 4
+                || !["expected_epoch", "action", "version", "sha256"]
+                    .iter()
+                    .all(|key| object.contains_key(*key))
+                || !object["expected_epoch"].as_i64().is_some_and(|v| v >= 0)
+                || !object["version"].as_i64().is_some_and(|v| v > 0)
+                || !object["action"].as_str().is_some_and(|v| {
+                    matches!(
+                        v,
+                        "enable" | "disable" | "update" | "rollback" | "install" | "uninstall"
+                    )
+                })
+                || !object["sha256"].as_str().is_some_and(|v| {
+                    v.len() == 64
+                        && v.bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                })
+            {
+                return Err("CORE_COMMAND_TEMPLATE_CHANGE_INVALID".into());
+            }
+            (
+                "PUT",
+                "/api/v1/capabilities/template.T3/definition".into(),
+                Some(request.payload.clone()),
+            )
+        }
+        CapabilitySetEnabled => {
+            let object = request
+                .payload
+                .as_object()
+                .ok_or("CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED")?;
+            if object.len() != 2 {
+                return Err("CORE_COMMAND_CAPABILITY_PAYLOAD_INVALID".into());
+            }
+            let capability = object
+                .get("capability")
+                .and_then(Value::as_str)
+                .ok_or("CORE_COMMAND_CAPABILITY_REQUIRED")?;
+            if capability.is_empty()
+                || capability.len() > 128
+                || capability.split('.').any(|part| part.is_empty())
+                || !capability
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_' || c == b'.')
+            {
+                return Err("CORE_COMMAND_CAPABILITY_INVALID".into());
+            }
+            let enabled = object
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .ok_or("CORE_COMMAND_ENABLED_BOOLEAN_REQUIRED")?;
+            (
+                "PUT",
+                format!("/api/v1/capabilities/{capability}/enabled"),
+                Some(serde_json::json!({"enabled": enabled})),
+            )
+        }
+        JobEnqueue => ("POST", "/api/v1/jobs".into(), Some(body()?)),
+        JobExecutionStatus => (
+            "GET",
+            format!("/api/v1/jobs/{}/execution-status", id(p, "job_id")?),
+            None,
+        ),
+        JobExecutionCancel => (
+            "POST",
+            format!(
+                "/api/v1/jobs/{}/executions/{}/cancel",
+                id(p, "job_id")?,
+                id(p, "request_id")?
+            ),
+            None,
+        ),
+        JobExecute => (
+            "POST",
+            format!("/api/v1/jobs/{}/executions", id(p, "job_id")?),
+            Some(body()?),
+        ),
+        JobOutput => {
+            let kind = p
+                .get("kind")
+                .and_then(Value::as_str)
+                .filter(|v| matches!(*v, "text" | "document_structure" | "loss_report"))
+                .ok_or("CORE_OUTPUT_KIND_INVALID")?;
+            (
+                "GET",
+                format!("/api/v1/jobs/{}/outputs/{kind}", id(p, "job_id")?),
+                None,
+            )
+        }
+    })
+}
+
+#[cfg(test)]
+mod provider_host_transport_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    // An owned synthetic loopback fixture. It is not an actual Core or worker.
+    fn serve_once(
+        expected_path: &'static str,
+        status: u16,
+        response: &'static str,
+    ) -> (u16, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let mut socket = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < deadline =>
+                    {
+                        std::thread::sleep(Duration::from_millis(5))
+                    }
+                    Err(error) => panic!("synthetic provider fixture accept: {error}"),
+                }
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut wire = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            loop {
+                let count = socket.read(&mut chunk).unwrap();
+                assert!(count > 0);
+                wire.extend_from_slice(&chunk[..count]);
+                assert!(wire.len() < 16_384);
+                if let Some(end) = wire.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+                    let headers = String::from_utf8(wire[..end].to_vec()).unwrap();
+                    let lower = headers.to_ascii_lowercase();
+                    let length = lower
+                        .lines()
+                        .find_map(|line| {
+                            line.strip_prefix("content-length:")
+                                .map(|value| value.trim().parse::<usize>().unwrap())
+                        })
+                        .unwrap();
+                    if wire.len() < end + 4 + length {
+                        continue;
+                    }
+                    assert!(headers.starts_with(&format!("POST {expected_path} HTTP/1.1")));
+                    assert!(lower
+                        .lines()
+                        .any(|line| line == "x-archeaxis-launch-token: synthetic-host-token"));
+                    let body: Value =
+                        serde_json::from_slice(&wire[end + 4..end + 4 + length]).unwrap();
+                    assert_eq!(body, serde_json::json!({"request_id":"synthetic"}));
+                    break;
+                }
+            }
+            write!(socket, "HTTP/1.1 {status} Synthetic\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                response.len(), response).unwrap();
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn provider_commands_use_the_owned_loopback_and_return_json() {
+        for (operation, path) in [
+            (
+                "learning_deeptutor_practice_import",
+                "/api/v1/learning/deeptutor/practice-import",
+            ),
+            (
+                "learning_deeptutor_practice_grade",
+                "/api/v1/learning/deeptutor/practice-grade",
+            ),
+            (
+                "learning_deeptutor_question_view",
+                "/api/v1/learning/deeptutor/question-view",
+            ),
+            (
+                "course_openmaic_scene_create",
+                "/api/v1/courses/openmaic/scenes",
+            ),
+            (
+                "course_openmaic_outline_generate",
+                "/api/v1/courses/openmaic/outlines/generate",
+            ),
+            (
+                "course_openmaic_interactive_outline_generate",
+                "/api/v1/courses/openmaic/outlines/generate-interactive",
+            ),
+            (
+                "course_openmaic_scene_generate",
+                "/api/v1/courses/openmaic/scenes/generate",
+            ),
+        ] {
+            let (port, server) = serve_once(path, 200, r#"{"state":"synthetic"}"#);
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "operation":operation, "payload":{"body":{"request_id":"synthetic"}}
+            }))
+            .unwrap();
+            let reply = execute(port, "synthetic-host-token", request).unwrap();
+            assert_eq!(reply.status, 200);
+            assert_eq!(reply.body["state"], "synthetic");
+            server.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn provider_transport_does_not_echo_a_malformed_private_response() {
+        for (operation, path) in [
+            (
+                "learning_deeptutor_practice_import",
+                "/api/v1/learning/deeptutor/practice-import",
+            ),
+            (
+                "learning_deeptutor_practice_grade",
+                "/api/v1/learning/deeptutor/practice-grade",
+            ),
+        ] {
+            for response in [
+                "SYNTHETIC_PRIVATE_INVALID",
+                r#""SYNTHETIC_PRIVATE_INVALID""#,
+                "null",
+            ] {
+                let (port, server) = serve_once(path, 200, response);
+                let request: Request = serde_json::from_value(serde_json::json!({
+                    "operation":operation,
+                    "payload":{"body":{"request_id":"synthetic"}}
+                }))
+                .unwrap();
+                let error = execute(port, "synthetic-host-token", request)
+                    .err()
+                    .unwrap();
+                assert_eq!(error, "CORE_PROVIDER_RESPONSE_INVALID");
+                assert!(!error.contains("SYNTHETIC_PRIVATE_INVALID"));
+                server.join().unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn provider_transport_keeps_http_error_status_without_echoing_the_body() {
+        let (port, server) = serve_once(
+            "/api/v1/learning/deeptutor/question-view",
+            422,
+            "SYNTHETIC_PRIVATE_INVALID",
+        );
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":"learning_deeptutor_question_view",
+            "payload":{"body":{"request_id":"synthetic"}}
+        }))
+        .unwrap();
+        let reply = execute(port, "synthetic-host-token", request).unwrap();
+        assert_eq!(reply.status, 422);
+        assert_eq!(
+            reply.body,
+            serde_json::json!({"code":"CORE_PROVIDER_RESPONSE_INVALID"})
+        );
+        assert!(!reply.body.to_string().contains("SYNTHETIC_PRIVATE_INVALID"));
+        server.join().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod ingest_batch_routes {
+    use super::*;
+    use serde_json::json;
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(json!({"operation":operation,"payload":payload})).unwrap()
+    }
+    #[test]
+    fn original_relation_route_is_fixed_and_member_bounded() {
+        let good = json!({"batch_id":"selected-batch","ordinal":1,"body":{"expected_version":2}});
+        let routed = route(&request("ingest_member_relations_apply", good)).unwrap();
+        assert_eq!(routed.0, "POST");
+        assert_eq!(
+            routed.1,
+            "/api/v1/ingest-batches/selected-batch/members/1/relations"
+        );
+        for bad in [
+            json!({"batch_id":"../other","ordinal":1,"body":{}}),
+            json!({"batch_id":"ok","ordinal":10000,"body":{}}),
+            json!({"batch_id":"ok","ordinal":-1,"body":{}}),
+            json!({"batch_id":"ok","ordinal":1,"body":{},"url":"http://invalid"}),
+        ] {
+            assert!(route(&request("ingest_member_relations_apply", bad)).is_err());
+        }
+    }
+    #[test]
+    fn batch_routes_bind_members_and_reject_extra_or_unbounded_transport_inputs() {
+        assert_eq!(
+            route(&request(
+                "ingest_batch_get",
+                json!({"batch_id":"batch","after_ordinal":199,"limit":200})
+            ))
+            .unwrap(),
+            (
+                "GET",
+                "/api/v1/ingest-batches/batch?limit=200&after_ordinal=199".into(),
+                None
+            )
+        );
+        for operation in ["ingest_member_import", "ingest_member_enqueue"] {
+            let (_, path, body) = route(&request(
+                operation,
+                json!({"batch_id":"batch","body":{"ordinal":1}}),
+            ))
+            .unwrap();
+            assert!(path.starts_with("/api/v1/ingest-batches/batch/"));
+            assert_eq!(body.unwrap()["ordinal"], 1);
+            for payload in [
+                json!({"batch_id":"../other","body":{}}),
+                json!({"batch_id":"batch","body":{},"url":"https://invalid"}),
+            ] {
+                assert!(route(&request(operation, payload)).is_err());
+            }
+        }
+        for payload in [
+            json!({"limit":201}),
+            json!({"cursor":"a&limit=2"}),
+            json!({"url":"http://invalid"}),
+        ] {
+            assert!(route(&request("ingest_batches_list", payload)).is_err());
+        }
+        assert_eq!(
+            request_byte_limit(&Operation::IngestMemberImport),
+            90 * 1024 * 1024
+        );
+    }
+}
+
+fn validate_export_binding(payload: &Value) -> Result<(), String> {
+    let values = payload.as_object().ok_or("CORE_EXPORT_BINDING_INVALID")?;
+    if values.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            "document_id" | "format" | "expected_version" | "expected_content_sha256"
+        )
+    }) {
+        return Err("CORE_EXPORT_BINDING_INVALID".into());
+    }
+    id(payload, "document_id")?;
+    let version = payload["expected_version"]
+        .as_u64()
+        .filter(|v| *v > 0 && *v <= 9_007_199_254_740_991);
+    let sha = payload["expected_content_sha256"].as_str().filter(|s| {
+        s.len() == 64
+            && s.bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    });
+    if version.is_none()
+        || sha.is_none()
+        || !matches!(
+            payload["format"].as_str(),
+            Some("markdown" | "obsidian" | "canvas")
+        )
+    {
+        return Err("CORE_EXPORT_BINDING_INVALID".into());
+    }
+    Ok(())
+}
+
+/// The second Core read must still match the user's selected snapshot before any disk write.
+pub fn save_export_for_request(
+    root: &std::path::Path,
+    reply: &Reply,
+    payload: &Value,
+) -> Result<Value, String> {
+    validate_export_binding(payload)?;
+    if reply.status != 200 {
+        return Err("CORE_EXPORT_UNAVAILABLE".into());
+    }
+    let files = reply.body["files"]
+        .as_array()
+        .ok_or("CORE_EXPORT_INVALID")?;
+    let manifests: Vec<_> = files
+        .iter()
+        .filter(|f| f["path"] == "manifest.json")
+        .collect();
+    if manifests.len() != 1 {
+        return Err("CORE_EXPORT_INVALID".into());
+    }
+    let manifest: Value = serde_json::from_str(
+        manifests[0]["content"]
+            .as_str()
+            .ok_or("CORE_EXPORT_INVALID")?,
+    )
+    .map_err(|_| "CORE_EXPORT_INVALID")?;
+    let selected = &manifest["document"];
+    let schema = if payload["format"] == "canvas" {
+        "archeaxis-canvas-export/v1"
+    } else {
+        "archeaxis-document-export-1"
+    };
+    if manifest["schema"] != schema
+        || !selected.is_object()
+        || reply.body["document_id"] != payload["document_id"]
+        || selected["document_id"] != payload["document_id"]
+        || reply.body["version"] != payload["expected_version"]
+        || selected["version"] != payload["expected_version"]
+        || selected["content_sha256"] != payload["expected_content_sha256"]
+        || reply.body["format"] != payload["format"]
+        || reply.body["source_revision"] != selected["source_revision"]
+    {
+        return Err("CORE_EXPORT_SNAPSHOT_CHANGED".into());
+    }
+    if payload["format"] == "canvas" {
+        use sha2::{Digest, Sha256};
+        let content: Vec<_> = files
+            .iter()
+            .filter(|file| file["path"] == "document.canvas")
+            .collect();
+        if content.len() != 1 {
+            return Err("CORE_EXPORT_INVALID".into());
+        }
+        let bytes = content[0]["content"]
+            .as_str()
+            .ok_or("CORE_EXPORT_INVALID")?
+            .as_bytes();
+        if manifest["canvas_sha256"] != format!("{:x}", Sha256::digest(bytes)) {
+            return Err("CORE_EXPORT_CONTENT_CHANGED".into());
+        }
+    }
+    save_export(root, reply, &manifest)
+}
+
+fn verified_export_resources(
+    body: &Value,
+    manifest: &Value,
+    canvas: Option<&str>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    use archeaxis_contracts::canvas_export::{
+        conflicting_paths, valid_resource_path, MAX_RESOURCES, MAX_RESOURCE_BYTES,
+    };
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
+    let invalid = "CORE_EXPORT_BOUND_FILES_INVALID";
+    let Some(resources) = body.get("resources") else {
+        if manifest.get("bound_dependencies").is_some()
+            || manifest.get("dependency_omissions").is_some()
+        {
+            return Err(invalid.into());
+        }
+        return Ok(Vec::new());
+    };
+    let resources = resources
+        .as_array()
+        .filter(|r| r.len() <= MAX_RESOURCES)
+        .ok_or(invalid)?;
+    let metadata = manifest["bound_dependencies"]
+        .as_array()
+        .filter(|m| m.len() == resources.len())
+        .ok_or(invalid)?;
+    if !manifest["dependency_omissions"].is_array() {
+        return Err(invalid.into());
+    }
+    let canvas = canvas
+        .map(serde_json::from_str::<Value>)
+        .transpose()
+        .map_err(|_| invalid)?;
+    let declared: BTreeSet<_> = canvas
+        .as_ref()
+        .and_then(|value| value["nodes"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|node| {
+            let path = match node["type"].as_str()? {
+                "file" => node["file"].as_str()?,
+                "group" => node["background"]
+                    .as_str()
+                    .filter(|path| path.to_ascii_lowercase().ends_with(".png"))?,
+                _ => return None,
+            };
+            valid_resource_path(path).then_some(path)
+        })
+        .collect();
+    let collisions = if canvas.is_some() {
+        conflicting_paths(declared.iter().copied())
+    } else {
+        conflicting_paths(
+            resources
+                .iter()
+                .filter_map(|entry| entry["path"].as_str())
+                .chain(["document.md"]),
+        )
+    };
+    let mut seen = BTreeSet::new();
+    let mut verified = Vec::new();
+    let mut remaining = MAX_RESOURCE_BYTES;
+    for (resource, member) in resources.iter().zip(metadata) {
+        let path = resource["path"]
+            .as_str()
+            .filter(|path| {
+                valid_resource_path(path)
+                    && (canvas.is_none() || declared.contains(path))
+                    && (canvas.is_some() || *path != "document.md")
+                    && !collisions.contains(path)
+                    && seen.insert(*path)
+            })
+            .ok_or(invalid)?;
+        let len = member["byte_length"]
+            .as_u64()
+            .filter(|len| *len <= remaining as u64)
+            .ok_or(invalid)? as usize;
+        let encoded = resource["content_base64"]
+            .as_str()
+            .filter(|data| data.len() == len.div_ceil(3) * 4)
+            .ok_or(invalid)?;
+        let bytes = STANDARD.decode(encoded).map_err(|_| invalid)?;
+        if member["path"] != path
+            || bytes.len() != len
+            || member["sha256"] != format!("{:x}", Sha256::digest(&bytes))
+        {
+            return Err(invalid.into());
+        }
+        remaining -= len;
+        verified.push((path.to_owned(), bytes));
+    }
+    Ok(verified)
+}
+
+fn save_export(root: &std::path::Path, reply: &Reply, manifest: &Value) -> Result<Value, String> {
+    if reply.status != 200 {
+        return Err("CORE_EXPORT_UNAVAILABLE".into());
+    }
+    let document = id(&reply.body, "document_id")?;
+    let format = reply.body["format"]
+        .as_str()
+        .filter(|v| matches!(*v, "markdown" | "obsidian" | "canvas"))
+        .ok_or("CORE_EXPORT_INVALID")?;
+    let version = reply.body["version"]
+        .as_u64()
+        .filter(|v| *v > 0)
+        .ok_or("CORE_EXPORT_INVALID")?;
+    let files = reply.body["files"]
+        .as_array()
+        .filter(|v| v.len() == 2)
+        .ok_or("CORE_EXPORT_INVALID")?;
+    let content_name = if format == "canvas" {
+        "document.canvas"
+    } else {
+        "document.md"
+    };
+    for name in [content_name, "manifest.json"] {
+        if files.iter().filter(|file| file["path"] == name).count() != 1 {
+            return Err("CORE_EXPORT_INVALID".into());
+        }
+    }
+    for file in files {
+        let media = if file["path"] == "document.md" {
+            "text/markdown"
+        } else {
+            "application/json"
+        };
+        if file["media_type"] != media {
+            return Err("CORE_EXPORT_INVALID".into());
+        }
+        if file["content"]
+            .as_str()
+            .is_none_or(|v| v.len() > 24 * 1024 * 1024)
+        {
+            return Err("CORE_EXPORT_INVALID".into());
+        }
+    }
+    let resources = if format == "canvas" {
+        let canvas = files
+            .iter()
+            .find(|file| file["path"] == content_name)
+            .unwrap();
+        verified_export_resources(&reply.body, manifest, canvas["content"].as_str())?
+    } else if format == "markdown" {
+        verified_export_resources(&reply.body, manifest, None)?
+    } else {
+        if reply.body.get("resources").is_some() {
+            return Err("CORE_EXPORT_BOUND_FILES_INVALID".into());
+        }
+        Vec::new()
+    };
+    let mut random = [0u8; 8];
+    getrandom::fill(&mut random).map_err(|_| "CORE_EXPORT_UNAVAILABLE")?;
+    let suffix: String = random.iter().map(|value| format!("{value:02x}")).collect();
+    let parent = format!("exports/{document}/{format}");
+    let relative = format!("{parent}/v{version}-{suffix}");
+    let mut directory = root.to_path_buf();
+    reject_link(&directory)?;
+    for part in parent.split('/') {
+        directory.push(part);
+        if !directory.exists() {
+            match std::fs::create_dir(&directory) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(_) => return Err("CORE_EXPORT_DIRECTORY_FAILED".into()),
+            }
+        }
+        reject_link(&directory)?;
+    }
+    let pending = tempfile::Builder::new()
+        .prefix(".pending-")
+        .tempdir_in(&directory)
+        .map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    reject_link(pending.path())?;
+    let all_files = files
+        .iter()
+        .map(|file| {
+            (
+                file["path"].as_str().unwrap(),
+                file["content"].as_str().unwrap().as_bytes(),
+            )
+        })
+        .chain(
+            resources
+                .iter()
+                .map(|(path, bytes)| (path.as_str(), bytes.as_slice())),
+        );
+    let mut names = Vec::new();
+    for (path, bytes) in all_files {
+        write_export_file(pending.path(), path, bytes)?;
+        names.push(path);
+    }
+    let target = directory.join(format!("v{version}-{suffix}"));
+    if std::fs::symlink_metadata(&target).is_ok() {
+        return Err("CORE_EXPORT_DIRECTORY_FAILED".into());
+    }
+    std::fs::rename(pending.path(), target).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    let mut receipt = serde_json::json!({"directory":relative,"files":names,"document_id":document,"version":version,"format":format});
+    if manifest["bound_dependencies"].is_array() {
+        let report_key = if format == "canvas" {
+            "canvas_dependency_report"
+        } else {
+            "markdown_dependency_report"
+        };
+        receipt[report_key] = serde_json::json!({
+            "bound_dependencies":manifest["bound_dependencies"],
+            "dependency_omissions":manifest["dependency_omissions"],
+            "loss":manifest["loss"],
+        });
+    }
+    Ok(receipt)
+}
+
+fn write_export_file(root: &std::path::Path, path: &str, bytes: &[u8]) -> Result<(), String> {
+    let mut directory = root.to_path_buf();
+    let (parents, name) = path.rsplit_once('/').unwrap_or(("", path));
+    for component in parents.split('/').filter(|value| !value.is_empty()) {
+        directory.push(component);
+        if !directory.exists() {
+            std::fs::create_dir(&directory).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+        }
+        reject_link(&directory)?;
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(directory.join(name))
+        .map_err(|_| "CORE_EXPORT_WRITE_FAILED")?;
+    use std::io::Write;
+    file.write_all(bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|_| "CORE_EXPORT_WRITE_FAILED".into())
+}
+
+fn reject_link(path: &std::path::Path) -> Result<(), String> {
+    let meta = std::fs::symlink_metadata(path).map_err(|_| "CORE_EXPORT_DIRECTORY_FAILED")?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return Err("CORE_EXPORT_LINK_REJECTED".into());
+        }
+    }
+    if !meta.is_dir() || meta.file_type().is_symlink() {
+        return Err("CORE_EXPORT_LINK_REJECTED".into());
+    }
+    Ok(())
+}
+
+/// How long the host waits for the Core before aborting the request.
+///
+/// A client timeout shorter than the operation's own bound aborts the transport while the Core is
+/// still working, so the durable result arrives after the UI has already reported failure.
+fn transport_timeout(operation: &Operation) -> std::time::Duration {
+    if let Some(provider) = providers::endpoint(operation) {
+        return provider.timeout;
+    }
+    std::time::Duration::from_secs(match operation {
+        // The owned worker permits 120 seconds plus 20 seconds for bounded
+        // transport cleanup; keep a finite margin for durable readback.
+        Operation::DocumentCheckExecute => 160,
+        Operation::MachineAnswer
+        | Operation::MaterialQuestion
+        | Operation::ConversationRequest
+        | Operation::PublicResearchSearch => 135,
+        Operation::MachineRetest => 135,
+        // Core semantic ranking has a 90 second overall bound; retain transport margin.
+        Operation::SemanticSearch => 135,
+        Operation::WorkspaceBackup => 120,
+        Operation::ProjectHandoffPreview | Operation::ProjectHandoffSnapshot => 3,
+        // The Core caps a job deadline at 300 seconds and the reader polls for 310; real media
+        // jobs run past both, so the transport must outlive them.
+        Operation::JobExecute => 320,
+        Operation::CourseFromKnowledge | Operation::CourseRender | Operation::CourseLessonSnapshotSave => 60,
+        _ => 30,
+    })
+}
+
+fn request_byte_limit(operation: &Operation) -> usize {
+    if let Some(provider) = providers::endpoint(operation) {
+        provider.request_bytes
+    } else if matches!(operation, Operation::LearningProviderAnswerDraftWrite) {
+        24_576
+    } else if matches!(
+        operation,
+        Operation::ProjectHandoffPreview | Operation::ProjectHandoffSnapshot
+    ) {
+        65_536
+    } else if matches!(operation, Operation::DocumentPackageImport) {
+        // 8 MiB originals can occupy 32 MiB as JSON byte arrays, plus bounded
+        // package metadata and the import request envelope.
+        40 * 1024 * 1024 + 65_536
+    } else if matches!(
+        operation,
+        Operation::SourceImport | Operation::IngestMemberImport
+    ) {
+        90 * 1024 * 1024
+    } else if matches!(
+        operation,
+        Operation::LayoutWrite
+            | Operation::LayoutRecover
+            | Operation::UiStateWrite
+            | Operation::UiStateClearSaved
+            | Operation::UiStateClearMachine
+            | Operation::UiStateMachineStatus
+            | Operation::UiStateCancelMachine
+            | Operation::UiStateClearJob
+            | Operation::UiStateRecover
+    ) {
+        1_100_000
+    } else {
+        8 * 1024 * 1024
+    }
+}
+fn response_byte_limit(operation: &Operation) -> usize {
+    if matches!(operation, Operation::ProjectHandoffPreview) {
+        65_536
+    } else if matches!(operation, Operation::SourceOriginal) {
+        90 * 1024 * 1024
+    } else if matches!(
+        operation,
+        Operation::DocumentPackageExport | Operation::DocumentExportSave
+    ) {
+        40 * 1024 * 1024
+    } else {
+        24 * 1024 * 1024
+    }
+}
+
+#[test]
+fn course_deadlines_are_independent_of_model_identity() {
+    assert_eq!(transport_timeout(&Operation::CourseOpenmaicSceneGenerate).as_secs(), 830);
+    assert_eq!(transport_timeout(&Operation::CourseOpenmaicOutlineGenerate).as_secs(), 210);
+}
+
+pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String> {
+    let (method, path, body) = route(&request)?;
+    if let Some(ref body) = body {
+        if serde_json::to_vec(body)
+            .map_err(|_| "CORE_COMMAND_BODY_INVALID")?
+            .len()
+            > request_byte_limit(&request.operation)
+        {
+            return Err("CORE_COMMAND_BODY_TOO_LARGE".into());
+        }
+    }
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(transport_timeout(&request.operation))
+        .build()
+        .map_err(|_| "CORE_TRANSPORT_UNAVAILABLE")?;
+    let mut builder = client
+        .request(
+            method.parse().map_err(|_| "CORE_COMMAND_INVALID")?,
+            format!("http://127.0.0.1:{port}{path}"),
+        )
+        .header("X-ArcheAxis-Launch-Token", token);
+    if matches!(request.operation, Operation::JobExecute) {
+        builder = builder.header("idempotency-key", execution_request_id(&request.payload)?);
+    }
+    if let Some(body) = body {
+        builder = builder.json(&body);
+    }
+    let response = builder.send().map_err(|_| "CORE_TRANSPORT_FAILED")?;
+    let status = response.status().as_u16();
+    let response_limit = response_byte_limit(&request.operation);
+    let mut bytes = Vec::new();
+    response
+        .take(response_limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "CORE_RESPONSE_FAILED")?;
+    if bytes.len() > response_limit {
+        return Err("CORE_RESPONSE_TOO_LARGE".into());
+    }
+    let private_provider_response = providers::endpoint(&request.operation).is_some();
+    let body = if bytes.is_empty() && !private_provider_response {
+        Value::Null
+    } else if private_provider_response {
+        // Worker/source text may be sensitive. Never echo a malformed Core
+        // response as a fallback message for these provider operations. Keep
+        // the HTTP status for an error so callers can distinguish a 4xx/5xx.
+        match serde_json::from_slice::<Value>(&bytes) {
+            Ok(value) if value.is_object() => value,
+            _ if status >= 400 => serde_json::json!({"code":"CORE_PROVIDER_RESPONSE_INVALID"}),
+            _ => return Err("CORE_PROVIDER_RESPONSE_INVALID".into()),
+        }
+    } else {
+        serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| serde_json::json!({"message":String::from_utf8_lossy(&bytes)}))
+    };
+    Ok(Reply { status, body })
+}
+
+#[cfg(test)]
+mod v3_cancel_and_canvas_native {
+    use super::*;
+    use serde_json::json;
+
+    fn binding(format: &str) -> Value {
+        json!({"document_id":"doc_canvas_native","format":format,"expected_version":2,"expected_content_sha256":"a".repeat(64)})
+    }
+    fn export(format: &str) -> Reply {
+        let canvas = format == "canvas";
+        let document = json!({"document_id":"doc_canvas_native","version":2,"content_sha256":"a".repeat(64),"source_revision":"b".repeat(64)});
+        use sha2::{Digest, Sha256};
+        let manifest = json!({"schema":if canvas {"archeaxis-canvas-export/v1"} else {"archeaxis-document-export-1"},"document":document,
+            "canvas_sha256":format!("{:x}",Sha256::digest(b"{\"nodes\":[],\"edges\":[]}"))});
+        Reply {
+            status: 200,
+            body: json!({"document_id":"doc_canvas_native","version":2,"format":format,"source_revision":"b".repeat(64),
+            "files":[{"path":if canvas {"document.canvas"} else {"document.md"},"media_type":if canvas {"application/json"} else {"text/markdown"},"content":if canvas {"{\"nodes\":[],\"edges\":[]}"} else {"synthetic export"}},
+            {"path":"manifest.json","media_type":"application/json","content":manifest.to_string()}]}),
+        }
+    }
+    #[test]
+    fn explicit_cancel_has_its_own_bounded_fixed_route_and_never_accepts_transport_overrides() {
+        let request = |payload| Request {
+            operation: Operation::LearningDeeptutorQuestionTurnCancel,
+            payload,
+        };
+        let body = json!({"create_request_id":"original_request"});
+        let command = request(json!({"body":body}));
+        assert_eq!(
+            route(&command).unwrap(),
+            (
+                "POST",
+                "/api/v1/learning/deeptutor/question-turn/cancel".to_owned(),
+                Some(body)
+            )
+        );
+        assert_eq!(transport_timeout(&command.operation).as_secs(), 30);
+        assert_eq!(request_byte_limit(&command.operation), 65_536);
+        for invalid in [
+            json!({}),
+            json!({"body":null}),
+            json!({"body":{},"url":"https://example.invalid"}),
+            json!({"body":{},"actor":"machine"}),
+        ] {
+            assert!(route(&request(invalid)).is_err());
+        }
+        assert!(
+            matches!(execute(0,"unused-synthetic",request(json!({"body":{"padding":"x".repeat(65_536)}}))),Err(reason) if reason=="CORE_COMMAND_BODY_TOO_LARGE")
+        );
+    }
+    #[test]
+    fn export_snapshot_mismatch_refuses_before_any_disk_output_for_all_formats() {
+        for format in ["markdown", "obsidian", "canvas"] {
+            for field in [
+                "document_id",
+                "expected_version",
+                "expected_content_sha256",
+                "format",
+            ] {
+                let root = tempfile::tempdir().unwrap();
+                let mut selected = binding(format);
+                selected[field] = match field {
+                    "expected_version" => json!(1),
+                    "expected_content_sha256" => json!("c".repeat(64)),
+                    "format" => json!(if format == "canvas" {
+                        "markdown"
+                    } else {
+                        "canvas"
+                    }),
+                    _ => json!("doc_other"),
+                };
+                assert_eq!(
+                    save_export_for_request(root.path(), &export(format), &selected).unwrap_err(),
+                    "CORE_EXPORT_SNAPSHOT_CHANGED"
+                );
+                assert!(!root.path().join("exports").exists());
+            }
+            let command = Request {
+                operation: Operation::DocumentExportSave,
+                payload: binding(format),
+            };
+            assert!(route(&command).unwrap().1.ends_with(
+                &if matches!(format, "canvas" | "markdown") {
+                    format!("?format={format}&include_bound_files=true")
+                } else {
+                    format!("?format={format}")
+                }
+            ));
+            assert!(route(&Request {
+                operation: Operation::DocumentExport,
+                payload: json!({"document_id":"doc_canvas_native","format":format})
+            })
+            .unwrap()
+            .1
+            .ends_with(&format!("?format={format}")));
+            assert!(route(&Request {
+                operation: Operation::DocumentExportSave,
+                payload: json!({"document_id":"doc_canvas_native","format":format})
+            })
+            .is_err());
+        }
+    }
+    #[test]
+    fn canvas_export_writes_only_its_two_files_and_rejects_mixed_paths_or_media_before_writing() {
+        let root = tempfile::tempdir().unwrap();
+        let receipt =
+            save_export_for_request(root.path(), &export("canvas"), &binding("canvas")).unwrap();
+        assert_eq!(
+            receipt["files"],
+            json!(["document.canvas", "manifest.json"])
+        );
+        let directory = root.path().join(receipt["directory"].as_str().unwrap());
+        assert_eq!(
+            std::fs::read_to_string(directory.join("document.canvas")).unwrap(),
+            "{\"nodes\":[],\"edges\":[]}"
+        );
+        assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 2);
+        for (field, value) in [
+            ("path", "../outside"),
+            ("path", "document.md"),
+            ("path", "manifest.json"),
+            ("media_type", "text/html"),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let mut reply = export("canvas");
+            reply.body["files"][0][field] = json!(value);
+            assert!(save_export_for_request(root.path(), &reply, &binding("canvas")).is_err());
+            assert!(!root.path().join("exports").exists());
+        }
+    }
+
+    #[test]
+    fn canvas_export_saves_verified_bound_files_below_the_new_folder() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use sha2::{Digest, Sha256};
+        let contents = [0x00, 0xba, 0xff];
+        let bundle = |path: &str, group: bool| {
+            let mut reply = export("canvas");
+            let node = if group {
+                json!({"id":"group","type":"group","background":path})
+            } else {
+                json!({"id":"file","type":"file","file":path})
+            };
+            let canvas = json!({"nodes":[node]}).to_string();
+            let mut manifest: Value =
+                serde_json::from_str(reply.body["files"][1]["content"].as_str().unwrap()).unwrap();
+            manifest["canvas_sha256"] = json!(format!("{:x}", Sha256::digest(canvas.as_bytes())));
+            manifest["bound_dependencies"] = json!([{"path":path,"byte_length":contents.len(),
+                "sha256":format!("{:x}", Sha256::digest(contents))}]);
+            manifest["dependency_omissions"] = json!([]);
+            manifest["loss"] = json!([]);
+            reply.body["files"][0]["content"] = json!(canvas);
+            reply.body["files"][1]["content"] = json!(manifest.to_string());
+            reply.body["resources"] =
+                json!([{"path":path,"content_base64":STANDARD.encode(contents)}]);
+            reply
+        };
+        let root = tempfile::tempdir().unwrap();
+        let path = "assets/中文.png";
+        let reply = bundle(path, false);
+        let saved = save_export_for_request(root.path(), &reply, &binding("canvas")).unwrap();
+        assert_eq!(
+            saved["files"],
+            json!(["document.canvas", "manifest.json", path])
+        );
+        assert_eq!(
+            saved["canvas_dependency_report"]["bound_dependencies"][0]["path"],
+            path
+        );
+        let output = root.path().join(saved["directory"].as_str().unwrap());
+        assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
+        assert!(output.join("manifest.json").is_file());
+        let root = tempfile::tempdir().unwrap();
+        let saved =
+            save_export_for_request(root.path(), &bundle(path, true), &binding("canvas")).unwrap();
+        let output = root.path().join(saved["directory"].as_str().unwrap());
+        assert_eq!(std::fs::read(output.join(path)).unwrap(), contents);
+        for path in [
+            "../outside",
+            "MANIFEST.JSON/asset.png",
+            "AUX/note.md",
+            "assets/x.png:record",
+            "a//b",
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            assert_eq!(
+                save_export_for_request(root.path(), &bundle(path, false), &binding("canvas"))
+                    .unwrap_err(),
+                "CORE_EXPORT_BOUND_FILES_INVALID"
+            );
+            assert!(!root.path().join("exports").exists());
+        }
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(
+            save_export_for_request(
+                root.path(),
+                &bundle("assets/cover.html", true),
+                &binding("canvas")
+            )
+            .unwrap_err(),
+            "CORE_EXPORT_BOUND_FILES_INVALID"
+        );
+        assert!(!root.path().join("exports").exists());
+        let root = tempfile::tempdir().unwrap();
+        let mut tampered = reply;
+        tampered.body["resources"][0]["content_base64"] = json!(STANDARD.encode([1, 2, 3]));
+        assert_eq!(
+            save_export_for_request(root.path(), &tampered, &binding("canvas")).unwrap_err(),
+            "CORE_EXPORT_BOUND_FILES_INVALID"
+        );
+        assert!(!root.path().join("exports").exists());
+    }
+
+    #[test]
+    fn a_changed_second_canvas_response_is_rejected_before_disk_even_with_the_selected_version() {
+        let root = tempfile::tempdir().unwrap();
+        let mut reply = export("canvas");
+        reply.body["files"][0]["content"] = json!("{\"nodes\":[],\"changed\":true}");
+        assert_eq!(
+            save_export_for_request(root.path(), &reply, &binding("canvas")).unwrap_err(),
+            "CORE_EXPORT_CONTENT_CHANGED"
+        );
+        assert!(!root.path().join("exports").exists());
+    }
+}
+
+#[cfg(test)]
+mod deeptutor_generation_native_contract {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    const OPERATIONS: [(&str, &str, usize, u64); 3] = [
+        (
+            "learning_deeptutor_question_turn",
+            "/api/v1/learning/deeptutor/question-turn",
+            65_536,
+            300,
+        ),
+        (
+            "learning_deeptutor_question_accept",
+            "/api/v1/learning/deeptutor/question-candidates/accept",
+            65_536,
+            30,
+        ),
+        (
+            "learning_deeptutor_teaching_feedback",
+            "/api/v1/learning/deeptutor/teaching-feedback",
+            131_072,
+            95,
+        ),
+    ];
+
+    fn request(operation: &str, payload: Value) -> Request {
+        serde_json::from_value(serde_json::json!({"operation":operation,"payload":payload}))
+            .unwrap()
+    }
+
+    #[test]
+    fn deeptutor_generation_routes_require_a_single_body_and_match_core_budgets() {
+        let body = serde_json::json!({"create_request_id":"synthetic-generation-request"});
+        for (operation, expected_path, limit, timeout_s) in OPERATIONS {
+            let command = request(operation, serde_json::json!({"body":body}));
+            let (method, path, forwarded) = route(&command).unwrap();
+            assert_eq!(method, "POST");
+            assert_eq!(path, expected_path);
+            assert_eq!(forwarded, Some(body.clone()));
+            assert_eq!(request_byte_limit(&command.operation), limit);
+            assert_eq!(
+                transport_timeout(&command.operation),
+                Duration::from_secs(timeout_s)
+            );
+            for invalid in [
+                serde_json::json!({}),
+                serde_json::json!({"body":null}),
+                serde_json::json!({"body":[]}),
+                serde_json::json!({"body":{},"url":"https://invalid.example/override"}),
+                serde_json::json!({"body":{},"actor":"agent"}),
+                serde_json::json!({"body":{},"token":"synthetic-override"}),
+            ] {
+                assert_eq!(
+                    route(&request(operation, invalid)).unwrap_err(),
+                    "CORE_COMMAND_PROVIDER_PAYLOAD_INVALID"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn deeptutor_generation_oversized_body_is_rejected_before_transport() {
+        for (operation, _, limit, _) in OPERATIONS {
+            let command = request(
+                operation,
+                serde_json::json!({"body":{"padding":"x".repeat(limit)}}),
+            );
+            assert!(matches!(
+                execute(0, "synthetic-unused-token", command),
+                Err(error) if error == "CORE_COMMAND_BODY_TOO_LARGE"
+            ));
+        }
+    }
+
+    // SYNTHETIC owned loopback transport only: no Core, worker, model or real credentials.
+    fn exchange(operation: &str, path: &str, status: u16, response: &str) -> Result<Reply, String> {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let path = path.to_owned();
+        let response = response.to_owned();
+        let body = serde_json::json!({"create_request_id":"synthetic-generation-request"});
+        let expected_body = body.clone();
+        let server = std::thread::spawn(move || {
+            let until = Instant::now() + Duration::from_secs(5);
+            let mut socket = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && Instant::now() < until =>
+                    {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => panic!("owned generation fixture accept: {error}"),
+                }
+            };
+            // Accepted Windows sockets can inherit the listener's nonblocking mode.
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut bytes = Vec::new();
+            let mut buffer = [0; 1024];
+            loop {
+                let count = socket.read(&mut buffer).unwrap();
+                assert!(count > 0);
+                bytes.extend_from_slice(&buffer[..count]);
+                assert!(bytes.len() < 16_384);
+                let Some(header_end) = bytes.windows(4).position(|part| part == b"\r\n\r\n") else {
+                    continue;
+                };
+                let headers = String::from_utf8(bytes[..header_end].to_vec()).unwrap();
+                let lower = headers.to_ascii_lowercase();
+                let length = lower
+                    .lines()
+                    .find_map(|line| {
+                        line.strip_prefix("content-length:")
+                            .map(|value| value.trim().parse::<usize>().unwrap())
+                    })
+                    .unwrap();
+                if bytes.len() < header_end + 4 + length {
+                    continue;
+                }
+                assert!(headers.starts_with(&format!("POST {path} HTTP/1.1\r\n")));
+                assert!(lower
+                    .lines()
+                    .any(|line| line == "x-archeaxis-launch-token: synthetic-owned-generation"));
+                let received: Value =
+                    serde_json::from_slice(&bytes[header_end + 4..header_end + 4 + length])
+                        .unwrap();
+                assert_eq!(received, expected_body);
+                break;
+            }
+            let response = format!(
+                "HTTP/1.1 {status} Fixture\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                response.len()
+            );
+            socket.write_all(response.as_bytes()).unwrap();
+        });
+        let result = execute(
+            port,
+            "synthetic-owned-generation",
+            request(operation, serde_json::json!({"body":body})),
+        );
+        server.join().unwrap();
+        result
+    }
+
+    #[test]
+    fn deeptutor_generation_native_transport_preserves_status_and_redacts_malformed_responses() {
+        for (operation, path, _, _) in OPERATIONS {
+            let reply = exchange(operation, path, 409, r#"{"code":"SYNTHETIC_CONFLICT"}"#).unwrap();
+            assert_eq!(reply.status, 409);
+            assert_eq!(reply.body, serde_json::json!({"code":"SYNTHETIC_CONFLICT"}));
+            let reply = exchange(operation, path, 422, "synthetic private worker text").unwrap();
+            assert_eq!(reply.status, 422);
+            assert_eq!(
+                reply.body,
+                serde_json::json!({"code":"CORE_PROVIDER_RESPONSE_INVALID"})
+            );
+            assert!(matches!(
+                exchange(operation, path, 201, "synthetic private worker text"),
+                Err(error) if error == "CORE_PROVIDER_RESPONSE_INVALID"
+            ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn provider_host_routes_are_fixed_and_require_one_object_body() {
+        for (operation, expected) in [
+            (
+                "learning_deeptutor_practice_import",
+                "/api/v1/learning/deeptutor/practice-import",
+            ),
+            (
+                "learning_deeptutor_practice_grade",
+                "/api/v1/learning/deeptutor/practice-grade",
+            ),
+            (
+                "learning_deeptutor_question_view",
+                "/api/v1/learning/deeptutor/question-view",
+            ),
+            (
+                "course_openmaic_scene_create",
+                "/api/v1/courses/openmaic/scenes",
+            ),
+        ] {
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "operation":operation, "payload":{"body":{"request_id":"synthetic"}}
+            }))
+            .unwrap();
+            let (method, path, body) = route(&request).unwrap();
+            assert_eq!((method, path.as_str()), ("POST", expected));
+            assert_eq!(body.unwrap()["request_id"], "synthetic");
+            for payload in [
+                serde_json::json!({}),
+                serde_json::json!({"body":null}),
+                serde_json::json!({"body":[]}),
+                serde_json::json!({"body":{}, "url":"http://127.0.0.1/private"}),
+            ] {
+                let request: Request = serde_json::from_value(serde_json::json!({
+                    "operation":operation, "payload":payload
+                }))
+                .unwrap();
+                assert_eq!(
+                    route(&request).unwrap_err(),
+                    "CORE_COMMAND_PROVIDER_PAYLOAD_INVALID"
+                );
+            }
+        }
+        assert_eq!(
+            request_byte_limit(&Operation::LearningDeeptutorPracticeImport),
+            65_536
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::LearningDeeptutorPracticeGrade),
+            32_768
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::LearningDeeptutorQuestionView),
+            65_536
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::CourseOpenmaicSceneCreate),
+            262_144
+        );
+        assert!(
+            transport_timeout(&Operation::LearningDeeptutorPracticeImport)
+                > std::time::Duration::from_secs(60)
+        );
+        assert!(
+            transport_timeout(&Operation::LearningDeeptutorPracticeGrade)
+                > std::time::Duration::from_secs(60)
+        );
+        assert!(
+            transport_timeout(&Operation::CourseOpenmaicSceneCreate)
+                > std::time::Duration::from_secs(30)
+        );
+    }
+    #[test]
+    fn provider_learning_routes_are_finite_and_history_cursor_is_bounded() {
+        for (operation, path) in [
+            (
+                "learning_provider_activity_create",
+                "/api/v1/learning/provider-activities",
+            ),
+            (
+                "learning_provider_attempt_start",
+                "/api/v1/learning/provider-activities/a/attempts",
+            ),
+            (
+                "learning_provider_attempt_submit",
+                "/api/v1/learning/provider-activities/a/attempts/b/submit",
+            ),
+            (
+                "learning_provider_attempt_cancel",
+                "/api/v1/learning/provider-activities/a/attempts/b/cancel",
+            ),
+        ] {
+            let request: Request=serde_json::from_value(serde_json::json!({"operation":operation,"payload":{"activity_id":"a","attempt_id":"b","body":{}}})).unwrap();
+            let (method, actual, body) = route(&request).unwrap();
+            assert_eq!((method, actual.as_str()), ("POST", path));
+            assert!(body.is_some());
+        }
+        let request: Request=serde_json::from_value(serde_json::json!({"operation":"learning_provider_activity_get","payload":{"activity_id":"a","after_attempt_id":"b"}})).unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(
+            (method, path.as_str()),
+            (
+                "GET",
+                "/api/v1/learning/provider-activities/a?after_attempt_id=b"
+            )
+        );
+        assert!(body.is_none());
+        for invalid in ["../private", "bad?x=1", "bad/other"] {
+            let request: Request=serde_json::from_value(serde_json::json!({"operation":"learning_provider_activity_get","payload":{"activity_id":"a","after_attempt_id":invalid}})).unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn course_commands_and_long_learning_keys_remain_finite() {
+        let course = format!("course-{}", "a".repeat(64));
+        let key = format!("course:{course}:artifact:lesson-{}", "b".repeat(64));
+        for operation in [
+            "learning_state",
+            "learning_history",
+            "assessment_create",
+            "assessment_get",
+            "learning_reference",
+        ] {
+            let request = serde_json::from_value::<Request>(
+                serde_json::json!({"operation":operation,"payload":{"item_key":key,"body":{}}}),
+            )
+            .unwrap();
+            assert!(route(&request).unwrap().1.contains(&key));
+            for invalid in [
+                format!("{key}/private"),
+                key.replace("artifact:", "artifact%3A"),
+                key.replace(&"a".repeat(64), &"g".repeat(64)),
+                "a".repeat(159),
+                "arbitrary:colon".into(),
+            ] {
+                let request = serde_json::from_value::<Request>(serde_json::json!({"operation":operation,"payload":{"item_key":invalid,"body":{}}})).unwrap();
+                assert!(route(&request).is_err());
+            }
+        }
+        for (operation, method, path) in [
+            (
+                "course_from_knowledge",
+                "POST",
+                "/api/v1/courses/from-knowledge".to_owned(),
+            ),
+            ("course_get", "GET", format!("/api/v1/courses/{course}")),
+            (
+                "course_render",
+                "POST",
+                format!("/api/v1/courses/{course}/render"),
+            ),
+        ] {
+            let request = serde_json::from_value::<Request>(serde_json::json!({"operation":operation,"payload":{"course_id":course,"body":{"knowledge_id":"knowledge-safe"}}})).unwrap();
+            let actual = route(&request).unwrap();
+            assert_eq!(actual.0, method);
+            assert_eq!(actual.1, path);
+        }
+        assert!(id(&serde_json::json!({"source_id":key}), "source_id").is_err());
+        let request = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"course_get","payload":{"course_id":"../private"}}),
+        )
+        .unwrap();
+        assert!(route(&request).is_err());
+    }
+    #[test]
+    fn job_execute_transport_outlives_the_core_job_deadline() {
+        // The Core caps a job deadline at 300 seconds and the reader polls to 310; a shorter client
+        // timeout aborts the request while the job is still going to succeed durably.
+        assert!(transport_timeout(&Operation::JobExecute) >= std::time::Duration::from_secs(310));
+        assert!(
+            transport_timeout(&Operation::CourseFromKnowledge) > std::time::Duration::from_secs(30)
+        );
+        assert!(transport_timeout(&Operation::CourseRender) > std::time::Duration::from_secs(30));
+        assert_eq!(
+            transport_timeout(&Operation::SourceImport),
+            std::time::Duration::from_secs(30)
+        );
+    }
+    #[test]
+    fn capability_enable_is_a_finite_boolean_write() {
+        for enabled in [false, true] {
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "operation": "capability_set_enabled",
+                "payload": {"capability": "text.extract", "enabled": enabled}
+            }))
+            .unwrap();
+            let actual = route(&request).unwrap();
+            assert_eq!(actual.0, "PUT");
+            assert_eq!(actual.1, "/api/v1/capabilities/text.extract/enabled");
+            assert_eq!(actual.2, Some(serde_json::json!({"enabled": enabled})));
+        }
+        for payload in [
+            serde_json::json!({"capability":"../text.extract","enabled":false}),
+            serde_json::json!({"capability":"text.extract?x=1","enabled":false}),
+            serde_json::json!({"capability":"text..extract","enabled":false}),
+            serde_json::json!({"capability":"text.extract","enabled":"false"}),
+            serde_json::json!({"capability":"text.extract"}),
+            serde_json::json!({"capability":"text.extract","enabled":true,"url":"https://example.com"}),
+        ] {
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "operation":"capability_set_enabled", "payload":payload
+            }))
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn template_lifecycle_is_fixed_data_only_route_with_state_guard() {
+        let body = serde_json::json!({"expected_epoch":3,"action":"rollback","version":1,"sha256":"a".repeat(64)});
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"capability_template_change","payload":body}),
+        )
+        .unwrap();
+        let mapped = route(&request).unwrap();
+        assert_eq!(
+            mapped,
+            (
+                "PUT",
+                "/api/v1/capabilities/template.T3/definition".into(),
+                Some(body.clone())
+            )
+        );
+        for (key, value) in [
+            ("expected_epoch", serde_json::json!(-1)),
+            ("version", serde_json::json!(1.5)),
+            ("action", serde_json::json!("execute")),
+            ("sha256", serde_json::json!("unknown")),
+            ("url", serde_json::json!("https://example.invalid")),
+        ] {
+            let mut altered = body.clone();
+            altered[key] = value;
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":"capability_template_change","payload":altered}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+        let request: Request =
+            serde_json::from_value(serde_json::json!({"operation":"capability_template_read"}))
+                .unwrap();
+        assert_eq!(
+            route(&request).unwrap(),
+            ("GET", "/api/v1/capabilities/template.T3".into(), None)
+        );
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"capability_template_read","payload":{"url":"x"}}),
+        )
+        .unwrap();
+        assert!(route(&request).is_err());
+    }
+    #[test]
+    fn finite_execution_status_cancel_and_explicit_retry_identity() {
+        let status: Request = serde_json::from_value(
+            serde_json::json!({"operation":"job_execution_status","payload":{"job_id":"job-safe"}}),
+        )
+        .unwrap();
+        assert_eq!(
+            route(&status).unwrap().1,
+            "/api/v1/jobs/job-safe/execution-status"
+        );
+        let cancel: Request = serde_json::from_value(serde_json::json!({"operation":"job_execution_cancel","payload":{"job_id":"job-safe","request_id":"retry-safe"}})).unwrap();
+        let actual = route(&cancel).unwrap();
+        assert_eq!(actual.0, "POST");
+        assert_eq!(
+            actual.1,
+            "/api/v1/jobs/job-safe/executions/retry-safe/cancel"
+        );
+        assert!(actual.2.is_none());
+        assert_eq!(
+            execution_request_id(&serde_json::json!({"job_id":"job-safe"})).unwrap(),
+            "job-safe"
+        );
+        assert_eq!(
+            execution_request_id(
+                &serde_json::json!({"job_id":"job-safe","request_id":"retry-safe"})
+            )
+            .unwrap(),
+            "retry-safe"
+        );
+        for invalid in ["", "../private", "a/b", "a%2fb"] {
+            assert!(execution_request_id(
+                &serde_json::json!({"job_id":"job-safe","request_id":invalid})
+            )
+            .is_err());
+            let request: Request=serde_json::from_value(serde_json::json!({"operation":"job_execution_cancel","payload":{"job_id":"job-safe","request_id":invalid}})).unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn asset_context_commands_are_finite_and_cursor_cannot_change_route() {
+        let list: Request = serde_json::from_value(
+            serde_json::json!({"operation":"ai_assets_list","payload":{"cursor":"doc-safe"}}),
+        )
+        .unwrap();
+        let actual = route(&list).unwrap();
+        assert_eq!(actual.0, "GET");
+        assert_eq!(actual.1, "/api/v1/ai/assets?cursor=doc-safe");
+        assert!(actual.2.is_none());
+        for cursor in ["../private", "a&scope=all", "a%26scope", "a/b"] {
+            let bad: Request = serde_json::from_value(
+                serde_json::json!({"operation":"ai_assets_list","payload":{"cursor":cursor}}),
+            )
+            .unwrap();
+            assert!(route(&bad).is_err());
+        }
+        let packet:Request=serde_json::from_value(serde_json::json!({"operation":"ai_asset_packet","payload":{"body":{"request_id":"packet-safe"}}})).unwrap();
+        let actual = route(&packet).unwrap();
+        assert_eq!(actual.0, "POST");
+        assert_eq!(actual.1, "/api/v1/ai/context-packets");
+        assert_eq!(actual.2.unwrap()["request_id"], "packet-safe");
+    }
+    #[test]
+    fn exports_reject_traversal_before_creating_any_output() {
+        let root = tempfile::tempdir().unwrap();
+        let reply = Reply {
+            status: 200,
+            body: serde_json::json!({"document_id":"doc-safe","format":"markdown","version":1,"files":[{"path":"../private","content":"x"},{"path":"manifest.json","content":"{}"}]}),
+        };
+        assert!(save_export(root.path(), &reply, &Value::Null).is_err());
+        assert!(!root.path().join("exports").exists());
+    }
+    #[test]
+    fn v1_client_cannot_select_internal_v2_recovery_transport() {
+        assert!(serde_json::from_value::<Request>(serde_json::json!({"operation":"workspace_restore_preview","payload":{"body":{"backup_id":"a".repeat(32),"expected_sha256":"b".repeat(64)}}})).is_err());
+    }
+    #[test]
+    fn semantic_search_is_exact_query_only_post_with_finite_budget() {
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":"semantic_search","payload":{"body":{"q":"SYNTHETIC query"}}
+        }))
+        .unwrap();
+        assert_eq!(
+            route(&request).unwrap(),
+            (
+                "POST",
+                "/api/v1/search/semantic".into(),
+                Some(serde_json::json!({"q":"SYNTHETIC query"}))
+            )
+        );
+        assert_eq!(
+            transport_timeout(&request.operation),
+            std::time::Duration::from_secs(135)
+        );
+        let unicode: Request = serde_json::from_value(serde_json::json!({"operation":"semantic_search","payload":{"body":{"q":"🛰".repeat(2048)}}})).unwrap();
+        assert!(route(&unicode).is_ok());
+    }
+
+    #[test]
+    fn semantic_search_refuses_extra_authority_and_invalid_queries() {
+        for payload in [
+            serde_json::json!({}),
+            serde_json::json!({"body":null}),
+            serde_json::json!({"body":[]}),
+            serde_json::json!({"body":{"q":true}}),
+            serde_json::json!({"body":{"q":" "}}),
+            serde_json::json!({"body":{"q":"x".repeat(2049)}}),
+            serde_json::json!({"body":{"q":"q","model":"other"}}),
+            serde_json::json!({"body":{"q":"q","candidates":[]}}),
+            serde_json::json!({"body":{"q":"q"},"endpoint":"https://example.invalid"}),
+            serde_json::json!({"body":{"q":"q"},"token":"SYNTHETIC"}),
+            serde_json::json!({"body":{"q":"q"},"method":"DELETE"}),
+        ] {
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":"semantic_search","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+        for operation in ["vault_links", "vault_members", "vault_links_record"] {
+            assert!(
+                serde_json::from_value::<Request>(serde_json::json!({"operation":operation}))
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn every_schema_command_is_accepted_by_the_host_contract() {
+        let schema: Value = serde_json::from_str(include_str!(
+            "../../packages/contracts/v1/core-command.schema.json"
+        ))
+        .unwrap();
+        for operation in schema["properties"]["operation"]["enum"]
+            .as_array()
+            .unwrap()
+        {
+            serde_json::from_value::<Request>(
+                serde_json::json!({"operation":operation,"payload":{}}),
+            )
+            .expect("schema and host command contract must agree");
+        }
+    }
+    #[test]
+    fn pinned_research_candidate_uses_its_required_origin_route() {
+        let payload = serde_json::json!({
+            "source_id":"src-test",
+            "research_origin": {
+                "document_id":"doc-test", "version":2, "content_sha256": "a".repeat(64),
+                "conclusion_id":"conclusion-test",
+            },
+        });
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":"knowledge_from_research_transform", "payload":{"body": payload},
+        }))
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/knowledge-items/from-research-transform");
+        assert_eq!(body, Some(payload));
+    }
+    #[test]
+    fn format_qualification_is_a_bounded_read_with_both_validated_ids() {
+        let request = serde_json::from_value::<Request>(serde_json::json!({
+            "operation":"source_job_format_qualification", "payload":{"source_id":"src-safe","job_id":"job-safe.txt"}
+        })).unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(
+            path,
+            "/api/v1/sources/src-safe/jobs/job-safe.txt/format-qualification"
+        );
+        assert!(body.is_none());
+        for payload in [
+            serde_json::json!({"source_id":"src-safe"}),
+            serde_json::json!({"source_id":"../other","job_id":"job-safe"}),
+            serde_json::json!({"source_id":"src-safe","job_id":"../other"}),
+        ] {
+            let request = serde_json::from_value::<Request>(serde_json::json!({"operation":"source_job_format_qualification","payload":payload})).unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn bridge_rejects_arbitrary_transport_and_traversal() {
+        assert!(serde_json::from_str::<Request>(
+            r#"{"operation":"fetch","payload":{"url":"https://example.com"}}"#
+        )
+        .is_err());
+        assert!(serde_json::from_str::<Request>(
+            r#"{"operation":"sources_list","token":"secret"}"#
+        )
+        .is_err());
+        let request = serde_json::from_str::<Request>(
+            r#"{"operation":"source_original","payload":{"source_id":"../private"}}"#,
+        )
+        .unwrap();
+        assert!(route(&request).is_err());
+        let request = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"source_jobs","payload":{"source_id":"src-safe"}}),
+        )
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/sources/src-safe/jobs");
+        assert!(body.is_none());
+        let request = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"source_jobs","payload":{"source_id":"../private"}}),
+        )
+        .unwrap();
+        assert!(route(&request).is_err());
+    }
+
+    #[test]
+    fn source_members_is_a_finite_read_with_validated_source_id() {
+        let request = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"source_members","payload":{"source_id":"src-safe"}}),
+        )
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/sources/src-safe/members");
+        assert!(body.is_none());
+        for source_id in ["../private", "src-safe?token=x", "src-safe/members"] {
+            let request = serde_json::from_value::<Request>(
+                serde_json::json!({"operation":"source_members","payload":{"source_id":source_id}}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
+    fn source_pages_is_a_finite_read_with_validated_source_id() {
+        let request = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"source_pages","payload":{"source_id":"src-safe"}}),
+        )
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/sources/src-safe/pages");
+        assert!(body.is_none());
+        for source_id in ["../private", "src-safe?token=x", "src-safe/pages"] {
+            let request = serde_json::from_value::<Request>(
+                serde_json::json!({"operation":"source_pages","payload":{"source_id":source_id}}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
+    fn archive_job_ids_match_core_without_relaxing_other_path_ids() {
+        for job_id in ["archive-member-0001-known.csv".to_owned(), "a".repeat(200)] {
+            let request = serde_json::from_value::<Request>(serde_json::json!({
+                "operation":"job_execute", "payload":{"job_id":job_id,"body":{"deadline_ms":30000}}
+            }))
+            .unwrap();
+            assert_eq!(
+                route(&request).unwrap().1,
+                format!("/api/v1/jobs/{job_id}/executions")
+            );
+        }
+        for job_id in [
+            ".".to_owned(),
+            "..".to_owned(),
+            "../private".to_owned(),
+            "id?x=1".to_owned(),
+            "id%2fprivate".to_owned(),
+            "a".repeat(201),
+        ] {
+            let request = serde_json::from_value::<Request>(serde_json::json!({
+                "operation":"jobs_get", "payload":{"job_id":job_id}
+            }))
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+        let request = serde_json::from_value::<Request>(serde_json::json!({
+            "operation":"source_original", "payload":{"source_id":"source.with.dot"}
+        }))
+        .unwrap();
+        assert!(route(&request).is_err());
+    }
+
+    #[test]
+    fn envelope_payload_matches_the_schema_object_boundary() {
+        let inventory = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"machine_inventory","payload":{}}),
+        )
+        .unwrap();
+        assert_eq!(
+            route(&inventory).unwrap(),
+            (
+                "POST",
+                "/api/v1/machine/inventory".into(),
+                Some(serde_json::json!({}))
+            )
+        );
+        for payload in [
+            serde_json::json!({"endpoint":"http://example.invalid"}),
+            serde_json::json!({"context":"SYNTHETIC_PRIVATE"}),
+        ] {
+            let inventory = serde_json::from_value::<Request>(
+                serde_json::json!({"operation":"machine_inventory","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&inventory).is_err());
+        }
+        let config = serde_json::from_value::<Request>(
+            serde_json::json!({"operation":"machine_configuration","payload":{}}),
+        )
+        .unwrap();
+        assert_eq!(
+            route(&config).unwrap(),
+            ("GET", "/api/v1/machine/configuration".into(), None)
+        );
+        let config = serde_json::from_value::<Request>(serde_json::json!({"operation":"machine_configuration","payload":{"endpoint":"http://example.invalid"}})).unwrap();
+        assert!(route(&config).is_err());
+        for payload in [
+            Value::Null,
+            serde_json::json!([]),
+            serde_json::json!(42),
+            serde_json::json!("body"),
+        ] {
+            assert!(serde_json::from_value::<Request>(
+                serde_json::json!({"operation":"system_version","payload":payload})
+            )
+            .is_err());
+        }
+        let default =
+            serde_json::from_value::<Request>(serde_json::json!({"operation":"system_version"}))
+                .unwrap();
+        assert!(default.payload.is_object());
+        assert!(route(&default).is_ok());
+    }
+    #[test]
+    fn document_check_execute_is_finite_and_keeps_retry_body() {
+        let body = serde_json::json!({"check_id":"check-safe","expected_content_sha256":"a".repeat(64),"retry_of_task_id":"doccheck_old"});
+        let request=serde_json::from_value::<Request>(serde_json::json!({"operation":"document_check_execute","payload":{"document_id":"doc-safe","body":body}})).unwrap();
+        let (method, path, value) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/documents/doc-safe/checks/execute");
+        assert_eq!(value, Some(body));
+        for unsafe_id in ["../secret", "doc/a", "https://example.test", "doc?url=bad"] {
+            let request=serde_json::from_value::<Request>(serde_json::json!({"operation":"document_check_execute","payload":{"document_id":unsafe_id,"body":{}}})).unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn check_history_queries_are_finite_and_numeric() {
+        let request = serde_json::from_value::<Request>(serde_json::json!({
+            "operation":"document_checks","payload":{"document_id":"doc-safe","version":2,"offset":1000}
+        })).unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(
+            path,
+            "/api/v1/documents/doc-safe/checks?version=2&offset=1000"
+        );
+        assert!(body.is_none());
+        for payload in [
+            serde_json::json!({"document_id":"doc-safe","version":0}),
+            serde_json::json!({"document_id":"doc-safe","offset":-1}),
+            serde_json::json!({"document_id":"doc-safe","offset":"0&actor=human"}),
+            serde_json::json!({"document_id":"../private"}),
+        ] {
+            let request = serde_json::from_value::<Request>(
+                serde_json::json!({"operation":"document_checks","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
+    fn machine_retest_is_a_fixed_core_route_with_bounded_transport_time() {
+        let body = serde_json::json!({
+            "retest_of":"evaluation_answer123",
+            "knowledge_id":"correction123",
+            "question":"same question",
+            "max_tokens":2048,
+            "timeout_s":120
+        });
+        let request = serde_json::from_value::<Request>(serde_json::json!({
+            "operation": "machine_retest",
+            "payload": {"body": body}
+        }))
+        .unwrap();
+        let (method, path, actual_body) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/machine/retests");
+        assert_eq!(actual_body, Some(body));
+        assert_eq!(
+            transport_timeout(&request.operation),
+            std::time::Duration::from_secs(135)
+        );
+    }
+}
+
+#[cfg(test)]
+mod media_bridge_budget_tests {
+    #[test]
+    fn knowledge_ledger_selects_only_a_bounded_read_route() {
+        use super::*;
+        for (payload, expected) in [
+            (serde_json::json!({}), "/api/v1/knowledge-items"),
+            (
+                serde_json::json!({"cursor":"abc_DEF-123"}),
+                "/api/v1/knowledge-items?cursor=abc_DEF-123",
+            ),
+        ] {
+            let request = serde_json::from_value(
+                serde_json::json!({"operation":"knowledge_ledger_list","payload":payload}),
+            )
+            .unwrap();
+            assert_eq!(route(&request).unwrap(), ("GET", expected.into(), None));
+        }
+        for payload in [
+            serde_json::json!({"cursor":"value&actor=machine"}),
+            serde_json::json!({"cursor":"x".repeat(1025)}),
+            serde_json::json!({"body":{"method":"POST"}}),
+        ] {
+            let request = serde_json::from_value(
+                serde_json::json!({"operation":"knowledge_ledger_list","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
+    fn research_previews_require_explicit_document_list_opt_in() {
+        use super::*;
+        let request = |operation, payload| {
+            serde_json::from_value::<Request>(
+                serde_json::json!({"operation":operation,"payload":payload}),
+            )
+            .unwrap()
+        };
+        for (payload, expected) in [
+            (serde_json::json!({"include_research":false}), "/api/v1/documents"),
+            (serde_json::json!({"include_research":true}), "/api/v1/documents?include_research=true"),
+            (serde_json::json!({"cursor":"abc","include_research":true}), "/api/v1/documents?cursor=abc&include_research=true"),
+        ] {
+            assert_eq!(route(&request("documents_list", payload)).unwrap().1, expected);
+        }
+        assert!(route(&request("documents_list", serde_json::json!({"include_research":"true"}))).is_err());
+        assert!(route(&request("knowledge_ledger_list", serde_json::json!({"include_research":true}))).is_err());
+    }
+
+    #[test]
+    fn document_cursor_cannot_change_the_route_or_query() {
+        use super::*;
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"documents_list","payload":{"cursor":"abc_DEF-123"}}),
+        )
+        .unwrap();
+        assert_eq!(
+            route(&request).unwrap().1,
+            "/api/v1/documents?cursor=abc_DEF-123"
+        );
+        for cursor in [
+            serde_json::json!("../private"),
+            serde_json::json!("x&actor=human"),
+            serde_json::json!(""),
+            serde_json::json!(12),
+            serde_json::json!("x".repeat(1025)),
+        ] {
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":"documents_list","payload":{"cursor":cursor}}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn enlarged_budgets_are_bound_to_original_transfer_operations() {
+        use super::*;
+        assert_eq!(
+            request_byte_limit(&Operation::DocumentPackageImport),
+            40 * 1024 * 1024 + 65_536
+        );
+        assert_eq!(
+            response_byte_limit(&Operation::DocumentPackageExport),
+            40 * 1024 * 1024
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::DocumentPackageExport),
+            8 * 1024 * 1024
+        );
+        assert_eq!(
+            response_byte_limit(&Operation::DocumentPackageImport),
+            24 * 1024 * 1024
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::SourceImport),
+            90 * 1024 * 1024
+        );
+        assert_eq!(
+            response_byte_limit(&Operation::SourceOriginal),
+            90 * 1024 * 1024
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::DocumentDraft),
+            8 * 1024 * 1024
+        );
+        assert_eq!(response_byte_limit(&Operation::JobOutput), 24 * 1024 * 1024);
+        assert_eq!(
+            request_byte_limit(&Operation::SourceOriginal),
+            8 * 1024 * 1024
+        );
+        assert_eq!(
+            response_byte_limit(&Operation::SourceImport),
+            24 * 1024 * 1024
+        );
+    }
+    #[test]
+    fn course_catalog_is_read_only_and_rejects_cursor_escape() {
+        use super::*;
+        let request: Request =
+            serde_json::from_value(serde_json::json!({"operation":"course_list"})).unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/courses");
+        assert!(body.is_none());
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"course_list","payload":{"cursor":"../private"}}),
+        )
+        .unwrap();
+        assert!(route(&request).is_err());
+    }
+}
+
+#[cfg(test)]
+mod teaching_bridge_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn teaching_routes_remain_finite_and_reject_path_escape() {
+        for (operation, path) in [
+            (Operation::TeachingGet, "/api/v2/teaching/records/record.v2"),
+            (
+                Operation::TeachingExport,
+                "/api/v2/teaching/records/record.v2/export",
+            ),
+        ] {
+            let routed = route(&Request {
+                operation,
+                payload: json!({"record_id":"record.v2"}),
+            })
+            .unwrap();
+            assert_eq!(routed.0, "GET");
+            assert_eq!(routed.1, path);
+            assert!(routed.2.is_none());
+        }
+        for id in ["../other", "E:\\private", "x?actor=human", "x/y", ".."] {
+            assert!(route(&Request {
+                operation: Operation::TeachingGet,
+                payload: json!({"record_id":id})
+            })
+            .is_err());
+        }
+        let preview = route(&Request {
+            operation: Operation::TeachingImportPreview,
+            payload: json!({"body":{"schema":"archeaxis.teaching-exchange/v2"}}),
+        })
+        .unwrap();
+        assert_eq!(preview.0, "POST");
+        assert_eq!(preview.1, "/api/v2/teaching/imports/preview");
+        assert_eq!(
+            request_byte_limit(&Operation::TeachingImport),
+            8 * 1024 * 1024
+        );
+    }
+    #[test]
+    fn research_queries_pin_versions_and_bound_scan_arguments() {
+        let graph=route(&Request{operation:Operation::DocumentGraph,payload:serde_json::json!({"document_id":"doc.real","version":3,"cursor":"doc.cursor"})}).unwrap();
+        assert_eq!(graph.0, "GET");
+        assert_eq!(
+            graph.1,
+            "/api/v1/documents/doc.real/relations?version=3&cursor=doc.cursor"
+        );
+        assert!(graph.2.is_none());
+        let graph_with_provenance = route(&Request {
+            operation: Operation::DocumentGraph,
+            payload: json!({"document_id":"doc.real","version":3,"cursor":"doc.cursor","provenance":true}),
+        }).unwrap();
+        assert_eq!(
+            graph_with_provenance.1,
+            "/api/v1/documents/doc.real/relations?version=3&cursor=doc.cursor&provenance=true"
+        );
+        assert!(route(&Request {
+            operation: Operation::DocumentGraph,
+            payload: json!({"document_id":"doc","provenance":"true"}),
+        })
+        .is_err());
+        let collection=route(&Request{operation:Operation::CollectionQuery,payload:serde_json::json!({"document_id":"doc.real","version":2,"view_id":"view.real","offset":20,"limit":10})}).unwrap();
+        assert_eq!(collection.0, "GET");
+        assert_eq!(
+            collection.1,
+            "/api/v1/documents/doc.real/collection?view_id=view.real&version=2&offset=20&limit=10"
+        );
+        assert!(collection.2.is_none());
+        for payload in [
+            serde_json::json!({"document_id":"../escape"}),
+            serde_json::json!({"document_id":"doc","version":0}),
+            serde_json::json!({"document_id":"doc","version":18446744073709551615_u64}),
+            serde_json::json!({"document_id":"doc","cursor":"x?actor=human"}),
+        ] {
+            assert!(route(&Request {
+                operation: Operation::DocumentGraph,
+                payload
+            })
+            .is_err());
+        }
+        for payload in [
+            serde_json::json!({"document_id":"doc","view_id":"view","limit":0}),
+            serde_json::json!({"document_id":"doc","view_id":"view","limit":101}),
+            serde_json::json!({"document_id":"doc","view_id":"view","offset":501}),
+            serde_json::json!({"document_id":"doc","view_id":"view/escape"}),
+        ] {
+            assert!(route(&Request {
+                operation: Operation::CollectionQuery,
+                payload
+            })
+            .is_err());
+        }
+    }
+}
+
+#[cfg(test)]
+mod folder_native_contract_regression {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn folder_explicit_execute_body_and_request_identity_survive_native_http_transport() {
+        // SYNTHETIC owned loopback fixture; no Core/worker or credentials.
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            for replayed in [false, true] {
+                let until = Instant::now() + Duration::from_secs(5);
+                let mut socket = loop {
+                    match listener.accept() {
+                        Ok((socket, _)) => break socket,
+                        Err(error)
+                            if error.kind() == std::io::ErrorKind::WouldBlock
+                                && Instant::now() < until =>
+                        {
+                            std::thread::sleep(Duration::from_millis(5))
+                        }
+                        Err(error) => panic!("owned native fixture accept: {error}"),
+                    }
+                };
+                // Windows accepted sockets can inherit the nonblocking listener mode.
+                // The owned fixture uses bounded blocking reads below, like the client.
+                socket.set_nonblocking(false).unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut bytes = Vec::new();
+                let mut buffer = [0; 1024];
+                loop {
+                    let count = socket.read(&mut buffer).unwrap();
+                    assert!(count > 0);
+                    bytes.extend_from_slice(&buffer[..count]);
+                    assert!(bytes.len() < 16384);
+                    if let Some(header_end) = bytes.windows(4).position(|part| part == b"\r\n\r\n")
+                    {
+                        let headers = String::from_utf8(bytes[..header_end].to_vec()).unwrap();
+                        let lower = headers.to_ascii_lowercase();
+                        let length = lower
+                            .lines()
+                            .find_map(|line| {
+                                line.strip_prefix("content-length:")
+                                    .map(|value| value.trim().parse::<usize>().unwrap())
+                            })
+                            .unwrap();
+                        if bytes.len() < header_end + 4 + length {
+                            continue;
+                        }
+                        assert!(headers
+                            .starts_with("POST /api/v1/jobs/folder-text-safe/executions HTTP/1.1"));
+                        assert!(lower
+                            .lines()
+                            .any(|line| line == "idempotency-key: folder-explicit-request"));
+                        assert!(lower.lines().any(|line| line
+                            == "x-archeaxis-launch-token: synthetic-owned-native-contract"));
+                        let body: Value =
+                            serde_json::from_slice(&bytes[header_end + 4..header_end + 4 + length])
+                                .unwrap();
+                        assert_eq!(
+                            body,
+                            serde_json::json!({"deadline_ms":5000,"split":false,"words":false})
+                        );
+                        assert!(body.get("job_id").is_none());
+                        assert!(body.get("request_id").is_none());
+                        break;
+                    }
+                }
+                let body=serde_json::json!({"job_id":"folder-text-safe","request_id":"folder-explicit-request","state":"running","replayed":replayed}).to_string();
+                let response = format!(
+                    "HTTP/1.1 202 Accepted\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(response.as_bytes()).unwrap();
+            }
+        });
+        for expected in [false, true] {
+            let request:Request=serde_json::from_value(serde_json::json!({"operation":"job_execute","payload":{"job_id":"folder-text-safe","request_id":"folder-explicit-request","body":{"deadline_ms":5000,"split":false,"words":false}}})).unwrap();
+            let reply = execute(port, "synthetic-owned-native-contract", request).unwrap();
+            assert_eq!(reply.status, 202);
+            assert_eq!(
+                reply.body,
+                serde_json::json!({"job_id":"folder-text-safe","request_id":"folder-explicit-request","state":"running","replayed":expected})
+            );
+        }
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn folder_bodyless_execute_is_refused_and_cancel_binds_exact_attempt() {
+        let missing:Request=serde_json::from_value(serde_json::json!({"operation":"job_execute","payload":{"job_id":"folder-text-safe","request_id":"folder-explicit-request"}})).unwrap();
+        assert_eq!(route(&missing).unwrap_err(), "CORE_COMMAND_BODY_REQUIRED");
+        let cancel:Request=serde_json::from_value(serde_json::json!({"operation":"job_execution_cancel","payload":{"job_id":"folder-text-safe","request_id":"folder-explicit-request"}})).unwrap();
+        let (method, path, body) = route(&cancel).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(
+            path,
+            "/api/v1/jobs/folder-text-safe/executions/folder-explicit-request/cancel"
+        );
+        assert!(body.is_none());
+    }
+
+    #[test]
+    fn anchor_resolution_is_a_finite_read_with_two_bound_ids() {
+        let request:Request=serde_json::from_value(serde_json::json!({"operation":"anchor_resolve","payload":{"source_id":"src-1","anchor_id":"anchor-1"}})).unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/sources/src-1/anchors/anchor-1/resolve");
+        assert!(body.is_none());
+        for key in ["source_id", "anchor_id"] {
+            for invalid in ["../other", "x/y", "x?role=human", ""] {
+                let mut payload = serde_json::json!({"source_id":"src-1","anchor_id":"anchor-1"});
+                payload[key] = serde_json::json!(invalid);
+                assert!(route(&Request {
+                    operation: Operation::AnchorResolve,
+                    payload
+                })
+                .is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn ui_working_state_uses_only_fixed_routes_and_bounded_bodies() {
+        let read: Request =
+            serde_json::from_value(serde_json::json!({"operation":"ui_state_read","payload":{}}))
+                .unwrap();
+        let (method, path, body) = route(&read).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/workspace/ui-state");
+        assert!(body.is_none());
+        for (operation, method, path) in [
+            ("ui_state_write", "PUT", "/api/v1/workspace/ui-state"),
+            (
+                "ui_state_clear_machine",
+                "POST",
+                "/api/v1/workspace/ui-state/clear-machine",
+            ),
+            (
+                "ui_state_machine_status",
+                "POST",
+                "/api/v1/workspace/ui-state/machine-status",
+            ),
+            (
+                "ui_state_clear_job",
+                "POST",
+                "/api/v1/workspace/ui-state/clear-job",
+            ),
+            (
+                "ui_state_clear_saved",
+                "POST",
+                "/api/v1/workspace/ui-state/clear-saved",
+            ),
+            (
+                "ui_state_recover",
+                "POST",
+                "/api/v1/workspace/ui-state/recover",
+            ),
+        ] {
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":operation,"payload":{"body":{"state_revision":7}}}),
+            )
+            .unwrap();
+            let routed = route(&request).unwrap();
+            assert_eq!((routed.0, routed.1.as_str()), (method, path));
+            assert_eq!(routed.2, Some(serde_json::json!({"state_revision":7})));
+            assert_eq!(request_byte_limit(&request.operation), 1_100_000);
+            for payload in [
+                serde_json::json!({}),
+                serde_json::json!({"body":[]}),
+                serde_json::json!({"body":{},"url":"https://example.com"}),
+            ] {
+                let invalid: Request = serde_json::from_value(
+                    serde_json::json!({"operation":operation,"payload":payload}),
+                )
+                .unwrap();
+                assert!(route(&invalid).is_err());
+            }
+        }
+        assert!(route(&Request {
+            operation: Operation::UiStateRead,
+            payload: serde_json::json!({"body":{}})
+        })
+        .is_err());
+    }
+    #[test]
+    fn layout_routes_are_finite_and_device_query_cannot_inject_transport() {
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"layout_read","payload":{"device_id":"desktop_01"}}),
+        )
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/workspace/layout?device_id=desktop_01");
+        assert!(body.is_none());
+        for payload in [
+            serde_json::json!({"device_id":"../other"}),
+            serde_json::json!({"device_id":"a&actor=machine"}),
+            serde_json::json!({"device_id":"desktop","url":"http://example.invalid"}),
+        ] {
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":"layout_read","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+        for (operation, method, path) in [
+            ("layout_write", "PUT", "/api/v1/workspace/layout"),
+            ("layout_recover", "POST", "/api/v1/workspace/layout/recover"),
+        ] {
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":operation,"payload":{"body":{}}}),
+            )
+            .unwrap();
+            let (actual, url, _) = route(&request).unwrap();
+            assert_eq!(actual, method);
+            assert_eq!(url, path);
+            let request: Request=serde_json::from_value(serde_json::json!({"operation":operation,"payload":{"body":{},"token":"synthetic"}})).unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+    #[test]
+    fn configuration_plans_are_input_free_gets_with_no_install_route() {
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"configuration_plans_read","payload":{}}),
+        )
+        .unwrap();
+        let actual = route(&request).unwrap();
+        assert_eq!(actual, ("GET", "/api/v1/configuration-plans".into(), None));
+        for payload in [
+            serde_json::json!({"url":"https://external.invalid"}),
+            serde_json::json!({"grant":"synthetic"}),
+            serde_json::json!({"install":true}),
+        ] {
+            let invalid: Request = serde_json::from_value(
+                serde_json::json!({"operation":"configuration_plans_read","payload":payload}),
+            )
+            .unwrap();
+            assert!(route(&invalid).is_err());
+        }
+    }
+}
+
+#[cfg(test)]
+mod material_async_bridge_tests {
+    use super::*;
+    #[test]
+    fn material_async_submission_uses_a_fixed_route_without_extending_sync_budget() {
+        let body = serde_json::json!({"execution_mode":"async","timeout_s":120});
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"material_question_submit","payload":{"body":body}}),
+        )
+        .unwrap();
+        let (method, path, actual) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/material/questions/submissions");
+        assert_eq!(actual, Some(body));
+        assert_eq!(
+            transport_timeout(&Operation::MaterialQuestion),
+            std::time::Duration::from_secs(135)
+        );
+        assert_eq!(
+            transport_timeout(&Operation::MaterialQuestionSubmit),
+            std::time::Duration::from_secs(30)
+        );
+    }
+}
+
+#[cfg(test)]
+mod single_source_identity_route {
+    use super::*;
+    #[test]
+    fn source_identity_route_is_fixed_and_rejects_traversal() {
+        let request: Request = serde_json::from_value(
+            serde_json::json!({"operation":"source_get","payload":{"source_id":"src_exact"}}),
+        )
+        .unwrap();
+        let (method, path, body) = route(&request).unwrap();
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/sources/src_exact");
+        assert_eq!(body, None);
+        for value in ["../secret", "src/other", "https://example.invalid", ""] {
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":"source_get","payload":{"source_id":value}}),
+            )
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+}
+
+#[cfg(test)]
+mod deeptutor_status_bridge {
+    use super::*;
+    #[test]
+    fn status_is_a_bounded_fixed_read_route_without_generation_timeout() {
+        let payload = serde_json::json!({"body":{"create_request_id":"query_only"}});
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":"learning_deeptutor_question_turn_status", "payload":payload
+        }))
+        .unwrap();
+        let routed = route(&request).unwrap();
+        assert_eq!(routed.0, "POST");
+        assert_eq!(routed.1, "/api/v1/learning/deeptutor/question-turn/status");
+        assert_eq!(routed.2, Some(payload["body"].clone()));
+        assert_eq!(request_byte_limit(&request.operation), 65_536);
+        assert_eq!(
+            transport_timeout(&request.operation),
+            std::time::Duration::from_secs(30)
+        );
+        let projection: Request = serde_json::from_value(serde_json::json!({
+            "operation":"course_openmaic_package_projection", "payload":{"body":{"document_ids":["scene_1"]}}
+        })).unwrap();
+        let projection_route = super::route(&projection).unwrap();
+        assert_eq!(projection_route.0, "POST");
+        assert_eq!(
+            projection_route.1,
+            "/api/v1/courses/openmaic/package-projection"
+        );
+        assert_eq!(request_byte_limit(&projection.operation), 65_536);
+        assert_eq!(
+            transport_timeout(&projection.operation),
+            std::time::Duration::from_secs(30)
+        );
+        for invalid in [
+            serde_json::json!({}),
+            serde_json::json!({"body":[]}),
+            serde_json::json!({"body":{},"actor":"machine"}),
+            serde_json::json!({"body":{},"url":"https://external.invalid"}),
+        ] {
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "operation":"learning_deeptutor_question_turn_status", "payload":invalid
+            }))
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
+    }
+
+    #[test]
+    fn openmaic_visual_pptx_only_uses_the_bounded_fixed_route() {
+        let body = serde_json::json!({
+            "create_request_id": "visual_pptx_course_1",
+            "source": {"source_id": "source_1", "sha256": "a".repeat(64)}
+        });
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation": "course_openmaic_pptx_visual_import", "payload": {"body": body}
+        }))
+        .unwrap();
+        assert_eq!(
+            route(&request).unwrap(),
+            (
+                "POST",
+                "/api/v1/courses/openmaic/pptx-visual-import".into(),
+                Some(body.clone())
+            )
+        );
+        assert_eq!(request_byte_limit(&request.operation), 1_024);
+        assert_eq!(
+            transport_timeout(&request.operation),
+            std::time::Duration::from_secs(110)
+        );
+        let redirected: Request = serde_json::from_value(serde_json::json!({
+            "operation": "course_openmaic_pptx_visual_import",
+            "payload": {"body": body, "url": "https://external.invalid"}
+        }))
+        .unwrap();
+        assert!(route(&redirected).is_err());
+    }
+}

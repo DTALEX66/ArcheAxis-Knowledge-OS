@@ -1,0 +1,299 @@
+/* 融合工作台布局与组件几何。令牌真源是 tokens.css（--workspace-* 别名层也在那里），
+   本文件不再重定义任何 --ax-* / --aaos-* / --workspace-*，避免三套真源互相覆盖。 */
+
+.app-shell.fusion-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--workspace-bg);
+  color: var(--workspace-text);
+}
+
+.fusion-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  min-height: 52px;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--workspace-line);
+  background: var(--workspace-panel);
+  font-size: var(--ax-text-ui);
+}
+
+.fusion-brand { display: flex; align-items: center; }
+.fusion-brand img { display: block; flex: none; width: 148px; height: auto; }
+.aaos-brand-mark { filter: brightness(0); }
+:root[data-aaos-theme="black"] .aaos-brand-mark { filter: brightness(0) invert(1); }
+.fusion-location { flex: 1; min-width: 10ch; color: var(--workspace-muted); }
+.fusion-location span { margin-inline: 6px; }
+.research-inspector-caption { display: none; }
+.fusion-workspace[data-cabin-page="05"] .fusion-header .inspector-trigger {
+  width: auto; min-width: max-content; padding-inline: 6px; gap: 4px;
+}
+.fusion-workspace[data-cabin-page="05"] .fusion-header .research-inspector-caption {
+  display: inline; font-size: var(--ax-text-caption); white-space: nowrap;
+}
+.fusion-header .stitch-window-tools { min-width: 0; margin-left: auto; }
+.fusion-header .stitch-connection-state { color: var(--workspace-muted); }
+
+html[data-aaos-theme] :is(.aaos-dialog-content, .command-palette),
+html[data-aaos-theme] .fusion-reference > .inspector {
+  background: var(--workspace-panel);
+  color: var(--workspace-text);
+  border-color: var(--workspace-line);
+  backdrop-filter: none;
+}
+
+@media (forced-colors: active) {
+  html[data-aaos-theme] :is(.aaos-dialog-content, .command-palette) {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}
+.fusion-workspace .app-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fusion-rail {
+  display: flex;
+  flex: 0 0 96px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 7px;
+  overflow: auto;
+  background: var(--workspace-panel);
+  border-right: 1px solid var(--workspace-line);
+}
+
+html[data-aaos-theme] .fusion-rail > button,
+html[data-aaos-theme] .fusion-header > button,
+html[data-aaos-theme] .fusion-panel-bar button {
+  color: var(--workspace-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.fusion-rail > button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 58px;
+  padding: 6px 2px;
+  color: var(--workspace-muted);
+  line-height: 1.3;
+  font-size: var(--ax-text-caption);
+}
+
+html[data-aaos-theme] .fusion-rail > button[aria-current="page"],
+html[data-aaos-theme] .fusion-rail > button:hover:not(:disabled),
+html[data-aaos-theme] .fusion-header > button:hover:not(:disabled),
+html[data-aaos-theme] .fusion-panel-bar button:hover:not(:disabled) {
+  background: var(--workspace-active);
+  color: var(--workspace-text);
+}
+
+/* The rail separator is decorative; the current destination needs its own visible edge. */
+html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color: var(--workspace-accent); }
+@media (forced-colors: active) {
+  html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color: Highlight; }
+}
+
+.fusion-header > button, .fusion-panel-bar button { min-height: 32px; padding: 4px 8px; }
+.fusion-rail > button:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: -2px; }
+.fusion-header .fusion-companion-trigger svg { display: block; }
+.fusion-navigation-trigger { margin-top: auto; }
+.fusion-all-pages { margin-block: 12px; }
+.fusion-all-pages summary { padding: 8px 10px; cursor: pointer; }
+.fusion-all-pages ul { display: grid; list-style: none; gap: 4px; }
+.fusion-all-pages li button { width: 100%; padding: 6px 10px; text-align: left; }
+.fusion-all-pages li button[aria-current] { background: var(--workspace-active); color: var(--workspace-text); }
+
+.fusion-desk { flex: 1 1 auto; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); }
+.fusion-desk[data-side-by-side] { grid-template-columns: minmax(0,1fr) minmax(270px,30%); }
+.fusion-desk[data-research-workspace][data-side-by-side] { grid-template-columns: minmax(0, 47fr) minmax(310px, 53fr); }
+.fusion-workspace .app-center { width: auto; min-width: 0; min-height: 0; overflow: auto; padding: 0; background: var(--workspace-bg); }
+.fusion-workspace .app-center > .space-view { padding: clamp(16px,2.8vw,40px); }
+.fusion-workspace[data-cabin-page="05"] .app-center > .space-view { padding: 0; }
+.fusion-workspace .space-view { width: 100%; }
+.fusion-workspace .dock-workspace { height: 100%; min-height: 0; }
+.fusion-workspace .dock-surface { min-height: 0; }
+.fusion-workspace .dock-business-host { scrollbar-gutter: stable; }
+.fusion-workspace .dock-business-host > .space-view { padding: 24px; }
+.fusion-workspace [data-research-workspace] .dock-business-host > .space-view { padding: 0; }
+.fusion-workspace [data-research-workspace] :is(.app-center, .dock-business-host) > .space-view:has(> .stitch-research-space) {
+  height: 100%;
+  min-height: 0;
+}
+.fusion-workspace :is(.app-center, .dock-business-host) > .space-view:has(> .stitch-reader-page[data-reader-layout="split"], > .stitch-history-page > .stitch-reader-page[data-reader-layout="split"]) {
+  height: 100%;
+  min-height: 0;
+}
+.fusion-workspace .stitch-reader-document .tiptap { font-size: max(1rem, 17px); }
+
+.fusion-workspace .dock-surface .dockview-theme-dark {
+  --dv-background-color: var(--workspace-bg);
+  --dv-group-view-background-color: var(--workspace-bg);
+  --dv-tabs-and-actions-container-background-color: var(--workspace-panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--workspace-active);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--workspace-inset);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--workspace-panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--workspace-panel);
+  --dv-activegroup-visiblepanel-tab-color: var(--workspace-text);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--workspace-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--workspace-muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--workspace-muted);
+  --dv-tabs-and-actions-container-height: 33px;
+  --dv-separator-border: var(--workspace-line);
+  --dv-paneview-header-border-color: var(--workspace-line);
+  --dv-tab-divider-color: var(--workspace-line);
+}
+
+.fusion-reference {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-left: 1px solid var(--workspace-line);
+  background: var(--workspace-panel);
+}
+.fusion-reference[hidden] { display: none; }
+.fusion-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  padding: 4px 14px;
+  color: var(--workspace-text);
+  border-bottom: 1px solid var(--workspace-line);
+  background: var(--workspace-panel);
+  font-size: var(--ax-text-ui);
+}
+.fusion-companion > section { padding: 14px; }
+.fusion-companion img { filter: grayscale(1); }
+.fusion-reference > .inspector { position: static; width: auto; min-width: 0; max-width: none; }
+.fusion-workspace .activity-dock {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  border-top: 1px solid var(--workspace-line);
+  color: var(--workspace-muted);
+  background: var(--workspace-panel);
+  font-size: var(--ax-text-caption);
+}
+
+@media (max-width: 760px) {
+  .fusion-workspace .app-body { display: block; overflow: auto; }
+  .fusion-rail { flex-direction: row; padding: 5px; border: 0; border-bottom: 1px solid var(--workspace-line); }
+  .fusion-rail > button { min-width: 61px; flex: 1 0 auto; min-height: 46px; }
+  .fusion-navigation-trigger { margin-top: 0; }
+  .fusion-desk[data-side-by-side],
+  .fusion-desk[data-research-workspace][data-side-by-side] { grid-template-columns: minmax(0,1fr); }
+  .fusion-workspace .app-center { min-height: 300px; }
+  .fusion-workspace .dock-workspace { min-height: 520px; height: 70dvh; }
+  .fusion-workspace [data-research-workspace] .app-center > .space-view:has(> .stitch-research-space) { height: auto; }
+  .fusion-reference { border: 0; border-top: 1px solid var(--workspace-line); }
+  .fusion-header .fusion-location { display: none; }
+  .fusion-header .stitch-window-tools { flex-basis: 100%; justify-content: flex-start; }
+}
+
+/* One title bar. The dock menus use the header as their containing block, even
+   in a narrow window where the tools can wrap onto a second line. */
+.fusion-header { column-gap: 5px; row-gap: 4px; }
+.fusion-location { margin-inline: 10px; flex: 1 1 auto; }
+.fusion-header .stitch-window-tools { flex-shrink: 1; gap: 5px; }
+.fusion-header .fusion-view-tools { display:flex; align-items:center; gap: 4px; }
+.fusion-header .fusion-view-tools details { position:static; margin:0; padding:0; }
+.fusion-view-tools details > summary {
+  display:grid; place-items:center; min-width:34px; min-height:34px; padding:0;
+  color:var(--workspace-muted); border-radius:5px; cursor:pointer; list-style:none;
+}
+.fusion-view-tools summary::-webkit-details-marker { display:none; }
+.fusion-view-tools summary > span {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.fusion-view-tools details[open] summary, .fusion-view-tools summary:hover {
+  background:var(--workspace-active); color:var(--workspace-text);
+}
+.fusion-view-tools summary:focus-visible { outline:2px solid var(--ax-focus-ring); }
+.fusion-view-tools :is(.dock-open-view-list,.dock-layout-body) {
+  position:absolute; top:100%; right:12px; z-index:30; box-sizing:border-box;
+  width:min(410px, 94vw); padding:12px; max-height:60dvh; overflow:auto;
+  border:1px solid var(--workspace-line); background:var(--workspace-panel); border-radius:8px;
+}
+.fusion-view-tools .dock-layout-body { width:min(620px, 94vw); }
+.fusion-view-tools .dock-toolbar { padding:0; }
+.fusion-header button svg { vertical-align:middle; }
+.fusion-header button.diagnostic-center-trigger { display:grid; place-items:center; padding:6px; min-width:34px; }
+@media (max-width: 1080px) {
+  .fusion-header .fusion-location { display:none; }
+  .fusion-header .fusion-brand { margin-right:auto; }
+}
+@media (min-width: 761px) and (max-width: 840px) {
+  .fusion-header .command-trigger span { display:none; }
+  .fusion-header .command-trigger { min-width:34px; padding-inline:7px; }
+}
+
+/* Keep the full labels beside icons where the desk can afford a wider rail. */
+@media (min-width: 1120px) {
+  .fusion-rail {
+    flex-basis: 184px; padding: 22px 12px 14px; gap: 6px;
+  }
+  .fusion-rail > button {
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px;
+    padding: 10px 14px; min-height: 44px; font-size: var(--ax-text-ui);
+  }
+  html[data-aaos-theme] .fusion-rail > button { border-radius: 9px; }
+  .fusion-brand { width: 166px; }
+}
+@media (min-width: 1120px) and (forced-colors: none) {
+  /* The edge must contrast with both the inverted selection and the rail. */
+  html[data-aaos-theme] .fusion-rail > button[aria-current="page"] {
+    font-weight: 650; color: var(--workspace-on-accent); background: var(--workspace-accent);
+    border-color: #777;
+  }
+  html[data-aaos-theme] .fusion-rail > button[aria-current="page"]:focus-visible {
+    outline: 2px solid var(--workspace-on-accent); outline-offset: -5px;
+  }
+}
+@media (max-width: 760px) {
+  .fusion-rail { gap: 0; padding: 4px 0; }
+  .fusion-rail > button { flex: 1 1 0; min-width: 0; line-height: 1.35; }
+}
+
+/* Reading and resuming a saved learning record use the same controls. */
+.reader-practice input:is([type="checkbox"],[type="radio"]) {
+  inline-size: 1rem !important;
+  width: 1rem !important;
+  min-inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-end: .5rem;
+  vertical-align: middle;
+}
+.study-resume { overflow: auto; padding: 1rem; min-height: 0; }
+.study-resume pre, .material-details { white-space: pre-wrap; overflow-wrap: anywhere; }
+.inspector:has(.material-details) { overflow-y: auto; min-height: 0; }
+.inspector .material-details h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.inspector .material-details p { margin-block: .5rem; }
+.inspector .material-details button, .inspector > button { max-width: 100%; white-space: normal; margin-block: .25rem; }
+
+.capability-shortcuts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.draft-origins { max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
+.library-guide { margin: 0; color: var(--workspace-muted, var(--ax-fg-secondary)); }
+
+.version-delta { padding: .75rem; border-inline-start: 3px solid var(--orbit-blue, var(--ax-accent)); }
+.version-delta p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.version-delta mark { color: inherit; background: color-mix(in srgb, var(--orbit-blue, var(--ax-accent)) 25%, transparent); }

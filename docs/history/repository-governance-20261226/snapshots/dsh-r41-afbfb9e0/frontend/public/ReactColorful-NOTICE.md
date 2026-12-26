@@ -1,0 +1,4 @@
+# react-colorful v5.8.0 – AAOS color selector
+Upstream: https://github.com/omgovich/react-colorful/tree/d914e7647c40a8bbdb286985176e769d76061732
+MIT, Copyright (c) 2020-present Vlad Shilov; full license in ReactColorful-LICENSE.txt.
+The actual HexColorPicker, saturation/hue, mouse/touch/arrow mechanics, color conversions, hooks and stylesheet are copied from this pinned source. Only stylesheet loading was adapted to static Vite CSS, and control labels/ARIA localized and completed. AAOS owns the strict six-HEX validation, existing Radix dialog, original palette draft/persistence, and field semantics; no runtime dependency installation, provider, external resource or separate model. Existing LiquiKit-derived sliders/GlassControls remain unchanged. Source provenance and Git blob/after hashes accompany the overlay.

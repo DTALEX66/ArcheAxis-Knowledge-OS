@@ -1,0 +1,54 @@
+timestamp=2026-12-25T22:09:16.9942591+08:00
+command=D:\All projects\OS External Configuration\ArcheAxis-Knowledge-OS-ci-venv\Scripts\python.exe -B scripts/runtime/project_storage.py status
+exit_code=0
+note=read-only status; no reap/reclaim/delete performed
+
+owner D:\All projects\ArcheAxis-Knowledge-OS
+ledger D:\All projects\ArcheAxis-Knowledge-OS\.project-local\task-runtime\run-ledger.json
+counts {"expired": 15, "active": 3, "failed": 26, "finished": 2}
+  expired   EXPIRED_REVIEW           runs/be268a2d33/05ac5e7fac62 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/268b5a98ecb7 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/2ff40d584be9 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/3cf3ef62024f lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/3ffebfdc8356 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/5a255217fcc7 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/67f41e38eeb6 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/71c80f9333ec lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/727cb82afe00 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/89358526b042 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/a01a6bbb72dc lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/b20069058ad9 lease=expired exists=True
+  active    ACTIVE_LEASE             runs/be268a2d33/dadafdca7c60 lease=active exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b00-review-cost lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b00-review-cost2 lease=released exists=True
+  finished  REGENERABLE_RUN_SCRATCH  runs/be268a2d33/dsh-b00-storage-smoke lease=released exists=True
+  finished  REGENERABLE_RUN_SCRATCH  runs/be268a2d33/dsh-b10-gov-ledger-schema lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-linked-stage lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-local-ci-profiles lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-oss-manifest lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-project-storage lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-resource-catalog lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-runtime-growth lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-b10-gov-tauri-portable lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-capgate-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-capgate-02 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-capgate-03 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-capgate-04 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-capgate-05 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-anchor-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-draft-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-identity-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-ods-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-pdf-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-readback-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-readingplace-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-restore-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-sourcepages-01 lease=released exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-structure-01 lease=released exists=True
+  active    ACTIVE_LEASE             runs/be268a2d33/dsh-core-b02-subtitles-01 lease=active exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-core-b02-timeanchor-01 lease=released exists=True
+  active    ACTIVE_LEASE             runs/be268a2d33/dsh-fsrs-b01-02 lease=active exists=True
+  failed    DIAGNOSTIC_PRESERVE      runs/be268a2d33/dsh-fsrs-iso-01 lease=released exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/f2906d768919 lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/f3d2c0bf53fd lease=expired exists=True
+  expired   EXPIRED_REVIEW           runs/be268a2d33/ff0460ff83d8 lease=expired exists=True

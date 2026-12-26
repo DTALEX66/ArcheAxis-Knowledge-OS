@@ -1,0 +1,174 @@
+/* SUP-042 current/src/workspace.js lesson(), base.css and glass.css.
+   The reader, study record and learning library share the same course surface. */
+/* A saved scene is a drill-down in both hosts. The reader stays mounted;
+   in the course directory the back action restores its tab strip. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+  & .dock-business-host:has(.tide-lesson-page, [data-scene-page]) {scrollbar-gutter:auto}
+  & .space-view:has(> .tide-lesson-page, .fusion-learning[data-scene-page]) {padding-top:clamp(24px,2.4vw,48px)}
+  & .space-view > .tide-lesson-page {background:var(--commercial-surface);border:0;box-shadow:none}
+  & .aaos-learning-library-tabs:has(> [role=tabpanel] > div:not([hidden]) .fusion-learning[data-scene-page]) {
+    & > .aaos-learning-tablist {display:none}
+    & > [role=tabpanel] {max-inline-size:min(90vw,1520px);margin-inline:auto}
+  }
+  & .fusion-learning[data-scene-page] .learning-saved-course {background:none;box-shadow:none;border:none;padding:0}
+}
+html[data-aaos-theme] .app-shell :is(.tide-lesson-page,.fusion-learning[data-scene-page]) {
+  width:min(90vw,1520px,100%);margin-inline:auto;color:var(--commercial-fg);
+  font:15px/1.6 var(--commercial-text);min-width:0;
+  & .tide-lesson-origin {
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+    margin:0 0 20px;color:var(--commercial-muted);font-size:14px;
+  }
+  & .tide-lesson-origin span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .tide-lesson-origin > button {
+    display:inline-flex;align-items:center;gap:7px;flex:none;border:0;
+    color:inherit;background:none;box-shadow:none;padding:4px 2px;min-height:34px;font:inherit;cursor:pointer
+  }
+  & .tide-lesson-origin > button:hover {color:var(--sea)}
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace] .tide-lesson.fusion-classroom {
+  --lesson-line:var(--commercial-edge);--lesson-paper:var(--commercial-surface);
+  --lesson-ink:var(--commercial-fg);--lesson-quiet:var(--commercial-muted);--lesson-link:var(--sea);
+  --lesson-serif:"Noto Serif SC","Songti SC",SimSun,serif;
+  --lesson-limit:max(418px,calc(100dvh - 264px));
+  --lesson-tint:#dbf1ea;--lesson-grid:#729e9019;--lesson-accent:#a03f11;
+  background:transparent;color:var(--lesson-ink);border:0;box-shadow:none;padding:0;margin:0;
+  font:15px/1.6 var(--commercial-text);min-width:0;overflow:visible;
+  & [hidden] {display:none!important}
+  & .fusion-classroom-body {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,26%);
+    gap:clamp(26px,3.8vw,70px);align-items:stretch;min-width:0;
+  }
+  & .fusion-classroom-body[data-companion=true] {grid-template-columns:minmax(0,1fr) minmax(205px,22%) minmax(240px,25%);gap:20px}
+  & :is(.fusion-scene-main,.fusion-scene-index,.fusion-scene-companion) {
+    box-sizing:border-box;min-width:0;min-height:0;max-height:var(--lesson-limit);overflow:auto;
+    scrollbar-width:thin;scroll-padding:10px;overflow-wrap:anywhere;background:none;border-radius:0;
+  }
+  & .fusion-scene-main {grid-column:1;grid-row:1;padding:0}
+  & .fusion-scene-index {
+    display:block;grid-column:2;grid-row:1;border:0;border-inline-start:1px solid var(--lesson-line);
+    padding:0 0 0 clamp(18px,2.25vw,33px);text-align:left;
+  }
+  & .fusion-scene-companion {grid-column:3;grid-row:1;border-color:var(--lesson-line);padding:4px 8px 4px 16px}
+  & .fusion-scene-stage {display:flex;flex-direction:column;gap:16px;padding:0;margin:0;min-width:0;border:0;background:transparent}
+  & .tide-lesson-heading, & .tide-syllabus-title {
+    display:flex;align-items:center;gap:12px;justify-content:space-between;min-width:0;
+  }
+  & .tide-lesson-heading {min-height:44px;margin-bottom:6px;flex-wrap:wrap}
+  & .tide-lesson-heading h3, & .fusion-scene-main>h3 {
+    font:700 clamp(22px,2.05vw,32px)/1.45 var(--lesson-serif);margin:0;
+    color:var(--lesson-ink);overflow-wrap:anywhere;min-width:0;flex:1 1 15ch;
+  }
+  & .fusion-scene-main>h3 {margin-bottom:22px}
+  & :is(.fusion-scene-index h4, .fusion-scene-source h4, .tide-lesson-details h4) {margin:0;font-size:17px;line-height:1.65;font-weight:650;color:inherit}
+  & :is(.tide-scene-position,.lesson-build-actions) {display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  & :is(.tide-scene-position,.lesson-build-content) button, & .fusion-scene-main>button {
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;cursor:pointer;
+    font:550 14px/1.45 var(--commercial-text);color:inherit;min-height:39px;max-width:100%;padding:8px 15px;
+    border:1px solid var(--lesson-line);border-radius:16px;background:linear-gradient(160deg,var(--mist),transparent),var(--wash);
+    box-shadow:var(--bevel),var(--depth);white-space:normal;overflow-wrap:anywhere;
+  }
+  & .fusion-scene-main>button {margin:0 10px 9px 0;vertical-align:middle}
+  & :is(.tide-scene-position,.lesson-build-content) button.lesson-build-primary {
+    background:var(--filled);color:var(--filled-ink);border:0;border-radius:40px;box-shadow:var(--fill-shadow);
+  }
+  & .tide-scene-position {margin:4px 0 0;padding:2px 2px 8px;gap:8px}
+  & .tide-scene-position button:first-child {margin-inline-end:auto}
+  & :is(.tide-switch,.fusion-scene-index,.fusion-scene-transcript nav) button {
+    display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-height:34px;max-width:100%;
+    color:var(--lesson-quiet);border:0;box-shadow:none;background:none;font:500 14px/1.5 var(--commercial-text);
+    padding:5px 2px;cursor:pointer;margin:0;white-space:normal;text-align:left;overflow-wrap:anywhere;
+  }
+  & .tide-switch {align-self:center;flex:none}
+  & .tide-lesson-heading .tide-switch button {padding:6px 13px;border-radius:24px;letter-spacing:normal}
+  & .tide-switch button[aria-pressed=true] {
+    background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);color:var(--sea);font-weight:650;
+    box-shadow:var(--bevel),var(--depth);
+  }
+  & button svg {flex:none}
+  & button:not(:disabled):hover {cursor:pointer;filter:brightness(1.06)}
+  & button:disabled {cursor:not-allowed;opacity:.55}
+  & :focus-visible {outline:2px solid var(--ring);outline-offset:-2px}
+  & .tide-syllabus-title {min-height:34px}
+  & .tide-syllabus-title>span {display:flex;align-items:center;color:var(--lesson-quiet);font-size:14px;gap:6px}
+  & .fusion-scene-index :is(ul,ol) {display:grid;gap:6px;padding:2px;margin:12px 0 0;list-style:none}
+  & .fusion-scene-index li {min-width:0;padding:0;margin:0}
+  & .fusion-scene-index li button {
+    display:flex;gap:11px;align-items:center;padding:11px 12px;border:1px solid transparent;
+    width:100%;min-height:46px;border-radius:13px;color:var(--lesson-ink);font-weight:600
+  }
+  & .fusion-scene-index li button b {flex:none;white-space:nowrap;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+  & .tide-syllabus-steps li button span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .fusion-scene-index li button[aria-current] {
+    color:var(--sea);background:linear-gradient(125deg,var(--mist),transparent),var(--lesson-tint);
+    box-shadow:var(--bevel),var(--depth);border-color:var(--lens-edge)
+  }
+  & .fusion-scene-index .tide-scene-list button {display:grid;gap:2px;line-height:1.5}
+  & .fusion-scene-index .tide-scene-list button small {margin:0}
+  & .fusion-scene-index .tide-scene-list[data-current-only] {margin:0;padding:0}
+  & .fusion-scene-index .tide-scene-list[data-current-only] button[aria-current] {
+    min-height:32px;padding:4px 0;background:none;box-shadow:none;border:0;color:var(--lesson-quiet);font-weight:500;
+  }
+  & .fusion-scene-index li button:not([aria-current]) {background:transparent;box-shadow:none}
+  & .tide-syllabus-group {border-top:1px solid var(--lesson-line);margin-top:13px;padding:13px 0 0}
+  & .tide-syllabus-group:last-of-type {border-bottom:1px solid var(--lesson-line);padding-bottom:13px;margin-bottom:13px}
+  & .tide-syllabus-group h4 {margin-bottom:8px}
+  & .tide-syllabus-group button.tide-material-link {color:var(--lesson-accent)}
+  & .tide-course-tools {display:flex;flex-wrap:wrap;gap:5px 12px}
+  & .fusion-scene-index small {display:block;color:var(--lesson-quiet);font-size:13px;line-height:1.6;margin-top:5px}
+  & :is(.fusion-scene-index,.fusion-scene-transcript nav) button:not(:disabled):hover {background:var(--low);color:var(--sea)}
+  & .fusion-scene-stage[data-alternate=true]>:not(.tide-lesson-heading,.tide-lesson-details,.fusion-scene-source) {display:none}
+  & :is(.fusion-scene-source,.tide-lesson-details) {min-width:0;overflow:auto;scrollbar-width:thin;max-height:calc(var(--lesson-limit) - 78px)}
+  & .fusion-scene-source pre {font:400 18px/1.9 var(--lesson-serif);white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;overflow:visible;margin:12px 0}
+  & .fusion-scene-stage[data-literal=true] {max-height:var(--lesson-limit);gap:16px}
+  & .fusion-scene-stage[data-literal=true] .tide-lesson-heading {margin-bottom:6px}
+  & .fusion-scene-stage[data-literal=true] .fusion-scene-transcript {padding-top:2px}
+  & .fusion-scene-companion>button {border-radius:16px;background:var(--wash);box-shadow:var(--bevel),var(--depth);border:1px solid var(--lesson-line);padding:8px 14px;color:inherit}
+  & .offline-lecture-reading {
+    display:block;box-sizing:border-box;flex:0 1 auto;min-height:115px;aspect-ratio:760/214;max-height:310px;width:100%;
+    border-radius:14px;overflow:auto;scrollbar-width:thin;
+    background-color:var(--lesson-tint);
+    background-image:linear-gradient(var(--lesson-grid) 1px,transparent 1px),linear-gradient(90deg,var(--lesson-grid) 1px,transparent 1px);
+    background-size:3.16cqi 3.16cqi;
+  }
+  & .offline-lecture-body {
+    display:flex;align-items:center;padding:clamp(20px,3.2cqi,38px);
+    min-height:100%;box-sizing:border-box;font:600 clamp(20px,1.68vw,28px)/1.8 var(--lesson-serif);color:var(--sea);
+    white-space:pre-wrap;overflow-wrap:anywhere;
+  }
+  & .fusion-scene-transcript {padding:0;border:0;display:grid;gap:6px}
+  & .fusion-scene-transcript h6 {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  & .fusion-scene-transcript p {
+    color:inherit;font:550 clamp(17px,1.36vw,22px)/1.9 var(--lesson-serif);white-space:pre-wrap;margin:0;
+    min-height:5.9em;max-height:5.9em;overflow:auto;scrollbar-width:thin;
+  }
+  & .fusion-scene-transcript nav {display:flex;align-items:center;gap:14px;font-size:13px;color:var(--lesson-quiet);font-variant-numeric:tabular-nums}
+  & .fusion-scene-transcript nav input {flex:1;width:auto;min-width:50px;padding:0;margin:0;accent-color:var(--sea);cursor:pointer}
+  & .fusion-scene-transcript nav button {color:var(--lesson-ink)}
+  & .fusion-scene-main .lesson-build-content {font-size:15px;padding:6px 2px;gap:14px}
+  & .lesson-build-content :is(h4,h5) {font-size:18px;margin:0 0 8px}
+  & .lesson-build-content :is(select,input,textarea) {
+    color:inherit;background:var(--commercial-panel);border:1px solid var(--lesson-line);
+    padding:10px 13px;border-radius:9px;box-sizing:border-box;font:400 15px/1.6 var(--commercial-text)
+  }
+  & .lesson-build-content:has(> .offline-lecture-preview) {
+    display:flex;flex-direction:column;align-items:stretch;max-block-size:calc(var(--lesson-limit) - 12px);box-sizing:border-box;
+    & > .lesson-build-state {flex:none}
+  }
+  & .offline-lecture-preview {background:var(--commercial-subtle);padding:16px;border-radius:14px;min-block-size:6rem;scrollbar-width:thin}
+  & .offline-lecture-preview ol {padding-inline-start:24px;line-height:1.8}
+  & > p:is([role=status],[role=alert]) {border:0;background:none;color:var(--lesson-quiet);padding:10px 0 0;font-size:13px}
+  & > p[role=alert] {color:var(--ax-danger)}
+  @container (width < 876px) {
+    & .fusion-classroom-body, & .fusion-classroom-body[data-companion=true] {grid-template-columns:minmax(0,1fr);gap:14px}
+    & :is(.fusion-scene-index,.fusion-scene-main,.fusion-scene-companion) {grid-row:auto;grid-column:1}
+    & .fusion-scene-index {border:0;border-bottom:1px solid var(--lesson-line);padding:8px;max-height:28dvh}
+  }
+}
+html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace] .tide-lesson.fusion-classroom {
+  --lesson-tint:#313131;--lesson-grid:#8f9f951c;--lesson-accent:#ffb38c
+}
+@media (forced-colors:active) {
+  .tide-lesson button {border:1px solid ButtonText!important}
+  .tide-lesson button:is([aria-pressed=true],[aria-current]) {outline:2px solid Highlight}
+}

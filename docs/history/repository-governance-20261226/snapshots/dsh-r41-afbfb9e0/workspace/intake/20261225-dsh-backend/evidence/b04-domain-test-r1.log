@@ -1,0 +1,109 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-benchmark-domain-r1
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-domain --test blind_benchmark -- --nocapture
+    Blocking waiting for file lock on build directory
+   Compiling proc-macro2 v1.0.107
+   Compiling rusqlite v0.39.0
+   Compiling tokio v1.53.1
+   Compiling quote v1.0.47
+   Compiling syn v3.0.5
+   Compiling archeaxis-store-sqlite v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-store-sqlite)
+   Compiling serde_derive v1.0.229
+   Compiling serde v1.0.229
+   Compiling serde_yaml_ng v0.10.0
+   Compiling archeaxis-contracts v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-contracts)
+   Compiling archeaxis-domain v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-domain)
+warning: unused variable: `id`
+   --> crates\archeaxis-domain\src\benchmark.rs:951:10
+    |
+951 |     for (id, sha, body, recorded_at) in rows.into_iter().take(limit) {
+    |          ^^ help: if this is intentional, prefix it with an underscore: `_id`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `now`
+    --> crates\archeaxis-domain\src\benchmark.rs:1587:5
+     |
+1587 |     now: u64,
+     |     ^^^ help: if this is intentional, prefix it with an underscore: `_now`
+
+warning: associated function `parse` is never used
+   --> crates\archeaxis-domain\src\benchmark.rs:147:8
+    |
+138 | impl Arm {
+    | -------- associated function in this implementation
+...
+147 |     fn parse(value: &str) -> Option<Self> {
+    |        ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `case_sha256` is never used
+   --> crates\archeaxis-domain\src\benchmark.rs:627:4
+    |
+627 | fn case_sha256(case: &BenchmarkCase) -> Result<String, BenchmarkError> {
+    |    ^^^^^^^^^^^
+
+warning: field `plan_json` is never read
+   --> crates\archeaxis-domain\src\benchmark.rs:975:5
+    |
+973 | struct TrialRow {
+    |        -------- field in this struct
+974 |     plan: TrialPlan,
+975 |     plan_json: String,
+    |     ^^^^^^^^^
+
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `archeaxis-domain` (lib) generated 10 warnings (run `cargo fix --lib -p archeaxis-domain` to apply 2 suggestions)
+error[E0308]: mismatched types
+   --> crates\archeaxis-domain\tests\blind_benchmark.rs:208:25
+    |
+208 |         asset_body(Some(ai_asset::snapshot(&asset_v1).unwrap())),
+    |                    ---- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Value`, found `Snapshot`
+    |                    |
+    |                    arguments to this enum variant are incorrect
+    |
+help: the type constructed contains `archeaxis_domain::ai_asset::Snapshot` due to the type of the argument passed
+   --> crates\archeaxis-domain\tests\blind_benchmark.rs:208:20
+    |
+208 |         asset_body(Some(ai_asset::snapshot(&asset_v1).unwrap())),
+    |                    ^^^^^--------------------------------------^
+    |                         |
+    |                         this argument influences the type of `Some`
+note: tuple variant defined here
+   --> /rustc/8bab26f4f68e0e26f0bb7960be334d5b520ea452/library\core\src\option.rs:605:4
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `archeaxis-domain` (test "blind_benchmark") due to 1 previous error

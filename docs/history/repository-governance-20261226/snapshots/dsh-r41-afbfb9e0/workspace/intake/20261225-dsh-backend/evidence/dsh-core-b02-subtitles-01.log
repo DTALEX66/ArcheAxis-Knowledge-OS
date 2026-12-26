@@ -1,0 +1,107 @@
+[dev] run=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\runs\be268a2d33\dsh-core-b02-subtitles-01
+cargo_test: repo=D:\All projects\ArcheAxis-Knowledge-OS
+cargo_test: target=D:\All projects\ArcheAxis-Knowledge-OS\.project-local\build\cargo
+cargo_test: cargo test --release --offline --locked -p archeaxis-application --test canvas_subtitles_job_end_to_end
+    Blocking waiting for file lock on build directory
+   Compiling syn v3.0.5
+   Compiling serde_json v1.0.151
+   Compiling windows-sys v0.61.2
+   Compiling rusqlite v0.39.0
+   Compiling tempfile v3.27.0
+   Compiling serde_derive v1.0.229
+   Compiling tokio-macros v2.7.2
+   Compiling tokio v1.53.1
+   Compiling serde v1.0.229
+   Compiling archeaxis-contracts v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-contracts)
+   Compiling serde_yaml_ng v0.10.0
+   Compiling archeaxis-sidecar-protocol v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-sidecar-protocol)
+   Compiling archeaxis-store-sqlite v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-store-sqlite)
+   Compiling archeaxis-domain v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-domain)
+warning: unused variable: `id`
+   --> crates\archeaxis-domain\src\benchmark.rs:951:10
+    |
+951 |     for (id, sha, body, recorded_at) in rows.into_iter().take(limit) {
+    |          ^^ help: if this is intentional, prefix it with an underscore: `_id`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `now`
+    --> crates\archeaxis-domain\src\benchmark.rs:1587:5
+     |
+1587 |     now: u64,
+     |     ^^^ help: if this is intentional, prefix it with an underscore: `_now`
+
+warning: associated function `parse` is never used
+   --> crates\archeaxis-domain\src\benchmark.rs:147:8
+    |
+138 | impl Arm {
+    | -------- associated function in this implementation
+...
+147 |     fn parse(value: &str) -> Option<Self> {
+    |        ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `case_sha256` is never used
+   --> crates\archeaxis-domain\src\benchmark.rs:627:4
+    |
+627 | fn case_sha256(case: &BenchmarkCase) -> Result<String, BenchmarkError> {
+    |    ^^^^^^^^^^^
+
+warning: field `plan_json` is never read
+   --> crates\archeaxis-domain\src\benchmark.rs:975:5
+    |
+973 | struct TrialRow {
+    |        -------- field in this struct
+974 |     plan: TrialPlan,
+975 |     plan_json: String,
+    |     ^^^^^^^^^
+
+warning: trait `BoundedDispatch` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:569:7
+    |
+569 | trait BoundedDispatch {
+    |       ^^^^^^^^^^^^^^^
+
+warning: enum `DispatchOutcome` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:574:6
+    |
+574 | enum DispatchOutcome {
+    |      ^^^^^^^^^^^^^^^
+
+warning: method `monotonic` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:580:8
+    |
+579 | trait DispatchClock {
+    |       ------------- method in this trait
+580 |     fn monotonic(&self) -> Instant;
+    |        ^^^^^^^^^
+
+warning: function `dispatch_bounded` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:628:4
+    |
+628 | fn dispatch_bounded<S: BoundedDispatch>(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `dispatch_with_clock` is never used
+   --> crates\archeaxis-domain\src\provider_grade.rs:637:4
+    |
+637 | fn dispatch_with_clock<S: BoundedDispatch, C: DispatchClock>(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+   Compiling archeaxis-application v0.1.0 (D:\All projects\ArcheAxis-Knowledge-OS\crates\archeaxis-application)
+warning: `archeaxis-domain` (lib) generated 10 warnings (run `cargo fix --lib -p archeaxis-domain` to apply 2 suggestions)
+    Finished `release` profile [optimized] target(s) in 48.76s
+     Running tests\canvas_subtitles_job_end_to_end.rs (.project-local\build\cargo\release\deps\canvas_subtitles_job_end_to_end-fa98c30bfc346d25.exe)
+
+running 7 tests
+test canvas_and_subtitle_names_select_their_own_routes ... ok
+test a_canvas_with_a_dangling_edge_fails_without_publishing_outputs ... ok
+test a_subtitle_file_the_worker_cannot_parse_fails_the_job ... ok
+test a_canvas_job_stores_its_node_structure_and_its_edges ... ok
+test a_subtitle_job_stores_its_cue_structure_with_timings ... ok
+test a_large_canvas_keeps_full_text_and_declared_facts_with_bounded_line_anchors ... ok
+test a_canvas_with_optional_empty_arrays_is_accepted_by_the_core ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+

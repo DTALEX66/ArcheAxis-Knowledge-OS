@@ -1,0 +1,12 @@
+{
+  "review_id": "review_example_1",
+  "trial_id": "trial_approved_example",
+  "reviewer": "independent human reviewer annotation",
+  "basis": "Checked the synthetic answer against the frozen rubric.",
+  "verdict": "passed",
+  "correction_delta": {
+    "before_task_success": false,
+    "after_task_success": true,
+    "correction_basis": "SYNTHETIC fixture correction of the wrong citation"
+  }
+}

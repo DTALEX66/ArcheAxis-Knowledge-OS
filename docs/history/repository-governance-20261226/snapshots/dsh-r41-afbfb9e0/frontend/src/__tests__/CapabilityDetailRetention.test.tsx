@@ -1,0 +1,136 @@
+import {describe,expect,it,vi} from 'vitest';
+import {useState} from 'react';
+import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {chooseRadix} from '../test/chooseRadix';
+import {CanonicalCapabilitiesSpace} from '../spaces/CanonicalCapabilitiesSpace';
+const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock('../api/core',()=>({coreCommand:bridge.call}));
+describe('formal capability detail navigation',()=>{
+ it('preserves expanded source evidence for the same capability across a directory round trip; hidden details are not visible',async()=>{
+  const user=userEvent.setup();render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId="CAP-0080"/>);
+  const detail=screen.getByRole('article',{name:'能力详情'});const disclosure=within(detail).getByText('实现与来源详情').closest('details')!;
+  await user.click(within(detail).getByText('实现与来源详情'));expect(disclosure).toHaveAttribute('open');
+  await user.click(screen.getByRole('tab',{name:'目录与搜索'}));expect(screen.queryByRole('article',{name:'能力详情'})).toBeNull();
+  const hiddenPanel=disclosure.closest('[role=tabpanel]')!;expect(hiddenPanel).toHaveAttribute('hidden');expect(hiddenPanel).toHaveAttribute('tabindex','-1');
+  await user.click(screen.getByRole('tab',{name:'能力详情'}));const restored=screen.getByRole('article',{name:'能力详情'});
+  expect(within(restored).getByText('实现与来源详情').closest('details')).toHaveAttribute('open');
+  expect(within(restored).getByText(/^执行前提：/)).toBeVisible();expect(bridge.call).not.toHaveBeenCalled();
+ });
+ it('does not leak disclosure state from a different selected capability and keeps unavailable entry disabled',async()=>{
+  const user=userEvent.setup();const nav=vi.fn();const ui=render(<CanonicalCapabilitiesSpace onNavigate={nav} selectedCapabilityId="CAP-0080"/>);
+  const article=screen.getByRole('article',{name:'能力详情'});await user.click(within(article).getByText('实现与来源详情'));
+  await user.click(screen.getByRole('tab',{name:'目录与搜索'}));ui.rerender(<CanonicalCapabilitiesSpace onNavigate={nav} selectedCapabilityId="CAP-0160"/>);
+  const other=screen.getByRole('article',{name:'能力详情'});expect(within(other).getByText('实现与来源详情').closest('details')).not.toHaveAttribute('open');
+  expect(nav).not.toHaveBeenCalled();
+ });
+ it('returns through the accepted detail route to the exact directory opener, preserving filters and task selection',async()=>{
+  const user=userEvent.setup();
+  const route=vi.fn();
+  function Routed(){
+    const [id,setId]=useState<string|null>(null);
+    return <CanonicalCapabilitiesSpace onNavigate={vi.fn()} detailLanding={!!id} selectedCapabilityId={id}
+      onCapabilityRoute={value=>{route(value);setId(value);}} onCatalogRoute={()=>{route("17");setId(null);}}/>;
+  }
+  render(<Routed/>);
+  const search=screen.getByLabelText("查找能力");
+  fireEvent.change(search,{target:{value:"空间记忆"}});
+  await user.click(screen.getByRole("button",{name:"未来规划"}));
+  const opener=screen.getByRole("button",{name:/空间记忆与沉浸学习/});
+  opener.focus();await user.keyboard("{Enter}");
+  expect(route).toHaveBeenLastCalledWith("CAP-0080");
+  expect(await screen.findByRole("heading",{name:"能力详情"})).toBeVisible();
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"空间记忆与沉浸学习"})).toHaveFocus());
+  expect(search).not.toBeVisible();
+  await user.click(screen.getByRole("button",{name:"返回能力目录"}));
+  expect(route).toHaveBeenLastCalledWith("17");
+  expect(await screen.findByRole("heading",{name:"全部能力与未来蓝图"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"未来规划"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByLabelText("查找能力")).toBe(search);
+  expect(search).toHaveValue("空间记忆");
+  expect(screen.getByRole("button",{name:/空间记忆与沉浸学习/})).toBe(opener);
+  await waitFor(()=>expect(opener).toHaveFocus());
+  expect(bridge.call).not.toHaveBeenCalled();
+ });
+ it('preserves the task source, exact query and actual opener DOM',async()=>{
+  const user=userEvent.setup();
+  function Routed(){
+    const [id,setId]=useState<string|null>(null);
+    return <CanonicalCapabilitiesSpace onNavigate={vi.fn()} detailLanding={!!id} selectedCapabilityId={id}
+      onCapabilityRoute={setId} onCatalogRoute={()=>setId(null)}/>;
+  }
+  render(<Routed/>);
+  const search=screen.getByLabelText("查找能力");
+  fireEvent.change(search,{target:{value:"CAP-0080#1"}});
+  const index=screen.getByRole("region",{name:"按区域与环节查找"});
+  await chooseRadix(within(index).getByRole("combobox",{name:"按来源筛选"}),"原始能力");
+  const opener=within(index).getByRole("button",{name:"查看所属能力"});
+  await user.click(opener);
+  await user.click(screen.getByRole("button",{name:"返回能力目录"}));
+  expect(search).toHaveValue("CAP-0080#1");
+  expect(within(index).getByRole("combobox",{name:"按来源筛选"})).toHaveTextContent("原始能力");
+  expect(within(index).getByRole("button",{name:"查看所属能力"})).toBe(opener);
+  await waitFor(()=>expect(opener).toHaveFocus());
+ });
+ it('restores search when a direct deep link has no directory opener',async()=>{
+  const user=userEvent.setup();
+  function Routed(){
+    const [id,setId]=useState<string|null>("CAP-0080");
+    return <CanonicalCapabilitiesSpace onNavigate={vi.fn()} detailLanding={!!id} selectedCapabilityId={id}
+      onCapabilityRoute={setId} onCatalogRoute={()=>setId(null)}/>;
+  }
+  render(<Routed/>);
+  expect(screen.getByRole("article",{name:"能力详情"})).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"返回能力目录"}));
+  await waitFor(()=>expect(screen.getByLabelText("查找能力")).toHaveFocus());
+  expect(screen.getByLabelText("查找能力")).toHaveValue("");
+ });
+});
+
+describe("P17/P18 coherent work surfaces",()=>{
+ it("keeps search and five classification controls in one toolbar, seven real quick routes, and a single retained search result",async()=>{
+  const onPage=vi.fn(),user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={onPage}/>);
+  const toolbar=screen.getByRole("group",{name:"能力目录筛选"});
+  const query=within(toolbar).getByRole("textbox",{name:"查找能力"});
+  const categories=within(toolbar).getByRole("group",{name:"能力分类"});
+  expect(within(categories).getAllByRole("button").map(button=>button.textContent)).toEqual(["全部","内置能力","扩展能力","未来规划","全部设计细项"]);
+  const tasks=screen.getByRole("navigation",{name:"按任务打开"});
+  expect(within(tasks).getAllByRole("button").map(button=>button.textContent)).toEqual(["上传资料","查资料与记录","研究与比较","作答与复习","制作课件","纠正 AI 回答","查任务结果"]);
+  await user.click(within(tasks).getByRole("button",{name:"研究与比较"}));expect(onPage).toHaveBeenLastCalledWith("05");
+  fireEvent.change(query,{target:{value:"空间记忆"}});
+  await user.click(within(categories).getByRole("button",{name:"未来规划"}));
+  const list=screen.getByRole("region",{name:"能力列表"});
+  expect(list.querySelectorAll("button[data-entry-id]")).toHaveLength(1);
+  expect(within(list).getByRole("button",{name:/空间记忆与沉浸学习/})).toHaveAttribute("data-entry-id","CAP-0080");
+  expect(screen.getByText("显示 1 / 16 个能力族")).toBeVisible();
+  fireEvent.change(query,{target:{value:"nonexistent-test-90261"}});
+  expect(list.querySelectorAll("button[data-entry-id]")).toHaveLength(0);
+  expect(within(list).getByRole("status")).toHaveTextContent("没有符合条件的能力");
+ });
+ it("presents an actual planned object and independent source inspector without suggesting execution",async()=>{
+  bridge.call.mockClear();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId="CAP-0080"/>);
+  const detail=screen.getByRole("article",{name:"能力详情"});
+  const task=within(detail).getByRole("region",{name:"能力用途和入口"});
+  const inspector=detail.querySelector(".capability-detail-inspector") as HTMLElement;
+  expect(inspector).toBeVisible();
+  expect(within(task).getByRole("heading",{name:"空间记忆与沉浸学习"})).toBeVisible();
+  expect(within(task).getByText(/^下一步：/)).toBeVisible();
+  expect(within(task).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(within(inspector).getByText("目录未列运行检测项，不据此推定当前运行可用。")).toBeVisible();
+  const source=within(inspector).getByText("实现与来源详情");
+  expect(within(inspector).getByText(/^执行前提：/)).not.toBeVisible();
+  await userEvent.setup().click(source);
+  expect(within(inspector).getByText(/^执行前提：/)).toBeVisible();
+  expect(within(inspector).getByText(/^所需验收证据：/)).toBeVisible();
+  expect(bridge.call).not.toHaveBeenCalled();
+ });
+ it("preserves the true empty-detail route without a fabricated dossier or source inspector",async()=>{
+  const onReturn=vi.fn(),user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} detailLanding onCatalogRoute={onReturn}/>);
+  expect(screen.getByRole("heading",{name:"尚未选择能力"})).toBeVisible();
+  expect(screen.queryByRole("article",{name:"能力详情"})).toBeNull();
+  expect(document.querySelector(".capability-detail-inspector")).toBeNull();
+  await user.click(screen.getByRole("button",{name:"返回能力目录"}));expect(onReturn).toHaveBeenCalledOnce();
+ });
+});

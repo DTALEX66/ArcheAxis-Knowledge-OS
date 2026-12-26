@@ -1,0 +1,74 @@
+.model-quick-start {
+  display: grid; gap: 8px; justify-items: start; margin: 12px 0 16px; padding: 14px;
+  border: 1px solid var(--stitch-glass-edge, var(--ax-border-strong)); border-radius: 12px;
+  background: var(--stitch-glass-card, var(--ax-panel));
+}
+.model-quick-start h3 { margin: 0; font-size: 16px; color: var(--ax-fg); }
+.model-quick-start p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ax-fg-secondary); }
+.model-quick-start > button, .model-quick-start .mdl-start button {
+  min-height: 40px; padding: 8px 16px; font-size: 15px; font-weight: 600;
+  border: 1px solid var(--ax-accent); border-radius: 10px;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ax-accent) 72%, #59beff), color-mix(in srgb, var(--ax-accent) 55%, #2261db));
+  color: #fff; cursor: pointer;
+}
+.model-quick-start > button:disabled, .model-quick-start .mdl-start button:disabled { opacity: .65; cursor: default; }
+.model-quick-start:has(.mdl-start) {
+  background: none; border: 0; padding: 0; justify-items: stretch; grid-template-columns: minmax(0,1fr);
+}
+.model-quick-start .mdl-start {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 18px; padding: 24px 22px;
+  background: linear-gradient(127deg,var(--tint,color-mix(in srgb,var(--ax-accent) 10%,transparent)),var(--low,var(--ax-panel)));
+  border: 1px solid var(--line,var(--ax-border)); border-radius: 19px; box-shadow: inset 0 1px 0 var(--mist,#ffffff1a);
+}
+.model-quick-start .mdl-start > div { flex: 1 0 55%; }
+.model-quick-start .mdl-start h3 { font-size: 17px; }
+.model-quick-start .mdl-start p { margin-top: 4px; font-size: 14px; }
+.model-quick-start .mdl-signal {
+  display:grid; place-items:center; width:51px; height:51px; border-radius:17px;
+  background:var(--paper,var(--ax-panel)); color:var(--sea,var(--ax-accent));
+}
+.mdl-result .mdl-card {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:13px;
+  padding:13px 0; border-bottom:1px solid var(--line,var(--ax-border)); overflow-wrap:anywhere;
+}
+.mdl-card small { display:block; color:var(--sub,var(--ax-fg-secondary)); }
+.mdl-detail { margin-top:7px; border-top:1px solid var(--line,var(--ax-border)); padding-top:12px; }
+.mdl-detail summary { cursor:pointer; color:var(--sub,var(--ax-fg-secondary)); }
+.mdl-result { display:grid; gap:12px; min-width:0; }
+.mdl-result button { min-height:36px; justify-self:start; }
+.mdl-result label { margin:8px 0; }
+.model-advanced { margin-top: 4px; border-top: 1px solid var(--ax-border); padding-top: 10px; }
+.model-advanced > summary { cursor: pointer; min-height: 32px; color: var(--ax-fg-secondary); font-size: 13px; }
+.model-advanced[open] > summary { color: var(--ax-accent); }
+.material-budget-dialog { width:min(640px,calc(100vw - 32px)); box-sizing:border-box; }
+.material-budget-dialog>.model-quick-start { margin:12px 0 16px; padding:0; border:0; background:transparent; justify-items:stretch; }
+.material-budget-dialog .model-quick-start h4 { margin:0; }
+.material-budget-dialog fieldset { display:grid; gap:12px; min-width:0; margin:0; padding:12px; border:1px solid var(--ax-border); border-radius:8px; }
+.material-budget-dialog label { display:grid; gap:6px; min-width:0; }
+.material-budget-dialog input { width:100%; min-width:0; box-sizing:border-box; }
+.material-budget-dialog button { min-height:36px; white-space:normal; overflow-wrap:anywhere; }
+
+.model-advanced > fieldset,
+.model-quick-start > fieldset {
+ display: grid;
+ min-inline-size: 0;
+ gap: 12px;
+ margin: 8px 0;
+ padding: 14px;
+ border: 1px solid var(--ax-border);
+ border-radius: 10px;
+}
+.model-advanced :is(p,h3) { margin: 0; overflow-wrap: anywhere; }
+.model-advanced p { font-size: 13px; line-height: 1.5; color: var(--ax-fg-secondary); }
+.model-advanced label, .model-quick-start label { display: grid; gap: 6px; min-width: 0; }
+.model-advanced :is(select,input), .model-quick-start select {
+ width: 100%; box-sizing: border-box; min-width: 0; max-width: 100%;
+}
+.model-advanced button { justify-self: start; min-height: 36px; white-space: normal; }
+.model-profile-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.model-pairs {
+ display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+ gap: 12px;
+}
+.model-advanced { container-type: inline-size; }
+@container (max-width: 450px) { .model-pairs { grid-template-columns: minmax(0,1fr); } }

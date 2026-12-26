@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://archeaxis.local/contracts/v1/semantic-search-classifier.schema.json",
+  "title": "Optional local classifier semantic search",
+  "$ref": "#/$defs/SemanticSearchDto",
+  "$defs": {
+    "SemanticSearchInput": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "\\S"
+        },
+        "reranker": {
+          "const": "local-classifier"
+        }
+      },
+      "required": [
+        "q"
+      ],
+      "additionalProperties": false
+    },
+    "SemanticClassifierRankDto": {
+      "type": "object",
+      "properties": {
+        "knowledge_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "knowledge_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "anchor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score_kind": {
+          "const": "qwen-classifier-pooled-yes/v1"
+        }
+      },
+      "required": [
+        "knowledge_id",
+        "knowledge_version",
+        "score",
+        "anchor_id",
+        "source_id",
+        "source_revision",
+        "score_kind"
+      ],
+      "additionalProperties": false
+    },
+    "SemanticSearchDto": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "archeaxis.semantic-search/v1"
+        },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "\\S"
+        },
+        "status": {
+          "enum": [
+            "AVAILABLE",
+            "PARTIAL",
+            "UNAVAILABLE",
+            "EMPTY"
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "core-document.schema.json#/$defs/SemanticCandidateDto"
+          }
+        },
+        "embedding": {
+          "type": "object",
+          "properties": {
+            "complete": {
+              "type": "boolean"
+            },
+            "rank": {
+              "type": "array",
+              "items": {
+                "$ref": "core-document.schema.json#/$defs/SemanticEmbeddingRankDto"
+              }
+            }
+          },
+          "required": [
+            "complete",
+            "rank"
+          ],
+          "additionalProperties": false
+        },
+        "reranker": {
+          "type": "object",
+          "properties": {
+            "protocol": {
+              "const": "qwen-classifier-pooled-yes/v1"
+            },
+            "complete": {
+              "type": "boolean"
+            },
+            "rank": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "core-document.schema.json#/$defs/SemanticRerankDto"
+                  },
+                  {
+                    "$ref": "#/$defs/SemanticClassifierRankDto"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "complete",
+            "rank"
+          ],
+          "additionalProperties": false
+        },
+        "index_persisted": {
+          "const": false
+        },
+        "batches": {
+          "type": "array",
+          "items": {
+            "$ref": "core-document.schema.json#/$defs/SemanticBatchDto"
+          }
+        },
+        "ranking_basis": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "q",
+        "status",
+        "complete",
+        "candidate_count",
+        "candidates",
+        "embedding",
+        "reranker",
+        "index_persisted"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

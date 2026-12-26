@@ -1,0 +1,68 @@
+{
+  "04/ai_asset_packet": {
+    "level": "STATIC",
+    "negative": "core.ts 响应类型表未登记 ai_asset_packet，coreCommand 对该操作不做 DTO 断言；仓内没有任何测试文件命中该操作，静态命中不等于调用已到达",
+    "gap": "仓内无测试覆盖 ai_asset_packet；CanonicalControlledAiSpace.tsx 的真实成功回读、失败与取消分支本轮未跑",
+    "owner": "本人可处理：补一条前端最小回读测试；真实宿主联调与权限边界由主会话接线"
+  },
+  "04/character_memory_apply": {
+    "level": "STATIC",
+    "negative": "applyMemory 用前端 memoryAttempt 构造的 expected 与服务端回执比对，不一致抛 MEMORY_RECEIPT_MISMATCH；这是前端比对，不是服务端拒绝",
+    "gap": "未核：CharacterMemoryPanel 点击→宿主回读的完整回路，以及探针 scripts/probes/aaos01_character_memory_loop.py 的真实运行结果",
+    "owner": "本人可处理静态复核与最小建议；真实宿主回读由主会话接线"
+  },
+  "04/character_memory_context": {
+    "level": "STATIC",
+    "action": "按 02 的重点命令静态追踪 character_memory_context：前端适配、消费者、Rust 分派、测试与 V2 宿主映射",
+    "expected": "小栖读取用户允许的记忆时应有前端适配函数与实际消费者，且撤回后旧视图失效",
+    "negative": "前端无适配函数、无消费者：只有 frontend/src/api/core.ts:55 声明响应类型 CharacterContext、Rust core_bridge.rs:146/932 提供 GET /api/v1/character-memory/context、frontend/src/__tests__/CharacterMemoryBridge.test.ts 对通用 coreCommand 桥做 mock；frontend/src/api/generated/ui-host-contract.ts 中 character.profile.read 与 memory.list 均为 null",
+    "readback": "已跑 audit_operations.py 并读回真实文件行号；未跑任何真实调用、未跑前端测试",
+    "gap": "小栖读取用户允许记忆的前端接线在 TS 侧不存在；撤回后旧视图是否失效没有前端入口可验。CharacterContext 目前只作为 ConversationPlanDto 的可选字段出现在 frontend/src/api/generated/conversation.ts:9",
+    "owner": "主会话接线（补前端适配或确认由 conversation plan 供给）；本人可继续核 Rust 侧授权与撤回语义"
+  },
+  "04/character_memory_export": {
+    "level": "STATIC",
+    "negative": "exportMemory 无 payload，直接读回整份 CharacterMemoryExport；导出内容是否包含已撤回但未清理的记忆，本轮未核",
+    "gap": "未核：导出后的可见回读、失败与取消分支，以及导出内容与授权范围的一致性",
+    "owner": "本人可处理静态复核；导出可见性与授权范围需主会话接线"
+  },
+  "04/character_memory_get": {
+    "level": "STATIC",
+    "negative": "readMemoryProfile 不带 payload，按当前工作区读回；memoryProfile 在前端做上限校验（偏好 8192 字节、单条 4096 字节、整体 131072 字节、ID 不重复），越界抛 MEMORY_PROFILE_INVALID",
+    "gap": "未核：冷启动后的真实读回、撤回后旧视图失效，以及探针 scripts/probes/aaos01_character_memory_loop.py 的运行结果",
+    "owner": "本人可处理静态复核；冷启动与撤回语义由主会话接线"
+  },
+  "04/configuration_plans_read": {
+    "level": "STATIC",
+    "action": "按 02 的重点命令静态追踪 configuration_plans_read：uiHost、生成映射与 ui_host_bridge",
+    "expected": "ConfigurationPlanPanel 读取配置与部署计划时，经 frontend/src/api/uiHost.ts 的 readHostConfigurationPlans → ui_host_bridge → configuration_plans_read 到达 Rust",
+    "negative": "前端不直接调用该 V1 操作，只有 V2 宿主操作 configuration.plan.read 与 deployment.plan.read 映射到它；用 coreCommand('configuration_plans_read') 直调属于绕过 V2 宿主合同",
+    "readback": "已跑审计工具并读回真实行号：uiHost.ts:45、generated/ui-host-contract.ts 的 UI_HOST_MAPPING、src-tauri/src/ui_host_bridge.rs:256、core_bridge.rs:148/941；未跑真实 ui_host_command",
+    "gap": "未核：ui_host_command 的真实回执、HOST_PLAN_IDENTITY_CHANGED 分支与 core_bridge.rs:941 分派体逐行语义",
+    "owner": "本人可处理静态复核；宿主回读与身份核对由主会话接线"
+  },
+  "04/conversation_cancel": {
+    "level": "STATIC",
+    "negative": "取消只发 POST /api/v1/conversation/cancel 并读回 cancel_requested 布尔值，不是本地中止；晚到跨会话事件由 frontend/src/api/conversation.ts 的 mergeConversationEvents 抛 late_cross_session_event 拦住",
+    "gap": "未核：取消后迟到回包的隔离、CompanionSession.ts 的真实取消动作与探针脚本运行结果",
+    "owner": "本人可处理静态复核与最小建议；取消与迟到回包的真实行为由主会话接线"
+  },
+  "04/conversation_history": {
+    "level": "STATIC",
+    "negative": "history 既可按 session_id 取单会话，也可返回会话目录；目录分支在 frontend/src/api/conversation.ts 里校验 consumer 与 schema，不同则抛 conversation_catalog_mismatch",
+    "gap": "未核：历史读取成功回读、分页或超量、跨工作区隔离的真实行为",
+    "owner": "本人可处理静态复核；历史读取真实行为由主会话接线"
+  },
+  "04/conversation_request": {
+    "level": "STATIC",
+    "negative": "同一操作分 preview（confirmed_plan_sha256 置空）与 execute（preview=false）两路；身份不符抛 conversation_preview_identity_mismatch 或 conversation_result_identity_mismatch，不能把两路当一条",
+    "gap": "未核：预览→确认的真实两段式流程、取消与迟到回包，以及 material_proof 与目的地约束的实际约束力",
+    "owner": "本人可处理静态复核；预览确认链路由主会话接线"
+  },
+  "04/conversation_session_create": {
+    "level": "STATIC",
+    "negative": "create 由前端 session() 校验 schema、consumer、delivery=BUFFERED 与事件序列单调性；任何一项不符抛 conversation_session_mismatch 或 conversation_event_identity_mismatch",
+    "gap": "未核：会话创建的失败与取消分支，以及 CompanionSession.ts 首次调用时的真实回读",
+    "owner": "本人可处理静态复核；会话创建真实行为由主会话接线"
+  }
+}

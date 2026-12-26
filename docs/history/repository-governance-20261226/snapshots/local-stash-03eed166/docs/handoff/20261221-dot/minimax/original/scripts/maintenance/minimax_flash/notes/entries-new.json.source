@@ -1,0 +1,63 @@
+{
+  "03/NEW-01": {
+    "negative": "编号 NEW-01 在 Tide-Liquid 基准的 21 个片段中找不到；同一提案的标题「我的视图」在 .project-local/archives/frontend-ui/current/src/tools.js:331 与 workspace.js:119 出现，说明基准按标题承载该调研补充，编号未对应",
+    "gap": "未核：编号与基准条目的对应关系，需人工确认这 20 条调研补充在基准中的正式标识"
+  },
+  "03/NEW-02": {
+    "negative": "编号 NEW-02 在 Tide-Liquid 基准的 21 个片段中找不到；标题「合并重复项」在 .project-local/archives/frontend-ui/current/src/tools.js:340 出现"
+  },
+  "03/NEW-03": {
+    "negative": "编号 NEW-03 在 Tide-Liquid 基准的 21 个片段中找不到；标题「批注重定位」在 .project-local/archives/frontend-ui/current/src/tools.js:349 出现"
+  },
+  "03/NEW-04": {
+    "negative": "编号 NEW-04 在 Tide-Liquid 基准的 21 个片段中找不到；标题「辅助阅读」在 .project-local/archives/frontend-ui/current/src/tools.js:358 出现"
+  },
+  "03/NEW-05": {
+    "negative": "编号 NEW-05 在 Tide-Liquid 基准的 21 个片段中找不到；标题「迁移挑战」在 .project-local/archives/frontend-ui/current/src/tools.js:367 与 workspace.js:642 出现"
+  },
+  "03/NEW-06": {
+    "negative": "编号 NEW-06 在 Tide-Liquid 基准的 21 个片段中找不到；标题「复习负荷」在 .project-local/archives/frontend-ui/current/src/tools.js:376 与 workspace.js:559 出现"
+  },
+  "03/NEW-07": {
+    "negative": "编号 NEW-07 在 Tide-Liquid 基准的 21 个片段中找不到；标题「文献筛选」在 .project-local/archives/frontend-ui/current/src/tools.js:385 与 workspace.js:688 出现"
+  },
+  "03/NEW-08": {
+    "negative": "编号 NEW-08 在 Tide-Liquid 基准的 21 个片段中找不到；标题「更正与撤稿」在 .project-local/archives/frontend-ui/current/src/tools.js:394 出现"
+  },
+  "03/NEW-09": {
+    "negative": "编号 NEW-09 在 Tide-Liquid 基准的 21 个片段中找不到；标题「复现实验」在 .project-local/archives/frontend-ui/current/src/tools.js:403 出现"
+  },
+  "03/NEW-10": {
+    "negative": "编号 NEW-10 在 Tide-Liquid 基准的 21 个片段中找不到；标题「检索诊断」在 .project-local/archives/frontend-ui/current/src/tools.js:412 出现"
+  },
+  "03/NEW-11": {
+    "negative": "编号 NEW-11 在 Tide-Liquid 基准的 21 个片段中找不到；标题「盲评与样本」在 .project-local/archives/frontend-ui/current/src/tools.js:421 出现"
+  },
+  "03/NEW-12": {
+    "negative": "编号 NEW-12 在 Tide-Liquid 基准的 21 个片段中找不到；标题「单次工具许可」在 .project-local/archives/frontend-ui/current/src/tools.js:430 出现"
+  },
+  "03/NEW-13": {
+    "negative": "编号 NEW-13 在 Tide-Liquid 基准的 21 个片段中找不到；标题「过期审阅」在 .project-local/archives/frontend-ui/current/src/tools.js:439 出现"
+  },
+  "03/NEW-14": {
+    "negative": "编号 NEW-14 在 Tide-Liquid 基准的 21 个片段中找不到；标题「恢复演练」在 .project-local/archives/frontend-ui/current/src/tools.js:448 与 workspace.js:854 出现"
+  },
+  "03/NEW-15": {
+    "negative": "编号 NEW-15 在 Tide-Liquid 基准的 21 个片段中找不到；标题「交接前脱敏」在 .project-local/archives/frontend-ui/current/src/tools.js:457 出现"
+  },
+  "03/NEW-16": {
+    "negative": "编号 NEW-16 在 Tide-Liquid 基准的 21 个片段中找不到；标题「音画对读」在 .project-local/archives/frontend-ui/current/src/tools.js:466 出现"
+  },
+  "03/NEW-17": {
+    "negative": "编号 NEW-17 在 Tide-Liquid 基准的 21 个片段中找不到；标题「再利用条件」在 .project-local/archives/frontend-ui/current/src/tools.js:475 出现"
+  },
+  "03/NEW-18": {
+    "negative": "编号 NEW-18 在 Tide-Liquid 基准的 21 个片段中找不到；标题「无障碍课件」在 .project-local/archives/frontend-ui/current/src/tools.js:484 出现"
+  },
+  "03/NEW-19": {
+    "negative": "编号 NEW-19 在 Tide-Liquid 基准的 21 个片段中找不到；标题「时空对比」在 .project-local/archives/frontend-ui/current/src/tools.js:493 出现"
+  },
+  "03/NEW-20": {
+    "negative": "编号 NEW-20 在 Tide-Liquid 基准的 21 个片段中找不到；标题「用量与预算」在 .project-local/archives/frontend-ui/current/src/tools.js:502 出现"
+  }
+}

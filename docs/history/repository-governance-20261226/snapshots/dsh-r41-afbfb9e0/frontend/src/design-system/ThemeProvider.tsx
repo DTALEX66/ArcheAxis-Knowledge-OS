@@ -1,0 +1,75 @@
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { applyTheme, readThemeMode, resolveTheme, SYSTEM_THEME_QUERY, writeThemePreference, type AaosThemeId, type ThemePreference } from "./theme";
+import { OpticalProvider } from './OpticalLayer';
+import { applyPalette, paletteError, readAppearanceState, savePalettes, type Palette } from "./appearance";
+import { applySurfaceAppearance, defaultSurfaceAppearance, persistSurfaceAppearance, readSurfaceAppearance, validSurfaceAppearance, type SurfaceAppearance } from "./surfaceAppearance";
+
+type ThemeContextValue = {
+  theme: AaosThemeId;
+  mode: ThemePreference;
+  setTheme: (mode: ThemePreference) => void;
+  palette?: Palette;
+  backgroundRecovered?: boolean;
+  setPreview: (theme: AaosThemeId, palette?: Palette) => void;
+  savePalette: (theme: AaosThemeId, palette?: Palette) => boolean;
+  surfaceSaved: SurfaceAppearance;
+  surfaceAppearance: SurfaceAppearance;
+  previewSurface: (appearance?: SurfaceAppearance) => void;
+  saveSurface: (appearance: SurfaceAppearance) => boolean;
+};
+const ThemeContext = createContext<ThemeContextValue>({ theme: "white", mode: "white", setTheme: () => {}, setPreview: () => {}, savePalette: () => false, surfaceSaved: defaultSurfaceAppearance(), surfaceAppearance: defaultSurfaceAppearance(), previewSurface: () => {}, saveSurface: () => false });
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useState(readThemeMode);
+  const [systemDark, setSystemDark] = useState(() => globalThis.matchMedia?.(SYSTEM_THEME_QUERY)?.matches ?? false);
+  const [{palettes,recovered}, setAppearance] = useState(readAppearanceState);
+  const [preview, setPreviewState] = useState<{ theme: AaosThemeId; palette: Palette }>();
+  const [surfaceSaved, setSurfaceSaved] = useState(readSurfaceAppearance);
+  const [surfacePreview, setSurfacePreview] = useState<SurfaceAppearance>();
+  const surfaceAppearance = surfacePreview ?? surfaceSaved;
+  const previewSurface = useCallback((next?: SurfaceAppearance) => {
+    setSurfacePreview(next && validSurfaceAppearance(next) ? next : undefined);
+  }, []);
+  const saveSurface = useCallback((next: SurfaceAppearance) => {
+    if (!persistSurfaceAppearance(next)) return false;
+    setSurfaceSaved(next); setSurfacePreview(undefined); return true;
+  }, []);
+  const theme = resolveTheme(mode, systemDark);
+  const palette = palettes[theme];
+  const setTheme = useCallback((next: ThemePreference) => {
+    setPreviewState(undefined);
+    setMode(next);
+    writeThemePreference(next);
+  }, []);
+  useEffect(() => {
+    const media = globalThis.matchMedia?.(SYSTEM_THEME_QUERY);
+    if (!media) return;
+    const update = () => setSystemDark(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const setPreview = useCallback((target: AaosThemeId, next?: Palette) => {
+    setPreviewState(next && !paletteError(next, target) ? { theme: target, palette: next } : undefined);
+  }, []);
+  const savePalette = useCallback((target: AaosThemeId, next?: Palette) => {
+    if (next && paletteError(next, target)) return false;
+    const updated = { ...palettes };
+    if (next) updated[target] = next;
+    else delete updated[target];
+    if (!savePalettes(updated)) return false;
+    setAppearance({palettes:updated,recovered:{...recovered,[target]:false}});
+    setPreviewState(undefined);
+    return true;
+  }, [palettes,recovered]);
+  useLayoutEffect(() => {
+    applyTheme(theme);
+    applyPalette(preview?.theme === theme ? preview.palette : palette);
+    applySurfaceAppearance(surfaceAppearance, theme);
+  }, [theme, palette, preview, surfaceAppearance]);
+  const value = useMemo(() => ({ theme, mode, setTheme, palette, backgroundRecovered:recovered[theme], setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface }), [theme, mode, setTheme, palette, recovered, setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface]);
+  return <ThemeContext.Provider value={value}><OpticalProvider theme={theme} palette={preview?.theme === theme ? preview.palette : palette} surfaceStyle={surfaceAppearance.style} ambientTone={surfaceAppearance.tones[theme]}>{children}</OpticalProvider></ThemeContext.Provider>;
+}
+
+export function useAaosTheme(): ThemeContextValue {
+  return useContext(ThemeContext);
+}

@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from "react";
+import { coreCommand } from "../api/core";
+import { assertCoreDto, type ContextConsumptionDto, type ContextGrantDto, type DocumentDto, type MachineDocumentSummaryDto, type MachineDocumentsPageDto } from "../api/generated/core-contract";
+import type { AssetPacketRequest } from "../api/generated/ai-asset-contract";
+import type { AssetConsumption } from "../presentation/assetConsumption";
+import { AssetMachineSlots } from "../components/AssetMachineSlots";
+import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
+import { MachineEvaluationPanel } from "../components/MachineEvaluationPanel";
+import { failureMessage } from "../presentation/labels";
+import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { expiryDescription } from "../presentation/localExpiry";
+import { compactIdentity, contextRowLabels } from "../presentation/display";
+import { ContextSnapshotMismatch, verifyContextSnapshot } from "../presentation/contextSnapshot";
+import { useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
+
+type Selection = { document: DocumentDto; grant: ContextGrantDto; snapshot: ContextConsumptionDto; current: boolean;knowledge?:Record<string,unknown> };
+type CorrectionSelection = { candidateId: string | null; successorId: string | null };
+const record = (value: unknown): Record<string,unknown> => { if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("上下文格式不兼容"); return value as Record<string,unknown>; };
+function readGrant(document: DocumentDto): ContextGrantDto { return assertCoreDto<ContextGrantDto>("ContextGrantDto",record(record(document.editor_json).attrs).archeaxis_context_grant); }
+function snapshot(document: DocumentDto, grant: ContextGrantDto): ContextConsumptionDto { return {document_id:document.document_id,version:document.version,content_sha256:document.content_sha256,purpose:grant.purpose}; }
+function selectionLabel(selection:Selection, permitted:boolean, now:number) {
+  const {grant,current}=selection;
+  if(grant.state==="revoked")return "已撤回";
+  if(!current)return "授权待核对";
+  if(grant.state!=="granted")return "待确认";
+  if(grant.expires_at!=null && grant.expires_at<=now)return "已到期";
+  return permitted?"已授权":"不适用于当前操作";
+}
+function eligible(selection: Selection | null, operation: "answer"|"retest", knowledgeId: string|null, now:number) {
+  return !!selection && selection.current && selection.grant.state==="granted" && selection.grant.consumer==="local-machine"
+    && selection.grant.operations.includes(operation) && !!knowledgeId && selection.grant.knowledge_id===knowledgeId
+    && (selection.grant.expires_at===null || selection.grant.expires_at>now);
+}
+
+/** No inferred knowledge/permission/model: only exact persisted consumption snapshots. */
+export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
+  active?: boolean; grantWrite?: GrantWrite;
+  initialConsumption?: ContextConsumptionDto;initialRetestConsumption?:ContextConsumptionDto; initialAssetConsumption?:AssetPacketRequest; onTask?: (id:string)=>void; onCandidate?: (id:string)=>void;
+  onOpenContext?: (slot?:"original"|"corrected",knowledgeId?:string)=>void;onOpenReceipts?:(taskId:string)=>void;
+}) {
+  const [rows,setRows]=useState<MachineDocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null);
+  const [loaded,setLoaded]=useState(false),[listing,setListing]=useState(false),[reading,setReading]=useState(false);
+  const [listFailure,setListFailure]=useState<{reason:unknown}|null>(null);
+  const [error,setError]=useState<unknown>(null),[message,setMessage]=useState("");
+  const [original,setOriginal]=useState<Selection|null>(null),[corrected,setCorrected]=useState<Selection|null>(null);
+  const [correction,setCorrection]=useState<CorrectionSelection>({candidateId:null,successorId:null});
+  const correctionRef=useRef(correction),correctedEpoch=useRef(0);
+  const [latestTask,setLatestTask]=useState<string>();
+  const [assetAnswer,setAssetAnswer]=useState<AssetConsumption|null>(null),[assetRetest,setAssetRetest]=useState<AssetConsumption|null>(null);
+  const mounted=useRef(true),listEpoch=useRef(0),readEpoch=useRef(0),dirty=useRef(new Set<string>());
+  const retestKey=initialRetestConsumption?JSON.stringify(initialRetestConsumption):"";
+  const initialKey=initialConsumption ? JSON.stringify(initialConsumption) : "";
+  const initialRetestOwner=useRef({retestKey,initialKey});
+  function changeCorrection(next:CorrectionSelection) {
+    const previous=correctionRef.current;
+    if(previous.candidateId===next.candidateId&&previous.successorId===next.successorId)return;
+    correctionRef.current=next;
+    setCorrection(next);
+    // First reading a candidate may complete a preselected grant's binding. A
+    // change to an established target requires a new explicit grant selection.
+    if(previous.candidateId){correctedEpoch.current++;setCorrected(null);}
+  }
+  function blocked() { if (dirty.current.size) { setMessage("切换授权前请先处理草稿。"); return true; } return false; }
+  async function list(next?:string) {
+    const seq=++listEpoch.current;setListing(true);setListFailure(null);
+    try {
+      const page=await coreCommand<MachineDocumentsPageDto>("machine_contexts_list",next?{cursor:next}:{});
+      if(!Array.isArray(page.items) || new Set(page.items.map(row=>row.document_id)).size!==page.items.length
+        || (page.next_cursor!==null && typeof page.next_cursor!=="string") || (next && page.next_cursor===next)) throw new Error("上下文分页身份不兼容");
+      if(!mounted.current || seq!==listEpoch.current)return;
+      setRows(previous=>next?[...previous,...page.items.filter(row=>!previous.some(old=>old.document_id===row.document_id))]:page.items);setCursor(page.next_cursor);setLoaded(true);
+    } catch(reason) {if(mounted.current && seq===listEpoch.current)setListFailure({reason});}
+    finally {if(mounted.current && seq===listEpoch.current)setListing(false);}
+  }
+  async function select(which:"original"|"corrected",expected:MachineDocumentSummaryDto|ContextConsumptionDto,refresh=false) {
+    const id=expected.document_id;
+    if(!refresh && blocked())return;
+    const seq=++readEpoch.current;setReading(true);setError(null);setMessage("");
+    const targetEpoch=correctedEpoch.current;
+    const live=()=>mounted.current&&seq===readEpoch.current&&(which==="original"||targetEpoch===correctedEpoch.current);
+    try {
+      const document=await coreCommand<DocumentDto>("document_get",{document_id:id});
+      verifyContextSnapshot(expected,document);
+      const grant=readGrant(document),actual=snapshot(document,grant);
+      if("purpose" in expected && expected.purpose!==actual.purpose)throw new ContextSnapshotMismatch();
+      if(!live())return;
+      if(!refresh && blocked())return;
+      let knowledgeCurrent=true;let knowledge:Record<string,unknown>|undefined;if(grant.knowledge_id){knowledge=record(await coreCommand("knowledge_get",{id:grant.knowledge_id}));if(knowledge.knowledge_id!==grant.knowledge_id||typeof knowledge.body!=="string"||typeof knowledge.version!=="string"||!knowledge.version)throw new Error("知识当前正文与修订未核对");knowledgeCurrent=knowledge.status==="accepted"&&!(which==="corrected"&&Array.isArray(knowledge.superseded_by)&&knowledge.superseded_by.length>0);}
+      if(!live())return;
+      const value:Selection={document,grant,snapshot:actual,current:knowledgeCurrent,knowledge};
+      if(which==="original"){setOriginal(value);if(original?.grant.knowledge_id!==grant.knowledge_id){changeCorrection({candidateId:null,successorId:null});setCorrected(null);}}
+      else setCorrected(value);
+      setMessage(grant.state==="revoked"?"授权已撤回，历史仍可读。":"");
+      return true;
+    } catch(reason) {
+      if(!live())return;
+      setError(reason);
+      if(reason instanceof ContextSnapshotMismatch){
+        // Keep history readable, but do not leave the replaced slot armed after an unsuccessful switch.
+        setOriginal(old=>old&&(which==="original"||old.document.document_id===id)?{...old,current:false}:old);
+        setCorrected(old=>old?{...old,current:false}:old);
+      }else if(which==="original")setOriginal(old=>old?.document.document_id===id?{...old,current:false}:old);
+      else setCorrected(old=>old?.document.document_id===id?{...old,current:false}:old);
+    } finally {if(mounted.current && seq===readEpoch.current)setReading(false);}
+  }
+  useEffect(()=>{
+    mounted.current=true;void list();
+    const listener=(event:Event)=>{const value=(event as CustomEvent<{owner?:string;dirty?:boolean}>).detail;if(!value?.owner)return;if(value.dirty)dirty.current.add(value.owner);else dirty.current.delete(value.owner);};
+    window.addEventListener("archeaxis-draft-dirty",listener);
+    return ()=>{mounted.current=false;listEpoch.current++;readEpoch.current++;window.removeEventListener("archeaxis-draft-dirty",listener);};
+  },[]);
+  useEffect(()=>{
+    if(initialRetestOwner.current.retestKey!==retestKey)initialRetestOwner.current={retestKey,initialKey};
+    let alive=true;
+    void(async()=>{
+      if(initialConsumption && !(await select("original",initialConsumption)))return;
+      if(alive&&initialRetestConsumption&&initialRetestOwner.current.initialKey===initialKey)await select("corrected",initialRetestConsumption);
+    })();
+    return()=>{alive=false;};
+  },[initialKey,retestKey]);
+  const knowledgeId=original?.grant.knowledge_id??null;
+  const retestKnowledgeId=correction.successorId??correction.candidateId;
+  // A grant can expire while this view remains open. Refresh locally, without calling Core or a model.
+  const [expiryTick,tickExpiry]=useState(0);
+  const now=Math.floor(Date.now()/1000);
+  const nextExpiry=Math.min(...[original,corrected].map(item=>item?.grant.expires_at)
+    .filter((value):value is number=>value!=null&&value>now));
+  useEffect(()=>{
+    if(!Number.isFinite(nextExpiry))return;
+    const timer=window.setTimeout(()=>tickExpiry(n=>n+1),Math.min(2_147_483_647,Math.max(0,nextExpiry*1000-Date.now())));
+    return ()=>window.clearTimeout(timer);
+  },[nextExpiry,expiryTick]);
+  const answerHold=useRetainedGrant(active,original?.grant.state==="granted"?original.document:null,grantWrite,true);
+  const retestHold=useRetainedGrant(active,corrected?.grant.state==="granted"?corrected.document:null,grantWrite,true);
+  const answerPermission=!answerHold&&eligible(original,"answer",knowledgeId,now)?original!.snapshot:undefined;
+  const retestPermission=!retestHold&&eligible(corrected,"retest",retestKnowledgeId,now)?corrected!.snapshot:undefined;
+  function receiveCandidate(id:string){
+    if(correctionRef.current.candidateId!==id)changeCorrection({candidateId:id,successorId:null});
+    onCandidate?.(id);
+  }
+  function receiveRetestTarget(id:string|null){
+    const {candidateId}=correctionRef.current;
+    if(candidateId)changeCorrection({candidateId,successorId:id===candidateId?null:id});
+  }
+  function receiveTask(id:string){setLatestTask(id);onTask?.(id);}
+  const rowLabels=contextRowLabels(rows);
+  const correctedChoice=correction.successorId?"选择纠正后继授权":"选择纠正候选授权";
+  return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
+    <section aria-label="实际上下文授权">
+      <h3>选择已保存授权</h3>
+      <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
+      <div className="ai-grant-actions">
+    {onOpenContext?<button onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</button>:null}
+    {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
+    {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
+      <button disabled={listing} onClick={()=>void list()}>刷新上下文列表</button>
+      </div>
+      {listing?<p role="status">正在读取授权…</p>:null}
+      {listFailure?<><p role="alert">授权列表读取失败，请刷新。</p><RawReceiptButton label="授权列表读取失败" payload={listFailure.reason}/></>:null}
+      {loaded && !listing && !listFailure && !error && !rows.length?<p>请先在项目记忆页授权。</p>:null}
+      {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>
+        <span>{rowLabels[index]} · v{row.version}</span>
+        <button aria-label={`选择原知识授权 ${rowLabels[index]}`} disabled={reading} onClick={()=>void select("original",row)}>选择原知识授权</button>
+        <button aria-label={`${correctedChoice} ${rowLabels[index]}`} disabled={reading || !retestKnowledgeId} onClick={()=>void select("corrected",row)}>{correctedChoice}</button>
+      </li>)}</ul>:null}
+      {cursor?<button disabled={listing} onClick={()=>void list(cursor)}>读取更多上下文</button>:null}
+    </section>
+    {error!=null?<><p role="alert">{error instanceof ContextSnapshotMismatch?error.message:failureMessage(error)}</p><RawReceiptButton label="授权读取失败" payload={error}/></>:message?<p role="status">{message}</p>:null}
+    {original||corrected?<div className="ai-journey-grants">{([original,corrected] as const).map((selection,index)=>selection?<section key={index} aria-label={index===0?"原知识授权快照":"纠正候选授权快照"}>
+      <h3>{index===0?"原知识授权":"纠正候选授权"}</h3>
+        <p>{selection.document.title} · 第 {selection.document.version} 版 · <strong aria-live="polite">{(index===0?answerHold:retestHold)?.label??selectionLabel(selection,!!(index===0?answerPermission:retestPermission),now)}</strong></p><p>用途：{selection.grant.purpose}</p>
+        <p>授权依据：{selection.grant.authorization_basis||"未填写"}</p>
+        {selection.knowledge?<><p>知识修订 <span title={String(selection.knowledge.version)}>{compactIdentity(String(selection.knowledge.version))}</span></p><pre aria-label={index===0?"原知识当前正文":"纠正知识当前正文"}>{String(selection.knowledge.body)}</pre></>:null}
+        <p>有效期：{expiryDescription(selection.grant.expires_at)} · {(index===0?answerPermission:retestPermission)?"本机允许":"记录范围："}{selection.grant.operations.map(operation => operation === "answer" ? "回答" : "复测").join(" / ")}</p>
+        {(index===0?answerHold:retestHold)?.error!=null?<RawReceiptButton label={index===0?"回答授权核对失败":"复测授权核对失败"} payload={(index===0?answerHold:retestHold)?.error}/>:null}
+        <button disabled={reading} onClick={()=>void select(index===0?"original":"corrected",selection.snapshot,true)}>检查授权是否仍有效</button>
+        <RawReceiptButton label={index===0?"原知识授权详细信息":"纠正候选授权详细信息"} payload={selection}/>
+    </section>:null)}</div>:null}
+    {!corrected&&retestKnowledgeId?<p>请选择对应的复测授权。</p>:null}
+    <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
+    {knowledgeId?<MachineAnswerPanel answerHold={!!answerHold} retestHold={!!retestHold} knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:null}
+    <MachineEvaluationPanel taskId={latestTask}/>
+
+  </section>;
+}

@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aaos:b04:benchmark-contract:20261225",
+  "title": "AAOS B04 unseen-task blind benchmark contract (BenchmarkCase / BenchmarkTrial)",
+  "description": "Machine-readable companion to B04-BLIND-BENCHMARK-CONTRACT.md. Rust serde types in crates/archeaxis-domain/src/benchmark.rs are authoritative; this schema mirrors the HTTP/JSON bodies for DOT/UI integration. Every object rejects unknown fields. Real model execution is NOT_INVOKED in this slice: model_execution is NOT_INVOKED or SYNTHETIC_FIXTURE only, and real_model_evaluation is always false.",
+  "$defs": {
+    "token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_.-]+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "content_sha256"],
+      "properties": {
+        "document_id": {"$ref": "#/$defs/token"},
+        "version": {"type": "integer", "minimum": 1},
+        "content_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "reference": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "document_id", "version"],
+          "properties": {
+            "kind": {"const": "document"},
+            "document_id": {"$ref": "#/$defs/token"},
+            "version": {"type": "integer", "minimum": 1},
+            "block_id": {"oneOf": [{"type": "null"}, {"type": "string", "minLength": 1, "maxLength": 256}]}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "source_id", "sha256"],
+          "properties": {
+            "kind": {"const": "source"},
+            "source_id": {"$ref": "#/$defs/token"},
+            "sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "knowledge_id"],
+          "properties": {
+            "kind": {"const": "knowledge"},
+            "knowledge_id": {"$ref": "#/$defs/token"}
+          }
+        }
+      ]
+    },
+    "arm": {"enum": ["none", "approved", "withdrawn", "updated"]},
+    "rubric_pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "version", "content_sha256"],
+      "properties": {
+        "document_id": {"$ref": "#/$defs/token"},
+        "version": {"type": "integer", "minimum": 1},
+        "content_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "model_freeze": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "version", "engine"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1, "maxLength": 256},
+        "version": {"type": "string", "minLength": 1, "maxLength": 256},
+        "engine": {"type": "string", "minLength": 1, "maxLength": 256}
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_tokens", "timeout_s"],
+      "properties": {
+        "max_tokens": {"type": "integer", "minimum": 1, "maximum": 32768},
+        "timeout_s": {"type": "integer", "minimum": 1, "maximum": 600}
+      }
+    },
+    "benchmark_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "case_id", "title", "task_prompt", "sources", "rubric", "model", "budget", "rounds", "arms"],
+      "properties": {
+        "schema": {"const": "archeaxis.benchmark-case/v1"},
+        "case_id": {"$ref": "#/$defs/token"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 512},
+        "task_prompt": {"type": "string", "minLength": 1, "maxLength": 16384},
+        "sources": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/reference"}},
+        "rubric": {"$ref": "#/$defs/rubric_pin"},
+        "model": {"$ref": "#/$defs/model_freeze"},
+        "budget": {"$ref": "#/$defs/budget"},
+        "rounds": {"type": "integer", "minimum": 1, "maximum": 16},
+        "arms": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "prefixItems": [{"const": "none"}, {"const": "approved"}, {"const": "withdrawn"}, {"const": "updated"}],
+          "items": false
+        }
+      }
+    },
+    "asset_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grant", "asset"],
+      "properties": {
+        "grant": {"$ref": "#/$defs/snapshot"},
+        "asset": {"$ref": "#/$defs/snapshot"}
+      }
+    },
+    "session_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session_id", "cold_start"],
+      "properties": {
+        "session_id": {"$ref": "#/$defs/token"},
+        "cold_start": {"const": true}
+      }
+    },
+    "trial_plan_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trial_id", "case_id", "case_sha256", "round", "arm", "session", "binding"],
+      "properties": {
+        "trial_id": {"$ref": "#/$defs/token"},
+        "case_id": {"$ref": "#/$defs/token"},
+        "case_sha256": {"$ref": "#/$defs/sha256"},
+        "round": {"type": "integer", "minimum": 1, "maximum": 16},
+        "arm": {"$ref": "#/$defs/arm"},
+        "session": {"$ref": "#/$defs/session_binding"},
+        "binding": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/asset_binding"}]}
+      }
+    },
+    "material_packet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packet_sha256", "item_count"],
+      "properties": {
+        "packet_sha256": {"$ref": "#/$defs/sha256"},
+        "item_count": {"type": "integer", "minimum": 0, "maximum": 128}
+      }
+    },
+    "trial_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "trial_id", "case_id", "case_sha256", "round", "arm", "session", "binding", "authorization_at_start", "packet_delivery", "material_packet", "epoch"],
+      "properties": {
+        "schema": {"const": "archeaxis.benchmark-trial/v1"},
+        "trial_id": {"$ref": "#/$defs/token"},
+        "case_id": {"$ref": "#/$defs/token"},
+        "case_sha256": {"$ref": "#/$defs/sha256"},
+        "round": {"type": "integer", "minimum": 1},
+        "arm": {"$ref": "#/$defs/arm"},
+        "session": {"$ref": "#/$defs/session_binding"},
+        "binding": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/asset_binding"}]},
+        "authorization_at_start": {"enum": ["not_applicable", "granted", "revoked"]},
+        "packet_delivery": {"enum": ["not_delivered", "authorized_not_sent", "withheld"]},
+        "material_packet": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/material_packet"}]},
+        "epoch": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "citations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["correct", "incorrect", "missing"],
+      "properties": {
+        "correct": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "incorrect": {"type": "integer", "minimum": 0, "maximum": 100000},
+        "missing": {"type": "integer", "minimum": 0, "maximum": 100000}
+      }
+    },
+    "trial_metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_success", "citations", "hallucination", "leakage"],
+      "properties": {
+        "task_success": {"type": "boolean"},
+        "citations": {"$ref": "#/$defs/citations"},
+        "hallucination": {"type": "boolean"},
+        "leakage": {"type": "boolean"}
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_tokens", "output_tokens", "cost_micros", "latency_ms"],
+      "properties": {
+        "input_tokens": {"type": "integer", "minimum": 0, "maximum": 1000000000},
+        "output_tokens": {"type": "integer", "minimum": 0, "maximum": 1000000000},
+        "cost_micros": {"oneOf": [{"type": "null"}, {"type": "integer", "minimum": 0, "maximum": 1000000000000}]},
+        "latency_ms": {"type": "integer", "minimum": 0, "maximum": 86400000}
+      }
+    },
+    "correction_delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["before_task_success", "after_task_success", "correction_basis"],
+      "properties": {
+        "before_task_success": {"type": "boolean"},
+        "after_task_success": {"type": "boolean"},
+        "correction_basis": {"type": "string", "minLength": 1, "maxLength": 4096}
+      }
+    },
+    "human_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_id", "trial_id", "reviewer", "basis", "verdict", "correction_delta"],
+      "properties": {
+        "review_id": {"$ref": "#/$defs/token"},
+        "trial_id": {"$ref": "#/$defs/token"},
+        "reviewer": {"type": "string", "minLength": 1, "maxLength": 128},
+        "basis": {"type": "string", "minLength": 1, "maxLength": 16384},
+        "verdict": {"enum": ["passed", "failed", "unmeasured"]},
+        "correction_delta": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/correction_delta"}]}
+      }
+    },
+    "human_review_readback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_id", "trial_id", "reviewer", "basis", "verdict", "correction_delta", "content_sha256", "recorded_at"],
+      "properties": {
+        "review_id": {"$ref": "#/$defs/token"},
+        "trial_id": {"$ref": "#/$defs/token"},
+        "reviewer": {"type": "string"},
+        "basis": {"type": "string"},
+        "verdict": {"enum": ["passed", "failed", "unmeasured"]},
+        "correction_delta": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/correction_delta"}]},
+        "content_sha256": {"$ref": "#/$defs/sha256"},
+        "recorded_at": {"type": "string"}
+      }
+    },
+    "benchmark_case_readback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "case", "case_sha256", "task_sha256", "unseen_basis", "unseen_scope", "recorded_at", "immutable", "authority", "real_model_evaluation"],
+      "properties": {
+        "schema": {"const": "archeaxis.benchmark-case/v1"},
+        "case": {"$ref": "#/$defs/benchmark_case"},
+        "case_sha256": {"$ref": "#/$defs/sha256"},
+        "task_sha256": {"$ref": "#/$defs/sha256"},
+        "unseen_basis": {"const": "LOCAL_RUNTIME_ANSWER_AND_RETEST_HISTORY_HAS_NO_MATCHING_QUESTION"},
+        "unseen_scope": {"const": "local_workspace_runtime_history_only"},
+        "recorded_at": {"type": "string"},
+        "immutable": {"const": true},
+        "authority": {"const": "benchmark_definition_only"},
+        "real_model_evaluation": {"const": false},
+        "duplicate": {"type": "boolean"}
+      }
+    },
+    "trial_readback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "plan", "plan_sha256", "status", "model_execution", "failure", "metrics", "usage", "human_reviews", "recorded_at", "updated_at", "authority", "real_model_evaluation", "grants_machine_qualification", "grants_human_mastery", "grants_professional_truth"],
+      "properties": {
+        "schema": {"const": "archeaxis.benchmark-trial/v1"},
+        "plan": {"$ref": "#/$defs/trial_plan"},
+        "plan_sha256": {"$ref": "#/$defs/sha256"},
+        "status": {"enum": ["planned", "completed", "failed", "blocked"]},
+        "model_execution": {"enum": ["NOT_INVOKED", "SYNTHETIC_FIXTURE"]},
+        "failure": {"oneOf": [{"type": "null"}, {"type": "string", "maxLength": 4096}]},
+        "metrics": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/trial_metrics"}]},
+        "usage": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/usage"}]},
+        "human_reviews": {"type": "array", "items": {"$ref": "#/$defs/human_review_readback"}},
+        "recorded_at": {"type": "string"},
+        "updated_at": {"type": "string"},
+        "authority": {"const": "benchmark_record_only"},
+        "real_model_evaluation": {"const": false},
+        "grants_machine_qualification": {"const": false},
+        "grants_human_mastery": {"const": false},
+        "grants_professional_truth": {"const": false},
+        "duplicate": {"type": "boolean"}
+      }
+    },
+    "list_readback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "next_cursor"],
+      "properties": {
+        "items": {"type": "array"},
+        "next_cursor": {"oneOf": [{"type": "null"}, {"type": "string"}]}
+      }
+    },
+    "fixture_outcome": {
+      "description": "Domain-only input to record_synthetic_fixture (NOT exposed over HTTP). It is labelled SYNTHETIC_FIXTURE and never counts as real-model evidence.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "metrics", "usage", "failure"],
+      "properties": {
+        "status": {"enum": ["completed", "failed"]},
+        "metrics": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/trial_metrics"}]},
+        "usage": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/usage"}]},
+        "failure": {"oneOf": [{"type": "null"}, {"type": "string", "maxLength": 4096}]}
+      }
+    },
+    "http_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "written"],
+      "properties": {
+        "code": {"enum": ["AAK-BENCH-001", "AAK-BENCH-002", "AAK-BENCH-003", "AAK-BENCH-004", "AAK-BENCH-005", "AAK-BENCH-006"]},
+        "message": {"type": "string"},
+        "written": {"const": false}
+      }
+    }
+  },
+  "type": "object",
+  "properties": {
+    "benchmark_case": {"$ref": "#/$defs/benchmark_case"},
+    "trial_plan_request": {"$ref": "#/$defs/trial_plan_request"},
+    "fixture_outcome": {"$ref": "#/$defs/fixture_outcome"},
+    "human_review": {"$ref": "#/$defs/human_review"},
+    "benchmark_case_readback": {"$ref": "#/$defs/benchmark_case_readback"},
+    "trial_readback": {"$ref": "#/$defs/trial_readback"}
+  }
+}

@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import errno
+import subprocess
+
+import pytest
+
+from app.ingestion import web_screenshot
+
+
+def test_find_browser_uses_chrome_when_edge_is_not_available(monkeypatch) -> None:
+    available = {"google-chrome": "/usr/bin/google-chrome"}
+    monkeypatch.setattr(web_screenshot.shutil, "which", available.get)
+
+    assert web_screenshot.find_browser() == "/usr/bin/google-chrome"
+    assert web_screenshot.find_edge() == "/usr/bin/google-chrome"
+
+
+def test_browser_environment_uses_short_project_hermes_root(tmp_path) -> None:
+    output = tmp_path / ".project-local" / "task-runtime" / "pytest-tmp" / "deep" / "page.png"
+
+    environment = web_screenshot._browser_environment(output)
+
+    assert environment["TMP"] == str(tmp_path / ".project-local")
+    assert environment["TEMP"] == str(tmp_path / ".project-local")
+    assert environment["TMPDIR"] == str(tmp_path / ".project-local")
+
+
+def test_browser_environment_uses_output_parent_outside_project_runtime(monkeypatch) -> None:
+    # An earlier test may leave cwd inside the managed pytest runtime.
+    output = web_screenshot.Path(web_screenshot.Path.cwd().anchor) / "outside-runtime/page.png"
+    monkeypatch.setattr(web_screenshot.Path, "mkdir", lambda *args, **kwargs: None)
+
+    environment = web_screenshot._browser_environment(output)
+
+    assert environment["TMP"] == str(output.parent.resolve())
+
+
+def test_wait_for_screenshot_allows_edge_child_to_finish(monkeypatch, tmp_path) -> None:
+    states = iter((False, True))
+    monkeypatch.setattr(web_screenshot, "_has_nonempty_file", lambda _: next(states))
+    monkeypatch.setattr(web_screenshot.time, "sleep", lambda _: None)
+
+    assert web_screenshot._wait_for_screenshot(tmp_path / "page.png") is True
+
+
+def test_screenshot_reports_browser_exit_code_when_no_png_is_written(monkeypatch, tmp_path) -> None:
+    """A zero exit code without the requested PNG must remain diagnosable."""
+    monkeypatch.setattr(web_screenshot, "find_browser", lambda: "browser-under-test")
+    monkeypatch.setattr(
+        web_screenshot.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args=args[0], returncode=0, stdout=b"", stderr=b""),
+    )
+    monkeypatch.setattr(web_screenshot, "_wait_for_screenshot", lambda _: False)
+    # Without this the browser profile root walks up to the nearest `.project-local`
+    # ancestor -- on CI that is the real development root, so the test creates an
+    # unsanctioned `c/` there and fails the layout contract. The sibling tests below
+    # patch the same helper for the same reason.
+    monkeypatch.setattr(web_screenshot, "_short_temp_root", lambda out: tmp_path)
+
+    with pytest.raises(web_screenshot.WebScreenshotError, match=r"exit_code=0"):
+        web_screenshot.screenshot_web("file:///fixture.html", tmp_path / "missing.png")
+
+
+@pytest.mark.parametrize('error', [subprocess.TimeoutExpired('fixture', 1), KeyboardInterrupt()])
+def test_browser_failure_or_cancel_removes_its_profile(monkeypatch, tmp_path, error):
+    monkeypatch.setattr(web_screenshot, 'find_browser', lambda: 'browser-under-test')
+    monkeypatch.setattr(web_screenshot, '_short_temp_root', lambda out: tmp_path)
+
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(web_screenshot.subprocess, 'run', fail)
+    with pytest.raises(type(error)):
+        web_screenshot.screenshot_web('http://127.0.0.1/fixture', tmp_path / 'page.png')
+    assert list((tmp_path / 'c').iterdir()) == []
+
+
+@pytest.mark.parametrize('cleanup_error', [
+    PermissionError('synthetic locked profile'),
+    OSError(errno.ENOTEMPTY, 'synthetic busy directory'),
+])
+def test_profile_cleanup_failure_cannot_be_reported_as_success(monkeypatch, tmp_path, cleanup_error):
+    monkeypatch.setattr(web_screenshot, 'find_browser', lambda: 'browser-under-test')
+    monkeypatch.setattr(web_screenshot, '_short_temp_root', lambda out: tmp_path)
+    output = tmp_path / 'page.png'
+
+    def capture(*args, **kwargs):
+        output.write_bytes(b'fixture screenshot')
+        return subprocess.CompletedProcess(args=args[0], returncode=0, stdout=b'', stderr=b'')
+
+    def locked(path, ignore_errors=False):
+        if not ignore_errors:
+            raise cleanup_error
+
+    monkeypatch.setattr(web_screenshot.subprocess, 'run', capture)
+    monkeypatch.setattr(web_screenshot.shutil, 'rmtree', locked)
+    ticks = iter((0.0, 6.0))
+    monkeypatch.setattr(web_screenshot.time, 'monotonic', lambda: next(ticks))
+    monkeypatch.setattr(web_screenshot, '_wait_for_screenshot', lambda _: True)
+    with pytest.raises(web_screenshot.WebScreenshotError, match='profile cleanup'):
+        web_screenshot.screenshot_web('http://127.0.0.1/fixture', output)
+
+
+@pytest.mark.parametrize('error', [
+    PermissionError('browser child is releasing its profile'),
+    OSError(errno.ENOTEMPTY, 'browser child is finishing directory writes'),
+])
+def test_profile_cleanup_waits_for_transient_browser_lock(monkeypatch, tmp_path, error):
+    profile = tmp_path / 'owned-profile'
+    profile.mkdir()
+    remove = web_screenshot.shutil.rmtree
+    calls = []
+
+    def transient_lock(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise error
+        remove(path)
+
+    monkeypatch.setattr(web_screenshot.shutil, 'rmtree', transient_lock)
+    monkeypatch.setattr(web_screenshot.time, 'sleep', lambda _: None)
+    web_screenshot._remove_browser_directory(profile)
+    assert len(calls) == 2
+    assert not profile.exists()
+
+
+def test_profile_cleanup_recognizes_windows_directory_not_empty(monkeypatch, tmp_path):
+    error = OSError('Windows directory still busy')
+    error.winerror = 145
+    ticks = iter((0.0, 6.0))
+    monkeypatch.setattr(web_screenshot.time, 'monotonic', lambda: next(ticks))
+
+    def fail(path):
+        raise error
+
+    monkeypatch.setattr(web_screenshot.shutil, 'rmtree', fail)
+    with pytest.raises(OSError) as caught:
+        web_screenshot._remove_browser_directory(tmp_path)
+    assert caught.value is error
+    # Both ticks were consumed: failure was classified as retryable, then timed out.
+    assert list(ticks) == []

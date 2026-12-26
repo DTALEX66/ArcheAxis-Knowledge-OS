@@ -1,0 +1,50 @@
+{
+  "schema": "aaos.repository-governance-archive/v1",
+  "archived_at": "2026-12-26T22:30:00+08:00",
+  "archive_branch": "archive/aaos-history",
+  "previous_tip": "beb1ac452ec4d113d19a27fd30ea4f10902bdfac",
+  "purpose": "2026-12-26 repository governance: complete recoverable snapshots before retiring a single historical path from the current tree",
+  "snapshots": [
+    {
+      "name": "main-e094837a",
+      "source_commit": "e094837ab0932e307e08843b32dc5446abbe0a7c",
+      "source_tree": "5f10361c13c45f85a9ee5e1ad8a5fea440d24e96",
+      "archive_path": "docs/history/repository-governance-20261226/snapshots/main-e094837a/",
+      "description": "旧 main 完整树（2026-12-14 稳定基线）",
+      "files": 15185,
+      "bytes": 982109070
+    },
+    {
+      "name": "dsh-r41-afbfb9e0",
+      "source_commit": "afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba",
+      "source_tree": "08b9185f87e7a98230dd927173baa904af035901",
+      "archive_path": "docs/history/repository-governance-20261226/snapshots/dsh-r41-afbfb9e0/",
+      "description": "DSH 本地 R4.1 终版（含 19 个仅本地提交）",
+      "files": 15791,
+      "bytes": 1004521968
+    },
+    {
+      "name": "candidate-53429a6a",
+      "source_commit": "53429a6a",
+      "source_tree": "ac1914ac0fa867d5a54221f5e9cf8314ca905ce8",
+      "archive_path": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+      "description": "2026-12-26 22:07 前 DSH R4.1 回放 + CODEX 最新前端候选（合并基线）",
+      "files": 15687,
+      "bytes": 1004131818
+    },
+    {
+      "name": "local-stash-03eed166",
+      "source_commit": "03eed166",
+      "source_tree": "c0951f33c89d7ba2c468abf1944de2a2262fd593",
+      "archive_path": "docs/history/repository-governance-20261226/snapshots/local-stash-03eed166/",
+      "description": "本地 stash：dsh-20261225-prebaseline-storage-work-superseded-by-c367786f 的工作树快照",
+      "files": 15417,
+      "bytes": 1004981291
+    }
+  ],
+  "notes": [
+    "These directories are complete Git trees copied from the named source commits; every blob is the original Git blob.",
+    "The snapshots are history-only. They are not a current authority, build entry or release.",
+    "The single current entry remains PROJECT_CURRENT.md on the promoted main branch."
+  ]
+}

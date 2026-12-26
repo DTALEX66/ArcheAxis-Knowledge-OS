@@ -1,0 +1,75 @@
+{
+  "schema": "aaos.visual-retirement-plan/v1",
+  "base_commit": "c367786f73b24e6843622601f8d027109e6ae30d",
+  "archive_branch_observed": {
+    "branch": "archive/aaos-history",
+    "head": "5eb84503a19dfa2d81153e9a40500ebe4294f29e",
+    "covers_c367_tar_confirmed_here": false
+  },
+  "retire_before_switch": [
+    {
+      "path": "workspace/intake/20261221-ui-authority/dot/tide-liquid-r6.tar.xz",
+      "git_blob": "8404d1113c7fc686f258e85a94c80fd33af431ee",
+      "sha256": "4e44ba3031e8c5ee7ca2c05832e3d4b7e2d1b900fadb71cacdb9b1dc4d884a7e",
+      "provenance": "Tracked at exact integration parent C; original 27-member/7-version recovery archive documented in parent intake.",
+      "decision": "RETIRE_FROM_INTEGRATION_TREE_AFTER_ROOT_CONFIRMS_PARENT_ANCESTOR_AND_APPLIES_EXACT_GIT_RM",
+      "runtime_dependency": "None in selected Sideglass authority; historical restore/verify read exact parent in an isolated historical checkout",
+      "proof_status": "ACTUAL_GIT_SHOW_READBACK_SHA256_AND_GIT_BLOB_PASS; ORIGINAL_52_FILE_RESTORE_LIST_PASS",
+      "bytes": 12087448,
+      "tar_members": 27,
+      "restored_file_list_count": 52,
+      "restored_file_list_sha256": "dcd0e0f703ebb780fbc6ec72751c74f4e7a09500f8d1c18b0226d57593e00834"
+    }
+  ],
+  "retain": [
+    {
+      "path": "docs/history/repository-consolidation-20261019/directories/OSUI",
+      "reason": "Already historical, linked source+manifests, no active design; preserve original evidence and hashes."
+    },
+    {
+      "path": "docs/history/ui-design-increment-20261009",
+      "reason": "Historical requirement ZIP and 22-page mapping, not duplicate executable current UI; referenced by preserved documentation."
+    },
+    {
+      "path": "docs/design/20261102-ui-research",
+      "reason": "Dated design reference and unique concept assets; excluded as authority, no unverified physical deletion."
+    },
+    {
+      "path": "docs/authority/taskpack-20261013-frontend-ui",
+      "reason": "Frozen task requirements, licensed vendor icons and source records; not current design."
+    },
+    {
+      "path": "frontend/src/assets",
+      "reason": "Production code/brand/custom appearance/companion dependencies. No automatic deletion by legacy filename."
+    },
+    {
+      "path": "frontend/public",
+      "reason": "Third-party license and provenance obligations remain."
+    },
+    {
+      "path": "apps/ArcheAxis.Desktop",
+      "reason": "Frozen donor, not duplicate runnable formal source; actual tests depend on donor behavior."
+    },
+    {
+      "path": "docs/handoff/20261221-dot/evidence",
+      "reason": "Unique real historical evidence, not current UI."
+    },
+    {
+      "path": "tests/fixtures",
+      "reason": "Tests are not design prototypes; preserve exact fixtures."
+    }
+  ],
+  "local_retirement": "No access to or changes of user machine or .project-local current files. Old file names never elect authority; no automatic removal of user files.",
+  "branch_policy": "Parent c367 must remain ancestor of new integration; no rewrite, force push, main change, tag or release. Archive branch head observed separately, not assumed to contain this later object.",
+  "historical_visual_lookback": {
+    "label": "2026-12-14 横幅星环工作台",
+    "status": "OWNER_RECENTLY_ASKED_FOR_HISTORY; IDENTITY_PENDING_OWNER_CONFIRMATION; NOT_CURRENT_AUTHORITY",
+    "sha256": "1ed98046531db4900be2d0422bf0f1e7a2b1f9a790f6cb08f91550762e9cc455",
+    "bytes": 1619843,
+    "dimensions": [
+      1672,
+      941
+    ],
+    "retention": "Original privately preserved; no duplicate raster in current tree."
+  }
+}

@@ -1,0 +1,503 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://archeaxis.local/contracts/v1/reproducible-experiment.schema.json",
+  "title": "AAOS F09 harmless reproducible experiment records",
+  "description": "Formal JSON Schema for the F09 reproducible-experiment contract mirrored by crates/archeaxis-domain/src/experiment.rs and the four POST routes under /api/v1/research/experiments in crates/archeaxis-api/src/research_experiment.rs. A frozen definition pins explicit units, initial conditions and an algorithm identity/version; each run appends an immutable result version recomputed locally from that definition. No route invokes a worker, model, network, paid service or external solver. evidence level A2 local Core on a synthetic public teaching example (simple pendulum), not a real-world measurement. All objects reject unknown fields. Rust serde/HTTP validation remains the runtime authority for these strict shapes.",
+  "$defs": {
+    "Token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_.-]+$"
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "Quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit"],
+      "properties": {
+        "value": {"type": "number"},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 16}
+      }
+    },
+    "PendulumInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "length",
+        "gravity",
+        "initial_angle",
+        "initial_angular_velocity",
+        "duration",
+        "step"
+      ],
+      "properties": {
+        "length": {"$ref": "#/$defs/Quantity"},
+        "gravity": {"$ref": "#/$defs/Quantity"},
+        "initial_angle": {"$ref": "#/$defs/Quantity"},
+        "initial_angular_velocity": {"$ref": "#/$defs/Quantity"},
+        "duration": {"$ref": "#/$defs/Quantity"},
+        "step": {"$ref": "#/$defs/Quantity"}
+      }
+    },
+    "Algorithm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": {"const": "pendulum.rk4"},
+        "version": {"const": 1}
+      }
+    },
+    "ExperimentRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment_id",
+        "workspace_id",
+        "restore_epoch",
+        "title",
+        "algorithm",
+        "inputs"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment/v1"},
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "workspace_id": {"$ref": "#/$defs/Token"},
+        "restore_epoch": {"$ref": "#/$defs/Token"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "note": {"type": "string", "maxLength": 4096},
+        "algorithm": {"$ref": "#/$defs/Algorithm"},
+        "inputs": {"$ref": "#/$defs/PendulumInputs"}
+      }
+    },
+    "RunRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "experiment_id",
+        "run_id",
+        "workspace_id",
+        "restore_epoch",
+        "definition_sha256"
+      ],
+      "properties": {
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "run_id": {"$ref": "#/$defs/Token"},
+        "workspace_id": {"$ref": "#/$defs/Token"},
+        "restore_epoch": {"$ref": "#/$defs/Token"},
+        "definition_sha256": {"$ref": "#/$defs/Sha256"}
+      }
+    },
+    "ReadRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["experiment_id"],
+      "properties": {
+        "experiment_id": {"$ref": "#/$defs/Token"}
+      }
+    },
+    "ListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_id", "restore_epoch"],
+      "properties": {
+        "workspace_id": {"$ref": "#/$defs/Token"},
+        "restore_epoch": {"$ref": "#/$defs/Token"}
+      }
+    },
+    "SiQuantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["submitted_value", "submitted_unit", "si_value", "si_unit"],
+      "properties": {
+        "submitted_value": {"type": "number"},
+        "submitted_unit": {"type": "string", "minLength": 1, "maxLength": 16},
+        "si_value": {"type": "number"},
+        "si_unit": {"type": "string", "minLength": 1, "maxLength": 16}
+      }
+    },
+    "DefinitionInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "length",
+        "gravity",
+        "initial_angle",
+        "initial_angular_velocity",
+        "duration",
+        "step"
+      ],
+      "properties": {
+        "length": {"$ref": "#/$defs/SiQuantity"},
+        "gravity": {"$ref": "#/$defs/SiQuantity"},
+        "initial_angle": {"$ref": "#/$defs/SiQuantity"},
+        "initial_angular_velocity": {"$ref": "#/$defs/SiQuantity"},
+        "duration": {"$ref": "#/$defs/SiQuantity"},
+        "step": {"$ref": "#/$defs/SiQuantity"}
+      }
+    },
+    "ExperimentDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment_id",
+        "title",
+        "note",
+        "model",
+        "algorithm",
+        "canonical_units",
+        "inputs"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment/v1"},
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "note": {"type": "string", "maxLength": 4096},
+        "model": {"const": "simple_pendulum_nonlinear"},
+        "algorithm": {"$ref": "#/$defs/Algorithm"},
+        "canonical_units": {"const": "SI"},
+        "inputs": {"$ref": "#/$defs/DefinitionInputs"}
+      }
+    },
+    "ExperimentRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment_id",
+        "workspace_id",
+        "restore_epoch",
+        "title",
+        "definition",
+        "definition_canonical_json",
+        "definition_sha256",
+        "algorithm",
+        "canonical_units",
+        "scope_current",
+        "created_at"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment/v1"},
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "workspace_id": {"$ref": "#/$defs/Token"},
+        "restore_epoch": {"$ref": "#/$defs/Token"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "definition": {"$ref": "#/$defs/ExperimentDefinition"},
+        "definition_canonical_json": {"type": "string", "minLength": 2},
+        "definition_sha256": {"$ref": "#/$defs/Sha256"},
+        "algorithm": {"$ref": "#/$defs/Algorithm"},
+        "canonical_units": {"const": "SI"},
+        "scope_current": {"type": "boolean"},
+        "created_at": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "Checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step_index", "t_s", "theta_rad", "omega_rad_s"],
+      "properties": {
+        "step_index": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "t_s": {"type": "number"},
+        "theta_rad": {"type": "number"},
+        "omega_rad_s": {"type": "number"}
+      }
+    },
+    "Summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step_count",
+        "final_theta_rad",
+        "final_omega_rad_s",
+        "max_abs_theta_rad",
+        "specific_energy_initial_j_per_kg",
+        "specific_energy_final_j_per_kg",
+        "specific_energy_drift_j_per_kg",
+        "specific_energy_relative_drift",
+        "small_angle_period_s",
+        "period_estimate_s",
+        "period_estimate_method",
+        "period_relative_difference_from_small_angle",
+        "zero_crossing_count"
+      ],
+      "properties": {
+        "step_count": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "final_theta_rad": {"type": "number"},
+        "final_omega_rad_s": {"type": "number"},
+        "max_abs_theta_rad": {"type": "number", "minimum": 0},
+        "specific_energy_initial_j_per_kg": {"type": "number"},
+        "specific_energy_final_j_per_kg": {"type": "number"},
+        "specific_energy_drift_j_per_kg": {"type": "number"},
+        "specific_energy_relative_drift": {"type": "number", "minimum": 0},
+        "small_angle_period_s": {"type": "number", "minimum": 0},
+        "period_estimate_s": {"type": ["number", "null"]},
+        "period_estimate_method": {"const": "downward_zero_crossing_linear_interpolation_mean_spacing"},
+        "period_relative_difference_from_small_angle": {"type": ["number", "null"]},
+        "zero_crossing_count": {"type": "integer", "minimum": 0}
+      }
+    },
+    "ExperimentOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "model",
+        "algorithm",
+        "canonical_units",
+        "step_count",
+        "duration_s",
+        "step_s",
+        "trajectory_sha256",
+        "trajectory_encoding",
+        "checkpoints",
+        "summary"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment-output/v1"},
+        "model": {"const": "simple_pendulum_nonlinear"},
+        "algorithm": {"$ref": "#/$defs/Algorithm"},
+        "canonical_units": {"const": "SI"},
+        "step_count": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "duration_s": {"type": "number", "minimum": 0},
+        "step_s": {"type": "number", "minimum": 0},
+        "trajectory_sha256": {"$ref": "#/$defs/Sha256"},
+        "trajectory_encoding": {"const": "u32_be_step_index_then_f64_be_ieee754_bits_t_s_theta_rad_omega_rad_s_per_sample"},
+        "checkpoints": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"$ref": "#/$defs/Checkpoint"}},
+        "summary": {"$ref": "#/$defs/Summary"}
+      }
+    },
+    "ExperimentResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment_id",
+        "version",
+        "run_id",
+        "definition_sha256",
+        "output_sha256",
+        "trajectory_sha256",
+        "created_at",
+        "output",
+        "output_canonical_json",
+        "verified"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment-result/v1"},
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "version": {"type": "integer", "minimum": 1, "maximum": 64},
+        "run_id": {"$ref": "#/$defs/Token"},
+        "definition_sha256": {"$ref": "#/$defs/Sha256"},
+        "output_sha256": {"$ref": "#/$defs/Sha256"},
+        "trajectory_sha256": {"$ref": "#/$defs/Sha256"},
+        "created_at": {"type": "string", "minLength": 1, "maxLength": 64},
+        "output": {"$ref": "#/$defs/ExperimentOutput"},
+        "output_canonical_json": {"type": "string", "minLength": 2},
+        "verified": {"type": "boolean"}
+      }
+    },
+    "VerificationIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "issue"],
+      "properties": {
+        "version": {"type": ["integer", "null"]},
+        "issue": {"type": "string", "minLength": 1, "maxLength": 80}
+      }
+    },
+    "Verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verified",
+        "definition_hash_valid",
+        "definition_canonical",
+        "definition_identity_valid",
+        "recomputed_output_sha256",
+        "all_stored_outputs_match_hash",
+        "all_results_recompute_identically",
+        "same_condition_identical",
+        "distinct_output_sha256_count",
+        "result_versions",
+        "issues",
+        "algorithm",
+        "verification_mode"
+      ],
+      "properties": {
+        "verified": {"type": "boolean"},
+        "definition_hash_valid": {"type": "boolean"},
+        "definition_canonical": {"type": "boolean"},
+        "definition_identity_valid": {"type": "boolean"},
+        "recomputed_output_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+        "all_stored_outputs_match_hash": {"type": "boolean"},
+        "all_results_recompute_identically": {"type": "boolean"},
+        "same_condition_identical": {"type": ["boolean", "null"]},
+        "distinct_output_sha256_count": {"type": "integer", "minimum": 0},
+        "result_versions": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {"type": "integer", "minimum": 1}
+        },
+        "issues": {"type": "array", "items": {"$ref": "#/$defs/VerificationIssue"}},
+        "algorithm": {"$ref": "#/$defs/Algorithm"},
+        "verification_mode": {"const": "core_recompute_canonical_bytes_and_hashes"}
+      }
+    },
+    "Boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network",
+        "paid_model",
+        "external_solver",
+        "professional_software",
+        "execution",
+        "domain"
+      ],
+      "properties": {
+        "network": {"const": "not_used"},
+        "paid_model": {"const": "not_invoked"},
+        "external_solver": {"const": "not_invoked"},
+        "professional_software": {"const": "not_invoked"},
+        "execution": {"const": "local_deterministic_rust_f64_rk4"},
+        "domain": {"const": "harmless_synthetic_pendulum_teaching_example"}
+      }
+    },
+    "ExperimentCreateResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment",
+        "duplicate",
+        "scope_current",
+        "result_versions",
+        "result_count",
+        "boundary"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment-create/v1"},
+        "experiment": {"$ref": "#/$defs/ExperimentRecord"},
+        "duplicate": {"type": "boolean"},
+        "scope_current": {"type": "boolean"},
+        "result_versions": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "result_count": {"type": "integer", "minimum": 0},
+        "boundary": {"$ref": "#/$defs/Boundary"}
+      }
+    },
+    "ExperimentRunResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment_id",
+        "result",
+        "duplicate",
+        "scope_current",
+        "verification",
+        "boundary"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment-run/v1"},
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "result": {"$ref": "#/$defs/ExperimentResult"},
+        "duplicate": {"type": "boolean"},
+        "scope_current": {"type": "boolean"},
+        "verification": {"$ref": "#/$defs/Verification"},
+        "boundary": {"$ref": "#/$defs/Boundary"}
+      }
+    },
+    "EvidencePackResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "experiment",
+        "results",
+        "verification",
+        "scope_current",
+        "runnable",
+        "boundary"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment-evidence-pack/v1"},
+        "experiment": {"$ref": "#/$defs/ExperimentRecord"},
+        "results": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/ExperimentResult"}},
+        "verification": {"$ref": "#/$defs/Verification"},
+        "scope_current": {"type": "boolean"},
+        "runnable": {"type": "boolean"},
+        "boundary": {"$ref": "#/$defs/Boundary"}
+      }
+    },
+    "ExperimentSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "experiment_id",
+        "title",
+        "definition_sha256",
+        "algorithm",
+        "result_versions",
+        "latest_version",
+        "latest_output_sha256",
+        "created_at",
+        "scope_current"
+      ],
+      "properties": {
+        "experiment_id": {"$ref": "#/$defs/Token"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "definition_sha256": {"$ref": "#/$defs/Sha256"},
+        "algorithm": {"$ref": "#/$defs/Algorithm"},
+        "result_versions": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "latest_version": {"type": ["integer", "null"]},
+        "latest_output_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+        "created_at": {"type": "string", "minLength": 1, "maxLength": 64},
+        "scope_current": {"const": true}
+      }
+    },
+    "ExperimentListResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "workspace_id",
+        "restore_epoch",
+        "experiments",
+        "count",
+        "truncated",
+        "boundary"
+      ],
+      "properties": {
+        "schema": {"const": "archeaxis.experiment-list/v1"},
+        "workspace_id": {"$ref": "#/$defs/Token"},
+        "restore_epoch": {"$ref": "#/$defs/Token"},
+        "experiments": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {"$ref": "#/$defs/ExperimentSummary"}
+        },
+        "count": {"type": "integer", "minimum": 0, "maximum": 100},
+        "truncated": {"type": "boolean"},
+        "boundary": {"$ref": "#/$defs/Boundary"}
+      }
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "error", "message", "written"],
+      "properties": {
+        "code": {"enum": ["AAK-EXP-001", "AAK-EXP-002", "AAK-EXP-003", "AAK-EXP-004", "AAK-EXP-006"]},
+        "error": {"type": "string", "minLength": 1, "maxLength": 64},
+        "message": {"type": "string", "minLength": 1, "maxLength": 512},
+        "field": {"type": "string", "minLength": 1, "maxLength": 64},
+        "written": {"const": false}
+      }
+    }
+  }
+}

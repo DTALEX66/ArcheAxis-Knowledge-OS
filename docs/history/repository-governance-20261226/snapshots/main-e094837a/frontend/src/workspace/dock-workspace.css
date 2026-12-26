@@ -1,0 +1,12 @@
+.dock-workspace{display:flex;flex-direction:column;min-height:520px;height:calc(100vh - 240px);min-width:0}.dock-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 0}.dock-toolbar button,.dock-toolbar select{font:inherit;border:1px solid var(--border,#445);border-radius:6px;padding:5px 8px;background:var(--surface,#172035);color:inherit}.dock-workspace>p{font-size:12px;line-height:1.4}.dock-surface{flex:1;min-height:360px;min-width:0}.dock-slot,.dock-business-host{height:100%;min-width:0;overflow:auto}.dock-business-host>.space-view{min-height:100%}.dock-surface .dockview-theme-dark{--dv-background-color:var(--surface,#111827);--dv-activegroup-visiblepanel-tab-background-color:var(--surface,#172035);--dv-activegroup-visiblepanel-tab-color:var(--text,#e5e7eb)}
+.dock-group-close{align-self:center;min-width:28px;min-height:28px;margin-inline:4px;border:0;background:transparent;color:var(--ax-fg-secondary);cursor:pointer}.dock-group-close:hover{background:var(--ax-hover)}.dock-group-close:focus-visible{outline:2px solid var(--ax-focus-ring);outline-offset:-2px}
+.dock-workspace { position: relative; }
+.fusion-workspace .dock-surface .dv-shell { overflow-x: clip; }
+.dock-open-views { position: absolute; top: 0; right: 0; z-index: 25; font-size: var(--ax-text-ui, 14px); }
+.dock-layout-options > summary { padding-right: 170px; }
+.dock-open-views > summary { cursor: pointer; padding: 4px 8px; color: var(--ax-fg-secondary); }
+.dock-open-view-list { position: absolute; top: 100%; right: 0; z-index: 30; display: flex; flex-direction: column; width: min(360px, 75vw); max-height: 360px; overflow: auto; gap: 4px; padding: 10px; background: var(--ax-panel); border: 1px solid var(--ax-border); border-radius: 10px; box-shadow: 0 8px 28px #0004; }
+.dock-open-view-list label { display: grid; gap: 4px; }
+.dock-open-view-list input { width: 100%; box-sizing: border-box; font: inherit; }
+.dock-open-view-list button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; min-height: 34px; }
+.dock-open-view-list button[aria-current="page"] { border-color: var(--ax-accent); }

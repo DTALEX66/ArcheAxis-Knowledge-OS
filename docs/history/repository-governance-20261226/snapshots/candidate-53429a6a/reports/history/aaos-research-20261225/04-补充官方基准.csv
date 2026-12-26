@@ -1,0 +1,15 @@
+﻿产品或标准,当期版本/核验口径,官方实际能力（非本项目已接）,限制,差距与验收方向,官方来源
+Elicit,滚动服务，官方2026-08 Research Agent更新；系统综述当期文档,检索-筛选-抽取、双人筛选、逐条证据与PRISMA、API,不覆盖全部全文；服务/额度/导出等级,P05/F01/F06：固定检索协议、排除理由、独立二审和原文锚点；API可选,https://support.elicit.com/en/articles/14823097-changelog ; https://support.elicit.com/en/articles/14759154-systematic-reviews-in-elicit
+Scite,2026-11 release notes,支持/对照/提及引文及全文/摘要/无法读取，MCP引文与声明检查,非所有全文可访问，API/额度受限,P05/F05：引用状态、矛盾、撤稿、读取范围、精确出处与人工判断,https://scite.ai/blog/november-2026-release-notes ; https://scite.ai/api
+Semantic Scholar,当日官方Academic Graph v1 API,文献/作者/引用/参考文献、引用语境、嵌入与公开数据集,部分接口API key和限额；元数据不等全文权利,P05/F01：受控关键词、作者和DOI确认、原引用来源,https://api.semanticscholar.org/api-docs/
+OpenAlex,滚动公开索引；2026-12-25官方帮助,学术works/author/source/institution图谱和API,接口与数据政策另核，元数据不等可分发全文,P05/F01：元数据定位和固定来源快照,https://help.openalex.org/
+Consensus,当前Meter 2.0官方帮助,5–20相关论文的结论/方法/质量提示及证据正反,非完整系统综述；数据库不覆盖全部文献,P05/F06：样本大小/偏见/局限性可见，不用投票冒真理,https://help.consensus.app/en/articles/10069920-the-consensus-meter
+ResearchRabbit,滚动服务，2026-12-25官网,种子文献、引用发现/收藏/协作、免费查询与集合,依赖开放元数据，全文访问、缺失引用与高级选项另核,P05/F01/F07：可追证图谱和显式选择，不默认写知识,https://www.researchrabbit.ai/pricing ; https://learn.researchrabbit.ai/en/articles/12454605-the-researchrabbit-database
+Connected Papers,当前官网滚动服务,以论文为种子相似图，前驱/衍生工作,免费额度有限；相似性非引用/因果,P05/P04/F07：可解释关系类型而非自动确认事实,https://www.connectedpapers.com/academic-accounts
+ChatGPT Study Mode,2026-12-25官方帮助；2026动态数学科学视觉,分步引导、自测和材料结合、动态概念交互,受账户工具能力影响；不保证每次不直接给答案,P06/P07：帮助后练习与无帮助新题区别，固定教材,https://help.openai.com/en/articles/11780217-using-study-mode-in-chatgpt ; https://openai.com/index/new-ways-to-learn-math-and-science-in-chatgpt/
+Gemini Study Notebooks / Gemini Notebook,2026滚动服务；11月教材、12月沉浸音频beta,知识基线/个性化短课，源同步、多式测验、交互学习概览、60秒视频和可中断音频,地区/资格/分批开放、教材版权、不同企业API,P06/P07：源固定、读位、自适应诊断、独立答题与课件回执,https://blog.google/innovation-and-ai/products/gemini-app/gemini-study-notebooks/ ; https://blog.google/innovation-and-ai/products/gemini-notebook/three-tips-study-gemini-notebook/ ; https://blog.google/innovation-and-ai/products/gemini-notebook/new-access-textbooks/ ; https://blog.google/innovation-and-ai/products/gemini-notebook/immersive-audio-overviews-gemini-notebook/
+Claude Education Learning Mode,官方产品资料，当日核查,Socratic子问和Project内学习,Education/机构资格；不代表本地知识授权,P06/P11：分层提示自我解释、思考过程和独立答案,https://www.anthropic.com/news/introducing-claude-for-education
+Perplexity Learn Mode,2026-12-25官方帮助,面向已验证学生的分步讲解、技能适应、反馈/mini quiz,资格与教育计划；非完整学术证据层,P06/P11/P12：学习目标、反馈和可追溯原件,https://www.perplexity.ai/help-center/en/articles/12120542-what-is-learn-mode
+1EdTech互操作标准,Common Cartridge1.4 / LTI1.3 / QTI3.0,课程包、工具授权启动、题项交换与结果回流,认证及许可另核，不自称完整标准合规,P16/P07/P10/P12：合法窄格式导入导出、拒未知不丢数据,https://www.1edtech.org/standards/cc ; https://www.1edtech.org/standards/lti ; https://www.1edtech.org/standards/qti
+W3C PROV-O,W3C Recommendation 2013-04-30，当日有效,实体、活动、责任主体、来源与衍生记录交换,开放标准非现成业务平台；适配真实对象再验证,P05/P20/F02/F25：证据包与固定来源关系,https://www.w3.org/TR/prov-o/
+xAPI/cmi5,IEEE 9274.1.1及ADL官方指导,学习记录事件、LRS、课程运行与状态,事件不等实际掌握；需资格和许可，非全部自动同步,P11/P12/P16：助力/结果、版本、重复、防造学习事件,https://adlnet.gov/assets/uploads/Overview%20and%20Application%20of%20xAPI%20cmi5%20and%20xAPI%20Profiles.pdf

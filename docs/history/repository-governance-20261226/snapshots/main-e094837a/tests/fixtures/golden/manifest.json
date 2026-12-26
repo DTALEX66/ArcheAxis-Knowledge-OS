@@ -1,0 +1,128 @@
+{
+  "schema_version": "g0-fixture-manifest-v1",
+  "fixtures": {
+    "golden-journey-evidence.pdf": {
+      "format": "pdf",
+      "sha256": "0f0ffc50c79d9d977efb925351ca1d64a063184e4bdd71507b9ac44992f7adcf",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {
+        "page_count": 1,
+        "text": "Golden Journey Evidence",
+        "anchor": "page_number=1"
+      }
+    },
+    "learning-evidence.canvas": {
+      "format": "json-canvas",
+      "sha256": "79f3decaf1398fada1cd2b4f6b85bcad5a37a62e4beac8cdd0c7b7ed098540f5",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {
+        "nodes": ["source", "evidence"],
+        "edges": ["source-evidence"]
+      }
+    },
+    "golden-screenshot-ocr.png": {
+      "format": "image/png",
+      "sha256": "050538c71fc63ee2d0e8327f2fbdffad6f8cab135d35069aa86dc371300f68c8",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {
+        "text": "OCR GOLDEN ANCHOR",
+        "anchor": "image_region=full",
+        "engine": "pytesseract+tesseract",
+        "language": "eng"
+      }
+    },
+    "golden-audio-anchor.wav": {
+      "format": "audio/wav",
+      "sha256": "9f0297fb94b378d742772caede9bf5302813775c80ebb1bcead0fee4ec30e9bd",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {
+        "text": "Learning evidence anchor",
+        "anchor": "time_range=start_s/end_s",
+        "engine": "local-asr"
+      }
+    },
+    "golden-video-anchor.mp4": {
+      "format": "video/mp4",
+      "sha256": "7ec5d082608cb4fc190b67ca245b8d1d9d1c8d036b9291bd16b89b55abcf2ddb",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {
+        "text": "Learning evidence anchor",
+        "anchor": "time_range=start_s/end_s",
+        "engine": "local-asr"
+      }
+    },
+    "golden-text-anchor.txt": {
+      "format": "text/plain",
+      "sha256": "36bfbbcdb2d4137343d41fa843cb561962aa411ae5cb5128eebce9620e0e118d",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {"text": "Plaintext evidence anchor", "anchor": "line_number=1"}
+    },
+    "golden-web-anchor.html": {
+      "format": "text/html",
+      "sha256": "e997211f4343167b93c9abba0e8f2a59c65972abdfb9639c0e5e7b81d51f4bb5",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {"text": "Web evidence anchor", "anchor": "source=main-content"}
+    },
+    "golden-docx-anchor.docx": {
+      "format": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "sha256": "6356fbba83f683723a3d202a443af2d10ad5957dc2b7be2d275be0247349855b",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {"text": "Document evidence anchor", "anchor": "source_md=# Document evidence anchor"}
+    },
+    "golden-pptx-anchor.pptx": {
+      "format": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "sha256": "461e7fac8132e74ae142e35b77acf434ca90e8892a71f97b27230e6f69325eeb",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {"text": "Slide evidence anchor", "anchor": "slide_number=1"}
+    },
+    "golden-xlsx-anchor.xlsx": {
+      "format": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "sha256": "c70fd35b6cb3d18a6a8779c1fab21c312ba03fc07893ccaff422a5ea9be0466a",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "expected": {"text": "Sheet evidence anchor", "anchor": "sheet=Evidence"}
+    },
+    "golden-xls-anchor.xls": {
+      "format": "xls",
+      "sha256": "3225b8bb590f799dc0a16a92118a1f80aec8cde53e0b4c71bc200f451aa72353",
+      "rights_basis": "project-authored synthetic test fixture",
+      "privacy": "no personal data",
+      "generator": "xlwt 1.3.0, used as an authoring tool at fixture-creation time; not a runtime or test dependency",
+      "engine": "xlrd 2.0.2 (ci-adapters)",
+      "expected": {"text": "星环 知识平台", "anchor": "sheet=Evidence", "sheets": 2, "cells": {"date": 1, "boolean": 1}}
+    },
+    "golden-word-anchor.doc": {
+      "format": "application/msword",
+      "sha256": "5ca19b67876f284a0e04ed06df44a004f850629a871fe522d014e1fdff912799",
+      "rights_basis": "third-party test fixture redistributed under the Apache-2.0 licence of the project that publishes it; attribution recorded in THIRD_PARTY_NOTICES.md",
+      "privacy": "no personal data",
+      "origin": "Microsoft Word 97 binary document (OLE2 container, WordDocument nFib 0x00C1, CompObj 'Word.Document.8'); not authored for this test",
+      "source": "Apache Tika tika-parser-microsoft-module src/test/resources/test-documents/testWORD.doc",
+      "pinned": "commit b8a6916eab70ccdb5d4551c69be1a46af29c2cff (annotated tag 3.3.2), git blob sha1 c1f4f3d0b0c1e475bf03e9eba3ed7c7ac166d557",
+      "engine": "antiword 0.37 sidecar (external binary, probed and never assumed)",
+      "bytes": 32768,
+      "expected": {"text": "Sample Word Document Title", "anchor": "line_number=2", "markers": ["This is a sample Microsoft Word Document", "|This is a table"]}
+    },
+    "golden-ppt-anchor.ppt": {
+      "format": "application/vnd.ms-powerpoint",
+      "sha256": "499ccd0de7c0778afa4f6ed08793afd2406b62547373a619a5a78658ae65c4b7",
+      "rights_basis": "third-party test fixture redistributed under the Apache-2.0 licence of the project that publishes it; attribution recorded in THIRD_PARTY_NOTICES.md",
+      "privacy": "no personal data",
+      "origin": "Microsoft PowerPoint 97 binary presentation (OLE2 container with a 'PowerPoint Document' stream); not authored for this test",
+      "source": "Apache Tika tika-parser-microsoft-module src/test/resources/test-documents/testPPT.ppt",
+      "pinned": "commit b8a6916eab70ccdb5d4551c69be1a46af29c2cff (annotated tag 3.3.2), git blob sha1 b48cfaf2bd7045c21c5f65e1478725e8cee84ed7",
+      "engine": "Apache Tika 4.1.0 sidecar over a declared JVM (external, probed and never assumed)",
+      "bytes": 16384,
+      "expected": {"text": "Sample Powerpoint Slide", "anchor": "line_number=2", "markers": ["Sample Powerpoint Slide", "Created with Microsoft"]}
+    }
+  }
+}

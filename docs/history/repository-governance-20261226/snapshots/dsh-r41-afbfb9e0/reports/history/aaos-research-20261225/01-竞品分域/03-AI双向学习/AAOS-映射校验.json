@@ -1,0 +1,19 @@
+{
+  "original_sha256": "af81c163c2c2f0ab00504de3395e19c7b43d4c3294c1ef4b45fa26572c726ab1",
+  "rows": 535,
+  "unique": 535,
+  "direct": 101,
+  "unchanged_outside_topic": 434,
+  "with_explicit_comparator": 65,
+  "weights": 3,
+  "ai_library": 42,
+  "ai_library_direct": 42,
+  "phases": {
+    "非本专题主线，不重写原合同": 434,
+    "P0-保持并验现Core，P1/P2再按项目合同吸收": 63,
+    "P1-最小能力扩展（前置P0通过）": 26,
+    "P1基线、P2择优外部能力": 9,
+    "P3-选修实验": 3
+  },
+  "all_status_preserved": true
+}

@@ -1,0 +1,126 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { basename, resolve } from "node:path";
+import { beforeEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { CAPABILITY_CATALOG } from "../api/generated/capability-catalog";
+import { CAPABILITY_PLACEMENT_SOURCE, capabilityPlacementFor } from "../api/generated/capability-placement";
+import { canNavigateToCapability } from "../presentation/navigation";
+import { UI_PAGES } from "../presentation/uiPages";
+import { CapabilityTaskIndex, capabilityTasks } from "../spaces/CapabilityTaskIndex";
+import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
+
+const bridge=vi.hoisted(()=>vi.fn());
+vi.mock("../api/core",()=>({coreCommand:bridge}));
+beforeEach(()=>{bridge.mockReset();});
+
+const root=basename(process.cwd())==="frontend"?resolve(".."):process.cwd();
+const fields=["navigationPrimary","navigationSecondary","landingPage","displayContext","prerequisites",
+  "recommendedDisplayState","ifUnavailable","evidenceBoundary"] as const;
+it("projects all535 exact published placements, without changing IDs, historic directions or family qualifications",()=>{
+  const raw=readFileSync(resolve(root,CAPABILITY_PLACEMENT_SOURCE.path));
+  expect(createHash("sha256").update(raw).digest("hex")).toBe(CAPABILITY_PLACEMENT_SOURCE.sha256);
+  const authority=JSON.parse(raw.toString("utf8")).entries as
+    (Record<typeof fields[number],string>&{id:string;actualLeafExecutionQualified:boolean;entryState:string;source:string;originalIndexArea:string;originalIndexStep:string;originalRelatedPage:string})[];
+  const rows=capabilityTasks.flatMap(g=>g.rows);
+  const sourceRows=new Map(capabilityTasks.flatMap(g=>g.rows.map(row=>[row.id,{source:row.source,area:g.area,step:g.step,page:"P"+g.relatedPage,state:row.state||"SOURCE_REGISTERED"}] as const)));
+  expect(authority).toHaveLength(535);
+  expect(new Set(authority.map(x=>x.id)).size).toBe(535);
+  expect(rows.map(x=>x.id).sort()).toEqual(authority.map(x=>x.id).sort());
+  const pages=new Set(UI_PAGES.map(p=>"P"+p.id));
+  for(const item of authority){
+    expect(capabilityPlacementFor(item.id)).toEqual(Object.fromEntries(fields.map(field=>[field,item[field]])));
+    expect(item.actualLeafExecutionQualified).toBe(false);
+    expect(sourceRows.get(item.id)).toEqual({source:item.source,area:item.originalIndexArea,step:item.originalIndexStep,page:item.originalRelatedPage,state:item.entryState});
+    expect(pages.has(item.landingPage)||item.landingPage==="GLOBAL-COLLAB").toBe(true);
+  }
+  expect(capabilityPlacementFor("unknown-id")).toBeUndefined();
+  expect(capabilityPlacementFor("__proto__")).toBeUndefined();
+  expect(rows.filter(r=>r.state==="PARTIAL")).toHaveLength(104);
+  expect(rows.filter(r=>r.state==="NOT_EXECUTED")).toHaveLength(81);
+  expect(CAPABILITY_CATALOG.entries.filter(r=>!canNavigateToCapability(r))).toHaveLength(6);
+});
+
+it("opens the exact placement in the existing compact row without probing the core, and uses its real settings section",async()=>{
+  const user=userEvent.setup(),settings=vi.fn(),open=vi.fn(),detail=vi.fn();
+  const {container}=render(<CapabilityTaskIndex query="CAP-0120#7" onDetails={detail} onOpenPage={open} onSettingsSection={settings}/>);
+  const row=container.querySelector<HTMLElement>('[data-task-id="CAP-0120#7"]')!;
+  expect(row).toBeVisible();
+  const disclosure=row.querySelector("details.org-entry-placement")!;
+  expect(disclosure).not.toHaveAttribute("open");
+  expect(within(row).getByText("前往关联设置 · 通用与外观")).not.toBeVisible();
+  await user.click(within(row).getByText("位置与使用条件"));
+  expect(disclosure).toHaveAttribute("open");
+  expect(disclosure).toHaveTextContent("设置 / 通用与外观");
+  expect(disclosure).toHaveTextContent("所属能力声明：核心实现 · 细项运行未独立验证");
+  expect(disclosure).toHaveTextContent("不代表本项已接入、已授权或已独立通过运行验收");
+  expect(within(row).getByRole("button",{name:"查看所属能力"})).toBeVisible();
+  await user.click(within(row).getByRole("button",{name:"前往关联设置 · 通用与外观"}));
+  expect(settings.mock.calls).toEqual([["general"]]);
+  expect(open).not.toHaveBeenCalled();expect(detail).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});
+
+it("keeps the group shortcut while a different row placement reaches its actual related page",async()=>{
+  const open=vi.fn(),user=userEvent.setup();
+  const {container}=render(<CapabilityTaskIndex query="CAP-0010#8" onDetails={vi.fn()} onOpenPage={open}/>);
+  const row=container.querySelector<HTMLElement>('[data-task-id="CAP-0010#8"]')!;
+  await user.click(within(row).getByText("位置与使用条件"));
+  expect(row).toHaveTextContent("资料库 / 版本与历史");
+  await user.click(within(row).getByRole("button",{name:"前往关联页面 · 版本、来源与历史"}));
+  expect(open.mock.calls).toEqual([["20"]]);
+  expect(screen.getByRole("button",{name:"相关页面 · 导入导出与互通"})).toBeVisible();
+  expect(bridge).not.toHaveBeenCalled();
+});
+
+it("keeps historical direction labels, global collaboration read-only and no duplicate executable shortcut",async()=>{
+  const user=userEvent.setup(),open=vi.fn();
+  for(const [id,state,text] of [
+    ["obsidian/incremental_sync","PARTIAL","历史有部分证据 · 当前未复验"],
+    ["notion/incremental_sync","NOT_EXECUTED","历史未执行 · 当前未验证"],
+    ["CAP-0120#8",undefined,"当前协作仅本机固定引用只读"],
+  ] as const){
+    const {container}=render(<CapabilityTaskIndex query={id} onDetails={vi.fn()} onOpenPage={open}/>);
+    const row=container.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!;
+    if(state)expect(row).toHaveAttribute("data-direction-state",state);
+    await user.click(within(row).getByText("位置与使用条件"));
+    expect(row.querySelector(".org-entry-placement")).toHaveTextContent(text);
+    expect(within(row).queryByRole("button",{name:/前往关联/})).toBeNull();
+    cleanup();
+  }
+  expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["CAP-0070","07","查看现有课程与互动课件"],
+  ["CAP-0100","16","打开现有导入导出与互通"],
+  ["CAP-0130","22","查看现有任务与记录"],
+  ["CAP-0160","21","打开现有二维画布与表达"],
+] as const)("opens a narrower existing work surface for %s without granting the future capability",async(id,page,label)=>{
+  const user=userEvent.setup(),open=vi.fn(),navigate=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={open} selectedCapabilityId={id}/>);
+  const article=screen.getByRole("article",{name:"能力详情"});
+  const actual=within(article).getByRole("button",{name:"当前执行入口尚未提供"});
+  expect(actual).toBeDisabled();
+  expect(within(article).getByText("仅规划 · 未接入")).toBeVisible();
+  expect(within(article).getByText(label)).not.toBeVisible();
+  await user.click(within(article).getByText("现有相关工作面（不是本能力执行入口）"));
+  await user.click(within(article).getByRole("button",{name:label}));
+  expect(open.mock.calls).toEqual([[page]]);
+  expect(actual).toBeDisabled();expect(navigate).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});
+
+it("does not invent a memory-palace destination and keeps the existing explicitly scoped model shortcut",async()=>{
+  const user=userEvent.setup(),open=vi.fn(),settings=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} selectedCapabilityId="CAP-0080"/>);
+  let article=screen.getByRole("article",{name:"能力详情"});
+  expect(within(article).queryByText("现有相关工作面（不是本能力执行入口）")).toBeNull();
+  expect(within(article).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  cleanup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} onSettingsSection={settings} selectedCapabilityId="CAP-0150"/>);
+  article=screen.getByRole("article",{name:"能力详情"});
+  expect(within(article).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  await user.click(within(article).getByRole("button",{name:"查看现有模型配置"}));
+  expect(settings.mock.calls).toEqual([["models"]]);
+  expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});

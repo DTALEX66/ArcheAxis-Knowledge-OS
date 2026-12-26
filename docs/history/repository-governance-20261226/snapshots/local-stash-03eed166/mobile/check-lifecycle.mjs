@@ -1,0 +1,144 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {bytes,collect,deliveryState,moveUnsentDraft,prepare,receive,sha,raw,state0,reconciliationRequest,resendMissingCapture} from './exchange.js'
+const first={workspace_id:'1'.repeat(32), restore_epoch:'initial',ticket:'2'.repeat(32)}
+const restored={...first,restore_epoch:'3'.repeat(32),ticket:'4'.repeat(32)}
+const elsewhere={...first,workspace_id:'5'.repeat(32),ticket:'6'.repeat(32)}
+const envelope=target=>({format:'aaos.target/1',target})
+const open=async(target=first)=>{
+  const state=structuredClone(state0); await receive(state,envelope(target))
+  const data='1\r\n00:00:02,000 --> 00:00:03,000\r\n汉字🙂e\u0301\r\n\r\n2\r\n00:00:26,500 --> 00:00:29,900\r\n汉字🙂e\u0301\r\n'
+  const op=await collect([new File([data],'合成字幕.srt')],'','')
+  state.ops.push(op)
+  return {state,op,data}
+}
+const send=async(op,target=first)=>{
+  await prepare(op,target)
+  return {format:'aaos.receipt/1',target,operation_id:op.id,receipt_id:'7'.repeat(32),request_sha256:op.digest,state:'inbox',desktop:null}
+}
+const admission=(op,ack)=>({format:'aaos.admitted/1',receipt:ack,sources:[{source_id:'src_'+'8'.repeat(24),source_revision:op.items[0].sha256,kind:'srt'}]})
+const makeCopy=async(admission)=>{
+  const quote='汉字🙂e\u0301',version=1
+  return {format:'aaos.copy/1',admission,item:0,version,total:1,pins:[{version,
+    place:{kind:'source',source_id:admission.sources[0].source_id,source_revision:admission.sources[0].source_revision,anchor_id:'anc_'+'9'.repeat(24)},
+    locator:{type:'time',cue_index:1,start_ms:26500,end_ms:29900,job_id:'mobile-'+'a'.repeat(32),
+      attempt:1,result_sha256:'b'.repeat(64),checksum:await sha(bytes(quote))},quote}]}
+}
+globalThis.confirm=()=>true
+test('old receipt remains historical after a target change; phone original and exact offline pin remain',async()=>{
+  const {state,op,data}=await open()
+  const ack=await send(op),admit=admission(op,ack),copy=await makeCopy(admit)
+  await receive(state,copy)
+  assert.equal(deliveryState(state.target,op),'acknowledged')
+  await receive(state,envelope(restored))
+  assert.equal(deliveryState(state.target,op),'historical')
+  assert.equal(new TextDecoder().decode(raw(op.items[0])),data)
+  assert.equal(op.copies[0].pins[0].locator.start_ms,26500)
+  assert.equal(state.ops.length,1)
+  await assert.rejects(prepare(op,state.target),/已失效/)
+  assert.throws(()=>moveUnsentDraft(op,state.target),/先在桌面核对/)
+  await assert.rejects(receive(state,ack),/工作区不符/)
+  await assert.rejects(receive(state,envelope(first)),/已失效/)
+  assert.deepEqual(op.ack,ack)
+  await receive(state,{format:'aaos.revoked/1',target:restored})
+  assert.equal(deliveryState(state.target,op),'historical')
+  assert.equal(op.copies.length,1)
+})
+test('exported-without-reply is not treated as known missing or retargeted',async()=>{
+  const {op,state}=await open()
+  const ack=await send(op)
+  await receive(state,envelope(restored))
+  assert.equal(deliveryState(state.target,op),'unconfirmed')
+  assert.throws(()=>moveUnsentDraft(op,state.target),/先在桌面核对/)
+  await assert.rejects(receive(state,ack),/工作区不符/)
+  assert.equal(state.ops.length,1)
+  assert.equal(op.ack,undefined)
+})
+test('only truly unsent selected drafts may be moved; this keeps stable identity and does not send',async()=>{
+  const {op,state}=await open()
+  op.target={...first}
+  const id=op.id
+  await receive(state,envelope(elsewhere))
+  assert.equal(deliveryState(state.target,op),'retired_draft')
+  moveUnsentDraft(op,state.target)
+  assert.equal(deliveryState(state.target,op),'pending')
+  assert.equal(op.id,id)
+  assert.equal(op.digest,undefined)
+  assert.equal(op.ack,undefined)
+  assert.equal(state.ops.length,1)
+  assert.throws(()=>moveUnsentDraft(op,state.target),/先在桌面核对/)
+})
+test('invalid copies do not set receipt or source; replay cannot alter original receipt or pinned source',async()=>{
+  const {op,state}=await open()
+  const ack=await send(op),admit=admission(op,ack)
+  const copy=await makeCopy(admit),malformed=structuredClone(copy)
+  malformed.total=0
+  await assert.rejects(receive(state,malformed),/阅读版本不可用/)
+  assert.equal(op.ack,undefined)
+  assert.equal(op.sources,undefined)
+  assert.deepEqual(op.copies,[])
+  await receive(state,copy)
+  const expected=structuredClone(op)
+  const reordered=Object.fromEntries(Object.entries(ack).reverse())
+  await receive(state,reordered)
+  const shifted={...admit,sources:[{...admit.sources[0],source_id:'src_'+'c'.repeat(24)}]}
+  const altered={...ack,desktop:{status:'test-only stale fixture'}}
+  await assert.rejects(receive(state,shifted),/原件身份或版本不符/)
+  await assert.rejects(receive(state,altered),/工作区不符/)
+  await assert.rejects(receive(state,{...copy,total:2}),/版本冲突/)
+  assert.deepEqual(op,expected)
+})
+const proof=(state,op,kind,receipt)=>({
+  format:'aaos.reconciliation/1',target:structuredClone(state.target),operation_id:op.id,
+  request_sha256:op.digest,state:kind,receipt
+})
+test('post-ACK S0 restore: only exact absent proof opens one explicit unsent draft, preserving H1',async()=>{
+  const {op,state,data}=await open()
+  const ack=await send(op)
+  await receive(state,ack)
+  await receive(state,envelope(restored))
+  assert.equal(deliveryState(state.target,op),'historical')
+  assert.throws(()=>resendMissingCapture(state,op.id),/确认缺失/)
+  assert.deepEqual(reconciliationRequest(state.target,op),{format:'aaos.reconcile-request/1',operation_id:op.id,original_workspace_id:first.workspace_id,request_sha256:op.digest})
+  const absent=proof(state,op,'absent',null)
+  await assert.rejects(receive(state,{...absent,target:first}),/不属于当前工作区/)
+  await assert.rejects(receive(state,{...absent,request_sha256:'0'.repeat(64)}),/不属于当前工作区/)
+  await receive(state,absent)
+  assert.equal(deliveryState(state.target,op),'reconciled_absent')
+  assert.equal(state.ops.length,1)
+  const draft=resendMissingCapture(state,op.id)
+  assert.deepEqual(op.ack,ack)
+  assert.equal(new TextDecoder().decode(raw(draft.items[0])),data)
+  assert.equal(draft.replayOf,op.id)
+  assert.notEqual(draft.id,op.id)
+  assert.equal(draft.ack,undefined)
+  assert.equal(draft.digest,undefined)
+  assert.equal(draft.sources,undefined)
+  assert.deepEqual(draft.copies,[])
+  assert.deepEqual(draft.target,restored)
+  assert.throws(()=>resendMissingCapture(state,op.id),/已有后续/)
+  assert.equal(state.ops.length,2)
+  await receive(state,envelope({...restored,restore_epoch:'e'.repeat(32),ticket:'f'.repeat(32)}))
+  assert.equal(deliveryState(state.target,op),'historical')
+  await receive(state,proof(state,op,'absent',null))
+  assert.throws(()=>resendMissingCapture(state,op.id),/已有后续/)
+})
+test('S1 with H1 present is current receipt evidence only, stale proof cannot overrule it',async()=>{
+  const {op,state}=await open()
+  const ack=await send(op)
+  await receive(state,envelope(restored))
+  assert.equal(deliveryState(state.target,op),'unconfirmed')
+  const present=proof(state,op,'present',ack)
+  await assert.rejects(receive(state,{...present,receipt:{...ack,target:restored}}),/与原交接不符/)
+  await receive(state,present)
+  assert.equal(deliveryState(state.target,op),'reconciled_present')
+  assert.deepEqual(op.ack,ack)
+  assert.equal(op.sources,undefined)
+  assert.equal(state.ops.length,1)
+  await assert.rejects(receive(state,proof(state,op,'absent',null)),/不能用较旧的缺失结果/)
+  assert.throws(()=>resendMissingCapture(state,op.id),/确认缺失/)
+  await receive(state,envelope(elsewhere))
+  assert.throws(()=>reconciliationRequest(state.target,op),/只能为当前工作区/)
+  await assert.rejects(receive(state,proof(state,op,'absent',null)),/不属于当前工作区/)
+  assert.equal(deliveryState(state.target,op),'historical')
+})
