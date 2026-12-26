@@ -68,7 +68,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     return () => { alive = false; };
   }, [retry,activationRevision]);
   const reviews = workspaceReviews(learning, clock);
-  const reviewPreview = onReadSource ? 2 : 8;
+  const reviewPreview = onReadSource ? reviews.due.length : 8;
   const ready = docsState.state === "ready" && studyState.state === "ready";
   const empty = ready && documents.length === 0 && learning.length === 0;
   useEffect(() => {
@@ -99,7 +99,9 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         {findButton}</>}
       </Toolbar>;
   const queue = (docsState.state==="ready"||studyState.state==="ready") && !empty ? <div className="stitch-workbench-grid">
-      {studyState.state==="ready"&&<section className="stitch-workbench-card" data-section="review" tabIndex={-1} aria-labelledby="stitch-workbench-reviews">
+      {studyState.state==="ready" && (onReadSource && !learning.length ?
+        <p className="orbit-empty-note">今天暂无待办。</p> :
+        <section className="stitch-workbench-card" data-section="review" tabIndex={-1} aria-labelledby="stitch-workbench-reviews">
         <header><h2 id="stitch-workbench-reviews"><AaosIcon name="Review" size={17}/>到期复习</h2></header>
         <p className="stitch-workbench-caption">{reviews.due.length} 个已到期 · {reviews.unscheduled} 个未安排 · {reviews.unverified} 个日期待核实</p>
         <div className="stitch-workbench-card-content">
@@ -109,9 +111,9 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
           </li>)}</ul> : <p className="stitch-workbench-empty">{learning.length ? "当前没有已核实的到期复习。" : "还没有学习条目。可以从一份资料开始学习。"}</p>}
         </div>
         <footer>{reviews.due.length > reviewPreview ? <span>先显示最早到期的 {reviewPreview} 个。</span> : null}<button type="button" onClick={() => onNavigate("learning")}>查看全部学习条目 →</button></footer>
-      </section>}
+      </section>)}
       {docsState.state==="ready"&&(!onReadSource||documents.length>0)&&(onReadSource
-        ? <details className="workbench-secondary-list"><summary>继续阅读与编辑 · {documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} /></details>
+        ? <details className="workbench-secondary-list"><summary>已保存文档 · {documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} /></details>
         : <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />)}
     </div> : null;
   return <section ref={desk} className="stitch-workbench orbit-workbench" aria-label="今日工作台内容" data-tide-desk={!!onReadSource || undefined}>
@@ -134,15 +136,11 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
       documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"} onReload={()=>setRetry(n=>n+1)} onOpenDocument={onOpenDocument} onReference={onOpenReference}
-      homeLayout documentError={docsState.state==="error" && <RawReceiptButton label="读取文档列表" payload={docsState.cause}/>} shortcuts={
-      <div className="sideglass-home-shortcuts" aria-label="工作台快捷任务">
-        <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
-        <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>{learning.length ? "继续学习" : "学习课堂"}</button>
-      </div>
-      } onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
+      homeLayout documentError={docsState.state==="error" && <RawReceiptButton label="读取文档列表" payload={docsState.cause}/>}
+      onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
     {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做" tabIndex={0}>
       <h3>今日安排与待办</h3>
-      <div className="workbench-pane-scroll" role="region" aria-label="待办与可续读文档" tabIndex={0}>
+      <div className="workbench-pane-scroll" role="region" aria-label="待办与已保存文档" tabIndex={0}>
         {studyState.state==="error" && <div className="home-list-error" role="alert">复习队列读取失败。
           <button type="button" onClick={()=>setRetry(n=>n+1)}>重试</button>
           <RawReceiptButton label="读取复习队列" payload={studyState.cause}/>

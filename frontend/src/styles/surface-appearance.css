@@ -102,8 +102,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
-  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle,.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none;box-shadow:none}
-  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle)::after {display:none}
+  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent>.home-search-bar,.sideglass-dock-toggle,.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none;box-shadow:none}
+  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent>.home-search-bar,.sideglass-dock-toggle)::after {display:none}
   & :is(.surface-tone-controls,.finish-controls) input[type=range]::-webkit-slider-thumb {background:var(--commercial-panel);border-color:var(--commercial-edge);box-shadow:none}
 }
 html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none;box-shadow:none}

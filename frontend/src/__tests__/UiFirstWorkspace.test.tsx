@@ -69,6 +69,8 @@ describe("UI-first real object entry",()=>{
     expect(screen.getAllByRole("button",{name:/^导入(第一份资料|资料|文件)$/})).toHaveLength(1);
     const search=next.getByRole("searchbox",{name:"搜索本地知识与资料"});
     const start=next.getByRole("button",{name:"导入资料"});
+    expect(next.queryByRole("button",{name:/知识笔记|继续学习|学习课堂/})).toBeNull();
+    expect(screen.queryByLabelText("工作台快捷任务")).toBeNull();
     const form=next.getByRole("search");
     expect(search.parentElement).toBe(form);
     expect(start.parentElement).toBe(form);
@@ -149,6 +151,20 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(overview.getByRole("button",{name:"导入资料"}));
     expect(navigate.mock.calls).toEqual([["intake"],["intake"]]);
   });
+  it("keeps the last due task reachable in the workbench pane",async()=>{
+    const items=Array.from({length:8},(_,i)=>({item_key:"due_"+i,next_review:"2020-01-0"+(i+1)+"T00:00:00Z"}));
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[]},learning_items:{items:[...items].reverse()},sources_list:{sources:[]}
+    }[op]));
+    const review=vi.fn();
+    render(<CanonicalWorkspaceSpace onReadSource={()=>true} onNavigate={vi.fn()} onReviewItem={review}/>);
+    const plan=within(screen.getByLabelText("今天接着做"));
+    await plan.findByText(/8 个已到期/);
+    const tasks=plan.getAllByRole("listitem");
+    expect(tasks).toHaveLength(8);
+    fireEvent.click(within(tasks[7]).getByRole("button"));
+    expect(review).toHaveBeenCalledWith("due_7");
+  });
   it("keeps the real desktop review visible and discloses the saved documents without a duplicate route", async()=>{
     bridge.call.mockImplementation(async(op:string)=>({
       documents_list:{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]},
@@ -157,7 +173,7 @@ describe("UI-first real object entry",()=>{
     const navigate=vi.fn(),open=vi.fn(),review=vi.fn();
     render(<CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true} onOpenDocument={open} onReviewItem={review}/>);
     const plan=within(screen.getByLabelText("今天接着做"));
-    const disclosure=await plan.findByText("继续阅读与编辑 · 1 篇");
+    const disclosure=await plan.findByText("已保存文档 · 1 篇");
     expect(disclosure.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(disclosure);expect(disclosure.closest("details")).toHaveAttribute("open");

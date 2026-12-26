@@ -36,8 +36,7 @@ export function WorkbenchTools({onNavigate}:{onNavigate:(space:SpaceId)=>void}) 
   </nav>;
 }
 
-export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReload,onReference,onOpenDocument,shortcuts,documentError,homeLayout=false}:{
-  shortcuts?:ReactNode;
+export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReload,onReference,onOpenDocument,documentError,homeLayout=false}:{
   documentError?:ReactNode;
   homeLayout?:boolean;
   documents:DocumentSummaryDto[];
@@ -51,7 +50,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   activationRevision?:number;
 }) {
   const visit=useMaterialVisit();
-  const [cards,setCards]=useState(homeLayout);
+  const [cardPreference,setCards]=useState<boolean>();
   const [fullNames,setFullNames]=useState(false);
   const core=useCoreReadingPlace();
   const working=useOptionalCoreWorkingState();
@@ -105,6 +104,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const failure="message" in next ? next : undefined;
   const others = sources?.filter(row=>!(canResume && saved.target?.source_id===row.source_id &&
     saved.target.sha256===row.sha256 && saved.target.source_revision===row.source_revision)).slice(0,5);
+  const cards = cardPreference ?? (homeLayout && (others?.length ?? 0)>1);
   const fallbackDocuments = !sources?.length && onOpenDocument ? documents.filter(doc=>
     !(canResume && fixed?.document_id===doc.document_id && fixed.version===doc.version)).slice(0,5) : [];
   const noRecent = sources?.length === 0 && documentsReady && documents.length === 0;
@@ -149,7 +149,6 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
           {kind:"document",document_id:row.document_id,version:row.version},row.content_sha256
         ))}/>
       {empty && <div className="home-context">从本机导入第一份资料，开始阅读与整理。</div>}
-      {shortcuts}
     </section>
     <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" tabIndex={0} data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>

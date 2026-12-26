@@ -298,7 +298,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .stitch-settings-content :is(.appearance-editor,.aaos-appearance-preview) {background:color-mix(in srgb,var(--commercial-panel) 28%,transparent);border-color:var(--sideglass-edge);box-shadow:none}
   & .exchange-card {background:var(--sideglass-plane);border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));box-shadow:var(--sideglass-directional-shadow);backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
   /* Controls and left rail share the donor's finer transparent material. */
-  & :is(.fusion-header .tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,button.sideglass-dock-toggle,.sideglass-intent > .home-search-bar,.sideglass-home-shortcuts > button,.tide-companion-trigger) {
+  & :is(.fusion-header .tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,button.sideglass-dock-toggle,.sideglass-intent > .home-search-bar,.tide-companion-trigger) {
     position:relative;isolation:isolate;background:var(--sideglass-control);
     border:1px solid var(--sideglass-edge);box-shadow:var(--sideglass-small-shadow);
     backdrop-filter:blur(var(--sideglass-control-blur,19px)) saturate(150%);
@@ -320,7 +320,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
      whole-background layer. Only independent sampled edge pixels are drawn. */
   & .tide-lens {background:linear-gradient(149deg,#fff,#ffffffab);box-shadow:inset 0 1px 2px #fff,0 2px 7px #1c476521}
   & [data-sideglass-rim=edge] > .optical-film::after {display:none}
-  & :is([data-sideglass-rim=edge],[data-sideglass-rim=css],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-home-shortcuts > button,.sideglass-dock-toggle)::after {
+  & :is([data-sideglass-rim=edge],[data-sideglass-rim=css],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-dock-toggle)::after {
     content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.3px;pointer-events:none;
     background:var(--sideglass-rim-light);
     mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
@@ -344,8 +344,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --sideglass-dock-duration:240ms;--sideglass-dock-ease:cubic-bezier(.2,.8,.2,1);
     --sideglass-track:var(--sideglass-rail-size);--sideglass-gap:24px;
     display:grid;grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,clamp(286px,22vw,425px));
-    grid-template-areas:"rail intro intro" "rail search search" "rail . ." "rail recent next";
-    grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px var(--sideglass-gap);
+    grid-template-areas:"rail intro intro" "rail search search" "rail recent next";
+    grid-template-rows:auto auto auto;gap:12px var(--sideglass-gap);
     min-block-size:calc(100dvh - 90px - var(--sideglass-footer-height));padding:4px 24px var(--sideglass-content-end);align-items:start;align-content:start;
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] {
@@ -382,25 +382,19 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     font-size:19px;text-align:start;white-space:normal;color:var(--commercial-fg);box-shadow:var(--sideglass-directional-shadow);
   }
   & .sideglass-intent > .home-search-bar > button svg {width:22px;height:22px;flex:none;color:var(--commercial-link)}
-  & .sideglass-home-shortcuts {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  & .orbit-workbench[data-sideglass-dock-frame] .sideglass-home-shortcuts {justify-content:center}
-  & .sideglass-home-shortcuts button {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:25px;font-size:15.5px}
   & .sideglass-intent p {padding:0 8px;font-size:13px;line-height:1.4;color:var(--commercial-fg);margin:0}
   & .orbit-workbench[data-sideglass-dock-frame] .sideglass-intent p {text-align:center}
+  & .orbit-workbench[data-tide-desk] {
+    --home-link:color-mix(in srgb,var(--commercial-link) 48%,var(--commercial-fg));
+  }
   & .orbit-workbench[data-tide-desk] > .tide-reading-column {display:contents}
   /* Search and import share one optical surface. The two
      actions are siblings, so tab order and pointer targets stay independent. */
   & .orbit-workbench[data-tide-desk] > .tide-reading-column > .orbit-next.sideglass-intent {
     grid-area:search;justify-self:center;align-self:start;width:min(100%,858px);min-height:0;
-    display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:center;
-    margin:0;padding:0;background:none;border:0;box-shadow:none;text-align:center;color:var(--commercial-fg);
+    display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;
+    margin:0 0 var(--home-panel-gap,24px);padding:0;background:none;border:0;box-shadow:none;text-align:center;color:var(--commercial-fg);
     & > h3 {font-family:inherit;max-width:none;line-height:1.5;letter-spacing:-.03em;font-weight:700}
-    & .sideglass-home-shortcuts button {
-      background:transparent;box-shadow:none;border:0;backdrop-filter:none;
-      padding:6px 10px;min-width:0;font-weight:550;color:inherit;
-    }
-    & .sideglass-home-shortcuts button::after {display:none}
-    & .sideglass-home-shortcuts button:hover {text-decoration:underline;text-underline-offset:5px}
     & .home-context {
       display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 14px;
       font-size:clamp(15px,1vw,17px);line-height:1.55;font-weight:500;overflow-wrap:anywhere;
@@ -417,32 +411,47 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & > input[type=search] {width:100%;outline:none;caret-color:var(--commercial-link)}
       & > input::placeholder {opacity:1;color:var(--sideglass-readable-muted)}
       & > button {display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;min-width:44px}
-      & > button.home-import {color:var(--commercial-link);font-size:17px;font-weight:600;padding-inline-end:9px}
+      & > button.home-import {color:var(--home-link);font-size:17px;font-weight:600;padding-inline-end:9px}
       & > .home-search-divider {
         display:block;width:1px;height:28px;margin-inline:4px 8px;
         background:color-mix(in srgb,var(--commercial-fg) 40%,transparent);
       }
+      & > button svg {color:var(--home-link)}
       & > button:hover {color:var(--commercial-fg);text-decoration:underline;text-underline-offset:5px}
       & > button:focus-visible {outline:2px solid var(--commercial-link);outline-offset:3px}
       &:has(input:focus) {outline:2px solid var(--commercial-link);outline-offset:1px}
     }
     & .home-search-results {
       width:min(94%,760px);justify-self:center;min-width:0;text-align:start;
-      overflow-wrap:anywhere;font-size:14px;
-      & p {text-align:start;max-width:none;line-height:1.6;margin:0;padding:4px 0}
-      & > p[role=alert] {display:inline-flex;align-items:center;gap:8px;background:none;border:0;box-shadow:none;color:inherit}
-      & > button {float:inline-end}
-      & > p {max-block-size:5em;overflow:auto}
-      & button {background:none;border:0;box-shadow:none;padding:4px;color:var(--commercial-link);text-align:start;white-space:normal}
-      & ul {max-height:clamp(112px,20vh,210px);overflow:auto;overscroll-behavior:contain;list-style:none;padding:4px 14px;margin:4px 0;background:var(--commercial-panel);border-radius:14px}
-      & li {padding:6px}
-      & li+li {border-top:1px solid var(--commercial-edge)}
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+      box-sizing:border-box;padding:4px 16px;border-radius:14px;background:var(--sideglass-plane,var(--commercial-panel));
+      backdrop-filter:var(--workbench-filter);
+      overflow-wrap:anywhere;font-size:14px;line-height:1.4;
+      & p {text-align:start;max-width:none;line-height:1.5;margin:0;padding:0}
+      & > p {grid-area:1/1;max-block-size:4.5em;overflow:auto}
+      & > p[role=alert] {display:flex;align-items:center;gap:8px;background:none;border:0;box-shadow:none;color:inherit}
+      & > button {grid-area:1/2}
+      & button {
+        background:none;border:0;box-shadow:none;padding:2px 0;color:var(--home-link);
+        text-align:start;white-space:normal;min-height:28px;min-width:0;justify-self:start;
+      }
+      & button:hover {text-decoration:underline}
+      & ul {
+        grid-column:1/-1;max-height:clamp(64px,calc(35vh - 216px),180px);
+        overflow:auto;overscroll-behavior:contain;list-style:none;padding:0;margin:0;
+      }
+      & li {
+        display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;
+        align-items:center;border-top:1px solid var(--commercial-edge);padding:2px 0 4px;
+      }
+      & li > p {grid-column:1/-1}
+      & li > small {grid-area:1/2;color:var(--sideglass-readable-muted);font-size:13px}
     }
   }
   & .orbit-workbench[data-tide-desk] .orbit-recent .home-reading-row {
     display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:5px 0 10px;
     & > div {flex:1 1 185px;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
-    & small {color:var(--commercial-link);font-weight:650}
+    & small {color:var(--home-link);font-weight:650}
     & h4 {margin:0}
     & strong {font-size:17px;line-height:1.45}
     & span {font-size:14px;line-height:1.5}
@@ -535,16 +544,16 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-fusion-workspace]
 html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-plane:var(--commercial-panel);--sideglass-control:var(--commercial-panel);
   --sideglass-directional-shadow:none;--sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
-  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-home-shortcuts > button,.sideglass-dock-toggle)::after {display:none}
-  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent > .home-search-bar,.sideglass-home-shortcuts > button) {backdrop-filter:none}
+  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-dock-toggle)::after {display:none}
+  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent > .home-search-bar) {backdrop-filter:none}
     & .sideglass-stage-body::before {display:none}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     --sideglass-plane:var(--commercial-panel);--sideglass-control:var(--commercial-panel);
     --sideglass-directional-shadow:none;--sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
-    & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-home-shortcuts > button,.sideglass-dock-toggle)::after {display:none!important}
-    & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent > .home-search-bar,.sideglass-home-shortcuts > button) {backdrop-filter:none!important}
+    & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-dock-toggle)::after {display:none!important}
+    & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent > .home-search-bar) {backdrop-filter:none!important}
     & .sideglass-stage-body::before {display:none!important}
   }
 }
@@ -617,7 +626,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & :is(.fusion-header .tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail):has(> .aaos-nav-lens:not([hidden])) button:is([aria-current],[aria-selected=true],[aria-pressed=true]) {
     background:transparent;border-color:transparent;color:var(--commercial-fg);font-weight:680;
   }
-  & :is(.sideglass-home-shortcuts,.orbit-resume-actions,.aaos-page-actions,.appearance-actions) button,
+  & :is(.aaos-page-actions,.appearance-actions) button,
   & .sideglass-qi-window .fusion-panel-bar button {border-radius:22px;min-height:41px}
   & .appearance-actions button.primary:not(:disabled) {
     background:var(--commercial-accent);color:var(--appearance-on-accent,var(--ax-on-accent,#fff));
@@ -1151,8 +1160,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --sideglass-home-inline:clamp(24px,4.125vw,66px);
     padding-inline:var(--sideglass-home-inline);
     grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,min(29vw,425px));
-    grid-template-rows:auto auto minmax(0,1fr) auto;
-    column-gap:0;row-gap:12px;
+    /* Keep the sticky rail on the entire work area. Only the outer tracks
+       absorb spare height so the greeting, input and cards stay together. */
+    grid-template-areas:"rail . ." "rail intro intro" "rail search search" "rail recent next" "rail . .";
+    grid-template-rows:minmax(0,.86fr) max-content max-content max-content minmax(0,1fr);
+    column-gap:0;row-gap:8px;align-content:start;
+    --home-pane-limit:clamp(224px,calc(100dvh - 424px),440px);
+    --home-panel-gap:clamp(20px,3.2vh,40px);
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .desk-rail {
     /* The rail stays aligned to the global left gutter while the cards have
@@ -1160,17 +1174,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     margin-inline-start:calc(24px - var(--sideglass-home-inline));
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .stitch-workbench-summary {
-    padding-block-start:clamp(24px,calc(17vh - 90px),100px);
-  }
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame]:has(.orbit-next[data-empty]) > .stitch-workbench-summary {
-    padding-block-start:clamp(36px,calc(24vh - 90px),184px);
+    padding-block-start:0;
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .sideglass-home-greeting {
     font-weight:550;color:var(--sideglass-readable-muted);font-size:16px;
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .sideglass-intent h3 {
     /* Old workspace heading decoration is not a design element here. */
-    margin:0 0 12px;padding:0;border:0;box-shadow:none;text-decoration:none;
+    margin:0 0 6px;padding:0;border:0;box-shadow:none;text-decoration:none;
     font-size:clamp(38px,3vw,48px);line-height:1.25;letter-spacing:-1.2px;
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .sideglass-intent h3::after {display:none}
@@ -1178,20 +1189,20 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     min-height:clamp(74px,8.9vh,86px);padding:10px 17px 10px 23px;gap:14px;
     border-radius:45px;justify-content:flex-start;
   }
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .sideglass-home-shortcuts button {
-    border-radius:999px;min-height:44px;padding-inline:19px;min-width:126px;justify-content:center;
-  }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .tide-reading-column > .orbit-recent[data-view],
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > aside.tide-workbench-next {
     /* The actual work panes have one bounded scroll owner. Both optical rims
        stay fully visible; all rows and last actions remain reachable. */
-    block-size:var(--home-pane-height,clamp(280px,calc(28vh + 48px),370px));min-block-size:0;
-    padding:clamp(14px,1.65vw,26px);overflow:clip;align-self:stretch;border-radius:calc(35px + var(--aaos-advanced-stage-radius-delta,0px));
+    block-size:auto;min-block-size:0;max-block-size:var(--home-pane-limit);
+    padding:clamp(16px,1.4vw,24px);overflow:clip;align-self:stretch;border-radius:calc(35px + var(--aaos-advanced-stage-radius-delta,0px));
     display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;align-content:stretch;
   }
-  & .orbit-workbench[data-tide-desk]:has(.orbit-next[data-home-state=empty]):has(.tide-workbench-next .orbit-empty-note) {
-    --home-pane-height:clamp(158px,18.5vh,208px);
+  & .orbit-workbench[data-tide-desk]:has(.home-search-results ul) {
+    --home-pane-limit:clamp(218px,calc(100dvh - 556px),400px);
+  }
+  & .orbit-workbench[data-tide-desk] {
     & .orbit-library-note {border:0;display:flex;align-items:center;gap:10px;padding:0;min-height:32px}
+    & .orbit-empty-note {display:flex;align-items:center;min-height:32px}
     & .orbit-library-note p, & .orbit-empty-note {margin:0;color:var(--sideglass-readable-muted);line-height:1.55;font-size:15px}
   }
   & .orbit-workbench[data-tide-desk] .tide-workbench-next > h3 {min-height:44px;display:flex;align-items:center}
@@ -1208,7 +1219,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     min-width:0;border-block-start:1px solid var(--commercial-edge);padding-block-start:8px;
   }
   & .orbit-workbench[data-tide-desk] .workbench-secondary-list > summary {
-    font-weight:650;font-size:14px;color:var(--commercial-link);padding:7px 2px;cursor:pointer;
+    font-weight:650;font-size:14px;color:var(--home-link);padding:7px 2px;cursor:pointer;
   }
   & .orbit-workbench[data-tide-desk] .workbench-secondary-list[open] > .stitch-workbench-card {margin-block-start:10px}
   & .orbit-workbench[data-tide-desk] .orbit-recent > header {margin-block-end:0;min-height:44px;align-content:center}
