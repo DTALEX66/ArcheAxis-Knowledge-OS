@@ -102,7 +102,8 @@
       {"mode": "fullscreen", "width": 1920, "height": 1080}
     ],
     "measurement": "Logical client area. Record the actual native outer bounds, client area and DPI separately. Use one layout. Keep window constraints separate from review targets.",
-    "other_size_acceptance": "RETIRED. Exclude from work queues, review indexes, screenshots, regressions and release gates. Historical evidence is read-only.",
+    "other_size_acceptance": "RETIRED except for the additional recovery review below. Historical evidence is read-only.",
+    "recovery_review_20261227": {"mode": "resized", "width": 1600, "height": 900, "scope": "Additional native verification for this recovery, same responsive layout and existing two reference targets."},
     "owner_date": "2026-10-28",
     "owner_instruction": "默认界面打开不要最大化，并按照小窗口重新优化，适配缩放",
     "startup": "Normal centered non-maximized window; existing host minimum retained, actual screen/work-area and DPI fit. 1280x800 is the reference default review size, not a hard size ceiling. One fluid layout, freely enlarge/restore; fullscreen review remains SUP-043.",

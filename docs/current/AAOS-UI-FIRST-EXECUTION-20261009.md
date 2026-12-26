@@ -12,13 +12,14 @@
 - **历史**　archive/aaos-history 从 a1f82c29 追加 838f683e43c1e601d8c9c3ed3692b95c7df627d7，原标签不动。修复 20 份 CRLF 与 1 份混合换行。原清单 226 项，暂存、提交、独立远端读取及恢复输出均与原摘要一致。旧主线快照树一致，230 张设计原图已核字节与尺寸。原图和私有恢复资料只在本地保全。
 - **阻断与修复**　[原 CI](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/51973778918) 在 lint 合同预检失败。已从两份提交内 schema 重新生成 Rust 与 TS，完整差异仅为各一处摘要。目录与 R5 门禁另需历史测量提交、受测祖先及登记资产。外部上游出处与本仓发布声明分别核验。工作区基线不沿用旧 ACL 豁免。
 - **验证范围**　定向复验已覆盖真实 OCR、文档转换、打包夹具、Edge 临时文件隔离和 H01 原输入。H01 三项退役输出严格检查仍失败。旧桌面测试禁止现行 F09 研究路由，两个无前缀长路径负对照在启用长路径的 Windows 上实际成功，原断言均保留。修复候选 fix/aaos-recovery-20261227 尚未晋升。挂起完整门禁、原生逐页视觉签收、安装与七类工作流资格，按提交单列实测回执。
+- **首轮回归**　6e842520 本地合同、治理和 CI 预检通过。Rust 全量 1,537 通过、5 项链接夹具失败、8 忽略，宿主定向复验 154 通过。前端 4,151 通过、2 项失败，相关文件单测 32 通过。Python 首轮出现合同格式、跨代接口和长路径对照等失败。后续候选加固 Windows 截图隔离和 Rust 限额校验，设置页工作台样板对齐单个搜索导入区。保留旧结果，原生和整体验收待同版证据。
 - **后续**　沿 SUP-044 及后续决定使用正式页面。稳定门禁通过后，再推进 132 份研究与 83 项供应链分级、535 个位置的真实调用与权限、185 个互通方向、OpenMAIC 和 DeepTutor 逐模块吸收、扩展与标准模型接入。保留现有 26 项未来位置，未取得运行证据的项目保持未验。
 
 ### 2026-12-26 最终合流候选：同版验收、权威换代与旧库退役
 
 - **基线**：`integration/aaos-current@0c23b377141fa11e72da39cb01285062a254b866`（tree `80ecc2caa41dbf90495a13ce7721d1a6dc2a0687`），同时包含 CODEX 最终前端 `c34c7924`（运行时源 `e6edbaba`）、DSH R4.1 clean 线 `8dd77f2d`/`438b3f1f`（代码 `c94f4436`）与治理 `a986936a`。
 - **源码/修复候选（C1）**：`release/aaos-authority-20261226@9fae49019ce8a98e1ece95429fb677d97348ab5a`（tree `e3d88ade21c838afd7d4540ec0efd3c26cce25ce`）。相对基线改 20 个文件：目录规范 35/39、SBOM 33、分类 39、架构 14 的修复及相应测试/导航文档；未改 `frontend/src` 应用/样式、`crates/` 或 `src-tauri/` 运行源码（仅 `ReadingGraphGeometry.test.ts` 补末行 LF）。因此 CODEX P01 运行态证据（`e6edbaba`，host `109e9ddf…`、Core `c2114287…`）继续对应当前同源 UI；最终树未重建/重跑原生宿主，原生实测记为 NOT_EXECUTED，不移签旧 host SHA 为最终树回执。
-- **证据封存提交（C2）**：C2 是 C1 的纯文档子提交（仅改本执行记录与治理记录，不改源码/测试/配置）。`main` 与 `release/aaos-authority-20261226` 最终共同指向 C2；附注标签 `authority-aaos-20261226` 写明 C1/C2 SHA、tree、验收摘要与退役最终核验。
+- **证据封存提交（C2）**：C2 是 C1 的纯文档子提交（仅改本执行记录与治理记录，不改源码/测试/配置）。`main` 与 `release/aaos-authority-20261226` 最终共同指向 C2；原计划由附注标签封存。后补标签标识 C2 和当时的资格边界，退役核验见[恢复记录](#recovery-1227)和本地回执。
 - **历史归档**：`archive/aaos-history` 最终提交 **`a1f82c29a22dc3053663cdf4a55663996eec990c`**（tree **`5eb20460cfbae2b346bda66df9d33fd9e9972118`**；先前 tip `7775ac6c` + 227 文件 7,566,286 B 的 `docs/history/local-retirement-20261226/`），父对象为 `7775ac6c`、C1、`afbfb9e0`、stash `03eed166`、dropped stash `a370b138`；附注标签 `archive-local-retirement-20261226`。旧 `main` `e094837a` 仍为 archive 祖先；`snapshots/main-e094837a` tree `5f10361c…` 可恢复。归档载荷含两 dirty worktree（95/104 项）文件+diff、stash/dropped stash 补丁与 untracked 文件、226 条 SHA256SUMS 记录与清单自身 及 275 个其余未引用对象的 pack（1.75 MB，verify-pack 通过）；不含私有正文/凭证。
 
 #### 同版验收（C1 干净树；原始日志在私有恢复区 `evidence/final-acceptance/`）
@@ -36,10 +37,10 @@
 
 #### 退役硬门与结果
 
-- **G1 云端新权威/历史可恢复**：`main` 由已验 C1 正常 fast-forward；C2 为纯文档封存提交并同步快进；`release/aaos-authority-20261226` 与 `main` 指向同一 C2。独立 D 盘浅克隆（不复用旧本地对象）核对 main/release 的 commit/tree、`PROJECT_CURRENT.md`、治理/执行记录、archive 最终 tip、旧 main 快照与 `local-retirement-20261226`，并验证 stash/worktree 文件可读；核验命令、实际 SHA 与退出码见附注标签 `authority-aaos-20261226` 及最终交付记录。
-- **G2 私有恢复**：`D:\All projects\AAOS-Retirement-Recovery-20261226`（库外，D 盘）。迁出 34 个私有/唯一区：**1,664,579 文件 / 137,660,150,449 B（128.21 GiB）**，含 archives、runs、dot-ui-0045、amv、worktrees、cas、sealed、rt、checkouts、task-runtime、P01 构建等；保留 P01 host/core（SHA-256 `109e9ddf…` / `c2114287…`）。恢复套件 `AAOS-Retirement-Restore-Kit-20261226.zip`（22,834,303 B，SHA-256 `4b9c57968029173211a0be0ec8fd5959b43020cfa2a3ea37922c6e44a7d6aaf8`）解压到独立目录核对 **231 文件 / 0 失败 PASS**；`AREA-INVENTORY.json` SHA-256 `ea28cb7ac16cb9ef00f98c74f6ac164872587b5ee99643fb53227b6cc81d4467`，229 条关键哈希在 `RECOVERY-CRITICAL-SHA256.txt`（`4f8cbf57…`）；`restore-receipt.json` = PASS。私有包不上传 Git；未打印/复制凭证正文。
+- **G1 云端新权威/历史可恢复**：`main` 由已验 C1 正常 fast-forward；C2 为纯文档封存提交并同步快进；`release/aaos-authority-20261226` 与 `main` 指向同一 C2。独立 D 盘浅克隆（不复用旧本地对象）核对 main/release 的 commit/tree、`PROJECT_CURRENT.md`、治理/执行记录、archive 最终 tip、旧 main 快照与 `local-retirement-20261226`，并验证 stash/worktree 文件可读；原标签未留存上述命令和退出码，本次独立核验见[恢复记录](#recovery-1227)及本地原始日志。
+- **G2 私有恢复**：`AAOS-Retirement-Recovery-20261226`（库外，D 盘）。迁出 34 个私有/唯一区：**1,664,579 文件 / 137,660,150,449 B（128.21 GiB）**，含 archives、runs、dot-ui-0045、amv、worktrees、cas、sealed、rt、checkouts、task-runtime、P01 构建等；保留 P01 host/core（SHA-256 `109e9ddf…` / `c2114287…`）。恢复套件 `AAOS-Retirement-Restore-Kit-20261226.zip`（22,834,303 B，SHA-256 `4b9c57968029173211a0be0ec8fd5959b43020cfa2a3ea37922c6e44a7d6aaf8`）解压到独立目录核对 **231 文件 / 0 失败 PASS**；`AREA-INVENTORY.json` SHA-256 `ea28cb7ac16cb9ef00f98c74f6ac164872587b5ee99643fb53227b6cc81d4467`，229 条关键哈希在 `RECOVERY-CRITICAL-SHA256.txt`（`4f8cbf57…`）；`restore-receipt.json` = PASS。私有包不上传 Git；未打印/复制凭证正文。
 - **G3 旧库静止**：全部 linked worktree 已解锁、dirty 内容归档后移除并 prune，删除前 `git worktree list` 仅剩 root 当前检出；无运行中的测试/cargo/写入进程；`.git` 内 0 个 `*.lock`；无活动项目进程或锁；reparse/junction 从 354 降至 2（均指向仓库内，0 个越界），删除时先移除 link 本身且不跟随。
-- **G4 删除与重新克隆**：确认云端 `main` 与最终封存一致、旧 main/全部有用历史及本地独有对象可恢复、D 盘私有恢复套件 231/231 校验通过后，删除精确路径 `D:\All projects\ArcheAxis-Knowledge-OS`；随后从 GitHub 独立浅克隆干净 `main` 到原路径，核对 HEAD/tree、工作树 clean、入口/许可证可读、无旧 `.project-local`/缓存/工作树回填。实际删除后复核读数与退出码见附注标签 `authority-aaos-20261226` 及最终交付记录。
+- **G4 旧工作树退役**　旧工作树已不存在。原计划重新检出的浅克隆曾中断，本次续传并验证后才迁回日常路径。旧删除计划已结束，当前工作树与私有恢复区均受保护。
 
 #### 能力真实边界
 
