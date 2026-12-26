@@ -1,8 +1,85 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent, type PointerEvent } from "react";
 import { EXPRESSION_LIMITS, expressionTextBytes, validExpressionMedia, type ExpressionDocument, type ExpressionMedia, type ExpressionNode } from "../presentation/expression";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
 import "./expression-board.css";
+
+type DragPreview = { id: string; x: number; y: number };
+type DragSession = {
+  id: string; pointerId: number; x: number; y: number; clientX: number; clientY: number;
+  base: ExpressionDocument; documentKey: string; handle: HTMLButtonElement; preview: DragPreview | null;
+};
+const NODE_WIDTH = 260, NODE_HEIGHT = 180, NODE_GAP = 24;
+type LabelRect = { left: number; top: number; right: number; bottom: number };
+type EdgeLabelPlacement = { x: number; y: number; width: number; rect: LabelRect; anchorX: number; anchorY: number; displaced: boolean };
+const LABEL_HEIGHT = 36, LABEL_GAP = 6;
+/** Pure presentation layout. A label never writes or normalizes expression coordinates. */
+export function layoutExpressionEdgeLabels(nodes: readonly ExpressionNode[], edges: ReadonlyArray<ExpressionDocument["edges"][number]>, originX: number, originY: number, width: number, height: number) {
+  const rects = new Map(nodes.map(n => [n.id, { left: n.x - originX, top: n.y - originY, right: n.x + n.width - originX, bottom: n.y + n.height - originY }]));
+  const result = new Map<string, EdgeLabelPlacement>();
+  const separated = (a: LabelRect, b: LabelRect) => a.right + LABEL_GAP <= b.left || b.right + LABEL_GAP <= a.left || a.bottom + LABEL_GAP <= b.top || b.bottom + LABEL_GAP <= a.top;
+  // Bounded local collision lookup avoids scanning every node/label on each drag preview.
+  const cells = new Map<number, LabelRect[]>(), large: LabelRect[] = [], cellSize = 256, rowStride = Math.ceil(height / cellSize) + 3;
+  const range = (r: LabelRect, margin = 0) => [Math.floor((r.left - margin) / cellSize), Math.floor((r.right + margin) / cellSize), Math.floor((r.top - margin) / cellSize), Math.floor((r.bottom + margin) / cellSize)] as const;
+  function reserve(r: LabelRect) {
+    const [l, d, t, b] = range(r);
+    if ((d-l+1)*(b-t+1) > 16) { large.push(r); return; }
+    for (let x=l; x<=d; x++) for (let y=t; y<=b; y++) {
+      const key=x*rowStride+y, list=cells.get(key);
+      if(list)list.push(r);else cells.set(key,[r]);
+    }
+  }
+  function available(r: LabelRect) {
+    if (!large.every(other => separated(r,other))) return false;
+    const [l,d,t,b]=range(r,LABEL_GAP);
+    for(let x=l;x<=d;x++)for(let y=t;y<=b;y++){const list=cells.get(x*rowStride+y);if(list)for(const other of list)if(!separated(r,other))return false;}
+    return true;
+  }
+  rects.forEach(reserve);
+  for (const edge of edges) {
+    const a = rects.get(edge.fromNode), b = rects.get(edge.toNode);
+    if (!edge.label || !a || !b) continue;
+    const anchorX = (a.left + a.right + b.left + b.right) / 4, anchorY = (a.top + a.bottom + b.top + b.bottom) / 4;
+    // Existing labels are single-line and limited to 240px; reserve a conservative width, including padding.
+    const labelWidth = Math.min(240, Math.max(48, Array.from(edge.label).length * 24 + 12));
+    const left = Math.min(a.left, b.left), right = Math.max(a.right, b.right), top = Math.min(a.top, b.top), bottom = Math.max(a.bottom, b.bottom);
+    const alternatives = [[anchorX, anchorY - LABEL_GAP], [anchorX, top - LABEL_GAP], [anchorX, bottom + LABEL_GAP + LABEL_HEIGHT],
+      [left - LABEL_GAP - labelWidth / 2, anchorY + LABEL_HEIGHT / 2], [right + LABEL_GAP + labelWidth / 2, anchorY + LABEL_HEIGHT / 2],
+      [anchorX - labelWidth / 2, top - LABEL_GAP], [anchorX + labelWidth / 2, top - LABEL_GAP],
+      [anchorX - labelWidth / 2, bottom + LABEL_GAP + LABEL_HEIGHT], [anchorX + labelWidth / 2, bottom + LABEL_GAP + LABEL_HEIGHT]];
+    for (const [x0, y0] of alternatives) {
+      // Clamp the label box to the existing plane, not the persisted nodes or edge endpoints.
+      if (width < labelWidth + 4 || height < LABEL_HEIGHT + 4) break;
+      const x = Math.max(labelWidth / 2 + 2, Math.min(width - labelWidth / 2 - 2, x0));
+      const y = Math.max(LABEL_HEIGHT + 2, Math.min(height - 2, y0));
+      const rect = { left: x - labelWidth / 2, right: x + labelWidth / 2, top: y - LABEL_HEIGHT, bottom: y };
+      if (!available(rect)) continue;
+      result.set(edge.id, { x, y, width: labelWidth, rect, anchorX, anchorY, displaced: x !== anchorX || y !== anchorY - LABEL_GAP });
+      reserve(rect); break;
+    }
+  }
+  return result;
+}
+
+function newNodePosition(nodes: readonly ExpressionNode[]) {
+  const free = (x: number, y: number) =>
+    Math.abs(x) <= EXPRESSION_LIMITS.coordinate && Math.abs(y) <= EXPRESSION_LIMITS.coordinate &&
+    nodes.every(n => x + NODE_WIDTH + NODE_GAP <= n.x || n.x + n.width + NODE_GAP <= x ||
+      y + NODE_HEIGHT + NODE_GAP <= n.y || n.y + n.height + NODE_GAP <= y);
+  // Bounded row-major placement, preserving all already saved positions.
+  for (let y = 24; y <= EXPRESSION_LIMITS.coordinate; y += NODE_HEIGHT + NODE_GAP) {
+    for (let col = 0; col < 4; col++) {
+      const x = 24 + col * (NODE_WIDTH + NODE_GAP);
+      if (free(x, y)) return { x, y };
+    }
+  }
+  // A crowded imported layout can occupy the normal placement strip.
+  const right = Math.ceil(Math.max(24, ...nodes.map(n => n.x + n.width + NODE_GAP)));
+  const left = Math.floor(Math.min(24, ...nodes.map(n => n.x - NODE_WIDTH - NODE_GAP)));
+  if (free(right, 24)) return { x: right, y: 24 };
+  if (free(left, 24)) return { x: left, y: 24 };
+  return null;
+}
 
 export interface CanonicalExpressionBoardProps {
   value: ExpressionDocument;
@@ -22,18 +99,21 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null); const [addingMedia, setAddingMedia] = useState(false);
-  const drag = useRef<{ id: string; x: number; y: number; clientX: number; clientY: number } | null>(null);
+  const drag = useRef<DragSession | null>(null);
+  const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
+  const [dragActive, setDragActive] = useState(false);
   const viewportElement=useRef<HTMLDivElement>(null);
+  const edgeListElement=useRef<HTMLUListElement>(null);
   const locked = readOnly || disabled;
   const [geometryDrafts, setGeometryDrafts] = useState<Record<string, string>>({});
   const requestSerial = useRef(0);
   const pendingCallback = useRef(onPendingEditChange); pendingCallback.current = onPendingEditChange;
-  const pending = !locked && (Object.keys(geometryDrafts).length > 0 || !!from || !!to || !!label || addingMedia);
+  const pending = !locked && (Object.keys(geometryDrafts).length > 0 || !!from || !!to || !!label || addingMedia || dragActive);
   const recoveryOwner = useDraftOwner("expression-input");
-  useDraftRecoverySource(recoveryOwner, "表达未提交输入", () => pending ? [{ label: `表达未提交输入 · ${documentKey}`, text: JSON.stringify({ geometry: geometryDrafts, connection: { from, to, label } }, null, 2) }] : []);
+  useDraftRecoverySource(recoveryOwner, "表达未提交输入", () => pending ? [{ label: `表达未提交输入 · ${documentKey}`, text: JSON.stringify({ geometry: geometryDrafts, connection: { from, to, label }, ...(dragPreview ? { uncommitted_drag: dragPreview } : {}) }, null, 2) }] : []);
   useEffect(() => { onPendingEditChange?.(pending); }, [pending, onPendingEditChange]);
   useEffect(() => {
-    requestSerial.current++; setGeometryDrafts({}); setFrom(""); setTo(""); setLabel(""); setAddingMedia(false); setError(null); setSelectedId(null); drag.current = null;
+    requestSerial.current++; setGeometryDrafts({}); setFrom(""); setTo(""); setLabel(""); setAddingMedia(false); setError(null); setSelectedId(null); cancelDrag();
   }, [documentKey, locked]);
   useEffect(() => () => { requestSerial.current++; pendingCallback.current?.(false); }, []);
   function clearGeometry(key: string) { setGeometryDrafts(drafts => { const next = { ...drafts }; delete next[key]; return next; }); }
@@ -44,22 +124,35 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   function cancelMedia() { requestSerial.current++; setAddingMedia(false); setError(null); }
 
   const current = useRef({ value, locked, documentKey }); current.current = { value, locked, documentKey };
+  useEffect(() => {
+    const state = drag.current;
+    if (state && (state.base !== value || state.documentKey !== documentKey || locked)) {
+      const changed = state.base !== value && state.documentKey === documentKey && !locked && !!state.preview;
+      cancelDrag();
+      if (changed) setError("画布已更新，当前拖动未提交；请重新拖动。");
+    }
+  }, [value, documentKey, locked]);
   const selected = value.nodes.find(node => node.id === selectedId);
-  const originX = Math.min(0, ...value.nodes.map(n => n.x)) - 24;
-  const originY = Math.min(0, ...value.nodes.map(n => n.y)) - 24;
-  const width = Math.max(600, ...value.nodes.map(n => n.x + n.width - originX + 24));
-  const height = Math.max(400, ...value.nodes.map(n => n.y + n.height - originY + 24));
-  const nodeMap = new Map(value.nodes.map(n => [n.id, n]));
+  const visualNodes = dragPreview && drag.current?.base === value && !locked
+    ? value.nodes.map(node => node.id === dragPreview.id ? { ...node, x: dragPreview.x, y: dragPreview.y } : node)
+    : value.nodes;
+  const originX = Math.min(0, ...visualNodes.map(n => n.x)) - 24;
+  const originY = Math.min(0, ...visualNodes.map(n => n.y)) - 24;
+  const width = Math.max(600, ...visualNodes.map(n => n.x + n.width - originX + 24));
+  const height = Math.max(400, ...visualNodes.map(n => n.y + n.height - originY + 24));
+  const nodeMap = new Map(visualNodes.map(n => [n.id, n]));
+  const labelPlacements = useMemo(()=>layoutExpressionEdgeLabels(visualNodes, value.edges, originX, originY, width, height), [visualNodes, value.edges, originX, originY, width, height]);
+  const crowdedLabels = value.edges.filter(edge => edge.label && !labelPlacements.has(edge.id)).length;
   const noNodes = nodeMap.size === 0;
   useLayoutEffect(()=>{
-    const viewport=viewportElement.current;if(!selected||!viewport||!viewport.clientWidth||!viewport.clientHeight)return;
+    const viewport=viewportElement.current;if(drag.current||!selected||!viewport||!viewport.clientWidth||!viewport.clientHeight)return;
     const left=selected.x-originX,top=selected.y-originY;
     const right=left+Math.min(selected.width,viewport.clientWidth),bottom=top+Math.min(selected.height,viewport.clientHeight);
     if(left<viewport.scrollLeft)viewport.scrollLeft=left;
     else if(right>viewport.scrollLeft+viewport.clientWidth)viewport.scrollLeft=right-viewport.clientWidth;
     if(top<viewport.scrollTop)viewport.scrollTop=top;
     else if(bottom>viewport.scrollTop+viewport.clientHeight)viewport.scrollTop=bottom-viewport.clientHeight;
-  },[selected?.id,selected?.x,selected?.y,selected?.width,selected?.height,originX,originY]);
+  },[selected?.id,selected?.x,selected?.y,selected?.width,selected?.height,originX,originY,dragPreview]);
   function emit(next: ExpressionDocument) { if (!locked) { setError(null); onChange(next); } }
   function updateNode(id: string, patch: Partial<ExpressionNode>) {
     emit({ ...value, nodes: value.nodes.map(n => n.id === id ? { ...n, ...patch } : n) });
@@ -67,8 +160,10 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   function addNode(type: "text" | "media", media?: ExpressionMedia) {
     if (locked) return;
     if (value.nodes.length >= EXPRESSION_LIMITS.nodes) { setError("节点已达 500 个上限。"); return; }
+    const position = newNodePosition(value.nodes);
+    if (!position) { setError("默认放置区域没有可用空间；请移动现有节点后重试。"); return; }
     const id = crypto.randomUUID();
-    const node: ExpressionNode = { id, type, x: 24, y: 24, width: 260, height: 180, text: "", ...(media ? { media } : {}) };
+    const node: ExpressionNode = { id, type, ...position, width: NODE_WIDTH, height: NODE_HEIGHT, text: "", ...(media ? { media } : {}) };
     emit({ ...value, nodes: [...value.nodes, node] }); setSelectedId(id);
   }
   async function addMedia() {
@@ -100,19 +195,70 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     updateNode(node.id, { x, y });
   }
   function keyboard(event: KeyboardEvent<HTMLElement>, node: ExpressionNode) {
-    if (locked || event.isDefaultPrevented() || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || (event.target as HTMLElement).closest("input, textarea, select, button")) return;
+    if (locked || drag.current || event.isDefaultPrevented() || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || (event.target as HTMLElement).closest("input, textarea, select, button")) return;
     const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const delta = deltas[event.key]; if (!delta) return;
     event.preventDefault(); const step = event.shiftKey ? 10 : 1; move(node, node.x + delta[0] * step, node.y + delta[1] * step);
   }
+  function cancelDrag() {
+    const state = drag.current;
+    drag.current = null; setDragPreview(null); setDragActive(false);
+    if (state && Number.isFinite(state.pointerId)) {
+      try { if (state.handle.hasPointerCapture?.(state.pointerId)) state.handle.releasePointerCapture(state.pointerId); } catch { /* capture may already be lost */ }
+    }
+  }
   function pointerDown(event: PointerEvent<HTMLButtonElement>, node: ExpressionNode) {
-    if (locked || event.button !== 0) return;
-    setSelectedId(node.id); drag.current = { id: node.id, x: node.x, y: node.y, clientX: event.clientX, clientY: event.clientY };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (locked || drag.current || event.button !== 0 || event.isPrimary === false) return;
+    if (Object.keys(geometryDrafts).some(key => key.startsWith(`${node.id}:`))) {
+      setError("请先完成或取消该节点的位置与尺寸输入。"); return;
+    }
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { return; }
+    setSelectedId(node.id); event.currentTarget.focus({ preventScroll: true }); setError(null);
+    drag.current = { id: node.id, pointerId: event.pointerId, x: node.x, y: node.y,
+      clientX: event.clientX, clientY: event.clientY, base: value, documentKey, handle: event.currentTarget, preview: null };
+    setDragActive(true);
+  }
+  function sameDrag(event: PointerEvent<HTMLButtonElement>) {
+    const state = drag.current;
+    return state && state.pointerId === event.pointerId && state.handle === event.currentTarget ? state : null;
+  }
+  function dragStillCurrent(state: DragSession) {
+    return !current.current.locked && current.current.documentKey === state.documentKey && current.current.value === state.base;
   }
   function pointerMove(event: PointerEvent<HTMLButtonElement>) {
-    const state = drag.current; if (!state || locked) return;
-    const node = nodeMap.get(state.id); if (node) move(node, Math.round(state.x + event.clientX - state.clientX), Math.round(state.y + event.clientY - state.clientY));
+    const state = sameDrag(event); if (!state) return;
+    if (!dragStillCurrent(state)) {
+      const changed = state.base !== current.current.value && state.documentKey === current.current.documentKey && !current.current.locked && !!state.preview;
+      cancelDrag(); if (changed) setError("画布已更新，当前拖动未提交；请重新拖动。"); return;
+    }
+    const x = state.x + Math.round(event.clientX - state.clientX), y = state.y + Math.round(event.clientY - state.clientY);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > EXPRESSION_LIMITS.coordinate || Math.abs(y) > EXPRESSION_LIMITS.coordinate) {
+      // An invalid final position must not commit the previous intermediate point.
+      state.preview = null; setDragPreview(null); setError("移动超出坐标边界。"); return;
+    }
+    if (x === state.x && y === state.y) {
+      state.preview = null; setDragPreview(null); setError(null); return;
+    }
+    state.preview = { id: state.id, x, y }; setDragPreview(state.preview); setError(null);
+  }
+  function pointerUp(event: PointerEvent<HTMLButtonElement>) {
+    const state = sameDrag(event); if (!state) return;
+    const valid = dragStillCurrent(state);
+    // Real PointerEvents report the final release point. Legacy synthetic mouse
+    // probes have no pointerId and retain the last observed move instead.
+    if (valid && Number.isFinite(event.pointerId)) pointerMove(event);
+    const preview = state.preview;
+    cancelDrag();
+    if (!valid || !preview || (preview.x === state.x && preview.y === state.y)) return;
+    const node = value.nodes.find(n => n.id === state.id);
+    if (node) move(node, preview.x, preview.y);
+  }
+  function pointerCancel(event: PointerEvent<HTMLButtonElement>) {
+    if (sameDrag(event)) cancelDrag();
+  }
+  function dragKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !drag.current) return;
+    event.preventDefault(); event.stopPropagation(); cancelDrag(); setError(null);
   }
   function addEdge() {
     if (locked) return;
@@ -125,9 +271,10 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
       <button type="button" disabled={locked} onClick={() => addNode("text")}>添加文本节点</button>
       <button type="button" disabled={locked || !onAddMedia || addingMedia} onClick={() => void addMedia()}>{addingMedia ? "读取媒体来源…" : "添加媒体节点"}</button>
       {addingMedia ? <button type="button" onClick={cancelMedia}>取消媒体添加</button> : null}
+      {crowdedLabels > 0 ? <button type="button" onClick={() => edgeListElement.current?.focus()}>查看 {crowdedLabels} 条重叠标签（连线列表）</button> : null}
       <span>节点 {value.nodes.length} · 连线 {value.edges.length}</span>
     </div>
-    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。负坐标原样保留，媒体来自已校验的来源。</p></details>
+    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。拖动时先预览，松开才更新草稿；Esc 可取消拖动。负坐标原样保留，媒体来自已校验的来源。</p></details>
     {error ? <p role="alert">{error}</p> : null}
     <div className="expression-workspace"><div className="expression-canvas-column">
     <div ref={viewportElement} className="expression-viewport" role="region" aria-label="画布滚动区域" tabIndex={0}>
@@ -135,15 +282,16 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
         <svg className="expression-edges" width={width} height={height} aria-hidden="true">{value.edges.map(edge => {
           const a = nodeMap.get(edge.fromNode); const b = nodeMap.get(edge.toNode); if (!a || !b) return null;
           const x1 = a.x + a.width / 2 - originX; const y1 = a.y + a.height / 2 - originY; const x2 = b.x + b.width / 2 - originX; const y2 = b.y + b.height / 2 - originY;
-          return <g key={edge.id}><line x1={x1} y1={y1} x2={x2} y2={y2} /></g>;
+          const label = labelPlacements.get(edge.id);
+          return <g key={edge.id}><line x1={x1} y1={y1} x2={x2} y2={y2} />{label?.displaced ? <path d={`M ${label.anchorX} ${label.anchorY} L ${label.x} ${label.y - 4}`} stroke="var(--ax-accent-bright)" strokeOpacity={0.72} strokeWidth={1} strokeDasharray="3 3" fill="none" className="expression-edge-leader" /> : null}</g>;
         })}</svg>
         {value.edges.map((edge, i) => {
-          const a = nodeMap.get(edge.fromNode), b = nodeMap.get(edge.toNode);
-          if (!a || !b || !edge.label) return null;
-          return <span key={edge.id} className="expression-edge-label" title={edge.label} aria-label={`连线 ${i + 1}: ${edge.label}`} style={{ left: (a.x + a.width / 2 + b.x + b.width / 2) / 2 - originX, top: (a.y + a.height / 2 + b.y + b.height / 2) / 2 - originY - 6 }}>{edge.label}</span>;
+          const label = labelPlacements.get(edge.id);
+          if (!label) return null;
+          return <span key={edge.id} className="expression-edge-label" title={edge.label} aria-label={`连线 ${i + 1}: ${edge.label}`} style={{ left: label.x, top: label.y, maxWidth: label.width, boxSizing: "border-box" }}>{edge.label}</span>;
         })}
-        {value.nodes.map((node, i) => <article key={node.id} className="expression-node" data-selected={selectedId===node.id} aria-label={`节点 ${i + 1}`} tabIndex={0} onFocus={() => setSelectedId(node.id)} onKeyDown={event => keyboard(event, node)} style={{ left: node.x - originX, top: node.y - originY, width: node.width, height: node.height }}>
-          <header><button type="button" aria-label={`拖动节点 ${i + 1}`} disabled={locked} onPointerDown={event => pointerDown(event, node)} onPointerMove={pointerMove} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>节点 {i + 1}</button><button type="button" aria-label={`删除节点 ${i + 1}`} disabled={locked} onClick={() => removeNode(node.id)}>删除</button></header>
+        {visualNodes.map((node, i) => <article key={node.id} className="expression-node" data-selected={selectedId===node.id} data-drag-preview={dragPreview?.id===node.id && drag.current?.base===value && !locked || undefined} aria-label={`节点 ${i + 1}`} tabIndex={0} onFocus={() => setSelectedId(node.id)} onKeyDown={event => keyboard(event, node)} style={{ left: node.x - originX, top: node.y - originY, width: node.width, height: node.height, zIndex: 4 }}>
+          <header><button type="button" aria-label={`拖动节点 ${i + 1}`} disabled={locked} onPointerDown={event => pointerDown(event, node)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel} onKeyDown={dragKey}>节点 {i + 1}</button><button type="button" aria-label={`删除节点 ${i + 1}`} disabled={locked} onClick={() => removeNode(node.id)}>删除</button></header>
           {node.type === "media" ? <div className="expression-media">{node.media && validExpressionMedia(node.media) && renderMedia ? renderMedia(node.media, node) : <p>媒体预览未接通或来源无效。</p>}</div> : null}
           <textarea aria-label={`${node.type === "media" ? "媒体说明" : "节点文字"} ${i + 1}`} value={node.text} readOnly={locked} onChange={event => changeText(node, event.target.value)} />
         </article>)}
@@ -153,7 +301,7 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     <label className="expression-picker">当前节点<select aria-label="当前节点" disabled={noNodes} value={selected?.id ?? ""} onChange={e => setSelectedId(e.target.value || null)}><option value="">选择节点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1} · {n.type === "text" ? "文字" : "媒体"}</option>)}</select></label>
     {selected ? <fieldset className="expression-properties" disabled={locked}><legend>节点位置与尺寸</legend>{(["x", "y", "width", "height"] as const).map((key, i) => <label key={key}>{["X 坐标", "Y 坐标", "宽度", "高度"][i]}<GeometryInput key={`${documentKey}-${selected.id}-${key}`} label={["X 坐标", "Y 坐标", "宽度", "高度"][i]} value={geometryDrafts[`${selected.id}:${key}`] ?? String(selected[key])} pending={geometryDrafts[`${selected.id}:${key}`] !== undefined} onDraft={raw => draftGeometry(`${selected.id}:${key}`, raw, selected[key])} onCommit={() => { const raw = geometryDrafts[`${selected.id}:${key}`]; if (raw !== undefined && changeNumber(selected, key, raw)) clearGeometry(`${selected.id}:${key}`); }} onCancel={() => { clearGeometry(`${selected.id}:${key}`); setError(null); }} /></label>)}</fieldset> : <p className="muted">{noNodes ? (locked ? "当前画布为空。" : "先添加节点，再选择连线起点和终点。") : "选中节点后可调整位置和尺寸。"}</p>}
     <fieldset className="expression-connect" disabled={locked}><legend>添加连线</legend><label>起点<select aria-label="连线起点" disabled={noNodes} value={from} onChange={e => setFrom(e.target.value)}><option value="">选择起点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>终点<select aria-label="连线终点" disabled={noNodes} value={to} onChange={e => setTo(e.target.value)}><option value="">选择终点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>文字<textarea aria-label="新连线文字" value={label} onChange={e => setLabel(e.target.value)} /></label><button type="button" disabled={noNodes} onClick={addEdge}>添加连线</button><button type="button" onClick={cancelConnection} disabled={!from && !to && !label} title={!from && !to && !label?"当前没有未提交的连线":undefined}>取消未提交连线</button></fieldset>
-    <ul className="expression-edge-list" aria-label="连线列表">{value.edges.map((edge, i) => <li key={edge.id}><label>连线 {i + 1}<textarea aria-label={`连线文字 ${i + 1}`} value={edge.label} readOnly={locked} onChange={e => { if (expressionTextBytes(e.target.value) > EXPRESSION_LIMITS.labelBytes) { setError("连线文字超出 1024 字节上限。"); return; } emit({ ...value, edges: value.edges.map(item => item.id === edge.id ? { ...item, label: e.target.value } : item) }); }} /></label><button type="button" disabled={locked} aria-label={`删除连线 ${i + 1}`} onClick={() => emit({ ...value, edges: value.edges.filter(item => item.id !== edge.id) })}>删除连线</button></li>)}</ul>
+    <ul ref={edgeListElement} tabIndex={-1} className="expression-edge-list" aria-label="连线列表">{value.edges.map((edge, i) => <li key={edge.id}><label>连线 {i + 1}<textarea aria-label={`连线文字 ${i + 1}`} value={edge.label} readOnly={locked} onChange={e => { if (expressionTextBytes(e.target.value) > EXPRESSION_LIMITS.labelBytes) { setError("连线文字超出 1024 字节上限。"); return; } emit({ ...value, edges: value.edges.map(item => item.id === edge.id ? { ...item, label: e.target.value } : item) }); }} /></label><button type="button" disabled={locked} aria-label={`删除连线 ${i + 1}`} onClick={() => emit({ ...value, edges: value.edges.filter(item => item.id !== edge.id) })}>删除连线</button></li>)}</ul>
     </aside></div>
   </section>;
 }

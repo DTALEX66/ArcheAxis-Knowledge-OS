@@ -6,6 +6,9 @@ import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { CanonicalResourcesSpace, readCapabilityDecision, readResourceHandshake } from "../spaces/CanonicalResourcesSpace";
 import { RESOURCE_CATALOG } from "../api/generated/resource-catalog";
+import { CAPABILITY_ENABLED_BASIS } from "../api/capabilitySettings";
+import { chooseRadix } from "../test/chooseRadix";
+import { safeDiagnosticDetails } from "../presentation/diagnosticDetails";
 import { beginDiagnosticObservation, recordDiagnosticFailure, useDiagnosticState } from "../presentation/diagnostics";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -37,6 +40,80 @@ describe("resource source catalog", () => {
     expect(bridge.call).toHaveBeenCalledWith("capabilities_list");
   });
 
+  it("uses only the exact registered route and current read to show directory status; filters are readonly and preserve the selected detail",async()=>{
+    const user=userEvent.setup();
+    const make=(capability:string,enabled:boolean,health:string)=>({capability,enabled,enabled_basis:CAPABILITY_ENABLED_BASIS,health});
+    bridge.call.mockResolvedValue({capabilities:[
+      make("media.transcribe",true,"handshake_ready"),make("media.video",false,"healthy"),
+      {...make("canvas.structure",true,"healthy"),enabled_known:false},make("openmaic",true,"healthy")
+    ]});
+    render(<CanonicalResourcesSpace/>);
+    await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await screen.findByText(/已读取 4 项能力状态/);
+    const list=screen.getByRole("list",{name:"来源列表"});
+    const speech=within(list).getByRole("button",{name:/faster-whisper/i});
+    const video=within(list).getByRole("button",{name:/FFmpeg/i});
+    const canvas=within(list).getByRole("button",{name:/JSON Canvas/});
+    const course=within(list).getByRole("button",{name:/互动课件与讲解/});
+    expect(within(list).getAllByRole("button")).toHaveLength(68);
+    expect(speech).toHaveTextContent("开关已确认启用 · 连接有响应");
+    expect(video).toHaveTextContent("开关已确认禁用 · 连接有响应");
+    expect(canvas).toHaveTextContent("开关状态未知 · 连接有响应");
+    expect(canvas).not.toHaveTextContent("开关已确认启用");
+    expect(course).toHaveTextContent("未登记运行路径");
+    expect(course).not.toHaveTextContent("连接有响应");
+    expect(within(list).queryByRole("button",{name:/^(启用|禁用|安装|授权)\s/})).not.toBeInTheDocument();
+    await user.click(video);
+    const filter=screen.getByRole("combobox",{name:"状态筛选"});
+    await chooseRadix(filter,"开关启用且连接有响应");
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    expect(within(list).getByRole("button",{name:/faster-whisper/i})).toHaveTextContent("连接有响应");
+    const detail=screen.getByRole("complementary",{name:"资源来源详情"});
+    expect(detail).toHaveTextContent("FFmpeg");
+    expect(detail).toHaveTextContent("已选来源不在当前筛选结果，仍保留其详情");
+    await chooseRadix(filter,"开关已确认禁用");
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    expect(within(list).getByRole("button",{name:/FFmpeg/i})).toHaveAttribute("aria-pressed","true");
+    await chooseRadix(filter,"登记路径状态待核");
+    expect(within(list).getAllByRole("button")).toHaveLength(5);
+    expect(within(list).getByRole("button",{name:/JSON Canvas/})).toBeInTheDocument();
+    await chooseRadix(filter,"未登记运行路径");
+    expect(within(list).getAllByRole("button")).toHaveLength(61);
+    await chooseRadix(filter,"全部状态");
+    expect(within(list).getAllByRole("button")).toHaveLength(68);
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+
+  it("never carries a previous confirmed directory status through refresh, failure or a stale response",async()=>{
+    const user=userEvent.setup();
+    const rows={capabilities:[{capability:"media.transcribe",enabled:true,enabled_basis:CAPABILITY_ENABLED_BASIS,health:"handshake_ready"}]};
+    let finishOld!:(value:unknown)=>void;
+    bridge.call.mockResolvedValueOnce(rows).mockImplementationOnce(()=>new Promise(resolve=>{finishOld=resolve;})).mockRejectedValueOnce(new Error("latest offline"));
+    render(<CanonicalResourcesSpace/>);
+    await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await screen.findByText(/已读取 1 项能力状态/);
+    const list=screen.getByRole("list",{name:"来源列表"});
+    const speech=()=>within(list).getByRole("button",{name:/faster-whisper/i});
+    await user.click(speech());
+    const filter=screen.getByRole("combobox",{name:"状态筛选"});
+    await chooseRadix(filter,"开关启用且连接有响应");
+    expect(within(list).getAllByRole("button")).toHaveLength(1);
+    const refresh=screen.getByRole("button",{name:"刷新工作区能力设置"});
+    await user.click(refresh);
+    expect(within(list).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByRole("complementary",{name:"资源来源详情"})).toHaveTextContent("正在读取运行状态");
+    await user.click(refresh);
+    await screen.findByRole("alert");
+    await act(async()=>finishOld(rows));
+    expect(within(list).queryAllByRole("button")).toHaveLength(0);
+    await chooseRadix(filter,"登记路径状态待核");
+    expect(within(list).getAllByRole("button")).toHaveLength(7);
+    expect(speech()).toHaveTextContent("读取失败 · 当前状态待核");
+    expect(speech()).not.toHaveTextContent("开关已确认启用");
+    expect(speech()).toHaveAttribute("aria-pressed","true");
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"],["capabilities_list"],["capabilities_list"]]);
+  });
+
   it("keeps source fingerprints in diagnostics while preserving the exact evidence", async () => {
     const entry = RESOURCE_CATALOG.entries.find(item => item.qualification.evidence.version.source_refs.length > 0)!;
     render(<CanonicalResourcesSpace/>);
@@ -52,10 +129,34 @@ describe("resource source catalog", () => {
     const evidence = screen.getByRole("region", { name: "版本证据" });
     const diagnostics = renderHook(() => useDiagnosticState());
     expect(evidence).not.toHaveTextContent(entry.qualification.evidence.version.source_refs[0].sha256);
-    const diagnostic = within(evidence).getByRole("button", { name: "查看诊断：版本证据来源与原始登记" });
-    expect(diagnostic).toHaveTextContent("查看诊断");
+    const diagnostic = within(evidence).getByRole("button", { name: "查看版本证据：版本证据来源与原始登记" });
+    expect(diagnostic).toHaveTextContent("查看版本证据");
     await userEvent.setup().click(diagnostic);
     expect(diagnostics.result.current.entries[0].payload).toEqual(entry.qualification.evidence.version);
+  });
+
+  it("keeps business observations visible while the selected source's uniquely named evidence opens the existing diagnostic context only on demand", async()=>{
+    const user=userEvent.setup();render(<CanonicalResourcesSpace/>);
+    await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await screen.findByText(/宿主返回空能力列表/);
+    const entry=RESOURCE_CATALOG.entries.find(item=>item.stable_key==="deeptutor")!;
+    const dir=screen.getByRole("region",{name:"资源目录"});await user.click(within(dir).getByRole("button",{name:/练习与教学反馈/}));
+    const detail=within(dir).getByRole("complementary",{name:"资源来源详情"});
+    expect(within(detail).getByRole("region",{name:"启用条件"})).toBeVisible();
+    expect(within(detail).getByRole("region",{name:"原始登记冲突"})).toBeVisible();
+    expect(within(detail).getByRole("region",{name:"资源连接状态"})).toBeVisible();
+    const disclosure=within(detail).getByText("版本、许可、权限与运行依据").closest("details")!;
+    expect(disclosure).not.toHaveAttribute("open");
+    const links=Array.from(detail.querySelectorAll<HTMLButtonElement>("button[data-diagnostic-label]"));
+    expect(links.length).toBeGreaterThan(5);
+    expect(links.every(link=>disclosure.contains(link))).toBe(true);
+    expect(new Set(links.map(link=>link.textContent)).size).toBe(links.length);
+    const diag=renderHook(useDiagnosticState);
+    await user.click(disclosure.querySelector("summary")!);
+    const full=within(detail).getByRole("button",{name:"查看完整来源登记：完整供体与历史冲突登记"});
+    await user.click(full);
+    expect(diag.result.current.entries[0].payload).toEqual(safeDiagnosticDetails(entry));
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
   });
 
   it("searches the lastentry and原冲突, retains declared reasons and frozen activation", async () => {
@@ -108,7 +209,7 @@ describe("resource source catalog", () => {
     expect(relation).toHaveTextContent("工作区开关已确认禁用");
     expect(relation).toHaveTextContent("尚未确认");
     expect(relation).toHaveTextContent("运行状态与工作区开关不能授予具体任务的执行权限");
-    const capabilities = screen.getByRole("region", { name: "当前可用能力" });
+    const capabilities = screen.getByRole("region", { name: "工作区能力设置与连接" });
     expect(capabilities).toHaveTextContent("音频转写 · 工作区开关已确认禁用 · 连接状态 连接已响应，运行尚未确认");
     expect(within(capabilities).getByRole("button",{name:"启用音频转写"})).toBeEnabled();
     expect(capabilities).not.toHaveTextContent("media.transcribe");
@@ -121,12 +222,12 @@ describe("resource source catalog", () => {
     bridge.call.mockResolvedValue({ capabilities });
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    const region = screen.getByRole("region", { name: "当前可用能力" });
+    const region = screen.getByRole("region", { name: "工作区能力设置与连接" });
     await within(region).findByText(/视频内容处理 · 工作区开关状态未知，暂不可变更或据此执行 · 连接状态 尚未确认/);
     expect(within(region).queryByRole("button", { name: /^(启用|禁用)/ })).not.toBeInTheDocument();
     expect(region).not.toHaveTextContent(/media\.video|future_health|UNKNOWN/);
     const diagnostics = renderHook(useDiagnosticState);
-    await userEvent.setup().click(within(region).getByRole("button", { name: "查看诊断：能力运行详细信息" }));
+    await userEvent.setup().click(within(region).getByRole("button", { name: "查看运行详情：能力运行详细信息" }));
     expect(diagnostics.result.current.entries[0].payload).toEqual({ state: "read", rows: capabilities });
     expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
   });
@@ -144,7 +245,7 @@ describe("resource source catalog", () => {
     await screen.findByText(/已读取 1 项能力状态/);
     await user.click(screen.getByRole("button",{name:/faster-whisper.* · /i}));
     const relation=screen.getByRole("region",{name:"资源连接状态"});
-    const current=screen.getByRole("region",{name:"当前可用能力"});
+    const current=screen.getByRole("region",{name:"工作区能力设置与连接"});
     expect(relation).toHaveTextContent("工作区开关状态未知，暂不可变更或据此执行");
     expect(relation).toHaveTextContent("连接已响应，运行尚未确认");
     expect(current).toHaveTextContent("工作区开关状态未知，暂不可变更或据此执行");
@@ -164,7 +265,7 @@ describe("resource source catalog", () => {
     await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     await user.click(await screen.findByRole("button",{name:"禁用文字解析"}));
     expect(await screen.findByRole("alert")).toHaveTextContent("变更未获确认");
-    const current=screen.getByRole("region",{name:"当前可用能力"});
+    const current=screen.getByRole("region",{name:"工作区能力设置与连接"});
     expect(current).toHaveTextContent("工作区开关状态未知，暂不可变更或据此执行");
     expect(within(current).queryByRole("button",{name:/^(启用|禁用)/})).not.toBeInTheDocument();
     expect(screen.queryByText(/文字解析已禁用，工作区设置已确认/)).not.toBeInTheDocument();
@@ -175,13 +276,13 @@ describe("resource source catalog", () => {
   it("keeps the complete catalog when handshake is unavailable or malformed", async () => {
     bridge.call.mockRejectedValue(new Error("offline")); render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    await screen.findByRole("alert"); expect(screen.getByRole("alert")).toHaveTextContent("无法确认当前可用功能");
-    const diagnostics=renderHook(useDiagnosticState);await userEvent.setup().click(screen.getByRole("button",{name:"查看诊断：能力运行详细信息"}));
+    await screen.findByRole("alert"); expect(screen.getByRole("alert")).toHaveTextContent("无法确认工作区能力设置与连接");
+    const diagnostics=renderHook(useDiagnosticState);await userEvent.setup().click(screen.getByRole("button",{name:"查看运行详情：能力运行详细信息"}));
     expect(diagnostics.result.current.entries[0].payload).toMatchObject({details:{state:"failed"},error:{message:"offline"}});
     expect(within(screen.getByRole("region", { name: "资源目录" })).getAllByRole("button", { name: / · / })).toHaveLength(68);
     bridge.call.mockResolvedValue({ capabilities: [{ capability: "media.video" }, { capability: "media.video" }] });
-    await userEvent.setup().click(screen.getByRole("button", { name: "刷新本机可用功能" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("无法确认当前可用功能"));
+    await userEvent.setup().click(screen.getByRole("button", { name: "刷新工作区能力设置" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("无法确认工作区能力设置与连接"));
     expect(screen.queryByText(/已读回 2 条/)).not.toBeInTheDocument();
   });
 
@@ -190,10 +291,10 @@ describe("resource source catalog", () => {
     bridge.call.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; })).mockRejectedValueOnce(new Error("latest offline"));
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    await userEvent.setup().click(screen.getByRole("button", { name: "刷新本机可用功能" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "刷新工作区能力设置" }));
     await screen.findByRole("alert");
     await act(async () => resolveOld({ capabilities: [{ capability: "old", enabled: true }] }));
-    expect(screen.getByRole("alert")).toHaveTextContent("无法确认当前可用功能");
+    expect(screen.getByRole("alert")).toHaveTextContent("无法确认工作区能力设置与连接");
     expect(screen.queryByText(/old · 权限/)).not.toBeInTheDocument();
   });
 
@@ -232,7 +333,7 @@ describe("resource source catalog", () => {
     expect(bridge.call.mock.calls.filter(([op]) => op === "capability_set_enabled")).toHaveLength(1);
     expect(screen.queryByText(/已禁用，工作区设置已确认/)).not.toBeInTheDocument();
     const diagnostics = renderHook(useDiagnosticState);
-    await userEvent.setup().click(screen.getByRole("button", { name: "查看诊断：能力变更未确认" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "查看变更未确认详情：能力变更未确认" }));
     expect(diagnostics.result.current.entries[0].payload).toMatchObject({message:"reply lost"});
     expect(bridge.call.mock.calls.filter(([op]) => op === "capability_set_enabled")).toHaveLength(1);
   });
@@ -256,7 +357,7 @@ describe("resource source catalog", () => {
     const source = diagnostics.result.current.entries.find(e => e.automatic && (e.payload as {status?:number})?.status === 503)!;
     expect(source).toBeDefined();
     act(() => recordDiagnosticFailure("capabilities_list", {status:401}, beginDiagnosticObservation()));
-    await user.click(screen.getByRole("button", { name:"查看诊断：能力运行详细信息" }));
+    await user.click(screen.getByRole("button", { name:"查看运行详情：能力运行详细信息" }));
     expect(diagnostics.result.current.selected).toBe(source.sequence);
     expect(bridge.call.mock.calls.map(([op]) => op)).toEqual(["capabilities_list","capability_set_enabled","capabilities_list"]);
   });
@@ -285,7 +386,7 @@ describe("resource source catalog", () => {
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     await userEvent.setup().click(await screen.findByRole("button", { name: "禁用文字解析" }));
-    expect(screen.getByRole("button", { name: "刷新本机可用功能" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "刷新工作区能力设置" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "禁用文字解析" })).not.toBeInTheDocument();
     enabled = false;
     await act(async () => finish({ capability: { capability: "text.extract", enabled, enabled_basis: basis } }));

@@ -84,6 +84,57 @@ export function layoutConstellation(nodes: readonly ConstellationNode[], centerI
   if (centerId && nodes.some(node => node.id === centerId)) positions.set(centerId, center);
   return { positions, center, groups };
 }
+// At most six loaded objects: reserve readable cards and clear routes rather than
+// shrinking a full decorative star field. Stable ordering uses real group/ID only.
+export const READING_NODE = { halfWidth: 120, halfHeight: 46, titleSize: 22, metaSize: 18, edgeSize: 20 } as const;
+export function usesReadingLayout(nodes: readonly ConstellationNode[]) { return nodes.length > 0 && nodes.length <= 6; }
+export function layoutReadingConstellation(nodes: readonly ConstellationNode[], centerId: string | null, focus: GraphGroupId | null) {
+  const positions = new Map<string, Point>();
+  const center = { x: 600, y: 380 };
+  const rest = nodes.filter(node => node.id !== centerId).slice().sort((a,b) =>
+    Number(b.group === focus) - Number(a.group === focus) ||
+    GRAPH_GROUPS.findIndex(group => group.id === a.group) - GRAPH_GROUPS.findIndex(group => group.id === b.group) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // Clear rows/corridors; keep the chosen fixed object centered, all visible when fitted.
+  const slots: Record<number, Point[]> = {
+    0: [], 1: [{x:970,y:380}],
+    2: [{x:970,y:350},{x:230,y:350}],
+    3: [{x:970,y:330},{x:600,y:635},{x:230,y:330}],
+    4: [{x:950,y:150},{x:950,y:610},{x:250,y:610},{x:250,y:150}],
+    5: [{x:950,y:150},{x:950,y:610},{x:600,y:635},{x:250,y:610},{x:250,y:150}],
+    6: [{x:950,y:145},{x:950,y:380},{x:950,y:615},{x:250,y:615},{x:250,y:380},{x:250,y:145}],
+  };
+  const chosen = slots[rest.length];
+  if (!chosen) return layoutConstellation(nodes,centerId,focus);
+  rest.forEach((node,index)=>positions.set(node.id,chosen[index]!));
+  if (centerId && nodes.some(node => node.id === centerId)) positions.set(centerId,center);
+  const groups = GRAPH_GROUPS.map(group=>{
+    const members=rest.filter(node=>node.group===group.id);
+    const points=members.map(node=>positions.get(node.id)!);
+    return {...group,count:members.length,anchor:points.length?{
+      x:points.reduce((sum,p)=>sum+p.x,0)/points.length,
+      y:points.reduce((sum,p)=>sum+p.y,0)/points.length,
+    }:center};
+  });
+  return {positions,center,groups};
+}
+export function readingGraphLabelLines(label:string):string[] {
+  const characters=Array.from(label);
+  let used=0,index=0;
+  while(index<characters.length){
+    const next=/^[\x20-\x7e]$/.test(characters[index]!)?.65:1;
+    if(used+next>9)break;
+    used+=next;index++;
+  }
+  const first=characters.slice(0,index).join("").trimEnd();
+  const rest=characters.slice(index).join("").trimStart();
+  return rest ? [first,graphLabel(rest,9)] : [first];
+}
+export function cameraReadingScale(width:number,height:number,readable:boolean) {
+  const pixelsPerUnit=Math.min(width/GRAPH_SIZE.x,height/GRAPH_SIZE.y);
+  if(!Number.isFinite(pixelsPerUnit)||pixelsPerUnit<=0)return 1;
+  return clamp(12.15/(pixelsPerUnit*(readable?READING_NODE.metaSize:9)),1,2.5);
+}
 export type Curve = { a: Point; c1: Point; c2: Point; b: Point; path: string };
 export function edgeCurve(a: Point, b: Point, lane = 0): Curve {
   const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
@@ -93,10 +144,49 @@ export function edgeCurve(a: Point, b: Point, lane = 0): Curve {
   const c2 = self ? { x: a.x - 135 - lane * 8, y: a.y - 135 - lane * 6 } : { x: a.x + dx * .7 - dy / length * bend, y: a.y + dy * .7 + dx / length * bend };
   return { a, c1, c2, b, path: `M ${a.x} ${a.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y}` };
 }
+/** Put the arrow immediately outside the real reading card rather than under
+ * its opaque rectangle. Edge identity/direction and the original curve remain. */
+export function readingCardEdgeCurve(a:Point,b:Point,lane=0):Curve {
+  const dx=b.x-a.x,dy=b.y-a.y;
+  if(Math.abs(dx)<1&&Math.abs(dy)<1)return edgeCurve(a,b,lane);
+  const ratio=1/Math.max(Math.abs(dx)/(READING_NODE.halfWidth+8),Math.abs(dy)/(READING_NODE.halfHeight+8));
+  if(!Number.isFinite(ratio)||ratio>=.48)return edgeCurve(a,b,lane);
+  return edgeCurve({x:a.x+dx*ratio,y:a.y+dy*ratio},{x:b.x-dx*ratio,y:b.y-dy*ratio},lane);
+}
 export function curvePoint(curve: Curve, u: number): Point {
   const t = clamp(u, 0, 1), m = 1 - t, { a, c1, c2, b } = curve;
   return { x: m ** 3 * a.x + 3 * m * m * t * c1.x + 3 * m * t * t * c2.x + t ** 3 * b.x,
     y: m ** 3 * a.y + 3 * m * m * t * c1.y + 3 * m * t * t * c2.y + t ** 3 * b.y };
+}
+type LabelBox={left:number;right:number;top:number;bottom:number};
+function overlaps(a:LabelBox,b:LabelBox){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}
+/** Place short edge-name labels in empty corridors on a small real graph. Long
+ * labels stay in the edge title/list. Retained node geometry is never changed. */
+export function readingEdgeLabelPoints(curves:ReadonlyMap<string,Curve>, edges:readonly ConstellationEdge[], nodes:readonly Point[]) {
+  const used:LabelBox[]=nodes.map(p=>({left:p.x-READING_NODE.halfWidth-8,right:p.x+READING_NODE.halfWidth+8,
+    top:p.y-READING_NODE.halfHeight-8,bottom:p.y+READING_NODE.halfHeight+8}));
+  const result=new Map<string,Point>();
+  for(const edge of edges.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
+    const curve=curves.get(edge.id);if(!curve)continue;
+    const label=graphLabel(edge.label||edge.kind,10);
+    const width=Array.from(label).reduce((sum,c)=>sum+(/^[\x20-\x7e]$/.test(c)?.65:1)*READING_NODE.edgeSize,8);
+    const dx=curve.b.x-curve.a.x,dy=curve.b.y-curve.a.y,length=Math.hypot(dx,dy);
+    const normal=length>0?{x:-dy/length,y:dx/length}:{x:0,y:-1};
+    let point:Point|undefined,box:LabelBox|undefined;
+    for(const offset of [-18,18,-46,46,-74,74,-102,102,0]){
+      for(const t of [.5,.38,.62,.26,.74]){
+        const middle=curvePoint(curve,t),candidate={x:middle.x+normal.x*offset,y:middle.y+normal.y*offset};
+        const bounds={left:candidate.x-width/2,right:candidate.x+width/2,top:candidate.y-22,bottom:candidate.y+6};
+        if(bounds.left<10||bounds.right>GRAPH_SIZE.x-10||bounds.top<10||bounds.bottom>GRAPH_SIZE.y-10||used.some(b=>overlaps(bounds,b)))continue;
+        point=candidate;box=bounds;break;
+      }
+      if(point)break;
+    }
+    // Where a dense/parallel name cannot fit, show the complete name in the true
+    // edge/list instead of drawing text over a readable object or another label.
+    if(point&&box){result.set(edge.id,point);used.push(box);}
+  }
+  return result;
 }
 export function edgeLanes(edges: readonly ConstellationEdge[]) {
   const pairs = new Map<string, ConstellationEdge[]>();
@@ -131,10 +221,10 @@ export function zoomViewport(viewport: Viewport, scale: number, anchor = { x: 60
   const next = clamp(scale, .15, 2.5), ratio = next / viewport.scale;
   return { x: anchor.x - (anchor.x - viewport.x) * ratio, y: anchor.y - (anchor.y - viewport.y) * ratio, scale: next };
 }
-export function fitViewport(points: readonly Point[]): Viewport {
+export function fitViewport(points: readonly Point[], padding = {x:100,y:65}): Viewport {
   if (!points.length) return { x: 0, y: 0, scale: 1 };
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of points) { minX = Math.min(minX, p.x - 100); maxX = Math.max(maxX, p.x + 100); minY = Math.min(minY, p.y - 65); maxY = Math.max(maxY, p.y + 65); }
+  for (const p of points) { minX = Math.min(minX, p.x - padding.x); maxX = Math.max(maxX, p.x + padding.x); minY = Math.min(minY, p.y - padding.y); maxY = Math.max(maxY, p.y + padding.y); }
   const scale = clamp(Math.min(1120 / Math.max(maxX - minX, 1), 680 / Math.max(maxY - minY, 1), 1), .15, 2.5);
   return { x: 600 - (minX + maxX) / 2 * scale, y: 380 - (minY + maxY) / 2 * scale, scale };
 }

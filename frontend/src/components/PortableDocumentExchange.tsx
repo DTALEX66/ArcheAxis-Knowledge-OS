@@ -83,12 +83,17 @@ export function PortableDocumentExchange({ saved, onImported, exportOnly = false
   const status = <>{message?<p role="status">{message}</p>:null}{failure!==null?<RawReceiptButton label="文档便携包错误详细信息" payload={failure}/>:null}</>;
   if (exportOnly) return <>{exportButton}{status}</>;
 
-  return <section aria-label="文档与附件导入导出"><h3>文档与附件导入导出</h3>
-    <p>文档包包含已保存的内容、绑定的原件和媒体文件。原件与媒体合计最多 8 MiB，视觉 PPTX 课堂可另含最多 512 KiB 的固定投影，以及合计最多 1 MiB 的内嵌图片和音视频。JSON 包最多 40 MiB。导入会在当前工作区保存一份新文档。</p>
-    {exportButton}
-    <label>选择本地文档包<input type="file" accept=".json,application/json" disabled={busy||!!pending} onChange={event=>void choose(event.target.files?.[0])}/></label>
+  return <section className="exchange-card exchange-portable-card" aria-label="文档与附件导入导出"><div className="exchange-card-heading"><h3>文档与附件导入导出</h3></div>
+    <p>文档包包含已保存的内容、绑定的原件和媒体文件。导入会在当前工作区保存一份新文档，不会自动加入知识库。</p>
+    <div className="exchange-portable-actions">
+      {exportButton}
+      <label className="exchange-choose-file" data-disabled={busy||!!pending}><span>选择本地文档包</span><input aria-label="选择本地文档包" type="file" accept=".json,application/json" disabled={busy||!!pending} onChange={event=>void choose(event.target.files?.[0])}/></label>
+      <button disabled={busy||(!selected&&!pending)} onClick={()=>void importPackage()}>{pending?"检查结果并重试同一次导入":"确认保存为新普通文档"}</button>
+    </div>
     {selected?<p>待保存：{documentDisplayTitle(selected.document.title)}；{selected.objects.length} 个绑定原件／媒体。模型核验不是保存前置。</p>:null}
-    <button disabled={busy||(!selected&&!pending)} onClick={()=>void importPackage()}>{pending?"检查结果并重试同一次导入":"确认保存为新普通文档"}</button>
     {status}
+    <details className="exchange-advanced"><summary>文档包大小与格式说明</summary>
+      <p>原件与媒体合计最多 8 MiB，视觉 PPTX 课堂可另含最多 512 KiB 的固定投影，以及合计最多 1 MiB 的内嵌图片和音视频。JSON 包最多 40 MiB。</p>
+    </details>
   </section>;
 }

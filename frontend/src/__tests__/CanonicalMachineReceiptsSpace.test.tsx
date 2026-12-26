@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CanonicalMachineReceiptsSpace } from "../spaces/CanonicalMachineReceiptsSpace";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
@@ -17,11 +17,32 @@ it("SIMULATED: reads persisted conditions and keeps machine measurement separate
   expect(bridge.call).toHaveBeenCalledWith("machine_task_get", { task_id: "answer_a" });
   expect(bridge.call.mock.calls.every(([op]) => !["machine_answer", "machine_correction", "machine_retest"].includes(op))).toBe(true);
 });
-it("SIMULATED: failed list cannot masquerade as empty or success", async () => {
+it("SIMULATED: failed list cannot masquerade as empty or success, keeps recovery and diagnostic, omits only unused details", async () => {
   bridge.call.mockRejectedValue(new Error("read failed"));
-  render(<CanonicalMachineReceiptsSpace />);
+  const {container}=render(<CanonicalMachineReceiptsSpace />);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("运行一次回答后可查看记录。")).toBeNull();
+  const toolbar=screen.getByRole("group",{name:"任务操作"});
+  expect(within(toolbar).getByRole("button",{name:"刷新任务记录"})).toBeVisible();
+  expect(screen.getAllByRole("button",{name:"刷新任务记录"})).toHaveLength(1);
+  expect(screen.getByRole("button",{name:"查看诊断：任务读取失败"})).toBeVisible();
+  expect(container.querySelector(".machine-history-workspace")).toHaveAttribute("data-history-unavailable","true");
+  expect(container.querySelector(".machine-history-workspace")).not.toHaveAttribute("data-history-empty");
+  expect(container.querySelector(".machine-task-detail")).toHaveAttribute("hidden");
+});
+
+it("SIMULATED: a failed refresh retains the selected fixed receipt and does not collapse live detail", async()=>{
+  let fail=false;bridge.call.mockImplementation(async(op:string)=>{if(op==="machine_tasks_list"){if(fail)throw new Error("refresh failed");return {items:[row()],next_cursor:null};}return row();});
+  const{container}=render(<CanonicalMachineReceiptsSpace/>);
+  fireEvent.click(await screen.findByRole("button",{name:"AI 回答 1 · 未测评"}));
+  expect(await screen.findByText("SYNTHETIC answer")).toBeVisible();
+  fail=true;fireEvent.click(screen.getByRole("button",{name:"刷新任务记录"}));
+  expect(await screen.findByText("任务读取失败，请刷新记录。")).toBeVisible();
+  expect(screen.getByLabelText("历史机器回答")).toHaveTextContent("SYNTHETIC answer");
+  expect(container.querySelector(".machine-task-detail")).not.toHaveAttribute("hidden");
+  expect(container.querySelector(".machine-history-workspace")).not.toHaveAttribute("data-history-unavailable");
+  expect(screen.getByRole("button",{name:"关闭任务详情"})).toBeVisible();
+  expect(bridge.call.mock.calls.some(([op])=>["machine_answer","machine_evaluate","machine_retest"].includes(op))).toBe(false);
 });
 it("shows a local readable task time while preserving the exact timestamp and task identity", async () => {
   const saved={...row("answer_exact"),recorded_at:"2026-10-27T06:35:12.000Z"};

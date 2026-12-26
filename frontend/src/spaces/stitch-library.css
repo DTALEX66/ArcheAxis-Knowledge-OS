@@ -359,6 +359,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .reader-located-cell :is(h5,p,pre) {margin:0}
   & .reader-located-cell pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-width:100%}
   & .reader-located-cell mark {color:var(--commercial-fg);background:var(--ax-accent-soft);padding:2px 4px;border-radius:4px}
+  & > .p03-reader-aux {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px 14px;
+    padding:10px 16px;min-width:0;border:1px solid var(--sideglass-edge);border-radius:18px;
+    background:var(--sideglass-control);color:var(--commercial-fg);
+  }
+  & > .p03-reader-aux:has(>details[open]) {grid-template-columns:minmax(0,1fr)}
+  & > .p03-reader-aux > details {min-width:0;max-width:100%;margin:0}
+  & > .p03-reader-aux > details > summary {color:inherit}
   & > :is(.reader-source-help,.reader-other-documents,.reader-batch-tools) {
     margin-inline:0;min-width:0;max-width:100%;padding:4px 12px;
     border:1px solid var(--sideglass-edge);border-radius:12px;

@@ -1145,7 +1145,7 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
     .toEqual(["白板矩形", "白板圆形", "白板三角形", "白板箭头"]);
 });
 
-it.each(["current", "changed", "wrong-workspace"])("resumes a scene via the course directory and checks the saved position again (%s)", async fault => {
+it.each(["current", "changed", "wrong-workspace", "missing-source", "wrong-source"])("resumes a scene via the course directory and checks the saved position again (%s)", async fault => {
   const f = fixture();
   const position = await ScenePosition.open(sceneView(f.doc, f.row), working.server.workspace_id);
   const saved = makeDoc(position.documentId, 1, { type: "doc", content: [], attrs: { archeaxis_scene_position: {
@@ -1160,6 +1160,10 @@ it.each(["current", "changed", "wrong-workspace"])("resumes a scene via the cour
     if (op === "documents_list") return { documents:[saved], next_cursor:null };
     if (op === "course_openmaic_package_projection") { projected = true; return f.pack; }
     if (op === "document_version" && p.document_id === f.doc.document_id && p.version === 1) return f.doc;
+    if (op === "document_version" && p.document_id === source.document_id && p.version === source.version) {
+      if(fault === "missing-source")throw new Error("fixed material missing");
+      return { ...makeDoc(source.document_id, source.version, {}), content_sha256: fault === "wrong-source" ? "e".repeat(64) : source.content_sha256 };
+    }
     if (op === "document_get" && p.document_id === source.document_id) return { ...makeDoc(source.document_id, 1, {}), content_sha256: source.content_sha256 };
     if (op === "document_get" && p.document_id === position.documentId) {
       return projected && fault === "changed" ? { ...saved,version:2,content_sha256:"f".repeat(64) } : saved;
@@ -1170,6 +1174,7 @@ it.each(["current", "changed", "wrong-workspace"])("resumes a scene via the cour
   fireEvent.click(await screen.findByRole("button", {name:"继续听课"}));
   if (fault === "current") {
     expect(await screen.findByLabelText("讲解步骤")).toHaveTextContent("第 2 / 4 步");
+    expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:source.document_id,version:source.version});
     const lesson = screen.getByRole("article",{name:"固定版本课件"});
     expect(lesson.closest('[role=dialog]')).toBeNull();
     expect(lesson.closest('[data-scene-page=true]')).toContainElement(screen.getByRole("navigation",{name:"场景文档"}));
@@ -1177,7 +1182,12 @@ it.each(["current", "changed", "wrong-workspace"])("resumes a scene via the cour
     fireEvent.click(screen.getByRole("button",{name:"返回课程目录"}));
     expect(await screen.findByRole("button",{name:"继续听课"})).toBeVisible();
   } else {
-    expect(await screen.findByRole("alert")).toHaveTextContent(/变化|核对|版本/);
+    const alert=await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/变化|核对|版本/);
+    if(fault==="missing-source"||fault==="wrong-source") {
+      expect(alert).toHaveTextContent("无法核对这节课绑定的材料 V1，已保留原阅读位置");
+      expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:source.document_id,version:source.version});
+    }
     expect(screen.queryByLabelText("讲解步骤")).toBeNull();
   }
   expect(bridge.call.mock.calls.every(([op])=>["course_list","documents_list","document_get","document_version","course_openmaic_package_projection"].includes(op))).toBe(true);

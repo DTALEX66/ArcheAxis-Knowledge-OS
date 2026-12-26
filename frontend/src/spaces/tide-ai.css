@@ -207,3 +207,77 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .tide-ai-overview {grid-template-columns:minmax(0,1fr)}
   }
 }
+
+/* R460: exact saved pin and human reading layer, inside the existing P13 glass.
+   No new optical or layout system; the shared shell/queue remain intact. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .stitch-ai-space {
+  & .tide-ai-overview .tide-fixed-authorization:not(:empty) {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;
+    border-block-end:var(--ai-edge);padding-block-end:10px;
+  }
+  & .tide-ai-overview .tide-current-grant-summary {
+    display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;
+  }
+  & .tide-ai-overview .tide-current-grant-summary strong {font-weight:650}
+  & .tide-ai-overview .tide-current-grant-summary small {color:var(--commercial-muted)}
+  & .tide-ai-overview .tide-fixed-reading .tide-reference-row {
+    padding:5px 0;border-block-start:var(--ai-edge);gap:3px;
+  }
+  & .tide-ai-overview .tide-reference-row .aaos-button {
+    min-height:36px;padding:6px 8px;box-shadow:none;border-color:transparent;
+    background:transparent;color:var(--sea);justify-content:flex-start;
+  }
+  & .tide-ai-overview .tide-reference-technical summary {
+    width:fit-content;color:var(--commercial-muted);font-size:13px;
+    min-height:26px;line-height:26px;
+  }
+  & .tide-ai-overview .tide-reference-technical[open] {overflow-wrap:anywhere}
+  & .tide-ai-overview .tide-asset-object-tools {border-block-start:var(--ai-edge);padding-block-start:8px}
+  & .tide-ai-overview .tide-grant-history-actions:empty {display:none}
+  & .tide-ai-overview .tide-ai-grant details>summary:focus-visible,
+  & .tide-ai-overview .tide-reference-technical summary:focus-visible {
+    outline:2px solid var(--ring);outline-offset:2px;border-radius:6px;
+  }
+  & .tide-ai-overview .tide-ai-grant details[open]>summary {margin-block-end:8px}
+}
+
+/* R474 P14: the retained AI route already has one real remaining work row.
+   Bound the *existing* review workspace, not the document/dock or several
+   independent forms. Real selected knowledge and fixed historical evidence
+   use this local scrolling region; the existing no-data/failure entry is
+   unchanged. No new grid tracks, portal, request or authorization state. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="14"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-stage:not([hidden]):has(.ui-machine-answer,[aria-label="固定原答案"],[aria-label="固定历史评测"]) {
+  @media (min-width:1240px) and (min-height:640px) {
+    @container content (min-width:840px) {
+      align-self:stretch!important;min-block-size:0!important;min-width:0;
+      overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;
+      scroll-padding-block:12px;align-content:start;
+    }
+  }
+}
+/* The existing four history task kinds retain their actual text, record ID
+   and restore callback. Their distinct action names and real snippets sit
+   in a readable local list, not an indistinguishable series of buttons. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="14"] .ui-machine-answer > ul[aria-label="既有机器学习任务"] {
+  list-style:none;display:grid;gap:0;padding:0 12px;margin:8px 0 12px;
+  background:var(--commercial-panel);border:1px solid var(--commercial-edge);border-radius:12px;min-width:0;
+  &:empty {padding:0;border:0;margin:0;}
+  & > li[data-task-id] {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content);align-items:center;
+    gap:4px 12px;min-width:0;padding-block:8px;border-block-end:1px solid var(--commercial-edge);
+    & > :is(span,p) {grid-column:1;min-width:0;margin:0;overflow-wrap:anywhere;}
+    & > button {grid-column:2;grid-row:1 / span 2;align-self:center;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+  }
+  & > li[data-task-id]:last-child {border-block-end:0;}
+  @container content (max-width:760px) {
+    & > li[data-task-id] {
+      grid-template-columns:minmax(0,1fr);
+      & > :is(span,p,button) {grid-column:1;grid-row:auto;justify-self:start;}
+    }
+  }
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="14"] .ui-machine-answer > ul[aria-label="既有机器学习任务"] {background:Canvas;color:CanvasText;border-color:ButtonText;}
+}

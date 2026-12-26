@@ -123,23 +123,32 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .fusion-header .sideglass-mast-tools .command-trigger :is(span,kbd) {display:none}
     & .fusion-header .sideglass-mast-tools .command-trigger {width:40px;justify-content:center}
   }
-  /* The real activity dock stays available. Its collapsed 24px summary
-     belongs to the source's bottom safe gutter; expanding it still reserves
-     actual layout space for task results. No task, status or button is hidden. */
-  @media(min-width:1240px) {
-    &:has(> .activity-dock > .activity-dock-summary > button[aria-expanded=false]) {--sideglass-content-end:1px;--sideglass-footer-height:24px}
-    & .activity-dock:not(:has(.activity-dock-body)) {
-      position:relative;inset:auto;flex:0 0 24px;min-height:24px;height:24px;padding:0 6px;margin:0 24px;
-      border:0;background:transparent;backdrop-filter:none!important;box-shadow:none;z-index:20;color:var(--commercial-fg);
-    }
-    & .activity-dock:not(:has(.activity-dock-body)) .activity-dock-summary {
-      min-height:24px;height:24px;max-width:100%;color:var(--commercial-fg);
-    }
-    & .activity-dock:not(:has(.activity-dock-body)) .activity-dock-summary > :is(span,button) {
-      color:var(--commercial-fg);background:color-mix(in srgb,var(--commercial-panel) 85%,transparent);border-radius:4px;
-    }
-    & .activity-dock:not(:has(.activity-dock-body)) button {min-height:22px;height:22px}
+  /* The one real mast status disclosure owns task summaries and notice links.
+     No footer is mounted in the formal workspace. Keep the existing safe
+     25px content margin and zero footer height, rather than hiding overflow. */
+  & .orbit-utilities[data-workspace-status-center] > div {
+    width:min(440px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;
+    max-height:calc(100dvh - 112px);overflow-y:auto;overflow-wrap:anywhere;
+    /* One shared readable glass menu, not another opaque work panel.
+       A modest continuous veil protects the warning and command text. */
+    background:linear-gradient(color-mix(in srgb,var(--commercial-panel) 44%,transparent),color-mix(in srgb,var(--commercial-panel) 44%,transparent)),var(--sideglass-plane);
+    color:var(--commercial-fg);border:1px solid var(--sideglass-edge);
+    border-radius:calc(24px + var(--aaos-advanced-stage-radius-delta,0px));box-shadow:var(--sideglass-directional-shadow);
+    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
   }
+  & .orbit-utilities[data-workspace-status-center][data-state-attention="alert"] > summary,
+  & .orbit-utilities[data-workspace-status-center][data-state-attention="urgent"] > summary {color:var(--ax-danger);font-weight:650}
+  & .orbit-utilities[data-workspace-status-center][data-state-attention="draft"] > summary {color:var(--ax-fg);font-weight:650}
+  & .orbit-utilities[data-workspace-status-center] .fusion-view-tools :is(.dock-open-view-list,.dock-layout-body) {
+    position:static;top:auto;right:auto;left:auto;width:100%;max-width:100%;max-height:none;overflow:visible;box-shadow:none;box-sizing:border-box;
+  }
+  & .workspace-status-overview {display:grid;gap:10px;padding:10px;min-width:0;border-bottom:1px solid var(--ax-border)}
+  & .workspace-status-overview :is(section,.workspace-activity-summary),& .workspace-recent-result[open] {display:grid;gap:6px;min-width:0}
+  & .workspace-status-overview p {margin:0;line-height:1.45}
+  & .workspace-status-overview .stitch-connection-state {border:0;padding:0}
+  & .workspace-status-actions {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+  & .orbit-utilities .workspace-status-actions button {width:auto;min-height:36px;white-space:normal;max-width:100%;border:1px solid var(--ax-border);border-radius:8px}
+  & .workspace-status-overview :is([role="alert"]) {color:var(--ax-danger)}
   /* Geometry is shared. Docking modifies only the real grid columns; no
      scaling, screenshot, remount or business source reset. */
   & [data-sideglass-dock-frame] {
@@ -257,6 +266,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .stitch-ai-context-layout .stitch-ai-object-pane {background:transparent;border:0;padding:0}
   & .stitch-ai-space .stitch-ai-context-layout .tide-ai-overview {grid-template-columns:minmax(0,.574fr) minmax(0,1fr);gap:20px;align-items:stretch}
   & .stitch-ai-space .stitch-ai-context-layout .tide-ai-panel {background:transparent!important;border:0!important;box-shadow:none!important;padding:12px 0!important}
+  /* P13 grant uses a zero-inline-padding shared panel. Its existing body and
+     feedback gutters must stay inside it rather than borrowing six pixels. */
+  & .space-view[data-space-page="13"] .stitch-ai-space .stitch-ai-context-layout .tide-ai-panel.tide-ai-grant > :is(.tide-ai-body,.tide-ai-feedback) {margin-inline:0}
   & .stitch-ai-space .stitch-ai-context-layout .tide-ai-panel+.tide-ai-panel {border-top:1px solid var(--sideglass-edge)!important}
   & .stitch-ai-space .stitch-ai-context-layout .tide-ai-empty {background:color-mix(in srgb,var(--commercial-panel) 34%,transparent)}
   & .stitch-ai-space .stitch-ai-stage > .stitch-ai-card {background:transparent;border:0;box-shadow:none}
@@ -498,12 +510,16 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-reference.sideglass-qi-window:not([hidden]) {
     position:fixed!important;inset:clamp(96px,18vh,162px) clamp(18px,3.5vw,60px) auto auto!important;
     width:min(448px,calc(100vw - 32px))!important;height:min(690px,calc(100dvh - clamp(96px,18vh,162px) - 35px))!important;
-    margin:0!important;z-index:30;overflow:auto;border-radius:34px!important;padding:12px;
+    /* One stationary optical shell; only the conversation body scrolls. */
+    margin:0!important;z-index:30;display:flex;flex-direction:column;min-block-size:0;box-sizing:border-box;overflow:hidden;border-radius:34px!important;padding:12px;
     border:1px solid var(--sideglass-edge)!important;background:var(--sideglass-plane)!important;
     backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)!important;box-shadow:var(--sideglass-directional-shadow)!important;
   }
-  & .sideglass-qi-window > .fusion-panel-bar {margin:0 5px;padding:8px 10px 12px;border-bottom:1px solid var(--sideglass-edge);background:transparent}
-  & .sideglass-qi-window > section {padding:12px}
+  & .sideglass-qi-window > .fusion-panel-bar {flex:none;min-inline-size:0;margin:0 5px;padding:8px 10px 12px;border-bottom:1px solid var(--sideglass-edge);background:transparent}
+  & .sideglass-qi-window > section[data-companion-slot=sidebar] {
+    flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;
+    scrollbar-gutter:stable;scroll-padding-block:8px 16px;padding:12px 12px 20px;overflow-wrap:anywhere;
+  }
   & .sideglass-qi-window .companion-character-header {display:grid;grid-template-columns:minmax(100px,42%) minmax(0,1fr);gap:12px;align-items:center}
   & .sideglass-qi-window .companion-character-header[data-character-view=avatar] {grid-template-columns:64px minmax(0,1fr)}
   & .sideglass-qi-window .companion-character-header [data-presentation=figure] {height:168px}
@@ -703,5 +719,322 @@ html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-wo
 @media(forced-colors:none) {
   html[data-aaos-theme][data-aaos-edge-clear=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     --sideglass-edge:color-mix(in srgb,var(--sideglass-edge-base) 55%,var(--aaos-control-border) 45%);
+  }
+}
+
+/* Existing Radix working-recovery dialog is the dedicated decision surface. */
+.workspace-working-dialog {width:min(680px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box}
+.workspace-working-dialog [data-working-state] {min-width:0;overflow-wrap:anywhere}
+
+/* A fixed reference owns the existing right workspace track; it is never
+   inserted before the active business view or parked under the left rail. */
+/* One reference host, one measured workspace budget. Same track for
+   pinned source, research preview and ordinary inspection. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="split"][data-side-by-side] {
+  grid-template-columns:minmax(0,1fr) clamp(300px,31vw,520px)!important;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] {
+  position:relative;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] > .fusion-reference[data-workspace-reference-layout="overlay"] {
+  position:absolute!important;inset-block:4px var(--sideglass-content-end,25px);inset-inline-start:auto;inset-inline-end:24px;
+  width:clamp(320px,31vw,480px);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;
+  overflow:auto;overscroll-behavior:contain;z-index:5;border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
+  /* Keep underlying text from bleeding into the temporarily overlaid reader. */
+  background:var(--commercial-panel);color:var(--commercial-fg);backdrop-filter:none;box-shadow:var(--sideglass-directional-shadow);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="stacked"] {
+  grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;overflow:auto;align-content:start;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="stacked"] > .fusion-reference[data-workspace-reference-layout="stacked"] {
+  position:relative;inset:auto;width:auto;max-height:none;overflow:visible;min-height:0;margin:4px 24px var(--sideglass-content-end,25px);align-self:start;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] {
+  position:relative;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
+  margin:4px 24px var(--sideglass-content-end,25px) 0;
+  background:var(--sideglass-plane);color:var(--commercial-fg);border:1px solid var(--sideglass-edge);
+  border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));box-shadow:var(--sideglass-directional-shadow);
+  backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] > .ui-pinned-reference {
+  position:static;inset:auto;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:none;max-height:none;margin:0;padding:14px;
+  background:transparent;color:inherit;border:0;border-radius:inherit;overflow:visible;box-shadow:none;backdrop-filter:none;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] > .ui-pinned-reference > header {
+  position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:1;
+  padding:8px 0;background:var(--commercial-panel);color:inherit;border-bottom:1px solid var(--sideglass-edge);border-radius:8px 8px 0 0;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] :is(pre,code,p) {overflow-wrap:anywhere;}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] pre {white-space:pre-wrap;max-width:100%;background:var(--commercial-panel);border-radius:8px;padding:10px;box-sizing:border-box;}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] :is(img,video) {max-width:100%;height:auto;}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] > [hidden] {display:none!important;}
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .orbit-utilities[data-workspace-status-center] > div,
+html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .orbit-utilities[data-workspace-status-center] > div {backdrop-filter:none;box-shadow:none;background:var(--sideglass-plane);}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .orbit-utilities[data-workspace-status-center] > div {backdrop-filter:none;box-shadow:none;background:var(--sideglass-plane);}
+}
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"],
+html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] {backdrop-filter:none;box-shadow:none;}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] {backdrop-filter:none;box-shadow:none;}
+}
+
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-workspace-reference-layout="overlay"],
+html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-workspace-reference-layout="overlay"] {box-shadow:none!important;backdrop-filter:none!important;}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-workspace-reference-layout="overlay"] {box-shadow:none;backdrop-filter:none;}
+}
+
+/* R459.5: preserve the real controls and the one shared stage. SUP044
+   K07/K10/R01/R02/L03/A01/A07/S16/S17: a bounded reading surface,
+   compact real empty/failure entry and local source/proof—not a large
+   decorative sheet with an empty bottom. These are layout changes only. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  /* The editable document owns its own quiet paper. The compact context,
+     existing version/paragraph selector and reading actions stay visible;
+     the separate SRT/ODS/PDF original reader is deliberately not touched. */
+  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
+    gap:6px;
+    & > [data-sideglass-compact-header] { margin-block-end:0!important;padding-block:2px 4px!important; }
+    & > :is([role="status"],.state-reason) {
+      align-self:flex-start;box-sizing:border-box;max-width:100%;margin:0;
+      padding:3px 9px;border-radius:8px;background:var(--commercial-panel);
+      color:var(--commercial-fg);overflow-wrap:anywhere;
+    }
+    & > [role="alert"] {max-width:100%;margin:0;overflow-wrap:anywhere;}
+    & > .tide-reader-top {justify-content:flex-start;gap:6px 12px;}
+    & .orbit-paragraph-pin {justify-content:flex-start;gap:6px 10px;}
+    & .orbit-paragraph-pin > label {flex:0 1 auto;width:auto;max-width:100%;gap:6px;}
+    & .orbit-paragraph-pin > label > select {width:min(27ch,100%);min-width:min(12ch,100%);margin:0;}
+    & .stitch-reader-toolbar {gap:6px 10px;padding-block:0;}
+    & .stitch-reader-modes {gap:6px;}
+    & .stitch-reader-workspace {gap:clamp(12px,1.25vw,20px);background:transparent;border-radius:16px;}
+    & .stitch-reader-spread {border-radius:calc(18px + var(--aaos-advanced-stage-radius-delta,0px));}
+    & .stitch-reader-spread > .stitch-reader-document {padding-block:18px;}
+    & .stitch-reader-document > .tide-reader-title {margin-block-end:8px;}
+    & .document-editor > nav {padding-block:4px;}
+    & .document-editor .tiptap p {margin-block:8px;}
+  }
+
+  /* Empty lists are real user operations, not fake sample courses or
+     research records. Keep the task-specific EmptyState and all actions
+     mounted while sizing the surrounding surface to its actual content. */
+  & .space-view[data-space-page="05"] .sideglass-research-library:not(:has(.tide-study-hero,.tide-outcomes)):has(> .aaos-empty),
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(.stitch-learning-stage-content:not([hidden]) > .stitch-learning-stage:not([hidden]) > .learning-directory:not([hidden]) > .aaos-empty) {
+    --sideglass-paper-min:0px;min-block-size:0!important;align-self:start;
+    padding-block:clamp(16px,1.5vw,24px)!important;
+  }
+  & .space-view[data-space-page="05"] .sideglass-research-library > .aaos-empty,
+  & .space-view[data-space-page="07"] .learning-directory > .aaos-empty {
+    max-inline-size:60rem;box-sizing:border-box;padding:clamp(16px,1.6vw,24px);
+    background:var(--commercial-panel);border:1px solid var(--commercial-edge);
+    border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));gap:12px;
+  }
+  & .space-view[data-space-page="05"] .sideglass-research-library .aaos-empty-action .tide-study-actions {
+    justify-content:flex-start;flex-wrap:wrap;gap:8px;
+  }
+
+  /* P13 initial/failure overview has no selectable asset, no fixed selection,
+     no active editor or saved/grant/picker/packet result. Keep the actual
+     queue, truthful error, next step and independent historical-grant action
+     mounted together on one compact material. Chained :has() is intentional:
+     Selectors Level 4 forbids a nested :has() inside another :has(). */
+  & .space-view[data-space-page="13"] {
+    --p13-idle-surface:var(--sideglass-plane);--p13-idle-shadow:var(--sideglass-directional-shadow);
+    --p13-idle-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
+  }
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) {
+    align-self:start!important;
+    & > .stitch-ai-object-pane:not([hidden]) {align-self:start;}
+    & .tide-ai-overview {
+      box-sizing:border-box;isolation:isolate;align-items:start;align-self:start;min-block-size:0;
+      grid-template-columns:minmax(0,.85fr) minmax(0,1fr);gap:clamp(16px,1.6vw,26px);
+      padding:clamp(16px,1.6vw,26px) calc(24px + var(--aaos-advanced-content-padding-delta,0px));
+      border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
+      background:var(--p13-idle-surface);box-shadow:var(--p13-idle-shadow);backdrop-filter:var(--p13-idle-filter);
+    }
+    & .tide-ai-overview > :is(.tide-ai-asset-main,.tide-ai-asset-inspector) {
+      min-block-size:0!important;align-self:start!important;padding:0!important;
+      background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;
+      &::before,&::after {display:none!important}
+    }
+    & .tide-ai-overview > .tide-ai-asset-inspector {
+      border-inline-start:1px solid var(--sideglass-edge)!important;padding-inline-start:clamp(12px,1.2vw,20px)!important;
+    }
+    @container content (max-width:1130px) {
+      & .tide-ai-overview {grid-template-columns:minmax(0,1fr);}
+      & .tide-ai-overview > .tide-ai-asset-inspector {
+        border-inline-start:none!important;border-block-start:1px solid var(--sideglass-edge)!important;
+        padding-inline-start:0!important;padding-block-start:12px!important;
+      }
+    }
+  }
+
+  /* P13 nonempty task panes own their own necessary scroll. The managed
+     rail and two real work surfaces stay inside the allocated desk row;
+     fixed references, long authorization facts and portal drafts stay in
+     their existing DOM. Empty/compact layouts remain content-sized. */
+  @media (min-width:1240px) and (min-height:640px) {
+    @container content (min-width:1131px) {
+      & .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]):not(.sideglass-stage-body) > .tide-ai-overview :is(.tide-asset-rows:not(:empty),.tide-fixed-title,.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty))) {
+        min-block-size:0!important;grid-template-rows:minmax(0,1fr);align-self:stretch;align-items:stretch;
+        & > .stitch-ai-object-pane:not([hidden]):not(.sideglass-stage-body) {
+          min-block-size:0!important;grid-template-rows:minmax(0,1fr);align-self:stretch;align-items:stretch;
+        }
+        & .tide-ai-overview {
+          min-block-size:0!important;grid-template-rows:minmax(0,1fr);align-self:stretch;align-items:stretch;
+        }
+        & .tide-ai-overview > :is(.tide-ai-asset-main,.tide-ai-asset-inspector) {
+          min-block-size:0!important;align-self:stretch;grid-auto-rows:max-content;overflow:auto;
+          overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding:8px;
+        }
+      }
+    }
+  }
+
+  /* P22 keeps the actual history, retry, diagnostic link, other tabs and
+     return action. A genuinely absent history list/inspector must not
+     manufacture a blank two-column desk. Active detail (including error)
+     remains in the existing list+detail layout. */
+  & .space-view[data-space-page="22"] .stitch-ai-space > .sideglass-stage-body:not([hidden]):has(> .ui-machine-receipts > .machine-history-workspace:not([hidden]):has(> .machine-task-list > .action-list:empty):has(> .machine-task-detail:is(:empty,[hidden]))) {
+    min-block-size:0!important;align-self:start!important;
+    & .machine-history-workspace:not([hidden]) {grid-template-columns:minmax(0,1fr);}
+    & .machine-task-list {border-inline-end:0;padding-inline-end:0;max-inline-size:60rem;}
+    & .machine-task-detail:is(:empty,[hidden]) {min-height:0;}
+  }
+
+  /* Same P17/P18 catalog controls, real family and design-detail counts,
+     stable selected record and return. Trim whitespace, never hit targets. */
+  & .space-view[data-space-page="17"] .stitch-capability-controls {
+    padding:12px 14px!important;
+    & .capability-search-toolbar {gap:8px 12px;}
+    & :is(.capability-directory-context,.capability-shortcuts) {margin-block-start:6px;}
+    & .capability-shortcuts {gap:5px 8px;}
+  }
+  & .space-view[data-space-page="18"] .capability-detail-layout {
+    background:var(--commercial-panel);border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
+    & .capability-detail-main {gap:10px;}
+    & .capability-detail-inspector.aaos-panel .aaos-panel-body {gap:8px;}
+  }
+
+  /* The existing research stage is the owner of editor and original
+     scroll positions. The rail spans every editor row, including real
+     recovery/read-only notices. No overflow is concealed; long material
+     scrolls within its existing role=region, and buttons remain in flow. */
+  @media (min-height:640px) {
+    @container content (min-width:1131px) {
+      & .space-view[data-space-page="05"] .research-editor.tide-study-wrap:not([data-history-view="true"])[data-sideglass-dock-frame] {
+        box-sizing:border-box;height:100%;min-height:0;
+        display:grid!important;grid-template-rows:max-content max-content max-content minmax(0,1fr)!important;
+        row-gap:0!important;align-content:stretch;
+        & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1 / -1!important;}
+        & > .tide-study-nav {grid-column:2;grid-row:1;min-width:0;}
+        & > .research-save-recovery {grid-column:2;grid-row:2;min-width:0;margin-block:4px;}
+        & > .research-reference-actions {grid-column:2;grid-row:3;min-width:0;margin-block:4px;}
+        & > .research-workspace-grid {grid-column:2;grid-row:4;align-self:stretch;}
+      }
+      & .space-view[data-space-page="05"] .research-editor.tide-study-wrap {
+        min-height:0;height:100%;
+        & > .research-workspace-grid {flex:1 1 0;min-height:0;height:auto;max-height:none;
+          grid-template-rows:minmax(0,1fr);align-items:stretch;margin-block-start:10px;}
+        & > .research-workspace-grid > :is(.research-main-column,.research-related-materials) {
+          position:relative;top:auto;align-self:stretch;min-height:0;height:100%;max-height:none;
+          box-sizing:border-box;min-width:0;
+        }
+        & :is(.research-stage-content,.tide-original-scroll) {
+          flex:1 1 0;min-block-size:0;max-block-size:none;overflow-y:auto;
+          overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding:8px;
+        }
+      }
+    }
+    & .fusion-reference:is([data-workspace-reference-layout="overlay"],[data-workspace-reference-layout="split"]) > section[aria-label="研究原件预览"]:not([hidden]) {
+      display:flex;flex-direction:column;height:100%;min-height:0;
+      & > .fusion-panel-bar {flex:none;}
+      & > div:last-child {display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;}
+      & .research-related-materials {position:relative;inset:auto;display:flex;flex-direction:column;flex:1 1 0;min-height:0;max-height:none;}
+      & .tide-original-scroll {flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;}
+    }
+  }
+  & :is(.space-view[data-space-page="05"],.fusion-reference) .tide-original-scroll .research-original-view {
+    box-sizing:border-box;background:var(--commercial-panel);color:var(--commercial-fg);
+    border:1px solid var(--commercial-edge);border-radius:12px;padding:12px;min-width:0;
+  }
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority]
+  :is(.space-view[data-space-page="03"] .stitch-reader-page > [role="status"],
+      .sideglass-research-library > .aaos-empty,.learning-directory > .aaos-empty,
+      .capability-detail-layout,.tide-original-scroll .research-original-view) {
+    background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;
+  }
+}
+
+/* P15 is already inside the common optical stage. The resource-page launcher
+   used the old small-radius opaque reading sheet; use the existing shared
+   readable layer and control tokens without stacking another optical filter.
+   Keep the browser-native controls, live requirements and diagnostic owner. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher {
+    margin-block:0;border:1px solid var(--sideglass-edge);
+    border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
+    background:color-mix(in srgb,var(--commercial-panel) 64%,transparent);
+    box-shadow:none;
+    & > section[aria-label="学科模板工作区"] {padding:clamp(12px,1.15vw,20px);gap:12px;}
+    & > section[aria-label="学科模板工作区"] > label > :is(select,input[type="search"]) {
+      box-sizing:border-box;width:100%;min-height:40px;margin:0;padding:7px 12px;
+      border:1px solid var(--commercial-edge);border-radius:20px;
+      background:var(--sideglass-control,var(--commercial-panel));color:var(--commercial-fg);
+      font:500 14px/1.4 var(--commercial-text,inherit);box-shadow:none;
+    }
+    & > section[aria-label="学科模板工作区"] > button,
+    & section[aria-label="模板能力需求"] > .capability-actions > button {
+      min-height:40px;border-radius:20px;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+    }
+    & > section[aria-label="学科模板工作区"] > label > :is(select,input[type="search"]):focus-visible {
+      outline:2px solid var(--ring,var(--aaos-focus));outline-offset:2px;
+    }
+  }
+  /* A rendered collection annotation, with no selectable row and no real
+     editor/selected heading, may fit its own content. No assumption that a
+     failed read means an empty library; the actual message remains visible.
+     Once an object exists or is selected the original full stage returns. */
+  & .space-view[data-space-page="15"] .aaos-page-content > .sideglass-stage-body:has(> .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > nav[aria-label="已保存模板"] > p.template-list-state):not(:has(.template-launcher > section[aria-label="学科模板工作区"] > h3[tabindex="-1"],.template-launcher > section[aria-label="学科模板工作区"] > [aria-label="引用式画布"],.template-launcher > section[aria-label="学科模板工作区"] > nav[aria-label="已保存模板"] > button)) {
+    min-block-size:0!important;align-self:start!important;
+  }
+}
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher,
+html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher {background:var(--commercial-panel);border-color:var(--commercial-edge);}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher {background:var(--commercial-panel);border-color:var(--commercial-edge);}
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher,
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > label > :is(select,input[type="search"]) {background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;}
+}
+
+/* Same compact P13 tokens follow actual flat/solid and OS accessibility. */
+html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="13"],
+html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="13"] {
+  --p13-idle-surface:var(--commercial-panel);--p13-idle-shadow:none;--p13-idle-filter:none;
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="13"] {
+    --p13-idle-surface:var(--sideglass-plane);--p13-idle-shadow:none;--p13-idle-filter:none;
+  }
+}
+
+/* P15/P17 hierarchy only: preserve all visible choices and real actions. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > button:is(:nth-of-type(1),:nth-of-type(2)) {align-self:end;min-height:40px;block-size:auto;padding:7px 12px;box-sizing:border-box;}
+  & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > button:is(:nth-of-type(1),:nth-of-type(2)):focus-visible {outline:2px solid var(--ring,var(--aaos-focus));outline-offset:2px;}
+  & .space-view[data-space-page="17"] .stitch-capability-controls {padding:8px 14px!important;& .capability-search-toolbar {gap:6px 10px;}& :is(.capability-directory-context,.capability-shortcuts) {margin-block-start:2px;}& .capability-shortcuts {gap:4px 6px;}& .capability-shortcuts button {border-radius:8px!important;min-height:41px;}}
+  & .space-view[data-space-page="17"] .task-index {margin-block-end:12px;}
+  & .space-view[data-space-page="17"] .task-index .org-areas {gap:6px;margin-block:6px 8px;& button {border-radius:8px!important;min-height:41px;}}
+  @media (forced-colors:none) {
+    & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > button:nth-of-type(1) {background:var(--aaos-primary)!important;color:var(--aaos-on-primary)!important;border-color:var(--aaos-primary)!important;}
+    & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > button:nth-of-type(2) {background:var(--sideglass-control,var(--commercial-panel))!important;color:var(--commercial-fg)!important;border-color:var(--commercial-edge)!important;}
+    & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher > section[aria-label="学科模板工作区"] > button:is(:nth-of-type(1),:nth-of-type(2)):disabled {opacity:.6;cursor:not-allowed;}
+    & .space-view[data-space-page="17"] .stitch-capability-controls .capability-shortcuts button,& .space-view[data-space-page="17"] .task-index .org-areas button:not([aria-pressed=true]) {background:transparent!important;border-color:transparent!important;color:var(--commercial-link)!important;box-shadow:none!important;}
+    & .space-view[data-space-page="17"] .stitch-capability-controls .capability-shortcuts button:hover:not(:disabled),& .space-view[data-space-page="17"] .task-index .org-areas button:not([aria-pressed=true]):hover:not(:disabled) {background:var(--commercial-subtle)!important;border-color:var(--commercial-edge)!important;}
   }
 }

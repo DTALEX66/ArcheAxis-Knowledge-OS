@@ -75,6 +75,43 @@ describe("SIMULATED host binding; Core persistence is separately integrated",()=
     fireEvent.click(screen.getByRole("button",{name:"查看编号：引用 1 完整编号与版本"}));
     expect(screen.getByLabelText("诊断控制台")).toHaveTextContent(id);expect(screen.getByLabelText("诊断控制台")).toHaveTextContent(block);resetDiagnostics();
   });
+
+  it("distinguishes same-title targets without exposing opaque identifiers in reference labels",async()=>{
+    resetDiagnostics();
+    const first=doc("a0_target_1"),second=doc("a0_target_2");first.title=second.title="同名资料";
+    const source=doc("source");source.title="来源模板";
+    source.editor_json={...(source.editor_json as object),attrs:{archeaxis_template:{...metadata,references:[
+      {document_id:first.document_id,version:1,block_id:"p1",relation:"推导自",x:20,y:20},
+      {document_id:second.document_id,version:1,block_id:"p1",relation:"推导自",x:20,y:120}]}}};stored=[source,first,second];
+    render(<><TemplateWorkspace onOpen={vi.fn()}/><DiagnosticConsole/></>);
+    fireEvent.click(await screen.findByRole("button",{name:"来源模板 · v1"}));
+    const chooser=screen.getByLabelText("关系目标");
+    const options=within(chooser).getAllByRole("option",{name:/同名资料/}) as HTMLOptionElement[];
+    expect(new Set(options.map(x=>x.textContent)).size).toBe(2);
+    expect(options.map(x=>x.value).sort()).toEqual([first.document_id,second.document_id].sort());
+    expect(options.every(x=>/文档 \d+ · v1/.test(x.textContent??""))).toBe(true);
+    for(const region of ["局部图谱","引用式画布"]){
+      const content=screen.getByLabelText(region);
+      expect(content).not.toHaveTextContent(first.document_id);expect(content).not.toHaveTextContent(second.document_id);
+      expect(within(content).getByRole("button",{name:/同名资料 · 引用 1 · v1/})).toBeInTheDocument();
+      expect(within(content).getByRole("button",{name:/同名资料 · 引用 2 · v1/})).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("button",{name:"查看编号：引用 2 完整编号与版本"}));
+    expect(screen.getByLabelText("诊断控制台")).toHaveTextContent(second.document_id);
+    expect(screen.getByLabelText("诊断控制台")).toHaveTextContent("p1");
+    expect(api.call.mock.calls.some(([name])=>name==="document_draft")).toBe(false);
+    resetDiagnostics();
+  });
+
+  it("does not invent a title for a reference absent from the loaded document list",async()=>{
+    const source=doc("source");source.title="未核对来源模板";
+    source.editor_json={...(source.editor_json as object),attrs:{archeaxis_template:{...metadata,references:[{document_id:"missing_doc",version:1,block_id:null,relation:"推导自",x:20,y:20}]}}};stored=[source];
+    render(<TemplateWorkspace onOpen={vi.fn()}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"未核对来源模板 · v1"}));
+    expect(await screen.findByLabelText("局部图谱")).toHaveTextContent("文档名称待核对");
+    expect(screen.getByLabelText("引用式画布")).toHaveTextContent("文档名称待核对");
+    expect(api.call.mock.calls.some(([name])=>name==="document_draft")).toBe(false);
+  });
   it("28 discipline packages use exactly three templates and each has a representative activity",()=>{
     expect(DISCIPLINES).toHaveLength(28);expect(new Set(DISCIPLINES.map(d=>d.id)).size).toBe(28);expect(TEMPLATES.map(t=>t.id)).toEqual(["T1","T2","T3"]);
     for(const pack of DISCIPLINES)expect([pack.fields.length,pack.relations.length,pack.sample.length,pack.activity.length,pack.evaluation.length].every(n=>n>0)).toBe(true);

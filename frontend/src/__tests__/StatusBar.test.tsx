@@ -1,6 +1,8 @@
 import {chooseRadix} from "../test/chooseRadix";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { AaosSelect } from "../design-system/AaosSelect";
+import {useState} from "react";
 import userEvent from "@testing-library/user-event";
 import { StatusBar } from "../components/StatusBar";
 import { ThemeProvider } from "../design-system/ThemeProvider";
@@ -99,5 +101,60 @@ describe("StatusBar as Stitch window tools", () => {
     expect(onPage).toHaveBeenCalledOnce();
     expect(onPage).toHaveBeenLastCalledWith("19");
     expect(screen.queryByRole("dialog", { name: "界面与工具" })).not.toBeInTheDocument();
+  });
+});
+
+
+describe("R459 shared status center keeps one nonblocking owner",()=>{
+  it("keeps the actual summary visible, existing tool host mounted, and restores focus on Escape",async()=>{
+    const user=userEvent.setup();
+    const status={summary:"有未提交内容；本地布局暂不可用；处理记录：2 条",alert:true,urgent:false,hasDraft:true,content:<><p>真实状态摘要</p><button type="button">刷新任务</button><input aria-label="保留的工具状态" /></>};
+    render(<StatusBar activeSpace="ai-assets" backendState="unavailable" auxiliaryActions={<button>布局与面板</button>} workspaceStatus={status}/>);
+    const trigger=screen.getByTitle("更多");
+    const center=trigger.parentElement as HTMLDetailsElement;
+    expect(trigger).toHaveTextContent("本机离线");
+    expect(trigger).toHaveAccessibleName(/有未提交内容.*本地布局暂不可用/);
+    expect(document.querySelectorAll("[data-workspace-status-center]")).toHaveLength(1);
+    expect(center.open).toBe(false);
+    await user.click(trigger);
+    const input=screen.getByLabelText("保留的工具状态");
+    await user.type(input,"retained");
+    expect(screen.getByRole("button",{name:"刷新任务"})).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(center.open).toBe(false);
+    expect(trigger).toHaveFocus();
+    expect(input.isConnected).toBe(true);
+    await user.click(trigger);
+    expect(screen.getByLabelText("保留的工具状态")).toBe(input);
+    expect(input).toHaveValue("retained");
+  });
+  it("opens the existing disclosure for a real required layout decision without another full-width banner",()=>{
+    render(<StatusBar activeSpace="settings" backendState="available" workspaceStatus={{summary:"布局需要确认恢复",alert:true,urgent:true,autoOpen:true,hasDraft:false,content:<button>确认布局恢复</button>}}/>);
+    const trigger=screen.getByTitle("更多");
+    expect(trigger).toHaveTextContent("待确认");
+    expect((trigger.parentElement as HTMLDetailsElement).open).toBe(true);
+    expect(screen.getByRole("button",{name:"确认布局恢复"})).toBeVisible();
+    expect(document.querySelector("footer.activity-dock")).toBeNull();
+  });
+  it("uses the existing task shortcut only for the one status center and respects the command palette",async()=>{
+    const status={summary:"处理记录：1 条",alert:false,urgent:false,hasDraft:false,content:<button>任务与记录</button>};
+    const {rerender}=render(<StatusBar activeSpace="ai-assets" backendState="available" workspaceStatus={status}/>);
+    const trigger=screen.getByTitle("更多"),center=trigger.parentElement as HTMLDetailsElement;
+    fireEvent.keyDown(window,{key:"j",ctrlKey:true,altKey:true});
+    expect(center.open).toBe(true);
+    expect(trigger).toHaveFocus();
+    rerender(<StatusBar activeSpace="ai-assets" backendState="available" workspaceStatus={status} commandPaletteOpen/>);
+    fireEvent.keyDown(window,{key:"j",ctrlKey:true,altKey:true});
+    expect(center.open).toBe(true);
+  });
+  it("does not collapse the status center when its existing Radix Select opens a portal",async()=>{
+    const user=userEvent.setup(),select=vi.fn();
+    function Harness(){const [value,setValue]=useState("one");return <StatusBar activeSpace="ai-assets" backendState="available" workspaceStatus={{summary:"处理记录：2 条",alert:false,urgent:false,hasDraft:false,content:<AaosSelect label="最近处理记录" value={value} options={[{value:"one",label:"原件甲"},{value:"two",label:"原件乙"}]} onValueChange={next=>{setValue(next);select(next);}}/>}}/>;}
+    render(<Harness/>);
+    const trigger=screen.getByTitle("更多");
+    await user.click(trigger);
+    await chooseRadix(screen.getByRole("combobox",{name:"最近处理记录"}),"原件乙");
+    expect(select).toHaveBeenCalledWith("two");
+    expect((trigger.parentElement as HTMLDetailsElement).open).toBe(true);
   });
 });

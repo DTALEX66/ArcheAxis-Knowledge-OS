@@ -1,5 +1,6 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { workspaceDialogOpen } from "../presentation/focus";
 import type { SpaceId } from "../spaces/spaces";
 import { CommandPalette } from "./CommandPalette";
 import { ThemePicker } from "./ThemePicker";
@@ -15,6 +16,9 @@ export type BackendDisplayState = "checking" | "available" | "unavailable" | "we
 interface StatusBarProps {
   auxiliaryActions?: ReactNode;
   mastActions?: ReactNode;
+  /** Actual workspace state only: summaries/links, never a second job ledger. */
+  workspaceStatus?: { summary: string; alert: boolean; urgent: boolean; autoOpen?: boolean; hasDraft: boolean; content: ReactNode };
+  commandPaletteOpen?: boolean;
   activeSpace: SpaceId;
   backendState: BackendDisplayState;
   externalDev?: boolean;
@@ -33,33 +37,53 @@ const BACKEND_LABELS: Record<BackendDisplayState, string> = {
 };
 
 /** App still owns readiness, recovery, commands and guarded navigation. No parallel state. */
-export function StatusBar({ auxiliaryActions, mastActions, backendState, externalDev = false, onNavigate = () => {}, onPage, onOpenObject, onOpenCapability, selectedCapabilityId, onCommandPaletteOpenChange, commandPaletteOpenRequest, inspectorOpen = true, onToggleInspector = () => {} }: StatusBarProps) {
+export function StatusBar({ auxiliaryActions, mastActions, workspaceStatus, commandPaletteOpen = false, backendState, externalDev = false, onNavigate = () => {}, onPage, onOpenObject, onOpenCapability, selectedCapabilityId, onCommandPaletteOpenChange, commandPaletteOpenRequest, inspectorOpen = true, onToggleInspector = () => {} }: StatusBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const statusCenter=useRef<HTMLDetailsElement>(null);
+  const hasStatus=Boolean(workspaceStatus);
+  const urgent=Boolean(workspaceStatus?.autoOpen??workspaceStatus?.urgent);
+  // The existing disclosure keeps dock/tool portals mounted even when closed.
+  // A required layout/recovery decision may open it; ordinary autosaves never steal focus.
+  useEffect(()=>{if(urgent&&statusCenter.current)statusCenter.current.open=true;},[urgent]);
+  useEffect(()=>{
+    if(!hasStatus)return;
+    const shortcut=(event:KeyboardEvent)=>{
+      if(commandPaletteOpen||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229||event.getModifierState("AltGraph")||workspaceDialogOpen())return;
+      if(!event.ctrlKey||!event.altKey||event.shiftKey||event.metaKey||event.key.toLowerCase()!=="j")return;
+      const center=statusCenter.current;if(!center)return;
+      event.preventDefault();center.open=!center.open;center.querySelector("summary")?.focus();
+    };
+    window.addEventListener("keydown",shortcut);return()=>window.removeEventListener("keydown",shortcut);
+  },[hasStatus,commandPaletteOpen]);
   const { theme } = useAaosTheme();
   const connection = <span className="stitch-connection-state" data-state={backendState} role="status" title={BACKEND_LABELS[backendState]}>{BACKEND_LABELS[backendState]}{externalDev ? " · 开发" : ""}</span>;
   const inspector = !selectedCapabilityId ? <button type="button" className="inspector-trigger stitch-window-icon" aria-keyshortcuts="Control+Alt+I" aria-label={inspectorOpen ? "收起相关资料" : "显示相关资料"} aria-expanded={inspectorOpen} onClick={onToggleInspector} title="相关资料（Ctrl+Alt+I）"><AaosIcon name="Panel" size={18} /><span className="research-inspector-caption">相关资料</span></button> : null;
   const settings = <AaosDialog brief title="界面与工具" description="选择主题或打开设置。" open={settingsOpen} onOpenChange={setSettingsOpen} trigger={<button type="button" className="stitch-window-tool-settings" aria-label="界面与工具设置" title="主题与设置"><SlidersHorizontal size={18}/>{auxiliaryActions && "主题与设置"}</button>} contentClassName="stitch-window-settings-dialog"><ThemePicker/><button type="button" onClick={()=>setSettingsOpen(false)}>关闭工具</button><button type="button" onClick={() => { setSettingsOpen(false); onPage?.("19"); }}>打开设置</button></AaosDialog>;
   const label = backendState === "available" ? "本机空间" : backendState === "web" ? "浏览预览" : backendState === "unavailable" ? "本机离线" : "连接中";
+  const visibleLabel=backendState==="unavailable"?"本机离线":workspaceStatus?.urgent?"待确认":workspaceStatus?.alert?"状态异常":workspaceStatus?.hasDraft?"有草稿":label;
+  const centerLabel=workspaceStatus?.summary&&(workspaceStatus.alert||workspaceStatus.urgent||workspaceStatus.hasDraft)?`${label}，更多工具；${workspaceStatus.summary}`:`${label}，更多工具`;
   return <div className="stitch-window-tools" role="group" aria-label="搜索与工作空间工具">
     <span className="status-bar-brand" aria-hidden="true" style={{display:"none"}}><img src={AAOS_THEME_REGISTRY[theme].brandMark} alt=""/></span>
     <CommandPalette openRequest={commandPaletteOpenRequest} onPage={onPage} onOpenObject={onOpenObject} onNavigate={onNavigate} onOpenCapability={onOpenCapability} onOpenChange={onCommandPaletteOpenChange}/>
     {mastActions}
-    {!auxiliaryActions && <>{connection}{inspector}</>}
-    {auxiliaryActions ? <details className="orbit-utilities"
+    {!auxiliaryActions&&!workspaceStatus && <>{connection}{inspector}</>}
+    {workspaceStatus?.summary?<span className="sr-only" role={workspaceStatus.alert?"alert":"status"}>{workspaceStatus.summary}</span>:null}
+    {auxiliaryActions||workspaceStatus ? <details className="orbit-utilities" ref={statusCenter} data-workspace-status-center={workspaceStatus?true:undefined} data-state-attention={workspaceStatus?.urgent?"urgent":workspaceStatus?.alert?"alert":workspaceStatus?.hasDraft?"draft":undefined}
       onBlur={event => {
         // Dialogs and unsaved-draft guards restore focus to their originating control.
-        if (event.relatedTarget?.closest?.('[role="dialog"],[role="alertdialog"]')) return;
+        if (event.relatedTarget?.closest?.('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="option"],[data-radix-popper-content-wrapper]')||workspaceStatus?.urgent) return;
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
       }}
       onKeyDown={event => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !event.currentTarget.open) return;
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !event.currentTarget.open ||
+            !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || workspaceDialogOpen()) return;
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget.open = false;
         event.currentTarget.querySelector("summary")?.focus();
       }}>
-      <summary title="更多" aria-label={label + "，更多工具"}><i aria-hidden="true"/>{label}{externalDev && " · 开发"}<ChevronDown size={14} aria-hidden="true"/></summary>
-      <div>{auxiliaryActions}{inspector}{settings}<DiagnosticCenterTrigger showLabel/>{connection}</div>
+      <summary title="更多" aria-label={centerLabel} aria-keyshortcuts={workspaceStatus?"Control+Alt+J":undefined}><i aria-hidden="true"/>{visibleLabel}{externalDev && " · 开发"}<ChevronDown size={14} aria-hidden="true"/></summary>
+      <div>{workspaceStatus?<section className="workspace-status-overview" aria-label="工作状态与任务">{connection}{workspaceStatus.content}</section>:null}{auxiliaryActions}{inspector}{settings}<DiagnosticCenterTrigger showLabel/>{!workspaceStatus&&connection}</div>
     </details> : <><DiagnosticCenterTrigger/>{settings}</>}
   </div>;
 }

@@ -1,4 +1,5 @@
 import { GlassSegments } from "../design-system/GlassSurface";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { XiaoqiVoiceButton } from "./XiaoqiVoiceButton";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { BookOpen, BookOpenCheck, ChevronLeft, ChevronRight, History, MessageCircleQuestion, RefreshCw, Save, X } from "lucide-react";
@@ -20,7 +21,7 @@ import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress, type SliderProgress } from "../presentation/sliderActivity";
 import { savedLearningGoal } from "./StudyRecordReader";
 import { documentPin, readSelectedMaterial, type DocumentPin } from "../presentation/openMaicGeneration";
-import { sameValue } from "../presentation/exchangeProof";
+import { pinnedDocument, sameValue } from "../presentation/exchangeProof";
 import { practiceSnapshot } from "../presentation/pblPracticeHandoff";
 import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 import { OpenMaicLocalGeneration } from "./OpenMaicLocalGeneration";
@@ -213,29 +214,33 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
       })}
     </svg>
     {scripted ? <>
-      <button type="button" disabled={disabled || position === 0} onClick={() => onStep(position - 1)}>上一个图表动作</button>
-      <button type="button" disabled={disabled || position === steps.length} onClick={() => onStep(position + 1)}>下一个图表动作</button>
+      <div className="tide-diagram-actions" role="group" aria-label="图表动作">
+        <AaosButton disabled={disabled || position === 0} onClick={() => onStep(position - 1)}>上一个图表动作</AaosButton>
+        <AaosButton disabled={disabled || position === steps.length} onClick={() => onStep(position + 1)}>下一个图表动作</AaosButton>
+      </div>
       <p role="status">{action?.kind === "unsupported" ? "此动作没有可用于图表的目标或内容。" : action?.text}</p>
     </> : <>
-    <button type="button" disabled={count <= 1} onClick={() => {
-      if (selected === diagram.order[count - 1]) setSelected(diagram.order[count - 2]);
-      setCount(count - 1);
-    }}>收起上一个节点</button>
-    <button type="button" disabled={count >= ordered.length} onClick={() => setCount(count + 1)}>显示下一个节点</button>
+    <div className="tide-diagram-actions" role="group" aria-label="图表节点顺序">
+      <AaosButton disabled={count <= 1} onClick={() => {
+        if (selected === diagram.order[count - 1]) setSelected(diagram.order[count - 2]);
+        setCount(count - 1);
+      }}>收起上一个节点</AaosButton>
+      <AaosButton disabled={count >= ordered.length} onClick={() => setCount(count + 1)}>显示下一个节点</AaosButton>
+    </div>
     {steps.length > 0 && <p>已保存的图表动作暂不可回放，可手动查看节点。</p>}
     </>}
-    <ul aria-label="已显示节点">{ordered.filter(node => visible.has(node.id)).map(node => {
+    <ul className="tide-diagram-node-list" aria-label="已显示节点">{ordered.filter(node => visible.has(node.id)).map(node => {
       const active = nodeStates.get(node.id);
       const description = [highlight === node.id ? "讲解已高亮" : "", active === undefined ? "" : active ? "节点已激活" : "节点未激活"]
         .filter(Boolean).join("，");
       return <li key={node.id}>
-        <button type="button" aria-pressed={focused?.id === node.id} aria-description={description || undefined}
+        <button type="button" className="aaos-button" data-variant="secondary" aria-pressed={focused?.id === node.id} aria-description={description || undefined}
           onClick={() => setSelected(node.id)}>{node.label}</button>
         {annotations.has(node.id) && <span> · {annotations.get(node.id)}</span>}
       </li>;
     })}</ul>
     {focused?.details && <p>{focused.details}</p>}
-    {edges.length > 0 && <ul aria-label="已显示连线">{edges.map(edge => <li key={edge.id}>
+    {edges.length > 0 && <ul className="tide-diagram-edge-list" aria-label="已显示连线">{edges.map(edge => <li key={edge.id}>
       {labels.get(edge.from)} → {labels.get(edge.to)}{edge.label ? `（${edge.label}）` : ""}
     </li>)}</ul>}
   </>;
@@ -399,6 +404,19 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
       const read = await readSceneCandidate(expected.document_id, expected, sourcePin);
       if (!current()) return;
       if (!sameValue(documentPin(read.document), expected)) throw new Error("当前结果已变化，保留原先生成的固定版本。");
+      // A legacy position pins its scene but not its original. A reader may inspect a
+      // historical scene without its source; claiming a successful *resume* is stricter.
+      if (expectedPosition && !sourcePin) {
+        try {
+          const pinned = read.source;
+          const original = pinnedDocument(await coreCommand<DocumentDto>("document_version",
+            { document_id: pinned.document_id, version: pinned.version }), pinned.document_id);
+          if (!sameValue(documentPin(original), pinned)) throw new Error();
+        } catch {
+          throw new Error(`无法核对这节课绑定的材料 V${read.source.version}，已保留原阅读位置。请返回课程目录后重试。`);
+        }
+        if (!current()) return;
+      }
       if (scene && read.quizReadFailure) {
         setError("新测验无法完整读取，已保留当前课件。");
         setFault({cause:{document:documentPin(read.document), reason:read.fallback}});
@@ -669,23 +687,26 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
           <p role="status">已读回准备正文「{preparation.title}」，可在教学需求的本地准备文档中重开。</p>
           {onOpenPractice && <button type="button" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往教学需求</button>}
         </>}
-      </section> : scene.slider || scene.diagram ? <section aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
+      </section> : scene.slider || scene.diagram ? <section className="tide-interactive-stage" aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
         <p>{scene.slider ? "保存后可在本版场景继续实验。"
           : scriptedDiagram ? "可逐步回放图表讲解并保存阅读位置。" : "可逐步查看节点和连线，关闭后预览重置。"}</p>
         {previewScope && preview?.scope === previewScope && preview.scene === scene ? <>
-          {scene.slider && sliderProgress && <>
-            <SliderActivity slider={scene.slider} progress={sliderProgress} disabled={busy || Boolean(position.current?.unresolved)} onChange={setSliderProgress} />
-            {scene.reviewedSliderHtml && typeof window.__TAURI__?.core?.invoke === "function" &&
-              <button type="button" disabled={busy} onClick={() => void openSliderHtml()}>打开原始互动预览</button>}
-            <button type="button" disabled={busy || !positionReady || working?.status !== "ready" || !position.current || Boolean(position.current.unresolved)}
-              onClick={() => void save()}>保存实验进度</button>
-            <button type="button" disabled={busy || !position.current} onClick={() => void resume()}>读取已保存实验进度</button>
-          </>}
+          {scene.slider && sliderProgress &&
+            <SliderActivity slider={scene.slider} progress={sliderProgress} disabled={busy || Boolean(position.current?.unresolved)} onChange={setSliderProgress} />}
           {scene.diagram && <DiagramActivity diagram={scene.diagram} steps={scene.diagramSteps ?? []} position={step}
             disabled={busy || Boolean(position.current?.unresolved)} onStep={moveTo} />}
-          <button type="button" disabled={busy} onClick={() => setPreview(null)}>关闭本地交互预览</button>
-        </> : <button type="button" disabled={busy || !previewScope}
-          onClick={() => { if (previewScope) { setSliderProgress(savedSliderProgress); setPreview({ scene, scope: previewScope }); } }}>打开本地交互预览</button>}
+          <div className="tide-interactive-toolbar" role="group" aria-label="交互预览操作">
+            {scene.slider && sliderProgress && <>
+              <AaosButton variant="primary" disabled={busy || !positionReady || working?.status !== "ready" || !position.current || Boolean(position.current.unresolved)}
+                onClick={() => void save()}>保存实验进度</AaosButton>
+              <AaosButton variant="secondary" disabled={busy || !position.current} onClick={() => void resume()}>读取已保存实验进度</AaosButton>
+              {scene.reviewedSliderHtml && typeof window.__TAURI__?.core?.invoke === "function" &&
+                <AaosButton variant="ghost" disabled={busy} onClick={() => void openSliderHtml()}>打开原始互动预览</AaosButton>}
+            </>}
+            <AaosButton variant="ghost" disabled={busy} onClick={() => setPreview(null)}>关闭本地交互预览</AaosButton>
+          </div>
+        </> : <div className="tide-diagram-actions"><AaosButton variant="primary" disabled={busy || !previewScope}
+          onClick={() => { if (previewScope) { setSliderProgress(savedSliderProgress); setPreview({ scene, scope: previewScope }); } }}>打开本地交互预览</AaosButton></div>}
       </section> : scene.fallback ? <p role="status">{scene.fallback}</p> : <>
         {scene.staticSlide ? <FixedMediaSlide key={JSON.stringify([identity?.workspace_id, identity?.restore_epoch,
           scene.document.document_id, scene.document.version, scene.document.content_sha256])}

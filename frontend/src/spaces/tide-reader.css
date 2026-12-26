@@ -94,3 +94,70 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 .stitch-reader-page[hidden] {display:none!important}
+
+/* P20: keep the existing version reader and its two real scroll owners.
+   Same Sideglass tokens as the other work areas, with solid, legible text
+   planes. The shown fixed history, permissions and close/return behavior
+   remain entirely in the original reader. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="20"] .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"] {
+  box-sizing:border-box;min-width:0;gap:6px;
+  padding:clamp(12px,1.25vw,20px);
+  color:var(--commercial-fg);
+  background:var(--sideglass-plane,var(--commercial-panel));
+  border:1px solid var(--sideglass-edge,var(--commercial-edge));
+  border-radius:calc(24px + var(--aaos-advanced-stage-radius-delta,0px));
+  box-shadow:var(--sideglass-directional-shadow);
+  backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
+  & > [data-sideglass-compact-header] {margin-block-end:0!important;padding-block:2px 4px!important;}
+  & > [role="status"] {
+    align-self:flex-start;max-width:100%;margin:0;padding:3px 8px;
+    border-radius:8px;background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;
+  }
+  & > :is([role="alert"],.state-reason) {max-width:100%;margin:0;overflow-wrap:anywhere;}
+  & > .stitch-reader-heading {
+    gap:6px 12px;padding-block:4px;border:0;min-width:0;
+    & > div {display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;flex:1 1 24rem;min-width:0;}
+    & > div > h2 {font:650 clamp(18px,1.3vw,24px)/1.4 var(--commercial-text);min-width:0;overflow-wrap:anywhere;}
+    & > p {gap:6px 10px;min-width:0;flex-wrap:wrap;}
+    & .stitch-library-eyebrow {color:var(--commercial-muted);}
+  }
+  & > .stitch-reader-toolbar {gap:6px 10px;padding-block:2px 6px;}
+  & > .stitch-reader-workspace {align-items:stretch;gap:clamp(12px,1vw,20px);min-width:0;}
+  & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details) {
+    align-self:stretch;min-width:0;box-sizing:border-box;
+    border:1px solid var(--commercial-edge);
+    border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
+    background:var(--commercial-panel);color:var(--commercial-fg);
+    scroll-padding:12px;
+  }
+  & .stitch-reader-spread {align-content:start;}
+  & .stitch-reader-spread > .stitch-reader-document {padding:18px clamp(16px,1.6vw,28px);min-width:0;}
+  & .stitch-reader-document .stitch-history-text {font-size:calc(1rem * var(--aaos-advanced-reading-scale,1));line-height:1.75;}
+  & .stitch-reader-details {padding:clamp(12px,1.25vw,20px);}
+  /* Actual content track, not the outer window. A selected history sits
+     beside the current saved document as a peer, not a 260px utility tray. */
+  @container content (min-width:961px) {
+    &[data-details-open="true"] > .stitch-reader-workspace {grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @container content (max-width:960px) {
+    & > .stitch-reader-workspace {grid-template-columns:minmax(0,1fr);}
+  }
+}
+html[data-aaos-theme][data-aaos-surface-style="classic-flat"] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="20"] .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"],
+html[data-aaos-theme][data-sideglass-solid="true"] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="20"] .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"] {
+  background:var(--commercial-panel);box-shadow:none;backdrop-filter:none;
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="20"] .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"] {
+    background:var(--commercial-panel);box-shadow:none;backdrop-filter:none;
+  }
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="20"] .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"] {
+    background:Canvas;color:CanvasText;border-color:ButtonText;
+    & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details),& > [role="status"] {
+      background:Canvas;color:CanvasText;border-color:ButtonText;
+    }
+  }
+}

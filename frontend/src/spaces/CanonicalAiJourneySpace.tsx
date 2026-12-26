@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { assertCoreDto, type ContextConsumptionDto, type ContextGrantDto, type DocumentDto, type MachineDocumentSummaryDto, type MachineDocumentsPageDto } from "../api/generated/core-contract";
 import type { AssetPacketRequest } from "../api/generated/ai-asset-contract";
@@ -12,6 +12,7 @@ import { expiryDescription } from "../presentation/localExpiry";
 import { compactIdentity, contextRowLabels } from "../presentation/display";
 import { ContextSnapshotMismatch, verifyContextSnapshot } from "../presentation/contextSnapshot";
 import { useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 
 type Selection = { document: DocumentDto; grant: ContextGrantDto; snapshot: ContextConsumptionDto; current: boolean;knowledge?:Record<string,unknown> };
 type CorrectionSelection = { candidateId: string | null; successorId: string | null };
@@ -44,10 +45,19 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
   const [error,setError]=useState<unknown>(null),[message,setMessage]=useState("");
   const [original,setOriginal]=useState<Selection|null>(null),[corrected,setCorrected]=useState<Selection|null>(null);
   const [correction,setCorrection]=useState<CorrectionSelection>({candidateId:null,successorId:null});
+  const [chooseOriginal,setChooseOriginal]=useState(false);
   const correctionRef=useRef(correction),correctedEpoch=useRef(0);
   const [latestTask,setLatestTask]=useState<string>();
   const [assetAnswer,setAssetAnswer]=useState<AssetConsumption|null>(null),[assetRetest,setAssetRetest]=useState<AssetConsumption|null>(null);
   const mounted=useRef(true),listEpoch=useRef(0),readEpoch=useRef(0),dirty=useRef(new Set<string>());
+  const working=useOptionalCoreWorkingState(),session=working?.session,ownerEpoch=useRef(0);
+  // A retained page can survive workspace replacement, restore and hiding.
+  // A stopped selection is never allowed to overwrite its prior slot.
+  useLayoutEffect(()=>{ownerEpoch.current++;},[active,session,working?.server?.workspace_id,working?.server?.restore_epoch,working?.server?.recovery_requires_confirmation]);
+  function ownerIdentity() {
+    const server=session?.getSnapshot().server;
+    return JSON.stringify([server?.workspace_id,server?.restore_epoch,server?.recovery_requires_confirmation]);
+  }
   const retestKey=initialRetestConsumption?JSON.stringify(initialRetestConsumption):"";
   const initialKey=initialConsumption ? JSON.stringify(initialConsumption) : "";
   const initialRetestOwner=useRef({retestKey,initialKey});
@@ -56,6 +66,7 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
     if(previous.candidateId===next.candidateId&&previous.successorId===next.successorId)return;
     correctionRef.current=next;
     setCorrection(next);
+    setChooseOriginal(false);
     // First reading a candidate may complete a preselected grant's binding. A
     // change to an established target requires a new explicit grant selection.
     if(previous.candidateId){correctedEpoch.current++;setCorrected(null);}
@@ -76,8 +87,8 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
     const id=expected.document_id;
     if(!refresh && blocked())return;
     const seq=++readEpoch.current;setReading(true);setError(null);setMessage("");
-    const targetEpoch=correctedEpoch.current;
-    const live=()=>mounted.current&&seq===readEpoch.current&&(which==="original"||targetEpoch===correctedEpoch.current);
+    const targetEpoch=correctedEpoch.current,owner=ownerEpoch.current,identity=ownerIdentity();
+    const live=()=>mounted.current&&seq===readEpoch.current&&owner===ownerEpoch.current&&identity===ownerIdentity()&&(which==="original"||targetEpoch===correctedEpoch.current);
     try {
       const document=await coreCommand<DocumentDto>("document_get",{document_id:id});
       verifyContextSnapshot(expected,document);
@@ -87,8 +98,11 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
       if(!refresh && blocked())return;
       let knowledgeCurrent=true;let knowledge:Record<string,unknown>|undefined;if(grant.knowledge_id){knowledge=record(await coreCommand("knowledge_get",{id:grant.knowledge_id}));if(knowledge.knowledge_id!==grant.knowledge_id||typeof knowledge.body!=="string"||typeof knowledge.version!=="string"||!knowledge.version)throw new Error("知识当前正文与修订未核对");knowledgeCurrent=knowledge.status==="accepted"&&!(which==="corrected"&&Array.isArray(knowledge.superseded_by)&&knowledge.superseded_by.length>0);}
       if(!live())return;
+      // A user can start editing while the knowledge read is in flight. Never
+      // replace either slot after that new draft has appeared.
+      if(!refresh && blocked())return;
       const value:Selection={document,grant,snapshot:actual,current:knowledgeCurrent,knowledge};
-      if(which==="original"){setOriginal(value);if(original?.grant.knowledge_id!==grant.knowledge_id){changeCorrection({candidateId:null,successorId:null});setCorrected(null);}}
+      if(which==="original"){setOriginal(value);if(!refresh)setChooseOriginal(false);if(original?.grant.knowledge_id!==grant.knowledge_id){changeCorrection({candidateId:null,successorId:null});setCorrected(null);}}
       else setCorrected(value);
       setMessage(grant.state==="revoked"?"授权已撤回，历史仍可读。":"");
       return true;
@@ -145,9 +159,17 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
   function receiveTask(id:string){setLatestTask(id);onTask?.(id);}
   const rowLabels=contextRowLabels(rows);
   const correctedChoice=correction.successorId?"选择纠正后继授权":"选择纠正候选授权";
+  // List summaries do not establish eligibility. Offer a single, explicit slot
+  // per row, and rely on the exact document/knowledge reads above to check it.
+  const selectionSlot=retestKnowledgeId&&!chooseOriginal?"corrected":"original";
+  const rowAction=selectionSlot==="corrected"?correctedChoice:"选择原知识授权";
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
     <section aria-label="实际上下文授权">
       <h3>选择已保存授权</h3>
+      <p>{selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"为原知识选择回答授权。"}</p>
+      {retestKnowledgeId?<div className="ai-grant-actions">
+        {chooseOriginal?<><p role="status">改选其他原知识会切换当前旅程并解除此纠正复测绑定；已保存记录仍可从历史读取。</p><button disabled={reading} onClick={()=>setChooseOriginal(false)}>取消更换原知识授权</button></>:<button disabled={reading} onClick={()=>{if(!blocked())setChooseOriginal(true);}}>更换原知识授权</button>}
+      </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
       <div className="ai-grant-actions">
     {onOpenContext?<button onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</button>:null}
@@ -160,8 +182,7 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
       {loaded && !listing && !listFailure && !error && !rows.length?<p>请先在项目记忆页授权。</p>:null}
       {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>
         <span>{rowLabels[index]} · v{row.version}</span>
-        <button aria-label={`选择原知识授权 ${rowLabels[index]}`} disabled={reading} onClick={()=>void select("original",row)}>选择原知识授权</button>
-        <button aria-label={`${correctedChoice} ${rowLabels[index]}`} disabled={reading || !retestKnowledgeId} onClick={()=>void select("corrected",row)}>{correctedChoice}</button>
+        <button aria-label={`${rowAction} ${rowLabels[index]}`} disabled={reading} onClick={()=>void select(selectionSlot,row)}>{rowAction}</button>
       </li>)}</ul>:null}
       {cursor?<button disabled={listing} onClick={()=>void list(cursor)}>读取更多上下文</button>:null}
     </section>

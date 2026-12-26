@@ -254,14 +254,14 @@ it("Core actor refusal keeps the exact uncertain record for retry and never show
 it("conflicting package refused by Core preview never enables confirmation",async()=>{const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>op==="teaching_import_preview"?Promise.reject(new Error("record identity conflict")):original(op,p));const user=userEvent.setup();render(<Harness initial="16"/>);const bundle={schema:"archeaxis.teaching-exchange/v2",records:[record("conflicting_id")],package_sha256:"e".repeat(64)};const file=new File([JSON.stringify(bundle)],"conflict.json",{type:"application/json"});Object.defineProperty(file,"text",{value:async()=>JSON.stringify(bundle)});await user.upload(screen.getByLabelText("选择人工交换 JSON"),file);await user.click(screen.getByRole("button",{name:"检查交换文件"}));await screen.findByText(/操作未确认完成/);expect(screen.queryByRole("button",{name:"确认人工导入"})).not.toBeInTheDocument();expect(bridge.call).not.toHaveBeenCalledWith("teaching_import",expect.anything());});
 it("duplicate import displays Core's duplicate receipt rather than pretending a second new record",async()=>{const external=record("duplicate_external");records=[external];const original=bridge.call.getMockImplementation()!;bridge.call.mockImplementation((op:string,p:Json)=>op==="teaching_import_preview"?Promise.resolve({valid:true,record_count:1,duplicate_count:1,package_sha256:p.body.package_sha256}):op==="teaching_import"?Promise.resolve({items:[view(external)],duplicate_count:1,package_sha256:p.body.package_sha256}):original(op,p));const user=userEvent.setup();render(<Harness initial="16"/>);const bundle={schema:"archeaxis.teaching-exchange/v2",records:[external],package_sha256:"f".repeat(64)};const file=new File([JSON.stringify(bundle)],"duplicate.json",{type:"application/json"});Object.defineProperty(file,"text",{value:async()=>JSON.stringify(bundle)});await user.upload(screen.getByLabelText("选择人工交换 JSON"),file);await user.click(screen.getByRole("button",{name:"检查交换文件"}));await user.click(screen.getByRole("button",{name:"确认人工导入"}));await screen.findByText(/人工导入已读回 1 条，重复 1 条/);expect(records).toHaveLength(1);});
 
-it("preparation lost create ack retries stable request and original snapshot without duplicate documents",async()=>{
+it("preparation lost create ack reads the original request identity without resending or losing later edits",async()=>{
  const original=bridge.call.getMockImplementation()!;let first=true;const attempts:Json[]=[];const persisted=new Map<string,Json>();
  bridge.call.mockImplementation(async(op:string,p:Json)=>{if(op==="document_create"){attempts.push(p.body);const key=p.body.create_request_id;if(!persisted.has(key)){const doc=await preparationDocument(p.body);persisted.set(key,doc);preparations.set(doc.document_id,doc);}if(first){first=false;throw new Error("lost ack after commit");}return persisted.get(key);}return original(op,p);});
  const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"保存原文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/操作未确认完成/);
- await user.type(screen.getByRole("textbox",{name:"内容"})," 新编辑仍未保存");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText("已核对文档第 1 版，当前改动未保存。");expect(screen.queryByText(/正文草稿已保存并核对/)).toBeNull();expect(attempts).toHaveLength(2);expect(attempts[0]).toEqual(attempts[1]);expect(persisted.size).toBe(1);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("保存原文 新编辑仍未保存");
+ await user.type(screen.getByRole("textbox",{name:"内容"})," 新编辑仍未保存");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText("已核对文档第 1 版，当前改动未保存。");expect(screen.queryByText(/正文草稿已保存并核对/)).toBeNull();expect(attempts).toHaveLength(1);expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:await documentRequestIdentity(attempts[0].create_request_id),version:1});expect(persisted.size).toBe(1);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("保存原文 新编辑仍未保存");
 });
 it("preparation lost readback reuses exact create identity",async()=>{
- const original=bridge.call.getMockImplementation()!;let first=true;const attempts:Json[]=[];bridge.call.mockImplementation(async(op:string,p:Json)=>{if(op==="document_create")attempts.push(p.body);if(op==="document_get"&&first){first=false;throw new Error("readback lost");}return original(op,p);});const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"保留正文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/操作未确认完成/);await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(attempts[0]).toEqual(attempts[1]);
+ const original=bridge.call.getMockImplementation()!;let first=true;const attempts:Json[]=[];bridge.call.mockImplementation(async(op:string,p:Json)=>{if(op==="document_create")attempts.push(p.body);if(op==="document_get"&&first){first=false;throw new Error("readback lost");}return original(op,p);});const user=userEvent.setup();render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"内容"}),"保留正文");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/操作未确认完成/);await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);expect(attempts).toHaveLength(1);expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:await documentRequestIdentity(attempts[0].create_request_id),version:1});
 });
 it("keeps an unconfirmed withdrawal and its diagnostic inside the active dialog",async()=>{
  const original=bridge.call.getMockImplementation()!;
@@ -337,4 +337,62 @@ it("hands off the fixed PBL preparation and reopens the saved origin without edi
  expect(within(origin).getByText("里程碑 · 装配仪器")).toBeInTheDocument();
  await user.click(within(origin).getByRole("button",{name:"打开固定材料"}));
  expect(onOpenReference).toHaveBeenCalledWith({kind:"document",document_id:"material",version:2,block_id:null},material.content_sha256);
+});
+
+it("reuses the shared pane only for teaching preparation, retaining the real record and stage navigation",async()=>{
+ const user=userEvent.setup();render(<Harness/>);
+ await chooseSource(user);await user.selectOptions(screen.getByLabelText("记录类型"),"requirement");await fill(user,"共享教学承载面");await save(user);
+ const approvedRecord=creates[0];
+ const existing=screen.getByRole("article",{name:"已保存教学记录"});
+ expect(existing.closest(".sideglass-teaching-body")).toHaveAttribute("data-glass-surface","pane");
+ expect(screen.getByRole("heading",{name:"教学需求"}).closest(".aaos-page-header")).toHaveAttribute("data-sideglass-compact-header","toolbar");
+ expect(screen.getByRole("navigation",{name:"教学阶段"}).closest(".sideglass-teaching-body")).toBeNull();
+ await user.click(screen.getByRole("button",{name:"表达方案"}));
+ expect(screen.getByRole("heading",{name:"表达方案"}).closest(".sideglass-teaching-body")).not.toBeNull();
+ expect(screen.getByRole("heading",{name:"表达方案"}).closest(".aaos-page-header")).toHaveAttribute("data-sideglass-compact-header","toolbar");
+ await user.click(screen.getByRole("button",{name:"交付与版本"}));
+ expect(screen.getByRole("heading",{name:"交付与版本"}).closest(".sideglass-teaching-body")).not.toBeNull();
+ expect(screen.getByRole("heading",{name:"交付与版本"}).closest(".aaos-page-header")).toHaveAttribute("data-sideglass-compact-header","toolbar");
+ await user.click(screen.getByRole("button",{name:"复述练习"}));
+ expect(document.querySelector(".sideglass-teaching-body")).toBeNull();
+ await user.click(screen.getByRole("button",{name:"反馈与修订"}));
+ expect(document.querySelector(".sideglass-teaching-body")).toBeNull();
+ await user.click(screen.getByRole("button",{name:"教学需求"}));
+ await user.click(await screen.findByRole("button",{name:`需求 · ${approvedRecord.purpose}`}));
+ expect(await screen.findByRole("article",{name:"已保存教学记录"})).toHaveTextContent(approvedRecord.content);
+ expect(creates).toHaveLength(1);
+});
+
+it("keeps historical teaching knowledge pins in diagnostics, not ordinary reading labels",async()=>{
+ const oldPin="teach_"+"a".repeat(64),nextPin="teach_"+"b".repeat(64);
+ const oldRecord={...record("historical-pin-a"),knowledge_id:oldPin,knowledge_version:oldPin};
+ const nextRecord={...record("historical-pin-b"),knowledge_id:nextPin,knowledge_version:nextPin};
+ records=[oldRecord,nextRecord];const user=userEvent.setup();render(<Harness/>);
+ await chooseSource(user);const diagnostic=renderHook(useDiagnosticState);
+ for(const item of [oldRecord,nextRecord]){
+  await user.click(await screen.findByRole("button",{name:`需求 · 目的 ${item.record_id}`}));
+  const article=await screen.findByRole("article",{name:"已保存教学记录"});
+  expect(within(article).getByText(/关联知识：已保存固定版本，名称待核对/)).toBeInTheDocument();
+  expect(article).toHaveTextContent(item.content);
+  expect(article).not.toHaveTextContent(oldPin);expect(article).not.toHaveTextContent(nextPin);
+  expect(article).not.toHaveTextContent("实际来源知识");
+  await user.click(within(article).getByRole("button",{name:"查看诊断：教学记录与关联详细信息"}));
+  expect(diagnostic.result.current.entries[0].payload).toMatchObject({record:{record_id:item.record_id,knowledge_id:item.knowledge_id,knowledge_version:item.knowledge_version},scoring_status:"not_scored"});
+ }
+ expect(bridge.call.mock.calls.filter(([op])=>op==="knowledge_get")).toHaveLength(1);
+ expect(creates).toHaveLength(0);
+});
+
+it("compact teaching context preserves the heading, real return action and non-scoring notice",async()=>{
+ const returned=vi.fn();const user=userEvent.setup();
+ renderUi(<CanonicalTeachingSpace pageId="08" parentReturn={<button onClick={returned}>返回学习库</button>}/>);
+ const heading=screen.getByRole("heading",{name:"教学需求"});
+ const bar=heading.closest(".aaos-page-header") as HTMLElement;
+ expect(bar).toHaveAttribute("data-sideglass-compact-header","toolbar");
+ expect(bar).not.toHaveAttribute("data-sideglass-redundant-navigation");
+ expect(within(bar).getByText("手工记录 · 不计分")).toBeVisible();
+ await user.click(within(bar).getByRole("button",{name:"返回学习库"}));
+ expect(returned).toHaveBeenCalledTimes(1);
+ expect(screen.getByRole("navigation",{name:"教学阶段"})).toBeVisible();
+ expect(creates).toHaveLength(0);
 });

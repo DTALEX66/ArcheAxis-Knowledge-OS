@@ -73,8 +73,10 @@ it.each([false,true])("focuses a loaded original only if no later control has fo
     const heading=await screen.findByRole("heading",{name:"来源 "+source.original_name});
     await act(async()=>{await new Promise(requestAnimationFrame);});
     expect(userMoved?other:heading).toHaveFocus();
-    expect(screen.getByText("文件与导入时一致。草稿与原件分开保存。")).toBeVisible();
-    expect(screen.getByText("待核对")).toBeVisible();
+    expect(screen.getByText("原件与导入时一致。草稿与原件分开保存。")).toBeVisible();
+    expect(screen.getByText("内容待核对")).toBeVisible();
+    expect(screen.getByRole("button",{name:"标记本次内容已核对"})).toBeVisible();
+    expect(screen.getByRole("region",{name:"阅读补充工具"})).toHaveAttribute("data-glass-surface","pane");
     expect(bridge.call.mock.calls.some(([op])=>op==="material_review_record")).toBe(false);
   } finally {rects.mockRestore();}
 });

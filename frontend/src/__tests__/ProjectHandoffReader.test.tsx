@@ -128,3 +128,31 @@ it("SIMULATED page16 fixed body retains list start and deleted decision meaning 
   expect(document.querySelector('[contenteditable="true"], .document-snapshot-text a')).toBeNull();
   expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["project_handoff_preview","project_handoff_snapshot"]);
 });
+
+it("SIMULATED successful fixed reading folds original proposal without losing it; explicitly reopening preserves the readonly evidence until the proposal changes",async()=>{
+  render(<ProjectHandoffReader/>);await openAndPaste();await preview();await body();
+  const dialog=screen.getByRole("dialog",{name:"跨项目固定引用阅读"});
+  const disclosure=dialog.querySelector<HTMLDetailsElement>("details.tide-handoff-proposal")!;
+  const summary=disclosure.querySelector("summary")!;
+  expect(disclosure).not.toHaveAttribute("open");
+  expect(summary).toHaveTextContent("查看或更换提案");
+  await waitFor(()=>expect(screen.getByRole("heading",{name:"本机固定版本 · 第 2 版 · 只读"})).toHaveFocus());
+  expect(disclosure.querySelector('button[data-diagnostic-label="跨项目引用预览"]')).not.toBeVisible();
+  expect(screen.getByRole("button",{name:/核对正文身份：跨项目固定正文身份/})).toBeVisible();
+  const oldJson=disclosure.querySelector("textarea")!;
+  expect(oldJson.value).toBe(JSON.stringify(data.proposal));
+  await userEvent.setup().click(summary);
+  await waitFor(()=>expect(disclosure).toHaveAttribute("open"));
+  expect(screen.getByRole("textbox",{name:"上下文提案 JSON"})).toBe(oldJson);
+  expect(screen.getByRole("button",{name:/核对预览身份：跨项目引用预览/})).toBeVisible();
+  expect(screen.getByLabelText("固定版本全文")).toBeVisible();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["project_handoff_preview","project_handoff_snapshot"]);
+  fireEvent.change(oldJson,{target:{value:JSON.stringify({...data.proposal,idempotency_key:"3".repeat(32)})}});
+  expect(disclosure).toHaveAttribute("open");
+  expect(screen.getByRole("textbox",{name:"上下文提案 JSON"})).toBe(oldJson);
+  expect(screen.queryByLabelText("固定版本全文")).toBeNull();
+  expect(screen.queryByRole("button",{name:"打开固定版本全文"})).toBeNull();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["project_handoff_preview","project_handoff_snapshot"]);
+  await userEvent.setup().keyboard("{Escape}");
+  await waitFor(()=>expect(screen.getByRole("button",{name:"预览跨项目引用"})).toHaveFocus());
+});

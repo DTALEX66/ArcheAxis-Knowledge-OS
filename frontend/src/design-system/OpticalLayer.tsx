@@ -265,35 +265,36 @@ export function OpticalLayer({role}:{role:Role}) {
     const still=matchMedia('(prefers-reduced-motion: reduce)');
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
     if(!ctx)return;
-    let frame=0,shift=0,previous='',previousPixels:ImageData|undefined,lastMovingPaint=-Infinity;
+    let frame=0,shift=0,previous='',previousPixels:ImageData|undefined;
     const dockMotion=new Map<Element,Set<string>>();
     const dockProperties=new Set(['grid-template-columns','column-gap','transform','clip-path','width','margin-left','margin-right','margin-inline-start','margin-inline-end']);
     const moving=()=>dockMotion.size>0&&!still.matches&&document.documentElement.dataset.opticalMotion!=='off';
     const id='local-lens-'+(++serial);
     const fallback=()=>{layer.replaceChildren();previous='';previousPixels=undefined;host.dataset.optic='solid';delete host.dataset.sideglassRim;};
-    const edgeOnly=Boolean(host.closest('[data-sideglass-authority],.sideglass-qi-settings'));
+    // A business pane can mount before its retained dock ancestor is attached.
+    // Its explicit stage class already owns the shared transparent CSS plane;
+    // never paint the legacy opaque full-body lens into that center.
+    const edgeOnly=(role==='pane'&&host.classList.contains('sideglass-stage-body'))
+      ||Boolean(host.closest('[data-sideglass-authority],.sideglass-qi-settings'));
     const draw=()=>{
       frame=0;
       if(solid.matches||f.solidControls)return fallback();
+      // Keep the already-painted optical bitmap during the real dock transition,
+      // including P01 legacy lenses. CSS continues the same visible geometry;
+      // transition end/cancel schedules actual settled raster. Allow a newly
+      // mounted layer without a bitmap to initialize and do not measure reflow
+      // merely to return during a tracked transition.
+      if(moving()&&canvas.parentElement===layer)return;
       const w=layer.clientWidth,h=layer.clientHeight;
-      // Keep the expensive large plane's existing rim during a short dock
-      // animation. Its CSS edge stays intact; the settled bounds resample
-      // exactly once. Small moving rims sample at <=30 Hz and <=1x.
-      const inMotion=edgeOnly&&moving();
-      if(inMotion&&role==='pane')return;
       if(!w||!h||w*h>1300000)return fallback();
       const radius=Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius)||18,w/2,h/2);
-      const now=performance.now();
-      if(inMotion&&now-lastMovingPaint<34){schedule();return;}
-      if(inMotion)lastMovingPaint=now;
-      else lastMovingPaint=-Infinity;
-      const dpr=Math.min(inMotion?1:2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
+      const dpr=Math.min(2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
       if(edgeOnly){
         let pixels=rimSources.get(source);
         if(!pixels){const input=source.getContext('2d',{willReadFrequently:true});if(!input||!source.width||!source.height)return fallback();pixels=input.getImageData(0,0,source.width,source.height);rimSources.set(source,pixels);}
         const rect=layer.getBoundingClientRect();
         const key=[w,h,radius,dpr,rect.left,rect.top,source.width,source.height].join('/');
-        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas){if(inMotion)schedule();return;}
+        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas)return;
         const edge=rasterizeSideglassRim(pixels,{x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
         if(!edge)return fallback();
         if(canvas.width!==edge.width)canvas.width=edge.width;
@@ -303,7 +304,6 @@ export function OpticalLayer({role}:{role:Role}) {
         previous=key;
         const imageData=ctx.createImageData(edge.width,edge.height);imageData.data.set(edge.data);ctx.putImageData(imageData,0,0);previousPixels=pixels;
         host.dataset.sideglassRim='edge';host.dataset.optic='lens';
-        if(inMotion)schedule();
         return;
       }
       if(!CSS.supports('filter','url(#'+id+')'))return fallback();
@@ -379,9 +379,13 @@ export function OpticalLayer({role}:{role:Role}) {
     };
     const transition=(event:TransitionEvent)=>{
       const target=event.target;
-      if(!edgeOnly||!(target instanceof Element)||!target.contains(host)||event.pseudoElement||!dockProperties.has(event.propertyName))return;
+      if(!(target instanceof Element)||event.pseudoElement||!dockProperties.has(event.propertyName))return;
       if(event.type==='transitionrun'){
-        if(!target.closest('[data-sideglass-dock-frame]'))return;
+        if(!target.contains(host)||!target.closest('[data-sideglass-dock-frame]'))return;
+        // Some P01 lenses mount before their retained authority ancestor. Reuse
+        // their existing bitmap only for an actual workbench dock transition;
+        // do not change other legacy glass or its settled render.
+        if(!edgeOnly&&!target.closest('.orbit-workbench[data-tide-desk]'))return;
         const keys=dockMotion.get(target)??new Set<string>();keys.add(event.propertyName);dockMotion.set(target,keys);
       }else{
         if(!dockMotion.has(target))return;

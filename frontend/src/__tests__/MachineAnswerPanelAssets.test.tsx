@@ -27,7 +27,7 @@ it.each(["purpose","request_id","asset_client_request_id"])("same pins with wron
 it.each(["purpose","request_id","asset_client_request_id"])("UNKNOWN history with changed %s leaves the original request frozen",async field=>{
  let original:J|null=null;const requests:J[]=[];let row:J;
  bridge.call.mockImplementation(async(op,p)=>{if(op==="machine_answer"){requests.push(structuredClone(p.body));original=answer(p.body);if(requests.length===1)throw new ApiError(502,"lost ack");return original;}if(op==="machine_tasks_list"){const changed=structuredClone(original!);if(field==="asset_client_request_id")changed.request.asset_client_request_id="other_machine";else changed.request.asset_context_grant[field]="changed";row=task(changed);return {items:[row],next_cursor:null};}if(op==="machine_task_get")return requests.length===1?row:task(original!);throw new Error(op);});
- render(<MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} assetContextGrant={asset}/>);fireEvent.change(screen.getByLabelText("实际问题"),{target:{value:"问题"}});fireEvent.click(screen.getByRole("button",{name:"执行本地机器回答"}));await screen.findByText(/回答结果待核对，请读取历史/);fireEvent.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看这次任务"});fireEvent.click(document.querySelector<HTMLButtonElement>('li[data-task-id^="answer_req_"] button')!);await screen.findByText(/历史记录不符，执行状态待核对/);expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"重试同一回答请求"}));expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();expect(requests).toHaveLength(1);expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
+ render(<MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} assetContextGrant={asset}/>);fireEvent.change(screen.getByLabelText("实际问题"),{target:{value:"问题"}});fireEvent.click(screen.getByRole("button",{name:"执行本地机器回答"}));await screen.findByText(/回答结果待核对，请读取历史/);fireEvent.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看原回答任务"});fireEvent.click(document.querySelector<HTMLButtonElement>('li[data-task-id^="answer_req_"] button')!);await screen.findByText(/历史记录不符，执行状态待核对/);expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"重试同一回答请求"}));expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();expect(requests).toHaveLength(1);expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
 });
 it("frozen request retains strict acknowledgement checks when current asset props disappear",async()=>{
  let calls=0;bridge.call.mockImplementation(async(op,p)=>{if(op!=="machine_answer")throw new Error("must not accept");if(++calls===1)throw new ApiError(502,"lost ack");const v=answer(p.body);v.request.timeout_s=999;return v;});
@@ -39,16 +39,16 @@ it.each(["valid","invalid"])("source asset answer requires independent retest as
  const correction={answer_id:"old",failed_task_id:"evaluation_old",correction_candidate_id:"corrected",corrects_knowledge_id:"k",question:"原问题",machine_answer:"原回答",corrected_answer:"更正内容",error_note:"依据",reviewer:"本人"};
  const evaluation={...original,correction},failed={...task(evaluation),task_id:"evaluation_old",scope:"runtime.evaluation.failed",outcome:"failed"};let result:J|null=null;const requests:J[]=[];
  bridge.call.mockImplementation(async(op,p)=>{if(op==="machine_tasks_list")return {items:[failed],next_cursor:null};if(op==="knowledge_get")return {knowledge_id:"corrected",body:"更正内容",version:"v2",status:"accepted"};if(op==="machine_task_get")return p.task_id==="old"?task(original):p.task_id==="evaluation_old"?failed:{...task(result!),scope:"runtime.retest",retest_of:result!.retest_of};if(op==="machine_retest"){const b=p.body;requests.push(structuredClone(b));const raw={retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,max_tokens:b.max_tokens,context_grant:b.context_grant,asset_context_grant:b.asset_context_grant};result={schema:"archeaxis.machine-retest/v1",answer_id:"retest",retest_task_id:"retest",retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,answer:{answer:"SIMULATED复测",model:"fixture"},authority:"candidate",request:raw,execution_request:{schema:"archeaxis.machine-retest-execution/v1",request:raw,timeout_s:mode==="invalid"?121:120,context_sha256:"e".repeat(64),knowledge_context_sha256:"f".repeat(64),asset_context:metadata(b,"retest")}};return result;}throw new Error(op);});
- const view=render(<MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} retestContextGrant={knowledge}/>);fireEvent.click(screen.getByRole("button",{name:"读取机器学习历史"}));fireEvent.click(await savedTaskButton("evaluation_old"));await screen.findByLabelText("真实机器回答");expect(screen.getByRole("button",{name:"以已接受纠正知识运行独立复测"})).toBeDisabled();
+ const view=render(<MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} retestContextGrant={knowledge}/>);fireEvent.click(screen.getByRole("button",{name:"读取机器学习历史"}));fireEvent.click(await savedTaskButton("evaluation_old", "查看使用者纠正记录"));await screen.findByLabelText("真实机器回答");expect(screen.getByRole("button",{name:"以已接受纠正知识运行独立复测"})).toBeDisabled();
  view.rerender(<MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} retestContextGrant={knowledge} retestAssetScoped retestAssetContextGrant={{...asset,operation:"retest"}}/>);fireEvent.click(screen.getByRole("button",{name:"以已接受纠正知识运行独立复测"}));if(mode==="valid"){await screen.findByLabelText("独立复测机器回答");}else{await screen.findByText(/复测结果待核对/);expect(screen.queryByLabelText("独立复测机器回答")).not.toBeInTheDocument();view.rerender(<MachineAnswerPanel knowledgeId="k" scoped contextGrant={knowledge} retestContextGrant={knowledge} retestAssetScoped retestAssetContextGrant={{...asset,operation:"retest",purpose:"变更用途"}}/>);expect(screen.getByRole("button",{name:"重试上次复测"})).toBeDisabled();fireEvent.click(screen.getByRole("button",{name:"重试上次复测"}));}expect(requests).toHaveLength(1);expect(requests[0].asset_context_grant.operation).toBe("retest");expect(requests[0].asset_context_grant.request_id).not.toBe("selection_only");
 });
 
-async function savedTaskButton(taskId: string) {
+async function savedTaskButton(taskId: string, expectedAction: string) {
   return waitFor(() => {
     const rows = [...document.querySelectorAll('[aria-label="既有机器学习任务"] li[data-task-id]')]
       .filter(row => row.getAttribute("data-task-id") === taskId);
     expect(rows).toHaveLength(1);
-    return within(rows[0] as HTMLElement).getByRole("button", { name: "查看这次任务" });
+    return within(rows[0] as HTMLElement).getByRole("button", { name: expectedAction });
   });
 }
 
@@ -106,7 +106,7 @@ it.each([false, true])("requires a verified successor and its own grant (broken 
     retestContextGrant={grant} retestGrantKnowledgeId={grantTarget} onRetestTarget={onRetestTarget} />;
   const view = render(panel(knowledge, "corrected"));
   fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
-  fireEvent.click(await savedTaskButton("evaluation_old"));
+  fireEvent.click(await savedTaskButton("evaluation_old", "查看使用者纠正记录"));
   await screen.findByLabelText("真实机器回答");
   fireEvent.click(screen.getByRole("button", { name: "读取纠正后继" }));
   if (brokenEdge) {
@@ -141,7 +141,7 @@ it.each([false, true])("requires a verified successor and its own grant (broken 
   view.unmount();
   render(panel());
   fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
-  fireEvent.click(await savedTaskButton("retest_successor"));
+  fireEvent.click(await savedTaskButton("retest_successor", "查看独立复测任务"));
   await screen.findByLabelText("独立复测机器回答");
   expect(screen.getByLabelText("复测使用的知识")).toHaveTextContent(/^successor$/);
   expect(screen.getByLabelText("正确答案")).toHaveValue("既有纠正正文");
@@ -230,7 +230,7 @@ it.each([
   await first.load();
   const view = render(panel(first));
   fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
-  fireEvent.click(await savedTaskButton("evaluation_old"));
+  fireEvent.click(await savedTaskButton("evaluation_old", "查看使用者纠正记录"));
   await screen.findByLabelText("真实机器回答");
   fireEvent.click(screen.getByRole("button", { name: "以已接受纠正知识运行独立复测" }));
   await waitFor(() => expect(wireRequests).toHaveLength(1));
@@ -251,7 +251,7 @@ it.each([
   await cold.load();
   render(panel(cold));
   fireEvent.click(screen.getByRole("button", { name: "读取机器学习历史" }));
-  fireEvent.click(await savedTaskButton("retest"));
+  fireEvent.click(await savedTaskButton("retest", "查看独立复测任务"));
   await screen.findByLabelText("独立复测机器回答");
   expect(wireRequests).toHaveLength(1);
 });

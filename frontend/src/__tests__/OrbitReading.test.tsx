@@ -63,7 +63,11 @@ it.each(["500 newer namesakes", "unavailable list"])("resumes by source and anch
     return read(op);
   });
   renderScoped(view());
-  fireEvent.click(await screen.findByRole("button",{name:"继续阅读"}));
+  const continueButton=await screen.findByRole("button",{name:"继续阅读"});
+  const card=within(screen.getByRole("region",{name:"接续阅读"}));
+  expect(card.getByText("已固定此原件")).toBeInTheDocument();
+  expect(card.queryByText(digest.slice(0,12),{exact:false})).toBeNull();
+  fireEvent.click(continueButton);
   expect(bridge.call).toHaveBeenCalledWith("source_get", {source_id:pin.source_id});
   expect(bridge.call).toHaveBeenCalledWith("anchor_resolve", {source_id:pin.source_id,anchor_id:resume.anchor_id});
   expect(onRead).toHaveBeenCalledWith({...pin,resume});
@@ -162,7 +166,8 @@ it.each([
   expect(open).not.toHaveBeenCalled();
   const openFixed=next.queryByRole("button",{name:"打开固定版本"});
   if("blocks" in change){
-    expect(next.getByRole("heading",{name:fixedDocument.title})).toBeVisible();
+    expect(next.getByRole("heading",{name:"已保存位置无法续读"})).toBeVisible();
+    expect(next.getByText(fixedDocument.title)).toBeVisible();
     expect(openFixed).not.toBeNull();
     fireEvent.click(openFixed!);
     expect(open).toHaveBeenCalledWith({kind:"document",document_id:"B",version:1},digest);
@@ -191,7 +196,9 @@ it.each([404,503])("does not borrow the latest title after a pinned document rea
   if(code===404)expect(button("重新核对")).toBeNull();
   else {
     fireEvent.click(next.getByRole("button",{name:"重新核对"}));
-    expect(await next.findByRole("heading",{name:fixedDocument.title})).toBeVisible();
+    expect(await next.findByText(fixedDocument.title)).toBeVisible();
+    expect(next.getByRole("heading",{name:"阅读位置待核对"})).toBeVisible();
+    expect(next.queryByRole("button",{name:"继续阅读"})).toBeNull();
     expect(versionCalls()).toHaveLength(2);
   }
 });

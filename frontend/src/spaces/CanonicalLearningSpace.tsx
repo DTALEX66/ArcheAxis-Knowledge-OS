@@ -48,7 +48,7 @@ function historySummary(history: unknown): string {
 }
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
 
-export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; onStart:()=>void };
+export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, expectedJourney, onItemSelected, onReturnCourse, onAccessDenied, overview,tools,reviewHistory=false}:{onAccessDenied?:()=>void;tools?:ReactNode;reviewHistory?:boolean;overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
   const working=useOptionalCoreWorkingState();
@@ -383,12 +383,16 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     const unchecked=rows.filter(row=>projected.access?.get(row.item_key)==="unchecked");
     // A sole unavailable item is already the next action. Don't repeat it in
     // the queue or treat it as an overdue exercise based on an old date.
-    const onlyBlocked=!itemKey && rows.length===1 && blocked.length+unchecked.length===1 && !projected.more;
+    // A verified saved study position and the exercise queue are independent read paths.
+    // A retry action is not a verified position; the player still rechecks its original pin.
+    const hasIndependentPosition=!itemKey&&overview.verifiedPosition===true&&!overview.checking;
+    const queueUnavailable=queueStatus==="error";
+    const onlyBlocked=!hasIndependentPosition&&!itemKey && rows.length===1 && blocked.length+unchecked.length===1 && !projected.more;
     const needsCheck=unavailable||onlyBlocked||!!readIssue;
     const picking=!!itemKey&&!state&&!readIssue&&!restricted;
-    const loading=!itemKey&&(queueStatus==="loading"||projected.checking&&!rows.length||!!overview.checking&&!rows.length);
+    const loading=!itemKey&&(!hasIndependentPosition&&(queueStatus==="loading"||projected.checking&&!rows.length)||!!overview.checking&&!rows.length);
     const waiting=picking||loading||busy;
-    const retryList=!itemKey&&queueStatus==="error";
+    const retryList=!hasIndependentPosition&&!itemKey&&queueUnavailable;
     const moreItems=[...other,...archived,...(onlyBlocked?[]:[...unchecked,...blocked])];
     const candidates=[...due,...moreItems];
     const resume=!itemKey&&overview.saved&&!needsCheck&&!retryList;
@@ -444,8 +448,9 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
           {picking||loading?"正在核对…":primary}
         </button>
       </header>
-      {(candidates.length>0||projected.more||ready&&!unavailable)&&
+      {(candidates.length>0||projected.more||ready&&!unavailable||hasIndependentPosition&&queueUnavailable)&&
         <section className="learning-path-queue" aria-label="今日与其它学习项目">
+          {hasIndependentPosition&&queueUnavailable&&<p role="status">复习队列未能读取。可在下方「学习工具与诊断」中刷新队列。</p>}
           {due.length>0&&<>{(ready||resume)&&<h3>今日复习</h3>}<ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
           {moreItems.length>0&&<details className="learning-more">
             <summary>{archived.length?"其他练习与历史项目":"更多练习"} · {moreItems.length}</summary>

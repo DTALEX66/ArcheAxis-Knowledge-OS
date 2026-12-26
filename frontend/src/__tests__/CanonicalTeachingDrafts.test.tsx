@@ -169,12 +169,12 @@ it("reuses an already persisted preparation create after lost ACK and cold sessi
       if(!documents.has(id))documents.set(id,{document_id:id,version:1,title:body.title,source_id:null,source_revision:null,revision_basis:null,editor_json,blocks,text_projection:blocks.map((b:any)=>b.text_projection).filter(Boolean).join("\n"),content_sha256:"c".repeat(64)});
       if(lost){lost=false;throw new Error("lost ACK after Core persistence");}return documents.get(id);
     }
-    if(op==="document_get")return documents.get(payload.document_id);throw new Error(`Unexpected ${op}`);
+    if(op==="document_get"||op==="document_version"&&payload.version===1)return documents.get(payload.document_id);throw new Error(`Unexpected ${op}`);
   });
   const first=render(component(f.session,"12"));fireEvent.change(screen.getByLabelText("用途"),{target:{value:"准备总结"}});fireEvent.change(screen.getByLabelText("内容"),{target:{value:"只应生成一份文档"}});
   fireEvent.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/操作未确认完成/);expect(documents.size).toBe(1);first.unmount();
   const reopened=new CoreWorkingStateSession(f.transport);await reopened.load();render(component(reopened,"12"));fireEvent.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);
-  const creates=call.mock.calls.filter(([op])=>op==="document_create");expect(creates).toHaveLength(2);expect(creates[1][1]).toEqual(creates[0][1]);expect(documents.size).toBe(1);
+  const creates=call.mock.calls.filter(([op])=>op==="document_create");expect(creates).toHaveLength(1);expect(call).toHaveBeenCalledWith("document_version",{document_id:[...documents.keys()][0],version:1});expect(documents.size).toBe(1);
 });
 
 it("clearing a new teaching outline releases only that empty draft, including after a reload",async()=>{
@@ -194,4 +194,113 @@ it("clearing a new teaching outline releases only that empty draft, including af
   expect(teachingDraftNeedsProtection(original)).toBe(false);
   original.form.privacy="local_only";original.form.assisted=true;
   expect(teachingDraftNeedsProtection(original)).toBe(true);
+});
+
+it("T1 retains metadata-only feedback and exchange settings across a real CoreWorkingStateSession cold reopen; ordinary empty creates no journal",async()=>{
+ const f=fixture();await f.session.load();const original=render(component(f.session,"12"));
+ await waitFor(()=>expect(screen.getByText(/本页尚无已保存记录/)).toBeInTheDocument());
+ expect(f.session.getSnapshot().state.teaching_drafts).toBeUndefined();
+ const events:CustomEvent[]=[];const watcher=(event:Event)=>events.push(event as CustomEvent);
+ window.addEventListener("archeaxis-draft-dirty",watcher);
+ try{
+  fireEvent.click(screen.getByText("记录属性与关联"));
+  fireEvent.change(screen.getByLabelText("反馈分类"),{target:{value:"expression_fit"}});
+  fireEvent.change(screen.getByLabelText("范围"),{target:{value:"manual_exchange"}});
+  fireEvent.change(screen.getByLabelText("隐私"),{target:{value:"authorized_export"}});
+  expect(screen.getByLabelText("用途")).toHaveValue("");expect(screen.getByLabelText("内容")).toHaveValue("");
+  await act(async()=>{await f.session.flush();});
+  expect(f.server().state.teaching_drafts?.["12:"].form).toMatchObject({purpose:"",content:"",feedback_class:"expression_fit",scope:"manual_exchange",privacy:"authorized_export"});
+  expect(events.some(e=>e.detail.dirty===true)).toBe(true);
+  original.unmount();const reopened=new CoreWorkingStateSession(f.transport);await reopened.load();render(component(reopened,"12"));
+  expect(screen.getByLabelText("反馈分类")).toHaveValue("expression_fit");expect(screen.getByLabelText("范围")).toHaveValue("manual_exchange");expect(screen.getByLabelText("隐私")).toHaveValue("authorized_export");
+  expect(call.mock.calls.some(([op])=>["teaching_create","document_create","learning_review"].includes(op))).toBe(false);
+ }finally{window.removeEventListener("archeaxis-draft-dirty",watcher);}
+});
+it("T1 parent-only proposal metadata is retained and reopened before any body was entered",async()=>{
+ const f=fixture();await f.session.load();
+ const parent=freeze(draft("08")).pending_record!,record={...parent,kind:"requirement" as const,purpose:"实际需求",record_id:"teaching_parent"};
+ const row=view(record);
+ call.mockImplementation(async(op)=>{if(op==="teaching_list")return {items:[row],next_cursor:null};throw Error("unexpected "+op);});
+ const original=render(component(f.session,"09"));fireEvent.click(screen.getByRole("button",{name:"新建记录或编辑草稿"}));
+ fireEvent.click(screen.getByText("记录属性与关联"));await screen.findByRole("option",{name:"需求 · 实际需求"});
+ fireEvent.change(screen.getByLabelText("父记录"),{target:{value:record.record_id}});
+ expect(screen.getByLabelText("内容")).toHaveValue("");
+ await act(async()=>{await f.session.flush();});expect(f.server().state.teaching_drafts?.["09:"]).toMatchObject({parent:row,knowledge_id:record.knowledge_id,form:{purpose:"",content:""}});
+ original.unmount();const reopened=new CoreWorkingStateSession(f.transport);await reopened.load();render(component(reopened,"09"));
+ await screen.findByRole("option",{name:"需求 · 实际需求"});expect(screen.getByLabelText("父记录")).toHaveValue(record.record_id);
+ expect(screen.getByLabelText("内容")).toHaveValue("");expect(call.mock.calls.some(([op])=>op==="teaching_create")).toBe(false);
+});
+function boundTeachingDraft():TeachingDraft{
+ const entry=draft("11");entry.knowledge_id="knowledge_fixed";entry.course_id="course_fixed";entry.item_key="course:course_fixed:artifact:lesson_fixed";entry.assessment_id="assessment_fixed";return entry;
+}
+function courseFixture(id:string,knowledge:string,lesson:string){return {stale:false,manifest:{manifest_id:id,artifacts:[{artifact_id:lesson,artifact_type:"lesson",renderer:"native-lesson"}]},bindings:[{knowledge_id:knowledge,knowledge_version:knowledge}]};}
+it("T1 failed course and wrong same-knowledge assessment never clear the old fixed binding; same course preserves it and a valid new course commits explicitly",async()=>{
+ const f=fixture(),entry=boundTeachingDraft();f.server().state.teaching_drafts={"11:":entry};await f.session.load();
+ let assessmentRead:{assessment_id:string;knowledge_id:string;knowledge_version:string;item_key:string;restricted?:boolean}={assessment_id:"wrong_assessment",knowledge_id:"knowledge_fixed",knowledge_version:"knowledge_fixed",item_key:"course:other:artifact:wrong"};
+ call.mockImplementation(async(op,p)=>{
+  if(op==="teaching_list")return {items:[],next_cursor:null};
+  if(op==="course_list")return {items:[{manifest_id:"course_fixed",title:"固定课",stale:false},{manifest_id:"course_bad",title:"错误课",stale:false},{manifest_id:"course_new",title:"新课",stale:false}]};
+  if(op==="course_get")return p.course_id==="course_bad"?courseFixture("course_bad","other_knowledge","lesson_wrong"):p.course_id==="course_fixed"?courseFixture("course_fixed","knowledge_fixed","lesson_fixed"):courseFixture("course_new","knowledge_fixed","lesson_new");
+  if(op==="assessment_get")return assessmentRead;
+  throw Error("unexpected "+op);
+ });
+ render(component(f.session,"11"));fireEvent.click(screen.getByRole("button",{name:"读取可选课程"}));await screen.findByRole("option",{name:"错误课"});
+ const original=()=>f.session.getSnapshot().state.teaching_drafts?.["11:"];
+ fireEvent.change(screen.getByLabelText("绑定实际课程"),{target:{value:"course_bad"}});
+ await screen.findByText(/操作未确认完成/);
+ expect(original()).toMatchObject({course_id:"course_fixed",item_key:entry.item_key,assessment_id:"assessment_fixed",form:entry.form});
+ fireEvent.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/操作未确认完成/);
+ expect(original()?.assessment_id).toBe("assessment_fixed");
+ assessmentRead={...assessmentRead,item_key:entry.item_key!,restricted:true};fireEvent.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/操作未确认完成/);expect(original()?.assessment_id).toBe("assessment_fixed");
+ // Explicit reread of the same choice should not erase an already verified assessment.
+ fireEvent.change(screen.getByLabelText("绑定实际课程"),{target:{value:"course_fixed"}});
+ await screen.findByText(/课程与知识版本已核对/);expect(original()?.assessment_id).toBe("assessment_fixed");
+ fireEvent.change(screen.getByLabelText("绑定实际课程"),{target:{value:"course_new"}});
+ await waitFor(()=>expect(original()).toMatchObject({course_id:"course_new",item_key:"course:course_new:artifact:lesson_new",assessment_id:null,form:entry.form}));
+ assessmentRead={assessment_id:"new_assessment",knowledge_id:"knowledge_fixed",knowledge_version:"knowledge_fixed",item_key:"course:course_new:artifact:lesson_new"};fireEvent.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/已核对关联题目/);expect(original()?.assessment_id).toBe("new_assessment");
+ expect(call.mock.calls.some(([op])=>op==="teaching_create"||op==="learning_review")).toBe(false);
+});
+it("T1 rejected knowledge and same fixed knowledge read preserve course assessment; only a new verified source clears old binding",async()=>{
+ const f=fixture(),entry=boundTeachingDraft();f.server().state.teaching_drafts={"11:":entry};await f.session.load();
+ call.mockImplementation(async(op,p)=>{
+  if(op==="teaching_list")return {items:[],next_cursor:null};
+  if(op==="search")return {items:[{knowledge_id:"knowledge_bad",head:"错误知识"},{knowledge_id:"knowledge_fixed",head:"原固定知识"},{knowledge_id:"knowledge_new",head:"新知识"}]};
+  if(op==="knowledge_get")return p.id==="knowledge_bad"?{knowledge_id:"not_the_requested_id",status:"candidate"}:{knowledge_id:p.id,status:"accepted"};
+  throw Error("unexpected "+op);
+ });
+ render(component(f.session,"11"));fireEvent.change(screen.getByLabelText("查找来源知识"),{target:{value:"已存在知识"}});
+ fireEvent.click(screen.getByRole("button",{name:"搜索来源知识"}));await screen.findByRole("button",{name:"错误知识"});
+ const current=()=>f.session.getSnapshot().state.teaching_drafts?.["11:"];
+ fireEvent.click(screen.getByRole("button",{name:"错误知识"}));await screen.findByText(/操作未确认完成/);
+ expect(current()).toMatchObject({knowledge_id:"knowledge_fixed",course_id:"course_fixed",item_key:entry.item_key,assessment_id:"assessment_fixed",form:entry.form});
+ fireEvent.click(screen.getByRole("button",{name:"原固定知识"}));await screen.findByText(/原课程和题目关联保留/);
+ expect(current()).toMatchObject({knowledge_id:"knowledge_fixed",course_id:"course_fixed",item_key:entry.item_key,assessment_id:"assessment_fixed"});
+ fireEvent.click(screen.getByRole("button",{name:"新知识"}));await waitFor(()=>expect(current()).toMatchObject({knowledge_id:"knowledge_new",course_id:null,item_key:null,assessment_id:null,form:entry.form}));
+ expect(call.mock.calls.some(([op])=>op==="teaching_create"||op==="learning_review")).toBe(false);
+});
+
+it("T1 reset of all metadata-only inputs safely removes only that journal, returns dirty false and reopens truly blank",async()=>{
+ const f=fixture(),other=draft("08");f.server().state.teaching_drafts={"08:":other};await f.session.load();
+ const events:CustomEvent[]=[];const watcher=(event:Event)=>events.push(event as CustomEvent);
+ window.addEventListener("archeaxis-draft-dirty",watcher);
+ try{
+  const original=render(component(f.session,"12"));
+  expect(events.at(-1)?.detail.dirty).toBe(false);
+  fireEvent.click(screen.getByText("记录属性与关联"));
+  fireEvent.change(screen.getByLabelText("反馈分类"),{target:{value:"mastery"}});
+  fireEvent.change(screen.getByLabelText("范围"),{target:{value:"manual_exchange"}});
+  fireEvent.change(screen.getByLabelText("隐私"),{target:{value:"authorized_export"}});
+  fireEvent.change(screen.getByLabelText("评测准则版本"),{target:{value:"v1"}});
+  await act(async()=>{await f.session.flush();});expect(f.server().state.teaching_drafts?.["12:"]?.form).toMatchObject({feedback_class:"mastery",scope:"manual_exchange",privacy:"authorized_export",rubric_version:"v1"});
+  expect(events.at(-1)?.detail.dirty).toBe(true);
+  fireEvent.change(screen.getByLabelText("反馈分类"),{target:{value:""}});
+  fireEvent.change(screen.getByLabelText("范围"),{target:{value:"personal"}});
+  fireEvent.change(screen.getByLabelText("隐私"),{target:{value:"local_only"}});
+  fireEvent.change(screen.getByLabelText("评测准则版本"),{target:{value:""}});
+  await act(async()=>{await f.session.flush();});expect(f.server().state.teaching_drafts).toEqual({"08:":other});
+  expect(events.at(-1)?.detail.dirty).toBe(false);
+  original.unmount();const reopened=new CoreWorkingStateSession(f.transport);await reopened.load();render(component(reopened,"12"));
+  expect(screen.getByLabelText("用途")).toHaveValue("");expect(screen.getByLabelText("内容")).toHaveValue("");expect(screen.getByLabelText("反馈分类")).toHaveValue("");expect(screen.getByLabelText("范围")).toHaveValue("personal");
+  expect(call.mock.calls.some(([op])=>["teaching_create","document_create","learning_review"].includes(op))).toBe(false);
+ }finally{window.removeEventListener("archeaxis-draft-dirty",watcher);}
 });

@@ -43,8 +43,22 @@ function fixedHeadingSection(blocks: DocumentBlock[], blockId: string): Document
   return blocks.slice(start, end < 0 ? blocks.length : end);
 }
 
+type PinnedReferenceProps = { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean;learningBack?:string };
+
+function fixedReferenceIdentity(reference: ObjectReference, expectedDocumentSha?: string, headingSection = false, embedded = false) {
+  const pin=reference.kind==="document" ? [reference.kind,reference.document_id,reference.version,reference.block_id??null] :
+    reference.kind==="source" ? [reference.kind,reference.source_id,reference.sha256] : [reference.kind,reference.knowledge_id];
+  return JSON.stringify([pin,expectedDocumentSha??null,headingSection,embedded]);
+}
 /** Read-only object jump in the current surface. Never switches a pinned version to current. */
-export function PinnedReferencePanel({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false, learningBack }: { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean;learningBack?:string }) {
+export function PinnedReferencePanel(props: PinnedReferenceProps) {
+  // Scope every ephemeral read, error, extracted excerpt and object URL to the
+  // fixed reference before the new React commit, not only after passive effects.
+  // Object field ordering and a different callback don't change the fixed pin.
+  const identity=fixedReferenceIdentity(props.reference,props.expectedDocumentSha,props.headingSection,props.embedded);
+  return <PinnedReferenceContent key={identity} {...props}/>;
+}
+function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false, learningBack }: PinnedReferenceProps) {
   const region=useRef<HTMLElement>(null);
   const [excerpt, setExcerpt] = useState<SourceJourneyTarget>();
   const excerptButton = useRef<HTMLButtonElement>(null);
@@ -55,7 +69,7 @@ export function PinnedReferencePanel({ reference, onClose, onOpenReference, expe
   const [error,setError]=useState<string|null>(null),[retry,setRetry]=useState(0),[loading,setLoading]=useState(true);
   const [sourceBusy,setSourceBusy]=useState(false),[sourceError,setSourceError]=useState<string|null>(null);
   const [errorDetail,setErrorDetail]=useState<unknown>(null),[sourceErrorDetail,setSourceErrorDetail]=useState<unknown>(null);
-  const identity=JSON.stringify([reference,expectedDocumentSha,headingSection]);
+  const identity=fixedReferenceIdentity(reference,expectedDocumentSha,headingSection,embedded);
   const loaded=loadedDocument?.identity===identity ? loadedDocument : null;
   const document=loaded?.value;
   const pinnedBlock=reference.kind==="document" && reference.block_id

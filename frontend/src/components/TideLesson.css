@@ -5,7 +5,13 @@
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
   & .dock-business-host:has(.tide-lesson-page, [data-scene-page]) {scrollbar-gutter:auto}
   & .space-view:has(> .tide-lesson-page, .fusion-learning[data-scene-page]) {padding-top:12px}
-  & .space-view[data-space-page="07"]:has(.fusion-learning[data-scene-page] .aaos-course-path[data-root-action="true"]) > .tide-parent-return {display:none}
+  /* The root breadcrumb and header parent both navigate to learning page 06.
+     Keep the breadcrumb in an active classroom, and keep the ordinary header
+     parent in the directory or another local tab. The inner directory return
+     still restores its existing precise focus callback. */
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) > .fusion-learning[data-scene-page] .aaos-course-path[data-root-action="true"]) > .aaos-page-header > .aaos-page-actions:has(> .tide-parent-return:only-child) {
+    display:none;
+  }
   & .space-view > .tide-lesson-page {background:var(--commercial-surface);border:0;box-shadow:none}
   & .aaos-learning-library-tabs:has(> [role=tabpanel] > div:not([hidden]) .fusion-learning[data-scene-page]) {
     & > .aaos-learning-tablist {display:none}
@@ -253,4 +259,67 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace] .tide-l
   & .lesson-answers .course-question-action-row {gap:10px;align-items:center;margin-block:14px 0;padding-block-start:12px;border-top:1px solid var(--lesson-line)}
   & .lesson-answers .course-question-action-row .course-answer-actions {gap:10px}
   & .lesson-answers .course-question-action-row button {min-height:44px;padding:8px 14px;border-radius:11px;font:550 14px/1.5 var(--commercial-text);white-space:normal}
+}
+
+/* The reviewed local experiment uses existing AAOS action primitives and native
+   form semantics. The panel controls, route and experiment contract are unchanged. */
+.tide-lesson .tide-interactive-stage {
+  display:grid;gap:16px;min-width:0;align-content:start;
+}
+.tide-lesson .tide-interactive-stage > p {
+  margin:0;max-width:75ch;color:var(--commercial-muted,var(--ax-fg-secondary));
+}
+.tide-lesson .tide-experiment-controls {
+  display:grid;gap:14px;min-width:0;padding:clamp(12px,2vw,20px);
+  border:1px solid var(--lesson-line,var(--aaos-control-border));
+  border-radius:var(--ax-radius-md,12px);
+  background:color-mix(in srgb,var(--lesson-paper,var(--aaos-surface)) 84%, transparent);
+}
+.tide-lesson .tide-experiment-values {
+  display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;
+}
+.tide-lesson .tide-experiment-values > div {display:grid;gap:2px;min-width:0}
+.tide-lesson .tide-experiment-values label,.tide-lesson .tide-experiment-values span {
+  display:block;margin:0;font-weight:500;color:var(--commercial-muted,var(--ax-fg-secondary));
+}
+.tide-lesson .tide-experiment-values output {
+  font:650 26px/1.3 var(--commercial-text,system-ui);font-variant-numeric:tabular-nums;color:var(--commercial-fg,var(--ax-fg));
+}
+.tide-lesson .tide-experiment-range {
+  box-sizing:border-box;display:block;inline-size:100%;min-inline-size:0;margin:0;padding:0;height:32px;accent-color:var(--aaos-primary);background:transparent;border:0;box-shadow:none;
+}
+.tide-lesson .tide-experiment-adjustments,
+.tide-lesson .tide-interactive-toolbar,
+.tide-lesson .tide-diagram-actions {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;min-width:0;
+}
+html[data-aaos-theme] .app-shell .tide-lesson .tide-experiment-adjustments > .tide-experiment-pause {
+  display:inline-flex;flex:none;align-items:center;justify-content:flex-start;gap:9px;
+  box-sizing:border-box;min-height:40px;inline-size:fit-content;max-inline-size:100%;margin:0;padding:0 4px;
+  font:500 14px/1.5 var(--commercial-text);color:var(--commercial-fg);cursor:pointer;
+}
+html[data-aaos-theme] .app-shell .tide-lesson .tide-experiment-pause > input[type="checkbox"] {
+  display:block;box-sizing:border-box;flex:0 0 18px;inline-size:18px;min-inline-size:18px;max-inline-size:18px;
+  block-size:18px;min-block-size:18px;max-block-size:18px;margin:0;padding:0;accent-color:var(--aaos-primary);
+}
+.tide-lesson .tide-experiment-pause:has(input:disabled) {cursor:not-allowed}
+.tide-lesson .tide-experiment-pause span {white-space:normal;overflow-wrap:anywhere}
+.tide-lesson .tide-interactive-toolbar {padding-block:2px 4px}
+.tide-lesson .tide-interactive-toolbar .aaos-button:last-child {margin-inline-start:auto}
+.tide-lesson .tide-interactive-stage .aaos-button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;max-width:100%;
+  white-space:normal;overflow-wrap:anywhere;text-align:center;
+}
+.tide-lesson .tide-diagram-node-list {
+  display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0;
+}
+.tide-lesson .tide-diagram-node-list li {
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;
+}
+.tide-lesson .tide-diagram-node-list .aaos-button[aria-pressed="true"] {
+  color:var(--aaos-primary);border-color:var(--aaos-primary);
+}
+.tide-lesson .tide-diagram-edge-list {display:grid;gap:5px;margin:0;padding-inline-start:20px}
+@media (forced-colors:active) {
+  .tide-lesson .tide-experiment-pause > input[type="checkbox"] {appearance:auto}
 }

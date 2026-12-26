@@ -83,3 +83,88 @@
 .stitch-teaching .stitch-practice-body {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;}
 .stitch-teaching .stitch-practice-body > label {max-width:36rem;}
 .stitch-teaching .stitch-practice-body > button {justify-self:start;}
+
+/* R474 teaching: the actual two-column teaching layout has two independent
+   task sequences. Its earlier shared subgrid makes a small source/history
+   card inherit the full-height editor row. Keep each real card, source
+   selection, saved record, preparation and conflict action in normal flow. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"],[data-space-page="11"],[data-space-page="12"])
+.stitch-teaching-layout:has(> .stitch-teaching-current) {
+  @container content (width > 760px) {
+    align-items:start!important;
+    & > :is(.stitch-teaching-current,.stitch-teaching-support) {
+      display:flex!important;flex-direction:column;gap:12px;grid-template-rows:none!important;
+      grid-row:1!important;align-self:start!important;min-block-size:0;min-width:0;
+    }
+    & > .stitch-teaching-current {grid-column:1!important;}
+    & > .stitch-teaching-support {grid-column:2!important;}
+    & .stitch-teaching-selected > article {height:auto;min-block-size:0;}
+    & > .stitch-teaching-support > .stitch-teaching-card {
+      flex:0 0 auto;align-self:stretch;height:auto;min-block-size:0;
+    }
+  }
+  /* One local support scroll owner when there is enough real workspace.
+     Keep the common rail and left editor's existing scroll contract intact.
+     At the narrow stacked width, leave the existing natural page flow. */
+  @media (min-height:640px) {
+    @container content (min-width:840px) {
+      & > .stitch-teaching-support {
+        position:sticky;inset-block-start:4px;
+        max-block-size:var(--sideglass-work-min,calc(100dvh - 115px));
+        overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;
+        scroll-padding-block:8px;
+      }
+      & > .stitch-teaching-support > .stitch-teaching-card {
+        max-block-size:none!important;
+      }
+      & > .stitch-teaching-support :is(.tide-teaching-scroll,details.stitch-teaching-card[open] > div,.stitch-teaching-preparations > section) {
+        flex:none;height:auto;min-block-size:0;max-block-size:none!important;overflow:visible;
+      }
+    }
+  }
+}
+
+/* R475.2 – teaching uses the existing dock's allocated height. Long genuine
+   teaching records stay in one local scroll owner; do not roll the shared shell
+   or stretch a short history card to the editor's full content height. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"],[data-space-page="11"],[data-space-page="12"]) .stitch-teaching[data-sideglass-dock-frame]:not([hidden]) {
+  @media (min-width:1240px) and (min-height:640px) {
+    block-size:var(--sideglass-work-min,calc(100dvh - 115px))!important;min-block-size:0!important;max-block-size:var(--sideglass-work-min,calc(100dvh - 115px))!important;
+    box-sizing:border-box;align-content:start;overflow-y:auto!important;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding-block:8px;
+    & > [data-sideglass-managed-rail] {position:sticky!important;inset-block-start:0!important;align-self:start!important;z-index:3;}
+    & .stitch-teaching-layout > .stitch-teaching-support {position:static!important;inset-block-start:auto;max-block-size:none!important;overflow:visible!important;}
+    & :is(.tide-teaching-scroll,.stitch-teaching-card[open] > div,.stitch-teaching-preparations > section,.teaching-stage-comparison p) {height:auto;min-block-size:0;max-block-size:none!important;overflow:visible!important;}
+  }
+}
+
+/* R475.4 – P11/P12 reuse the actual learning-library rail, not a second
+   teaching dock. Only the visible manual editor's existing content wrapper
+   scrolls; switching to practice or another tab restores its normal layout. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="11"],[data-space-page="12"]) .aaos-learning-library-tabs[data-sideglass-dock-frame]:has(> [role="tabpanel"] > .sideglass-learning-body > div:not([hidden]) > .stitch-teaching:not([hidden])) {
+  @media (min-width:1240px) and (min-height:640px) {
+    block-size:var(--sideglass-work-min,calc(100dvh - 115px))!important;min-block-size:0!important;max-block-size:var(--sideglass-work-min,calc(100dvh - 115px))!important;grid-template-rows:minmax(0,1fr)!important;box-sizing:border-box;align-content:start;
+    & > [role="tabpanel"] {display:flex;flex-direction:column;align-self:stretch!important;min-block-size:0!important;min-width:0;}
+    & > [role="tabpanel"] > .sideglass-learning-body {display:flex!important;flex-direction:column;flex:1 1 0;block-size:auto!important;min-block-size:0!important;max-block-size:100%!important;box-sizing:border-box;overflow:hidden!important;}
+    & > [role="tabpanel"] > .sideglass-learning-body > :is([data-sideglass-stage-header],[data-sideglass-compact-header]) {flex:0 0 auto;}
+    & > [role="tabpanel"] > .sideglass-learning-body > div:not([hidden]):has(> .stitch-teaching:not([hidden])) {flex:1 1 0;min-block-size:0;min-width:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding-block:8px;}
+    & .stitch-teaching-layout > .stitch-teaching-support {position:static!important;inset-block-start:auto;max-block-size:none!important;overflow:visible!important;}
+    & .stitch-teaching :is(.tide-teaching-scroll,.stitch-teaching-card[open] > div,.stitch-teaching-preparations > section,.teaching-stage-comparison p) {height:auto;min-block-size:0;max-block-size:none!important;overflow:visible!important;}
+  }
+}
+
+/* P08-P10 use the same real business pane as P11/P12. Preserve the
+   existing single teaching scroll owner; don't introduce a nested scroller. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])
+.stitch-teaching:not([hidden]) {
+  grid-template-rows:auto!important;
+  & > .tide-section-rail {grid-row:1!important;}
+  & > .sideglass-teaching-body {
+    grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:16px;align-self:start;
+    min-width:0;max-width:100%;height:auto;overflow:visible;
+  }
+  &[data-sideglass-dock-frame] > .sideglass-teaching-body {
+    min-block-size:var(--sideglass-work-min,var(--sideglass-paper-min));
+  }
+}

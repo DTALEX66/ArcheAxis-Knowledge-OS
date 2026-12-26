@@ -9,7 +9,8 @@
 .stitch-resources .resources-list button { gap:6px; padding:10px; font:inherit; border:1px solid var(--ax-border-strong); border-radius:6px; background:var(--ax-panel); }
 .stitch-resources .resources-list button[aria-pressed="true"] { color:var(--ax-accent); background:var(--ax-accent-soft); border-color:var(--ax-accent); }
 .stitch-resources .resources-list span { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
-.stitch-resources [aria-label="当前可用能力"] { margin-top:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
+.stitch-resources .resources-list .resource-directory-observation { font-weight:600; }
+.stitch-resources [aria-label="工作区能力设置与连接"] { margin-top:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
 .stitch-resources :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 @container content (max-width:680px) { .stitch-resource-browser { grid-template-columns:minmax(0,1fr); } }
 .resources-controls { display: flex; flex-wrap: wrap; gap: var(--ax-space-4, 1rem); align-items: end; }
@@ -24,3 +25,10 @@
 .resources-evidence { border-top: 1px solid var(--ax-border); padding-block: .75rem; }
 .resources-directory ol, .resources-directory ul { padding-inline-start: 1.25rem; }
 @media (max-width: 760px) { .resources-directory { display: grid; grid-template-columns: minmax(0, 1fr); } }
+
+/* Selected-resource technical evidence stays in one contextual disclosure,
+   never in the primary workflow. Each action still opens the single global diagnostic center. */
+.resources-technical { border-top:1px solid var(--ax-border); min-width:0; margin-block-start:12px; }
+.resources-technical > summary { min-block-size:40px; box-sizing:border-box; padding-block:10px; cursor:pointer; color:var(--ax-fg); }
+.resources-diagnostic-actions { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
+.resources-diagnostic-actions > button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }

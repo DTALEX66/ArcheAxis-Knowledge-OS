@@ -174,6 +174,9 @@ it("keeps the saved quote readable and its complete fixed identity in diagnostic
  const region=screen.getByRole("region",{name:"研究编辑区"});
  expect(region.textContent).not.toMatch(/source_actual|anchor_private|b{64}|c{64}/);
  selectPane("evidence");const quote=within(region).getByRole("complementary",{name:"已保存版本的引文快照"});
+ const shown=region.querySelector(".research-reference-name")!;
+ expect(shown.textContent).toBe("固定原件（名称待核）");
+ expect(shown.textContent).not.toContain(reference.sha256.slice(0,10));
  expect(quote.querySelector("blockquote")!.textContent).toBe(citation.quote);
  fireEvent.click(within(quote).getByRole("button",{name:"查看诊断：研究引文原始记录"}));
  expect(JSON.parse(view.container.querySelector(".diagnostic-console pre")!.textContent!)).toEqual({reference,citation});
@@ -1181,5 +1184,22 @@ it("drops a late topic and reloads a changed saved version instead of reusing th
  fireEvent.click(screen.getByRole("button",{name:"返回"}));
  fireEvent.click(await screen.findByRole("button",{name:"甲新"}));
  await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue("甲新"));
+ expect(requests).toHaveLength(0);
+});
+
+it("labels verified equal source names distinctly and keeps the selected full identity in diagnostics",async()=>{
+ const records=[{source_id:"source_actual",source_revision:"b".repeat(64),sha256:"b".repeat(64),original_name:"同名.txt",imported_at:"fixture"},{source_id:"source_other",source_revision:"c".repeat(64),sha256:"c".repeat(64),original_name:"同名.txt",imported_at:"fixture"}];
+ bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?Promise.resolve({sources:records}):original(op,p));
+ const view=render(<><CanonicalResearchSpace/><DiagnosticConsole/></>);await openA();selectPane("evidence");
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ const control=within(dialog).getByRole("combobox",{name:"引用原件"});
+ const first=await within(control).findByRole("option",{name:"同名.txt · 同名原件 1"});
+ const second=within(control).getByRole("option",{name:"同名.txt · 同名原件 2"});
+ expect(first).toHaveValue("source_actual"); expect(second).toHaveValue("source_other");
+ expect(control.textContent).not.toMatch(/b{10}|c{10}/);
+ fireEvent.change(control,{target:{value:"source_other"}});
+ fireEvent.click(within(dialog).getByRole("button",{name:"查看诊断：所选研究引用身份"}));
+ expect(JSON.parse(view.container.querySelector(".diagnostic-console pre")!.textContent!)).toEqual({kind:"source",source_id:"source_other",sha256:"c".repeat(64),original_name:"同名.txt"});
  expect(requests).toHaveLength(0);
 });

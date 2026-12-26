@@ -4,11 +4,11 @@
 .stitch-ai-nav button { border:0; border-radius:0; border-bottom:2px solid transparent; background:transparent; color:var(--ax-fg-secondary); padding:8px 0; font:inherit; min-height:36px; }
 .stitch-ai-space .stitch-ai-nav button[aria-current] { border-block-end:2px solid var(--ax-accent); color:var(--ax-accent); font-weight:600; }
 .stitch-ai-context-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
-.stitch-ai-object-switcher { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; padding-block:8px; }
+.stitch-ai-object-switcher.aaos-toolbar { display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center; gap:8px; padding:0; min-width:0; border:0; background:transparent; box-shadow:none; }
 .stitch-ai-object-switcher h3 { margin:0 0 6px; font-size:var(--ax-text-body); }
 .stitch-ai-object-switcher p { margin:0; color:var(--ax-fg-secondary); }
-.stitch-ai-object-switcher [role="group"] { display:flex; flex-wrap:wrap; gap:8px; }
-.stitch-ai-object-switcher button { min-height:40px; padding:8px 14px; }
+.stitch-ai-object-switcher [role="group"] { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.stitch-ai-object-switcher .aaos-button { min-height:40px; padding:8px 12px; white-space:normal; }
 .stitch-ai-object-switcher button[aria-pressed="true"] { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
 .stitch-ai-object-pane { min-width:0; }
 .ai-grant-actions,.ai-grant-rows > li,.context-library-actions,.asset-operation-slots,

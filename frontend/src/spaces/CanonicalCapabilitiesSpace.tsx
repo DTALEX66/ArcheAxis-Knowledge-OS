@@ -23,6 +23,15 @@ import { CapabilityTaskIndex } from "./CapabilityTaskIndex";
 import "./capabilities.css";
 import "./capability-discovery.css";
 
+// These are already existing, narrower work surfaces. A link to one must
+// never change the formal future-family declaration or its disabled execution entry.
+const relatedExistingSurfaces: Readonly<Partial<Record<string, { page: string; label: string; boundary: string }>>> = {
+  "CAP-0070": { page:"07", label:"查看现有课程与互动课件", boundary:"固定课程和已审核的互动类型；不是通用仿真或任意执行。" },
+  "CAP-0100": { page:"16", label:"打开现有导入导出与互通", boundary:"本地原件、交换和方向资格；不表示全部平台、同步或往返语义已接入。" },
+  "CAP-0130": { page:"22", label:"查看现有任务与记录", boundary:"已有受限任务的状态和回执；不是新的通用执行器。" },
+  "CAP-0160": { page:"21", label:"打开现有二维画布与表达", boundary:"已有二维表达与固定来源；不表示动画、三维或沉浸表征已实现。" },
+};
+
 export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId, onSettingsSection, detailLanding=false, onNavigate, onOpenPage, onCapabilityRoute, onCatalogRoute, onEmptyDetailRoute, selectedCapabilityId, navigation, onTrail }: {parentReturn?:import("react").ReactNode; catalogRequest?:number; taskId?:string; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; onCapabilityRoute?:(id:string)=>void; onCatalogRoute?:()=>void; onEmptyDetailRoute?:()=>void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const [selected, setSelected] = useState<CapabilityCatalogEntry | null>(() => CAPABILITY_CATALOG.entries.find((entry) => entry.atlas.capability_id === selectedCapabilityId) ?? null);
   const [activeTab, setActiveTab] = useState(selectedCapabilityId || detailLanding ? "details" : "catalog");
@@ -154,6 +163,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     return "可打开 · 运行条件未确认";
   }
   const hasDestination = selected !== null && hasEntry(selected);
+  const relatedSurface = selected && selected.implementation.state === "not_implemented" ? relatedExistingSurfaces[selected.atlas.capability_id] : undefined;
   // The reverse read of the template suite: derived from the same declarations the template surface
   // resolves against, so the two views cannot disagree, and it owns no second template list.
   const requiring = selected ? templatesRequiring(selected.atlas.capability_id) : [];
@@ -217,6 +227,11 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
       disabledReason={!hasDestination ? "当前没有可打开的产品入口" : undefined} onClick={() => { if (pageDestination && onOpenPage) onOpenPage(pageDestination); else if (destination) onNavigate(destination); }}>
       {hasDestination ? "打开当前产品入口" : "当前执行入口尚未提供"}
     </Button></div>
+    {relatedSurface && onOpenPage ? <details className="capability-existing-surface">
+      <summary>现有相关工作面（不是本能力执行入口）</summary>
+      <p>{relatedSurface.boundary}</p>
+      <Button variant="secondary" onClick={()=>onOpenPage(relatedSurface.page)}>{relatedSurface.label}</Button>
+    </details> : null}
     {selected.atlas.capability_id === "CAP-0150" ? <p>完整模型管理尚未接入。<Button disabled={!onOpenPage} disabledReason={!onOpenPage ? "当前无法打开模型设置页面" : undefined} onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage?.("19")}>查看现有模型配置</Button></p> : null}
     <section aria-label="设计细项与独立证据"><details>
       <summary>查看设计细项（{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).length}）</summary>

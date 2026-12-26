@@ -1,5 +1,5 @@
 /* Stitch composition around the existing CanonicalExpressionBoard renderer. */
-.stitch-expression-page { display:flex; flex-direction:column; gap:12px; min-width:0; color:var(--ax-fg); font-size:var(--ax-text-ui); line-height:1.5; }
+.stitch-expression-page { container:expression-page / inline-size; display:flex; flex-direction:column; gap:12px; min-width:0; color:var(--ax-fg); font-size:var(--ax-text-ui); line-height:1.5; }
 .stitch-expression-page :is(h2,h3,p) { margin:0; }
 .stitch-expression-page :is(button,input,select,textarea,summary) { font:inherit; }
 .stitch-expression-page :is(button,input,select,textarea,summary):focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
@@ -13,7 +13,7 @@
 .stitch-expression-primary-actions>button:last-child { border-color:var(--ax-accent); color:var(--ax-accent); background:var(--ax-accent-soft); }
 .stitch-expression-feedback,.stitch-expression-state { color:var(--ax-fg-secondary); overflow-wrap:anywhere; }
 .stitch-expression-state { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; font-size:var(--ax-text-caption); }
-.stitch-expression-stage { min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
+.stitch-expression-stage { container:expression-stage / inline-size; min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
 .stitch-expression-stage>.expression-board { gap:8px; }
 .stitch-expression-stage .expression-toolbar { gap:6px; }
 .stitch-expression-stage .expression-toolbar>span { margin-inline-start:auto; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
@@ -59,7 +59,77 @@
 .stitch-expression-card details[open]>summary { margin-bottom:10px; color:var(--ax-accent); }
 .stitch-expression-card details[open]>:is(label,button,div) { margin-top:8px; }
 .stitch-expression-page pre { white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto; }
-@container content (max-width:800px) { .stitch-expression-stage .expression-properties { grid-template-columns:repeat(2,minmax(0,1fr)); } .stitch-expression-stage .expression-edge-list { grid-template-columns:minmax(0,1fr); } }
-@container content (max-width:1120px) { .stitch-expression-workspace { grid-template-columns:minmax(0,1fr); } .stitch-expression-toolkit { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@container content (max-width:680px) { .stitch-expression-toolkit,.stitch-expression-support { grid-template-columns:minmax(0,1fr); } .stitch-expression-stage .expression-connect { grid-template-columns:repeat(2,minmax(0,1fr)); } .stitch-expression-heading,.stitch-expression-stage,.stitch-expression-card { padding:10px; } .stitch-expression-stage .expression-viewport { height:320px; } }
+/* The page and the board have different actual available widths. Never let an
+   outer content-container/viewport breakpoint keep both side rails at once. */
+@container expression-page (max-width:1300px) {
+  .stitch-expression-page .stitch-expression-workspace { grid-template-columns:minmax(0,1fr); }
+  .stitch-expression-toolkit { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+/* With no opened expression, the toolkit owns the full page rather than a side rail.
+   Keep both document groups alongside each other whenever the actual page can fit them. */
+@container expression-page (min-width:681px) {
+  .stitch-expression-workspace:not(:has(> .stitch-expression-stage)) > .stitch-expression-toolkit { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@container expression-stage (max-width:920px) {
+  .stitch-expression-stage .expression-workspace { grid-template-columns:minmax(0,1fr); }
+  /* Natural page flow on a narrow stage: no additional nested scroll region.
+     Keep real controls and existing focus, draft and selected-node state. */
+  .stitch-expression-stage .expression-inspector { max-height:none; overflow:visible; }
+}
+@container expression-page (max-width:680px) {
+  .stitch-expression-toolkit,.stitch-expression-support { grid-template-columns:minmax(0,1fr); }
+  .stitch-expression-stage .expression-connect { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .stitch-expression-heading,.stitch-expression-stage,.stitch-expression-card { padding:10px; }
+  .stitch-expression-stage .expression-viewport { height:320px; }
+}
 @media (forced-colors:active) { .stitch-expression-primary-actions>button:last-child { border-color:Highlight; } }
+
+/* P21: preserve the actual editor, nodes, support and history controls.
+   Reduce the normal leading chrome only; actual errors, pending edits,
+   read-only state or an expanded disclosure retain their full natural space. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="21"] .stitch-expression-page {
+  gap:6px;
+  & > .aaos-page-header {
+    margin:0!important;padding-block-end:4px!important;gap:6px 12px;
+    & .aaos-page-title {font-size:18px;line-height:1.4;letter-spacing:0;}
+  }
+  & .stitch-expression-status-strip {
+    display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;min-width:0;
+    & > :is([role="status"],[role="alert"]) {max-width:100%;min-width:0;margin:0;overflow-wrap:anywhere;}
+    & > [role="status"]:not(.stitch-expression-feedback),& > [role="alert"] {flex:1 1 100%;}
+    & > .stitch-expression-feedback {flex:0 1 auto;}
+  }
+  & .stitch-expression-state {
+    flex:1 1 24rem;align-items:baseline;justify-content:flex-start;gap:4px 12px;min-width:0;
+    & > p {flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}
+    & > .stitch-expression-pending {flex:1 1 100%;font-weight:600;color:var(--ax-fg);}
+    & > details {flex:0 1 auto;min-width:0;max-width:100%;}
+    & > details[open] {flex:1 1 100%;}
+    & > details > summary {min-height:32px;box-sizing:border-box;padding-block:4px;cursor:pointer;}
+  }
+  & .stitch-expression-stage {
+    padding:10px;border-radius:12px;background:var(--commercial-panel);color:var(--commercial-fg);
+    & > .expression-board {gap:6px 10px;}
+  }
+  /* Reuse the real Board's existing disclosure instead of adding a second
+     help/menu. The collapsed control fits beside the actual toolbar; open
+     help and current errors retain the full row and original DOM order. */
+  @container expression-stage (min-width:560px) {
+    & .stitch-expression-stage > .expression-board {
+      grid-template-columns:minmax(0,1fr) minmax(0,max-content);align-items:center;
+      & > .expression-toolbar {grid-column:1;min-width:0;}
+      & > details[aria-label="画布操作"]:not([open]) {grid-column:2;justify-self:end;min-width:0;}
+      & > :is(details[aria-label="画布操作"][open],[role="alert"],.expression-workspace) {grid-column:1/-1;align-self:start;min-width:0;}
+      & > details[aria-label="画布操作"] > summary {min-height:36px;box-sizing:border-box;padding-block:7px;cursor:pointer;}
+    }
+  }
+  @media(min-height:700px) {
+    @container expression-stage (min-width:560px) {
+      & .stitch-expression-stage .expression-viewport {height:clamp(360px,calc(100dvh - 330px),640px);}
+    }
+  }
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="21"] .stitch-expression-page .stitch-expression-stage {background:Canvas;color:CanvasText;border-color:ButtonText;}
+}

@@ -3,7 +3,7 @@ import { useDocumentWriteLease } from "../workspace/documentSessions";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { ApiError } from "../api/client";
-import { assertCoreDto, type DocumentDto, type MachineDocumentsPageDto, type MachineDocumentSummaryDto, type MachineRubricDto } from "../api/generated/core-contract";
+import { assertCoreDto, type DocumentDto, type MachineDocumentsPageDto, type MachineDocumentSummaryDto, type MachineRubricDto, type SourceDto, type KnowledgeDto } from "../api/generated/core-contract";
 import type { AiAsset, AssetSnapshot, AssetReview, AssetContextGrant, AssetPacketRequest, AssetPacketResponse } from "../api/generated/ai-asset-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
@@ -12,6 +12,8 @@ import { failureMessage } from "../presentation/labels";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { ObjectReferencePicker } from "../components/ObjectReferencePicker";
 import { AiAssetPacketPanel } from "../components/AiAssetPacketPanel";
+import { AaosButton } from "../design-system/AaosPrimitives";
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 
 type Obj=Record<string,unknown>;
@@ -56,28 +58,69 @@ function AssetQueueRow({row,selected,disabled,parseAsset,onOpen}:{
   </li>;
 }
 /** Fixed saved data is a read view, never an editable draft or a claim that a source is reachable. */
-function FixedAssetReferences({label,items,onOpen}:{label:string;items:AiAsset["provenance"];onOpen?:(ref:ObjectReference)=>void}){
-  const entry=(ref:ObjectReference,index:number)=><li key={index}>
-    <button type="button" disabled={!onOpen} onClick={()=>onOpen?.(ref)}>查看{label} {index+1} · {ref.kind==="document"?`文档 v${ref.version}`:ref.kind==="source"?"原件":"知识"}</button>
-    <small>{ref.kind==="document"?`${ref.document_id}${ref.block_id?` · 块 ${ref.block_id}`:""}`:ref.kind==="source"?`${ref.source_id} · 指纹前 10 位 ${ref.sha256.slice(0,10)}`:ref.knowledge_id}</small>
+type ReferenceDisplay={identity:string; text:string; matched:boolean; detail?:string};
+function FixedReferenceRow({label,reference,index,onOpen}:{label:string;reference:ObjectReference;index:number;onOpen?:(ref:ObjectReference)=>void}){
+  const identity=JSON.stringify(reference);
+  const [display,setDisplay]=useState<ReferenceDisplay|null>(null);
+  const shown=display?.identity===identity?display:null;
+  const kind=reference.kind==="document"?"文档 v"+reference.version:reference.kind==="source"?"原件":"知识";
+  useEffect(()=>{
+    let active=true;
+    setDisplay(null);
+    async function read(){
+      let text="",matched=false;
+      // Existing pinned reader remains responsible for original bytes and human review.
+      // Metadata reads never replace the exact stored reference.
+      if(reference.kind==="document"){
+        const doc=await coreCommand<DocumentDto>("document_version",{document_id:reference.document_id,version:reference.version});
+        matched=doc.document_id===reference.document_id&&doc.version===reference.version&&(!reference.block_id||doc.blocks.some(b=>b.block_id===reference.block_id));
+        if(matched)text=documentDisplayTitle(doc.title);
+      }else if(reference.kind==="source"){
+        const source=await coreCommand<SourceDto>("source_get",{source_id:reference.source_id});
+        matched=source.source_id===reference.source_id&&source.sha256===reference.sha256;
+        if(matched)text=source.original_name;
+      }else{
+        const knowledge=await coreCommand<KnowledgeDto>("knowledge_get",{id:reference.knowledge_id});
+        matched=knowledge.knowledge_id===reference.knowledge_id;
+        if(matched&&typeof knowledge.body==="string")text="知识摘录 · "+Array.from(knowledge.body.trim().replace(/\s+/g," ")).slice(0,44).join("");
+      }
+      if(active)setDisplay({identity,text,matched});
+    }
+    void read().catch(reason=>{if(active)setDisplay({identity,text:"",matched:false,detail:failureMessage(reason)});});
+    return()=>{active=false;};
+  },[identity]);
+  return <li className="tide-reference-row">
+    <AaosButton variant="ghost" disabled={!onOpen} onClick={()=>onOpen?.(reference)}>
+      查看{label} {index+1} · {kind}{shown?.matched&&shown.text?" · "+shown.text:""}
+    </AaosButton>
+    <small>{!shown?"正在读取引用名称…":!shown.matched?"引用暂时无法核对，未替换":reference.kind==="knowledge"?"知识身份已匹配 · 当前版本及内容仍待核对":"固定引用元数据已匹配 · 正文待人工核对"}</small>
+    {shown?.detail?<small role="status">{shown.detail}</small>:null}
+    <details className="tide-reference-technical"><summary>固定引用身份</summary>
+      <small>{reference.kind==="document"?reference.document_id+(reference.block_id?" · 块 "+reference.block_id:""):reference.kind==="source"?reference.source_id+" · 指纹 "+reference.sha256:reference.knowledge_id}</small>
+      <RawReceiptButton label={"固定"+label+" "+(index+1)+" 身份"} payload={reference}/>
+    </details>
   </li>;
+}
+function FixedAssetReferences({label,items,onOpen}:{label:string;items:AiAsset["provenance"];onOpen?:(ref:ObjectReference)=>void}){
+  const [expanded,setExpanded]=useState(false);
+  const entry=(ref:ObjectReference,index:number)=><FixedReferenceRow key={JSON.stringify([ref,index])} label={label} reference={ref} index={index} onOpen={onOpen}/>;
   return <div className="tide-fixed-references">
     <h4>{label} · {items.length} 项固定引用</h4>
     {!items.length?<p className="tide-ai-muted">未登记引用。</p>:<>
       <ul>{items.slice(0,2).map(entry)}</ul>
-      {items.length>2?<details><summary>查看其余 {items.length-2} 项{label}</summary><ul>{items.slice(2).map((ref,index)=>entry(ref,index+2))}</ul></details>:null}
+      {items.length>2?<details onToggle={event=>setExpanded(event.currentTarget.open)}><summary>查看其余 {items.length-2} 项{label}</summary>{expanded?<ul>{items.slice(2).map((ref,index)=>entry(ref,index+2))}</ul>:null}</details>:null}
     </>}
   </div>;
 }
 function FixedAssetReading({doc,asset,dirty,onOpenReference}:{doc:DocumentDto;asset:AiAsset;dirty:boolean;onOpenReference?:(ref:ObjectReference)=>void}){
-  const content=typeof asset.content==="string"?asset.content:(JSON.stringify(asset.content,null,2)??"");
+  const structured=typeof asset.content!=="string",content=structured?(JSON.stringify(asset.content,null,2)??""):asset.content as string;
   const characters=Array.from(content);
   const long=characters.length>160;
   return <section className="tide-fixed-reading" aria-label="固定版本只读内容与引用">
     <h4>固定版本内容 · v{doc.version}</h4>
     {dirty?<p className="tide-ai-muted">下方为已保存版本，未保存的编辑不会覆盖其内容和引用。</p>:null}
-    {content?<p className="tide-fixed-content">{long?"内容预览（前 160 字）：":""}{long?characters.slice(0,160).join(""):content}</p>:<p className="tide-ai-muted">未填写内容。</p>}
-    {long?<details><summary>查看固定版本完整内容</summary><pre aria-label="固定版本完整内容">{content}</pre></details>:null}
+    {structured?<details><summary>查看保存的结构化内容</summary><pre aria-label="固定版本完整内容">{content}</pre></details>:content?<p className="tide-fixed-content">{long?"内容预览（前 160 字）：":""}{long?characters.slice(0,160).join(""):content}</p>:<p className="tide-ai-muted">未填写内容。</p>}
+    {long&&!structured?<details><summary>查看固定版本完整内容</summary><pre aria-label="固定版本完整内容">{content}</pre></details>:null}
     <FixedAssetReferences label="实际来源" items={asset.provenance} onOpen={onOpenReference}/>
     <FixedAssetReferences label="适用范围" items={asset.scope} onOpen={onOpenReference}/>
     {(asset.provenance.length||asset.scope.length)?<p className="tide-ai-muted">引用为此版本保存的记录；请打开对应引用核对原件及可用状态。</p>:null}
@@ -96,6 +139,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   const [listing,setListing]=useState(true),[listFailure,setListFailure]=useState<{reason:unknown}|null>(null);
   const editorId=useId(),assetTitle=useRef<HTMLHeadingElement>(null),editorTitle=useRef<HTMLHeadingElement>(null);
   const newCandidateButton=useRef<HTMLButtonElement>(null),grantPending=useRef(false),assetWorkspace=useRef<HTMLElement>(null);
+  const editorReturnFocus=useRef<{opener:Element|null}|null>(null);
   const [grantActionHost,setGrantActionHost]=useState<HTMLDivElement|null>(null);
   const [grantDraftHost,setGrantDraftHost]=useState<HTMLDivElement|null>(null);
   const [unsupported,setUnsupported]=useState<DocumentDto|null>(null),[history,setHistory]=useState<DocumentDto|null>(null),[historyVersion,setHistoryVersion]=useState("1");
@@ -152,7 +196,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   let fixedAsset:AiAsset|null=null;
   if(selection)try{fixedAsset=readAsset(selection);}catch{/* A failed parse is not a verified read view. */}
   const shownFacts=selection?fixedAsset:v;
-  const stage=selection?assetStage(v):null;
+  const stage=selection&&fixedAsset?assetStage(fixedAsset):null;
   const recordLabel=selection?`《${selection.title}》 · v${selection.version}`:"资产候选草稿";
   const editLabel=v.state==="withdrawn"||!documentLease.canWrite?"查看内容与历史":"编辑资产";
   const reviewDisabled=readonly||v.state!=="candidate"||current.dirty||!current.base||!!attempt.current;
@@ -161,7 +205,19 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     epoch.current++;historyEpoch.current++;draft.current=blank();setUnsupported(null);setHistory(null);setReview(null);setRubric(null);
     setError(null);setMessage("");setEditorOpen(true);publish();
   }
-  function closeEditor(){if(blocked())return;setEditorOpen(false);(assetTitle.current??newCandidateButton.current)?.focus();}
+  function closeEditor(){if(blocked())return;editorReturnFocus.current={opener:document.activeElement};setEditorOpen(false);}
+  useEffect(()=>{
+    if(editorOpen||!editorReturnFocus.current)return;
+    const {opener}=editorReturnFocus.current;editorReturnFocus.current=null;
+    if(assetWorkspace.current?.closest('[hidden],[inert],[aria-hidden="true"]'))return;
+    // Returning from the editor is an explicit new view, not a continued history scroll.
+    const inspector=assetWorkspace.current?.querySelector<HTMLElement>(".tide-ai-asset-inspector");
+    if(inspector)inspector.scrollTop=0;
+    const actual=document.activeElement;
+    if(actual!==document.body&&actual!==opener&&actual?.isConnected)return;
+    const target=selection?assetTitle.current??newCandidateButton.current:newCandidateButton.current;
+    target?.focus({preventScroll:true});
+  },[editorOpen,selection?.document_id,selection?.version]);
   useEffect(()=>{if(selection&&!editorOpen)assetTitle.current?.focus();},[selection?.document_id,selection?.version]);
   useEffect(()=>{if(editorOpen)editorTitle.current?.focus();},[editorOpen]);
   return <section ref={assetWorkspace} aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview">
@@ -232,9 +288,10 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
         <h3 ref={assetTitle} tabIndex={-1}>{recordLabel}</h3>
         <span className="tide-ai-chip">{current.dirty?"未保存的候选":stage?.state??"候选草稿"}</span>
        </div>
-       <div className="tide-ai-actions tide-fixed-authorization" ref={setGrantActionHost}/>
+       <div className="tide-fixed-authorization" ref={setGrantActionHost}/>
        {shownFacts?<dl className="tide-ai-facts">
         <div><dt>用途</dt><dd>{shownFacts.purpose||"未填写"}</dd></div>
+        <div><dt>资产类型</dt><dd>{{memory:"记忆",knowledge_package:"知识包",rule:"规则",skill:"技能",experience:"经验"}[shownFacts.kind]}</dd></div>
         {!selection?<><div><dt>来源</dt><dd>{shownFacts.provenance.length?`${shownFacts.provenance.length} 项固定引用`:"未添加"}</dd></div>
         <div><dt>适用范围</dt><dd>{shownFacts.scope.length?`${shownFacts.scope.length} 项范围引用`:"未填写"}</dd></div></>:null}
         <div><dt>资产到期</dt><dd>{expiryDescription(shownFacts.expires_at)}</dd></div>
@@ -243,12 +300,12 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
        {v.state==="withdrawn"?<p>这个版本不能再用于新任务；旧版本与历史仍可查。</p>:
          v.state==="adopted"&&!current.dirty?<p>采用此固定版本不会自动授予使用权限。</p>:
          <p>{selection?(v.review?.outcome==="failed"?"查看评审依据，修订后另行评审。":v.review?.outcome==="passed"?"可明确采用此评审版本；采用仍不会授权 AI 使用。":v.review?.outcome==="unmeasured"?"查看已保存的评审依据，补完未测量项后再决定是否采用。":"核对来源并根据实际准则评审；保存候选不授权 AI 使用。"):"先填写内容并保存候选；保存不会授权。"}</p>}
-       <div className="tide-ai-actions">
+       <div className="tide-ai-actions tide-asset-object-tools" aria-label="资产工具与历史">
         {v.review?<RawReceiptButton label="已保存资产评审" payload={v.review}/>:null}
         {selection?<button type="button" aria-controls={editorId} aria-expanded={editorOpen} onClick={()=>editorOpen?closeEditor():setEditorOpen(true)}>{editorOpen?"收起编辑与历史":editLabel}</button>:null}
-        {selection&&v.state==="candidate"&&adoptionReview?.outcome!=="passed"?<button type="button" className="tide-primary" disabled={reviewDisabled} onClick={()=>{setEditorOpen(true);selectPicker("rubric");}}>选择实际评审准则</button>:null}
-        {selection&&(v.state==="candidate"||editorOpen)?<button type="button" className={adoptionReview?.outcome==="passed"&&v.state==="candidate"?"tide-primary":undefined} disabled={readonly||!!attempt.current||current.dirty||v.state!=="candidate"||adoptionReview?.outcome!=="passed"} onClick={()=>void save("adopted")}>明确采用此评审版本</button>:null}
-        {selection&&v.state!=="withdrawn"?<button type="button" disabled={readonly||!!attempt.current||current.dirty} onClick={()=>void save("withdrawn")}>撤回资产</button>:null}
+        {selection&&v.state==="candidate"&&adoptionReview?.outcome!=="passed"?<AaosButton variant="primary" className="tide-primary" disabled={reviewDisabled} onClick={()=>{setEditorOpen(true);selectPicker("rubric");}}>选择实际评审准则</AaosButton>:null}
+        {selection&&(v.state==="candidate"||editorOpen)?<AaosButton variant={adoptionReview?.outcome==="passed"&&v.state==="candidate"?"primary":"secondary"} className={adoptionReview?.outcome==="passed"&&v.state==="candidate"?"tide-primary":undefined} disabled={readonly||!!attempt.current||current.dirty||v.state!=="candidate"||adoptionReview?.outcome!=="passed"} onClick={()=>void save("adopted")}>明确采用此评审版本</AaosButton>:null}
+        {selection&&v.state!=="withdrawn"?<AaosButton variant="secondary" disabled={readonly||!!attempt.current||current.dirty} onClick={()=>void save("withdrawn")}>撤回资产</AaosButton>:null}
        </div>
       </>}
   </section>

@@ -26,7 +26,8 @@ const learningAnnouncement: NonNullable<ComponentProps<typeof DockviewReact>["ge
 };
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
 export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string;placeSplit?:()=>boolean};
-type Props=ViewProps&{onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean};
+export type LayoutStatusSummary={text:string;alert:boolean;urgent:boolean};
+type Props=ViewProps&{onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean;onLayoutStatus?:(value:LayoutStatusSummary|null)=>void};
 function AccessibleDockTab(props:IDockviewPanelHeaderProps){
  const middleDown=useRef(false);
  // 标签内部只保留标签内容；关闭操作放在 tablist 的同级区域。
@@ -49,7 +50,7 @@ export function DockWorkspace(props:Props){
 }
 function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const researchOutlet=useContext(StitchResearchOutlet);
- const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,onInitialLayoutSettled,...view}=props;
+ const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,onInitialLayoutSettled,onLayoutStatus,...view}=props;
  const page=view.uiPageId??defaultUiPage(view.spaceId),id=activePanelId??businessPanelId(view.selectedCapabilityId?"17":page);
  const registry=useMemo(()=>new PanelRegistry(workspaceId,epoch),[workspaceId,epoch]);
  const documentSessions=useMemo(()=>new DocumentBusinessSessions(workspaceId,epoch),[workspaceId,epoch]);
@@ -76,6 +77,24 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const activations=useRef(new Map<string,number>());
  const controller=useMemo(()=>new WorkspaceController(desktopLayoutTransport(),()=>{if(mounted.current)refresh(v=>v+1);},{workspace_id:workspaceId,restore_epoch:epoch}),[]);
  const current=useRef(view);current.current=view;
+ const pinNavigationRevision=useRef(navigationRevision);pinNavigationRevision.current=navigationRevision;
+ // A retained Dock page can finish async work after it becomes invisible.
+ // Owner identity is accepted panel + actual visible active Dockview panel +
+ // activation and navigation revision. Never use saved callback from a parked view.
+ function pinFor(panelId:string,saved:ViewProps):ViewProps["onOpenPinnedReference"]{
+  if(!view.onOpenPinnedReference)return undefined;
+  const generation=activations.current.get(panelId)??0,transition=interaction.current;
+  const expectedRevision=navigationRevision,expectedPage=saved.uiPageId,expectedDocument=saved.initialDocumentId;
+  return (reference,sha)=>{
+   const panel=api.current?.getPanel(panelId),latest=current.current;
+   if(!mounted.current||hydrating.current||rollbackPending.current||panelId!==acceptedPanel.current||
+      api.current?.activePanel?.id!==panelId||!panel?.api.isVisible||
+      generation!==(activations.current.get(panelId)??0)||transition!==interaction.current||
+      expectedRevision!==pinNavigationRevision.current||expectedPage!==latest.uiPageId||expectedDocument!==latest.initialDocumentId||
+      !registry.host(panelId).isConnected||registry.host(panelId).closest('[hidden],[inert],[aria-hidden="true"]'))return;
+   latest.onOpenPinnedReference?.(reference,sha);
+  };
+ }
  const [sourceTarget,setSourceTarget]=useState<SourceJourneyTarget>();
  const [returnedCourse,setReturnedCourse]=useState<CourseSourceOrigin>();
  const [pendingSource,setPendingSource]=useState<{target:SourceJourneyTarget;documentId?:string}>();
@@ -231,6 +250,21 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
    header.hidden=true;
    return ()=>{header.hidden=previous;};
  },[compactGroup,showTabs]);
+ const needsLayoutRecovery=Boolean(controller.snapshot?.recovery_reason);
+ const layoutAlert=Boolean(notice&&notice===layoutError?.message)||needsLayoutRecovery;
+ const layoutSummary=needsLayoutRecovery?"布局需要确认恢复":layoutAlert?"本地布局暂不可用":notice?"布局有更新":compactFallback?"窄窗已改标签视图":"";
+ useEffect(()=>{
+  onLayoutStatus?.(layoutSummary?{text:layoutSummary,alert:layoutAlert,urgent:needsLayoutRecovery}:null);
+ },[onLayoutStatus,layoutSummary,layoutAlert,needsLayoutRecovery]);
+ useEffect(()=>()=>onLayoutStatus?.(null),[onLayoutStatus]);
+ useEffect(()=>{if(onLayoutStatus&&needsLayoutRecovery&&toolsHost){const details=toolsHost.querySelector<HTMLDetailsElement>(".dock-layout-options");if(details)details.open=true;}},[onLayoutStatus,needsLayoutRecovery,toolsHost]);
+ const layoutNotices=<>
+  {notice?<p className="dock-workspace-notice" role={!onLayoutStatus||layoutAlert?"alert":"status"}>{notice}
+   {notice===layoutError?.message&&<RawReceiptButton label="布局错误详情" category="data" payload={layoutError.origin}/>}
+  </p>:null}
+  {compactFallback?<p role="status">当前面板空间不足，已改为标签视图；空间足够时恢复分栏，已保存布局与草稿保留。</p>:null}
+  {needsLayoutRecovery?<p role="alert">布局需要确认恢复。请展开“布局与面板”核对并确认恢复。</p>:null}
+ </>;
  const controls=<>
   <details className="dock-open-views"><summary title="已打开视图">{toolsHost && <AaosIcon name="Canvas" size={17}/>}<span>已打开视图（{api.current?.panels.length??1}）</span></summary><div className="dock-open-view-list"><label>查找已打开视图<input type="search" value={viewQuery} onChange={event=>setViewQuery(event.target.value)}/></label>{api.current?.panels.filter(panel=>titleFor(panel.id).toLocaleLowerCase().includes(viewQuery.toLocaleLowerCase())).map(panel=><button type="button" key={panel.id} aria-current={panel.api.isActive?"page":undefined} title={titleFor(panel.id)} onClick={()=>{panel.api.setActive();synchronize();}}>{titleFor(panel.id)}</button>)}</div></details>
   <details className="dock-layout-options"><summary title="布局与面板">{toolsHost ? <><AaosIcon name="Workspace" size={17}/><span>布局与面板</span></> : "布局与面板"}</summary><div className="dock-layout-body"><div className="dock-toolbar" role="toolbar" aria-label="布局操作">
@@ -251,7 +285,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
    <button onClick={()=>action(async()=>{await controller.read();setNotice("已读取已保存的布局；当前视图保留。请确认是否应用。");})}>读取已保存布局</button>
    <button disabled={locked} onClick={()=>action(()=>{if(controller.snapshot){apply(controller.snapshot.layout);setNotice("已应用保存的布局；草稿和任务保留。");}})}>应用已保存布局</button>
    <button disabled={locked} onClick={()=>action(async()=>{const recovered=await controller.recover(Math.max(320,window.innerWidth),Math.max(240,window.innerHeight));apply(recovered.layout);})}>确认布局恢复</button>
-  </div>{locked?<p className="muted">布局已锁定；解锁后可调整面板。</p>:!(view.initialDocumentId??working?.state.active_document)?<p className="muted">并排打开需要先打开一份文档。</p>:null}<p role="status">{userErrorMessage(controller.status)} · 关闭面板仅关闭视图；草稿与已提交任务保留。</p></div></details>
+  </div>{locked?<p className="muted">布局已锁定；解锁后可调整面板。</p>:!(view.initialDocumentId??working?.state.active_document)?<p className="muted">并排打开需要先打开一份文档。</p>:null}<p role="status">{userErrorMessage(controller.status)} · 关闭面板仅关闭视图；草稿与已提交任务保留。</p>{onLayoutStatus&&layoutNotices}</div></details>
  </>;
  useEffect(()=>{
   if(!toolsHost)return;
@@ -275,14 +309,10 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  },[toolsHost]);
  return <section className="dock-workspace" aria-label="自由布局工作区" data-layout-version={version} data-panel-count={api.current?.panels.length??1} data-compact-reader={compactReader||undefined} data-responsive-tabs={compactFallback||undefined}>
   {toolsHost?createPortal(controls,toolsHost):controls}
-  {notice?<p className="dock-workspace-notice" role="alert">{notice}
-   {notice===layoutError?.message&&<RawReceiptButton label="布局错误详情" category="data" payload={layoutError.origin}/>}
-  </p>:null}
-  {compactFallback?<p role="status">当前面板空间不足，已改为标签视图；空间足够时恢复分栏，已保存布局与草稿保留。</p>:null}
-  {controller.snapshot?.recovery_reason?<p role="alert">布局需要确认恢复。请展开“布局与面板”核对并确认恢复。</p>:null}
+  {!onLayoutStatus&&layoutNotices}
   <div className="dock-surface" ref={surface}><DockviewReact getAnnouncement={learningAnnouncement} components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
   <div hidden aria-hidden="true" ref={parking}/>
-  {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} returnedCourse={panelId===businessPanelId("07") && saved.uiPageId==="07" ? returnedCourse : undefined} onReturnedCourse={setReturnedCourse} sourceVisitActive={panelId===id} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
+  {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} onOpenPinnedReference={pinFor(panelId,saved)} returnedCourse={panelId===businessPanelId("07") && saved.uiPageId==="07" ? returnedCourse : undefined} onReturnedCourse={setReturnedCourse} sourceVisitActive={panelId===id} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
  {closeOthersConfirm.dialog}
  </section>;
 }

@@ -54,3 +54,18 @@
 .knowledge-file-help summary { cursor:pointer; }
 .knowledge-file-help label { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ax-space-2); margin-block:var(--ax-space-2); }
 .knowledge-file-help code { display:block; overflow-wrap:anywhere; color:var(--ax-fg); user-select:all; }
+
+/* P16: same header action baseline; exact-ID lookup and the existing diagnostic
+   center are opt-in native disclosures, never a second receipt ledger. */
+.exchange-card-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; min-width:0; }
+.exchange-card-heading > h3 { margin:0; }
+.exchange-advanced { border-top:1px solid var(--ax-border); min-width:0; }
+.exchange-advanced > summary { min-block-size:40px; box-sizing:border-box; padding-block:10px; cursor:pointer; color:var(--ax-fg); }
+.exchange-advanced > form { display:grid; gap:8px; min-width:0; }
+.exchange-advanced > form > button { justify-self:start; }
+.exchange-diagnostic-actions { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
+
+/* The portable document bundle uses the same .exchange-card and file chooser
+   as P16's surrounding business sections. Breakpoint remains the shared shell. */
+.exchange-portable-card .exchange-portable-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.exchange-portable-card .exchange-portable-actions > :is(button,label) { min-block-size:44px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }

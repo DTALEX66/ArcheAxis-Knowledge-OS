@@ -32,3 +32,13 @@
 .task-index .org-entry > div { min-width:0; flex:1 1 220px; overflow-wrap:anywhere; }
 .task-index :is(small,p) { display:block; margin:4px 0; font-size:13px; line-height:1.55; color:var(--sub,var(--ax-fg-secondary)); }
 .task-index .org-pages { margin:12px 0; justify-content:center; }
+
+/* Placement uses the shared compact disclosure, inside the existing row;
+   opening it never adds a second card, sidebar or scroll container. */
+.task-index .org-entry-placement { min-width:0; }
+.task-index .org-entry-placement > summary { padding:6px 0; color:var(--ax-fg-secondary); font-size:.8125rem; }
+.task-index .org-entry-placement dl { display:grid; gap:6px; margin:4px 0 8px; }
+.task-index .org-entry-placement dl > div { min-width:0; }
+.task-index .org-entry-placement dt { font-size:.8125rem; font-weight:600; }
+.task-index .org-entry-placement dd { margin:2px 0 0; color:var(--ax-fg-secondary); font-size:.8125rem; line-height:1.55; overflow-wrap:anywhere; }
+.stitch-capability-space .capability-existing-surface > summary { padding:8px 0; cursor:pointer; }

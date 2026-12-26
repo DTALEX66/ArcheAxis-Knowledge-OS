@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/core";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {chooseRadix} from "../test/chooseRadix";
 import { createHash, webcrypto } from "node:crypto";
 import { assertCoreDto } from "../api/generated/core-contract";
 import { subRipRows } from "../components/subRipPreview";
@@ -12,6 +13,7 @@ import { SpaceView } from "../spaces/SpaceView";
 import { ApiError } from "../api/client";
 import { CoreWorkingStateSession, type WorkingRead, type WorkingState } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import { MaterialVisit } from "../presentation/materialVisit";
 import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -32,6 +34,61 @@ let doc = { document_id: "doc_test", source_id: source.source_id, source_revisio
 
 beforeEach(resetDiagnostics);
 describe("canonical content sample", () => {
+  it("P20 offers saved-version targets before advanced restore, and keeps a prior fixed read on failure",async()=>{
+    const current={...doc,document_id:"version_timeline_test",source_id:null,source_revision:null,title:"版本样本",version:3};
+    const oldBody={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史固定正文"};
+    const prev=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[current]}:op==="document_get"?current:op==="document_version"?(p.version===1?oldBody:Promise.reject(new Error("unavailable"))):prev(op,p));
+    const inspect=vi.fn();
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id} onInspect={inspect}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    const navigation=screen.getByLabelText("文档版本导航");
+    expect(within(navigation).getByText("第 3 版 · 当前已保存")).toBeVisible();
+    const advanced=within(navigation).getByText("高级版本定位与恢复").closest("details") as HTMLDetailsElement;
+    expect(advanced).not.toBeNull();
+    expect(advanced.open).toBe(false);
+    // jsdom exposes closed-details descendants in the role tree. Assert that
+    // restore is actually gated by the native closed disclosure, never inline.
+    expect(within(navigation).getByRole("button",{name:"读取并恢复版本",hidden:true}).closest("details")).toBe(advanced);
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
+    const user=userEvent.setup();
+    await user.click(within(navigation).getByRole("button",{name:"只读查看第 1 版"}));
+    expect(await screen.findByRole("region",{name:"历史版本详情"})).toHaveTextContent("历史固定正文");
+    expect(inspect).toHaveBeenCalledWith(expect.objectContaining({version:"1",identityDetails:expect.objectContaining({document_id:current.document_id,version:1,content_sha256:oldBody.content_sha256})}),{reveal:false});
+    await user.click(screen.getByRole("button",{name:"详情"}));
+    expect(inspect).toHaveBeenLastCalledWith(expect.objectContaining({version:"3"}),{reveal:true});
+    await user.click(within(navigation).getByRole("button",{name:"只读查看第 2 版"}));
+    await screen.findByText("历史版本未读取，请重试。");
+    expect(screen.getByRole("region",{name:"历史版本详情"})).toHaveTextContent("历史固定正文");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
+  });
+  it("P02 filters only loaded filename formats, retains the filter on return, and keeps original pins distinct",async()=>{
+    const ods={...source,source_id:"ods_one",source_revision:"b".repeat(64),sha256:"b".repeat(64),original_name:"同名.ods"};
+    const other={...ods,source_id:"ods_two",source_revision:"c".repeat(64),sha256:"c".repeat(64),imported_at:"2026-10-06"};
+    const linked={...doc,document_id:"linked_exact",title:"固定表格记录",source_id:ods.source_id,source_revision:ods.source_revision};
+    const mismatch={...doc,document_id:"linked_unknown",title:"来源旧版未核对",source_id:ods.source_id,source_revision:"d".repeat(64)};
+    const ordinary={...doc,document_id:"ordinary",title:"无原件笔记",source_id:null,source_revision:null};
+    const prior=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    bridge.call.mockImplementation(async(op,p)=>op==="sources_list"?{sources:[source,ods,other]}:op==="documents_list"?{documents:[linked,mismatch,ordinary],next_cursor:null,snapshot_count:3}:prior(op,p));
+    const view=render(<MaterialVisit><CanonicalLibrarySpace purpose="library" onReadSource={read}/></MaterialVisit>);
+    const all=await screen.findAllByRole("button",{name:/^打开原件 同名.ods/});expect(all).toHaveLength(2);
+    const user=userEvent.setup();await chooseRadix(screen.getByRole("combobox",{name:"已加载原件格式"}),"ODS");
+    expect(screen.queryByRole("button",{name:/^打开原件 样板.txt/})).toBeNull();
+    expect(screen.getByRole("button",{name:"打开文档 固定表格记录"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:"打开文档 来源旧版未核对"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"打开文档 无原件笔记"})).toBeNull();
+    await user.click(screen.getByRole("button",{name:"打开原件 同名.ods · "+"c".repeat(12)}));
+    expect(read).toHaveBeenLastCalledWith({source_id:other.source_id,source_revision:other.source_revision,sha256:other.sha256});
+    view.rerender(<MaterialVisit><div>其他页面</div></MaterialVisit>);
+    view.rerender(<MaterialVisit><CanonicalLibrarySpace purpose="library" onReadSource={read}/></MaterialVisit>);
+    await screen.findByRole("button",{name:"打开文档 固定表格记录"});
+    expect(screen.getByRole("combobox",{name:"已加载原件格式"})).toHaveTextContent("ODS");
+    expect(screen.queryByRole("button",{name:"打开文档 无原件笔记"})).toBeNull();
+    await user.click(screen.getByRole("button",{name:"清除全部筛选"}));
+    expect(screen.getByRole("button",{name:"打开文档 无原件笔记"})).toBeVisible();
+    expect(bridge.call.mock.calls.some(([op])=>["document_draft","document_create","source_import","reading_place_write"].includes(op))).toBe(false);
+  });
+
   it("SIMULATED: a verified first original explains conversion, ordinary notes and where they are saved", async () => {
     const previous=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[]}:previous(op,payload));
@@ -363,8 +420,9 @@ describe("canonical content sample", () => {
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[protectedDoc]}:op==="document_get"?protectedDoc:op==="document_version"?{...protectedDoc,version:payload.version}:previous(op,payload));
     render(<CanonicalLibrarySpace purpose="history" initialDocumentId={protectedDoc.document_id} onLibraryView={route}/>);
     await screen.findByRole("heading",{name:"当前保存正文"});
+    await userEvent.setup().click(screen.getByText("高级版本定位与恢复"));
     expect(screen.queryByRole("button",{name:"读取并恢复版本"})).toBeNull();
-    await userEvent.setup().click(screen.getByRole("button",{name:"只读查看历史版本"}));
+    await userEvent.setup().click(screen.getByRole("button",{name:"只读查看第 1 版"}));
     expect(await screen.findByRole("region",{name:"历史版本详情"})).toHaveTextContent("历史版本 1");
     fireEvent.click(screen.getAllByRole("button",{name:"前往专属记录管理"})[0]);expect(route).toHaveBeenCalledWith(owner);
     expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
@@ -386,6 +444,7 @@ describe("canonical content sample", () => {
     });
     render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/>);
     await screen.findByRole("heading",{name:"当前保存正文"});
+    await userEvent.setup().click(screen.getByText("高级版本定位与恢复"));
     if(kind==="changed-preview-sha"){fireEvent.click(screen.getByRole("button",{name:"只读查看历史版本"}));await screen.findByRole("region",{name:"历史版本详情"});}
     fireEvent.click(screen.getByRole("button",{name:"读取并恢复版本"}));
     await screen.findByRole("alert");
@@ -823,7 +882,7 @@ describe("canonical content sample", () => {
     await screen.findByText(/尚未保存 · 当前已保存版本/);
     onInspect.mockClear(); bridge.call.mockClear();
     await user.click(screen.getByRole("button", {name:"只读查看历史版本"}));
-    await waitFor(() => expect(onInspect).toHaveBeenCalledWith(expect.objectContaining({version:"1", lifecycle:expect.stringContaining("历史版本"), identityDetails:{document_id:doc.document_id,version:1,content_sha256:historicalHash,source_id:null,source_revision:null,raw_sha256:null}})));
+    await waitFor(() => expect(onInspect).toHaveBeenCalledWith(expect.objectContaining({version:"1", lifecycle:expect.stringContaining("历史版本"), identityDetails:{document_id:doc.document_id,version:1,content_sha256:historicalHash,source_id:null,source_revision:null,raw_sha256:null}}),undefined));
     expect(onInspect.mock.calls.at(-1)![0].detail).not.toContain(historicalHash);
     expect(onInspect.mock.calls.at(-1)![0].rawSha256).toBeUndefined();
     expect(onInspect.mock.calls.at(-1)![0].review).toBeUndefined();

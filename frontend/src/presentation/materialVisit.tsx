@@ -8,9 +8,10 @@ type LibraryVisit = {
   selected:string; query:string; tag:string;
   content:"all"|"original"|"linked"|"collection";
   review:"all"|Review;
+  format?:string;
 };
 function useVisit(){
-  const list=useRef<LibraryVisit>({selected:"",query:"",tag:"",content:"all",review:"all"});
+  const list=useRef<LibraryVisit>({selected:"",query:"",tag:"",content:"all",review:"all",format:""});
   const [reviews,setReviews]=useState(new Map<string,Review>());
   const mark=useCallback((source:SourceKey,status:Review)=>{
     setReviews(previous=>{

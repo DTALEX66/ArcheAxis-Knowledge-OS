@@ -247,4 +247,74 @@ beforeEach(()=>{bridge.call.mockReset();});
   expect(view).not.toHaveTextContent(/本机允许|已授权/);
   expect(screen.getByRole("button",{name:"检查授权是否仍有效"})).toBeEnabled();
  });
+  it("offers one active authorization slot per row and an explicit original replacement path",async()=>{
+   const docs=[document("original"),document("corrected","correction1"),document("other","k2")];
+   fixture(docs);render(<CanonicalAiJourneySpace/>);const user=userEvent.setup();
+   await user.click(await screen.findByRole("button",{name:"选择原知识授权 original"}));
+   await screen.findByText("回答授权 original");
+   expect(screen.getAllByRole("button",{name:/^选择原知识授权 /})).toHaveLength(3);
+   expect(screen.queryByRole("button",{name:/^选择纠正候选授权 /})).not.toBeInTheDocument();
+   await user.click(screen.getByRole("button",{name:"模拟实际候选读回"}));
+   expect(screen.getAllByRole("button",{name:/^选择纠正候选授权 /})).toHaveLength(3);
+   expect(screen.queryByRole("button",{name:/^选择原知识授权 /})).not.toBeInTheDocument();
+   await user.click(screen.getByRole("button",{name:"选择纠正候选授权 corrected"}));
+   await screen.findByText("复测授权 corrected");
+   const before=bridge.call.mock.calls.length;
+   await user.click(screen.getByRole("button",{name:"更换原知识授权"}));
+   expect(screen.getByText(/改选其他原知识会切换当前旅程/)).toBeVisible();
+   await user.click(screen.getByRole("button",{name:"取消更换原知识授权"}));
+   expect(screen.getByText("回答授权 original")).toBeVisible();
+   expect(screen.getByText("复测授权 corrected")).toBeVisible();
+   expect(bridge.call).toHaveBeenCalledTimes(before);
+   await user.click(screen.getByRole("button",{name:"更换原知识授权"}));
+   await user.click(screen.getByRole("button",{name:"选择原知识授权 other"}));
+   expect(await screen.findByText("原知识 k2")).toBeVisible();
+   expect(await screen.findByText("回答授权 other")).toBeVisible();
+   expect(screen.getByText("复测授权 无")).toBeVisible();
+   expect(screen.getByRole("button",{name:"读取既有历史"})).toBeEnabled();
+   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+  });
+  it.each(["original","corrected"] as const)("preserves both prior slots when a new draft arrives during a %s knowledge read",async which=>{
+   const docs=[document("original"),document("corrected","correction1"),document("replacement",which==="original"?"k2":"correction1")];
+   fixture(docs);render(<CanonicalAiJourneySpace initialConsumption={snap("original")}/>);const user=userEvent.setup();
+   await screen.findByText("回答授权 original");await user.click(screen.getByRole("button",{name:"模拟实际候选读回"}));
+   await user.click(screen.getByRole("button",{name:"选择纠正候选授权 corrected"}));await screen.findByText("复测授权 corrected");
+   if(which==="original")await user.click(screen.getByRole("button",{name:"更换原知识授权"}));
+   const priorRead=bridge.call.getMockImplementation()!;let release!:()=>void;
+   bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    const result=await priorRead(op,p);
+    if(op==="knowledge_get"&&p.id===(which==="original"?"k2":"correction1"))await new Promise<void>(done=>{release=done;});
+    return result;
+   });
+   await user.click(screen.getByRole("button",{name:which==="original"?"选择原知识授权 replacement":"选择纠正候选授权 replacement"}));
+   await waitFor(()=>expect(release).toBeTypeOf("function"));
+   act(()=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"late-draft",dirty:true}})));
+   await act(async()=>release());
+   expect(screen.getByText("切换授权前请先处理草稿。")).toBeVisible();
+   expect(screen.getByText("回答授权 original")).toBeVisible();
+   expect(screen.getByText("复测授权 corrected")).toBeVisible();
+   expect(screen.getByRole("button",{name:"读取既有历史"})).toBeEnabled();
+   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+  });
+
+  it("ignores a completed selection from an earlier hidden-view owner epoch",async()=>{
+   const docs=[document("original"),document("other","k2")];fixture(docs);
+   const ui=render(<CanonicalAiJourneySpace initialConsumption={snap("original")}/>);
+   const user=userEvent.setup();await screen.findByText("回答授权 original");
+   const read=bridge.call.getMockImplementation()!;let release!:()=>void;
+   bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    const value=await read(op,p);
+    if(op==="knowledge_get"&&p.id==="k2")await new Promise<void>(done=>{release=done;});
+    return value;
+   });
+   await user.click(await screen.findByRole("button",{name:"选择原知识授权 other"}));await waitFor(()=>expect(release).toBeTypeOf("function"));
+   ui.rerender(<CanonicalAiJourneySpace active={false} initialConsumption={snap("original")}/>);
+   ui.rerender(<CanonicalAiJourneySpace active initialConsumption={snap("original")}/>);
+   await act(async()=>release());
+   expect(await screen.findByText("回答授权 original")).toBeVisible();
+   expect(screen.getByText("原知识 k1")).toBeVisible();
+   expect(screen.queryByText("原知识 k2")).not.toBeInTheDocument();
+   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+  });
+
 });

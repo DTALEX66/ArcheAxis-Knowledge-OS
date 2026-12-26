@@ -24,7 +24,26 @@ function profileUses(bindings:ModelConfiguration["bindings"],profileId:string,sk
 }
 const blank: ModelProfile = {endpoint:lmStudio.endpoint,protocol:lmStudio.protocol,model:"",credential_ref:null,max_tokens:LM_STUDIO_DEFAULT_MAX_TOKENS,timeout_s:120};
 type ConnectionStatus = {status:"idle"|"testing"|"success"|"error";message?:string;latency_ms?:number};
-async function saveConfiguration(configuration:ModelConfiguration){
+// Match the v1 domain validator. Never send a pasted raw secret in model_configuration_put.
+// This shared guard includes saves initiated by directory selection.
+function validCredentialReference(value:unknown):value is string{
+ return typeof value==="string"&&value.length===41&&/^aak_cred_[a-f0-9]{32}$/.test(value);
+}
+function validProfileCredential(profile:ModelProfile):boolean{
+ return profile.credential_ref===null?profile.protocol!=="openai-buffered":validCredentialReference(profile.credential_ref);
+}
+function validConfigurationCredentials(profiles:ModelConfiguration["profiles"], previous:ModelConfiguration["profiles"]):boolean{
+ return Object.entries(profiles).every(([id,profile])=>
+  validProfileCredential(profile)||
+  // A retained null reference cannot expose a secret. Preserve an unchanged
+  // legacy profile for authoritative Core validation; reject new/edited cloud
+  // profiles without an opaque reference.
+  (profile.credential_ref===null&&Object.hasOwn(previous,id)&&sameValue(profile,previous[id])));
+}
+const credentialWarning="尚未保存：请核对所有配置的凭证引用。云端配置必须绑定本机安全存储返回的凭证引用；请勿粘贴密钥。";
+class InvalidConfigurationCredential extends Error {}
+async function saveConfiguration(configuration:ModelConfiguration, previous:ModelConfiguration["profiles"]){
+ if(!validConfigurationCredentials(configuration.profiles,previous))throw new InvalidConfigurationCredential(credentialWarning);
  const saved=await coreCommand<ModelConfiguration>("model_configuration_put",{body:{expected_revision:configuration.revision,configuration}});
  window.dispatchEvent(new Event("archeaxis-model-configuration-saved"));
  return saved;
@@ -103,6 +122,7 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
    snapshot.profiles[profileId].endpoint===profile.endpoint&&!profile.endpoint.endsWith("/v1")&&
    localDirectoryBase(profile.endpoint,profile.protocol);
  const changed=!!snapshot&&(!sameValue(snapshot.profiles,draft)||!sameValue(snapshot.bindings,bindings));
+ const invalidCredentials=!validConfigurationCredentials(saveProfiles,snapshot?.profiles??{});
  const dirty=changed||!!secret;
  useEffect(()=>{
   window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:draftOwner,dirty}}));
@@ -124,12 +144,12 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
   const value=secret;setSecret("");if(!value)return;setDirectory(null);clearFeedback();setBusy(true);
   try{const invoke=window.__TAURI__?.core?.invoke;if(!invoke)throw new Error("native_required");
    const reference=await invoke("model_credential_create",{secret:value});
-   if(typeof reference!=="string"||!/^aak_cred_[a-f0-9]{32}$/.test(reference))throw new Error("invalid_reference");
+   if(!validCredentialReference(reference))throw new Error("invalid_reference");
    editProfile({...profile,credential_ref:reference});setMessage("凭证已存入本机安全存储；请保存配置以绑定引用。");
   }catch{setFailure({action:"凭证写入错误",origin:{operation:"model_credential_create",result:"unconfirmed"}});setMessage("安全存储写入失败，输入已清空。");}finally{setSecret("");setBusy(false);}
  }
  async function load(){setDirectory(null);clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
- async function save(){if(!snapshot||!changed)return;setDirectory(null);clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:saveProfiles,bindings};const value=await saveConfiguration(configuration);setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
+ async function save(){if(!snapshot||!changed)return;if(invalidCredentials){setMessage(credentialWarning);return;}setDirectory(null);clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:saveProfiles,bindings};const value=await saveConfiguration(configuration,snapshot.profiles);setSnapshot(value);setDraftProfiles(value.profiles);setBindings(value.bindings);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
    const status=(error as {status?:unknown}|null)?.status;
    setFailure({action:"模型配置保存错误",origin:error});
    setMessage(typeof status==="number"&&[400,401,403,409,422].includes(status)
@@ -167,7 +187,7 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
    const draftMode=draftOnly||!!single;
    setDirectory(null);
    submitted=!draftMode;
-   const value=draftMode?next:await saveConfiguration(next);
+   const value=draftMode?next:await saveConfiguration(next,current.profiles);
    if(request!==presetRequest.current)return;
    if(!draftOnly)setSnapshot(draftMode?current:value);
    setDraftProfiles(value.profiles);setBindings(value.bindings);setProfileId(id);setProfile(value.profiles[id]??blank);setProfileEdited(false);
@@ -180,6 +200,7 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
     setQuickMessage(error instanceof Error&&error.message.includes("32 个模型")?error.message:"请重新查找并选择本机目录中的模型。");
     return;
    }
+   if(error instanceof InvalidConfigurationCredential){setQuickMessage(credentialWarning);return;}
    setFailure({action:"模型配置保存错误",origin:error});
    const status=(error as {status?:unknown}|null)?.status;
    setQuickMessage(typeof status==="number"&&[400,401,403,409,422].includes(status)
@@ -212,7 +233,7 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
       ? "共用配置，保存后也影响"+otherUses.join("、")+"的新请求。"
       : "仅影响本通道的新请求。"}</p>
      <label>最大输出 token <input aria-describedby={budgetScopeId} type="number" min="128" max="4096" step="1" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/></label>
-     {draftNotice}<button type="button" aria-describedby={budgetScopeId} disabled={!profileEdited||!Number.isInteger(profile.max_tokens)||profile.max_tokens<128||profile.max_tokens>4096} onClick={()=>void save()}>保存材料输出预算</button>
+     {draftNotice}{changed&&invalidCredentials?<p role="alert">{credentialWarning}</p>:null}<button type="button" aria-describedby={budgetScopeId} disabled={!profileEdited||invalidCredentials||!Number.isInteger(profile.max_tokens)||profile.max_tokens<128||profile.max_tokens>4096} onClick={()=>void save()}>保存材料输出预算</button>
     </fieldset></>:snapshot?<><p>当前材料通道尚未绑定有效模型，请先明确连接并保存用途绑定。</p><button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"正在连接…":"读取本机模型目录"}</button>{chooseLocal}</>:null}
    <button type="button" disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>重新读取材料模型配置</button>
    <p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}{quickMessage?<p role="status">{quickMessage}{failureLink()}</p>:null}
@@ -281,9 +302,10 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
       <div className="model-settings-inspector-title"><h3>当前配置</h3>
        <span className="model-source-tag">{profile.protocol==="openai-buffered"?"云端 · 仅材料问答":"本地服务"}</span></div>
       <div className="model-pairs">
-       <AaosField label="配置名称" value={profileId} onChange={e=>selectProfile(e.target.value)}/>
+       <AaosField label="配置名称" value={profileId} aria-describedby={budgetScopeId+"-profile-name"} onChange={e=>selectProfile(e.target.value)}/>
        <label>协议 <select className="aaos-input" value={profile.protocol} onChange={e=>switchProtocol(e.target.value as ModelProfile["protocol"])}><option value="openai">本地 OpenAI 兼容</option><option value="ollama">本地 Ollama</option><option value="openai-buffered">云端 OpenAI 兼容（仅材料问答）</option></select></label>
       </div>
+      <p id={budgetScopeId+"-profile-name"}>按名称定位或新建配置，不会重命名原配置或更改已有用途绑定。</p>
       <AaosField label={profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址":"本地服务地址"} value={profile.endpoint} onChange={e=>{
        const endpoint=e.target.value;
        if(profile.protocol==="openai-buffered"){setSecret("");editProfile({...profile,endpoint,credential_ref:null});}
@@ -300,7 +322,7 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
       {connectionStatus.status==="error"&&<p role="alert">{connectionStatus.message} {failureLink()}</p>}
       {profile.protocol==="openai-buffered"?<section className="model-credential-section" aria-label="云端凭证">
        <h4>云端凭证</h4><p>更换地址后需重新绑定凭证。仅支持公网 HTTPS 域名。每次材料请求单独确认上传及未知费用。</p>
-       <AaosField label="凭证引用" placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/>
+       <AaosField label="凭证引用" autoComplete="off" spellCheck={false} aria-invalid={!validProfileCredential(profile)} placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/>
        <p>仅填凭证引用，请勿填密钥。</p>
        <AaosField label="新增云端密钥" type="password" autoComplete="off" maxLength={2560} value={secret} onChange={e=>{editing();setSecret(e.target.value);}}/>
        <div className="model-profile-actions"><AaosButton disabled={!secret||busy} onClick={()=>void storeCredential()}>存入本机安全存储</AaosButton><AaosButton disabled={!secret} onClick={()=>setSecret("")}>清空密钥输入</AaosButton></div>
@@ -326,7 +348,8 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
      </table>
     </section>
     {otherScope?<p id={otherScope}>本次还会保存共用配置 {otherShared.join("、")}，对新请求生效。</p>:null}
-    <div className="model-save-row"><AaosButton variant="primary" aria-describedby={saveScope} disabled={!changed} onClick={()=>void save()}>保存配置与用途绑定</AaosButton></div>
+    {changed&&invalidCredentials?<p role="alert" id={budgetScopeId+"-credentials"}>{credentialWarning}</p>:null}
+    <div className="model-save-row"><AaosButton variant="primary" aria-describedby={[saveScope,changed&&invalidCredentials?budgetScopeId+"-credentials":undefined].filter(Boolean).join(" ")||undefined} disabled={!changed||invalidCredentials} onClick={()=>void save()}>保存配置与用途绑定</AaosButton></div>
    </fieldset></details>}
    <p role="status">{message}</p>{!quickMessage&&connectionStatus.status!=="error"&&failureLink()}
  </section>;

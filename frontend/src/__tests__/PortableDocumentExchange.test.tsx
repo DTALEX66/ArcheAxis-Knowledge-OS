@@ -101,3 +101,19 @@ it("allows the fixed visual PPTX projection and embedded raster above the ordina
   await screen.findByText(/待保存：视觉 PPTX 课堂 · sample/);
   expect(coreCommand).not.toHaveBeenCalled();
 }, 15000);
+
+it("keeps the real portable package actions in the shared business surface; size limits are an opt-in disclosure and selecting alone never writes",async()=>{
+  render(<PortableDocumentExchange saved={doc}/>);
+  const region=screen.getByRole("region",{name:"文档与附件导入导出"});
+  expect(region).toHaveClass("exchange-card");
+  const limits=screen.getByText("文档包大小与格式说明").closest("details")!;
+  expect(limits).not.toHaveAttribute("open");
+  expect(limits).toHaveTextContent(/8 MiB.*512 KiB.*1 MiB.*40 MiB/);
+  expect(screen.getByRole("button",{name:"下载文档与媒体便携包"})).toBeEnabled();
+  const chooser=screen.getByLabelText("选择本地文档包");expect(chooser).toHaveAttribute("type","file");expect(chooser).toBeEnabled();
+  const save=screen.getByRole("button",{name:"确认保存为新普通文档"});expect(save).toBeDisabled();
+  fireEvent.click(limits.querySelector("summary")!);expect(limits).toHaveAttribute("open");
+  expect(coreCommand).not.toHaveBeenCalled();
+  fireEvent.change(chooser,{target:{files:[file()]}});
+  await screen.findByText(/待保存：合成包/);expect(save).toBeEnabled();expect(coreCommand).not.toHaveBeenCalled();
+});

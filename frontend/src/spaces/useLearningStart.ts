@@ -125,19 +125,19 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
       return { startLabel:"正在核对…", onStart:()=>{}, checking:true };
     if (position?.kind === "scene" && catalog) return { heading:position.title.slice(positionPrefix.length),
       hint:"课件版本 " + position.scene.version + " · 第 " + (position.step + 1) + " 步 · 打开时核对",
-      startLabel:"继续听课",saved:true,onStart:()=>void open(catalog.positions[0],true) };
+      startLabel:"继续听课",saved:true,verifiedPosition:true,onStart:()=>void open(catalog.positions[0],true) };
     if (position?.kind === "imported" && catalog) return { heading:position.stored.course.title,
       hint:"课程版本 " + position.stored.document.version + " · 第 " + (position.offset + 1) + " 节 · " + position.label,
-      startLabel:"继续听课", saved:true, onStart:()=>void open(catalog.positions[0], true) };
+      startLabel:"继续听课", saved:true, verifiedPosition:true, onStart:()=>void open(catalog.positions[0], true) };
     if (saved?.document && onOpenReference) {
       const {document_id, version, block_id, content_sha256} = saved.document;
-      return { heading:saved.documentTitle, hint:saved.label, startLabel:"继续学习", saved:true,
+      return { heading:saved.documentTitle, hint:saved.label, startLabel:"继续学习", saved:true, verifiedPosition:true,
         onStart:()=>onOpenReference({kind:"document", document_id, version, block_id}, content_sha256) };
     }
     if (saved?.target && onReadSource) {
       const target = saved.target;
       return { heading:saved.source?.original_name, hint:"原件版本 " + target.source_revision.slice(0,8) + " · " + saved.label,
-        startLabel:"继续学习", saved:true, onStart:()=>{ if (!onReadSource(target)) setOpenError("暂时无法打开原文，已保留原位置。"); } };
+        startLabel:"继续学习", saved:true, verifiedPosition:true, onStart:()=>{ if (!onReadSource(target)) setOpenError("暂时无法打开原文，已保留原位置。"); } };
     }
     if (hasCourses || catalog?.courses.length || catalog?.positions.length || catalog?.scenes.length) return {
       heading:catalog?.positions.length ? "选择要继续的课程" : "从已保存的课程开始",

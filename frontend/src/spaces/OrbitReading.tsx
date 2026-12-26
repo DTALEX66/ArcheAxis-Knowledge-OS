@@ -116,8 +116,10 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   function open(target:SourceJourneyTarget) {
     if(!onRead(target))setError("阅读页未打开，已保存的位置保留。");
   }
-  const heading = fixed ? saved.documentTitle : saved.documentTitle ?? saved.source?.original_name ??
-    (failure ? "从资料库开始" : empty ? "从第一份资料开始" : "从资料库开始阅读");
+  const verifiedTitle = saved.documentTitle ?? saved.source?.original_name;
+  const heading = failure ? (failure.kind === "unknown" ? "阅读位置待核对" : "已保存位置无法续读")
+    : error ? "阅读页暂未打开" : verifiedTitle ??
+    (empty ? "从第一份资料开始" : "从资料库开始阅读");
   return <>
     <GlassSurface as="section" material="hero" className="orbit-next" tabIndex={-1} data-empty={empty || undefined} aria-label="接续阅读" aria-busy={checking}>
       <WorkbenchOrbit />
@@ -126,8 +128,9 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </small>
       {checking ? <p role="status">正在核对阅读位置…</p> : <>
       <h3 data-long-resume-title={(heading?.length ?? 0)>36 || undefined}>{heading}</h3>
+      {(failure||error)&&verifiedTitle?<p>已核对的固定对象：<strong>{verifiedTitle}</strong></p>:null}
       {error||failure?<p role="alert" className="orbit-resume-warning"><span>{error?"阅读未打开":"无法续读"}</span>{error||failure?.message}</p>:
-        canResume && saved.target?<p>固定原件 {saved.target.source_revision.slice(0,12)}</p>:
+        canResume && saved.target?<p>已固定此原件</p>:
         !canResume?<p>{empty?"导入本机文件，保留原件并开始阅读。":"还没有保存阅读位置。"}</p>:null}
       <div className="orbit-resume-actions">
       {canResume?<button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button>:

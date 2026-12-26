@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
-const journal = vi.hoisted(() => ({ value: null as null | {state:{pending_reviews:Record<string,{item_key:string}>}} }));
+const journal = vi.hoisted(() => ({ value: null as null | {state:{pending_reviews:Record<string,{item_key:string}>};server?:{workspace_id:string;restore_epoch:string;recovery_requires_confirmation:boolean};status?:"ready"} }));
 vi.mock("../presentation/useCoreWorkingState", () => ({useOptionalCoreWorkingState:()=>journal.value}));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
 vi.mock("../spaces/CanonicalLearningSpace", () => ({ CanonicalLearningSpace: ({ initialItemKey, overview }: { initialItemKey?: string; overview?:{startLabel:string;onStart:()=>void} }) => <div>真实练习入口 {initialItemKey}{overview&&<button onClick={overview.onStart}>{overview.startLabel}</button>}</div> }));
@@ -130,4 +130,43 @@ it("keeps source search input across content navigation and never invents a cour
  await userEvent.click(within(nav).getByRole("button",{name:"课程来源"}));expect(within(nav).getByRole("button",{name:"课程来源"})).toHaveFocus();const input=screen.getByRole("textbox",{name:"查找课程来源知识"});await userEvent.type(input,"真实来源问题");
  await userEvent.click(within(nav).getByRole("button",{name:"课程与课时"}));expect(input).toBeInTheDocument();expect(input).not.toBeVisible();
  await userEvent.click(within(nav).getByRole("button",{name:"课程来源"}));expect(screen.getByRole("textbox",{name:"查找课程来源知识"})).toBe(input);expect(input).toHaveValue("真实来源问题");expect(screen.queryByText(/课程读回/)).not.toBeInTheDocument();
+});
+
+function readyCourseScope(){
+ journal.value={state:{pending_reviews:{}},server:{workspace_id:"a".repeat(32),restore_epoch:"initial",recovery_requires_confirmation:false},status:"ready"};
+}
+it.each(["native","external","scene"] as const)("T2 a unique stored %s with zero saved positions is an open action, not pretend resume",async kind=>{
+ readyCourseScope();
+ const doc={document_id:"course-doc",title:kind==="external"?"外部课程候选 · 课一":"OpenMAIC candidate · 图示课",version:1,content_sha256:"a".repeat(64)};
+ bridge.call.mockImplementation(async(op:string)=>{
+  if(op==="course_list")return {items:kind==="native"?[row("c1")]:[],next_cursor:null};
+  if(op==="documents_list")return {documents:kind==="native"?[]:[doc],next_cursor:null};
+  throw Error(op);
+ });
+ render(<CanonicalLearningJourneySpace pageId="07" libraryTabs />);
+ const expected=kind==="native"?"打开课程":"打开课件";
+ const open=await screen.findByRole("button",{name:expected});
+ expect(screen.queryByRole("button",{name:"继续听课"})).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.some(([op])=>op==="document_get"||op==="learning_review")).toBe(false);
+ if(kind==="native"){await userEvent.click(open);expect(await screen.findByText("课程读回 c1")).toBeInTheDocument();}
+});
+it("T2 only an actual single saved position can offer continue; exact read failure cannot switch to a different course",async()=>{
+ readyCourseScope();
+ const pin={document_id:"position-exact",title:"课程阅读位置 · 已保存课时",version:4,content_sha256:"b".repeat(64)};
+ bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+  if(op==="course_list")return {items:[row("c1")],next_cursor:null};
+  if(op==="documents_list")return {documents:[pin],next_cursor:null};
+  if(op==="document_get"){expect(payload).toEqual({document_id:pin.document_id});throw Error("unavailable fixed position");}
+  throw Error(op);
+ });
+ render(<CanonicalLearningJourneySpace pageId="07" libraryTabs />);
+ const resume=await screen.findByRole("button",{name:"继续听课"});
+ expect(screen.getByText("上次学到")).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"打开课程"})).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.some(([op])=>op==="document_get")).toBe(false);
+ await userEvent.click(resume);
+ await screen.findByText(/原课或课时位置已变化，请重新核对/);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_get")).toEqual([["document_get",{document_id:"position-exact"}]]);
+ expect(screen.queryByText("课程读回 c1")).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.some(([op])=>op==="learning_review"||op==="document_create")).toBe(false);
 });

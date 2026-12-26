@@ -2,6 +2,8 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { cleanup,render,renderHook,screen,waitFor,fireEvent,act } from "@testing-library/react";
 import { resetDiagnostics, useDiagnostics } from "../presentation/diagnostics";
 import { webcrypto } from "node:crypto";
+import { useLayoutEffect, useRef } from "react";
+import type { ObjectReference } from "../api/generated/research-contract";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
@@ -128,4 +130,75 @@ it.each(["source_revision","anchor_id","source_id"])("rejects an anchor with mis
  expect(bridge.call).toHaveBeenCalledWith("source_get",{source_id:id});
  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["knowledge_get","knowledge_qualification","source_get","anchor_resolve"]);
  expect(open).not.toHaveBeenCalled();
+});
+
+/** Sample the actual committed React DOM before passive cleanup effects run. */
+function FrameProbe({reference,onFrame,expectedDocumentSha,embedded}:{reference:ObjectReference;onFrame:(frame:string)=>void;expectedDocumentSha?:string;embedded?:boolean}){
+ const root=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{onFrame(root.current?.textContent??"");},[reference,expectedDocumentSha,embedded]);
+ return <div ref={root}><PinnedReferencePanel reference={reference} expectedDocumentSha={expectedDocumentSha} embedded={embedded} onClose={()=>{}}/></div>;
+}
+async function pinnedTextFixture(source_id:string,text:string){
+ const bytes=new TextEncoder().encode(text);
+ const sha256=Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",bytes))).map(x=>x.toString(16).padStart(2,"0")).join("");
+ return {source_id,sha256,name:source_id+".txt",media_type:"text/plain",content_base64:btoa(text)};
+}
+it("never commits the prior verified original under a new pinned reference, even before passive effects",async()=>{
+ const a=await pinnedTextFixture("source_a","OLD ORIGINAL A");
+ const b=await pinnedTextFixture("source_b","NEW ORIGINAL B");
+ let resolveB!:(value:typeof b)=>void;
+ bridge.call.mockImplementation((op:string,p:Record<string,unknown>)=>{
+  if(op!=="source_original")throw Error("unexpected "+op);
+  return p.source_id===a.source_id?Promise.resolve(a):new Promise(resolve=>{resolveB=resolve;});
+ });
+ const frames:string[]=[];const record=(frame:string)=>frames.push(frame);
+ const view=render(<FrameProbe reference={{kind:"source",source_id:a.source_id,sha256:a.sha256}} onFrame={record}/>);
+ await screen.findByText("OLD ORIGINAL A");frames.length=0;
+ view.rerender(<FrameProbe reference={{kind:"source",source_id:b.source_id,sha256:b.sha256}} onFrame={record}/>);
+ expect(frames).toHaveLength(1);
+ expect(frames[0]).not.toContain("OLD ORIGINAL A");expect(frames[0]).toContain("正在读取固定引用");
+ await act(async()=>resolveB(b));expect(await screen.findByText("NEW ORIGINAL B")).toBeInTheDocument();
+ expect(screen.queryByText("OLD ORIGINAL A")).not.toBeInTheDocument();
+});
+it("never commits the preceding knowledge, its qualification or source action under a new pin",async()=>{
+ const b=await pinnedTextFixture("source_after","NEW SOURCE AFTER KNOWLEDGE");
+ let resolveB!:(value:typeof b)=>void;
+ bridge.call.mockImplementation((op:string,p:Record<string,unknown>)=>{
+  if(op==="knowledge_get")return Promise.resolve({knowledge_id:"knowledge_a",body:"OLD KNOWLEDGE A",version:"v1",status:"candidate",source_id:"source_bound",anchor_id:null});
+  if(op==="knowledge_qualification")return Promise.resolve({knowledge_id:"knowledge_a",exists:true,status:"candidate",currentness:"current",active:true,superseded_by:null,successor_count:0,valid_to:null});
+  if(op==="source_original"&&p.source_id===b.source_id)return new Promise(resolve=>{resolveB=resolve;});
+  throw Error("unexpected operation");
+ });
+ const frames:string[]=[];const record=(frame:string)=>frames.push(frame);
+ const view=render(<FrameProbe reference={{kind:"knowledge",knowledge_id:"knowledge_a"}} onFrame={record}/>);
+ await screen.findByText("OLD KNOWLEDGE A");await screen.findByText("读取知识绑定的来源原件");frames.length=0;
+ view.rerender(<FrameProbe reference={{kind:"source",source_id:b.source_id,sha256:b.sha256}} onFrame={record}/>);
+ expect(frames).toHaveLength(1);expect(frames[0]).not.toContain("OLD KNOWLEDGE A");
+ expect(frames[0]).not.toContain("读取知识绑定的来源原件");expect(frames[0]).toContain("正在读取固定引用");
+ await act(async()=>resolveB(b));expect(await screen.findByText("NEW SOURCE AFTER KNOWLEDGE")).toBeInTheDocument();
+});
+it("retains the same fixed original and native player when only reference field order and callbacks change",async()=>{
+ const src={...(await pinnedTextFixture("media_fixed","synthetic audio blob fixture")),media_type:"audio/wav",name:"source.wav"};
+ const create=vi.fn(()=> "blob:fixed-audio"),revoke=vi.fn();
+ vi.stubGlobal("URL",{createObjectURL:create,revokeObjectURL:revoke});
+ bridge.call.mockResolvedValue(src);
+ const view=render(<PinnedReferencePanel reference={{kind:"source",source_id:src.source_id,sha256:src.sha256}} onClose={()=>{}}/>);
+ const player=await screen.findByLabelText("音频原件") as HTMLAudioElement;
+ await waitFor(()=>expect(create).toHaveBeenCalledTimes(1));player.currentTime=1;
+ view.rerender(<PinnedReferencePanel reference={{sha256:src.sha256,source_id:src.source_id,kind:"source"}} onClose={vi.fn()}/>);
+ await act(async()=>{});
+ expect(screen.getByLabelText("音频原件")).toBe(player);expect(player.currentTime).toBe(1);
+ expect(bridge.call).toHaveBeenCalledTimes(1);expect(create).toHaveBeenCalledTimes(1);expect(revoke).not.toHaveBeenCalled();
+ view.unmount();expect(revoke).toHaveBeenCalledWith("blob:fixed-audio");
+});
+it("does not expose a preceding pin's error or diagnostics during the new commit",async()=>{
+ const b=await pinnedTextFixture("new_safe","NEW SAFE TEXT");let resolveB!:(value:typeof b)=>void;
+ bridge.call.mockRejectedValueOnce(new Error("prior raw failure"));
+ const frames:string[]=[];const record=(frame:string)=>frames.push(frame);
+ const view=render(<FrameProbe reference={{kind:"document",document_id:"prior",version:1}} onFrame={record}/>);
+ await screen.findByRole("alert");bridge.call.mockImplementationOnce(()=>new Promise(resolve=>{resolveB=resolve;}));frames.length=0;
+ view.rerender(<FrameProbe reference={{kind:"source",source_id:b.source_id,sha256:b.sha256}} onFrame={record}/>);
+ expect(frames).toHaveLength(1);expect(frames[0]).not.toContain("引用暂时无法读取");
+ expect(frames[0]).not.toContain("引用读取错误详细信息");expect(frames[0]).toContain("正在读取固定引用");
+ await act(async()=>resolveB(b));expect(await screen.findByText("NEW SAFE TEXT")).toBeInTheDocument();
 });

@@ -17,6 +17,7 @@ import { CanonicalResearchSpace } from "./CanonicalResearchSpace";
 import { CanonicalRelationSpace } from "./CanonicalRelationSpace";
 import { ProjectHandoffReader } from "../components/ProjectHandoffReader";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
+import type { OpenPinnedReference } from "../components/usePinnedReferenceOutlet";
 import { CollectionPanel } from "../components/CollectionPanel";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
@@ -77,7 +78,7 @@ export function SpaceView({
   selectedCapabilityId, uiPageId, initialDocumentId, readerFocusRequest, onOpenDocument, hasUnsavedDrafts, settingsEntry, onSettingsSection,
   onTrail,
   initialLearningItemKey, onReviewItem, initialPracticePreparation, onOpenPracticePreparation, requestedBatch, onOpenFolderBatch,
-  activationRevision, sourceJourney, pageRequest, sourceVisitActive = true, returnedCourse, onReturnedCourse,
+  activationRevision, sourceJourney, pageRequest, sourceVisitActive = true, returnedCourse, onReturnedCourse, onOpenPinnedReference,
 }: {
   spaceId: SpaceId;
   onInspect: InspectionHandler;
@@ -99,6 +100,7 @@ export function SpaceView({
   pageRequest?:{id:string;sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget};
   activationRevision?: number;
   sourceVisitActive?: boolean;
+  onOpenPinnedReference?: OpenPinnedReference;
   returnedCourse?: CourseSourceOrigin;
   onReturnedCourse?: (value?: CourseSourceOrigin) => void;
   sourceJourney?: {target?:SourceJourneyTarget;onChange:(target?:SourceJourneyTarget)=>void};
@@ -189,9 +191,15 @@ export function SpaceView({
   const view = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState<{ reference: ObjectReference; expectedDocumentSha?: string } | null>(null);
   const setPinnedReference = useCallback((reference: ObjectReference | null, expectedDocumentSha?: string) => {
+    if (onOpenPinnedReference) {
+      if (sourceVisitActive) onOpenPinnedReference(reference, expectedDocumentSha);
+      return;
+    }
     setPinned(reference ? { reference, expectedDocumentSha } : null);
-  }, []);
-  useEffect(()=>{setPinnedReference(null);},[uiPageId,spaceId,setPinnedReference]);
+  }, [onOpenPinnedReference,sourceVisitActive]);
+  // Standalone reader fixtures keep the legacy inline host. Production routes
+  // pass a single App-owned right-hand host, whose owner decides dismissal.
+  useEffect(()=>{setPinned(null);},[uiPageId,spaceId]);
   useEffect(() => {
     // Reuse the Avalonia AaosTheme route opacity transition (180ms), keeping
     // the existing content mounted so navigation never resets draft state.
@@ -275,5 +283,5 @@ export function SpaceView({
     {!contentOwnsParentReturn && parentReturn}
     {learningLibrary
     ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} parentReturn={parentReturn}>{content}</LearningLibraryTabs>
-    : content}{candidateTarget?<section ref={reviewRegion} tabIndex={-1} aria-label="同源候选审核"><button onClick={()=>setCandidateTarget(undefined)}>关闭候选审核</button><CanonicalKnowledgeSpace key={candidateTarget.knowledge_id} initialCandidate={candidateTarget} showMachine={false} onLearning={key=>{if(key)onReviewItem?.(key);else onOpenPage?.("06");}}/></section>:null}{pinned && <PinnedReferencePanel reference={pinned.reference} expectedDocumentSha={pinned.expectedDocumentSha} onClose={()=>setPinnedReference(null)} onOpenReference={setPinnedReference}/>}</div>;
+    : content}{candidateTarget?<section ref={reviewRegion} tabIndex={-1} aria-label="同源候选审核"><button onClick={()=>setCandidateTarget(undefined)}>关闭候选审核</button><CanonicalKnowledgeSpace key={candidateTarget.knowledge_id} initialCandidate={candidateTarget} showMachine={false} onLearning={key=>{if(key)onReviewItem?.(key);else onOpenPage?.("06");}}/></section>:null}{!onOpenPinnedReference && pinned && <PinnedReferencePanel reference={pinned.reference} expectedDocumentSha={pinned.expectedDocumentSha} onClose={()=>setPinnedReference(null)} onOpenReference={setPinnedReference}/>}</div>;
 }

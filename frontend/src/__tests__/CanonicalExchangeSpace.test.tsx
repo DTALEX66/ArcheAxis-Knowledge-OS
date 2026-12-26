@@ -2,6 +2,7 @@ import {chooseRadix} from "../test/chooseRadix";
 import { StrictMode } from "react";
 import { webcrypto } from "node:crypto";
 import { act,fireEvent,render,renderHook,screen,waitFor,cleanup,within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import { CanonicalExchangeSpace } from "../spaces/CanonicalExchangeSpace";
 import { coreCommand } from "../api/core";
@@ -19,6 +20,14 @@ const empty={documents:[],next_cursor:null,snapshot_count:0};
 let implementation:(op:string,payload?:Record<string,unknown>)=>Promise<unknown>;
 beforeEach(async()=>{resetDiagnostics();vi.stubGlobal("crypto",webcrypto);sha=Buffer.from(await webcrypto.subtle.digest("SHA-256",bytes)).toString("hex");implementation=async(op)=>{if(op==="source_get")return source();if(op==="sources_list")return {sources:[source()]};if(op==="documents_list")return empty;if(op==="source_original")return {...source(),name:"原件.txt",media_type:"text/plain",content_base64:Buffer.from(bytes).toString("base64")};if(op==="document_get")return doc();throw new Error(op);};vi.mocked(coreCommand).mockImplementation((op,p)=>implementation(op,p) as never);});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.clearAllMocks();});
+// Native disclosure is the real UI entrance, not a synthetic shortcut to a hidden button.
+function reveal(element:HTMLElement){
+ const details=element.closest("details") as HTMLDetailsElement;
+ expect(details).toBeInTheDocument();
+ if(!details.open){expect(element).not.toBeVisible();fireEvent.click(details.querySelector("summary")!);}
+ expect(details.open).toBe(true);expect(element).toBeVisible();
+ return element;
+}
 describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
  it("collapses the unused source detail only after a verified empty catalog, then restores it when sources appear",async()=>{
    let catalog:ReturnType<typeof source>[]=[];const normal=implementation;
@@ -38,7 +47,7 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
    const normal=implementation;implementation=async(op,p)=>op==="sources_list"?{sources:[]}:op==="source_get"?Promise.reject(new Error("missing")):normal(op,p);
    render(<CanonicalExchangeSpace/>);await screen.findByText("还没有原件，请先导入资料。");
    const detail=screen.getByLabelText("原件及转换详情");expect(detail).not.toBeVisible();
-   fireEvent.change(screen.getByLabelText("按原件编号定位"),{target:{value:"unknown-source"}});
+   fireEvent.change(reveal(screen.getByLabelText("按原件编号定位")),{target:{value:"unknown-source"}});
    fireEvent.click(screen.getByRole("button",{name:"读取所选原件"}));
    await screen.findByRole("alert");expect(detail).toBeVisible();
    expect(detail.parentElement).not.toHaveAttribute("data-catalog-empty");
@@ -57,6 +66,67 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   expect(vi.mocked(coreCommand).mock.calls.some(([op])=>op==="job_enqueue")).toBe(false);
   expect(screen.getByText("查看说明")).toBeInTheDocument();
  });
+ it("SIMULATED: keeps both exact-ID disclosures optional, keyboard-reachable and refreshes only the selected catalog without losing its fixed selection or the other draft",async()=>{
+   const user=userEvent.setup(), normal=implementation;
+   implementation=async(op,p)=>op==="documents_list"?{documents:[doc()],next_cursor:null,snapshot_count:1}:op==="document_get"&&p?.document_id==="missing-doc"?Promise.reject(Object.assign(new Error("unknown"),{status:404})):normal(op,p);
+   render(<CanonicalExchangeSpace/>);
+   await screen.findByRole("button",{name:"原件.txt"});
+   const sourceInput=screen.getByLabelText("按原件编号定位");
+   expect(sourceInput).not.toBeVisible();
+   const sourceSummary=screen.getByText("按编号定位原件（高级）",{selector:"summary"});
+   await user.click(sourceSummary);sourceSummary.focus();expect(sourceSummary).toHaveFocus();
+   await user.tab();expect(sourceInput).toHaveFocus();
+   await user.type(sourceInput,"source-1");await user.keyboard("{Enter}");
+   await screen.findByRole("heading",{name:"原件.txt"});
+   expect(coreCommand).toHaveBeenCalledWith("source_get",{source_id:"source-1"});
+   const calls=(operation:string)=>vi.mocked(coreCommand).mock.calls.filter(([op])=>op===operation).length;
+   const docBefore=calls("documents_list"), sourceBefore=calls("sources_list");
+   await user.click(screen.getByRole("button",{name:"刷新原件目录"}));
+   await waitFor(()=>expect(calls("sources_list")).toBe(sourceBefore+1));
+   expect(calls("documents_list")).toBe(docBefore);
+   expect(screen.getByRole("heading",{name:"原件.txt"})).toBeVisible();
+   await user.click(screen.getByRole("button",{name:"文档导出"}));
+   const documentInput=screen.getByLabelText("按文档编号定位");
+   expect(documentInput).not.toBeVisible();
+   const documentSummary=screen.getByText("按编号定位文档（高级）",{selector:"summary"});
+   await user.click(documentSummary);documentSummary.focus();expect(documentSummary).toHaveFocus();
+   await user.tab();expect(documentInput).toHaveFocus();
+   await user.type(documentInput,"doc-1");await user.keyboard("{Enter}");
+   await screen.findByRole("heading",{name:"普通笔记"});
+   expect(coreCommand).toHaveBeenCalledWith("document_get",{document_id:"doc-1"});
+   const sourcesAfter=calls("sources_list"), docsAfter=calls("documents_list");
+   const docRefresh=screen.getByRole("button",{name:"刷新文档目录"});
+   await user.click(docRefresh);await waitFor(()=>expect(docRefresh).toBeEnabled());
+   expect(calls("documents_list")).toBe(docsAfter+1);expect(calls("sources_list")).toBe(sourcesAfter);
+   expect(screen.getByText(/已保存第 1 版/)).toBeVisible();
+   expect(screen.queryByRole("button",{name:"下载完整 manifest.json"})).toBeNull();
+   await user.click(screen.getByRole("button",{name:"原件与转换"}));
+   expect(screen.getByLabelText("按原件编号定位")).toBe(sourceInput);expect(sourceInput).toHaveValue("source-1");
+   expect(screen.getByRole("heading",{name:"原件.txt"})).toBeVisible();
+   await user.click(screen.getByRole("button",{name:"文档导出"}));
+   expect(screen.getByLabelText("按文档编号定位")).toBe(documentInput);expect(documentInput).toHaveValue("doc-1");
+   await user.clear(documentInput);await user.type(documentInput,"missing-doc");await user.keyboard("{Enter}");
+   expect(await screen.findByRole("alert")).toHaveTextContent("没找到这份文档，请核对编号。");
+   expect(screen.queryByRole("button",{name:"检查导出内容"})).toBeNull();expect(screen.queryByRole("button",{name:"下载完整 manifest.json"})).toBeNull();
+   expect(documentInput).toBeVisible();expect(documentInput).toHaveValue("missing-doc");
+ });
+ it.each(["source_get","document_get"] as const)("SIMULATED: keeps a %s permission refusal visible while technical detail stays optional",async(operation)=>{
+   const normal=implementation;
+   implementation=async(op,p)=>op===operation?Promise.reject(Object.assign(new Error("synthetic protected object"),{code:"unauthorized",status:403})):normal(op,p);
+   render(<CanonicalExchangeSpace initialDocumentId={operation==="document_get"?"doc-1":undefined}/>);
+   if(operation==="source_get"){
+     fireEvent.click(await screen.findByRole("button",{name:"原件.txt"}));
+   }
+   expect(await screen.findByRole("alert")).toHaveTextContent("权限：你暂时不能执行此操作；内容未改动。");
+   const label=operation==="source_get"?"原件读取错误详情":"文档读取与导出错误详情";
+   const diagnostic=screen.getByLabelText(`查看诊断：${label}`);
+   expect(diagnostic).not.toBeVisible();
+   expect(screen.queryByRole("button",{name:"下载已核对的原文件"})).toBeNull();
+   expect(screen.queryByRole("button",{name:"检查导出内容"})).toBeNull();
+   const requests=vi.mocked(coreCommand).mock.calls.length;
+   reveal(diagnostic);
+   expect(vi.mocked(coreCommand).mock.calls).toHaveLength(requests);
+ });
  it("preserves hidden manual exchange session across tabs",async()=>{render(<CanonicalExchangeSpace/>);fireEvent.click(screen.getByRole("button",{name:"人工教学交换"}));const input=screen.getByRole("textbox",{name:"交换会话草稿"});fireEvent.change(input,{target:{value:"未提交材料"}});fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));fireEvent.click(screen.getByRole("button",{name:"人工教学交换"}));expect(screen.getByRole("textbox",{name:"交换会话草稿"})).toHaveValue("未提交材料");});
  it("opens exact batch job identity after original hash verification",async()=>{render(<CanonicalExchangeSpace/>);fireEvent.click(screen.getByRole("button",{name:"定位批量结果"}));await screen.findByText("真实作业入口 source-1 / job-old-77");expect(screen.getByRole("button",{name:"下载已核对的原文件"})).toBeEnabled();expect(coreCommand).toHaveBeenCalledWith("source_original",{source_id:"source-1"});});
  it("refuses byte drift without mounting derived content or download",async()=>{const normal=implementation;implementation=async(op,p)=>op==="source_original"?{...source(),name:"原件.txt",media_type:"text/plain",content_base64:Buffer.from("changed").toString("base64")}:normal(op,p);render(<CanonicalExchangeSpace/>);fireEvent.click(screen.getByRole("button",{name:"定位批量结果"}));expect(await screen.findByRole("alert")).toHaveTextContent("字节核验失败");expect(screen.queryByRole("button",{name:"下载已核对的原文件"})).toBeNull();expect(screen.queryByText(/真实作业入口/)).toBeNull();});
@@ -66,7 +136,8 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   const recent=Array.from({length:500},(_,i)=>({...source(),source_id:"other-"+i,source_revision:digest,sha256:digest}));
   implementation=async(op,p)=>op==="sources_list"?{sources:recent}:normal(op,p);
   render(<CanonicalExchangeSpace onReadSource={read}/>);
-  const input=screen.getByLabelText("按原件编号定位");
+  await screen.findByText("仅列出最近 500 份原件，较早的请按编号打开。");
+  const input=reveal(screen.getByLabelText("按原件编号定位"));
   fireEvent.change(input,{target:{value:"source-1"}});
   fireEvent.submit(input.closest("form")!);
   fireEvent.click(await screen.findByText("阅读此原件与整理知识候选"));
@@ -129,7 +200,8 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   const diagnostics=renderHook(useDiagnostics);
   expect(diagnostics.result.current).toHaveLength(0);
   const before=vi.mocked(coreCommand).mock.calls.length;
-  fireEvent.click(screen.getByRole("button",{name:`查看诊断：${label}`}));
+  const diagnostic=reveal(screen.getByLabelText(`查看诊断：${label}`));
+   fireEvent.click(diagnostic);
   expect(diagnostics.result.current[0].payload).toMatchObject({message:`SQLite worker failure ${operation} at [本地路径]`});
   expect(JSON.stringify(diagnostics.result.current)).not.toContain("input.py");
   expect(vi.mocked(coreCommand).mock.calls).toHaveLength(before);
@@ -144,7 +216,7 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   expect(screen.getByRole("option",{name:"Obsidian Markdown（包含来源信息）"})).toHaveValue("obsidian");
   expect(screen.getByText(/请保留同版本的两个文件/)).toHaveTextContent("媒体仅含引用");
   const diagnostics=renderHook(useDiagnostics);
-  fireEvent.click(screen.getByRole("button",{name:"查看诊断：导出核对详细信息"}));
+  fireEvent.click(reveal(screen.getByLabelText("查看诊断：导出核对详细信息")));
   const retained=diagnostics.result.current[0].payload as {files:Array<{path:string;content:string}>};
   const exactManifest=retained.files.find(file=>file.path==="manifest.json")!.content;
   expect(JSON.parse(exactManifest).loss).toEqual([{code:"media_reference_only",message:"未打包原件"}]);

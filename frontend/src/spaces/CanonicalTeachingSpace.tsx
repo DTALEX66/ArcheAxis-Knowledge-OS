@@ -10,7 +10,7 @@ import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 
 import { coreCommand } from "../api/core";
 import { assertCoreDto, type DocumentDto, type DocumentSummaryDto, type DocumentsListDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
-import { sameValue } from "../presentation/exchangeProof";
+import { downloadBytes, sameValue, sha256 } from "../presentation/exchangeProof";
 import type { PblPracticeSnapshot, TeachingRecord, RecordView, RecordPage, WriteReceipt, ExchangeBundle, WithdrawalReceipt, ImportReceipt } from "../api/generated/teaching-contract";
 import { assertTeachingDto } from "../api/generated/teaching-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -26,7 +26,7 @@ import { LearningPracticeList } from "./LearningPracticeList";
 import { CanonicalLearningSpace } from "./CanonicalLearningSpace";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
-import type { TeachingDraft } from "../presentation/coreWorkingState";
+import { teachingDraftNeedsProtection, type TeachingDraft } from "../presentation/coreWorkingState";
 
 import {useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
 import {resolveLearningJourney,type LearningJourneyTarget} from "../presentation/learningJourney";
@@ -68,6 +68,11 @@ function preparationText(doc:DocumentDto):string {
   if(text.length>65536||doc.text_projection!==lines.filter(Boolean).join("\n"))throw new Error("preparation projection mismatch");
   return text;
 }
+// The existing journal helper already recognizes source/pin/form metadata without body text.
+function teachingMetadata(entry:TeachingDraft):TeachingDraft {
+  return {...entry,form:{...entry.form,purpose:"",content:""},preparation:null,saved_preparation:"",pending_record:null,preparation_attempt:undefined};
+}
+function teachingMetadataProtected(entry:TeachingDraft):boolean {return teachingDraftNeedsProtection(teachingMetadata(entry));}
 function blank(kind: Kind) { return { kind, purpose:"", content:"", scope:"personal" as TeachingRecord["scope"], privacy:"local_only" as TeachingRecord["privacy"], assisted:false, feedback_class: null as TeachingRecord["feedback_class"], rubric_version:"", producer_kind:"human_authored" as TeachingRecord["producer_kind"] }; }
 
 type TeachingProps={parentReturn?:import("react").ReactNode;libraryTabs?:boolean;onPracticeItem?:(key:string,page:"11"|"12")=>void;initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
@@ -75,7 +80,7 @@ type TeachingProps={parentReturn?:import("react").ReactNode;libraryTabs?:boolean
 export function CanonicalTeachingSpace(props:TeachingProps) {
   const working=useOptionalCoreWorkingState();
   const recoveryOwner=useDraftOwner("retained-teaching");
-  useDraftRecoverySource(recoveryOwner, "保留的教学草稿", () => Object.entries(working?.state.teaching_drafts ?? {}).filter(([, value]) => value.pending_record || value.preparation_attempt || ((value.form.content || value.form.purpose) && JSON.stringify({purpose:value.form.purpose,content:value.form.content}) !== value.saved_preparation)).map(([key, value]) => ({ label: `教学 · ${key}`, text: JSON.stringify(value, null, 2) })));
+  useDraftRecoverySource(recoveryOwner, "保留的教学草稿", () => Object.entries(working?.state.teaching_drafts ?? {}).filter(([, value]) => value.pending_record || value.preparation_attempt || teachingMetadataProtected(value) || ((value.form.content || value.form.purpose) && JSON.stringify({purpose:value.form.purpose,content:value.form.content}) !== value.saved_preparation)).map(([key, value]) => ({ label: `教学 · ${key}`, text: JSON.stringify(value, null, 2) })));
   if(working&&(!working.server||working.server.recovery_requires_confirmation||working.status==="blocked"))return <section aria-label="教学草稿保全"><PageHeader sideglassStage eyebrow="学习库" title={({ "08":"教学需求","09":"表达方案","10":"交付与版本","11":"复述练习","12":"反馈与修订" } as Record<string,string>)[props.pageId??"08"]??"教学旅程"} actions={props.parentReturn}/><p role="status">{working.error??"请检查并恢复草稿，正文不会自动提交。"}</p>{Object.entries(working.state.teaching_drafts??{}).map(([key,draft])=><label key={key}>保留的教学正文 {key}<textarea readOnly value={draft.form.content}/></label>)}</section>;
   return <TeachingEditor key={working?`${working.server!.workspace_id}:${working.server!.restore_epoch}:${props.pageId??"08"}:${props.initialItemKey??""}`:undefined} {...props}/>;
 }
@@ -161,7 +166,14 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
   const lock=useRef(false), epoch=useRef(0), listEpoch=useRef(0), fileEpoch=useRef(0);
   const createAttempt=useRef<TeachingRecord|null>(retained?.pending_record??null), withdrawalAttempt=useRef<{schema:"archeaxis.teaching-withdrawal/v2";withdrawal_id:string;record_id:string;reason:string}|null>(null);
   const preparationAttempt=useRef<PreparationAttempt|null>(retained?.preparation_attempt??null);
+  // A confirmed collision is not an unknown ACK. The original Core preparation journal is immutable.
+  const [preparationConflict,setPreparationConflict]=useState<{id:string;version:number}|null>(null);
+  const [copiedPreparation,setCopiedPreparation]=useState<{snapshot:string;id:string;digest:string}|null>(null);
+  const conflict=preparationConflict && preparationAttempt.current?.operation==="document_draft"
+    && preparationAttempt.current.payload.document_id===preparationConflict.id ? preparationConflict : null;
   const journalBaseline=useRef<string|null>(null);
+  // Suppress the blank/new record left after exact domain readback, but never suppress a later changed binding or attribute.
+  const acknowledgedMetadata=useRef<string|null>(null);
   const editor=useRef<HTMLElement>(null), issueId=useId();
   const [issue,setIssue]=useState<{field:TeachingField;reason:string}|null>(null);
   // A journal can be frozen before teaching_create. A restored journal stays uncertain.
@@ -183,13 +195,15 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
     field?.focus();
   },[issue,issueId,busy]);
   function teachingSnapshot():TeachingDraft {return {page_id:pageId as TeachingDraft["page_id"],context_item_key:initialItemKey??null,form:structuredClone(draft),knowledge_id:knowledge?.knowledge_id??null,course_id:courseId,item_key:itemKey,assessment_id:assessmentId,parent:parent?structuredClone(parent):null,preparation:preparation?{...preparation}:null,saved_preparation:savedPreparation,pending_record:createAttempt.current?structuredClone(createAttempt.current):null,...(preparationAttempt.current?{preparation_attempt:structuredClone(preparationAttempt.current)}:{})};}
-  useDraftRecoverySource(dirtyOwner, "教学当前原稿", () => (preparationChanged || createAttempt.current || preparationAttempt.current || withdrawReason || withdrawalAttempt.current) ? [{ label: `教学当前输入 · ${pageId}`, text: JSON.stringify({ draft: teachingSnapshot(), ...(withdrawReason || withdrawalAttempt.current ? { withdrawal_reason: withdrawReason, pending_withdrawal: withdrawalAttempt.current } : {}) }, null, 2) }] : []);
+  const metadata=teachingMetadata(teachingSnapshot());
+  const metadataProtected=teachingDraftNeedsProtection(metadata)&&JSON.stringify(metadata)!==acknowledgedMetadata.current;
+  useDraftRecoverySource(dirtyOwner, "教学当前原稿", () => (preparationChanged || metadataProtected || createAttempt.current || preparationAttempt.current || withdrawReason || withdrawalAttempt.current) ? [{ label: `教学当前输入 · ${pageId}`, text: JSON.stringify({ draft: teachingSnapshot(), ...(withdrawReason || withdrawalAttempt.current ? { withdrawal_reason: withdrawReason, pending_withdrawal: withdrawalAttempt.current } : {}) }, null, 2) }] : []);
   useEffect(()=>{
     if(!working||pageId==="16")return;
     const entry=teachingSnapshot(),json=JSON.stringify(entry);
-    if(journalBaseline.current===json||!entry.form.content&&!entry.form.purpose&&!entry.pending_record&&!retained)return;
+    if(journalBaseline.current===json||!entry.form.content&&!entry.form.purpose&&!entry.pending_record&&!entry.preparation_attempt&&!retained&&!metadataProtected)return;
     try{working.session.rememberTeachingDraft(draftKey,entry);journalBaseline.current=json;}catch(error){report("教学草稿未保全，请保留当前正文。",error);}
-  },[draft,knowledge,courseId,itemKey,assessmentId,parent,preparation,savedPreparation,pending,working?.session,draftKey]);
+  },[draft,knowledge,courseId,itemKey,assessmentId,parent,preparation,savedPreparation,pending,metadataProtected,working?.session,draftKey]);
   const currentSelection=useRef<string|null>(null), currentBundle=useRef<ExchangeBundle|null>(null);
   function note(text:string,appliesTo:typeof draft|null=null) {setNoticeForm(appliesTo);setMessage(text);setFailure(null);}
   function report(text:string,error:unknown) {setMessage("");setFailure({text,error});}
@@ -244,7 +258,7 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
       document.removeEventListener("visibilitychange",recheck);
     };
   },[initialItemKey,pageId,standalone,workspace,restoreEpoch,journeyRetry,practiceVisible]);
-  useEffect(()=>{const dirty=preparationChanged||pending;window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty}}));},[preparationChanged,pending,dirtyOwner]);
+  useEffect(()=>{const dirty=preparationChanged||metadataProtected||pending;window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty}}));},[preparationChanged,metadataProtected,pending,dirtyOwner]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}}));},[dirtyOwner]);
   useEffect(()=>{onTrail?.(selected?[{id:`teaching:${selected.record.record_id}`,label:names[selected.record.kind],region:"teaching"}]:[]);},[selected,onTrail]);
   async function run(task:(request:number)=>Promise<void>,failureText?:()=>string|undefined) {
@@ -283,10 +297,13 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
     });
   }
   async function search() {await run(async request=>{const value=object(await coreCommand("search",{q:query,active_only:true}));if(!Array.isArray(value.items))throw new Error("invalid knowledge search");const found=value.items.map(object);if(found.some(row=>typeof row.knowledge_id!=="string"||typeof row.head!=="string"))throw new Error("invalid knowledge identity");if(request===epoch.current){setResults(found as Knowledge[]);note(found.length?"请选择并核对来源知识。":"没有匹配的来源知识。");}});}
-  async function chooseKnowledge(row:Knowledge) {if(pending||lock.current)return;changeSelection();await run(async request=>{
+  async function chooseKnowledge(row:Knowledge) {if(pending||lock.current)return;await run(async request=>{
     const saved=object(await coreCommand("knowledge_get",{id:row.knowledge_id}));
     if(saved.knowledge_id!==row.knowledge_id||!usableTeachingSource(draft.kind,saved))throw new Error("此知识状态不适用于当前记录类型；交付仍需 Core 核对当前接受状态。");
-    if(request===epoch.current){setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);setCourses([]);setCourseMessage("课程可选，尚未读取；不影响文字记录。");
+    if(request===epoch.current){
+      // A failed read or a recheck of the same immutable knowledge must not erase old course/question/assessment pins.
+      if(knowledge?.knowledge_id===row.knowledge_id){setKnowledge(row);note("已核对当前来源知识；原课程和题目关联保留。");return;}
+      changeSelection();setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);setCourses([]);setCourseMessage("课程可选，尚未读取；不影响文字记录。");
       note(saved.status==="candidate"?"已绑定未接纳的知识候选，内容未核验，不能正式交付。":"已核对不可变知识身份，保存不代表掌握。");}
   });}
   async function loadCourses(){if(!knowledge||pending||lock.current)return;await run(async request=>{
@@ -301,8 +318,10 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
       }
     }
   });}
-  async function chooseCourse(id:string) {if(pending||lock.current)return;setAssessmentId(null);setItemKey(null);if(!id){setCourseId(null);return;}await run(async request=>{const saved=object(await coreCommand("course_get",{course_id:id})),manifest=object(saved.manifest);if(saved.stale!==false||manifest.manifest_id!==id||!Array.isArray(saved.bindings)||!Array.isArray(manifest.artifacts))throw new Error("invalid course binding");const bindings=saved.bindings.map(object);if(!knowledge||!bindings.some(row=>row.knowledge_id===knowledge.knowledge_id&&row.knowledge_version===knowledge.knowledge_id))throw new Error("course is bound to different knowledge");const artifact=manifest.artifacts.map(object).find(row=>row.artifact_type==="lesson"&&row.renderer==="native-lesson");if(!artifact||typeof artifact.artifact_id!=="string")throw new Error("no native lesson");if(request===epoch.current){setCourseId(id);setItemKey(`course:${id}:artifact:${artifact.artifact_id}`);note("课程与知识版本已核对。尚未声明学习成绩。");}});}
-  async function readAssessment() {if(!itemKey)return;await run(async request=>{const saved=object(await coreCommand("assessment_get",{item_key:itemKey}));if(typeof saved.assessment_id!=="string"||saved.knowledge_id!==knowledge?.knowledge_id||saved.knowledge_version!==knowledge?.knowledge_id)throw new Error("assessment knowledge mismatch");if(request===epoch.current){setAssessmentId(saved.assessment_id);note("已核对关联题目，复述记录不计分。");}});}
+  async function chooseCourse(id:string) {if(pending||lock.current)return;if(!id){setCourseId(null);setItemKey(null);setAssessmentId(null);return;}await run(async request=>{const saved=object(await coreCommand("course_get",{course_id:id})),manifest=object(saved.manifest);if(saved.stale!==false||manifest.manifest_id!==id||!Array.isArray(saved.bindings)||!Array.isArray(manifest.artifacts))throw new Error("invalid course binding");const bindings=saved.bindings.map(object);if(!knowledge||!bindings.some(row=>row.knowledge_id===knowledge.knowledge_id&&row.knowledge_version===knowledge.knowledge_id))throw new Error("course is bound to different knowledge");const artifact=manifest.artifacts.map(object).find(row=>row.artifact_type==="lesson"&&row.renderer==="native-lesson");if(!artifact||typeof artifact.artifact_id!=="string")throw new Error("no native lesson");if(request===epoch.current){const nextItem=`course:${id}:artifact:${artifact.artifact_id}`;
+      // Commit the new binding only after an exact non-stale course read. Preserve the assessment when the rechecked course and item are identical.
+      if(courseId!==id||itemKey!==nextItem)setAssessmentId(null);setCourseId(id);setItemKey(nextItem);note("课程与知识版本已核对。尚未声明学习成绩。");}});}
+  async function readAssessment() {if(!itemKey)return;await run(async request=>{const saved=object(await coreCommand("assessment_get",{item_key:itemKey}));if(saved.restricted===true||typeof saved.assessment_id!=="string"||!saved.assessment_id||saved.item_key!==itemKey||saved.knowledge_id!==knowledge?.knowledge_id||saved.knowledge_version!==knowledge?.knowledge_id)throw new Error("assessment item or knowledge mismatch");if(request===epoch.current){setAssessmentId(saved.assessment_id);note("已核对关联题目，复述记录不计分。");}});}
   async function savePreparation() {try{await documentLease.write(savePreparationDocument);}catch(error){report("此文档视图未保存，请保留正文。",error);}}
   function newPreparation() {
     if(lock.current||pending)return;
@@ -343,6 +362,7 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
   async function savePreparationDocument() {
     await run(async request=>{
       if(fixedPreparation)throw new Error("里程碑准备正文为固定来源；可以保存新教学需求。");
+      const retrying=Boolean(preparationAttempt.current);
       const current=preparation&&!preparationAttempt.current
         ?assertCoreDto<DocumentDto>("DocumentDto",await coreCommand("document_get",{document_id:preparation.document_id})):null;
       if(current&&pblPreparation(current)){setFixedPreparation(true);throw new Error("里程碑准备正文为固定来源；可以保存新教学需求。");}
@@ -374,7 +394,22 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
       if(attempt.operation==="document_draft"){
         const head=current??assertCoreDto<DocumentDto>("DocumentDto",await coreCommand("document_get",{document_id:expectedId}));
         if(head.document_id!==expectedId)throw new Error("preparation identity changed");
-        result=head.version===expectedVersion?verified(head):verified(await coreCommand(attempt.operation,structuredClone(attempt.payload)));
+        try {
+          if(head.version>=expectedVersion)result=verified(head.version===expectedVersion?head:await coreCommand("document_version",{document_id:expectedId,version:expectedVersion}));
+          else if(retrying)throw new Error("上次提交结果尚未确认，只读核对，没有重发。");
+          else result=verified(await coreCommand(attempt.operation,structuredClone(attempt.payload)));
+        }catch(error){
+          // Only an exact immutable target with a different body proves that our write cannot own that version.
+          const pinned=await coreCommand("document_version",{document_id:expectedId,version:expectedVersion}).then(v=>assertCoreDto<DocumentDto>("DocumentDto",v)).catch(()=>null);
+          if(pinned&&pinned.document_id===expectedId&&pinned.version===expectedVersion&&/^[a-f0-9]{64}$/.test(pinned.content_sha256)
+            && !sameValue(pinned.editor_json,attempt.payload.body.editor_json)){
+            if(request===epoch.current&&preparationAttempt.current===attempt){setPreparationConflict({id:expectedId,version:expectedVersion});note("");}
+            return;
+          }
+          throw error;
+        }
+      }else if(retrying){
+        result=verified(await coreCommand("document_version",{document_id:expectedId,version:1}));
       }else result=verified(await coreCommand(attempt.operation,structuredClone(attempt.payload)));
       const readback=verified(await coreCommand("document_get",{document_id:expectedId}));
       if(readback.content_sha256!==result.content_sha256||readback.title!==result.title)throw new Error("preparation readback mismatch");
@@ -394,10 +429,46 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
       }
     });
   }
+  async function copyConflictingPreparation() {
+    if(!working||!conflict||!draft.content.trim()&&!working.state.pending_original)return;
+    const route=conflict,snapshot=JSON.stringify([draft.purpose,draft.content]);
+    if(copiedPreparation?.snapshot===snapshot)return;
+    await run(async request=>{
+      const pendingOriginal=working.session.getSnapshot().state.pending_original;
+      let title=draft.purpose.trim()||"教学准备正文副本",text=draft.content;
+      if(pendingOriginal){
+        title=pendingOriginal.title;
+        // The request is recoverable even when the user has edited again after an unknown ACK.
+        text=pendingOriginal.editor_json.content.map(n=>(n.content??[]).map(t=>t.text??"").join("")).join("\n");
+      }
+      const editor_json=practicePreparationEditor(text,i=>"copy_"+i);
+      if(new TextEncoder().encode(title).length>512)throw new Error("用途过长，可先下载本人原文。");
+      const create_request_id="teaching_copy_"+await sha256(new TextEncoder().encode(JSON.stringify([draftKey,route.id,route.version,title,text])));
+      const body={create_request_id,title,editor_json},id=await documentRequestIdentity(create_request_id);
+      if(pendingOriginal&&!sameValue(pendingOriginal,body))throw new Error("另一个新文档请求尚未核对，不覆盖它；可先下载本人原文。");
+      if(id===route.id)throw new Error("副本不能复用原文档身份。");
+      function exact(value:unknown) {
+        const doc=assertCoreDto<DocumentDto>("DocumentDto",value);
+        if(doc.document_id!==id||doc.version!==1||doc.title!==title||doc.source_id!==null||doc.source_revision!==null||!/^[a-f0-9]{64}$/.test(doc.content_sha256)
+          ||!sameValue(doc.editor_json,editor_json)||preparationText(doc)!==text)throw new Error("新文档 V1 读回与本人原文不符。");
+        return doc;
+      }
+      // An outstanding original request is *read only*: never dispatch again after an unknown write.
+      let ack:DocumentDto|undefined;
+      if(!pendingOriginal){await working.session.stageOriginal(body);ack=exact(await coreCommand("document_create",{body}));}
+      const read=exact(await coreCommand("document_version",{document_id:id,version:1}));
+      if(ack&&ack.content_sha256!==read.content_sha256)throw new Error("新文档 V1 摘要不一致。");
+      await working.session.finishOriginal(body);
+      if(request===epoch.current){
+        if(title===(draft.purpose.trim()||"教学准备正文副本")&&text===draft.content)setCopiedPreparation({snapshot,id,digest:read.content_sha256});
+        else note("上次另存的独立文档 V1 已读回；当前输入与副本不同，尚未另存。");
+      }
+    },()=>"副本尚未核对。不会覆盖旧正文；如无法核对，请下载本人原文。");
+  }
   async function save() {
     let dispatched=Boolean(createAttempt.current)&&!beforeDispatch;
     await run(async request=>{
-      if(preparationAttempt.current)return incomplete("content","请先重试保存准备正文。");
+      if(preparationAttempt.current)return incomplete("content",conflict?"原准备冲突尚未解决。可下载本人原文或另存独立文档。":"请先重试保存准备正文。");
       let record=createAttempt.current;
       const readOnly=record!==null;
       if(!record){
@@ -454,7 +525,7 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
       if(!sameValue(readback.record,record)||saved&&readback.content_sha256!==saved.content_sha256||readback.scoring_status!=="not_scored")throw new Error("teaching saved readback mismatch");
       if(request!==epoch.current)return;
       if(working&&!await working.session.finishTeachingDraft(draftKey,journal))throw new Error("teaching draft changed after save; retained");
-      if(request===epoch.current){merge(readback);setSelected(readback);currentSelection.current=readback.record.record_id;const fixed=teachingPracticeText(record.content)!==record.content;const cleared={...journal,form:blank(record.kind),parent:null,pending_record:null,...(fixed?{preparation:null,saved_preparation:""}:{})};journalBaseline.current=JSON.stringify(cleared);setRegisteredBlank(true);setDraft(cleared.form);setParent(null);if(fixed){setPreparation(null);setFixedPreparation(false);setSavedPreparation("");}createAttempt.current=null;setPending(false);setBeforeDispatch(false);note(duplicate?"已读回同一客户端记录，未重复创建。":"教学记录已保存；仍为不计分的人工作业记录。",cleared.form);}
+      if(request===epoch.current){merge(readback);setSelected(readback);currentSelection.current=readback.record.record_id;const fixed=teachingPracticeText(record.content)!==record.content;const cleared={...journal,form:blank(record.kind),parent:null,pending_record:null,...(fixed?{preparation:null,saved_preparation:""}:{})};journalBaseline.current=JSON.stringify(cleared);acknowledgedMetadata.current=JSON.stringify(teachingMetadata(cleared));setRegisteredBlank(true);setDraft(cleared.form);setParent(null);if(fixed){setPreparation(null);setFixedPreparation(false);setSavedPreparation("");}createAttempt.current=null;setPending(false);setBeforeDispatch(false);note(duplicate?"已读回同一客户端记录，未重复创建。":"教学记录已保存；仍为不计分的人工作业记录。",cleared.form);}
     },()=>dispatched?undefined:createAttempt.current?"教学记录未提交，草稿保存未确认。":"教学记录未提交，请检查来源与草稿。");
   }
   async function releasePending() {
@@ -505,7 +576,7 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
   }
   const overviewStage = pageId==="08" || pageId==="09" || pageId==="10";
   const [stageEditorRequested, setStageEditorRequested] = useState(false);
-  const stageEditorLocked = preparationChanged || pending || Boolean(fixedPreparation || preparationAttempt.current);
+  const stageEditorLocked = preparationChanged || metadataProtected || pending || Boolean(fixedPreparation || preparationAttempt.current);
   const showStageEditor = !overviewStage || stageEditorRequested || stageEditorLocked;
   function showEditor(next:boolean){
     focusNext.current=next?"manual":"exercise";
@@ -585,16 +656,8 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
     </section>}
   </div>;
   const failureNotice=failure?<><p className="stitch-teaching-failure" role="alert">{failure.text}{coreFailureReason(failure.error)}</p><RawReceiptButton label="教学操作失败" payload={failure.error}/></>:null;
-  return <>
-    {inLibrary&&learningWorkspace}
-    <section ref={editor} className="stitch-teaching" hidden={practicing} aria-label="手工教学旅程">
-    {inLibrary&&<button className="teaching-return" type="button" ref={manualBack}
-      onClick={()=>showEditor(false)}>返回练习</button>}
-    <GlassSurface material="sidebar" className="tide-section-rail">
-      <strong>教学与实践</strong>
-      <nav className="stitch-teaching-stages" aria-label="教学阶段">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>onOpenPage?.(id)}><Icon size={18} aria-hidden/>{label}</button>)}</nav>
-    </GlassSurface>
-    <PageHeader sideglassStage={!libraryTabs} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>
+  const teachingBody=<>
+    <PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>
 
     {message&&(!noticeForm||noticeForm===draft)?<p className="stitch-teaching-message" role="status">{message}</p>:null}{!withdrawDialog&&!exchangeDialog?failureNotice:null}
     <details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>查看说明</summary><p>保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。</p></details>
@@ -611,7 +674,7 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
 
     <div className="stitch-teaching-layout" style={!showStageEditor && !selected ? {gridTemplateColumns:"minmax(0,1fr)"} : undefined}>
       {(showStageEditor || selected) ? <div className="stitch-teaching-current">
-        <div className="stitch-teaching-selected">{selected?<article aria-label="已保存教学记录"><h3>{names[selected.record.kind]} · {selected.record.purpose}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{teachingPracticeText(selected.record.content)}</p><p>关联知识版本：{selected.record.knowledge_version}；{selected.record.assisted ? "使用了辅助" : "未声明辅助"}；{selected.withdrawn ? "记录已撤回，仅供查看" : "记录有效，不计分"}。</p><RawReceiptButton label="教学记录与关联详细信息" category="data" payload={selected}/>
+        <div className="stitch-teaching-selected">{selected?<article aria-label="已保存教学记录"><h3>{names[selected.record.kind]} · {selected.record.purpose}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{teachingPracticeText(selected.record.content)}</p><p>关联知识：已保存固定版本，名称待核对；{selected.record.assisted ? "使用了辅助" : "未声明辅助"}；{selected.withdrawn ? "记录已撤回，仅供查看" : "记录有效，不计分"}。</p><RawReceiptButton label="教学记录与关联详细信息" category="data" payload={selected}/>
         {(selected.record.parent_id||teachingPracticeText(selected.record.content)!==selected.record.content)?<button disabled={busy} onClick={()=>void checkPracticeOrigin(selected)}>核对固定实践来源</button>:null}
         {source?<section aria-label="固定实践来源"><p>里程碑 · {source.milestone}</p>{onOpenReference?<><button onClick={()=>openPracticeReference(source.preparation)}>查看固定准备正文</button><button onClick={()=>openPracticeReference(source.binding.scene)}>打开固定课件</button><button onClick={()=>openPracticeReference(source.binding.material)}>打开固定材料</button></>:null}</section>:null}
         <button disabled={busy||selected.withdrawn||selected.record.scope!=="manual_exchange"||selected.record.privacy!=="authorized_export"} onClick={()=>void exportSelected()}>导出人工交换 JSON</button><AaosDialog role="alertdialog" title="确认撤回教学记录" description="原记录、知识和课程都会保留，可查历史。" open={withdrawDialog} onOpenChange={open=>{if(!busy){if(open&&!withdrawalAttempt.current)setFailure(null);setWithdrawDialog(open);}}} trigger={<button disabled={busy||selected.withdrawn}>审阅撤回记录</button>}><label>撤回原因<textarea disabled={busy||!!withdrawalAttempt.current} value={withdrawReason} onChange={event=>setWithdrawReason(event.target.value)}/></label>{failureNotice}<button disabled={busy||!withdrawReason.trim()} onClick={()=>void withdraw()}>确认撤回</button><button disabled={busy} onClick={()=>{setWithdrawDialog(false);}}>取消撤回</button></AaosDialog>
@@ -629,15 +692,20 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
           <label>父记录<select {...fieldProps("parent")} aria-required={parentRequired} value={parent?.record.record_id??""} onChange={event=>{const row=eligible.find(item=>item.record.record_id===event.target.value);if(row)beginChild(row);else setParent(null);}}><option value="">请选择父记录</option>{eligible.map(row=><option key={row.record.record_id} value={row.record.record_id}>{names[row.record.kind]} · {row.record.purpose}</option>)}</select></label>
           <label>范围<select {...fieldProps("scope")} disabled={fixedPreparation} value={draft.scope} onChange={event=>setDraft(previous=>({...previous,scope:event.target.value as TeachingRecord["scope"]}))}><option value="personal">个人记录</option><option value="manual_exchange">人工交换</option></select></label><label>隐私<select {...fieldProps("privacy")} disabled={fixedPreparation} value={draft.privacy} onChange={event=>setDraft(previous=>({...previous,privacy:event.target.value as TeachingRecord["privacy"]}))}><option value="local_only">仅本地</option><option value="authorized_export">授权导出</option></select></label>
           <label className="stitch-teaching-checkbox"><input type="checkbox" checked={draft.assisted} onChange={event=>setDraft(previous=>({...previous,assisted:event.target.checked}))}/>使用了辅助（不自动判定行为者）</label><label>内容来源声明（不授予行为者权限）<select value={draft.producer_kind} onChange={event=>setDraft(previous=>({...previous,producer_kind:event.target.value as TeachingRecord["producer_kind"]}))}><option value="human_authored">人工撰写</option><option value="external_material">外部材料</option><option value="machine_generated">机器生成</option></select></label><label>评测准则版本<input {...fieldProps("rubric")} value={draft.rubric_version} onChange={event=>setDraft(previous=>({...previous,rubric_version:event.target.value}))}/></label>
-          {draft.kind==="feedback"?<label>反馈分类<select {...fieldProps("feedback")} aria-required="true" value={draft.feedback_class??""} onChange={event=>setDraft(previous=>({...previous,feedback_class:event.target.value as TeachingRecord["feedback_class"]}))}><option value="">请选择</option>{feedbackClasses.map(value=><option key={value} value={value}>{feedbackLabels[value]}</option>)}</select></label>:null}
+          {draft.kind==="feedback"?<label>反馈分类<select {...fieldProps("feedback")} aria-required="true" value={draft.feedback_class??""} onChange={event=>setDraft(previous=>({...previous,feedback_class:(event.target.value||null) as TeachingRecord["feedback_class"]}))}><option value="">请选择</option>{feedbackClasses.map(value=><option key={value} value={value}>{feedbackLabels[value]}</option>)}</select></label>:null}
           </div></details>
         </fieldset><p>来源选择：知识{knowledge ? "已选择" : "尚未选择"}、课程{courseId ? "已关联" : "未关联"}、学习问题{assessmentId ? "已关联" : "未关联"}。</p><RawReceiptButton label="教学来源详细信息" category="data" payload={{knowledge_id:knowledge?.knowledge_id,course_id:courseId,assessment_id:assessmentId}}/>
-        <button disabled={busy||pending||fixedPreparation||!documentLease.canWrite} type="button" onClick={()=>void savePreparation()}>保存准备正文草稿</button>{preparation?<button disabled={busy||pending} type="button" onClick={newPreparation}>作为新准备草稿</button>:null}<p>{preparationAttempt.current?"请重试上次准备正文，当前输入会保留。"
+        {conflict?<section aria-label="准备正文版本冲突"><p role="status">第 {conflict.version} 版已有其他正文，你的输入仍在。原准备记录仍冻结，不能在这里覆盖或提交。</p>
+          <button type="button" onClick={()=>downloadBytes(draft.content,"教学准备-本人原文.txt","text/plain;charset=utf-8")}>下载本人原文</button>
+          {working&&(draft.content.trim()||working.state.pending_original)?<button disabled={busy||copiedPreparation?.snapshot===JSON.stringify([draft.purpose,draft.content])} type="button" onClick={()=>void copyConflictingPreparation()}>{working.state.pending_original?"核对另存文档结果":"另存本人正文为新文档"}</button>:null}
+          {copiedPreparation?.snapshot===JSON.stringify([draft.purpose,draft.content])?<p role="status">独立文档 V1 已读回，可从资料库打开。原准备记录未解锁。</p>:null}
+          <p>另存仅复制当前正文，不复制教学记录、来源绑定或授权。</p></section>:
+          <><button disabled={busy||pending||fixedPreparation||!documentLease.canWrite} type="button" onClick={()=>void savePreparation()}>保存准备正文草稿</button>{preparation?<button disabled={busy||pending} type="button" onClick={newPreparation}>作为新准备草稿</button>:null}</>}<p>{conflict?"原固定版本和关联信息保留。":preparationAttempt.current?"请重试上次准备正文，当前输入会保留。"
           :fixedPreparation&&preparation?`固定准备正文第 ${preparation.version} 版`
           :preparation&&preparationChanged?`已核对文档第 ${preparation.version} 版，当前改动未保存。`
           :preparation?`已保存文档第 ${preparation.version} 版`:"尚未保存准备正文"}</p><details aria-label="准备正文保存方式"><summary>查看说明</summary><p>需求、父记录或知识尚未填全时，也可先保存准备正文。首次用途会成为文档标题，更换标题需另存为新草稿。</p></details>{preparation?<RawReceiptButton label="准备草稿文档详细信息" category="data" payload={preparation}/>:null}
         </div>
-        <button disabled={busy} type="submit">{pending?"重试同一记录":"保存教学记录"}</button>{pending?<><p role="status">{beforeDispatch?"草稿已锁定，请检查结果并恢复编辑。":"上次写入尚未确认，正文已保留并锁定，重试只读原记录，不会再次提交。"}</p>{working?<><button type="button" disabled={busy} onClick={()=>void releasePending()}>检查结果并恢复编辑</button><p>确认未登记并停用原请求后才能恢复编辑，已保存的请查原记录。</p></>:null}</>:null}
+        <button disabled={busy||Boolean(conflict)} type="submit">{pending?"重试同一记录":"保存教学记录"}</button>{pending?<><p role="status">{beforeDispatch?"草稿已锁定，请检查结果并恢复编辑。":"上次写入尚未确认，正文已保留并锁定，重试只读原记录，不会再次提交。"}</p>{working?<><button type="button" disabled={busy} onClick={()=>void releasePending()}>检查结果并恢复编辑</button><p>确认未登记并停用原请求后才能恢复编辑，已保存的请查原记录。</p></>:null}</>:null}
       </form>:<section aria-label="人工交换导入"><h3>导入交换文件</h3><input aria-label="选择人工交换 JSON" type="file" accept="application/json,.json" disabled={busy} onChange={event=>void chooseFile(event.target.files?.[0])}/><AaosDialog role="alertdialog" title="确认人工交换导入" description="仅导入本机，不外发或执行文件内容。" open={exchangeDialog} onOpenChange={open=>{if(!open&&!busy)setExchangeDialog(false);}} trigger={<button disabled={busy||!bundle} onClick={()=>void previewImport()}>检查交换文件</button>}>{preview?<><p>文件包含 {preview.record_count} 条记录，其中 {preview.duplicate_count} 条已存在。</p><RawReceiptButton label="交换文件核对详细信息" category="data" payload={preview}/>{failureNotice}<button disabled={busy} onClick={()=>void importBundle()}>确认人工导入</button><button disabled={busy} onClick={()=>setExchangeDialog(false)}>取消导入</button></>:null}</AaosDialog>{originalExchange?<><button type="button" onClick={downloadOriginalExchange}>下载所选原始交换文件</button><p>原件：{originalExchange.name} · {originalExchange.size} 字节，无法导入时仍可下载原件。</p></>:null}<p>仅检查所选文件，内容损坏、记录冲突或权限不足时无法导入。</p></section>}
         </section>: null}
       </div> : null}
@@ -666,5 +734,16 @@ function TeachingEditor({pageId="08", parentReturn, libraryTabs, onPracticeItem,
       </aside>
     </div>
     {pageId!=="16"?<ExternalPracticeActions items={items} disabled={busy||pending||!!preparationAttempt.current} onPrepare={(action,basis)=>void preparePractice(action,basis)}/>:null}
+  </>;
+  return <>
+    {inLibrary&&learningWorkspace}
+    <section ref={editor} className="stitch-teaching" hidden={practicing} aria-label="手工教学旅程">
+    {inLibrary&&<button className="teaching-return" type="button" ref={manualBack}
+      onClick={()=>showEditor(false)}>返回练习</button>}
+    <GlassSurface material="sidebar" className="tide-section-rail">
+      <strong>教学与实践</strong>
+      <nav className="stitch-teaching-stages" aria-label="教学阶段">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>onOpenPage?.(id)}><Icon size={18} aria-hidden/>{label}</button>)}</nav>
+    </GlassSurface>
+    {overviewStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-teaching-body">{teachingBody}</GlassSurface>:teachingBody}
   </section></>;
 }

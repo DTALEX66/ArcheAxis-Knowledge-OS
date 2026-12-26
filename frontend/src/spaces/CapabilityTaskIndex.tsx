@@ -1,6 +1,7 @@
 import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useRef, useState } from "react";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
+import { capabilityPlacementFor } from "../api/generated/capability-placement";
 import { capabilityDetailText } from "../presentation/capabilityCenter";
 import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { findUiPage } from "../presentation/uiPages";
@@ -13,6 +14,43 @@ const settingsDestinations: Record<string, [SettingsSection, string]> = {
   "权限与外发": ["privacy", "隐私与权限"], "备份与恢复": ["workspace", "数据与备份"],
 };
 type SettingsLink = { onSettingsSection?: (section:SettingsSection) => void };
+const placementSettings: Readonly<Partial<Record<string, SettingsSection>>> = {
+  "通用与外观": "general", "模型与匹配": "models", "资料处理与连接": "materials",
+  "扩展与插件": "extensions", "数据与备份": "workspace", "隐私与权限": "privacy", "系统与诊断": "diagnostics",
+};
+
+// This only describes the published location of a design item. Opening a
+// related surface must go through the existing guarded navigation callbacks.
+function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPage, onSettingsSection}: SettingsLink & {
+  id:string; rowPageId?:string; groupPageId?:string; groupSection?:SettingsSection;
+  onOpenPage?: (id:string) => void;
+}) {
+  const placement = capabilityPlacementFor(id);
+  if (!placement) return <details className="org-entry-placement"><summary>位置与使用条件</summary>
+    <p>未登记具体位置；本项运行资格仍未知。</p></details>;
+  const target = /^P\d{2}$/.test(placement.landingPage) ? findUiPage(placement.landingPage.slice(1)) : undefined;
+  const section = target?.id === "19" ? placementSettings[placement.navigationSecondary] : undefined;
+  const settingsAction = section && onSettingsSection && target?.implemented && rowPageId !== target.id && section !== groupSection;
+  const pageAction = !settingsAction && onOpenPage && target?.implemented && !["17","18"].includes(target.id) &&
+    target.id !== groupPageId && target.id !== rowPageId;
+  const state = placement.recommendedDisplayState
+    .replace("能力族声明 core_native", "所属能力声明：核心实现")
+    .replace("能力族声明 worker_backed", "所属能力声明：工作器接入");
+  return <details className="org-entry-placement">
+    <summary>位置与使用条件</summary>
+    <dl>
+      <div><dt>对应位置</dt><dd>{placement.navigationPrimary} / {placement.navigationSecondary}{target ? ` · ${target.label}` : ""}</dd></div>
+      <div><dt>对应操作情境</dt><dd>{placement.displayContext}</dd></div>
+      <div><dt>登记状态</dt><dd>{state}</dd></div>
+      <div><dt>使用前提</dt><dd>{placement.prerequisites}</dd></div>
+      <div><dt>未取得资格时</dt><dd>{placement.ifUnavailable}</dd></div>
+    </dl>
+    <p>上述为目录位置与条件声明，不代表本项已接入、已授权或已独立通过运行验收。</p>
+    {settingsAction
+      ? <button type="button" onClick={()=>section && onSettingsSection?.(section)}>前往关联设置 · {placement.navigationSecondary}</button>
+      : pageAction && target && <button type="button" onClick={()=>onOpenPage?.(target.id)}>前往关联页面 · {target.label}</button>}
+  </details>;
+}
 const notes: Record<string,string> = {
   "原始能力": "查看所属能力的使用条件，具体操作需单独核对。",
   "页面职责": "保留原页面入口，具体功能以打开的页面为准。",
@@ -114,12 +152,14 @@ function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: S
       ? <button type="button" onClick={() => onSettingsSection(setting[0])}>相关页面 · {setting[1]}</button>
       : onOpenPage && page?.implemented && page.id !== "17" &&
       <button type="button" onClick={() => onOpenPage(page.id)}>相关页面 · {page.label}</button>}
-    {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page, state }) =>
+    {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page: rowPage, state }) =>
       <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-direction-state={source === "兼容方向" ? state : undefined}>
-        <div><strong>{label}</strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source} · {id}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)} · {state}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p></div>
+        <div><strong>{label}</strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source} · {id}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)} · {state}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p>
+          <PlacementDisclosure id={id} rowPageId={rowPage?.id} groupPageId={page?.id} groupSection={setting && onSettingsSection ? setting[0] : undefined}
+            onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
         {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
-        {page?.implemented && page.id !== "17" && onOpenPage &&
-          <button type="button" onClick={() => onOpenPage(page.id)}>打开{page.label}</button>}
+        {rowPage?.implemented && rowPage.id !== "17" && onOpenPage &&
+          <button type="button" onClick={() => onOpenPage(rowPage.id)}>打开{rowPage.label}</button>}
       </div>)}
     {group.rows.length > size && <div className="org-pages">
       <button type="button" disabled={!pageIndex} onClick={() => setPageIndex(pageIndex-1)}>上一页</button>

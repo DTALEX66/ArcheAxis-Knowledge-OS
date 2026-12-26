@@ -12,9 +12,9 @@ import {layoutPresets} from "../workspace/WorkspaceController";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue(undefined)}));
 vi.mock("../api/workspace",async original=>({...await original<typeof import("../api/workspace")>(),getRecoveryStatus:vi.fn().mockResolvedValue({state:"ready",safe_mode:false,backend_available:true,message:"SIMULATED ready",backups:[],external_dev:false})}));
-vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void})=>{
+vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onInspect?:(target:{title:string;source:string;lifecycle:string},options?:{reveal?:boolean})=>void})=>{
  const [draft,setDraft]=useState("");
- return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output><input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
+ return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output><input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onInspect?.({title:"合成条目",source:"已保存固定资料",lifecycle:"仅只读"},{reveal:true})}>模拟显式详情</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
 }}));
 class ResizeObserverStub{observe(){}unobserve(){}disconnect(){}}
 let read:WorkingRead;
@@ -249,7 +249,9 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  const object=screen.getAllByLabelText("draft-03").find(input=>input!==main)!;fireEvent.change(object,{target:{value:"object A is not page17"}});
  await waitFor(()=>expect(rejectWrite).toBeTypeOf("function"));await act(async()=>rejectWrite!(new Error("SIMULATED scene write acknowledgement lost")));
  recovery={...structuredClone(failedBase!),recovery_candidates:candidate,recovery_requires_confirmation:true};
- fireEvent.click(await screen.findByRole("button",{name:"核对工作状态"}));await screen.findByRole("button",{name:"保留恢复候选"});await act(async()=>{await Promise.resolve();});fireEvent.click(screen.getByRole("button",{name:"保留恢复候选"}));
+ showTools();fireEvent.click(await screen.findByRole("button",{name:"查看工作草稿"}));
+ const working=await screen.findByRole("dialog",{name:"工作草稿与恢复"});
+ fireEvent.click(await within(working).findByRole("button",{name:"核对工作状态"}));await screen.findByRole("button",{name:"保留恢复候选"});await act(async()=>{await Promise.resolve();});fireEvent.click(screen.getByRole("button",{name:"保留恢复候选"}));
  await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="ui_state_recover")).toHaveLength(1));
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
@@ -342,3 +344,20 @@ it("the Fusion rail uses the existing draft refusal guard without replacing the 
 
 // These shell/guard tests isolate onboarding; FirstUseGuideApp and FirstUseGuide test it directly.
 vi.mock("../components/FirstUseGuide", async importOriginal => ({ ...await importOriginal<object>(), FirstUseGuide: () => null, requestFirstUseGuide: vi.fn() }));
+
+it("returns the ordinary inspector to the real opener and does not steal an outside focus on Escape",async()=>{
+ await start();
+ const opener=screen.getByRole("button",{name:"模拟显式详情"});
+ opener.focus();fireEvent.click(opener);
+ const inspector=await screen.findByRole("complementary",{name:"相关资料"});
+ const close=within(inspector).getByRole("button",{name:"关闭相关资料"});
+ close.focus();fireEvent.click(close);
+ await waitFor(()=>expect(screen.queryByRole("complementary",{name:"相关资料"})).toBeNull());
+ expect(opener).toHaveFocus();
+ opener.focus();fireEvent.click(opener);
+ await screen.findByRole("complementary",{name:"相关资料"});
+ const draft=screen.getByLabelText("draft-01");draft.focus();
+ fireEvent.keyDown(window,{key:"Escape"});
+ await waitFor(()=>expect(screen.queryByRole("complementary",{name:"相关资料"})).toBeNull());
+ expect(draft).toHaveFocus();
+});

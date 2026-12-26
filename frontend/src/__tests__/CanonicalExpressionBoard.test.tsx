@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CanonicalExpressionBoard } from "../components/CanonicalExpressionBoard";
+import { CanonicalExpressionBoard, layoutExpressionEdgeLabels } from "../components/CanonicalExpressionBoard";
 import { parseExpressionDocument, type ExpressionDocument, type ExpressionMedia } from "../presentation/expression";
 const initial: ExpressionDocument = { schema: "archeaxis.expression/v1", nodes: [{ id: "one", type: "text", x: -80, y: -50, width: 240, height: 180, text: "起点\n中文" }, { id: "two", type: "text", x: 120, y: 100, width: 240, height: 180, text: "终点" }], edges: [{ id: "edge", fromNode: "one", toNode: "two", label: "引用关系" }], context: { knowledge_id: "actual-kid" }, capability_metadata: { future: { owner: "未知载荷", supported: false } } };
 const media: ExpressionMedia = { source_id: "s_real-source", sha256: "a".repeat(64), media_type: "image/png" };
@@ -97,6 +97,73 @@ it("pointer drag retains negative stored coordinates independently of render ori
  fireEvent(handle,new MouseEvent("pointerup",{bubbles:true}));expect(change.mock.calls.at(-1)![0].nodes[0]).toMatchObject({x:-100,y:-80});expect(capture).toHaveBeenCalled();
 });
 
+function syntheticPointer(handle: HTMLElement, type: string, id: number, x=100, y=100, primary=true) {
+ const e = new MouseEvent(type,{bubbles:true,button:0,clientX:x,clientY:y});
+ Object.defineProperties(e,{pointerId:{value:id},isPrimary:{value:primary}});
+ fireEvent(handle,e);
+}
+function captureFixture(handle: HTMLElement) {
+ const capture=vi.fn(), release=vi.fn();
+ Object.defineProperties(handle,{setPointerCapture:{value:capture},hasPointerCapture:{value:()=>true},releasePointerCapture:{value:release}});
+ return {capture,release};
+}
+it("renders only a local drag preview and publishes the exact final release once for its owning pointer",()=>{
+ const change=vi.fn(), pending=vi.fn();render(<Harness onChange={change} onPendingEditChange={pending}/>);
+ const handle=screen.getByLabelText("拖动节点 2"), node=screen.getByRole("article",{name:"节点 2"});
+ const {capture,release}=captureFixture(handle);const left=node.style.left;
+ syntheticPointer(handle,"pointerdown",7);expect(pending.mock.calls.at(-1)?.[0]).toBe(true);
+ syntheticPointer(handle,"pointermove",7,110,120);
+ syntheticPointer(handle,"pointermove",7,125,130);
+ expect(node).toHaveAttribute("data-drag-preview","true");expect(node.style.left).not.toBe(left);
+ expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(true);
+ syntheticPointer(handle,"pointerup",8,500,500);expect(change).not.toHaveBeenCalled();
+ syntheticPointer(handle,"pointermove",8,500,500);expect(node).toHaveAttribute("data-drag-preview","true");
+ syntheticPointer(handle,"pointerup",7,128,132);
+ expect(change).toHaveBeenCalledTimes(1);
+ expect(change.mock.calls[0][0].nodes[1]).toMatchObject({x:148,y:132});
+ expect(change.mock.calls[0][0].nodes[0]).toEqual(initial.nodes[0]);
+ expect(change.mock.calls[0][0].edges).toEqual(initial.edges);
+ expect(change.mock.calls[0][0].capability_metadata).toEqual(initial.capability_metadata);
+ expect(pending.mock.calls.at(-1)?.[0]).toBe(false);expect(capture).toHaveBeenCalledWith(7);expect(release).toHaveBeenCalledWith(7);
+ syntheticPointer(handle,"lostpointercapture",7);expect(change).toHaveBeenCalledTimes(1);
+});
+it.each(["pointercancel","lostpointercapture","Escape"] as const)("cancels %s with no owner change and the prior position",kind=>{
+ const change=vi.fn(),pending=vi.fn();render(<Harness onChange={change} onPendingEditChange={pending}/>);
+ const handle=screen.getByLabelText("拖动节点 2"),node=screen.getByRole("article",{name:"节点 2"});captureFixture(handle);
+ const left=node.style.left,top=node.style.top;
+ syntheticPointer(handle,"pointerdown",3);syntheticPointer(handle,"pointermove",3,160,140);
+ expect(node).toHaveAttribute("data-drag-preview","true");
+ if(kind==="Escape")fireEvent.keyDown(handle,{key:"Escape"});else syntheticPointer(handle,kind,3);
+ expect(node.style.left).toBe(left);expect(node.style.top).toBe(top);expect(node).not.toHaveAttribute("data-drag-preview");
+ expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+ syntheticPointer(handle,"pointerup",3,160,140);expect(change).not.toHaveBeenCalled();
+});
+it("does not publish on a read-only or changed-document transition, non-primary pointer or invalid final position",()=>{
+ const change=vi.fn(),pending=vi.fn(); const view=render(<CanonicalExpressionBoard value={initial} onChange={change} onPendingEditChange={pending} documentKey="A"/>);
+ let handle=screen.getByLabelText("拖动节点 2");captureFixture(handle);
+ syntheticPointer(handle,"pointerdown",2,100,100,false);syntheticPointer(handle,"pointermove",2,120,120);syntheticPointer(handle,"pointerup",2,120,120);
+ expect(change).not.toHaveBeenCalled();
+ syntheticPointer(handle,"pointerdown",3);syntheticPointer(handle,"pointermove",3,120,120);
+ syntheticPointer(handle,"pointerup",3,200000,120);expect(change).not.toHaveBeenCalled();expect(screen.getByRole("alert")).toHaveTextContent("移动超出坐标边界");
+ syntheticPointer(handle,"pointerdown",4);syntheticPointer(handle,"pointermove",4,120,120);
+ view.rerender(<CanonicalExpressionBoard value={initial} onChange={change} onPendingEditChange={pending} documentKey="A" readOnly/>);
+ syntheticPointer(handle,"pointerup",4,120,120);expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+ view.rerender(<CanonicalExpressionBoard value={initial} onChange={change} onPendingEditChange={pending} documentKey="B"/>);
+ handle=screen.getByLabelText("拖动节点 2");
+ syntheticPointer(handle,"pointerdown",5);syntheticPointer(handle,"pointermove",5,120,120);
+ const changed={...initial,nodes:initial.nodes.map(n=>n.id==="two"?{...n,text:"新一版"}:n)};
+ view.rerender(<CanonicalExpressionBoard value={changed} onChange={change} onPendingEditChange={pending} documentKey="B"/>);
+ syntheticPointer(handle,"pointerup",5,120,120);expect(change).not.toHaveBeenCalled();expect(screen.getByLabelText("节点文字 2")).toHaveValue("新一版");expect(screen.getByRole("alert")).toHaveTextContent("当前拖动未提交");
+});
+it("adds successive non-overlapping nodes without altering previous coordinates or identities",()=>{
+ const change=vi.fn();vi.spyOn(crypto,"randomUUID").mockReturnValueOnce("11111111-1111-4111-8111-111111111111").mockReturnValueOnce("22222222-2222-4222-8222-222222222222");
+ render(<Harness onChange={change}/>);const add=screen.getByRole("button",{name:"添加文本节点"});
+ fireEvent.click(add);fireEvent.click(add);const saved=change.mock.calls.at(-1)![0] as ExpressionDocument;
+ expect(saved.nodes.slice(0,2)).toEqual(initial.nodes);expect(saved.nodes).toHaveLength(4);
+ for(let i=2;i<saved.nodes.length;i++){const item=saved.nodes[i];expect(saved.nodes.slice(0,i).every(n=>item.x+item.width<=n.x||n.x+n.width<=item.x||item.y+item.height<=n.y||n.y+n.height<=item.y)).toBe(true);}
+ expect(saved.edges).toEqual(initial.edges);expect(saved.context).toEqual(initial.context);expect(parseExpressionDocument(saved)).not.toBeNull();
+});
+
 it("allows intermediate minus and decimal geometry input before committing",()=>{
  const change=vi.fn();render(<Harness onChange={change}/>);fireEvent.change(screen.getByLabelText("当前节点"),{target:{value:"one"}});const field=screen.getByLabelText("X 坐标");fireEvent.change(field,{target:{value:"-"}});expect(field).toHaveValue("-");expect(change).not.toHaveBeenCalled();fireEvent.change(field,{target:{value:"-12.5"}});fireEvent.blur(field);expect(change.mock.calls[0][0].nodes[0].x).toBe(-12.5);
 });
@@ -124,5 +191,41 @@ describe("expression pending edit contract",()=>{
  it("clearing pending does not clear host content changes",()=>{
   function Owner(){const[state,setState]=useState(initial);const[changed,setChanged]=useState(false);const[pending,setPending]=useState(false);return <><output aria-label="工作区dirty">{String(changed||pending)}</output><CanonicalExpressionBoard value={state} onChange={next=>{setState(next);setChanged(true);}} onPendingEditChange={setPending}/></>;}
   render(<Owner/>);fireEvent.change(screen.getByLabelText("节点文字 1"),{target:{value:"已有内容修改"}});fireEvent.change(screen.getByLabelText("新连线文字"),{target:{value:"临时草稿"}});fireEvent.click(screen.getByRole("button",{name:"取消未提交连线"}));expect(screen.getByLabelText("工作区dirty")).toHaveTextContent("true");
+ });
+});
+
+// Exact pre-fix 1280px business fixture geometry: narrow 26px gap cannot hold the Chinese edge label.
+describe("expression edge label placement",()=>{
+ const pair: ExpressionDocument = {...initial,nodes:[{id:"observation",type:"text",x:-16,y:20,width:196,height:128,text:"复核：比较潮位读数"},{id:"trace",type:"media",x:206,y:46,width:212,height:152,text:"合成曲线",media}],edges:[{id:"evidence",fromNode:"observation",toNode:"trace",label:"观察对应曲线"}]};
+ it("moves the colliding label off both real nodes and keeps a leader back to the original edge",()=>{
+  const before=structuredClone(pair),place=layoutExpressionEdgeLabels(pair.nodes,pair.edges,-40,-24,600,400).get("evidence")!;
+  expect(place).toBeDefined();expect(place.displaced).toBe(true);expect(place.anchorX).toBe(237);expect(place.anchorY).toBe(127);
+  for(const n of pair.nodes)expect(place.rect.right<=n.x+40||place.rect.left>=n.x+40+n.width||place.rect.bottom<=n.y+24||place.rect.top>=n.y+24+n.height).toBe(true);
+  expect(place.rect.left).toBeGreaterThanOrEqual(0);expect(place.rect.top).toBeGreaterThanOrEqual(0);expect(pair).toEqual(before);
+  const change=vi.fn();const {container}=render(<CanonicalExpressionBoard value={pair} onChange={change}/>);
+  expect(container.querySelectorAll(".expression-edges line")).toHaveLength(1);
+  expect(container.querySelectorAll(".expression-edge-leader")).toHaveLength(1);
+  expect(screen.getByLabelText("连线 1: 观察对应曲线")).toHaveAttribute("title","观察对应曲线");expect(change).not.toHaveBeenCalled();
+ });
+ it("keeps an unobstructed midpoint and gives coincident labels separate reserved boxes",()=>{
+  const nodes=pair.nodes.map((n,i)=>({...n,x:i*420+30,y:150,width:100,height:100}));
+  const a=pair.edges[0],b={...a,id:"other",label:"另一份证据"};
+  const layouts=layoutExpressionEdgeLabels(nodes,[a,b],0,0,650,420),one=layouts.get(a.id)!,two=layouts.get(b.id)!;
+  expect(one.displaced).toBe(false);expect(two.displaced).toBe(true);
+  expect(one.rect.right<=two.rect.left||two.rect.right<=one.rect.left||one.rect.bottom<=two.rect.top||two.rect.bottom<=one.rect.top).toBe(true);
+ });
+ it("checks neighbouring unconnected rectangles, not just the two endpoint nodes",()=>{
+  const nodes=[...pair.nodes,{id:"nearby",type:"text" as const,x:120,y:-20,width:220,height:30,text:"第三方资料"}];
+  const side=layoutExpressionEdgeLabels(nodes,pair.edges,-40,-44,600,400).get("evidence")!;
+  expect(side).toBeDefined();expect(side.displaced).toBe(true);
+  for(const n of nodes)expect(side.rect.right<=n.x+40||side.rect.left>=n.x+40+n.width||side.rect.bottom<=n.y+44||side.rect.top>=n.y+44+n.height).toBe(true);
+ });
+ it("leaves an impossible label in its actual edge list and exposes a focusable explicit route",()=>{
+  const dense:ExpressionDocument={...pair,nodes:pair.nodes.map(n=>({...n,x:0,y:0,width:600,height:400}))};
+  expect(layoutExpressionEdgeLabels(dense.nodes,dense.edges,-24,-24,648,448).size).toBe(0);
+  const change=vi.fn();const {container}=render(<CanonicalExpressionBoard value={dense} onChange={change}/>);
+  expect(container.querySelectorAll(".expression-edges line")).toHaveLength(1);expect(container.querySelectorAll(".expression-edge-label")).toHaveLength(0);
+  expect(screen.getByLabelText("连线文字 1")).toHaveValue("观察对应曲线");fireEvent.click(screen.getByRole("button",{name:"查看 1 条重叠标签（连线列表）"}));
+  expect(screen.getByRole("list",{name:"连线列表"})).toHaveFocus();expect(change).not.toHaveBeenCalled();
  });
 });

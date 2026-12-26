@@ -13,6 +13,27 @@ const retestReceipt={schema:"archeaxis.machine-retest/v1",retest_task_id:"retest
 function task(doc:typeof answer|typeof retestReceipt,scope="runtime.answer") {return {task_id:doc.answer_id,conditions:JSON.stringify(doc),scope,knowledge_version:doc.knowledge_id+"@v1",model_version:doc.answer.model,outcome:"unmeasured",retest_of:scope==="runtime.retest"?"evaluation_answer1":null};}
 describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
  beforeEach(()=>{bridge.call.mockReset();});
+ it("names each actual history task scope without restoring or executing it",async()=>{
+  const rows=[
+    task(answer),
+    {...task(answer,"runtime.evaluation.failed"),task_id:"correction_row"},
+    task(retestReceipt,"runtime.retest"),
+    {...task(answer,"runtime.execution.withheld"),task_id:"withheld_row"},
+  ];
+  bridge.call.mockImplementation(async(op:string)=>{if(op==="machine_tasks_list")return {items:rows,next_cursor:null};throw new Error("unexpected history write or read");});
+  render(<MachineAnswerPanel knowledgeId="k1"/>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
+  await screen.findByRole("button",{name:"查看原回答任务"});
+  const history=screen.getByRole("list",{name:"既有机器学习任务"});
+  for(const [id,label] of [["answer1","查看原回答任务"],["correction_row","查看使用者纠正记录"],["retest1","查看独立复测任务"],["withheld_row","查看未发布请求记录"]]){
+   const row=history.querySelector<HTMLElement>('li[data-task-id="'+id+'"]');
+   expect(row).not.toBeNull();
+   expect(within(row!).getByRole("button",{name:label})).toBeEnabled();
+  }
+  expect(within(history).getAllByRole("button")).toHaveLength(4);
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["machine_tasks_list"]);
+ });
  it("keeps failed answer measurements in the shared diagnostic center and preserves input without retry",async()=>{
   resetDiagnostics();const diagnostics={finish_reason:"length",elapsed_s:2.5,usage:{output_tokens:2048}};
   bridge.call.mockRejectedValue(new ApiError(503,"模型未返回最终答案","unavailable",undefined,undefined,undefined,{reason_code:"NO_FINAL_ANSWER",execution_state:"UNVERIFIED",answer_published:false,diagnostics}));
@@ -93,7 +114,7 @@ describe("machine identity and history regressions",()=>{
   const receipt={...task(answer),principal:"machine",recorded_at:"2026-10-10",method_version:null,tool_version:null,failure:null};
   bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:[receipt],next_cursor:null}:op==="machine_task_get"?receipt:Promise.reject(new Error("unexpected write")));
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
-  await user.click(await savedTaskButton("answer1"));
+  await user.click(await savedTaskButton("answer1", "查看原回答任务"));
   expect(await screen.findByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get"].includes(op))).toBe(true);
  });
  it("late answer cannot contaminate another knowledge selection",async()=>{
@@ -121,7 +142,7 @@ describe("persisted correction and withdrawal history",()=>{
    throw new Error("unexpected write");
   });
   const user=userEvent.setup();render(<MachineAnswerPanel knowledgeId="k1"/>);
-  await user.click(screen.getByText("读取机器学习历史"));await user.click(await screen.findByText("查看这次任务"));
+  await user.click(screen.getByText("读取机器学习历史"));await user.click(await screen.findByText("查看原回答任务"));
   await user.type(await screen.findByLabelText("正确答案"),"使用者纠正");await user.type(screen.getByLabelText("具体错误依据"),"依据");
   await user.type(screen.getByLabelText("纠正提交者"),"human");await user.click(screen.getByText("记录使用者纠正候选"));
   expect(screen.queryByRole("region",{name:"纠正候选审核"})).toBeNull();
@@ -145,7 +166,7 @@ describe("persisted correction and withdrawal history",()=>{
   const history=await screen.findByRole("list",{name:"既有机器学习任务"});
   expect(history).toHaveTextContent("使用者纠正 · 已记录");expect(history).not.toHaveTextContent("评测失败");
   expect(history.querySelector('[data-task-id="actual_failure"]')).toHaveTextContent("回答 · 失败");
-  await user.click(await savedTaskButton("evaluation_answer1"));
+  await user.click(await savedTaskButton("evaluation_answer1", "查看使用者纠正记录"));
   expect(await screen.findByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");
   expect(screen.getByText("先核对纠正依据和提交人，再决定接受或拒绝。")).toBeInTheDocument();
   expect(screen.getByText("纠正记录提交者").parentElement).toHaveTextContent("human");
@@ -173,7 +194,7 @@ describe("persisted correction and withdrawal history",()=>{
   });
   const onTask=vi.fn();render(<MachineAnswerPanel knowledgeId="k1" onTask={onTask}/>);const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
-  await user.click(await screen.findByRole("button",{name:"查看这次任务"}));
+  await user.click(await screen.findByRole("button",{name:"查看独立复测任务"}));
   await waitFor(()=>expect(screen.getByLabelText("实际问题")).toBeEnabled());
   expect(screen.getByRole("status")).toHaveTextContent("历史记录不符");
   expect(screen.queryByLabelText("独立复测机器回答")).toBeNull();
@@ -187,7 +208,7 @@ describe("persisted correction and withdrawal history",()=>{
    if(op==="machine_task_get")return payload.task_id==="retest1"?row:payload.task_id==="evaluation_answer1"?failed:task(answer);
    throw new Error("unexpected write");
   });
-  render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看这次任务"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="retest1"] button')!);
+  render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看独立复测任务"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="retest1"] button')!);
   expect(await screen.findByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("纠正后复测回答");expect(screen.getByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");
   expect(screen.queryByRole("button",{name:"以已接受纠正知识运行独立复测"})).not.toBeInTheDocument();expect(bridge.call.mock.calls.some(([op])=>op==="machine_retest")).toBe(false);
  });
@@ -201,17 +222,17 @@ describe("persisted correction and withdrawal history",()=>{
    if(op==="knowledge_review"){reviewed=true;return {knowledge_id:"correction1",version:"v2"};}
    throw new Error("unexpected operation");
   });
-  render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看这次任务"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="evaluation_answer1"] button')!);
+  render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看使用者纠正记录"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="evaluation_answer1"] button')!);
   await user.type(await screen.findByLabelText("审核者"),"human");await user.type(screen.getByLabelText("审核依据"),"fixed evidence");await user.click(screen.getByRole("button",{name:"接受纠正知识"}));
   expect(await screen.findByText(/纠正审核未完成/)).toBeInTheDocument();expect(screen.queryByRole("button",{name:"以已接受纠正知识运行独立复测"})).not.toBeInTheDocument();
  });
 });
 
-async function savedTaskButton(taskId: string) {
+async function savedTaskButton(taskId: string, expectedAction: string) {
   return waitFor(() => {
     const rows = [...document.querySelectorAll('[aria-label="既有机器学习任务"] li[data-task-id]')]
       .filter(row => row.getAttribute("data-task-id") === taskId);
     expect(rows).toHaveLength(1);
-    return within(rows[0] as HTMLElement).getByRole("button", { name: "查看这次任务" });
+    return within(rows[0] as HTMLElement).getByRole("button", { name: expectedAction });
   });
 }

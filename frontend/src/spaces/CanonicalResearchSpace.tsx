@@ -5,7 +5,8 @@ import { OrbitResearch, sourceCaption, comparisonCaption } from "./OrbitResearch
 import { Check, NotebookPen, SquarePen, ArrowLeft, Telescope, BookMarked, FlaskConical, Plus, Files, History, Scale, Notebook, FileOutput, Compass } from "lucide-react";
 import { ResearchSheet } from "../components/ResearchSheet";
 import { sheetAddress } from "../presentation/sheetAddress";
-import { revealCitation, visibleCitation } from "../presentation/citationVisibility";
+import { visibleCitation } from "../presentation/citationVisibility";
+import { focusResearchTarget, revealResearchElement } from "../presentation/researchScroll";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
@@ -150,14 +151,6 @@ const citationStatusText: Record<AnchorResolutionDto["status"],string> = {
 };
 const sections: [EntrySection, string][] = [["hypotheses", "假设"], ["methods", "方法"], ["experiments", "实验"], ["counterevidence", "反证"], ["unresolved", "未决"]];
 const blank = (): ResearchValue => ({ schema: "archeaxis.research/v1", question: "", materials: [], hypotheses: [], methods: [], experiments: [], counterevidence: [], conclusions: [], unresolved: [] });
-function focusResearchTarget(element: HTMLElement | null | undefined) {
-  if (!element) return;
-  for (let container = element.parentElement; container && !container.classList.contains("console-window"); container = container.parentElement) {
-    if (!/auto|scroll/.test(getComputedStyle(container).overflowY) || container.scrollHeight <= container.clientHeight) continue;
-    container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top;
-  }
-  element.focus({preventScroll:true});
-}
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 function object(v: unknown): v is Record<string, unknown> { return !!v && typeof v === "object" && !Array.isArray(v); }
 async function sha256(value: Uint8Array): Promise<string> { return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",value.slice().buffer)),v=>v.toString(16).padStart(2,"0")).join(""); }
@@ -276,11 +269,10 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       if (mark) {
         range.selectNodeContents(mark);
         if (ownsFocus) {
-          // The narrow layout stacks the whole pane below the editor. Its inner scroll
-          // alone cannot put a quote on screen. Still require an unobscured text hit.
-          if(startAtTopics || (relatedOutlet?.host && window.matchMedia?.("(max-width: 760px)").matches))
-            mark.scrollIntoView?.({block:"center",inline:"nearest",behavior:"instant"});
-          revealCitation(mark,range);
+          // Move the actual original's pane, not the editor or secondary rail.
+          // The exact rendered quote is still checked below before announcing it.
+          const first = Array.from(range.getClientRects?.() ?? []).find(rect => rect.width > 0 && rect.height > 0);
+          revealResearchElement(mark, {rect:first});
         }
       }
       const shown=!!mark && visibleCitation(mark,range,sourceRead.marked[1]);
@@ -293,10 +285,11 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       if (sourceRead.marked && mark) mark.focus({preventScroll:true});
       else if(sourceRead.odsCell && region) {
         const target=region.querySelector<HTMLElement>('.tide-sheet')??region;
-        target.focus({preventScroll:true});
         const scroller=region.closest<HTMLElement>(".tide-original-scroll");
         if(scroller)scroller.scrollTop=0;
-        (target.querySelector("td mark")??target).scrollIntoView?.({block:"nearest",inline:"nearest",behavior:"instant"});
+        focusResearchTarget(target);
+        const cell=target.querySelector<HTMLElement>("td mark");
+        if(cell)revealResearchElement(cell);
       }else focusResearchTarget(region);
     }
   },[sourceRead,relatedOutlet?.host]);
@@ -309,6 +302,14 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       &&reference.source_id===source.source_id&&reference.sha256===source.sha256);
     return sourceCaption(item,source);
   }
+  function readableSourceName(ref:Pick<SourceDto,"source_id"|"sha256">,name:string|undefined) {
+    if(!name)return "固定原件（名称待核）";
+    const label=caption({...ref,original_name:name});
+    const key=(source:Pick<SourceDto,"source_id"|"sha256">)=>JSON.stringify([source.source_id,source.sha256]);
+    // Give currently known equal display names distinct, stable choices without exposing technical hashes.
+    const identities=Array.from(new Set([key(ref),...sources.filter(source=>caption(source)===label).map(key)])).sort();
+    return identities.length>1 ? `${label} · 同名原件 ${identities.indexOf(key(ref))+1}` : label;
+  }
   function refName(ref: ResearchReference) {
     if(ref.kind==="document") {
       const doc=pickedDoc?.document_id===ref.document_id&&pickedDoc.version===ref.version?pickedDoc:rows.find(row=>row.document_id===ref.document_id&&row.version===ref.version);
@@ -316,7 +317,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     }
     if(ref.kind==="source") {
       const name=sourceRead&&same(sourceRead.ref,ref)?sourceRead.name:sources.find(source=>source.source_id===ref.source_id&&source.sha256===ref.sha256)?.original_name;
-      return `${name?caption({...ref,original_name:name}):"固定原件"} · ${ref.sha256.slice(0,10)}`;
+      return readableSourceName(ref,name);
     }
     return `${knowledgeRows.find(item=>item.knowledge_id===ref.knowledge_id)?.head??"知识名称尚未读取"} · 固定知识版本`;
   }
@@ -1026,7 +1027,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       <label>文档<select aria-label="引用文档" value={picked?.kind==="document"?picked.document_id:""} onChange={e=>{if(e.target.value)void pickDocument(e.target.value);}}><option value="">选择文档</option>{rows.map(row=><option key={row.document_id} value={row.document_id}>{documentDisplayTitle(row.title)} · 版本 {row.version}</option>)}</select></label>
       {pickedDoc?<label>固定版本中的片段<select aria-label="引用块" value={picked?.kind==="document"?picked.block_id??"":""} onChange={e=>setPicked({kind:"document",document_id:pickedDoc.document_id,version:pickedDoc.version,block_id:e.target.value||null})}><option value="">整个固定版本</option>{pickedDoc.blocks.map(block=><option key={block.block_id} value={block.block_id}>片段 {block.ordinal+1} · {block.text_projection||"无文字预览"}</option>)}</select></label>:null}
       <div className="citation-source">
-        <label>原件来源<select aria-label="引用原件" value={picked?.kind==="source"?picked.source_id:""} onChange={e=>{const src=sources.find(v=>v.source_id===e.target.value);if(src){referenceRequest.current++;setDocumentBusy(false);setPickedDoc(null);setPicked({kind:"source",source_id:src.source_id,sha256:src.sha256});}}}><option value="">选择来源</option>{sources.map(src=><option key={src.source_id} value={src.source_id} title={src.original_name}>{caption(src)} · {src.sha256.slice(0,10)}</option>)}</select></label>
+        <label>原件来源<select aria-label="引用原件" value={picked?.kind==="source"?picked.source_id:""} onChange={e=>{const src=sources.find(v=>v.source_id===e.target.value);if(src){referenceRequest.current++;setDocumentBusy(false);setPickedDoc(null);setPicked({kind:"source",source_id:src.source_id,sha256:src.sha256});}}}><option value="">选择来源</option>{sources.map(src=><option key={src.source_id} value={src.source_id} title={src.original_name}>{readableSourceName(src,src.original_name)}</option>)}</select></label>
         {picked?.kind==="source"&&<RawReceiptButton label="所选研究引用身份"
           payload={{...picked,original_name:sources.find(s=>s.source_id===picked.source_id&&s.sha256===picked.sha256)?.original_name}}
           category="data" iconOnly/>}

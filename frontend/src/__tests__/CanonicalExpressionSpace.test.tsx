@@ -314,3 +314,24 @@ it('explicit new expression after an existing object also has no placeholder bod
 it('existing normalized body retains stable block IDs and unknown body fields under full-envelope comparison', async () => { render(<CanonicalExpressionSpace />); await open('doc_a'); edit('CHANGED EXPRESSION'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByText('表达草稿已保存并读回核对。'); expect(requests[0].body.editor_json.content).toEqual([{ type: 'paragraph', attrs: { block_id: 'block_doc_a', preserved_body_field: 'original' } }]); expect(docs.get('doc_a')!.editor_json.content).toEqual(requests[0].body.editor_json.content); });
 it('expression-only match never hides loss of an unknown ordinary body field in readback', async () => { const original = bridge.call.getMockImplementation()!; bridge.call.mockImplementation(async (op: string, p: J) => { const d = await original(op, p); if (op === 'document_get' && d.version === 2)
     delete d.editor_json.content[0].attrs.preserved_body_field; return d; }); render(<CanonicalExpressionSpace />); await open('doc_a'); edit('BOARD MATCHES'); fireEvent.click(screen.getByRole('button', { name: '保存表达草稿' })); await screen.findByRole('alert'); expect(screen.queryByText('表达草稿已保存并读回核对。')).toBeNull(); expect(screen.getByLabelText('节点文字 1')).toHaveValue('BOARD MATCHES'); expect(screen.getByRole('button', { name: '重试原保存请求' })).toBeEnabled(); });
+
+it("a local drag preview cannot save a prior dirty draft until release, then one explicit CAS save retains the final position",async()=>{
+ render(<CanonicalExpressionSpace/>);await open("doc_a");edit("RETAINED TEXT");
+ const handle=screen.getByLabelText("拖动节点 1");
+ Object.defineProperties(handle,{setPointerCapture:{value:vi.fn()},hasPointerCapture:{value:()=>true},releasePointerCapture:{value:vi.fn()}});
+ function dragEvent(type:string,x:number,y:number){const e=new MouseEvent(type,{bubbles:true,button:0,clientX:x,clientY:y});Object.defineProperties(e,{pointerId:{value:1},isPrimary:{value:true}});fireEvent(handle,e);}
+ dragEvent("pointerdown",100,100);dragEvent("pointermove",125,130);dragEvent("pointermove",150,160);
+ expect(requests).toHaveLength(0);
+ expect(await screen.findByText(/位置或连线未提交/)).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"保存表达草稿"}));
+ await screen.findByText(/未发送旧画布/);expect(requests).toHaveLength(0);
+ fireEvent.keyDown(handle,{key:"Escape"});expect(screen.getByLabelText("节点文字 1")).toHaveValue("RETAINED TEXT");
+ dragEvent("pointerdown",100,100);dragEvent("pointermove",135,145);dragEvent("pointerup",140,150);
+ expect(requests).toHaveLength(0);
+ fireEvent.click(screen.getByRole("button",{name:"保存表达草稿"}));
+ await screen.findByText("表达草稿已保存并读回核对。");
+ expect(requests).toHaveLength(1);expect(requests[0].document_id).toBe("doc_a");
+ expect(requests[0].body.expected_version).toBe(1);
+ expect(requests[0].body.editor_json.attrs.archeaxis_expression.nodes[0]).toMatchObject({id:"n1",text:"RETAINED TEXT",x:40,y:50});
+ expect(requests[0].body.editor_json.attrs.retained).toBe("inert");
+});

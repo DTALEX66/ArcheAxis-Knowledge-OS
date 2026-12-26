@@ -24,11 +24,13 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [proposalOpen, setProposalOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [paused, setPaused] = useState(false);
   const restoring = useRef(false);
   const root = useRef<HTMLElement>(null), trigger = useRef<HTMLButtonElement>(null);
+  const snapshotHeading = useRef<HTMLHeadingElement>(null);
   const generation = useRef(0), locked = useRef(false), mounted = useRef(false), opened = useRef(false);
   const approved = useRef<ContextProposal | null>(null);
   // Radix marks the opener tree aria-hidden while its own modal portal is open.
@@ -42,7 +44,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
   };
   function clear(message = "") {
     generation.current++; locked.current = false; approved.current = null;
-    setPreview(null); setSnapshot(null); setBusy(false); setError(message);
+    setPreview(null); setSnapshot(null); setProposalOpen(true); setBusy(false); setError(message);
   }
   function changeOpen(next: boolean) {
     if (next && !visible()) return;
@@ -76,6 +78,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
     observer.observe(document.body, {subtree:true,childList:true,attributes:true,attributeFilter:["hidden","inert","aria-hidden","style","class"]});
     return () => observer.disconnect();
   }, [open]);
+  useEffect(() => { if (snapshot) snapshotHeading.current?.focus(); }, [snapshot]);
   const current = (request: number) => mounted.current && !restoring.current && opened.current && visible() && request === generation.current;
   async function read(body: boolean) {
     if (locked.current || restoring.current || !opened.current || !visible()) return;
@@ -89,7 +92,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
         if (preview.reference_state === "NOT_FOUND") throw new Error("此本机工作区未找到引用，未读取其他对象。");
         const value = await coreCommand<unknown>("project_handoff_snapshot", {body:proposal});
         const bound = assertSnapshot(value, proposal, preview.proposal_sha256);
-        if (current(request)) setSnapshot(bound);
+        if (current(request)) { setSnapshot(bound); setProposalOpen(false); }
       } else {
         setPreview(null); setSnapshot(null); approved.current = null;
         const proposal = parseContextProposal(text);
@@ -110,23 +113,27 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
       open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button">{navigation ? <><UsersRound size={18} aria-hidden/><span>协作</span></> : "预览跨项目引用"}</button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
       {navigation && <p>可粘贴交接提案，核对本机文档的固定版本。跨端同步、共同审阅和发送尚未接入。请先在本机核对引用，另行确认交接范围。</p>}
-      <label>上下文提案 JSON<textarea aria-label="上下文提案 JSON" value={text} onChange={event => {clear();setText(event.target.value);}} /></label>
-      <button type="button" disabled={paused || busy || !text.trim()} onClick={() => void read(false)}>预览引用信息</button>
+      <details className="tide-handoff-proposal" open={proposalOpen} onToggle={event => setProposalOpen(event.currentTarget.open)}>
+        <summary>{snapshot ? "查看或更换提案" : "输入交接提案"}</summary>
+        <label>上下文提案 JSON<textarea aria-label="上下文提案 JSON" value={text} onChange={event => {clear();setText(event.target.value);}} /></label>
+        <button type="button" disabled={paused || busy || !text.trim()} onClick={() => void read(false)}>预览引用信息</button>
+        {snapshot && preview ? <RawReceiptButton label="跨项目引用预览" visibleLabel="核对预览身份" payload={preview} category="data" /> : null}
+      </details>
       {paused ? <p role="status">恢复核对中，暂不读取引用。</p> : null}
       {busy ? <p role="status">正在核对本机固定引用…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {preview && preview.proposal.payload.kind === "context" ? <section aria-label="提案只读预览">
-        <h3>本机文档第 {preview.proposal.payload.source.reference.version} 版</h3>
+        {!snapshot && <h3>本机文档第 {preview.proposal.payload.source.reference.version} 版</h3>}
         <p>来源身份未认证，选区尚未核验。</p>
-        <p>仅显示固定版本全文，请自行核对位置和依据。</p>
+        {!snapshot && <p>仅显示固定版本全文，请自行核对位置和依据。</p>}
         <p>{preview.reference_state === "CURRENT" ? "预览时，此引用与当前保存版本一致。" : preview.reference_state === "STALE" ? "预览时，当前保存版本已变化；可明确读取所引用的旧版，不替代为新版。" : "本机未找到此引用，正文不可用。"}</p>
-        <RawReceiptButton label="跨项目引用预览" payload={preview} category="data" />
-        <button type="button" disabled={paused || busy || preview.reference_state === "NOT_FOUND" || snapshot !== null} onClick={() => void read(true)}>打开固定版本全文</button>
+        {!snapshot && <><RawReceiptButton label="跨项目引用预览" visibleLabel="核对预览身份" payload={preview} category="data" />
+        <button type="button" disabled={paused || busy || preview.reference_state === "NOT_FOUND"} onClick={() => void read(true)}>打开固定版本全文</button></>}
       </section> : null}
-      {snapshot ? <section aria-label="本机固定版本只读正文"><p>本机固定版本 · 第 {snapshot.reference.version} 版 · 只读</p>
+      {snapshot ? <section aria-label="本机固定版本只读正文"><h3 tabIndex={-1} ref={snapshotHeading}>本机固定版本 · 第 {snapshot.reference.version} 版 · 只读</h3>
         <p>{snapshot.reference_state === "STALE" ? "读取时当前保存版本已变化；这里保留并显示引用的旧版全文。" : "读取时此固定版本仍与当前保存版本一致。"}</p>
         <SnapshotProjection key={`${snapshot.proposal_sha256}:${snapshot.reference.document_id}:${snapshot.reference.version}`} value={snapshot.editor_json as JSONContent} />
-        <RawReceiptButton label="跨项目固定正文身份" payload={Object.fromEntries(Object.entries(snapshot).filter(([key]) => key !== "editor_json"))} category="data" />
+        <RawReceiptButton label="跨项目固定正文身份" visibleLabel="核对正文身份" payload={Object.fromEntries(Object.entries(snapshot).filter(([key]) => key !== "editor_json"))} category="data" />
       </section> : null}
       <button type="button" onClick={() => changeOpen(false)}>关闭并返回</button>
     </AaosDialog>

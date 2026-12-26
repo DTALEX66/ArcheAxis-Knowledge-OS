@@ -1,4 +1,4 @@
-import { PageHeader, SecondaryRail } from "../design-system/shell";
+import { Button, PageHeader, SecondaryRail, Toolbar } from "../design-system/shell";
 import {GlassSurface} from "../design-system/GlassSurface";
 import { KeyRound, ClipboardCheck, History } from "lucide-react";
 import {CharacterMemoryPanel} from "../components/CharacterMemoryPanel";
@@ -32,14 +32,14 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
  useEffect(()=>{setVisited(previous=>new Set([...previous,pageId]));},[pageId]);
  useEffect(()=>{if(initialLearningItemKey)setContextPane("context");},[initialLearningItemKey]);
  function openContext(next:"original"|"corrected"="original",id?:string){setContextPane("context");setSlot(next);setProposedKnowledge(id);setBoundKnowledge(id);setError(null);onOpenPage?.("13");}
- const contextActions=pageId==="13"?<div className="stitch-ai-object-switcher"><details><summary>查看说明</summary><p>上下文限定 AI 可用的知识、用途、操作和时限，使用时会再次核对。</p><p>保存或采用资产不会自动授权。</p></details><div role="group" aria-label="上下文对象类型"><button type="button" aria-pressed={contextPane==="context"} onClick={()=>setContextPane("context")}>授权上下文</button><button type="button" aria-pressed={contextPane==="assets"} onClick={()=>setContextPane("assets")}>AI 资产候选</button></div></div>:null;
+ const contextActions=pageId==="13"?<Toolbar label="AI 资产与授权工具" className="stitch-ai-object-switcher"><div role="group" aria-label="上下文对象类型"><Button variant="secondary" aria-pressed={contextPane==="context"} onClick={()=>setContextPane("context")}>授权上下文</Button><Button variant="secondary" aria-pressed={contextPane==="assets"} onClick={()=>setContextPane("assets")}>AI 资产候选</Button></div><details><summary>查看说明</summary><p>上下文限定 AI 可用的知识、用途、操作和时限，使用时会再次核对。</p><p>保存或采用资产不会自动授权。</p></details></Toolbar>:null;
  const pages=[["13","项目记忆与上下文"],["14","纠正、评测与复测"],["22","任务与记录"]] as const;
  return <section className="stitch-ai-space" aria-label="AI 受控工作区">
   <SecondaryRail className="tide-section-rail" title="AI 库" label="AI 工作流" items={pages.map(([id,label])=>({
       key:id, label, icon:id==="13"?KeyRound:id==="14"?ClipboardCheck:History,
       current:pageId===id, disabled:!onOpenPage, onSelect:()=>onOpenPage?.(id),
     }))} />
-  <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="AI 库" actions={<>{contextActions}{parentReturn}</>}
+  <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="AI 库" actions={<>{contextActions}{pageId==="22"?<Button variant="secondary" onClick={()=>onOpenPage?.("14")}>返回纠正与复测</Button>:null}{parentReturn}</>}
     title={pageId==="13"?(contextPane==="assets"?"可复用知识资产":"知识使用授权"):pageId==="14"?"回答质量与反馈":"调用与处理历史"} />
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
 
@@ -53,6 +53,6 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
    </GlassSurface>
   </div>:null}
   {(visited.has("14")||pageId==="14")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-stage" hidden={pageId!=="14"}><p className="sideglass-object-guidance">选择已授权的知识和回答，查看纠正与复测依据。</p><div className="stitch-ai-card"><CanonicalAiJourneySpace active={pageId==="14"} grantWrite={grantWrite} initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>{setTaskId(id);onOpenPage?.("22");}}/></div><details className="stitch-ai-card"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details></GlassSurface>:null}
-  {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}><p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/><button onClick={()=>onOpenPage?.("14")}>返回纠正与复测</button></GlassSurface>:null}
+  {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}><p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/></GlassSurface>:null}
  </section>;
 }

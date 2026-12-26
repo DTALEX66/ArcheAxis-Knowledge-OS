@@ -1,6 +1,6 @@
 import { beforeEach,afterEach,it,expect,vi } from "vitest";
 import { webcrypto } from "node:crypto";
-import { fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { act,fireEvent,render,screen,waitFor,within } from "@testing-library/react";
 import { AiAssetPacketPanel } from "../components/AiAssetPacketPanel";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
@@ -144,6 +144,26 @@ it("withdrawal reads back the fixed version; write uncertainty never reports suc
  expect(packet).not.toHaveBeenCalled();
 });
 
+it("does not invent a cold history title from the current different asset",async()=>{
+ const packet=vi.fn(async(r:AssetPacketRequest)=>response(r));
+ const props={parseAsset,parseGrant,packetCommand:packet};
+ const original=render(<AiAssetPacketPanel asset={doc} {...props}/>);
+ await authorize();const record=[...docs.values()][0];original.unmount();
+ const other={...doc,document_id:"other_asset",title:"其他资产",content_sha256:"d".repeat(64)};
+ render(<AiAssetPacketPanel asset={other} {...props}/>);
+ const fallback=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation((op,p)=>op==="documents_list"?Promise.resolve({documents:[{document_id:record.document_id,title:record.title,version:record.version}],next_cursor:null,snapshot_count:1}):fallback(op,p));
+ fireEvent.click(screen.getByRole("button",{name:"选择已保存资产授权"}));
+ fireEvent.click(screen.getByRole("button",{name:"浏览已保存文档"}));
+ const option=await screen.findByRole("option",{name:/AI 资产使用授权 · 第 1 版/});
+ fireEvent.change(screen.getByLabelText("选择文档"),{target:{value:(option as HTMLOptionElement).value}});
+ fireEvent.click(await screen.findByRole("button",{name:"加入此文档版本"}));
+ expect(await screen.findByText("历史授权（非当前选项）：固定资产标题待核对 · v2")).toBeVisible();
+ expect(screen.queryByText("历史授权（非当前选项）：其他资产 · v2")).toBeNull();
+ expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
+ expect(writes).toHaveLength(1);expect(packet).not.toHaveBeenCalled();
+});
+
 it("keeps a saved authorization readable and revocable when a different asset is selected, but blocks new use or modification",async()=>{
  const packet=vi.fn(async(r:AssetPacketRequest)=>response(r));
  const other={...doc,document_id:"other_asset",title:"其他资产",version:2,content_sha256:"d".repeat(64)};
@@ -152,7 +172,9 @@ it("keeps a saved authorization readable and revocable when a different asset is
  const old=structuredClone(writes[0].body.editor_json.attrs.archeaxis_asset_context_grant.asset);
  ui.rerender(<AiAssetPacketPanel asset={other} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
  expect(screen.getByText("此授权与当前所选资产不同，仍绑定原固定资产，不代表当前资产已获得授权。可查看或撤回旧授权；发起新使用或修改前请先选择其绑定资产。")).toBeVisible();
- expect(screen.getByText("授权绑定：asset · v2 · aaaaaaaaaa")).toBeVisible();
+ expect(screen.getByText("历史授权（非当前选项）：资产 · v2")).toBeVisible();
+ expect(screen.queryByText("历史授权（非当前选项）：其他资产 · v2")).toBeNull();
+ const identity=screen.getByText("固定身份与技术详情");expect(identity.closest("details")).not.toHaveAttribute("open");fireEvent.click(identity);expect(screen.getByText("授权绑定：asset · v2 · aaaaaaaaaa")).toBeVisible();
  expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"明确授权手工包"})).toBeDisabled();
  expect(screen.getByLabelText("使用用途")).toBeDisabled();
@@ -162,4 +184,99 @@ it("keeps a saved authorization readable and revocable when a different asset is
  await screen.findByText("已撤销此固定版本的授权。");
  expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.asset).toEqual(old);
  expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.state).toBe("revoked");
+});
+
+it.each(["no current pin","different hash","selection in flight"] as const)("R460 anchors all new use and writes when %s",async(reason)=>{
+ const host=document.createElement("div"),draft=document.createElement("div");document.body.append(host,draft);
+ const packet=vi.fn(async(r:AssetPacketRequest)=>response(r)),onUse=vi.fn(),uiProps={parseAsset,parseGrant,packetCommand:packet,onUse,actionHost:host,draftHost:draft};
+ try{
+  const ui=render(<AiAssetPacketPanel {...uiProps} asset={doc}/>);
+  await authorize();
+  expect(within(host).getByRole("button",{name:"准备手工上下文包"})).toHaveAttribute("data-variant","primary");
+  const before=writes.length;
+  ui.rerender(<AiAssetPacketPanel {...uiProps}
+    asset={reason==="no current pin"?null:reason==="different hash"?{...doc,content_sha256:"d".repeat(64)}:doc}
+    selectionBusy={reason==="selection in flight"}/>);
+  expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
+  expect(screen.getByText("保存授权候选")).toBeDisabled();
+  expect(screen.getByRole("button",{name:"撤回使用授权"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));
+  fireEvent.click(screen.getByText("保存授权候选"));
+  fireEvent.click(screen.getByRole("button",{name:"撤回使用授权"}));
+  expect(writes).toHaveLength(before);expect(packet).not.toHaveBeenCalled();expect(onUse).not.toHaveBeenCalled();
+  expect(host).not.toHaveTextContent("当前固定版本已获得授权");
+ }finally{host.remove();draft.remove();}
+});
+it("R460 saved grant expiry remains visible and blocks new consumption and edits",async()=>{
+ const packet=vi.fn(),now=Date.now(),nowSpy=vi.spyOn(Date,"now").mockReturnValue(now);
+ const ui=render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));
+ fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"有限参考"}});
+ fireEvent.change(screen.getByLabelText("使用授权依据"),{target:{value:"本人决定"}});
+ const local="2033-08-10T11:12:39";
+ fireEvent.change(screen.getByLabelText("授权到期时间（本地时间）"),{target:{value:local}});
+ fireEvent.click(screen.getByRole("button",{name:"应用授权到期时间"}));
+ fireEvent.click(screen.getByRole("button",{name:"明确授权手工包"}));
+ await screen.findByText("已读回此固定版本的授权记录；使用前仍需核对。");
+ nowSpy.mockReturnValue(parseLocalExpiry(local)!*1000+1000);
+ ui.rerender(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ expect(screen.getByText("此固定版本的授权已过期。")).toBeVisible();
+ expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
+ expect(screen.getByLabelText("使用用途")).toBeDisabled();
+ expect(screen.getByRole("button",{name:"撤回使用授权"})).toBeEnabled();
+ fireEvent.click(screen.getByRole("button",{name:"准备手工上下文包"}));
+ expect(packet).not.toHaveBeenCalled();expect(writes).toHaveLength(1);
+});
+it("R460 a late local preflight never navigates on a different exact asset pin",async()=>{
+ const onUse=vi.fn(),packet=vi.fn(),uiProps={parseAsset,parseGrant,packetCommand:packet,onUse};
+ const ui=render(<AiAssetPacketPanel asset={doc} {...uiProps}/>);
+ fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));
+ fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"有限回答"}});
+ fireEvent.change(screen.getByLabelText("使用授权依据"),{target:{value:"本人决定"}});
+ fireEvent.change(screen.getByLabelText("授权使用端"),{target:{value:"local-machine"}});
+ fireEvent.click(screen.getByRole("button",{name:"明确授权本地机器"}));
+ await screen.findByText("已读回此固定版本的授权记录；使用前仍需核对。");
+ docs.set(doc.document_id,doc);
+ const saved=[...docs.values()].find(d=>d.document_id!==doc.document_id)!;
+ const fallback=bridge.call.getMockImplementation()!;
+ let resolveRead!:(value:DocumentDto)=>void;
+ bridge.call.mockImplementation((op,p)=>op==="document_get"&&p.document_id===saved.document_id?new Promise<DocumentDto>(resolve=>{resolveRead=resolve;}):fallback(op,p));
+ fireEvent.click(screen.getByRole("button",{name:"使用实际资产授权进入回答"}));
+ expect(resolveRead).toBeDefined();
+ ui.rerender(<AiAssetPacketPanel asset={{...doc,content_sha256:"f".repeat(64)}} {...uiProps}/>);
+ await act(async()=>{resolveRead(saved);});
+ await waitFor(()=>expect(screen.getByRole("button",{name:"选择已保存资产授权"})).toBeEnabled());
+ expect(onUse).not.toHaveBeenCalled();expect(packet).not.toHaveBeenCalled();expect(writes).toHaveLength(1);
+});
+
+it("R460 anchored no-pin history can revoke only after choosing the actual saved old grant",async()=>{
+ const host=document.createElement("div"),draftHost=document.createElement("div");document.body.append(host,draftHost);
+ const packet=vi.fn(),props={parseAsset,parseGrant,packetCommand:packet,actionHost:host,draftHost};
+ try{
+  const ui=render(<AiAssetPacketPanel asset={doc} {...props}/>);
+  await authorize();
+  const old=writes[0].body.editor_json.attrs.archeaxis_asset_context_grant.asset;
+  const record=[...docs.values()][0];
+  ui.rerender(<AiAssetPacketPanel asset={null} {...props}/>);
+  expect(screen.getByRole("button",{name:"撤回使用授权"})).toBeDisabled();
+  const fallback=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation((op,p)=>op==="documents_list"?Promise.resolve({documents:[{document_id:record.document_id,title:record.title,version:record.version}],next_cursor:null,snapshot_count:1}):fallback(op,p));
+  fireEvent.click(screen.getByRole("button",{name:"选择已保存资产授权"}));
+  fireEvent.click(screen.getByRole("button",{name:"浏览已保存文档"}));
+  const option=await screen.findByRole("option",{name:/AI 资产使用授权 · 第 1 版/});
+  fireEvent.change(screen.getByLabelText("选择文档"),{target:{value:(option as HTMLOptionElement).value}});
+  const selectHistory=await screen.findByRole("button",{name:"加入此文档版本"});
+  selectHistory.focus();
+  fireEvent.click(selectHistory);
+  await waitFor(()=>expect(screen.getByRole("button",{name:"撤回使用授权"})).toBeEnabled());
+  expect(screen.getByRole("region",{name:"固定版授权"})).toHaveFocus();
+  expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeDisabled();
+  const revoke=screen.getByRole("button",{name:"撤回使用授权"});
+  revoke.focus();
+  fireEvent.click(revoke);
+  await screen.findByText("已撤销此固定版本的授权。");
+  await waitFor(()=>expect(screen.getByRole("region",{name:"固定版授权"})).toHaveFocus());
+  expect(writes).toHaveLength(2);expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.asset).toEqual(old);
+  expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.state).toBe("revoked");expect(packet).not.toHaveBeenCalled();
+ }finally{host.remove();draftHost.remove();}
 });

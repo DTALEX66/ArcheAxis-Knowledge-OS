@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import { Button, EmptyState } from "../design-system/shell";
+import { Button, EmptyState, Toolbar } from "../design-system/shell";
 import { History } from "lucide-react";
 import { FolderBatchTasks } from "../components/FolderBatchTasks";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
@@ -83,16 +83,16 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
     && selected.knowledge_version === `${conditions.knowledge_id}@v1`
     ? conditions.knowledge_id : null;
   const historyEmpty=loaded&&!loading&&error==null&&rows.length===0&&!cursor&&!initialTaskId&&!selected&&!reading&&detailError==null;
+  // A failed list without any known/pinned task is not an empty history. Only remove its unused detail column.
+  const historyUnavailable=error!=null&&rows.length===0&&!cursor&&!initialTaskId&&!selected&&!reading&&receipt==null&&detailError==null;
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
-    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></header>
+    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div>{pane==="history"?<Button variant="secondary" disabled={loading} onClick={()=>void load()}>刷新任务记录</Button>:null}</Toolbar></header>
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
     <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
-    <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined}><div className="machine-task-list">
+    <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">
 
       {historyEmpty ? <EmptyState compact icon={History} title="还没有 AI 任务记录"
-        description="运行一次回答后可查看记录。这里不发起模型调用，也不会重发以前的任务。"
-        action={<Button variant="secondary" onClick={()=>void load()}>刷新任务记录</Button>}/>
-      : <button disabled={loading} onClick={() => void load()}>刷新任务记录</button>}
+        description="运行一次回答后可查看记录。这里不发起模型调用，也不会重发以前的任务。"/> : null}
       {loading ? <p role="status">正在读取任务记录…</p> : null}
       {error!=null ? <><p role="alert">任务读取失败，请刷新记录。</p><RawReceiptButton label="任务读取失败" payload={error}/></> : null}
       <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
@@ -107,7 +107,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
       {cursor ? <button disabled={loading} onClick={() => void load(cursor)}>查看更多任务记录</button> : null}
 
     </div>
-    <aside hidden={historyEmpty} aria-label="任务记录详情" className="machine-task-detail">
+    <aside hidden={historyEmpty||historyUnavailable} aria-label="任务记录详情" className="machine-task-detail">
       {!selected&&reading?<p role="status">正在读取指定 AI 任务…</p>:null}{detailError!=null?<><p role="alert">任务记录尚未确认，请重新选择。</p><RawReceiptButton label="任务详情读取失败" payload={detailError}/></>:null}
       {selected ? <>
         <h3>{taskKind(selected.scope)} · {outcomeLabel[selected.outcome]}</h3>

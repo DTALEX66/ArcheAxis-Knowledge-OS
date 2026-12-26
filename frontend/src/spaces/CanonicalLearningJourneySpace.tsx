@@ -297,7 +297,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
                 else if(courses[0])chooseCourse(courses[0]);
                 else if(external[0])void start.open(external[0],false);
                 else if(scenes[0])start.openScene(scenes[0]);
-              }}>继续听课</button>
+              }}>{singlePosition?"继续听课":courses[0]?"打开课程":"打开课件"}</button>
           </header>}
           {start.error&&<p role="alert">{start.error} <button type="button" onClick={start.reload}>重新核对</button></p>}
           <ul className="stitch-learning-course-list">{courses.map(course => <li key={course.manifest_id} data-selected={course.manifest_id === courseId}>

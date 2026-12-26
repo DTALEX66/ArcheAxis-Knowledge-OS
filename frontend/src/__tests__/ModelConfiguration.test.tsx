@@ -415,3 +415,26 @@ it("keeps old local bindings and requires explicit cloud assignment, even with a
  expect(updated.profiles.cloud).toEqual(previous.profiles.cloud);
  expect(updated.bindings).toEqual([...previous.bindings,{purpose:"material",lane:"fast",profile_id:"cloud-2"}]);
 });
+
+it("SYNTHETIC prevents non-reference credential text crossing IPC, even from another retained profile; valid ref keeps binding and CAS",async()=>{
+ const known="aak_cred_"+"a".repeat(32);
+ const initial={...configuration,profiles:{local:profile,cloud:{...profile,protocol:"openai-buffered",endpoint:"https://service.example.com/v1",credential_ref:known}},bindings:[...configuration.bindings,{purpose:"material",lane:"fast",profile_id:"cloud"}]};
+ bridge.call.mockImplementation(async(op:string,p:any)=>op==="model_configuration_get"?initial:{...p.body.configuration,revision:4});
+ const invoke=vi.fn();const fetcher=vi.fn();vi.stubGlobal("__TAURI__",{core:{invoke}});vi.stubGlobal("fetch",fetcher);
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);await user.click(screen.getByRole("button",{name:"读取模型配置"}));await user.selectOptions(screen.getByLabelText("选择配置"),"cloud");
+ const ref=screen.getByLabelText("凭证引用");const save=screen.getByRole("button",{name:"保存配置与用途绑定"});
+ for(const value of ["","SYNTHETIC_NOT_A_REFERENCE","aak_cred_"+"A".repeat(32),"aak_cred_"+"a".repeat(32)+"x"]){
+  await user.clear(ref);if(value)await user.paste(value);expect(ref).toHaveAttribute("aria-invalid","true");
+  expect(save).toBeDisabled();expect(screen.getByRole("alert")).toHaveTextContent("尚未保存");
+  await user.click(save);
+ }
+ await user.selectOptions(screen.getByLabelText("选择配置"),"local");await user.clear(screen.getByLabelText("模型名称"));await user.type(screen.getByLabelText("模型名称"),"edited-local");
+ expect(save).toBeDisabled();expect(screen.getByRole("alert")).toHaveTextContent("核对所有配置");
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get"]);expect(invoke).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+ await user.selectOptions(screen.getByLabelText("选择配置"),"cloud");await user.clear(screen.getByLabelText("凭证引用"));const legitimate="aak_cred_"+"b".repeat(32);await user.paste(legitimate);
+ expect(screen.getByLabelText("凭证引用")).toHaveAttribute("aria-invalid","false");expect(save).toBeEnabled();
+ await user.click(save);await screen.findByText(/已保存版本 4/);
+ const writes=bridge.call.mock.calls.filter(([op])=>op==="model_configuration_put");expect(writes).toHaveLength(1);const body=writes[0][1].body;
+ expect(body.expected_revision).toBe(3);expect(body.configuration.bindings).toEqual(initial.bindings);expect(body.configuration.profiles.cloud.credential_ref).toBe(legitimate);expect(body.configuration.profiles.local.model).toBe("edited-local");
+ expect(JSON.stringify(writes)).not.toContain("SYNTHETIC_NOT_A_REFERENCE");expect(invoke).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+});

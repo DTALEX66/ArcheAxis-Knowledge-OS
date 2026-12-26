@@ -26,3 +26,17 @@ it("refuses an out of range reference and reports codec errors honestly",()=>{
   fireEvent.loadedMetadata(audio);expect(audio.currentTime).toBe(0);expect(screen.getByRole("status")).toHaveTextContent("超出可播放原件范围");
   fireEvent.error(audio);expect(screen.getByRole("status")).toHaveTextContent("原件和识别结果仍保留");
 });
+
+it("keeps the native controls within the shared source/inspector region without cropping",()=>{
+  const view=render(<MediaReader bytes={new Uint8Array([1])} mediaType="video/mp4"/>);
+  const video=screen.getByLabelText("视频原件") as HTMLVideoElement;
+  const region=screen.getByRole("region",{name:"媒体原件播放器"});
+  expect(region).toHaveStyle({minWidth:"0",maxWidth:"100%"});
+  expect(video.controls).toBe(true);expect(video.autoplay).toBe(false);
+  expect(video).toHaveStyle({display:"block",width:"100%",minWidth:"0",maxWidth:"100%",height:"auto",maxHeight:"60vh",objectFit:"contain"});
+  view.rerender(<MediaReader bytes={new Uint8Array([2])} mediaType="audio/wav"/>);
+  const audio=screen.getByLabelText("音频原件") as HTMLAudioElement;
+  expect(audio.controls).toBe(true);expect(audio.autoplay).toBe(false);
+  expect(audio).toHaveStyle({display:"block",width:"100%",minWidth:"0",maxWidth:"100%"});
+  expect(audio.style.maxHeight).toBe("");expect(audio.style.objectFit).toBe("");
+});
