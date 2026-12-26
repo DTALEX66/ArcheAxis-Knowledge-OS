@@ -521,7 +521,7 @@
     "authority": "DIRECTORY_AUTHORITY.yaml current classification; historical measurement remains bound to its original commit",
     "note": "Live census refreshed 2026-12-26 for the repository governance retirement. 30 tracked paths are explicitly inventoried as unowned/write-denied; no write grant follows. Historical measurement remains bound to its original commit."
   },
-  "current_finding": "Live tree at the 2026-12-26 governance candidate: 6718 tracked paths, 6688 owned, 30 explicitly inventoried unowned (all mobile companion), 0 deny-commit tracked, 0 ambiguous. Metadata classification only; no write grant, native verification or product completion.",
+  "current_finding": "Live tree at the 2026-12-26 governance candidate: 6713 tracked paths, 6683 owned, 30 explicitly inventoried unowned (all mobile companion), 0 deny-commit tracked, 0 ambiguous. Metadata classification only; no write grant, native verification or product completion.",
   "historical_source": "docs/authority/taskpack-0910-r3/R15-PATH-DISPOSITION.json",
   "retired_top_level_entries": {
     "source_commit": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
