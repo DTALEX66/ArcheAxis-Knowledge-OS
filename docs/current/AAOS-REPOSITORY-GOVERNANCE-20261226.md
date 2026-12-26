@@ -1,4 +1,4 @@
-# 2026-12-26 仓库治理：DSH 治理线候选与退役第一批
+# 2026-12-26 仓库治理：DSH 治理线候选与退役记录（第一、二批）
 
 > 本文是 **DSH 独立治理线 `work/aaos-governance-20261226` 的治理记录**，不是已合流的正式权威，也不宣称主线已替换或本地旧仓库已删除。现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史内容只用于恢复。
 
@@ -64,19 +64,31 @@
 - 归档只移除了上游完整供体演示/未接入源码；没有删 `RUNTIME-CLOSURE.json`、`vendor/`、已使用 worker、许可证/来源记录。原始上游演示 GIF 等只在历史快照中。
 - 本批未把上游旧路径设为全局 deny 规则（保留闭包与已退役路径在同一前缀下）；由 `scripts/maintenance/check_repository_governance.py` 精确核对当前树 `upstream/` 恰为这 27 个文件，多一个即失败。
 
+### 4.3 已替代的 2026-12-21 交接包：59 文件 / 3,990,069 字节
+
+- 原路径 `docs/handoff/20261221-dot/**`；归档在 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/**`（固定提交 `32d26868…`）。
+- `docs/current` 与 `mobile/` 中的旧交接链接改写为固定提交的 GitHub 归档 URL；`AAOS-ACTIVE-EXECUTION.json` 的旧 `handoff` 指针同样指向该归档 URL。现行统一交接仍是 `docs/handoff/20261226-unified/`。
+- `DIRECTORY_AUTHORITY.yaml` 已对该前缀设为 `deny-commit`。
+
+### 4.4 已替代的视觉/研究设计：11 文件 / 5,323,028 字节
+
+- 原路径 `docs/design/**`；归档在 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/design/**`（固定提交 `32d26868…`）。
+- 这些是旧视觉/调研设计，只作历史复原；现行视觉只认 [AAOS-UI-AUTHORITY.json](AAOS-UI-AUTHORITY.json)。`AAOS-ACTIVE-EXECUTION.json` 的 `research_ref` 指向固定归档 URL；`.worklab` 的风险类移除该历史路径。
+- `DIRECTORY_AUTHORITY.yaml` 已对该前缀设为 `deny-commit`。
+
 ## 5. 量测（仅本批移除，不含本提交新增的小型记录）
 
-| 量测 | 基线 `53429a6a` | 本批移除后（暂存树） | 变化 |
+| 量测 | 基线 `53429a6a` | 两批移除后（仅按迁出计） | 变化 |
 | --- | ---: | ---: | ---: |
-| tracked 文件 | 15,687 | 7,180 | −8,507 |
-| tracked 字节 | 1,004,131,818 | 236,186,555 | −767,945,263（−76.5%） |
-| 折合 | 957.6 MiB | 225.2 MiB | −732.3 MiB |
+| tracked 文件 | 15,687 | 7,110 | −8,577 |
+| tracked 字节 | 1,004,131,818 | 226,873,458 | −777,258,360（−77.4%） |
+| 折合 | 957.6 MiB | 216.4 MiB | −741.1 MiB |
 
-数值为 Git blob 字节合计（`git ls-tree -r -l`），不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
+数值为 Git blob 字节合计（`git ls-tree -r -l`），按迁出文件计，不含本治理提交新增的小型记录/测试文本；不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
 
 ## 6. 本批未退役（仍待后续治理，不得宣称已全部归档）
 
-仍留在当前树的明确历史载荷：`docs/history/**`、`docs/authority/**`、`docs/handoff/20261221-dot/**`、`docs/design/**`、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`、`LEGACY_MANIFEST.yaml` 全量。
+仍留在当前树的明确历史载荷：`docs/history/**`、`docs/authority/**`、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`、`LEGACY_MANIFEST.yaml` 全量。
 
 它们不是被遗忘：引用分析显示其中许多仍是现行门禁/测试的字节与哈希输入（活动任务包、格式矩阵、H01 来源追踪、资源目录生成、文档门禁、保留清单校验等）。整目录同时移除会破坏现有门禁与大量现行回归。下一批必须先逐个迁移这些消费者、更新记录与守卫，再追加归档并验证；不得为了赶进度绕过门禁或改写安全策略。`workspace/intake` 与 `docs/history` 中少量当前证据/材料按需迁到明确的现行位置，不复制成第二权威。
 
@@ -84,10 +96,10 @@
 
 ## 7. 验证与治理守卫
 
-- `python -B scripts/check_path_conventions.py`：通过。当前 owned 7,150/7,180（99.58%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，只刷新 `current_ownership` 现场。
+- `python -B scripts/check_path_conventions.py`：通过。当前 owned 7,085/7,115（99.58%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，并刷新 `current_ownership` 现场（数值复核后）。
 - `python -B scripts/maintenance/check_repository_governance.py`：通过。检查退役前缀不再进入 tracked、上游恰为 27 个闭包文件且字节/SHA-256 一致、217 条素材定位表的身份与归档 blob 一致（归档提交在本地时）。
 - `python -B scripts/ci/check_document_authority.py`：通过（在改动文档前已跑基线；本次文档修改后再复核）。
-- `python -B scripts/check_repository_conventions.py`：基线已有 39 项失败（29 在 `reports/history` 的 BOM/换行，4 在 `docs/handoff`，3 在 `workspace/intake`，3 个 2026-12-26 新增 frontend 文件缺末尾换行）；本批未新增失败，后续归档/修正这些历史目录时一并消除。
+- `python -B scripts/check_repository_conventions.py`：基线已有 39 项失败（29 在 `reports/history` 的 BOM/换行，4 在旧 `docs/handoff`，3 在 `workspace/intake`，3 个 2026-12-26 新增 frontend 文件缺末尾换行）；旧 handoff 退役后降为 35 项，本批未新增失败，后续归档/修正这些历史目录时一并消除。
 - `.github/workflows/ci.yml` 已新增调用新治理守卫的步骤。
 - 目标测试：`tests/test_path_conventions.py`、`tests/test_ci_classifier.py` 在基线 53429a6a 上已存在移动端/前端公开许可证文件未分类的既有失败；本批更新了 astryn 断言，未冒充整套测试已全绿。
 - 尚未进行：与 CODEX 最终前端候选合流、同版完整测试/真实业务/原生/视觉验收、Owner 对精确候选晋升授权、main 替换、四硬门与旧仓库删除。

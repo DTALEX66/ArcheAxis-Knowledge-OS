@@ -36,12 +36,12 @@
 **2026-12-23 云端接续：** [本批治理、验收与待同步边界](#dot-cloud-governance-1223)。以下历史回执仍按其各自版本解释。
 
 <a id="dot-handoff-1221"></a>
-**2026-12-21 DOT 接续与本轮收口**　[云端完整接手说明](../handoff/20261221-dot/README.md)和[原任务索引](../handoff/20261221-dot/ledger/README.md)承接本页。本轮状态 PARTIAL。Owner 明确授权本轮桌面支线、独立手机候选和公开整理的交接资料上传。无后续推送、主线合并、安装、模型调用或真实资料库操作授权。
+**2026-12-21 DOT 接续与本轮收口**　[云端完整接手说明](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md)和[原任务索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/ledger/README.md)承接本页。本轮状态 PARTIAL。Owner 明确授权本轮桌面支线、独立手机候选和公开整理的交接资料上传。无后续推送、主线合并、安装、模型调用或真实资料库操作授权。
 
 - 当期 SUP-042 沿唯一源 r3→r4→r5→r6 修订，以[历史登记](../history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json)为准（非现行界面权威）。r4 修正课堂、工具的旧项目名和讲解边界，r5 统一外部编排职责，r6 在原课堂控制条和小栖回答区加入同声朗读操作。七版原件与父子关系可[离线复原](../../workspace/intake/20261221-ui-authority/dot/README.md)。默认与全屏、黑白主题、535 锚点普通和空态复验。保留用户横标。题库、课堂、导入、历史生成标题、工作区、配置、诊断与原生预览改展示名，保留协议、资料正文、版权和脱敏原件。
-- [MINIMAX](../handoff/20261221-dot/minimax/README.md) 已按文件合入桌面支线。校验 28 项，纳入 10 项工具和测试，保留 18 项离线原件。修正阅读定位、写入错误、计数与引用核查。90 批 1,018 项分层保留。当前树行号核验的原失败和 28 个重新定位、257 条静态引用再核单列，未替代业务验收。
-- [小栖统一语音](../handoff/20261221-dot/VOICE.md)按本地开源中文候选固定同一音色。Tauri 主窗口、一次性工作进程、会话和课堂播放控制已接线。Windows 能枚举三种中文系统声音，均未代用。缺实际语音包、依赖鉴定、真实出声和听评。已有课件原声独立保留。
-- [可核回执](../handoff/20261221-dot/evidence/checks.json)中 mf-self2 为 160 项、mf-vit2 为 48 文件 924 项，后续 mf-vit6 为 18 文件 352 项，覆盖有重合。mf-types6 和 mf-view6 通过，前端构建仍有大块提示。mf-voice-py2 为 39 项。mf-voice-native3 为 3 项，含 Rust 调用实际 Python 管道和替身生成器。初次 Python 夹具缺少生成器绑定，原生首轮有效测试因并行修改失效，都已纠正重跑。
+- [MINIMAX](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/minimax/README.md) 已按文件合入桌面支线。校验 28 项，纳入 10 项工具和测试，保留 18 项离线原件。修正阅读定位、写入错误、计数与引用核查。90 批 1,018 项分层保留。当前树行号核验的原失败和 28 个重新定位、257 条静态引用再核单列，未替代业务验收。
+- [小栖统一语音](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/VOICE.md)按本地开源中文候选固定同一音色。Tauri 主窗口、一次性工作进程、会话和课堂播放控制已接线。Windows 能枚举三种中文系统声音，均未代用。缺实际语音包、依赖鉴定、真实出声和听评。已有课件原声独立保留。
+- [可核回执](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/evidence/checks.json)中 mf-self2 为 160 项、mf-vit2 为 48 文件 924 项，后续 mf-vit6 为 18 文件 352 项，覆盖有重合。mf-types6 和 mf-view6 通过，前端构建仍有大块提示。mf-voice-py2 为 39 项。mf-voice-native3 为 3 项，含 Rust 调用实际 Python 管道和替身生成器。初次 Python 夹具缺少生成器绑定，原生首轮有效测试因并行修改失效，都已纠正重跑。
 - 正式前端 mf-cards6 共 22 页 88 组，72 组同排框体未见超差，正文和辅助标签按旧名词表检查。mf-flow6 首轮浏览器桥没有语音命令，验证脚本的期望不符。改为明确的缺包返回和静音 WAV 输入，mf-flow6b 和 mf-flow6long 经过独立合成库、本机 Core、预览、显式保存、第二步定位、重启读回、卡内滚动、语音播放及停止。实测的是浏览器模拟宿主及合成音频。其余状态、原生安装、真实调用、最终验收仍分开。
 - 手机线分支 `codex/aaos-mobile-dot-20261221` 保留原补丁和 Windows 修订两个提交。离线 Core 7 项、生命周期 6 项、菜单、协议、r6 浏览器页面与单文件已通过。正式宿主、同事务授权、双平台实机及原生分享、P1 仍待，未并入桌面树。原 30 组、186 项、未来扩展和兼容方向保留。
 

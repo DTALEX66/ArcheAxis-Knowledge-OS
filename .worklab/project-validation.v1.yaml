@@ -217,7 +217,6 @@ risk_classes:
       - LEGACY_MANIFEST.yaml
       - AGENTS.md
       - "docs/authority/**"
-      - "docs/design/**"
       - "workspace/intake/**"
       - "reports/vnext/**"
       - "reports/**"

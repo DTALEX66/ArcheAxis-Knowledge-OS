@@ -67,11 +67,11 @@
     "tracked_bytes": 1004131818
   },
   "tree_after_removals": {
-    "tracked_files": 7180,
-    "tracked_bytes": 236186555,
-    "removed_files": 8507,
-    "removed_bytes": 767945263,
-    "note": "excludes the small governance records/tests added by this commit"
+    "tracked_files": 7110,
+    "tracked_bytes": 226873458,
+    "removed_files": 8577,
+    "removed_bytes": 777258360,
+    "note": "removal-only accounting after both increments; governance records/tests/edits added by the commits are excluded"
   },
   "retirements": [
     {
@@ -106,13 +106,37 @@
       "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
       "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
       "evidence": "docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md"
+    },
+    {
+      "id": "20261226-superseded-handoff-20261221-dot",
+      "category": "historical-handoff",
+      "original_prefix": "docs/handoff/20261221-dot/",
+      "files": 59,
+      "bytes": 3990069,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/",
+      "deny_commit": [
+        "docs/handoff/20261221-dot/**"
+      ],
+      "note": "Superseded 2026-12-21 handoff. Current unified handoff docs/handoff/20261226-unified/ kept. Current-doc links rewritten to the fixed archive commit."
+    },
+    {
+      "id": "20261226-superseded-design",
+      "category": "historical-visual-research-design",
+      "original_prefix": "docs/design/",
+      "files": 11,
+      "bytes": 5323028,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/design/",
+      "deny_commit": [
+        "docs/design/**"
+      ],
+      "note": "Superseded visual/research designs; historical only per SUP-044. AAOS-ACTIVE-EXECUTION research_ref points to fixed archive URL. Not a current UI authority."
     }
   ],
   "not_yet_retired_in_this_increment": [
     "docs/history/**",
     "docs/authority/**",
-    "docs/handoff/20261221-dot/**",
-    "docs/design/**",
     "docs/taskpacks/**",
     "workspace/intake/**",
     "reports/history/**",
@@ -120,5 +144,22 @@
   ],
   "not_uploaded_private_or_ignored": ".project-local/** is ignored and not part of this commit; private data stays local pending the four gates.",
   "main_promoted": false,
-  "local_repo_deleted": false
+  "local_repo_deleted": false,
+  "increments": [
+    {
+      "commit_subject": "build(governance): retire ASTRYN donor tree and prune upstream to verified closure",
+      "retirements": [
+        "assets/astryn-full/**",
+        "services/learning-providers/*/upstream/** (8290 of 8317 archived)"
+      ],
+      "ledger_note": "Complete per-path baseline ledger archived at docs/history/repository-governance-20261226/analysis/"
+    },
+    {
+      "commit_subject": "build(governance): retire superseded handoff and historical design docs",
+      "retirements": [
+        "docs/handoff/20261221-dot/**",
+        "docs/design/**"
+      ]
+    }
+  ]
 }

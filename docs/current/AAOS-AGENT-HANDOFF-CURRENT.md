@@ -2,7 +2,7 @@
 
 > **云端接手更新：** 最新 Owner 范围为 [SUP-045 双线实施与合流](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)，现行远端从 [集成候选](AAOS-INTEGRATION-CANDIDATE-20261221.md)接续，分支、安装包和归档看[云端仓库治理](AAOS-CLOUD-REPOSITORY.md)。下文保留各时点的证据身份；已退役的分支名不能作当前检出命令。
 
-本轮云端 DOT 先看[分支、复原命令、对话决定及待办](../handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。上述 12-21 交接仅供历史溯源；当前采用 SUP-044，手机线独立。
+本轮云端 DOT 先看[分支、复原命令、对话决定及待办](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。上述 12-21 交接仅供历史溯源；当前采用 SUP-044，手机线独立。
 
 2026-12-21 按新指令恢复本机源码、接入及隔离合成验证。当前范围见[活动指针](AAOS-ACTIVE-EXECUTION.json)，结果见[本机联调](AAOS-UI-FIRST-EXECUTION-20261009.md#tide-local-1221)。下列暂停记录和一次性授权只描述当时的决定。
 
