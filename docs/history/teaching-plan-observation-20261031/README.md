@@ -32,7 +32,7 @@ obsgreen1 实际用包内 `runtime/python.exe -I -B` 执行已审 harness，加�
 
 ## 仍未验证
 
-UI 消费者、实际教程打开/跳过/替换交互、专门 start/self-report 状态、独立 mastery、scheduler/ASR 等 worker 业务、原生安装/升级/Owner 验收及完整 R6/CL 均未验。不把后端无评分文字保存扩大为人类真实学习效果。全项目后测与实际包资格见[后继计量](../storage-cleanup/2026-10-31-backend-runtime-in-place/ACTUAL-PREPARATION.md)，原 PARTIAL/退出1保留。
+UI 消费者、实际教程打开/跳过/替换交互、专门 start/self-report 状态、独立 mastery、scheduler/ASR 等 worker 业务、原生安装/升级/Owner 验收及完整 R6/CL 均未验。不把后端无评分文字保存扩大为人类真实学习效果。全项目后测与实际包资格见[后继计量](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-backend-runtime-in-place/ACTUAL-PREPARATION.md)，原 PARTIAL/退出1保留。
 
 ## Harness 有限复核
 

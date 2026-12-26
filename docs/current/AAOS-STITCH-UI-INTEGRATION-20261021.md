@@ -16,7 +16,7 @@
 
 ## 已接收设计与采用方式
 
-设计为Stitch项目`10243059433218383839`、页面`206611daf7a948edb97ea60c7a7d8654`。原HTML SHA-256为`8c9fba60a636ab8f9fdf9d5c1bb70dbf9dd32cba4961ade66f5aa5feb6f2ba18`，原图为`46c09bc4bc9428ae716f1159a8d263a78fce15d8b7fa856d3367ded2243f9e46`；[冻结接收与比较](../history/product-loop-20261019/session-20261021-stitch/README.md)保留来源身份。原型固定几何、五个演示路由与虚构状态不直接移植。
+设计为Stitch项目`10243059433218383839`、页面`206611daf7a948edb97ea60c7a7d8654`。原HTML SHA-256为`8c9fba60a636ab8f9fdf9d5c1bb70dbf9dd32cba4961ade66f5aa5feb6f2ba18`，原图为`46c09bc4bc9428ae716f1159a8d263a78fce15d8b7fa856d3367ded2243f9e46`；[冻结接收与比较](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/session-20261021-stitch/README.md)保留来源身份。原型固定几何、五个演示路由与虚构状态不直接移植。
 
 - 全局采用星际背景、顶部应用菜单、内缩主控台、右侧辅助信息及独立小栖窗口、底部八域应用导航。沿用ConsoleWindow及DockWorkspace，保留图谱／人物renderer、真实导航、恢复围栏、草稿和窗口交互。
 - 全部22个既有业务语义角色使用同一新壳；业务角色可共用已有页面，不另建演示路由凑数。包括工作台、知识库、编辑、图谱、研究、学习／课程／教学链、AI记忆／纠正评测、能力中心、导入导出、系统／历史／回执和画布。
