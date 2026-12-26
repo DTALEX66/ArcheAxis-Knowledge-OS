@@ -139,7 +139,8 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
   }
   const historyValue=historical?metadata(historical,"archeaxis_machine_evaluation") as MachineEvaluationDto:null;
   return <section aria-label="人工机器评测" className="semantic-panel">
-    <h2>人工机器评测</h2>{message?<p role={error!=null?"alert":"status"}>{message}</p>:null}{error!=null?<RawReceiptButton label="评测操作失败" payload={error}/>:null}
+    <h2>人工机器评测</h2>
+    {snapshot?<p className="journey-result">{savedEvaluation===formSignature?"已保存本次评阅":evalDirty?"评阅草稿待保存":rubric?"待逐项评阅":"待选择评测准则"} · {snapshot.question}</p>:null}{message?<p role={error!=null?"alert":"status"}>{message}</p>:null}{error!=null?<RawReceiptButton label="评测操作失败" payload={error}/>:null}
     <details><summary>查看评测说明</summary><p>先读取原回答，选择一版准则，再逐项填写人工判断和署名。</p><p>评测只记录判断，不会自动采纳为知识。</p></details>
     {taskId&&<p> <button disabled={busy} onClick={applyHint}>选择刚才的回答</button></p>}
     <fieldset disabled={busy||!!evaluationAttempt.current}><legend>选择要评测的回答</legend>

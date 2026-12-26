@@ -227,6 +227,11 @@ export function OpticalBackdropPreview() {
   return <canvas ref={target} aria-hidden="true" className="appearance-sample-wall"/>;
 }
 
+// Retained workspaces may mount before their shell. Their centers must
+// stay transparent even when closest() cannot yet see the Sideglass root.
+export function isSideglassPane(host:Element,role:Role){
+  return role==="pane" && host.matches(".sideglass-stage-body,[data-workbench-pane]");
+}
 type Role='track'|'selection'|'hero'|'floating'|'segments'|'sidebar'|'pane';
 // The orbital caustic sits behind the letters. It moves only in response to input.
 function caustic(ctx:CanvasRenderingContext2D,w:number,h:number,role:Role,dark:boolean,shift:number) {
@@ -274,7 +279,7 @@ export function OpticalLayer({role}:{role:Role}) {
     // A business pane can mount before its retained dock ancestor is attached.
     // Its explicit stage class already owns the shared transparent CSS plane;
     // never paint the legacy opaque full-body lens into that center.
-    const edgeOnly=(role==='pane'&&host.classList.contains('sideglass-stage-body'))
+    const edgeOnly=isSideglassPane(host,role)
       ||Boolean(host.closest('[data-sideglass-authority],.sideglass-qi-settings'));
     const draw=()=>{
       frame=0;

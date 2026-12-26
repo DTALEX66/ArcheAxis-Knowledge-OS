@@ -6,6 +6,7 @@
    system; the underlying React readers, state and source owners remain intact. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-page-gap:21px;
+  --workbench-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
   --sideglass-content-end:25px;
   --sideglass-footer-height:0px;
   --sideglass-rail-size:clamp(246px,calc(251px + (100vw - 1600px)*.103125),284px);
@@ -411,7 +412,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     min-block-size:clamp(264px,calc(37.5vh - 8px),338px)!important;
     padding:calc(26px + var(--aaos-advanced-content-padding-delta,0px)) calc(30px + var(--aaos-advanced-content-padding-delta,0px))!important;border:1px solid var(--sideglass-edge)!important;
     border-radius:38px!important;background:var(--sideglass-plane)!important;box-shadow:var(--sideglass-directional-shadow)!important;
-    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
+    backdrop-filter:var(--workbench-filter);
   }
   & .orbit-workbench[data-tide-desk] > .tide-reading-column > .orbit-recent[data-view] {grid-area:recent}
   & .orbit-workbench[data-tide-desk] > aside.tide-workbench-next {grid-area:next}

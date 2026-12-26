@@ -103,7 +103,7 @@ it("shows the question and save first; reveals public search only on explicit ke
  expect(trigger.closest("details")).toHaveAttribute("open");
  const keyword=screen.getByRole("textbox",{name:"公开检索关键词"});
  expect(keyword).toHaveValue("");
- expect(screen.getByRole("button",{name:"检索公开资料"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"授权并检索公开资料"})).toBeDisabled();
  await user.type(keyword,"公开资料");
  await user.keyboard("{Escape}");
  expect(trigger).toHaveFocus();
@@ -150,7 +150,7 @@ it("keeps public search preparation local and saves only an explicit unresolved 
  const panel=screen.getByRole("region",{name:"公开资料检索"});
  expect(within(panel).getByRole("textbox",{name:"公开检索关键词"})).toHaveValue("");
  expect(panel).toHaveTextContent("尚未检索公开资料");
- expect(within(panel).getByRole("button",{name:"检索公开资料"})).toBeDisabled();
+ expect(within(panel).getByRole("button",{name:"授权并检索公开资料"})).toBeDisabled();
  fireEvent.change(within(panel).getByRole("textbox",{name:"公开检索关键词"}),{target:{value:"间隔复习 证据"}});
  fireEvent.click(within(panel).getByRole("button",{name:"把检索计划加入未决草稿"}));
  expect(requests).toHaveLength(0);

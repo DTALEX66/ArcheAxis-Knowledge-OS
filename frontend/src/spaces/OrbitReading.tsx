@@ -145,7 +145,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </details>}
       </>}
     </GlassSurface>
-    {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
+    {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>{homeLayout&&<small className="sideglass-recent-order">按导入时间；上次阅读位置见接续阅读</small>}
         {Boolean(sources?.length) && <GlassSegments aria-label="资料显示方式">
           <button type="button" aria-label="卡片视图" aria-pressed={cards} onClick={()=>setCards(true)}><LayoutGrid size={15}/></button>

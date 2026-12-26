@@ -1,5 +1,7 @@
 # AAOS 当前集成候选（2026-12-21）
 
+本地联合候选见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#unified-r479-r41)。下列历史汇合与分线身份仅供追溯。远端集成和主线仍须按实际引用独立核对。
+
 本分支是 AAOS 的现行桌面、Rust Core、Python workers 与独立手机伴侣代码汇合入口，不是正式发布。主线仍以根目录 `PROJECT_CURRENT.md`、`PROJECT_CONTRACT.yaml`、`AUTHORITY.md` 及决策替代台账为准。本页只登记本轮来源和验证边界，不另立产品或设计权威。
 
 - 桌面：原 `6dace87b5883b4c2892e21359ea71fb4d3c8d3e7`、对应 [详细交接](../handoff/20261221-dot/README.md)；当期采用 SUP-042 Tide-Liquid r6（[历史恢复](../history/20261225-sideglass-supersession/README.md)）；现行视觉以 [SUP-044](AAOS-UI-AUTHORITY.json) 为准。

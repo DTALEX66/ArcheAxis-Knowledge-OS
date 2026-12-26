@@ -20,6 +20,7 @@ import sys
 import zipfile
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -122,6 +123,25 @@ def test_fixed_webview2_is_separate_exact_copy_and_cannot_overwrite(tmp_path, mo
     assert not (source / "aaos-fixed-runtime-manifest.json").exists()
     with pytest.raises(ValueError, match="overwrite"):
         stager.stage_fixed_webview2(source, manifest, target)
+
+
+def test_fixed_webview2_reuse_requires_reviewed_in_place_manifest(tmp_path, monkeypatch):
+    source, external = fixed_webview_fixture(tmp_path, monkeypatch)
+    cached = source / "aaos-fixed-runtime-manifest.json"
+    cached.write_bytes(external.read_bytes())
+    target = tmp_path / "from-cache"
+    (target / "runtime").mkdir(parents=True)
+    with pytest.raises(ValueError, match="inventory"):
+        stager.validate_fixed_webview2(source, external)
+    assert stager.stage_fixed_webview2(source, cached, target)["files"] == 3
+    assert (target / "runtime/webview2" / cached.name).read_bytes() == cached.read_bytes()
+    extra = source / "unlisted.bin"
+    extra.write_bytes(b"extra")
+    with pytest.raises(ValueError, match="inventory"):
+        stager.validate_fixed_webview2(source, cached)
+    cached.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="manifest identity"):
+        stager.validate_fixed_webview2(source, cached)
 
 
 def synthetic_vc(runtime, monkeypatch):
@@ -238,7 +258,8 @@ def test_version_probe_cannot_add_unmanifested_bytecode(tmp_path, monkeypatch):
     monkeypatch.setattr(stager, "packager_identity", lambda: "1" * 40)
     monkeypatch.setattr(stager, "stage_capability_manifest", lambda *_: {})
     monkeypatch.setattr(stager.os, "popen", old_shell_probe)
-    monkeypatch.setattr(stager.subprocess, "run", version_probe)
+    # Keep subprocess.run intact for real Git ownership checks in runtime_growth.
+    monkeypatch.setattr(stager, "subprocess", SimpleNamespace(run=version_probe))
     monkeypatch.setattr(sys, "argv", ["stage", "--core", str(donor / "core.exe"),
         "--runtime", str(donor / "runtime"), "--workers", str(donor / "workers"),
         "--shared", str(donor / "scheduler.py"), "--out", str(out), "--version", "fixture",
@@ -273,7 +294,7 @@ def _check_staged_worker_donors(tmp_path, monkeypatch, script, capability, donor
 
     monkeypatch.setattr(stager, "packager_identity", lambda: "fixture")
     monkeypatch.setattr(stager, "stage_capability_manifest", lambda *_: {})
-    monkeypatch.setattr(stager.subprocess, "run", inspect)
+    monkeypatch.setattr(stager, "subprocess", SimpleNamespace(run=inspect))
     assert stager.main(["--core", str(core), "--runtime", str(runtime),
                         "--workers", str(workers), "--shared", str(ROOT / "shared/learning_scheduler.py"),
                         "--out", str(output), "--version", "fixture", "--source-commit", "fixture",

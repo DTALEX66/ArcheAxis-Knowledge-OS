@@ -19,6 +19,14 @@ from scripts.runtime import frontend as router
 COMMAND = ["build", "--no-bundle", "--", "--offline", "--locked"]
 
 
+def apply_hook_env(nested, env):
+    # On Windows, setting an inherited empty value via putenv removes it
+    # from child processes (including empty Git configuration entries).
+    for name, value in env.items():
+        if os.environ.get(name) != value:
+            nested.setenv(name, value)
+
+
 def write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(value if isinstance(value, bytes) else json.dumps(value).encode())
@@ -115,8 +123,7 @@ def test_physical_stage_maps_exactly_ten_resources_and_nested_hook_and_verify(ca
         assert merged == {str(stage / name): name for name in router.runtime_resources.RESOURCES}
         assert "beforeBuildCommand" not in overlay["build"]
         with monkeypatch.context() as nested:
-            for name, value in env.items():
-                nested.setenv(name, value)
+            apply_hook_env(nested, env)
             nested.setattr(router, "ROOT", root)
             nested.setattr(sys, "argv", ["frontend.py", "--node", "synthetic-node", "verify"])
             assert router.main() == 0
@@ -198,8 +205,7 @@ def test_nested_hook_and_verify_reject_drift_in_the_same_binding(candidate, monk
         else:
             env[router.RUNTIME_ENV[1]] = "0" * 64
         with monkeypatch.context() as nested:
-            for name, value in env.items():
-                nested.setenv(name, value)
+            apply_hook_env(nested, env)
             nested.setattr(router, "ROOT", root)
             nested.setattr(sys, "argv", ["frontend.py", "--node", "synthetic-node", "verify"])
             assert router.main() == 2

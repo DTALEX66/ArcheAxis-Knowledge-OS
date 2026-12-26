@@ -41,3 +41,20 @@
 @container content (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
 @media (forced-colors:active) { .stitch-ai-card,.stitch-ai-context-layout > section { background:Canvas; color:CanvasText; border-color:CanvasText; } .stitch-ai-space .stitch-ai-nav button[aria-current] { color:Highlight; border-color:Highlight; } }
+
+.stitch-ai-space [data-section=ai-journey] {
+  display:grid;gap:16px;min-width:0;
+  & .journey-stage {color:var(--commercial-link);font-weight:600;margin:0 0 6px}
+  & .journey-step h3 {margin:0;font-size:1.3em}
+  & .journey-step > details {margin-block:10px}
+  & .journey-option {padding-block:12px;border-block-start:1px solid var(--commercial-edge)}
+  & .journey-option > summary {color:var(--commercial-fg);font-weight:550;cursor:pointer;line-height:1.8}
+  & .journey-option > .semantic-panel {border:0;background:transparent;box-shadow:none;padding-inline:0}
+  & .journey-step [role=alert] {margin-block:8px}
+  & .journey-evidence {margin-block:10px}
+  & .ai-journey-grants > section {background:transparent;box-shadow:none;border:0;padding:0}
+  & .ai-journey-grants {margin-block:0}
+  & .ai-journey-grants pre {max-block-size:18em;overflow:auto;white-space:pre-wrap}
+  & .journey-option .semantic-panel > h2 {font-size:1.1em}
+  & .journey-result {font-weight:600;color:var(--commercial-link)}
+}

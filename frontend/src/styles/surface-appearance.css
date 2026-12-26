@@ -67,6 +67,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:flex;flex-direction:column;gap:7px;padding:calc(9px + var(--aaos-advanced-sample-padding-delta,0px));border-radius:calc(13px + var(--aaos-advanced-sample-radius-delta,0px));border:1px solid var(--sideglass-edge);
     background:var(--sideglass-plane);backdrop-filter:blur(12px) saturate(143%);box-shadow:var(--sideglass-small-shadow);
   }
+  & [data-workbench-pane] {
+    background:var(--sideglass-plane)!important;border-color:var(--sideglass-edge);
+    backdrop-filter:var(--workbench-filter);box-shadow:var(--sideglass-directional-shadow);
+  }
   & .appearance-sample-rail {grid-area:2/1/4/2;overflow:hidden;white-space:nowrap;font-size:.83em}
   & .appearance-sample-hero {grid-area:2/2/3/4;display:grid;justify-items:start;align-content:center;gap:7%;padding-inline:5%}
   & .appearance-sample-hero > strong {font-size:1.7em;white-space:nowrap}

@@ -5,6 +5,7 @@ import { Palette, Cpu, Cable, Puzzle, Database, ShieldCheck, Activity } from "lu
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { BackupPanel } from "../components/BackupPanel";
 import { ModelConfigurationPanel } from "../components/ModelConfigurationPanel";
+import { ProviderPreview } from "../components/ProviderPreview";
 import { ConfigurationPlanPanel } from "../components/ConfigurationPlanPanel";
 import { ThemePicker } from "../components/ThemePicker";
 import { AppearanceEditor } from "../components/AppearanceEditor";
@@ -41,15 +42,16 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
             <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
             <div className="appearance-sample-rail"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b><span>资料处理</span><span>知识笔记</span><span>学习课堂</span><span>复用记录</span></div>
             <div className="appearance-sample-hero"><strong>今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/>搜索本地知识与资料</div><span>导入资料　·　知识笔记　·　继续学习</span></div>
-            <div className="appearance-sample-recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>真实记录显示位置</span></div>
-            <div className="appearance-sample-plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排</strong><span>真实任务显示位置</span></div>
+            <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>真实记录显示位置</span></div>
+            <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排</strong><span>真实任务显示位置</span></div>
           </div>
         </div>
         <p>同时预览整体背景、顶部导航、侧轨、操作和两块任务区；此处是外观样板，不读取或模拟业务记录。编辑时与真实窗口同步。</p>
       </aside>
       <div className="appearance-preference-controls"><ThemePicker showLabel/><AppearanceEditor active={active === "general"}/><SurfaceAppearanceEditor active={active === "general"}/></div>
     </div>}<p>动效跟随系统的减少动态效果设置。</p></section><UsageGuidePanel /></>,
-    models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p><ModelConfigurationPanel /></>,
+    models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p>
+      {active === "models" && <ProviderPreview />}<ModelConfigurationPanel /></>,
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="资料业务入口">{shortcut("16","导入导出与互通")}{shortcut("20","版本、来源与历史")}{shortcut("05","研究空间与检索")}</div>}
       <p>此处尚不能编辑解析规则、检索来源或外部资料库连接。</p></>,

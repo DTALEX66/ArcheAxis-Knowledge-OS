@@ -6,6 +6,17 @@ import {DEFAULT_PALETTES,encodePalette,parsePalette,readPalettes} from '../desig
 import {ThemeProvider} from '../design-system/ThemeProvider';
 import {AppearanceEditor} from '../components/AppearanceEditor';
 
+import {isSideglassPane} from "../design-system/OpticalLayer";
+
+it.each(["recent","plan"])("keeps the detached %s pane center clear before dock attachment",kind=>{
+ const pane=document.createElement("section");
+ pane.dataset.workbenchPane=kind;
+ expect(pane.closest("[data-sideglass-authority]")).toBeNull();
+ expect(isSideglassPane(pane,"pane")).toBe(true);
+ expect(isSideglassPane(pane,"hero")).toBe(false);
+ delete pane.dataset.workbenchPane;
+ expect(isSideglassPane(pane,"pane")).toBe(false);
+});
 afterEach(()=>{cleanup(); localStorage.clear();});
 it('warps the rim inward on both axes, leaves the center neutral',()=>{
  const {pixels,width}=displacementMap(120,40,20,'pill');

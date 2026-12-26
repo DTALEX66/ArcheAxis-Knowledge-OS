@@ -477,7 +477,12 @@ def validate_fixed_webview2(source: Path, manifest: Path) -> dict:
         files[name] = {"bytes": row["bytes"], "sha256": row["sha256"]}
     actual = {ordinary_path(p).relative_to(source).as_posix()
               for p in filesystem_path(source).rglob("*") if p.is_file()}
-    if actual != set(files) or not {"msedgewebview2.exe", "msedge.dll"}.issubset(files):
+    # An earlier physical stage stores the pinned inventory beside the payload.
+    # Only accept the exact manifest checked above, never an unrelated extra file.
+    expected = set(files)
+    if manifest == source / "aaos-fixed-runtime-manifest.json":
+        expected.add("aaos-fixed-runtime-manifest.json")
+    if actual != expected or not {"msedgewebview2.exe", "msedge.dll"}.issubset(files):
         raise ValueError("fixed WebView2 inventory mismatch")
     return files
 
@@ -1673,7 +1678,8 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
     if args.webview2_runtime:
         validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
         tree(args.webview2_runtime, None)
-        add(args.webview2_manifest)
+        if args.webview2_manifest.absolute() != args.webview2_runtime.absolute() / "aaos-fixed-runtime-manifest.json":
+            add(args.webview2_manifest)
     args._mcp_plan = None
     if getattr(args, "include_mcp", False):
         if in_place:

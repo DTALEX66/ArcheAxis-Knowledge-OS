@@ -41,9 +41,10 @@ const requestLabels:Record<PublicResearchReceiptDto["state"],string>={
 const stanceLabels=comparisonStances;
 type Stance=keyof typeof stanceLabels;
 
-export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onKeepNote,onCompare,readOnly=false,receipt,requestId,journal=[],message,acting=false,onRead,onList,onMaterialize,onOpenRaw}: {
+export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onRevoke,onKeepNote,onCompare,readOnly=false,receipt,requestId,journal=[],message,acting=false,onRead,onList,onMaterialize,onOpenRaw}: {
   snapshot?:PublicResearchSnapshot;
-  onSearch?:(query:string,families:PublicResearchFamily[],communitySite:PublicResearchCommunitySite)=>void;
+  onSearch?:(query:string,families:PublicResearchFamily[],communitySite:PublicResearchCommunitySite,purpose:string)=>void;
+  onRevoke?:()=>void;
   onCancel?:()=>void;
   onKeepNote:(text:string)=>boolean;
   onCompare?:(choices:readonly ComparisonChoice[])=>Promise<boolean>;
@@ -52,6 +53,7 @@ export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onKe
   onRead?:(receipt?:PublicResearchReceiptDto)=>void; onList?:()=>void;
   onMaterialize?:(hit:PublicResearchHit)=>void; onOpenRaw?:(reference:PublicResearchSourceDto)=>void;
 }) {
+  const [purpose,setPurpose]=useState("研究资料对照");
   const [query,setQuery]=useState("");
   const [families,setFamilies]=useState<PublicResearchFamily[]>(["encyclopedia","community","research"]);
   const [communitySite,setCommunitySite]=useState<PublicResearchCommunitySite>("academia");
@@ -111,6 +113,7 @@ export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onKe
       {(!result||allFailed)&&<span className="research-state">{busy?"检索中":allOffline?"全部来源离线":allFailed?"检索失败":snapshot.status==="idle"?"尚未检索公开资料":snapshot.status==="unavailable"?"暂不可用":"结果需核对"}</span>}
     </header>
     {onSearch&&<div className="public-search-scope">
+      <p>点击授权后仅本次检索有效，授权时限 2 分钟。</p>
       <p>只向所选来源发送关键词，不发送正文或附件，请勿填写隐私内容。</p>
       <p>{[
         families.includes("encyclopedia")&&"英文 Wikipedia（连接失败时可用 DBpedia）",
@@ -121,10 +124,11 @@ export function PublicResearchPanel({snapshot=unavailable,onSearch,onCancel,onKe
         <p>每个来源最多返回 3 条。百科保留导言原始标记，社区取问题正文，科研返回文献信息和可用摘要。检索结果与你的判断分开保存。</p>
       </details>
     </div>}
+    {onSearch&&<label>本次用途<input value={purpose} disabled={busy||acting} maxLength={128} onChange={e=>setPurpose(e.target.value)}/></label>}
     <label>公开检索关键词<input aria-label="公开检索关键词" value={query} maxLength={1000} disabled={busy||acting} onChange={event=>{setQuery(event.target.value);setNotice("");}}/></label>
     <fieldset disabled={busy||acting}><legend>检索来源范围</legend>{(Object.entries(publicResearchFamilies) as [PublicResearchFamily,string][]).map(([id,label])=><label key={id}><input type="checkbox" checked={families.includes(id)} onChange={event=>setFamilies(previous=>event.target.checked?[...previous,id]:previous.filter(f=>f!==id))}/>{label}</label>)}</fieldset>
     <label>社区论坛站点<select aria-label="社区论坛站点" value={communitySite} disabled={busy||acting||!families.includes("community")} onChange={event=>{setCommunitySite(event.target.value as PublicResearchCommunitySite);setNotice("");}}>{(Object.entries(communitySites) as [PublicResearchCommunitySite,string][]).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
-    <div className="research-reference-actions"><button type="button" disabled={!onSearch||busy||acting||!query.trim()||!families.length} title={!onSearch?"公开检索暂不可用":undefined} onClick={()=>onSearch?.(query,[...families],communitySite)}>检索公开资料</button>{busy&&onCancel?<button type="button" onClick={onCancel}>请求停止公开检索</button>:null}<button type="button" disabled={readOnly||!query.trim()||!families.length||kept===plan} onClick={()=>keep(plan)}>把检索计划加入未决草稿</button></div>
+    <div className="research-reference-actions"><button type="button" disabled={!onSearch||busy||acting||!purpose.trim()||!query.trim()||!families.length} title={!onSearch?"公开检索暂不可用":undefined} onClick={()=>onSearch?.(query,[...families],communitySite,purpose)}>授权并检索公开资料</button>{onRevoke&&<button type="button" onClick={onRevoke}>撤回本次外发授权</button>}{busy&&onCancel?<button type="button" onClick={onCancel}>请求停止公开检索</button>:null}<button type="button" disabled={readOnly||!query.trim()||!families.length||kept===plan} onClick={()=>keep(plan)}>把检索计划加入未决草稿</button></div>
     {!query.trim()||!families.length?<p className="research-action-reason">{!query.trim()?"请先填写关键词。":"请至少选择一个来源。"}</p>:readOnly?<p className="research-action-reason">当前只读，请在可编辑的研究页添加检索计划。</p>:null}
     <p role={snapshot.status==="failed"||allFailed?"alert":"status"}>{snapshot.status==="unavailable"?"公开检索暂不可用，未发送请求，结果未知。":snapshot.status==="idle"?null:busy?"正在检索公开资料。":snapshot.status==="failed"?"公开检索未确认，是否存在结果仍未知，请回读原请求。":snapshot.status==="cancelled"?"本页已停止等待，远端是否停止仍未知。":!current?`以下是上次关键词“${result?.query}”和原范围的结果，条件已变化，请重新检索。`:allFailed?"没有取得检索结果，无法判断是否有匹配资料。":received?"已收到本次检索返回，内容尚未核验或采纳。":"已收到本次检索返回，内容尚未核验。"}</p>
     {received?<details key={receipt.request_id} className="public-request-records">

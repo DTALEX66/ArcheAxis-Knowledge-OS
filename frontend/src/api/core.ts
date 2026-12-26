@@ -1,3 +1,4 @@
+import {providerRefusal} from "./providerRefusal";
 import {assertReadingWrite} from "../presentation/coreReadingPlace";
 // Native finite business commands only. No URL, method or credential reaches UI.
 import { assertMaterialQuestionDto } from "./generated/material-question";
@@ -161,11 +162,25 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   if (!invoke) throw new ApiError(0, "请在本地桌面应用打开此内容。", "offline");
   let result: unknown;
   try { result = await invoke("core_command", { request: { operation, payload } }); }
-  catch { throw new ApiError(502, "本地核心暂时无法响应，请保留草稿后重试。", "unavailable"); }
+  catch (cause) {
+    if((operation==="model_provider_resolve"||operation==="model_providers_list") &&
+       (cause==="CORE_COMMAND_MODEL_PROVIDER_PAYLOAD_INVALID"||cause==="CORE_COMMAND_PAYLOAD_EMPTY_REQUIRED"))
+      throw new ApiError(422,"模型预览请求未通过本机校验。","incompatible");
+    if(operation.startsWith("public_research_") && typeof cause==="string" && /^CORE_COMMAND_PUBLIC_RESEARCH_/.test(cause))
+      throw new ApiError(422,"公开检索请求未通过本机校验。","incompatible");
+    throw new ApiError(502, "本地核心暂时无法响应，请保留草稿后重试。", "unavailable");
+  }
   if (!result || typeof result !== "object") throw new ApiError(502, "本地核心返回格式无效。", "incompatible");
   const response = result as { status?: unknown; body?: unknown };
   if (typeof response.status !== "number" || !Number.isInteger(response.status)) throw new ApiError(502, "本地核心状态无效。", "incompatible");
   if (response.status < 200 || response.status >= 300) {
+    if (operation === "model_provider_resolve" || operation === "model_providers_list") throw providerRefusal(response.status, response.body);
+    if (operation.startsWith("public_research_")) {
+      const reason=(response.body as {reason_code?:unknown}|null)?.reason_code;
+      throw Object.assign(new ApiError(response.status,"公开检索请求未完成。"),{
+        publicReason: typeof reason==="string" && /^[a-z_]{1,90}$/.test(reason)?reason:undefined,
+      });
+    }
     if (operation === "knowledge_ledger_list" && response.status === 405) {
       throw new ApiError(405, "当前后端版本不支持知识账本分页，可继续使用搜索。", "incompatible");
     }

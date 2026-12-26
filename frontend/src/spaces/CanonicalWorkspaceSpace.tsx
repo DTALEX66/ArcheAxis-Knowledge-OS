@@ -150,7 +150,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
       documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"&&studyState.state==="error"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
       homeLayout findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
-    {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" aria-label="今天接着做">
+    {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做">
       <h3>今日安排与待办</h3>
       {queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"当前没有待复习或待处理的内容。导入资料后，这里会显示可继续的工作。"}</p>}
     </GlassSurface> : queue}

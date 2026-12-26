@@ -10,7 +10,7 @@ function query(){fireEvent.change(screen.getByRole("textbox",{name:"公开检索
 it("never sends a query from an unavailable production panel and keeps only an explicit authored plan",()=>{
  const save=vi.fn((_text:string)=>true);render(<PublicResearchPanel onKeepNote={save}/>);
  expect(screen.getByRole("textbox",{name:"公开检索关键词"})).toHaveValue("");
- expect(screen.getByRole("button",{name:"检索公开资料"})).toBeDisabled();query();
+ expect(screen.getByRole("button",{name:"授权并检索公开资料"})).toBeDisabled();query();
  fireEvent.click(screen.getByRole("button",{name:"把检索计划加入未决草稿"}));
  expect(save).toHaveBeenCalledOnce();expect(save.mock.calls[0][0]).toContain("未执行外部检索");
  expect(screen.getByRole("button",{name:"把检索计划加入未决草稿"})).toBeDisabled();
@@ -25,8 +25,8 @@ it("passes only explicitly entered public terms and selected families to a suppl
  fireEvent.click(within(help).getByText("查看说明"));
  expect(within(help).getByText(/每个来源最多返回 3 条/)).toBeVisible();
  expect(search).not.toHaveBeenCalled();query();fireEvent.click(screen.getByRole("checkbox",{name:"社区"}));
- fireEvent.click(screen.getByRole("button",{name:"检索公开资料"}));
- expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","research"],"academia");
+ fireEvent.click(screen.getByRole("button",{name:"授权并检索公开资料"}));
+ expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","research"],"academia","研究资料对照");
 });
 
 it("changes only the bounded forum plan until an explicit search and protects old comparison choices",()=>{
@@ -38,8 +38,8 @@ it("changes only the bounded forum plan until an explicit search and protects ol
  expect(screen.getByRole("checkbox",{name:"对照结果 1"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"把对照记录加入未决草稿"})).toBeDisabled();
  expect(screen.getByRole("heading",{name:"材料 forum",level:4})).toBeInTheDocument();
- fireEvent.click(screen.getByRole("button",{name:"检索公开资料"}));
- expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","community","research"],"stats");
+ fireEvent.click(screen.getByRole("button",{name:"授权并检索公开资料"}));
+ expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","community","research"],"stats","研究资料对照");
 });
 
 it("shows the failed provider and Crossref fallback separately without claiming an authoritative page or complete search",()=>{
@@ -197,8 +197,8 @@ it("distinguishes reading the stored receipt from a new explicit network search 
  fireEvent.click(screen.getByRole("button",{name:"回读本次公开请求"}));
  expect(readReceipt).toHaveBeenCalledOnce();expect(search).not.toHaveBeenCalled();
  expect(screen.getByText("材料 retained")).toBeInTheDocument();
- fireEvent.click(screen.getByRole("button",{name:"检索公开资料"}));
- expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","community","research"],"academia");
+ fireEvent.click(screen.getByRole("button",{name:"授权并检索公开资料"}));
+ expect(search).toHaveBeenCalledWith("公开关键词",["encyclopedia","community","research"],"academia","研究资料对照");
  expect(readReceipt).toHaveBeenCalledOnce();
 });
 

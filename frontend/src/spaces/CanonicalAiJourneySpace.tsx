@@ -3,6 +3,7 @@ import { coreCommand } from "../api/core";
 import { assertCoreDto, type ContextConsumptionDto, type ContextGrantDto, type DocumentDto, type MachineDocumentSummaryDto, type MachineDocumentsPageDto } from "../api/generated/core-contract";
 import type { AssetPacketRequest } from "../api/generated/ai-asset-contract";
 import type { AssetConsumption } from "../presentation/assetConsumption";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { AssetMachineSlots } from "../components/AssetMachineSlots";
 import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { MachineEvaluationPanel } from "../components/MachineEvaluationPanel";
@@ -102,7 +103,7 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
       // replace either slot after that new draft has appeared.
       if(!refresh && blocked())return;
       const value:Selection={document,grant,snapshot:actual,current:knowledgeCurrent,knowledge};
-      if(which==="original"){setOriginal(value);if(!refresh)setChooseOriginal(false);if(original?.grant.knowledge_id!==grant.knowledge_id){changeCorrection({candidateId:null,successorId:null});setCorrected(null);}}
+      if(which==="original"){setOriginal(value);if(!refresh)setChooseOriginal(false);if(original?.grant.knowledge_id!==grant.knowledge_id){setLatestTask(undefined);changeCorrection({candidateId:null,successorId:null});setCorrected(null);}}
       else setCorrected(value);
       setMessage(grant.state==="revoked"?"授权已撤回，历史仍可读。":"");
       return true;
@@ -164,21 +165,23 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
   const selectionSlot=retestKnowledgeId&&!chooseOriginal?"corrected":"original";
   const rowAction=selectionSlot==="corrected"?correctedChoice:"选择原知识授权";
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
-    <section aria-label="实际上下文授权">
-      <h3>选择已保存授权</h3>
-      <p>{selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"为原知识选择回答授权。"}</p>
+    <section className="journey-step" aria-label="实际上下文授权">
+      <p className="journey-stage">{selectionSlot==="corrected"?"独立复测":latestTask?"核对回答":"准备回答"}</p>
+      <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:"选择已保存授权"}</h3>
+      <p>{selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"为原知识选择回答授权。"}</p>
       {retestKnowledgeId?<div className="ai-grant-actions">
         {chooseOriginal?<><p role="status">改选其他原知识会切换当前旅程并解除此纠正复测绑定；已保存记录仍可从历史读取。</p><button disabled={reading} onClick={()=>setChooseOriginal(false)}>取消更换原知识授权</button></>:<button disabled={reading} onClick={()=>{if(!blocked())setChooseOriginal(true);}}>更换原知识授权</button>}
       </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
+      {listFailure?<p role="alert">授权列表读取失败，请刷新。</p>:null}
       <div className="ai-grant-actions">
-    {onOpenContext?<button onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</button>:null}
+    {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</AaosButton>:null}
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
-      <button disabled={listing} onClick={()=>void list()}>刷新上下文列表</button>
+      <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
+      {listFailure?<RawReceiptButton iconOnly label="授权列表读取失败" payload={listFailure.reason}/>:null}
       </div>
       {listing?<p role="status">正在读取授权…</p>:null}
-      {listFailure?<><p role="alert">授权列表读取失败，请刷新。</p><RawReceiptButton label="授权列表读取失败" payload={listFailure.reason}/></>:null}
       {loaded && !listing && !listFailure && !error && !rows.length?<p>请先在项目记忆页授权。</p>:null}
       {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>
         <span>{rowLabels[index]} · v{row.version}</span>
@@ -190,17 +193,23 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
     {original||corrected?<div className="ai-journey-grants">{([original,corrected] as const).map((selection,index)=>selection?<section key={index} aria-label={index===0?"原知识授权快照":"纠正候选授权快照"}>
       <h3>{index===0?"原知识授权":"纠正候选授权"}</h3>
         <p>{selection.document.title} · 第 {selection.document.version} 版 · <strong aria-live="polite">{(index===0?answerHold:retestHold)?.label??selectionLabel(selection,!!(index===0?answerPermission:retestPermission),now)}</strong></p><p>用途：{selection.grant.purpose}</p>
-        <p>授权依据：{selection.grant.authorization_basis||"未填写"}</p>
-        {selection.knowledge?<><p>知识修订 <span title={String(selection.knowledge.version)}>{compactIdentity(String(selection.knowledge.version))}</span></p><pre aria-label={index===0?"原知识当前正文":"纠正知识当前正文"}>{String(selection.knowledge.body)}</pre></>:null}
+        <details className="journey-evidence"><summary>核对正文与授权依据</summary><p>授权依据：{selection.grant.authorization_basis||"未填写"}</p>
+        {selection.knowledge?<><p>知识修订 <span title={String(selection.knowledge.version)}>{compactIdentity(String(selection.knowledge.version))}</span></p><pre aria-label={index===0?"原知识当前正文":"纠正知识当前正文"}>{String(selection.knowledge.body)}</pre></>:null}</details>
         <p>有效期：{expiryDescription(selection.grant.expires_at)} · {(index===0?answerPermission:retestPermission)?"本机允许":"记录范围："}{selection.grant.operations.map(operation => operation === "answer" ? "回答" : "复测").join(" / ")}</p>
         {(index===0?answerHold:retestHold)?.error!=null?<RawReceiptButton label={index===0?"回答授权核对失败":"复测授权核对失败"} payload={(index===0?answerHold:retestHold)?.error}/>:null}
         <button disabled={reading} onClick={()=>void select(index===0?"original":"corrected",selection.snapshot,true)}>检查授权是否仍有效</button>
         <RawReceiptButton label={index===0?"原知识授权详细信息":"纠正候选授权详细信息"} payload={selection}/>
     </section>:null)}</div>:null}
     {!corrected&&retestKnowledgeId?<p>请选择对应的复测授权。</p>:null}
-    <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
     {knowledgeId?<MachineAnswerPanel answerHold={!!answerHold} retestHold={!!retestHold} knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:null}
-    <MachineEvaluationPanel taskId={latestTask}/>
+    <details className="journey-option" open={!!latestTask}>
+      <summary>{latestTask?"评阅本次回答":"找回历史回答与人工评测"}</summary>
+      <MachineEvaluationPanel taskId={latestTask}/>
+    </details>
+    <details className="journey-option" open={!!initialAssetConsumption||!!assetAnswer||!!assetRetest}>
+      <summary>附加 AI 资产授权{assetAnswer||assetRetest?" · 已选择":"（可选）"}</summary>
+      <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
+    </details>
 
   </section>;
 }

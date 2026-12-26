@@ -783,7 +783,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     {withheld ? <><p>请先核对未发布记录。</p><button disabled={busy||!withheldAudit||!working} onClick={()=>void finishWithheld()}>结束已执行但未发布的请求，保留草稿</button></> : null}
     {working&&hasPendingOwner()?<><button disabled={working.status!=="ready"} onClick={()=>void cancelMachine()}>请求取消本次本地生成</button><button disabled={busy||working.status!=="ready"} onClick={()=>void inspectFailure()}>检查上次调用结果</button></>:null}
     {withheldAudit?.failed?<button disabled={busy||!working} onClick={()=>void finishWithheld()}>结束失败请求，保留草稿</button>:null}
-    <h4>已保存的 AI 回答记录</h4>
+    <details className="journey-option" open={uncertain||restoredPending}><summary>已保存的 AI 回答记录</summary>
     {working&&Object.values(working.state.pending_machine??{}).filter(entry=>entry.owner_knowledge_id===knowledgeId).length>1?
       <label>待核对机器请求 <select value={selectedJournal} disabled={busy||working.status!=="ready"} onChange={event=>{
         const entry=working.state.pending_machine?.[event.target.value];setSelectedJournal(event.target.value);setWithheldAudit(null);setWithheld(false);
@@ -797,8 +797,10 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     <ul aria-label="既有机器学习任务">{history.filter(row => ["runtime.answer","runtime.evaluation.failed","runtime.retest","runtime.execution.withheld"].includes(row.scope)).map(row => <li key={row.task_id} data-task-id={row.task_id}><span>{row.scope === "runtime.execution.withheld" ? "已执行但未发布" : row.scope === "runtime.evaluation.failed" ? "使用者纠正" : row.scope === "runtime.retest" ? "复测" : "回答"} · {row.scope === "runtime.evaluation.failed" ? "已记录" : row.outcome === "succeeded" ? "已完成" : row.outcome === "failed" ? "失败" : "未测评"} · {machineTime(row.recorded_at)}</span>{machineExcerpt(row)&&<p>{machineExcerpt(row)} · {row.model_version}</p>}<button disabled={busy} onClick={() => void restoreHistory(row)}>{row.scope === "runtime.execution.withheld" ? "查看未发布请求记录" : row.scope === "runtime.evaluation.failed" ? "查看使用者纠正记录" : row.scope === "runtime.retest" ? "查看独立复测任务" : "查看原回答任务"}</button></li>)}</ul>
     {cursor ? <button disabled={busy} onClick={() => void readHistory(true)}>读取更多任务</button> : null}
     {uncertain && !message ? <p>请先检查上次调用结果，避免重复运行。</p> : null}
+    </details>
     <h4>基于当前知识的本地回答</h4>
     <p>仅向本机服务发送授权内容和问题，用量和费用未知。</p>
+    <details className="journey-option"><summary>本地模型与输出设置</summary>
     <button disabled={busy || inventoryBusy || uncertain || !!frozenRetest.current} onClick={() => void readInventory()}>探测本地模型清单</button>
     <p aria-label="本地模型清单探测结果" aria-live="polite">{inventoryBusy ? "正在读取清单…" : inventoryError != null ? "清单读取失败，请重新探测。" : !inventory ? null : inventory.status === "READ_VERIFIED" ? `共 ${inventory.listed_model_count} 项，推理未验证。` : inventory.status === "DISABLED" ? "本地回答已停用。" : inventory.status === "BUSY" ? "模型服务正忙，请稍后重试。" : "清单读取失败，请重新探测。"}</p>
     {inventoryError!=null?<RawReceiptButton label="读取模型清单失败" payload={inventoryError}/>:inventory?<RawReceiptButton label="本地模型清单" payload={inventory}/>:null}
@@ -806,6 +808,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     <label>兼容模式本地回答模型 <select value={selectedModel} disabled={busy||uncertain||!!frozenRetest.current||inventoryBusy} onChange={event=>setSelectedModel(event.target.value)}><option value="">沿用本地启动配置</option>{selectedModel&&(inventory?.status!=="READ_VERIFIED"||!inventory.model_choices?.includes(selectedModel))?<option value={selectedModel}>{selectedModel}（此前选择，本次清单未确认）</option>:null}{inventory?.status==="READ_VERIFIED"?inventory.model_choices?.map(model=><option key={model} value={model}>{model}</option>):null}</select></label>
     <label>本次输出预算 <select value={maxTokens} disabled={busy||uncertain||!!frozenRetest.current} onChange={event=>setMaxTokens(event.target.value==="4096"?4096:2048)}><option value="2048">2048 tokens</option><option value="4096">4096 tokens</option></select></label>
     <details><summary>查看说明</summary><p>探测只读取本机清单，实际回答可能加载所选模型，不自动转云。</p><p>选择仅用于本次回答和复测，重试沿用原选择。</p><p>推理和正文可能共用输出预算，最多等待 120 秒。</p></details>
+    </details>
     <label>实际问题 <textarea value={question} disabled={busy} onChange={event => {
       editedQuestion.current=event.target.value!==String(answer?.question??"");setQuestion(event.target.value);
     }} /></label>
