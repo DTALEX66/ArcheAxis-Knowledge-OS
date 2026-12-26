@@ -271,3 +271,9 @@ decisions:
     old_claim: 'Opening navigation changes the work area and closing it reinstates a separate destination row.'
     replacement: 'The existing secondary navigation overlays the active work area. Keep its geometry fixed and remove repeated navigation. Retain primary navigation, unique actions, context and accessible headings.'
     reason: 'Owner annotated A05 and clarified desktop navigation on 2026-12-26. See section 40.8, owner-overlay-navigation-20261226. SUP-044 design sources and SUP-045 execution boundaries continue.'
+  - id: SUP-047
+    status: effective
+    supersedes: 'Earlier plans limiting OpenMAIC and DeepTutor absorption to a subset as the end goal, and clipping the bottom of desktop work areas.'
+    old_claim: 'An isolated course adapter or practice importer suffices as the enduring product boundary.'
+    replacement: 'Absorb both full effective capability sets into a single native workflow, prefer one mature implementation for overlaps, bind evidence to immutable revisions and allow vertical scrolling to the last action. SUP-044 and SUP-046 continue.'
+    reason: 'Owner instructions on 2026-12-26 for native learning, consolidation of duplicates and access to the bottom of every business area. See section 40.9. No additional execution, cost or release privileges.'

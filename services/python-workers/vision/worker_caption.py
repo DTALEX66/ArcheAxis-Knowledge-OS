@@ -34,7 +34,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from local_http import local_urlopen
+from local_http import MAX_MODEL_RESPONSE_BYTES, local_urlopen, read_identity_body
 
 ENGINE = "python-worker-caption"
 ENGINE_VERSION = "0.2.0"
@@ -134,7 +134,7 @@ def _installed_models(endpoint: dict) -> list[str]:
     path = "/models" if endpoint["protocol"] == "openai" else "/api/tags"
     try:
         with local_urlopen(f"{endpoint['base']}{path}", timeout=5) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+            payload = json.loads(read_identity_body(response, MAX_MODEL_RESPONSE_BYTES).decode("utf-8"))
     except Exception:  # noqa: BLE001
         return []
     if endpoint["protocol"] == "openai":
@@ -212,7 +212,7 @@ def _call(endpoint: dict, model: str, encoded: str, timeout_s: int, *, receipt: 
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST")
     with local_urlopen(request, timeout=timeout_s) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+        payload = json.loads(read_identity_body(response, MAX_MODEL_RESPONSE_BYTES).decode("utf-8"))
     if endpoint["protocol"] == "openai":
         message = (payload.get("choices") or [{}])[0].get("message", {})
         # A reasoning-only response is not a final image description.

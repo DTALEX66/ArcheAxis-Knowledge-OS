@@ -151,6 +151,8 @@
       "supersession": "SUP-044",
       "execution_supersession": "SUP-045",
       "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
+      "native_learning_scope": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226",
+      "native_learning_ledger": "docs/current/AAOS-LEARNING-ABSORPTION.json",
       "continues": "#/execution_control/owner_resume_sideglass_20261225",
       "design": "docs/current/AAOS-UI-AUTHORITY.json",
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225",

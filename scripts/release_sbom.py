@@ -104,6 +104,26 @@ _DEEPTUTOR = "services/learning-providers/deeptutor"
 _OPENMAIC_LICENSE = "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19"
 SOURCE_ONLY_COMPONENTS = (
     {
+        "name": "OpenMAIC classroom", "version": "1.7.1", "license": "MIT",
+        "purl": "pkg:generic/openmaic-classroom@1.7.1?scope=source-only", "type": "vendored-javascript",
+        "files": {},
+        "manifests": {
+            f"{_OPENMAIC}/classroom-1.7.1/ORIGINALS.json": "6b5425103a7a48cb8a2e55acf829895f986940b8a59f2f79a49c37b763419713",
+        },
+        "license_files": [f"{_OPENMAIC}/classroom-1.7.1/LICENSE"],
+    },
+    {
+        "name": "DeepTutor", "version": "1.7.7", "license": "Apache-2.0",
+        "purl": "pkg:generic/deeptutor@1.7.7?scope=source-only", "type": "vendored-javascript",
+        "files": {
+            "frontend/src/presentation/deepTutorCodepoints.ts": "2b794a315c52f31b5f80f47e65728771230d62c5648caa33628dd3573318d483",
+            "frontend/src/presentation/deepTutorSelection.ts": "ecde5add47ed3f04dfdc5d6544e230f4f7656dc3ae80bb375491f7b3a1fb06a0",
+            f"{_DEEPTUTOR}/LICENSE": "cd2f54e1e5066644023203dcbd956776a9f4ef6eb8b6225afe1ffa2d380fede4",
+            f"{_DEEPTUTOR}/upstream/THIRD_PARTY_NOTICES.md": "d59dc01b43d1916db9418bc1ebcc213a4859047dc07e2766c4234391f9db033c",
+        },
+        "license_files": [f"{_DEEPTUTOR}/LICENSE", f"{_DEEPTUTOR}/upstream/THIRD_PARTY_NOTICES.md"],
+    },
+    {
         "name": "DeepTutor", "version": "1.7.1", "license": "Apache-2.0",
         "purl": "pkg:generic/deeptutor@1.7.1?scope=source-only", "type": "vendored-python",
         "files": {

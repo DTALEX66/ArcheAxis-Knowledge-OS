@@ -25,7 +25,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import ipaddress
 import json
 import math
 import os
@@ -34,9 +33,14 @@ import subprocess
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from local_http import (  # noqa: E402
+    MAX_MODEL_RESPONSE_BYTES, NoLocalRedirect as NoLocalRedirect,
+    local_urlopen, read_identity_body,
+)
 
 
 class ModelCallFailure(RuntimeError):  # noqa: N818 - Preserve the existing imported exception API.
@@ -51,52 +55,16 @@ class ModelCallTimeout(ModelCallFailure):
     reason_code = "MODEL_CALL_TIMEOUT"
 
 
-class NoLocalRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise ValueError("Local model redirects are refused")
-
-
-def local_urlopen(request, timeout):
-    """Numeric loopback only, no inherited proxy or redirects, no remote fallback."""
-    url = request.full_url if isinstance(request, urllib.request.Request) else request
-    parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme != "http" or parsed.username or parsed.password or parsed.fragment:
-        raise ValueError("Invalid local model endpoint")
-    host = parsed.hostname
-    host = "127.0.0.1" if host == "localhost" else host
-    try:
-        if not ipaddress.ip_address(host).is_loopback:
-            raise ValueError("Remote model endpoint refused")
-    except (ValueError, TypeError) as error:
-        raise ValueError("Numeric loopback model endpoint required") from error
-    port = parsed.port
-    netloc = (f"[{host}]" if ":" in host else host) + (f":{port}" if port is not None else "")
-    canonical = urllib.parse.urlunsplit(("http", netloc, parsed.path, parsed.query, ""))
-    if isinstance(request, urllib.request.Request):
-        request = urllib.request.Request(canonical, data=request.data, headers=dict(request.header_items()), method=request.get_method())
-    else:
-        request = canonical
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoLocalRedirect()).open(request, timeout=timeout)
-
-
-MAX_MODEL_RESPONSE_BYTES = 4 * 1024 * 1024
-
-
 def read_model_json(response, measurements=None):
     """Bound both inventory and inference responses before decoding or parsing."""
     started = time.monotonic() if measurements is not None else None
     if measurements is not None:
         measurements["request_phase"] = "body_read"
     try:
-        raw = response.read(MAX_MODEL_RESPONSE_BYTES + 1)
+        raw = read_identity_body(response, MAX_MODEL_RESPONSE_BYTES, measurements)
     finally:
         if measurements is not None:
             measurements["body_read_elapsed_s"] = round(max(0, time.monotonic() - started), 4)
-    # A failed read has no complete observed byte count; never invent zero.
-    if measurements is not None:
-        measurements["response_bytes"] = len(raw)
-    if len(raw) > MAX_MODEL_RESPONSE_BYTES:
-        raise ValueError("Local model response exceeds size limit")
     started = time.monotonic() if measurements is not None else None
     if measurements is not None:
         measurements["request_phase"] = "json_parse"

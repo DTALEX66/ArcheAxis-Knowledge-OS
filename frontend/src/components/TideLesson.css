@@ -323,3 +323,20 @@ html[data-aaos-theme] .app-shell .tide-lesson .tide-experiment-pause > input[typ
 @media (forced-colors:active) {
   .tide-lesson .tide-experiment-pause > input[type="checkbox"] {appearance:auto}
 }
+
+/* Keep the cue outside the lesson flow. The workspace still owns scrolling. */
+.tide-lesson .tide-interactive-stage {
+  grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;max-block-size:none;overflow:visible;
+}
+.tide-lesson .tide-more-below {
+  position:sticky;inset-block-end:12px;block-size:0;margin-block-start:-16px;z-index:1;
+  display:flex;justify-content:flex-end;align-items:flex-end;pointer-events:none;
+}
+.tide-lesson .tide-more-below > .aaos-button {
+  pointer-events:auto;box-shadow:var(--depth);border-radius:999px;background:var(--lesson-paper);
+}
+.tide-lesson .tide-diagram-focus {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-inline-size:0;
+}
+.tide-lesson .tide-diagram-focus span {color:var(--lesson-quiet);font-variant-numeric:tabular-nums}
+.tide-lesson .tide-diagram-focus button[aria-pressed=true] {color:var(--aaos-primary);border-color:currentColor}

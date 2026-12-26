@@ -17,6 +17,7 @@ import { diagramPlaybackLength, type DiagramStep, type SavedDiagram } from "../p
 import { Question, TextSlide } from "./ImportedCoursePanel";
 import { DeepTutorLearningPanel } from "./DeepTutorLearningPanel";
 import { FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
+import { OpenMaicMoreBelow } from "./OpenMaicMoreBelow";
 import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress, type SliderProgress } from "../presentation/sliderActivity";
 import { savedLearningGoal } from "./StudyRecordReader";
@@ -156,6 +157,7 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 }) {
   const [count, setCount] = useState(1);
   const [selected, setSelected] = useState(diagram.order[0]);
+  const [focusEdges, setFocusEdges] = useState(false);
   const scripted = diagramPlaybackLength(steps) > 0;
   const visible = new Set(diagram.order.slice(0, count));
   const annotations = new Map<string, string>();
@@ -183,8 +185,10 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
     x: width ? 24 + (positions[index].x - left) / width * 592 : 320,
     y: height ? 24 + (positions[index].y - top) / height * 272 : 160,
   }]));
-  const edges = diagram.edges.filter(edge => visible.has(edge.from) && visible.has(edge.to));
+  const revealed = diagram.edges.filter(edge => visible.has(edge.from) && visible.has(edge.to));
   const focused = ordered.find(node => node.id === (visible.has(selected) ? selected : diagram.order[0]));
+  const filter = focusEdges && revealed.length > 1;
+  const edges = filter ? revealed.filter(edge => edge.from === focused?.id || edge.to === focused?.id) : revealed;
   const marker = `diagram-arrow-${useId().replaceAll(":", "")}`;
   return <>
     {diagram.description && <p>{diagram.description}</p>}
@@ -240,6 +244,10 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
       </li>;
     })}</ul>
     {focused?.details && <p>{focused.details}</p>}
+    {revealed.length > 1 && <div className="tide-diagram-focus">
+      <AaosButton aria-pressed={focusEdges} onClick={() => setFocusEdges(active => !active)}>只看所选节点的连线</AaosButton>
+      <span aria-live="polite">{filter ? `「${focused?.label}」关联 ${edges.length} 条，已展示范围共 ${revealed.length} 条` : `已展示 ${edges.length} 条连线`}</span>
+    </div>}
     {edges.length > 0 && <ul className="tide-diagram-edge-list" aria-label="已显示连线">{edges.map(edge => <li key={edge.id}>
       {labels.get(edge.from)} → {labels.get(edge.to)}{edge.label ? `（${edge.label}）` : ""}
     </li>)}</ul>}
@@ -687,7 +695,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
           <p role="status">已读回准备正文「{preparation.title}」，可在教学需求的本地准备文档中重开。</p>
           {onOpenPractice && <button type="button" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往教学需求</button>}
         </>}
-      </section> : scene.slider || scene.diagram ? <section className="tide-interactive-stage" aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
+      </section> : scene.slider || scene.diagram ? <section className="tide-interactive-stage" tabIndex={-1} aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
         <p>{scene.slider ? "保存后可在本版场景继续实验。"
           : scriptedDiagram ? "可逐步回放图表讲解并保存阅读位置。" : "可逐步查看节点和连线，关闭后预览重置。"}</p>
         {previewScope && preview?.scope === previewScope && preview.scene === scene ? <>
@@ -705,6 +713,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
             </>}
             <AaosButton variant="ghost" disabled={busy} onClick={() => setPreview(null)}>关闭本地交互预览</AaosButton>
           </div>
+          <OpenMaicMoreBelow />
         </> : <div className="tide-diagram-actions"><AaosButton variant="primary" disabled={busy || !previewScope}
           onClick={() => { if (previewScope) { setSliderProgress(savedSliderProgress); setPreview({ scene, scope: previewScope }); } }}>打开本地交互预览</AaosButton></div>}
       </section> : scene.fallback ? <p role="status">{scene.fallback}</p> : <>

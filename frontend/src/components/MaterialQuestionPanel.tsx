@@ -1,3 +1,4 @@
+import {MaterialCompanion} from "./MaterialCompanion";
 import {materialModelFailureMessage} from "../api/machineFailure";
 import "./MaterialQuestionPanel.css";
 import {resolveProductModel,ModelBindingRequiredError} from "../runtime/modelBinding";
@@ -29,9 +30,14 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const [restoreChoice,setRestoreChoice]=useState<SavedQuestion|null>(null);
  const contextKey=JSON.stringify([material,documentSource]);
  const checkEpoch=useRef(0);
+ const selectionDetails=useRef<HTMLDetailsElement>(null);
+ const companionDraft=useRef<string|null>(null);
  const [readback,setReadback]=useState<MaterialReadback>("idle");
  useLayoutEffect(()=>{
   setReadback("idle");
+  const autoDraft=companionDraft.current;
+  companionDraft.current=null;
+  if(autoDraft) setQuestion(value=>value===autoDraft?"":value);
   return ()=>{checkEpoch.current++;};
  },[contextKey,text,range.start,range.end,invalidRange]);
  useEffect(()=>{epoch.current++;setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
@@ -167,7 +173,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const finished=receipt?.schema==="archeaxis.material-answer/v1" && (receipt.outcome==="succeeded"||receipt.outcome==="failed");
  return <section aria-label="固定版本材料问答" className="material-question">
   <h4>材料问答</h4>
-  <details className="material-question-range">
+  <details ref={selectionDetails} className="material-question-range">
    <summary>选择问答片段</summary>
    <label>材料问答选区<textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy||!!unconfirmedId} onKeyDown={selectReadOnlyText} onSelect={e=>select(e.currentTarget)}/></label>
   </details>
@@ -180,7 +186,14 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
    {readback==="error"?<p role="alert">未能核对本次材料。请检查已保存版本或重新选择较短的片段。</p>:null}
    {typeof readback==="object"?<>
     <p role="status">{material.kind==="document"?"已保存文档第 "+material.version+" 版":"固定提取结果"} · {selected?"仅所选片段":material.kind==="document"&&material.block_id?"指定内容块":"全文"}</p>
-    <pre tabIndex={0} aria-label="本次材料正文">{readback.text}</pre>
+    {selected ? <MaterialCompanion quote={readback.text}
+      start={text.slice(0,range.start).split(/\r\n?|\n/).length}
+      end={text.slice(0,range.end).split(/\r\n?|\n/).length}
+      onConceal={() => { if (selectionDetails.current) selectionDetails.current.open=false; }}
+      source={materialTitle || (material.kind === "document" ? "已保存文档" : "固定提取结果")}
+      allowDraft={!busy && !unconfirmedId && !plan && !receipt && !question && !restoreChoice && !invalidRange}
+      onDraft={draft => { invalidate(); companionDraft.current=draft; setQuestion(draft); }} /> :
+      <pre tabIndex={0} aria-label="本次材料正文">{readback.text}</pre>}
    </>:null}
   </div>
   <label>材料模型通道<select disabled={busy||!!unconfirmedId} value={lane} onChange={e=>{invalidate();setLane(e.target.value as ModelLane);}}>
@@ -188,7 +201,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   </select></label>
   <label className="material-check"><input type="checkbox" aria-label="离开此页后继续提问" checked={asynchronous} disabled={busy||!!unconfirmedId||!!cloudProfile}
     onChange={e=>{invalidate();setAsynchronous(e.target.checked);}}/>离开此页后继续提问（需保持程序运行）</label>
-  <label>材料问题<input value={question} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();setQuestion(e.target.value);}}/></label>
+  <label>材料问题<input value={question} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();companionDraft.current=null;setQuestion(e.target.value);}}/></label>
   <label>提问用途<input value={purpose} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();setPurpose(e.target.value);}}/></label>
   {cloudProfile?<section aria-label="云端材料发送确认">
     <p>目的地：{cloudProfile.profile.endpoint}（PUBLIC_HTTPS）</p>

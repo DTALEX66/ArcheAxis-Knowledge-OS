@@ -1,3 +1,4 @@
+import {ReviewConsolidation,sameReviewVersion} from "../components/ReviewConsolidation";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {hasRestrictedReview, reviewAnswers, validateSubmission, type ReviewSubmission} from "../presentation/learningReviewReadback";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
@@ -522,11 +523,10 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     </>}
     <details className="stitch-learning-locator" aria-label="按键定位学习项目"><summary>按学习项目键定位</summary><form onSubmit={event=>{event.preventDefault();void open(itemKey);}}><label>学习项目键 <input value={itemKey} readOnly={!!expectedJourney} disabled={busy||reviewPending} onChange={event=>{epoch.current+=1;setItemKey(event.target.value);setState(null);setReadIssue(null);setMessage("");setFailureDetails(null);setFailureReason(null);}} /></label><button disabled={!itemKey.trim()||busy} title={!itemKey.trim()?"需要先输入学习项目键":undefined}>读取项目</button></form></details>
   </>;
+  const versionAnswers=sameReviewVersion(pastAnswers, assessment);
   const savedAnswer=pastAnswers.find(row=>row.eventId===resultId);
   const recap=expectedJourney && !reviewPending && !answer && !answerEdited && !repeat && (savedAnswer ||
-    (reviewHistory?pastAnswers.filter(row=>row.assessmentId===assessment?.assessment_id&&
-      row.knowledgeVersion===assessment?.knowledge_version&&row.questionVersion===(assessment?.question_version??null))
-      .sort((a,b)=>b.eventId-a.eventId)[0]:undefined));
+    (reviewHistory ? versionAnswers[0] : undefined));
   const resultMessage=message&&!(expectedJourney&&reviewPending&&state)?<p className="practice-status" role="status">{message}</p>:null;
   return <section className="stitch-learning-review" data-focus={focusMode}
       data-pinned={!!expectedJourney} aria-label={expectedJourney?"练习与复习":"学习"}>
@@ -602,6 +602,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       {!expectedJourney&&<RawReceiptButton label="机器能力详细记录" category="runtime" payload={state.machine}/>}
       {(!expectedJourney||answerRevealed||recap)&&<details className="stitch-learning-history" tabIndex={-1} data-section="record" aria-label="复习记录与回执">
       <summary>历史与回执</summary><p>{historySummary(history)}</p>
+      <ReviewConsolidation rows={versionAnswers}/>
       {pastAnswers.length>0&&<ol aria-label="已保存作答">{pastAnswers.map(row=>{
         const assessment=record(state.learner).assessment;
         const same=assessment && typeof assessment==="object" && record(assessment).assessment_id===row.assessmentId

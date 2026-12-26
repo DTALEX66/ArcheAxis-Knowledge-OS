@@ -7,6 +7,11 @@
 <a id="unified-r479-r41"></a>
 ### 2026-12-26 本地合流候选 · HOLD
 
+[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 延续同一合流分支。升级前可恢复点 `d76a3f182a55cff7dedcd6a5d7c29d658ed46b60`，树 `18b7bc4b5d0195a07ad05201772ef414ef862993`。前端共 323 套 4072 项通过，其中原 73 套同名文件 1383 项。合成深业务 18 组 204 图。原生同一 ODS 以工作表名和地址选取西区 B2，保存后重启回读。课堂与研究使用不同文档，AI 上下文仅准备，未证明真实模型评测。独立运行证据见本地 `u479-f5-freeze` 及指向的单次回执。这一节点未取得完整视觉、学习、便携或发布资格。
+
+执行顺序按[在册能力及缺口](AAOS-LEARNING-ABSORPTION.json)推进。先比对上游源码、依赖及许可，处理传输边界与滚动可达性，再复用阅读伴学和交互课堂，接续固定版本的测评、记忆与跨学科回读。各项以新冻结源码、运行时身份和实测为准。
+
+
 本地分支 `integration/aaos-unified-20261226` 从正式集成父提交精确恢复 R479 后，与 DSH R4.1 脱敏交付头双父合流。用 `git log --first-parent --merges -1 --format="%H %T %P"` 读取合流身份。首父保留 R479 原像，次父保留 DSH 合同、迁移、权限与测试。开发线私有回执及 R478 回退包独立保留，不叠加。主线未变，晋升前须复核旧主线归档、同版原生与业务、两次独审及 Owner 签收。
 
 - [SUP-046 左侧覆盖导航](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226)覆盖定稿中左轨占宽及重复标题的局部行为。主区不随开合伸缩。复用现有 Sideglass、React 和 Radix 入口，未引入第二套页面。以原始复跑包的采集器和脚本为输入，用 `scripts/ci/capture_overlay_motion.py` 补测抽屉展开、Esc 及业务命中，保留旧测量。再用 `scripts/ci/check_overlay_motion.py` 自同一帧序列验证新约束。全屏权限只限正式主窗口。

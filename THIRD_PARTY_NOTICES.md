@@ -62,6 +62,19 @@ texts with that payload.
   [`QUESTION_TURN_UPSTREAM.md`](services/learning-providers/deeptutor/QUESTION_TURN_UPSTREAM.md),
   [`TEACHING_FEEDBACK_UPSTREAM.md`](services/learning-providers/deeptutor/TEACHING_FEEDBACK_UPSTREAM.md),
   and [`RESPONSE_RECOVERY_UPSTREAM.md`](services/learning-providers/deeptutor/RESPONSE_RECOVERY_UPSTREAM.md).
+- **[DeepTutor v1.7.7](https://github.com/HKUDS/DeepTutor/tree/1961fbe95a16f03c9e0b79834c4b9344454e42a0)**,
+  Apache-2.0. Selected material review uses the original `web/lib/text-codepoints.ts`
+  and an adaptation of `normalizeSelectedText` from `web/lib/selection-text.ts`.
+  The retained [license](services/learning-providers/deeptutor/LICENSE)
+  and [third-party notices](services/learning-providers/deeptutor/upstream/THIRD_PARTY_NOTICES.md)
+  match the upstream v1.7.7 files byte for byte.
+- **[OpenMAIC classroom v1.7.1](https://github.com/THU-MAIC/OpenMAIC/tree/5452b1bd5e4ad4c6488da237aaccaca23882ab82)**,
+  MIT. [Source identities](services/learning-providers/openmaic/vendor/classroom-1.7.1/ORIGINALS.json)
+  and [original license](services/learning-providers/openmaic/vendor/classroom-1.7.1/LICENSE)
+  cover the unmodified visible client rectangle helper and the scroll cue adapted
+  from `InteractiveMoreBelowCue` and `logical-viewport`. The existing native
+  activity measures the lesson in the workspace without loading an upstream
+  frame or provider. The distribution includes `OpenMAIC-Classroom-LICENSE.txt`.
 - **OpenMAIC `@openmaic/generation` 0.3.28**, **`@openmaic/dsl` 0.12.0** and
   **`@openmaic/geometry` 0.1.0**, MIT: selected originals, excerpts and license files are under
   [`services/learning-providers/openmaic/vendor/`](services/learning-providers/openmaic/vendor/).

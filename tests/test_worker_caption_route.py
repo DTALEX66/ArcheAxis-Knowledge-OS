@@ -127,3 +127,22 @@ def test_a_description_is_labelled_as_model_output(tmp_path, monkeypatch):
     assert "candidate" in params["authority"]
     assert "candidate" in result["loss_receipt"]["loss_note"]
     assert "accuracy" not in str(result["loss_receipt"]).lower()
+
+
+def test_caption_and_inventory_close_oversize_identity_bodies(monkeypatch):
+    import io
+
+    class Limited(io.BytesIO):
+        def read(self, size=-1):
+            assert size == 17
+            return super().read(size)
+
+    replies = [Limited(b"x" * 18), Limited(b"y" * 18)]
+    pending = iter(replies)
+    endpoint = {"base": "http://127.0.0.1:1234/v1", "protocol": "openai"}
+    monkeypatch.setattr(caption, "MAX_MODEL_RESPONSE_BYTES", 16)
+    monkeypatch.setattr(caption, "local_urlopen", lambda *a, **kw: next(pending))
+    assert caption._installed_models(endpoint) == []
+    with pytest.raises(ValueError, match="size limit"):
+        caption._call(endpoint, "local", "AA==", 1)
+    assert all(response.closed for response in replies)

@@ -622,3 +622,57 @@ it.each(["digest","purpose","context","destination"])("does not freeze a mismatc
  expect(screen.queryByText("确认发送本次提问")).toBeNull();
  expect(bridge.call.mock.calls).toHaveLength(1);
 });
+
+import {sameReviewVersion,ReviewConsolidation} from "../components/ReviewConsolidation";
+import {normalizeSelectedText} from "../presentation/deepTutorSelection";
+
+it("recalls a verified selection offline, then drafts without granting or sending",async()=>{
+ const text="前\r\n😀观点\r\n后",quote="😀观点";
+ const transform={kind:"transform" as const,source_id:"src_a",raw_sha256:"a".repeat(64),job_id:"job_a",transform_id:2,transform_sha256:digestText(text)};
+ bridge.call.mockImplementation(async(op,p)=>{
+  expect(op).toBe("material_context_prepare");
+  expect(p.body.selection).toEqual({start_utf16:3,end_utf16:7,quote_sha256:digestText(quote)});
+  return localRead(p.body,quote);
+ });
+ render(<MaterialQuestionPanel material={transform} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.closest("details")!.open=true;area.setSelectionRange(2,6);fireEvent.select(area);
+ fireEvent.click(screen.getByText("核对本次材料"));
+ fireEvent.click(await screen.findByText("遮住原文，试着回忆"));
+ expect(screen.queryByLabelText("本次材料正文")).toBeNull();
+ expect(area.closest("details")?.open).toBe(false);
+ fireEvent.change(screen.getByLabelText("用自己的话回忆"),{target:{value:"我记得有两个条件"}});
+ fireEvent.click(screen.getByText("对照原文"));
+ expect(screen.getByLabelText("本次材料正文").textContent).toBe(quote);
+ fireEvent.click(screen.getByText("把回忆填入追问"));
+ expect((screen.getByLabelText("材料问题") as HTMLInputElement).value).toContain("我记得有两个条件");
+ expect(screen.getByText("解释片段")).toBeDisabled();
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+ expect(screen.queryByText("确认发送本次提问")).toBeNull();
+ area.setSelectionRange(0,1);fireEvent.select(area);
+ expect(screen.queryByLabelText("片段伴读")).toBeNull();
+ expect(screen.getByLabelText("材料问题")).toHaveValue("");
+});
+
+it("rejects a false readback and never offers companion actions",async()=>{
+ bridge.call.mockImplementation(async(_op,p)=>localRead(p.body,"wrong"));
+ render(<MaterialQuestionPanel material={material} text="fixed"/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.setSelectionRange(0,3);fireEvent.select(area);
+ fireEvent.click(screen.getByText("核对本次材料"));
+ await screen.findByText(/未能核对本次材料/);
+ expect(screen.queryByLabelText("片段伴读")).toBeNull();
+});
+
+it("consolidates only typed reviews of the same assessment, knowledge and question version",()=>{
+ const base={assessmentId:"a",knowledgeVersion:"k",questionVersion:"q",answer:"甲  乙",correct:true,rating:3,nextReview:null,eventId:4};
+ const rows=[base,{...base,knowledgeVersion:"old",eventId:3},{...base,assessmentId:"other",eventId:2},
+  {...base,questionVersion:null,eventId:1},{...base,answer:"甲 乙",correct:false,eventId:0}];
+ const bound=sameReviewVersion(rows,{assessment_id:"a",knowledge_version:"k",question_version:"q"});
+ expect(bound.map(row=>row.eventId)).toEqual([4,0]);
+ render(<ReviewConsolidation rows={bound}/>);
+ expect(screen.getByLabelText("同版复习对照")).toHaveTextContent("仅空白格式不同");
+ expect(screen.getByLabelText("同版复习对照")).toHaveTextContent("自评答错 1 次");
+ expect(rows.length).toBe(5);
+ expect(normalizeSelectedText("a".repeat(11999)+"😀")).toBe("a".repeat(11999));
+});

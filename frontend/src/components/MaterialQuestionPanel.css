@@ -37,7 +37,8 @@
   min-width:0;
 }
 .material-question .material-readback > :is(p,pre) { flex-basis:100%; min-width:0; }
-.material-question .material-readback > pre {
+.material-question .material-readback > pre,
+.material-question .material-companion > pre {
   box-sizing:border-box;
   max-block-size:min(28vh,14rem);
   overflow:auto;
@@ -51,4 +52,17 @@
   line-height:1.65;
   white-space:pre-wrap;
   overflow-wrap:anywhere;
+}
+.material-question .material-companion {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  flex:1 0 100%;
+  min-inline-size:0;
+  gap:10px;
+}
+.material-question .material-companion textarea {
+  display:block;
+  inline-size:100%;
+  min-block-size:6em;
+  box-sizing:border-box;
 }

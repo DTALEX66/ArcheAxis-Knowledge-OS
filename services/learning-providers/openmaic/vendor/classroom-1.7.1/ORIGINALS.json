@@ -1,0 +1,37 @@
+{
+  "project": "THU-MAIC/OpenMAIC",
+  "tag": "v1.7.1",
+  "commit": "5452b1bd5e4ad4c6488da237aaccaca23882ab82",
+  "tree": "95e5001b08fb93944474945b4c1ff1db00986097",
+  "license": "MIT",
+  "originals": {
+    "LICENSE": {
+      "path": "LICENSE",
+      "bytes": 1065,
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+      "git_blob": "76abc5f13261e94fc0382b33ac8c101555288083"
+    },
+    "lib/edit/visible-client-rect.ts": {
+      "path": "lib/edit/visible-client-rect.ts",
+      "bytes": 1856,
+      "sha256": "2f7caeb5536d49ee3e934d552fabf06a61e3e3bc132b3fba18dc69a3859899e9",
+      "git_blob": "47433149fd40d8e51fd1ae83ac94f978959d1a13"
+    }
+  },
+  "adapted": [
+    {
+      "path": "components/scene-renderers/InteractiveMoreBelowCue.tsx",
+      "bytes": 1130,
+      "sha256": "0d3844bfd11c4dcc826c4daf8a6dec0c5a4d1f135f5fe191c77d22e0683410c6",
+      "git_blob": "7e0c18dea0a0a2ec66f78af6e3903a9f7a36a287"
+    },
+    {
+      "path": "lib/interactive/logical-viewport.ts",
+      "bytes": 8124,
+      "sha256": "55b220381afb3029a3f5d368b96479ef921478afac9405af393c851bb9e4fbfc",
+      "git_blob": "b68263ca7628d35760c02483e63bd85a3874d703"
+    }
+  ],
+  "runtime_dependencies": [],
+  "integration": "Native interactive lesson scroll cue. No remote frames, provider execution or analytics."
+}

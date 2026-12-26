@@ -1543,3 +1543,34 @@ it.each(["fixed", "changed"] as const)("takes a submitted OpenMAIC question to t
   expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:source.document_id,version:1});
   expect(bridge.call.mock.calls.every(([op])=>op==="document_version"||op==="document_get")).toBe(true);
 });
+
+it("filters only revealed incoming and outgoing relations, without changing the saved graph", async () => {
+  const f = diagramFixture(graphScript({
+    ...graph,
+    nodes: [...graph.nodes, { id: "leaf", label: "Leaf" }],
+    edges: [...graph.edges, { id: "link", from: "branch", to: "leaf" }],
+  }));
+  serveSlider(f);
+  render(<OpenMaicScenePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
+  fireEvent.click(await screen.findByRole("button", { name: "打开本地交互预览" }));
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "显示下一个节点" }));
+  next();
+  expect(screen.queryByText("Branch → Leaf")).toBeNull();
+  next();
+  const focus = screen.getByRole("button", { name: "只看所选节点的连线" });
+  fireEvent.click(focus);
+  expect(focus).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByText("Branch → Leaf")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Branch" }));
+  expect(screen.getByText("Branch → Leaf")).toBeVisible();
+  expect(screen.getByText("System → Branch（Contains）")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Leaf" }));
+  expect(screen.queryByText("System → Branch（Contains）")).toBeNull();
+  fireEvent.click(focus);
+  expect(screen.getByText("System → Branch（Contains）")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "收起上一个节点" }));
+  expect(screen.queryByText("Branch → Leaf")).toBeNull();
+  expect(document.querySelector("iframe, script")).toBeNull();
+});

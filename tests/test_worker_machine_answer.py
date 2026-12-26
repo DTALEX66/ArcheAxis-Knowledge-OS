@@ -1027,3 +1027,22 @@ def test_missing_selection_never_invokes_model(monkeypatch):
     with pytest.raises(machine.ModelCallFailure) as exc:
         machine.answer("context", "question")
     assert str(exc.value.__cause__) == "MODEL_SELECTION_REQUIRED"
+
+
+@pytest.mark.parametrize("encoding", ["gzip", "br", "identity, gzip", "deflate"])
+def test_provider_rejects_encoded_body_before_read(encoding):
+    from email.message import Message
+
+    class Encoded:
+        headers = Message()
+
+        def read(self, size):
+            pytest.fail("encoded response must not be consumed")
+
+    response = Encoded()
+    response.headers["Content-Encoding"] = encoding
+    with pytest.raises(ValueError, match="encoding"):
+        machine.read_model_json(response)
+    response.headers["Content-Encoding"] = "identity"
+    with pytest.raises(ValueError, match="encoding"):
+        machine.read_model_json(response)

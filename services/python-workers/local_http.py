@@ -28,3 +28,25 @@ def local_urlopen(request, timeout):
     else:
         request = canonical
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoLocalRedirect()).open(request, timeout=timeout)
+
+
+MAX_MODEL_RESPONSE_BYTES = 4 * 1024 * 1024
+
+
+def read_identity_body(response, limit, measurements=None):
+    """Read the local provider body once. urllib doesn't decompress Content-Encoding.
+
+    Refuse encoded responses before reading so there is only one byte budget.
+    The caller owns the response context and closes it on every failure.
+    """
+    headers = getattr(response, "headers", None)
+    if headers is not None:
+        encodings = headers.get_all("Content-Encoding", [])
+        if len(encodings) > 1 or (encodings and encodings[0].strip().lower() != "identity"):
+            raise ValueError("Local model response encoding is unsupported")
+    raw = response.read(limit + 1)
+    if measurements is not None:
+        measurements["response_bytes"] = len(raw)
+    if len(raw) > limit:
+        raise ValueError("Local model response exceeds size limit")
+    return raw

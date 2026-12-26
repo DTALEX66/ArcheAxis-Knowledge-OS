@@ -75,6 +75,8 @@ def test_collect_components_covers_canonical_roots_and_vendored_assets(tmp_path:
     assert "pkg:generic/magika-model@0.6.3" in purls
     assert {
         "pkg:generic/deeptutor@1.7.1?scope=source-only",
+        "pkg:generic/deeptutor@1.7.7?scope=source-only",
+        "pkg:generic/openmaic-classroom@1.7.1?scope=source-only",
         "pkg:npm/%40openmaic/generation@0.3.28?scope=source-only",
         "pkg:npm/%40openmaic/dsl@0.12.0?scope=source-only",
         "pkg:npm/%40openmaic/geometry@0.1.0?scope=source-only",
@@ -101,6 +103,12 @@ def test_collect_components_covers_canonical_roots_and_vendored_assets(tmp_path:
 
 
 @pytest.mark.parametrize(("source", "license_path"), [
+    pytest.param("frontend/src/presentation/deepTutorCodepoints.ts",
+                 "services/learning-providers/deeptutor/LICENSE", id="selection-codepoints"),
+    pytest.param("frontend/src/presentation/deepTutorSelection.ts",
+                 "services/learning-providers/deeptutor/upstream/THIRD_PARTY_NOTICES.md", id="selection"),
+    pytest.param("services/learning-providers/openmaic/vendor/classroom-1.7.1/lib/edit/visible-client-rect.ts",
+                 "services/learning-providers/openmaic/vendor/classroom-1.7.1/LICENSE", id="classroom"),
     ("services/learning-providers/deeptutor/upstream/answers.py",
      "services/learning-providers/deeptutor/LICENSE"),
     ("services/learning-providers/deeptutor/upstream/question_pipeline.en.yaml",
@@ -155,7 +163,7 @@ def test_collect_components_covers_canonical_roots_and_vendored_assets(tmp_path:
      "services/learning-providers/openmaic/vendor/npm/picocolors-1.1.1/LICENSE"),
     ("services/learning-providers/openmaic/vendor/npm/source-map-js-1.2.1/lib/base64-vlq.js",
      "services/learning-providers/openmaic/vendor/npm/source-map-js-1.2.1/LICENSE"),
-], ids=["deeptutor", "deeptutor-en", "deeptutor-zh", "deeptutor-language", "deeptutor-teaching", "deeptutor-learning-models", "deeptutor-agentic-labels", "generation", "dsl", "scene-generation", "scene-dsl", "scene-geometry", "jsonrepair", "nanoid", "partial-json", "postcss-value-parser", "es-module-lexer", "entities", "svg-pathdata", "tinycolor2", "parse5", "entities8", "commander", "postcss", "nanoid3", "picocolors", "source-map-js"])
+], ids=[None, None, None, "deeptutor", "deeptutor-en", "deeptutor-zh", "deeptutor-language", "deeptutor-teaching", "deeptutor-learning-models", "deeptutor-agentic-labels", "generation", "dsl", "scene-generation", "scene-dsl", "scene-geometry", "jsonrepair", "nanoid", "partial-json", "postcss-value-parser", "es-module-lexer", "entities", "svg-pathdata", "tinycolor2", "parse5", "entities8", "commander", "postcss", "nanoid3", "picocolors", "source-map-js"])
 def test_source_only_missing_and_modified_members_fail_closed(tmp_path: Path, source: str, license_path: str):
     _write_minimal_sources(tmp_path)
     for relative in (source, license_path):
@@ -179,6 +187,7 @@ def test_source_only_notices_report_scope_and_real_license_paths(tmp_path: Path)
         for p in c.get("properties", [])
     )]
     assert {(c["name"], c["version"], c["license"]) for c in source_only} == {
+        ("OpenMAIC classroom", "1.7.1", "MIT"), ("DeepTutor", "1.7.7", "Apache-2.0"),
         ("DeepTutor", "1.7.1", "Apache-2.0"), ("@openmaic/generation", "0.3.28", "MIT"),
         ("@openmaic/dsl", "0.12.0", "MIT"), ("@openmaic/geometry", "0.1.0", "MIT"),
         ("jsonrepair", "3.13.3", "ISC"),
@@ -202,6 +211,7 @@ def test_source_only_notices_report_scope_and_real_license_paths(tmp_path: Path)
     text = notice.read_text(encoding="utf-8")
     assert text.count("[SOURCE_ONLY; packaging not proven]") == len(source_only)
     assert "jsonrepair-3.13.3/LICENSE.md" in text
+    assert "classroom-1.7.1/LICENSE" in text
     assert "deeptutor/upstream/THIRD_PARTY_NOTICES.md" in text
     assert "source-map-js-1.2.1/lib/base64-vlq.js" in text
     generation = next(c for c in source_only if c["name"] == "@openmaic/generation")

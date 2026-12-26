@@ -134,7 +134,21 @@ def coverage(data):
             "landingPage navigationPrimary navigationSecondary").split()
     catalog = "originalIndexArea originalIndexStep catalogPage catalogRow".split()
     context = "displayContext discoveryMethod sourcePlacementEvidence crossEntryPoints".split()
+    learning = load("docs/current/AAOS-LEARNING-ABSORPTION.json")
+    routes = {}
+    check(learning["decision"] == "SUP-047", "课堂与伴学范围")
+    for upstream in learning["upstream"]:
+        check((ROOT / upstream["retained_manifest"]).is_file(), upstream["repository"])
+    for group in learning["groups"]:
+        check((ROOT / group["owner"]).is_file() and group["remaining"], group["task"])
+        for key in group["ids"]:
+            check(key not in routes, f"重复学习归属 {key}")
+            routes[key] = group
+    check(routes.keys() <= indexed(entries, "id").keys(), "学习条目必须复用在册 ID")
     for entry, row in zip(entries, data["535"]["rows"], strict=True):
+        route = routes.get(entry["id"], {})
+        entry.update(learningTask=route.get("task"), learningOwner=route.get("owner"),
+                     learningObjects=route.get("objects"), learningGap=route.get("remaining"))
         key = entry["id"]
         check([entry[k] for k in keys] == row[:10] and [entry[k] for k in catalog] == row[10][:4]
               and [entry[k] for k in context] == row[11:15], key)
@@ -283,7 +297,7 @@ def render(result):
         return html.escape(str(value if value is not None else "—"))
 
     headings = {
-        "能力": "编号 能力 来源 当前证据 页面 一级导航 二级导航 操作情境 前提及权限 异常复验 缺少资格时 源码位置",
+        "能力": "编号 能力 来源 当前证据 页面 一级导航 二级导航 操作情境 前提及权限 异常复验 缺少资格时 源码位置 学习任务 主路径 关联对象 仍需验证",
         "研究": "研究编号 对标产品 归档版本 许可边界 原始落点 建议落点 证据范围 局限 归档文件 行号",
         "未来接入": "编号 页面 候选方案 接入条件 运行资格",
         "设计参考": "图号 页面 文件 宽度 高度 SHA-256",
@@ -296,7 +310,8 @@ def render(result):
     }
     sections = {
         "能力": ("entries", "id label source scope landingPage navigationPrimary navigationSecondary "
-                "displayContext prerequisites recoveryCheck ifUnavailable sourcePlacementEvidence"),
+                "displayContext prerequisites recoveryCheck ifUnavailable sourcePlacementEvidence "
+                "learningTask learningOwner learningObjects learningGap"),
         "研究": ("research", "researchKey product versionAsObserved licenseBoundary landingHints "
                 "proposedBusinessSlots scope limits sourcePath sourceDataRow"),
         "未来接入": ("future", "id landingPage researchCandidate acceptanceCondition currentExecutionQualification"),

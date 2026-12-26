@@ -1062,3 +1062,51 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .space-view[data-space-page="17"] .stitch-capability-controls .capability-shortcuts button:hover:not(:disabled),& .space-view[data-space-page="17"] .task-index .org-areas button:not([aria-pressed=true]):hover:not(:disabled) {background:var(--commercial-subtle)!important;border-color:var(--commercial-edge)!important;}
   }
 }
+
+/* SUP-047: each Dockview group owns its vertical overflow. Preserve the
+   independent reader, lesson and canvas viewports inside a group. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .dock-business-host:has(> .space-view[data-sideglass-active-view=true]) {
+    min-block-size:0;
+    overflow-y:auto;
+    scroll-padding-block:12px var(--sideglass-content-end);
+  }
+  @media (forced-colors:none) {
+    & .dock-business-host {
+      --business-scroll-ink:var(--commercial-fg);
+      &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track {
+        background:color-mix(in srgb,var(--business-scroll-ink) 7%,transparent);
+      }
+      &::-webkit-scrollbar-thumb, & ::-webkit-scrollbar-thumb {
+        background:color-mix(in srgb,var(--business-scroll-ink) 62%,transparent);
+        border-radius:8px;
+      }
+      &::-webkit-scrollbar-thumb:hover, & ::-webkit-scrollbar-thumb:hover {
+        background:color-mix(in srgb,var(--business-scroll-ink) 84%,transparent);
+      }
+    }
+  }
+  & .space-view[data-sideglass-active-view=true] {
+    & :is(button,input,textarea,select,summary,[tabindex]):focus-visible {scroll-margin-block:8px}
+    & :is(.tide-original-scroll,.stitch-research-space,.tide-ai-asset-main,.tide-ai-asset-inspector) {
+      scroll-padding-block-end:var(--sideglass-content-end);
+    }
+    & [aria-label="按地址选择单元格"] {
+      display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:12px;
+      & label {flex:1 1 100%}
+      & button[aria-pressed=true] {
+        color:var(--commercial-link);background:var(--commercial-panel);
+        outline:2px solid currentColor;outline-offset:1px;font-weight:650;
+      }
+      & p {flex-basis:100%;margin:0}
+    }
+  }
+  /* Long answers and reopened records grow the page, preserving bottom
+     padding after the last action. Asset split panes keep their own scroll. */
+  @media(min-width:1240px) {
+    & .space-view:is([data-space-page="14"],[data-space-page="22"]) .stitch-ai-space[data-sideglass-dock-frame]:has(> [data-sideglass-compact-header]) {
+      block-size:auto;min-block-size:var(--sideglass-work-min);
+      grid-template-rows:max-content minmax(min-content,1fr);
+    }
+  }
+}

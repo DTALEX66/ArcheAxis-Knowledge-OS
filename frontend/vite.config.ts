@@ -18,7 +18,7 @@ import { verifyBuildEnvironment } from "../scripts/runtime/frontend_paths.mjs";
 const frontendRoot = fileURLToPath(new URL(".", import.meta.url));
 const openMaicVendor = resolve(frontendRoot, "../services/learning-providers/openmaic/vendor");
 const openMaicEditor = join(openMaicVendor, "editor-0.0.12");
-const openMaicSources = join(openMaicEditor, "ORIGINALS.json");
+const openMaicClassroom = join(openMaicVendor, "classroom-1.7.1");
 const projectRunRoot = process.env.ARCHEAXIS_RUN_ROOT;
 const viteCacheRoot = projectRunRoot
   ? join(projectRunRoot, "cache", "vite")
@@ -32,10 +32,12 @@ export default defineConfig(({ command }) => {
   if (command === "build" && !frontendDist) throw new Error("Use npm run build: frontend output requires the project run router");
   if (command === "build") {
     verifyBuildEnvironment(resolve(frontendRoot, ".."));
-    const { originals } = JSON.parse(readFileSync(openMaicSources, "utf8")) as { originals: Record<string, { sha256: string }> };
-    for (const [path, { sha256 }] of Object.entries(originals)) {
-      if (createHash("sha256").update(readFileSync(join(openMaicEditor, path))).digest("hex") !== sha256) {
-        throw new Error(`OpenMAIC editor vendor source changed: ${path}`);
+    for (const source of [openMaicEditor, openMaicClassroom]) {
+      const { originals } = JSON.parse(readFileSync(join(source, "ORIGINALS.json"), "utf8")) as { originals: Record<string, { sha256: string }> };
+      for (const [path, { sha256 }] of Object.entries(originals)) {
+        if (createHash("sha256").update(readFileSync(join(source, path))).digest("hex") !== sha256) {
+          throw new Error(`OpenMAIC vendor source changed: ${path}`);
+        }
       }
     }
   }
@@ -83,6 +85,7 @@ export default defineConfig(({ command }) => {
     }
     const editorNotices = {
       "OpenMAIC-Quiz-LICENSE.txt": "../upstream/OpenMAIC-1.3.0/LICENSE",
+      "OpenMAIC-Classroom-LICENSE.txt": "classroom-1.7.1/LICENSE",
       "OpenMAIC-Editor-LICENSE.txt": "editor-0.0.12/LICENSE",
       "OpenMAIC-Editor-SOURCES.json": "editor-0.0.12/ORIGINALS.json",
       "OpenMAIC-Editor-Entities-LICENSE.txt": "npm/entities-6.0.1/LICENSE",
