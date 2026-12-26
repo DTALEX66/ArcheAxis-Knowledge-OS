@@ -110,7 +110,7 @@
 | 量测 | 基线 `53429a6a` | 当前治理树 | 变化 |
 | --- | ---: | ---: | ---: |
 | tracked 文件 | 15,687 | 6,869 | −8,818 |
-| tracked 字节 | 1,004,131,818 | 181,980,811 | −822,151,007（−81.9%） |
+| tracked 字节 | 1,004,131,818 | 181,988,481 | −822,143,337（−81.9%） |
 | 折合 | 957.6 MiB | 173.6 MiB | −784.0 MiB |
 
 数值为 Git blob 字节合计（`git ls-tree -r -l`），含本治理提交新增的小型记录/测试文本；不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
@@ -159,3 +159,22 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 ## 9. 不授权事项
 
 本页与归档提交不授权发布安装包、修改 main、删除旧仓库、上传私有/忽略区数据或跳过验收。四硬门（云端 main 与已验候选一致；历史与全部独有成果归档核实；库外私有数据恢复包；独立最小浅克隆验证）完成前不得删除本地旧仓库；本轮远未达到四硬门全部通过。
+
+## 10. 顶层目录规范化与去留凭据（当前候选树）
+
+治理以真实技术栈为准，不把 Tauri/Rust/React/Python/手机源码强行合并成单包。当前 tracked 顶层共 62 个条目；完整逐路径分类、字节、原 blob/SHA-256 与恢复路径见归档台账 `archive/aaos-history@32d26868` 下 `docs/history/repository-governance-20261226/analysis/migration-ledger-20261226.json.gz`（15,692 行），以及 `config/governance/path-disposition.json`。
+
+| 顶层条目/组 | 处置 | 去留与消费者凭据 |
+| --- | --- | --- |
+| `frontend/`、`crates/`、`src-tauri/`、`services/`、`packages/`、`mobile/`、`config/`、`scripts/`、`tests/`、`contracts/`、`integration-tests/`、`shared-contracts/`、`packaging/` | **CURRENT 保留** | `PROJECT_CONTRACT.yaml` 的 `language_authority`/`architecture`：React/Vite + Tauri 2 + Rust Core 单写者 + 隔离 Python workers；`.github/workflows/ci.yml`、`vnext-ci.yml`、`scripts/ci/local_verify.py` 直接构建/测试这些根；移动端有独立协议与校验脚本；`shared-contracts/` 被 ruff/tests 引用（不是 `packages/contracts/` 的重复实现）。 |
+| `app/`、`shared/`、`knowledge_base/`、`inspiration_research/`、`Inspiration-Research/`、`archeaxis/`、`apps/`、`desktop/` | **RUNTIME-DEPENDENCY / legacy maintenance，保留** | 不是当前产品入口，但仍有现行消费者：`pyproject.toml` 的 `[tool.setuptools.packages.find] include = ["app*","shared*","knowledge_base*","inspiration_research*","config*"]`；`.github/workflows/ci.yml` 对 `app shared knowledge_base inspiration_research Inspiration-Research shared-contracts/adapters app/workflow integration-tests scripts` 跑 ruff/compileall/pytest，并直接 import 这些包；`Cargo.toml` 的 workspace `exclude = ["src-tauri","desktop/src-tauri"]`；`vnext-ci.yml` 仍 `dotnet build apps/ArcheAxis.Desktop`；`DIRECTORY_AUTHORITY.yaml` 的 `legacy_roots` 保留六根。`Inspiration-Research/api.py` 是兼容导入桥，不是第二份实现。依 `PROJECT_CONTRACT.yaml` 的 legacy 边界，只有逐个迁移消费者并另验后才能在后续治理中退役。 |
+| `docs/current/`、`docs/truth/`、`docs/architecture/`、`docs/contracts/`、`docs/integrations/`、`docs/environment/`、`docs/decisions/`、`docs/examples/`、`docs/ADR/`、`docs/migration/`、`docs/three-project-analysis/`、`docs/verification/` 等现行文档 | **CURRENT 文档/合同** | 由 `PROJECT_CURRENT.md`、`AUTHORITY.md`、`docs/DOCUMENTATION_AUTHORITY_INDEX.md` 路由；`check_document_authority.py` 只核对现行入口与在库哈希，不把历史当现行。 |
+| `docs/history/`、`docs/authority/` 剩余部分 | **待后续退役的“门禁岛”** | 仍被文档门禁、格式矩阵、H01、资源目录生成、gitleaks receipt digest、路径/命名约定测试作为字节/哈希输入（详见 §6 与归档分析 `link-impact.md`）。本轮只移出无当前消费者的独立载荷，不整目录盲删。 |
+| `docs/taskpacks/` | **CURRENT 活动任务包** | `docs/taskpacks/aaos-ui-first-20261009/**` 是 `active_taskpack`、冻结登记、H01 与能力目录的门禁输入；不得移出。 |
+| `reports/` | **CURRENT 证据/待治理** | `reports/current/README.md` 是现行证据入口；`reports/history/**` 仍被模型供应商许可证证据、审计引用等读取，待与对应消费者迁移；不是运行许可。 |
+| `workspace/` | **待后续治理** | `workspace/intake` 中有当前门禁/合同测试输入（例如 local pinned packaging、Sideglass authority 输入）；本轮未动，不对其做安全删除。 |
+| `.github/`、`.project/`、`.worklab/`、`.cargo/`、`.gitattributes`、`.gitignore`、`.gitleaks.toml`、`.ignore`、`.pre-commit-config.yaml`、`pyproject.toml`、`uv.lock`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`Directory.Build.props`、`ecosystem.config.cjs`、`conftest.py`、`requirements.txt`、`run_all.*`、`run_windows.*` | **CURRENT 构建/治理配置** | CI、锁文件、工具链与仓库门禁的真实输入；`.gitleaks.toml` 是安全配置，治理未放宽。 |
+| `README.md`、`AUTHORITY.md`、`PROJECT_CURRENT.md`、`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`DECISION_SUPERSESSION_LEDGER.yaml`、`DIRECTORY_AUTHORITY.yaml`、`PROJECT_CONTRACT.yaml`、`LEGACY_MANIFEST.yaml`、`THIRD_PARTY_NOTICES.md`、`SECURITY.md`、`LICENSE`、`CHANGELOG.md`、`AAOS-资料索引.md` | **CURRENT 入口/合同/许可/导航** | 入口与合同单一权威；`LEGACY_MANIFEST.yaml` 当前是六根门禁视图（见 §4.5），不是全量历史库存的替代；`AAOS-资料索引.md` 指向本地归档与外部原件。 |
+
+- 已从顶层移除的只有 `assets/`（其唯一内容 `assets/astryn-full/**` 已按 §4.1 退役）；正式前端与陪伴素材继续在 `frontend/src/assets/`、`frontend/src/companion/assets/` 的唯一位置，不能因资产根消失而丢失。
+- 没有为“整齐”重命名现行构建目录；`frontend/`、`crates/`、`src-tauri/`、`services/`、`packages/`、`mobile/` 保持真实技术栈路径。完整依赖闭包、许可证与归档证据见 `config/governance/upstream-retention-20261226.json`、`docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json` 与 `THIRD_PARTY_NOTICES.md`。
