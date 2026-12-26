@@ -78,7 +78,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .appearance-sample-rail[hidden] {display:none}
   & .appearance-sample-hero {grid-area:2/1/3/4;display:grid;justify-items:center;align-content:center;gap:7%;padding-inline:5%}
   & .appearance-sample-hero > strong {font-size:1.7em;white-space:nowrap}
-  & .appearance-sample-hero > span {font-size:.84em}
+  & .appearance-sample-search > span:first-of-type {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  & .appearance-sample-import {display:inline-flex;align-items:center;gap:.38em;flex-shrink:0;margin-inline-start:auto;padding-inline-start:.85em;border-inline-start:1px solid var(--sideglass-edge);white-space:nowrap;font-weight:600}
   & .appearance-sample-search {display:flex;align-items:center;gap:6px;min-height:32px;width:75%;padding:5px 10px;border:1px solid var(--sideglass-edge);border-radius:20px;background:var(--sideglass-control);backdrop-filter:blur(8px);box-shadow:var(--sideglass-small-shadow)}
   & .appearance-sample-recent {grid-area:3/1/4/3;align-self:stretch}
   & .appearance-sample-plan {grid-area:3/3;align-self:stretch}

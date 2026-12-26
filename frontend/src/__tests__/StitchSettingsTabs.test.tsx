@@ -29,6 +29,17 @@ vi.mock("../components/UsageGuide", () => ({ UsageGuidePanel: () => null }));
 vi.mock("../components/DiagnosticConsole", () => ({ DiagnosticCenterTrigger: () => null }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+it("keeps the home preview's search and import together without duplicate shortcuts", () => {
+  render(<StitchSettingsSpace />);
+  const sample = screen.getByRole("img", { name: /工作台布局样板/ });
+  const hero = sample.querySelector(".appearance-sample-hero");
+  const search = hero?.querySelector(".appearance-sample-search");
+  expect(search).toHaveTextContent("搜索本地知识与资料");
+  expect(search).toHaveTextContent("导入资料");
+  expect(hero).not.toHaveTextContent(/知识笔记|继续学习|学习课堂/);
+  expect(hero?.querySelector("input,button,a")).toBeNull();
+});
+
 it("uses the actual controlled vertical Radix tablist, with automatic keyboard activation matching the existing settings contract and matching labelled panels", async () => {
   const user = userEvent.setup();
   render(<StitchSettingsSpace entry={{ section: "models" }} />);
