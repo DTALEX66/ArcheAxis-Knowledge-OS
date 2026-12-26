@@ -158,11 +158,36 @@
         "docs/authority/taskpack-20261013-backend-host/**"
       ],
       "note": "Superseded 2026-10-13 backend-host taskpack (34 files). Archived; .gitattributes entries removed; active-execution source pointer and docs index link use fixed archive URL; preserved-manifest validation skips this archived prefix."
+    },
+    {
+      "id": "20261226-pre-sup044-authority-docs",
+      "category": "historical-planning-authority-docs",
+      "original_prefixes": [
+        "docs/authority/taskpack-0905/",
+        "docs/authority/taskpack-0906/",
+        "docs/authority/taskpack-0908-r3/",
+        "docs/authority/taskpack-1007-aaos-ui/",
+        "docs/authority/vnext-reference/",
+        "docs/authority/AGENTS.vnext-governance.md"
+      ],
+      "files": 104,
+      "bytes": 1134735,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+      "deny_commit": [
+        "docs/authority/taskpack-0905/**",
+        "docs/authority/taskpack-0906/**",
+        "docs/authority/taskpack-0908-r3/**",
+        "docs/authority/taskpack-1007-aaos-ui/**",
+        "docs/authority/vnext-reference/**",
+        "docs/authority/AGENTS.vnext-governance.md"
+      ],
+      "note": "Superseded pre-SUP-044 planning/reference documents with no current code or test consumer (only .ignore or old ledgers mention them). Archived to the fixed snapshot; deny-commit added."
     }
   ],
   "not_yet_retired_in_this_increment": [
     "docs/history/**",
-    "docs/authority/** (except the retired 2026-10-13 frontend-ui and backend-host taskpacks)",
+    "docs/authority/** (remaining gate islands: taskpack-0907, 0910-r3, 0912-r5, 0919-r6, 1004-aaos01, legacy)",
     "docs/taskpacks/**",
     "workspace/intake/**",
     "reports/history/**",
@@ -205,6 +230,12 @@
       "commit_subject": "build(governance): retire superseded backend-host taskpack",
       "retirements": [
         "docs/authority/taskpack-20261013-backend-host/**"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): retire pre-SUP-044 authority documents",
+      "retirements": [
+        "docs/authority/{taskpack-0905,taskpack-0906,taskpack-0908-r3,taskpack-1007-aaos-ui,vnext-reference,AGENTS.vnext-governance.md}"
       ]
     }
   ],
