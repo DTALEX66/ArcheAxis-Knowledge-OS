@@ -1,0 +1,2370 @@
+{
+ "schema": "aaos.ignored-inventory/v1",
+ "generated_at": "2026-12-26T22:24:00+08:00",
+ "snapshot": "2026-12-26 22:10–22:23 +08:00（动态目录仍在变化）",
+ "root": "<AAOS_REPO_ROOT>",
+ "scope": "只读盘点 <AAOS_REPO_ROOT> 六棵工作树及 .project-local、<D_DRIVE_ALL_PROJECTS> 四个关联目录；仅写入 .project-local/governance-analysis/。",
+ "size_basis": "逻辑字节：os.scandir 不跟随 symlink/junction；不计物理分配、压缩或硬链接只计一次。对 be268a2d33 的旧 runs 已于 2026-12-24 做硬链接去重，逻辑字节会高于实际新增物理占用。",
+ "limitations": [
+  "未对 50GB 全部文件哈希；仅对 sealed 15 条、CAS 9 blobs、私有恢复 160 payloads + dirty 行校验、少量关键文件做了 SHA-256。",
+  "未读取私有内容/凭证；仅读取目录名、大小、元数据及公开/项目文件；不打印密钥或私有正文。",
+  "u479、CAS、c5e runs、task-runtime 在盘点期间仍被 CODEX/lead 写入；数量/字节为 22:10–22:23 快照，删除前需重新冻结复测。",
+  "现有 private recovery 不是完整仓库/忽略区恢复包；不得据此声称可删。",
+  "没有执行任何迁移、删除、提交、推送、git 写操作；不触 C 盘，不碰 u479。"
+ ],
+ "class_definitions": {
+  "REPRODUCIBLE-CACHE": "缓存/临时/可重建工件；可回收候选，但先验证重建或等依赖退役。",
+  "PRIVATE-LOCAL": "私有本地数据/历史私有保全；不得上传，需 D 盘库外私有恢复包。",
+  "HISTORICAL-UNIQUE": "唯一历史证据/候选/回执/本地提交；需迁出归档，不能当缓存。",
+  "RUNTIME-DEPENDENCY": "当前运行/构建依赖或活动租约；活动期间不得删/改。",
+  "UNKNOWN": "未证明可重建/未定位归属；先保留待核。"
+ },
+ "summary": {
+  "local_scope_bytes": 145300582913,
+  "local_scope_files": 1575236,
+  "top_level_entries": 31,
+  "py_alias_excluded_bytes": 213401001,
+  "root_ignored_outside_local_bytes": 331782856,
+  "root_ignored_outside_local_files": 18097,
+  "by_class": {
+   "HISTORICAL-UNIQUE": {
+    "bytes": 57054400472,
+    "files": 586036,
+    "areas": 66
+   },
+   "PRIVATE-LOCAL": {
+    "bytes": 44185973881,
+    "files": 512061,
+    "areas": 1
+   },
+   "RUNTIME-DEPENDENCY": {
+    "bytes": 25505036316,
+    "files": 267201,
+    "areas": 6
+   },
+   "REPRODUCIBLE-CACHE": {
+    "bytes": 17395131848,
+    "files": 194486,
+    "areas": 21
+   },
+   "UNKNOWN": {
+    "bytes": 1160040396,
+    "files": 15452,
+    "areas": 3
+   }
+  },
+  "worktree_count": 6,
+  "worktree_branch_status": {
+   "root": "work/aaos-dsh-backend-20261225 @afbfb9e0; ahead origin/integration/aaos-current 19; not in u479 branch",
+   "merge": "work/aaos-dsh-backend-20261225-merge @8dd77f2d; ahead 13; ancestor of u479",
+   "frontend-first": "work/aaos-frontend-first-20261222 @aa64ee16; ancestor of origin; 96 dirty paths",
+   "dot-recovery": "detached @aa64ee16; 104 dirty tracked paths; no untracked",
+   "u479": "integration/aaos-unified-r445-20261226 @175868e6; ahead 33; contains merge/governance/unified; active",
+   "governance": "work/aaos-governance-20261226 @53429a6a; ahead 32; ancestor of u479",
+   "other_local_branches": "all other codex/*, mobile, main branches are ancestors of origin/integration/aaos-current; stash@{0}@03eed166 not merged"
+  },
+  "active_runs_observed": [
+   "runs/be268a2d33/dadafdca7c60 (expired metadata/active lease at scan)",
+   "runs/c5e442ce29/u479-dt-src (active, pid 16060)",
+   "runs/c5e442ce29/u479-f6-motion (active, pid 25040)",
+   "runs/c5e442ce29/p01-proof8 (active, pid 26140)"
+  ],
+  "runs_ledger": {
+   "entries": 838,
+   "updated_at": "2026-12-26T14:14:39.990187+00:00",
+   "status": {
+    "finished": 434,
+    "failed": 313,
+    "cancelled": 73,
+    "expired": 15,
+    "active": 3
+   }
+  },
+  "runs_legacy": {
+   "unregistered_run_dirs": 1425,
+   "retention": "UNCLASSIFIED_PRESERVE",
+   "bytes": 26535032272,
+   "no_metadata_or_helper_dirs": 151,
+   "no_metadata_bytes": 3122887582
+  },
+  "critical_alert": "u479-private-archive 是 840MB 私有交接/终审 ZIP，但 ledger retention=REGENERABLE_RUN_SCRATCH 且 automatic_deletion=true；禁止按自动 retention 回收。"
+ },
+ "areas": [
+  {
+   "area": "amv",
+   "path": ".project-local/amv",
+   "bytes": 6961358172,
+   "files": 42600,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "6.96GB/42,600 文件。独立孤儿检出：detached @91d1521f（2026-12-21），3,966 个提交、58,737 个 packed objects（599.81MiB），HEAD 不在根仓库对象库；origin 指向已不存在的 .project-local/win-native-aa64-standalone；status 干净。含 .project-local/build 4.41GB、frontend/mobile node_modules 410MB、py 213MB 等可再生成项。",
+   "preserve_action": "P1：至少保留 .git（bundle 或原 pack）+ assets/受控工作树，整份 amv 需在删旧库前迁出；迁出并完成可恢复验证后，其 build/node_modules/py 可再列为回收候选。"
+  },
+  {
+   "area": "archives",
+   "path": ".project-local/archives",
+   "bytes": 44185973881,
+   "files": 512061,
+   "class": "PRIVATE-LOCAL",
+   "reason": "44,185,973,881B/512,061 文件。c-final-20261223 27.62GB（281,360f）、d-final-20261223 11.43GB（197,382f，含 worktree-residuals 11.38GB）、c-drive-retirement 3.73GB（28,341f）、frontend-ui 1.37GB（4,713f）、dot-recovery-patches 33.56MB、governance pointer 6.9KB。含私有历史状态、旧 Git 对象、截图、路径与个人数据；RECOVERY-INDEX 明确本机私有、不上传。",
+   "preserve_action": "P0：先整体迁到 D 盘库外私有恢复包并核验（保留硬链接/目录结构或做校验清单），不得上传、不得当缓存删。现有 Project Archiving/20261225-private-recovery 仅 9.89MB，不覆盖本区。"
+  },
+  {
+   "area": "build",
+   "path": ".project-local/build",
+   "bytes": 14740767810,
+   "files": 69718,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "14.74GB/69,718 文件；Cargo/Tauri target 树与 Python venv 为主，含旧/新编译 exe。build/c5e442ce29 5.06GB 是 CODEX 正在写的 u479 构建（22:13 还在更新），不是历史缓存；其余可重建但尚未做同版本干净重建演练。",
+   "preserve_action": "本轮不得整删；冻结并保留 build/c5e442ce29（活跃 u479）及任何被正式候选引用的 exe；其余（cargo/tauri/be268 venv/cargo-mobile 约 9.68GB）待冻结后按重建演练回收。"
+  },
+  {
+   "area": "cache",
+   "path": ".project-local/cache",
+   "bytes": 1750253304,
+   "files": 44306,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "1,750,253,304B/44,306 文件：cargo 762.77MB、uv 696.97MB、win-deps 174.68MB、npm 113.31MB、provider-registry 2.52MB；均为离线依赖/构建缓存。RECOVERY-INDEX 称 npm 缓存经离线恢复演练，但“缓存存在”不等于同版本干净恢复可重建。",
+   "preserve_action": "本轮保留；作为可回收候选，先做同版本干净离线恢复演练，再决定回收。"
+  },
+  {
+   "area": "cas",
+   "path": ".project-local/cas",
+   "bytes": 162528385,
+   "files": 11,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "162,528,385B/11 文件；9 个 blob（162,526,208B）已逐个 SHA-256 与 index 核对，全部匹配；键为 u479-f445..f452-host 及 u479-f6-recording-host，最新登记 2026-12-26T14:09:44Z，审计时仍在增长。内容为当前 u479 宿主候选二进制。",
+   "preserve_action": "P0：与 CODEX 协同，连同 index.json 与分片 blobs 迁入新库/证据区；活跃期间不得删、不得改；至少保留全部 9 个可由哈希复核的 blob。"
+  },
+  {
+   "area": "desk-1798207663133",
+   "path": ".project-local/desk-1798207663133",
+   "bytes": 6628,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "mobile desk 测试临时交接输出（4 个文件，约 6.6KB），可重跑生成。",
+   "preserve_action": "可回收候选（非本轮）；不迁。"
+  },
+  {
+   "area": "desk-1798207854771",
+   "path": ".project-local/desk-1798207854771",
+   "bytes": 6628,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "mobile desk 测试临时交接输出（4 个文件，约 6.6KB），可重跑生成。",
+   "preserve_action": "可回收候选（非本轮）；不迁。"
+  },
+  {
+   "area": "desk-1798209107578",
+   "path": ".project-local/desk-1798209107578",
+   "bytes": 6628,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "mobile desk 测试临时交接输出（4 个文件，约 6.6KB），可重跑生成。",
+   "preserve_action": "可回收候选（非本轮）；不迁。"
+  },
+  {
+   "area": "desk-1798210378610",
+   "path": ".project-local/desk-1798210378610",
+   "bytes": 6628,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "mobile desk 测试临时交接输出（4 个文件，约 6.6KB），可重跑生成。",
+   "preserve_action": "可回收候选（非本轮）；不迁。"
+  },
+  {
+   "area": "dot-checkout-r6",
+   "path": ".project-local/dot-checkout-r6",
+   "bytes": 32032854,
+   "files": 73,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "旧 UI 权威 r6/r6b/r6c/r6d 快照（source.tar + 解包源码/docs/frontend/workspace；r6b/c/d 另含 .project-local/archives）。不是当前 UI，历史 UI 证据；与 archives/frontend-ui 可能部分重叠但未逐文件证明。",
+   "preserve_action": "P1：四目录合计 304MB 冷迁旧 UI 历史包，或确认已由 archives/frontend-ui 覆盖后退役；本轮不删。"
+  },
+  {
+   "area": "dot-checkout-r6b",
+   "path": ".project-local/dot-checkout-r6b",
+   "bytes": 90080029,
+   "files": 132,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "旧 UI 权威 r6/r6b/r6c/r6d 快照（source.tar + 解包源码/docs/frontend/workspace；r6b/c/d 另含 .project-local/archives）。不是当前 UI，历史 UI 证据；与 archives/frontend-ui 可能部分重叠但未逐文件证明。",
+   "preserve_action": "P1：四目录合计 304MB 冷迁旧 UI 历史包，或确认已由 archives/frontend-ui 覆盖后退役；本轮不删。"
+  },
+  {
+   "area": "dot-checkout-r6c",
+   "path": ".project-local/dot-checkout-r6c",
+   "bytes": 91040029,
+   "files": 134,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "旧 UI 权威 r6/r6b/r6c/r6d 快照（source.tar + 解包源码/docs/frontend/workspace；r6b/c/d 另含 .project-local/archives）。不是当前 UI，历史 UI 证据；与 archives/frontend-ui 可能部分重叠但未逐文件证明。",
+   "preserve_action": "P1：四目录合计 304MB 冷迁旧 UI 历史包，或确认已由 archives/frontend-ui 覆盖后退役；本轮不删。"
+  },
+  {
+   "area": "dot-checkout-r6d",
+   "path": ".project-local/dot-checkout-r6d",
+   "bytes": 91093455,
+   "files": 136,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "旧 UI 权威 r6/r6b/r6c/r6d 快照（source.tar + 解包源码/docs/frontend/workspace；r6b/c/d 另含 .project-local/archives）。不是当前 UI，历史 UI 证据；与 archives/frontend-ui 可能部分重叠但未逐文件证明。",
+   "preserve_action": "P1：四目录合计 304MB 冷迁旧 UI 历史包，或确认已由 archives/frontend-ui 覆盖后退役；本轮不删。"
+  },
+  {
+   "area": "dot-ui-0045",
+   "path": ".project-local/dot-ui-0045",
+   "bytes": 15722608647,
+   "files": 133833,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "15.72GB/133,833 文件；旧 UI 全量证据场：208 个一级子项。含 temp/r447-verify 3.43GB（166 个 zip、294 个日志/截图目录，R447–R479）、source 2.39GB（@c367786 检出 + 139 修改 + 2 未跟踪 + 1.38GB run 证据）、r447-verify 1.27GB（@44859de，.git 569MB、16,998 objects，提交不在根库）、visual-system-r7..r22 5.24GB、顶层 zip 113.8MB 及验证脚本/日志；不是当前正式 UI，不应作为当前验收依据。",
+   "preserve_action": "P1：整目录冷迁到库外旧 UI 历史包，或书面决定不保留。至少先保 temp/r447-verify、r447-verify/.git、source 的 dirty diff（139+2）及其 runs、全部顶层 evidence zip 与收据；不得当缓存删。DOT 于 12/24 仍在用，动手前先确认已空闲。"
+  },
+  {
+   "area": "handoff-out",
+   "path": ".project-local/handoff-out",
+   "bytes": 24364,
+   "files": 36,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "24,364B/36 文件；mobile/desk.mjs 生成的 aaos.target/choice/admitted/receipt 测试交接消息，带随机 ticket/workspace_id，不是正式验收报告。",
+   "preserve_action": "可回收候选（非本轮）；如需留证可整体随小证据包保留，不作为必迁项。"
+  },
+  {
+   "area": "inbox",
+   "path": ".project-local/inbox",
+   "bytes": 3353290,
+   "files": 40,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "3,353,290B/40 文件：20261225-dsh-deepseek41-taskpack 3.21MB（执行提示词、双线合同、任务矩阵、真实源资料包/竞品研究 zip）与 20261225-main-worktree-preserve 147KB（未提交 tracked 补丁、storage 脚本与治理 JSON）。未受 Git 跟踪。",
+   "preserve_action": "P1：随新库交接证据或旧库历史包迁出；体积小、唯一，不应丢。"
+  },
+  {
+   "area": "mobile-labs",
+   "path": ".project-local/mobile-labs",
+   "bytes": 12346246,
+   "files": 60,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "12,346,246B/60 文件；11 个隔离 mobile SQLite 测试实验室（SQLite/objects/协议数据），无报告/截图；由移动端测试生成。",
+   "preserve_action": "可回收候选（非本轮）；待 CODEX 移动端测试结束并确认无需调试现场后可删。"
+  },
+  {
+   "area": "mobile-protocol-B3xMsF",
+   "path": ".project-local/mobile-protocol-B3xMsF",
+   "bytes": 12918751,
+   "files": 242,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "mobile-protocol-N19EtW",
+   "path": ".project-local/mobile-protocol-N19EtW",
+   "bytes": 12779385,
+   "files": 234,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "mobile-protocol-kboChX",
+   "path": ".project-local/mobile-protocol-kboChX",
+   "bytes": 11439575,
+   "files": 201,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "mobile-protocol-obT9lR",
+   "path": ".project-local/mobile-protocol-obT9lR",
+   "bytes": 12769190,
+   "files": 234,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "mobile-protocol-rAzkdM",
+   "path": ".project-local/mobile-protocol-rAzkdM",
+   "bytes": 12913354,
+   "files": 242,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "mobile-protocol-taS1Ii",
+   "path": ".project-local/mobile-protocol-taS1Ii",
+   "bytes": 12777586,
+   "files": 234,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "mobile-protocol-uSRoiI",
+   "path": ".project-local/mobile-protocol-uSRoiI",
+   "bytes": 12919872,
+   "files": 242,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "隔离移动协议测试 harness：Chromium profile、protocol.json、SRT/PDF 样例；protocol.json 自述 Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only。可能含测试会话/浏览器本地状态，禁止当公开证据上传。",
+   "preserve_action": "可回收候选（非本轮）；待移动测试结束可删；如需留证只留 protocol.json/结果，不复制 profile。"
+  },
+  {
+   "area": "qa-1798207876277",
+   "path": ".project-local/qa-1798207876277",
+   "bytes": 2140,
+   "files": 2,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "QA 临时媒体样例（PDF/SRT 约 2.1KB），可重生成。",
+   "preserve_action": "可回收候选；不迁。"
+  },
+  {
+   "area": "qa-1798210397771",
+   "path": ".project-local/qa-1798210397771",
+   "bytes": 2140,
+   "files": 2,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "QA 临时媒体样例（PDF/SRT 约 2.1KB），可重生成。",
+   "preserve_action": "可回收候选；不迁。"
+  },
+  {
+   "area": "rt",
+   "path": ".project-local/rt",
+   "bytes": 373449248,
+   "files": 13594,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "373,449,248B/13,594 文件：自带 Python 3.12 runtime（234MB）+ workers 源码（104MB）+ core/archeaxis-api.exe 26MB + shared + backend-runtime-manifest/start 脚本；是旧本地后端运行底座，不是验收证据。",
+   "preserve_action": "旧 runtime 退役前保留；新库如需自包含运行须整体复制并保留 manifest；不得为清空间而删活动运行底座。"
+  },
+  {
+   "area": "sealed",
+   "path": ".project-local/sealed",
+   "bytes": 9255585,
+   "files": 20,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "9,255,585B/20 文件；5 组 PASS seal：20261225-dsh-backend、-final、-r3、-r4-delta、-r41-delta；含 public materials ZIP、sanitized evidence ZIP、SEAL-MANIFEST、SHA256SUMS。逐文件核对 15 个受列文件全部通过 SHA256SUMS（清单共 15 条）。raw evidence 未进 public 包，仍在 runs/intake。",
+   "preserve_action": "P0：5 组全部迁出/入新库证据区；public/sanitized 可受控归档，原始证据不得因 public 包已封而删除。"
+  },
+  {
+   "area": "tmp",
+   "path": ".project-local/tmp",
+   "bytes": 2935374,
+   "files": 133,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "2,935,374B/133 文件：node-compile-cache、pytest-p05*、探针脚本与抓取临时文件；无 sealed/正式回执。",
+   "preserve_action": "可回收候选（非本轮）；极小，也可整体随旧库历史包保留以利复现。"
+  },
+  {
+   "area": "tools",
+   "path": ".project-local/tools",
+   "bytes": 16697,
+   "files": 2,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "16,697B/2 文件：seal_dsh_r4_delta.py（8,156B，SHA256 913A…E21）、seal_dsh_r41_delta.py（8,541B，SHA256 1F8A…532）；未跟踪的封存脚本，用于 r4/r41 增量封存。",
+   "preserve_action": "P1：随 sealed 证据包一起迁出；体积可忽略。"
+  },
+  {
+   "area": "win-native-1221-notes.md",
+   "path": ".project-local/win-native-1221-notes.md",
+   "bytes": 2730,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "2,730B：win-native-1221 旧工作树验证笔记（旧 HEAD、工具链、探针、约束；SHA256 a89d59…c33）。对应的 .project-local/win-native-1221 工作树已不存在，笔记与 d-final residuals 是复用线索。",
+   "preserve_action": "P1：随旧 Windows-native 证据包迁出；不上传为公开文档前先检查本机路径。"
+  },
+  {
+   "area": "runs/1b3d5c3e3f",
+   "path": ".project-local/runs/1b3d5c3e3f",
+   "bytes": 10842513,
+   "files": 1345,
+   "class": "UNKNOWN",
+   "reason": "10.84MB/1,345 文件，303 个 legacy mf31-* 微小 run（alias/citation/emit/tests 等，单 run 数 KB–9.7MB）；全部 UNCLASSIFIED_PRESERVE，未证明正式候选价值。",
+   "preserve_action": "随旧 runs 历史包保留待核；体积小，无需本轮单独处理。"
+  },
+  {
+   "area": "runs/3ef80dd78f",
+   "path": ".project-local/runs/3ef80dd78f",
+   "bytes": 65889,
+   "files": 23,
+   "class": "UNKNOWN",
+   "reason": "65,889B/23 文件，4 个 legacy guard-* run；UNCLASSIFIED_PRESERVE，未证明正式价值。",
+   "preserve_action": "随旧 runs 历史包保留待核；体积极小。"
+  },
+  {
+   "area": "runs/4f98e1a458",
+   "path": ".project-local/runs/4f98e1a458",
+   "bytes": 1417892944,
+   "files": 14249,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1.42GB/14,249 文件，28 个 legacy run，全部 UNCLASSIFIED_PRESERVE；旧 R6 前端 trial（r6-before 201MB 含 candidate 目录、r6-ai-final、r6-follow-audit 等），含 AAOS-31695d6bbae4-TRAE.zip（38.97MB）、AAOS-273b79fe41d5-frontend.zip（38.90MB）等前端交付 zip。",
+   "preserve_action": "P1：随旧 R6/旧 UI 历史包迁出，或核对已由 archives/frontend-ui 全覆盖后再判定；本轮不删。"
+  },
+  {
+   "area": "runs/71586e6454",
+   "path": ".project-local/runs/71586e6454",
+   "bytes": 93050499,
+   "files": 865,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "93.05MB/865 文件，11 个 legacy win-native-1221 试跑（tauri-host-aa64、ui-aa64*、tauri-aa64*、core-aa64*），全部 UNCLASSIFIED_PRESERVE；与 win-native-1221-notes 及 d-final residuals 相关。",
+   "preserve_action": "P1：随 Windows-native 历史证据迁出；先确认与 d-final/worktree-residuals 无重复。"
+  },
+  {
+   "area": "runs/_route_list.txt",
+   "path": ".project-local/runs/_route_list.txt",
+   "bytes": 5811,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/a79a90201c",
+   "path": ".project-local/runs/a79a90201c",
+   "bytes": 1149131994,
+   "files": 14084,
+   "class": "UNKNOWN",
+   "reason": "1.15GB/14,084 文件，27 个 legacy run 全部 UNCLASSIFIED_PRESERVE；主要是 26 个约 43–45MB 的 frontend-dist/build 验证 run，元数据不完整，未证明可由当前重建或已被归档覆盖。",
+   "preserve_action": "先随旧 runs 历史包保留；做前端重建/重复性比对后再决定；非本轮回收。"
+  },
+  {
+   "area": "runs/accept-mobile-voice-20261221",
+   "path": ".project-local/runs/accept-mobile-voice-20261221",
+   "bytes": 446574,
+   "files": 44,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "446,574B/44 文件：REPORT.md 8.2KB + logs/logs-first-pass + tree + pytest-cache；移动语音验收报告。",
+   "preserve_action": "P1：迁出/入历史验收证据包。"
+  },
+  {
+   "area": "runs/b05-compat",
+   "path": ".project-local/runs/b05-compat",
+   "bytes": 1447350,
+   "files": 93,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,447,350B/93 文件：B05 兼容性探测脚本、日志与 directions；无单独 REPORT，但为 B05 验收/兼容性诊断证据。",
+   "preserve_action": "P1：随旧 runs/证据包迁出；体积极小。"
+  },
+  {
+   "area": "runs/b07-mobile-sup044-20261225",
+   "path": ".project-local/runs/b07-mobile-sup044-20261225",
+   "bytes": 39865749,
+   "files": 443,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "39.87MB/443 文件，21 个直接条目：fixtures 39.83MB + 构建/权限/协议/生命周期日志与 final-git-status；B07 mobile SUP-044 证据。",
+   "preserve_action": "P1：随 B07 证据迁出；不上传含本机路径日志前先脱敏。"
+  },
+  {
+   "area": "runs/b07-task11-mobile-protocol-20261225",
+   "path": ".project-local/runs/b07-task11-mobile-protocol-20261225",
+   "bytes": 65824041,
+   "files": 710,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "65.82MB/710 文件，36 个直接条目：fixtures 52.97MB、fixtures-helper 12.75MB，另有 dot/ff mobile-uncommitted.diff、protocol/lifecycle/authority 日志与 final-git-status；非现代 ledger run，系 B07 Task11 移动协议验收证据。",
+   "preserve_action": "P1：整目录迁出为例外证据/历史包；fixtures 体积不大，不建议拆分丢弃。"
+  },
+  {
+   "area": "runs/be268a2d33",
+   "path": ".project-local/runs/be268a2d33",
+   "bytes": 27185845216,
+   "files": 290669,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "27.19GB/290,669 文件，1,524 个 run 目录。1,053 个带 legacy run-metadata 且 retention=UNCLASSIFIED_PRESERVE（23.86GB）+ 30 个无 run-metadata（3.02GB，含 orbit1217、aaos-close-1217、q、s、r41-audit 等）；共 26.88GB 不在现代 ledger。含正式便携候选：orbit1217 3.41GB（4 份 AAOS-Orbit 0.6.14 候选 ZIP 各约 506MB + exe + refs-review.git）、aaos-close-1217 1.91GB、w1217-fixed、q/s 各带 ~370MB NSIS 安装器、l6/r19r/r19c/close-b19/b20 assemble 及 runtime（带 portable-receipt.json/候选目录）、r19c/r19r/r41 证据；12/24 已做同卷硬链接去重（逻辑字节仍重复计）。不是缓存垃圾。",
+   "preserve_action": "P0：整桶冻结迁出；或按候选 manifest→候选映射专项确认唯一候选后，仅保留唯一候选+回执+关键证据。至少 orbit1217、aaos-close-1217、q、s、l6/r19r/r19c/close-b19/b20 assemble、r41-* 与 dsh-* 证据不得盲删。"
+  },
+  {
+   "area": "runs/c5e442ce29",
+   "path": ".project-local/runs/c5e442ce29",
+   "bytes": 23635797975,
+   "files": 219829,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "23.64GB/219,829 文件，397 个实际 run 目录（ledger 400 条，含 3 个 active 条目）。全部为 u479 工作树运行：ledger 303 finished、94 failed、3 active（审计时）；核心产物包括 u479-private-archive 882.75MB（5 个私有 zip + 原始交接文档）、u479-design-ref 649.34MB（230 PNG）、p01-matrix1/2/3 各 ~1.0GB（共约 3.11GB，1,145 张 PNG 的 matrix3 等）、p01-proof* 与 u479-proof*、r445-intake 163.66MB、u479-om-source 105.41MB；另有 12 个 `*-rt` 运行副本合计 12.72GB（157,464 文件）标为 RETAINED_PRESERVE。",
+   "preserve_action": "P0：先与 CODEX 交接/冻结再迁出；整桶或至少全部非重复证据 + private-archive + active runs + refs 迁出。绝不能按 ledger retention 自动回收 u479-private-archive（其 run-metadata 错标 REGENERABLE_RUN_SCRATCH / automatic_deletion=true）。12 个 -rt 副本仅在 u479 定稿且完成哈希引用映射后才可回收。"
+  },
+  {
+   "area": "runs/dsh-r2-logs",
+   "path": ".project-local/runs/dsh-r2-logs",
+   "bytes": 96276,
+   "files": 21,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "96,276B/21 文件：R2 红/绿/回归测试日志（check/green/red/reg/final）；诊断证据，非正式封存回执。",
+   "preserve_action": "P1：随 DSH 历史证据包保留；体积小。"
+  },
+  {
+   "area": "runs/gen-webp.py",
+   "path": ".project-local/runs/gen-webp.py",
+   "bytes": 463,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/probe-exec.py",
+   "path": ".project-local/runs/probe-exec.py",
+   "bytes": 507,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/probe-hashes.mjs",
+   "path": ".project-local/runs/probe-hashes.mjs",
+   "bytes": 932,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/probe-uic.py",
+   "path": ".project-local/runs/probe-uic.py",
+   "bytes": 164,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-api-01-output.txt",
+   "path": ".project-local/runs/r3-model-provider-api-01-output.txt",
+   "bytes": 3264,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-api-02-output.txt",
+   "path": ".project-local/runs/r3-model-provider-api-02-output.txt",
+   "bytes": 3541,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-api-03-output.txt",
+   "path": ".project-local/runs/r3-model-provider-api-03-output.txt",
+   "bytes": 4763,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-api-04-output.txt",
+   "path": ".project-local/runs/r3-model-provider-api-04-output.txt",
+   "bytes": 2111,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-api-05-output.txt",
+   "path": ".project-local/runs/r3-model-provider-api-05-output.txt",
+   "bytes": 2014,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-api-06-output.txt",
+   "path": ".project-local/runs/r3-model-provider-api-06-output.txt",
+   "bytes": 2328,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-dom-01-output.txt",
+   "path": ".project-local/runs/r3-model-provider-dom-01-output.txt",
+   "bytes": 2559,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-dom-02-output.txt",
+   "path": ".project-local/runs/r3-model-provider-dom-02-output.txt",
+   "bytes": 2455,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r3-model-provider-dom-03-output.txt",
+   "path": ".project-local/runs/r3-model-provider-dom-03-output.txt",
+   "bytes": 2559,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-capture.log",
+   "path": ".project-local/runs/r41-model-capture.log",
+   "bytes": 3196,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-contract-final.log",
+   "path": ".project-local/runs/r41-model-contract-final.log",
+   "bytes": 101,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-contract-final2.log",
+   "path": ".project-local/runs/r41-model-contract-final2.log",
+   "bytes": 101,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-contract1.log",
+   "path": ".project-local/runs/r41-model-contract1.log",
+   "bytes": 12946,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-contract2.log",
+   "path": ".project-local/runs/r41-model-contract2.log",
+   "bytes": 13967,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-contract3.log",
+   "path": ".project-local/runs/r41-model-contract3.log",
+   "bytes": 101,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-final-api.log",
+   "path": ".project-local/runs/r41-model-final-api.log",
+   "bytes": 9304,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-final-domain.log",
+   "path": ".project-local/runs/r41-model-final-domain.log",
+   "bytes": 7140,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-final2-api.log",
+   "path": ".project-local/runs/r41-model-final2-api.log",
+   "bytes": 3912,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-final2-domain.log",
+   "path": ".project-local/runs/r41-model-final2-domain.log",
+   "bytes": 4236,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-final3-domain.log",
+   "path": ".project-local/runs/r41-model-final3-domain.log",
+   "bytes": 4185,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-gencheck.log",
+   "path": ".project-local/runs/r41-model-gencheck.log",
+   "bytes": 45,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-green-api1.log",
+   "path": ".project-local/runs/r41-model-green-api1.log",
+   "bytes": 3985,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-green-api2.log",
+   "path": ".project-local/runs/r41-model-green-api2.log",
+   "bytes": 67340,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-green-api3.log",
+   "path": ".project-local/runs/r41-model-green-api3.log",
+   "bytes": 3912,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-green1.log",
+   "path": ".project-local/runs/r41-model-green1.log",
+   "bytes": 4174,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-red",
+   "path": ".project-local/runs/r41-model-red",
+   "bytes": 64613,
+   "files": 2,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "64,613B/2 文件：model_provider.rs.bak（54,689B）、model_providers.rs.bak（9,924B）；R4.1 修改前备份，未受 Git 跟踪。",
+   "preserve_action": "P1：随 R4.1 证据包迁出，或确认已由 Git 历史覆盖前不要删。"
+  },
+  {
+   "area": "runs/r41-model-red-api.log",
+   "path": ".project-local/runs/r41-model-red-api.log",
+   "bytes": 6194,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-red-domain.log",
+   "path": ".project-local/runs/r41-model-red-domain.log",
+   "bytes": 6445,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-tauri.log",
+   "path": ".project-local/runs/r41-model-tauri.log",
+   "bytes": 2233,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-v1api.log",
+   "path": ".project-local/runs/r41-model-v1api.log",
+   "bytes": 3274,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-v1tests.log",
+   "path": ".project-local/runs/r41-model-v1tests.log",
+   "bytes": 3710,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "runs/r41-model-v1tests2.log",
+   "path": ".project-local/runs/r41-model-v1tests2.log",
+   "bytes": 3608,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "runs 顶层小证据/探针/日志（r3/r41 模型诊断输出、_route_list、probe 脚本等）；未跟踪、体积 <300KB，非正式封存回执。",
+   "preserve_action": "P1：随旧 runs 小证据包迁移；无需单独分析。"
+  },
+  {
+   "area": "worktrees/aaos-dsh-merge-20261225",
+   "path": ".project-local/worktrees/aaos-dsh-merge-20261225",
+   "bytes": 1003247520,
+   "files": 15635,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1.003GB/15,635 文件；干净 @8dd77f2d（work/aaos-dsh-backend-20261225-merge），无 untracked、无忽略区；相对 origin/integration/aaos-current ahead 13；是 u479 分支的祖先。",
+   "preserve_action": "清点并保留其分支提交（已被 u479 分支包含）；无本地唯一文件，无需整树迁出；确认 u479 ref/bundle 已迁即可。"
+  },
+  {
+   "area": "worktrees/aaos-frontend-first-20261222",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222",
+   "bytes": 2233961165,
+   "files": 55164,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "2.234GB/55,164 文件。含源码、node_modules 与忽略区：.project-local 900.26MB/21,739f（handoff-20261222 475.60MB/8,488f、archives 57.54MB、rt 367.10MB、build 26KB）。dirty：77 tracked 变更（47 staged/61 unstaged 重叠）、19 untracked 条目/19 文件 101,747B；有未跟踪源码与待存 tokens.css。",
+   "preserve_action": "P0：迁出 handoff-20261222 + 两个 withheld CSS；95/96 dirty 行已由现有私有恢复包覆盖且 SHA 全部相符；另 1 行 tokens.css(51,112B) 未覆盖。建议整份 .project-local 归档（900MB，含唯一截图/补丁/zip）；rt/build/node_modules 在归档后可再回收。"
+  },
+  {
+   "area": "worktrees/dot-aaos-recovery-1223",
+   "path": ".project-local/worktrees/dot-aaos-recovery-1223",
+   "bytes": 1005234756,
+   "files": 15439,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1.005GB/15,439 文件。detached @aa64ee16；104 个 tracked 变更（96 staged/35 unstaged）、0 untracked；忽略 .project-local/dot-recovery 仅 2 文件 34,437B（AAOS-D-Restoration-Index.json 28,398B + AAOS-Library-Search-Hierarchy.patch 6,039B）。",
+   "preserve_action": "P0：现有私有恢复包覆盖 103/104 行（SHA 全符）；补迁 tokens.css 与 .project-local/dot-recovery/ 两文件；其余可重检出不单独迁。"
+  },
+  {
+   "area": "worktrees/u479",
+   "path": ".project-local/worktrees/u479",
+   "bytes": 1333260707,
+   "files": 33766,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "1.333GB/33,766 文件；干净 @175868e6（integration/aaos-unified-r445-20261226）；被 CODEX 使用中；忽略 frontend/node_modules 329.13MB/18,078f、.project-local 0B（空目录）；ahead origin 33，包含 merge/governance/unified 分支。",
+   "preserve_action": "P0 勿动：等 CODEX 结束再冻结。保留分支 ref/bundle（175868e6）、CAS 9 blobs、c5e 活动 runs 与 build/c5e；u479 树本身可由 Git+依赖恢复，不需按文件整树备份。"
+  },
+  {
+   "area": "worktrees/aaos-governance-20261226",
+   "path": ".project-local/worktrees/aaos-governance-20261226",
+   "bytes": 1004134187,
+   "files": 15688,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1.004GB/15,688 文件；干净 @53429a6a（work/aaos-governance-20261226），无 untracked、无忽略区；相对 origin ahead 32；是 u479 分支的祖先。",
+   "preserve_action": "保留分支提交（已被 u479 分支包含）；无本地唯一文件；整树可在新库重建。"
+  },
+  {
+   "area": "task-runtime/agent-tmp",
+   "path": ".project-local/task-runtime/agent-tmp",
+   "bytes": 9106941,
+   "files": 13417,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "9.11MB/13,417 文件；agent 调用临时目录。",
+   "preserve_action": "可回收候选；本轮不删。"
+  },
+  {
+   "area": "task-runtime/lead-aaos-doc-gate.log",
+   "path": ".project-local/task-runtime/lead-aaos-doc-gate.log",
+   "bytes": 399,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "399B；lead 文档门禁日志。",
+   "preserve_action": "P1：可随 ledger 小证据保留。"
+  },
+  {
+   "area": "task-runtime/lead-aaos-docs.log",
+   "path": ".project-local/task-runtime/lead-aaos-docs.log",
+   "bytes": 3811,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "3,811B；lead 文档检查日志。",
+   "preserve_action": "P1：可随 ledger 小证据保留。"
+  },
+  {
+   "area": "task-runtime/lead-aaos-producer-tests.log",
+   "path": ".project-local/task-runtime/lead-aaos-producer-tests.log",
+   "bytes": 0,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "0B；空日志。",
+   "preserve_action": "P1：可随 ledger 小证据保留。"
+  },
+  {
+   "area": "task-runtime/lead-aaos-storage-final.log",
+   "path": ".project-local/task-runtime/lead-aaos-storage-final.log",
+   "bytes": 101,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "101B；lead storage 检查日志。",
+   "preserve_action": "P1：可随 ledger 小证据保留。"
+  },
+  {
+   "area": "task-runtime/lead-aaos-targeted.log",
+   "path": ".project-local/task-runtime/lead-aaos-targeted.log",
+   "bytes": 204,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "204B；lead 定向测试日志。",
+   "preserve_action": "P1：可随 ledger 小证据保留。"
+  },
+  {
+   "area": "task-runtime/lead-reclaim-plan.json",
+   "path": ".project-local/task-runtime/lead-reclaim-plan.json",
+   "bytes": 2383,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "2,383B；既有回收计划诊断（非执行回执）。",
+   "preserve_action": "P1：可随 ledger 小证据保留。"
+  },
+  {
+   "area": "task-runtime/lead-verify-tmp",
+   "path": ".project-local/task-runtime/lead-verify-tmp",
+   "bytes": 0,
+   "files": 0,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "空目录（0 文件）；验证临时目录。",
+   "preserve_action": "运行期占位；无内容。"
+  },
+  {
+   "area": "task-runtime/pytest-cache",
+   "path": ".project-local/task-runtime/pytest-cache",
+   "bytes": 130716,
+   "files": 5,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "130,716B/5 文件；pytest 缓存。",
+   "preserve_action": "可回收候选；本轮不删。"
+  },
+  {
+   "area": "task-runtime/pytest-tmp",
+   "path": ".project-local/task-runtime/pytest-tmp",
+   "bytes": 791018588,
+   "files": 65162,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "791.02MB/65,162 文件；pytest basetemp/测试临时目录；非验收证据。",
+   "preserve_action": "可回收候选（最大安全缓存）；待测试全部结束后可删，本轮不删。"
+  },
+  {
+   "area": "task-runtime/run-ledger.json",
+   "path": ".project-local/task-runtime/run-ledger.json",
+   "bytes": 2243616,
+   "files": 1,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "2,243,616B；838 条 run 的审计账本快照（updated 2026-12-26T14:14:39Z），含状态、retention、source commit/tree/patch hash、输出引用。活动更新中。",
+   "preserve_action": "P1：删除前复制一份快照随历史账本保存；不要直接编辑或当作唯一回执。"
+  },
+  {
+   "area": "task-runtime/run-ledger.lock",
+   "path": ".project-local/task-runtime/run-ledger.lock",
+   "bytes": 1,
+   "files": 1,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "1B 锁文件；活动 runtime。",
+   "preserve_action": "不要迁移/复制为证据；保持运行期。"
+  },
+  {
+   "area": "py",
+   "path": ".project-local/py",
+   "bytes": 213401001,
+   "files": 2299,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "Junction -> .project-local/amv/.project-local/py（Python venv，213.40MB/2,299 文件）；不是独立副本，大小已计入 amv。",
+   "preserve_action": "可回收候选；删 amv/py 或迁 amv 时同步处理 junction，避免误删目标。",
+   "size_counted_in": "amv/.project-local/py",
+   "alias": true
+  }
+ ],
+ "details": [
+  {
+   "area": "archives/RECOVERY-INDEX.md",
+   "path": ".project-local/archives/RECOVERY-INDEX.md",
+   "bytes": 2572,
+   "files": 1,
+   "class": "PRIVATE-LOCAL",
+   "reason": "2,572B 恢复索引；SHA256 a46ea6…3cab91；仍援引 12/23 历史状态并声明非新验收；迁出时保留并更新实际去处。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "archives/c-drive-retirement-20261223",
+   "path": ".project-local/archives/c-drive-retirement-20261223",
+   "bytes": 3726025051,
+   "files": 28341,
+   "class": "PRIVATE-LOCAL",
+   "reason": "前期部分归档（28,341 文件；含旧 Git bundle、staged/unstaged 补丁、旧对象副本、部分源码与回执），含 5.37MB SHA256SUMS；不是最新最终副本，仍有历史唯一物，不能因被 c-final 部分覆盖而删。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "archives/c-final-20261223",
+   "path": ".project-local/archives/c-final-20261223",
+   "bytes": 27624732729,
+   "files": 281360,
+   "class": "PRIVATE-LOCAL",
+   "reason": "C 盘最终迁移副本（18 根+ArcheAxis-Knowledge-OS，281,360 文件）；含 .codex guard 重建、个人/私有目录与迁移 manifest；RECOVERY-INDEX 称最终可恢复副本。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "archives/d-final-20261223",
+   "path": ".project-local/archives/d-final-20261223",
+   "bytes": 11427855797,
+   "files": 197382,
+   "class": "PRIVATE-LOCAL",
+   "reason": "D 端旧工作树残差最终归档（worktree-residuals 11.38GB、migration metadata 39.46MB、amvdiag、WorkBuddy 原型）；含旧 worktree 私有残留。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "archives/dot-recovery-patches-20261223",
+   "path": ".project-local/archives/dot-recovery-patches-20261223",
+   "bytes": 33555011,
+   "files": 263,
+   "class": "PRIVATE-LOCAL",
+   "reason": "外观/shell 补丁 263 文件 33.56MB + SHA256SUMS/recovery-index/visual-evidence-index；RECOVERY-INDEX 记载 bad=0；补丁应用/重建未做。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "archives/frontend-ui",
+   "path": ".project-local/archives/frontend-ui",
+   "bytes": 1373795842,
+   "files": 4713,
+   "class": "PRIVATE-LOCAL",
+   "reason": "旧 UI 权威目录归档（1.37GB）：history 1.07GB、v1 268.65MB、records 23.6MB、current 13.92MB；属旧 UI 历史证据，含本地构建原件；不是当前正式入口。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "archives/governance-20261223",
+   "path": ".project-local/archives/governance-20261223",
+   "bytes": 6879,
+   "files": 1,
+   "class": "PRIVATE-LOCAL",
+   "reason": "6,879B ARCHIVE-POINTERS.md；指向治理包与 A/B runtime 恢复演练的导航，不是新验收声明。",
+   "preserve_action": "随 archives 整区进入 D 盘库外私有恢复包；保留 SHA256SUMS/目录结构，不上传。"
+  },
+  {
+   "area": "build/1b3d5c3e3f",
+   "path": ".project-local/build/1b3d5c3e3f",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "空构建桶（0 文件）；无内容。",
+   "preserve_action": "可忽略/空目录。"
+  },
+  {
+   "area": "build/267c64f373",
+   "path": ".project-local/build/267c64f373",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "空构建桶（0 文件）；无内容。",
+   "preserve_action": "可忽略/空目录。"
+  },
+  {
+   "area": "build/3ef80dd78f",
+   "path": ".project-local/build/3ef80dd78f",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "空构建桶（0 文件）；无内容。",
+   "preserve_action": "可忽略/空目录。"
+  },
+  {
+   "area": "build/4f98e1a458",
+   "path": ".project-local/build/4f98e1a458",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "空构建桶（0 文件）；无内容。",
+   "preserve_action": "可忽略/空目录。"
+  },
+  {
+   "area": "build/be268a2d33",
+   "path": ".project-local/build/be268a2d33",
+   "bytes": 637076848,
+   "files": 15850,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "637.08MB；Python 测试 venv（含 0.04MB archeaxis CLI）；可重建。",
+   "preserve_action": "可回收候选；本轮不删。"
+  },
+  {
+   "area": "build/c5e442ce29",
+   "path": ".project-local/build/c5e442ce29",
+   "bytes": 5063384387,
+   "files": 18613,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "活跃 u479 构建目标（5.06GB；build/c5e/tauri/release/ArcheAxis.exe 18,060,288B，22:13 更新，ver 0.6.14；cargo release core exe 26.84MB）；不能视为缓存回收。",
+   "preserve_action": "P0：与 CODEX/u479 一起冻结迁移或待其重新构建后留档哈希；本轮不可碰。"
+  },
+  {
+   "area": "build/cargo",
+   "path": ".project-local/build/cargo",
+   "bytes": 5287424649,
+   "files": 3561,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "5.29GB；Rust debug/release 共享 target（含当前 release archeaxis-api.exe 26.84MB、observer 2.57MB）；可由源码重建。",
+   "preserve_action": "本轮保留；待旧库构建冻结后经干净重建回收。"
+  },
+  {
+   "area": "build/cargo-mobile-b07",
+   "path": ".project-local/build/cargo-mobile-b07",
+   "bytes": 597588418,
+   "files": 962,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "597.59MB；B07 mobile Cargo target。",
+   "preserve_action": "可回收候选；待移动测试收尾。"
+  },
+  {
+   "area": "build/tauri",
+   "path": ".project-local/build/tauri",
+   "bytes": 3155292577,
+   "files": 30731,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "3.16GB；Tauri release target + .tauri NSIS 工具；旧 ArcheAxis.exe 45.79MB 为 12/20 构建，win-native notes 已标注早于 r6 提交、不可作基线。",
+   "preserve_action": "本轮保留；旧构建可回收，不作为当前候选证据。"
+  },
+  {
+   "area": "build/vite-cache",
+   "path": ".project-local/build/vite-cache",
+   "bytes": 931,
+   "files": 1,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "931B；Vite 缓存。",
+   "preserve_action": "可回收候选。"
+  },
+  {
+   "area": "cache/cargo",
+   "path": ".project-local/cache/cargo",
+   "bytes": 762774389,
+   "files": 17561,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "依赖缓存 cargo；可由声明依赖重新获取/重建，未做同版本干净离线恢复验证。",
+   "preserve_action": "本轮保留；作为后续回收候选，先做离线恢复演练。"
+  },
+  {
+   "area": "cache/npm",
+   "path": ".project-local/cache/npm",
+   "bytes": 113313006,
+   "files": 730,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "依赖缓存 npm；可由声明依赖重新获取/重建，未做同版本干净离线恢复验证。",
+   "preserve_action": "本轮保留；作为后续回收候选，先做离线恢复演练。"
+  },
+  {
+   "area": "cache/provider-registry",
+   "path": ".project-local/cache/provider-registry",
+   "bytes": 2521010,
+   "files": 10,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "依赖缓存 provider-registry；可由声明依赖重新获取/重建，未做同版本干净离线恢复验证。",
+   "preserve_action": "本轮保留；作为后续回收候选，先做离线恢复演练。"
+  },
+  {
+   "area": "cache/uv",
+   "path": ".project-local/cache/uv",
+   "bytes": 696965321,
+   "files": 16418,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "依赖缓存 uv；可由声明依赖重新获取/重建，未做同版本干净离线恢复验证。",
+   "preserve_action": "本轮保留；作为后续回收候选，先做离线恢复演练。"
+  },
+  {
+   "area": "cache/win-deps",
+   "path": ".project-local/cache/win-deps",
+   "bytes": 174679578,
+   "files": 9587,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "依赖缓存 win-deps；可由声明依赖重新获取/重建，未做同版本干净离线恢复验证。",
+   "preserve_action": "本轮保留；作为后续回收候选，先做离线恢复演练。"
+  },
+  {
+   "area": "sealed/20261225-dsh-backend",
+   "path": ".project-local/sealed/20261225-dsh-backend",
+   "bytes": 1564357,
+   "files": 4,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "PASS 封存组（public+sanitized evidence+manifest+SHA256SUMS）；15 个受列文件核验通过；raw evidence 不在此包。",
+   "preserve_action": "随 sealed 全部迁出/入新库证据区；公共包与原始证据分别保管。"
+  },
+  {
+   "area": "sealed/20261225-dsh-backend-final",
+   "path": ".project-local/sealed/20261225-dsh-backend-final",
+   "bytes": 2221178,
+   "files": 4,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "PASS 封存组（public+sanitized evidence+manifest+SHA256SUMS）；15 个受列文件核验通过；raw evidence 不在此包。",
+   "preserve_action": "随 sealed 全部迁出/入新库证据区；公共包与原始证据分别保管。"
+  },
+  {
+   "area": "sealed/20261225-dsh-backend-r3",
+   "path": ".project-local/sealed/20261225-dsh-backend-r3",
+   "bytes": 2493433,
+   "files": 4,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "PASS 封存组（public+sanitized evidence+manifest+SHA256SUMS）；15 个受列文件核验通过；raw evidence 不在此包。",
+   "preserve_action": "随 sealed 全部迁出/入新库证据区；公共包与原始证据分别保管。"
+  },
+  {
+   "area": "sealed/20261225-dsh-backend-r4-delta",
+   "path": ".project-local/sealed/20261225-dsh-backend-r4-delta",
+   "bytes": 1444237,
+   "files": 4,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "PASS 封存组（public+sanitized evidence+manifest+SHA256SUMS）；15 个受列文件核验通过；raw evidence 不在此包。",
+   "preserve_action": "随 sealed 全部迁出/入新库证据区；公共包与原始证据分别保管。"
+  },
+  {
+   "area": "sealed/20261225-dsh-backend-r41-delta",
+   "path": ".project-local/sealed/20261225-dsh-backend-r41-delta",
+   "bytes": 1532380,
+   "files": 4,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "PASS 封存组（public+sanitized evidence+manifest+SHA256SUMS）；15 个受列文件核验通过；raw evidence 不在此包。",
+   "preserve_action": "随 sealed 全部迁出/入新库证据区；公共包与原始证据分别保管。"
+  },
+  {
+   "area": "dot-ui-0045/temp/r447-verify",
+   "path": ".project-local/dot-ui-0045/temp/r447-verify",
+   "bytes": 3430743359,
+   "files": 25615,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "R447–R479 最新旧 UI 验证证据：991 个直接条目、294 个日志目录、166 个 zip（679MB 压缩包）、540+ 张矩阵截图所在 run；包括 R475.4–R479、P03、P13、P17 等；不是缓存。",
+   "preserve_action": "优先整目录迁出；至少保全部 zip+manifest/log+关键截图；DOT 确认空闲后再动。"
+  },
+  {
+   "area": "dot-ui-0045/source",
+   "path": ".project-local/dot-ui-0045/source",
+   "bytes": 2389206077,
+   "files": 17441,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "旧源码检出 @c367786（该提交在根对象库可达）；dirty 139 修改+2 未跟踪（material-language.css、reading-finish.css）；含 .project-local/runs 1.38GB 旧 UI 测试证据；与 r447-verify 当前文件不同（139 行哈希全不同、2 文件缺失）。",
+   "preserve_action": "至少保存 git diff（含二进制/未跟踪）与 runs；建议随旧 UI 历史包整迁。"
+  },
+  {
+   "area": "dot-ui-0045/r447-verify",
+   "path": ".project-local/dot-ui-0045/r447-verify",
+   "bytes": 1270456335,
+   "files": 5974,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "干净 @44859de，独立 .git 569MB/16,998 objects，提交不在根对象库；tracked 源码约 600MB；.project-local/runs 581MB；旧 UI 关键 Git 分支。",
+   "preserve_action": "至少整体打包该 .git（bundle/clone --mirror）+ 证据；不可只留工作树。"
+  },
+  {
+   "area": "dot-ui-0045/visual-system-r*",
+   "path": ".project-local/dot-ui-0045/visual-system-*",
+   "bytes": 5237222400,
+   "files": 47695,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "5.24GB；旧 UI 视觉轮次证据（r7–r22，含 knowledge-submit、learning、research 等截图/profiles/原始测量）。",
+   "preserve_action": "随旧 UI 历史包冷迁；至少保留每轮 receipt/manifest/关键截图。"
+  },
+  {
+   "area": "dot-ui-0045/zips",
+   "path": ".project-local/dot-ui-0045/*.zip",
+   "bytes": 113780450,
+   "files": 26,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "约 113.78MB；AAOS-Windows-P16-Evidence.zip 17.58MB、P14 15.62MB、P16-Content-First 13.88MB、Final-P16-P19 12.73MB 等；多为旧 UI 证据包/候选源码包。",
+   "preserve_action": "P0 级别（旧 UI 中性价比最高）：优先复制这些 zip 及 verify 脚本/日志。"
+  },
+  {
+   "area": "dot-ui-0045/other",
+   "path": ".project-local/dot-ui-0045/*",
+   "bytes": 3281200026,
+   "files": 37082,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "约 3.28GB；p14/p15/p16/p17/reader/knowledge/learning/appearance/browser-evidence 等历史截图与 profile，验证脚本/overlay/日志。",
+   "preserve_action": "整包优先；如空间不足，至少保 200+ 个验证脚本/日志与 p16/p17/appearance 关键轮次；不要当缓存。"
+  },
+  {
+   "area": "worktrees/aaos-frontend-first-20261222/.project-local/handoff-20261222",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/.project-local/handoff-20261222",
+   "bytes": 475595566,
+   "files": 8488,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "475,595,566B/8,488 文件；含 17 个 .patch（shell-unification/pearl/glass/ai-library 等）、evidence zips、optics-lab 275.39MB/4,908f、20+ 组 native 外观截图与 isolated-data/webview（含浏览器配置）、evidence-shell-unification。是旧 UI r6/珍珠外观唯一证据，不在现有恢复包。",
+   "preserve_action": "P0：整份迁出；至少 patches、evidence zips、optics-lab 与截图；浏览器 profiles 不上传。"
+  },
+  {
+   "area": "worktrees/aaos-frontend-first-20261222/.project-local/archives",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/.project-local/archives",
+   "bytes": 57536271,
+   "files": 52,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "57,536,271B/52 文件；旧 frontend-ui archive 子集（history 43.45MB、current 13.92MB 等），时间 12/22；根 archives/frontend-ui 1.37GB 更全，但未逐文件证明覆盖。",
+   "preserve_action": "P1：可随整个 .project-local 迁出；若已由根 archives/frontend-ui 覆盖可省，但先核对。"
+  },
+  {
+   "area": "worktrees/aaos-frontend-first-20261222/.project-local/rt",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/.project-local/rt",
+   "bytes": 367101705,
+   "files": 13198,
+   "class": "REPRODUCIBLE-CACHE",
+   "reason": "367,101,705B/13,198 文件；旧 frontend-first 运行时副本（backend manifest/core/runtime/workers）。",
+   "preserve_action": "旧候选退役后回收；本轮不删；不当作唯一证据。"
+  },
+  {
+   "area": "worktrees/dot-aaos-recovery-1223/.project-local/dot-recovery",
+   "path": ".project-local/worktrees/dot-aaos-recovery-1223/.project-local/dot-recovery",
+   "bytes": 34437,
+   "files": 2,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "34,437B/2 文件：AAOS-D-Restoration-Index.json 28,398B（SHA fc3756…2b39）、AAOS-Library-Search-Hierarchy.patch 6,039B（SHA a48085…9daf）；旧恢复索引与唯一补丁。",
+   "preserve_action": "P0：随 dot-recovery 证据迁出；小文件直接复制并复算 SHA。"
+  },
+  {
+   "area": "workspace/intake/20261225-dsh-backend/evidence-r2",
+   "path": "workspace/intake/20261225-dsh-backend/evidence-r2",
+   "bytes": 50586,
+   "files": 3,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "50,586B/3 文件：b10-r2-deliverable-sha256.txt（916B）、b10-r2-governance-evidence.json（20,016B）、b10-r2-run-receipts.json（29,654B）；被 .gitignore 忽略、不在 tracked 列表；sealed 的 original_evidence_root 指向其父目录，raw evidence 未入 public zip。",
+   "preserve_action": "P0：三文件复制到新库证据区并保留 SHA（0AEA…A417 / 7F73…A296 / CBC5…0468）；不要因未跟踪而丢。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/u479-private-archive",
+   "path": ".project-local/runs/c5e442ce29/u479-private-archive",
+   "bytes": 882751269,
+   "files": 18,
+   "class": "PRIVATE-LOCAL",
+   "reason": "882,751,269B/18 文件；artifacts/原始交接 内含 AAOS-01-102-Screens.zip 479.85MB、AAOS-02-128-Details.zip 399.65MB、AAOS-R479-* PRIVATE-SOURCE-RECOVERY-HOLD zips、R479 终审 JSON/MD、原始交接文本；元数据把 retention 标为 REGENERABLE_RUN_SCRATCH、automatic_deletion=true，是明显误标。",
+   "preserve_action": "P0：绝不能自动回收；整目录按私有本地资料迁出并列入库外恢复包。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/u479-design-ref",
+   "path": ".project-local/runs/c5e442ce29/u479-design-ref",
+   "bytes": 649338700,
+   "files": 236,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "649,338,700B/236 文件；230 张设计参考 PNG（619MB）。",
+   "preserve_action": "随 c5e 证据迁出；不删。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/p01-matrix3",
+   "path": ".project-local/runs/c5e442ce29/p01-matrix3",
+   "bytes": 1063694336,
+   "files": 1145,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,063,694,336B/1,145 文件；540 张 PNG 矩阵截图（936.2MB）。",
+   "preserve_action": "随 u479 证据迁出；不按缓存删。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/p01-matrix1",
+   "path": ".project-local/runs/c5e442ce29/p01-matrix1",
+   "bytes": 1023179495,
+   "files": 1139,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,023,179,495B/1,139 文件；旧 UI 矩阵证据。",
+   "preserve_action": "随 u479 证据迁出。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/p01-matrix2",
+   "path": ".project-local/runs/c5e442ce29/p01-matrix2",
+   "bytes": 1023125824,
+   "files": 1139,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,023,125,824B/1,139 文件；旧 UI 矩阵证据。",
+   "preserve_action": "随 u479 证据迁出。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/r445-intake",
+   "path": ".project-local/runs/c5e442ce29/r445-intake",
+   "bytes": 163663150,
+   "files": 35,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "163,663,150B/35 文件；6 个 zip 155MB（含星环知识系统-R44.5-视觉一致工程候选与真实验收证据.zip 153.71MB）+ intake 回执。",
+   "preserve_action": "随 u479 证据迁出。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/u479-om-source",
+   "path": ".project-local/runs/c5e442ce29/u479-om-source",
+   "bytes": 107846316,
+   "files": 11,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "105,405,950B；OpenMAIC-1.7.1.zip 等来源/依赖归档。",
+   "preserve_action": "随 u479 证据迁出或确认上游可再取得。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/u479-f6-motion",
+   "path": ".project-local/runs/c5e442ce29/u479-f6-motion",
+   "bytes": 62732394,
+   "files": 472,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "active lease（pid 25040）；u479 活动运行之一。",
+   "preserve_action": "CODEX 结束前不动；结束后按 c5e 整桶冻结规则处理。"
+  },
+  {
+   "area": "critical/runs/c5e442ce29/u479-dt-src",
+   "path": ".project-local/runs/c5e442ce29/u479-dt-src",
+   "bytes": 3424867,
+   "files": 6,
+   "class": "RUNTIME-DEPENDENCY",
+   "reason": "active lease（pid 16060）；u479 活动运行之一。",
+   "preserve_action": "CODEX 结束前不动。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/orbit1217",
+   "path": ".project-local/runs/be268a2d33/orbit1217",
+   "bytes": 3410983623,
+   "files": 8444,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "3,410,983,623B/8,444 文件；4 份 AAOS-Orbit 0.6.14 便携候选 ZIP（各约 506MB，orbit-b1..b4）+ 4 个候选 exe + 619MB refs-review.git + 截图/验收；历史正式候选。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/aaos-close-1217",
+   "path": ".project-local/runs/be268a2d33/aaos-close-1217",
+   "bytes": 1914545580,
+   "files": 26008,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,914,545,580B/26,008 文件；close-b6..b13 exe、baseline、checks/evidence/handoff/gov 等关闭阶段证据。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/l6-assemble",
+   "path": ".project-local/runs/be268a2d33/l6-assemble",
+   "bytes": 1179644042,
+   "files": 13741,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,179,644,042B/13,741 文件；星环便携候选 + portable-receipt.json 2.65MB。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/r19r-assemble",
+   "path": ".project-local/runs/be268a2d33/r19r-assemble",
+   "bytes": 1179755237,
+   "files": 13741,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,179,755,237B/13,741 文件；同上。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/r19c-assemble",
+   "path": ".project-local/runs/be268a2d33/r19c-assemble",
+   "bytes": 1110880730,
+   "files": 13126,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,110,880,730B/13,126 文件；同上。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/close-b19-assemble",
+   "path": ".project-local/runs/be268a2d33/close-b19-assemble",
+   "bytes": 1110252877,
+   "files": 13126,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,110,252,877B/13,126 文件；同上。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/close-b20-assemble",
+   "path": ".project-local/runs/be268a2d33/close-b20-assemble",
+   "bytes": 1110320707,
+   "files": 13126,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,110,320,707B/13,126 文件；同上。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/q",
+   "path": ".project-local/runs/be268a2d33/q",
+   "bytes": 577151779,
+   "files": 1383,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "577,151,779B/1,383 文件；NSIS 安装器（约 370MB）+ package 构建工作产物 + portable 收据。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  },
+  {
+   "area": "critical/runs/be268a2d33/s",
+   "path": ".project-local/runs/be268a2d33/s",
+   "bytes": 1563284278,
+   "files": 14192,
+   "class": "HISTORICAL-UNIQUE",
+   "reason": "1,563,284,278B/14,192 文件；NSIS 安装器 + package 构建工作产物（含 node/依赖副本）。",
+   "preserve_action": "随 be268 历史候选包迁出；不得当缓存删。"
+  }
+ ],
+ "worktrees": [
+  {
+   "name": "root",
+   "path": "<AAOS_REPO_ROOT>",
+   "head": "afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba",
+   "branch_line": "## work/aaos-dsh-backend-20261225...origin/integration/aaos-current [ahead 19]",
+   "counts": {
+    "tracked_changed": 0,
+    "staged": 0,
+    "unstaged": 0,
+    "untracked_entries": 0,
+    "conflicts": 0
+   },
+   "untracked": {
+    "entries": 0,
+    "files": 0,
+    "bytes": 0,
+    "paths": []
+   },
+   "ignored_total_bytes": 145617842392,
+   "ignored_total_files": 1593109,
+   "ignored_project_local": {
+    "bytes": 145286059536,
+    "files": 1575012
+   },
+   "ignored_other": {
+    "bytes": 331782856,
+    "files": 18097
+   },
+   "ignored_entries": [
+    {
+     "path": ".project-local/",
+     "bytes": 145286059536,
+     "files": 1575012
+    },
+    {
+     "path": "frontend/node_modules/",
+     "bytes": 328535774,
+     "files": 17988
+    },
+    {
+     "path": "scripts/ci/__pycache__/",
+     "bytes": 123220,
+     "files": 3
+    },
+    {
+     "path": "scripts/ingest/__pycache__/",
+     "bytes": 294260,
+     "files": 5
+    },
+    {
+     "path": "scripts/probes/__pycache__/",
+     "bytes": 395900,
+     "files": 5
+    },
+    {
+     "path": "scripts/release/__pycache__/",
+     "bytes": 313376,
+     "files": 7
+    },
+    {
+     "path": "scripts/runtime/__pycache__/",
+     "bytes": 239485,
+     "files": 4
+    },
+    {
+     "path": "shared/__pycache__/",
+     "bytes": 633081,
+     "files": 32
+    },
+    {
+     "path": "tests/__pycache__/",
+     "bytes": 569282,
+     "files": 17
+    },
+    {
+     "path": "tests/contract/__pycache__/",
+     "bytes": 208996,
+     "files": 4
+    },
+    {
+     "path": "tests/maintenance/__pycache__/",
+     "bytes": 172456,
+     "files": 5
+    }
+   ],
+   "dirty_evidence": "clean; no untracked"
+  },
+  {
+   "name": "aaos-dsh-merge-20261225",
+   "path": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\aaos-dsh-merge-20261225",
+   "head": "8dd77f2defa665dca1a31292f4db7581d5a86ecc",
+   "branch_line": "## work/aaos-dsh-backend-20261225-merge...origin/integration/aaos-current [ahead 13]",
+   "counts": {
+    "tracked_changed": 0,
+    "staged": 0,
+    "unstaged": 0,
+    "untracked_entries": 0,
+    "conflicts": 0
+   },
+   "untracked": {
+    "entries": 0,
+    "files": 0,
+    "bytes": 0,
+    "paths": []
+   },
+   "ignored_total_bytes": 0,
+   "ignored_total_files": 0,
+   "ignored_project_local": {
+    "bytes": 0,
+    "files": 0
+   },
+   "ignored_other": {
+    "bytes": 0,
+    "files": 0
+   },
+   "ignored_entries": [],
+   "dirty_evidence": "clean; no untracked"
+  },
+  {
+   "name": "aaos-frontend-first-20261222",
+   "path": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\aaos-frontend-first-20261222",
+   "head": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+   "branch_line": "## work/aaos-frontend-first-20261222",
+   "counts": {
+    "tracked_changed": 77,
+    "staged": 47,
+    "unstaged": 61,
+    "untracked_entries": 19,
+    "conflicts": 0
+   },
+   "untracked": {
+    "entries": 19,
+    "files": 19,
+    "bytes": 101747,
+    "paths": [
+     "frontend/public/",
+     "frontend/src/__tests__/AppearanceEditor.test.tsx",
+     "frontend/src/__tests__/GlassSurface.test.tsx",
+     "frontend/src/__tests__/OpticalLayer.test.tsx",
+     "frontend/src/__tests__/SecondaryRailContract.test.tsx",
+     "frontend/src/components/AppearanceEditor.tsx",
+     "frontend/src/components/MaterialControls.tsx",
+     "frontend/src/components/WorkbenchOrbit.tsx",
+     "frontend/src/design-system/GlassSurface.tsx",
+     "frontend/src/design-system/NavigationLens.tsx",
+     "frontend/src/design-system/OpticalLayer.tsx",
+     "frontend/src/design-system/appearance.ts",
+     "frontend/src/design-system/glass.css",
+     "frontend/src/design-system/liquidGeometry.ts",
+     "frontend/src/design-system/material.ts",
+     "frontend/src/design-system/optical.css",
+     "frontend/src/design-system/pearl-workspace.css",
+     "frontend/src/design-system/shell.css",
+     "frontend/src/design-system/shell.tsx"
+    ]
+   },
+   "ignored_total_bytes": 1228795754,
+   "ignored_total_files": 39727,
+   "ignored_project_local": {
+    "bytes": 900259980,
+    "files": 21739
+   },
+   "ignored_other": {
+    "bytes": 328535774,
+    "files": 17988
+   },
+   "ignored_entries": [
+    {
+     "path": ".project-local/",
+     "bytes": 900259980,
+     "files": 21739
+    },
+    {
+     "path": "frontend/node_modules/",
+     "bytes": 328535774,
+     "files": 17988
+    }
+   ],
+   "dirty_evidence": "95/96 covered; withheld tokens.css; handoff/archives unique"
+  },
+  {
+   "name": "dot-aaos-recovery-1223",
+   "path": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\dot-aaos-recovery-1223",
+   "head": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+   "branch_line": "## HEAD (no branch)",
+   "counts": {
+    "tracked_changed": 104,
+    "staged": 96,
+    "unstaged": 35,
+    "untracked_entries": 0,
+    "conflicts": 0
+   },
+   "untracked": {
+    "entries": 0,
+    "files": 0,
+    "bytes": 0,
+    "paths": []
+   },
+   "ignored_total_bytes": 34437,
+   "ignored_total_files": 2,
+   "ignored_project_local": {
+    "bytes": 34437,
+    "files": 2
+   },
+   "ignored_other": {
+    "bytes": 0,
+    "files": 0
+   },
+   "ignored_entries": [
+    {
+     "path": ".project-local/",
+     "bytes": 34437,
+     "files": 2
+    }
+   ],
+   "dirty_evidence": "103/104 covered; withheld tokens.css; dot-recovery unique"
+  },
+  {
+   "name": "u479",
+   "path": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\u479",
+   "head": "175868e64bad58e6837850d93d7c6623b578abfe",
+   "branch_line": "## integration/aaos-unified-r445-20261226",
+   "counts": {
+    "tracked_changed": 0,
+    "staged": 0,
+    "unstaged": 0,
+    "untracked_entries": 0,
+    "conflicts": 0
+   },
+   "untracked": {
+    "entries": 0,
+    "files": 0,
+    "bytes": 0,
+    "paths": []
+   },
+   "ignored_total_bytes": 329126462,
+   "ignored_total_files": 18078,
+   "ignored_project_local": {
+    "bytes": 0,
+    "files": 0
+   },
+   "ignored_other": {
+    "bytes": 329126462,
+    "files": 18078
+   },
+   "ignored_entries": [
+    {
+     "path": ".project-local/",
+     "bytes": 0,
+     "files": 0
+    },
+    {
+     "path": "frontend/node_modules/",
+     "bytes": 329126462,
+     "files": 18078
+    }
+   ],
+   "dirty_evidence": "clean; no untracked"
+  },
+  {
+   "name": "aaos-governance-20261226",
+   "path": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\aaos-governance-20261226",
+   "head": "53429a6ae0818bb12b5a04969c1a01bb7324c4b2",
+   "branch_line": "## work/aaos-governance-20261226",
+   "counts": {
+    "tracked_changed": 0,
+    "staged": 0,
+    "unstaged": 0,
+    "untracked_entries": 0,
+    "conflicts": 0
+   },
+   "untracked": {
+    "entries": 0,
+    "files": 0,
+    "bytes": 0,
+    "paths": []
+   },
+   "ignored_total_bytes": 0,
+   "ignored_total_files": 0,
+   "ignored_project_local": {
+    "bytes": 0,
+    "files": 0
+   },
+   "ignored_other": {
+    "bytes": 0,
+    "files": 0
+   },
+   "ignored_entries": [],
+   "dirty_evidence": "clean; no untracked"
+  }
+ ],
+ "root_ignored_outside_local": [
+  {
+   "path": ".ruff_cache/",
+   "bytes": 478,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": ".vite/",
+   "bytes": 9365,
+   "files": 1,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "__pycache__/",
+   "bytes": 5247,
+   "files": 2,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "app/__pycache__/",
+   "bytes": 302,
+   "files": 2,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "app/memory/__pycache__/",
+   "bytes": 37031,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "archeaxis_workspace.egg-info/",
+   "bytes": 42826,
+   "files": 6,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "data/",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "frontend/.project-local/",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "frontend/node_modules/",
+   "bytes": 328535774,
+   "files": 17988,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "mobile/node_modules/",
+   "bytes": 0,
+   "files": 0,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/ci/__pycache__/",
+   "bytes": 123220,
+   "files": 3,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/contracts/__pycache__/",
+   "bytes": 8205,
+   "files": 1,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/ingest/__pycache__/",
+   "bytes": 294260,
+   "files": 5,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/maintenance/__pycache__/",
+   "bytes": 34912,
+   "files": 1,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/probes/__pycache__/",
+   "bytes": 395900,
+   "files": 5,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/release/__pycache__/",
+   "bytes": 313376,
+   "files": 7,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "scripts/runtime/__pycache__/",
+   "bytes": 239485,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "services/python-workers/__pycache__/",
+   "bytes": 64458,
+   "files": 2,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "shared/__pycache__/",
+   "bytes": 633081,
+   "files": 32,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "tests/__pycache__/",
+   "bytes": 569282,
+   "files": 17,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "tests/contract/__pycache__/",
+   "bytes": 208996,
+   "files": 4,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "tests/maintenance/__pycache__/",
+   "bytes": 172456,
+   "files": 5,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "tests/workflow/__pycache__/",
+   "bytes": 43616,
+   "files": 1,
+   "class": "REPRODUCIBLE-CACHE"
+  },
+  {
+   "path": "workspace/intake/20261225-dsh-backend/evidence-r2/",
+   "bytes": 50586,
+   "files": 3,
+   "class": "HISTORICAL-UNIQUE"
+  }
+ ],
+ "related_directories": [
+  {
+   "name": "_AAOS-Governance-20261223",
+   "path": "<D_DRIVE_ALL_PROJECTS>\\_AAOS-Governance-20261223",
+   "bytes": 405984096,
+   "files": 297,
+   "summary": [
+    {
+     "name": "results",
+     "bytes": 341054460,
+     "files": 99
+    },
+    {
+     "name": "manifests",
+     "bytes": 39370315,
+     "files": 19
+    },
+    {
+     "name": "c-baseline",
+     "bytes": 18368337,
+     "files": 17
+    },
+    {
+     "name": "archive",
+     "bytes": 6189439,
+     "files": 77
+    },
+    {
+     "name": "engineering-patches",
+     "bytes": 420298,
+     "files": 6
+    },
+    {
+     "name": "scripts",
+     "bytes": 100258,
+     "files": 12
+    },
+    {
+     "name": "PRODUCER-INVENTORY.md",
+     "bytes": 93127,
+     "files": 1
+    },
+    {
+     "name": "PRODUCER-INVENTORY.json",
+     "bytes": 76696,
+     "files": 1
+    },
+    {
+     "name": "baseline",
+     "bytes": 68721,
+     "files": 24
+    },
+    {
+     "name": "logs",
+     "bytes": 59137,
+     "files": 31
+    },
+    {
+     "name": "acl-evidence",
+     "bytes": 57310,
+     "files": 3
+    },
+    {
+     "name": "REPORT.md",
+     "bytes": 39044,
+     "files": 1
+    }
+   ]
+  },
+  {
+   "name": "AAOS-ACL-RECOVERY-20261225",
+   "path": "<D_DRIVE_ALL_PROJECTS>\\AAOS-ACL-RECOVERY-20261225",
+   "bytes": 59829,
+   "files": 3,
+   "summary": [
+    {
+     "name": "acl-backup-bf76638f08554f258a8b9da85dae72ec.json.ps1",
+     "bytes": 45460,
+     "files": 1
+    },
+    {
+     "name": "acl-report-1ee7b81d5f8e4f90b22b4546ae1edcdd.jsonl",
+     "bytes": 13808,
+     "files": 1
+    },
+    {
+     "name": "acl-backup-bf76638f08554f258a8b9da85dae72ec.json",
+     "bytes": 561,
+     "files": 1
+    }
+   ]
+  },
+  {
+   "name": "ArcheAxis.Knowledge.Green-x64",
+   "path": "<D_DRIVE_ALL_PROJECTS>\\ArcheAxis.Knowledge.Green-x64",
+   "bytes": 1118575057,
+   "files": 13329,
+   "summary": [
+    {
+     "name": "0.6.14-win11-e094837a-5323ba6d",
+     "bytes": 1118575057,
+     "files": 13329
+    }
+   ]
+  },
+  {
+   "name": "Project Archiving",
+   "path": "<D_DRIVE_ALL_PROJECTS>\\Project Archiving",
+   "bytes": 1293544569,
+   "files": 2864,
+   "summary": [
+    {
+     "name": "_资料库",
+     "bytes": 1150474300,
+     "files": 1212
+    },
+    {
+     "name": "AAOS项目",
+     "bytes": 64519412,
+     "files": 8
+    },
+    {
+     "name": "文档阅读版",
+     "bytes": 32411110,
+     "files": 1264
+    },
+    {
+     "name": "完整对话",
+     "bytes": 29189629,
+     "files": 149
+    },
+    {
+     "name": "20261225-private-recovery",
+     "bytes": 9891925,
+     "files": 180
+    },
+    {
+     "name": "_归档管理",
+     "bytes": 6243625,
+     "files": 24
+    },
+    {
+     "name": "归档检索.html",
+     "bytes": 285800,
+     "files": 1
+    },
+    {
+     "name": "WORKLAB项目",
+     "bytes": 171428,
+     "files": 6
+    },
+    {
+     "name": "DESIGNLAB项目",
+     "bytes": 146216,
+     "files": 6
+    },
+    {
+     "name": "AI-WORK-LAB_云端审计与STITCH任务包_20261103.zip",
+     "bytes": 106341,
+     "files": 1
+    },
+    {
+     "name": "AAOS_Audit_STITCH_20261103.zip",
+     "bytes": 60479,
+     "files": 1
+    },
+    {
+     "name": "执行提示词",
+     "bytes": 15254,
+     "files": 2
+    }
+   ]
+  }
+ ],
+ "existing_private_recovery": {
+  "path": "<D_DRIVE_ALL_PROJECTS>\\Project Archiving\\20261225-private-recovery",
+  "bytes": 9891925,
+  "files": 180,
+  "manifest_scope": "仅 160 个已审阅 exact divergent payloads（6,818,228B 内容）、7 snapshots、285 条 source-safe rows；三项未审阅/不读；不含 ignored/private workspaces、真实工作区、活动 DSH；不是完整仓库/应用恢复包；不是清理授权。",
+  "coverage": {
+   "AAOS-OLD-FRONTEND": {
+    "worktree": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\aaos-frontend-first-20261222",
+    "row_count": 95,
+    "safe_rows": 95,
+    "withheld": 1,
+    "snapshot_rows": 95,
+    "current_dirty_paths": 96,
+    "same_sha256": 95,
+    "sha_changed": 0,
+    "missing_in_worktree": 0,
+    "extra_current_not_in_snapshot": [
+     "frontend/src/design-system/tokens.css"
+    ],
+    "diff_sample": []
+   },
+   "AAOS-OLD-RECOVERY": {
+    "worktree": "<AAOS_REPO_ROOT>\\.project-local\\worktrees\\dot-aaos-recovery-1223",
+    "row_count": 103,
+    "safe_rows": 103,
+    "withheld": 1,
+    "snapshot_rows": 103,
+    "current_dirty_paths": 104,
+    "same_sha256": 103,
+    "sha_changed": 0,
+    "missing_in_worktree": 0,
+    "extra_current_not_in_snapshot": [
+     "frontend/src/design-system/tokens.css"
+    ],
+    "diff_sample": []
+   }
+  },
+  "payload_check": {
+   "count": 160,
+   "bad": 0,
+   "bad_sample": []
+  },
+  "conclusion": "只覆盖 frontend-first 95/96 与 dot-recovery 103/104；两者未覆盖行均为 tokens.css（51,112B，同 SHA）。不覆盖 archives/runs/dot-ui/handoff/amv 等。"
+ },
+ "integrity_checks": [
+  {
+   "check": "existing private recovery payload blobs",
+   "result": "160/160 SHA-256 与字节数匹配，bad=0",
+   "evidence": "<D_DRIVE_ALL_PROJECTS>\\Project Archiving\\20261225-private-recovery\\manifest.json"
+  },
+  {
+   "check": "AAOS-OLD-FRONTEND dirty coverage",
+   "result": "95/96 当前 dirty 路径哈希相符；未覆盖 1 = frontend/src/design-system/tokens.css（51,112B，SHA256 dfff54a8…3859fb）",
+   "evidence": "_recovery_coverage.json"
+  },
+  {
+   "check": "AAOS-OLD-RECOVERY dirty coverage",
+   "result": "103/104 当前 dirty 路径哈希相符；未覆盖 1 = 同一 tokens.css（SHA 相同）",
+   "evidence": "_recovery_coverage.json"
+  },
+  {
+   "check": "sealed SHA256SUMS",
+   "result": "5 组共 15 条全部匹配，bad=0",
+   "evidence": ".project-local/sealed"
+  },
+  {
+   "check": "CAS index vs blobs",
+   "result": "9/9 blob 的 SHA-256 与 index 完全匹配；总 162,526,208B；最新 index 时间 2026-12-26T14:09:44Z",
+   "evidence": ".project-local/cas"
+  },
+  {
+   "check": "key small files",
+   "result": "RECOVERY-INDEX.md a46ea6e5…3cab91；win-native-1221-notes.md a89d5911…cf0c33；AAOS-D-Restoration-Index.json fc37564e…2b39；AAOS-Library-Search-Hierarchy.patch a48085d4…9daf；tools 两脚本 SHA 已记录",
+   "evidence": "ignored-inventory.md §7"
+  },
+  {
+   "check": "worktree branches",
+   "result": "u479 @175868e6 ahead origin 33，包含 merge/governance/unified；根分支 @afbfb9e0 ahead 19 且不在 u479；stash@{0}=03eed166… 不在 origin；其余旧 codex/mobile 分支均为 origin current 祖先；无额外 worktree 关联",
+   "evidence": "git rev-list/merge-base 只读命令"
+  }
+ ],
+ "must_migrate": [
+  {
+   "priority": "P0",
+   "path": ".project-local/archives/",
+   "bytes": 44185973881,
+   "class": "PRIVATE-LOCAL",
+   "action": "整体迁 D 盘库外私有恢复包；保留目录结构/硬链接与校验清单；不上传。现有 Project Archiving/20261225-private-recovery 不覆盖本区。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/runs/",
+   "bytes": 53600569213,
+   "class": "HISTORICAL-UNIQUE/RUNTIME-DEPENDENCY",
+   "action": "先整区冻结迁出（或与 CODEX/负责人逐项签核后从迁出包内退役）；包含 be268 正式候选、c5e u479 活动证据、b07 验收和旧 R6 证据。绝不可把全部 53.6GB 当缓存。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/runs/c5e442ce29/u479-private-archive/",
+   "bytes": 882751269,
+   "class": "PRIVATE-LOCAL",
+   "action": "重点子项：840MB 私有 zip + R479 终审/交接文档；metadata 错标可自动删，禁止按 retention 自动回收。必须按私有资料迁出。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/cas/",
+   "bytes": 162528385,
+   "class": "RUNTIME-DEPENDENCY",
+   "action": "连 index.json + blobs/sha256 分片全迁；9/9 哈希已核；与 CODEX 协调活跃写。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/sealed/",
+   "bytes": 9255585,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "5 组 PASS seal 全迁新库证据区/历史包；15/15 校验通过；保留完整四件套。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/.project-local/handoff-20261222/",
+   "bytes": 475595566,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "整份迁旧 UI 历史包（patches、evidence zips、optics-lab、截图）；浏览器 profiles 不上传。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/frontend/src/design-system/tokens.css",
+   "bytes": 51112,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "现有恢复包唯一未覆盖行；与 dot-recovery 的 tokens.css 同 SHA dfff54a8…3859fb，补入恢复包。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/worktrees/dot-aaos-recovery-1223/frontend/src/design-system/tokens.css",
+   "bytes": 51112,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "同上；两工作树未覆盖行相同。"
+  },
+  {
+   "priority": "P0",
+   "path": ".project-local/worktrees/dot-aaos-recovery-1223/.project-local/dot-recovery/",
+   "bytes": 34437,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "复制两文件并核 SHA：AAOS-D-Restoration-Index.json + AAOS-Library-Search-Hierarchy.patch。"
+  },
+  {
+   "priority": "P0",
+   "path": "workspace/intake/20261225-dsh-backend/evidence-r2/",
+   "bytes": 50586,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "3 个被忽略的 B10-R2 原始证据文件；随 sealed/raw evidence 迁入新库并核 SHA（记录在 §7）。"
+  },
+  {
+   "priority": "P0",
+   "path": "git refs: work/aaos-dsh-backend-20261225 @afbfb9e0; integration/aaos-unified-r445-20261226 @175868e6; stash@{0} @03eed166",
+   "bytes": null,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "删除 .git 前保存 bundle（至少上述两分支 + stash）；根分支 19 个提交不在 u479 或 origin；u479 分支含 merge/governance/unified；stash 标签称 superseded 但未合入 origin，先保留。等 CODEX 释放 u479 后执行。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/dot-ui-0045/",
+   "bytes": 15722608647,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "整目录迁库外旧 UI 历史包，或书面决定不保留；最低集合：temp/r447-verify、r447-verify/.git、source dirty diff+runs、顶层 zips/脚本/日志。先确认 DOT 已空闲。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/amv/.git",
+   "bytes": 631633590,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "至少以 bundle/镜像保存唯一 3,966 提交与 58,737 objects；随后整份 amv 可弃缓存。建议整 amv 迁出（6.96GB）。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/dot-checkout-r6, -r6b, -r6c, -r6d",
+   "bytes": 304246367,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "四目录 304MB 冷迁旧 UI 历史包；或核明已由 archives/frontend-ui 覆盖后退役。本轮不删。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/inbox/",
+   "bytes": 3353290,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "整体迁入交接/历史包；含 taskpack、真实源资料 zip 与 worktree 保留补丁。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/tools/ + .project-local/win-native-1221-notes.md",
+   "bytes": 19427,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "随 sealed/win-native 证据迁出；小文件直接复制并核 SHA。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/task-runtime/run-ledger.json (+ lead-*.log, lead-reclaim-plan.json)",
+   "bytes": 2250514,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "复制 838 条 ledger 快照与小日志；不要编辑活动 ledger。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/runs/4f98e1a458, 71586e6454, b07-*, accept-mobile-voice-20261221, b05-compat, dsh-r2-logs, r41-model-red, 1b3d..., 3ef..., a79a...",
+   "bytes": null,
+   "class": "HISTORICAL-UNIQUE/UNKNOWN",
+   "action": "随 .project-local/runs/ 整区迁出；没有本轮安全可删项；待专项映射/核对。"
+  },
+  {
+   "priority": "P1",
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/.project-local/archives/",
+   "bytes": 57536271,
+   "class": "HISTORICAL-UNIQUE",
+   "action": "可随整份 .project-local 迁出；先核是否已由根 archives/frontend-ui 覆盖。"
+  }
+ ],
+ "must_migrate_entries_overlap_note": "must_migrate 中整区（archives、runs、dot-ui 等）与关键子项/补充项并列，含包含关系；其 bytes 不可相加，不得当作唯一需迁体积。",
+ "reclaim_candidates_not_this_round": [
+  {
+   "path": ".project-local/task-runtime/pytest-tmp, agent-tmp, pytest-cache",
+   "bytes": 800256245,
+   "precondition": "所有 pytest/CODEX 任务结束；属临时测试目录，无验收证据；本轮不删。"
+  },
+  {
+   "path": "root ignored outside .project-local (frontend/node_modules + pycache/egg-info/etc)",
+   "bytes": 331782856,
+   "precondition": "旧库冻结后 node_modules 与 Python bytecode/caches 可删；frontend/node_modules 328,535,774B/17,988f；mobile/node_modules 为 junction 到 amv（82,020,265B），不重复计。"
+  },
+  {
+   "path": "worktree node_modules: aaos-frontend-first-20261222 + u479",
+   "bytes": 657662236,
+   "precondition": "两工作树退役/迁出后；frontend 328,535,774B + u479 329,126,462B；均由 npm 同版本重建。"
+  },
+  {
+   "path": ".project-local/cache/",
+   "bytes": 1750253304,
+   "precondition": "cargo/uv/npm/win-deps/provider-registry 离线缓存；须先做同版本干净离线恢复演练；本轮不删。"
+  },
+  {
+   "path": ".project-local/build/（除 build/c5e442ce29）",
+   "bytes": 9677383423,
+   "precondition": "旧库构建冻结且新库完成同源重建；c5e active 5.06GB 不在此数内，本轮不删。"
+  },
+  {
+   "path": "amv caches: .project-local/build 4.41GB + frontend/mobile node_modules 410.55MB + .project-local/py 213.40MB + portable/qa/mobile 等",
+   "bytes": null,
+   "precondition": "仅在 amv/.git 与唯一受控内容已迁出并可恢复后；本轮不删。"
+  },
+  {
+   "path": ".project-local/worktrees/aaos-frontend-first-20261222/.project-local/rt",
+   "bytes": 367101705,
+   "precondition": "旧 frontend-first 候选退役、handoff 证据迁出后；本轮不删。"
+  },
+  {
+   "path": ".project-local/runs/c5e442ce29/ 下 12 个 `*-rt` 重复运行副本",
+   "bytes": 12715006918,
+   "precondition": "u479 定稿后按候选 manifest/hash 引用映射确认；标为 RETAINED_PRESERVE，当前不得删；是最大潜在回收项。"
+  },
+  {
+   "path": ".project-local/mobile-labs + mobile-protocol-* + desk-* + qa-* + handoff-out + tmp",
+   "bytes": null,
+   "precondition": "移动测试/本地 QA 收尾后；合计约 0.10–0.11GB；仅隔离测试状态，不上传；本轮不删。"
+  },
+  {
+   "path": ".project-local/rt",
+   "bytes": 373449248,
+   "precondition": "旧本地后端停止且新运行时替代验证完成后；当前 RUNTIME-DEPENDENCY，不删。"
+  }
+ ],
+ "not_to_be_mistaken_for_recovery": [
+  "<D_DRIVE_ALL_PROJECTS>\\AAOS-ACL-RECOVERY-20261225 只是 60KB 的 Windows ACL 备份/脚本/报告，不是源码/档案恢复包。",
+  "<D_DRIVE_ALL_PROJECTS>\\ArcheAxis.Knowledge.Green-x64 是已安装的旧 0.6.14 Green（1.12GB/13,329f），不是源码或当前候选。",
+  "<D_DRIVE_ALL_PROJECTS>\\Project Archiving 总计 1.29GB；其 20261225-private-recovery 仅 9.89MB，不能当作 44GB archives 的恢复。"
+ ]
+}
