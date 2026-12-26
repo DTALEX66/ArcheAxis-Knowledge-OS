@@ -384,6 +384,23 @@
       ],
       "kept_islands_note": "research-v15 frozen originals (8 json read by tests/test_naming_conventions.py plus their sibling research docs) and HUMAN-LEARNING.md (CAPABILITY_ABSORPTION_REGISTRY reference) remain current gate inputs.",
       "note": "Partial retirement: 151 old taskpack files archived; no blanket deny because 22 gate-island files share the prefix. check_repository_governance.py enforces every retired_paths entry is absent."
+    },
+    {
+      "id": "20261226-ui-adjustment-archive-and-r7-test",
+      "category": "historical-ui-package-and-test-evidence",
+      "original_prefixes": [
+        "docs/history/ui-adjustment-2026-10-02/",
+        "tests/maintenance/test_r7_deliverables.py"
+      ],
+      "files": 5,
+      "bytes": 5030028,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+      "deny_commit": [
+        "docs/history/ui-adjustment-2026-10-02/**",
+        "tests/maintenance/test_r7_deliverables.py"
+      ],
+      "note": "Old UI adjustment ZIP/manifest/README and the historical-only test_r7_deliverables.py that was its only code reader. No other test imports it; archived together at the fixed snapshot."
     }
   ],
   "not_yet_retired_in_this_increment": [
@@ -449,6 +466,13 @@
       "commit_subject": "build(governance): partially retire taskpack-0912-r5",
       "retirements": [
         "151 files under docs/authority/taskpack-0912-r5/ except 22 gate-island files"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): retire ui-adjustment history archive and R7 deliverable test",
+      "retirements": [
+        "docs/history/ui-adjustment-2026-10-02/**",
+        "tests/maintenance/test_r7_deliverables.py"
       ]
     }
   ],
