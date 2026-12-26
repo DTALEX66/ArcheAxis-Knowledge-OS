@@ -62,6 +62,6 @@ AI 使用应展示输入内容的状态和依据。允许探索假设与未经�
 
 `frontend/` 与 `src-tauri/` 是 SUP-022 正式宿主的源码路径。`apps/ArcheAxis.Desktop/` 保留为 Avalonia 行为与恢复供体参考；目录登记不等于安装态接管或 Owner 验收。`app/`、`shared/`、`knowledge_base/`、`inspiration_research/` 为兼容、恢复与迁移供体，保留其原数据库所有权。现有 Green v0.6.14 不被本次重构覆盖，`desktop/` 仍是独立恢复入口，其被正式宿主复用的生命周期源码继续保留。
 
-旧 FastAPI/Facade 拓扑的[完整原文](../history/architecture/CURRENT_ARCHITECTURE-before-R6-reconciliation-20260927.md)按原字节保留，历史标题和“当前”措辞只对原快照有效。迁移验收以 R6 A13 / M0 P5 的非空 legacy-copy、staging、差异损失核对和重启读回为准；发布及 Green 替换另受 Owner Gate 约束。
+旧 FastAPI/Facade 拓扑的[完整原文](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/architecture/CURRENT_ARCHITECTURE-before-R6-reconciliation-20260927.md)按原字节保留，历史标题和“当前”措辞只对原快照有效。迁移验收以 R6 A13 / M0 P5 的非空 legacy-copy、staging、差异损失核对和重启读回为准；发布及 Green 替换另受 Owner Gate 约束。
 
 开发输出通过 `scripts/runtime/dev.py` 写入 canonical `.project-local/`。产品工作区和用户数据独立；新 UI 当前进度见 [活动指针](../current/AAOS-ACTIVE-EXECUTION.json)；AAOS-01 Q00–Q15运行证据见 [继承Q台账](../history/repository-consolidation-20261019/current/AAOS01-Q00-Q15-LEDGER-FINAL-20261005.md)，不代表新UI全队列；R6 状态保留其历史范围，而非本页架构图。

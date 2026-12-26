@@ -4,7 +4,7 @@
 
 | 历史资料 | 归档入口 |
 | --- | --- |
-| 2026-09-18 旧远端分支残留材料 | [固定历史提交与原件恢复指针](remote-branch-assets/RETIREMENT-20261225.md)，不属于当前运行载荷。 |
+| 2026-09-18 旧远端分支残留材料 | [固定历史提交与原件恢复指针](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/remote-branch-assets/RETIREMENT-20261225.md)，不属于当前运行载荷。 |
 | 2026-08-11 旧 PDF.js Web UI 供体 | [历史原件与许可证恢复指针](branch-donors/feat__axw022a-pdf-http-endpoint/RETIREMENT-20261225.md)，不替代现行阅读器。 |
 | 根目录资料迁移 | [旧路径、新位置与校验值](ROOT-RELOCATIONS.md)，仅整理资料，不切换运行时。 |
 | 2026-11-01 最近对话、定位定义与R2/R5/R6/v3后继包 | [原话摘录、来源总对照与权威映射](owner-dialogue-20261101-current-goals/README.md)、[清单](owner-dialogue-20261101-current-goals/MANIFEST.json)；现行总纲仍在根AUTHORITY，实际状态沿活动指针 |
