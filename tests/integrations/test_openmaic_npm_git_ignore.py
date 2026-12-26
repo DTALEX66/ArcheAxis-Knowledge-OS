@@ -50,11 +50,12 @@ def checked_paths() -> dict[str, list[str]]:
     return result
 
 
-def clean_environment(index_path: Path) -> dict[str, str]:
+def clean_environment(index_path: Path, inherited=None) -> dict[str, str]:
     # Git environment overrides can hide ignore rules or select another repo.
     # Preserve normal user/system configuration; never replace it with /dev/null
     # for the real checkout. The isolated, absent index is never written.
-    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    source = os.environ if inherited is None else inherited
+    env = {key: value for key, value in source.items() if not key.upper().startswith("GIT_")}
     env["GIT_INDEX_FILE"] = str(index_path)
     env["GIT_OPTIONAL_LOCKS"] = "0"
     return env
@@ -171,16 +172,17 @@ def test_unlisted_fictional_dist_paths_remain_ignored_by_project_rule(tmp_path):
             assert source == b".gitignore" and line.isdigit() and pattern == b"dist/" and actual == path.encode()
 
 
-def test_synthetic_dist_ignore_is_detected_without_real_index(tmp_path, monkeypatch):
+def test_synthetic_dist_ignore_is_detected_without_real_index(tmp_path):
     git = shutil.which("git")
     if not git:
         pytest.skip("Git is unavailable")
     # A hostile inherited config override must not control the checked repo.
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.excludesFile")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", os.devnull)
+    # Windows can drop an inherited empty value when putenv restores it.
+    # Keep the override local even when the runner has empty Git config entries.
+    inherited = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.excludesFile",
+                     GIT_CONFIG_VALUE_0=os.devnull)
     index = tmp_path / "unused-index"
-    env = clean_environment(index)
+    env = clean_environment(index, inherited)
     assert "GIT_CONFIG_COUNT" not in env and "GIT_CONFIG_KEY_0" not in env and "GIT_CONFIG_VALUE_0" not in env
     # Isolate only this synthetic repo from user/system ignores.
     env["GIT_CONFIG_GLOBAL"] = os.devnull
