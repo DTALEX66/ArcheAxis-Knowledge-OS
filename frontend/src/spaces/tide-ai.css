@@ -250,7 +250,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .space-view[data-space-page="14"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-stage:not([hidden]):has(.ui-machine-answer,[aria-label="固定原答案"],[aria-label="固定历史评测"]) {
   @media (min-width:1240px) and (min-height:640px) {
     @container content (min-width:840px) {
-      align-self:stretch!important;min-block-size:0!important;min-width:0;
+      align-self:stretch;min-block-size:0;min-width:0;
       overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;
       scroll-padding-block:12px;align-content:start;
     }

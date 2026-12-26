@@ -83,7 +83,7 @@ export function findPageFocusHeading(host: ParentNode | null | undefined) {
     const row=heading.closest("[data-sideglass-redundant-navigation]");
     if(!row)return false;
     const frame=row.closest("[data-sideglass-dock-frame]");
-    if(frame)return frame.getAttribute("data-sideglass-dock-frame")==="open";
+    if(frame)return true;
     // A route can commit one frame before the retained dock observer applies
     // its open/closed marker. An already visible navigation rail is enough
     // to prefer the real work heading; otherwise focusing the duplicate

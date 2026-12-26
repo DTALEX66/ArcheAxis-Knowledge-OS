@@ -17,6 +17,19 @@ function fixture(docs:DocumentDto[]){bridge.call.mockImplementation(async(op:str
 });}
 describe("SIMULATED canonical AI journey scoped grants",()=>{
 beforeEach(()=>{bridge.call.mockReset();});
+ it("keeps history and a retry available when grant discovery fails without granting access",async()=>{
+  fixture([]);
+  bridge.call.mockRejectedValueOnce(new Error("offline"));
+  const user=userEvent.setup();
+  render(<CanonicalAiJourneySpace/>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("授权列表读取失败");
+  expect(screen.getByText("找回历史回答与人工评测")).toBeVisible();
+  expect(screen.getByRole("list",{name:"当前任务进度"}).querySelector('[aria-current="step"]')).toHaveTextContent("准备回答");
+  await user.click(screen.getByRole("button",{name:"刷新上下文列表"}));
+  expect(await screen.findByText("请先在项目记忆页授权。")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["machine_contexts_list","machine_contexts_list"]);
+ });
  it("does not call a changed-purpose revocation a verified revoke of the selected grant",async()=>{
   const docs=[document("one")];fixture(docs);
   render(<CanonicalAiJourneySpace initialConsumption={snap("one")}/>);

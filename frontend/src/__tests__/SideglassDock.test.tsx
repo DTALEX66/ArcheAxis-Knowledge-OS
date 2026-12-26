@@ -35,8 +35,26 @@ describe("owner-approved Sideglass presentation",()=>{
     expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,canvas:"#eeeeee"},false)).toBe(false);
     expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,finish:{...baseFinish,kind:"solid"}},false)).toBe(false);
   });
+  it("dismisses on outside input, Escape and navigation, preserving keyboard access",async()=>{
+    render(<Fixture/>);
+    const control=await screen.findByRole("button",{name:"停靠导航"});
+    const input=screen.getByLabelText("读位");
+    fireEvent.click(control);
+    fireEvent.keyDown(control,{key:"Tab"});
+    const item=screen.getByRole("button",{name:"另一资料"});
+    expect(item).toHaveFocus();
+    fireEvent.pointerDown(input);
+    expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);fireEvent.keyDown(control,{key:"Escape"});
+    expect(control).toHaveFocus();expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);fireEvent.click(item);
+    expect(input).toHaveValue("固定 V2 · 字幕 4");
+    expect(control).toHaveAttribute("aria-expanded","false");
+  });
   it("parks the actual navigation without replacing the editor or its pinned read position",async()=>{
     const {container}=render(<Fixture/>);const control=await screen.findByRole("button",{name:"停靠导航"});
+    expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);
     const input=screen.getByLabelText("读位");const old=container.querySelector(".aaos-page-shell");
     const rail=container.querySelector(".aaos-page-rail")!;
     const nav=screen.getByRole("button",{name:"另一资料"});
@@ -56,6 +74,8 @@ describe("owner-approved Sideglass presentation",()=>{
   });
   it("restores an actual parked rail when an ancestor becomes inaccessible and reclaims it when visible",async()=>{
     const {container}=render(<Fixture/>);const control=await screen.findByRole("button",{name:"停靠导航"});
+    expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);
     const view=container.querySelector(".space-view")!,rail=container.querySelector(".aaos-page-rail")!;
     fireEvent.click(control);expect(rail).toHaveAttribute("inert");
     act(()=>view.setAttribute("aria-hidden","true"));
@@ -67,6 +87,8 @@ describe("owner-approved Sideglass presentation",()=>{
   });
   it("keeps a parked editor and its pin unchanged when a portal hides the outer app",async()=>{
     const {container}=render(<Fixture/>);const control=await screen.findByRole("button",{name:"停靠导航"});
+    expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);
     const root=container.firstElementChild!, center=container.querySelector(".app-center")!, rail=container.querySelector(".aaos-page-rail")!, frame=container.querySelector(".aaos-page-shell")!;
     const reading=screen.getByLabelText("读位");
     fireEvent.change(reading,{target:{value:"固定 V1 · 字幕 2 / 未保存"}});
@@ -86,11 +108,18 @@ describe("owner-approved Sideglass presentation",()=>{
     expect(control).toHaveAttribute("aria-expanded","false");
     expect(screen.getByLabelText("读位")).toBe(reading);
   });
-  it("keeps a narrow workspace navigation visible and restores it after width contraction",async()=>{
+  it("keeps navigation available in a narrow split and releases ownership in the compact shell",async()=>{
     const {container}=render(<Fixture/>);const control=await screen.findByRole("button",{name:"停靠导航"});
+    expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);
     fireEvent.click(control);
     expect(container.querySelector(".aaos-page-rail")).toHaveAttribute("inert");
     act(()=>{Object.defineProperty(container.querySelector(".aaos-page-shell")!,"clientWidth",{configurable:true,value:920});window.dispatchEvent(new Event("resize"));});
+    await waitFor(()=>expect(container.querySelector(".aaos-page-shell")).toHaveAttribute("data-sideglass-dock-frame","closed"));
+    fireEvent.click(control);
+    expect(screen.getByRole("button",{name:"另一资料"})).toBeVisible();
+    fireEvent.click(control);
+    act(()=>{Object.defineProperty(window,"innerWidth",{configurable:true,value:720});window.dispatchEvent(new Event("resize"));});
     await waitFor(()=>expect(container.querySelector(".aaos-page-rail")).not.toHaveAttribute("inert"));
     expect(container.querySelector(".aaos-page-shell")).not.toHaveAttribute("data-sideglass-dock-frame");
   });
@@ -98,6 +127,8 @@ describe("owner-approved Sideglass presentation",()=>{
   it("notifies only actual geometry changes during rapid reversals without replacing the editor",async()=>{
     const {container}=render(<Fixture/>);
     const control=await screen.findByRole("button",{name:"停靠导航"});
+    expect(control).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(control);
     const frame=container.querySelector<HTMLElement>('.space-view[data-sideglass-active-view="true"] .aaos-page-shell')!;
     const rail=frame.querySelector(".aaos-page-rail")!,reading=screen.getByLabelText("读位");
     const states:string[]=[];

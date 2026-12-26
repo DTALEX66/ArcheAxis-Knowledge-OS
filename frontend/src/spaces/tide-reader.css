@@ -109,7 +109,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   border-radius:calc(24px + var(--aaos-advanced-stage-radius-delta,0px));
   box-shadow:var(--sideglass-directional-shadow);
   backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
-  & > [data-sideglass-compact-header] {margin-block-end:0!important;padding-block:2px 4px!important;}
+  & > [data-sideglass-compact-header] {margin-block-end:0;padding-block:2px 4px;}
   & > [role="status"] {
     align-self:flex-start;max-width:100%;margin:0;padding:3px 8px;
     border-radius:8px;background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;

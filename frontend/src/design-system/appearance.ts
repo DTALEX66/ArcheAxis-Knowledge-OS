@@ -124,7 +124,12 @@ export function parsePalette(raw: string, theme: AaosThemeId): Palette | null {
   } catch { return null; }
 }
 export function applyPalette(palette?: Palette, root = document.documentElement): void {
+  const defaults=DEFAULT_PALETTES[root.dataset.aaosTheme==="white"?"white":"black"];
+  // Preserve the approved colour scheme even without a saved customization.
+  // Draft properties remain unset on cancel, so state and export stay accurate.
+  root.style.setProperty("--palette-default-ink",accentInk(defaults.accent));
   for (const [key] of PALETTE_FIELDS) {
+    root.style.setProperty("--palette-default-"+key,defaults[key]);
     if (palette) root.style.setProperty(`--appearance-${key}`, palette[key]);
     else root.style.removeProperty(`--appearance-${key}`);
   }

@@ -17,6 +17,28 @@ describe("App shell", () => {
     vi.unstubAllGlobals();
     localStorage.removeItem("aaos:workspace-presentation:v1");
   });
+  it("reports a refused native fullscreen request and confirms the real state on retry", async () => {
+    let fullscreen = false;
+    let refuse = true;
+    const invoke = vi.fn(async (command: string, args: { value: boolean }) => {
+      if (command === "plugin:window|is_fullscreen") return fullscreen;
+      if (command !== "plugin:window|set_fullscreen") throw new Error("unexpected command");
+      if (refuse) throw new Error("not allowed by ACL");
+      fullscreen = args.value;
+    });
+    vi.stubGlobal("__TAURI_INTERNALS__", { metadata: { currentWindow: { label: "main" } }, invoke });
+    const user = userEvent.setup();
+    render(<App/>);
+    const enter = await screen.findByRole("button", {name: "进入全屏"});
+    await user.click(enter);
+    expect(await screen.findByText(/全屏切换未确认/)).toBeVisible();
+    expect(enter).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/not allowed by ACL/)).not.toBeInTheDocument();
+    refuse = false;
+    await user.click(enter);
+    expect(await screen.findByRole("button", {name: "退出全屏"})).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(/全屏切换未确认/)).not.toBeInTheDocument();
+  });
   it.each([false,true])("focuses a visible initial page title without stealing early keyboard focus (already focused: %s)",async focused=>{
     const frames=new Map<number,FrameRequestCallback>();
     let id=0;
@@ -484,7 +506,10 @@ describe("recovery barrier regression",()=>{
   act(()=>{window.dispatchEvent(new CustomEvent("workspace-restore-start"));window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,bubbles:true}));window.dispatchEvent(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,altKey:true,bubbles:true}));window.history.replaceState(null,"","#capability/CAP-0050");window.dispatchEvent(new HashChangeEvent("hashchange"));});
   expect(screen.queryByRole("dialog",{name:"全局命令"})).not.toBeInTheDocument();expect(screen.queryByRole("dialog",{name:"产品导航"})).not.toBeInTheDocument();expect(document.querySelector('[aria-label="相关资料"]')).toBeNull();expect(window.location.hash).toBe("#page=01");expect(before).toHaveAttribute("inert");
   act(()=>{window.dispatchEvent(new CustomEvent("workspace-invalidated",{detail:{confirmed:false,message:"恢复读回未确认，旧视图已失效"}}));window.dispatchEvent(new CustomEvent("workspace-restore-finish"));});
-  expect(document.querySelector(".app-body")).not.toBe(before);expect(screen.getByRole("alert")).toHaveTextContent("恢复读回未确认");expect(document.querySelector(".app-body")).not.toHaveAttribute("inert");
+  expect(document.querySelector(".app-body")).not.toBe(before);
+  expect(screen.getByText(/工作区恢复待核对/)).toHaveAttribute("role", "alert");
+  expect(screen.getByText("恢复读回未确认，旧视图已失效")).toHaveAttribute("role", "alert");
+  expect(document.querySelector(".app-body")).not.toHaveAttribute("inert");
  });
 });
 

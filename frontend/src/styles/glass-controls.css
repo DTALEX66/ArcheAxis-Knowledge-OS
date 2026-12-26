@@ -42,7 +42,7 @@
 .aaos-gc-range[data-gc-disabled] input {cursor:not-allowed}
 /* Disable optical/press movement when the already-existing effective appearance requires it. */
 html[data-optical-motion=off] .aaos-gc-selected-lens {transition:none}
-html[data-optical-motion=off] .aaos-gc-thumb {transform:none!important}
+html[data-optical-motion=off] .aaos-gc-thumb {transform:none}
 html[data-aaos-surface-style=classic-flat] :is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb),html[data-sideglass-solid=true] :is(.aaos-gc-segments,.aaos-gc-selected-lens,.aaos-gc-thumb) {background:var(--commercial-panel,var(--ax-panel));box-shadow:none;backdrop-filter:none}
 html[data-aaos-surface-style=classic-flat] .aaos-gc-selected-lens {background:var(--commercial-soft,var(--ax-panel))}
 html[data-aaos-surface-style=classic-flat] :is(.aaos-gc-selected-lens,.aaos-gc-thumb) .optical-film {visibility:hidden}
@@ -62,9 +62,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* Keep the actual moving lens visible above generic legacy settings surfaces;
    only the control's real button handles input and keyboard focus. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .aaos-gc-segments > .aaos-gc-segment,
-html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment {background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment {background:transparent;border-color:transparent;box-shadow:none}
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true],
-html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true] {font-weight:700;color:var(--commercial-fg)!important}
+html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true] {font-weight:700;color:var(--commercial-fg)}
 html[data-aaos-theme=black] .aaos-gc-thumb {border-color:color-mix(in srgb,var(--commercial-fg) 58%,var(--commercial-edge))}
 @media(forced-colors:active) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .aaos-gc-segments > .aaos-gc-segment[aria-pressed=true],

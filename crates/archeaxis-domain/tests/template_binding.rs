@@ -581,12 +581,42 @@ fn unsupported_history_nested_safe_number_carry_preserves_opaque_values_but_chan
     let old: Value = serde_json::from_str(r#"{"schema":"archeaxis.template/future-old","raw_payload":{"nested":[1.0,-0.0,9007199254740991.0,1.5],"note":"unchanged"}}"#).unwrap();
     let initial = archived_legacy(&conn, "unknown-number-nested", old.clone());
     let mut carried = initial["editor_json"].clone();
-    // Node24 generated this request from the actual serde encode/readback,
-    // not from a guessed mathematical MAX literal. serde currently reads the
-    // floating MAX spelling as 9007199254740990.0; JS faithfully submits that
-    // actual stored value as an integer. Exact Core safety stays unchanged.
-    let browser: Value =
+    // The archived Node request reflects the former fast parser's rounded 0990.
+    // It must round-trip with its original value, but never replace the exact MAX.
+    let legacy: Value =
         serde_json::from_str(include_str!("fixtures/template-unknown-node-request.json")).unwrap();
+    let mut historical = old.clone();
+    historical["raw_payload"]["nested"][2] = json!(9_007_199_254_740_990.0_f64);
+    let mut archive = archived_legacy(&conn, "unknown-number-rounded", historical.clone());
+    archive["editor_json"]["attrs"]["archeaxis_template"] =
+        legacy["attrs"]["archeaxis_template"].clone();
+    let prior = document::save(
+        &mut conn,
+        "unknown-number-rounded",
+        1,
+        archive["editor_json"].clone(),
+    )
+    .unwrap();
+    assert_eq!(
+        prior["editor_json"]["attrs"]["archeaxis_template"],
+        historical
+    );
+    carried["attrs"]["archeaxis_template"] = legacy["attrs"]["archeaxis_template"].clone();
+    let before = counts(&conn);
+    assert!(document::save(&mut conn, "unknown-number-nested", 1, carried.clone()).is_err());
+    assert_eq!(counts(&conn), before);
+    assert_eq!(
+        document::read(&conn, "unknown-number-nested", None).unwrap(),
+        initial
+    );
+
+    // The current float_roundtrip parser preserves 2^53 - 1. Node JSON.stringify
+    // changes only its representation from floating-point to integral.
+    assert_eq!(
+        old["raw_payload"]["nested"][2].as_f64(),
+        Some(9007199254740991.0)
+    );
+    let browser: Value = serde_json::from_str(r#"{"attrs":{"archeaxis_template":{"raw_payload":{"nested":[1,0,9007199254740991,1.5],"note":"unchanged"},"schema":"archeaxis.template/future-old"}},"content":[],"type":"doc"}"#).unwrap();
     carried["attrs"]["archeaxis_template"] = browser["attrs"]["archeaxis_template"].clone();
     let saved = document::save(&mut conn, "unknown-number-nested", 1, carried).unwrap();
     assert_eq!(saved["editor_json"]["attrs"]["archeaxis_template"], old);

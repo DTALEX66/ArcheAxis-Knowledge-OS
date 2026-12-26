@@ -44,7 +44,16 @@
 
 .stitch-ai-space [data-section=ai-journey] {
   display:grid;gap:16px;min-width:0;
-  & .journey-stage {color:var(--commercial-link);font-weight:600;margin:0 0 6px}
+  & .journey-current {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  & .journey-progress {
+    display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;
+    padding:0;margin:0 0 8px;list-style:none;color:var(--sideglass-readable-muted);
+  }
+  & .journey-progress li {display:flex;align-items:center;gap:8px}
+  & .journey-progress li::before {content:"";inline-size:8px;block-size:8px;border:1px solid currentColor;border-radius:50%}
+  & .journey-progress [aria-current] {color:var(--commercial-link);font-weight:650}
+  & .journey-progress [aria-current]::before {background:currentColor}
+  & .journey-step .ai-grant-actions .journey-load-error {background:transparent;box-shadow:none;border:0;padding:0;color:var(--aaos-warning-ink)}
   & .journey-step h3 {margin:0;font-size:1.3em}
   & .journey-step > details {margin-block:10px}
   & .journey-option {padding-block:12px;border-block-start:1px solid var(--commercial-edge)}

@@ -47,6 +47,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .appearance-preference-controls .surface-tone-controls {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
   & .appearance-preference-controls .surface-tone-swatch {min-height:16px}
   & .appearance-preference-controls .appearance-actions {display:flex;flex-wrap:wrap;gap:6px}
+  & .appearance-sample-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  & .appearance-sample-heading button {border-radius:22px;background:var(--sideglass-control)}
+  & .appearance-sample-heading button[aria-pressed=true] {color:var(--aaos-on-primary);background:var(--aaos-primary)}
   & .appearance-sample {
     position:relative;isolation:isolate;overflow:hidden;min-width:0;aspect-ratio:5/3;
     margin:13px 0;border-radius:18px;border:1px solid var(--sideglass-edge);background:var(--commercial-surface);
@@ -68,15 +71,16 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-plane);backdrop-filter:blur(12px) saturate(143%);box-shadow:var(--sideglass-small-shadow);
   }
   & [data-workbench-pane] {
-    background:var(--sideglass-plane)!important;border-color:var(--sideglass-edge);
+    background:var(--sideglass-plane);border-color:var(--sideglass-edge);
     backdrop-filter:var(--workbench-filter);box-shadow:var(--sideglass-directional-shadow);
   }
-  & .appearance-sample-rail {grid-area:2/1/4/2;overflow:hidden;white-space:nowrap;font-size:.83em}
-  & .appearance-sample-hero {grid-area:2/2/3/4;display:grid;justify-items:start;align-content:center;gap:7%;padding-inline:5%}
+  & .appearance-sample-rail {grid-area:2/1/4/2;z-index:2;background:var(--sideglass-plane),color-mix(in srgb,var(--commercial-panel) 67%,transparent);overflow:hidden;white-space:nowrap;font-size:.83em}
+  & .appearance-sample-rail[hidden] {display:none}
+  & .appearance-sample-hero {grid-area:2/1/3/4;display:grid;justify-items:center;align-content:center;gap:7%;padding-inline:5%}
   & .appearance-sample-hero > strong {font-size:1.7em;white-space:nowrap}
   & .appearance-sample-hero > span {font-size:.84em}
   & .appearance-sample-search {display:flex;align-items:center;gap:6px;min-height:32px;width:75%;padding:5px 10px;border:1px solid var(--sideglass-edge);border-radius:20px;background:var(--sideglass-control);backdrop-filter:blur(8px);box-shadow:var(--sideglass-small-shadow)}
-  & .appearance-sample-recent {grid-area:3/2;align-self:stretch}
+  & .appearance-sample-recent {grid-area:3/1/4/3;align-self:stretch}
   & .appearance-sample-plan {grid-area:3/3;align-self:stretch}
   & .appearance-sample :is(.appearance-sample-recent,.appearance-sample-plan) > span {color:var(--sideglass-readable-muted)}
   /* Stable accessible native range inputs, with one shared material thumb. */
@@ -98,8 +102,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-small-shadow:none;--sideglass-pane-blur:0px;--sideglass-control-blur:0px;
-  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle,.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none!important;box-shadow:none!important}
-  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle)::after {display:none!important}
+  & :is([data-glass-surface],[data-sideglass-stage-header],.sideglass-stage-body,.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle,.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none;box-shadow:none}
+  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent>button,.sideglass-home-shortcuts>button,.sideglass-dock-toggle)::after {display:none}
   & :is(.surface-tone-controls,.finish-controls) input[type=range]::-webkit-slider-thumb {background:var(--commercial-panel);border-color:var(--commercial-edge);box-shadow:none}
 }
 html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.appearance-sample-nav,.appearance-sample-rail,.appearance-sample-recent,.appearance-sample-plan,.appearance-sample-search) {backdrop-filter:none;box-shadow:none}
@@ -124,10 +128,10 @@ html[data-sideglass-solid=true] .appearance-sample-rim {visibility:hidden}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active) {.appearance-sample-rim {visibility:hidden}}
 
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls {
-  display:flex!important;align-items:center;justify-content:flex-start;gap:10px;min-height:44px;padding:6px 4px;cursor:pointer;
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:44px;padding:6px 4px;cursor:pointer;
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls input[type=checkbox] {
-  flex:0 0 22px!important;width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;padding:0!important;margin:0!important;accent-color:var(--commercial-accent);
+  flex:0 0 22px;width:22px;height:22px;min-width:22px;min-height:22px;padding:0;margin:0;accent-color:var(--commercial-accent);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-editor .finish-solid-controls span {float:none;flex:1 1 auto;line-height:1.5}
 

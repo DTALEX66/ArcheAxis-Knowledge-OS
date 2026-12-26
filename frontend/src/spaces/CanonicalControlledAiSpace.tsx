@@ -39,8 +39,8 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
       key:id, label, icon:id==="13"?KeyRound:id==="14"?ClipboardCheck:History,
       current:pageId===id, disabled:!onOpenPage, onSelect:()=>onOpenPage?.(id),
     }))} />
-  <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="AI 库" actions={<>{contextActions}{pageId==="22"?<Button variant="secondary" onClick={()=>onOpenPage?.("14")}>返回纠正与复测</Button>:null}{parentReturn}</>}
-    title={pageId==="13"?(contextPane==="assets"?"可复用知识资产":"知识使用授权"):pageId==="14"?"回答质量与反馈":"调用与处理历史"} />
+  {pageId!=="14"&&<PageHeader sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{pageId==="22"?<Button variant="secondary" onClick={()=>onOpenPage?.("14")}>返回纠正与复测</Button>:null}{parentReturn}</>}
+    title={pageId==="13"?(contextPane==="assets"?"可复用知识资产":"知识使用授权"):"调用与处理历史"} />}
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
 
    <div hidden={contextPane!=="assets"} className="stitch-ai-object-pane" aria-label="资产候选工作区">
@@ -52,7 +52,9 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
    {error?<p role="alert">{error}</p>:null}
    </GlassSurface>
   </div>:null}
-  {(visited.has("14")||pageId==="14")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-stage" hidden={pageId!=="14"}><div className="stitch-ai-card"><CanonicalAiJourneySpace active={pageId==="14"} grantWrite={grantWrite} initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>{setTaskId(id);onOpenPage?.("22");}}/></div><details className="stitch-ai-card"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details></GlassSurface>:null}
+  {(visited.has("14")||pageId==="14")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-stage" hidden={pageId!=="14"}>
+    <h2 className="aaos-sr-only">回答质量与反馈</h2>
+    <div className="stitch-ai-card"><CanonicalAiJourneySpace returnAction={parentReturn} active={pageId==="14"} grantWrite={grantWrite} initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>{setTaskId(id);onOpenPage?.("22");}}/></div><details className="stitch-ai-card"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details></GlassSurface>:null}
   {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}><p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/></GlassSurface>:null}
  </section>;
 }

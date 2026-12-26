@@ -125,7 +125,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         ...WORKBENCH_ENTRIES.map(([label,id,Icon])=>({key:id,label,icon:Icon,onSelect:()=>onNavigate(id)})),
       ]}/>}
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      {onReadSource?<div className="sideglass-home-greeting"><span>{workbenchGreeting(clock)}</span><span>今日工作台</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
+      {onReadSource?<div className="sideglass-home-greeting"><span>{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
     </header>
     {onReadSource ? <section className="sideglass-intent" aria-label="本地知识检索">
       <h3>今天想探索什么？</h3>
@@ -136,7 +136,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
         <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>继续学习</button>
       </div>
-      <p>搜索已保存资料的标题和正文。AI 语义检索仍通过相应入口使用。</p>
+      {searchOpen && <p>仅搜索已保存资料的标题和正文。</p>}
     </section> : findPanel}
     {(docsState.state === "error" || studyState.state === "error") &&
       <div className="stitch-workbench-status">

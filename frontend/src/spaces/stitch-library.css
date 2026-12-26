@@ -297,16 +297,16 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page .stitch-library-filters {
   align-items:flex-end;gap:10px 16px;
   & .aaos-field:has(input[type=search]) {display:grid;gap:5px}
-  & .aaos-field:has(input[type=search])::before {top:auto!important;bottom:12.5px!important;translate:none!important}
+  & .aaos-field:has(input[type=search])::before {top:auto;bottom:12.5px;translate:none}
   & .aaos-field:has(input[type=search]) > label {position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font:inherit;color:var(--commercial-fg,var(--aaos-text))}
   & .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;margin-inline-start:0}
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page :is(.stitch-library-filters,.document-tag-controls) .aaos-choice > button.aaos-choice-trigger {
   display:flex;align-items:center;justify-content:space-between;gap:9px;
   min-height:40px;height:40px;box-sizing:border-box;width:100%;
-  padding:7px 12px!important;border:1px solid var(--commercial-edge,var(--aaos-control-border))!important;border-radius:10px!important;
-  color:var(--commercial-fg,var(--aaos-text));font:500 14px/1.4 var(--commercial-text,inherit)!important;
-  background:var(--sideglass-control,var(--commercial-panel,var(--aaos-surface)))!important;box-shadow:none;
+  padding:7px 12px;border:1px solid var(--commercial-edge,var(--aaos-control-border));border-radius:10px;
+  color:var(--commercial-fg,var(--aaos-text));font:500 14px/1.4 var(--commercial-text,inherit);
+  background:var(--sideglass-control,var(--commercial-panel,var(--aaos-surface)));box-shadow:none;
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page .document-tag-controls .aaos-choice {flex:1 1 100%;min-width:0}
 @media (forced-colors:active) {
@@ -322,7 +322,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .p03-original-stage.sideglass-stage-body,
   & .p03-cue-index.sideglass-stage-body {
     min-block-size:0;min-width:0;
-    padding:calc(16px + var(--aaos-advanced-content-padding-delta,0px))!important;
+    padding:calc(16px + var(--aaos-advanced-content-padding-delta,0px));
   }
   & .cue-desk.p03-cue-desk {
     grid-template-columns:minmax(200px,min(26%,240px)) minmax(0,1fr);

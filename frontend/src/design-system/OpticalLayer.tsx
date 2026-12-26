@@ -217,12 +217,20 @@ export function OpticalBackdropPreview() {
         }
       } catch {clearRims();} // workspace preview remains readable on unsupported canvases
     };
-    const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(draw):undefined;resize?.observe(canvas);
+    // During a dock animation the existing sample scales with its CSS box.
+    // Recompute five refracting edges only once the new geometry settles.
+    // Theme, backdrop and accessibility updates still paint immediately.
+    let resizeTimer:number|undefined;
+    const settlePreview=()=>{
+      window.clearTimeout(resizeTimer);
+      resizeTimer=window.setTimeout(draw,70);
+    };
+    const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(settlePreview):undefined;resize?.observe(canvas);
     for(const rim of rims)if(rim.parentElement)resize?.observe(rim.parentElement);
     solid?.addEventListener?.('change',draw);
     scene.source.addEventListener('paint',draw);
     document.addEventListener(ADVANCED_GEOMETRY_EVENT,draw);draw();
-    return ()=>{resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
+    return ()=>{window.clearTimeout(resizeTimer);resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
   },[scene]);
   return <canvas ref={target} aria-hidden="true" className="appearance-sample-wall"/>;
 }
@@ -230,7 +238,8 @@ export function OpticalBackdropPreview() {
 // Retained workspaces may mount before their shell. Their centers must
 // stay transparent even when closest() cannot yet see the Sideglass root.
 export function isSideglassPane(host:Element,role:Role){
-  return role==="pane" && host.matches(".sideglass-stage-body,[data-workbench-pane]");
+  return (role==="pane" && host.matches(".sideglass-stage-body,[data-workbench-pane]"))
+    || (role==="hero" && host.matches(".orbit-next"));
 }
 type Role='track'|'selection'|'hero'|'floating'|'segments'|'sidebar'|'pane';
 // The orbital caustic sits behind the letters. It moves only in response to input.

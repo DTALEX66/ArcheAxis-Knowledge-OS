@@ -131,7 +131,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       {(failure||error)&&verifiedTitle?<p>已核对的固定对象：<strong>{verifiedTitle}</strong></p>:null}
       {error||failure?<p role="alert" className="orbit-resume-warning"><span>{error?"阅读未打开":"无法续读"}</span>{error||failure?.message}</p>:
         canResume && saved.target?<p>已固定此原件</p>:
-        !canResume?<p>{empty?"导入本机文件，保留原件并开始阅读。":"还没有保存阅读位置。"}</p>:null}
+        !canResume?<p>{empty?"原件会保存在本机。":"还没有保存阅读位置。"}</p>:null}
       <div className="orbit-resume-actions">
       {canResume?<button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button>:
         empty?<button className="orbit-primary" onClick={()=>onNavigate("intake")}>导入第一份资料 <Folder size={16}/></button>:
@@ -146,7 +146,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </>}
     </GlassSurface>
     {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
-      <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>{homeLayout&&<small className="sideglass-recent-order">按导入时间；上次阅读位置见接续阅读</small>}
+      <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
         {Boolean(sources?.length) && <GlassSegments aria-label="资料显示方式">
           <button type="button" aria-label="卡片视图" aria-pressed={cards} onClick={()=>setCards(true)}><LayoutGrid size={15}/></button>
           <button type="button" aria-label="列表视图" aria-pressed={!cards} onClick={()=>setCards(false)}><List size={15}/></button>
@@ -166,7 +166,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
         return (
         <button type="button" className="orbit-file" data-long-name={longName(row) || undefined} title={row.original_name} key={row.source_id} onClick={()=>open({source_id:row.source_id,source_revision:row.source_revision,sha256:row.sha256})}>
           <i data-format={format}><Icon size={16}/>{cards && (format||"原件")}</i>
-          <span><b>{row.original_name}</b><small>{!cards && format ? format+" · " : ""}固定原件 {row.source_revision.slice(0,10)}{here && " · "+saved.label}</small></span>
+          <span><b>{row.original_name}</b><small>{!cards && format ? format+" · " : ""}固定原件{here && " · "+saved.label}</small></span>
           <span className="commercial-file-state">
             <span className="material-status" data-review={visit.status(row)}>{reviewLabels[visit.status(row)]}</span>
             <small>{row.imported_at?.slice(0,10)}</small>

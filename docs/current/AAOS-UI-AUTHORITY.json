@@ -26,5 +26,6 @@
   "verify": "scripts/maintenance/verify_ui_authority.py",
   "scope": "Only owner-selected Sideglass reference and formal React/Tauri source; project navigation/behavior and capability identities stay canonical. No parallel HTML current.",
   "missing": "UNVERIFIED until exact reference input, code path and implementation checks are present. No fallback to a rejected prototype.",
+  "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
   "implementation_status": "OWNER_FINAL_VISUAL_REFERENCE_SELECTED; FORMAL_IMPLEMENTATION_REVIEW_PENDING"
 }

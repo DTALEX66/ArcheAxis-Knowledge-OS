@@ -35,7 +35,8 @@ function eligible(selection: Selection | null, operation: "answer"|"retest", kno
 }
 
 /** No inferred knowledge/permission/model: only exact persisted consumption snapshots. */
-export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
+export function CanonicalAiJourneySpace({ returnAction, active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
+  returnAction?: React.ReactNode;
   active?: boolean; grantWrite?: GrantWrite;
   initialConsumption?: ContextConsumptionDto;initialRetestConsumption?:ContextConsumptionDto; initialAssetConsumption?:AssetPacketRequest; onTask?: (id:string)=>void; onCandidate?: (id:string)=>void;
   onOpenContext?: (slot?:"original"|"corrected",knowledgeId?:string)=>void;onOpenReceipts?:(taskId:string)=>void;
@@ -164,25 +165,29 @@ export function CanonicalAiJourneySpace({ active=true, grantWrite, initialConsum
   // per row, and rely on the exact document/knowledge reads above to check it.
   const selectionSlot=retestKnowledgeId&&!chooseOriginal?"corrected":"original";
   const rowAction=selectionSlot==="corrected"?correctedChoice:"选择原知识授权";
+  const emptyList=loaded&&!listing&&!listFailure&&!error&&!rows.length;
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
+    <div className="journey-current"><ol className="journey-progress" aria-label="当前任务进度">
+      <li aria-current={!latestTask&&!retestKnowledgeId?"step":undefined}>准备回答</li>
+      <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅</li>
+      <li aria-current={retestKnowledgeId?"step":undefined}>独立复测</li>
+    </ol>{returnAction}</div>
     <section className="journey-step" aria-label="实际上下文授权">
-      <p className="journey-stage">{selectionSlot==="corrected"?"独立复测":latestTask?"核对回答":"准备回答"}</p>
-      <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:"选择已保存授权"}</h3>
-      <p>{selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"为原知识选择回答授权。"}</p>
+      <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:emptyList?"选择要用于回答的知识":"选择已保存授权"}</h3>
+      <p>{emptyList&&!original?"请先在项目记忆页授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择一条知识用于本次回答，或从历史中继续评阅。"}</p>
       {retestKnowledgeId?<div className="ai-grant-actions">
         {chooseOriginal?<><p role="status">改选其他原知识会切换当前旅程并解除此纠正复测绑定；已保存记录仍可从历史读取。</p><button disabled={reading} onClick={()=>setChooseOriginal(false)}>取消更换原知识授权</button></>:<button disabled={reading} onClick={()=>{if(!blocked())setChooseOriginal(true);}}>更换原知识授权</button>}
       </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
-      {listFailure?<p role="alert">授权列表读取失败，请刷新。</p>:null}
       <div className="ai-grant-actions">
     {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</AaosButton>:null}
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
+      {listFailure?<span className="journey-load-error" role="alert">授权列表读取失败，请刷新。</span>:null}
       <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
       {listFailure?<RawReceiptButton iconOnly label="授权列表读取失败" payload={listFailure.reason}/>:null}
       </div>
       {listing?<p role="status">正在读取授权…</p>:null}
-      {loaded && !listing && !listFailure && !error && !rows.length?<p>请先在项目记忆页授权。</p>:null}
       {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>
         <span>{rowLabels[index]} · v{row.version}</span>
         <button aria-label={`${rowAction} ${rowLabels[index]}`} disabled={reading} onClick={()=>void select(selectionSlot,row)}>{rowAction}</button>

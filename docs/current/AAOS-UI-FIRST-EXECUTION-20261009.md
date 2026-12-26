@@ -9,6 +9,7 @@
 
 本地分支 `integration/aaos-unified-20261226` 从正式集成父提交精确恢复 R479 后，与 DSH R4.1 脱敏交付头双父合流。用 `git log --first-parent --merges -1 --format="%H %T %P"` 读取合流身份。首父保留 R479 原像，次父保留 DSH 合同、迁移、权限与测试。开发线私有回执及 R478 回退包独立保留，不叠加。主线未变，晋升前须复核旧主线归档、同版原生与业务、两次独审及 Owner 签收。
 
+- [SUP-046 左侧覆盖导航](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226)覆盖定稿中左轨占宽及重复标题的局部行为。主区不随开合伸缩。复用现有 Sideglass、React 和 Radix 入口，未引入第二套页面。以原始复跑包的采集器和脚本为输入，用 `scripts/ci/capture_overlay_motion.py` 补测抽屉展开、Esc 及业务命中，保留旧测量。再用 `scripts/ci/check_overlay_motion.py` 自同一帧序列验证新约束。全屏权限只限正式主窗口。
 - [SUP-044 设计清单](AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json)的 230 个状态是核对目标。R479 运行图只作缺陷基线。P01 与 P19 共用面板材质和边缘采样，停靠前挂载的面板只画边缘。P14 分开展示回答与复测授权、历史评阅和可选资产，待恢复任务保留核对入口。仍须逐状态比对定稿。
 - [R4.1 合同交接](AAOS-DSH-R41-P05-P19-HANDOFF.md)中前端待办为合流前记录。本候选用生成 DTO 对接公开检索单次授权、撤回及只读模型目录与计划。检索限显式授权的关键词和范围，过期或工作区变化时停止，历史回读不触发新检索。计划预览不授予执行权限。
 - 隔离开发验证已使用原始合成 ODS 与 SRT 执行真实 Core、worker、冷重启及固定版本回读。复现入口为 `scripts/ci/real_core_fixed_reading_journey.py`。对照表由 `scripts/maintenance/audit_unified_coverage.py` 生成。通过 `scripts/runtime/dev.py` 在同一工作树重验，按各次 execution.json 的源身份、退出码及输出清单读取，变更期间失效的收据不移签。

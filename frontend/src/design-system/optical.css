@@ -104,26 +104,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    Preserve product layout, navigation, button hit targets and accessibility.
    Primary & secondary controls = one floating clear/regular plane, content = paper. */
 @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-  html[data-aaos-theme][data-finish=pearl] {
-    --aaos-review-air: #efeff1;
-    --aaos-review-chrome: rgb(255 255 255 / .46);
-    --aaos-review-rim: rgb(90 90 96 / .22);
-    --aaos-review-cast: rgb(38 38 45 / .15);
-    --aaos-review-glint: rgb(255 255 255 / .95);
-    --aaos-review-paper: #ffffff;
-    --aaos-review-section: #f1f1f3;
-    --aaos-review-ink: #1d1d1f;
-  }
-  html[data-aaos-theme=black][data-finish=pearl] {
-    --aaos-review-air: #19191b;
-    --aaos-review-chrome: rgb(38 38 43 / .55);
-    --aaos-review-rim: rgb(175 175 183 / .29);
-    --aaos-review-cast: rgb(0 0 0 / .55);
-    --aaos-review-glint: rgb(240 240 247 / .30);
-    --aaos-review-paper: #18181a;
-    --aaos-review-section: #202023;
-    --aaos-review-ink: #f4f4f6;
-  }
   html[data-aaos-theme][data-finish=pearl] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
     /* Remove the giant opaque bar, not the geometry. A common lit zone under
        all six controls supplies depth, while tools/brand remain legible. */
@@ -306,7 +286,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* Workbench uses the same quiet collection rows as the material library.
    Keep the alternate card view, filters, fixed status, focus, and real links. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="01"] .orbit-workbench[data-tide-desk] {
-  & .orbit-recent[data-view=list] .tide-files:not([data-empty]) {border:0;background:color-mix(in srgb,var(--commercial-panel) 86%,transparent);border-radius:12px;padding-inline:10px}
+  & .orbit-recent[data-view=list] .tide-files:not([data-empty]) {border:0;background:transparent;border-radius:12px;padding-inline:0}
   & .orbit-recent[data-view=list] .tide-files > button.orbit-file {
     min-height:57px;box-sizing:border-box;border:0;border-block-end:1px solid var(--commercial-edge);
     background:transparent;box-shadow:none;border-radius:0;padding:8px 10px;gap:10px;text-align:start;

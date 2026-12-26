@@ -91,7 +91,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .space-view[data-space-page="21"] .stitch-expression-page {
   gap:6px;
   & > .aaos-page-header {
-    margin:0!important;padding-block-end:4px!important;gap:6px 12px;
+    margin:0;padding-block-end:4px;gap:6px 12px;
     & .aaos-page-title {font-size:18px;line-height:1.4;letter-spacing:0;}
   }
   & .stitch-expression-status-strip {

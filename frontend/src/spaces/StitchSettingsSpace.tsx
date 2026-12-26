@@ -28,25 +28,29 @@ export type SettingsEntry = { section: SettingsSection };
 export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPage }: { hasUnsavedDrafts?: boolean; entry?: SettingsEntry; onOpenPage?: (page:string)=>boolean|void|"pending" }) {
   const [active, setActive] = useState<SettingsSection>(entry?.section ?? "general");
   useEffect(() => { setActive(entry?.section ?? "general"); }, [entry]);
+  const [sampleRail,setSampleRail]=useState(false);
   const [appearanceVisited, setAppearanceVisited] = useState(active === "general");
   useEffect(() => { if (active === "general") setAppearanceVisited(true); }, [active]);
   const id = useId();
   const shortcut=(page:string,label:string)=>onOpenPage?<button type="button" onClick={()=>onOpenPage(page)}>{label}</button>:null;
   const panels: Record<SettingsSection, ReactNode> = {
     general: <><section aria-labelledby={id + "-appearance"}><h3 id={id + "-appearance"}>外观</h3>{(active === "general" || appearanceVisited) && <div className="aaos-appearance-layout sideglass-full-appearance">
-      <aside className="aaos-appearance-preview" aria-label="当前外观实时预览"><strong>整个工作台 · 实时外观样板</strong>
+      <aside className="aaos-appearance-preview" aria-label="当前外观实时预览"><div className="appearance-sample-heading">
+          <strong>工作台预览</strong>
+          <button type="button" aria-pressed={sampleRail} onClick={()=>setSampleRail(value=>!value)}>预览左侧导航</button>
+        </div>
         <div className="appearance-sample" role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
           {active === "general" && <OpticalBackdropPreview/>}
           <div className="appearance-sample-shell" aria-hidden="true">
             <div className="appearance-sample-brand">星环知识系统</div>
             <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
-            <div className="appearance-sample-rail"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b><span>资料处理</span><span>知识笔记</span><span>学习课堂</span><span>复用记录</span></div>
+            <div className="appearance-sample-rail" hidden={!sampleRail}><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b><span>资料处理</span><span>知识笔记</span><span>学习课堂</span><span>复用记录</span></div>
             <div className="appearance-sample-hero"><strong>今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/>搜索本地知识与资料</div><span>导入资料　·　知识笔记　·　继续学习</span></div>
-            <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>真实记录显示位置</span></div>
-            <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排</strong><span>真实任务显示位置</span></div>
+            <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>按导入时间排列</span></div>
+            <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排与待办</strong><span>复习与学习</span></div>
           </div>
         </div>
-        <p>同时预览整体背景、顶部导航、侧轨、操作和两块任务区；此处是外观样板，不读取或模拟业务记录。编辑时与真实窗口同步。</p>
+        <p>外观与当前窗口同步预览。样板不读取个人记录。</p>
       </aside>
       <div className="appearance-preference-controls"><ThemePicker showLabel/><AppearanceEditor active={active === "general"}/><SurfaceAppearanceEditor active={active === "general"}/></div>
     </div>}<p>动效跟随系统的减少动态效果设置。</p></section><UsageGuidePanel /></>,

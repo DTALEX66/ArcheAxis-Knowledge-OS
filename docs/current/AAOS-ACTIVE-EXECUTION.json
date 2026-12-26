@@ -150,6 +150,7 @@
       "state": "RUNNING_BY_OWNER",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-045",
+      "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
       "continues": "#/execution_control/owner_resume_sideglass_20261225",
       "design": "docs/current/AAOS-UI-AUTHORITY.json",
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225",

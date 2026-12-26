@@ -6,24 +6,24 @@
   --ax-control-hover: #ffffff12;
   --ax-control-hover-border: #ffffff24;
   --ax-control-gloss: #ffffff10;
-  --aaos-background: var(--appearance-canvas,#050505);
-  --aaos-on-primary: var(--appearance-on-accent,#06121f);
+  --aaos-background: var(--appearance-canvas,var(--palette-default-canvas,#050505));
+  --aaos-on-primary: var(--appearance-on-accent,var(--palette-default-ink,#101010));
   --aaos-overlay: #000000d8;
   --aaos-sidebar: var(--aaos-surface);
-  --aaos-surface: var(--appearance-panel,#141414);
+  --aaos-surface: var(--appearance-panel,var(--palette-default-panel,#141414));
   --aaos-raised: color-mix(in srgb,var(--aaos-surface),var(--aaos-text) 6%);
   /* 非文本对比度 ≥3:1：#636363 在 #0b0b0b 上约 3.27:1，#8f8f8f 约 6.08:1。 */
-  --aaos-border: #363638;
-  --aaos-control-border: var(--appearance-outline,#8f8f8f);
-  --aaos-text: var(--appearance-text,#f7f7f7);
-  --aaos-muted: var(--appearance-muted,#bdbdbd);
-  --aaos-primary: var(--appearance-accent,#4c9bff);
+  --aaos-border: #363636;
+  --aaos-control-border: var(--appearance-outline,var(--palette-default-outline,#8f8f8f));
+  --aaos-text: var(--appearance-text,var(--palette-default-text,#f7f7f7));
+  --aaos-muted: var(--appearance-muted,var(--palette-default-muted,#bdbdbd));
+  --aaos-primary: var(--appearance-accent,var(--palette-default-accent,#dadada));
   --ax-brand-glow: #f5f5f559;
   --aaos-ornament: #a3a3a3;
   /* 纯黑白决策：语义色与正文同源，状态靠图标形状 + 中文文案 + 结构差异区分。 */
   --aaos-success: #f5f5f5;
   --aaos-warning: #f5f5f5;
-  --aaos-warning-ink: #ffb6a5;
+  --aaos-warning-ink: #f5f5f5;
   --aaos-danger: #f5f5f5;
   --aaos-info: #a3a3a3;
   --aaos-selected: color-mix(in srgb,var(--aaos-surface),var(--aaos-primary) 6%);
@@ -57,29 +57,29 @@
   --ax-active: #ffffff1c;
 }
 
-/* 珍珠白 · 版面共用语义令牌，局部强调色默认蓝。 */
+/* 珍珠白 · 版面共用语义令牌，强调色由外观方案提供。 */
 :root[data-aaos-theme="white"] {
   color-scheme: light;
   --ax-on-accent: #ffffff;
   --ax-control-hover: #0000000a;
   --ax-control-hover-border: #0000001f;
   --ax-control-gloss: #ffffff60;
-  --aaos-background: var(--appearance-canvas,#f5f5f7);
-  --aaos-on-primary: var(--appearance-on-accent,#ffffff);
+  --aaos-background: var(--appearance-canvas,var(--palette-default-canvas,#f5f5f5));
+  --aaos-on-primary: var(--appearance-on-accent,var(--palette-default-ink,#ffffff));
   --aaos-overlay: #00000088;
   --aaos-sidebar: var(--aaos-surface);
-  --aaos-surface: var(--appearance-panel,#ffffff);
+  --aaos-surface: var(--appearance-panel,var(--palette-default-panel,#ffffff));
   --aaos-raised: color-mix(in srgb,var(--aaos-surface),var(--aaos-background) 72%);
-  --aaos-border: #d9d9df;
-  --aaos-control-border: var(--appearance-outline,#85858a);
-  --aaos-text: var(--appearance-text,#1d1d1f);
-  --aaos-muted: var(--appearance-muted,#6e6e73);
-  --aaos-primary: var(--appearance-accent,#0066cc);
+  --aaos-border: #d9d9d9;
+  --aaos-control-border: var(--appearance-outline,var(--palette-default-outline,#858585));
+  --aaos-text: var(--appearance-text,var(--palette-default-text,#1d1d1d));
+  --aaos-muted: var(--appearance-muted,var(--palette-default-muted,#666666));
+  --aaos-primary: var(--appearance-accent,var(--palette-default-accent,#242424));
   --ax-brand-glow: #19191933;
   --aaos-ornament: #565656;
   --aaos-success: #191919;
   --aaos-warning: #191919;
-  --aaos-warning-ink: #8a3b30;
+  --aaos-warning-ink: #303030;
   --aaos-danger: #191919;
   --aaos-info: #565656;
   --aaos-selected: color-mix(in srgb,var(--aaos-surface),var(--aaos-primary) 6%);

@@ -265,3 +265,9 @@ decisions:
     old_claim: 'DOT only audits or older named lanes govern current work; the present plan is only the prior narrow core phase, earlier size or visual variants may re-enter, and remote description is denied under the 2026-10-29 handoff.'
     replacement: 'Owner 2026-12-25 selects DOT/MUSE frontend and DSH non-UI in separate worktrees with one Core contract and evidence-gated phased expansion; SUP-044 remains sole visual authority, same layout with custom styles, existing 535/26 identities unchanged. New authority belongs to integration, retired material to archive. After complete verified integration and archive of prior main, promote new candidate to main by normal gated merge or fast-forward, never force. Public-safe repository description may be updated for this round only.'
     reason: 'Owner instructions 2026-12-25 about visual design, future capabilities/slots, dual lanes, latest authority, directory and archive governance, and conditional main promotion. See section 40 owner-two-lane-delivery-20261225. Not runtime, release or private-data approval.'
+  - id: SUP-046
+    status: effective
+    supersedes: 'Only space-reserving left navigation, the requirement that the work area move, and duplicated section navigation in earlier Sideglass layouts, including section 40.7.'
+    old_claim: 'Opening navigation changes the work area and closing it reinstates a separate destination row.'
+    replacement: 'The existing secondary navigation overlays the active work area. Keep its geometry fixed and remove repeated navigation. Retain primary navigation, unique actions, context and accessible headings.'
+    reason: 'Owner annotated A05 and clarified desktop navigation on 2026-12-26. See section 40.8, owner-overlay-navigation-20261226. SUP-044 design sources and SUP-045 execution boundaries continue.'

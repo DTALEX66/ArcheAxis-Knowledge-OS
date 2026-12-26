@@ -165,6 +165,16 @@ def test_close_protocol_is_window_scoped_one_shot_and_uses_existing_event_permis
     assert "core:event:default" in capability["permissions"]
 
 
+def test_fullscreen_permission_is_limited_to_the_local_main_window() -> None:
+    config = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+    capabilities = config["app"]["security"]["capabilities"]
+    grants = [c for c in capabilities if "core:window:allow-set-fullscreen" in c["permissions"]]
+    assert len(grants) == 1
+    assert grants[0]["windows"] == ["main"]
+    assert "remote" not in grants[0]
+    assert "webviews" not in grants[0]
+
+
 def test_desktop_keeps_launch_credentials_in_host_and_projects_only_ready() -> None:
     source = (ROOT / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
     backend_source = (ROOT / "desktop" / "src-tauri" / "src" / "backend.rs").read_text(

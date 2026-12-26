@@ -124,24 +124,35 @@ function hasProtectedWork(state: WorkingRead["state"]) {
 function useFullscreenControl() {
   const [supported, setSupported] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     let alive = true;
-    setSupported(true);
-    getCurrentWindow().isFullscreen().then(value => { if (alive) setFullscreen(Boolean(value)); }).catch(() => {});
+    getCurrentWindow().isFullscreen()
+      .then(value => { if (alive) setFullscreen(value); })
+      .catch(() => { if (alive) setNotice("暂时无法确认全屏状态，请重试。"); })
+      .finally(() => { if (alive) setSupported(true); });
     return () => { alive = false; };
   }, []);
   async function toggle() {
-    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
-    const next = !fullscreen;
+    if (!supported || pending) return;
+    setPending(true);
+    setNotice("");
     try {
-      await getCurrentWindow().setFullscreen(next);
-      setFullscreen(next);
+      const current = getCurrentWindow();
+      const next = !(await current.isFullscreen());
+      await current.setFullscreen(next);
+      const actual = await current.isFullscreen();
+      setFullscreen(actual);
+      if (actual !== next) setNotice("窗口未切换全屏状态，请重试。");
     } catch {
-      // The window keeps its current mode when the host refuses the change.
+      setNotice("全屏切换未确认，请检查窗口状态后重试。");
+    } finally {
+      setPending(false);
     }
   }
-  return { supported, fullscreen, toggle };
+  return { supported, fullscreen, pending, toggle, notice, dismiss: () => setNotice("") };
 }
 
 function AppBody() {
@@ -1266,7 +1277,7 @@ function AppBody() {
       <StatusBar
         mastActions={<>{!learningFocus&&<button type="button" className="commercial-theme" aria-label={theme==="white"?"切换到暗黑主题":"切换到纯白主题"}
           onClick={()=>setTheme(theme==="white"?"black":"white")}>{theme==="white"?<Moon size={18}/>:<Sun size={18}/>}</button>}
-          {fullscreenControl.supported&&<button type="button" className="commercial-theme" aria-pressed={fullscreenControl.fullscreen}
+          {fullscreenControl.supported&&<button type="button" className="commercial-theme" disabled={fullscreenControl.pending} aria-pressed={fullscreenControl.fullscreen}
             aria-label={fullscreenControl.fullscreen?"退出全屏":"进入全屏"} title={fullscreenControl.fullscreen?"退出全屏":"进入全屏"}
             onClick={()=>void fullscreenControl.toggle()}>{fullscreenControl.fullscreen?<Minimize size={18}/>:<Maximize size={18}/>}</button>}
           {settings}</>}
@@ -1319,7 +1330,7 @@ function AppBody() {
       ref={bindSideglass}>
       <OpticalWall/>
       <header className="fusion-header">
-        <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"停靠左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
+        <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg>
         </button>
         {compactRail&&!learningFocus&&<AaosDialog material="floating" brief title="工作区导航" description="选择工作区域" open={drawerOpen}
@@ -1385,6 +1396,7 @@ function AppBody() {
         <MaterialVisit><ClassroomLocation.Provider value={setInClassroom}><div ref={referenceWorkspace.bindDesk} className="fusion-desk" data-reference-layout={referenceVisible?referenceWorkspace.layout:undefined} data-side-by-side={referenceVisible&&referenceWorkspace.layout==="split"||undefined} data-research-workspace={researchReference || undefined} data-pinned-reference={Boolean(pinnedReference)||undefined}>
         <main className="app-center" role="main" aria-label="当前空间内容">
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
+          {fullscreenControl.notice && <p className="nav-trail-notice" role="alert">{fullscreenControl.notice} <button type="button" onClick={fullscreenControl.dismiss}>关闭全屏提示</button></p>}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
           {contentEntered?(desktop?<DockWorkspace onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} onLayoutStatus={setLayoutSummary} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference}/>:<SpaceView onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>

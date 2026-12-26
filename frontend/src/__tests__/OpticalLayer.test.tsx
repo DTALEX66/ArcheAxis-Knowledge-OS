@@ -17,6 +17,12 @@ it.each(["recent","plan"])("keeps the detached %s pane center clear before dock 
  delete pane.dataset.workbenchPane;
  expect(isSideglassPane(pane,"pane")).toBe(false);
 });
+it("keeps the resume strip transparent even when it mounts outside the dock",()=>{
+ const strip=document.createElement("section");
+ strip.className="orbit-next";
+ expect(isSideglassPane(strip,"hero")).toBe(true);
+ expect(isSideglassPane(strip,"sidebar")).toBe(false);
+});
 afterEach(()=>{cleanup(); localStorage.clear();});
 it('warps the rim inward on both axes, leaves the center neutral',()=>{
  const {pixels,width}=displacementMap(120,40,20,'pill');

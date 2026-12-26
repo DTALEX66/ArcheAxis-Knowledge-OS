@@ -22,7 +22,7 @@ function eligibleRail(rail:HTMLElement) {
 }
 export function useSideglassDock(){
   const [root,setRoot]=useState<HTMLElement|null>(null);
-  const [preferred,setPreferred]=useState(true);
+  const [preferred,setPreferred]=useState(false);
   const [available,setAvailable]=useState(false);
   const [controls,setControls]=useState("");
   const trigger=useRef<HTMLButtonElement>(null);
@@ -33,7 +33,7 @@ export function useSideglassDock(){
   const bind=useCallback((element:HTMLElement|null)=>setRoot(previous=>previous===element?previous:element),[]);
   const moveFocus=()=>trigger.current?.focus({preventScroll:true});
   const toggle=()=>setPreferred(value=>!value);
-  const open=preferred||!available;
+  const open=preferred&&available;
   useLayoutEffect(()=>{
     if(!root)return;
     let frameId=0;
@@ -52,22 +52,21 @@ export function useSideglassDock(){
     };
     const run=()=>{
       frameId=0;
-      // A narrow app-center or inspector split cannot support two columns;
-      // existing responsive layout remains visible, not a hidden menu.
+      // Navigation overlays the active workspace. It consumes no editor
+      // track, including when a document inspector narrows that workspace.
       const center=root.querySelector<HTMLElement>(".app-center");
-      const allowed=window.innerWidth>=1240 && (center?.clientWidth??0)>=1130;
+      const allowed=window.innerWidth>720 && (center?.clientWidth??0)>0;
       const visibleFrames=[...root.querySelectorAll<HTMLElement>(railSelector)].map(eligibleRail).filter((x):x is {rail:HTMLElement;frame:HTMLElement}=>!!x);
       const currentFrames=new Set(visibleFrames.map(v=>v.frame));
       for(const frame of observed)if(!currentFrames.has(frame)){resize?.unobserve(frame);observed.delete(frame);}
       for(const frame of currentFrames)if(!observed.has(frame)){resize?.observe(frame);observed.add(frame);}
-      // Retained Dockview group/float is measured locally; a wide app-center
-      // does not entitle a narrow host to a 246px extra rail.
-      const candidates=allowed?visibleFrames.filter(v=>v.frame.clientWidth>=1050):[];
+      const candidates=allowed?visibleFrames.filter(v=>v.frame.clientWidth>0):[];
       const known=new Set<HTMLElement>();
       const next=candidates.filter(({rail})=>known.has(rail)?false:(known.add(rail),true));
       for(const entry of owned.current)if(!next.some(v=>v.rail===entry.rail&&v.frame===entry.frame))restore(entry);
       const entries=next.map(({rail,frame})=>owned.current.find(v=>v.rail===rail&&v.frame===frame)??{rail,frame,inert:rail.hasAttribute("inert"),hidden:rail.getAttribute("aria-hidden"),id:rail.getAttribute("id"),
         availableBlock:rail.style.getPropertyValue("--sideglass-rail-available"),availablePriority:rail.style.getPropertyPriority("--sideglass-rail-available")});
+      if (!entries.length && state.current) setPreferred(false);
       owned.current=entries;
       for(const entry of entries){
         const {rail,frame}=entry;
@@ -108,14 +107,40 @@ export function useSideglassDock(){
     const center=root.querySelector<HTMLElement>(".app-center");
     if(center)resize?.observe(center);
     window.addEventListener("resize",schedule);
-    const key=(event:KeyboardEvent)=>{
-      if(event.defaultPrevented||event.isComposing||event.keyCode===229||event.key!=="Escape"||!state.current||!owned.current.some(v=>v.rail.contains(event.target as Node)))return;
-      if((event.target as Element).closest('[role="dialog"],[role="alertdialog"],dialog[open],details[open]'))return;
-      event.preventDefault();moveFocus();setPreferred(false);
+    const inRail=(node:Node)=>owned.current.some(v=>v.rail.contains(node));
+    const outside=(event:Event)=>{
+      const node=event.target;
+      if(!state.current||!(node instanceof Element)||trigger.current?.contains(node)||inRail(node))return;
+      if(node.closest('[role="dialog"],[role="alertdialog"],dialog[open]'))return;
+      setPreferred(false);
     };
+    const choose=(event:MouseEvent)=>{
+      const node=event.target;
+      if(!state.current||!(node instanceof Element)||!inRail(node))return;
+      if(node.closest('button:not(:disabled),a[href],[role="tab"]'))setPreferred(false);
+    };
+    const key=(event:KeyboardEvent)=>{
+      if(event.defaultPrevented||event.isComposing||event.keyCode===229||!state.current)return;
+      const node=event.target;
+      if(!(node instanceof Element)||node.closest('[role="dialog"],[role="alertdialog"],dialog[open],details[open]'))return;
+      if(event.key==="Tab"&&!event.shiftKey&&node===trigger.current){
+        const rail=owned.current[0]?.rail;
+        const first=rail?.querySelector<HTMLElement>('button:not(:disabled),a[href],[tabindex="0"]');
+        if(first){event.preventDefault();first.focus({preventScroll:true});}
+      }else if(event.key==="Escape"){
+        event.preventDefault();moveFocus();setPreferred(false);
+      }
+    };
+    root.addEventListener("pointerdown",outside,true);
+    root.addEventListener("focusin",outside,true);
+    root.addEventListener("click",choose,true);
     root.addEventListener("keydown",key);
     refresh.current=run;run();
-    return()=>{watch.disconnect();resize?.disconnect();cancelAnimationFrame(frameId);window.removeEventListener("resize",schedule);root.removeEventListener("keydown",key);owned.current.forEach(restore);owned.current=[];refresh.current=()=>{};};
+    return()=>{watch.disconnect();resize?.disconnect();cancelAnimationFrame(frameId);window.removeEventListener("resize",schedule);root.removeEventListener("keydown",key);
+      root.removeEventListener("pointerdown",outside,true);
+      root.removeEventListener("focusin",outside,true);
+      root.removeEventListener("click",choose,true);
+      owned.current.forEach(restore);owned.current=[];refresh.current=()=>{};};
   },[root]);
   useLayoutEffect(()=>refresh.current(),[preferred]);
   return {bind,trigger,toggle,open,available,controls};

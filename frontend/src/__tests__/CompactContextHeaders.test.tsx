@@ -38,14 +38,14 @@ it("keeps real return, status and object commands and gives them one parent busi
  expect(screen.getByLabelText("研究草稿")).toHaveValue("原文");
  expect(container.querySelectorAll(".sideglass-stage-body")).toHaveLength(1);
 });
-it("routes focus to visible work when open, restores the same compact heading after parking, and retains a fallback on empty work",()=>{
+it("routes focus to visible work when open, keeps the business heading after closing the overlay, and retains a fallback on empty work",()=>{
  const {container}=render(<div className="space-view"><div data-sideglass-dock-frame="open"><PageHeader sideglassStage sideglassCompact="navigation" title="通用与外观" headingProps={{tabIndex:-1}}/><h3>外观</h3></div><div hidden><h3>其他保留页</h3></div></div>);
  const frame=container.querySelector("[data-sideglass-dock-frame]")!, heading=screen.getByRole("heading",{name:"通用与外观"}), body=screen.getByRole("heading",{name:"外观"});
  rect(heading);rect(body);
  expect(findPageFocusHeading(container)).toBe(body);
  expect(heading).not.toHaveAttribute("aria-hidden");
  frame.setAttribute("data-sideglass-dock-frame","closed");
- expect(findPageFocusHeading(container)).toBe(heading);
+ expect(findPageFocusHeading(container)).toBe(body);
  frame.setAttribute("data-sideglass-dock-frame","open");
  body.setAttribute("hidden","");
  expect(findPageFocusHeading(container)).toBe(heading); heading.focus();expect(heading).toHaveFocus();
