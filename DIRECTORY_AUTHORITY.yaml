@@ -119,6 +119,113 @@ authorities:
     owner: none
     write_mode: deny-commit
     note: Retired 2026-12-26 as historical evidence/notes with no current reads after link rewrite; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/. No current-tree re-entry without an explicit Owner exception.
+  # Low-dependency 2026-12-26 history batch (26 prefixes; 65 files, 667,567 bytes).
+  # Same fixed archive snapshot; path-conventions alone would otherwise treat
+  # these as owned by docs/** and could not see a re-entry locally.
+  - path: docs/history/architecture/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/architecture/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/asset-scoped-probe-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/asset-scoped-probe-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/asset-scoped-real-model-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/asset-scoped-real-model-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/backend-probe-transport-20261030/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/backend-probe-transport-20261030/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/backend-response-format-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/backend-response-format-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/bpr1-format-recovery-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/bpr1-format-recovery-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/bpr1-mixed-batch-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/bpr1-mixed-batch-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/bundled-asr-offline-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/bundled-asr-offline-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/cloud-audit-20260926/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/cloud-audit-20260926/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/colearning-real-model-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/colearning-real-model-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/daily-execution-logs-20261016/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/daily-execution-logs-20261016/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/donor-branch-assets/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/donor-branch-assets/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/dsh-backend-20260927/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/dsh-backend-20260927/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/external-inputs/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/external-inputs/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/goal-state-summaries-20261001/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/goal-state-summaries-20261001/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/handoff-20261016/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/handoff-20261016/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/plan-recovery-2026-10-02/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/plan-recovery-2026-10-02/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/r5-audit-delta-20260915/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/r5-audit-delta-20260915/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/remote-branch-assets/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/remote-branch-assets/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/semantic-search-bridge-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/semantic-search-bridge-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/teaching-plan-observation-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/teaching-plan-observation-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/teaching-plan-revision-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/teaching-plan-revision-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/ui-asset-audit-20261001/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/ui-asset-audit-20261001/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/ui-handoff-20260928/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/ui-handoff-20260928/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/vault-separator-classification-20261031/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/vault-separator-classification-20261031/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/history/worktree-preserved-diffs/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 low-dependency history batch; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/worktree-preserved-diffs/. No current-tree re-entry without an explicit Owner exception.
   - path: archeaxis/learning/__init__.py
     owner: legacy-compatibility
     execution_lane: migration

@@ -241,9 +241,11 @@ ui_state_read（取 workspace_id / restore_epoch；recovery_requires_confirmatio
 8. **不要用旧无 purpose/grant 的 body 发新 search**；旧历史入口用 list/read（/materialize）。当前 `frontend/src/presentation/publicResearch.ts` 仍为旧 body → 在桥接处 fail-closed；DOT 接线时改用 P05 生成 DTO。
 9. **P19 只读**：`model_providers_list`/`model_provider_resolve` 不写配置、不建表、不调用 SDK/模型/worker、不返回 endpoint/credential_ref/密钥；`readiness` 的 `NOT_GRANTED`/`NOT_WIRED`/`SDK_NOT_INSTALLED` 不是可点击执行许可。不得绕过 resolver 直连 provider 或伪称“已授权/已执行”。
 
-## 8. DOT 负责的 UI（R4.1 未改；不得声称已联动）
+## 8. DOT 负责的 UI（R4.1 原始交接；合流时已由 `f9b53c69` 接入）
 
-- **P05 授权 UI（R457）**：在 `frontend/src/presentation/publicResearch.ts`（或新 hook）接入 `public_research_egress_grant` / `public_research_egress_revoke`；当前全仓 UI 源码没有 `public_research_egress_*` 调用，search 仍用旧 body，处于 fail-closed。
+> 合流状态：本节保留 R4.1 交接时的原始待办与边界。CODEX 在 `f9b53c69` 将 P05 单次授权/撤回与 P19 目录/计划接入正式前端；此后前端使用生成 DTO，旧无 grant body 的 fail-closed 路径不再作为当前状态。实际同版验收见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)；本节不得再引作“UI 未联动”的现状。
+
+- **P05 授权 UI（R457）**：在 `frontend/src/presentation/publicResearch.ts`（或新 hook）接入 `public_research_egress_grant` / `public_research_egress_revoke`；R4.1 时全仓 UI 源码尚无 `public_research_egress_*` 调用，search 仍用旧 body，处于 fail-closed。
   1. 增加“本次用途（purpose）”输入与“外发授权”确认，说明范围（固定公开 provider 渠道、query/families/limit/community_site、TTL）。
   2. 先 `ui_state_read` 取 workspace_id/restore_epoch；`recovery_requires_confirmation=true` 时不发任何检索。
   3. 冻结 plan（query/families/limit/community_site/purpose/scope）并与 grant 绑定；任一变化提示并重新签发；新 request_id 必配新 grant；处理 `expires_at` 到期。
@@ -266,7 +268,7 @@ ui_state_read（取 workspace_id / restore_epoch；recovery_requires_confirmatio
 
 ## 10. 本轮边界与未验（不得省略）
 
-- **R4.1 尚未验收、未计入任何回执**；最终提交、回执、封存身份与状态由 lead 回填。R4/R3 历史回执绑定与封存不改、不移签。
+- **R4.1 已在 §9 所列 `c94f4436` 回执中完成定向验收并进入合流**；本节保留当时的未验边界，最终同版身份与验收由唯一执行记录和冻结标签给出。R4/R3 历史回执绑定与封存不改、不移签。
 - 未启动真实 Tauri 窗口/宿主，未生成可执行宿主/便携/安装版；未调用真实模型/SDK/公网；未验证真实供应商价格、账单、真实 embedding 索引迁移/重建；`document_check`/embedding/语音执行仍 `NOT_WIRED`/`EXISTING_CHANNEL_NOT_WIRED`。
-- 未改 UI、22 页与视觉；**P05/P19 UI 均未联动**；未 push、未合 main、未发布、未改真实库/用户数据/设备。
+- R4.1 自身未改 UI、22 页与视觉；合流由 `f9b53c69` 接入 P05/P19，随后由 CODEX P01 与最终同版复验覆盖。R4.1 未 push、未合 main、未发布、未改真实库/用户数据/设备。
 - 所有读数为本地 A1/A2 合成或源级证据；不等于云端 CI、安装态、真实集成或 Owner 验收。

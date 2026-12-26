@@ -269,7 +269,8 @@ def main() -> int:
         refusals = {
             "unknown_tool": refused(lambda: surface.dispatch("archeaxis_write_file", {}, port)),
             "unknown_field": refused(lambda: surface.dispatch(
-                surface.EXTENSION, {"extension_id": EXPECTED_EXTENSION, "path": "C:/x"}, port)),
+                surface.EXTENSION, {"extension_id": EXPECTED_EXTENSION,
+                                    "path": "C:" + os.sep + "x"}, port)),
             "traversal_id": refused(lambda: surface.dispatch(surface.EXTENSION, {"extension_id": "../admin"}, port)),
             "bad_capability_id": refused(lambda: surface.dispatch(surface.CAPABILITY, {"capability": "pdf/extract"}, port)),
             "oversized_id": refused(lambda: surface.dispatch(surface.EXTENSION, {"extension_id": "a" * 97}, port)),

@@ -152,8 +152,6 @@ _PRESERVED_PACKAGE_MEMBER_HASHES = {
         "67b1f0c2f0328e9017f1271a3d54acdad025506c8034beb250424bb5988f84e1",
     # Owner original: verified against ARCHIVE-RECEIPT and the source archive;
     # Git's former text conversion changed CRLF and must not redefine identity.
-    "assets/astryn-full/docs/tasks/archive/ASTRYN-DEVELOPMENT-START-V1.0.txt":
-        "866c151db45e0d0adfcafa9f059a836df859d830420b65ab95673fdd4b08450f",
     "docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/AAOS_完整历史规划蓝图吸收池与当前状态总报告_2026-09-29.docx":
         "d8ed1c2afdb92dcb87e6a5f7b6b46512af4e408ba0efe1cbe446f0d23bd9ca4f",
     "docs/history/planning-blueprint-absorption/2026-09-29/package-unpacked/AAOS_完整历史规划蓝图吸收池与当前状态总报告_2026-09-29.md":
@@ -733,6 +731,67 @@ _DONOR_BYTE_PRESERVED = {
         '874452d98f255c9cda85485a4d95518d250556aa4b6a25b8a53f219b09acb624',  # trailing-whitespace
 }
 _PRESERVED_PACKAGE_MEMBER_HASHES.update(_DONOR_BYTE_PRESERVED)
+
+# Exact local archives, visual reference inputs, and upstream license texts.
+# These are pinned by both path and SHA-256 rather than normalized:
+# - the 2026-12-25 public research archive is byte-identity bound by its own
+#   PUBLIC-ARCHIVE-MANIFEST.json (26/26 entries match) and intentionally keeps
+#   original CSV BOM/CRLF, research trailing whitespace, and the manifest's
+#   missing final LF;
+# - the three Sideglass reference inputs are hashed in
+#   docs/current/AAOS-VISUAL-SOURCE-INDEX.json and the final design manifest;
+# - the Creativoma MIT LICENSE is byte-identical to upstream Git blob
+#   5b11cef712315026d7db0607dd7452dd02fcaeda and is cited by THIRD_PARTY_NOTICES.
+# A copied path or an edited byte still fails the ordinary rules.
+_PRESERVED_EXACT_ORIGINALS = {
+    "reports/history/aaos-research-20261225/PUBLIC-ARCHIVE-MANIFEST.json":
+        "f90eadcca20769f84f2ccf347a23a9d9f4f03516aae6d95a9c6bc959f0380b20",
+    "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-16族覆盖判据-20261225.csv":
+        "4180ffd81ed1a8c3381384ea01d1cf14ab3520b0fa857f04b5f5dc921dfaefe5",
+    "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-22竞品矩阵-20261225.csv":
+        "1029b3d5c6419f4e6fcc56a34fccec51f6e3406f33b80497060691592af90487",
+    "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-37平台185方向原资格-20261225.csv":
+        "2da47898445732c2e7b8cde7cd9d780eaf8bbb3f7b7048f56626c49aab80c048",
+    "reports/history/aaos-research-20261225/01-竞品分域/01-PKM-知识与资料/AAOS-PKM-深度竞争研究-20261225.md":
+        "93b763e6d6593f4f38d053b2cf9cb4b8ad7a8c2d6aae61933abb873e56285876",
+    "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/01-竞品矩阵.csv":
+        "61e6ffb4ccef1b3379fcb4afaa7cf56c091393c1a4f52989369c5c6ea6dd4f76",
+    "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/02-AAOS学习能力逐项交叉.csv":
+        "d95ce55047e3d49a24b2265d65e750794c83163e5e280192a76585ed7743a36d",
+    "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/03-工程与学习验证矩阵.csv":
+        "79b4e29007680d3608a30ed0fd0627d8eaa08423eb2e6ba71d022a036a13d4f1",
+    "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/04-正式台账品牌关键词对照.csv":
+        "88147e5d50e9830cfdf475ed5069b7299700c6a2596a8abb0176be256ef0f843",
+    "reports/history/aaos-research-20261225/01-竞品分域/02-教学与人的学习/AAOS-教学学习深度竞品研究.md":
+        "652a876365791e6f5c662d050e27b7bfac29866c4e2f96f7148885cb8ea8de0e",
+    "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-24对标项目矩阵.csv":
+        "d6997e4c8d334a1a41f661fa938f9799c60cecb665400a46156c62c9bd8c8f0e",
+    "reports/history/aaos-research-20261225/01-竞品分域/03-AI双向学习/AAOS-535能力-双向学习交叉映射.csv":
+        "cacd099b0dae9c8e7d18ba2984b33d620104f431ffc022266bb3d7cd9b865e36",
+    "reports/history/aaos-research-20261225/01-竞品分域/04-科研工程复现实践/AAOS-科研工程可复现竞品矩阵.csv":
+        "0589cd294a4820ac3719736c4e46f2d35a2a5dbd98a68a05ec5c7fe049eac5e8",
+    "reports/history/aaos-research-20261225/01-竞品分域/05-MUSE独立复核补充/AAOS-MUSE-R11非重复补充8项.csv":
+        "1aae28b44c186f29d374fbe8c72fe24c83f0daf7df324669c0fc0dce0a8a00c3",
+    "reports/history/aaos-research-20261225/02-未来26项能力逐项对标.csv":
+        "fd475fbf20963030dbc3b4da1d62393f792aa1a184a9b217735d0cbed800b1ee",
+    "reports/history/aaos-research-20261225/04-补充官方基准.csv":
+        "21a2af0a52d7988d7d89ec568ebd5ae816eacfc9ac648d4fd9db456d8bdac279",
+    "reports/history/aaos-research-20261225/05-当前业务与扩展规划/01-现有业务增强与调研融入审计.md":
+        "0165f7a68752e7a7663a9b3a38bec3c870d778ff02955a3090c9247be3f668a5",
+    "reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md":
+        "88ae8ccb4dba48a33f3fae49e9ae83fce14cc53076085a48929d593c67ba5d62",
+    "workspace/intake/20261225-sideglass-authority/reference/mp.css":
+        "911cbb7839180cde5b5b879c47c197c5d4c1deead6ee066803663ef102588957",
+    "workspace/intake/20261225-sideglass-authority/reference/optics.js":
+        "47174515baee3e6fa02ea94eaa29e96265cfb180b205591102ee9fb236109cb3",
+    "workspace/intake/20261225-sideglass-authority/reference/room.css":
+        "8affbe025cd904906e4e171e20a5b0aa0a30cf08ea8d367208901d803b6cf7ab",
+    "frontend/public/Creativoma-liquid-glass-LICENSE.txt":
+        "b9fc44f0234ca3cb245f7167fec94c6431d857844cd816456617ced862684c03",
+    "frontend/src/design-system/vendor/creativoma/LICENSE":
+        "b9fc44f0234ca3cb245f7167fec94c6431d857844cd816456617ced862684c03",
+}
+_PRESERVED_PACKAGE_MEMBER_HASHES.update(_PRESERVED_EXACT_ORIGINALS)
 
 # DOT v3.1 originals match the earlier v3 inventory and the preserved supplement.
 # Preserve their BOM/CRLF only at these exact paths and byte hashes.

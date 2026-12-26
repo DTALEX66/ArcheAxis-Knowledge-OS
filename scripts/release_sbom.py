@@ -106,9 +106,15 @@ SOURCE_ONLY_COMPONENTS = (
     {
         "name": "OpenMAIC classroom", "version": "1.7.1", "license": "MIT",
         "purl": "pkg:generic/openmaic-classroom@1.7.1?scope=source-only", "type": "vendored-javascript",
-        "files": {},
+        "files": {
+            f"{_OPENMAIC}/classroom-1.7.1/lib/classroom/course-end-actions.ts":
+                "c4b6363ffd40a28ba8636637b25d74beca0c6992d5b043e9c1a37dc54e470fb8",
+        },
         "manifests": {
-            f"{_OPENMAIC}/classroom-1.7.1/ORIGINALS.json": "6b5425103a7a48cb8a2e55acf829895f986940b8a59f2f79a49c37b763419713",
+            # 2026-12-26 3da662cd added the adapted course-end entry to this
+            # AAOS provenance manifest. Its originals/members still match;
+            # pin the current manifest bytes, not the pre-adaptation digest.
+            f"{_OPENMAIC}/classroom-1.7.1/ORIGINALS.json": "9d1544a2f69291487afc5c5844d8077408bbcf1f5302400b5441f435ceb364cc",
         },
         "license_files": [f"{_OPENMAIC}/classroom-1.7.1/LICENSE"],
     },

@@ -1,8 +1,8 @@
-# 2026-12-26 仓库治理：DSH 治理线候选与退役记录（第一至十二批）
+# 2026-12-26 仓库治理与最终权威换代记录（第一至十二批 + 最终收尾）
 
-> 本文是 **DSH 独立治理线 `work/aaos-governance-20261226` 的治理记录**，不是已合流的正式权威，也不宣称主线已替换或本地旧仓库已删除。现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史内容只用于恢复。
+> 本文是 DSH 治理线与最终收尾的工程记录，不是产品能力或发布声明；现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史批次原样保留供追溯；**最终冻结身份、同版验收结果、主线关系和旧本地库退役以 §12 与唯一执行记录为准**。
 
-> **合流状态（2026-12-26 更新）**：治理差分已合并进 `integration/aaos-current`，合并候选提交 `1b9cb530089e47c9348e4862985d6bc07c2d1c76`（tree `343e186aacafdec4d3dc2044955d782853642ff8`，由治理 `a38a20c7` 与 CODEX `c34c7924` 合成）。**`main` 仍为 `e094837a…`，未晋升**；还需 Owner 对精确候选的视觉签收/授权、同版验收、四硬门与旧仓库删除；本页不是正式 main 权威。
+> **最终状态（2026-12-26）**：唯一新权威候选分支为 `release/aaos-authority-20261226`，从 `integration/aaos-current@0c23b377` 继续，包含 CODEX 最终前端 `c34c7924`（运行时 `e6edbaba`）、DSH R4.1 后端/合同 `438b3f1f`（代码 `c94f4436`）、治理 `a986936a` 与本轮修复。候选在冻结合同树完成同版验收后，以正常受保护快进替换 `main`；旧 `main` `e094837a…` 与全部有效历史保存在 `archive/aaos-history`。旧本地仓库 `D:\All projects\ArcheAxis-Knowledge-OS` 只在四道退役硬门全部通过后删除。精确 commit/tree、验证计数与最终归档 SHA 见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)与附注标签 `authority-aaos-20261226`。
 
 ## 1. 分工与边界
 
@@ -216,3 +216,27 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 - 同一最小克隆抓取 `archive/aaos-history`（blobless、depth 1）：tip `57dcba58…`；snapshots 含 `main-e094837a`、`dsh-r41-afbfb9e0`、`candidate-53429a6a`、`local-stash-03eed166`；`main-e094837a` 子树 SHA 实测为 `5f10361c13c45f85a9ee5e1ad8a5fea440d24e96`，等于旧 main tree；可从快照读出 `PROJECT_CURRENT.md`。这证明历史恢复不依赖本地旧对象。
 - 闭包回归：`tests/integrations/test_openmaic_slide_actions_replay.py`、DeepTutor worker/response recovery、SBOM 范围内 154 passed / 8 skipped；`tests/test_release_sbom_coverage.py` 的 33 项失败在 CODEX 基线 `c34c7924` 上同样存在（如 `vendor/classroom-1.7.1/ORIGINALS.json` 的 source-only identity mismatch），不是治理裁剪引入。
 - 本次独立检出只是对 `integration/aaos-current@1b9cb530` 与归档分支的云端可检出/可恢复核验；不替代 Owner 视觉签收、同版完整业务验收或 main 晋升授权。四硬门与旧仓库删除仍未完成。
+
+## 12. 最终收尾：治理门、供应链、分类与权威换代
+
+### 12.1 目录规范 35/39 项
+
+- `scripts/check_repository_conventions.py` 在 `0c23b377` 工作树为 39 项、CI `--source head` 为 35 项：18 CRLF、13 BOM、4 尾空格、4 缺末行 LF。最终处置：4 个 HEAD 已为 LF 的当前文件只刷新工作副本（不产生无意义 diff）；`ReadingGraphGeometry.test.ts` 补末行 LF；其余 34 项来自 23 个必须保留逐字节身份的文件，新增 `_PRESERVED_EXACT_ORIGINALS` 精确路径+SHA-256 pin：2026-12-25 研究归档 18 文件（26/26 条目与 README 哈希实核一致）、Sideglass 3 个视觉参考源、Creativoma MIT LICENSE 两份（1,077 B，SHA-256 `b9fc44f0…`，Git blob `5b11cef7…`，上游原字节无末行 LF）。
+- `.gitattributes` 为研究归档、Creativoma 原件加 `-text`；Sideglass 既有 `-text` 保持。未改写任何逐字原件、许可证或归档 manifest。`THIRD_PARTY_NOTICES.md` 增补 classroom 适配文件与 Creativoma 双副本来源。
+- 新增 `tests/test_final_governance_invariants.py` 校验研究 manifest、Sideglass source index、Creativoma 双副本/NOTICE、治理 deny 规则全集与 pin 不悬空。
+
+### 12.2 供应链 33 项 SBOM 失败
+
+- 根因：`3da662cd` 合法更新 `classroom-1.7.1/ORIGINALS.json`（加入 adapted `course-end.ts` 记录与 integration 文案），但 `scripts/release_sbom.py` 仍 pin 旧 manifest `6b542510…`。上游 tag/tree、originals 与 adapted 三条身份已核对；旧 pin 精确等于 `95fbd292` 版，新 pin 精确等于当前 1,884 B 文件（`9d1544a2…`）。不是篡改来源，不改回旧 manifest。
+- 更新 pin，并把实际采用的本地适配 `lib/classroom/course-end-actions.ts`（850 B，`c4b6363f…`）纳入 source-only 文件 pin。`tests/test_release_sbom_coverage.py` 由 33 failed/3 passed 变为 **36 passed**。
+- 供应链台账/分类真实覆盖：`learning-provider-runtime` 补 `classroom-1.7.1/**`；新增 `formal-frontend-public-provenance`（`frontend/public/*LICENSE*`、`*NOTICE*`、`*SOURCES.json`、`*PROVENANCE*`）与精确范围的 `mobile-companion`（移动端脚本/样式/清单/证据 JSON，不含未复核新文件）。未分类路径由 39 降为 0；`test_ci_classifier.py` 与全量分类覆盖通过。移动端 Node 视觉清单仍未齐，不能以分类通过代替移动端验收。
+
+### 12.3 架构门与实际工程
+
+- `check_architecture.py` 在 `0c23b377` 有 14 项失败（5 项外部绝对路径/正则误报、9 项既有直调用探针的 `sys.path` 引导）。修复方式：正则模式解析覆盖 `finditer`/连接常量；`verify_ui_authority.py` 用仓库父路径动态检查私有定位；r11 探针合成路径不再硬编码；9 个既有 CI 探针/渲染器的精确行+AST 引导调用登记为 grandfather（仅原有调用，不泛化路径豁免）。架构门 0 失败，`test_architecture_guard.py` 27 passed。
+- `DIRECTORY_AUTHORITY.yaml` 补齐低依赖历史批次 26 条 `deny-commit`（合计 YAML 52 条，覆盖治理 manifest 全部 46 条 deny），消除本地 path-conventions 看不到 `docs/**` 退役前缀重入的缺口；删除已退役 ASTRYN 文件的悬空 pin。
+
+### 12.4 最终验收、换代与退役
+
+- 冻结合流候选及源码/证据提交对应、同版测试计数、独立 D 盘浅克隆、`main` 快进、归档最终 SHA、四硬门、私有恢复区与旧仓库删除结果，统一写入[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)的“最终合流候选”节；本页不重复滚动状态，避免第二份互漂记录。
+- 保留边界：剩余 `docs/history`/`docs/authority`/`workspace/intake` 仍承担现行门禁/合同测试输入，不按目录名盲删；移动端 6 视觉槽与真机、真实模型/SDK/公网、安装包签名/发布、Owner 逐页视觉签收等仍未完成，不能写成已实现或已验收。

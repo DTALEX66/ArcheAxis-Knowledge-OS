@@ -10,8 +10,8 @@
 | --- | --- |
 | 最新规划、前后端分工、视觉与扩展合同、目录/归档及最终主线晋升条件 | [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)；现行 SUP-044 视觉与原 V3 闭环保留。[132记录对标与未来26项报告](reports/history/aaos-research-20261225/README.md)；研究不是运行回执。新旧范围以活动指针为准。 |
 | 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，沿 SUP-045 执行，资格仍按既有登记与验收。 |
-| 云端接手和历史恢复 | [云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)；[现行集成候选](docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)。主线、当前候选与历史索引分开，不代替下列产品权威。 |
-| 2026-12-26 仓库治理（已合流到现行集成候选 `1b9cb530`；`main` 未动、未晋升） | [治理记录、归档快照、已退役范围与恢复方式](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)。治理差分已随合并提交 `1b9cb530` 进入 `integration/aaos-current`；`main` 晋升、四硬门与旧仓库退役尚未完成，本文不授权改 main 或删旧仓库。 |
+| 云端接手和历史恢复 | [云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)；[历史集成候选登记](docs/current/AAOS-INTEGRATION-CANDIDATE-20261221.md)。`main` 为唯一现行权威，`release/aaos-authority-20261226` 为冻结候选，旧开发线与历史索引只供追溯。 |
+| 2026-12-26 最终治理与权威换代 | [治理记录、冻结身份、归档恢复、目录/供应链修复与同版验证](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)。候选以 `0c23b377` 为基线，修复 39 项目录规范、33 项 SBOM、39 条分类与 14 项架构门问题；同版验收通过后正常快进 `main`，旧本地库按四道硬门退役。实际验收计数只在唯一执行记录与冻结标签。 |
 | 窗口验收 | [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 只选默认非最大化窗口和全屏。脚本与接手清单读取[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `native_window_policy.acceptance_viewports`。 |
 | 界面原稿、源码、归档与变更 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-044）。从正式 React 入口与[精确视觉源清单](docs/current/AAOS-VISUAL-SOURCE-INDEX.json)接续；旧离线原型只作历史复原。后续 UI 调整先核对该登记，并按[全界面共享壳与渐进披露（§40.7）](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-shared-shell-and-inspector-20261226)。 |
 | 项目定位、现行决定和优先关系 | [项目总纲第 0 节](AUTHORITY.md#0-当前定位定义与最近决定)、[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md) |

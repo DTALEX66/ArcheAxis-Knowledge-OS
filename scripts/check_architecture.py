@@ -70,6 +70,56 @@ _GRANDFATHERED_SYS_PATH_CALLS = {
         14,
         "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))",
     ),
+
+    # 2026-12 direct-invocation CI probes and standalone renderer harnesses
+    # bootstrap their own script/repository directory before importing sibling
+    # helpers. They are not product runtime and predate this governance pass;
+    # lock the exact existing call sites, never a path-only exemption.
+    (
+        "scripts/ci/core_release_lifecycle_probe.py",
+        32,
+        "sys.path.insert(0, str(Path(__file__).resolve().parent))",
+    ),
+    (
+        "scripts/ci/seven_role_backend_journey.py",
+        57,
+        "sys.path.insert(0, str(Path(__file__).resolve().parent))",
+    ),
+    (
+        "scripts/contracts/generate_model_provider_contract.py",
+        33,
+        "sys.path.insert(0, str(HERE))",
+    ),
+    (
+        "scripts/maintenance/audit_unified_coverage.py",
+        24,
+        "sys.path.insert(0, str(ROOT))",
+    ),
+    (
+        "scripts/probes/aaos_document_tags_runtime.py",
+        33,
+        "sys.path.insert(0, str(Path(__file__).resolve().parent))",
+    ),
+    (
+        "scripts/probes/aaos_document_tags_runtime.py",
+        39,
+        "sys.path.pop(0)",
+    ),
+    (
+        "scripts/probes/aaos_ui_coverage.py",
+        24,
+        "sys.path.insert(0, str(ROOT))",
+    ),
+    (
+        "scripts/probes/b05_obsidian_real_roundtrip.py",
+        48,
+        "sys.path.insert(0, str(REPO))",
+    ),
+    (
+        "scripts/probes/stitch_ui_browser.py",
+        27,
+        "sys.path.insert(0, str(ROOT))",
+    ),
 }
 _GRANDFATHERED_REVERSE_IMPORTS = {
     (
@@ -259,13 +309,19 @@ def _non_runtime_string_nodes(tree: ast.AST) -> set[int]:
             and isinstance(node.func, ast.Attribute)
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id == "re"
-            and node.func.attr in {"compile", "search"}
+            and node.func.attr in {"compile", "search", "finditer", "findall", "match", "fullmatch"}
         ):
             pattern = node.args[0] if node.args else next(
                 (keyword.value for keyword in node.keywords if keyword.arg == "pattern"), None
             )
-            if isinstance(pattern, ast.Constant) and isinstance(pattern.value, str):
-                result.add(id(pattern))
+            if pattern is not None:
+                # Implicitly concatenated regex fragments form one pattern AST;
+                # none of its string constants is a runtime destination.
+                result.update(
+                    id(value)
+                    for value in ast.walk(pattern)
+                    if isinstance(value, ast.Constant) and isinstance(value.value, str)
+                )
         is_redact_pattern_assignment = (
             isinstance(node, ast.Assign)
             and any(

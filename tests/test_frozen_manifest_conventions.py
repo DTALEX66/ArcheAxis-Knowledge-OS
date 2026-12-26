@@ -192,3 +192,22 @@ def test_october_delivery_archives_preserve_exact_bytes_and_reject_changes(path)
         normalized = content.replace(b"\r\n", b"\n")
         assert scanner.scan_text_bytes(path, normalized)
         assert "crlf" in {issue.code for issue in scanner.scan_text_bytes("docs/copy/evidence.txt", content)}
+
+
+@pytest.mark.parametrize("path,pinned", scanner._PRESERVED_EXACT_ORIGINALS.items())
+def test_exact_research_visual_reference_and_license_originals(path, pinned):
+    """Byte-bound archives, visual inputs and upstream licenses are not normalized."""
+    content = (Path(__file__).resolve().parents[1] / path).read_bytes()
+    assert hashlib.sha256(content).hexdigest() == pinned
+    assert scanner.scan_text_bytes(path, content) == []
+    assert [issue.code for issue in scanner.scan_text_bytes(path, content + b"x")] == [
+        "preserved-fixture-mismatch"
+    ]
+    needs_preservation = (
+        b"\r" in content
+        or content.startswith(b"\xef\xbb\xbf")
+        or not content.endswith(b"\n")
+        or any(line.rstrip(b" \t") != line for line in content.splitlines())
+    )
+    if needs_preservation:
+        assert scanner.scan_text_bytes("docs/copy/unregistered-original.bin", content)

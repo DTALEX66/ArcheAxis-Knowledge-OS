@@ -72,7 +72,11 @@ texts with that payload.
   MIT. [Source identities](services/learning-providers/openmaic/vendor/classroom-1.7.1/ORIGINALS.json)
   and [original license](services/learning-providers/openmaic/vendor/classroom-1.7.1/LICENSE)
   cover the unmodified visible client rectangle helper and the scroll cue adapted
-  from `InteractiveMoreBelowCue` and `logical-viewport`. The existing native
+  from `InteractiveMoreBelowCue` and `logical-viewport`. The checked practice-history
+  course-end action priority is adapted from upstream `lib/classroom/course-end.ts`
+  into the source-only local file `lib/classroom/course-end-actions.ts` (850 B,
+  SHA-256 `c4b6363ffd40a28ba8636637b25d74beca0c6992d5b043e9c1a37dc54e470fb8`),
+  with no completion or mastery publication. The existing native
   activity measures the lesson in the workspace without loading an upstream
   frame or provider. The distribution includes `OpenMAIC-Classroom-LICENSE.txt`.
 - **OpenMAIC `@openmaic/generation` 0.3.28**, **`@openmaic/dsl` 0.12.0** and
@@ -261,7 +265,7 @@ source and package licensing; it does not claim a built or released artifact.
 
 The Select package's [fixed upstream package manifest](https://github.com/radix-ui/primitives/blob/1fe601abb217f23c92253ec1c42fa81b14fa710d/packages/react/select/package.json) declares version 2.3.8, MIT and React 18 peers. Its [upstream MIT LICENSE](https://github.com/radix-ui/primitives/blob/1fe601abb217f23c92253ec1c42fa81b14fa710d/LICENSE) has Git blob `a18858fb7b014098cba85703e66609be66a26ef5`. The existing frontend lock records the official npm tarball `https://registry.npmjs.org/@radix-ui/react-select/-/react-select-2.3.8.tgz` and SRI `sha512-Tz9xOpV9Rbca5WTk7pzmfAECV3zb++uScT9mP3Px7ziAhH7SlK53b0uwMw8VubPhRK4x7uDKCy5fwevT8I0fAg==`. `AaosSelect` is consumed by ThemePicker, MaterialControls and capability/reader selectors. The candidate distributor must retain the original applicable license notices, including transitive dependencies, and verify the actual artifact inventory; this record does not certify a distributed artifact.
 
-**creativoma/liquid-glass** — selected numerical refraction implementation, [fixed upstream commit `461ade2859300ac5f4ece8bfeacf80570f72a968`](https://github.com/creativoma/liquid-glass/tree/461ade2859300ac5f4ece8bfeacf80570f72a968), MIT. The vendored [original LICENSE](frontend/src/design-system/vendor/creativoma/LICENSE) is byte-identical by Git blob `5b11cef712315026d7db0607dd7452dd02fcaeda`; the [source/adaptation record](frontend/src/design-system/vendor/creativoma/PROVENANCE.md) identifies `useRefraction.ts`, the TS5.5-compatible `refractionMap.ts`, and the thin React 18 `LiveNavBackdrop` adapter. Actual `NavigationLens.tsx` imports this adapter for the selected navigation lens only, with browser preference/feature detection and existing fallback. No separate runtime dependency or screen capture is introduced; native Windows WebView2 visual qualification and delivery notice inventory remain separate checks.
+**creativoma/liquid-glass** — selected numerical refraction implementation, [fixed upstream commit `461ade2859300ac5f4ece8bfeacf80570f72a968`](https://github.com/creativoma/liquid-glass/tree/461ade2859300ac5f4ece8bfeacf80570f72a968), MIT. Both the [delivery LICENSE copy](frontend/public/Creativoma-liquid-glass-LICENSE.txt) and the vendored [original LICENSE](frontend/src/design-system/vendor/creativoma/LICENSE) are byte-identical to upstream: 1,077 B, SHA-256 `b9fc44f0234ca3cb245f7167fec94c6431d857844cd816456617ced862684c03`, Git blob `5b11cef712315026d7db0607dd7452dd02fcaeda`, with no terminal LF in the upstream bytes. The [source/adaptation record](frontend/src/design-system/vendor/creativoma/PROVENANCE.md) identifies `useRefraction.ts`, the TS5.5-compatible `refractionMap.ts`, and the thin React 18 `LiveNavBackdrop` adapter. Actual `NavigationLens.tsx` imports this adapter for the selected navigation lens only, with browser preference/feature detection and existing fallback. No separate runtime dependency or screen capture is introduced; native Windows WebView2 visual qualification and delivery notice inventory remain separate checks.
 
 本轮吸收审计（来源：`ArcheAxis_Workspace_Project_History_and_OSS_Absorption_Master_Atlas_v1.md`）
 在上游仓库当前默认分支上重新核验了以下项目的许可证，发现多处历史记录需更正：

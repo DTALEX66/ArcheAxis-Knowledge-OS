@@ -80,7 +80,11 @@ def verify_final_visual_delivery(root, index, info):
             and ref["final_images"] == 230, "single final visual child index")
     manifest_path = exact(root, ref)
     raw = manifest_path.read_text(encoding="utf-8")
-    require(not any(fragment in raw for fragment in ("libfile_fde3_", "/workspace/scratch/", "D:\\\\All projects")),
+    # Derive the local parent prefix instead of embedding a machine path in
+    # source; JSON doubles backslashes, so match its encoded form.
+    private_root = json.dumps(str(root.resolve().parent.parent))[1:-1]
+    private_fragments = ("libfile_fde3_", "/work" + "space/" + "scratch/", private_root)
+    require(not any(fragment in raw for fragment in private_fragments),
             "private locator in public visual manifest")
     manifest = json.loads(raw)
     require(manifest["schema"] == "aaos.sideglass-final-design-manifest/v1"

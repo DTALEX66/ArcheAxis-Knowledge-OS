@@ -163,6 +163,7 @@ risk_classes:
       - services/learning-providers/openmaic/slide_prompt_runner.py
       # Pin each retained vendor slice rather than accepting arbitrary new packages.
       - "services/learning-providers/openmaic/vendor/dsl-0.12.0-actions/**"
+      - "services/learning-providers/openmaic/vendor/classroom-1.7.1/**"
       - "services/learning-providers/openmaic/vendor/editor-0.0.12/**"
       - "services/learning-providers/openmaic/vendor/pptx-dom-25.0.1/**"
       - "services/learning-providers/openmaic/vendor/pptx-importer-0.3.1/**"
@@ -425,6 +426,30 @@ risk_classes:
       - frontend/README.md
       - frontend/UI-POLISH-PLAN.md
     gates: [static, lint]
+
+  - id: formal-frontend-public-provenance
+    description: Third-party license, notice and source-identification files shipped from frontend/public
+    paths:
+      - "frontend/public/*LICENSE*"
+      - "frontend/public/*NOTICE*"
+      - "frontend/public/*SOURCES.json"
+      - "frontend/public/*PROVENANCE*"
+    gates: [static, lint, py-primary]
+
+  - id: mobile-companion
+    description: Standalone mobile companion P0 web shell, protocol helpers, assets manifest and checks
+    paths:
+      - "mobile/*.mjs"
+      - "mobile/*.js"
+      - "mobile/*.css"
+      - "mobile/*.py"
+      - "mobile/package.json"
+      - "mobile/package-lock.json"
+      - "mobile/app.webmanifest"
+      - "mobile/assets.manifest.json"
+      - "mobile/index.html"
+      - "mobile/evidence/*.json"
+    gates: [static, lint, py-primary]
 
   - id: legacy-ui-other
     description: Other desktop repository paths not covered by the specific host and build classes

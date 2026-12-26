@@ -392,6 +392,49 @@ def test_ci_emits_gateplan_artifact() -> None:
     assert "GITHUB_OUTPUT" in workflow
 
 
+def test_mobile_public_provenance_and_classroom_vendor_are_classified() -> None:
+    """Known mobile and frontend-public files must not fall into unknown-path blocking."""
+    for path in (
+        "mobile/app.js",
+        "mobile/check-lifecycle.mjs",
+        "mobile/package.json",
+        "mobile/evidence/p0-windows.json",
+    ):
+        plan = _classify([path])
+        assert plan["matched_classes"] == ["mobile-companion"], path
+        assert plan["unknown_paths"] == [], path
+        assert set(plan["required_gates"]) == {"ci-verdict", "static", "lint", "py-primary"}, path
+
+    for path in (
+        "frontend/public/Creativoma-liquid-glass-LICENSE.txt",
+        "frontend/public/Creativoma-liquid-glass-PROVENANCE.md",
+        "frontend/public/LiquiKit-controls-NOTICE.txt",
+        "frontend/public/OpenDesignUI-SOURCES.json",
+    ):
+        plan = _classify([path])
+        assert plan["matched_classes"] == ["formal-frontend-public-provenance"], path
+        assert plan["unknown_paths"] == [], path
+        assert set(plan["required_gates"]) == {"ci-verdict", "static", "lint", "py-primary"}, path
+
+    for path in (
+        "services/learning-providers/openmaic/vendor/classroom-1.7.1/LICENSE",
+        "services/learning-providers/openmaic/vendor/classroom-1.7.1/ORIGINALS.json",
+        "services/learning-providers/openmaic/vendor/classroom-1.7.1/lib/edit/visible-client-rect.ts",
+    ):
+        plan = _classify([path])
+        assert plan["matched_classes"] == ["learning-provider-runtime"], path
+        assert plan["unknown_paths"] == [], path
+        assert {"static", "lint", "py-primary", "rust-vnext", "workers-vnext"} <= set(
+            plan["required_gates"]
+        ), path
+
+    # The class is path-scoped, not a whole-directory escape hatch.
+    for path in ("mobile/unreviewed-data.bin", "frontend/public/unreviewed-runtime.js"):
+        plan = _classify([path])
+        assert plan["unknown_paths"] == [path], path
+        assert "full-qualification" not in plan["required_gates"], path
+
+
 def test_every_tracked_path_is_classified() -> None:
     """Full-coverage guard (T14): no tracked path may fall into
     unclassified-block; a new directory therefore fails until the profile
