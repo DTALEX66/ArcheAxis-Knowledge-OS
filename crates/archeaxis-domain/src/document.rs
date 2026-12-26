@@ -166,11 +166,7 @@ pub fn read(conn: &Connection, id: &str, requested: Option<i64>) -> Result<Value
 /// Read a snapshot for version-bound provider access and verify its persisted
 /// editor bytes and derived projections. Ordinary document reads keep their
 /// existing behavior; an inconsistent snapshot is unavailable to a provider.
-pub fn read_verified(
-    conn: &Connection,
-    id: &str,
-    requested: Option<i64>,
-) -> Result<Value, Error> {
+pub fn read_verified(conn: &Connection, id: &str, requested: Option<i64>) -> Result<Value, Error> {
     let snapshot = read(conn, id, requested)?;
     let version = snapshot["version"]
         .as_i64()

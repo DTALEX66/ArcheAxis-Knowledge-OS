@@ -627,8 +627,14 @@ pub fn router_with_semantic_classifier(
         )
         .route("/api/v1/courses/:id", get(courses::read))
         .route("/api/v1/courses/:id/render", post(courses::render))
-        .route("/api/v1/courses/:id/lesson-snapshot", post(courses::save_lesson))
-        .route("/api/v1/courses/:id/lesson-snapshot/read", post(courses::read_lesson))
+        .route(
+            "/api/v1/courses/:id/lesson-snapshot",
+            post(courses::save_lesson),
+        )
+        .route(
+            "/api/v1/courses/:id/lesson-snapshot/read",
+            post(courses::read_lesson),
+        )
         // G2: the vault link graph of one note. It takes the note's text rather than a path, because
         // the Core does not walk a directory and this must not be the place that starts to.
         .route("/api/v1/vault/links", post(vault_links))
@@ -664,10 +670,7 @@ async fn extensions(State(runtime): State<Runtime>) -> Response {
     crate::extensions::list(&runtime.executor)
 }
 
-async fn extension(
-    State(runtime): State<Runtime>,
-    Path(extension_id): Path<String>,
-) -> Response {
+async fn extension(State(runtime): State<Runtime>, Path(extension_id): Path<String>) -> Response {
     crate::extensions::read(&runtime.executor, &extension_id)
 }
 
@@ -758,9 +761,9 @@ async fn withdraw_active_jobs(runtime: &Runtime, capability: &str) {
             let active = runtime.active.lock().await;
             active.iter().any(|(job, entry)| {
                 !entry.faulted
-                    && cancelled
-                        .iter()
-                        .any(|(candidate, request)| candidate == job && request == &entry.request_id)
+                    && cancelled.iter().any(|(candidate, request)| {
+                        candidate == job && request == &entry.request_id
+                    })
             })
         };
         if !pending || std::time::Instant::now() >= deadline {
@@ -1296,17 +1299,21 @@ async fn start(
         .await
     {
         Ok(admitted) => admitted,
-        Err(StartError::CapabilityDisabled {
-            capability, ..
-        }) => {
+        Err(StartError::CapabilityDisabled { capability, .. }) => {
             return job_capability_disabled_refusal(
-                &runtime, &job, &id, &capability, deadline, split, words,
+                &runtime,
+                &job,
+                &id,
+                &capability,
+                deadline,
+                split,
+                words,
             )
             .await;
         }
-        Err(StartError::CapabilitySettingsUnavailable {
-            capability, ..
-        }) => return crate::capabilities::settings_unavailable(&capability),
+        Err(StartError::CapabilitySettingsUnavailable { capability, .. }) => {
+            return crate::capabilities::settings_unavailable(&capability);
+        }
         Err(StartError::Other(_)) => {
             return error(409, "AAK-CON-003", "job cannot start in its current state");
         }

@@ -40,7 +40,7 @@ fn finite_id(id: &str) -> bool {
         && id.len() <= 128
         && id
             .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }
 
 /// The only destination class a public-query egress grant can authorize. The grant is bound to

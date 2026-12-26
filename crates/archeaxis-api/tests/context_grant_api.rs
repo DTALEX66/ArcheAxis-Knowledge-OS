@@ -717,12 +717,27 @@ async fn human_fixed_rubric_evaluation_never_rewrites_runtime_receipt_or_credits
     let dir = tempfile::tempdir().unwrap();
     let (router, id) = fixture(dir.path()).await;
     let mut question = json!({"knowledge_id":id,"question":"SYNTHETIC question"});
-    assert_eq!(call(&router, "POST", "/api/v1/machine/answers", "human", question.clone()).await.0, 403);
+    assert_eq!(
+        call(
+            &router,
+            "POST",
+            "/api/v1/machine/answers",
+            "human",
+            question.clone()
+        )
+        .await
+        .0,
+        403
+    );
     assert!(!dir.path().join("answer.count").exists());
     let (created, grant) = call(
-        &router, "POST", "/api/v1/documents", "human",
+        &router,
+        "POST",
+        "/api/v1/documents",
+        "human",
         json!({"title":"rubric evaluation","editor_json":editor(&id,"granted")}),
-    ).await;
+    )
+    .await;
     assert_eq!(created, 201);
     question["context_grant"] = consumption(&grant);
     let (status, answer) = call(

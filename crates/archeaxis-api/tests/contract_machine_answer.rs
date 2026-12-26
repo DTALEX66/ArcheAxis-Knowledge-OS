@@ -608,7 +608,8 @@ async fn active_personal_knowledge_is_allowed_but_superseded_knowledge_is_not() 
         [&id, &personal],
     )
     .unwrap();
-    let request = serde_json::json!({"knowledge_id":id,"context_grant":original_grant,"question":"what?"});
+    let request =
+        serde_json::json!({"knowledge_id":id,"context_grant":original_grant,"question":"what?"});
     assert_eq!(
         post(&router, "/api/v1/machine/answers", &request.to_string())
             .await

@@ -578,17 +578,31 @@ async fn validate_course_profile(
     outline: Option<&Snapshot>,
 ) -> Result<(), Response> {
     review::admit(runtime, request, require_review, outline).await?;
-    let Some(pin) = request.get("local_profile") else { return Ok(()); };
+    let Some(pin) = request.get("local_profile") else {
+        return Ok(());
+    };
     let Ok(profile) = serde_json::from_value::<CourseProfile>(pin.clone()) else {
-        return Err(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid local model selection"));
+        return Err(error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid local model selection",
+        ));
     };
     let model = request["model"].as_str().unwrap_or_default().to_owned();
-    match runtime.executor.store().submit_wait(move |conn| profile.resolve(conn, &model)).await {
+    match runtime
+        .executor
+        .store()
+        .submit_wait(move |conn| profile.resolve(conn, &model))
+        .await
+    {
         Ok(Ok(_)) => Ok(()),
-        _ => Err((StatusCode::UNPROCESSABLE_ENTITY, Json(json!({
-            "code":"AAK-VAL-001","stage":"model_selection","retryable":false,
-            "message":"select a current local course model"
-        }))).into_response()),
+        _ => Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "code":"AAK-VAL-001","stage":"model_selection","retryable":false,
+                "message":"select a current local course model"
+            })),
+        )
+            .into_response()),
     }
 }
 
@@ -611,14 +625,30 @@ fn course_stage_limit(request: &Value) -> Duration {
 #[test]
 fn openmaic_stage_hint_is_model_independent() {
     let binding = json!({"system":"captured", "user":"openmaic_quiz", "task":"ignore"});
-    for task in ["openmaic_outline", "openmaic_slide", "openmaic_slide_actions", "openmaic_quiz", "openmaic_quiz_actions"] {
+    for task in [
+        "openmaic_outline",
+        "openmaic_slide",
+        "openmaic_slide_actions",
+        "openmaic_quiz",
+        "openmaic_quiz_actions",
+    ] {
         for model in [Value::Null, json!("my-local"), json!("another/variant")] {
             let mut expected = openmaic_outline::openmaic_outline_model_request(&binding, &model);
             expected["task"] = json!(task);
-            expected["timeout_s"] = json!(if matches!(task, "openmaic_slide" | "openmaic_slide_actions") { 300 } else { 110 });
+            expected["timeout_s"] = json!(if matches!(
+                task,
+                "openmaic_slide" | "openmaic_slide_actions"
+            ) {
+                300
+            } else {
+                110
+            });
             let frame = json!({"model":model});
             assert_eq!(openmaic_stage_request(&binding, &frame, task), expected);
-            assert_eq!(course_worker_limit("course.general", &expected), Duration::from_secs(120));
+            assert_eq!(
+                course_worker_limit("course.general", &expected),
+                Duration::from_secs(120)
+            );
         }
     }
 }
@@ -662,7 +692,9 @@ pub(super) async fn generate_openmaic_outline(
         );
     }
     let request = openmaic_outline_generate_request(&body);
-    if let Err(response) = validate_course_profile(&runtime, &request, body.require_confirmed_review, None).await {
+    if let Err(response) =
+        validate_course_profile(&runtime, &request, body.require_confirmed_review, None).await
+    {
         return response;
     }
     let create_request_id = body.create_request_id;
@@ -776,7 +808,11 @@ pub(super) async fn generate_openmaic_outline(
     let model_request = openmaic_stage_request(&binding, &request, "openmaic_outline");
     let model = runtime
         .executor
-        .course_model_json(model_request, Duration::from_secs(120), review::before_model(&request))
+        .course_model_json(
+            model_request,
+            Duration::from_secs(120),
+            review::before_model(&request),
+        )
         .await;
     let model = match model {
         Ok(value) => value,
@@ -865,7 +901,9 @@ pub(super) async fn generate_openmaic_outline(
         .await;
     match committed {
         Ok(Ok(receipt)) => openmaic_outline_generate_response(&receipt, true),
-        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
+        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => {
+            review::after_model()
+        }
         Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
         | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
         | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
@@ -899,7 +937,9 @@ pub(super) async fn generate_openmaic_interactive_outline(
         );
     }
     let request = openmaic_interactive_outline_generate_request(&body);
-    if let Err(response) = validate_course_profile(&runtime, &request, body.require_confirmed_review, None).await {
+    if let Err(response) =
+        validate_course_profile(&runtime, &request, body.require_confirmed_review, None).await
+    {
         return response;
     }
     let create_request_id = body.create_request_id;
@@ -1027,7 +1067,11 @@ pub(super) async fn generate_openmaic_interactive_outline(
     let model_request = openmaic_stage_request(&binding, &request, "");
     let model = match runtime
         .executor
-        .course_model_json(model_request, Duration::from_secs(120), review::before_model(&request))
+        .course_model_json(
+            model_request,
+            Duration::from_secs(120),
+            review::before_model(&request),
+        )
         .await
     {
         Ok(value) => value,
@@ -1119,7 +1163,9 @@ pub(super) async fn generate_openmaic_interactive_outline(
         .await;
     match committed {
         Ok(Ok(receipt)) => openmaic_interactive_outline_generate_response(&receipt, true),
-        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => review::after_model(),
+        Ok(Err(archeaxis_domain::document::Error::Invalid("MATERIAL_REVIEW_CHANGED"))) => {
+            review::after_model()
+        }
         Ok(Err(archeaxis_domain::document::Error::Invalid(_)))
         | Ok(Err(archeaxis_domain::document::Error::Conflict(_)))
         | Ok(Err(archeaxis_domain::document::Error::NotFound)) => error(
@@ -1633,7 +1679,14 @@ pub(super) async fn generate_openmaic_scene_from_outline(
         );
     }
     let request = openmaic_slide_request(&body);
-    if let Err(response) = validate_course_profile(&runtime, &request, body.require_confirmed_review, body.outline.as_ref()).await {
+    if let Err(response) = validate_course_profile(
+        &runtime,
+        &request,
+        body.require_confirmed_review,
+        body.outline.as_ref(),
+    )
+    .await
+    {
         return response;
     }
     let create_request_id = body.create_request_id.clone();

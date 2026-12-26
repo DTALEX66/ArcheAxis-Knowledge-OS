@@ -119,9 +119,11 @@ pub(crate) async fn create(
         Ok(request) => request,
         Err(response) => return response,
     };
-    with_store(state, move |conn| match experiment::create(conn, &request) {
-        Ok(value) => (StatusCode::CREATED, Json(value)).into_response(),
-        Err(error) => refusal(error),
+    with_store(state, move |conn| {
+        match experiment::create(conn, &request) {
+            Ok(value) => (StatusCode::CREATED, Json(value)).into_response(),
+            Err(error) => refusal(error),
+        }
     })
     .await
 }

@@ -111,7 +111,8 @@ pub fn openmaic_interactive_refusal(request: &Value) -> Option<Value> {
             "declared":object.get("schema").cloned().unwrap_or(Value::Null),
             "supported":[OPENMAIC_INTERACTIVE_REQUEST_SCHEMA]}));
     }
-    if object.len() != OPENMAIC_INTERACTIVE_REQUEST_FIELDS.len()
+    if object.len()
+        != OPENMAIC_INTERACTIVE_REQUEST_FIELDS.len()
             + usize::from(object.contains_key("local_profile"))
             + usize::from(object.contains_key("confirmed_review"))
         || OPENMAIC_INTERACTIVE_REQUEST_FIELDS

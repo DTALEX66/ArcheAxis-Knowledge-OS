@@ -328,7 +328,11 @@ pub(crate) fn summary(editor: &Value) -> Option<Value> {
         return None;
     }
     let mut chars = research.question.trim().chars().map(|ch| {
-        if ch.is_control() || ch.is_whitespace() { ' ' } else { ch }
+        if ch.is_control() || ch.is_whitespace() {
+            ' '
+        } else {
+            ch
+        }
     });
     let mut preview: String = chars.by_ref().take(120).collect();
     if chars.next().is_some() {

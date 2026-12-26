@@ -777,9 +777,12 @@ impl Executor {
         // Only Core may resolve the local destination. The child receives the
         // selected protocol, endpoint and model in its isolated environment.
         let selected = if capability == "course.openmaic.outline-model" && cancel.is_none() {
-            request.as_object_mut().and_then(|obj| obj.remove("local_profile"))
+            request
+                .as_object_mut()
+                .and_then(|obj| obj.remove("local_profile"))
                 .map(serde_json::from_value::<archeaxis_domain::model_configuration::CourseProfile>)
-                .transpose().map_err(|_| "course model selection changed before spawn")?
+                .transpose()
+                .map_err(|_| "course model selection changed before spawn")?
         } else {
             None
         };
@@ -854,16 +857,23 @@ impl Executor {
             }
             let profile = if let Some(pin) = selected {
                 let model = request["model"].as_str().unwrap_or_default().to_owned();
-                let profile = runtime.block_on(async {
-                    tokio::time::timeout(
-                        deadline.saturating_duration_since(Instant::now()),
-                        store.submit_wait(move |conn| pin.resolve(conn, &model)),
-                    ).await
-                }).map_err(|_| "derived worker timed out before spawn")?
+                let profile = runtime
+                    .block_on(async {
+                        tokio::time::timeout(
+                            deadline.saturating_duration_since(Instant::now()),
+                            store.submit_wait(move |conn| pin.resolve(conn, &model)),
+                        )
+                        .await
+                    })
+                    .map_err(|_| "derived worker timed out before spawn")?
                     .map_err(|_| "capability settings unavailable")?
                     .map_err(|_| "course model selection changed before spawn")?;
                 request["max_tokens"] = json!(profile.max_tokens);
-                request["timeout_s"] = json!(profile.timeout_s.min(request["timeout_s"].as_u64().unwrap_or(110)));
+                request["timeout_s"] = json!(
+                    profile
+                        .timeout_s
+                        .min(request["timeout_s"].as_u64().unwrap_or(110))
+                );
                 bytes = serde_json::to_vec(&request).map_err(|_| "invalid JSON request")?;
                 bytes.push(b'\n');
                 if bytes.len() > MAX_INPUT {
@@ -874,12 +884,13 @@ impl Executor {
                 None
             };
             if let Some(check) = review_check {
-                let current = runtime.block_on(tokio::time::timeout(
-                    deadline.saturating_duration_since(Instant::now()),
-                    store.submit_wait(check),
-                ))
-                .map_err(|_| "derived worker timed out before spawn")?
-                .map_err(|_| "course material review unavailable")?;
+                let current = runtime
+                    .block_on(tokio::time::timeout(
+                        deadline.saturating_duration_since(Instant::now()),
+                        store.submit_wait(check),
+                    ))
+                    .map_err(|_| "derived worker timed out before spawn")?
+                    .map_err(|_| "course material review unavailable")?;
                 if !current {
                     return Err(COURSE_REVIEW_CHANGED.into());
                 }
@@ -957,7 +968,15 @@ impl Executor {
                         &staging, &program, &worker, site, bytes, deadline, cancel,
                     )?
                 } else {
-                    run_local_model(&staging, &program, &worker, site, Some(bytes), timeout, profile.as_ref())?
+                    run_local_model(
+                        &staging,
+                        &program,
+                        &worker,
+                        site,
+                        Some(bytes),
+                        timeout,
+                        profile.as_ref(),
+                    )?
                 }
             } else {
                 run(&staging, &program, &worker, site, Some(bytes), timeout)?

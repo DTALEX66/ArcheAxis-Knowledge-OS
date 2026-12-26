@@ -142,8 +142,7 @@ impl Core {
         check(!pins.is_empty(), "needs_desktop_processing")?;
         self.db(move |c| inbox::guard(c, &scope)).await?;
         let end = start + pins.len();
-        let mut copy =
-            json!({"format":"aaos.copy/1","admission":admission,"item":item,"version":version,"pins":pins,"total":count});
+        let mut copy = json!({"format":"aaos.copy/1","admission":admission,"item":item,"version":version,"pins":pins,"total":count});
         if result_sha256.is_some() {
             // Separate wire format: an older client cannot import the window
             // while assuming it starts at the first exported position.

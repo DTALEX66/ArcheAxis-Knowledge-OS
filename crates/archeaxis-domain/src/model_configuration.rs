@@ -80,9 +80,14 @@ impl CourseProfile {
         {
             return Err(invalid());
         }
-        config.profiles.get(&self.profile_id)
-            .filter(|p| p.model == model && p.credential_ref.is_none()
-                && matches!(p.protocol.as_str(), "openai" | "ollama"))
+        config
+            .profiles
+            .get(&self.profile_id)
+            .filter(|p| {
+                p.model == model
+                    && p.credential_ref.is_none()
+                    && matches!(p.protocol.as_str(), "openai" | "ollama")
+            })
             .cloned()
             .ok_or_else(invalid)
     }

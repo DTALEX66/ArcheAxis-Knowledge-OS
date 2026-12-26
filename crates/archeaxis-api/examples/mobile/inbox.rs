@@ -245,7 +245,9 @@ pub fn reconcile(
     request_sha256: &str,
 ) -> Result<Value> {
     let hex = |s: &str, len: usize| {
-        s.len() == len && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        s.len() == len
+            && s.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
     };
     check(hex(op, 32) && hex(request_sha256, 64), "invalid_envelope")?;
     let tx = c.transaction()?;
@@ -259,7 +261,11 @@ pub fn reconcile(
         )
         .optional()?
         .ok_or("no_active_ticket")?;
-    let current = Target { workspace_id, restore_epoch, ticket };
+    let current = Target {
+        workspace_id,
+        restore_epoch,
+        ticket,
+    };
     let record: Option<(Vec<u8>, String, String)> = tx
         .query_row(
             "SELECT wire,digest,receipt FROM mobile_inbox WHERE op=?1",
@@ -270,9 +276,18 @@ pub fn reconcile(
     let mut receipt = Value::Null;
     if let Some((wire, digest, text)) = record {
         let packet = decode(&wire).map_err(|_| "inbox_damaged")?;
-        check(packet.operation_id == op && fingerprint(&packet)? == digest, "inbox_damaged")?;
-        check(packet.target.workspace_id == current.workspace_id, "workspace_mismatch")?;
-        check(!packet.items.is_empty() && packet.progress.is_none(), "not_material")?;
+        check(
+            packet.operation_id == op && fingerprint(&packet)? == digest,
+            "inbox_damaged",
+        )?;
+        check(
+            packet.target.workspace_id == current.workspace_id,
+            "workspace_mismatch",
+        )?;
+        check(
+            !packet.items.is_empty() && packet.progress.is_none(),
+            "not_material",
+        )?;
         let wire_hash = hash(&wire);
         check(wire_hash == request_sha256, "operation_conflict")?;
         receipt = serde_json::from_str(&text).map_err(|_| "inbox_damaged")?;
@@ -286,9 +301,11 @@ pub fn reconcile(
             "inbox_damaged",
         )?;
     }
-    Ok(json!({"format":"aaos.reconciliation/1","target":current,"operation_id":op,
+    Ok(
+        json!({"format":"aaos.reconciliation/1","target":current,"operation_id":op,
         "request_sha256":request_sha256,"state":if receipt.is_null() {"absent"} else {"present"},
-        "receipt":receipt}))
+        "receipt":receipt}),
+    )
 }
 pub fn list(c: &mut Connection) -> Result<Value> {
     let mut q=c.prepare("SELECT op,admitted IS NOT NULL,json_extract(receipt,'$.state'),cast(wire AS TEXT) FROM mobile_inbox ORDER BY rowid DESC LIMIT 50")?;
@@ -331,7 +348,8 @@ pub fn admit(c: &mut Connection, op: &str) -> Result<Value> {
             };
         sources.push(json!({"source_id":sid,"source_revision":sha,"kind":item.kind}))
     }
-    let result = json!({"format":"aaos.admitted/1","receipt":read_receipt(&tx,op)?,"sources":sources});
+    let result =
+        json!({"format":"aaos.admitted/1","receipt":read_receipt(&tx,op)?,"sources":sources});
     tx.execute(
         "UPDATE mobile_inbox SET admitted=?1 WHERE op=?2",
         params![result.to_string(), op],

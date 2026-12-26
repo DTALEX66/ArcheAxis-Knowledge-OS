@@ -40,13 +40,34 @@ const CATALOG_COMMIT: &str = "6db105e3e575aae1e969d04e8d0c827e26f1f48a";
 /// `providers.json` is NOT an upstream path; it is a local byte-identical duplicate).
 const PINNED_UPSTREAM: &[(&str, &str)] = &[
     ("package.json", "eba871110ac1ffae0e8816ecc49d6c37080b6156"),
-    ("data/providers.json", "b8c915daf96917b7480865d4117818d0886b8b4e"),
-    ("data/models.json", "f857e8fffc07a6afab8e92fb6155e2b726334eec"),
-    ("data/provider-models.json", "00ce1b9d6223aebdc7cf9696db2b920c500e1e69"),
-    ("src/registry.ts", "e8115c09af06df1f33a4c64457c935891b5819a3"),
-    ("src/registry-loader.ts", "38e8efba4c4587498ec835081660bba830f28f7f"),
-    ("src/schemas/provider.ts", "c6c64189bbb0d015dba3d023efc5aa8d91d54131"),
-    ("src/schemas/model.ts", "9ff0cce146caf46914b7a1f1b2966cdfe364bc09"),
+    (
+        "data/providers.json",
+        "b8c915daf96917b7480865d4117818d0886b8b4e",
+    ),
+    (
+        "data/models.json",
+        "f857e8fffc07a6afab8e92fb6155e2b726334eec",
+    ),
+    (
+        "data/provider-models.json",
+        "00ce1b9d6223aebdc7cf9696db2b920c500e1e69",
+    ),
+    (
+        "src/registry.ts",
+        "e8115c09af06df1f33a4c64457c935891b5819a3",
+    ),
+    (
+        "src/registry-loader.ts",
+        "38e8efba4c4587498ec835081660bba830f28f7f",
+    ),
+    (
+        "src/schemas/provider.ts",
+        "c6c64189bbb0d015dba3d023efc5aa8d91d54131",
+    ),
+    (
+        "src/schemas/model.ts",
+        "9ff0cce146caf46914b7a1f1b2966cdfe364bc09",
+    ),
 ];
 const LOCAL_DUPLICATE_PATH: &str = "providers.json";
 const LOCAL_DUPLICATE_OF: &str = "data/providers.json";
@@ -74,10 +95,34 @@ fn is_fixed_index_model(model: &Model) -> bool {
 
 /// (provider id, sdk package, version, SPDX license, upstream commit or empty for the existing node pin)
 const PINNED_SDKS: &[(&str, &str, &str, &str, &str)] = &[
-    ("openai", "openai", "3.76.1", "Apache-2.0", "81c165b9793f72bc6d5f1d55ba318b2adde8a27f"),
-    ("anthropic", "anthropic", "2.25.0", "Apache-2.0", "d95e7cfb36b3e0096bb969283ec6e069e849c8b1"),
-    ("gemini", "google-genai", "3.12.0", "Apache-2.0", "fbf8b6b61fd370863164474307e48c71bcbc0962"),
-    ("ollama", "ollama", "0.6.5", "MIT", "e49895cccdcb4d97550563519482d78baadf2cbc"),
+    (
+        "openai",
+        "openai",
+        "3.76.1",
+        "Apache-2.0",
+        "81c165b9793f72bc6d5f1d55ba318b2adde8a27f",
+    ),
+    (
+        "anthropic",
+        "anthropic",
+        "2.25.0",
+        "Apache-2.0",
+        "d95e7cfb36b3e0096bb969283ec6e069e849c8b1",
+    ),
+    (
+        "gemini",
+        "google-genai",
+        "3.12.0",
+        "Apache-2.0",
+        "fbf8b6b61fd370863164474307e48c71bcbc0962",
+    ),
+    (
+        "ollama",
+        "ollama",
+        "0.6.5",
+        "MIT",
+        "e49895cccdcb4d97550563519482d78baadf2cbc",
+    ),
     ("lmstudio", "@lmstudio/sdk", "2.0.0", "MIT", ""),
 ];
 const LOCAL_ONLY_PROVIDER: &str = "local-kokoro";
@@ -360,10 +405,17 @@ pub struct Rejection {
 }
 impl Rejection {
     pub fn new(error: &str, message: impl Into<String>) -> Self {
-        Rejection { error: error.to_owned(), message: message.into() }
+        Rejection {
+            error: error.to_owned(),
+            message: message.into(),
+        }
     }
     pub fn status(&self) -> u16 {
-        if self.error == "NEEDS_INDEX_REBUILD" { 409 } else { 422 }
+        if self.error == "NEEDS_INDEX_REBUILD" {
+            409
+        } else {
+            422
+        }
     }
 }
 
@@ -571,7 +623,10 @@ pub struct ResolutionContext<'a> {
 }
 
 fn hex_chars(value: &str, len: usize) -> bool {
-    value.len() == len && value.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    value.len() == len
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -579,9 +634,9 @@ fn sha256_hex(bytes: &[u8]) -> String {
 fn semver(value: &str) -> bool {
     let parts: Vec<_> = value.split('.').collect();
     parts.len() == 3
-        && parts.iter().all(|p| {
-            !p.is_empty() && p.len() <= 4 && p.bytes().all(|b| b.is_ascii_digit())
-        })
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 4 && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// `ModelId` in `model-provider.schema.json`: provider token, slash, model token, at most 160
@@ -629,7 +684,11 @@ pub fn validate_request(request: &ResolveRequest) -> Result<(), Rejection> {
             ));
         }
     }
-    if request.fallback.iter().any(|candidate| !model_id_is_valid(candidate)) {
+    if request
+        .fallback
+        .iter()
+        .any(|candidate| !model_id_is_valid(candidate))
+    {
         return Err(Rejection::new(
             "MODEL_RESOLVE_REQUEST_INVALID",
             "each fallback candidate must be a provider/model id of at most 160 characters",
@@ -638,7 +697,11 @@ pub fn validate_request(request: &ResolveRequest) -> Result<(), Rejection> {
     Ok(())
 }
 
-fn legacy_block(snapshot: &LegacySnapshot, provider: &Provider, model: &Model) -> LegacyConfiguration {
+fn legacy_block(
+    snapshot: &LegacySnapshot,
+    provider: &Provider,
+    model: &Model,
+) -> LegacyConfiguration {
     let binding = snapshot.binding.as_ref();
     let protocol_match = binding.and_then(|b| {
         legacy_protocols(&provider.id).map(|allowed| allowed.contains(&b.protocol.as_str()))
@@ -708,7 +771,10 @@ impl Registry {
     /// Parse and validate any snapshot text (used by the negative tests).
     pub fn from_json(raw: &str) -> Result<Self, Rejection> {
         let registry: Registry = serde_json::from_str(raw).map_err(|e| {
-            Rejection::new("REGISTRY_MALFORMED", format!("registry JSON does not match the typed snapshot: {e}"))
+            Rejection::new(
+                "REGISTRY_MALFORMED",
+                format!("registry JSON does not match the typed snapshot: {e}"),
+            )
         })?;
         validate(&registry)?;
         Ok(registry)
@@ -741,7 +807,10 @@ impl Registry {
             .iter()
             .find(|p| p.purpose == request.purpose)
             .ok_or_else(|| {
-                Rejection::new("MODEL_PURPOSE_UNBOUND", format!("no route registered for {:?}", request.purpose))
+                Rejection::new(
+                    "MODEL_PURPOSE_UNBOUND",
+                    format!("no route registered for {:?}", request.purpose),
+                )
             })?;
         let required = route.capability;
         let model_id = match &request.model {
@@ -794,15 +863,17 @@ impl Registry {
                     format!("fallback candidate {candidate_id} is listed more than once"),
                 ));
             }
-            let candidate = self.resolve_candidate(candidate_id, required).map_err(|rejection| {
-                let error = match rejection.error.as_str() {
-                    "MODEL_UNKNOWN" => "FALLBACK_UNKNOWN_MODEL",
-                    "MODEL_PROVIDER_UNKNOWN" => "FALLBACK_UNKNOWN_PROVIDER",
-                    "MODEL_CAPABILITY_MISMATCH" => "FALLBACK_CAPABILITY_MISMATCH",
-                    _ => return rejection,
-                };
-                Rejection::new(error, rejection.message)
-            })?;
+            let candidate =
+                self.resolve_candidate(candidate_id, required)
+                    .map_err(|rejection| {
+                        let error = match rejection.error.as_str() {
+                            "MODEL_UNKNOWN" => "FALLBACK_UNKNOWN_MODEL",
+                            "MODEL_PROVIDER_UNKNOWN" => "FALLBACK_UNKNOWN_PROVIDER",
+                            "MODEL_CAPABILITY_MISMATCH" => "FALLBACK_CAPABILITY_MISMATCH",
+                            _ => return rejection,
+                        };
+                        Rejection::new(error, rejection.message)
+                    })?;
             if request.purpose == Purpose::Embedding && !is_fixed_index_model(&candidate) {
                 return Err(Rejection::new(
                     "NEEDS_INDEX_REBUILD",
@@ -812,9 +883,12 @@ impl Registry {
                     ),
                 ));
             }
-            let provider = self
-                .provider(&candidate.provider_id)
-                .ok_or_else(|| Rejection::new("FALLBACK_UNKNOWN_PROVIDER", "fallback provider not registered"))?;
+            let provider = self.provider(&candidate.provider_id).ok_or_else(|| {
+                Rejection::new(
+                    "FALLBACK_UNKNOWN_PROVIDER",
+                    "fallback provider not registered",
+                )
+            })?;
             candidates.push(FallbackCandidate {
                 model_id: candidate.id.clone(),
                 provider_id: candidate.provider_id.clone(),
@@ -829,9 +903,9 @@ impl Registry {
             None
         };
 
-        let provider = self
-            .provider(&model.provider_id)
-            .ok_or_else(|| Rejection::new("MODEL_PROVIDER_UNKNOWN", "model provider not registered"))?;
+        let provider = self.provider(&model.provider_id).ok_or_else(|| {
+            Rejection::new("MODEL_PROVIDER_UNKNOWN", "model provider not registered")
+        })?;
         let sdk = self.sdk_pin(&provider.id).cloned();
         let sdk_installed = sdk.as_ref().is_some_and(|pin| pin.installed);
         let execution = Execution {
@@ -955,13 +1029,16 @@ impl Registry {
                 ));
             }
         }
-        let model = self
-            .model(id)
-            .ok_or_else(|| Rejection::new("MODEL_UNKNOWN", format!("model {id} is not registered")))?;
+        let model = self.model(id).ok_or_else(|| {
+            Rejection::new("MODEL_UNKNOWN", format!("model {id} is not registered"))
+        })?;
         let provider = self.provider(&model.provider_id).ok_or_else(|| {
             Rejection::new(
                 "MODEL_PROVIDER_UNKNOWN",
-                format!("model {id} names unregistered provider {}", model.provider_id),
+                format!(
+                    "model {id} names unregistered provider {}",
+                    model.provider_id
+                ),
             )
         })?;
         if !model.capabilities.contains(&required) {
@@ -978,7 +1055,10 @@ impl Registry {
                 if !self.allowed_licenses.contains(&pin.license) {
                     return Err(Rejection::new(
                         "MODEL_LICENSE_UNSUPPORTED",
-                        format!("provider {} SDK license {} is not allowed", provider.id, pin.license),
+                        format!(
+                            "provider {} SDK license {} is not allowed",
+                            provider.id, pin.license
+                        ),
                     ));
                 }
                 if pin.license_evidence.trim().is_empty() {
@@ -992,7 +1072,10 @@ impl Registry {
                 if !self.allowed_licenses.contains(&provider.license) {
                     return Err(Rejection::new(
                         "MODEL_LICENSE_UNSUPPORTED",
-                        format!("provider {} license {} is not allowed", provider.id, provider.license),
+                        format!(
+                            "provider {} license {} is not allowed",
+                            provider.id, provider.license
+                        ),
                     ));
                 }
             }
@@ -1008,7 +1091,10 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
     let refuse = |code: &str, message: String| Err(Rejection::new(code, message));
 
     if registry.schema != REGISTRY_SCHEMA {
-        return refuse("REGISTRY_SCHEMA_UNSUPPORTED", format!("schema {} is not {REGISTRY_SCHEMA}", registry.schema));
+        return refuse(
+            "REGISTRY_SCHEMA_UNSUPPORTED",
+            format!("schema {} is not {REGISTRY_SCHEMA}", registry.schema),
+        );
     }
     if registry.registry_id.trim().is_empty() {
         return refuse("REGISTRY_MALFORMED", "registry_id is empty".into());
@@ -1022,14 +1108,21 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
     {
         return refuse(
             "REGISTRY_LICENSE_MISSING",
-            "vendored MIT LICENSE evidence is missing or does not match the pinned blob/sha256".into(),
+            "vendored MIT LICENSE evidence is missing or does not match the pinned blob/sha256"
+                .into(),
         );
     }
     if sha256_hex(LICENSE_FILE.as_bytes()) != registry.catalog.license_sha256 {
-        return refuse("REGISTRY_LICENSE_MISSING", "embedded LICENSE bytes do not hash to the pinned values".into());
+        return refuse(
+            "REGISTRY_LICENSE_MISSING",
+            "embedded LICENSE bytes do not hash to the pinned values".into(),
+        );
     }
     if registry.catalog.commit != CATALOG_COMMIT || !hex_chars(&registry.catalog.commit, 40) {
-        return refuse("REGISTRY_SOURCE_INVALID", "catalog commit is not the pinned Cherry Studio commit".into());
+        return refuse(
+            "REGISTRY_SOURCE_INVALID",
+            "catalog commit is not the pinned Cherry Studio commit".into(),
+        );
     }
     // R4: exactly the eight real upstream paths; the root providers.json is a local duplicate.
     if registry.catalog.source_files.len() != PINNED_UPSTREAM.len() {
@@ -1053,7 +1146,10 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
             || !source_paths.insert(file.path.as_str())
             || !source_vendored.insert(file.vendored_as.as_str())
         {
-            return refuse("REGISTRY_SOURCE_INVALID", format!("invalid source pin for {}", file.path));
+            return refuse(
+                "REGISTRY_SOURCE_INVALID",
+                format!("invalid source pin for {}", file.path),
+            );
         }
         if !PINNED_UPSTREAM
             .iter()
@@ -1067,11 +1163,17 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
                 ),
             );
         }
-        source_blobs.insert(file.path.as_str(), (file.blob.as_str(), file.sha256.as_str()));
+        source_blobs.insert(
+            file.path.as_str(),
+            (file.blob.as_str(), file.sha256.as_str()),
+        );
     }
     for (path, _) in PINNED_UPSTREAM {
         if !source_paths.contains(path) {
-            return refuse("REGISTRY_SOURCE_INVALID", format!("source pin for {path} is missing"));
+            return refuse(
+                "REGISTRY_SOURCE_INVALID",
+                format!("source pin for {path} is missing"),
+            );
         }
     }
     // A local duplicate must reference an upstream pin, share its exact blob/sha256, and never
@@ -1116,16 +1218,28 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
     // ---- licence policy ----
     let mut allowed = BTreeSet::new();
     for license in &registry.allowed_licenses {
-        if !matches!(license.as_str(), "Apache-2.0" | "MIT" | "LicenseRef-AAOS-Local-Channel") {
-            return refuse("REGISTRY_LICENSE_UNSUPPORTED", format!("license {license} is not allowed"));
+        if !matches!(
+            license.as_str(),
+            "Apache-2.0" | "MIT" | "LicenseRef-AAOS-Local-Channel"
+        ) {
+            return refuse(
+                "REGISTRY_LICENSE_UNSUPPORTED",
+                format!("license {license} is not allowed"),
+            );
         }
         if !allowed.insert(license.as_str()) {
-            return refuse("REGISTRY_DUPLICATE_ID", format!("license {license} is listed more than once"));
+            return refuse(
+                "REGISTRY_DUPLICATE_ID",
+                format!("license {license} is listed more than once"),
+            );
         }
     }
     for required in ["Apache-2.0", "MIT", "LicenseRef-AAOS-Local-Channel"] {
         if !allowed.contains(required) {
-            return refuse("REGISTRY_LICENSE_UNSUPPORTED", format!("allowed_licenses misses {required}"));
+            return refuse(
+                "REGISTRY_LICENSE_UNSUPPORTED",
+                format!("allowed_licenses misses {required}"),
+            );
         }
     }
 
@@ -1139,13 +1253,20 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
         || registry.policy.implicit_fallback
         || registry.policy.notes.is_empty()
     {
-        return refuse("REGISTRY_POLICY_INVALID", "policy must remain read-only with no auto enable, authorization, prices or calls".into());
+        return refuse(
+            "REGISTRY_POLICY_INVALID",
+            "policy must remain read-only with no auto enable, authorization, prices or calls"
+                .into(),
+        );
     }
 
     // ---- SDK pins: fixed versions/licenses are code-side policy, not editable catalog data ----
     for (id, name, version, license, commit) in PINNED_SDKS {
         let Some(Some(pin)) = registry.sdk_pins.get(*id) else {
-            return refuse("REGISTRY_SDK_PIN_INVALID", format!("SDK pin for {id} is missing"));
+            return refuse(
+                "REGISTRY_SDK_PIN_INVALID",
+                format!("SDK pin for {id} is missing"),
+            );
         };
         let commit_matches = if commit.is_empty() {
             pin.upstream_commit.is_none()
@@ -1163,7 +1284,9 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
         {
             return refuse(
                 "REGISTRY_SDK_PIN_INVALID",
-                format!("SDK pin for {id} does not match the fixed package/version/license/commit policy"),
+                format!(
+                    "SDK pin for {id} does not match the fixed package/version/license/commit policy"
+                ),
             );
         }
         // No pinned SDK package is confirmed present in this checkout (the existing LM Studio
@@ -1171,19 +1294,30 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
         if pin.installed {
             return refuse(
                 "REGISTRY_SDK_PIN_INVALID",
-                format!("SDK pin for {id} claims installed=true but no pinned SDK is confirmed installed in this checkout"),
+                format!(
+                    "SDK pin for {id} claims installed=true but no pinned SDK is confirmed installed in this checkout"
+                ),
             );
         }
         if !allowed.contains(pin.license.as_str()) {
-            return refuse("REGISTRY_LICENSE_UNSUPPORTED", format!("SDK pin license {} for {id} is not allowed", pin.license));
+            return refuse(
+                "REGISTRY_LICENSE_UNSUPPORTED",
+                format!("SDK pin license {} for {id} is not allowed", pin.license),
+            );
         }
     }
     if registry.sdk_pins.get(LOCAL_ONLY_PROVIDER) != Some(&None) {
-        return refuse("REGISTRY_SDK_PIN_INVALID", "local-kokoro must not declare an SDK pin".into());
+        return refuse(
+            "REGISTRY_SDK_PIN_INVALID",
+            "local-kokoro must not declare an SDK pin".into(),
+        );
     }
     for key in registry.sdk_pins.keys() {
         if key != LOCAL_ONLY_PROVIDER && !PINNED_SDKS.iter().any(|(id, ..)| *id == key.as_str()) {
-            return refuse("REGISTRY_UNKNOWN_PROVIDER", format!("SDK pin names unknown provider {key}"));
+            return refuse(
+                "REGISTRY_UNKNOWN_PROVIDER",
+                format!("SDK pin names unknown provider {key}"),
+            );
         }
     }
 
@@ -1191,7 +1325,10 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
     let mut provider_ids: BTreeSet<&str> = BTreeSet::new();
     for provider in &registry.providers {
         if !provider_ids.insert(provider.id.as_str()) {
-            return refuse("REGISTRY_DUPLICATE_ID", format!("duplicate provider id {}", provider.id));
+            return refuse(
+                "REGISTRY_DUPLICATE_ID",
+                format!("duplicate provider id {}", provider.id),
+            );
         }
         if provider.id.is_empty()
             || provider.id.len() > 64
@@ -1200,15 +1337,27 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         {
-            return refuse("REGISTRY_MALFORMED", format!("provider id {} is not a lowercase token", provider.id));
+            return refuse(
+                "REGISTRY_MALFORMED",
+                format!("provider id {} is not a lowercase token", provider.id),
+            );
         }
         if !matches!(provider.kind.as_str(), "cloud" | "local") {
-            return refuse("REGISTRY_MALFORMED", format!("provider {} has unknown kind {}", provider.id, provider.kind));
+            return refuse(
+                "REGISTRY_MALFORMED",
+                format!(
+                    "provider {} has unknown kind {}",
+                    provider.id, provider.kind
+                ),
+            );
         }
         if !allowed.contains(provider.license.as_str()) {
             return refuse(
                 "REGISTRY_LICENSE_UNSUPPORTED",
-                format!("provider {} license {} is not allowed or has no evidence", provider.id, provider.license),
+                format!(
+                    "provider {} license {} is not allowed or has no evidence",
+                    provider.id, provider.license
+                ),
             );
         }
         if provider.id == LOCAL_ONLY_PROVIDER {
@@ -1216,35 +1365,72 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
                 || provider.execution != ExecutionState::ExistingChannelNotWired
                 || provider.license != "LicenseRef-AAOS-Local-Channel"
             {
-                return refuse("REGISTRY_LICENSE_UNSUPPORTED", "local-kokoro must stay an existing local channel".into());
+                return refuse(
+                    "REGISTRY_LICENSE_UNSUPPORTED",
+                    "local-kokoro must stay an existing local channel".into(),
+                );
             }
         } else {
             let Some(Some(pin)) = registry.sdk_pins.get(&provider.id) else {
-                return refuse("REGISTRY_SDK_PIN_INVALID", format!("provider {} has no SDK pin", provider.id));
+                return refuse(
+                    "REGISTRY_SDK_PIN_INVALID",
+                    format!("provider {} has no SDK pin", provider.id),
+                );
             };
             if pin.license != provider.license {
                 return refuse(
                     "REGISTRY_LICENSE_UNSUPPORTED",
-                    format!("provider {} license {} disagrees with its SDK pin license {}", provider.id, provider.license, pin.license),
+                    format!(
+                        "provider {} license {} disagrees with its SDK pin license {}",
+                        provider.id, provider.license, pin.license
+                    ),
                 );
             }
             if provider.kind == "cloud" && provider.execution != ExecutionState::NotWired {
-                return refuse("REGISTRY_POLICY_INVALID", format!("cloud provider {} cannot claim an existing local channel", provider.id));
+                return refuse(
+                    "REGISTRY_POLICY_INVALID",
+                    format!(
+                        "cloud provider {} cannot claim an existing local channel",
+                        provider.id
+                    ),
+                );
             }
         }
     }
     for provider_id in provider_ids.iter() {
-        if *provider_id != LOCAL_ONLY_PROVIDER && *provider_id != "openai" && *provider_id != "anthropic" && *provider_id != "gemini" && *provider_id != "ollama" && *provider_id != "lmstudio" {
-            return refuse("REGISTRY_UNKNOWN_PROVIDER", format!("provider {provider_id} is not part of the curated selection"));
+        if *provider_id != LOCAL_ONLY_PROVIDER
+            && *provider_id != "openai"
+            && *provider_id != "anthropic"
+            && *provider_id != "gemini"
+            && *provider_id != "ollama"
+            && *provider_id != "lmstudio"
+        {
+            return refuse(
+                "REGISTRY_UNKNOWN_PROVIDER",
+                format!("provider {provider_id} is not part of the curated selection"),
+            );
         }
     }
     if provider_ids.len() < 5 {
-        return refuse("REGISTRY_UNKNOWN_PROVIDER", "registry is missing required providers".into());
+        return refuse(
+            "REGISTRY_UNKNOWN_PROVIDER",
+            "registry is missing required providers".into(),
+        );
     }
-    let expected_providers = ["openai", "anthropic", "gemini", "ollama", "lmstudio", "local-kokoro"];
+    let expected_providers = [
+        "openai",
+        "anthropic",
+        "gemini",
+        "ollama",
+        "lmstudio",
+        "local-kokoro",
+    ];
     for expected in expected_providers {
         if !provider_ids.contains(expected) {
-            return refuse("REGISTRY_UNKNOWN_PROVIDER", format!("required provider {expected} is not registered"));
+            return refuse(
+                "REGISTRY_UNKNOWN_PROVIDER",
+                format!("required provider {expected} is not registered"),
+            );
         }
     }
 
@@ -1252,35 +1438,72 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
     let mut model_ids: BTreeSet<&str> = BTreeSet::new();
     for model in &registry.models {
         if !model_ids.insert(model.id.as_str()) {
-            return refuse("REGISTRY_DUPLICATE_ID", format!("duplicate model id {}", model.id));
+            return refuse(
+                "REGISTRY_DUPLICATE_ID",
+                format!("duplicate model id {}", model.id),
+            );
         }
         if !provider_ids.contains(model.provider_id.as_str()) {
             return refuse(
                 "REGISTRY_UNKNOWN_PROVIDER",
-                format!("model {} names unknown provider {}", model.id, model.provider_id),
+                format!(
+                    "model {} names unknown provider {}",
+                    model.id, model.provider_id
+                ),
             );
         }
-        if model.id != format!("{}/{}", model.provider_id, model.model_id) || model.model_id.is_empty() {
-            return refuse("REGISTRY_MALFORMED", format!("model id {} is not provider/model_id", model.id));
+        if model.id != format!("{}/{}", model.provider_id, model.model_id)
+            || model.model_id.is_empty()
+        {
+            return refuse(
+                "REGISTRY_MALFORMED",
+                format!("model id {} is not provider/model_id", model.id),
+            );
         }
-        if model.capabilities.is_empty() || !model.capabilities.iter().all(|c| Capability::known(c.as_str())) {
-            return refuse("REGISTRY_MALFORMED", format!("model {} has an invalid capability list", model.id));
+        if model.capabilities.is_empty()
+            || !model
+                .capabilities
+                .iter()
+                .all(|c| Capability::known(c.as_str()))
+        {
+            return refuse(
+                "REGISTRY_MALFORMED",
+                format!("model {} has an invalid capability list", model.id),
+            );
         }
         let mut caps = BTreeSet::new();
         for capability in &model.capabilities {
             if !caps.insert(capability.as_str()) {
-                return refuse("REGISTRY_MALFORMED", format!("model {} repeats capability {}", model.id, capability.as_str()));
+                return refuse(
+                    "REGISTRY_MALFORMED",
+                    format!(
+                        "model {} repeats capability {}",
+                        model.id,
+                        capability.as_str()
+                    ),
+                );
             }
         }
-        if !matches!(model.qualification.as_str(), "NOT_QUALIFIED" | "EXISTING_LOCAL_CHANNEL" | "EXISTING_FIXED_IDENTITY") {
-            return refuse("REGISTRY_MALFORMED", format!("model {} has unknown qualification {}", model.id, model.qualification));
+        if !matches!(
+            model.qualification.as_str(),
+            "NOT_QUALIFIED" | "EXISTING_LOCAL_CHANNEL" | "EXISTING_FIXED_IDENTITY"
+        ) {
+            return refuse(
+                "REGISTRY_MALFORMED",
+                format!(
+                    "model {} has unknown qualification {}",
+                    model.id, model.qualification
+                ),
+            );
         }
     }
 
     // ---- purposes: exactly the seven required purposes, each capability-consistent ----
     let mut purposes: BTreeSet<&str> = BTreeSet::new();
     for route in &registry.purposes {
-        let purpose = serde_json::to_value(&route.purpose).ok().and_then(|v| v.as_str().map(str::to_owned));
+        let purpose = serde_json::to_value(&route.purpose)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned));
         let Some(purpose_name) = purpose else {
             return refuse("REGISTRY_MALFORMED", "purpose failed to serialise".into());
         };
@@ -1293,29 +1516,45 @@ pub fn validate(registry: &Registry) -> Result<(), Rejection> {
             Purpose::Companion => "companion",
             Purpose::Speech => "speech",
         }) {
-            return refuse("REGISTRY_DUPLICATE_ID", format!("duplicate purpose {purpose_name}"));
+            return refuse(
+                "REGISTRY_DUPLICATE_ID",
+                format!("duplicate purpose {purpose_name}"),
+            );
         }
         let required = route.purpose.required_capability();
         if route.capability != required {
             return refuse(
                 "REGISTRY_ROUTE_CAPABILITY_MISMATCH",
-                format!("purpose {purpose_name} requires {} but route declares {}", required.as_str(), route.capability.as_str()),
+                format!(
+                    "purpose {purpose_name} requires {} but route declares {}",
+                    required.as_str(),
+                    route.capability.as_str()
+                ),
             );
         }
         for model_id in [&route.routes.fast, &route.routes.deep] {
             let Some(model) = registry.model(model_id) else {
-                return refuse("REGISTRY_UNKNOWN_MODEL", format!("purpose {purpose_name} routes to unknown model {model_id}"));
+                return refuse(
+                    "REGISTRY_UNKNOWN_MODEL",
+                    format!("purpose {purpose_name} routes to unknown model {model_id}"),
+                );
             };
             if !model.capabilities.contains(&required) {
                 return refuse(
                     "REGISTRY_ROUTE_CAPABILITY_MISMATCH",
-                    format!("purpose {purpose_name} routes to {model_id}, which lacks {}", required.as_str()),
+                    format!(
+                        "purpose {purpose_name} routes to {model_id}, which lacks {}",
+                        required.as_str()
+                    ),
                 );
             }
         }
     }
     if purposes.len() != Purpose::ALL.len() || registry.purposes.len() != Purpose::ALL.len() {
-        return refuse("REGISTRY_MALFORMED", "registry must register exactly the seven purposes".into());
+        return refuse(
+            "REGISTRY_MALFORMED",
+            "registry must register exactly the seven purposes".into(),
+        );
     }
     Ok(())
 }
