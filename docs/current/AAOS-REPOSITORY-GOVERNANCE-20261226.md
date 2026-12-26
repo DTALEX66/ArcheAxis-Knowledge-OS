@@ -1,0 +1,120 @@
+# 2026-12-26 仓库治理：DSH 治理线候选与退役第一批
+
+> 本文是 **DSH 独立治理线 `work/aaos-governance-20261226` 的治理记录**，不是已合流的正式权威，也不宣称主线已替换或本地旧仓库已删除。现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史内容只用于恢复。
+
+## 1. 分工与边界
+
+- 治理执行者：DSH（非界面）。治理工作树 `.project-local/worktrees/aaos-governance-20261226`，分支 `work/aaos-governance-20261226`，基于 CODEX 公开候选 `53429a6ae0818bb12b5a04969c1a01bb7324c4b2`。
+- CODEX 继续在自己的 `u479` 工作树推进前端、视觉和真实业务验收；治理线没有在该工作树写入，也没有改动正在验收的源提交。
+- 归档只写 `archive/aaos-history` 的**正常追加提交**；不修改 `main`，不强推，不重写历史，不删除标签或保护规则。
+- 本批只完成**归档快照 + 两个独立载荷的退役**。其余历史目录仍待下一批迁移；不得把本页理解为“全部历史已迁出”或“可晋升”。
+
+## 2. 2026-12-26 22:00 实际远端基线
+
+以 `git ls-remote origin` 重新读取（运行时确认）：
+
+| 引用 | 精确提交 | tree |
+| --- | --- | --- |
+| `main` | `e094837ab0932e307e08843b32dc5446abbe0a7c` | `5f10361c13c45f85a9ee5e1ad8a5fea440d24e96` |
+| `integration/aaos-current` | `785c523bb41100964bb165347ce5eced5df84750` | （运行时以 `git rev-parse` 为准） |
+| `archive/aaos-history`（本批前） | `beb1ac452ec4d113d19a27fd30ea4f10902bdfac` | `b77703f722545c27436fda6c88095ea56179adf9` |
+| `codex/aaos-unified-20261226-handoff` | `3b7ce9bc86993d404814ce1a8a45d562f209bde9` | — |
+
+本地保留的 DSH R4.1 终版为 `afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba`（tree `08b9185f87e7a98230dd927173baa904af035901`），当时只在本地；治理线已把它临时推到 `work/aaos-dsh-backend-20261225` 保全对象，并在新归档快照中完整保存（见下）。CODEX 候选在治理期间继续前进（锁定基线后观测到 `175868e6…`），合流时以 CODEX 冻结的最终提交为准，不能回退。
+
+## 3. 已保存的完整历史快照（`archive/aaos-history` 追加提交）
+
+新提交：**`32d268680d359ecbe1ea754d81e3b11d80b4ac8f`**（tree `69a1a154bd672c4c56d4c740199a368261197c04`，父 `beb1ac452ec4d113d19a27fd30ea4f10902bdfac`）。
+
+快照目录：`docs/history/repository-governance-20261226/snapshots/<name>/`。每个快照用同一个 Git 对象库的原始 blob，逐文件未改写；子树的 tree SHA 与源提交的 tree SHA **完全相等**（等价于 `git diff-tree` 逐项相等）：
+
+| 快照 | 源提交 | tree（归档子树 == 源树） | 文件 | 字节 |
+| --- | --- | --- | ---: | ---: |
+| `main-e094837a` | 旧 main `e094837a…` | `5f10361c13c45f85a9ee5e1ad8a5fea440d24e96` | 15,185 | 982,109,070 |
+| `dsh-r41-afbfb9e0` | DSH R4.1 `afbfb9e0…` | `08b9185f87e7a98230dd927173baa904af035901` | 15,791 | 1,004,521,968 |
+| `candidate-53429a6a` | 合流基线 `53429a6a…` | `ac1914ac0fa867d5a54221f5e9cf8314ca905ce8` | 15,687 | 1,004,131,818 |
+| `local-stash-03eed166` | 本地 stash 工作树 `03eed166` | `c0951f33c89d7ba2c468abf1944de2a2262fd593` | 15,417 | 1,004,981,291 |
+
+旧 main `e094837a…` 同时也是 `archive/aaos-history` 的 Git 祖先，提交、树和既有标签对象可沿历史恢复；`snapshots/main-e094837a/` 是便于逐文件取用的完整副本。`README.md` 与 `manifest.json` 在 `docs/history/repository-governance-20261226/`。
+
+归档快照不等于验收：历史树不是现行规范，不得作为构建或发布入口，也不得整体反向合入新版主线。
+
+## 4. 本批已退役（只出当前树，不删除归档）
+
+### 4.1 ASTRYN 全量角色供体：217 文件 / 571,432,452 字节
+
+- 原路径：`assets/astryn-full/**`（基线全量）。
+- 归档路径：`docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full/**`（固定提交 `32d26868…`）。
+- 逐文件定位表：[AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json](AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json)。每条含原路径、原 Git blob、字节数、SHA-256、固定 archive commit、archive path 与恢复命令（217 条，共 571,432,452 字节）。
+- `DIRECTORY_AUTHORITY.yaml` 已把 `assets/astryn/**` 与 `assets/astryn-full/**` 设为 `deny-commit`，禁止重新进入当前树；需要例外时另行取得 Owner 明确授权并登记。
+- 正式会话使用的状态位图仍在唯一的正式位置 `frontend/src/companion/assets/`，来源由 `frontend/src/companion/PROVENANCE.json` 绑定；本次没有改动这些正式素材。旧同字节归一化映射随历史归档，不再作为现行导航。
+- 影响测试已更新：风险分类不再保留已退役供体类，路径归属断言确认其被拒绝；命名冻结样本中移除该归档文件。回收的 545.0 MiB 是现行工作树净值，不是 Git 完整历史体积。
+
+### 4.2 OpenMAIC / DeepTutor 上游整仓快照 → 27 文件运行时闭包
+
+| 集合 | 文件 | 字节 |
+| --- | ---: | ---: |
+| 基线两个 `upstream/` 合计 | 8,317 | 198,113,021 |
+| **保留最小闭包** | **27** | **1,600,210** |
+| 已归档（移除） | 8,290 | 196,512,811 |
+
+- 保留清单与逐项理由（字节/SHA-256/消费者）：[upstream-retention-20261226.json](../../config/governance/upstream-retention-20261226.json)。其中 26 个为运行、测试、构建、许可证/来源合同必需；另 1 个 `import-pptx-worker.mjs` 仅为保持执行记录 Markdown 链接。
+- 关键证据：`frontend/src/presentation/importedCourse.ts` 直接使用 OpenMAIC 1.3.0 的 `lib/quiz/grading.ts`；`src-tauri/src/openmaic_html_preview.rs` 用 `include_str!` 编译 `e2e/fixtures/interactive-state.ts`；`tests/integrations/test_openmaic_slide_actions_replay.py` 需要 `@openmaic/generation` 的 7 个 originals；DeepTutor 9 个根级提取文件被 worker/Rust/SBOM 使用。`scripts/release/openmaic_closure.py` 的 702 文件 worker/vendor 装载闭包**不在本轮移除范围**，仍完整保留。
+- 已归档的 8,290 个文件在 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/services/learning-providers/{openmaic,deeptutor}/upstream/`（完整快照即集合差为归档集）。完整快照之外不需要再复制一份同一内容。
+- 归档只移除了上游完整供体演示/未接入源码；没有删 `RUNTIME-CLOSURE.json`、`vendor/`、已使用 worker、许可证/来源记录。原始上游演示 GIF 等只在历史快照中。
+- 本批未把上游旧路径设为全局 deny 规则（保留闭包与已退役路径在同一前缀下）；由 `scripts/maintenance/check_repository_governance.py` 精确核对当前树 `upstream/` 恰为这 27 个文件，多一个即失败。
+
+## 5. 量测（仅本批移除，不含本提交新增的小型记录）
+
+| 量测 | 基线 `53429a6a` | 本批移除后（暂存树） | 变化 |
+| --- | ---: | ---: | ---: |
+| tracked 文件 | 15,687 | 7,180 | −8,507 |
+| tracked 字节 | 1,004,131,818 | 236,186,555 | −767,945,263（−76.5%） |
+| 折合 | 957.6 MiB | 225.2 MiB | −732.3 MiB |
+
+数值为 Git blob 字节合计（`git ls-tree -r -l`），不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
+
+## 6. 本批未退役（仍待后续治理，不得宣称已全部归档）
+
+仍留在当前树的明确历史载荷：`docs/history/**`、`docs/authority/**`、`docs/handoff/20261221-dot/**`、`docs/design/**`、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`、`LEGACY_MANIFEST.yaml` 全量。
+
+它们不是被遗忘：引用分析显示其中许多仍是现行门禁/测试的字节与哈希输入（活动任务包、格式矩阵、H01 来源追踪、资源目录生成、文档门禁、保留清单校验等）。整目录同时移除会破坏现有门禁与大量现行回归。下一批必须先逐个迁移这些消费者、更新记录与守卫，再追加归档并验证；不得为了赶进度绕过门禁或改写安全策略。`workspace/intake` 与 `docs/history` 中少量当前证据/材料按需迁到明确的现行位置，不复制成第二权威。
+
+被忽略区 `.project-local/**`、其他 worktree、各远程/本地分支与标签的唯一成果、构建候选、私有恢复资产**不在本提交**；待专门台账与 D 盘库外私有恢复包核清后才处理。**main 尚未晋升，本机旧仓库尚未删除。**
+
+## 7. 验证与治理守卫
+
+- `python -B scripts/check_path_conventions.py`：通过。当前 owned 7,150/7,180（99.58%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，只刷新 `current_ownership` 现场。
+- `python -B scripts/maintenance/check_repository_governance.py`：通过。检查退役前缀不再进入 tracked、上游恰为 27 个闭包文件且字节/SHA-256 一致、217 条素材定位表的身份与归档 blob 一致（归档提交在本地时）。
+- `python -B scripts/ci/check_document_authority.py`：通过（在改动文档前已跑基线；本次文档修改后再复核）。
+- `python -B scripts/check_repository_conventions.py`：基线已有 39 项失败（29 在 `reports/history` 的 BOM/换行，4 在 `docs/handoff`，3 在 `workspace/intake`，3 个 2026-12-26 新增 frontend 文件缺末尾换行）；本批未新增失败，后续归档/修正这些历史目录时一并消除。
+- `.github/workflows/ci.yml` 已新增调用新治理守卫的步骤。
+- 目标测试：`tests/test_path_conventions.py`、`tests/test_ci_classifier.py` 在基线 53429a6a 上已存在移动端/前端公开许可证文件未分类的既有失败；本批更新了 astryn 断言，未冒充整套测试已全绿。
+- 尚未进行：与 CODEX 最终前端候选合流、同版完整测试/真实业务/原生/视觉验收、Owner 对精确候选晋升授权、main 替换、四硬门与旧仓库删除。
+
+## 8. 恢复方法（只读历史）
+
+```powershell
+git fetch origin archive/aaos-history
+git fetch origin work/aaos-dsh-backend-20261225
+
+# 读取旧 main 的一个任意文件（原提交对象在归档历史中可恢复）
+git show e094837ab0932e307e08843b32dc5446abbe0a7c:<原路径>
+
+# 读取 DSH R4.1 终版任意文件
+git show afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba:<原路径>
+
+# 读取本批退役的 ASTRYN 文件（archive path = 固定前缀 + 原路径）
+git show 32d268680d359ecbe1ea754d81e3b11d80b4ac8f:docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full/<相对路径>
+
+# 只读检出整个旧 main 树到独立临时目录（不要覆盖当前工作树）
+git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-governance-20261226/snapshots/main-e094837a | tar -x -C <独立的空目录>
+```
+
+永久链接模板（固定提交，不随分支移动）：`https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/<name>/<原路径>`。
+
+机器记录：[repository-governance-20261226.json](../../config/governance/repository-governance-20261226.json)、[upstream-retention-20261226.json](../../config/governance/upstream-retention-20261226.json)、[archived asset locators](AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json)。归档快照的说明与清单在 `archive/aaos-history` 的 `docs/history/repository-governance-20261226/`。
+
+## 9. 不授权事项
+
+本页与归档提交不授权发布安装包、修改 main、删除旧仓库、上传私有/忽略区数据或跳过验收。四硬门（云端 main 与已验候选一致；历史与全部独有成果归档核实；库外私有数据恢复包；独立最小浅克隆验证）完成前不得删除本地旧仓库；本轮远未达到四硬门全部通过。

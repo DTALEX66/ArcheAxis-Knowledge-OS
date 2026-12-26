@@ -25,18 +25,6 @@ fallback:
 # then unioned across every matching risk class so mixed changes take the
 # broadest required set.
 risk_classes:
-  - id: astryn-product-character-assets
-    description: Owner-confirmed imported product character resources; same gates as formal frontend UI resources
-    paths:
-      - "assets/astryn/**"
-    gates: [static, lint, browser-smoke]
-
-  - id: astryn-preserved-donor-assets
-    description: Exact retained ASTRYN full donor tree; static checks only, with no donor execution or qualification upgrade
-    paths:
-      - "assets/astryn-full/**"
-    gates: [static, lint]
-
   - id: vnext-shared-vocabulary
     description: Single-source vocabulary and shared wire cases verify all three consumers
     paths:

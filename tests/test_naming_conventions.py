@@ -31,7 +31,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("path", [
-    "assets/astryn-full/docs/tasks/archive/ASTRYN-DEVELOPMENT-START-V1.0.txt",
     "docs/taskpacks/aaos-ui-first-20261009/PAGE-PLAN.csv",
     "docs/history/ui-design-increment-20261009/sources/zip-members/03_核心操作流程.csv",
     "docs/history/conversation-summary-20261010/sources/AAOS_Conversation_Summary_20261010.md",

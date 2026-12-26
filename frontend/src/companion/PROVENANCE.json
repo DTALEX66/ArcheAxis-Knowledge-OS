@@ -89,11 +89,12 @@
     "Source repository and remote preserved; no second runtime or model/memory store imported"
   ],
   "donor_custody": {
-    "canonical_public_root": "assets/astryn-full",
+    "canonical_public_root": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full",
+    "canonical_public_root_ref": "archive/aaos-history@32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
     "retired_public_copy_prefix": "assets/astryn",
     "retired_public_copy_files": 126,
-    "retained_path_rule": "Same relative path under canonical_public_root; original source relative paths remain in records.",
-    "preservation": "Original source and source indexes remain in canonical_public_root and the retained hash-verified project-local originals archive.",
+    "retained_path_rule": "The 2026-12-26 governance retirement moved the original bytes to archive/aaos-history; the archived locator is docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json. Same relative path under the archived root.",
+    "preservation": "Original source and source indexes remain at the archived root and the retained hash-verified project-local originals archive.",
     "scope": "Duplicate path normalization only; no donor capability absorption, private-state migration, runtime asset change or external source repository deletion."
   }
 }
