@@ -90,7 +90,7 @@ Rust Core（SQLite/CAS唯一写者）
 .venv/Scripts/python.exe -B scripts/runtime/dev.py --run-id <unique-run-id> -- node frontend/node_modules/vitest/vitest.mjs run --root frontend
 ```
 
-现行测试范围与证据边界读[验证策略](docs/VERIFICATION_POLICY.md)；当时的轮次与缺口见[2026-10-18 历史审计覆盖](docs/history/repository-hygiene-20261221/audit-coverage-20261018.source.md)，实施与待验收项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)。旧阶段数量、运行观察和失败收据保存在[历史入口](docs/history/README.md)，不代表当前源码、真实模型、CI或安装资格。
+现行测试范围与证据边界读[验证策略](docs/VERIFICATION_POLICY.md)；当时的轮次与缺口见[2026-10-18 历史审计覆盖](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/repository-hygiene-20261221/audit-coverage-20261018.source.md)，实施与待验收项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)。旧阶段数量、运行观察和失败收据保存在[历史入口](docs/history/README.md)，不代表当前源码、真实模型、CI或安装资格。
 
 ## 📊 项目状态
 

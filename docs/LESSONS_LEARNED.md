@@ -5,7 +5,7 @@
 - 先查实际文件和受测提交。验证优先覆盖改动影响；安全、数据完整性与契约门禁失败不能当作通过。
 - 按现行项目指针接续；旧提示词、旧盘符、跨项目做法和历史收据只供溯源，不作为本次授权。
 
-[查看旧治理经验原文和原始路径](history/repository-hygiene-20261221/README.md)。
+[查看旧治理经验原文和原始路径](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/repository-hygiene-20261221/README.md)。
 
 ## 五、ArcheAxis 0906 现场修复规则
 

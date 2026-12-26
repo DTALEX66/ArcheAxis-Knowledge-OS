@@ -225,6 +225,9 @@ def test_live_delivery_and_navigation_do_not_reactivate_historical_pause() -> No
                      "docs/LANGUAGE_BOUNDARY_AUTHORITY_INDEX.md", "docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md"):
         navigation = (ROOT / relative).read_text(encoding="utf-8")
         links = re.findall(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)", navigation)
+        # Permanent archive URLs (fixed archive commit) are valid targets for retired history;
+        # local links must still resolve inside the repository.
+        links = [link for link in links if not re.match(r"https?://", link)]
         targets = {(ROOT / relative).parent.joinpath(link).resolve() for link in links}
         assert (ROOT / "docs/current/AAOS-ACTIVE-EXECUTION.json").resolve() in targets
         assert (ROOT / "docs/current/AAOS-AUTHORITY-ROUTES.json").resolve() in targets

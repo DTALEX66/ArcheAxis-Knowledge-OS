@@ -401,6 +401,23 @@
         "tests/maintenance/test_r7_deliverables.py"
       ],
       "note": "Old UI adjustment ZIP/manifest/README and the historical-only test_r7_deliverables.py that was its only code reader. No other test imports it; archived together at the fixed snapshot."
+    },
+    {
+      "id": "20261226-aaos01-and-repository-hygiene-history",
+      "category": "historical-stage-evidence",
+      "original_prefixes": [
+        "docs/history/aaos01-20261005/",
+        "docs/history/repository-hygiene-20261221/"
+      ],
+      "files": 77,
+      "bytes": 367464,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+      "deny_commit": [
+        "docs/history/aaos01-20261005/**",
+        "docs/history/repository-hygiene-20261221/**"
+      ],
+      "note": "AAOS-01 stage evidence and repository-hygiene historical notes; no current code/test reads these directories. README and other relative links were rewritten to the fixed archive URL."
     }
   ],
   "not_yet_retired_in_this_increment": [
@@ -473,6 +490,13 @@
       "retirements": [
         "docs/history/ui-adjustment-2026-10-02/**",
         "tests/maintenance/test_r7_deliverables.py"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): retire aaos01 and repository-hygiene history",
+      "retirements": [
+        "docs/history/aaos01-20261005/**",
+        "docs/history/repository-hygiene-20261221/**"
       ]
     }
   ],
