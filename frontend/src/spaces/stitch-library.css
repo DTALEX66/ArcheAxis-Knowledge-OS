@@ -294,7 +294,7 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 /* Keep the three actual Radix selectors as form controls, not navigation pills.
    The compact library toolbar previously applied native-select/hidden-label rules
    only to .aaos-field. Match both labeled controls on one baseline instead. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page .stitch-library-filters {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="02"] .stitch-library-page .stitch-library-filters {
   align-items:flex-end;gap:10px 16px;
   & .aaos-field:has(input[type=search]) {display:grid;gap:5px}
   & .aaos-field:has(input[type=search])::before {top:auto;bottom:12.5px;translate:none}
