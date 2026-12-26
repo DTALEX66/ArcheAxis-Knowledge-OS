@@ -134,7 +134,6 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
       {findButton}
       {findPanel}
       <div className="sideglass-home-shortcuts" aria-label="工作台快捷任务">
-        <button type="button" onClick={()=>onNavigate("intake")}><AaosIcon name="ImportDocument" size={17}/>导入资料</button>
         <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
         <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>继续学习</button>
       </div>
@@ -150,11 +149,11 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
       </div>}
     {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
-      documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"&&studyState.state==="error"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
+      documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"} onReload={()=>setRetry(n=>n+1)} onOpenDocument={onOpenDocument} onReference={onOpenReference}
       homeLayout findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
     {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做" tabIndex={0}>
       <h3>今日安排与待办</h3>
-      <div className="workbench-pane-scroll" role="region" aria-label="待办与可续读文档" tabIndex={0}>{queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"当前没有待复习或待处理的内容。导入资料后，这里会显示可继续的工作。"}</p>}</div>
+      <div className="workbench-pane-scroll" role="region" aria-label="待办与可续读文档" tabIndex={0}>{queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"今天暂无待办。"}</p>}</div>
     </GlassSurface> : queue}
   </section>;
 }

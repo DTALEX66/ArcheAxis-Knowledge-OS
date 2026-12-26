@@ -40,7 +40,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border:0;box-shadow:none;align-items:center;flex-wrap:nowrap;
   }
   & .fusion-header > .fusion-brand {
-    width:clamp(142px,14vw,220px);margin:0 8px 0 0;display:flex;align-items:center;gap:6px;justify-content:flex-start;
+    width:max-content;margin:0 8px 0 0;display:flex;align-items:center;gap:6px;justify-content:flex-start;
     padding:0;border:0;min-width:0;align-self:center;
     --sideglass-symbol-width:clamp(55px,5vw,80px);
     --sideglass-original-brand-width:calc(var(--sideglass-symbol-width) / .425);
@@ -55,7 +55,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-brand-art::after {display:none}
   & .fusion-brand-glass::after {
     clip-path:none;mask-size:var(--sideglass-original-brand-width) auto;mask-position:left center;
-    background:linear-gradient(148deg,#7890ab 8%,#fff 34%,#b4cbe6 50%,#edf7ff 55%,#587189 86%);
+    @media (forced-colors:none) {
+      background:linear-gradient(148deg,#0c1e33 8%,#37526c 34%,#12283f 50%,#385673 55%,#101c2b 86%);
+    }
   }
   & .sideglass-brand-wordmark {display:grid;gap:4px;white-space:nowrap;text-align:start;line-height:1.25;color:var(--commercial-fg)}
   & .sideglass-brand-wordmark strong {font-size:clamp(10px,.8vw,13px);font-weight:680}
@@ -404,32 +406,30 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .orbit-workbench[data-tide-desk] > .stitch-workbench-status button {min-height:30px;padding:4px 10px;font-size:12px;border-radius:14px}
   & .orbit-workbench[data-tide-desk] > .tide-reading-column {display:contents}
-  & .orbit-workbench[data-tide-desk] > .tide-reading-column > .orbit-next[data-glass-surface=hero] {
-    grid-area:resume;align-self:start;justify-self:start;width:min(calc(100% - 80px),652px);margin:0 0 0 clamp(0px,4.8vw,79px);
-    min-height:0;min-block-size:0;height:auto;padding:12px 18px;
-    display:flex;flex-wrap:wrap;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px 12px;
-    border-radius:25px;background:var(--sideglass-control);box-shadow:var(--sideglass-small-shadow);overflow-wrap:anywhere;
-  }
-  & .orbit-workbench[data-sideglass-dock-frame] > .tide-reading-column > .orbit-next[data-glass-surface=hero] {justify-self:start;width:min(100%,858px);margin-inline-start:max(0px,calc((100% - 858px)/2))}
-  & .orbit-workbench[data-tide-desk] .orbit-next :is(.orbit-resume-kicker,h3,p,small,.orbit-resume-actions) {max-width:100%;margin:0}
-  & .orbit-workbench[data-tide-desk] .orbit-next h3 {font-size:19px;line-height:1.35;letter-spacing:normal}
-  & .orbit-workbench[data-tide-desk] .orbit-next .orbit-resume-kicker {font-size:14px}
-  & .orbit-workbench[data-tide-desk] .orbit-next .tide-orbit-art {display:none}
-  & .orbit-workbench[data-tide-desk] .orbit-next .orbit-resume-actions {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-  & .orbit-workbench[data-tide-desk] .orbit-next .orbit-resume-warning {font-size:13px}
-  /* A fixed-reading failure has three real elements: the identity, a short
-     reason, and the available actions. The warning gets the whole lower row,
-     avoiding the previous accidental three flex wraps at the 652px hero. */
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .tide-reading-column > .orbit-next[data-glass-surface=hero]:has(.orbit-resume-warning) {
-    display:grid;grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"kicker actions" "heading actions" "warning warning";
-    align-items:center;gap:3px 12px;padding-block:9px;
-  }
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .orbit-next:has(.orbit-resume-warning) .orbit-resume-kicker {grid-area:kicker}
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .orbit-next:has(.orbit-resume-warning) h3 {grid-area:heading}
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .orbit-next:has(.orbit-resume-warning) .orbit-resume-actions {grid-area:actions;justify-content:flex-end}
-  & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .orbit-next:has(.orbit-resume-warning) .orbit-resume-warning {
-    grid-area:warning;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;
+  /* The central action has a real copy column. The action stays independent
+     of title length, loading errors and the glass/flat material choice. */
+  & .orbit-workbench[data-tide-desk] > .tide-reading-column > .orbit-next[data-home-state] {
+    grid-area:resume;align-self:center;justify-self:center;width:min(100%,858px);margin:0;
+    min-inline-size:0;min-block-size:0;height:auto;padding:clamp(18px,2.35vh,28px) clamp(20px,2vw,34px);
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;
+    border:1px solid var(--sideglass-edge);border-radius:calc(30px + var(--aaos-advanced-stage-radius-delta,0px));
+    background:var(--sideglass-plane);backdrop-filter:var(--workbench-filter);box-shadow:var(--sideglass-directional-shadow);
+    overflow-wrap:anywhere;text-align:start;
+    & .home-action-icon {
+      display:grid;place-items:center;inline-size:58px;block-size:58px;border-radius:20px;
+      color:var(--commercial-link);background:color-mix(in srgb,var(--commercial-panel) 64%,transparent);
+      border:1px solid var(--sideglass-edge);
+    }
+    & .home-action-copy {display:grid;gap:6px;min-width:0}
+    & .home-action-copy :is(h3,p) {margin:0;padding:0;max-width:none;white-space:normal;overflow-wrap:anywhere}
+    & .home-action-copy h3 {letter-spacing:normal;font-family:inherit;font-size:clamp(21px,1.55vw,27px);font-weight:700;line-height:1.35}
+    & .home-action-copy p {font-size:15px;line-height:1.55;color:var(--sideglass-readable-muted)}
+    & .orbit-resume-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;max-width:100%}
+    & .orbit-resume-actions button {margin:0;min-height:46px;padding-inline:22px;border-radius:999px;white-space:nowrap;min-inline-size:max-content;justify-content:center;gap:10px}
+    @container content (max-width:700px) {
+      grid-template-columns:auto minmax(0,1fr);gap:12px;
+      & .orbit-resume-actions {grid-column:1/-1}
+    }
   }
   & .orbit-workbench[data-tide-desk] > .tide-reading-column > .orbit-recent[data-view],
   & .orbit-workbench[data-tide-desk] > aside.tide-workbench-next {
@@ -1139,7 +1139,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     margin-inline-start:calc(24px - var(--sideglass-home-inline));
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .stitch-workbench-summary {
-    padding-block-start:clamp(24px,calc(8.6vh - 4px),78px);
+    padding-block-start:clamp(16px,calc(7vh - 32px),62px);
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .sideglass-home-greeting {
     font-weight:550;color:var(--sideglass-readable-muted);font-size:16px;
@@ -1169,9 +1169,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > aside.tide-workbench-next {
     /* The actual work panes have one bounded scroll owner. Both optical rims
        stay fully visible; all rows and last actions remain reachable. */
-    block-size:clamp(280px,calc(64vh - 256px),440px);min-block-size:0;
+    block-size:var(--home-pane-height,clamp(238px,calc(52vh - 166px),410px));min-block-size:0;
     padding:clamp(14px,1.65vw,26px);overflow:clip;align-self:stretch;border-radius:calc(35px + var(--aaos-advanced-stage-radius-delta,0px));
     display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;align-content:stretch;
+  }
+  & .orbit-workbench[data-tide-desk]:has(.orbit-next[data-home-state=empty]):has(.tide-workbench-next .orbit-empty-note) {
+    --home-pane-height:clamp(158px,18.5vh,208px);
+    & .orbit-library-note {display:flex;align-items:center;gap:10px;padding:0;min-height:32px}
+    & .orbit-library-note p, & .orbit-empty-note {margin:0;color:var(--sideglass-readable-muted);line-height:1.55;font-size:15px}
+    & .tide-workbench-next > h3 {min-height:38px;display:flex;align-items:center}
   }
   & .orbit-workbench[data-tide-desk] .workbench-pane-scroll {
     min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;

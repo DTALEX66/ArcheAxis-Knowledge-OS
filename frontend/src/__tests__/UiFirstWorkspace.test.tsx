@@ -62,8 +62,11 @@ describe("UI-first real object entry",()=>{
     const session=new CoreWorkingStateSession({read:async()=>structuredClone(server),write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
     await session.load();
     render(<CoreWorkingStateProvider session={session}><CoreReadingPlaceProvider><Scope><CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true}/></Scope></CoreReadingPlaceProvider></CoreWorkingStateProvider>);
-    const next=within(await screen.findByLabelText("接续阅读"));
-    fireEvent.click(await next.findByRole("button",{name:"导入第一份资料"}));
+    const next=within(await screen.findByRole("region",{name:"开启你的知识空间"}));
+    expect(screen.queryByText("接续阅读")).toBeNull();
+    expect(screen.queryByRole("region",{name:"接续阅读"})).toBeNull();
+    expect(screen.getAllByRole("button",{name:/^导入(第一份资料|资料|文件)$/})).toHaveLength(1);
+    fireEvent.click(next.getByRole("button",{name:"导入资料"}));
     expect(navigate).toHaveBeenCalledWith("intake");
     expect(next.queryByRole("button",{name:"打开资料库"})).toBeNull();
   });

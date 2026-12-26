@@ -80,7 +80,7 @@ CHROME_BANDS = {
     "header": ".fusion-header",
     "rail": ".fusion-rail",
     "center": ".app-center",
-    "dock": ".activity-dock",
+    "dock": "details.orbit-utilities > summary",
 }
 
 
@@ -198,7 +198,10 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     }""")
     assert mark['sha256'] == sha256(svg.read_bytes()).hexdigest(), mark
     size = (page.viewport_size["width"], page.viewport_size["height"])
-    expected_width = {(1280, 800): 236, (1920, 1080): 272}[size]
+    split_mark = page.locator(".fusion-brand .sideglass-brand-wordmark")
+    split = page.locator("[data-sideglass-authority]").count() > 0
+    expected_width = (max(55, min(80, size[0] * .05)) / .425 if split
+                      else {(1280, 800): 236, (1920, 1080): 272}[size])
     assert abs(mark["box"][0] - expected_width) <= 1, mark
     assert min(mark['box']) >= 24 and abs(mark['box'][0]/mark['box'][1] - viewbox[2]/viewbox[3]) < .03, mark
     raster = node.evaluate("""img => {
@@ -218,6 +221,14 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
         values = [v / 255 for v in rgb]
         linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
         return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722), strict=True))
+    if split:
+        # The current brand intentionally clips the horizontal artwork to the
+        # emblem and paints both full names as text next to it. Measure each.
+        symbol_width = page.locator(".fusion-brand-art").bounding_box()["width"]
+        assert abs(symbol_width - expected_width * .425) <= 1
+        selected = [(color, opacity) for i, (color, opacity) in enumerate(zip(pixels, alpha, strict=True))
+                    if i % painted.width < int(symbol_width)]
+        pixels, alpha = zip(*selected, strict=True)
     ink = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity >= 200]
     backdrop = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity == 0]
     assert ink and backdrop, ('SVG has no opaque paint or local backdrop', mark)
@@ -225,6 +236,26 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     mark['paint_contrast'] = (levels[1] + .05) / (levels[0] + .05)
     mark['intrinsic_viewbox'] = viewbox
     assert mark['paint_contrast'] >= 3, (theme, viewport, mark)
+    if split:
+        for tag, name in (("strong", "ArcheAxis Knowledge"), ("small", "星环知识系统")):
+            line = split_mark.locator(tag)
+            assert line.is_visible() and line.inner_text() == name
+            assert line.evaluate("""el => {
+                const text = document.createRange(); text.selectNodeContents(el);
+                const r = text.getBoundingClientRect(), b = el.closest("button").getBoundingClientRect();
+                return text.getClientRects().length === 1 && r.left >= b.left && r.right <= b.right &&
+                    r.top >= b.top && r.bottom <= b.bottom && el.contains(document.elementFromPoint(
+                    (r.left+r.right)/2,(r.top+r.bottom)/2));
+            }"""), ("clipped wordmark", name)
+            im = Image.open(BytesIO(line.screenshot(scale="css"))).convert("RGB")
+            bg = median(luminance(im.getpixel((x,0))) for x in range(im.width))
+            def painted_ratio(x, y):
+                level = luminance(im.getpixel((x,y)))
+                return (max(bg,level)+.05)/(min(bg,level)+.05)
+            rows = sum(max(painted_ratio(x,y) for x in range(im.width)) >= 3 for y in range(im.height))
+            assert rows >= int(float(line.evaluate("el=>parseFloat(getComputedStyle(el).fontSize)")) * .6), (name, rows)
+            mark["chinese_visible_rows" if tag == "small" else "english_visible_rows"] = rows
+        return {"top_mark": mark}
     # In AAOS-2.svg the Chinese name is below the Latin line to the right of
     # the emblem. A clipped wordmark can still pass the overall median.
     background = median(backdrop)
@@ -283,22 +314,37 @@ def navigate_ui_page(page, page_id: str) -> None:
 
 
 def select_ui_theme(page, theme: str) -> None:
-    """Switch between the two visible workbench themes."""
-    picker = page.get_by_label("界面主题")
-    opened = not picker.is_visible()
-    summary = page.get_by_label("界面与工具设置", exact=True)
-    if opened:
-        utilities = page.locator("details.orbit-utilities")
-        if not utilities.evaluate("el=>el.open"):
-            utilities.locator(":scope > summary").click()
-        summary.click()
+    """Use the real masthead toggle without disturbing the current work surface."""
+    assert theme in AAOS_THEME_IDS
+    if page.locator("html").get_attribute("data-aaos-theme") != theme:
+        page.get_by_role("button", name="切换到暗黑主题" if theme == "black" else "切换到纯白主题", exact=True).click()
+    page.locator(f'html[data-aaos-theme="{theme}"]').wait_for()
+
+
+def check_theme_restart(browser, page, viewport, problems):
+    """Read an explicit black preference in a new browser context, not a live React tree."""
+    assert page.locator("html").get_attribute("data-aaos-theme") == "white"
+    select_ui_theme(page, "black")
+    preference = "localStorage.getItem('aaos.ui.theme.v1')"
+    assert page.evaluate(preference) == "black"
+    cold = browser.new_context(**viewport_options(viewport), reduced_motion="reduce",
+                               service_workers="block", storage_state=page.context.storage_state())
     try:
-        assert picker.locator("option").evaluate_all("(nodes) => nodes.map(node => node.value)") == list(AAOS_THEME_IDS)
-        picker.select_option(theme)
-        page.wait_for_function("theme => document.documentElement.dataset.aaosTheme === theme", arg=theme)
+        cold.route("**/*", lambda route: route_fixture_request(route, problems))
+        cold.route_web_socket("**/*", lambda websocket: None)
+        restored = cold.new_page()
+        restored.on("pageerror", lambda error: problems.append(f"theme-restart:{error}"))
+        restored.on("console", lambda message: problems.append(f"theme-restart:{message.text}")
+                    if message.type == "error" else None)
+        restored.goto(URL, wait_until="networkidle")
+        restored.locator(".app-shell[data-cabin-page]").wait_for()
+        assert restored.evaluate(preference) == "black"
+        assert restored.locator("html").get_attribute("data-aaos-theme") == "black"
+        select_ui_theme(restored, "white")
+        assert restored.evaluate(preference) == "white"
     finally:
-        if opened:
-            page.keyboard.press("Escape")
+        cold.close()
+    return {"initial": "white", "persisted": "black", "cold_read": "black", "switched_back": "white"}
 
 
 def check_navigation_drawer(page) -> dict[str, object]:
@@ -1051,7 +1097,7 @@ def measure_geometry(page, bands: dict[str, str]) -> dict[str, object]:
             console: box(document.querySelector(".console-window") ? ".console-window" : ".app-shell"),
             expectedBands: Object.keys(selectors).sort(),
             rail: box('.fusion-rail'),
-            dock: box('.activity-dock'),
+            dock: box('details.orbit-utilities > summary'),
             main: box('.app-center'),
             body: box('.app-body'),
             bodyPadding: (() => {const node=document.querySelector('.app-body');if(!node)return null;const s=getComputedStyle(node);
@@ -1093,7 +1139,10 @@ def check_geometry(
     # The workspace navigation shares the Tide header at both accepted sizes.
     assert geometry["rail"]["bottom"] <= main["y"] + 1, geometry
     assert main["width"] >= 280 and main["height"] > 100, geometry
-    assert geometry["body"]["bottom"] <= geometry["dock"]["y"] + 1, geometry
+    # The activity panel opens from the masthead. Its trigger stays above the
+    # work area and its contents are checked separately while disclosed.
+    assert geometry["dock"]["bottom"] <= geometry["header"]["bottom"] + 1, geometry
+    assert geometry["body"]["bottom"] <= height + .5, geometry
     # The Stitch shell keeps one related-materials inspector beside the reading column; a second
     # copy would be the legacy surface leaking through, so the count is what the gate can mean.
     assert geometry["inspector"] <= 1, geometry
@@ -1220,7 +1269,7 @@ def check_status_accessibility(page) -> dict[str, object]:
         page.keyboard.press("Enter")
         detailed = utilities.get_by_label("界面与工具设置", exact=True)
         detailed.wait_for(state="visible")
-        expanded = utilities.get_by_role("status").evaluate("el=>{const r=el.getBoundingClientRect(), panel=el.parentElement.getBoundingClientRect(), text=document.createRange();text.selectNodeContents(el);return {lines:new Set([...text.getClientRects()].map(i=>i.top)).size, inside:r.top>=panel.top && r.bottom<=panel.bottom && r.left>=panel.left && r.right<=panel.right}}")
+        expanded = utilities.locator(".stitch-connection-state[role=status]").evaluate("el=>{const r=el.getBoundingClientRect(), panel=el.parentElement.getBoundingClientRect(), text=document.createRange();text.selectNodeContents(el);return {lines:new Set([...text.getClientRects()].map(i=>i.top)).size, inside:r.top>=panel.top && r.bottom<=panel.bottom && r.left>=panel.left && r.right<=panel.right}}")
         assert expanded["lines"] == 1 and expanded["inside"], expanded
         detailed.focus()
         assert detailed.evaluate("el=>el===document.activeElement")
@@ -1258,7 +1307,29 @@ def check_current_destination(page) -> dict[str, object]:
         low, high = sorted((luminance(a), luminance(b)))
         return (high + .05) / (low + .05)
 
-    if current.locator(".tide-lens").count():
+    if page.locator("[data-sideglass-authority]").count():
+        # The current destination uses a shared sliding lens, coloured icon
+        # and semibold label. The old per-button underline no longer exists.
+        lens = rail.locator(".tide-areas > .aaos-nav-lens")
+        lens.wait_for()
+        box = current.bounding_box()
+        assert box and all(abs(lens.bounding_box()[k]-v)<=1 for k,v in box.items()), box
+        assert current.evaluate("el=>Number(getComputedStyle(el).fontWeight)") >= 600
+        icon = current.locator("svg").first.bounding_box()
+        assert icon and min(icon["width"],icon["height"])>=16
+        shot = Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+        def rgb(x, y):
+            return "rgb(%d, %d, %d)" % shot.getpixel((round(x),round(y)))
+        x = box["x"] + box["width"]/2
+        fill = rgb(x, box["y"] + box["height"] - 10)
+        top = rgb(x, box["y"] + 10)
+        text = min(ratio(style["text"],fill),ratio(style["text"],top))
+        icon_fill = rgb(icon["x"]+icon["width"]+2,icon["y"]+icon["height"]/2)
+        pixels = [rgb(x,y) for x in range(round(icon["x"]),round(icon["x"]+icon["width"]))
+                  for y in range(round(icon["y"]),round(icon["y"]+icon["height"]))]
+        edge = sorted((ratio(pixel,icon_fill) for pixel in pixels),reverse=True)[11]
+        style.update({"surface":fill,"rendered_persistent_cue":"shared selection lens and icon"})
+    elif current.locator(".tide-lens").count():
         # r6 paints the current state on a glass lens over a gradient, not on
         # the button itself. Read actual browser pixels for the persistent mark.
         box = current.bounding_box()
@@ -1397,20 +1468,28 @@ def open_library_page(
 
 def read_template_surface(page, label: str) -> dict[str, object]:
     disciplines, templates = template_catalog()
+    trigger = page.get_by_role("button", name="呼出左侧导航", exact=True)
+    trigger.click()
     tab = page.get_by_role("tab", name="学科模板", exact=True)
     assert tab.get_attribute("aria-selected") == "true"
     tab.focus()
-    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowDown")
     other = page.get_by_role("tab", name="接入来源与运行设置", exact=True)
     page.wait_for_function("document.activeElement?.getAttribute('role') === 'tab' && document.activeElement?.textContent.includes('接入来源')")
     page.keyboard.press("Enter")
+    if trigger.is_visible():
+        trigger.click()
+        other.focus()
     assert other.get_attribute("aria-selected") == "true"
-    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowUp")
     page.wait_for_function("document.activeElement?.textContent === '学科模板'")
     page.keyboard.press("Enter")
+    if trigger.is_visible():
+        trigger.click()
     assert tab.get_attribute("aria-selected") == "true"
     box = visible_control_box(tab)
     assert box["reachable"] and box["height"] >= 24, box
+    page.get_by_role("button", name="收起左侧导航", exact=True).click()
     section = page.locator(TEMPLATE_SECTION_SELECTOR)
     section.first.wait_for(state="attached")
     assert section.count() == 1, section.count()
@@ -1529,8 +1608,10 @@ def read_template_roundtrip(browser, viewport, problems, theme="black") -> dict:
         aside = section.locator('[aria-label="引用原文"]')
         aside.get_by_text("绑定历史正文 1 v1", exact=True).wait_for()
         assert "当前新正文" not in aside.inner_text(), aside.inner_text()
+        page.get_by_role("button", name="呼出左侧导航", exact=True).click()
         page.get_by_role("tab", name="接入来源与运行设置").click()
         section.wait_for(state="hidden")
+        page.get_by_role("button", name="呼出左侧导航", exact=True).click()
         page.get_by_role("tab", name="学科模板").click()
         page.locator("nav[aria-label='已保存模板'] button").filter(has_text="· v2").click()
         page.wait_for_function("() => document.querySelector('[aria-label=局部图谱]').children.length === 3")
@@ -1635,6 +1716,7 @@ def show_status_tools(page):
     menu=page.locator("details.orbit-utilities")
     if menu.count() and not menu.evaluate("el=>el.open"):
         menu.locator(":scope > summary").click()
+    page.locator("details.orbit-utilities[open] > div").wait_for(state="visible")
     return menu
 
 
@@ -1682,6 +1764,9 @@ def check_top_navigation_actions(page, *, diagnostics_suspended: bool) -> None:
         if menu.count():
             actions.append(tools.get_by_role("button",name="全部页面，打开产品导航",exact=True))
         for action in actions:
+            # A route change can still be returning focus from its dialog.
+            # Require the disclosed control itself to receive a real trial click.
+            action.click(trial=True)
             assert action.is_visible() and action.is_enabled()
             box=visible_control_box(action)
             assert box['width']>=24 and box['height']>=24 and box['reachable'],box
@@ -1830,6 +1915,13 @@ def read_semantic_reading(browser, viewport, problems, theme):
             page.get_by_role("button", name="显示相关资料", exact=True).click()
         inspector.wait_for(state="visible")
         dismiss_status_tools(page)
+        # Let the inspector finish its reveal and focus handoff before opening
+        # the status disclosure again. A transient blur closes that disclosure.
+        inspector.evaluate("""async node => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await Promise.allSettled(node.getAnimations({subtree:true})
+            .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));
+        }""")
         wait_reader_fit(page)
         assert "引用目标 1" in inspector.inner_text()
         geometry = page.evaluate("""() => {
@@ -1932,16 +2024,21 @@ def read_split_dock_library(browser, problems, theme):
         geometry = library.evaluate("""node => {
           const box = el => { const r=el.getBoundingClientRect();
             return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width}; };
+          const panel=node.querySelector('.sideglass-library-body'), style=getComputedStyle(panel);
           return {window_width:innerWidth,library:box(node),
+            panel:box(panel), contentWidth:panel.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight),
             results:box(node.querySelector('.stitch-library-results')),
-            facets:box(node.querySelector('.stitch-library-facets'))};
+            facets:box(node.querySelector('.stitch-library-filters'))};
         }""")
         library_shot = ARTIFACTS / f"split-dock-library-{theme}-{viewport[0]}.png"
         page.screenshot(path=str(library_shot), full_page=True)
         assert geometry["window_width"] == viewport[1], geometry
         assert 220 <= geometry["library"]["width"] < geometry["window_width"], geometry
         # Facets and results share one of the two panes.
-        assert geometry["results"]["width"] >= geometry["library"]["width"] - 2, geometry
+        assert geometry["panel"]["width"] >= geometry["library"]["width"] - 2, geometry
+        assert geometry["contentWidth"] >= 220, geometry
+        assert abs(geometry["contentWidth"] - geometry["results"]["width"]) <= 2, geometry
+        assert abs(geometry["facets"]["width"] - geometry["results"]["width"]) <= 2, geometry
         assert geometry["facets"]["bottom"] <= geometry["results"]["y"] + 1, geometry
         if __package__:
             from .probes.aaos01_grouped_owner_loop import GroupedUI
@@ -2008,13 +2105,25 @@ def check_companion_panel(page):
     panel.wait_for()
     page.wait_for_function("Boolean(document.activeElement?.closest('.fusion-companion'))")
     owner = panel.element_handle()
-    panel.get_by_role("button", name="收起人物", exact=True).click()
+    settings = panel.get_by_role("button", name="知知设置", exact=True)
+    settings.click()
+    dialog = page.get_by_role("dialog", name="知知设置", exact=True)
+    collapse = dialog.get_by_role("button", name="收起萌宠", exact=True)
+    collapse.click()
+    assert collapse.get_attribute("aria-pressed") == "true"
+    dialog.get_by_role("button", name="关闭知知设置").click()
+    dialog.wait_for(state="detached")
+    page.locator(".fusion-companion .companion-character-header[data-character-view=avatar]").wait_for()
     page.keyboard.press("Escape")
     panel.wait_for(state="hidden")
     assert trigger.evaluate("el => el === document.activeElement")
     trigger.click()
     assert owner.evaluate("el => el === document.querySelector('.fusion-companion')")
-    assert panel.get_by_role("button", name="收起人物", exact=True).get_attribute("aria-pressed") == "true"
+    assert panel.locator(".companion-character-header").get_attribute("data-character-view") == "avatar"
+    settings.click()
+    assert collapse.get_attribute("aria-pressed") == "true"
+    dialog.get_by_role("button", name="关闭知知设置").click()
+    dialog.wait_for(state="detached")
     panel.get_by_role("button", name="收起伴学", exact=True).click()
     utility = page.locator("details.orbit-utilities")
     summary = utility.locator(":scope > summary")
@@ -2048,6 +2157,7 @@ def canonical_host_surface(browser, problems):
     try:
         show_status_tools(page)
         page.locator('.stitch-connection-state[data-state="available"]').wait_for()
+        dismiss_status_tools(page)
         check_shell_pointer_targets(page)
         show_status_tools(page)
         diagnostic = page.locator(".stitch-window-tools").get_by_role("button", name="系统与诊断", exact=True)
@@ -2179,7 +2289,7 @@ def main(dist: Path | None = None) -> None:
             pause_first_use_guide(page)
             page.get_by_role("heading", name="今日工作台", exact=True).first.wait_for()
             assert page.locator(".fusion-workspace").count() == 1
-            assert page.evaluate("document.documentElement.dataset.aaosTheme") == "black"
+            theme_restart = check_theme_restart(browser, page, viewport, errors)
             companion = check_companion_panel(page)
             drawer_result = check_navigation_drawer(page)
             accessibility = {}
@@ -2237,13 +2347,18 @@ def main(dist: Path | None = None) -> None:
             page.get_by_role("heading", name="学习", exact=True).first.wait_for()
             assert page.get_by_role("button", name="视觉课件").count() == 0
             assert page.get_by_role("button", name="空间记忆").count() == 0
-            page.get_by_role("button", name="展开活动坞").click()
+            activity = show_status_tools(page).get_by_role("region", name="活动与发送状态")
+            activity.wait_for()
+            assert activity.get_by_role("button", name="任务与记录", exact=True).is_visible()
+            activity.locator("details > summary").click()
+            assert activity.get_by_role("button", name="发送下一条", exact=True).is_visible()
             assert page.get_by_role("button", name="取消投递（不可用）").count() == 0
 
             screenshot = ARTIFACTS / f"canonical-shell-{label}.png"
             page.screenshot(path=str(screenshot), full_page=True)
             viewports[label] = {
                 "geometry": geometry,
+                "theme_restart": theme_restart,
                 "navigation_drawer": drawer_result,
                 "companion_panel": companion,
                 "status_accessibility": accessibility,

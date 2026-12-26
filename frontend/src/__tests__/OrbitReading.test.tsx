@@ -71,7 +71,7 @@ it.each(["500 newer namesakes", "unavailable list"])("resumes by source and anch
   expect(bridge.call).toHaveBeenCalledWith("source_get", {source_id:pin.source_id});
   expect(bridge.call).toHaveBeenCalledWith("anchor_resolve", {source_id:pin.source_id,anchor_id:resume.anchor_id});
   expect(onRead).toHaveBeenCalledWith({...pin,resume});
-  expect(button("导入第一份资料")).toBeNull();
+  expect(button("导入资料")).toBeNull();
 });
 
 it.each([
@@ -117,7 +117,7 @@ it.each([404,503])("separates unavailable metadata from a missing original (%i)"
   const message = await screen.findByRole("alert");
   expect(message).toHaveTextContent(code===404 ? /找不到已保存的原件/ : /暂时无法核对/);
   expect(button("继续阅读")).toBeNull();
-  expect(button("导入第一份资料")).toBeNull();
+  expect(button("导入资料")).toBeNull();
 });
 
 const documentPin={kind:"document" as const,document_id:"B",version:1,block_id:"段落:二",paragraph:2,content_sha256:digest};
@@ -217,12 +217,12 @@ it("discards a late read across a restore and never suggests first import during
   bridge.call.mockImplementation(async op => op==="source_get" ? new Promise(resolve=>{finish=resolve;}) : op==="reading_place_read"?structuredClone(authority):{sources:[]});
   const mounted=renderScoped(view());
   await waitFor(()=>expect(finish).toBeDefined());
-  expect(button("导入第一份资料")).toBeNull();
+  expect(button("导入资料")).toBeNull();
   expect(button("打开资料库")).toBeNull();
   bridge.server.restore_epoch = "restored";
   authority=absence("empty");
   mounted.rerender(view());
-  expect(await screen.findByRole("button",{name:"导入第一份资料"})).toBeVisible();
+  expect(await screen.findByRole("button",{name:"导入资料"})).toBeVisible();
   await act(async()=>finish(source));
   expect(button("继续阅读")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
@@ -239,7 +239,7 @@ it.each(["documents_list","learning_items"])("does not block an exact saved anch
   renderScoped(<CanonicalWorkspaceSpace onReadSource={onRead} onNavigate={vi.fn()}/>);
   fireEvent.click(await screen.findByRole("button",{name:"继续阅读"}));
   expect(onRead).toHaveBeenCalledWith({...pin,resume});
-  expect(button("导入第一份资料")).toBeNull();
+  expect(button("导入资料")).toBeNull();
   expect(screen.getByRole("alert")).toHaveTextContent("读取失败");
   expect(screen.getByRole("button",{name:/查看诊断/})).toBeEnabled();
 });
@@ -252,13 +252,13 @@ it("does not advertise a first import while Core presence is unknown",async()=>{
   const ui=renderScoped(tree(false));
   await waitFor(()=>expect(finish).toBeDefined());
   await screen.findByText("正在核对阅读位置…");
-  expect(button("导入第一份资料")).toBeNull();
+  expect(button("导入资料")).toBeNull();
   ui.rerender(tree(true));
   await act(async()=>finish(absence("empty")));
-  expect(await screen.findByRole("button",{name:"导入第一份资料"})).toBeEnabled();
+  expect(await screen.findByRole("button",{name:"导入资料"})).toBeEnabled();
 });
 
-it("shows the next action before optional help without inventing a saved place",async()=>{
+it("shows the library action with saving guidance without inventing a saved place",async()=>{
   localStorage.removeItem('aaos.reading-place.v1.["pin-test","original"]');
   const oldKey='aaos.reading-place.v1.["pin-test","original"]';
   localStorage.setItem(oldKey,JSON.stringify({...pin,resume}));
@@ -266,13 +266,12 @@ it("shows the next action before optional help without inventing a saved place",
   bridge.call.mockImplementation(async op=>op==="reading_place_read"?structuredClone(authority):{sources:[source]});
   const onNavigate=vi.fn();
   renderScoped(<OrbitReading documents={[]} onRead={onRead} onNavigate={onNavigate}/>);
-  const next=within(screen.getByRole("region",{name:"接续阅读"}));
-  const open=await next.findByRole("button",{name:"打开资料库"});
+  const next=within(await screen.findByRole("region",{name:"资料库入口"}));
+  const open=next.getByRole("button",{name:"打开资料库"});
   expect(next.queryByRole("button",{name:"继续阅读"})).toBeNull();
-  expect(next.queryByRole("button",{name:"导入第一份资料"})).toBeNull();
-  const help=next.getByText("怎样保存阅读位置？",{selector:"summary"}).closest("details")!;
-  expect(help).not.toHaveAttribute("open");
-  expect(open.compareDocumentPosition(help)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(button("导入资料")).toBeNull();
+  expect(next.getByText(/原文中保存阅读位置/)).toBeVisible();
+  expect(screen.queryByText("接续阅读")).toBeNull();
   fireEvent.click(open);
   expect(onNavigate.mock.calls).toEqual([["library"]]);
   expect(onRead).not.toHaveBeenCalled();
@@ -292,9 +291,10 @@ it("distinguishes recent-materials loading and confirmed empty without claiming 
   await waitFor(()=>expect(finish).toBeDefined());
   await act(async()=>finish({sources:[]}));
   expect(recent.getByText("暂无最近资料")).toBeVisible();
-  fireEvent.click(recent.getByRole("button",{name:"导入文件"}));
-  expect(go).toHaveBeenCalledWith("intake");
-  expect(button("导入第一份资料")).toBeNull();
+  expect(recent.queryByRole("button",{name:"导入文件"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"打开资料库"}));
+  expect(go).toHaveBeenCalledWith("library");
+  expect(button("导入资料")).toBeNull();
   ui.unmount();
 });
 
@@ -307,8 +307,44 @@ it("reports an unconfirmed workspace as unavailable and never invents an empty l
   const reader=within(screen.getByRole("region",{name:"接续阅读"}));
   expect(await reader.findByRole("alert")).toHaveTextContent("当前工作区身份无法确认");
   expect(reader.queryByRole("button",{name:"继续阅读"})).toBeNull();
-  expect(reader.queryByRole("button",{name:"导入第一份资料"})).toBeNull();
+  expect(reader.queryByRole("button",{name:"导入资料"})).toBeNull();
   const recent=within(screen.getByRole("region",{name:"最近资料"}));
   expect(recent.getByRole("alert")).toHaveTextContent("最近资料无法读取");
   expect(recent.queryByText("暂无最近资料")).toBeNull();
+});
+
+it("keeps first import out of a failed inventory and retries against the same scope",async()=>{
+  authority=absence("empty");
+  let outage=true;
+  bridge.call.mockImplementation(async op=>{
+    if(op==="sources_list"){
+      if(outage) throw new Error("synthetic inventory failure");
+      return {sources:[source]};
+    }
+    return read(op);
+  });
+  renderScoped(<OrbitReading homeLayout documents={[]} documentsReady onRead={onRead} onNavigate={vi.fn()}/>);
+  const retry=await screen.findByRole("button",{name:"重新核对"});
+  expect(button("导入资料")).toBeNull();
+  expect(screen.queryByText("开启你的知识空间")).toBeNull();
+  outage=false;
+  fireEvent.click(retry);
+  expect(await screen.findByRole("button",{name:"打开资料库"})).toBeEnabled();
+  expect(screen.getByText(source.original_name)).toBeVisible();
+  expect(button("导入资料")).toBeNull();
+  expect(onRead).not.toHaveBeenCalled();
+  expect(bridge.call.mock.calls.some(([op])=>op==="reading_place_write")).toBe(false);
+});
+
+it("waits for document evidence even after the reading endpoint reports empty",async()=>{
+  authority=absence("empty");
+  bridge.call.mockImplementation(async op=>op==="sources_list"?{sources:[]}:read(op));
+  const view=(ready:boolean)=><OrbitReading homeLayout documentsReady={ready} documents={ready?[summary]:[]} onOpenDocument={vi.fn()} onRead={onRead} onNavigate={vi.fn()}/>;
+  const ui=renderScoped(view(false));
+  await screen.findByText("暂无可显示的最近资料。");
+  expect(screen.queryByText("开启你的知识空间")).toBeNull();
+  ui.rerender(view(true));
+  expect(await screen.findByRole("button",{name:"打开资料库"})).toBeEnabled();
+  expect(button("导入资料")).toBeNull();
+  expect(onRead).not.toHaveBeenCalled();
 });

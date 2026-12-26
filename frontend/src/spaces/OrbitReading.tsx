@@ -1,8 +1,8 @@
 import { GlassSegments, GlassSurface } from "../design-system/GlassSurface";
-import { WorkbenchOrbit } from "../components/WorkbenchOrbit";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, Bookmark, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
+import { ArrowRight, Bookmark, FolderPlus, CircleAlert, RefreshCw, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -35,13 +35,14 @@ export function WorkbenchTools({onNavigate}:{onNavigate:(space:SpaceId)=>void}) 
   </nav>;
 }
 
-export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReference,onOpenDocument,findButton,findPanel,homeLayout=false}:{
+export function OrbitReading({onRead,onNavigate,activationRevision,documents,documentsReady,workspaceReadFailed=false,onReload,onReference,onOpenDocument,findButton,findPanel,homeLayout=false}:{
   findButton?:ReactNode;
   findPanel?:ReactNode;
   homeLayout?:boolean;
   documents:DocumentSummaryDto[];
   documentsReady?:boolean;
   workspaceReadFailed?:boolean;
+  onReload?:()=>void;
   onOpenDocument?:(id:string)=>void;
   onReference?:(reference:ObjectReference,sha:string)=>void;
   onRead:(target:SourceJourneyTarget)=>boolean;
@@ -52,6 +53,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const [cards,setCards]=useState(homeLayout);
   const [fullNames,setFullNames]=useState(false);
   const core=useCoreReadingPlace();
+  const working=useOptionalCoreWorkingState();
   const snapshot=core?.phase==="ready"?core.snapshot:null;
   const [recent,setRecent]=useState<{key:string; sources?:SourceDto[]; failure?:{origin:unknown}}>();
   const [reading,setReading]=useState<{snapshot:ReadingSnapshot;saved:SavedReading}>();
@@ -60,7 +62,13 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const scope=core?.session.getScope();
   const mayListRecent=!core||Boolean(scope);
   const key=JSON.stringify([scope?.workspace_id,scope?.restore_epoch,activationRevision,revision]);
-  const refreshReading=()=>{setError("");refresh(n=>n+1);void core?.session.refresh();};
+  function refreshReading() {
+    setError("");
+    refresh(n=>n+1);
+    if (workspaceReadFailed) onReload?.();
+    if (scope) void core?.session.refresh();
+    else if (working?.status==="blocked" && !working.server) void working.session.load().catch(()=>{ /* working state reports the failure */ });
+  }
   useEffect(()=>{
     if(!snapshot)return;
     let active=true;
@@ -83,21 +91,31 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
 
   const sources=recent?.key===key ? recent.sources : undefined;
   const listFailure=recent?.key===key ? recent.failure : undefined;
-  const identityUnavailable=Boolean(workspaceReadFailed && core && !scope && core.phase==="checking");
+  const identityUnavailable=Boolean(core && !scope && (workspaceReadFailed || working?.status==="blocked" || working?.status==="recovery"));
   const pending=!identityUnavailable&&(core?.phase==="checking"||core?.phase==="saving"||Boolean(snapshot&&reading?.snapshot!==snapshot));
   const scopedSaved:SavedReading|undefined=identityUnavailable?{error:"当前工作区身份无法确认，已保存的阅读位置保留。",retry:true}:core?.phase==="unknown"?{error:"保存结果尚未核对；请重新读取工作台位置，不会自动重试。",retry:true}:
     core?.phase==="unavailable"?{error:"暂时无法读取已保存的阅读位置。",retry:true}:snapshot&&reading?.snapshot===snapshot?reading.saved:undefined;
   const saved=scopedSaved ?? {};
   const fixed = saved.document;
   const next = projectWorkbenchResume({pending,saved:scopedSaved,hasDocumentOpener:!!onReference});
-  const empty=next.kind==="empty";
+
   const canResume=next.kind==="ready";
-  const checking=next.kind==="checking";
+
   const failure="message" in next ? next : undefined;
   const fallbackDocuments = !sources?.length && onOpenDocument ? documents.slice(0,5) : [];
   const noRecent = sources?.length === 0 && documentsReady && documents.length === 0;
   const recentPending = !sources && !listFailure && mayListRecent;
-  const recentIdentityUnavailable=!mayListRecent && !scope && Boolean(workspaceReadFailed);
+  const recentIdentityUnavailable=identityUnavailable;
+  // A missing location does not imply an empty library. Only present first
+  // import after the scoped read and both material lists agree. A verified
+  // pin remains usable even when an independent list cannot be refreshed.
+  const inventoryError = !canResume && !failure && (listFailure || workspaceReadFailed);
+  const checking = !inventoryError && (next.kind==="checking" ||
+    (next.kind==="empty" && (recentPending || documentsReady===false)));
+  const empty = !error && next.kind==="empty" && !inventoryError && sources?.length===0 &&
+    documentsReady!==false && documents.length===0;
+  const failed = Boolean(error || failure || inventoryError);
+  const state = checking?"loading":failed?"failure":canResume?"resume":empty?"empty":"library";
   function openFixed() {
     const recovery=failure?.fixedReading;
     if (recovery?.kind==="source") open({...recovery.target,originalOnly:true});
@@ -117,33 +135,31 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
     if(!onRead(target))setError("阅读页未打开，已保存的位置保留。");
   }
   const verifiedTitle = saved.documentTitle ?? saved.source?.original_name;
-  const heading = failure ? (failure.kind === "unknown" ? "阅读位置待核对" : "已保存位置无法续读")
-    : error ? "阅读页暂未打开" : verifiedTitle ??
-    (empty ? "从第一份资料开始" : "从资料库开始阅读");
+  const heading = checking ? "正在核对阅读位置…" : error ? "阅读页暂未打开" :
+    failure ? (failure.kind==="unknown" ? "阅读位置待核对" : "已保存位置无法续读") :
+    inventoryError ? "资料列表暂不可用" : canResume ? verifiedTitle :
+    empty ? "开启你的知识空间" : "从资料库开始阅读";
+  const HomeIcon = checking ? RefreshCw : failed ? CircleAlert : canResume ? Bookmark : empty ? FolderPlus : BookOpen;
   return <>
-    <GlassSurface as="section" material="hero" className="orbit-next" tabIndex={-1} data-empty={empty || undefined} aria-label="接续阅读" aria-busy={checking}>
-      <WorkbenchOrbit />
-      <small className="orbit-resume-kicker">{canResume?<Bookmark size={17} fill="currentColor"/>:<BookOpen size={17}/>}
-        {canResume?"上次读到":"接续阅读"}{canResume && saved.label && <> · <span>{saved.label}</span></>}
-      </small>
-      {checking ? <p role="status">正在核对阅读位置…</p> : <>
-      <h3 data-long-resume-title={(heading?.length ?? 0)>36 || undefined}>{heading}</h3>
-      {(failure||error)&&verifiedTitle?<p>已核对的固定对象：<strong>{verifiedTitle}</strong></p>:null}
-      {error||failure?<p role="alert" className="orbit-resume-warning"><span>{error?"阅读未打开":"无法续读"}</span>{error||failure?.message}</p>:
-        canResume && saved.target?<p>已固定此原件</p>:
-        !canResume?<p>{empty?"原件会保存在本机。":"还没有保存阅读位置。"}</p>:null}
-      <div className="orbit-resume-actions">
-      {canResume?<button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button>:
-        empty?<button className="orbit-primary" onClick={()=>onNavigate("intake")}>导入第一份资料 <Folder size={16}/></button>:
-        failure?.fixedReading?<button className="orbit-primary" onClick={openFixed}>打开固定版本 <ChevronRight size={16}/></button>:
-        <button className="orbit-primary" onClick={()=>onNavigate("library")}>打开资料库 <Folder size={16}/></button>}
-      {(error||failure?.retry)&&<button onClick={refreshReading}>重新核对</button>}
+    <GlassSurface as="section" material="hero" className="orbit-next" tabIndex={-1} data-home-state={state}
+      data-empty={empty || undefined} aria-label={empty?"开启你的知识空间":state==="library"?"资料库入口":"接续阅读"} aria-busy={checking}>
+      <span className="home-action-icon" aria-hidden="true"><HomeIcon size={30} strokeWidth={1.7}/></span>
+      <div className="home-action-copy">
+        <h3 role={checking?"status":undefined}>{heading}</h3>
+        {failed && verifiedTitle && <p>固定对象：<strong>{verifiedTitle}</strong></p>}
+        {failed ? <p role="alert" className="orbit-resume-warning">{error || failure?.message || "请重新读取，已有资料会保留。"}</p> :
+          canResume ? <p>{saved.target && <><span>已固定此原件</span>{saved.source?.imported_at && <> · {saved.source.imported_at.slice(0,10)} 导入</>} · </>}{saved.label}</p> :
+          empty ? <p>从本机选择一份资料，原件保存在本地。</p> :
+          !checking && <p>在原文中保存阅读位置后，就能从这里继续。</p>}
       </div>
-      {!empty&&!canResume&&!error&&!failure&&<details className="workbench-resume-help">
-        <summary>怎样保存阅读位置？</summary>
-        <p>在原文选中位置后，点击「保存阅读位置」。</p>
-      </details>}
-      </>}
+      {!checking && <div className="orbit-resume-actions">
+        {canResume ? <button className="orbit-primary" onClick={resume}>继续阅读 <ArrowRight size={18}/></button> :
+          empty ? <button className="orbit-primary" onClick={()=>onNavigate("intake")}>导入资料 <ArrowRight size={18}/></button> :
+          failure?.fixedReading ? <button className="orbit-primary" onClick={openFixed}>打开固定版本 <ChevronRight size={16}/></button> :
+          inventoryError || (failure?.retry && !!core) ? <button className="orbit-primary" onClick={refreshReading}>重新核对 <RefreshCw size={16}/></button> :
+          <button className="orbit-primary" onClick={()=>onNavigate("library")}>打开资料库 <Folder size={16}/></button>}
+        {(error || (failure?.fixedReading && failure.retry)) && <button onClick={refreshReading}>重新核对</button>}
+      </div>}
     </GlassSurface>
     {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" tabIndex={0} data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
@@ -153,8 +169,8 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
         </GlassSegments>}
         {sources?.slice(0,5).some(longName) &&
           <button type="button" aria-pressed={fullNames} onClick={()=>setFullNames(current=>!current)}>{fullNames?"收起全名":"展开全名"}</button>}
-        {findButton}<SavedCitationResume onRead={onRead}/>
-        <button onClick={()=>onNavigate("library")}>查看全部</button></header>
+        {!empty && findButton}<SavedCitationResume onRead={onRead}/>
+        {!empty && <button onClick={()=>onNavigate("library")}>查看全部</button>}</header>
       <div className="workbench-pane-scroll" role="region" aria-label="最近资料列表" tabIndex={0}>
       {findPanel}
       {listFailure&&<p role="alert">原件列表读取失败。 <button onClick={()=>refresh(n=>n+1)}>重试</button> <RawReceiptButton label="读取原件列表" payload={listFailure.origin}/></p>}
@@ -176,10 +192,9 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </div>
       {!listFailure && !sources?.length && !fallbackDocuments.length && <div className="orbit-library-note">
         <span className="orbit-tool-icon" aria-hidden="true"><Folder size={19}/></span>
-        <div>{noRecent ? <><b>暂无最近资料</b><p>导入文件后，最近的原件和文档会出现在这里。</p></>
+        <div>{noRecent ? <p>暂无最近资料</p>
           : recentIdentityUnavailable?<p role="alert">工作区身份未确认，最近资料无法读取。请重新读取工作区。</p>:
             <p role="status">{recentPending ? "正在读取最近资料…" : !mayListRecent ? "正在核对最近资料…" : "暂无可显示的最近资料。"}</p>}</div>
-        {noRecent && <button type="button" onClick={()=>onNavigate("intake")}>导入文件 <ChevronRight size={15}/></button>}
       </div>}
       {fallbackDocuments.map(doc=>
         <button className="orbit-file" key={doc.document_id} onClick={()=>onOpenDocument?.(doc.document_id)}>
