@@ -76,6 +76,12 @@
 - 这些是旧视觉/调研设计，只作历史复原；现行视觉只认 [AAOS-UI-AUTHORITY.json](AAOS-UI-AUTHORITY.json)。`AAOS-ACTIVE-EXECUTION.json` 的 `research_ref` 指向固定归档 URL；`.worklab` 的风险类移除该历史路径。
 - `DIRECTORY_AUTHORITY.yaml` 已对该前缀设为 `deny-commit`。
 
+### 4.5 LEGACY_MANIFEST 精简为六根门禁视图：1246 → 410 条
+
+- 完整 1,246 条清单字节仍保存在归档快照 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/LEGACY_MANIFEST.yaml`（SHA-256 `b9330307ebc3db133f4c5248801a9edc0eaf25799724f4d673bf554e235e46a5`，473,533 B）。
+- 当前树 `LEGACY_MANIFEST.yaml` 只保留 `DIRECTORY_AUTHORITY.legacy_roots` 真正校验的六个根：`app`(183)、`shared`(91)、`knowledge_base`(38)、`frontend`(53)、`src-tauri`(13)、`desktop`(32)，共 410 条（153,926 B）；每条原 `asset_id/path/category/review_status` 原样保留，全部仍为 `INVENTORIED_NOT_SEMANTICALLY_REVIEWED`。
+- `config/governance/path-disposition.json` 的 `legacy_manifest_total_entries` 已改为 410；`check_path_conventions.py` 未改断言继续通过。其余 836 条非六根条目只存在于固定归档快照，不再复制到现行树。
+
 ## 5. 量测（仅本批移除，不含本提交新增的小型记录）
 
 | 量测 | 基线 `53429a6a` | 两批移除后（仅按迁出计） | 变化 |
@@ -88,7 +94,7 @@
 
 ## 6. 本批未退役（仍待后续治理，不得宣称已全部归档）
 
-仍留在当前树的明确历史载荷：`docs/history/**`、`docs/authority/**`、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`、`LEGACY_MANIFEST.yaml` 全量。
+仍留在当前树的明确历史载荷：`docs/history/**`（除已归档快照外）、`docs/authority/**`、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`。`LEGACY_MANIFEST.yaml` 的完整 1,246 条已归档，当前树只留六根门禁视图（见 §4.5）。
 
 它们不是被遗忘：引用分析显示其中许多仍是现行门禁/测试的字节与哈希输入（活动任务包、格式矩阵、H01 来源追踪、资源目录生成、文档门禁、保留清单校验等）。整目录同时移除会破坏现有门禁与大量现行回归。下一批必须先逐个迁移这些消费者、更新记录与守卫，再追加归档并验证；不得为了赶进度绕过门禁或改写安全策略。`workspace/intake` 与 `docs/history` 中少量当前证据/材料按需迁到明确的现行位置，不复制成第二权威。
 

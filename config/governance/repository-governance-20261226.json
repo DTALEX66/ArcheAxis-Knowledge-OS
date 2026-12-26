@@ -160,6 +160,35 @@
         "docs/handoff/20261221-dot/**",
         "docs/design/**"
       ]
+    },
+    {
+      "commit_subject": "build(governance): reduce LEGACY_MANIFEST to the six-root gate view",
+      "retirements": [],
+      "current_view_filters": [
+        "LEGACY_MANIFEST.yaml: 1246 -> 410 entries"
+      ]
     }
-  ]
+  ],
+  "legacy_manifest_current_view": {
+    "path": "LEGACY_MANIFEST.yaml",
+    "entries": 410,
+    "bytes": 153926,
+    "roots": [
+      "app",
+      "shared",
+      "knowledge_base",
+      "frontend",
+      "src-tauri",
+      "desktop"
+    ],
+    "full_manifest_archive": {
+      "archive_branch": "archive/aaos-history",
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/LEGACY_MANIFEST.yaml",
+      "entries": 1246,
+      "bytes": 473533,
+      "sha256": "b9330307ebc3db133f4c5248801a9edc0eaf25799724f4d673bf554e235e46a5"
+    },
+    "note": "Current tree keeps only the six-root gate view read by check_path_conventions; the full 1,246-entry manifest is archived. No semantic absorption is claimed."
+  }
 }
