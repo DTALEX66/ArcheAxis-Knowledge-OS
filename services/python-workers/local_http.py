@@ -40,13 +40,29 @@ def read_identity_body(response, limit, measurements=None):
     The caller owns the response context and closes it on every failure.
     """
     headers = getattr(response, "headers", None)
+    declared_length = None
     if headers is not None:
         encodings = headers.get_all("Content-Encoding", [])
         if len(encodings) > 1 or (encodings and encodings[0].strip().lower() != "identity"):
             raise ValueError("Local model response encoding is unsupported")
+        lengths = headers.get_all("Content-Length", [])
+        if lengths:
+            # A sized HTTPResponse.read() may return a complete-looking JSON
+            # prefix when the peer disconnects before its advertised length.
+            # Never publish that prefix as a completed model response.
+            if len(lengths) != 1 or headers.get_all("Transfer-Encoding", []):
+                raise ValueError("Local model response framing is ambiguous")
+            length = lengths[0].strip()
+            if not length.isascii() or not length.isdecimal():
+                raise ValueError("Local model response length is invalid")
+            declared_length = int(length)
+            if declared_length > limit:
+                raise ValueError("Local model response exceeds size limit")
     raw = response.read(limit + 1)
     if measurements is not None:
         measurements["response_bytes"] = len(raw)
     if len(raw) > limit:
         raise ValueError("Local model response exceeds size limit")
+    if declared_length is not None and len(raw) != declared_length:
+        raise ValueError("Local model response length is incomplete")
     return raw

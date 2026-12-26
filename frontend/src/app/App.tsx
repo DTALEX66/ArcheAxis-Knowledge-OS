@@ -157,7 +157,7 @@ function useFullscreenControl() {
 
 function AppBody() {
   const working=useCoreWorkingState();
-  const { theme, setTheme } = useAaosTheme();
+  const { theme, setTheme, sideglassLayout } = useAaosTheme();
   const fullscreenControl = useFullscreenControl();
   const recoverySources = useDraftRecoveryRegistry();
   const [recoveryDrafts, setRecoveryDrafts] = useState<RecoveryDraft[] | null>(null);
@@ -284,7 +284,7 @@ function AppBody() {
   const workingDetailsOpener=useRef<HTMLButtonElement|null>(null);
   const [compactRail,setCompactRail]=useState(()=>window.matchMedia?.("(max-width: 720px)").matches??false);
   const [drawerOpen,setDrawerOpen]=useState(false);
-  const sideglass = useSideglassDock();
+  const sideglass = useSideglassDock(sideglassLayout);
   const bindSideglass = useCallback((element:HTMLDivElement|null)=>{
     sideglass.bind(element);
     if(element)element.inert=recoveryOverWorkspace;

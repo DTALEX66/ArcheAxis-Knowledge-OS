@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-12-26T03:58:00.000Z",
+  "appVersion": "1.7.1",
+  "stage": {
+    "name": "材料核对",
+    "description": "合成测试课件",
+    "createdAt": 1,
+    "updatedAt": 2
+  },
+  "agents": [],
+  "scenes": [
+    {
+      "type": "slide",
+      "title": "原件定位",
+      "order": 0,
+      "content": {
+        "type": "slide",
+        "schemaVersion": 1,
+        "canvas": {
+          "id": "slide1",
+          "viewportSize": 1000,
+          "viewportRatio": 0.5625,
+          "theme": {
+            "backgroundColor": "#ffffff",
+            "themeColors": [
+              "#5b9bd5"
+            ],
+            "fontColor": "#333333",
+            "fontName": "Microsoft YaHei",
+            "shadow": {
+              "h": 0,
+              "v": 0,
+              "blur": 10,
+              "color": "#000000"
+            }
+          },
+          "background": {
+            "type": "solid",
+            "color": "#ffffff"
+          },
+          "elements": [
+            {
+              "type": "text",
+              "id": "text1",
+              "left": 100,
+              "top": 80,
+              "width": 800,
+              "height": 60,
+              "rotate": 0,
+              "content": "<p>核对原件 &amp; 来源</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#222222"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "quiz",
+      "title": "核对练习",
+      "order": 1,
+      "content": {
+        "type": "quiz",
+        "questions": [
+          {
+            "id": "q1",
+            "type": "single",
+            "question": "哪个是原件？",
+            "options": [
+              {
+                "label": "原件",
+                "value": "source"
+              },
+              {
+                "label": "推断",
+                "value": "guess"
+              }
+            ],
+            "answer": [
+              "source"
+            ],
+            "points": 2
+          }
+        ]
+      }
+    }
+  ],
+  "mediaIndex": {}
+}

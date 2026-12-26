@@ -1,3 +1,4 @@
+import { OpticalLayer } from "../design-system/OpticalLayer";
 import {AaosSelect} from "../design-system/AaosSelect";
 import { useState } from "react";
 import { Field } from "../design-system/shell";
@@ -35,7 +36,7 @@ export function CompatibilityDirectionDirectory() {
   const results=directionTasks.filter(row=>(!status||row.state===status)&&terms.every(term=>
     (row.id+" "+row.title+" "+row.state+" "+compatibilityHistoryLabel(row.state)+" "+compatibilityDirectionAliases(row.id)).toLowerCase().includes(term)));
   const pages=Math.max(1,Math.ceil(results.length/6));
-  return <section className="exchange-card task-index" aria-label="平台兼容方向">
+  return <section className="exchange-card task-index" data-business-glass-frame="peer" aria-label="平台兼容方向"><OpticalLayer role="pane"/>
     <h3>平台兼容方向</h3>
     <p>{platformHistory.length} 个平台 · {directionTasks.length} 条历史方向 · 部分验证 {historicalPartial} · 未执行 {historicalUnexecuted}。这不是当前运行、同步或安装资格。</p>
     <div className="org-toolbar">

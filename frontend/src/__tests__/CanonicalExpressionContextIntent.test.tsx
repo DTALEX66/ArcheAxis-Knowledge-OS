@@ -4,7 +4,7 @@ import {webcrypto} from "node:crypto";
 import {CanonicalExpressionSpace} from "../spaces/CanonicalExpressionSpace";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
-vi.mock("../design-system/AaosPrimitives",()=>({AaosDialog:({open,children}:any)=>open?<div role="dialog">{children}</div>:null}));
+vi.mock("../design-system/AaosPrimitives",async importOriginal=>({...await importOriginal<typeof import("../design-system/AaosPrimitives")>(),AaosDialog:({open,children}:any)=>open?<div role="dialog">{children}</div>:null}));
 type J=Record<string,any>;
 function deferred<T>(){let resolve!:(x:T)=>void,reject!:(x:unknown)=>void;const promise=new Promise<T>((r,j)=>{resolve=r;reject=j;});return {promise,resolve,reject};}
 const result=(...ids:string[])=>({items:ids.map(id=>({knowledge_id:id,head:id,status:"accepted",active:true}))});

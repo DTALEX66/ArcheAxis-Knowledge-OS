@@ -1,3 +1,4 @@
+import { OpticalLayer } from "../design-system/OpticalLayer";
 import { Button, Field, PageHeader, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
 import { AaosSelect } from "../design-system/AaosSelect";
 import {GlassSurface} from "../design-system/GlassSurface";
@@ -1750,14 +1751,15 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
         {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
       </div>
-<aside id={readerDetailsId} className="stitch-reader-details" aria-label="内容详情" hidden={!readerPanelOpen} tabIndex={0} onKeyDown={event=>{
+<aside id={readerDetailsId} className="stitch-reader-details" data-business-glass-frame={purpose==="reader"?"peer":undefined} aria-label="内容详情" hidden={!readerPanelOpen} tabIndex={0} onKeyDown={event=>{
         if (purpose !== "reader" || event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
         setShowReaderDetails(false); setShowVersions(false); setShowReaderLearning(false);
         readerPanelTrigger.current?.focus();
       }}>
-        {learningDocument ? <div className="reader-study-pane" hidden={!learningPanelOpen}>
+        {purpose==="reader"&&<OpticalLayer role="pane"/>}
+        {learningDocument ? <div className="reader-study-pane" data-business-scroll-owner={purpose==="reader"?"reader-inspector":undefined} role={purpose==="reader"?"region":undefined} aria-label={purpose==="reader"?"材料学伴内容":undefined} tabIndex={purpose==="reader"?0:undefined} hidden={!learningPanelOpen}>
           <header><h3>材料学伴</h3><button type="button" onClick={()=>{
             setShowReaderLearning(false); readerPanelTrigger.current?.focus();
           }}>收起学伴</button></header>
@@ -1773,7 +1775,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
               publishDirtyState();
             }}/>
         </div> : null}
-        <div hidden={learningPanelOpen}>{showVersions&&<button type="button" onClick={()=>versionNavigation.current?.scrollIntoView?.({block:"center"})}>跳到版本对比</button>}<h3>内容详情</h3><dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "未关联原件"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
+        <div data-business-scroll-owner={purpose==="reader"?"reader-inspector":undefined} role={purpose==="reader"?"region":undefined} aria-label={purpose==="reader"?"内容详情滚动区域":undefined} tabIndex={purpose==="reader"?0:undefined} hidden={learningPanelOpen}>{showVersions&&<button type="button" onClick={()=>versionNavigation.current?.scrollIntoView?.({block:"center"})}>跳到版本对比</button>}<h3>内容详情</h3><dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "未关联原件"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
         <SavedDocumentMetadata document={document} onTag={setSelectedTag}/>
         <details className="reader-backlinks"><summary>反向链接（谁引用了本页）</summary><DocumentBacklinks key={`backlinks:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onOpenReference={onOpenReference}/></details>
         {selectedTag?<section aria-label="标签关联文档"><h4>含此标签的文档</h4>{tagControls}{filteredDocuments.map(item=><button key={item.document_id} type="button" onClick={()=>selectForReading(item.document_id)}>{documentDisplayTitle(item.title)} · v{item.version}</button>)}{nextDocumentCursor?<button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>加载更多文档</button>:null}</section>:null}
@@ -1789,16 +1791,15 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
       </div>
     </> : source ? readerSourceTools ? null : <>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents">
       <summary>打开其他已保存文档</summary>{documentList}
-    </details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</> : <section className="stitch-reader-empty">
+    </details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</> : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty">
       <h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>
       {!refreshingLists && !listError && documents.length === 0 && <div className="stitch-reader-empty-actions">
         {onOpenImport && sources.length===0 && <button type="button" className="stitch-library-primary" onClick={onOpenImport}>导入第一份资料</button>}
         <button type="button" data-guide="new-note" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建原创笔记</button>
       </div>}
       {purpose==="reader"&&visibleOriginals.length>0&&documents.length>0? <h3 className="stitch-reader-choice-heading">已保存文档</h3>:null}
-      {documentList}
-      {purpose==="reader"?originalsList:null}
-    </section>}
+      {purpose==="history"?<div className="reader-choice-scroll" role="region" aria-label="可滚动历史文档" tabIndex={0}>{documentList}</div>:<>{documentList}{originalsList}</>}
+    </GlassSurface>}
     {purpose==="reader"&&(showReaderDetails||!document&&!source||relationSelection||relationPending.current||relationToolsOpen)?readerBatchTools:null}
   </section></>;
   return <Section title="资料库">

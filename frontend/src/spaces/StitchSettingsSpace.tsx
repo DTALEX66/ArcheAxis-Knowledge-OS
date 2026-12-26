@@ -2,7 +2,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { GlassSurface } from "../design-system/GlassSurface";
 import { PageHeader, SecondaryRail } from "../design-system/shell";
 import { Palette, Cpu, Cable, Puzzle, Database, ShieldCheck, Activity } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { BackupPanel } from "../components/BackupPanel";
 import { ModelConfigurationPanel } from "../components/ModelConfigurationPanel";
 import { ProviderPreview } from "../components/ProviderPreview";
@@ -32,11 +32,13 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
   const [appearanceVisited, setAppearanceVisited] = useState(active === "general");
   useEffect(() => { if (active === "general") setAppearanceVisited(true); }, [active]);
   const id = useId();
+  const backgroundSettings=useRef<HTMLDivElement>(null);
+  const appearanceScroll=useRef<HTMLDivElement>(null);
   const shortcut=(page:string,label:string)=>onOpenPage?<button type="button" onClick={()=>onOpenPage(page)}>{label}</button>:null;
   const panels: Record<SettingsSection, ReactNode> = {
-    general: <><section aria-labelledby={id + "-appearance"}><h3 id={id + "-appearance"}>外观</h3>{(active === "general" || appearanceVisited) && <div className="aaos-appearance-layout sideglass-full-appearance">
-      <aside className="aaos-appearance-preview" aria-label="当前外观实时预览"><div className="appearance-sample-heading">
-          <strong>工作台预览</strong>
+    general: <><section className="sideglass-appearance-region" aria-labelledby={id + "-appearance"}><h3 id={id + "-appearance"}>外观</h3>{(active === "general" || appearanceVisited) && <div className="aaos-appearance-layout sideglass-full-appearance">
+      <GlassSurface as="aside" material="pane" lens={false} className="aaos-appearance-preview sideglass-appearance-pane" aria-label="当前外观实时预览"><div className="appearance-sample-heading">
+          <h3 className="appearance-preview-heading" tabIndex={-1}>工作台预览</h3>
           <button type="button" aria-pressed={sampleRail} onClick={()=>setSampleRail(value=>!value)}>预览左侧导航</button>
         </div>
         <div className="appearance-sample" role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
@@ -46,14 +48,34 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
             <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
             <div className="appearance-sample-rail" hidden={!sampleRail}><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b><span>资料处理</span><span>知识笔记</span><span>学习课堂</span><span>复用记录</span></div>
             <div className="appearance-sample-hero"><strong>今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/>搜索本地知识与资料</div><span>导入资料　·　知识笔记　·　继续学习</span></div>
-            <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>按导入时间排列</span></div>
-            <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排与待办</strong><span>复习与学习</span></div>
+            <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span>按导入时间排列</span><div className="appearance-sample-file-grid">{["SRT","ODS","TXT"].map(format=><div key={format} data-sample-format={format}><AaosIcon name="Source" size={14}/>{format}</div>)}</div></div>
+            <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排与待办</strong><span className="appearance-sample-plan-row"><AaosIcon name="Review" size={13}/>复习与学习 · 样板</span><span className="appearance-sample-plan-row"><AaosIcon name="Knowledge" size={13}/>继续阅读 · 样板</span></div>
           </div>
         </div>
         <p>外观与当前窗口同步预览。样板不读取个人记录。</p>
-      </aside>
-      <div className="appearance-preference-controls"><ThemePicker showLabel/><AppearanceEditor active={active === "general"}/><SurfaceAppearanceEditor active={active === "general"}/></div>
-    </div>}<p>动效跟随系统的减少动态效果设置。</p></section><UsageGuidePanel /></>,
+      </GlassSurface>
+      <GlassSurface as="section" material="pane" lens={false} className="appearance-preference-controls sideglass-appearance-pane" aria-label="外观设置操作">
+        <div className="appearance-preference-heading">
+          <h3 className="appearance-preference-title">外观</h3>
+          <button type="button" aria-controls={id+"-background-settings"} onClick={()=>{
+            const target=backgroundSettings.current;
+            if(!target)return;
+            target.focus({preventScroll:true});
+            const behavior=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?"instant":"smooth";
+            const scroller=appearanceScroll.current;
+            if(scroller&&scroller.scrollHeight>scroller.clientHeight+1&&typeof scroller.scrollTo==="function"){
+              const top=target.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
+              scroller.scrollTo({top:Math.max(0,top-10),behavior});
+            }else target.scrollIntoView?.({block:"start",behavior});
+          }}>编辑背景与配色</button>
+        </div><div ref={appearanceScroll} className="appearance-preference-scroll" aria-label="可滚动外观选项" role="region" tabIndex={0}><ThemePicker showLabel/>
+        <SurfaceAppearanceEditor active={active === "general"}/>
+        <div id={id+"-background-settings"} ref={backgroundSettings} tabIndex={-1} className="appearance-background-destination"><AppearanceEditor active={active === "general"}/></div>
+        <p className="appearance-motion-note">动效跟随系统的减少动态效果设置。</p>
+        <UsageGuidePanel />
+        </div>
+      </GlassSurface>
+    </div>}</section></>,
     models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p>
       {active === "models" && <ProviderPreview />}<ModelConfigurationPanel /></>,
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>

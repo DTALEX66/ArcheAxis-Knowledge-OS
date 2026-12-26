@@ -486,7 +486,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --study-edge:1px solid var(--commercial-edge);
   }
   & .stitch-teaching-card {
-    border:var(--study-edge);border-radius:16px;background:var(--commercial-panel);
+    border:var(--study-edge);border-radius:16px;background:var(--sideglass-contained-panel,var(--commercial-panel));
     min-width:0;min-height:0;padding:clamp(16px,1.6vw,24px);
   }
   & .stitch-teaching-editor, & .stitch-teaching-editor>form, & .stitch-teaching-source {
@@ -696,7 +696,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     justify-items:start;align-items:center;align-content:center;
     max-width:940px;margin:20px 0;padding:clamp(20px,2vw,32px);
     border:1px solid var(--commercial-edge);border-radius:16px;
-    background:var(--commercial-panel);color:var(--commercial-fg);
+    background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);
     &::after {
       content:"";grid-column:2;grid-row:1/span 2;
       display:block;align-self:stretch;width:100%;min-height:145px;border-radius:10px;
@@ -836,7 +836,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     padding:var(--tide-panel-pad);
     border:var(--tide-panel-edge);
     border-radius:var(--tide-panel-radius);
-    background:var(--commercial-panel);
+    background:var(--sideglass-contained-panel,var(--commercial-panel));
   }
   & :is(.stitch-library-heading,.stitch-reader-heading,.stitch-settings-topic,
       .stitch-learning-card-heading,.commercial-ai-heading,.tide-study-title) {
@@ -872,7 +872,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     margin-block-end:14px;padding-block-end:12px;border-block-end:var(--tide-panel-edge);
   }
   & .aaos-learning-library-tabs .learning-path-overview > .learning-path-lead {
-    border:var(--tide-panel-edge);background:linear-gradient(150deg,var(--commercial-panel),var(--rail));
+    border:var(--tide-panel-edge);background:var(--sideglass-contained-panel,linear-gradient(150deg,var(--commercial-panel),var(--rail)));
     padding:var(--tide-panel-pad);min-height:185px;
   }
 }

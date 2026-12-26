@@ -44,3 +44,17 @@ describe("one existing P19 draft and durable surface transaction",()=>{
     expect(readSurfaceAppearance().style).toBe("classic-flat");
   });
 });
+
+it("explicit fixed sidebar choice persists independently of surface preview and reloads without moving fixed input",()=>{
+  const m=render(tree);const fixed=screen.getByRole("textbox",{name:"固定读位"});open();
+  inside("左侧导航布局","固定（宽屏）");
+  expect(localStorage.getItem("aaos.ui.sideglass-layout.v1")).toBe("fixed");
+  expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();
+  expect(screen.getByRole("textbox",{name:"固定读位"})).toBe(fixed);
+  m.unmount();render(tree);open();
+  const choice=within(screen.getByRole("group",{name:"左侧导航布局"})).getByRole("button",{name:"固定（宽屏）"});
+  expect(choice).toHaveAttribute("aria-pressed","true");
+  inside("左侧导航布局","临时浮出");
+  expect(localStorage.getItem("aaos.ui.sideglass-layout.v1")).toBe("peek");
+  expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();
+});

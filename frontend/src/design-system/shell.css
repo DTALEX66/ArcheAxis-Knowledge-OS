@@ -196,7 +196,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   padding:0 14px;
   border:1px solid var(--aaos-control-border);
   border-radius:var(--aaos-radius-control);
-  background:var(--aaos-raised);
+  background:var(--sideglass-business-control,var(--aaos-raised));
   color:var(--aaos-text);
   font:500 14px/1.45 var(--commercial-text);
   text-align:center;

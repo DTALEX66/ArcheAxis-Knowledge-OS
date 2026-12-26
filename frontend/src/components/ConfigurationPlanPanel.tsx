@@ -3,6 +3,7 @@ import { readHostConfigurationPlans } from "../api/uiHost";
 import type { ConfigurationPlanCatalog } from "../api/generated/core-contract";
 import { capabilityDisplayId, capabilityOperationName } from "../presentation/capabilityCenter";
 import { localDirectoryBase } from "../runtime/lmStudioPreset";
+import { RawReceiptButton } from "./DiagnosticConsole";
 
 // Older hosts returned a pair of plans even for cloud profiles. A download
 // has no endpoint, so require a unique matching local service before showing it.
@@ -73,10 +74,11 @@ export function ConfigurationPlanPanel() {
     <p role="status">{restoring ? "工作区正在恢复，暂时无法读取计划。" : message}</p>
     {catalog && <>
       <p>上次读取的配置版本 {catalog.configuration_revision}</p>
-      <details><summary>配置指纹与功能标识</summary>
-        <p>配置 SHA-256：{catalog.configuration_sha256}（全部已保存配置的指纹，不代表模型文件已校验）</p>
-        {catalog.modules.map(row => <p key={row.capability}>功能标识：{capabilityDisplayId(row.capability)}</p>)}
-      </details>
+      <RawReceiptButton label="本机配置与下载计划" category="runtime" payload={{
+        configuration_revision:catalog.configuration_revision, configuration_sha256:catalog.configuration_sha256,
+        note:"配置指纹不代表模型文件已校验", modules:catalog.modules.map(row=>({capability:row.capability,display_name:capabilityDisplayId(row.capability),enabled:row.enabled})),
+        plans:catalog.plans.map(plan=>({plan_id:plan.plan_id,profile_id:plan.profile_id,model:plan.model,artifact_sha256:plan.artifact_sha256,version:plan.version,size_bytes:plan.size_bytes}))
+      }} />
       <h3>已登记功能</h3>
       {catalog.modules.length === 0 ? <p>当前未登记功能。</p> : <ul>{catalog.modules.map(row => <li key={row.capability}>
         {row.capability === "text.extract" ? "文字解析" : capabilityOperationName(row.capability)} · {row.enabled === null ? "启用状态未知" : row.enabled ? "已启用（可能为默认设置）" : "已停用"} · 实际运行尚未验证
@@ -87,7 +89,7 @@ export function ConfigurationPlanPanel() {
         <h4>{plan.model} · {plan.mode === "existing_service" ? "已有本机服务" : "本机下载"}</h4>
         <p>来源：{plan.source ?? "未知，尚无获准来源"} · 版本：{plan.version ?? "未知"} · 大小：{plan.size_bytes === null ? "未知" : `${plan.size_bytes} 字节`}</p>
         <p>{plan.mode === "existing_service" ? "尚未检查服务连接；本次只读取配置，不会连接服务或更改当前模型。连接前仍需检查权限。" : "暂不可下载或安装：还没有可用的安装工具与已获允许的下载来源。本次未创建文件。"}</p>
-        <details><summary>查看技术标识与文件校验</summary><p>计划标识：{plan.plan_id} · 配置标识：{plan.profile_id}</p><p>文件 SHA-256：{plan.artifact_sha256 ?? "未知"}</p></details>
+        <p>{plan.artifact_sha256 === null ? "文件指纹尚未登记" : "已登记文件指纹；实际文件仍需核验"}</p>
       </article>)}
     </>}
   </section>;

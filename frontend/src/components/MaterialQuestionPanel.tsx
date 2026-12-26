@@ -6,15 +6,17 @@ import type {ModelLane,ResolvedModel} from "../api/generated/model-configuration
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {coreCommand} from "../api/core";
 import {assertMaterialQuestionDto} from "../api/generated/material-question";
-import type {MaterialContextDto,MaterialContextRequestDto,MaterialQuestionRequestDto,MaterialQuestionPreviewDto,MaterialQuestionPlanDto} from "../api/generated/material-question";
+import type {MaterialContextDto,MaterialContextRequestDto,MaterialQuestionRequestDto,MaterialQuestionPreviewDto,MaterialQuestionPlanDto,MaterialQuestionJournalDto} from "../api/generated/material-question";
 import {RawReceiptButton} from "./DiagnosticConsole";
 import {FrozenRequestSummary} from "./FrozenRequestSummary";
 import {ModelConfigurationPanel} from "./ModelConfigurationPanel";
 import {AaosDialog} from "../design-system/AaosPrimitives";
 import {textareaOriginalRange,selectReadOnlyText} from "../presentation/originalTextSelection";
 import {sameValue} from "../presentation/exchangeProof";
+import {truncateAtCodePointBoundary} from "../presentation/deepTutorCodepoints";
 import {boundMaterialPlan,boundMaterialStatus,checkedMaterialText,materialDigest as hash,type DocumentSource} from "../presentation/materialQuestionReceipt";
 type SavedQuestion={plan:MaterialQuestionPlanDto;digest:string};
+type MaterialHistory={verified:SavedQuestion[];unverified:number};
 type MaterialReadback="idle"|"reading"|"error"|{text:string};
 export function MaterialQuestionPanel({material,text,materialTitle,documentSource}:{material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource}){
  const [question,setQuestion]=useState(""),[purpose,setPurpose]=useState("理解当前材料"),[range,setRange]=useState({start:0,end:0}),[plan,setPlan]=useState<Record<string,unknown>|null>(null),[receipt,setReceipt]=useState<Record<string,unknown>|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
@@ -28,22 +30,24 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const [issue,setIssue]=useState<{origin:unknown;label:string}|null>(null);
  const [invalidRange,setInvalidRange]=useState(false);
  const [restoreChoice,setRestoreChoice]=useState<SavedQuestion|null>(null);
+ const [history,setHistory]=useState<MaterialHistory|null>(null);
  const contextKey=JSON.stringify([material,documentSource]);
  const checkEpoch=useRef(0);
  const selectionDetails=useRef<HTMLDetailsElement>(null);
  const companionDraft=useRef<string|null>(null);
  const [readback,setReadback]=useState<MaterialReadback>("idle");
+ const [companionConcealed,setCompanionConcealed]=useState(false);
  useLayoutEffect(()=>{
-  setReadback("idle");
+  setReadback("idle");setCompanionConcealed(false);
   const autoDraft=companionDraft.current;
   companionDraft.current=null;
   if(autoDraft) setQuestion(value=>value===autoDraft?"":value);
   return ()=>{checkEpoch.current++;};
  },[contextKey,text,range.start,range.end,invalidRange]);
- useEffect(()=>{epoch.current++;setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
- function invalidate(resetCloud=true){setRestoreChoice(null);admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
+ useEffect(()=>{epoch.current++;setRestoreChoice(null);setHistory(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
+ function invalidate(resetCloud=true){setRestoreChoice(null);setHistory(null);admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
  function select(area:HTMLTextAreaElement){
-  if(busy||unconfirmedId||active.current)return;invalidate();setInvalidRange(false);
+  if(busy||unconfirmedId||active.current||companionConcealed)return;invalidate();setInvalidRange(false);
   if(area.selectionStart===area.selectionEnd){setRange({start:0,end:0});return;}
   try{setRange(textareaOriginalRange(text,area.selectionStart,area.selectionEnd));}
   catch{setRange({start:0,end:0});setInvalidRange(true);}
@@ -55,7 +59,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  async function checkMaterial(){
   if(invalidRange)return;
   const check=++checkEpoch.current;
-  if(readback==="reading"||typeof readback==="object"){setReadback("idle");return;}
+  if(readback==="reading"||typeof readback==="object"){setReadback("idle");setCompanionConcealed(false);return;}
   setReadback("reading");
   try{
    const body:MaterialContextRequestDto={material,selection:selected?await selectedRange():null};
@@ -134,21 +138,45 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   try{const result=await coreCommand<Record<string,unknown>>("material_question_cancel",{body:{request_id}});if(result.request_id!==request_id||typeof result.cancel_requested!=="boolean")throw new Error("cancel identity");if(e===epoch.current&&active.current===request_id)setMessage(result.cancel_requested?"取消已请求，等待实际回执；提供者停止状态未确认。":"该请求已不接受取消，请查询原请求终态。");}
   catch(error){if(e===epoch.current&&active.current===request_id){setIssue({origin:error,label:"取消未确认"});setMessage("取消未确认；原请求仍保留，可重试取消或等待实际回执。");}}
   finally{if(cancelRequest.current===request_id)cancelRequest.current=null;}}
- async function recover(chosen?:SavedQuestion){if(unconfirmedId||busy)return;setIssue(null);setRestoreChoice(null);const e=epoch.current;setBusy(true);try{
-   if(chosen){await restoreSaved(chosen,e);return;}
-   const journal=await coreCommand<Record<string,unknown>>("material_question_status",{body:{request_id:null}});if(e!==epoch.current)return;
-   if(journal.schema!=="archeaxis.material-question-journal/v1"||!Array.isArray(journal.plans))throw new Error("journal");
-   const saved=journal.plans.find(p=>p&&typeof p==="object"&&sameValue(p.request?.material,material));
-   if(!saved){setMessage("最近 16 个材料请求中没有当前版本；未创建新推理。");return;}
-   const {request:body}=assertMaterialQuestionDto<MaterialQuestionPlanDto>("MaterialQuestionPlanDto",saved);
-   const digest=await boundMaterialPlan(saved,body,text,documentSource);if(e!==epoch.current)return;
-   if(!finished && (question!=="" || purpose!=="理解当前材料" || selected || invalidRange || plan || lane!=="fast" || asynchronous || cloudProfile)){
-     setRestoreChoice({plan:saved,digest});return;
+ // Pick only locally verified plans for this exact saved material version and block.
+ // DeepTutor's reading sessions inspired visible history; this uses AAOS's existing
+ // bounded Core journal instead of importing a conversation store or new model calls.
+ async function activateSaved(chosen:SavedQuestion,e:number,confirmReplacement=false){
+   if(e!==epoch.current)return;
+   if(!confirmReplacement && !finished && (question!=="" || purpose!=="理解当前材料" || selected || invalidRange || plan || lane!=="fast" || asynchronous || cloudProfile)){
+     setRestoreChoice(chosen);return;
    }
-   await restoreSaved({plan:saved,digest},e);
+   await restoreSaved(chosen,e);
+ }
+ async function recover(chosen?:SavedQuestion,confirmReplacement=false,showHistory=false){if(unconfirmedId||busy)return;setIssue(null);setRestoreChoice(null);setHistory(null);const e=epoch.current;setBusy(true);try{
+   if(chosen){await activateSaved(chosen,e,confirmReplacement);return;}
+   const value=await coreCommand<unknown>("material_question_status",{body:{request_id:null}});if(e!==epoch.current)return;
+   const journal=assertMaterialQuestionDto<MaterialQuestionJournalDto>("MaterialQuestionJournalDto",value);
+   if(new Set(journal.plans.map(p=>p.request.request_id)).size!==journal.plans.length)throw Error("duplicate journal request");
+   const saved=journal.plans.filter(p=>sameValue(p.request.material,material));
+   if(!saved.length){setMessage("最近 16 个材料请求中没有当前版本；未创建新推理。");return;}
+   if(!showHistory){
+     // The existing latest request action remains deterministic, including
+     // cancelled/failed requests. A corrupt latest row never silently falls
+     // back to an older success; users can explicitly inspect the history.
+     const plan=saved[0], digest=await boundMaterialPlan(plan,plan.request,text,documentSource);
+     if(e!==epoch.current)return;
+     await activateSaved({plan,digest},e);return;
+   }
+   const verified:SavedQuestion[]=[];
+   let unverified=0;
+   for(const plan of saved){
+     try{const digest=await boundMaterialPlan(plan,plan.request,text,documentSource);if(e!==epoch.current)return;verified.push({plan,digest});}
+     catch{if(e!==epoch.current)return;unverified++;}
+   }
+   if(!verified.length)throw Error("no verified material history");
+   // Multiple rows are not one conversation. Never query or replay any of them
+   // until the user picks a verified original request, nor silently skip a bad row.
+   setMessage("");setHistory({verified,unverified});
  }catch(error){if(e===epoch.current){setIssue({origin:error,label:"提问历史未确认"});setMessage("材料请求历史未确认，当前输入保留。");}}finally{if(e===epoch.current)setBusy(false);}}
  async function restoreSaved({plan:saved,digest}:SavedQuestion,e:number){
    const {request:body}=saved,selection=body.selection;
+   ++checkEpoch.current;setReadback("idle");setCompanionConcealed(false);
    const recovered={...body,preview:false,confirmed_plan_sha256:digest};
    setInvalidRange(false);frozen.current=recovered;setUnconfirmedId(body.request_id);setReceipt(null);setPlan({schema:"archeaxis.material-question-preview/v1",plan:saved,plan_sha256:digest});setQuestion(body.question);setPurpose(body.purpose);setLane(body.model_configuration?.lane??"fast");setAsynchronous(body.execution_mode==="async");setCloudProfile(body.model_configuration?.profile.protocol==="openai-buffered"?body.model_configuration:null);setCloudUpload(body.cloud_upload_confirmed===true);setCloudCost(body.cloud_unknown_cost_confirmed===true);setRange(selection?{start:selection.start_utf16,end:selection.end_utf16}:{start:0,end:0});
    setBudgetEditorOpen(false);setBudgetNeedsPreview(false);
@@ -173,12 +201,12 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const finished=receipt?.schema==="archeaxis.material-answer/v1" && (receipt.outcome==="succeeded"||receipt.outcome==="failed");
  return <section aria-label="固定版本材料问答" className="material-question">
   <h4>材料问答</h4>
-  <details ref={selectionDetails} className="material-question-range">
+  <details ref={selectionDetails} className="material-question-range" hidden={companionConcealed} aria-hidden={companionConcealed||undefined}>
    <summary>选择问答片段</summary>
-   <label>材料问答选区<textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy||!!unconfirmedId} onKeyDown={selectReadOnlyText} onSelect={e=>select(e.currentTarget)}/></label>
+   <label>材料问答选区<textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy||!!unconfirmedId||companionConcealed} onKeyDown={selectReadOnlyText} onSelect={e=>select(e.currentTarget)}/></label>
   </details>
   <div className="material-readback">
-   <button type="button" disabled={invalidRange} aria-expanded={typeof readback==="object"} onClick={()=>void checkMaterial()}>
+   <button type="button" className={readback==="idle"||readback==="error"?"tide-primary":undefined} disabled={invalidRange} aria-expanded={typeof readback==="object"} onClick={()=>void checkMaterial()}>
     {readback==="reading"?"停止等待":typeof readback==="object"?"收起本次材料":"核对本次材料"}
    </button>
    <small>仅在本机读取，不调用模型，不授权外发。</small>
@@ -189,7 +217,8 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
     {selected ? <MaterialCompanion quote={readback.text}
       start={text.slice(0,range.start).split(/\r\n?|\n/).length}
       end={text.slice(0,range.end).split(/\r\n?|\n/).length}
-      onConceal={() => { if (selectionDetails.current) selectionDetails.current.open=false; }}
+      onConceal={() => { if (selectionDetails.current) selectionDetails.current.open=false;setCompanionConcealed(true); }}
+      onReveal={() => setCompanionConcealed(false)}
       source={materialTitle || (material.kind === "document" ? "已保存文档" : "固定提取结果")}
       allowDraft={!busy && !unconfirmedId && !plan && !receipt && !question && !restoreChoice && !invalidRange}
       onDraft={draft => { invalidate(); companionDraft.current=draft; setQuestion(draft); }} /> :
@@ -212,15 +241,36 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   </section>:null}
   {invalidRange?<p role="alert">选区截断了字符，请重新选择完整的文字。</p>:
     !cloudProfile && !plan?<p className="material-scope">{selected?"提问范围 · 仅所选片段":"提问范围 · 固定版本全文"}</p>:null}
-  {selected&&<details><summary>查看所选片段</summary><p>已选文本：{text.slice(range.start,range.end)}</p></details>}
+  {selected&&!companionConcealed&&<details><summary>查看所选片段</summary><p>已选文本：{text.slice(range.start,range.end)}</p></details>}
   {restoreChoice&&<div role="group" aria-label="选择要恢复的提问">
     <p>上次提问为「{restoreChoice.plan.request.question}」（{restoreChoice.plan.request.selection?"选区":"全文"}）。切换将替换当前问题、用途和选区。</p>
     <button type="button" onClick={()=>setRestoreChoice(null)}>保留当前输入</button>
-    <button type="button" onClick={()=>void recover(restoreChoice)}>切换到这条记录</button>
+    <button type="button" onClick={()=>void recover(restoreChoice,true)}>切换到这条记录</button>
   </div>}
   <div className="material-controls">
     <button disabled={busy||!!unconfirmedId||invalidRange||!question.trim()||!purpose.trim()} onClick={()=>void prepare()}>预览材料提问</button>
-    <button disabled={busy||!!unconfirmedId} onClick={()=>void recover()}>恢复本版材料的上次提问</button>
+    <div className="material-history-actions" role="group" aria-label="恢复材料提问记录">
+      <button disabled={busy||!!unconfirmedId} onClick={()=>void recover()}>恢复本版材料的上次提问</button>
+      <button disabled={busy||!!unconfirmedId} onClick={()=>void recover(undefined,false,true)}>查看本版提问记录</button>
+    </div>
+    <AaosDialog material="floating" title="本版材料提问记录" description="仅显示 Core 最近 16 个材料请求中已核对当前版本的记录，按最近请求在前排列；选择后只读取原请求状态，不重新发送。" open={history!==null} onOpenChange={open=>{if(!open)setHistory(null);}} contentClassName="material-history-dialog">
+      {history&&<>
+        {history.unverified>0&&<p role="status">有 {history.unverified} 条当前版本记录未能核对，未提供恢复入口。</p>}
+        <ol className="material-history-list">
+          {history.verified.map((entry,index)=>{const r=entry.plan.request;const selection=r.selection;
+            const first=selection?text.slice(0,selection.start_utf16).split(/\r\n?|\n/).length:0;
+            const last=selection?text.slice(0,selection.end_utf16).split(/\r\n?|\n/).length:0;
+            const short=truncateAtCodePointBoundary(r.question,160);
+            return <li key={r.request_id}>
+              <p>{short}{short.length<r.question.length?"…":""}</p>
+              <small>{selection?`所选片段 · 第 ${first}–${last} 行`:"当前固定版本全文"} · {r.purpose}</small>
+              <button type="button" onClick={()=>void recover(entry)} aria-label={`恢复第 ${index+1} 条原请求`}>恢复原请求</button>
+            </li>;
+          })}
+        </ol>
+        <button type="button" onClick={()=>setHistory(null)}>关闭提问记录</button>
+      </>}
+    </AaosDialog>
     {plan && <>
       {frozen.current && <FrozenRequestSummary historical={finished} request={frozen.current}
         materialPresentation={materialTitle?{identity:material,title:materialTitle}:undefined}

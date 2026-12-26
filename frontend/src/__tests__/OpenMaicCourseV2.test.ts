@@ -32,7 +32,7 @@ describe("OpenMAIC 1.3.0 manifest -> AAOS v2 candidate", () => {
     expect(prepared.draft.report.join(" ")).toContain("不证明课件来源");
     const future = { ...fallback, appVersion: "1.4.0" };
     expect(() => parseOpenMaicCourseV2(bytes(future))).toThrow("appVersion");
-    await expect(prepareCourseImport(bytes(future), "manifest.json")).rejects.toThrow("scenes[0].type");
+    await expect(prepareCourseImport(bytes(future), "manifest.json")).rejects.toThrow("appVersion");
   });
   it.each([
     ["unknown upstream format", (v: any) => { v.formatVersion = 2; }, "formatVersion"],

@@ -1,7 +1,7 @@
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useRef, useState } from "react";
 import type { DocumentDto } from "../api/generated/core-contract";
-import { AaosIcon } from "./AaosIcon";
+import { RawReceiptButton } from "./DiagnosticConsole";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
 import type { LessonPromptDraft } from "../presentation/coreWorkingState";
 import { lessonPromptLimit, proposeLessonPrompt } from "../presentation/lessonPrompt";
@@ -85,10 +85,7 @@ export function LessonPromptDialog({ original, initial, mode, material, onApply,
       {pin && material ? <>
         <strong>{documentDisplayTitle(material.title)} · v{pin.version}</strong>
         <span>{material.source_id && material.source_revision != null ? "已关联原件" : "出处待确认"}</span>
-        <details><summary>固定版本详情<AaosIcon name="Expand" size={14} /></summary>
-          <p>资料 ID <code>{pin.document_id}</code></p>
-          <p>SHA-256 <code>{pin.content_sha256}</code></p>
-        </details>
+        <RawReceiptButton label="提示词资料固定版本" category="data" payload={{document_id:pin.document_id,version:pin.version,content_sha256:pin.content_sha256}} iconOnly/>
       </> : <span>资料待确认 · 出处待确认</span>}
     </div>
     <div className="lesson-prompt-compare">

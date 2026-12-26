@@ -74,7 +74,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-plane);border-color:var(--sideglass-edge);
     backdrop-filter:var(--workbench-filter);box-shadow:var(--sideglass-directional-shadow);
   }
-  & .appearance-sample-rail {grid-area:2/1/4/2;z-index:2;background:var(--sideglass-plane),color-mix(in srgb,var(--commercial-panel) 67%,transparent);overflow:hidden;white-space:nowrap;font-size:.83em}
+  & .appearance-sample-rail {grid-area:2/1/4/2;z-index:2;background:var(--sideglass-plane);overflow:hidden;white-space:nowrap;font-size:.83em}
   & .appearance-sample-rail[hidden] {display:none}
   & .appearance-sample-hero {grid-area:2/1/3/4;display:grid;justify-items:center;align-content:center;gap:7%;padding-inline:5%}
   & .appearance-sample-hero > strong {font-size:1.7em;white-space:nowrap}
@@ -143,3 +143,133 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .surface-advanced-appearance .advanced-appearance-field {display:grid;gap:5px;min-width:0;border:0;margin-block:12px;padding:0;}
 .surface-advanced-appearance .advanced-appearance-label {font-size:14px;font-weight:650;}
 .surface-advanced-appearance > button {min-height:44px;}
+
+/* S01 is a paired preview and controls surface, not a giant panel with
+   a miniature nested card. Both continue to read the same real material,
+   palette and local preference controllers. The controls own necessary scroll. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="19"] .stitch-settings-layout > .stitch-settings-content > [role=tabpanel]:not([hidden]) > .stitch-settings-general.sideglass-stage-body {
+    border:0;background:transparent;box-shadow:none;backdrop-filter:none;
+    padding:0;min-block-size:0;
+  }
+  & .space-view[data-space-page="19"] .stitch-settings-general.sideglass-stage-body::before,
+  & .space-view[data-space-page="19"] .stitch-settings-general.sideglass-stage-body::after,
+  & .space-view[data-space-page="19"] .stitch-settings-general.sideglass-stage-body > .optical-film {display:none}
+  & .stitch-settings-general .sideglass-appearance-region > h3 {
+    position:absolute;width:1px;height:1px;clip-path:inset(50%);padding:0;margin:0;border:0;overflow:hidden;white-space:nowrap
+  }
+  & .stitch-settings-general .sideglass-full-appearance {
+    grid-template-columns:minmax(0,1.68fr) minmax(340px,1fr);gap:20px;align-items:stretch;
+  }
+  & .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane {
+    position:relative;isolation:isolate;align-self:stretch;min-width:0;min-height:0;
+    max-block-size:var(--sideglass-work-min,calc(100dvh - 124px));overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+    padding:clamp(20px,1.9vw,30px);border:1px solid var(--sideglass-edge);
+    border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
+    background:var(--sideglass-plane);box-shadow:var(--sideglass-directional-shadow);
+    backdrop-filter:var(--workbench-filter);box-sizing:border-box;
+  }
+  & .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane::after {
+    content:"";position:absolute;inset:0;border:1px solid var(--sideglass-edge);
+    box-shadow:inset 0 1px 1px color-mix(in srgb,var(--commercial-panel) 80%,transparent);
+    border-radius:inherit;pointer-events:none;
+  }
+  & .stitch-settings-general .sideglass-full-appearance .aaos-appearance-preview {
+    display:flex;flex-direction:column;align-content:start;gap:12px;
+  }
+  & .stitch-settings-general .appearance-sample-heading {flex-wrap:wrap}
+  & .stitch-settings-general .appearance-sample-heading strong,
+  & .stitch-settings-general .appearance-preference-title {margin:0;font-size:21px;line-height:1.4;font-weight:690}
+  & .stitch-settings-general .appearance-sample-heading button {border-radius:99px;min-height:40px;padding-inline:12px}
+  & .stitch-settings-general .appearance-sample {margin:0;flex:none}
+  & .stitch-settings-general .aaos-appearance-preview > p {margin:0;font-size:13px;color:var(--sideglass-readable-muted)}
+  & .stitch-settings-general .appearance-preference-controls {display:grid;gap:14px;align-content:start}
+  & .stitch-settings-general .appearance-preference-controls .theme-picker {max-width:none}
+  & .stitch-settings-general .appearance-preference-controls :is(.appearance-editor,.surface-appearance-editor) {
+    min-width:0;max-width:100%;padding:14px 0 0;margin:0;border:0;border-radius:0;
+    border-block-start:1px solid var(--commercial-edge);background:transparent;box-shadow:none;
+  }
+  & .stitch-settings-general .appearance-preference-controls .surface-style-descriptions {
+    gap:3px;margin:0;padding:0;
+  }
+  & .stitch-settings-general .appearance-preference-controls .surface-style-descriptions li {
+    font-size:13px;line-height:1.5;padding:1px 0;margin:0;border:0;background:transparent;
+  }
+  & .stitch-settings-general .appearance-preference-controls .appearance-actions {gap:6px;flex-wrap:wrap}
+  @container content (max-width:900px) {
+    & .stitch-settings-general .sideglass-full-appearance {grid-template-columns:minmax(0,1fr)}
+    & .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane {max-block-size:none}
+  }
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane {background:var(--commercial-panel);backdrop-filter:none;box-shadow:none}
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane {background:Canvas;color:CanvasText;border-color:ButtonText}
+}
+
+/* The paired appearance panes are the work surface. Keep the first entry at
+   y=94 and put all secondary settings, including the guide, in the real
+   settings scroll owner rather than growing a second whole-page scrollbar. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane {
+    max-block-size:var(--sideglass-work-min,calc(100dvh - 124px));align-self:start;position:relative;inset:auto;
+  }
+  & .stitch-settings-general .sideglass-full-appearance .aaos-appearance-preview {position:relative;top:auto;align-self:stretch;scrollbar-gutter:auto}
+  & .stitch-settings-general .appearance-preference-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  & .stitch-settings-general .appearance-preference-heading button {min-height:40px;border-radius:99px}
+  & .stitch-settings-general .appearance-background-destination {min-width:0;scroll-margin-block-start:12px}
+  & .stitch-settings-general .appearance-background-destination:focus-visible {outline:2px solid var(--ring);outline-offset:4px;border-radius:8px}
+  & .stitch-settings-general .appearance-motion-note {font-size:13px;color:var(--sideglass-readable-muted);margin:0}
+  & .stitch-settings-general .usage-guide-panel {border:0;box-shadow:none;background:none;margin:0;padding:14px 0 0;min-width:0;border-block-start:1px solid var(--commercial-edge)}
+  @container content (max-width:900px) {
+    & .stitch-settings-general .sideglass-full-appearance > .sideglass-appearance-pane {max-block-size:none}
+  }
+}
+
+/* The normal router focuses the first visible h2/h3. The preview label must
+   be a proper heading (rather than a strong), or the late usage-guide
+   heading automatically scrolls the controls to the bottom on direct entry. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
+  & :is(.appearance-preview-heading,.appearance-preference-title) {
+    font-size:21px;line-height:1.4;font-weight:690;color:var(--commercial-fg);
+    border:0;margin:0;padding:0;text-decoration:none;box-shadow:none;
+  }
+  & :is(.appearance-preview-heading,.appearance-preference-title)::after {display:none}
+  & .appearance-preview-heading:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:4px;border-radius:4px}
+}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
+  & .appearance-preference-scroll {display:grid;gap:14px;min-width:0;align-content:start}
+  @container content (min-width:901px) {
+    & .sideglass-full-appearance > .appearance-preference-controls {
+      block-size:var(--sideglass-work-min,calc(100dvh - 124px));max-block-size:var(--sideglass-work-min,calc(100dvh - 124px));min-height:0;
+      grid-template-rows:auto minmax(0,1fr);overflow:clip;align-content:stretch;scrollbar-gutter:auto;
+    }
+    & .appearance-preference-scroll {
+      min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 6px 6px 1px;scroll-padding-block:10px;
+    }
+  }
+}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
+  & .appearance-preference-scroll .surface-appearance-editor {gap:8px}
+  & .appearance-preference-scroll .surface-style-descriptions {gap:1px}
+  & .appearance-preference-scroll .surface-tone-controls {gap:6px 10px}
+  & .appearance-preference-scroll .appearance-actions {gap:6px}
+}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .appearance-sample {
+  /* These are clearly marked, non-data layout tiles only. The same material
+     and semantic format identity make the preview reflect the actual desk. */
+  & .appearance-sample-file-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;margin-block-start:3px}
+  & .appearance-sample-file-grid > div {display:flex;align-items:center;justify-content:center;gap:4px;min-height:clamp(23px,3.4vw,42px);border-radius:6px;font-size:.82em;font-weight:600}
+  & .appearance-sample-file-grid > [data-sample-format=SRT] {background:linear-gradient(135deg,#dcecf8,#99b6df);color:#24476c}
+  & .appearance-sample-file-grid > [data-sample-format=ODS] {background:linear-gradient(135deg,#dbeee7,#8fbdaa);color:#255944}
+  & .appearance-sample-file-grid > [data-sample-format=TXT] {background:linear-gradient(135deg,#f1e8d7,#e2c7a6);color:#644b2d}
+  & .appearance-sample-plan-row {display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .appearance-sample-plan-row > svg {flex:none;color:var(--commercial-link)}
+}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .appearance-sample .appearance-sample-file-grid > [data-sample-format] {background:Canvas;color:CanvasText;border:1px solid CanvasText}
+}

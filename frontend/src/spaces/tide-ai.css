@@ -241,18 +241,17 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-ai-overview .tide-ai-grant details[open]>summary {margin-block-end:8px}
 }
 
-/* R474 P14: the retained AI route already has one real remaining work row.
-   Bound the *existing* review workspace, not the document/dock or several
-   independent forms. Real selected knowledge and fixed historical evidence
-   use this local scrolling region; the existing no-data/failure entry is
-   unchanged. No new grid tracks, portal, request or authorization state. */
+/* P14: retain the real fixed-answer/history workspace, but the stable
+   optical frame is never a scroll owner. Its existing journey-workspace-
+   content owns all business scrolling, including selected knowledge and
+   reopened evidence. This replaces the older R474 outer-scroll rule. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="14"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-stage:not([hidden]):has(.ui-machine-answer,[aria-label="固定原答案"],[aria-label="固定历史评测"]) {
   @media (min-width:1240px) and (min-height:640px) {
     @container content (min-width:840px) {
       align-self:stretch;min-block-size:0;min-width:0;
-      overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;
-      scroll-padding-block:12px;align-content:start;
+      overflow:clip;overscroll-behavior-y:auto;scrollbar-gutter:auto;
+      scroll-padding:0;align-content:stretch;
     }
   }
 }
@@ -260,9 +259,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    and restore callback. Their distinct action names and real snippets sit
    in a readable local list, not an indistinguishable series of buttons. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
-.space-view[data-space-page="14"] .ui-machine-answer > ul[aria-label="既有机器学习任务"] {
+.space-view[data-space-page="14"] .ui-machine-answer > ul[aria-label="已保存的回答与复测"] {
   list-style:none;display:grid;gap:0;padding:0 12px;margin:8px 0 12px;
-  background:var(--commercial-panel);border:1px solid var(--commercial-edge);border-radius:12px;min-width:0;
+  background:var(--sideglass-contained-panel,var(--commercial-panel));border:1px solid var(--commercial-edge);border-radius:12px;min-width:0;
   &:empty {padding:0;border:0;margin:0;}
   & > li[data-task-id] {
     display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content);align-items:center;
@@ -279,5 +278,5 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 @media(forced-colors:active) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="14"] .ui-machine-answer > ul[aria-label="既有机器学习任务"] {background:Canvas;color:CanvasText;border-color:ButtonText;}
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="14"] .ui-machine-answer > ul[aria-label="已保存的回答与复测"] {background:Canvas;color:CanvasText;border-color:ButtonText;}
 }

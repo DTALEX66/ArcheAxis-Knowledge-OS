@@ -35,8 +35,9 @@ function eligible(selection: Selection | null, operation: "answer"|"retest", kno
 }
 
 /** No inferred knowledge/permission/model: only exact persisted consumption snapshots. */
-export function CanonicalAiJourneySpace({ returnAction, active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
+export function CanonicalAiJourneySpace({ returnAction, supplementalContent, active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
   returnAction?: React.ReactNode;
+  supplementalContent?: React.ReactNode;
   active?: boolean; grantWrite?: GrantWrite;
   initialConsumption?: ContextConsumptionDto;initialRetestConsumption?:ContextConsumptionDto; initialAssetConsumption?:AssetPacketRequest; onTask?: (id:string)=>void; onCandidate?: (id:string)=>void;
   onOpenContext?: (slot?:"original"|"corrected",knowledgeId?:string)=>void;onOpenReceipts?:(taskId:string)=>void;
@@ -167,11 +168,15 @@ export function CanonicalAiJourneySpace({ returnAction, active=true, grantWrite,
   const rowAction=selectionSlot==="corrected"?correctedChoice:"选择原知识授权";
   const emptyList=loaded&&!listing&&!listFailure&&!error&&!rows.length;
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
-    <div className="journey-current"><ol className="journey-progress" aria-label="当前任务进度">
-      <li aria-current={!latestTask&&!retestKnowledgeId?"step":undefined}>准备回答</li>
-      <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅</li>
-      <li aria-current={retestKnowledgeId?"step":undefined}>独立复测</li>
-    </ol>{returnAction}</div>
+    <header className="journey-workspace-header">
+      <div className="journey-title-row"><h2>回答质量与反馈</h2>{returnAction}</div>
+      <ol className="journey-progress" aria-label="当前任务进度">
+        <li aria-current={!latestTask&&!retestKnowledgeId?"step":undefined}>准备回答</li>
+        <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅</li>
+        <li aria-current={retestKnowledgeId?"step":undefined}>独立复测</li>
+      </ol>
+    </header>
+    <div className="journey-workspace-content" aria-label="回答与评阅任务内容" role="region" tabIndex={0}>
     <section className="journey-step" aria-label="实际上下文授权">
       <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:emptyList?"选择要用于回答的知识":"选择已保存授权"}</h3>
       <p>{emptyList&&!original?"请先在项目记忆页授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择一条知识用于本次回答，或从历史中继续评阅。"}</p>
@@ -180,7 +185,7 @@ export function CanonicalAiJourneySpace({ returnAction, active=true, grantWrite,
       </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
       <div className="ai-grant-actions">
-    {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>返回项目记忆与授权</AaosButton>:null}
+    {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>管理本次知识授权</AaosButton>:null}
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
       {listFailure?<span className="journey-load-error" role="alert">授权列表读取失败，请刷新。</span>:null}
@@ -215,6 +220,7 @@ export function CanonicalAiJourneySpace({ returnAction, active=true, grantWrite,
       <summary>附加 AI 资产授权{assetAnswer||assetRetest?" · 已选择":"（可选）"}</summary>
       <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
     </details>
-
+    {supplementalContent}
+    </div>
   </section>;
 }

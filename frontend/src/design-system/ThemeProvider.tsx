@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { applyTheme, readThemeMode, resolveTheme, SYSTEM_THEME_QUERY, writeThemePreference, type AaosThemeId, type ThemePreference } from "./theme";
+import {readSideglassLayout,persistSideglassLayout,type SideglassLayoutPreference} from "./sideglassLayoutPreference";
 import { OpticalProvider } from './OpticalLayer';
 import { applyPalette, paletteError, readAppearanceState, savePalettes, type Palette } from "./appearance";
 import { applySurfaceAppearance, defaultSurfaceAppearance, persistSurfaceAppearance, readSurfaceAppearance, validSurfaceAppearance, type SurfaceAppearance } from "./surfaceAppearance";
 
 type ThemeContextValue = {
+  sideglassLayout:SideglassLayoutPreference;
+  saveSideglassLayout:(value:SideglassLayoutPreference)=>boolean;
   theme: AaosThemeId;
   mode: ThemePreference;
   setTheme: (mode: ThemePreference) => void;
@@ -17,13 +20,18 @@ type ThemeContextValue = {
   previewSurface: (appearance?: SurfaceAppearance) => void;
   saveSurface: (appearance: SurfaceAppearance) => boolean;
 };
-const ThemeContext = createContext<ThemeContextValue>({ theme: "white", mode: "white", setTheme: () => {}, setPreview: () => {}, savePalette: () => false, surfaceSaved: defaultSurfaceAppearance(), surfaceAppearance: defaultSurfaceAppearance(), previewSurface: () => {}, saveSurface: () => false });
+const ThemeContext = createContext<ThemeContextValue>({ sideglassLayout:"peek",saveSideglassLayout:()=>false,theme: "white", mode: "white", setTheme: () => {}, setPreview: () => {}, savePalette: () => false, surfaceSaved: defaultSurfaceAppearance(), surfaceAppearance: defaultSurfaceAppearance(), previewSurface: () => {}, saveSurface: () => false });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState(readThemeMode);
   const [systemDark, setSystemDark] = useState(() => globalThis.matchMedia?.(SYSTEM_THEME_QUERY)?.matches ?? false);
   const [{palettes,recovered}, setAppearance] = useState(readAppearanceState);
   const [preview, setPreviewState] = useState<{ theme: AaosThemeId; palette: Palette }>();
+  const [sideglassLayout,setSideglassLayout]=useState(readSideglassLayout);
+  const saveSideglassLayout=useCallback((next:SideglassLayoutPreference)=>{
+    if(!persistSideglassLayout(next))return false;
+    setSideglassLayout(next);return true;
+  },[]);
   const [surfaceSaved, setSurfaceSaved] = useState(readSurfaceAppearance);
   const [surfacePreview, setSurfacePreview] = useState<SurfaceAppearance>();
   const surfaceAppearance = surfacePreview ?? surfaceSaved;
@@ -66,7 +74,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     applyPalette(preview?.theme === theme ? preview.palette : palette);
     applySurfaceAppearance(surfaceAppearance, theme);
   }, [theme, palette, preview, surfaceAppearance]);
-  const value = useMemo(() => ({ theme, mode, setTheme, palette, backgroundRecovered:recovered[theme], setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface }), [theme, mode, setTheme, palette, recovered, setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface]);
+  const value = useMemo(() => ({ sideglassLayout,saveSideglassLayout,theme, mode, setTheme, palette, backgroundRecovered:recovered[theme], setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface }), [sideglassLayout,saveSideglassLayout,theme, mode, setTheme, palette, recovered, setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface]);
   return <ThemeContext.Provider value={value}><OpticalProvider theme={theme} palette={preview?.theme === theme ? preview.palette : palette} surfaceStyle={surfaceAppearance.style} ambientTone={surfaceAppearance.tones[theme]}>{children}</OpticalProvider></ThemeContext.Provider>;
 }
 

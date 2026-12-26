@@ -676,3 +676,199 @@ it("consolidates only typed reviews of the same assessment, knowledge and questi
  expect(rows.length).toBe(5);
  expect(normalizeSelectedText("a".repeat(11999)+"😀")).toBe("a".repeat(11999));
 });
+
+it("offers every verified current-version request but reads only the explicitly selected original",async()=>{
+ const text="甲\r\n😀资料\r\n乙";
+ const base={material,selection:null,question:"第一条",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ const old={...base,request_id:"older",question:"另一轮问题"};
+ const selected={...base,request_id:"newer",question:"最近一轮问题",selection:{start_utf16:3,end_utf16:7,quote_sha256:digestText(text.slice(3,7))}};
+ const otherVersion={...base,request_id:"different_ver",material:{...material,version:2}};
+ const journal={...journalFor(selected,text),plans:[previewFor(selected,text).plan,previewFor(otherVersion,text).plan,previewFor(old,text).plan]};
+ bridge.call.mockImplementation(async(op,p)=>{
+  expect(op).toBe("material_question_status");
+  if(p.body.request_id===null)return journal;
+  expect(p.body.request_id).toBe("older");return answerFor("older","历史回答，不进行推理");
+ });
+ render(<MaterialQuestionPanel material={material} text={text}/>);
+ fireEvent.click(screen.getByText("查看本版提问记录"));
+ const dialog=await screen.findByRole("dialog",{name:"本版材料提问记录"});
+ expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
+ expect(within(dialog).getByText("最近一轮问题")).toBeInTheDocument();
+ expect(within(dialog).getByText("另一轮问题")).toBeInTheDocument();
+ expect(within(dialog).queryByText("第一条")).toBeNull();
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+ fireEvent.click(within(dialog).getByRole("button",{name:"恢复第 2 条原请求"}));
+ await screen.findByText("历史回答，不进行推理");
+ expect(screen.getByLabelText("材料问题")).toHaveValue("另一轮问题");
+ expect(bridge.call.mock.calls.map(([,p])=>p.body.request_id)).toEqual([null,"older"]);
+ expect(screen.queryByRole("button",{name:"确认发送本次提问"})).toBeNull();
+});
+
+it("requires replacement confirmation when the user selects any record with an existing draft",async()=>{
+ const base={material,selection:null,question:"旧记录一",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ const newest={...base,request_id:"new"},older={...base,request_id:"old",question:"旧记录二"};
+ const journal={...journalFor(newest),plans:[previewFor(newest).plan,previewFor(older).plan]};
+ bridge.call.mockImplementation(async(op,p)=>{expect(op).toBe("material_question_status");return p.body.request_id===null?journal:answerFor("old","第二条历史回答");});
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"自己的草稿"}});
+ fireEvent.click(screen.getByText("查看本版提问记录"));
+ const dialog=await screen.findByRole("dialog",{name:"本版材料提问记录"});
+ fireEvent.click(within(dialog).getByRole("button",{name:"恢复第 2 条原请求"}));
+ expect(await screen.findByRole("group",{name:"选择要恢复的提问"})).toHaveTextContent("旧记录二");
+ expect(screen.getByLabelText("材料问题")).toHaveValue("自己的草稿");
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByText("切换到这条记录"));await screen.findByText("第二条历史回答");
+ expect(bridge.call.mock.calls.map(([,p])=>p.body.request_id)).toEqual([null,"old"]);
+});
+
+it("reports corrupted current-version entries, prevents recovery from them and never auto-chooses the remaining row",async()=>{
+ const base={material,selection:null,question:"可核对记录",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ const good={...base,request_id:"good"},bad={...base,request_id:"bad",question:"不该显示的损坏记录"};
+ const broken=previewFor(bad).plan;broken.context.context_sha256="f".repeat(64);
+ const journal={...journalFor(good),plans:[broken,previewFor(good).plan]};
+ bridge.call.mockImplementation(async(op,p)=>{expect(op).toBe("material_question_status");expect(p.body.request_id).toBeNull();return journal;});
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ fireEvent.click(screen.getByText("查看本版提问记录"));
+ const dialog=await screen.findByRole("dialog",{name:"本版材料提问记录"});
+ expect(within(dialog).getByText("有 1 条当前版本记录未能核对，未提供恢复入口。")).toBeInTheDocument();
+ expect(within(dialog).queryByText("不该显示的损坏记录")).toBeNull();
+ expect(within(dialog).getAllByRole("listitem")).toHaveLength(1);
+ fireEvent.click(within(dialog).getByText("关闭提问记录"));
+ await waitFor(()=>expect(screen.queryByRole("dialog",{name:"本版材料提问记录"})).toBeNull());
+ expect(screen.getByLabelText("材料问题")).toHaveValue("");
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
+
+it("rejects duplicate journal identities and stale material dialog without querying status",async()=>{
+ const base={material,selection:null,question:"旧记录",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ const item={...base,request_id:"same"},older={...base,request_id:"another"};
+ const a=previewFor(item).plan,b=previewFor(older).plan;
+ bridge.call.mockResolvedValue({...journalFor(item),plans:[a,a]});
+ const rendered=render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ fireEvent.click(screen.getByText("查看本版提问记录"));await screen.findByText("材料请求历史未确认，当前输入保留。");
+ expect(bridge.call).toHaveBeenCalledTimes(1);expect(screen.queryByRole("dialog")).toBeNull();
+ bridge.call.mockResolvedValue({...journalFor(item),plans:[a,b]});
+ fireEvent.click(screen.getByText("查看本版提问记录"));await screen.findByRole("dialog",{name:"本版材料提问记录"});
+ rendered.rerender(<MaterialQuestionPanel material={{...material,version:2}} text="saved material"/>);
+ await waitFor(()=>expect(screen.queryByRole("dialog",{name:"本版材料提问记录"})).toBeNull());
+ expect(bridge.call).toHaveBeenCalledTimes(2);
+});
+
+it("closes the existing Radix record dialog with Escape, without restoring or discarding a draft",async()=>{
+ const base={material,selection:null,question:"历史",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ const one={...base,request_id:"one"},two={...base,request_id:"two"};
+ bridge.call.mockResolvedValue({...journalFor(one),plans:[previewFor(one).plan,previewFor(two).plan]});
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ const user=userEvent.setup();
+ await user.type(screen.getByLabelText("材料问题"),"自己的草稿");
+ await user.click(screen.getByText("查看本版提问记录"));
+ await screen.findByRole("dialog",{name:"本版材料提问记录"});
+ await user.keyboard("{Escape}");
+ await waitFor(()=>expect(screen.queryByRole("dialog",{name:"本版材料提问记录"})).toBeNull());
+ expect(screen.getByLabelText("材料问题")).toHaveValue("自己的草稿");
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
+
+
+it("keeps the original last-request action deterministic for an existing cancelled request after a prior success",async()=>{
+ const base={material,selection:null,question:"旧记录",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ const recent={...base,request_id:"cancelled",question:"最近取消"},past={...base,request_id:"prior"};
+ const journal={...journalFor(recent),plans:[previewFor(recent).plan,previewFor(past).plan]};
+ bridge.call.mockImplementation(async(op,p)=>{expect(op).toBe("material_question_status");if(!p.body.request_id)return journal;expect(p.body.request_id).toBe("cancelled");return answerFor("cancelled",null,"material_question_cancelled");});
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
+ await screen.findByText("材料提问已取消，提供者是否停止尚未确认。");
+ expect(screen.getByLabelText("材料问题")).toHaveValue("最近取消");
+ expect(screen.queryByRole("dialog",{name:"本版材料提问记录"})).toBeNull();
+ expect(bridge.call.mock.calls.map(([,p])=>p.body.request_id)).toEqual([null,"cancelled"]);
+});
+
+it("conceals every quote mirror in the companion area, then restores the same exact quote on comparison",async()=>{
+ const text="前缀 正确原文😀 结尾",quote="正确原文😀";
+ bridge.call.mockResolvedValue(localRead({material,selection:{start_utf16:3,end_utf16:9,quote_sha256:digestText(quote)}},quote));
+ render(<MaterialQuestionPanel material={material} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.closest("details")!.open=true;area.setSelectionRange(3,9);fireEvent.select(area);
+ const mirror=screen.getByText("查看所选片段");mirror.closest("details")!.open=true;
+ expect(screen.getByText("已选文本："+quote)).toBeVisible();
+ fireEvent.click(screen.getByText("核对本次材料"));
+ fireEvent.click(await screen.findByText("遮住原文，试着回忆"));
+ expect(area.closest("details")).toHaveAttribute("hidden");
+ expect(area).toBeDisabled();
+ expect(screen.queryByRole("textbox",{name:"材料问答选区"})).toBeNull();
+ expect(screen.queryByText("查看所选片段")).toBeNull();
+ expect(screen.queryByText("已选文本："+quote)).toBeNull();
+ expect(screen.queryByLabelText("本次材料正文")).toBeNull();
+ expect(screen.getByText("本次伴读内的原文已遮挡，独立材料阅读器不受影响。按 Esc 可对照原文。")).toBeInTheDocument();
+ fireEvent.click(screen.getByText("对照原文"));
+ expect(screen.getByLabelText("本次材料正文").textContent).toBe(quote);
+ expect(area.closest("details")).not.toHaveAttribute("hidden");
+ expect(area).toBeEnabled();
+ expect(screen.getByText("查看所选片段").closest("details")!.open).toBe(false);
+ expect(bridge.call).toHaveBeenCalledTimes(1);
+});
+
+it("exiting a concealed companion clears the mask and does not hide the next material",async()=>{
+ const text="原文内容";
+ bridge.call.mockResolvedValue(localRead({material,selection:{start_utf16:0,end_utf16:2,quote_sha256:digestText("原文")}},"原文"));
+ const view=render(<MaterialQuestionPanel material={material} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.setSelectionRange(0,2);fireEvent.select(area);
+ fireEvent.click(screen.getByText("核对本次材料"));fireEvent.click(await screen.findByText("遮住原文，试着回忆"));
+ fireEvent.click(screen.getByText("收起本次材料"));
+ expect(area.closest("details")).not.toHaveAttribute("hidden");
+ expect(screen.queryByLabelText("片段伴读")).toBeNull();
+ fireEvent.click(screen.getByText("核对本次材料"));fireEvent.click(await screen.findByText("遮住原文，试着回忆"));
+ view.rerender(<MaterialQuestionPanel material={{...material,version:2}} text="新版本材料"/>);
+ expect(screen.getByLabelText("材料问答选区").closest("details")).not.toHaveAttribute("hidden");
+ expect(screen.queryByLabelText("片段伴读")).toBeNull();
+});
+
+it("uses Escape only for the current recall card, preserves its recalled text until selecting B, and makes no write/model calls",async()=>{
+ const text="甲原文😀乙原文";
+ bridge.call.mockImplementation(async(op,p)=>{
+  expect(op).toBe("material_context_prepare");
+  const selection=p.body.selection;return localRead(p.body,text.slice(selection.start_utf16,selection.end_utf16));
+ });
+ const user=userEvent.setup();
+ render(<MaterialQuestionPanel material={material} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.setSelectionRange(0,3);fireEvent.select(area);
+ fireEvent.click(screen.getByText("核对本次材料"));fireEvent.click(await screen.findByText("遮住原文，试着回忆"));
+ const recall=screen.getByLabelText("用自己的话回忆");await user.type(recall,"只属于A的回忆");
+ expect(recall).toHaveAccessibleName("用自己的话回忆");
+ expect(screen.getByLabelText("用自己的话回忆",{exact:true})).toBe(recall);
+ expect(screen.getByRole("textbox",{name:/^用自己的话回忆$/})).toBe(recall);
+ await user.keyboard("{Escape}");
+ expect(screen.getByLabelText("本次材料正文")).toHaveTextContent("甲原文");
+ expect(recall).toHaveValue("只属于A的回忆");
+ expect(area).toBeEnabled();
+ area.setSelectionRange(5,8);fireEvent.select(area);
+ fireEvent.click(screen.getByText("核对本次材料"));fireEvent.click(await screen.findByText("遮住原文，试着回忆"));
+ expect(screen.getByLabelText("用自己的话回忆")).toHaveValue("");
+ fireEvent.click(screen.getByText("对照原文"));
+ expect(screen.getByLabelText("本次材料正文")).toHaveTextContent("乙原文");
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["material_context_prepare","material_context_prepare"]);
+});
+
+it("does not resurrect a pending companion read when explicitly restoring a same-selection saved question",async()=>{
+ const text="原文内容",quote="原文",selection={start_utf16:0,end_utf16:2,quote_sha256:digestText(quote)};
+ const saved={material,selection,request_id:"previous_same_range",question:"以前所选的问题",purpose:"理解",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ let resolveRead!:(value:unknown)=>void;
+ bridge.call.mockImplementation(async(op,p)=>{
+  if(op==="material_context_prepare")return new Promise(r=>{resolveRead=r;});
+  expect(op).toBe("material_question_status");
+  return p.body.request_id===null?journalFor(saved,text):answerFor(saved.request_id,"原回答");
+ });
+ render(<MaterialQuestionPanel material={material} text={text}/>);
+ const area=screen.getByLabelText("材料问答选区") as HTMLTextAreaElement;
+ area.setSelectionRange(0,2);fireEvent.select(area);fireEvent.click(screen.getByText("核对本次材料"));
+ await waitFor(()=>expect(resolveRead).toBeTypeOf("function"));
+ fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
+ fireEvent.click(await screen.findByText("切换到这条记录"));
+ await screen.findByText("原回答");
+ await act(async()=>resolveRead(localRead({material,selection},quote)));
+ expect(screen.queryByLabelText("片段伴读")).toBeNull();
+ expect(screen.getByLabelText("材料问题")).toHaveValue("以前所选的问题");
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["material_context_prepare","material_question_status","material_question_status"]);
+});

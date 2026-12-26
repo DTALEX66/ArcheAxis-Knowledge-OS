@@ -6,6 +6,13 @@ import type { CourseImportDraft, ImportedTextElement, ImportedTextSlide } from "
 // AAOS v2 below is a separate, narrower adapter contract, not an upstream version claim.
 export const OPENMAIC_13_ADAPTER = "openmaic-1.3.0-manifest/v2" as const;
 export const OPENMAIC_13_VERSION = "1.3.0" as const;
+// Fixed latest JSON adapter. Format 1 is not the same as runtime app version.
+// Official OpenMAIC v1.7.1 packages/@openmaic/exporter/src/classroom-zip-types.ts
+// (blob 6e38dfc339cba81cb89bcac62e52aaf0b54f4e66) adds requiredCapabilities / pblProjects.
+export const OPENMAIC_17_ADAPTER = "openmaic-1.7.1-manifest/v3" as const;
+export const OPENMAIC_17_VERSION = "1.7.1" as const;
+export const OPENMAIC_17_COMMIT = "5452b1bd5e4ad4c6488da237aaccaca23882ab82" as const;
+
 function fail(path: string, reason: string): never { throw new Error(`${path}：${reason}`); }
 function record(value: unknown, path: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(path, "需要对象");
@@ -40,6 +47,13 @@ function raw(bytes: Uint8Array): Record<string, unknown> {
 export function isOpenMaic13Manifest(bytes: Uint8Array): boolean {
   return [OPENMAIC_13_VERSION, "0.0.0"].includes(raw(bytes).appVersion as string);
 }
+/** Strictly classify new imports. Do not use this gate to reopen a previously stored legacy adapter. */
+export function openMaicManifestVersion(bytes: Uint8Array): "1.2.1" | "1.3.0" | "0.0.0" | "1.7.1" {
+  const version = raw(bytes).appVersion;
+  if (version === "1.2.1" || version === OPENMAIC_13_VERSION || version === "0.0.0" || version === OPENMAIC_17_VERSION) return version;
+  fail("$.appVersion", "未核对的上游版本；可单独保全原件，不按旧适配器冒充兼容");
+}
+
 function encoded(value: unknown): Uint8Array { return new TextEncoder().encode(JSON.stringify(value)); }
 
 export class MissingOpenMaicTextStyle extends Error {
@@ -93,10 +107,31 @@ export function parseOpenMaicCourseV2(bytes: Uint8Array): CourseImportDraft {
   return parseTextManifest(raw(bytes));
 }
 
-function parseTextManifest(root: Record<string, unknown>): CourseImportDraft {
+/** Read the v1.7.1 format-1 plaintext/quiz subset through the established strict reader.
+ * Optional capability/project arrays can be absent or empty only. Nonempty
+ * requirements are not safe to discard; unsupported originals remain preservable. */
+export function parseOpenMaic17CourseManifest(bytes: Uint8Array): CourseImportDraft {
+  const root = raw(bytes);
+  if (root.appVersion !== OPENMAIC_17_VERSION) fail("$.appVersion", "本入口仅接受 1.7.1 声明");
+  for (const key of ["requiredCapabilities", "pblProjects"]) {
+    if (Object.hasOwn(root, key) && (!Array.isArray(root[key]) || (root[key] as unknown[]).length > 0))
+      fail(`$.${key}`, "本机未接入这项课件要求或项目运行；可仅保全原件，不打开替代课堂");
+  }
+  const compatible = { ...root };
+  // These are explicitly empty, validated optional metadata only; CAS keeps the original bytes unchanged.
+  delete compatible.requiredCapabilities;
+  delete compatible.pblProjects;
+  const draft = parseTextManifest(compatible, "latest");
+  return { ...draft, report: [
+    "已采用 OpenMAIC 1.7.1 格式 1 文本幻灯片及测验的受控 JSON 子集；不是完整课包、PBL 或多角色课堂。",
+    ...draft.report,
+  ] };
+}
+
+function parseTextManifest(root: Record<string, unknown>, route: "legacy" | "latest" = "legacy"): CourseImportDraft {
   if (root.formatVersion !== 1) fail("$.formatVersion", "上游仅支持格式 1；未知格式未转换");
-  if (root.appVersion !== OPENMAIC_13_VERSION && root.appVersion !== "0.0.0")
-    fail("$.appVersion", "仅接受 1.3.0 或上游导出器的 0.0.0 回退声明");
+  if (route === "latest" ? root.appVersion !== OPENMAIC_17_VERSION : root.appVersion !== OPENMAIC_13_VERSION && root.appVersion !== "0.0.0")
+    fail("$.appVersion", route === "latest" ? "本入口仅接受 1.7.1 声明" : "仅接受 1.3.0 或上游导出器的 0.0.0 回退声明");
   const scenes = list(root.scenes, "$.scenes", 64);
   if (!scenes.length) fail("$.scenes", "至少需要一个场景");
   const sceneRows = scenes.map((item, i) => {

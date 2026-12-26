@@ -11,7 +11,14 @@
 .expression-board input, .expression-board select, .expression-board textarea { min-width: 0; max-width: 100%; box-sizing: border-box; color: var(--ax-fg); background: var(--ax-bg-inset); border: 1px solid var(--ax-border); }
 .expression-properties, .expression-connect { min-width: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 1px solid var(--ax-border); }
 .expression-viewport { min-width: 0; width: 100%; max-width: 100%; height: 440px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--ax-border); border-radius: 12px; background: var(--ax-bg-inset); box-sizing: border-box; }
-.expression-plane { position: relative; }
+/* The scaled extent defines actual scrolling; clip the unscaled inner plane
+   so zoom-out cannot leave a phantom full-size scrollbar. */
+.expression-extent { position:relative;overflow:clip; }
+.expression-plane { position:absolute;inset:0 auto auto 0; }
+.expression-view-controls { display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0; }
+.expression-view-controls output { min-width:3.3em;text-align:center;font-variant-numeric:tabular-nums; }
+.expression-board[data-focused="true"] .expression-workspace {grid-template-columns:minmax(0,1fr);}
+.expression-board .expression-inspector[hidden] {display:none!important;}
 .expression-edges { position: absolute; top: 0; left: 0; pointer-events: none; }
 .expression-edges line { stroke: var(--ax-accent-bright); stroke-width: 2; }
 .expression-edges text { fill: var(--ax-fg); font-size: 14px; }

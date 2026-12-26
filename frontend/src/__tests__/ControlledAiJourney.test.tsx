@@ -79,7 +79,7 @@ it.each(["confirmed","unknown","offline","changed"])("SIMULATED retained grant b
  expect(screen.getByLabelText("实际问题")).toHaveValue("保留的问题");
  const run=screen.getByRole("button",{name:"执行本地机器回答"});
  expect(run).toBeDisabled();fireEvent.click(run);
- expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
+ expect(screen.getByRole("button",{name:"查看回答与复测历史"})).toBeEnabled();
  expect(bridge.call.mock.calls.some(([op])=>op==="machine_answer"||op==="machine_retest")).toBe(false);
 });
 it("SIMULATED a sibling view revokes the grant while a dispatched answer is in flight",async()=>{
@@ -118,7 +118,7 @@ it("SIMULATED a sibling view revokes the grant while a dispatched answer is in f
  expect(ask.queryByLabelText("真实机器回答")).toBeNull();
  expect(ask.queryByText("查看本次运行详细记录")).toBeNull();
  expect(ask.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
- expect(ask.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
+ expect(ask.getByRole("button",{name:"查看回答与复测历史"})).toBeEnabled();
  expect(tasks.size).toBe(1);
  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_answer")).toHaveLength(1);
  expect(bridge.call.mock.calls.some(([op])=>op==="machine_task_get")).toBe(false);

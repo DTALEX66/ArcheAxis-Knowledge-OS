@@ -1046,3 +1046,53 @@ def test_provider_rejects_encoded_body_before_read(encoding):
     response.headers["Content-Encoding"] = "identity"
     with pytest.raises(ValueError, match="encoding"):
         machine.read_model_json(response)
+
+@pytest.mark.parametrize("length_delta", [0, 23])
+def test_provider_complete_json_prefix_does_not_hide_http_truncation(length_delta):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from threading import Thread
+    raw = b'{"model":"fixture","choices":[{"finish_reason":"stop","message":{"content":"synthetic"}}]}'
+
+    class Source(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(raw) + length_delta))
+            self.end_headers()
+            self.wfile.write(raw)
+            self.close_connection = True
+        def log_message(self, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Source) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with machine.local_urlopen(f"http://127.0.0.1:{server.server_port}/", timeout=2) as body:
+                if length_delta:
+                    with pytest.raises(ValueError, match="length is incomplete"):
+                        machine.read_model_json(body)
+                else:
+                    assert machine.read_model_json(body) == json.loads(raw)
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
+            assert not thread.is_alive()
+
+
+@pytest.mark.parametrize("headers, message", [
+    ([("Content-Length", "5"), ("Content-Length", "5")], "framing"),
+    ([("Content-Length", "5"), ("Transfer-Encoding", "chunked")], "framing"),
+    ([("Content-Length", "-1")], "length"),
+    ([("Content-Length", "16777216")], "size limit"),
+])
+def test_invalid_provider_framing_refused_without_read(headers, message):
+    from email.message import Message
+    class Unread:
+        def __init__(self):
+            self.headers = Message()
+            for key, value in headers:
+                self.headers[key] = value
+        def read(self, size):
+            pytest.fail("Invalid or oversized response must not be read")
+    with pytest.raises(ValueError, match=message):
+        machine.read_model_json(Unread())

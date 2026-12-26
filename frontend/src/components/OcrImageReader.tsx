@@ -8,14 +8,27 @@ import "./ocr-image-reader.css";
 
 export type OcrImageSeek={sourceId:string;revision:string;anchorId:string;position:string;sequence:number};
 export function OcrImageReader({sourceId,revision,name,original,anchors,seek}:{sourceId:string;revision:string;name:string;original:OriginalDto;anchors:AnchorDto[];seek?:OcrImageSeek}){
-  const epoch=useRef(0),figure=useRef<HTMLElement>(null),marker=useRef<SVGRectElement>(null);
+  const epoch=useRef(0),figure=useRef<HTMLElement>(null),marker=useRef<SVGRectElement>(null),image=useRef<HTMLImageElement>(null);
+  const identity=JSON.stringify([sourceId,revision,original.sha256,original.media_type]);
   const pending=useRef(false),focusOwner=useRef<Element|null>(null);
-  const [size,setSize]=useState<{width:number;height:number}|null>(null),[selected,setSelected]=useState<OcrReference|null>(null);
+  const [measured,setMeasured]=useState<{identity:string;width:number;height:number}|null>(null),[selected,setSelected]=useState<OcrReference|null>(null);
+  const size=measured?.identity===identity?measured:null;
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const [errorDetail,setErrorDetail]=useState<unknown>(null);
-  const identity=JSON.stringify([sourceId,revision,original.sha256]);
   const rows=anchors.filter(a=>a.source_id===sourceId&&a.source_revision===revision&&isOcrAnchor(a));
-  useEffect(()=>{epoch.current++;pending.current=false;focusOwner.current=null;setSelected(null);setSize(null);setError("");setErrorDetail(null);setBusy(false);return()=>{epoch.current++;};},[identity]);
+  const observeSize=(element:HTMLImageElement)=>{
+    if(image.current!==element)return;
+    const {naturalWidth:width,naturalHeight:height}=element;
+    setMeasured(Number.isSafeInteger(width)&&Number.isSafeInteger(height)&&width>0&&height>0?{identity,width,height}:null);
+  };
+  useEffect(()=>{
+    epoch.current++;pending.current=false;focusOwner.current=null;setSelected(null);setError("");setErrorDetail(null);setBusy(false);
+    // Cached data: originals can finish loading before this passive effect.
+    // Read the current, already-decoded element instead of erasing its load
+    // dimensions. Prior-identity measurements are ignored during render.
+    const current=image.current;if(current?.complete)observeSize(current);
+    return()=>{epoch.current++;};
+  },[identity]);
   async function locate(anchor:AnchorDto){
     const current=++epoch.current,owner=document.activeElement;pending.current=true;focusOwner.current=null;setBusy(true);setSelected(null);setError("");setErrorDetail(null);
     try{
@@ -46,7 +59,7 @@ export function OcrImageReader({sourceId,revision,name,original,anchors,seek}:{s
   return <section className="ocr-image-reader" aria-label="原图与识别位置">
     <figure ref={figure} tabIndex={0} aria-label="识别位置原图">
       <div className="ocr-image-frame">
-        <img className="original-derived-image" src={`data:${original.media_type};base64,${original.content_base64}`} alt={`原件 ${name}`} onLoad={e=>setSize({width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})} onError={()=>{setSize(null);setError("此浏览器无法显示原图；原件与引用仍保留。");setErrorDetail(null);}}/>
+        <img key={identity} ref={image} className="original-derived-image" src={`data:${original.media_type};base64,${original.content_base64}`} alt={`原件 ${name}`} onLoad={e=>observeSize(e.currentTarget)} onError={e=>{if(image.current!==e.currentTarget)return;setMeasured(null);setError("此浏览器无法显示原图；原件与引用仍保留。");setErrorDetail(null);}}/>
         {bounds&&size?<svg aria-label="已核对识别区域" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none"><rect ref={marker} x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h}/></svg>:null}
       </div>
     </figure>

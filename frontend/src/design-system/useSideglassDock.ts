@@ -1,4 +1,5 @@
 import {useCallback,useLayoutEffect,useRef,useState} from "react";
+import {sideglassPresentation,type SideglassLayoutPreference} from "./sideglassLayoutPreference";
 
 /** Only existing secondary navigation planes, never the editor, source offsets,
  * dialog, inspector, dialogue or another workspace. Layout remains mounted. */
@@ -20,13 +21,14 @@ function eligibleRail(rail:HTMLElement) {
   if(frame.matches(".stitch-teaching")&&!frame.closest('.space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])'))return null;
   return {rail:slot,frame};
 }
-export function useSideglassDock(){
+export function useSideglassDock(mode:SideglassLayoutPreference="peek"){
   const [root,setRoot]=useState<HTMLElement|null>(null);
   const [preferred,setPreferred]=useState(false);
   const [available,setAvailable]=useState(false);
   const [controls,setControls]=useState("");
   const trigger=useRef<HTMLButtonElement>(null);
   const state=useRef(preferred);state.current=preferred;
+  const chosenMode=useRef(mode);chosenMode.current=mode;
   const refresh=useRef<()=>void>(()=>{});
   const owned=useRef<OwnedRail[]>([]);
   // Callback-ref remains stable; App does not create a new business tree.
@@ -45,6 +47,7 @@ export function useSideglassDock(){
       delete entry.rail.dataset.sideglassManagedRail;
       if(entry.frame.dataset.sideglassDockFrame!==undefined){
         delete entry.frame.dataset.sideglassDockFrame;
+        delete entry.frame.dataset.sideglassDockMode;
         entry.frame.dispatchEvent(new Event("aaos-sideglass-dock-geometry",{bubbles:true}));
       }
       if(entry.availableBlock)entry.rail.style.setProperty("--sideglass-rail-available",entry.availableBlock,entry.availablePriority);
@@ -52,8 +55,8 @@ export function useSideglassDock(){
     };
     const run=()=>{
       frameId=0;
-      // Navigation overlays the active workspace. It consumes no editor
-      // track, including when a document inspector narrows that workspace.
+      // The original transient overlay is the default. Only an explicit
+      // fixed preference in a single safely wide frame may reserve a track.
       const center=root.querySelector<HTMLElement>(".app-center");
       const allowed=window.innerWidth>720 && (center?.clientWidth??0)>0;
       const visibleFrames=[...root.querySelectorAll<HTMLElement>(railSelector)].map(eligibleRail).filter((x):x is {rail:HTMLElement;frame:HTMLElement}=>!!x);
@@ -76,8 +79,17 @@ export function useSideglassDock(){
         rail.toggleAttribute("inert",entry.inert||!state.current);
         if(!state.current)rail.setAttribute("aria-hidden","true");else if(entry.hidden===null)rail.removeAttribute("aria-hidden");else rail.setAttribute("aria-hidden",entry.hidden);
         const geometry=state.current?"open":"closed";
-        if(frame.dataset.sideglassDockFrame!==geometry){
-          frame.dataset.sideglassDockFrame=geometry;
+        const oldGeometry=frame.dataset.sideglassDockFrame,oldMode=frame.dataset.sideglassDockMode;
+        frame.dataset.sideglassDockFrame=geometry;
+        const css=getComputedStyle(frame);
+        const contentWidth=frame.clientWidth-(parseFloat(css.paddingLeft)||0)-(parseFloat(css.paddingRight)||0);
+        const presentation=sideglassPresentation(chosenMode.current,contentWidth,rail.getBoundingClientRect().width,entries.length===1);
+        frame.dataset.sideglassDockMode=presentation;
+        // A narrowing fixed rail resumes the original overlay contract.
+        // Never strand focus in a now-covered body, or steal it from a portal.
+        if(oldMode==="split"&&presentation==="overlay"&&state.current&&document.activeElement instanceof HTMLElement&&
+          frame.contains(document.activeElement)&&!rail.contains(document.activeElement))setPreferred(false);
+        if(oldGeometry!==geometry||oldMode!==presentation){
           // Instant/reduced-motion movement may not cause ResizeObserver.
           frame.dispatchEvent(new Event("aaos-sideglass-dock-geometry",{bubbles:true}));
         }
@@ -120,25 +132,32 @@ export function useSideglassDock(){
     if(center)resize?.observe(center);
     window.addEventListener("resize",schedule);
     const inRail=(node:Node)=>owned.current.some(v=>v.rail.contains(node));
+    const splitOpen=()=>owned.current.length===1&&owned.current[0].frame.dataset.sideglassDockMode==="split";
     const outside=(event:Event)=>{
       const node=event.target;
-      if(!state.current||!(node instanceof Element)||trigger.current?.contains(node)||inRail(node))return;
+      if(!state.current||splitOpen()||!(node instanceof Element)||trigger.current?.contains(node)||inRail(node))return;
       if(node.closest('[role="dialog"],[role="alertdialog"],dialog[open]'))return;
       setPreferred(false);
     };
     const choose=(event:MouseEvent)=>{
       const node=event.target;
-      if(!state.current||!(node instanceof Element)||!inRail(node))return;
+      if(!state.current||splitOpen()||!(node instanceof Element)||!inRail(node))return;
       if(node.closest('button:not(:disabled),a[href],[role="tab"]'))setPreferred(false);
     };
     const key=(event:KeyboardEvent)=>{
       if(event.defaultPrevented||event.isComposing||event.keyCode===229||!state.current)return;
       const node=event.target;
       if(!(node instanceof Element)||node.closest('[role="dialog"],[role="alertdialog"],dialog[open],details[open]'))return;
-      if(event.key==="Tab"&&!event.shiftKey&&node===trigger.current){
-        const rail=owned.current[0]?.rail;
-        const first=rail?.querySelector<HTMLElement>('button:not(:disabled),a[href],[tabindex="0"]');
-        if(first){event.preventDefault();first.focus({preventScroll:true});}
+      if(event.key==="Tab"){
+        if(splitOpen())return; // fixed navigation participates in ordinary document Tab order
+        const items=owned.current.flatMap(v=>[...v.rail.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],[tabindex="0"]')])
+          .filter(item=>item.tabIndex>=0&&!item.closest('[hidden],[inert],[aria-hidden=true]'));
+        const first=items[0],last=items[items.length-1];
+        if(node===trigger.current&&(first&&last)){
+          event.preventDefault();(event.shiftKey?last:first).focus({preventScroll:true});
+        }else if((event.shiftKey&&node===first)||(!event.shiftKey&&node===last)){
+          event.preventDefault();moveFocus();
+        }
       }else if(event.key==="Escape"){
         event.preventDefault();moveFocus();setPreferred(false);
       }
@@ -154,6 +173,6 @@ export function useSideglassDock(){
       root.removeEventListener("click",choose,true);
       owned.current.forEach(restore);owned.current=[];refresh.current=()=>{};};
   },[root]);
-  useLayoutEffect(()=>refresh.current(),[preferred]);
+  useLayoutEffect(()=>refresh.current(),[preferred,mode]);
   return {bind,trigger,toggle,open,available,controls};
 }

@@ -41,7 +41,7 @@ html[data-image-error=true] .appearance-editor::after {content:'背景图片解�
 /* A selected wallpaper belongs to the workbench shell, not merely its lens
    samples. The desk's structural hosts become clear; reading and form
    surfaces retain their existing opaque material. Keep text regions solid. */
-html:is([data-finish=image],[data-finish=gradient]):not([data-image-error=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-cabin-page="01"] {
+html:is([data-finish=image],[data-finish=gradient]):not([data-image-error=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-cabin-page="01"]:not([data-sideglass-authority]) {
   & .optical-wall {opacity:1}
   & :is(.fusion-desk,.app-center,.dock-workspace,.dock-surface,.dock-business-host,.dv-groupview,.dv-content-container,.dv-grid-view,.dv-view,.space-view[data-space-page="01"],.orbit-workbench) {
     background:transparent;
@@ -64,7 +64,7 @@ html[data-aaos-theme=black] .tide-lens[data-optic=lens] > .optical-film:after {
    content and form surfaces remain opaque. Research history has no secondary
    rail and keeps its full-width solid comparison, including fixed originals. */
 @media (min-width:1100px) and (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-  html:is([data-finish=image],[data-finish=gradient]):not([data-image-error=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]:is(
+  html:is([data-finish=image],[data-finish=gradient]):not([data-image-error=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]:not([data-sideglass-authority]):is(
     [data-cabin-page="13"]:has(.space-view[data-space-page="13"]>.stitch-ai-space>.aaos-secondary-rail:not([hidden])),
     [data-cabin-page="02"]:has(.space-view[data-space-page="02"] .stitch-library-browser>.aaos-secondary-rail:not([hidden])),
     [data-cabin-page="05"]:has(.space-view[data-space-page="05"]>.tide-study>.tide-section-rail:not([hidden])),

@@ -50,7 +50,7 @@ export function ContainerMemberChain({ sourceId }: { sourceId: string }) {
       catch (error) {
         // A container nobody recorded differs from an empty container: the first is a missing
         // object, the second is a fact about the file.
-        setMessage(String(error).includes("找不到") ? "此来源没有成员记录：Core 不认为它是已登记的容器。" : "成员清单读取失败，未替换已有清单。");
+        setMessage(String(error).includes("找不到") ? "此资料没有成员记录，系统尚未登记其内部文件。" : "成员清单读取失败，未替换已有清单。");
       }
     });
   }

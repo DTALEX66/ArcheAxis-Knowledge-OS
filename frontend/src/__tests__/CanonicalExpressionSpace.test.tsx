@@ -4,7 +4,7 @@ import { CanonicalExpressionSpace } from "../spaces/CanonicalExpressionSpace";
 import { createHash, webcrypto } from "node:crypto";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../design-system/AaosPrimitives", () => ({ AaosDialog: ({ open, children }: any) => open ? <div role="dialog">{children}</div> : null }));
+vi.mock("../design-system/AaosPrimitives", async importOriginal => ({ ...await importOriginal<typeof import("../design-system/AaosPrimitives")>(), AaosDialog: ({ open, children }: any) => open ? <div role="dialog">{children}</div> : null }));
 type J = Record<string, any>;
 let docs: Map<string, J>, requests: J[];
 function dto(id: string, text: string, version = 1) { return { document_id: id, title: id, version, source_id: null, source_revision: null, content_sha256: "a".repeat(64), text_projection: text, blocks: [], editor_json: { type: "doc", attrs: { retained: "inert", archeaxis_expression: { schema: "archeaxis.expression/v1", nodes: [{ id: "n1", type: "text", x: 0, y: 0, width: 240, height: 160, text }], edges: [], capability_metadata: { qualification: "NOT_EXECUTED" } } }, content: [{ type: "paragraph", attrs: { block_id: `block_${id}`, preserved_body_field: "original" } }] } }; }
@@ -334,4 +334,17 @@ it("a local drag preview cannot save a prior dirty draft until release, then one
  expect(requests[0].body.expected_version).toBe(1);
  expect(requests[0].body.editor_json.attrs.archeaxis_expression.nodes[0]).toMatchObject({id:"n1",text:"RETAINED TEXT",x:40,y:50});
  expect(requests[0].body.editor_json.attrs.retained).toBe("inert");
+});
+
+
+it("focus canvas keeps the actual outer workspace toolkit and source binding mounted without business writes",async()=>{
+ render(<CanonicalExpressionSpace/>);
+ fireEvent.click(await screen.findByRole("button",{name:"doc_a · v1"}));
+ const node=await screen.findByLabelText("节点文字 1"),viewport=screen.getByRole("region",{name:"画布滚动区域"}),toolkit=screen.getByRole("region",{name:"已核对表达对象"});
+ const toolbar=screen.getByRole("button",{name:"专注画布"});
+ fireEvent.click(toolbar);expect(toolkit).not.toBeVisible();expect(screen.getByLabelText("节点文字 1")).toBe(node);
+ fireEvent.keyDown(viewport,{key:"Escape"});
+ expect(toolkit).toBeVisible();expect(screen.getByRole("region",{name:"画布滚动区域"})).toBe(viewport);
+ expect(screen.getByLabelText("节点文字 1")).toBe(node);
+ expect(requests).toHaveLength(0);
 });

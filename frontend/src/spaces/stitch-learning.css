@@ -391,3 +391,66 @@
 .learning-more { min-width: 0; }
 .learning-more > summary { cursor: pointer; }
 .learning-more[open] > ul { margin-block-start: 10px; }
+
+/* One retained P06/P07 work surface for an imported course. The existing
+   breadcrumb owns the two genuine parent routes; its stage does not become
+   a second document scroller or move the global mast. Only the content tracks
+   of a loaded player (or its ordinary import/management view) scroll. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="06"],[data-space-page="07"])
+.aaos-learning-library-tabs[data-sideglass-dock-frame]:has(> [role="tabpanel"] > .sideglass-learning-body > div:not([hidden]) > .fusion-learning[data-imported-classroom]) {
+  & > [role="tabpanel"] > .sideglass-learning-body > .aaos-page-header {display:none}
+  & .fusion-learning[data-imported-classroom] > .tide-lesson-origin {
+    flex:0 0 auto;margin:0 0 12px;padding:0 0 10px;
+    border-block-end:1px solid var(--sideglass-edge,var(--commercial-edge));
+    min-width:0;overflow:visible;
+  }
+  & [data-imported-classroom-pane]:has(> .imported-course-panel[data-course-loaded]) > h2 {display:none}
+  @media(min-width:1240px) and (min-height:640px) {
+    block-size:var(--sideglass-work-min,calc(100dvh - 115px));
+    min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 115px));
+    grid-template-rows:minmax(0,1fr);box-sizing:border-box;align-content:start;
+    & > [role="tabpanel"] {display:flex;flex-direction:column;align-self:stretch;min-block-size:0;min-width:0}
+    & > [role="tabpanel"] > .sideglass-learning-body {
+      display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;
+      max-block-size:100%;box-sizing:border-box;overflow:clip;
+    }
+    & > [role="tabpanel"] > .sideglass-learning-body > div:not([hidden]):has(> .fusion-learning[data-imported-classroom]) {
+      display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-width:0;overflow:clip;
+    }
+    & .fusion-learning[data-imported-classroom] {
+      display:flex;flex:1 1 0;min-height:0;min-width:0;overflow:clip;
+    }
+    & .fusion-learning[data-imported-classroom] > :is(.stitch-learning-stage-content,.learning-saved-course):not([hidden]) {
+      display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-width:0;
+      overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;
+      padding:0 4px 4px 0;scroll-padding:8px;
+    }
+    & .fusion-learning[data-imported-classroom] > .learning-saved-course:has(> .imported-course-player) {
+      overflow:clip;scrollbar-gutter:auto;
+    }
+    & .fusion-learning[data-imported-classroom] > .stitch-learning-stage-content:has(> [data-imported-classroom-pane]:not([hidden]) > .imported-course-panel[data-course-loaded] > .imported-course-player) {
+      overflow:clip;scrollbar-gutter:auto;
+    }
+    & [data-imported-classroom-pane]:not([hidden]) {
+      display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;gap:8px;margin:0;
+    }
+    & [data-imported-classroom-pane] > details {flex:0 0 auto;max-block-size:30vh;overflow:auto}
+    & .imported-course-panel[data-course-panel-workbench][data-course-loaded]:has(> .imported-course-player) {
+      display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;gap:8px;overflow:clip;
+    }
+    & .imported-course-panel[data-course-panel-workbench][data-course-loaded] > .course-management-actions {
+      flex:0 0 auto;max-block-size:30vh;overflow:auto;
+    }
+    & :is(.learning-saved-course,.imported-course-panel[data-course-loaded]) > .imported-course-player {
+      display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:clip;
+    }
+    & .imported-course-player > .course-player-head {flex:0 0 auto}
+    & :is(.learning-saved-course,.imported-course-panel[data-course-loaded]) > .imported-course-player > .course-player-body {
+      flex:1 1 0;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr);
+    }
+    & :is(.learning-saved-course,.imported-course-panel[data-course-loaded]) > .imported-course-player .course-player-body > :is(.course-player-main,.course-player-side) {
+      min-height:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding:10px;
+    }
+  }
+}

@@ -12,7 +12,7 @@ import { AaosIcon } from "../components/AaosIcon";
 import { WorkbenchDocuments } from "./WorkbenchDocuments";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { Button, PageHeader, SecondaryRail, Toolbar } from '../design-system/shell';
-import { LayoutDashboard } from 'lucide-react';
+import { ArrowUpRight, LayoutDashboard } from 'lucide-react';
 import { OrbitReading, WORKBENCH_ENTRIES } from "./OrbitReading";
 import {GlassSurface} from '../design-system/GlassSurface';
 import {OpticalLayer} from '../design-system/OpticalLayer';
@@ -78,7 +78,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
 
   const findButton = <button type="button" aria-label={onReadSource?"搜索本地知识与资料":"查找文档"} title="查找本地文档"
     aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
-    {onReadSource?<OpticalLayer role="segments"/>:null}<AaosIcon name="Search" size={16}/>{onReadSource ? "搜索本地知识与资料" : "查找文档"}
+    {onReadSource?<OpticalLayer role="segments"/>:null}<AaosIcon name="Search" size={16}/>{onReadSource ? <><span className="sideglass-intent-label">搜索本地知识与资料</span><span className="sideglass-intent-arrow" aria-hidden="true"><ArrowUpRight size={21}/></span></> : "查找文档"}
   </button>;
   const recentFindButton = <button type="button" aria-label="查找文档" title="查找本地文档"
     aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
@@ -109,13 +109,15 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <p className="stitch-workbench-caption">{reviews.due.length} 个已到期 · {reviews.unscheduled} 个未安排 · {reviews.unverified} 个日期待核实</p>
         <div className="stitch-workbench-card-content">
           {reviews.due.length ? <ul className="stitch-workbench-objects">{reviews.due.slice(0, reviewPreview).map(item => <li key={item.item_key}>
-            <button type="button" data-learning-item-key={item.item_key} disabled={!onReviewItem} onClick={() => onReviewItem?.(item.item_key)}><span>{learningTitle(item.display_title)}</span><AaosIcon name="Review" size={15}/></button>
+            <button type="button" data-learning-item-key={item.item_key} disabled={!onReviewItem} onClick={() => onReviewItem?.(item.item_key)}><i className="workbench-review-icon" aria-hidden="true"><AaosIcon name="Review" size={18}/></i><span>{learningTitle(item.display_title)}</span></button>
             <small>到期 {localDateTime(item.next_review)}</small>
           </li>)}</ul> : <p className="stitch-workbench-empty">{learning.length ? "当前没有已核实的到期复习。" : "还没有学习条目。可以从一份资料开始学习。"}</p>}
         </div>
         <footer>{reviews.due.length > reviewPreview ? <span>先显示最早到期的 {reviewPreview} 个。</span> : null}<button type="button" onClick={() => onNavigate("learning")}>查看全部学习条目 →</button></footer>
       </section>}
-      {docsState.state==="ready"&&(!onReadSource||documents.length>0)&&<WorkbenchDocuments documents={documents} previewCount={onReadSource ? 3 : undefined} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />}
+      {docsState.state==="ready"&&(!onReadSource||documents.length>0)&&(onReadSource
+        ? <details className="workbench-secondary-list"><summary>继续阅读与编辑 · {documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} /></details>
+        : <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />)}
     </div> : null;
   return <section ref={desk} className="stitch-workbench orbit-workbench" aria-label="今日工作台内容" data-tide-desk={!!onReadSource || undefined}>
     {onReadSource && <SecondaryRail className="desk-rail" title="工作台" label="工作台常用入口"
@@ -150,9 +152,9 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
       documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"&&studyState.state==="error"} onOpenDocument={onOpenDocument} onReference={onOpenReference}
       homeLayout findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
-    {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做">
+    {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做" tabIndex={0}>
       <h3>今日安排与待办</h3>
-      {queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"当前没有待复习或待处理的内容。导入资料后，这里会显示可继续的工作。"}</p>}
+      <div className="workbench-pane-scroll" role="region" aria-label="待办与可续读文档" tabIndex={0}>{queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"当前没有待复习或待处理的内容。导入资料后，这里会显示可继续的工作。"}</p>}</div>
     </GlassSurface> : queue}
   </section>;
 }

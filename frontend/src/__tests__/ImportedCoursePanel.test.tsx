@@ -21,6 +21,8 @@ import { ImportedCoursePanel } from "../components/ImportedCoursePanel";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 import { parseOpenMaicCourse } from "../adapters/openmaicCourse";
+import { parseOpenMaic17CourseManifest } from "../adapters/openmaicCourseV2";
+import officialCourse from "../test/fixtures/openmaicV17.json?raw";
 import { fixtureBytes } from "../test/fixtures/openmaic";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { sha256 } from "../presentation/exchangeProof";
@@ -35,13 +37,52 @@ beforeEach(() => {
   storage.save.mockResolvedValue(saved()); storage.reopen.mockResolvedValue(saved());
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-async function select() {
-  const file = new File([fixtureBytes()], "manifest.json", { type: "application/json" });
-  Object.defineProperty(file, "arrayBuffer", { value: async () => fixtureBytes().slice().buffer });
+async function select(bytes = fixtureBytes()) {
+  const file = new File([bytes], "manifest.json", { type: "application/json" });
+  Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.slice().buffer });
   await userEvent.setup().upload(screen.getByLabelText("选择课程文件"), file);
   await screen.findByRole("button", { name: "保全原件并保存课程候选" });
 }
 describe("optional external course import and reference practice", () => {
+  it("the actual imported workbench keeps the chooser reachable without leaving a full-width replacement form over the lesson", async () => {
+    vi.stubGlobal("CSS",{...globalThis.CSS,supports:()=>true});
+    const bytes=new TextEncoder().encode(officialCourse);const latest=parseOpenMaic17CourseManifest(bytes);
+    storage.prepare.mockResolvedValue({draft:latest,requestId:"frozen17"});
+    storage.save.mockResolvedValue({document:{document_id:"doc1",version:1},course:{...latest,status:"candidate",grounding:"external_unverified",human_review_required:true}});
+    render(<ImportedCoursePanel workbench />);
+    const choose=screen.getByRole("button",{name:"选择课程文件"});
+    const input=screen.getByLabelText("选择课程文件",{selector:"input"});
+    expect(choose).toBeEnabled();expect(input).toHaveAttribute("type","file");
+    expect(input).toHaveAttribute("tabindex","-1");expect(input).toHaveAttribute("hidden");expect(input).not.toBeVisible();
+    expect(screen.getAllByRole("button",{name:"选择课程文件"})).toEqual([choose]);
+    expect(choose).toHaveAccessibleDescription("选择课程清单、.maic.zip 课包或 PowerPoint，导入时保留原件。");
+    const picker=vi.spyOn(input,"click");
+    const user=userEvent.setup();await user.click(choose);
+    expect(picker).toHaveBeenCalledTimes(1);expect(choose).toHaveFocus();
+    await user.keyboard("{Enter}");expect(picker).toHaveBeenCalledTimes(2);expect(choose).toHaveFocus();
+    picker.mockRestore();
+    await select(bytes);
+    const confirm=screen.getByRole("button",{name:"保全原件并保存课程候选"});
+    await userEvent.setup().click(confirm);
+    expect(await screen.findByText("候选已保存并读回核对；内容与参考答案仍待复核。")).toBeVisible();
+    const replace=screen.getByText("更换课程或导入另一份");
+    expect(replace.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByRole("button",{name:"选择课程文件",hidden:true})).not.toBeVisible();
+    const stage=screen.getByRole("region",{name:"当前课时内容"});expect(stage).toBeVisible();
+    expect(stage).toHaveAttribute("data-slide-fit","window");
+    const slide=screen.getByLabelText("文本幻灯片");expect(slide).toBeVisible();
+    const calls=storage.call.mock.calls.length;
+    await user.click(screen.getByRole("button",{name:"放大课件"}));
+    expect(stage).toHaveAttribute("data-slide-fit","width");expect(screen.getByLabelText("文本幻灯片")).toBe(slide);
+    await user.click(screen.getByRole("button",{name:"适应窗口"}));
+    expect(stage).toHaveAttribute("data-slide-fit","window");expect(storage.call.mock.calls.length).toBe(calls);
+    await user.click(screen.getByRole("button",{name:"下一节"}));
+    expect(stage).not.toHaveAttribute("data-slide-fit");expect(screen.queryByRole("button",{name:"放大课件"})).toBeNull();
+    await userEvent.setup().click(replace);
+    expect(screen.getByRole("button",{name:"选择课程文件"})).toBeVisible();
+    expect(storage.save).toHaveBeenCalledTimes(1);
+  });
+
   it("confirms PowerPoint before passing fixed bytes to the local course import", async () => {
     render(<ImportedCoursePanel />);
     const data = new Uint8Array([0x50, 0x4b, 3, 4, 5]);

@@ -57,7 +57,8 @@ export type ImportedCourseV2 = CourseImportDraft & {
   schema: "archeaxis.imported-course/v2"; status: "candidate"; grounding: "external_unverified";
   human_review_required: true;
   provenance: { file_name: string; source_id: string; sha256: string; byte_length: number } & (
-    DonorCourseOrigin | { adapter: "office-pptx-course/v1"; job_id: string }
+    DonorCourseOrigin | { adapter: "openmaic-1.7.1-manifest/v3"; adapter_upstream_version: "1.7.1";
+      upstream_commit: "5452b1bd5e4ad4c6488da237aaccaca23882ab82" } | { adapter: "office-pptx-course/v1"; job_id: string }
   );
 };
 export type AnyImportedCourse = ImportedCourse | ImportedCourseV2;

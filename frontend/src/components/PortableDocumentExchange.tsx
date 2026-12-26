@@ -1,3 +1,4 @@
+import { OpticalLayer } from "../design-system/OpticalLayer";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { failureMessage } from "../presentation/labels";
 import { RawReceiptButton } from "./DiagnosticConsole";
@@ -83,7 +84,7 @@ export function PortableDocumentExchange({ saved, onImported, exportOnly = false
   const status = <>{message?<p role="status">{message}</p>:null}{failure!==null?<RawReceiptButton label="文档便携包错误详细信息" payload={failure}/>:null}</>;
   if (exportOnly) return <>{exportButton}{status}</>;
 
-  return <section className="exchange-card exchange-portable-card" aria-label="文档与附件导入导出"><div className="exchange-card-heading"><h3>文档与附件导入导出</h3></div>
+  return <section className="exchange-card exchange-portable-card" data-business-glass-frame="peer" aria-label="文档与附件导入导出"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>文档与附件导入导出</h3></div>
     <p>文档包包含已保存的内容、绑定的原件和媒体文件。导入会在当前工作区保存一份新文档，不会自动加入知识库。</p>
     <div className="exchange-portable-actions">
       {exportButton}

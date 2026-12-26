@@ -82,8 +82,8 @@ describe("Core job content",()=>{
    expect(step).toBeGreaterThan(310_000); // the deadline was reached, not skipped by an early terminal state
    // the unfinished state stays reachable verbatim, so the operator can see what was actually left running
    const debug=vi.spyOn(console,"debug").mockImplementation(()=>{}); const diagnostics = renderHook(useDiagnostics);
-   await user.click(screen.getByRole("button",{name:/最新处理状态与错误记录/}));
-   expect(diagnostics.result.current.map(entry => [null, entry.label, entry.payload]).some(([,label,payload])=>label==="最新处理状态与错误记录"&&JSON.stringify(payload).includes("leased"))).toBe(true);
+   await user.click(screen.getByRole("button",{name:/上次处理错误详细信息/}));
+   expect(diagnostics.result.current.map(entry => [null, entry.label, entry.payload]).some(([,label,payload])=>label==="上次处理错误详细信息"&&JSON.stringify(payload).includes("leased"))).toBe(true);
    expect(debug).not.toHaveBeenCalled(); debug.mockRestore();
   }finally{
    now.mockRestore();
@@ -110,9 +110,10 @@ describe("Core job content",()=>{
   expect(screen.getByLabelText("Core 提取正文")).toHaveTextContent("保留正文");
   // The failed attempt stays reachable verbatim through the diagnostic channel, not inline in the reading column.
   const debug=vi.spyOn(console,"debug").mockImplementation(()=>{}); const diagnostics = renderHook(useDiagnostics);
-  await user.click(screen.getByRole("button",{name:/最新处理状态与错误记录/}));
-  expect(diagnostics.result.current.map(entry => [null, entry.label, entry.payload]).some(([,label,payload])=>label==="最新处理状态与错误记录"&&JSON.stringify(payload).includes("AAK-WORKER-003"))).toBe(true);
+  await user.click(screen.getByRole("button",{name:/上次处理错误详细信息/}));
+  expect(diagnostics.result.current.map(entry => [null, entry.label, entry.payload]).some(([,label,payload])=>label==="上次处理错误详细信息"&&JSON.stringify(payload).includes("AAK-WORKER-003"))).toBe(true);
   expect(screen.queryByText(/AAK-WORKER-003/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:/最新处理状态与错误记录/})).toBeNull();
   expect(debug).not.toHaveBeenCalled(); debug.mockRestore();
  });
  it("requires real completion and reads all persisted outputs with actual engine proof",async()=>{
@@ -130,7 +131,9 @@ describe("Core job content",()=>{
  const engineDebug=vi.spyOn(console,"debug").mockImplementation(()=>{}); const diagnostics = renderHook(useDiagnostics);
  await userEvent.setup().click(screen.getByRole("button",{name:/损失、引擎与处理记录/}));
  expect(diagnostics.result.current.map(entry => [null, entry.label, entry.payload]).some(([,label,payload])=>label==="损失、引擎与处理记录"&&JSON.stringify(payload).includes("openpyxl"))).toBe(true);
- expect(screen.getByRole("button",{name:/转换方式、版本与损失详细信息/})).toBeInTheDocument();
+ expect(screen.getAllByRole("button",{name:/损失、引擎与处理记录/})).toHaveLength(1);
+ expect(screen.queryByRole("button",{name:/转换方式、版本与损失详细信息/})).toBeNull();
+ expect(screen.getByText("本次转换未提供可核对的内容损失数量。")).toBeVisible();
  expect(screen.queryByText(/engine_version/)).not.toBeInTheDocument();
  expect(engineDebug).not.toHaveBeenCalled(); engineDebug.mockRestore();
  expect(bridge.call).toHaveBeenCalledWith("job_enqueue",{body:{job_id:expect.any(String),kind:"office",input_ref:"src_office"}});
@@ -153,7 +156,10 @@ describe("Core job content",()=>{
  expect(screen.getByRole("cell",{name:"A1=已知值"})).toBeInTheDocument();
  expect(screen.getByRole("cell",{name:"正文范围未提供或未匹配"})).toBeInTheDocument();
  expect(screen.getByRole("button",{name:/损失、引擎与处理记录/})).toBeInTheDocument();
- expect(screen.queryByText(/loss_note/)).not.toBeInTheDocument();
+ expect(screen.queryByText(/loss_note|formula text only|UNVERIFIED/)).not.toBeInTheDocument();
+ const diagnostics=renderHook(useDiagnostics);
+ await userEvent.setup().click(screen.getByRole("button",{name:/损失、引擎与处理记录/}));
+ expect(diagnostics.result.current.some(entry=>entry.label==="损失、引擎与处理记录"&&JSON.stringify(entry.payload).includes("formula text only"))).toBe(true);
  });
  it("does not publish content when the actual job fails",async()=>{
  installFixture(async(op:string,payload:Record<string,unknown>)=>op==="job_enqueue"?{job_id:(payload.body as Record<string,unknown>).job_id}:op==="jobs_get"?{state:"failed",error:"AAK-WORKER-003"}:{});

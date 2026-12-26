@@ -452,7 +452,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       {(candidates.length>0||projected.more||ready&&!unavailable||hasIndependentPosition&&queueUnavailable)&&
         <section className="learning-path-queue" aria-label="今日与其它学习项目">
           {hasIndependentPosition&&queueUnavailable&&<p role="status">复习队列未能读取。可在下方「学习工具与诊断」中刷新队列。</p>}
-          {due.length>0&&<>{(ready||resume)&&<h3>今日复习</h3>}<ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
+          {due.length>0&&<><h3>今日复习</h3><ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
           {moreItems.length>0&&<details className="learning-more">
             <summary>{archived.length?"其他练习与历史项目":"更多练习"} · {moreItems.length}</summary>
             <ul>{moreItems.map(itemRow)}</ul>

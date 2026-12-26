@@ -105,3 +105,51 @@ it("SYNTHETIC: an existing reference jump reads its exact anchor without creatin
   expect(await screen.findByLabelText("定位识别原文")).toHaveTextContent("甲🙂乙");
   expect(bridge.call.mock.calls.every(([op])=>["anchor_resolve","jobs_get","job_output"].includes(op))).toBe(true);
 });
+
+
+it("SYNTHETIC: cached data image already complete on mount has exact dimensions without a second load event",async()=>{
+  const complete=vi.spyOn(HTMLImageElement.prototype,"complete","get").mockReturnValue(true);
+  const width=vi.spyOn(HTMLImageElement.prototype,"naturalWidth","get").mockReturnValue(200);
+  const height=vi.spyOn(HTMLImageElement.prototype,"naturalHeight","get").mockReturnValue(100);
+  try {
+    const {container}=render(view());
+    const button=screen.getByRole("button",{name:"查看第 1 条识别引用"});button.focus();fireEvent.click(button);
+    expect(await screen.findByLabelText("定位识别原文")).toHaveTextContent("甲🙂乙");
+    await waitFor(()=>expect(container.querySelector("svg rect")).toHaveAttribute("x","10"));
+    expect(container.querySelector("svg")).toHaveAttribute("viewBox","0 0 200 100");
+    expect(screen.getByLabelText("识别位置原图")).toHaveFocus();
+  }finally{complete.mockRestore();width.mockRestore();height.mockRestore();}
+});
+
+it("SYNTHETIC: rapidly switching a source can't use the previous cached dimensions or late old image events",async()=>{
+  const other={...anchor,source_id:"other"},previous=bridge.call.getMockImplementation()!;
+  const host=render(view());loaded();
+  const old=screen.getByRole("img");
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{
+    const result=await previous(op,p);
+    if(op==="anchor_resolve")return resolution(other);
+    if(op==="jobs_get")return {...result,input_ref:"other"};return result;
+  });
+  host.rerender(<OcrImageReader sourceId="other" revision={revision} name="other.png" original={{...original,source_id:"other"}} anchors={[other]}/>);
+  const current=screen.getByRole("img",{name:"原件 other.png"});expect(current).not.toBe(old);
+  fireEvent.load(old);fireEvent.error(old);
+  fireEvent.click(screen.getByRole("button",{name:"查看第 1 条识别引用"}));
+  await screen.findByLabelText("定位识别原文");expect(host.container.querySelector("svg rect")).toBeNull();
+  expect(screen.getByText("原图尚未显示，暂不绘制区域。")).toBeVisible();
+  loaded();await waitFor(()=>expect(host.container.querySelector("svg rect")).toHaveAttribute("x","10"));
+  fireEvent.error(old);expect(host.container.querySelector("svg rect")).not.toBeNull();
+  fireEvent.error(current);
+  expect(host.container.querySelector("svg rect")).toBeNull();expect(screen.getByRole("alert")).toHaveTextContent("此浏览器无法显示原图");
+});
+
+it("SYNTHETIC: a completed zero-dimension broken image never invents an OCR region",async()=>{
+  const complete=vi.spyOn(HTMLImageElement.prototype,"complete","get").mockReturnValue(true);
+  const width=vi.spyOn(HTMLImageElement.prototype,"naturalWidth","get").mockReturnValue(0);
+  const height=vi.spyOn(HTMLImageElement.prototype,"naturalHeight","get").mockReturnValue(0);
+  try{
+    const {container}=render(view());fireEvent.click(screen.getByRole("button",{name:"查看第 1 条识别引用"}));
+    await screen.findByLabelText("定位识别原文");expect(container.querySelector("svg rect")).toBeNull();
+    fireEvent.error(screen.getByRole("img"));expect(screen.getByRole("alert")).toHaveTextContent("此浏览器无法显示原图");
+    expect(container.querySelector("svg rect")).toBeNull();
+  }finally{complete.mockRestore();width.mockRestore();height.mockRestore();}
+});

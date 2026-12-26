@@ -30,8 +30,16 @@
       "bytes": 8124,
       "sha256": "55b220381afb3029a3f5d368b96479ef921478afac9405af393c851bb9e4fbfc",
       "git_blob": "b68263ca7628d35760c02483e63bd85a3874d703"
+    },
+    {
+      "path": "lib/classroom/course-end.ts",
+      "bytes": 3969,
+      "sha256": "87d2198c6d87f243d2bf9133ec268b972a0dac2aa48c30d360785e808a89cc11",
+      "git_blob": "d734e4103a1386676fc347de662e6af324451aab",
+      "local_path": "lib/classroom/course-end-actions.ts",
+      "scope": "courseEndActions and CourseEndAction only; structural type adapted; priority body unchanged; no runtime infrastructure imported"
     }
   ],
   "runtime_dependencies": [],
-  "integration": "Native interactive lesson scroll cue. No remote frames, provider execution or analytics."
+  "integration": "Native interactive lesson scroll cue. No remote frames, provider execution or analytics. Explicit local course review action priority for checked fixed-version practice histories; no completion or mastery publication."
 }

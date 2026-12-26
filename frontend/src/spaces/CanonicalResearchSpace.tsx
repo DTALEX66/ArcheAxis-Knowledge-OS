@@ -1,3 +1,4 @@
+import { OpticalLayer } from "../design-system/OpticalLayer";
 import { GlassSurface } from '../design-system/GlassSurface';
 import { PageHeader } from '../design-system/shell';
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
@@ -28,7 +29,7 @@ import { appendEvidenceComparisons, appendPublicResearchSelection, withoutCompar
 import type { PublicResearchSelectionDto } from "../api/generated/core-contract";
 import { parseResearchOrigin, type SourceJourneyTarget } from "../presentation/sourceJourney";
 import { verifiedSource } from "../presentation/ingestRelations";
-import { parseResearch } from "../presentation/researchRecord";
+import { isResearchReference, parseResearch } from "../presentation/researchRecord";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, SourcesListDto, SourceDto, SourceJobsDto, OriginalDto, SearchDto, DocumentExportDto, AnchorDto, AnchorResolutionDto } from "../api/generated/core-contract";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
@@ -162,6 +163,29 @@ function same(a: unknown,b: unknown) { return JSON.stringify(canonical(a)) === J
 function preserved(sent: unknown, received: unknown): boolean { return Array.isArray(sent) ? Array.isArray(received) && sent.length===received.length && sent.every((v,i)=>preserved(v,received[i])) : object(sent) ? object(received) && Object.keys(sent).every(k=>preserved(sent[k],received[k])) : sent===received; }
 
 type FixedSource = Extract<ResearchReference,{kind:"source"}>;
+const sourcePinKey=(source:Pick<SourceDto,"source_id"|"sha256">)=>JSON.stringify([source.source_id,source.sha256]);
+function fixedSources(value:ResearchValue):FixedSource[]{
+  const refs:ResearchReference[]=[
+    ...value.materials.map(m=>m.reference),...value.conclusions.flatMap(c=>[...c.sources,...c.basis]),
+    ...sections.flatMap(([key])=>value[key].flatMap(entry=>entry.references)),
+  ];
+  return refs.filter((ref):ref is FixedSource=>ref.kind==="source");
+}
+// Current Core's source_id denotes one original. Two rows for the same id
+// cannot be safely selected through an id-only request. Reject the entire
+// ambiguous or malformed list instead of picking the first matching row.
+function checkedSourceChoices(value:unknown):SourceDto[]{
+  if(!object(value)||!Array.isArray(value.sources))throw Error("sources shape");
+  const ids=new Set<string>();
+  for(const source of value.sources){
+    if(!object(source)||!isResearchReference({kind:"source",source_id:source.source_id,sha256:source.sha256})
+      ||typeof source.source_id!=="string"||source.source_revision!==source.sha256
+      ||typeof source.original_name!=="string"||!source.original_name.trim()
+      ||typeof source.imported_at!=="string"||ids.has(source.source_id))throw Error("source identity");
+    ids.add(source.source_id);
+  }
+  return value.sources as SourceDto[];
+}
 async function verifiedOriginal(ref:FixedSource) {
   const original=await coreCommand<OriginalDto>("source_original",{source_id:ref.source_id});
   if(original.source_id!==ref.source_id||original.sha256!==ref.sha256)throw new Error("CAS identity");
@@ -215,6 +239,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   const [, redraw]=useState(0); const [rows,setRows]=useState<DocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false);
   const [message,setMessage]=useState("读取研究文档…"),[error,setError]=useState(false),[switchTo,setSwitchTo]=useState<string|null>(null),[history,setHistory]=useState<DocumentDto|null>(null),[unsupported,setUnsupported]=useState<DocumentDto|null>(null),[historyVersion,setHistoryVersion]=useState("1");
   const [target,setTarget]=useState<Target|null>(null),[materialNote,setMaterialNote]=useState(""),[picked,setPicked]=useState<ResearchReference|null>(null),[pickedDoc,setPickedDoc]=useState<DocumentDto|null>(null),[documentBusy,setDocumentBusy]=useState(false),[searchBusy,setSearchBusy]=useState(false),[sources,setSources]=useState<SourceDto[]>([]),[query,setQuery]=useState(""),[knowledgeRows,setKnowledgeRows]=useState<SearchDto["items"]>([]),[sourceRead,setSourceRead]=useState<SourceRead|null>(null);
+  const [sourceChoicesState,setSourceChoicesState]=useState<"idle"|"reading"|"read"|"failed">("idle");
+  const sourceChoicesRequest=useRef(0);
   const [pdfPreviewPage, setPdfPreviewPage] = useState(1);
   const [drawnPdf,setDrawnPdf]=useState<{bytes:Uint8Array;page:number}>();
   const onPdfRendered=useCallback((bytes:Uint8Array,page:number)=>setDrawnPdf({bytes,page}),[]);
@@ -297,6 +323,9 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   const pickerSession=useRef(0), referenceRequest=useRef(0), searchRequest=useRef(0), sourceRequest=useRef(0);
   const pending=useRef(false); pending.current=target!==null || pickerBusy;
   const b=buffers.current.get(active.current)!;
+  const historicSourceValue=history?decode(history):null;
+  const fixedSourceKeys=Array.from(new Set([...fixedSources(b.value),...(historicSourceValue?fixedSources(historicSourceValue):[])].map(sourcePinKey))).sort();
+  const fixedSourceOrdinals=new Map(fixedSourceKeys.map((key,index)=>[key,index+1]));
   function caption(source:Pick<SourceDto,"source_id"|"sha256"|"original_name">) {
     const item=b.value.materials.find(({reference})=>reference.kind==="source"
       &&reference.source_id===source.source_id&&reference.sha256===source.sha256);
@@ -305,10 +334,19 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   function readableSourceName(ref:Pick<SourceDto,"source_id"|"sha256">,name:string|undefined) {
     if(!name)return "固定原件（名称待核）";
     const label=caption({...ref,original_name:name});
-    const key=(source:Pick<SourceDto,"source_id"|"sha256">)=>JSON.stringify([source.source_id,source.sha256]);
     // Give currently known equal display names distinct, stable choices without exposing technical hashes.
-    const identities=Array.from(new Set([key(ref),...sources.filter(source=>caption(source)===label).map(key)])).sort();
-    return identities.length>1 ? `${label} · 同名原件 ${identities.indexOf(key(ref))+1}` : label;
+    const identities=Array.from(new Set([sourcePinKey(ref),...sources.filter(source=>caption(source)===label).map(sourcePinKey)])).sort();
+    return identities.length>1 ? `${label} · 同名原件 ${identities.indexOf(sourcePinKey(ref))+1}` : label;
+  }
+  function referenceSourceName(ref:FixedSource,name:string|undefined){
+    // A saved research can open before any source-list names are read. Give
+    // distinct fixed objects a stable local ordinal even when both names are
+    // unknown; names are never filled from another same-name/id revision.
+    const ordinal=fixedSourceOrdinals.get(sourcePinKey(ref));
+    if(!name&&fixedSourceKeys.length>1&&ordinal!==undefined)return `名称待核 · 固定原件 ${ordinal}`;
+    // Already verified, different names stay unchanged. Only the actual
+    // equal display names in a read list need the existing same-name ordinal.
+    return readableSourceName(ref,name);
   }
   function refName(ref: ResearchReference) {
     if(ref.kind==="document") {
@@ -317,7 +355,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     }
     if(ref.kind==="source") {
       const name=sourceRead&&same(sourceRead.ref,ref)?sourceRead.name:sources.find(source=>source.source_id===ref.source_id&&source.sha256===ref.sha256)?.original_name;
-      return readableSourceName(ref,name);
+      return referenceSourceName(ref,name);
     }
     return `${knowledgeRows.find(item=>item.knowledge_id===ref.knowledge_id)?.head??"知识名称尚未读取"} · 固定知识版本`;
   }
@@ -401,7 +439,19 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     researchHeading.current?.focus();
   }
   async function readHistory(selectedVersion?:number,expectedSha?:string){if(pending.current||saving.current){note("先完成或取消引用选择／保存；历史未改变临时输入。",true);return;}if(!b.base)return;const id=b.base.document_id,v=selectedVersion??Number(historyVersion),request=epoch.current,key=active.current,serial=b.serial,generation=++historyGeneration.current;if(!Number.isSafeInteger(v)||v<1||v>b.base.version){note("请输入已有的正整数历史版本。",true);return;}const current=()=>generation===historyGeneration.current&&request===epoch.current&&active.current===key&&buffers.current.get(key)?.serial===serial&&mounted.current;try{const doc=await coreCommand<DocumentDto>("document_version",{document_id:id,version:v});if(doc.document_id!==id||doc.version!==v||(expectedSha&&doc.content_sha256!==expectedSha))throw new Error("history identity");if(current()){const previous=history??unsupported??b.base;if(previous.document_id!==doc.document_id||previous.version!==doc.version||previous.content_sha256!==doc.content_sha256)clearVersionPreview();setHistory(doc);note("历史只读，当前草稿未替换。");}}catch{if(current())note("历史读取失败；当前草稿保留。",true);}}
-  async function beginPick(next:Target){if(saving.current)return;pickerOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;const session=++pickerSession.current;sourceRequest.current++;setDocumentBusy(false);setSearchBusy(false);setKnowledgeRead({state:"not_read"});setTarget(next);setPicked(null);setPickedDoc(null);setMaterialNote("");setSourceRead(null);void list(false);const request=epoch.current;try{const result=await coreCommand<SourcesListDto>("sources_list");if(request===epoch.current&&session===pickerSession.current&&mounted.current){if(!Array.isArray(result.sources))throw new Error("sources shape");setSources(result.sources);}}catch{note("来源列表读取失败；引用选择未伪造来源。",true);}}
+  async function loadSourceChoices(session:number){
+    const request=epoch.current,serial=++sourceChoicesRequest.current;
+    const current=()=>request===epoch.current&&session===pickerSession.current&&serial===sourceChoicesRequest.current&&mounted.current;
+    setSourceChoicesState("reading");setSources([]);
+    setPicked(previous=>previous?.kind==="source"?null:previous);
+    try{
+      const result=checkedSourceChoices(await coreCommand<SourcesListDto>("sources_list"));
+      if(current()){setSources(result);setSourceChoicesState("read");}
+    }catch{
+      if(current())setSourceChoicesState("failed");
+    }
+  }
+  async function beginPick(next:Target){if(saving.current)return;pickerOpener.current=document.activeElement instanceof HTMLElement?document.activeElement:null;const session=++pickerSession.current;sourceRequest.current++;setDocumentBusy(false);setSearchBusy(false);setKnowledgeRead({state:"not_read"});setTarget(next);setPicked(null);setPickedDoc(null);setMaterialNote("");setSourceRead(null);void list(false);void loadSourceChoices(session);}
   async function pickDocument(id:string){const request=epoch.current,cur=active.current,session=pickerSession.current,serial=++referenceRequest.current;setPicked(null);setPickedDoc(null);setDocumentBusy(true);try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:id});if(doc.document_id!==id||!Number.isSafeInteger(doc.version)||doc.version<1)throw new Error("reference identity");if(request===epoch.current&&session===pickerSession.current&&serial===referenceRequest.current&&active.current===cur&&mounted.current){setPickedDoc(doc);setPicked({kind:"document",document_id:id,version:doc.version,block_id:null});}}catch{if(session===pickerSession.current&&serial===referenceRequest.current)note("材料文档读取失败；未猜测引用版本。",true);}finally{if(mounted.current&&session===pickerSession.current&&serial===referenceRequest.current)setDocumentBusy(false);}}
   async function searchKnowledge(){
     const request=epoch.current,session=pickerSession.current,serial=++searchRequest.current,submitted=query;
@@ -414,8 +464,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     }catch{if(current()){setKnowledgeRead({state:"failed",query:submitted});note("本地检索失败；未显示虚构结果或空结果。",true);}}
     finally{if(current())setSearchBusy(false);}
   }
-  function cancelPick(){pickerSession.current++;referenceRequest.current++;searchRequest.current++;setTarget(null);setPicked(null);setPickedDoc(null);setMaterialNote("");setDocumentBusy(false);setSearchBusy(false);}
-  function addPicked(){if(!target||!picked||pickerBusy)return;const next=structuredClone(b.value);if(target.kind==="material")next.materials.push({id:crypto.randomUUID(),note:materialNote,reference:picked});else if(target.kind==="conclusion"){const item=next.conclusions.find(v=>v.id===target.id);if(item)item[target.field].push(picked);}else{const item=next[target.kind].find(v=>v.id===target.id);if(item)item.references.push(picked);}if(!parseResearch(next)){note("研究条目或引用超过保存限制；临时选择保留。",true);return;}edit(next);cancelPick();}
+  function cancelPick(){pickerSession.current++;sourceChoicesRequest.current++;referenceRequest.current++;searchRequest.current++;setSourceChoicesState("idle");setTarget(null);setPicked(null);setPickedDoc(null);setMaterialNote("");setDocumentBusy(false);setSearchBusy(false);}
+  function addPicked(){if(!target||!picked||pickerBusy)return;if(picked.kind==="source"&&(sourceChoicesState!=="read"||!sources.some(src=>src.source_id===picked.source_id&&src.sha256===picked.sha256))){note("所选原件身份未核对；请重新读取来源列表。",true);return;}const next=structuredClone(b.value);if(target.kind==="material")next.materials.push({id:crypto.randomUUID(),note:materialNote,reference:picked});else if(target.kind==="conclusion"){const item=next.conclusions.find(v=>v.id===target.id);if(item)item[target.field].push(picked);}else{const item=next[target.kind].find(v=>v.id===target.id);if(item)item.references.push(picked);}if(!parseResearch(next)){note("研究条目或引用超过保存限制；临时选择保留。",true);return;}edit(next);cancelPick();}
   function keepUnboundMaterial(){if(!target||target.kind!=="material")return;const next=structuredClone(b.value);next.unresolved.push({id:crypto.randomUUID(),text:materialNote,references:[]});if(!parseResearch(next)){note("待整理材料说明超过限制，原输入保留。",true);return;}edit(next);cancelPick();note("说明已保留为未决草稿；未伪造材料来源。");}
   async function readSource(ref:Extract<ResearchReference,{kind:"source"}>,materialId?:string,pdfPage?:number,odsCell?:OdsCell,textLocation?:TextLocation,focusOrigin=document.activeElement){
     const request=epoch.current,serial=++sourceRequest.current;
@@ -705,13 +755,15 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   }
   const pdfPageDrawn=!!sourceRead && drawnPdf?.bytes===sourceRead.raw && drawnPdf.page===pdfPreviewPage;
   const fixedPdfPageVisible=pdfPageDrawn && (sourceRead?.fixedPdfPage===undefined || sourceRead.fixedPdfPage===pdfPreviewPage);
+  const comparisonName=sourceRead&&saved&&researchPane==="overview"?comparisonCaption(saved,sourceRead.ref,sourceRead.name):null;
+  const previewIdentity=sourceRead?(comparisonName&&comparisonName!==sourceRead.name?comparisonName:referenceSourceName(sourceRead.ref,sourceRead.name)):null;
   const sourcePreview = sourceRead ? (
     <section ref={originalRegion} className="research-original-view" tabIndex={-1} data-research-pane="original" aria-label="已读取并核对指纹的原件">
       {!sourceRead.odsCell&&<header><h4 title={sourceRead.name}>{matchedPreview?"材料 "+(b.value.materials.findIndex(m=>m.id===selectedMaterialId)+1)+" · ":""}
-        {saved && researchPane==="overview"?comparisonCaption(saved,sourceRead.ref,sourceRead.name):sourceRead.name}</h4><button type="button" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button></header>}
+        {previewIdentity}</h4><button type="button" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button></header>}
       {matchedPreview && !canCite && <button type="button" disabled={busy} onClick={()=>setReplaceFor(sourceRead)}>替换材料 {b.value.materials.findIndex(m=>m.id===selectedMaterialId)+1} 的摘录</button>}
       {canCite && previewTarget?.citation && <p>引用新选区后将替换这条摘录。<button type="button" onClick={()=>{sourceRequest.current++;setReplaceFor(null);}}>取消替换</button></p>}
-      <div className="research-original-proof"><p>{sourceRead.length} 字节 · 内容指纹已核对</p>
+      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}{sourceRead.length} 字节 · 内容指纹已核对</p>
       <RawReceiptButton iconOnly label="研究原件读取记录" payload={{reference:sourceRead.ref,name:sourceRead.name,sha256:sourceRead.sha256,byte_length:sourceRead.length}} category="data"/>
       {sourceRead.odsCell&&<button type="button" className="study-link" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button>}</div>
       {sourceRead.mediaType==="application/pdf" ? <>
@@ -732,7 +784,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     </section>
   ) : null;
   const currentMaterial = b.value.materials.find(item => item.id === selectedMaterialId);
-  const relatedMaterials = <aside className="research-related-materials" aria-label="相关资料"
+  const relatedMaterials = <aside className="research-related-materials" data-business-glass-frame={relatedOutlet?undefined:"peer"} aria-label="相关资料"
     onKeyDown={event=>{
       // A React portal bubbles to the editor, bypassing the shell drawer's key handler.
       if(event.key!=="Escape" || event.defaultPrevented || event.repeat || event.nativeEvent.isComposing ||
@@ -744,6 +796,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       else if(sourceRead)closeOriginal();
       relatedOutlet?.onDismiss?.();
     }}>
+      {!relatedOutlet&&<OpticalLayer role="pane"/>}
       <div className="tide-pane-title">
         <h3 className="tide-pane-heading">固定原件</h3>
         {sourceRead?.odsCell&&<span title={sourceRead.name+" · "+sourceRead.sha256}>{sourceRead.name}</span>}
@@ -897,8 +950,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       {documentLease.canRevealOwner?<button type="button" onClick={documentLease.revealOwner}>打开文档写入视图</button>:null}
     </div>:null}
 
-    <div className="research-workspace-grid" data-related-external={relatedOutlet ? true : undefined}><div className="research-main-column"
-      role={shown?"complementary":undefined} aria-label={shown?"只读文档":undefined}>
+    <div className="research-workspace-grid" data-related-external={relatedOutlet ? true : undefined}><div className="research-main-column" data-business-glass-frame="peer"
+      role={shown?"complementary":undefined} aria-label={shown?"只读文档":undefined}><OpticalLayer role="pane"/>
       {shown && <h3 className="tide-pane-heading">{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
       {!shown && <h3 className="tide-pane-heading">{({overview:"主张与证据",evidence:"主张与证据",notes:"假设与方法",conclusions:"判断与修订",log:"修订与成果",tools:"研究工具",export:"导出研究摘录",conversation:"研究对话"} as Record<string,string>)[researchPane]}</h3>}
     <div className="research-stage-content" tabIndex={0} role="region" aria-label="当前研究内容">
@@ -1027,7 +1080,15 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       <label>文档<select aria-label="引用文档" value={picked?.kind==="document"?picked.document_id:""} onChange={e=>{if(e.target.value)void pickDocument(e.target.value);}}><option value="">选择文档</option>{rows.map(row=><option key={row.document_id} value={row.document_id}>{documentDisplayTitle(row.title)} · 版本 {row.version}</option>)}</select></label>
       {pickedDoc?<label>固定版本中的片段<select aria-label="引用块" value={picked?.kind==="document"?picked.block_id??"":""} onChange={e=>setPicked({kind:"document",document_id:pickedDoc.document_id,version:pickedDoc.version,block_id:e.target.value||null})}><option value="">整个固定版本</option>{pickedDoc.blocks.map(block=><option key={block.block_id} value={block.block_id}>片段 {block.ordinal+1} · {block.text_projection||"无文字预览"}</option>)}</select></label>:null}
       <div className="citation-source">
-        <label>原件来源<select aria-label="引用原件" value={picked?.kind==="source"?picked.source_id:""} onChange={e=>{const src=sources.find(v=>v.source_id===e.target.value);if(src){referenceRequest.current++;setDocumentBusy(false);setPickedDoc(null);setPicked({kind:"source",source_id:src.source_id,sha256:src.sha256});}}}><option value="">选择来源</option>{sources.map(src=><option key={src.source_id} value={src.source_id} title={src.original_name}>{readableSourceName(src,src.original_name)}</option>)}</select></label>
+        <label>原件来源<select aria-label="引用原件" disabled={sourceChoicesState!=="read"} value={picked?.kind==="source"?picked.source_id:""} onChange={e=>{
+          if(sourceChoicesState!=="read")return;
+          const src=sources.find(v=>v.source_id===e.target.value);
+          if(src){referenceRequest.current++;setDocumentBusy(false);setPickedDoc(null);setPicked({kind:"source",source_id:src.source_id,sha256:src.sha256});}
+          else setPicked(previous=>previous?.kind==="source"?null:previous);
+        }}><option value="">选择来源</option>{sourceChoicesState==="read"&&sources.map(src=><option key={sourcePinKey(src)} value={src.source_id} title={src.original_name}>{readableSourceName(src,src.original_name)}</option>)}</select></label>
+        {sourceChoicesState==="reading"&&<p role="status">正在读取来源…</p>}
+        {sourceChoicesState==="failed"&&<><p role="alert">来源列表读取或身份核对失败，不能使用此前列表或同名来源。</p><button type="button" onClick={()=>void loadSourceChoices(pickerSession.current)}>重新读取来源列表</button></>}
+        {sourceChoicesState==="read"&&!sources.length&&<p>本次读取未返回可选原件。</p>}
         {picked?.kind==="source"&&<RawReceiptButton label="所选研究引用身份"
           payload={{...picked,original_name:sources.find(s=>s.source_id===picked.source_id&&s.sha256===picked.sha256)?.original_name}}
           category="data" iconOnly/>}
@@ -1042,7 +1103,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       <div className="citation-actions">
         {target?.kind==="material"?<button type="button" disabled={pickerBusy} onClick={keepUnboundMaterial} aria-label="无来源说明先保留为未决草稿">仅保留说明</button>:null}
         <button type="button" onClick={cancelPick} aria-label="取消引用选择">取消</button>
-        <button type="button" className="citation-primary" disabled={!picked||pickerBusy} onClick={addPicked}>添加所选引用</button>
+        <button type="button" className="citation-primary" disabled={!picked||pickerBusy||(picked.kind==="source"&&sourceChoicesState!=="read")} onClick={addPicked}>添加所选引用</button>
       </div>
       </div>
     </AaosDialog>

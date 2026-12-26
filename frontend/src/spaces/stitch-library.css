@@ -352,7 +352,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--commercial-panel);border-radius:12px;min-width:0;
   }
   & .reader-located-cell {
-    display:grid;justify-items:start;gap:8px;min-width:0;width:min(100%,52rem);max-width:100%;box-sizing:border-box;
+    display:grid;justify-items:start;gap:8px;min-width:0;width:100%;max-width:100%;box-sizing:border-box;
     padding:14px 18px;margin-block:6px 10px;border:1px solid var(--commercial-edge);border-radius:12px;
     background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;
   }

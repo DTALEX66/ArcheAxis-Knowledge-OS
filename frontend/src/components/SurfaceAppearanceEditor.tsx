@@ -45,11 +45,11 @@ export function SurfaceAppearanceEditor({active = true}: {active?: boolean} = {}
     </ul>
     <div className="surface-tone-controls">
       <h4>{theme === "white" ? "珍珠白" : "深邃黑"} · 背景环境色调</h4>
-      <p>作用于真实背景及其取样，不改变正文、语义颜色和已保存图片。色调强度为0时保留原背景。</p>
+      <p>仅调整背景及其取样，0%保留原背景；不改正文、语义颜色或原图。</p>
       <span aria-hidden="true" className="surface-tone-swatch" style={{ background: toneColor(tone) }}/>
       {toneFields.map(([key, label, unit]) => <GlassRangeControl key={key} label={label} unit={unit} min={0} max={TONE_LIMITS[key]} value={tone[key]}
         onValueChange={n => changeTone(key,n)}/>)}
-      <small>两主题分别保存色调。现有六项界面颜色在下方独立管理；复杂背景仍须保证实际阅读对比。</small>
+      <small>两主题独立保存；其他颜色可从“编辑背景与配色”调整。</small>
     </div>
     <AdvancedAppearanceControls value={value.advanced} onChange={advanced=>change({...value,advanced})}/>
     <div className="appearance-actions">

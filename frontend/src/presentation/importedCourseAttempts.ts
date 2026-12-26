@@ -1,4 +1,4 @@
-import { coreCommand } from "../api/core";
+import { coreCommand, readInitialCourseActivity } from "../api/core";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { object, sameValue, sha256 } from "./exchangeProof";
 import type { ImportedQuestion } from "./importedCourse";
@@ -103,8 +103,17 @@ export function courseAnswerValues(answer: string, question: ImportedQuestion): 
 
 export async function readCourseHistory(activity: Activity, cursor?: string): Promise<CourseHistoryPage> {
   if (cursor !== undefined && !validToken(cursor)) invalid();
-  const response = object(await coreCommand("learning_provider_activity_get", { activity_id: activity.activity_id,
-    ...(cursor ? { after_attempt_id: cursor } : {}) }));
+  return decodeCourseHistory(await coreCommand("learning_provider_activity_get", { activity_id: activity.activity_id,
+    ...(cursor ? { after_attempt_id: cursor } : {}) }), activity, cursor);
+}
+
+/** First history read can distinguish the exact missing-object receipt from a failed route. */
+export async function readInitialCourseHistory(activity: Activity): Promise<CourseHistoryPage | null> {
+  const response = await readInitialCourseActivity<unknown>(activity.activity_id);
+  return response.kind === "missing" ? null : decodeCourseHistory(response.value, activity);
+}
+function decodeCourseHistory(value: unknown, activity: Activity, cursor?: string): CourseHistoryPage {
+  const response = object(value);
   if (response.schema !== "archeaxis.provider-learning-history/v1" || !sameValue(response.activity, activity)
     || response.question_binding !== "client_declared_unverified" || response.provider_identity !== "adapter_declared_unverified"
     || response.provider_result_verification !== "unverified_client_report" || response.independent_mastery !== "not_established"

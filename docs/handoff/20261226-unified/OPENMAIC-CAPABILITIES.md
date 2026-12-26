@@ -49,7 +49,7 @@
 | 5 | 智能体、工具和技能 | lib/agent、lib/agent-runtime、lib/orchestration、app/api/skills | 保留现有任务路由和人工确认，不引入第二套代理宿主。 | 按具体动作核对来源授权、执行权限、限额、回执和撤销。 |
 | 5 | 沙箱与外部工作环境 | lib/sandbox、app/api/sandbox、components/sandbox | 未启用上游运行环境。 | 远程桌面、终端、脚本与托管环境须另审隔离和成本。 |
 | 6 | 练习、测验与批改 | lib/quiz、app/api/quiz-grade | 共用已有作答记录、答案回读和伴学反馈。 | 核题版、草稿、评分规则、主观题、人工改判、反例及独立复测。 |
-| 6 | 反思与结课 | lib/classroom/course-end.ts、lib/classroom/quiz-reviewed.ts | 保留现有学习事件和复核流程。 | 未完成互动或测验不得自动结课，课程完成不等于掌握。 |
+| 6 | 反思与结课 | lib/classroom/course-end.ts、lib/classroom/quiz-reviewed.ts | 在保存的课程终页提供本版复盘：精确固定原课件和题目回执，复用新版 `courseEndActions` 的后续行动优先级，沿用原课时导航。 | 不自动结课，不写学习成绩；未提交、与参考不同、需人工复核及未核对均分开；长课、历史版、本机原生与实时多人未完整联验。 |
 | 7 | 复习与后续学习 | lib/classroom/complete-summary.ts | 本地复习计划沿用原学习项及到期事件。 | 比对错题回访与未作答入口，长期成效需要真实跟踪。 |
 | 8 | 导入、旧版兼容 | packages/@openmaic/importer、lib/import、lib/legacy-browser-import | 沿用导入候选、固定原件和失败保留。 | 核对课程包、媒体引用、迁移冲突、重复导入及历史兼容。 |
 | 8 | PPTX、公式与文档交换 | packages/pptxgenjs、packages/mathml2omml | 保留现有演示文稿接入和来源记录。 | 逐项核对编辑往返和公式保真。数学转换模块另审 LGPL 条款。 |
@@ -62,7 +62,7 @@
 
 ## 组件与依赖边界
 
-发行版声明 MIT。所选可见区域函数无新增运行依赖。原件及适配来源记录在 services/learning-providers/openmaic/vendor/classroom-1.7.1/ORIGINALS.json，同目录保留 MIT 许可。旧生成器的互动后处理移植来源、PPTX 打包依赖与部分第三方许可仍需单独核对。
+发行版声明 MIT。所选可见区域函数及新复盘后续动作优先级均无新增运行依赖；仅移植 `courseEndActions` 的判定逻辑，未移植原生运行存储或自动结课。原件及适配来源记录在 services/learning-providers/openmaic/vendor/classroom-1.7.1/ORIGINALS.json，同目录保留 MIT 许可。旧生成器的互动后处理移植来源、PPTX 打包依赖与部分第三方许可仍需单独核对。
 
 | 上游包 | 原版 | 新版 | 包清单许可 | 直接依赖声明变化数 |
 |---|---|---|---|---|

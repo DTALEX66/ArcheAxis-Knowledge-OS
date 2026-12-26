@@ -194,7 +194,7 @@ describe("template detail renders the requirement table", () => {
     const panel = within(screen.getByRole("region", { name: "模板能力需求" }));
     const summary = panel.getByText(/查看 5 项需求/);
     expect(summary.closest("details")).not.toHaveAttribute("open");
-    expect(summary).toHaveTextContent("内置操作尚未关联目录");
+    expect(summary).toHaveTextContent("内置操作尚无对应能力入口");
     expect(panel.getByRole("button", { name: "查看诊断：模板能力登记与运行状态" })).toHaveTextContent("查看诊断");
     await user.click(summary);
     expect(panel.getByText(/模板声明的内置操作/)).toHaveTextContent("文档保存、固定版本引用、反向链接、文档关系图、画布引用");

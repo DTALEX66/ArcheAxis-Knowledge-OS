@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { RecordView } from "../api/generated/teaching-contract";
+import { RawReceiptButton } from "./DiagnosticConsole";
 import { H5pCaptureRetained, previewH5pObservation, saveH5pObservation, type H5pObservationPreview } from "../presentation/h5pObservationImport";
 
 type Knowledge = { knowledge_id: string; head: string };
@@ -100,9 +101,9 @@ export function H5pObservationImport({ onSaved }: { onSaved: (row: RecordView) =
         onChange={event => { setQuery(event.currentTarget.value); clearPreview(); }} /></label>
       <button type="submit" disabled={busy || !query.trim()}>查找固定知识</button>
     </form>
-    {results.length > 0 && <ul>{results.map(row => <li key={row.knowledge_id}>
+    {results.length > 0 && <ul>{results.map((row,index) => <li key={row.knowledge_id}>
       <button type="button" disabled={busy} aria-pressed={knowledge?.knowledge_id === row.knowledge_id}
-        onClick={() => { setKnowledge(row); clearPreview(); }}>选择知识 · {row.head} · {row.knowledge_id}</button>
+        onClick={() => { setKnowledge(row); clearPreview(); }}>选择知识 · {row.head}{results.filter(item=>item.head===row.head).length>1? ` · 同名第${index+1}项` : ""}</button>
     </li>)}</ul>}
     <label>选择待核对的 H5P 原课件<input type="file" accept=".h5p" disabled={busy}
       onChange={event => { setOriginal(event.currentTarget.files?.[0]); clearPreview(); }} /></label>
@@ -111,16 +112,16 @@ export function H5pObservationImport({ onSaved }: { onSaved: (row: RecordView) =
     <button type="button" disabled={busy || !knowledge || !original || !capture} onClick={() => void check()}>预览外部观察</button>
     {preview && <section aria-label="固定 H5P 外部观察预览">
       <p>{preview.original} · {preview.capture}</p>
-      <p>固定知识 {preview.material.knowledge_id} · 子题 {preview.material.subcontent_id}</p>
+      <p>已核对关联知识「{knowledge?.head??"名称待确认"}」及对应原课件题目。</p>
       <p>选项记录 {preview.projection.external_draft_state.answers.length} 项
         {preview.projection.external_answered ? " · 有外部提交结果" : " · 仅保存作答草稿"} · 不计分</p>
-      <p>捕获 SHA-256 <code>{preview.captureSha}</code></p>
+      <RawReceiptButton label="外部课件记录详情" category="data" payload={{knowledge_id:preview.material.knowledge_id,subcontent_id:preview.material.subcontent_id,capture_sha256:preview.captureSha,package_sha256:preview.material.package_sha256,params_sha256:preview.material.params_sha256}}/>
       <button type="button" disabled={busy} onClick={() => void save()}>确认保留捕获并保存观察</button>
       <button type="button" disabled={busy} onClick={clearPreview}>取消预览</button>
     </section>}
     {busy && <p role="status">正在核对 H5P 捕获…</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
-    {retained && <p>已保留的捕获原件 <code>{retained.sourceId}</code> · SHA-256 <code>{retained.originalSha256}</code></p>}
+    {retained && <><p>已保留原始记录文件，保存结果尚未确认。</p><RawReceiptButton label="已保留的原件详情" category="data" payload={{source_id:retained.sourceId,original_sha256:retained.originalSha256}}/></>}
   </details>;
 }

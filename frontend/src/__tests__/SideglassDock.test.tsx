@@ -2,12 +2,13 @@ import {useRef,useState} from "react";
 import {afterEach,beforeEach,describe,expect,it} from "vitest";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {useSideglassDock} from "../design-system/useSideglassDock";
+import {readSideglassLayout,persistSideglassLayout,sideglassPresentation,SIDEGLASS_LAYOUT_KEY,type SideglassLayoutPreference} from "../design-system/sideglassLayoutPreference";
 import {coverImageRect,usesApprovedSideglass} from "../design-system/OpticalLayer";
 import {DEFAULT_PALETTES} from "../design-system/appearance";
 import {baseFinish} from "../design-system/material";
 
-function Fixture(){
-  const dock=useSideglassDock();
+function Fixture({mode="peek",frameWidth=1200}:{mode?:SideglassLayoutPreference;frameWidth?:number}={}){
+  const dock=useSideglassDock(mode);
   const [entry,setEntry]=useState("固定 V1 · 字幕 2");
   const input=useRef<HTMLInputElement>(null);
   return <div ref={dock.bind}>
@@ -15,8 +16,8 @@ function Fixture(){
     <button ref={dock.trigger} hidden={!dock.available} aria-expanded={dock.open} aria-controls={dock.controls} onClick={dock.toggle}>停靠导航</button>
     <main className="app-center" ref={element=>{if(element)Object.defineProperty(element,"clientWidth",{configurable:true,value:1250});}}>
       <div className="space-view" data-sideglass-active-view="true">
-        <div className="aaos-page-shell" ref={el=>{if(el)Object.defineProperty(el,"clientWidth",{configurable:true,value:1200});}}>
-          <div className="aaos-page-rail"><nav className="aaos-secondary-rail"><button onClick={()=>setEntry("固定 V2 · 字幕 4")}>另一资料</button></nav></div>
+        <div className="aaos-page-shell" ref={el=>{if(el)Object.defineProperty(el,"clientWidth",{configurable:true,value:frameWidth});}}>
+          <div className="aaos-page-rail" ref={el=>{if(el)Object.defineProperty(el,"getBoundingClientRect",{configurable:true,value:()=>({width:251})});}}><nav className="aaos-secondary-rail"><button onClick={()=>setEntry("固定 V2 · 字幕 4")}>另一资料</button></nav></div>
           <section className="aaos-page-content"><label>读位<input ref={input} value={entry} onChange={e=>setEntry(e.target.value)}/></label><button>阅读原文</button></section>
         </div>
       </div>
@@ -69,6 +70,16 @@ describe("owner-approved Sideglass presentation",()=>{
     host.scrollTop=130;
     fireEvent.click(trigger);
     expect(host.scrollTop).toBe(130);
+  });
+  it("contains Tab within the SUP-046 overlay and restores covered input after Escape",async()=>{
+    render(<Fixture/>);const trigger=await screen.findByRole("button",{name:"停靠导航"});
+    fireEvent.click(trigger);const item=screen.getByRole("button",{name:"另一资料"});
+    trigger.focus();fireEvent.keyDown(trigger,{key:"Tab"});expect(item).toHaveFocus();
+    fireEvent.keyDown(item,{key:"Tab"});expect(trigger).toHaveFocus();
+    fireEvent.keyDown(trigger,{key:"Tab",shiftKey:true});expect(item).toHaveFocus();
+    fireEvent.keyDown(item,{key:"Tab",shiftKey:true});expect(trigger).toHaveFocus();
+    fireEvent.keyDown(trigger,{key:"Escape"});expect(trigger).toHaveAttribute("aria-expanded","false");
+    const reading=screen.getByLabelText("读位");reading.focus();expect(reading).toHaveFocus();expect(reading).toHaveValue("固定 V1 · 字幕 2");
   });
   it("parks the actual navigation without replacing the editor or its pinned read position",async()=>{
     const {container}=render(<Fixture/>);const control=await screen.findByRole("button",{name:"停靠导航"});
@@ -162,5 +173,54 @@ describe("owner-approved Sideglass presentation",()=>{
     expect(states).toEqual(["closed","open","closed"]);
     expect(screen.getByLabelText("读位")).toBe(reading);
     expect(reading).toHaveValue("固定 V1 · 未保存读位");
+  });
+});
+
+describe("explicit optional fixed sideglass layout",()=>{
+  it("uses an independent read-backed preference and rejects unavailable/invalid storage",()=>{
+    const map=new Map<string,string>([["aaos.ui.surface.v1","untouched"]]);
+    const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v);}};
+    expect(readSideglassLayout(storage)).toBe("peek");
+    expect(persistSideglassLayout("fixed",storage)).toBe(true);expect(readSideglassLayout(storage)).toBe("fixed");
+    expect(map.get("aaos.ui.surface.v1")).toBe("untouched");
+    map.set(SIDEGLASS_LAYOUT_KEY,"unknown");expect(readSideglassLayout(storage)).toBe("peek");
+    expect(persistSideglassLayout("fixed",{getItem:()=>null,setItem:()=>{}})).toBe(false);
+    expect(persistSideglassLayout("peek",{getItem:()=>{throw Error();},setItem:()=>{throw Error();}})).toBe(false);
+  });
+  it("requires remaining usable business space and a single actual rail",()=>{
+    expect(sideglassPresentation("peek",1800,251,true)).toBe("overlay");
+    expect(sideglassPresentation("fixed",1468,251,true)).toBe("split");
+    expect(sideglassPresentation("fixed",1174,246,true)).toBe("overlay");
+    expect(sideglassPresentation("fixed",1900,251,false)).toBe("overlay");
+    expect(sideglassPresentation("fixed",1900,0,true)).toBe("overlay");
+    expect(sideglassPresentation("fixed",1405,251,true)).toBe("split");
+    expect(sideglassPresentation("fixed",1404,251,true)).toBe("overlay");
+  });
+  it("keeps a fixed rail open during real business interaction, ordinary Tab and rail selection but closes on explicit Escape",async()=>{
+    const {container}=render(<Fixture mode="fixed" frameWidth={1600}/>);
+    const trigger=await screen.findByRole("button",{name:"停靠导航"});
+    const frame=container.querySelector<HTMLElement>(".aaos-page-shell")!;
+    expect(frame).toHaveAttribute("data-sideglass-dock-mode","split");
+    fireEvent.click(trigger);const input=screen.getByLabelText("读位");
+    act(()=>input.focus());fireEvent.pointerDown(input);fireEvent.change(input,{target:{value:"固定位 · 未提交"}});
+    expect(trigger).toHaveAttribute("aria-expanded","true");
+    const nav=screen.getByRole("button",{name:"另一资料"});nav.focus();
+    expect(fireEvent.keyDown(nav,{key:"Tab"})).toBe(true); // no overlay trap
+    fireEvent.click(nav);expect(trigger).toHaveAttribute("aria-expanded","true");
+    expect(input).toHaveValue("固定 V2 · 字幕 4");
+    fireEvent.keyDown(input,{key:"Escape"});expect(trigger).toHaveFocus();expect(trigger).toHaveAttribute("aria-expanded","false");
+    expect(screen.getByLabelText("读位")).toBe(input);
+  });
+  it("automatically returns to existing overlay contract when a fixed workspace narrows",async()=>{
+    const {container,rerender}=render(<Fixture mode="fixed" frameWidth={1600}/>);
+    const trigger=await screen.findByRole("button",{name:"停靠导航"});
+    const frame=container.querySelector<HTMLElement>(".aaos-page-shell")!;
+    fireEvent.click(trigger);expect(frame).toHaveAttribute("data-sideglass-dock-mode","split");
+    rerender(<Fixture mode="fixed" frameWidth={920}/>);act(()=>window.dispatchEvent(new Event("resize")));
+    await waitFor(()=>expect(frame).toHaveAttribute("data-sideglass-dock-mode","overlay"));
+    const input=screen.getByLabelText("读位");fireEvent.pointerDown(input);expect(trigger).toHaveAttribute("aria-expanded","false");
+    fireEvent.click(trigger);expect(trigger).toHaveAttribute("aria-expanded","true");
+    fireEvent.click(screen.getByRole("button",{name:"另一资料"}));expect(trigger).toHaveAttribute("aria-expanded","false");
+    expect(input).toHaveValue("固定 V2 · 字幕 4");
   });
 });

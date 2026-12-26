@@ -1,6 +1,7 @@
 """Synthetic loopback servers prove image requests cannot follow redirects."""
 import base64
 import importlib.util
+import io
 import json
 import threading
 from urllib.error import HTTPError, URLError
@@ -83,13 +84,12 @@ def test_caption_redirect_and_inherited_proxy_never_receive_image(status, method
 def test_reasoning_only_is_not_a_description(monkeypatch):
     caption = load_caption()
 
-    class Response:
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            pass
-        def read(self):
-            return json.dumps({"choices": [{"message": {"content": "", "reasoning_content": "synthetic internal reasoning"}}]}).encode()
+    class Response(io.BytesIO):
+        def __init__(self):
+            super().__init__(json.dumps({"choices": [{"message": {"content": "", "reasoning_content": "synthetic internal reasoning"}}]}).encode())
+        def read(self, size=-1):
+            assert size == caption.MAX_MODEL_RESPONSE_BYTES + 1
+            return super().read(size)
 
     monkeypatch.setattr(caption, "local_urlopen", lambda *args, **kwargs: Response())
     assert caption._call({"base": "http://127.0.0.1/v1", "protocol": "openai"}, "synthetic-model", "c3ludGhldGlj", 2) == ""
@@ -164,18 +164,16 @@ def test_openai_image_mime_matches_declared_suffix_and_preserves_bytes(
     image.write_bytes(raw)
     calls = []
 
-    class Response:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            pass
-
-        def read(self):
-            return json.dumps({
+    class Response(io.BytesIO):
+        def __init__(self):
+            super().__init__(json.dumps({
                 "model": "synthetic-model",
                 "choices": [{"message": {"content": "synthetic description"}, "finish_reason": "stop"}],
-            }).encode("utf-8")
+            }).encode("utf-8"))
+
+        def read(self, size=-1):
+            assert size == caption.MAX_MODEL_RESPONSE_BYTES + 1
+            return super().read(size)
 
     def capture(request, **kwargs):
         calls.append((request, kwargs))

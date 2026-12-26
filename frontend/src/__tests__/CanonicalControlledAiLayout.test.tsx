@@ -29,3 +29,12 @@ it("shows one object editor and retains both mounted drafts while switching work
  fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));
  expect(context).toBeVisible();expect(context).toHaveValue("上下文未保存内容");expect(asset).toHaveValue("资产未保存内容");
 });
+
+it("keeps the one real receipt return action and the retained review destination",()=>{
+ const open=vi.fn(); const generic=vi.fn();
+ render(<CanonicalControlledAiSpace pageId="22" onOpenPage={open} parentReturn={<button onClick={generic}>返回AI库</button>}/>);
+ expect(screen.queryByRole("button",{name:"返回AI库"})).toBeNull();
+ const back=screen.getByRole("button",{name:"返回纠正与复测"});
+ expect(back).toBeVisible();fireEvent.click(back);
+ expect(open).toHaveBeenLastCalledWith("14");expect(generic).not.toHaveBeenCalled();
+});

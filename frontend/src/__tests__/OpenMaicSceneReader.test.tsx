@@ -7,6 +7,9 @@ import type { DocumentDto } from "../api/generated/core-contract";
 import { sceneView, readSceneCandidate, ScenePosition, whiteboardAt } from "../presentation/openMaicSceneReader";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
 import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
+import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+// Preload the real lazy editor in collection; this test measures the classroom journey, not Vite cold transforms.
+import "../components/DocumentEditor";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { sha256 } from "../presentation/exchangeProof";
 import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
@@ -1398,7 +1401,6 @@ it.each(["fixed", "other version", "other hash"] as const)("shows only the verif
 });
 
 it("reader classroom filters by material without loading bodies and resumes the saved historical lesson", async () => {
-  const { CanonicalLibrarySpace } = await import("../spaces/CanonicalLibrarySpace");
   const f = fixture();
   const doc = { ...makeDoc(source.document_id, 2, { type: "doc", content: [{ type: "paragraph" }] }),
     title: "光学笔记", text_projection: "第二版" };

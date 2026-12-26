@@ -229,3 +229,46 @@ describe("expression edge label placement",()=>{
   expect(screen.getByRole("list",{name:"连线列表"})).toHaveFocus();expect(change).not.toHaveBeenCalled();
  });
 });
+
+it.each([[.5,2],[2,8]] as const)("view %s zoom keeps drag coordinates exact and never writes during zoom", (target,delta)=>{
+ const change=vi.fn(),pending=vi.fn();const {container}=render(<Harness onChange={change} onPendingEditChange={pending}/>);
+ const control=screen.getByRole("button",{name:target<1?"缩小画布":"放大画布"});
+ for(let i=0;i<Math.abs(target-1)/.25;i++)fireEvent.click(control);
+ const region=screen.getByRole("region",{name:"画布滚动区域"});
+ expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent(`${target*100}%`);
+ const plane=container.querySelector<HTMLElement>(".expression-plane")!,extent=container.querySelector<HTMLElement>(".expression-extent")!;
+ expect(plane.style.transform).toBe(`scale(${target})`);expect(parseFloat(extent.style.width)).toBeCloseTo(parseFloat(plane.style.width)*target);
+ expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+ const handle=screen.getByLabelText("拖动节点 2");captureFixture(handle);
+ syntheticPointer(handle,"pointerdown",7,100,100);expect(screen.getByRole("button",{name:"适应全部"})).toBeDisabled();
+ syntheticPointer(handle,"pointermove",7,100+delta,100+delta);
+ expect(change).not.toHaveBeenCalled();
+ syntheticPointer(handle,"pointerup",7,100+delta,100+delta);
+ expect(change).toHaveBeenCalledTimes(1);expect(change.mock.calls[0][0].nodes[1]).toMatchObject({x:124,y:104});
+ expect(change.mock.calls[0][0].nodes[0]).toEqual(initial.nodes[0]);expect(change.mock.calls[0][0].edges).toEqual(initial.edges);
+ expect(screen.getByRole("region",{name:"画布滚动区域"})).toBe(region);
+});
+it("fit all measures the actual viewport, scales both extents and retains read-only history",()=>{
+ const change=vi.fn();const {container}=render(<CanonicalExpressionBoard value={initial} onChange={change} readOnly/>);
+ const region=screen.getByRole("region",{name:"画布滚动区域"});
+ Object.defineProperties(region,{clientWidth:{value:300},clientHeight:{value:180}});
+ fireEvent.click(screen.getByRole("button",{name:"适应全部"}));
+ const extent=container.querySelector<HTMLElement>(".expression-extent")!;
+ expect(parseFloat(extent.style.width)).toBeLessThanOrEqual(300);
+ expect(parseFloat(extent.style.height)).toBeLessThanOrEqual(180);
+ expect(screen.getByRole("button",{name:"适应全部"})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByLabelText("节点文字 1")).toHaveValue(initial.nodes[0].text);expect(change).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"100%"}));expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ expect(change).not.toHaveBeenCalled();
+});
+it("focus and return keep the same canvas and inspector DOM, preserve all node/edge data and do not mark a draft",()=>{
+ const change=vi.fn(),pending=vi.fn();
+ function Owner(){const [focused,setFocused]=useState(false);return <Harness onChange={change} onPendingEditChange={pending} focused={focused} onFocusViewChange={setFocused}/>;}
+ render(<Owner/>);const viewport=screen.getByRole("region",{name:"画布滚动区域"}),inspector=screen.getByRole("complementary",{name:"当前节点属性与连线"});
+ const first=screen.getByLabelText("节点文字 1");
+ fireEvent.click(screen.getByRole("button",{name:"专注画布"}));expect(inspector).not.toBeVisible();
+ expect(screen.getByRole("button",{name:"返回工具"})).toBeEnabled();expect(screen.getByLabelText("节点文字 1")).toBe(first);
+ fireEvent.keyDown(viewport,{key:"Escape"});expect(inspector).toBeVisible();expect(screen.getByRole("complementary",{name:"当前节点属性与连线"})).toBe(inspector);
+ expect(screen.getByRole("region",{name:"画布滚动区域"})).toBe(viewport);expect(screen.getByLabelText("节点文字 1")).toBe(first);
+ expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+});

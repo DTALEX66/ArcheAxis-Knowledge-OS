@@ -59,7 +59,7 @@ function TemplateCapabilityRequirements({ templateId, read, pending, busy, onRef
   ) : null;
   const readState = pending ? "正在读取能力运行状态…" : read.state === "read_failed" ? "本轮运行状态读取失败，是否可用仍未知。" : read.state === "not_read" ? "本轮尚未读取运行状态。" : `本轮已读取 ${read.rows.size} 条能力运行状态。`;
   const availability = resourceOverview ? [...new Set(rows.map(row =>
-    builtins.includes(row) ? "内置操作尚未关联目录" : templateRequirementPresentation(row).availability
+    builtins.includes(row) ? "内置操作尚无对应能力入口" : templateRequirementPresentation(row).availability
   ))].join(" · ") : "";
   return <section aria-label="模板能力需求">
     <h3>{template?.name ?? templateId} · 所需能力</h3>
@@ -312,7 +312,7 @@ export function TemplateWorkspace({onOpen,onDirtyChange,onOpenCapability,resourc
     <label>查找已保存模板<input type="search" value={titleFilter} maxLength={256} onChange={event=>setTitleFilter(event.target.value)}/></label>
     <nav aria-label="已保存模板" tabIndex={0}>{savedTemplates.filter(d=>d.title.toLocaleLowerCase().includes(titleFilter.trim().toLocaleLowerCase())).map((d,index)=><button key={d.document_id} title={`完整文档编号：${d.document_id}`} disabled={busy||uncertain} onClick={()=>void select(d)}>{displayTitle(d.title)}{(titleCounts.get(displayTitle(d.title))??0)>1?` · 对象 ${index+1} · ${compactIdentity(d.document_id)}`:""} · v{d.version}</button>)}
       {!unreadable&&savedTemplates.length>0&&!savedTemplates.some(d=>d.title.toLocaleLowerCase().includes(titleFilter.trim().toLocaleLowerCase()))?<p>没有匹配的模板标题；清除筛选可查看全部模板。</p>:null}
-      {overviewPending?null:unreadable?<p className="template-list-state">当前集合是否为空未知，已有草稿保留。</p>:savedTemplates.length?null:<p className="template-list-state">{documents.length?`已读回的 ${documents.length} 个文档对象中，没有带可解析模板属性的对象。`:"尚无已保存的模板对象；选择学科与模板后创建第一个。"}</p>}
+      {overviewPending?null:unreadable?<p className="template-list-state">当前集合是否为空未知，已有草稿保留。</p>:savedTemplates.length?null:<p className="template-list-state">{documents.length?`已读取的 ${documents.length} 份文档中，暂没有可用模板。`:"尚无已保存的模板对象；选择学科与模板后创建第一个。"}</p>}
     </nav>
     {documents.length>savedTemplates.length?<p>无效模板属性不参与集合汇总；原文仍可在资料库打开。</p>:null}
     {selected&&draft?<>

@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
-import { beginDiagnosticObservation, recordDiagnosticFailure, resetDiagnostics } from "../presentation/diagnostics";
+import { beginDiagnosticObservation, recordDiagnosticFailure, resetDiagnostics, useDiagnosticState } from "../presentation/diagnostics";
 import { ApiError } from "../api/client";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { OpenMaicLocalGeneration } from "../components/OpenMaicLocalGeneration";
@@ -1043,6 +1043,14 @@ it("saves a material-free prompt only on explicit request without assigning a so
   expect(bridge.call).not.toHaveBeenCalled();
 });
 
+function assertPromptPinDiagnostic(binding:HTMLElement,pin:ReturnType<typeof documentPin>) {
+  const probe=renderHook(()=>useDiagnosticState());
+  fireEvent.click(within(binding).getByRole("button",{name:"查看诊断：提示词资料固定版本"}));
+  expect(probe.result.current.entries.find(row=>row.label==="提示词资料固定版本")?.payload).toEqual({
+    document_id:pin.document_id,version:pin.version,content_sha256:pin.content_sha256
+  });
+  probe.unmount();
+}
 it("keeps the fixed pin outside editable text and preserves input on cancel, apply and undo", async () => {
   const prior = structuredClone(savedWorkspace);
   beforeWrite = vi.fn(async () => {});
@@ -1050,8 +1058,9 @@ it("keeps the fixed pin outside editable text and preserves input on cancel, app
   const { panel, dialog, input } = await openPrompt();
   const binding = panel.getByLabelText("提示词资料");
   expect(binding).toHaveTextContent(/v1/i);
-  expect(binding).toHaveTextContent(target.document_id);
-  expect(binding).toHaveTextContent(target.content_sha256);
+  expect(binding).not.toHaveTextContent(target.document_id);
+  expect(binding).not.toHaveTextContent(target.content_sha256);
+  assertPromptPinDiagnostic(binding,target);
   expect(binding.querySelector("textarea,input,select,[contenteditable=true]")).toBeNull();
   expect(dialog).toHaveTextContent("出处待确认");
   expect(input.value).toContain(promptOriginal);
@@ -1092,7 +1101,7 @@ it.each(["mode", "other material", "new version"])("drops an applied draft only 
   if (undo) expect(undo).toBeDisabled();
   const { input, dialog, panel } = await openPrompt();
   expect(input.value).not.toContain("能指出需要另查的版本信息");
-  expect(panel.getByLabelText("提示词资料")).toHaveTextContent(change === "mode" ? target.content_sha256 : next.content_sha256);
+  assertPromptPinDiagnostic(panel.getByLabelText("提示词资料"),change === "mode" ? target : documentPin(next));
   await finishPrompt(dialog, "取消");
   expectNoPromptRequests();
   expect(savedWorkspace.state_revision).toBe(0);
@@ -1129,7 +1138,7 @@ it("restores only the saved V1 by explicit choice and submits the edited text on
   expect(recovered.getByLabelText("原文")).toHaveValue(promptOriginal);
   expect(recovered.getByLabelText("候选提示词")).toHaveValue(promptEdited);
   expect(promptGoal()).not.toHaveValue(promptEdited);
-  expect(recovered.getByLabelText("提示词资料")).toHaveTextContent(target.content_sha256);
+  assertPromptPinDiagnostic(recovered.getByLabelText("提示词资料"),target);
   expect(calls("document_version").map(([, payload]) => payload)).toEqual([{ document_id: target.document_id, version: 1 }]);
   expect(calls("document_get")).toHaveLength(0);
   expect(savedWorkspace).toEqual(afterSave);

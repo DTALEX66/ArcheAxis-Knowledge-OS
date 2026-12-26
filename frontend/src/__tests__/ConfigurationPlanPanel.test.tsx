@@ -1,11 +1,12 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigurationPlanPanel } from "../components/ConfigurationPlanPanel";
+import { resetDiagnostics,useDiagnosticState } from "../presentation/diagnostics";
 const read = vi.hoisted(() => vi.fn());
 vi.mock("../api/uiHost", () => ({ readHostConfigurationPlans: read }));
 describe("configuration plan read surface", () => {
-  beforeEach(() => { read.mockReset(); });
+  beforeEach(() => { read.mockReset(); resetDiagnostics(); });
   it("reads only on demand and preserves unknown values, unavailable install and module qualification", async () => {
     read.mockResolvedValue({configuration_revision:1,configuration_sha256:"b".repeat(64),modules:[{capability:"text.extract",enabled:false}, {capability:"course.openmaic.scene-build",enabled:true}, {capability:"deeptutor.question.turn",enabled:false}],plans:[
       {plan_id:"existing",profile_id:"local",model:"synthetic-model",mode:"existing_service",source:"http://127.0.0.1:1234/v1",version:null,artifact_sha256:null,size_bytes:null},
@@ -18,18 +19,15 @@ describe("configuration plan read surface", () => {
     expect(screen.getByText(/文字解析 · 已停用 · 实际运行尚未验证/)).toBeVisible();
     expect(screen.getByText(/来源：未知，尚无获准来源/)).toBeInTheDocument();
     expect(screen.getByText(/来源：http:\/\/127.0.0.1:1234\/v1 · 版本：未知 · 大小：未知/)).toBeVisible();
-    const fingerprint = screen.getByText(/配置 SHA-256/);
-    expect(fingerprint).not.toBeVisible();
-    await userEvent.setup().click(screen.getByText("配置指纹与功能标识"));
-    expect(fingerprint).toBeVisible();
-    expect(screen.getByText("功能标识：text.extract")).toBeVisible();
-    expect(screen.getByText("功能标识：课件场景生成")).toBeVisible();
-    expect(screen.getByText("功能标识：练习出题")).toBeVisible();
-    expect(document.body).not.toHaveTextContent(/openmaic|deeptutor/i);
-    for (const value of screen.getAllByText(/文件 SHA-256：未知/)) expect(value).not.toBeVisible();
-    await userEvent.setup().click(screen.getAllByText("查看技术标识与文件校验")[0]);
-    expect(screen.getByText("计划标识：existing · 配置标识：local")).toBeVisible();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(document.body).not.toHaveTextContent(/SHA-256|text\.extract|openmaic|deeptutor/i);
+    const probe=renderHook(()=>useDiagnosticState());
+    await userEvent.setup().click(screen.getByRole("button",{name:"查看诊断：本机配置与下载计划"}));
+    const entry=probe.result.current.entries.find(row=>row.label==="本机配置与下载计划")!;
+    expect(entry.payload).toMatchObject({configuration_revision:1,configuration_sha256:"b".repeat(64),
+      modules:[{capability:"text.extract",enabled:false},{capability:"course.openmaic.scene-build",display_name:"课件场景生成"},{capability:"deeptutor.question.turn",display_name:"练习出题"}],
+      plans:[{plan_id:"existing",profile_id:"local",artifact_sha256:null},{plan_id:"download",profile_id:"local",artifact_sha256:null}]});
+    probe.unmount();
+    expect(screen.getAllByRole("button")).toHaveLength(2);
     expect(read).toHaveBeenCalledTimes(1);
   });
   it("filters both old cloud plan rows, ambiguous and orphan rows, keeping the exact local endpoint", async () => {
@@ -52,7 +50,7 @@ describe("configuration plan read surface", () => {
         pair("local","http://[::1]:11434","mismatched")[0],
       ]});
     const view=render(<ConfigurationPlanPanel/>);
-    await userEvent.setup().click(screen.getByRole("button"));
+    await userEvent.setup().click(screen.getByRole("button",{name:"读取配置与部署计划"}));
     await screen.findByText(/上次读取的配置版本 7/);
     expect(screen.getByText(/未保存的模型草稿/)).toBeVisible();
     expect(screen.getByText(/已启用（可能为默认设置）/)).toBeVisible();
@@ -68,7 +66,7 @@ describe("configuration plan read surface", () => {
       .mockImplementationOnce(()=>new Promise(done=>{fresh=done;}));
     const user=userEvent.setup();
     render(<ConfigurationPlanPanel/>);
-    const button=screen.getByRole("button");
+    const button=screen.getByRole("button",{name:"读取配置与部署计划"});
     await user.click(button);
     await screen.findByText(/配置版本 1/);
     const saved=()=>act(()=>{window.dispatchEvent(new Event("archeaxis-model-configuration-saved"));});
@@ -93,7 +91,7 @@ describe("configuration plan read surface", () => {
       .mockResolvedValueOnce({configuration_revision:2,configuration_sha256:"b".repeat(64),modules:[],plans:[]});
     const user=userEvent.setup();
     render(<ConfigurationPlanPanel/>);
-    const button=screen.getByRole("button");
+    const button=screen.getByRole("button",{name:"读取配置与部署计划"});
     await user.click(button);
     act(()=>{window.dispatchEvent(new Event("workspace-restore-start"));});
     expect(button).toBeDisabled();
@@ -111,9 +109,9 @@ describe("configuration plan read surface", () => {
     read.mockResolvedValueOnce({configuration_revision:1,configuration_sha256:"a".repeat(64),modules:[],plans:[]}).mockRejectedValueOnce(new Error("transport loss"));
     render(<ConfigurationPlanPanel/>);
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button",{name:"读取配置与部署计划"}));
     await screen.findByText(/这个版本没有可展示的本机服务计划/);
-    await user.click(screen.getByRole("button"));
+    await user.click(screen.getByRole("button",{name:"读取配置与部署计划"}));
     await screen.findByText(/计划读取失败，当前状态未知/);
     expect(screen.queryByText(/配置版本 1/)).not.toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(2);
@@ -122,7 +120,7 @@ describe("configuration plan read surface", () => {
     let resolve!: (value: unknown) => void;
     read.mockImplementation(() => new Promise(done => { resolve = done; }));
     const first = render(<ConfigurationPlanPanel/>);
-    await userEvent.setup().click(screen.getByRole("button"));
+    await userEvent.setup().click(screen.getByRole("button",{name:"读取配置与部署计划"}));
     first.unmount();
     render(<ConfigurationPlanPanel/>);
     await act(async () => resolve({configuration_revision:99,configuration_sha256:"a".repeat(64),modules:[],plans:[]}));

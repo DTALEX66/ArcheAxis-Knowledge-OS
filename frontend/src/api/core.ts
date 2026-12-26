@@ -112,6 +112,19 @@ function checkSemanticReadback(value: unknown, request: { q: string; reranker?: 
 }
 
 class MissingDocument extends ApiError {}
+class MissingCourseActivity extends ApiError {}
+
+// Only the exact Core activity-not-found receipt means there is no prior attempt.
+// Unknown/missing routes or an unreadable store remain failures.
+export async function readInitialCourseActivity<T>(activityId: string): Promise<{ kind: "missing" } | { kind: "found"; value: T }> {
+  const observation = beginDiagnosticObservation();
+  try { return { kind: "found", value: await executeCoreCommand<T>("learning_provider_activity_get", { activity_id: activityId }) }; }
+  catch (error) {
+    if (error instanceof MissingCourseActivity) return { kind: "missing" };
+    recordDiagnosticFailure("learning_provider_activity_get", error, observation);
+    throw error;
+  }
+}
 
 // The first read may precede the first save. A missing route, an unreadable
 // document, and a failed readback of an existing position are still failures.
@@ -348,6 +361,8 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       : response.status === 429 ? "正在处理其他任务，请稍后重试。"
       : response.status >= 500 ? "这项操作暂时未能完成，请查看问题记录后重试。"
       : "这项操作未获允许，请检查填写的内容后重试。";
+    if (operation === "learning_provider_activity_get" && response.status === 404 && refusal?.reason === "practice_object_not_found")
+      throw new MissingCourseActivity(404, reason);
     if (operation === "document_get" && response.status === 404 && refusal?.code === "AAK-DOC-002")
       throw new MissingDocument(404, reason);
     throw new ApiError(response.status, reason, response.status === 401 || response.status === 403 ? "unauthorized" : "unavailable");

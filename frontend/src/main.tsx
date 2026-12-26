@@ -24,6 +24,7 @@ import "./design-system/shell.css";
 // Current owner-selected Sideglass composition; existing semantic tokens and controls remain.
 import "./styles/sideglass-authority.css";
 import "./styles/surface-appearance.css";
+import "./styles/business-glass.css";
 
 const initialTheme = readThemePreference();
 applyTheme(initialTheme);

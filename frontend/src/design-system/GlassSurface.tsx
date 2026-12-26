@@ -8,7 +8,7 @@ type SurfaceProps = ComponentPropsWithoutRef<"div"> & { as?: SurfaceTag; materia
 
 /** Optical surface only: native button, tab and dialog behavior stays owned by its consumer. */
 export function GlassSurface({ as: Tag = "div", material, lens = true, children, ...props }: SurfaceProps) {
-  return <Tag {...props} data-glass-surface={material}><OpticalLayer role={material}/>{lens && (material==='track'||material==='sidebar') && <NavigationLens live={material==='track'}/>}{children}</Tag>;
+  return <Tag {...props} data-glass-surface={material} data-business-glass-frame={material==="pane"?"peer":undefined}><OpticalLayer role={material}/>{lens && (material==='track'||material==='sidebar') && <NavigationLens live={material==='track'}/>}{children}</Tag>;
 }
 
 /** Use when retaining a router-specific legacy rail wrapper. */

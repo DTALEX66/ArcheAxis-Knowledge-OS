@@ -73,7 +73,7 @@ export function capabilityPresentation(entry: CapabilityCatalogEntry) {
   return {
     purpose: purposes[entry.atlas.capability_id] ?? entry.atlas.canonical_name,
     group,
-    form: future ? "接入形态待实现" : group === "extension" ? "课程入口与可选适配器" : entry.implementation.state === "worker_backed" ? "内置底座入口 · 专用引擎按需使用" : "内置工作流",
-    status: future ? "完整能力尚未接入" : "已有实现声明 · 运行状态需另核对",
+    form: future ? "接入形态待实现" : group === "extension" ? "课程入口与可选适配器" : entry.implementation.state === "worker_backed" ? "内置功能 · 专用处理组件按需使用" : "内置功能",
+    status: future ? "完整能力尚未接入" : "已有实现说明 · 是否可用尚未验证",
   };
 }

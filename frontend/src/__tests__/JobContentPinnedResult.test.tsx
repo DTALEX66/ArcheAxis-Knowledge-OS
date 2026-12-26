@@ -1,8 +1,10 @@
 import { webcrypto } from "node:crypto";
 import { outputReceipt } from "./fixtures/jobContentCoreFixture";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { JobContent } from "../components/JobContent";
+import { DiagnosticConsole } from "../components/DiagnosticConsole";
+import { resetDiagnostics } from "../presentation/diagnostics";
 
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
@@ -22,7 +24,7 @@ function mockRead(overrides:Record<string,unknown>={}) {
 }
 const view=(id:string)=><JobContent sourceId="source" sourceRevision={revision} name="report.xlsx" pinnedJobId={id}/>;
 describe("SIMULATED exact batch result readback",()=>{
- beforeEach(()=>{bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);});
+ beforeEach(()=>{bridge.call.mockReset();resetDiagnostics();vi.stubGlobal("crypto",webcrypto);});
  it("reads an old explicit job independently of the recent 50 and never executes",async()=>{
   mockRead();render(view("older-than-50"));
   expect(await screen.findByLabelText("Core 提取正文")).toHaveTextContent("保存正文 older-than-50");
@@ -31,9 +33,21 @@ describe("SIMULATED exact batch result readback",()=>{
  });
  it.each([{job_id:"other"},{input_ref:"other"},{attempt:3},{request_id:"other"}])("refuses mismatched pinned identity %j",async(overrides)=>{
   mockRead(overrides);render(view("pinned"));
-  await screen.findByText("持久化结果读回未完成；不会自动重新执行任务。");
+  await screen.findByText("结果尚未确认，不会自动重新执行任务。");
   expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
   expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
+ });
+ it("keeps readback refusal plain and exposes only the redacted diagnostic on explicit request",async()=>{
+  mockRead();const previous=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{if(op==="job_execution_status")throw new Error("Bearer SYNTHETIC-PRIVATE-DEMO /workspace/example/private-file");return previous(op,p);});
+  render(<>{view("pinned")}<DiagnosticConsole/></>);
+  await screen.findByText("结果尚未确认，不会自动重新执行任务。");
+  expect(screen.queryByText(/SYNTHETIC-PRIVATE-DEMO/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"查看诊断：处理结果尚未确认"}));
+  const contents=screen.getByLabelText("诊断控制台").textContent??"";
+  expect(contents).toContain("[已脱敏]");expect(contents).not.toContain("SYNTHETIC-PRIVATE-DEMO");expect(contents).not.toContain("/workspace/example/private-file");
+  expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
+  expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute"].includes(op))).toBe(false);
  });
  it("keeps an explicitly failed job without falling back to another success",async()=>{
   mockRead({state:"failed"});render(view("failed"));
@@ -43,7 +57,7 @@ describe("SIMULATED exact batch result readback",()=>{
  it("rejects a result bound to another original digest",async()=>{
   mockRead();const previous=bridge.call.getMockImplementation()!;
   bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="source_job_transform"?{...await previous(op,p),raw_sha256:"b".repeat(64)}:previous(op,p));
-  render(view("pinned"));await screen.findByText(/持久化结果读回未完成/);
+  render(view("pinned"));await screen.findByText(/结果尚未确认，不会自动重新执行任务/);
   expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
  });
  it("ignores late output from the prior pinned job on the same source",async()=>{
@@ -58,10 +72,10 @@ describe("SIMULATED exact batch result readback",()=>{
   expect(screen.getByLabelText("Core 提取正文")).toHaveTextContent("保存正文 new");
  });
  it.each([null,undefined,""])("rejects empty matching pinned request identity %j",async(request_id)=>{
-  mockRead({request_id});const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="jobs_get"?{...await previous(op,p),request_id}:previous(op,p));render(view("pinned"));await screen.findByText(/持久化结果读回未完成/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
+  mockRead({request_id});const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="jobs_get"?{...await previous(op,p),request_id}:previous(op,p));render(view("pinned"));await screen.findByText(/结果尚未确认，不会自动重新执行任务/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
  });
  it.each(["text","document_structure","loss_report"])("refuses corrupt %s output metadata",async(kind)=>{
-  mockRead();const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{const result=await previous(op,p);return op==="job_output"&&p.kind===kind?{...result,metadata:{...result.metadata,sha256:"f".repeat(64)}}:result;});render(view("pinned"));await screen.findByText(/持久化结果读回未完成/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
+  mockRead();const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{const result=await previous(op,p);return op==="job_output"&&p.kind===kind?{...result,metadata:{...result.metadata,sha256:"f".repeat(64)}}:result;});render(view("pinned"));await screen.findByText(/结果尚未确认，不会自动重新执行任务/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
  });
 
 });

@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, 
 import { EXPRESSION_LIMITS, expressionTextBytes, validExpressionMedia, type ExpressionDocument, type ExpressionMedia, type ExpressionNode } from "../presentation/expression";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import "./expression-board.css";
 
 type DragPreview = { id: string; x: number; y: number };
 type DragSession = {
-  id: string; pointerId: number; x: number; y: number; clientX: number; clientY: number;
+  id: string; pointerId: number; x: number; y: number; clientX: number; clientY: number; scale: number; scrollLeft: number; scrollTop: number;
   base: ExpressionDocument; documentKey: string; handle: HTMLButtonElement; preview: DragPreview | null;
 };
 const NODE_WIDTH = 260, NODE_HEIGHT = 180, NODE_GAP = 24;
@@ -91,11 +92,14 @@ export interface CanonicalExpressionBoardProps {
   disabled?: boolean;
   documentKey?: string;
   onPendingEditChange?: (pending: boolean) => void;
+  /** Display only. The outer workspace can give the same mounted board more room. */
+  focused?: boolean;
+  onFocusViewChange?: (focused: boolean) => void;
 }
 function GeometryInput({ label, value, onDraft, onCommit, onCancel, pending }: { label: string; value: string; onDraft: (raw: string) => void; onCommit: () => void; onCancel: () => void; pending: boolean }) {
   return <span className="expression-geometry-input"><input aria-label={label} type="text" inputMode="decimal" value={value} onChange={event => onDraft(event.target.value)} onBlur={onCommit} onKeyDown={event => { if (event.key === "Enter" && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) { event.preventDefault(); onCommit(); } if (event.key === "Escape" && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) { event.preventDefault(); onCancel(); } }} />{pending ? <button type="button" aria-label={`取消${label}修改`} onMouseDown={event => event.preventDefault()} onClick={onCancel}>取消</button> : null}</span>;
 }
-export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMedia, readOnly = false, disabled = false, documentKey = "default", onPendingEditChange }: CanonicalExpressionBoardProps) {
+export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMedia, readOnly = false, disabled = false, documentKey = "default", onPendingEditChange, focused=false, onFocusViewChange }: CanonicalExpressionBoardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [label, setLabel] = useState("");
   const [error, setError] = useState<string | null>(null); const [addingMedia, setAddingMedia] = useState(false);
@@ -103,6 +107,20 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const viewportElement=useRef<HTMLDivElement>(null);
+  const [manualScale,setManualScale]=useState(1),[fitView,setFitView]=useState(false);
+  const [viewSize,setViewSize]=useState({width:0,height:0});
+  const pendingViewCenter=useRef<{x:number;y:number}|null>(null);
+  const readViewSize=()=>{
+    const viewport=viewportElement.current;
+    if(viewport) setViewSize(previous=>previous.width===viewport.clientWidth&&previous.height===viewport.clientHeight?previous:{width:viewport.clientWidth,height:viewport.clientHeight});
+  };
+  useLayoutEffect(()=>{
+    readViewSize();
+    const viewport=viewportElement.current;
+    if(!viewport||typeof ResizeObserver==="undefined")return;
+    const observer=new ResizeObserver(readViewSize);observer.observe(viewport);return()=>observer.disconnect();
+  },[]);
+  useEffect(()=>{setManualScale(1);setFitView(false);pendingViewCenter.current=null;},[documentKey]);
   const edgeListElement=useRef<HTMLUListElement>(null);
   const locked = readOnly || disabled;
   const [geometryDrafts, setGeometryDrafts] = useState<Record<string, string>>({});
@@ -140,19 +158,44 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   const originY = Math.min(0, ...visualNodes.map(n => n.y)) - 24;
   const width = Math.max(600, ...visualNodes.map(n => n.x + n.width - originX + 24));
   const height = Math.max(400, ...visualNodes.map(n => n.y + n.height - originY + 24));
+  // Only the rendered plane scales; the persisted coordinates, edges and
+  // dimensions never change. Fit is based on the *actual* scrolling viewport.
+  const fitted=viewSize.width>2&&viewSize.height>2?Math.min(1,(viewSize.width-2)/width,(viewSize.height-2)/height):1;
+  const scale=drag.current?.scale??(fitView?fitted:manualScale);
+  const percent=scale<.01?"<1%":`${Math.round(scale*100)}%`;
+  function changeScale(next:number){
+    if(pending||drag.current)return;
+    const viewport=viewportElement.current;
+    if(viewport)pendingViewCenter.current={x:(viewport.scrollLeft+viewport.clientWidth/2)/scale,y:(viewport.scrollTop+viewport.clientHeight/2)/scale};
+    setFitView(false);setManualScale(Math.max(.5,Math.min(2,next)));
+  }
+  function fitAll(){
+    if(pending||drag.current)return;
+    pendingViewCenter.current=null;readViewSize();setFitView(true);
+    if(viewportElement.current){viewportElement.current.scrollLeft=0;viewportElement.current.scrollTop=0;}
+  }
+  useLayoutEffect(()=>{
+    const viewport=viewportElement.current;if(!viewport||drag.current)return;
+    if(fitView){viewport.scrollLeft=0;viewport.scrollTop=0;}
+    else if(pendingViewCenter.current){
+      const center=pendingViewCenter.current;pendingViewCenter.current=null;
+      viewport.scrollLeft=Math.max(0,center.x*scale-viewport.clientWidth/2);
+      viewport.scrollTop=Math.max(0,center.y*scale-viewport.clientHeight/2);
+    }
+  },[scale,fitView]);
   const nodeMap = new Map(visualNodes.map(n => [n.id, n]));
   const labelPlacements = useMemo(()=>layoutExpressionEdgeLabels(visualNodes, value.edges, originX, originY, width, height), [visualNodes, value.edges, originX, originY, width, height]);
   const crowdedLabels = value.edges.filter(edge => edge.label && !labelPlacements.has(edge.id)).length;
   const noNodes = nodeMap.size === 0;
   useLayoutEffect(()=>{
     const viewport=viewportElement.current;if(drag.current||!selected||!viewport||!viewport.clientWidth||!viewport.clientHeight)return;
-    const left=selected.x-originX,top=selected.y-originY;
-    const right=left+Math.min(selected.width,viewport.clientWidth),bottom=top+Math.min(selected.height,viewport.clientHeight);
+    const left=(selected.x-originX)*scale,top=(selected.y-originY)*scale;
+    const right=left+Math.min(selected.width*scale,viewport.clientWidth),bottom=top+Math.min(selected.height*scale,viewport.clientHeight);
     if(left<viewport.scrollLeft)viewport.scrollLeft=left;
     else if(right>viewport.scrollLeft+viewport.clientWidth)viewport.scrollLeft=right-viewport.clientWidth;
     if(top<viewport.scrollTop)viewport.scrollTop=top;
     else if(bottom>viewport.scrollTop+viewport.clientHeight)viewport.scrollTop=bottom-viewport.clientHeight;
-  },[selected?.id,selected?.x,selected?.y,selected?.width,selected?.height,originX,originY,dragPreview]);
+  },[selected?.id,selected?.x,selected?.y,selected?.width,selected?.height,originX,originY,dragPreview,scale]);
   function emit(next: ExpressionDocument) { if (!locked) { setError(null); onChange(next); } }
   function updateNode(id: string, patch: Partial<ExpressionNode>) {
     emit({ ...value, nodes: value.nodes.map(n => n.id === id ? { ...n, ...patch } : n) });
@@ -215,7 +258,9 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { return; }
     setSelectedId(node.id); event.currentTarget.focus({ preventScroll: true }); setError(null);
     drag.current = { id: node.id, pointerId: event.pointerId, x: node.x, y: node.y,
-      clientX: event.clientX, clientY: event.clientY, base: value, documentKey, handle: event.currentTarget, preview: null };
+      clientX: event.clientX, clientY: event.clientY, scale,
+      scrollLeft:viewportElement.current?.scrollLeft??0,scrollTop:viewportElement.current?.scrollTop??0,
+      base: value, documentKey, handle: event.currentTarget, preview: null };
     setDragActive(true);
   }
   function sameDrag(event: PointerEvent<HTMLButtonElement>) {
@@ -231,7 +276,10 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
       const changed = state.base !== current.current.value && state.documentKey === current.current.documentKey && !current.current.locked && !!state.preview;
       cancelDrag(); if (changed) setError("画布已更新，当前拖动未提交；请重新拖动。"); return;
     }
-    const x = state.x + Math.round(event.clientX - state.clientX), y = state.y + Math.round(event.clientY - state.clientY);
+    // Convert physical pointer + any viewport scroll delta through the exact
+    // scale frozen at pointer-down, never the currently requested zoom.
+    const scrollX=(viewportElement.current?.scrollLeft??0)-state.scrollLeft,scrollY=(viewportElement.current?.scrollTop??0)-state.scrollTop;
+    const x=state.x+Math.round((event.clientX-state.clientX+scrollX)/state.scale),y=state.y+Math.round((event.clientY-state.clientY+scrollY)/state.scale);
     if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > EXPRESSION_LIMITS.coordinate || Math.abs(y) > EXPRESSION_LIMITS.coordinate) {
       // An invalid final position must not commit the previous intermediate point.
       state.preview = null; setDragPreview(null); setError("移动超出坐标边界。"); return;
@@ -266,19 +314,36 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     if (value.edges.length >= EXPRESSION_LIMITS.edges || expressionTextBytes(label) > EXPRESSION_LIMITS.labelBytes) { setError("连线数量或文字超出上限。"); return; }
     emit({ ...value, edges: [...value.edges, { id: crypto.randomUUID(), fromNode: from, toNode: to, label }] });cancelConnection();
   }
-  return <section className="expression-board" aria-label="表达画布">
+  return <section className="expression-board" aria-label="表达画布" data-focused={focused||undefined}
+    onKeyDown={event=>{
+      if(!focused||pending||event.key!=="Escape"||event.defaultPrevented||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||
+        (event.target as HTMLElement).closest("input,textarea,select,[contenteditable]"))return;
+      event.stopPropagation();event.preventDefault();onFocusViewChange?.(false);
+    }}>
     <div className="expression-toolbar">
       <button type="button" disabled={locked} onClick={() => addNode("text")}>添加文本节点</button>
       <button type="button" disabled={locked || !onAddMedia || addingMedia} onClick={() => void addMedia()}>{addingMedia ? "读取媒体来源…" : "添加媒体节点"}</button>
       {addingMedia ? <button type="button" onClick={cancelMedia}>取消媒体添加</button> : null}
-      {crowdedLabels > 0 ? <button type="button" onClick={() => edgeListElement.current?.focus()}>查看 {crowdedLabels} 条重叠标签（连线列表）</button> : null}
+      {crowdedLabels > 0 ? <button type="button" disabled={focused&&pending} onClick={() => {
+        if(focused){onFocusViewChange?.(false);requestAnimationFrame(()=>edgeListElement.current?.focus());}
+        else edgeListElement.current?.focus();
+      }}>查看 {crowdedLabels} 条重叠标签（连线列表）</button> : null}
+      <div className="expression-view-controls" role="group" aria-label="画布视图">
+        <AaosButton aria-label="缩小画布" disabled={pending||scale<=.5} onClick={()=>changeScale(scale-.25)}>−</AaosButton>
+        <output aria-label="画布缩放比例">{percent}</output>
+        <AaosButton aria-label="放大画布" disabled={pending||scale>=2} onClick={()=>changeScale(scale+.25)}>＋</AaosButton>
+        <AaosButton disabled={pending} onClick={fitAll} aria-pressed={fitView}>适应全部</AaosButton>
+        <AaosButton disabled={pending} onClick={()=>changeScale(1)}>100%</AaosButton>
+        {onFocusViewChange?<AaosButton disabled={pending} aria-pressed={focused} onClick={()=>onFocusViewChange(!focused)}>{focused?"返回工具":"专注画布"}</AaosButton>:null}
+      </div>
       <span>节点 {value.nodes.length} · 连线 {value.edges.length}</span>
     </div>
-    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。拖动时先预览，松开才更新草稿；Esc 可取消拖动。负坐标原样保留，媒体来自已校验的来源。</p></details>
+    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。拖动时先预览，松开才更新草稿；Esc 可取消拖动。负坐标原样保留，媒体来自已校验的来源。缩放与专注仅改变视图，不保存任何对象位置；小比例总览可放大后编辑。</p></details>
     {error ? <p role="alert">{error}</p> : null}
     <div className="expression-workspace"><div className="expression-canvas-column">
     <div ref={viewportElement} className="expression-viewport" role="region" aria-label="画布滚动区域" tabIndex={0}>
-      <div className="expression-plane" style={{ width, height }}>
+      <div className="expression-extent" style={{width:width*scale,height:height*scale}}>
+      <div className="expression-plane" style={{ width, height,transform:`scale(${scale})`,transformOrigin:"top left" }}>
         <svg className="expression-edges" width={width} height={height} aria-hidden="true">{value.edges.map(edge => {
           const a = nodeMap.get(edge.fromNode); const b = nodeMap.get(edge.toNode); if (!a || !b) return null;
           const x1 = a.x + a.width / 2 - originX; const y1 = a.y + a.height / 2 - originY; const x2 = b.x + b.width / 2 - originX; const y2 = b.y + b.height / 2 - originY;
@@ -295,9 +360,9 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
           {node.type === "media" ? <div className="expression-media">{node.media && validExpressionMedia(node.media) && renderMedia ? renderMedia(node.media, node) : <p>媒体预览未接通或来源无效。</p>}</div> : null}
           <textarea aria-label={`${node.type === "media" ? "媒体说明" : "节点文字"} ${i + 1}`} value={node.text} readOnly={locked} onChange={event => changeText(node, event.target.value)} />
         </article>)}
-      </div>
+      </div></div>
     </div>
-    </div><aside className="expression-inspector" aria-label="当前节点属性与连线">
+    </div><aside hidden={focused} className="expression-inspector" aria-label="当前节点属性与连线">
     <label className="expression-picker">当前节点<select aria-label="当前节点" disabled={noNodes} value={selected?.id ?? ""} onChange={e => setSelectedId(e.target.value || null)}><option value="">选择节点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1} · {n.type === "text" ? "文字" : "媒体"}</option>)}</select></label>
     {selected ? <fieldset className="expression-properties" disabled={locked}><legend>节点位置与尺寸</legend>{(["x", "y", "width", "height"] as const).map((key, i) => <label key={key}>{["X 坐标", "Y 坐标", "宽度", "高度"][i]}<GeometryInput key={`${documentKey}-${selected.id}-${key}`} label={["X 坐标", "Y 坐标", "宽度", "高度"][i]} value={geometryDrafts[`${selected.id}:${key}`] ?? String(selected[key])} pending={geometryDrafts[`${selected.id}:${key}`] !== undefined} onDraft={raw => draftGeometry(`${selected.id}:${key}`, raw, selected[key])} onCommit={() => { const raw = geometryDrafts[`${selected.id}:${key}`]; if (raw !== undefined && changeNumber(selected, key, raw)) clearGeometry(`${selected.id}:${key}`); }} onCancel={() => { clearGeometry(`${selected.id}:${key}`); setError(null); }} /></label>)}</fieldset> : <p className="muted">{noNodes ? (locked ? "当前画布为空。" : "先添加节点，再选择连线起点和终点。") : "选中节点后可调整位置和尺寸。"}</p>}
     <fieldset className="expression-connect" disabled={locked}><legend>添加连线</legend><label>起点<select aria-label="连线起点" disabled={noNodes} value={from} onChange={e => setFrom(e.target.value)}><option value="">选择起点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>终点<select aria-label="连线终点" disabled={noNodes} value={to} onChange={e => setTo(e.target.value)}><option value="">选择终点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>文字<textarea aria-label="新连线文字" value={label} onChange={e => setLabel(e.target.value)} /></label><button type="button" disabled={noNodes} onClick={addEdge}>添加连线</button><button type="button" onClick={cancelConnection} disabled={!from && !to && !label} title={!from && !to && !label?"当前没有未提交的连线":undefined}>取消未提交连线</button></fieldset>

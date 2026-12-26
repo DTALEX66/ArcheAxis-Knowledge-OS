@@ -103,7 +103,7 @@ beforeEach(()=>{bridge.call.mockReset();});
   await userEvent.setup().click(optional);
   expect(screen.getByRole("button",{name:"选择实际回答资产授权"})).toBeEnabled();
   expect(screen.getByRole("button",{name:"选择实际复测资产授权"})).toBeEnabled();
-  await userEvent.setup().click(screen.getByRole("button",{name:"返回项目记忆与授权"}));
+  await userEvent.setup().click(screen.getByRole("button",{name:"管理本次知识授权"}));
   expect(onOpenContext).toHaveBeenCalledWith("original",undefined);
  });
  it("distinguishes equal names and equal compact IDs without duplicating the title in the button text",async()=>{

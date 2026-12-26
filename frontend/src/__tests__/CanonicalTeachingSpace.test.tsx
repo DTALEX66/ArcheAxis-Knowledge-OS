@@ -396,3 +396,48 @@ it("compact teaching context preserves the heading, real return action and non-s
  expect(screen.getByRole("navigation",{name:"教学阶段"})).toBeVisible();
  expect(creates).toHaveLength(0);
 });
+
+it("P08 incompatible list remains distinct from empty and retains previously verified rows",async()=>{
+ records=[record("earlier")];const user=userEvent.setup();renderUi(<Harness/>);
+ await screen.findByRole("button",{name:"需求 · 目的 earlier"});
+ let finish:(value:unknown)=>void=()=>{};
+ const original=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation((op:string,p:Json)=>op==="teaching_list"?new Promise(resolve=>{finish=resolve;}):original(op,p));
+ await user.click(screen.getByRole("button",{name:"刷新教学记录"}));
+ expect(screen.getByText("正在读取教学记录…")).toBeVisible();
+ expect(screen.getByText(/以下为上次核对的记录/)).toBeVisible();
+ expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();
+ finish({items:[{record:{schema:"future/record"}}],next_cursor:null});
+ await screen.findByText(/暂时无法读取教学记录；原记录保留/);
+ expect(screen.getByRole("button",{name:"需求 · 目的 earlier"})).toBeVisible();
+ expect(screen.getByRole("button",{name:"查看诊断：教学记录读取失败"})).toBeVisible();
+ expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.every(([op])=>op==="teaching_list")).toBe(true);
+ bridge.call.mockImplementation(original);records=[];
+ await user.click(screen.getByRole("button",{name:"刷新教学记录"}));
+ await screen.findByText(/本页尚无已保存记录/);
+ expect(screen.queryByText(/暂时无法读取教学记录；原记录保留/)).not.toBeInTheDocument();
+});
+
+it("P16 embedded workspace shows a single exchange surface and preserves authorization boundaries",async()=>{
+ const authorized={...record("authorized"),scope:"manual_exchange",privacy:"authorized_export"};
+ records=[record("private"),authorized];const user=userEvent.setup();
+ const navigate=vi.fn();
+ renderUi(<CanonicalTeachingSpace pageId="16" embeddedExchange onOpenPage={navigate}/>);
+ expect(screen.queryByRole("navigation",{name:"教学阶段"})).not.toBeInTheDocument();
+ expect(screen.queryByRole("heading",{name:"人工交换"})).not.toBeInTheDocument();
+ expect(screen.queryByRole("searchbox",{name:"查找来源知识"})).not.toBeInTheDocument();
+ expect(screen.queryByLabelText("查找来源知识")).not.toBeInTheDocument();
+ expect(screen.getByText("已有教学记录 · 导出")).toBeVisible();
+ expect(screen.getByRole("button",{name:"检查交换文件"})).toBeDisabled();
+ await user.click(await screen.findByRole("button",{name:"需求 · 目的 private"}));
+ expect(screen.getByText("未获得人工导出授权；不能导出这条记录。")).toBeVisible();
+ expect(screen.getByRole("button",{name:"导出人工交换 JSON"})).toBeDisabled();
+ await user.click(screen.getByRole("button",{name:"需求 · 目的 authorized"}));
+ expect(await screen.findByText("具备人工导出授权；导出到本机，不代表外发。")).toBeVisible();
+ expect(screen.getByRole("button",{name:"导出人工交换 JSON"})).toBeEnabled();
+ expect(navigate).not.toHaveBeenCalled();
+ await user.click(screen.getByRole("button",{name:"打开教学与实践"}));
+ expect(navigate).toHaveBeenCalledTimes(1);expect(navigate).toHaveBeenCalledWith("08");
+ expect(bridge.call.mock.calls.every(([op])=>["teaching_list","teaching_get"].includes(op))).toBe(true);
+});

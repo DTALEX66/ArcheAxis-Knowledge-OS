@@ -854,6 +854,9 @@ it.each(["sheet","bytes","late"])("keeps a pinned ODS citation on a mismatched o
  fireEvent.click(await history.findByRole("button",{name:"打开原件单元格 Beta · C14"}));
  const cell=await screen.findByLabelText("原件单元格");
  expect(cell).toHaveTextContent("观测样本");expect(cell).not.toHaveTextContent("错表样本");
+ const proof=screen.getByRole("region",{name:"已读取并核对指纹的原件"}).querySelector(".research-original-proof")!;
+ expect(proof.querySelector("strong")).toHaveTextContent("同名.ods");
+ expect(proof).toHaveTextContent("内容指纹已核对");
  fireEvent.click(await screen.findByRole("button",{name:"对比研究 V2"}));
  if(problem==="late"){
    await waitFor(()=>expect(release).toBeTypeOf("function"));
@@ -1201,5 +1204,115 @@ it("labels verified equal source names distinctly and keeps the selected full id
  fireEvent.change(control,{target:{value:"source_other"}});
  fireEvent.click(within(dialog).getByRole("button",{name:"查看诊断：所选研究引用身份"}));
  expect(JSON.parse(view.container.querySelector(".diagnostic-console pre")!.textContent!)).toEqual({kind:"source",source_id:"source_other",sha256:"c".repeat(64),original_name:"同名.txt"});
+ expect(requests).toHaveLength(0);
+});
+
+
+it("keeps same-name saved references distinct even before a source list is read, and opens only the fixed selected bytes",async()=>{
+ const raw=new TextEncoder().encode("selected original");
+ const sha=Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",raw))).map(n=>n.toString(16).padStart(2,"0")).join("");
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[{id:"a",note:"第一份",reference:{kind:"source",source_id:"original_a",sha256:"a".repeat(64)}},{id:"b",note:"第二份",reference:{kind:"source",source_id:"original_b",sha256:sha}}];
+ const sources=[{source_id:"original_a",source_revision:"a".repeat(64),sha256:"a".repeat(64),original_name:"同名.txt",imported_at:"fixture"},{source_id:"original_b",source_revision:sha,sha256:sha,original_name:"同名.txt",imported_at:"fixture"}];
+ let distinctNames=false;
+ const currentSources=()=>distinctNames?[{...sources[0],original_name:"另一份原件.txt"},sources[1]]:sources;
+ bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?Promise.resolve({sources:currentSources()}):op==="source_original"?Promise.resolve({source_id:p.source_id,name:"同名.txt",media_type:"text/plain",sha256:sha,content_base64:btoa(String.fromCharCode(...raw))}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"});
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 1"})).toHaveTextContent("名称待核 · 固定原件 1");
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).toHaveTextContent("名称待核 · 固定原件 2");
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ await within(dialog).findByRole("option",{name:"同名.txt · 同名原件 2"});
+ fireEvent.click(within(dialog).getByRole("button",{name:"取消引用选择"}));
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 1"})).toHaveTextContent("同名.txt · 同名原件 1");
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).toHaveTextContent("同名.txt · 同名原件 2");
+ fireEvent.click(within(sidebar).getByRole("button",{name:"定位相关材料 2"}));
+ fireEvent.click(screen.getByRole("button",{name:"读取校验原件"}));
+ const preview=await screen.findByRole("region",{name:"已读取并核对指纹的原件"});
+ expect(preview).toHaveTextContent("同名.txt · 同名原件 2");
+ expect(preview).toHaveTextContent("selected original");
+ fireEvent.click(screen.getByRole("button",{name:"关闭原件预览"}));
+ distinctNames=true;
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const refresh=await screen.findByRole("dialog",{name:"选择研究引用"});
+ await within(refresh).findByRole("option",{name:"另一份原件.txt"});
+ fireEvent.click(within(refresh).getByRole("button",{name:"取消引用选择"}));
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 1"})).toHaveTextContent("另一份原件.txt");
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).toHaveTextContent("同名.txt");
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).not.toHaveTextContent(/固定原件 2|同名原件 2/);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toEqual([["source_original",{source_id:"original_b"}]]);
+ expect(requests).toHaveLength(0);
+});
+
+it("refuses ambiguous same-id different-revision source choices and requires a fresh list before binding",async()=>{
+ const a={source_id:"source_actual",source_revision:"b".repeat(64),sha256:"b".repeat(64),original_name:"同名.txt",imported_at:"fixture"};
+ const stale={...a,source_revision:"c".repeat(64),sha256:"c".repeat(64)};
+ let count=0;bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?Promise.resolve({sources:++count===1?[a,stale]:[a]}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const dialog=await screen.findByRole("dialog",{name:"选择研究引用"}),selection=within(dialog).getByRole("combobox",{name:"引用原件"});
+ expect(await within(dialog).findByRole("alert")).toHaveTextContent("来源列表读取或身份核对失败");
+ expect(selection).toBeDisabled();
+ expect(within(selection).queryByRole("option",{name:/同名.txt/})).toBeNull();
+ expect(within(dialog).getByRole("button",{name:"添加所选引用"})).toBeDisabled();
+ fireEvent.click(within(dialog).getByRole("button",{name:"重新读取来源列表"}));
+ await within(selection).findByRole("option",{name:"同名.txt"});
+ fireEvent.change(selection,{target:{value:"source_actual"}});
+ fireEvent.change(selection,{target:{value:""}});
+ expect(within(dialog).getByRole("button",{name:"添加所选引用"})).toBeDisabled();
+ fireEvent.change(selection,{target:{value:"source_actual"}});
+ fireEvent.click(within(dialog).getByRole("button",{name:"添加所选引用"}));
+ await save();
+ expect(requests[0].body.editor_json.attrs.archeaxis_research.materials[0].reference).toEqual({kind:"source",source_id:a.source_id,sha256:a.sha256});
+});
+
+it("does not reuse a prior source list after a failed later picker read or an obsolete failure",async()=>{
+ let count=0, rejectLate!:(reason:unknown)=>void;
+ bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?
+  (++count===1?original(op,p):count===2?new Promise((_,reject)=>{rejectLate=reject;}):Promise.reject(Error("unavailable")))
+  :original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ const add=screen.getByRole("button",{name:"添加材料或待整理说明"});
+ fireEvent.click(add);let dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ await within(dialog).findByRole("option",{name:"真实来源.txt"});
+ fireEvent.click(within(dialog).getByRole("button",{name:"取消引用选择"}));
+ fireEvent.click(add);dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ expect(within(dialog).getByRole("combobox",{name:"引用原件"})).toBeDisabled();
+ expect(within(dialog).queryByRole("option",{name:"真实来源.txt"})).toBeNull();
+ fireEvent.click(within(dialog).getByRole("button",{name:"取消引用选择"}));
+ fireEvent.click(add);dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ await within(dialog).findByRole("alert");
+ await act(async()=>rejectLate(Error("late failure")));
+ expect(within(dialog).getByRole("combobox",{name:"引用原件"})).toBeDisabled();
+ expect(within(dialog).queryByRole("option",{name:"真实来源.txt"})).toBeNull();
+ expect(within(dialog).getByRole("button",{name:"添加所选引用"})).toBeDisabled();
+ expect(requests).toHaveLength(0);
+});
+
+
+it("keeps a previously saved pinned source after a rejected list and never migrates it to a same-id newer hash",async()=>{
+ const raw=new TextEncoder().encode("exact old original");
+ const sha=Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",raw))).map(n=>n.toString(16).padStart(2,"0")).join("");
+ const a={source_id:"source_actual",source_revision:sha,sha256:sha,original_name:"同名.txt",imported_at:"fixture"};
+ const newer={...a,source_revision:"c".repeat(64),sha256:"c".repeat(64)};
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[{id:"old_material",note:"已保存的固定来源",reference:{kind:"source",source_id:a.source_id,sha256:sha}}];
+ const saved=structuredClone(research);
+ let latest=false;
+ bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?Promise.resolve({sources:[a,newer]}):
+ op==="source_original"?Promise.resolve(latest?{source_id:a.source_id,name:a.original_name,media_type:"text/plain",sha256:newer.sha256,content_base64:btoa("different")}:{source_id:a.source_id,name:a.original_name,media_type:"text/plain",sha256:sha,content_base64:btoa(String.fromCharCode(...raw))}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});await within(dialog).findByRole("alert");
+ fireEvent.click(within(dialog).getByRole("button",{name:"取消引用选择"}));
+ fireEvent.click(screen.getByRole("button",{name:"读取校验原件"}));
+ expect(await screen.findByText("exact old original")).toBeVisible();
+ expect(requests).toHaveLength(0);
+ fireEvent.click(screen.getByRole("button",{name:"关闭原件预览"}));latest=true;
+ fireEvent.click(screen.getByRole("button",{name:"读取校验原件"}));
+ expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("原件读取或内容指纹核对失败");
+ expect(screen.queryByText("different")).toBeNull();
+ expect((docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research).toEqual(saved);
  expect(requests).toHaveLength(0);
 });

@@ -222,6 +222,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   useEffect(()=>{if(editorOpen)editorTitle.current?.focus();},[editorOpen]);
   return <section ref={assetWorkspace} aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview">
   <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-main">
+  <div data-business-scroll-owner="ai-asset-pane" className="tide-ai-peer-scroll" role="region" aria-label="资产与评审滚动区域" tabIndex={0}>
   <div className="tide-grant-draft-host" ref={setGrantDraftHost}/>
   <section className="tide-ai-panel tide-ai-editor" id={editorId} hidden={!editorOpen||!!unsupported} aria-label="资产编辑与历史">
   {editorOpen&&!unsupported?<>
@@ -277,8 +278,9 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
       cursor?<button type="button" disabled={listing} onClick={()=>{setVisibleCount(n=>n+6);void list(cursor);}}>更多资产</button>:null}
     {!editorOpen&&!unsupported?<>{feedback}{recoveryActions}</>:null}
   </section>
-  </GlassSurface>
+  </div></GlassSurface>
   <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-inspector">
+  <div data-business-scroll-owner="ai-asset-pane" className="tide-ai-peer-scroll" role="region" aria-label="固定版本与授权滚动区域" tabIndex={0}>
   <section className="tide-ai-panel tide-ai-selection" aria-label="固定版本与下一步">
     <h2>固定版本与下一步</h2>
     {unsupported?<><h3>不兼容资产只读</h3><RawReceiptButton label="完整资产原文" payload={unsupported}/><button onClick={()=>setUnsupported(null)}>返回保留草稿</button>{feedback}</>:
@@ -310,6 +312,6 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
       </>}
   </section>
   <AiAssetPacketPanel actionHost={grantActionHost} draftHost={grantDraftHost} selectionBusy={busy} onPendingChange={pending=>{const previous=grantPending.current;grantPending.current=pending;if(previous&&!pending&&mounted.current)setMessage(message=>message===GRANT_PENDING_NOTICE?"":message);}} asset={current.dirty||attempt.current||unsupported||raw!==null||expiry!==null?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
-  </GlassSurface>
+  </div></GlassSurface>
   </section>;
 }

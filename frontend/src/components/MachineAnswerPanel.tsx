@@ -792,9 +792,9 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     {working&&hasPendingOwner()?<><button disabled={working.status!=="ready"} onClick={()=>void cancelMachine()}>请求取消本次本地生成</button><button disabled={busy||working.status!=="ready"} onClick={()=>void inspectFailure()}>检查上次调用结果</button></>:null}
     {withheldAudit?.failed?<button disabled={busy||!working} onClick={()=>void finishWithheld()}>结束失败请求，保留草稿</button>:null}
     {answer&&candidate&&retest?<section className="journey-review" aria-label="独立复测结果对照" tabIndex={-1} ref={comparison}>
-      <div className="journey-current">
+      <div className="journey-current journey-review-header">
         <h4>独立复测结果对照</h4>
-        <details><summary>核对复测知识</summary><code aria-label="复测使用的知识" title={String(retest.knowledge_id)}>{compactIdentity(String(retest.knowledge_id))}</code></details>
+        <span className="journey-review-state">需人工比较</span>
       </div>
       <h3>{String(answer.question)}</h3>
       <div className="journey-pair">
@@ -804,8 +804,8 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
       <div className="journey-current">
         <strong>请人工比较两次回答。</strong>
         <div className="ai-grant-actions">
-          <RawReceiptButton label="复测任务持久化回执" visibleLabel="复测任务" payload={retestTask} />
-          <RawReceiptButton label="机器复测回执" visibleLabel="模型回执" payload={retest} />
+          <details><summary>核对复测知识</summary><code aria-label="复测使用的知识" title={String(retest.knowledge_id)}>{compactIdentity(String(retest.knowledge_id))}</code></details>
+          <RawReceiptButton label="独立复测请求与结果" visibleLabel="查看本次复测记录" payload={{requestRecord:retestTask,answerResult:retest}} />
         </div>
       </div>
     </section>:null}
@@ -819,8 +819,8 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         if(!editedQuestion.current)setQuestion(entry.body.question);
         setSelectedModel(entry.body.model??"");setMaxTokens(entry.body.max_tokens===4096?4096:2048);setRestoredPending(true);setUncertain(true);
       }}><option value="">选择一条请求核对</option>{Object.values(working.state.pending_machine??{}).filter(entry=>entry.owner_knowledge_id===knowledgeId).map(entry=><option key={entry.journal_id} value={entry.journal_id}>{entry.operation==="answer"?"回答":"复测"} · {entry.body.question.slice(0,80)}</option>)}</select></label>:null}
-    <button disabled={busy} onClick={() => void readHistory()}>读取机器学习历史</button>
-    <ul aria-label="既有机器学习任务">{history.filter(row => ["runtime.answer","runtime.evaluation.failed","runtime.retest","runtime.execution.withheld"].includes(row.scope)).map(row => <li key={row.task_id} data-task-id={row.task_id}><span>{row.scope === "runtime.execution.withheld" ? "已执行但未发布" : row.scope === "runtime.evaluation.failed" ? "使用者纠正" : row.scope === "runtime.retest" ? "复测" : "回答"} · {row.scope === "runtime.evaluation.failed" ? "已记录" : row.outcome === "succeeded" ? "已完成" : row.outcome === "failed" ? "失败" : "未测评"} · {machineTime(row.recorded_at)}</span>{machineExcerpt(row)&&<p title={row.model_version}>{machineExcerpt(row)}</p>}<button disabled={busy} onClick={() => void restoreHistory(row)}>{row.scope === "runtime.execution.withheld" ? "查看未发布请求记录" : row.scope === "runtime.evaluation.failed" ? "查看使用者纠正记录" : row.scope === "runtime.retest" ? "查看独立复测任务" : "查看原回答任务"}</button></li>)}</ul>
+    <button disabled={busy} onClick={() => void readHistory()}>查看回答与复测历史</button>
+    <ul aria-label="已保存的回答与复测">{history.filter(row => ["runtime.answer","runtime.evaluation.failed","runtime.retest","runtime.execution.withheld"].includes(row.scope)).map(row => <li key={row.task_id} data-task-id={row.task_id}><span>{row.scope === "runtime.execution.withheld" ? "已执行但未发布" : row.scope === "runtime.evaluation.failed" ? "使用者纠正" : row.scope === "runtime.retest" ? "复测" : "回答"} · {row.scope === "runtime.evaluation.failed" ? "已记录" : row.outcome === "succeeded" ? "已完成" : row.outcome === "failed" ? "失败" : "未测评"} · {machineTime(row.recorded_at)}</span>{machineExcerpt(row)&&<p title={row.model_version}>{machineExcerpt(row)}</p>}<button disabled={busy} onClick={() => void restoreHistory(row)}>{row.scope === "runtime.execution.withheld" ? "查看未显示结果的请求" : row.scope === "runtime.evaluation.failed" ? "查看人工核对记录" : row.scope === "runtime.retest" ? "查看独立复测" : "查看原回答"}</button></li>)}</ul>
     {cursor ? <button disabled={busy} onClick={() => void readHistory(true)}>读取更多任务</button> : null}
     {uncertain && !message ? <p>请先检查上次调用结果，避免重复运行。</p> : null}
     </details>

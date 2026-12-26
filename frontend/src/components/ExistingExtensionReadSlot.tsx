@@ -1,4 +1,5 @@
 import type { ResourceReadSlot, ReceiptReadSlot, WorkspaceSettingObservation } from "../presentation/existingExtensionReadSlot";
+import { RawReceiptButton } from "./DiagnosticConsole";
 
 export const WORKSPACE_SETTING_LABEL:Record<WorkspaceSettingObservation,string>={
   "confirmed-enabled":"工作区开关已确认启用",
@@ -21,9 +22,9 @@ export function ExistingResourceReadSlot({slot,healthLabel}:{slot:ResourceReadSl
     <h4>资源连接状态</h4>
     {slot.state==="observed"?<p>{WORKSPACE_SETTING_LABEL[slot.setting]}；连接状态{healthLabel(slot.health)}。</p>:<p>{observations[slot.state]}</p>}
     <details><summary>查看说明</summary>
-      {slot.route?<p>已登记运行路径：{slot.route}</p>:null}
+      {slot.route?<RawReceiptButton label="资源连接详细信息" category="runtime" payload={{route:slot.route,state:slot.state,setting:slot.setting,health:slot.health}}/>:null}
       <p>版本、许可与权限依据见历史登记。运行状态与工作区开关不能授予具体任务的执行权限。</p>
-      <p>具体缺少哪些依赖、当前任务授权及实际结果质量，本接口尚未核实。</p>
+      <p>依赖是否齐备、当前任务是否获准、实际结果质量均尚未核实。</p>
     </details>
   </section>;
 }

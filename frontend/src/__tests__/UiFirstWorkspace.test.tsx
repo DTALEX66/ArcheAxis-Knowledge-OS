@@ -133,6 +133,20 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(overview.getByRole("button",{name:"导入资料"}));
     expect(navigate.mock.calls).toEqual([["intake"],["intake"]]);
   });
+  it("keeps the real desktop review visible and discloses the saved documents without a duplicate route", async()=>{
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]},
+      learning_items:{items:[{item_key:"due_item",next_review:"2020-01-01T00:00:00Z"}]}, sources_list:{sources:[]}
+    }[op]));
+    const navigate=vi.fn(),open=vi.fn(),review=vi.fn();
+    render(<CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true} onOpenDocument={open} onReviewItem={review}/>);
+    const plan=within(screen.getByLabelText("今天接着做"));
+    const disclosure=await plan.findByText("继续阅读与编辑 · 1 篇");
+    expect(disclosure.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
+    fireEvent.click(disclosure);expect(disclosure.closest("details")).toHaveAttribute("open");
+    fireEvent.click(plan.getByRole("button",{name:"保留文档 未关联原件 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+  });
   it("SIMULATED: Stitch workbench preserves real object callbacks and uses the shared companion without a home conversation request", async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[{item_key:"due_item",next_review:"2020-01-01T00:00:00Z"}]});
     const navigate=vi.fn(),open=vi.fn(),review=vi.fn();

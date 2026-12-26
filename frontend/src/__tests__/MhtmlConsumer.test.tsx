@@ -64,7 +64,7 @@ it.each(["source-drift","missing-mime-root","invalid-part-path"])("SIMULATED: %s
  else receipt.params.mhtml.root.path=["../../arbitrary"];
  savedTransport(receipt);
  render(<JobContent sourceId={source.source_id} sourceRevision={revision} name="saved.mht" readOnly/>);
- await screen.findByText("持久化结果读回未完成；不会自动重新执行任务。");
+ await screen.findByText("结果尚未确认，不会自动重新执行任务。");
  expect(screen.queryByLabelText("Core 提取正文")).not.toBeInTheDocument();
  expect(screen.queryByRole("region",{name:"MHTML 正文根部件"})).not.toBeInTheDocument();
  expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);

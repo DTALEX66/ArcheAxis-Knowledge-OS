@@ -1,0 +1,37 @@
+import {fireEvent,render,renderHook,screen} from "@testing-library/react";
+import {beforeEach,expect,it,vi} from "vitest";
+import {H5pObservationImport} from "../components/H5pObservationImport";
+import {resetDiagnostics,useDiagnosticState} from "../presentation/diagnostics";
+const core=vi.hoisted(()=>vi.fn());
+const preview=vi.hoisted(()=>vi.fn());
+const save=vi.hoisted(()=>vi.fn());
+vi.mock("../api/core",()=>({coreCommand:core}));
+vi.mock("../presentation/h5pObservationImport",()=>({previewH5pObservation:preview,saveH5pObservation:save,H5pCaptureRetained:class extends Error{}}));
+beforeEach(()=>{core.mockReset();preview.mockReset();save.mockReset();resetDiagnostics()});
+it("keeps fixed H5P source identities in diagnostics, not ordinary input/record UI",async()=>{
+  const id="internal-record",hash="a".repeat(64),sub="internal-sub";
+  core.mockResolvedValue({items:[{knowledge_id:id,head:"实验题"},{knowledge_id:"other",head:"实验题"}]});
+  const value={material:{knowledge_id:id,subcontent_id:sub,package_sha256:hash,params_sha256:hash},captureSha:hash,
+    original:"sample.h5p",capture:"sample.json",projection:{external_draft_state:{answers:[1]},external_answered:false}};
+  preview.mockResolvedValue(value);
+  render(<H5pObservationImport onSaved={vi.fn()}/>);
+  fireEvent.click(screen.getByText("导入 H5P 外部捕获"));
+  fireEvent.change(screen.getByLabelText("查找 H5P 参数对应知识"),{target:{value:"实验"}});
+  fireEvent.click(screen.getByRole("button",{name:"查找固定知识"}));
+  fireEvent.click(await screen.findByRole("button",{name:"选择知识 · 实验题 · 同名第1项"}));
+  const original=new File(["data"],"sample.h5p"),capture=new File(["{}"],"sample.json");
+  fireEvent.change(screen.getByLabelText("选择待核对的 H5P 原课件"),{target:{files:[original]}});
+  fireEvent.change(screen.getByLabelText("选择外部捕获 JSON"),{target:{files:[capture]}});
+  fireEvent.click(screen.getByRole("button",{name:"预览外部观察"}));
+  await screen.findByText(/已核对关联知识/);
+  expect(preview).toHaveBeenCalledWith(id,original,capture);
+  expect(document.body).not.toHaveTextContent(id);
+  expect(document.body).not.toHaveTextContent(sub);
+  expect(document.body).not.toHaveTextContent(hash);
+  const state=renderHook(()=>useDiagnosticState());
+  fireEvent.click(screen.getByRole("button",{name:"查看诊断：外部课件记录详情"}));
+  expect(state.result.current.entries[0].payload).toMatchObject({knowledge_id:id,subcontent_id:sub,capture_sha256:hash});
+  expect(save).not.toHaveBeenCalled();
+  expect(core).toHaveBeenCalledTimes(1);
+  state.unmount();
+});

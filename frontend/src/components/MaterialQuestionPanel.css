@@ -66,3 +66,21 @@
   min-block-size:6em;
   box-sizing:border-box;
 }
+
+.material-history-dialog .material-history-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-inline-start: 1.5rem;
+  margin-block: 12px;
+}
+.material-history-dialog .material-history-list > li {
+  min-inline-size: 0;
+  padding: 8px 0;
+  border-block-end: 1px solid var(--orbit-line,var(--line,currentColor));
+  overflow-wrap: anywhere;
+}
+.material-history-dialog .material-history-list p { margin: 0 0 6px; white-space: pre-wrap; }
+.material-history-dialog .material-history-list small { display: block; margin-block-end: 8px; }
+
+.material-question .material-history-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }

@@ -164,8 +164,8 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   const onTask = vi.fn();
   const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
-  await user.click(await savedTaskButton("evaluation_old", "查看使用者纠正记录"));
+  await user.click(screen.getByRole("button",{name:"查看回答与复测历史"}));
+  await user.click(await savedTaskButton("evaluation_old", "查看人工核对记录"));
   if(mode==="changedGrant"){
    let release!:()=>void;
    const binding=vi.spyOn(modelBinding,"resolveProductModel").mockImplementationOnce(()=>new Promise(resolve=>{release=()=>resolve(null);}));
@@ -260,7 +260,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
   await screen.findByText(/授权已变化，未显示返回内容/);
   expect(screen.queryByLabelText("真实机器回答")).toBeNull();
   expect(screen.getByLabelText("实际问题")).toHaveValue("固定问题");
-  expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"查看回答与复测历史"})).toBeEnabled();
   expect(onTask).not.toHaveBeenCalled();
   expect(clearMachine).toHaveBeenCalledTimes(phase==="clear"?1:0);
   expect(Object.keys(pending)).toHaveLength(phase==="clear"?0:1);
@@ -268,7 +268,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
  });
  it("does not call inference after current answer permission disappears",async()=>{
   const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"问题");
-  ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped/>);expect(screen.getByRole("button",{name:"执行本地机器回答"})).toBeDisabled();expect(screen.getByRole("button",{name:"读取机器学习历史"})).toBeEnabled();expect(bridge.call).not.toHaveBeenCalled();
+  ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped/>);expect(screen.getByRole("button",{name:"执行本地机器回答"})).toBeDisabled();expect(screen.getByRole("button",{name:"查看回答与复测历史"})).toBeEnabled();expect(bridge.call).not.toHaveBeenCalled();
  });
  it("executed-but-unconfirmed response remains UNKNOWN, never NOT_RUN or automatic retry",async()=>{
   bridge.call.mockRejectedValue(new ApiError(502,"executed response withheld, confirmation unavailable"));render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);await enterQuestion();await screen.findByText(/回答结果待核对，请读取历史/);
@@ -277,7 +277,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
  it("history restoration cannot replace an unfinished question",async()=>{
   const saved={schema:"archeaxis.machine-answer/v1",answer_id:"old",knowledge_id:"k1",question:"旧问题",answer:{answer:"旧回答",model:"fixture-model"},authority:"candidate"};const row=task(saved);
   bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:[row],next_cursor:null}:op==="machine_task_get"?row:Promise.reject(new Error("unexpected write")));
-  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看原回答任务"});expect(document.querySelector('li[data-task-id="old"] button')).not.toBeNull();
+  render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant}/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"查看回答与复测历史"}));await screen.findAllByRole("button",{name:"查看原回答"});expect(document.querySelector('li[data-task-id="old"] button')).not.toBeNull();
   await user.type(screen.getByLabelText("实际问题"),"未提交新问题");await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="old"] button')!);
   expect(screen.getByLabelText("实际问题")).toHaveValue("未提交新问题");expect(screen.queryByLabelText("真实机器回答")).not.toBeInTheDocument();
  });
@@ -298,14 +298,14 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
    if(op==="machine_task_get")return p.task_id==="old"?task(original):p.task_id==="evaluation_old"?failed:task(retest!,"runtime.retest");
    throw new Error("unexpected "+op);
   });
-  const onTask=vi.fn();const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看使用者纠正记录"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="evaluation_old"] button')!);
+  const onTask=vi.fn();const ui=render(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={grant} onTask={onTask}/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"查看回答与复测历史"}));await screen.findAllByRole("button",{name:"查看人工核对记录"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="evaluation_old"] button')!);
   await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));await screen.findByText(mode==="lostACK"?/复测结果待核对/:/本次复测请求被拒绝/);
   expect(JSON.parse(screen.getByLabelText("知识到机器回答").dataset.retestFailure!)).toEqual({phase:"invoke",status:mode==="lostACK"?502:403,code:mode==="lostACK"?"unavailable":"unauthorized"});
   ui.rerender(<MachineAnswerPanel knowledgeId="k1" scoped contextGrant={grant} retestContextGrant={changed} onTask={onTask}/>);await user.click(screen.getByRole("button",{name:"重试上次复测"}));
   expect(screen.getByRole("button",{name:"重试上次复测"})).toBeDisabled();expect(requests).toHaveLength(1);
   if(mode==="lostACK")await user.type(screen.getByLabelText("实际问题")," · 新草稿");
-  await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));
-  await user.click(await savedTaskButton("retest1", "查看独立复测任务"));
+  await user.click(screen.getByRole("button",{name:"查看回答与复测历史"}));
+  await user.click(await savedTaskButton("retest1", "查看独立复测"));
   await waitFor(()=>expect(onTask).toHaveBeenLastCalledWith("retest1"));
   if(mode==="lostACK")expect(screen.getByLabelText("实际问题")).toHaveValue("旧问题 · 新草稿");
  });
@@ -313,7 +313,7 @@ describe("SIMULATED real scoped Panel lostACK contracts",()=>{
 
 async function savedTaskButton(taskId: string, expectedAction: string) {
   return waitFor(() => {
-    const rows = [...document.querySelectorAll('[aria-label="既有机器学习任务"] li[data-task-id]')]
+    const rows = [...document.querySelectorAll('[aria-label="已保存的回答与复测"] li[data-task-id]')]
       .filter(row => row.getAttribute("data-task-id") === taskId);
     expect(rows).toHaveLength(1);
     return within(rows[0] as HTMLElement).getByRole("button", { name: expectedAction });

@@ -164,10 +164,11 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   }
   const start=useLearningStart({enabled:libraryTabs, page:pageId, activation:activationRevision, hasCourses:courses.length>0, onOpenPage,onReadSource,onOpenReference});
   const [answersDirty,setAnswersDirty]=useState(false);
+  const [externalAnswersDirty,setExternalAnswersDirty]=useState(false);
   const [sceneState,setSceneState]=useState<"ready"|"busy"|"dirty">("ready");
   const [importsSceneState,setImportsSceneState]=useState<"ready"|"busy"|"dirty">("ready");
   const sceneBlocked=!!start.current && "scene" in start.current && sceneState!=="ready";
-  const cannotLeave=answersDirty || sceneBlocked;
+  const cannotLeave=answersDirty || sceneBlocked || (learningPane === "external" && externalAnswersDirty);
   const handledInteractive=useRef<number>();
   const [interactiveError,setInteractiveError]=useState("");
   useEffect(()=>{
@@ -192,6 +193,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   const showCourse=!libraryTabs || !courseId || (visibleInLibrary && learningPane==="courses");
   const directoryHeading=useRef<HTMLHeadingElement>(null);
   const scenePage=!!(start.visible && start.current && "scene" in start.current);
+  const importedClassroom=libraryTabs && (start.visible ? Boolean(start.current && !("scene" in start.current)) : learningPane === "external");
   const drilldown=libraryTabs&&(start.visible||pageId==="07"&&!directory);
   function remember(button:HTMLButtonElement){
     opener.current=button;
@@ -234,15 +236,15 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       ?? external[0]?.title.slice("外部课程候选 · ".length) ?? scenes[0]?.title.slice("OpenMAIC candidate · ".length)
     : undefined;
   const topic = courses.find(course => course.manifest_id === courseId)?.title || knowledgeTitle || (pageId === "07" ? "课程与课时" : "");
-  return <section className="stitch-learning-family fusion-learning" aria-label={pageId === "07" ? "课程与视觉教学内容" : "学习路径内容"} data-learning-pane={learningPane} data-scene-page={scenePage||undefined}
+  return <section className="stitch-learning-family fusion-learning" aria-label={pageId === "07" ? "课程与视觉教学内容" : "学习路径内容"} data-learning-pane={learningPane} data-scene-page={scenePage||undefined} data-imported-classroom={importedClassroom||undefined}
     onKeyDown={event=>{
       if(drilldown&&event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing&&!cannotLeave&&
         !(event.target as HTMLElement).closest("dialog,[role=dialog],input,textarea,select,[contenteditable]")){
         event.stopPropagation();event.preventDefault();goBack();
       }
     }}>
-    {drilldown&&scenePage ? <div className="tide-lesson-origin">
-      <OpenDesignCoursePath parent={pageId==="07"?"课程目录":"继续学习"} parentLabel={pageId==="07"?"返回课程目录":"返回继续学习"} parentRef={back} current="当前课堂" onReturn={goBack} disabled={cannotLeave} returnToLibrary={pageId==="07"&&onOpenPage?()=>onOpenPage("06"):undefined}/>
+    {drilldown&&(scenePage||importedClassroom) ? <div className="tide-lesson-origin">
+      <OpenDesignCoursePath parent={pageId==="07"?"课程目录":"继续学习"} parentLabel={pageId==="07"?"返回课程目录":"返回继续学习"} parentRef={back} current={importedClassroom?"外部课程":"当前课堂"} onReturn={goBack} disabled={cannotLeave} returnToLibrary={pageId==="07"&&onOpenPage?()=>onOpenPage("06"):undefined}/>
     </div> : drilldown&&<button ref={back} type="button" className="learning-back" disabled={cannotLeave} onClick={goBack}>
       <span aria-hidden="true">‹</span> {pageId==="07"?"返回课程目录":"返回继续学习"}
     </button>}
@@ -252,7 +254,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
         {"scene" in start.current
           ? <OpenMaicScenePanel initialScene={start.current.scene} initialSourcePin={start.current.sourcePin} resume={start.current.resume}
               onLeaveState={setSceneState} onOpenPractice={onOpenPracticePreparation}/>
-          : <CoursePreview key={start.current.stored.document.document_id} resume={start.current.pin}
+          : <CoursePreview key={start.current.stored.document.document_id} resume={start.current.pin} workbench={importedClassroom}
           identity={start.current.stored.document.document_id} course={start.current.stored.course}
           stored={start.current.stored.course.schema==="archeaxis.imported-course/v2"?start.current.stored:undefined}
           onDirtyChange={setAnswersDirty}/>}
@@ -372,10 +374,10 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
           </Suspense>}
         </details>}
       </section>
-      {libraryTabs&&externalCourseOpen&&<section tabIndex={-1} hidden={learningPane!=="external"} className="stitch-learning-stage fusion-course-import">
+      {libraryTabs&&externalCourseOpen&&<section tabIndex={-1} hidden={learningPane!=="external"} className="stitch-learning-stage fusion-course-import" data-imported-classroom-pane>
         <h2>导入或打开外部课程</h2>
         <Suspense fallback={<p role="status">正在打开课程…</p>}>
-          <ImportedCoursePanel/>
+          <ImportedCoursePanel workbench onDirtyChange={setExternalAnswersDirty}/>
           {learningPane==="external"&&<details><summary>外部作答续做</summary><H5pContinuationPanel/></details>}
         </Suspense>
       </section>}

@@ -52,8 +52,9 @@ describe("P15 actual source catalog + observed read contract",()=>{
     const slot=projectResourceReadSlot(speech,observations({capability:row.capability,enabled:true}));
     const markup=renderToStaticMarkup(createElement(ExistingResourceReadSlot,{slot,healthLabel:()=>"尚未确认"}));
     expect(markup).toContain(WORKSPACE_SETTING_LABEL.unknown);
-    expect(markup).toContain("本接口尚未核实");
-    expect(markup).not.toContain("<button");
+    expect(markup).toContain("实际结果质量均尚未核实");
+    expect(markup).toContain("查看诊断：资源连接详细信息");
+    expect(markup).not.toContain("media.transcribe");
     expect(markup).not.toContain("工作区开关已确认启用");
   });
 });
@@ -101,7 +102,9 @@ describe("DSH future explicit unknown compatibility (synthetic only)",()=>{
       const markup=renderToStaticMarkup(createElement(ExistingResourceReadSlot,{slot:projectResourceReadSlot(speech,observations(unknownRow)),healthLabel:()=>"正常"}));
       expect(markup).toContain("工作区开关状态未知");
       expect(markup).not.toContain("工作区开关已确认");
-      expect(markup).not.toContain("<button");
+      expect(markup).toContain("查看诊断：资源连接详细信息");
+      expect((markup.match(/<button/g)||[]).length).toBe(1);
+      expect(markup).not.toContain("media.transcribe");
     });
   }
   it("missing or true flag preserves exact legacy basis confirmation",()=>{

@@ -2,7 +2,8 @@ import { coreCommand } from "../api/core";
 import { ApiError } from "../api/client";
 import type { DocumentDto, OriginalDto } from "../api/generated/core-contract";
 import { parseOpenMaicCourse, OPENMAIC_COMMIT, COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
-import { isOpenMaic13Manifest, OPENMAIC_13_ADAPTER, OPENMAIC_13_VERSION, parseOpenMaicCourseV2 } from "../adapters/openmaicCourseV2";
+import { openMaicManifestVersion, OPENMAIC_13_ADAPTER, OPENMAIC_13_VERSION, parseOpenMaicCourseV2,
+  OPENMAIC_17_ADAPTER, OPENMAIC_17_VERSION, OPENMAIC_17_COMMIT, parseOpenMaic17CourseManifest } from "../adapters/openmaicCourseV2";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { confirmedImport } from "./importReceipt";
 import { object, pinnedDocument, sameValue, sha256 } from "./exchangeProof";
@@ -15,7 +16,7 @@ import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepar
 import { validSliderProgress, type SliderProgress } from "./sliderActivity";
 
 export type PreparedCourseImport = { bytes: Uint8Array; fileName: string; sha256: string;
-  adapter: "openmaic-manifest/v1" | typeof OPENMAIC_13_ADAPTER;
+  adapter: "openmaic-manifest/v1" | typeof OPENMAIC_13_ADAPTER | typeof OPENMAIC_17_ADAPTER;
   draft: CourseImportDraft; requestId: string; documentId: string };
 export type CourseDocumentPin = Pick<DocumentDto, "document_id" | "version" | "content_sha256">;
 export type StoredCourseImport = { document: DocumentDto; course: AnyImportedCourse };
@@ -24,9 +25,11 @@ export class CourseImportFailure extends Error {
 }
 export async function prepareCourseImport(selected: Uint8Array, fileName: string): Promise<PreparedCourseImport> {
   if (!fileName.trim() || fileName.length > 240 || /[\u0000-\u001f/\\]/.test(fileName)) throw new Error("文件名无效。");
-  const bytes = selected.slice(), v2 = isOpenMaic13Manifest(bytes);
-  const adapter = v2 ? OPENMAIC_13_ADAPTER : "openmaic-manifest/v1";
-  const draft = v2 ? parseOpenMaicCourseV2(bytes) : parseOpenMaicCourse(bytes), hash = await sha256(bytes);
+  const bytes = selected.slice(), version = openMaicManifestVersion(bytes);
+  const adapter = version === OPENMAIC_17_VERSION ? OPENMAIC_17_ADAPTER : version === "1.2.1" ? "openmaic-manifest/v1" : OPENMAIC_13_ADAPTER;
+  const draft = adapter === OPENMAIC_17_ADAPTER ? parseOpenMaic17CourseManifest(bytes)
+    : adapter === OPENMAIC_13_ADAPTER ? parseOpenMaicCourseV2(bytes) : parseOpenMaicCourse(bytes);
+  const hash = await sha256(bytes);
   // Stable across reselect/restart; never reuse a request identity for changed input or adapter version.
   const requestId = "course_import_" + await sha256(new TextEncoder().encode(JSON.stringify([adapter, hash, fileName])));
   return { bytes, fileName, sha256: hash, adapter, draft, requestId, documentId: await documentRequestIdentity(requestId) };
@@ -80,12 +83,15 @@ function sourceOrigin(p: Record<string, unknown>, maximum: number): CourseArchiv
 }
 function provenance(p: Record<string, unknown>) {
   if (!((p.adapter === "openmaic-manifest/v1" && p.upstream_commit === OPENMAIC_COMMIT)
-      || (p.adapter === OPENMAIC_13_ADAPTER && p.adapter_upstream_version === OPENMAIC_13_VERSION)))
+      || (p.adapter === OPENMAIC_13_ADAPTER && p.adapter_upstream_version === OPENMAIC_13_VERSION)
+      || (p.adapter === OPENMAIC_17_ADAPTER && p.adapter_upstream_version === OPENMAIC_17_VERSION && p.upstream_commit === OPENMAIC_17_COMMIT)))
     throw new Error("候选原件身份无效。");
   const common = sourceOrigin(p, COURSE_IMPORT_MAX_BYTES);
   return p.adapter === "openmaic-manifest/v1"
     ? { ...common, adapter: "openmaic-manifest/v1", upstream_commit: OPENMAIC_COMMIT } as const
-    : { ...common, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION } as const;
+    : p.adapter === OPENMAIC_17_ADAPTER
+      ? { ...common, adapter: OPENMAIC_17_ADAPTER, adapter_upstream_version: OPENMAIC_17_VERSION, upstream_commit: OPENMAIC_17_COMMIT } as const
+      : { ...common, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION } as const;
 }
 /** Explicitly preserve an unsupported manifest as a source, without creating a course. */
 export async function preserveCourseOriginal(selected: Uint8Array, fileName: string): Promise<{ sourceId: string; sha256: string }> {
@@ -115,7 +121,9 @@ export async function saveCourseImport(prepared: PreparedCourseImport,
     const shared = { file_name: prepared.fileName, source_id: sourceId, sha256: prepared.sha256, byte_length: prepared.bytes.length };
     const course = candidate(prepared.draft, prepared.adapter === "openmaic-manifest/v1"
       ? { ...shared, adapter: "openmaic-manifest/v1", upstream_commit: OPENMAIC_COMMIT }
-      : { ...shared, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION });
+      : prepared.adapter === OPENMAIC_17_ADAPTER
+        ? { ...shared, adapter: OPENMAIC_17_ADAPTER, adapter_upstream_version: OPENMAIC_17_VERSION, upstream_commit: OPENMAIC_17_COMMIT }
+        : { ...shared, adapter: OPENMAIC_13_ADAPTER, adapter_upstream_version: OPENMAIC_13_VERSION });
     return await writeCourseCandidate(course, prepared.requestId, prepared.documentId, () => {
       submitted = true; checkpoint?.("document_submitted");
     });
@@ -232,7 +240,9 @@ async function reopenStoredCourse(document: DocumentDto): Promise<StoredCourseIm
   let course: AnyImportedCourse;
   if (manifest) {
     const raw = await originalBytes(manifest.source_id, manifest.sha256, manifest.byte_length);
-    course = candidate(manifest.adapter === "openmaic-manifest/v1" ? parseOpenMaicCourse(raw) : parseOpenMaicCourseV2(raw), manifest);
+    // Reopen by saved adapter identity, not by today's new-import version classifier.
+    course = candidate(manifest.adapter === "openmaic-manifest/v1" ? parseOpenMaicCourse(raw)
+      : manifest.adapter === OPENMAIC_17_ADAPTER ? parseOpenMaic17CourseManifest(raw) : parseOpenMaicCourseV2(raw), manifest);
   } else if (pptx) {
     if (!isCoursePptx(origin.file_name)) throw new Error("原件不是可核对的 PowerPoint 文件。");
     course = await pptxCandidate(origin, false);

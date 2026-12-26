@@ -115,6 +115,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     const pendingBinding=useRef<number|null>(null), queryRef=useRef("");
     const [fault, setFault] = useState<{ cause: unknown }>();
     const [boardPending, setBoardPending] = useState(false);
+    const [focusedBoard,setFocusedBoard]=useState(false);
     const [creatingBoard, setCreatingBoard] = useState(false);
     const buffers = useRef(new Map<string, Buffer>()), active = useRef("new"), epoch = useRef(0), lock = useRef(false), listLock = useRef(false), mounted = useRef(true);
     if (!buffers.current.size)
@@ -608,6 +609,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     }
     const shown = history ? decode(history) : b.value;
     const showBoard = creatingBoard || !!b.base || !!history || b.dirty || boardPending;
+    useEffect(()=>setFocusedBoard(false),[active.current,history?.version]);
     const verifiedRows=rows.filter(row=>checkState(row)==="verified");
     const uncheckedRows=rows.filter(row=>checkState(row)!=="verified");
     function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={()=>requestOpen(row.document_id)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
@@ -620,8 +622,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
       <div className="stitch-expression-state">{boardPending ? <p className="stitch-expression-pending">位置或连线未提交，请完成或取消编辑。</p> : null}<p>{b.base ? `${documentDisplayTitle(b.base.title)} · 第 ${b.base.version} 版` : "本地草稿"} · {history?`正在查看第 ${history.version} 版历史，原草稿保留`:b.dirty ? "未保存" : "无未保存编辑"}</p>{b.base?<details><summary>对象编号与保存版本</summary><p>{b.base.document_id} · 第 {b.base.version} 版</p></details>:null}</div>
       </div>
       <>{unsupported ? <details aria-label="原始文档／核对版本（只读）"><summary>只读原文 {documentDisplayTitle(unsupported.title)} · v{unsupported.version}</summary><p>文档编号 {unsupported.document_id}</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(unsupported.editor_json, null, 2)}</pre></details> : null}</>
-      <div className="stitch-expression-workspace" style={showBoard ? undefined : {gridTemplateColumns:"minmax(0,1fr)"}}>{showBoard ? <section className="stitch-expression-stage" aria-label="表达画布与节点工具"><CanonicalExpressionBoard key={active.current + (history ? `:history:${history.version}` : "")} onPendingEditChange={pendingChanged} value={shown} onChange={change} onAddMedia={addMedia} renderMedia={(media: ExpressionMedia, _node: ExpressionNode) => <CasMedia media={media}/>} readOnly={!!history||!documentLease.canWrite}/></section> : <p>打开已核对的表达对象，核对其他文档格式，或新建一份表达草稿。</p>}
-      <div className="stitch-expression-toolkit">
+      <div className="stitch-expression-workspace" data-board-focused={focusedBoard&&showBoard||undefined} style={showBoard ? undefined : {gridTemplateColumns:"minmax(0,1fr)"}}>{showBoard ? <section className="stitch-expression-stage" aria-label="表达画布与节点工具"><CanonicalExpressionBoard key={active.current + (history ? `:history:${history.version}` : "")} onPendingEditChange={pendingChanged} value={shown} onChange={change} onAddMedia={addMedia} renderMedia={(media: ExpressionMedia, _node: ExpressionNode) => <CasMedia media={media}/>} readOnly={!!history||!documentLease.canWrite} focused={focusedBoard} onFocusViewChange={setFocusedBoard}/></section> : <p>打开已核对的表达对象，核对其他文档格式，或新建一份表达草稿。</p>}
+      <div className="stitch-expression-toolkit" hidden={focusedBoard&&showBoard}>
         <section className="stitch-expression-card" aria-label="已核对表达对象"><header><h3>已核对表达对象</h3><div className="stitch-expression-document-actions"><button disabled={busy || loading} onClick={() => void list(false)}>刷新文档</button>{cursor ? <button disabled={loading} onClick={() => void list(true)}>更多文档</button> : null}</div></header>{verifiedRows.length?<ul aria-label="已核对表达列表">{verifiedRows.map(rowItem)}</ul>:<p>当前已加载并核对的文档中暂无可编辑表达对象；下方普通文档仍可核对。</p>}</section>
         <section className="stitch-expression-card" aria-label="待核对文档"><header><h3>待核对文档与只读原文</h3><button disabled={checking||!uncheckedRows.some(row=>!checkState(row))} onClick={()=>void checkVisible()}>{checking?"正在核对…":"核对已加载文档（最多 12 份）"}</button></header><p>不按标题推断类型。只有读回同一文档、版本和摘要且格式有效，才显示为表达对象。</p>{uncheckedRows.length?<ul aria-label="待核对文档列表">{uncheckedRows.map(rowItem)}</ul>:<p>{loading?"正在读取文档…":"当前已加载列表无待核对文档。"}</p>}</section>
         {showBoard&&<>

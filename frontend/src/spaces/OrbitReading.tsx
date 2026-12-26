@@ -49,7 +49,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   activationRevision?:number;
 }) {
   const visit=useMaterialVisit();
-  const [cards,setCards]=useState(false);
+  const [cards,setCards]=useState(homeLayout);
   const [fullNames,setFullNames]=useState(false);
   const core=useCoreReadingPlace();
   const snapshot=core?.phase==="ready"?core.snapshot:null;
@@ -145,7 +145,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </details>}
       </>}
     </GlassSurface>
-    {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" data-full-names={fullNames || undefined}>
+    {(!empty||homeLayout) && <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" tabIndex={0} data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>
         {Boolean(sources?.length) && <GlassSegments aria-label="资料显示方式">
           <button type="button" aria-label="卡片视图" aria-pressed={cards} onClick={()=>setCards(true)}><LayoutGrid size={15}/></button>
@@ -155,6 +155,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
           <button type="button" aria-pressed={fullNames} onClick={()=>setFullNames(current=>!current)}>{fullNames?"收起全名":"展开全名"}</button>}
         {findButton}<SavedCitationResume onRead={onRead}/>
         <button onClick={()=>onNavigate("library")}>查看全部</button></header>
+      <div className="workbench-pane-scroll" role="region" aria-label="最近资料列表" tabIndex={0}>
       {findPanel}
       {listFailure&&<p role="alert">原件列表读取失败。 <button onClick={()=>refresh(n=>n+1)}>重试</button> <RawReceiptButton label="读取原件列表" payload={listFailure.origin}/></p>}
       <div className="tide-files" data-empty={!sources?.length || undefined}>
@@ -184,6 +185,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
         <button className="orbit-file" key={doc.document_id} onClick={()=>onOpenDocument?.(doc.document_id)}>
           <i><FileText size={16}/></i><span><b>{documentDisplayTitle(doc.title)}</b><small>文档 V{doc.version}</small></span><ChevronRight size={15}/>
         </button>)}
+      </div>
     </GlassSurface>}
   </>;
 }

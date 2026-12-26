@@ -31,7 +31,7 @@ describe("SIMULATED generic persisted source-and-attempt binding",()=>{
    await screen.findByText(/已读回保存的字幕正文/);
    expect(screen.getByLabelText("Core 提取正文")).toHaveTextContent("旧版本😀原产物");
   }else{
-   await screen.findByText(/持久化结果读回未完成/);
+   await screen.findByText(/结果尚未确认，不会自动重新执行任务/);
    expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
   }
   expect(events()).not.toContain("jobs_get");
@@ -48,13 +48,13 @@ describe("SIMULATED generic persisted source-and-attempt binding",()=>{
   fixture();view();expect(await screen.findByLabelText("Core 提取正文")).toHaveTextContent("旧版本😀原产物");expect(screen.getByRole("button",{name:"下载派生正文.txt"})).toBeInTheDocument();expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute"].includes(op))).toBe(false);
  });
  it.each([{job_id:"other"},{input_ref:"other"},{state:"failed"},{attempt:0},{attempt:1},{attempt:null},{request_id:null},{request_id:""}])("rejects mismatched generic status %j",async(change)=>{
-  fixture({state:change});view();await screen.findByText(/持久化结果读回未完成/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();expect(screen.queryByRole("button",{name:/下载派生正文/})).toBeNull();expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
+  fixture({state:change});view();await screen.findByText(/结果尚未确认，不会自动重新执行任务/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();expect(screen.queryByRole("button",{name:/下载派生正文/})).toBeNull();expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
  });
  it.each([{raw_sha256:"b".repeat(64)},{raw_sha256:undefined},{transform_id:0},{transform_id:1.5},{transform_id:Number.NaN},{content:"another version"}])("rejects original revision or transform corruption %j",async(change)=>{
-  fixture({saved:change});view();await screen.findByText(/持久化结果读回未完成/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();expect(screen.queryByRole("button",{name:/下载派生正文/})).toBeNull();
+  fixture({saved:change});view();await screen.findByText(/结果尚未确认，不会自动重新执行任务/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();expect(screen.queryByRole("button",{name:/下载派生正文/})).toBeNull();
  });
  it.each([undefined,null,0])("requires real source-list attempt rather than inventing a download pin %j",async(attempt)=>{
-  fixture({listed:{attempt}});view();await screen.findByText(/持久化结果读回未完成/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
+  fixture({listed:{attempt}});view();await screen.findByText(/结果尚未确认，不会自动重新执行任务/);expect(screen.queryByLabelText("Core 提取正文")).toBeNull();
  });
  it("shows only verified snapshot links as inert text, including an empty anchor",async()=>{
   fixture({listed:{kind:"html"},loss:htmlLoss()});

@@ -169,7 +169,7 @@ function Shelf({ openLibrary }: { openLibrary?: () => void }) {
       </form>
       <KnowledgeLedger hidden={!!item || !!key} onOpen={readKnowledge}/>
       {key && <section aria-label="知识查找结果">
-        {applied ? <p>查找「{applied}」 · 本次 Core 搜索结果有限，不代表全库已穷尽。</p> :
+        {applied ? <p>查找「{applied}」 · 本次搜索仅显示已读取的结果，不代表已查遍整个资料库。</p> :
           <p>按状态筛选已读取的知识版本{shown?.ledger ? " · 已读取 " + shown.ledger.items.length + " / " + shown.ledger.snapshot_count + " 项" : ""}。</p>}
         {outcome === "loading" && <p role="status">正在读取知识…</p>}
         {outcome === "failed" && <p role="alert">暂时无法读取查找结果。{shown?.ledger ? "已保留此前读回的版本。" : "没有将读取失败当成空库。"}

@@ -134,7 +134,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .stitch-reader-spread {align-content:start;}
   & .stitch-reader-spread > .stitch-reader-document {padding:18px clamp(16px,1.6vw,28px);min-width:0;}
   & .stitch-reader-document .stitch-history-text {font-size:calc(1rem * var(--aaos-advanced-reading-scale,1));line-height:1.75;}
-  & .stitch-reader-details {padding:clamp(12px,1.25vw,20px);}
+  & .stitch-reader-workspace > .stitch-reader-details {padding:clamp(12px,1.25vw,20px);background:var(--sideglass-contained-panel,var(--commercial-panel));}
   /* Actual content track, not the outer window. A selected history sits
      beside the current saved document as a peer, not a 260px utility tray. */
   @container content (min-width:961px) {

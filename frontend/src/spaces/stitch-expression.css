@@ -133,3 +133,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media(forced-colors:active) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="21"] .stitch-expression-page .stitch-expression-stage {background:Canvas;color:CanvasText;border-color:ButtonText;}
 }
+
+/* Focus owns the same available business panel, without remounting the
+   inspector/toolkit or introducing a separate canvas/second document. */
+.stitch-expression-workspace[data-board-focused="true"] {grid-template-columns:minmax(0,1fr)!important;}
+.stitch-expression-toolkit[hidden] {display:none!important;}
+.stitch-expression-page .stitch-expression-stage > .expression-board[data-focused="true"] .expression-viewport {
+  height:max(280px,calc(var(--sideglass-work-min,100dvh) - 180px));
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="21"]
+.stitch-expression-page .stitch-expression-stage > .expression-board[data-focused="true"] .expression-viewport {
+  height:max(280px,calc(var(--sideglass-work-min,100dvh) - 180px));
+}

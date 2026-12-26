@@ -5,6 +5,7 @@ import { sameValue } from "../presentation/exchangeProof";
 import { createAnswerDraftWrite, readAnswerDraft, writeAnswerDraft,
   type AnswerDraftBasis, type AnswerDraftWrite } from "../presentation/importedCourseAnswerDraft";
 import { RawReceiptButton } from "./DiagnosticConsole";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
@@ -23,12 +24,13 @@ import { createEditablePptxCourse, EDITABLE_PPTX_COURSE_TITLE_PREFIX, reopenEdit
 import { reopenVisualPptxCourse, saveVisualPptxCourse, VISUAL_PPTX_COURSE_TITLE_PREFIX,
   type StoredVisualPptxCourse } from "../presentation/visualPptxCourse";
 import { VisualPptxCourse } from "./VisualPptxCourse";
+import { OpenMaicCourseReview } from "./OpenMaicCourseReview";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { FixedNarrationPlayer, FixedSlideImage, FixedVideoPlayer, type VideoOutcome } from "./FixedSlideMedia";
 import { SliderActivity } from "./SliderActivity";
 import { initialSliderProgress } from "../presentation/sliderActivity";
 import type { SavedSlideMedia } from "../presentation/fixedSlideMedia";
-import type { ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import "./ImportedCoursePanel.css";
 
 const EditablePptxCourseEditor = lazy(() => import("./EditablePptxCourseEditor"));
@@ -313,14 +315,19 @@ function SceneNarration({ segments, current, resumeAtMs, playerRef, disabled, on
   </>;
 }
 
-export function CoursePreview({ course, identity, stored, onDirtyChange, resume }: { resume?:CourseDocumentPin; course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void }) {
-  if (course.scenes.length > 1 || course.scenes.some(scene => scene.kind)) return <CoursePlayer resume={resume} course={course} identity={identity} stored={stored} onDirtyChange={onDirtyChange} />;
-  return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
-    <p>外部课程候选 · 来源与参考答案未核验 · 不记录掌握或复习成绩</p>
-    <details><summary>转换与呈现说明</summary><ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul></details>
-    {[...course.scenes].sort((a, b) => a.order - b.order).map(scene => <section key={scene.order}><h5>{scene.title}</h5>
-      {scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`} group={`${identity}:${scene.order}:${q.id}`} question={q} />)}</section>)}
-  </article>;
+export function CoursePreview({ course, identity, stored, onDirtyChange, resume, workbench = false }: { resume?:CourseDocumentPin; course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void; workbench?: boolean }) {
+  if (course.scenes.length > 1 || course.scenes.some(scene => scene.kind)) return <CoursePlayer resume={resume} course={course} identity={identity} stored={stored} onDirtyChange={onDirtyChange} workbench={workbench} />;
+  const title=<><h4>{course.title}</h4><p>外部课程候选 · 来源与参考答案未核验 · 不记录掌握或复习成绩</p></>;
+  const notes=<details className="course-original-info"><summary>转换与呈现说明</summary><ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul></details>;
+  const content=[...course.scenes].sort((a, b) => a.order - b.order).map(scene => <section key={scene.order}><h5>{scene.title}</h5>
+      {scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`} group={`${identity}:${scene.order}:${q.id}`} question={q} />)}</section>);
+  return workbench ? <article className="imported-course-player" aria-label="外部课程候选预览" data-course-workbench>
+    <header className="course-player-head"><div>{title}</div></header>
+    <div className="course-player-body">
+      <div className="course-player-main" role="region" aria-label="当前课时内容" tabIndex={0}>{content}</div>
+      <aside className="course-player-side" aria-label="课件说明" tabIndex={0}>{notes}</aside>
+    </div>
+  </article> : <article aria-label="外部课程候选预览">{title}{notes}{content}</article>;
 }
 type CourseSlideMedia = SavedSlideMedia & { index: number };
 type CourseSceneMedia = { placements: CourseSlideMedia[]; videoActions: string[] };
@@ -354,7 +361,7 @@ export function TextSlide({ slide, focusElement, media = [], player, reflow }: {
       </div>);
   }
   return <div className="imported-course-slide" data-reflow={flow || undefined} aria-label={media.length ? "静态幻灯片" : "文本幻灯片"}
-    style={{ aspectRatio: flow ? `var(--course-reflow-aspect, ${1 / slide.viewportRatio})` : `${1 / slide.viewportRatio}`, backgroundColor }}>
+    style={{ aspectRatio: flow ? `var(--course-reflow-aspect, ${1 / slide.viewportRatio})` : `${1 / slide.viewportRatio}`, backgroundColor, "--course-slide-ratio":1 / slide.viewportRatio } as CSSProperties}>
     {elements}
   </div>;
 }
@@ -378,14 +385,15 @@ function ArchiveMediaSlide({ slide, media, disabled }: { slide: ImportedTextSlid
 }
 
 /** Use local plaintext and verified archive media in the existing course player. */
-function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { resume?:CourseDocumentPin; course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void }) {
+function CoursePlayer({ course, identity, stored, onDirtyChange, resume, workbench = false }: { resume?:CourseDocumentPin; course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void; workbench?: boolean }) {
   const [current, setCurrent] = useState(0);
+  const [fitSlide, setFitSlide] = useState(true);
   const [check, recheck] = useState(0);
   const [positionBusy,setPositionBusy]=useState(false),[positionReady,setPositionReady]=useState(false);
   const directory = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(()=>{
     const details=directory.current;
-    const container=details?.closest(".learning-saved-course");
+    const container=details?.closest(workbench ? ".imported-course-player" : ".learning-saved-course");
     if(!details || !container) return;
     // Apply the correct first frame, then observe the available width instead
     // of resetting the user's choice on every resize or scene change.
@@ -398,12 +406,14 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
     });
     observer.observe(container);
     return ()=>observer.disconnect();
-  },[stored,positionReady]);
+  },[stored,positionReady,workbench]);
   const [openedPin, setOpenedPin] = useState<CourseDocumentPin>();
   const [positionMessage,setPositionMessage]=useState(""),[positionError,setPositionError]=useState("");
   const retryPin=useRef<CourseDocumentPin>();
   const retryPosition=useRef<HTMLButtonElement>(null);
   const restoredScene=useRef<HTMLHeadingElement>(null);
+  const [reviewJump, setReviewJump] = useState(0);
+  useLayoutEffect(() => { if (reviewJump > 0) restoredScene.current?.focus(); }, [reviewJump]);
   useLayoutEffect(()=>{
     if(!retryPin.current || positionBusy)return;
     const target=openedPin===resume ? restoredScene.current : retryPosition.current;
@@ -424,6 +434,11 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
   const working=useOptionalCoreWorkingState();
   const {workspace_id:workspaceId,restore_epoch:restoreEpoch,recovery_requires_confirmation:recoveryRequired}=working?.server??{};
   const scenes = [...course.scenes].sort((a, b) => a.order - b.order);
+  const scopeCurrent = () => {
+    const latest = working?.session?.getSnapshot();
+    return latest?.status === "ready" && latest.server?.workspace_id === workspaceId
+      && latest.server?.restore_epoch === restoreEpoch && latest.server?.recovery_requires_confirmation === false;
+  };
   const origin = stored?.course.provenance;
   const mediaByOrder = useMemo(() => {
     const result = new Map<number, CourseSceneMedia>();
@@ -532,25 +547,32 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
         recheck(value => value + 1);
       }}>重新核对</button></div>
     : <p role="status">正在核对上次保存的课时…</p>;
-  return <article aria-label="外部课程候选预览"><h4>{course.title}</h4>
-    <p>外部课程候选 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p>
-    <nav aria-label="课程场景"><button type="button" disabled={positionBusy || current === 0} onClick={() => visit(current - 1)}>上一节</button>
+  const title=<><h4>{course.title}</h4>
+    <p>外部课程候选 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p></>;
+  // Only bounded static text/image slides are fitted. Interactive questions,
+  // video/narration and the original non-workbench views remain unchanged.
+  const staticFit = workbench && scenes[current]?.kind === "slide" && !!scenes[current].slide && !sceneNarrations.length
+    && !mediaByOrder.get(scenes[current].order)?.placements.some(item=>item.type === "video")
+    && typeof CSS !== "undefined" && typeof CSS.supports === "function"
+    && CSS.supports("container-type","size") && CSS.supports("width","1cqh");
+  const navigation=<nav aria-label="课程场景"><button type="button" disabled={positionBusy || current === 0} onClick={() => visit(current - 1)}>上一节</button>
       <span aria-live="polite">第 {current + 1} / {scenes.length} 节</span>
       <button type="button" disabled={positionBusy || current === scenes.length - 1} onClick={() => visit(current + 1)}>下一节</button>
       {stored?<button type="button" disabled={positionBusy || !positionReady || working?.status!=="ready" || recoveryRequired} onClick={()=>void updatePosition(true)}>保存课程位置</button>:null}
-    </nav>
-    {scenes.length > 1 && <details className="learning-scene-directory" ref={directory}><summary>课时目录</summary>
+      {staticFit&&<AaosButton type="button" variant="secondary" data-course-fit-toggle onClick={()=>setFitSlide(value=>!value)}>{fitSlide?"放大课件":"适应窗口"}</AaosButton>}
+    </nav>;
+  const sceneDirectory=scenes.length > 1 && <details className="learning-scene-directory" ref={directory}><summary>课时目录</summary>
       <ol>{scenes.map((scene,index) => <li key={scene.order}>
         <button type="button" aria-current={index === current ? "step" : undefined}
           disabled={positionBusy} onClick={()=>visit(index)}>{scene.title}</button>
-      </li>)}</ol></details>}
-    {positionMessage?<p role="status">{positionMessage}</p>:null}
-    {positionError&&<p role="alert">{positionError} {position.current&&<button type="button" disabled={positionBusy||recoveryRequired} onClick={()=>void updatePosition(false)}>重新读取课程位置</button>}</p>}
-    {scenes.map((scene, index) => {
+      </li>)}</ol></details>;
+  const positionStatus=<>{positionMessage?<p role="status">{positionMessage}</p>:null}
+    {positionError&&<p role="alert">{positionError} {position.current&&<button type="button" disabled={positionBusy||recoveryRequired} onClick={()=>void updatePosition(false)}>重新读取课程位置</button>}</p>}</>;
+  const sceneContent=scenes.map((scene, index) => {
       const media = mediaByOrder.get(scene.order);
       const slider = sliders.find(item => item.order === scene.order);
       return <section key={scene.order} hidden={index !== current}>
-        <h5 ref={index===current ? restoredScene : undefined} tabIndex={resume ? -1 : undefined}>{scene.title}</h5>
+        <h5 ref={index===current ? restoredScene : undefined} tabIndex={-1}>{scene.title}</h5>
         {scene.kind === "slide" && scene.slide && (!media || index === current)
           ? media ? <ArchiveMediaSlide slide={scene.slide} media={media} disabled={positionBusy} />
             : <TextSlide slide={scene.slide} /> : null}
@@ -580,16 +602,35 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume }: { res
             } : undefined} />;
         }) : null}
       </section>;
-    })}
-    <details className="course-original-info"><summary>转换与呈现说明</summary>
+    });
+  const review=stored && workspaceId && restoreEpoch && current === scenes.length - 1 &&
+      <OpenMaicCourseReview key={JSON.stringify([workspaceId, restoreEpoch, stored.document.document_id,
+        stored.document.version, stored.document.content_sha256])} document={stored.document} course={course}
+        disabled={positionBusy || !scopeCurrent()} current={scopeCurrent}
+        onJump={order => {
+          const index = scenes.findIndex(scene => scene.order === order);
+          if (index >= 0 && !positionLock.current) { visit(index); setReviewJump(value => value + 1); }
+        }} />;
+  const notes=<details className="course-original-info"><summary>转换与呈现说明</summary>
       {stored&&!positionError&&<button type="button" disabled={positionBusy || !position.current || recoveryRequired} onClick={()=>void updatePosition(false)}>重新读取课程位置</button>}
       <ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul>
-    </details>
+    </details>;
+  if (!workbench) return <article aria-label="外部课程候选预览">{title}{navigation}{sceneDirectory}{positionStatus}{sceneContent}{review}{notes}</article>;
+  return <article className="imported-course-player" aria-label="外部课程候选预览" data-course-workbench>
+    <header className="course-player-head"><div>{title}</div>{navigation}</header>
+    <div className="course-player-body">
+      <div className="course-player-main" data-slide-fit={staticFit ? (fitSlide ? "window" : "width") : undefined} role="region" aria-label="当前课时内容" tabIndex={0}>
+        {positionStatus}{sceneContent}
+      </div>
+      <aside className="course-player-side" aria-label="课时目录与复盘" tabIndex={0}>
+        {sceneDirectory}{review}{notes}
+      </aside>
+    </div>
   </article>;
 }
 
 /** Optional content adapter UI, mounted by the existing learning space; no new product shell. */
-export function ImportedCoursePanel() {
+export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { workbench?: boolean; onDirtyChange?: (dirty:boolean)=>void } = {}) {
   const [prepared, setPrepared] = useState<PreparedCourseImport>();
   const [binary, setBinary] = useState<{ kind: "archive" | "pptx"; pick: CourseArchivePick }>();
   const [stored, setStored] = useState<StoredCourseImport>();
@@ -599,6 +640,8 @@ export function ImportedCoursePanel() {
   const [busy, setBusy] = useState(false), [attempted, setAttempted] = useState(false);
   const [answersDirty, setAnswersDirty] = useState(false);
   const dirtyOwner = useId();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const fileHelpId = useId();
   const [message, setMessage] = useState(""), [failure, setFailure] = useState("");
   const [importFailure, setImportFailure] = useState<{ cause: unknown }>();
   const [preservedSource, setPreservedSource] = useState<string>();
@@ -607,6 +650,7 @@ export function ImportedCoursePanel() {
   useEffect(() => () => { epoch.current++; }, []);
   useEffect(() => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", {detail:{owner:dirtyOwner,dirty:answersDirty}})); }, [dirtyOwner,answersDirty]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", {detail:{owner:dirtyOwner,dirty:false}})); }, [dirtyOwner]);
+  useEffect(() => { onDirtyChange?.(answersDirty); return () => onDirtyChange?.(false); }, [onDirtyChange, answersDirty]);
   async function action(work: (current: () => boolean) => Promise<void>) {
     if (locked.current) return;
     locked.current = true; setBusy(true); setFailure(""); setMessage(""); const request = epoch.current;
@@ -725,23 +769,33 @@ export function ImportedCoursePanel() {
     <EditablePptxCourseEditor key={editable.document.document_id} initial={editable}
       onClose={() => setEditable(undefined)} renderSlide={(slide, selected) => <TextSlide slide={slide} focusElement={selected} />} />
   </Suspense>;
-  return <section className="imported-course-panel" aria-label="外部课程候选">
-    <p>选择课程清单、.maic.zip 课包或 PowerPoint，导入时保留原件。</p>
-    <label>选择课程文件<input type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
+  const fileHelp=<p id={fileHelpId}>选择课程清单、.maic.zip 课包或 PowerPoint，导入时保留原件。</p>;
+  const fileControl=workbench ? <div className="course-file-control">{fileHelp}
+    <AaosButton type="button" variant="secondary" disabled={busy||answersDirty} aria-describedby={fileHelpId}
+      onClick={event=>{event.currentTarget.focus({preventScroll:true});fileInput.current?.click();}}>选择课程文件</AaosButton>
+    {/* A real user-activated file chooser, not a second focusable/announced control. */}
+    <input ref={fileInput} type="file" className="course-file-native" hidden aria-label="选择课程文件" tabIndex={-1} accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
-    }} /></label>
+    }} />
+  </div> : <>{fileHelp}<label>选择课程文件<input ref={fileInput} type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
+      const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
+    }} /></label></>;
+  return <section className="imported-course-panel" aria-label="外部课程候选" data-course-panel-workbench={workbench||undefined} data-course-loaded={workbench&&Boolean(stored||visual)||undefined}>
+    {workbench && (stored||visual) ? null : fileControl}
     {prepared || binary ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
       {binary?.kind === "pptx" ? <button disabled={busy || !canCreateCopy} onClick={() => void saveVisual()}>导入视觉 PPTX 课堂</button> : null}
       <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setMessage("预览已清除，已保全的原件和已提交的保存不受影响。"); setFailure(""); }}>清除预览</button></div> : null}
     {busy ? <p role="status">正在核对课程；关闭面板不会撤销已经提交的保存。</p> : null}
-    {message ? <p role="status">{message}</p> : null}
+    {message ? <p role="status" className="course-import-status">{message}</p> : null}
     {preservedSource ? <RawReceiptButton label="课程原件标识" category="data" payload={{ source_id: preservedSource }}/> : null}
     {failure ? <><p role="alert">{courseFailureMessage(failure, attempted)}</p><RawReceiptButton label="课程导入错误详细信息" failure={importFailure?.cause} payload={{error:failure}}/></> : null}
     {unsupported ? <div><p>无法转换此课程，可单独保全原件，不创建课程或执行内容。</p>
       <button disabled={busy} onClick={() => void preserveOriginal()}>仅保全课程原件</button></div> : null}
     {stored || prepared ? <CoursePreview key={stored?.document.document_id ?? prepared?.requestId} course={(stored?.course ?? prepared!.draft)}
-      identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} onDirtyChange={setAnswersDirty} /> : null}
+      identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} onDirtyChange={setAnswersDirty} workbench={workbench} /> : null}
     {visual ? <VisualPptxCourse key={visual.document.document_id} saved={visual} /> : null}
+    <div className="course-management-actions">
+    {workbench && (stored||visual) ? <details className="course-replace-file"><summary>更换课程或导入另一份</summary>{fileControl}</details> : null}
     {stored ? <button disabled={busy||answersDirty} onClick={() => void open(stored.document.document_id)}>重新核对已保存课程</button> : null}
     {stored?.course.provenance?.adapter === OPENMAIC_PPTX_TEXT_ADAPTER
       ? <button disabled={busy || answersDirty || !canCreateCopy} onClick={() => void action(async current => {
@@ -754,5 +808,6 @@ export function ImportedCoursePanel() {
       <ul>{rows.map(row => <li key={row.document_id}><button disabled={busy||answersDirty} onClick={() => void open(row.document_id, row.title)}>打开 {documentDisplayTitle(row.title)}</button></li>)}</ul>
       {cursor ? <button disabled={busy} onClick={() => void list(true)}>读取更多文档</button> : null}
     </details>
+    </div>
   </section>;
 }

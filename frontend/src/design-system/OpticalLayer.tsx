@@ -238,8 +238,22 @@ export function OpticalBackdropPreview() {
 // Retained workspaces may mount before their shell. Their centers must
 // stay transparent even when closest() cannot yet see the Sideglass root.
 export function isSideglassPane(host:Element,role:Role){
-  return (role==="pane" && host.matches(".sideglass-stage-body,[data-workbench-pane]"))
-    || (role==="hero" && host.matches(".orbit-next"));
+  return (role==="pane" && host.matches("[data-business-glass-frame=peer],.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane,.stitch-reader-empty"))
+    || (role==="sidebar" && host.matches(".aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.desk-rail"))
+    || (role==="hero" && host.matches(".orbit-next"))
+    || (role==="segments" && host.matches(".sideglass-intent > button"))
+    || (role==="floating" && host.matches(".aaos-dialog-content[data-glass-surface=floating]"));
+}
+/** Resource bounds select the shared CSS optical plane, not opaque paper.
+ * Solid is reserved for the user's reduced-transparency / forced-colors
+ * preference or legacy non-Sideglass control fallback. */
+export function opticalFallbackMode(edgeOnly:boolean,solid:boolean):'css'|'solid'{
+  return edgeOnly&&!solid?'css':'solid';
+}
+/** A contextlost DOM event must never become an implicitly truthy
+ * user-selected solid preference. Retain this exact handler for cleanup. */
+export function opticalContextLostHandler(fallback:(preferSolid:boolean)=>void,preferSolid:()=>boolean):EventListener {
+  return () => fallback(preferSolid());
 }
 type Role='track'|'selection'|'hero'|'floating'|'segments'|'sidebar'|'pane';
 // The orbital caustic sits behind the letters. It moves only in response to input.
@@ -284,7 +298,13 @@ export function OpticalLayer({role}:{role:Role}) {
     const dockProperties=new Set(['grid-template-columns','column-gap','transform','clip-path','width','margin-left','margin-right','margin-inline-start','margin-inline-end']);
     const moving=()=>dockMotion.size>0&&!still.matches&&document.documentElement.dataset.opticalMotion!=='off';
     const id='local-lens-'+(++serial);
-    const fallback=()=>{layer.replaceChildren();previous='';previousPixels=undefined;host.dataset.optic='solid';delete host.dataset.sideglassRim;};
+    const fallback=(preferSolid=false)=>{
+      layer.replaceChildren();previous='';previousPixels=undefined;
+      const mode=opticalFallbackMode(edgeOnly,preferSolid);
+      host.dataset.optic=mode;
+      if(mode==='css')host.dataset.sideglassRim='css';
+      else delete host.dataset.sideglassRim;
+    };
     // A business pane can mount before its retained dock ancestor is attached.
     // Its explicit stage class already owns the shared transparent CSS plane;
     // never paint the legacy opaque full-body lens into that center.
@@ -292,7 +312,7 @@ export function OpticalLayer({role}:{role:Role}) {
       ||Boolean(host.closest('[data-sideglass-authority],.sideglass-qi-settings'));
     const draw=()=>{
       frame=0;
-      if(solid.matches||f.solidControls)return fallback();
+      if(solid.matches||f.solidControls)return fallback(true);
       // Keep the already-painted optical bitmap during the real dock transition,
       // including P01 legacy lenses. CSS continues the same visible geometry;
       // transition end/cancel schedules actual settled raster. Allow a newly
@@ -417,9 +437,10 @@ export function OpticalLayer({role}:{role:Role}) {
     const observer=new ResizeObserver(schedule);observer.observe(layer);
     source.addEventListener('paint',schedule);solid.addEventListener('change',reset);still.addEventListener('change',reset);
     target.addEventListener('pointermove',move,{passive:true});target.addEventListener('pointerleave',reset);
-    canvas.addEventListener('contextlost',fallback);canvas.addEventListener('contextrestored',schedule);
+    const onContextLost=opticalContextLostHandler(fallback,()=>solid.matches||Boolean(f.solidControls));
+    canvas.addEventListener('contextlost',onContextLost);canvas.addEventListener('contextrestored',schedule);
     schedule();
-    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,schedule);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',fallback);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
+    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,schedule);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',onContextLost);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
   },[scene,role]);
   return scene?<span className="optical-film" aria-hidden="true" ref={holder}/>:null;
 }
