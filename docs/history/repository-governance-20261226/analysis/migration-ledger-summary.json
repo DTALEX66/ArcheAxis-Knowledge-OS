@@ -2,23 +2,23 @@
   "schema": "aaos.migration-ledger/v1",
   "generated_at": "2026-12-26T22:35:00+08:00",
   "baseline_commit": "53429a6ae0818bb12b5a04969c1a01bb7324c4b2",
-  "governance_candidate_commit": "a38a20c7f8523d77c42c9b700e32f92d511a0a58",
+  "governance_candidate_commit": "25c93a75e6d21b12f22c9a0f11469b92be72f887",
   "archive_save_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
   "archive_branch": "archive/aaos-history",
   "archive_snapshot_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
   "total_entries": 15692,
   "baseline_entries": 15687,
   "governance_added_entries": 5,
-  "archived_retired_entries": 8979,
+  "archived_retired_entries": 9056,
   "counts_by_classification": {
-    "CURRENT|KEEP_CURRENT": 6233,
+    "CURRENT|KEEP_CURRENT": 6156,
     "RUNTIME-DEPENDENCY|KEEP_RUNTIME_DEPENDENCY": 480,
-    "HISTORICAL|ARCHIVED_HISTORICAL": 8979
+    "HISTORICAL|ARCHIVED_HISTORICAL": 9056
   },
   "bytes_by_classification": {
-    "CURRENT|KEEP_CURRENT": 152482091,
+    "CURRENT|KEEP_CURRENT": 152116205,
     "RUNTIME-DEPENDENCY|KEEP_RUNTIME_DEPENDENCY": 22131676,
-    "HISTORICAL|ARCHIVED_HISTORICAL": 829782268
+    "HISTORICAL|ARCHIVED_HISTORICAL": 830149732
   },
   "local_only_and_ignored_areas": {
     "report": "analysis/ignored-inventory.json (archived) / .project-local/governance-analysis/ignored-inventory.json (local scratch)",
