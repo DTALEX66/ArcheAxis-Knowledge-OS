@@ -1,6 +1,6 @@
 # bpr1 四格式实际 worker 与分段恢复资格（2026-10-31）
 
-这是一条复用同一 bpr1 后端包的三阶段实际证据链，**不是单次全旅程 PASS**。包内 Python 3.12.13、实际 `start-backend.py` / worker profile / Core / Office 与 PDF workers 原地使用，没有重新构建、安装或复制包。包来源资格仍绑定 `71569d17` + dirty patch `5bbc8d12…`，Core SHA `07a9fe00…`、包 manifest SHA `e2e22f8e…`；三次探针的源码快照分别记录，不能将包的原资格移绑到当前 checkout。包的实际准备资格另见[原记录](../storage-cleanup/2026-10-31-backend-runtime-in-place/ACTUAL-PREPARATION.md)。
+这是一条复用同一 bpr1 后端包的三阶段实际证据链，**不是单次全旅程 PASS**。包内 Python 3.12.13、实际 `start-backend.py` / worker profile / Core / Office 与 PDF workers 原地使用，没有重新构建、安装或复制包。包来源资格仍绑定 `71569d17` + dirty patch `5bbc8d12…`，Core SHA `07a9fe00…`、包 manifest SHA `e2e22f8e…`；三次探针的源码快照分别记录，不能将包的原资格移绑到当前 checkout。包的实际准备资格另见[原记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-backend-runtime-in-place/ACTUAL-PREPARATION.md)。
 
 | 阶段 | 已实际完成 | 真实终态与源码 patch |
 | --- | --- | --- |

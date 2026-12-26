@@ -40,6 +40,6 @@ Rust Core 是唯一业务 writer；无 SQL migration，无第二套数据库、�
 
 ## 验证与回滚
 
-本轮报告与命令索引：[检查点](../history/project-drift-audit-20261021/ai-context-separation-20261023.json)。原始合并 stdout/stderr、退出码和工作树身份保存在项目 `.project-local/runs/be268a2d33/ai-context-separation-*`，不上传运行库；新源码单独记录 SHA256，不能把 dirty HEAD 当精确提交资格。
+本轮报告与命令索引：[检查点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/ai-context-separation-20261023.json)。原始合并 stdout/stderr、退出码和工作树身份保存在项目 `.project-local/runs/be268a2d33/ai-context-separation-*`，不上传运行库；新源码单独记录 SHA256，不能把 dirty HEAD 当精确提交资格。
 
 精确回滚：仅移除两个 `lib.rs` 中本轮新增的模块声明及新路由装配，删除本轮四个新增 Rust 实现／测试文件；不回退其他已有修改。文档只去掉本轮 AI 边界条目。逐文件的变更前副本、task-only diff 和哈希位于 `.project-local/artifacts/ai-context-separation-20261023/`，确认当前文件仍等于收尾哈希后才按清单恢复。无数据迁移，已导入候选仍是原有格式的 Document/AiAsset；不删库或候选数据。若已有后续修改，人工合并反向补丁，不全量 reset／clean。

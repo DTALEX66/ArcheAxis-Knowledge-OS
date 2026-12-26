@@ -16,11 +16,11 @@
 | 原始蓝图、压缩包及共享资料身份 | [原始资料索引](record-archive-20261009/INDEX.md) |
 | Owner 对话摘录与决定映射 | [决定出处](owner-dialogue-20261019/README.md) |
 | 2026-10-22 首版收敛、能力启动台与玻璃／标准图标纠偏 | [本轮对话、附件与概念图](owner-dialogue-20261022-desktop-launcher/README.md)；布局概念图不等于视觉批准或实现 |
-| 2026-10-21 接手会话、最新权威与项目漂移审计（冻结快照） | [审计报告](project-drift-audit-20261021/REPORT.md)；[会话梳理](project-drift-audit-20261021/THREAD-MAP.md) |
+| 2026-10-21 接手会话、最新权威与项目漂移审计（冻结快照） | [审计报告](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/REPORT.md)；[会话梳理](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/THREAD-MAP.md) |
 | 开源吸收、失败证据与限定运行快照 | `oss-absorption-evidence/`；由当前活动指针按任务导航 |
 | 已迁移的旧交接与摘要 | [交接归档](handoff-archive-20261018/README.md) |
-| 中断后本对话完整主题收尾、最新CI快照与遗留项 | [收尾汇总](product-loop-20261019/conversation-closeout.md)；[机器记录](product-loop-20261019/conversation-closeout.json) |
-| 本对话逐项查漏、实际工具使用与本轮产品验证边界 | [查漏审查](product-loop-20261019/conversation-review.md)；实际进度仍在唯一 UI 执行记录 |
-| 2026-10-21 后端候选接续、本会话与另一会话 Stitch 来源统一归档 | [归档与来源清单](product-loop-20261019/session-20261021-stitch/README.md)；[当前接续导航](../current/AAOS-AGENT-HANDOFF-CURRENT.md) |
+| 中断后本对话完整主题收尾、最新CI快照与遗留项 | [收尾汇总](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/conversation-closeout.md)；[机器记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/conversation-closeout.json) |
+| 本对话逐项查漏、实际工具使用与本轮产品验证边界 | [查漏审查](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/conversation-review.md)；实际进度仍在唯一 UI 执行记录 |
+| 2026-10-21 后端候选接续、本会话与另一会话 Stitch 来源统一归档 | [归档与来源清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/session-20261021-stitch/README.md)；[当前接续导航](../current/AAOS-AGENT-HANDOFF-CURRENT.md) |
 
 归档保存当时的措辞、原路径和证据身份，不授予当前执行权限或产品资格。历史原文中的相对链接以清单登记的原文档位置为基准；失效旧路径通过当前路由登记与迁移清单解析，不能据此在原处重建副本。历史脚本与安装说明仅供查证，不作为当前启动入口。

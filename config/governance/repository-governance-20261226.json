@@ -418,6 +418,25 @@
         "docs/history/repository-hygiene-20261221/**"
       ],
       "note": "AAOS-01 stage evidence and repository-hygiene historical notes; no current code/test reads these directories. README and other relative links were rewritten to the fixed archive URL."
+    },
+    {
+      "id": "20261226-storage-cleanup-project-drift-product-loop",
+      "category": "historical-evidence-notes",
+      "original_prefixes": [
+        "docs/history/storage-cleanup/",
+        "docs/history/project-drift-audit-20261021/",
+        "docs/history/product-loop-20261019/"
+      ],
+      "files": 114,
+      "bytes": 1443434,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+      "deny_commit": [
+        "docs/history/storage-cleanup/**",
+        "docs/history/project-drift-audit-20261021/**",
+        "docs/history/product-loop-20261019/**"
+      ],
+      "note": "Historical notes/evidence with no current code or test reads after relative links were rewritten to the fixed archive URL (89 links across docs/current, workspace intake, docs/history README and others). Document authority gate and 212 governance tests passed."
     }
   ],
   "not_yet_retired_in_this_increment": [
@@ -497,6 +516,14 @@
       "retirements": [
         "docs/history/aaos01-20261005/**",
         "docs/history/repository-hygiene-20261221/**"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): retire storage-cleanup, project-drift and product-loop history",
+      "retirements": [
+        "docs/history/storage-cleanup/**",
+        "docs/history/project-drift-audit-20261021/**",
+        "docs/history/product-loop-20261019/**"
       ]
     }
   ],

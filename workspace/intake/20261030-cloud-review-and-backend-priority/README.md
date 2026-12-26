@@ -42,6 +42,6 @@ Owner 在云端继续修订前端布局；本地 UI 实施、构建和视觉验�
 
 目录/保留规则单源为[目录权威索引](../../../docs/DIRECTORY_AUTHORITY_INDEX.md)。本轮原始计量、精确清单、替代映射和后验收据位于 `.project-local/runs/be268a2d33/storage-governance-20261030/artifacts/`；实际结论登记于唯一执行记录。
 
-本轮已执行的精确清理、验证和剩余规范化债务见[冻结维护结果](../../../docs/history/storage-cleanup/2026-10-30/README.md)，当前状态仍以唯一执行记录为准。
+本轮已执行的精确清理、验证和剩余规范化债务见[冻结维护结果](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30/README.md)，当前状态仍以唯一执行记录为准。
 
 来源 HTML、CSV 和原审计文件通过本目录 `.gitattributes` 保留原始换行字节；已核 Git 索引及实际 checkout 的 12 成员哈希一致，未修改全局 Git 换行设置。

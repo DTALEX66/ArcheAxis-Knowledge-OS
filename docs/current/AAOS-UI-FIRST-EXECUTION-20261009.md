@@ -124,12 +124,12 @@
 | 范围 | 当前可确认的实施 | 证据与限制 |
 | --- | --- | --- |
 | 底座与工作台 | 正式 Tauri/React 宿主、Rust Core 单写者、隔离 Python workers；多格式、独立草稿与会话、有限本地能力接口已有增量 | [逐轮覆盖与差距](AAOS-AUDIT-TEST-COVERAGE-20261018.md)、[来源待办](AAOS-EXECUTION-BACKLOG-20261018.json)；不可按总用例数宣称产品通过 |
-| BE10 本地消费者 | human只读preview/snapshot与page16阅读已实施；同仓Core/HTTP/Observer CLI进程15项通过，`b5c5d8f8`干净候选原生固定正文、诊断身份、冷重开、错身份拒绝及已打开正文到期清空通过 | [限定回执](../history/repository-consolidation-20261019/current/receipts/AAOS-HANDOFF-SNAPSHOT-READER-20261019.json)、[本轮跟进](../history/product-loop-20261019/follow-up.md)；真实Tauri/Core、隔离合成笔记；本地human只读工程片PASS，真实外部产品、OS URI、选区真实性、来源认证与安装资格仍未完成 |
-| 常用格式选片 | `b5c5d8f8`实际候选Core/worker执行DOCX/XLSX/PPTX/文本PDF：原件字节与SHA、正文/结构/损失摘要、两处定位、独立重解析及Core重启回读一致 | [本轮跟进](../history/product-loop-20261019/follow-up.md)、[源码绑定元数据](../history/product-loop-20261019/verification-index.json)；合成输入、真实解析器，四格式选片PASS；不含OCR、原应用渲染/编辑/包往返、所有格式UI或安装验收。正式FolderIngest逐件身份/作业/损失已有入口，整批成员与结果跨重启恢复仍待实施 |
-| 模型与 AI 旅程 | `ce3b04e8` 干净源码的新 Core/Host 候选完成 Tauri 原生工程链，LM Studio 27B MTP 实际回答59.25s、纠正后复测68.86s；恢复阅读、能力开关及恢复后旧授权拒绝通过；无 Ollama 自动回退 | [模型入口](AAOS-LOCAL-LLM-20261018.md)、[本轮跟进](../history/product-loop-20261019/follow-up.md)；工程链 **PASS**，总体 **PARTIAL**：纠正为测试编写、答案未独立评价，closed_loop_verified=false，Owner验收未执行。旧102.41s/56.41s候选及后置阅读失败保留，不据不同运行比较加速收益；不是安装版资格 |
-| 反复工程故障 | 目录归属、旧路径断言、运行状态误跟踪、换行保全、源码读取和检查锁问题已修复；本轮再修精确摘要误报、原件 CRLF、manifest fixture 与诊断更名消费者 | [可靠性限定回执](../history/repository-consolidation-20261019/current/receipts/AAOS-RELIABILITY-CLOSURE-20261019.json)、[本轮跟进](../history/product-loop-20261019/follow-up.md)；Python定向270项及168子项通过，前端分片复验及构建通过，不能替代新 exact-SHA CI |
+| BE10 本地消费者 | human只读preview/snapshot与page16阅读已实施；同仓Core/HTTP/Observer CLI进程15项通过，`b5c5d8f8`干净候选原生固定正文、诊断身份、冷重开、错身份拒绝及已打开正文到期清空通过 | [限定回执](../history/repository-consolidation-20261019/current/receipts/AAOS-HANDOFF-SNAPSHOT-READER-20261019.json)、[本轮跟进](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/follow-up.md)；真实Tauri/Core、隔离合成笔记；本地human只读工程片PASS，真实外部产品、OS URI、选区真实性、来源认证与安装资格仍未完成 |
+| 常用格式选片 | `b5c5d8f8`实际候选Core/worker执行DOCX/XLSX/PPTX/文本PDF：原件字节与SHA、正文/结构/损失摘要、两处定位、独立重解析及Core重启回读一致 | [本轮跟进](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/follow-up.md)、[源码绑定元数据](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/verification-index.json)；合成输入、真实解析器，四格式选片PASS；不含OCR、原应用渲染/编辑/包往返、所有格式UI或安装验收。正式FolderIngest逐件身份/作业/损失已有入口，整批成员与结果跨重启恢复仍待实施 |
+| 模型与 AI 旅程 | `ce3b04e8` 干净源码的新 Core/Host 候选完成 Tauri 原生工程链，LM Studio 27B MTP 实际回答59.25s、纠正后复测68.86s；恢复阅读、能力开关及恢复后旧授权拒绝通过；无 Ollama 自动回退 | [模型入口](AAOS-LOCAL-LLM-20261018.md)、[本轮跟进](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/follow-up.md)；工程链 **PASS**，总体 **PARTIAL**：纠正为测试编写、答案未独立评价，closed_loop_verified=false，Owner验收未执行。旧102.41s/56.41s候选及后置阅读失败保留，不据不同运行比较加速收益；不是安装版资格 |
+| 反复工程故障 | 目录归属、旧路径断言、运行状态误跟踪、换行保全、源码读取和检查锁问题已修复；本轮再修精确摘要误报、原件 CRLF、manifest fixture 与诊断更名消费者 | [可靠性限定回执](../history/repository-consolidation-20261019/current/receipts/AAOS-RELIABILITY-CLOSURE-20261019.json)、[本轮跟进](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/follow-up.md)；Python定向270项及168子项通过，前端分片复验及构建通过，不能替代新 exact-SHA CI |
 | 资料与入口整理 | 已将根旧报告、旧阶段快照/收据及旧规划/设计/验证目录迁入历史，现行引用同步迁移 | [本轮清单](../history/repository-consolidation-20261019/MANIFEST.json)；字节、断链、生成器、目录与回归结论见同目录验证记录，不能提升产品资格 |
-| 前端信息与窄窗口 | 已统一“运行诊断”，处理任务、工作草稿与布局改用业务文案；恢复页展示草稿预览，原始身份经现有诊断核对；640×480正文可见100→116px，保持17px字体与四行门槛 | [本轮跟进](../history/product-loop-20261019/follow-up.md)、[工具实际调用](../history/product-loop-20261019/tool-usage.json)；公共源码六例定向浏览器通过并查看截图，完整A0原FAIL保留，后续全门禁仍待资格。普通页面术语未全面收敛，不称原生系统缩放或完整无障碍通过 |
+| 前端信息与窄窗口 | 已统一“运行诊断”，处理任务、工作草稿与布局改用业务文案；恢复页展示草稿预览，原始身份经现有诊断核对；640×480正文可见100→116px，保持17px字体与四行门槛 | [本轮跟进](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/follow-up.md)、[工具实际调用](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/tool-usage.json)；公共源码六例定向浏览器通过并查看截图，完整A0原FAIL保留，后续全门禁仍待资格。普通页面术语未全面收敛，不称原生系统缩放或完整无障碍通过 |
 
 ## 尚需闭环
 
@@ -138,7 +138,7 @@
 3. 常用格式剩余UI/逐操作资格、批次成员与结果的耐久重建、扩展生命周期、特色知识库兼容矩阵，以及原生安装/Owner验收。复用正式FolderIngest→Rust Core路径，不将legacy IntakeSpace/Python batch当当前产品。完整无障碍和性能未取得完整资格。
 4. 按实际 SHA 核对云端 CI、PR 与同步状态；push、CI、merge、installed 各自记账。ASTRYN 原仓、Green 和真实数据不得凭资料归档删除。
 
-本次按39项对话主题、后继要求及FE21–25逐项核对，差距保存在[审查记录](../history/product-loop-20261019/conversation-review.md)，后继修复与命令见[跟进](../history/product-loop-20261019/follow-up.md)及[源码绑定元数据](../history/product-loop-20261019/verification-index.json)。性能监控已有生产调用方，仍缺安装环境性能基线；FE25不要求先公网部署，正式资产仍需从合格实际构建采集。GitHub About已确认正确。PR194的`ce3b04e8` CI39241950317已结束：OS测试、浏览器、安全、Core及构建等作业通过，installer-lifecycle因原生元素不可交互失败、聚合门禁随之失败；不能宣称CI全绿或安装合格。`b5c5d8f8`为本地后继探针/协议修复检查点，尚未取得该SHA云端资格；main、发布与Green资格均未提升。
+本次按39项对话主题、后继要求及FE21–25逐项核对，差距保存在[审查记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/conversation-review.md)，后继修复与命令见[跟进](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/follow-up.md)及[源码绑定元数据](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/verification-index.json)。性能监控已有生产调用方，仍缺安装环境性能基线；FE25不要求先公网部署，正式资产仍需从合格实际构建采集。GitHub About已确认正确。PR194的`ce3b04e8` CI39241950317已结束：OS测试、浏览器、安全、Core及构建等作业通过，installer-lifecycle因原生元素不可交互失败、聚合门禁随之失败；不能宣称CI全绿或安装合格。`b5c5d8f8`为本地后继探针/协议修复检查点，尚未取得该SHA云端资格；main、发布与Green资格均未提升。
 
 2026-10-19后继结果：`b5c5d8f8b61684f9358a5b98ec86fcb641406064`干净源码的Core/Host构建、19524成员绑定和BE10原生工程片通过（34.095秒、exit0、源码一致）；四格式Core选片20.251秒通过。首次BE10等旧按钮失败，第二次实际身份拒绝被驱动误判为协议错误；两次失败与清理保留。修复成功WebDriver脚本任意JSON结果的解释，真实loopback正/负例及共享退出合同75项、5子项通过，未放宽HTTP/非脚本协议拒绝。截图已实际查看；无外部接收端、OS URI、模型推理或Owner验收推论。安装态CI失败另行定位，不以本地BE10通过替代。
 
@@ -203,7 +203,7 @@ Rust workspace正式入口离线测试PASS：915通过、0失败、0忽略，194
 
 ## 2026-10-19 Owner要求中断后收尾
 
-本对话停止新增功能工作，完成公开记录归档与授权上传；总体仍PARTIAL。最新源码为`867d7c8a07d6e0e36895b84e3ad1490e0a58badb`，云端浏览器/Rust/Python/桌面构建已通过，CI在收尾快照时为in_progress/PENDING，不把安装或聚合未完成称为PASS。全部本对话决定、实际修复、测试边界、定时删除not_found与遗留项见[收尾归档](../history/product-loop-20261019/conversation-closeout.md)及[机器记录](../history/product-loop-20261019/conversation-closeout.json)。最终上传后独立核对本地/远端分支SHA；不自动merge、发布或替换Green，不创建后台继续任务。此收尾不恢复冻结能力，也不从历史暂停撤销Owner当日不监控额度的决定。
+本对话停止新增功能工作，完成公开记录归档与授权上传；总体仍PARTIAL。最新源码为`867d7c8a07d6e0e36895b84e3ad1490e0a58badb`，云端浏览器/Rust/Python/桌面构建已通过，CI在收尾快照时为in_progress/PENDING，不把安装或聚合未完成称为PASS。全部本对话决定、实际修复、测试边界、定时删除not_found与遗留项见[收尾归档](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/conversation-closeout.md)及[机器记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/conversation-closeout.json)。最终上传后独立核对本地/远端分支SHA；不自动merge、发布或替换Green，不创建后台继续任务。此收尾不恢复冻结能力，也不从历史暂停撤销Owner当日不监控额度的决定。
 
 最终收尾读回：源码867d7c8a的CI39264199340整体CANCELLED，installer-lifecycle实际FAIL（grouped UI engineering journey，exit1）；失败证据包与未定位根因已归入本对话收尾补充。后继归档提交CI未取得完整资格；PR194保持Draft/Open，未merge/发布/替换Green，不以本地通过或云端其他作业通过覆盖安装失败。
 
@@ -436,7 +436,7 @@ Owner 明确要求"分支合并、体积清理、双端仓库及目录规范"。
 
 本轮映射 **UI-P01/UF00/G01/H01、UI-P04/UF01/02、UI-P07/08/S01、UI-P21/23/UF13**。没有重新搭壳、替换Dock/图谱renderer或扩写后端。接手时工作树干净，原分支`codex/sync-20261019`、HEAD`206d56dafd00d0d3ccfd949ce6a4e424a324112a`；Owner补充的TRAE最后总结明确以该SHA为交付终点。本轮直接基于此SHA，保留UI-P02术语、A0正文等待和grouped可见导航修复及原记录，不重复实施。
 
-**现场CI与安装失败的后继结果**：GitHub REST及连接器日志实查[run39344981292](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/39344981292)成功，installer-lifecycle/a0-gates成功；5个not-required作业skipped，不称全部作业执行。run关联PR头206d56da，实际checkout是临时PR合并对象`733c5005`，其完整身份、tree与父提交保存在[历史CI对象回执](../history/product-loop-20261019/ci-39344981292-checkout.json)，不能要求后继fresh clone仍包含旧PR临时对象；父提交为main`fe18fdc3`和206d56da，合并候选tree与该头相同。安装日志三段原生旅程`ok=true`，产物ID`12231488177`。因此TRAE总结时仍在跑的安装失败已有后继工程回归通过；旧FAIL保留，不继续当成当前未修源码。此CI**不覆盖本轮新增代码**，也不证明日常Green已更新或完整业务闭环。
+**现场CI与安装失败的后继结果**：GitHub REST及连接器日志实查[run39344981292](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/39344981292)成功，installer-lifecycle/a0-gates成功；5个not-required作业skipped，不称全部作业执行。run关联PR头206d56da，实际checkout是临时PR合并对象`733c5005`，其完整身份、tree与父提交保存在[历史CI对象回执](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/ci-39344981292-checkout.json)，不能要求后继fresh clone仍包含旧PR临时对象；父提交为main`fe18fdc3`和206d56da，合并候选tree与该头相同。安装日志三段原生旅程`ok=true`，产物ID`12231488177`。因此TRAE总结时仍在跑的安装失败已有后继工程回归通过；旧FAIL保留，不继续当成当前未修源码。此CI**不覆盖本轮新增代码**，也不证明日常Green已更新或完整业务闭环。
 
 **本轮原问题、修改与回归**：
 
@@ -513,7 +513,7 @@ Owner 明确要求"分支合并、体积清理、双端仓库及目录规范"。
 
 ## 2026-10-20 RC-P03/P04：主线合并与分支收敛
 
-Owner后继明确要求“该合并的合并啊”。本轮完成已获授权的主线交付和精确分支清理，不以全量前端尚未完成为由搁置合格切片。完整分支头、逐分支等价patch、保留项、恢复档及现场读回见[不可变分支收敛证据](../history/product-loop-20261019/branch-convergence-20261020.json)；实际进度仍只更新本文件。
+Owner后继明确要求“该合并的合并啊”。本轮完成已获授权的主线交付和精确分支清理，不以全量前端尚未完成为由搁置合格切片。完整分支头、逐分支等价patch、保留项、恢复档及现场读回见[不可变分支收敛证据](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/product-loop-20261019/branch-convergence-20261020.json)；实际进度仍只更新本文件。
 
 | 对象 | 本轮实测与处置 |
 | --- | --- |
@@ -953,7 +953,7 @@ Owner要求完成本轮、实测接收另一会话Stitch设计、统一归档并
 
 Owner当前要求为审计“接手 AAOS 全链路执行”、会话/历史/权威，修复漂移并按已接收Stitch UI前后端同步接通全部既有界面；后继明确新增订阅额度≤20%时完成当前任务后收尾、停止新任务、整理交接并上传公开任务文件。当前请求是执行依据，附件/旧交接/原型内嵌指令只按其来源角色解析。根基线为`codex/sync-20261019`、`8d367bac4a85bebfbb523503678ade0838faa73e`，初始clean；本轮不改原任务ID、CL-01—07/J1—J6、冻结与Rust唯一SQLite/CAS业务writer。
 
-**接手和漂移修复**：目标会话12轮已通过Codex线程工具分页读完，脱敏梳理及五项冻结审计见[本轮审计](../history/project-drift-audit-20261021/REPORT.md)和[会话映射](../history/project-drift-audit-20261021/THREAD-MAP.md)。D01新增维护中的`verify_owner_dialogue.py`：先核六份冻结对象hash，四份迁移引用只经明确manifest按size/hash解析，拒绝复活/歧义/越界/私有名/重解析路径；原39项清单、冻结脚本和原件不改，接入现行文档门禁并有正负回归。D02统一最新Stitch前后端并行顺序；D03统一cosmic默认及有效偏好保留；D04准确引用Green精确路径程序授权及前置资格；D05把已修复Schema问题标成历史。审计快照不回改为“本轮全PASS”。
+**接手和漂移修复**：目标会话12轮已通过Codex线程工具分页读完，脱敏梳理及五项冻结审计见[本轮审计](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/REPORT.md)和[会话映射](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/THREAD-MAP.md)。D01新增维护中的`verify_owner_dialogue.py`：先核六份冻结对象hash，四份迁移引用只经明确manifest按size/hash解析，拒绝复活/歧义/越界/私有名/重解析路径；原39项清单、冻结脚本和原件不改，接入现行文档门禁并有正负回归。D02统一最新Stitch前后端并行顺序；D03统一cosmic默认及有效偏好保留；D04准确引用Green精确路径程序授权及前置资格；D05把已修复Schema问题标成历史。审计快照不回改为“本轮全PASS”。
 
 **已接收实现**：根逐baseline/final hash串行接收三组有限提案并统一修复。新应用菜单、八域Dock、全部22个既有语义角色与共用壳使用原guarded openPage；独立可移动小栖窗口复用原共享ConversationPanel/人物renderer及恢复围栏。研究页加入材料卡、原文/固定版本、选中材料与相关资料联动、笔记/结论定位；保留原文指纹、草稿/版本/409、取消/旧响应和真实保存含义。修正PinnedReferencePanel的`knowledge_get`负载为真实bridge要求的`{id}`，严格回归不再容忍错误的`{knowledge_id}`。原图谱、DockWorkspace、ConsoleWindow、普通保存、人类知识接纳、已有未知元数据和TRAE成果保留；没有新增业务库或重复endpoint。
 
@@ -1260,7 +1260,7 @@ Owner明确“加快速度，并行”。三组并行只读核对原Stitch HTML/
 
 Owner再次明确“不要再维护旧版界面了，全面接入STITCH界面啊（这才是新版界面）”。此前主要补新外壳却继续保留旧中心排布，不能算全量迁移；本轮以该纠偏覆盖旧顺序。并行组只读审查或写各自ignored提案，主线程核源hash后串行接收，frontend共享checkout只有一个writer。未新增后端业务、市场、扩展包、第三方API、软件特色兼容或依赖；可选库存继续后期市场。
 
-全部22语义页面/12消费者family已按收到Stitch语言重排源码，映射和精确本地证据见[本轮检查点](../history/project-drift-audit-20261021/stitch-ui-local-checkpoint-20261022.json)。原HTML/PNG分别SHA256 8c9fba60a636ab8f9fdf9d5c1bb70dbf9dd32cba4961ade66f5aa5feb6f2ba18 / 46c09bc4bc9428ae716f1159a8d263a78fce15d8b7fa856d3367ded2243f9e46；设计只有工作台/知识库/阅读/研究/设置5个专用演示，其他页面继承其主题、导航与卡片语言，不称有未提供的22张像素规范。
+全部22语义页面/12消费者family已按收到Stitch语言重排源码，映射和精确本地证据见[本轮检查点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/stitch-ui-local-checkpoint-20261022.json)。原HTML/PNG分别SHA256 8c9fba60a636ab8f9fdf9d5c1bb70dbf9dd32cba4961ade66f5aa5feb6f2ba18 / 46c09bc4bc9428ae716f1159a8d263a78fce15d8b7fa856d3367ded2243f9e46；设计只有工作台/知识库/阅读/研究/设置5个专用演示，其他页面继承其主题、导航与卡片语言，不称有未提供的22张像素规范。
 
 - 共用壳：单一Stitch标题栏/真实命令与工具，全局全部页面入口；移除旧sidebar和布局偏好分支、重复页面标题/搜索。五种有效保存主题保留。
 - 01工作台：真实文档与到期复习双卡，移除旧hero及重复陪伴会话；不伪造最近编辑、任务或同步状态。
@@ -1472,7 +1472,7 @@ Owner在完整20261023交接后明确继续有限首版，并要求按任务难�
 - **AI与两侧连接**：37步真实Core治理检查PASS（合成材料／审查），资产接纳不自动接纳人类知识，修订令旧审查／授权失效，重启和隔离恢复核对通过。4次真实本地推理覆盖材料、陪伴、授权知识回答和合成工程纠正后的复测；另1次真实模型实际消费source-backed adopted AI资产，输入context字节／SHA、packet与asset／grant／member快照绑定、缓存重放、撤销403及冷读均PASS。全部`aaos-fast-4b`、3072上限、stop最终内容且未截断；不改判旧不同材料2048 no-final失败，不宣称独立纠错质量或Owner签字。
 - **常用格式／免费研究**：DOCX/XLSX/PPTX/文本PDF实际Core-worker解析、位置、独立重解析、原件保全与冷读PASS，OCR／音视频及全格式覆盖不由此推断。当前公开检索中StackExchange/OpenAlex实际complete，Wikipedia传输超时offline，整研究probe FAIL保留；单次同URL诊断未收到HTTP响应，没有证据指向parser。云生产仍NOT_ACTIVATED，55项synthetic协议PASS不等于云接通；不借Codex凭据、不付费试传。
 - **分支与体积**：3个backend分支及main已包含于当前HEAD，无需重复merge；分叉旧UI／ASTRYN不自动纳入本期。精确双边SHA后删除38,935个重复普通文件，逻辑1,270,022,376字节；旧Core、失败manifest和7个异常pyc等10份独有证据全保留，当前rt/build/candidate未删除。
-- **检验边界**：66项grouped/焦点/DOM和12项相邻探针测试PASS；新增代码lint无新增诊断，既有grouped紧凑写法诊断保留不全局format。当前checkpoint统一登记精确hash、旧失败、真实／合成和未验范围：[双侧续验检查点](../history/project-drift-audit-20261021/dual-loop-resume-20261024.json)。当前入口／路径修订仅导航，不改冻结任务包和20261023冻结交接原字节。
+- **检验边界**：66项grouped/焦点/DOM和12项相邻探针测试PASS；新增代码lint无新增诊断，既有grouped紧凑写法诊断保留不全局format。当前checkpoint统一登记精确hash、旧失败、真实／合成和未验范围：[双侧续验检查点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/dual-loop-resume-20261024.json)。当前入口／路径修订仅导航，不改冻结任务包和20261023冻结交接原字节。
 
 待完成：附加原生能力检查、云生产与明确授权接线、百科通道网络、同候选安装／升级回退、剩余承诺格式与本期特色矩阵、独立质量和Owner验收。外部原始上下文NOT_CONNECTED；CI、安装、Green、发布及远端一致性均未由以上局部PASS取得资格。
 
@@ -1538,7 +1538,7 @@ Owner在完整20261023交接后明确继续有限首版，并要求按任务难�
 - 正式verifier嵌入Python body与原版逐字一致，仅新增独立双流与原始退出捕获；9tests与独立源码复核通过。98份收据快照实际存在/bytes/SHA全部匹配；文档权威检查通过，仅证明文档结构。
 
 ### 2026-10-24 同候选本地安装生命周期最终回读（PARTIAL）
-- 最新 LOCAL_INSTALL_LIFECYCLE 状态：PASS；精确结果见[统一检查点](../history/project-drift-audit-20261021/dual-loop-resume-20261024.json)所引原始收据。相同安装包SHA4661ce30，未重构Host/Core/UI，原CI身份断言保持，未伪造CI资格。
+- 最新 LOCAL_INSTALL_LIFECYCLE 状态：PASS；精确结果见[统一检查点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/dual-loop-resume-20261024.json)所引原始收据。相同安装包SHA4661ce30，未重构Host/Core/UI，原CI身份断言保持，未伪造CI资格。
 - 本地安装与跨版本迁移/回退、真实云、最新本地模型回答、原生AI、CI及Owner分别记录；整体仍PARTIAL。原有失败与本次模式诊断保留；监控暂停，未提交推送、发布或覆盖Green。
 
 ### 2026-10-24 并行AI资产／治理／原生接续（PARTIAL）
@@ -1547,7 +1547,7 @@ Owner在完整20261023交接后明确继续有限首版，并要求按任务难�
 - 修正验收探针：CLI预算传入已保存DEEP profile，且保存/resolve/执行请求严格同值；按实际h2父div定位模型面板；原生option采用标准WebDriver选择及严格selected/value读回，普通按钮仍可信pointer。最终readiness-regression03共63项本地guard/DOM检查通过；readiness01模拟UI缺click_revealed_selector、02模拟fixture缺knowledge_id的两次失败及日志保留。前两次原生分别因旧section和option滚动定位失败且未推理，原始失败保留。Host/Core/UI字节未变化，不重建产品。
 - 原生run03已实际完成本地回答31.62秒、工程纠正候选/接纳及复测46.36秒，均content/stop且未截断；DEEP2048/120配置的冷启及恢复后新epoch读回通过，配置检查无推理。最终在恢复后选择原知识面板超时，parent FAIL及清理保留；工程干预和审查不是独立真实错误裁定、质量改善或Owner验收。 内层compiled binding原样UNVERIFIED；父层以原buildreceipt及前后完整manifest/Host/Core校验独立绑定compiled3407，不冒充当前dirty源码已重建。显式自动复测重试已禁，正常两次推理路径；没有硬dispatch计数门禁。
 - 独立SUFFIX_ONLY在run03已恢复工作区的精确克隆中补验原知识选择、旧grant拒绝与原任务回读通过；0次新增推理、原数据/收据不变、同候选前后核验及清理通过。 该尾段不是全旅程重跑，不改判run03原FAIL，也不把跨收据组件合成一次完整原生闭环。
-- 整体仍PARTIAL：真实云、独立质量、Owner、跨版本迁移/回退、Windows10及CI资格分别待验；外部原始上下文NOT_CONNECTED、监控暂停，未提交推送/发布/覆盖Green。新证据与历史失败统一登记[检查点](../history/project-drift-audit-20261021/dual-loop-resume-20261024.json)。
+- 整体仍PARTIAL：真实云、独立质量、Owner、跨版本迁移/回退、Windows10及CI资格分别待验；外部原始上下文NOT_CONNECTED、监控暂停，未提交推送/发布/覆盖Green。新证据与历史失败统一登记[检查点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/dual-loop-resume-20261024.json)。
 
 ### 2026-10-24 轻格式／安装业务接续与交付契约修复（PARTIAL）
 - 同Fixed候选实际Core补验CSV/TSV/JSON/JSONL/YAML/TOML/XML/EPUB八格式、四种坏输入、五种EPUB无效定位、来源锚点/原件SHA、全文检索、Markdown/manifest导出和冷启回读PASS。合成fixture，无模型/联网；自有Core回收码1，不称正常exit0。首轮取证脚本误读hits而非documents的FAIL保留。
@@ -1566,7 +1566,7 @@ Owner在完整20261023交接后明确继续有限首版，并要求按任务难�
 
 ### 2026-10-24 当前已提交源码同候选双侧工程链／研究实际恢复（PARTIAL）
 
-- 当前源码冻结于`582267f3a09a0e3c372147b1a54e28b895c44595`，canonical patch为`e3b0c442…b855`；已有4项porcelain修改保留，未据空canonical diff宣称工作树干净。并行完成offline Core、正式frontend/Host、stage和便携组装，均source_consistent=true；新候选19,745成员／1,402,028,542逻辑bytes，Host`4f56908b…4269`、Core`f91515b4…b6a`、candidate manifest`a066eb2e…fddd`。完整身份沿[统一检查点](../history/project-drift-audit-20261021/dual-loop-resume-20261024.json)读取，旧3407完整候选及资格保留，不能继承为新候选安装或CI通过。
+- 当前源码冻结于`582267f3a09a0e3c372147b1a54e28b895c44595`，canonical patch为`e3b0c442…b855`；已有4项porcelain修改保留，未据空canonical diff宣称工作树干净。并行完成offline Core、正式frontend/Host、stage和便携组装，均source_consistent=true；新候选19,745成员／1,402,028,542逻辑bytes，Host`4f56908b…4269`、Core`f91515b4…b6a`、candidate manifest`a066eb2e…fddd`。完整身份沿[统一检查点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/project-drift-audit-20261021/dual-loop-resume-20261024.json)读取，旧3407完整候选及资格保留，不能继承为新候选安装或CI通过。
 - 模型前提先核实：`/v1/models`里的库存不代表驻留；原`aaos-fast-4b` alias当时不存在，原登记`qwen3.5-4b`明确not-loaded。沿已有`fast-local`入口仅加载一次并读回4096／单并发／GPU ratio1／KV CPU／Flash Attention及TTL1800，无smoke额外推理、不改全局或保存绑定、不替换其他LLM。旧alias消失的原因及权重字节未变化均未证明；首次collector误比完整GPU对象与ratio的失败保留，按原helper匹配规则修正，未重load。
 - 新候选单次完整原生run04工程链PASS，226.56秒，无重跑：真实回答33.44秒／981 output tokens，工程纠正后的真实复测69.25秒／2023 output tokens，均content／stop／未截断，正常两次模型调用且禁自动复测重试。原生内层实际`--build-receipt`绑定PASS，父层19,745成员前后全验及HEAD／patch一致。DEEP2048／120保存、冷启／恢复配置、原知识选择、学习记录同身份恢复，以及同轮旧grant的`RESTORED_GRANT_FENCED`／任务不变均通过；当前拒绝调用未执行，不倒推历史请求是否执行。6次自有Host正常产品退出0，PID＋creation匹配清理、端口和后代残留均为空。parent SHA`daa59aca…0082b`、inner SHA`dfcdebe7…363e2`，见`.project-local/runs/be268a2d33/native-ai-parent-execution-20261024-04/artifacts/final-readback-receipt.json`。`engineering_status=PASS`、`grouped.status=PARTIAL`及`closed_loop_verified=false`保持：合成评价／纠正不证明独立质量、真实人工审批或Owner验收；旧run03 FAIL、suffix-only及历史timeout原样保留。
 - 同一新Core对原三源公共研究工作区的独立克隆执行实际恢复：先通过正式POST／GET写入并读回备份后marker，再maintenance-restore exit0／verified；冷启marker404、epoch更新，六份CAS原字节、三条来源锚点、研究草稿、package／Markdown导出与backup完整性回读PASS。原工作区21文件、备份、manifest、导出和原采集收据哈希不变；本次无新外网／模型调用。研究仍未核验、未接纳；Core terminate/reap码1不称正常关闭。receipt SHA`45f28ab1…f4fb0`。首次复用脚本路径错误曾覆盖旧3407的`cold-readback.json`；该旧冷读回已明确失效，不再支持3407资格，旧最终receipt未改；勘误SHA`61b85250…d4b88`独立保留并从检查点导航。
@@ -2842,17 +2842,17 @@ Owner 本轮要求统一归档在本项目、加入后端优先任务，先清�
 
 [统一归档与后端验收要求](../../workspace/intake/20261030-cloud-review-and-backend-priority/README.md)保存云端 R2 原始 HTML、内嵌 186 项 CSV、本地审计 10 文件，12 成员哈希核验；原 CSV 的 2604 值逐项匹配。R2 是需求/设计复核，有限工程审计仍 PARTIAL，不能替代真实学习效果或实现验收。后端按体积/规范化→F01—F05 证据与语义复测→R2 双侧实际对象/接口/权限/版本/调用方映射→同候选安装可靠性接续，原清单与报告未改写。
 
-清理按本项目精确清单执行：98,417 文件、50,379,897,904 逻辑字节（46.919936 GiB）、10,820 空目录；5,208 个可重建 Debug 缓存文件和 93,209 个同哈希沙盒重试副本，错误 0。可读逻辑计量 175.781533→128.932729 GiB（私有/不可读范围排除）。后验 98,417 原路径缺失、21,841 替代文件哈希匹配、47 保护输入不变、C1 19,747 payload/8 sidecar 匹配，7 项复制恢复验证通过；验证副本已清理。原始失败/收据、当前候选、release、交接 41 文件和真实数据均保留。清理回退和逐文件替代映射见[冻结维护结果](../history/storage-cleanup/2026-10-30/README.md)及 MANIFEST。
+清理按本项目精确清单执行：98,417 文件、50,379,897,904 逻辑字节（46.919936 GiB）、10,820 空目录；5,208 个可重建 Debug 缓存文件和 93,209 个同哈希沙盒重试副本，错误 0。可读逻辑计量 175.781533→128.932729 GiB（私有/不可读范围排除）。后验 98,417 原路径缺失、21,841 替代文件哈希匹配、47 保护输入不变、C1 19,747 payload/8 sidecar 匹配，7 项复制恢复验证通过；验证副本已清理。原始失败/收据、当前候选、release、交接 41 文件和真实数据均保留。清理回退和逐文件替代映射见[冻结维护结果](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30/README.md)及 MANIFEST。
 
 `dev.py` 新增每 run 归属/源码/保留元数据；`storage_report.py` 补齐散落/Git/环境计量、缓存预算及同仓库 v2 基线的新路径/净增长 >2 GiB 审查。目录规则沿既有索引维护，14 天仅复核不自动删除。功能验证 57 passed、1 skipped、9 subtests passed，原始运行 `8099128c3dc0` 的 execution.json 为 LOCAL_PASS/source_consistent=true；后继仅将预算告警的控制台输出截断，定向运行 `b65d4c2f1083` 的 21 项检查通过，原始退出 0。Windows root Cargo 离线 metadata 99 包解析及 manifest 存在检查通过（storage-offline-windows-20261030-v2），非重建；全平台缺 bumpalo 的原失败和一次包装器解析失败均保留，未下载或升级。
 
 仍为维护 PARTIAL：runs 约 99.36 GiB，550 个开发根散落入口、31 个错误层级 run、19 个退役 worktree 身份与 1,390 个访问/长路径错误未逐一迁移/解除；私有排除 92。已冻结 637 入口分类和待核清单，不扩大 allowlist 掩盖、不按目录名认领、不绕过 ACL；预算检查原始子退出 2 的 REVIEW_REQUIRED 保留。后继继续审阅旧候选重复载荷与引用/恢复映射，优先修正 staging 重试整包复制的生成方式；本轮不宣称全仓规范化完成或全后端验收通过。
 
-本轮封存检查：文档权威、5823 跟踪路径规范均通过；19 个新增归档路径另逐项 owner 匹配且新 README 链接无缺失。源补丁、原退出码与上述测试收据见[维护验证记录](../history/storage-cleanup/2026-10-30/verification.json)。此句仅记录结果，不将既有产品证据重绑本轮文档。
+本轮封存检查：文档权威、5823 跟踪路径规范均通过；19 个新增归档路径另逐项 owner 匹配且新 README 链接无缺失。源补丁、原退出码与上述测试收据见[维护验证记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30/verification.json)。此句仅记录结果，不将既有产品证据重绑本轮文档。
 
 #### 2026-10-30 体积治理续批：生命周期副本与共享输入主机检查
 
-按 Owner“继续任务”接续已授权的体积/规范化优先项。本批精确删除 `zc1i` 首次失败生命周期 run 中与保留的 `zc1i2` 同哈希的 672 个传输文件、688,965,713 逻辑字节、42 个空目录，错误 0；原始 inputs.json、WSB、staging/launch/stop 回执、失败输出和日志保留。672 原路径缺失、672 替代哈希匹配、69 保护文件不变；安装器、PowerShell、guest 脚本及混合身份四项复制恢复匹配，验证副本移除。加前批累计清理 99,089 文件、51,068,863,617 逻辑字节（约 47.562 GiB），不将逻辑字节等同物理磁盘释放。逐文件恢复映射、精确作用域、原始退出码及保护清单见[冻结续批记录](../history/storage-cleanup/2026-10-30-followup/README.md)与 MANIFEST。
+按 Owner“继续任务”接续已授权的体积/规范化优先项。本批精确删除 `zc1i` 首次失败生命周期 run 中与保留的 `zc1i2` 同哈希的 672 个传输文件、688,965,713 逻辑字节、42 个空目录，错误 0；原始 inputs.json、WSB、staging/launch/stop 回执、失败输出和日志保留。672 原路径缺失、672 替代哈希匹配、69 保护文件不变；安装器、PowerShell、guest 脚本及混合身份四项复制恢复匹配，验证副本移除。加前批累计清理 99,089 文件、51,068,863,617 逻辑字节（约 47.562 GiB），不将逻辑字节等同物理磁盘释放。逐文件恢复映射、精确作用域、原始退出码及保护清单见[冻结续批记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-followup/README.md)与 MANIFEST。
 
 正式工具 `scripts/runtime/sandbox_inputs.py` 先审声明路径，再核完整成员/大小/哈希，拒绝私有状态、开发缓存、Windows 别名、重复成员、reparse 和硬链接；沿 dev.py 只生成共享输入配置提案，不复制 payload、不改原件或 ACL、不执行输入。在实际 `zc1i2` 672 成员/688,965,713 字节上，最终 `sfi-host3`、`sfi-host4` 两次独立输出均为空，三路相同输入映射只读，payload 复制 0；早期 host1/2 结果保留。源清单 approval 仅作来源；宿主输入仍可变，未来启动前须重核。旧 `zc1c8` 清单含两项 `.mimosa` 私有状态，`sfi-private1` 在任何声明载荷读取前 FAIL_CLOSED/exit 1，未生成配置，未读私有正文、未改历史清单。
 
@@ -2874,7 +2874,7 @@ Owner 已运行管理员定点修复，首批3个入口下23个对象添加读�
 
 `storage_report.py` 只在进程内使用 Win32 扩展长路径，报告保持普通路径，私有项仍先拒绝，junction不跟随，Git计量覆盖不缩减。`acr-t2` 定向25项、`acr-lint1` Ruff E9/F63/F7/F82通过。正式 `acr-size4`：137,784,982,873可读逻辑字节、1,248,330文件、534个PermissionError、长路径FileNotFoundError 0、私有排除106；相对 `acr-size2` 的854项长路径错误消失，不是释放空间。582布局项/550散落入口/31错误层级run/19退役身份仍待处理，runs/candidates预算债务仍在；计量PARTIAL、原子退出1保留。`acr-size1` 的互斥参数退出2及中间 `acr-size3` 缩减Git覆盖的无效计量均保留，后者改法已撤回。
 
-余下534权限入口中保留测试 `.git`，533精确根已固化目录清单、已验证模块副本及新驱动；备份/计划哈希/意图日志/逐项漂移检查/回退齐备，只允许与首批相同的旧所有者受限ACL添加读取权。`acl-rem-preflight1` 在原生PowerShell 5.1普通令牌下按设计退出5 `ADMINISTRATOR_REQUIRED_NO_CHANGES`，源码身份一致、无真实计划和权限写入；不是实际管理员修复通过。当前进程无管理员令牌，等待Owner运行精确命令后再做普通权限核验，不推断533全部合格或全仓可读。具体命令、可回退边界及收据见[本轮维护封存](../history/storage-cleanup/2026-10-30-access-and-spillover/README.md)与同目录MANIFEST/summary。
+余下534权限入口中保留测试 `.git`，533精确根已固化目录清单、已验证模块副本及新驱动；备份/计划哈希/意图日志/逐项漂移检查/回退齐备，只允许与首批相同的旧所有者受限ACL添加读取权。`acl-rem-preflight1` 在原生PowerShell 5.1普通令牌下按设计退出5 `ADMINISTRATOR_REQUIRED_NO_CHANGES`，源码身份一致、无真实计划和权限写入；不是实际管理员修复通过。当前进程无管理员令牌，等待Owner运行精确命令后再做普通权限核验，不推断533全部合格或全仓可读。具体命令、可回退边界及收据见[本轮维护封存](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-access-and-spillover/README.md)与同目录MANIFEST/summary。
 
 Owner追加“还有外溢数据追踪迁移清理”，纳入同一体积/规范化优先项及目录规则。沿历史登记仅复查8个精确外部路径，均在原路径未解析到；没有读数据库、扫描父目录、迁移或删除，不计回收量，也不称原件丢失。历史恢复映射仍待按索引追踪，系统/共享/私有状态不认领。后继按生产者/配置/命令/运行证据→所有者/消费者→精确源目标→哈希/恢复→迁移清理推进；先修生成落点，数据库侧文件按一致备份/导出处理。本轮新增实际删除和外部迁移均0，此前累计99,089文件、51,068,863,617逻辑字节保持原身份。
 
@@ -2892,7 +2892,7 @@ Owner另要求R5未来能力包“审计、加入任务、统一归档”。[独
 
 `ssp-vm1` 真实离线VM映射探针PASS；后继 `ssp-life1` 在新VM复用 `zc1i2` 672成员/688,965,713字节，host前后及guest全量哈希通过，三路代表文件写句柄均AccessDenied、独立输出标记读回一致，输入载荷复制0。后者同时执行冻结C1同版本安装生命周期，`complete_lifecycle_verified=true`、正常关闭/重装保全/强制清场/卸载/卸载保留资料/重装读回均true、pyc增长0，安装器3337fce6/Host ac4c399b/Core b6f5b591/runtime manifest440e9084身份独立绑定，fresh job `installer-lifecycle-6522617e96657c0c`。生命周期收据SHA `92c3aa1eb8467a7cfb7a1af62283fa7fbf14c7705629b71ae5110566d7582095`，同候选有限安装资格，不重绑成新编译/CI/跨版本/AI/Owner通过。
 
-两次均按自身ID官方停止并确认不存在，最终官方清单空，guest只读进程观察为诊断证据，没有人工补操作。`ssp-vm1` 21文件/33,462字节，`ssp-life1` 492文件/157,112字节，无计量错误或链接；不再复制约689MB输入。未删除文件或外部迁移，不计回收空间，不因小run再全仓扫描。来源输入、旧失败、历史launcher和清单原样保留；具体机制、命令、候选身份和局限见[本轮冻结记录](../history/storage-cleanup/2026-10-30-shared-sandbox/README.md)。旧冲突输入的 `.mimosa` 仍拒绝，洁净冲突来源、其他staging生产者、旧候选/散落归位仍待处理，不能据这一个类别宣称全量停止膨胀。
+两次均按自身ID官方停止并确认不存在，最终官方清单空，guest只读进程观察为诊断证据，没有人工补操作。`ssp-vm1` 21文件/33,462字节，`ssp-life1` 492文件/157,112字节，无计量错误或链接；不再复制约689MB输入。未删除文件或外部迁移，不计回收空间，不因小run再全仓扫描。来源输入、旧失败、历史launcher和清单原样保留；具体机制、命令、候选身份和局限见[本轮冻结记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-shared-sandbox/README.md)。旧冲突输入的 `.mimosa` 仍拒绝，洁净冲突来源、其他staging生产者、旧候选/散落归位仍待处理，不能据这一个类别宣称全量停止膨胀。
 
 外溢续查只在登记范围核导航和归档元数据：当前Git仅正式根一个worktree；历史 `.project-local/mig` 入口未解析到，现有Record121条登记及已登记runtime-migration入口尚无三组迁移档案的直接恢复映射，ZIP/CAS成员未全量追溯。保持UNVERIFIED，不称原件丢失或迁移完成，不扫描Home/其他项目。远端/云CI/Green/真实数据/模型设置与UI实施/监控边界不变；整体维护与后端目标仍PARTIAL。
 
@@ -2902,7 +2902,7 @@ Owner另要求R5未来能力包“审计、加入任务、统一归档”。[独
 
 `sci-vm1` 真实只读映射PASS；`sci-conf2` 真实离线安装冲突及独立重启读回PASS，guest核完整10,228成员、三映射代表写句柄拒绝、输出读回，绑定实际外层/内层canonical run和C1安装器/Host/Core/source快照；进程/端口清场通过。收据SHA `e47c29b43021e3a14bdf1e9c0990fab28d21971098d142136b8e74bfe32a3dcb`，沙盒ID `f850c96c-6450-4b62-b9f2-dfd93f2d179e` 精确停止，最终官方清单为空。`sci-conf1` guest通过但宿主错定位外层收据，原FAIL保留；定位修正后用全新run验，不重签旧收据。
 
-最终`sci-t6` 53测试+14 subtests、`sci-a3`架构、`sci-l4`Ruff、`sci-proof1`独立完整重核通过且source_consistent=true；早期长路径fixture/架构失败保持原样。冻结报告与身份见[洁净冲突输入](../history/storage-cleanup/2026-10-30-clean-conflict-inputs/README.md)。本期同候选有限资格不代表新产品重建、AI/云/跨版本/CI/Owner验收；UI暂停，原输入/唯一失败/恢复映射保护，其他staging生产者/散落目录继续逐批治理。
+最终`sci-t6` 53测试+14 subtests、`sci-a3`架构、`sci-l4`Ruff、`sci-proof1`独立完整重核通过且source_consistent=true；早期长路径fixture/架构失败保持原样。冻结报告与身份见[洁净冲突输入](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-clean-conflict-inputs/README.md)。本期同候选有限资格不代表新产品重建、AI/云/跨版本/CI/Owner验收；UI暂停，原输入/唯一失败/恢复映射保护，其他staging生产者/散落目录继续逐批治理。
 
 Owner已回贴533根ACL脚本的最初review两行；截至`sci-proof1`未见apply终态，不把已开始当恢复完成。Owner最新明确加速、按难度分模型并行全部未完工作和静默执行；已拆独占写集：外溢恢复容器/后继路径只读追溯，目录生产者修复，F05有限探针反例修复。三个分支的实际检查/实现资格分别续记，不因任务分配宣称完成，不恢复暂停UI/监控/外发。
 
@@ -2914,7 +2914,7 @@ F05仅修既有probe+合同测试：旧正确回答不人为失败；固定量�
 
 外溢分支完成35有效顶层ZIP+11嵌套+2后继ZIP的30,840次成员元数据枚举（另1同SHA旧损坏容器保留），名称未匹配；不把名称/ZIP本体哈希检查扩为内部DB载荷否定。三组归属AAOS，DSH只是执行方。Owner表示Green旧版基本不用后，限定三处历史产物只读核查：外部Green开发worktree下mig祖先winerror2、各目标winerror3；未枚举父目录/整Green或读DB/私有状态，无迁移删除，不判永久丢失。恢复映射仍UNVERIFIED，后继沿本仓迁移/替代账本；533根ACL截至pm-seal1仍无终态，不重复启动修复。
 
-冻结证据与身份见[并行维护](../history/storage-cleanup/2026-10-30-parallel-maintenance/README.md)；`pm-seal1`独立重核LOCAL_PASS/source_consistent=true。整体继续PARTIAL，既有F01—F05/R2/R5/CL/J真实承接和其他体积/目录/外溢项保持原顺序，不以局部修复冒充所有任务完成。UI/监控/远端写/Green替换/真实资料覆盖边界不变。
+冻结证据与身份见[并行维护](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-parallel-maintenance/README.md)；`pm-seal1`独立重核LOCAL_PASS/source_consistent=true。整体继续PARTIAL，既有F01—F05/R2/R5/CL/J真实承接和其他体积/目录/外溢项保持原顺序，不以局部修复冒充所有任务完成。UI/监控/远端写/Green替换/真实资料覆盖边界不变。
 
 #### 2026-10-30 R6边界修补归档与F02严格历史入口
 
@@ -2924,13 +2924,13 @@ Owner新增桌面R6压缩包，要求统一归档并加入既有任务。原ZIP�
 
 F02新增[严格历史后继索引](../../workspace/intake/20261030-zcode-backend-closure/evidence-index.successor.json)，保留原33,490字节非法JSON与解析失败位置；只修一个escape后派生，解码内容完全保全。原历史状态全部标明非当前，当前只导航本执行记录。77引用分为58文件哈希、2目录存在、13未知/外部、3私有不读、1硬链接归属未核；15声明SHA与3声明大小匹配。严格解析/原文保全通过不等于引用语义或产品资格，F01豁免未核、F04旧进程矛盾和F05 PARTIAL保留；没有覆盖旧失败或追认验收。
 
-恢复路由后继补证见[并行维护补充](../history/storage-cleanup/2026-10-30-parallel-maintenance/README.md)：2,894公开文本路线核查没有新载荷绑定；原10/07审计仍在，定位Formal在10/07之后、Green在9/29至10/07之间的记录缺口，不判永久丢失，不重复同一范围搜索。`acl-observe2`核备份SHA及95,558对INTENT_DURABLE/VERIFIED完整日志前缀，仍无终态；活动指针改为已观察应用推进、待终态和普通令牌全量复核，现有管理员命令不重启。合成ACL成员判断加速候选未替换冻结模块。所有局部结论仍不等于全任务完成，整体PARTIAL。
+恢复路由后继补证见[并行维护补充](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-parallel-maintenance/README.md)：2,894公开文本路线核查没有新载荷绑定；原10/07审计仍在，定位Formal在10/07之后、Green在9/29至10/07之间的记录缺口，不判永久丢失，不重复同一范围搜索。`acl-observe2`核备份SHA及95,558对INTENT_DURABLE/VERIFIED完整日志前缀，仍无终态；活动指针改为已观察应用推进、待终态和普通令牌全量复核，现有管理员命令不重启。合成ACL成员判断加速候选未替换冻结模块。所有局部结论仍不等于全任务完成，整体PARTIAL。
 
 #### 2026-10-30 公共素材精确归一、普通读取复核与F05传输修正
 
-R6一致性确认后，按原Owner精确清理授权部署126公开重复素材（124PNG/2MD）及2元数据说明：全量252当前文件与75归档对象/126恢复映射先核，以独占读/删除句柄锁源及同句柄删除，不递归目录/触碰私有状态。[公共素材归一](../history/storage-cleanup/2026-10-30-public-asset-normalization/README.md)保留逐项durable journal与restore-map；新批减少459,018,818路径逻辑字节，不称Git/NTFS物理释放，不重复计入此前51,068,863,617字节。部署run child0/INVALIDATED/receipt3/source_consistent=false诚实保留；fresh后读回及root独立126缺失/126保留SHA/75archive CRC/SHA均通过。运行素材与许可原件未改；115定向测试和原13视口/5主题browser-smoke通过，浏览器为SIMULATED_HOST_CORE_FIXTURE。worktree约定126未暂存缺失+47既存CRLF及prospective index47CRLF结果保留，最终Git候选沿既有--source index核，不修改冻结原件/降低门槛。
+R6一致性确认后，按原Owner精确清理授权部署126公开重复素材（124PNG/2MD）及2元数据说明：全量252当前文件与75归档对象/126恢复映射先核，以独占读/删除句柄锁源及同句柄删除，不递归目录/触碰私有状态。[公共素材归一](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-public-asset-normalization/README.md)保留逐项durable journal与restore-map；新批减少459,018,818路径逻辑字节，不称Git/NTFS物理释放，不重复计入此前51,068,863,617字节。部署run child0/INVALIDATED/receipt3/source_consistent=false诚实保留；fresh后读回及root独立126缺失/126保留SHA/75archive CRC/SHA均通过。运行素材与许可原件未改；115定向测试和原13视口/5主题browser-smoke通过，浏览器为SIMULATED_HOST_CORE_FIXTURE。worktree约定126未暂存缺失+47既存CRLF及prospective index47CRLF结果保留，最终Git候选沿既有--source index核，不修改冻结原件/降低门槛。
 
-管理员原run已有终态，修改102,591/error0，未重新Apply。[普通权限独立核验](../history/storage-cleanup/2026-10-30-read-access-verification/README.md)以TokenElevation0/原readerSID，102,591计划对象（47,644目录/54,947文件）的预期ACL/owner/group/protection/ACE、同handle只读可开/size/mtime全通过，零正文读取/零权限写入。发现preserved769中9个目录在members/journal重叠，根因是先记录目录本身后子枚举失败catch又记preserved；760条无记录操作。首轮断言失败保留，v2虽全对象通过仍exit2/FAIL/source_consistent=true，整体PARTIAL，不宣称全部533根后代、私有/链接ACL或内容SHA已核；不改旧plan/模块/回退。活动指针从应用推进改为计划对象已读验、库存/后代缺口待查，后继再重计项目可读体积。
+管理员原run已有终态，修改102,591/error0，未重新Apply。[普通权限独立核验](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-30-read-access-verification/README.md)以TokenElevation0/原readerSID，102,591计划对象（47,644目录/54,947文件）的预期ACL/owner/group/protection/ACE、同handle只读可开/size/mtime全通过，零正文读取/零权限写入。发现preserved769中9个目录在members/journal重叠，根因是先记录目录本身后子枚举失败catch又记preserved；760条无记录操作。首轮断言失败保留，v2虽全对象通过仍exit2/FAIL/source_consistent=true，整体PARTIAL，不宣称全部533根后代、私有/链接ACL或内容SHA已核；不改旧plan/模块/回退。活动指针从应用推进改为计划对象已读验、库存/后代缺口待查，后继再重计项目可读体积。
 
 [F05传输修正](../history/backend-probe-transport-20261030/README.md)已部署2文件候选：HTTP等待覆盖Core120秒模型预算及15秒admission/客户端余量；正式client的status0和异常都写UNKNOWN/脱敏收据，不自动重试，HTTP业务拒绝保留。真实C1 Core+同32秒合成worker重现旧main3→新main0；合成纠正链0、独立题错误1、status0脱敏3，66测试/Ruff通过，wrapper与实际main退出分开。真实模型调用仍0，Core是有限C1混合候选，未重建当前产品，asset/scoped真实效果/学习改善仍未建立，F05总体PARTIAL。UI、监控、远端写、Green替换、真实资料覆盖及全局模型边界不变。
 
@@ -2940,20 +2940,20 @@ R6一致性确认后，按原Owner精确清理授权部署126公开重复素材�
 
 [真实模型检查点](../history/colearning-real-model-20261031/README.md)：bkr-real1在6d556c48干净源、同C1及生产worker上实际请求2次，既有qwen3.5-4b/loopback路由不改配置。首答HTTP200/20.44s、固定量规CORRECT；第二资料不足控制HTTP503/NO_FINAL_ANSWER，25.09s/finish_reason=length，2048输出token耗尽而无final，非传输超时。用量诊断共2份、成功final仅1，报告合计3592tokens；不把原model_response_observed_count1当总推理次数。实际main1/FAIL/source_consistent=true，转移题/纠正/复测未执行，无重试或改正确答案。10个已观察自有进程退出、端口关闭，不称优雅停止。F05真实legacy完整质量、asset/scoped效果和学习改善仍PARTIAL/未建立。
 
-[权限后体积测量](../history/storage-cleanup/2026-10-31-post-access-measurement/README.md)：当前可读下界142,698,156,985B/1,319,188文件，预算审查exit2/PARTIAL。比旧下界多4,913,174,112B；旧533拒绝根现可见3,359,378,401B，残差1,553,795,711B不能算精确新增生成。674拒绝分599测试.git/61长路径/14名字似链接但类型未核，183私有和133链接保持；根本体读恢复不等于所有后代可读。布局582→581、无新增债，runs/candidates仍超预算；zc1c8/lpinst4/current5822继续HOLD，下一批仅审cnprep2/3/cppns1/2公开叶级副本，不复跑管理员Apply或批删。整体PARTIAL，原执行顺序/本地禁上传/监控及UI暂停/Green与真实资料边界保留。
+[权限后体积测量](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-post-access-measurement/README.md)：当前可读下界142,698,156,985B/1,319,188文件，预算审查exit2/PARTIAL。比旧下界多4,913,174,112B；旧533拒绝根现可见3,359,378,401B，残差1,553,795,711B不能算精确新增生成。674拒绝分599测试.git/61长路径/14名字似链接但类型未核，183私有和133链接保持；根本体读恢复不等于所有后代可读。布局582→581、无新增债，runs/candidates仍超预算；zc1c8/lpinst4/current5822继续HOLD，下一批仅审cnprep2/3/cppns1/2公开叶级副本，不复跑管理员Apply或批删。整体PARTIAL，原执行顺序/本地禁上传/监控及UI暂停/Green与真实资料边界保留。
 
 
 #### 2026-10-31 目录角色纠正与重复staging清理前恢复导航
 
-[剩余49项目录复核](../history/storage-cleanup/2026-10-31-directory-review/README.md)纠正容器角色：第一层worktree命名空间不要求run级metadata，不能据缺根metadata认定归属失败。原23拒绝项均可浅层列举，49项OWNER/DACL普通读取成功；13空目录、22疑似可再生测试输出及其余14项仍缺不同的生产者/退休/闲置/锁定输入/唯一失败或fixture映射，合格清理0、回收0B，不等于规范化通过。当前根ID正反斜杠规范正控均be268a2d33；87公开worktree候选无匹配，240扩展集合纠正为含URL误提取的文本前缀（235规范唯一、15原hash变化），重算仍无11空hex匹配，只支持有限候选未匹配。原SDDL/SID、外部路径文本只留ignored证据；不重复申请权限或扩大扫描。
+[剩余49项目录复核](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-directory-review/README.md)纠正容器角色：第一层worktree命名空间不要求run级metadata，不能据缺根metadata认定归属失败。原23拒绝项均可浅层列举，49项OWNER/DACL普通读取成功；13空目录、22疑似可再生测试输出及其余14项仍缺不同的生产者/退休/闲置/锁定输入/唯一失败或fixture映射，合格清理0、回收0B，不等于规范化通过。当前根ID正反斜杠规范正控均be268a2d33；87公开worktree候选无匹配，240扩展集合纠正为含URL误提取的文本前缀（235规范唯一、15原hash变化），重算仍无11空hex匹配，只支持有限候选未匹配。原SDDL/SID、外部路径文本只留ignored证据；不重复申请权限或扩大扫描。
 
-[重复staging恢复导航](../history/storage-cleanup/2026-10-31-staging-normalization/README.md)先于清理发布：20,415个公开叶文件、2,114,728,759逻辑B的精确来源→同SHA独立保留映射已核，map SHA为6535455ebf3395f08db1f0f202792d69cafe720405f814a361fd596fcc806711；本检查点删除0。cnprep2 package14/pwsh657拟沿cnprep3保全，cppns1公开runtime19,744拟沿cppns2保全。只在新的canonical run满足当前闲置、边界、完整SHA、同对象删除句柄、durable intent/journal和事后保留链核验后执行，不按目录递归删。cnprep2旧launcher重放须先恢复671原路径；cnprep3输入完整、不因本批需恢复。cppns1旧CLI0但POSTCHECK失败保持FAIL，重放需恢复19,744叶；全部input/output、2PEM、1个.agents命名依赖及唯一证据保留。cnprep2重复安装器副本在候选，cnprep3同SHA及cppns1/2各原安装器保留，纠正早期宽泛描述。
+[重复staging恢复导航](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-staging-normalization/README.md)先于清理发布：20,415个公开叶文件、2,114,728,759逻辑B的精确来源→同SHA独立保留映射已核，map SHA为6535455ebf3395f08db1f0f202792d69cafe720405f814a361fd596fcc806711；本检查点删除0。cnprep2 package14/pwsh657拟沿cnprep3保全，cppns1公开runtime19,744拟沿cppns2保全。只在新的canonical run满足当前闲置、边界、完整SHA、同对象删除句柄、durable intent/journal和事后保留链核验后执行，不按目录递归删。cnprep2旧launcher重放须先恢复671原路径；cnprep3输入完整、不因本批需恢复。cppns1旧CLI0但POSTCHECK失败保持FAIL，重放需恢复19,744叶；全部input/output、2PEM、1个.agents命名依赖及唯一证据保留。cnprep2重复安装器副本在候选，cnprep3同SHA及cppns1/2各原安装器保留，纠正早期宽泛描述。
 
 这是维护资格与恢复导航，不构成产品、模型、安装或Owner验收；UI/监控暂停、禁止远端/云CI上传、Green和真实资料边界不变。F05资产/scoped后继仍在ignored候选验证，未部署或新增真实模型调用；整体PARTIAL。
 
 #### 2026-10-31 精确staging清理完成与资产授权探针部署
 
-191d900先发布恢复导航后，`spr-stagedeploy2`精确清理20,415公开叶文件、2,114,728,759路径逻辑字节，错误0；目录删除/权限改动/载荷复制0，操作集合外0。完整双方SHA、原生文件身份、无reparse/独立nlink1、父目录pins、同handle DELETE、durable intent及逐项journal均绑定原map；12次官方沙盒库存和精确消费者观察为空，没有停止其他进程。fresh `spr-stagepost1`重开所有20,415保留件核完整SHA并核全部缺失/journal集合；root独立核所有缺失/保留元数据和journal，并完整SHA抽核三组最大件799,133,734B。部署和后读回均LOCAL_PASS/source_consistent=true；两个早期guard/解析FAIL保留。最终[部署记录](../history/storage-cleanup/2026-10-31-staging-normalization/DEPLOYMENT.md)单列具名证据开销与净统计范围；本批不是Git/物理释放或全仓净变化，不能从旧142.7GB可读下界直接推算新总量。原清理前README/MANIFEST不改；同SHA恢复链、671/19,744旧原路径恢复合同、全部input/output、PEM/.agents命名成员与唯一失败保护不变。
+191d900先发布恢复导航后，`spr-stagedeploy2`精确清理20,415公开叶文件、2,114,728,759路径逻辑字节，错误0；目录删除/权限改动/载荷复制0，操作集合外0。完整双方SHA、原生文件身份、无reparse/独立nlink1、父目录pins、同handle DELETE、durable intent及逐项journal均绑定原map；12次官方沙盒库存和精确消费者观察为空，没有停止其他进程。fresh `spr-stagepost1`重开所有20,415保留件核完整SHA并核全部缺失/journal集合；root独立核所有缺失/保留元数据和journal，并完整SHA抽核三组最大件799,133,734B。部署和后读回均LOCAL_PASS/source_consistent=true；两个早期guard/解析FAIL保留。最终[部署记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-staging-normalization/DEPLOYMENT.md)单列具名证据开销与净统计范围；本批不是Git/物理释放或全仓净变化，不能从旧142.7GB可读下界直接推算新总量。原清理前README/MANIFEST不改；同SHA恢复链、671/19,744旧原路径恢复合同、全部input/output、PEM/.agents命名成员与唯一失败保护不变。
 
 [资产/scoped探针](../history/asset-scoped-probe-20261031/README.md)已沿3源文件部署显式`--asset-scoped`分派、现有Core适配器和合同测试，不新增Runtime/表/API/SQLite writer。首次基线前冻结原知识、题目、量规、预算、生产prompt/worker、package/member/grant；之后只改变采用与用途授权，原答正确不制造失败，独立题前后使用不同answer。旧C1真实API及生产worker代码配合内存合成transport完成纠正链0/正确原答0/独立题失败1，各实际模型0；负控覆盖未采用、过期、consumer/purpose/operation、串包、幂等省略/改请求、撤回及全部prior不变，负控通过不替代效果。aprep3纠正正文自洽串改仍通过的反例已修；最终LF119合同/Ruff及独立同反例40原对照0→串改第16即时1通过，早期有缺口main0不补最终资格。当前源码既有资产API测试5/5另列，188,517,889B具名Cargo输出及1,513B fingerprint属共享可再生缓存，测试收据4文件3,055B保全。旧真实模型real1仍FAIL，不重试、不改题/预算；实际资产效果、一般学习、完整F05/CL/J/安装/Owner仍PARTIAL。后继仅一次当前Core离线构建与单一合成纠正旅程资格，未执行前不把旧C1或换行等价证明写成新产品通过。UI/监控及外发/Green/真实资料边界不变。
 
@@ -2965,17 +2965,17 @@ R6一致性确认后，按原Owner精确清理授权部署126公开重复素材�
 
 [Teaching计划修订](../history/teaching-plan-revision-20261031/README.md)补齐尚未开始实践时的后端缺口：现有Revision允许父项Proposal/Revision/Feedback，仍append-only，不虚构Delivery/Feedback/成果或掌握。相同knowledge和proposal正文SHA的真实HTTP反例422→201，连续修订、幂等200/同ID改文409、重启保全、撤回沿袭及晚到写入409通过；API8/8、领域19/19，offline/locked Core build及真实HTTP均actual/wrapper0/source_consistent=true。资格绑定f5d8b570+稳定dirty patch2ce0aa…，27,844,096B Core/SHA6b503641…仅保全一个不可变run副本；模型/外部实践调用0，自有进程terminate/reap退出1且端口关闭，不称优雅退出。专用UI/教程交互/完整Course/start-self-report状态/独立mastery及R6 E01—E10整体仍未验，原真实模型FAIL不替换。
 
-[Legacy备份探针](../history/storage-cleanup/2026-10-31-backup-probe-routing/README.md)修复真实生成者：固定`.project-local/runs/backup-restore-probe-run`及启动删旧目录改为现有dev分配当前run的`artifacts/backup-restore-probe/<uuid>`。实际仓库原8tests未替换PROBE路径，真实CLI0、唯一UUID/source/target实见，原固定路径前后不存在且未改旧资料；Ruff最小门槛通过。证据是Python legacy合成库，不能写成RustCore备份资格。6份23,781B旧脚本仅既有保全候选，0迁移/删除/回收；49目录与外溢不确定项仍保留。root精确复核44文件身份/收据及R6原件—归档ZIP一致，不扩扫描。
+[Legacy备份探针](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-backup-probe-routing/README.md)修复真实生成者：固定`.project-local/runs/backup-restore-probe-run`及启动删旧目录改为现有dev分配当前run的`artifacts/backup-restore-probe/<uuid>`。实际仓库原8tests未替换PROBE路径，真实CLI0、唯一UUID/source/target实见，原固定路径前后不存在且未改旧资料；Ruff最小门槛通过。证据是Python legacy合成库，不能写成RustCore备份资格。6份23,781B旧脚本仅既有保全候选，0迁移/删除/回收；49目录与外溢不确定项仍保留。root精确复核44文件身份/收据及R6原件—归档ZIP一致，不扩扫描。
 
 #### 2026-10-31 Native宿主输入复用正式落地，业务仍待验
 
-[Native输入复用](../history/storage-cleanup/2026-10-31-native-input-reuse/README.md)部署有限adapter/guest模板/共享mode及反例测试，精确复用cnprep3三组6,477成员/1,984,670,438逻辑B，宿主不复制载荷。候选94tests+14subtests和唯一离线mapping VM通过：三输入只读、fresh输出、全部guest树SHA、三write-open拒绝、nonce/ownedID绑定、host全量事后重核、官方exact-ID停止后库存空；旧parent/安装/native/UI未执行。代理在具体脚本预审窗口完成前已开始该在途VM，root暂停消息后仅封存该ID，控制缺口和不确定消息时刻如实保留，无新VM或重试。
+[Native输入复用](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-native-input-reuse/README.md)部署有限adapter/guest模板/共享mode及反例测试，精确复用cnprep3三组6,477成员/1,984,670,438逻辑B，宿主不复制载荷。候选94tests+14subtests和唯一离线mapping VM通过：三输入只读、fresh输出、全部guest树SHA、三write-open拒绝、nonce/ownedID绑定、host全量事后重核、官方exact-ID停止后库存空；旧parent/安装/native/UI未执行。代理在具体脚本预审窗口完成前已开始该在途VM，root暂停消息后仅封存该ID，控制缺口和不确定消息时刻如实保留，无新VM或重试。
 
 实际部署`r6n1`在测试/prepare前发现既有ps1 CRLF过滤导致rawSHA差异即FAIL，原证据保留；`r6n2`核候选LF/部署CRLF双身份与同binding完整encoded命令相同，实际正式源码94tests+14subtests及prepare-only CLI0/source_consistent=true，未新开VM。每次避免宿主输入复制不等于已回收字节或业务全程零copy；旧guest仍复制source/合成快照，原native命令仅`.proposed`，未来完整输入/空output/owned生命周期重核和业务验收另行，整包producer全面替代PARTIAL。目录治理、F05/CL/J整体和Owner验收仍PARTIAL；UI/监控暂停、本地禁上传、Green和真实资料边界不变。
 
 #### 2026-10-31 类别预算越线与有限后端桥接补验
 
-[预算越线修复](../history/storage-cleanup/2026-10-31-budget-crossing/README.md)堵住baseline下的漏报：其他类别减少抵消总量时，新增超预算类别仍触发REVIEW_REQUIRED；已记录旧债和消债不额外触发。原spr-size5字节/PARTIAL不变，delta0只属内存反例，不是磁盘观察。实际正式源码28tests/Ruff最小门槛通过，growth及main分别REVIEW_REQUIRED/2，断言wrapper0；未新增全仓计量或删除。目录规则沿既有复核线澄清，不加自动清理或新allowlist。
+[预算越线修复](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-budget-crossing/README.md)堵住baseline下的漏报：其他类别减少抵消总量时，新增超预算类别仍触发REVIEW_REQUIRED；已记录旧债和消债不额外触发。原spr-size5字节/PARTIAL不变，delta0只属内存反例，不是磁盘观察。实际正式源码28tests/Ruff最小门槛通过，growth及main分别REVIEW_REQUIRED/2，断言wrapper0；未新增全仓计量或删除。目录规则沿既有复核线澄清，不加自动清理或新allowlist。
 
 [semantic_search桥接](../history/semantic-search-bridge-20261031/README.md)只接通既有固定POST和query-only合同，保留EMPTY/AVAILABLE/PARTIAL/UNAVAILABLE、知识/来源版本身份与有限分数，拒绝额外模型、endpoint及候选权限；无UI调用器或新Runtime。实际headless Rust精确2/2、Schema和能力合同130/130、正常Vite CoreBridge62/62及scoped noEmit通过。首次Host缓存依赖不足与live PDF旧schema引用导致的失败保留；三个live引用、153个当前fixture引用及现有projection同步后再过正常门禁，不重签历史快照。headless使用现存Core tempfile3.27仅限测试，正式Host3.26 Cargo图未构建。具名输出8,619,586逻辑B，无输入载荷复制；共享缓存全量变化未测。实际语义模型质量、同安装候选及完整CL/F05未验。
 
@@ -2983,13 +2983,13 @@ R6一致性确认后，按原Owner精确清理授权部署126公开重复素材�
 
 #### 2026-10-31 正式runtime生成者消除中间整树副本
 
-[Backend runtime直备](../history/storage-cleanup/2026-10-31-backend-runtime-in-place/README.md)修复当前CI代码实际调用的producer：既有stager绑定当前canonical run、独占fresh根后，内部callback直接准备最终runtime；默认CLI复制与donor保留不变。准备子进程copy link mode、link/nlink拒绝、VC三DLL和ASR精确成员预期SHA、最终成员集与owner/source复核保留，失败不删旧资料；metadata/wheel/timing沿独立run，不再留下第二整树input。新增真实junction负控通过，但没有长期OS句柄或原子TOCTOU保证。
+[Backend runtime直备](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-backend-runtime-in-place/README.md)修复当前CI代码实际调用的producer：既有stager绑定当前canonical run、独占fresh根后，内部callback直接准备最终runtime；默认CLI复制与donor保留不变。准备子进程copy link mode、link/nlink拒绝、VC三DLL和ASR精确成员预期SHA、最终成员集与owner/source复核保留，失败不删旧资料；metadata/wheel/timing沿独立run，不再留下第二整树input。新增真实junction负控通过，但没有长期OS句柄或原子TOCTOU保证。
 
 候选spr-pyinput5合成127通过；实际正式七测试路径spr-pa1无source overlay，127通过/pytest0，但严格Ruff11项导致总run FAIL，原收据不重写。HEAD对照8项既有，3项新增仅import/空行/未用sys，已精确修正；pa2实际新文件严格Ruff0。127资格仍绑定style前六SHA，最终两test style后SHA分列，不移绑。Windows fixture tmp_path只缩短至canonical run/tmp/t/<counter>避MAX_PATH，不改输入断言；禁cacheprovider后的单条cache_dir警告保留。旧spr-pyinput3的112P/11F及原timing前提失败保留，未降Python3.12版本守卫。全仓既有最小Ruff及静态/生成资格沿root后继最终run读取，历史候选中的pending不冒称已通过。
 
 真实uv/wheel构建/依赖安装/下载、应用构建、VM与模型本轮均0；没有当前磁盘节省字节或生产包资格。旧中间载荷未删除，其他native生产者、完整打包/安装和F05/CL/J仍按原未验边界接续；本批仅本地源码及轻量历史归档，不上传、不恢复UI/监控、不替换Green或覆盖真实资料。
 
-Root最终[静态资格](../history/storage-cleanup/2026-10-31-backend-runtime-in-place/ROOT-VERIFICATION.json)：fin4文档authority、路径、Git index规范、架构、Core DTO再生字节相等、能力投影Python/Node、Cargo fmt、bridge rustfmt与既有Ruff最小门槛共10项退出0，actual/wrapper0/source_consistent=true，绑定e792dadc+dirty patch bd4cb8b3…；21份实现/合同/测试实际字节SHA另列。该轻量收尾记录及本句在fin4之后发布，未改实现，不称clean commit或全部严格lint通过。root对两批精确manifest分别核53/36身份，原spr-pa1总FAIL保留；两轮元数据、报告、源码与轻量收据核验不扩成全仓扫描、载荷迁移/删除或产品验收。完整目标仍PARTIAL。
+Root最终[静态资格](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-backend-runtime-in-place/ROOT-VERIFICATION.json)：fin4文档authority、路径、Git index规范、架构、Core DTO再生字节相等、能力投影Python/Node、Cargo fmt、bridge rustfmt与既有Ruff最小门槛共10项退出0，actual/wrapper0/source_consistent=true，绑定e792dadc+dirty patch bd4cb8b3…；21份实现/合同/测试实际字节SHA另列。该轻量收尾记录及本句在fin4之后发布，未改实现，不称clean commit或全部严格lint通过。root对两批精确manifest分别核53/36身份，原spr-pa1总FAIL保留；两轮元数据、报告、源码与轻量收据核验不扩成全仓扫描、载荷迁移/删除或产品验收。完整目标仍PARTIAL。
 
 #### 2026-10-31 F03最终交付冻结摘要补齐
 
@@ -2998,19 +2998,19 @@ Root最终[静态资格](../history/storage-cleanup/2026-10-31-backend-runtime-i
 
 [文字实践记录](../history/teaching-plan-observation-20261031/README.md)补齐既有Observation只能无父项的缺口，现可关联Proposal/Revision；保留知识/课程身份、human写入、append-only、撤回及not_scored。旧Core同输入真实HTTP 422、新实际候选201；未接纳知识的Delivery仍409。当前API9/9、领域20/20、正式offline/locked Core release构建、真实Python3.12后端直备及实际候选22 HTTP均actual/wrapper0/source_consistent=true，绑定71569d17+dirty patch5bbc8d12…，不是新提交clean-SHA构建。实际包内Python/launcher/profile/Core配独立合成DB，五记录重启精确、四记录撤回保全、late409、learning/assessment0；模型/worker/外部工具任务0。两个自有Core terminate/reap exit1且端口关闭，不称优雅退出。UI消费者、完整实践状态、独立掌握、完整R6/CL/F05及安装/Owner仍未建立，原真实模型FAIL不替换。
 
-[实际runtime后继](../history/storage-cleanup/2026-10-31-backend-runtime-in-place/ACTUAL-PREPARATION.md)完成107锁依赖离线安装、单wheel构建/安装及隔离import；最终16947声明成员加manifest共839558775逻辑B，只有1份最终runtime/0份中间树。ASR四成员147882941B按显式供体核SHA后BUNDLED，不等于推理。调用者仅对子进程移除Cargo目标环境，复用既有backend-only缓存清理早返回；原CI路径不改，8个Tauri对象顶层身份前后不变，不声称所有后代独立重核。obspre1→obspost1全项目前/后测可读下界141985368043→142856788334B，区间+871420291B；PARTIAL/原退出1、674元数据错误/231私有排除/581布局债务保留，无新越线或散落信号，不是全仓PASS或回收字节。新增用途/输入/复用/保留条件已先记计划与intent，0删除/ACL/Green/真实数据改写。root obsrev1精确核源、终态收据、四关键成员及F03九输入，未重hash整runtime；本轮文档发布后的最终规范检查按obsfin2原收据读取，不迁移旧运行资格。
+[实际runtime后继](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-backend-runtime-in-place/ACTUAL-PREPARATION.md)完成107锁依赖离线安装、单wheel构建/安装及隔离import；最终16947声明成员加manifest共839558775逻辑B，只有1份最终runtime/0份中间树。ASR四成员147882941B按显式供体核SHA后BUNDLED，不等于推理。调用者仅对子进程移除Cargo目标环境，复用既有backend-only缓存清理早返回；原CI路径不改，8个Tauri对象顶层身份前后不变，不声称所有后代独立重核。obspre1→obspost1全项目前/后测可读下界141985368043→142856788334B，区间+871420291B；PARTIAL/原退出1、674元数据错误/231私有排除/581布局债务保留，无新越线或散落信号，不是全仓PASS或回收字节。新增用途/输入/复用/保留条件已先记计划与intent，0删除/ACL/Green/真实数据改写。root obsrev1精确核源、终态收据、四关键成员及F03九输入，未重hash整runtime；本轮文档发布后的最终规范检查按obsfin2原收据读取，不迁移旧运行资格。
 
 #### 2026-10-31 Staged routes探针生成落点与缓存筛选
 
-[正式探针维护](../history/storage-cleanup/2026-10-31-staged-route-probe/README.md)消除固定runs/staged-routes及启动递归删旧树，改用现有dev的当前run/artifacts/staged-routes/UUID；workers复制排除Python缓存。旧函数反例exit1、候选exit0原证据保留；部署后nrm-route2真实import正式完整模块，2/2/actual与wrapper0/source_consistent=true，真实allocator/main启动前trap及实际copytree筛选通过，copy2仅对Core/解释器mock，stager.present_routes不替换。nrm-rlint1最小Ruff0，源码7080d4c7…，head33ccac5a+dirty patch8f3fda46…；后继归档发布不移绑旧收据。未验证完整probe/近期调用或runtime新资格，无Core/API/job/model/构建、0迁移/删除/回收；旧49项0项获得清理资格及PARTIAL不变。
+[正式探针维护](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-staged-route-probe/README.md)消除固定runs/staged-routes及启动递归删旧树，改用现有dev的当前run/artifacts/staged-routes/UUID；workers复制排除Python缓存。旧函数反例exit1、候选exit0原证据保留；部署后nrm-route2真实import正式完整模块，2/2/actual与wrapper0/source_consistent=true，真实allocator/main启动前trap及实际copytree筛选通过，copy2仅对Core/解释器mock，stager.present_routes不替换。nrm-rlint1最小Ruff0，源码7080d4c7…，head33ccac5a+dirty patch8f3fda46…；后继归档发布不移绑旧收据。未验证完整probe/近期调用或runtime新资格，无Core/API/job/model/构建、0迁移/删除/回收；旧49项0项获得清理资格及PARTIAL不变。
 
 ### 2026-10-31 旧超预算类别增长抵消漏报
 
-已有超预算类别增长可被其他类别减少抵消，先前只看总量与新越线会漏报。已按既有严格大于2GiB阈值单列当前超预算类别增量；持平/下降/恰阈值及underbudget对照不额外触发。`nrm-grow4`正式35通过；既有三项lint失败保留，微修后`nrm-lint3`通过，`nrm-grow5`35通过及`nrm-route3`2/2通过，actual/wrapper0且源码一致。[证据与原失败](../history/storage-cleanup/2026-10-31-over-budget-class-growth/README.md)保留原PARTIAL基线；GiB反例仅内存构造，没有实际新增GiB、清理或全仓重测，49项仍0获清理资格。
+已有超预算类别增长可被其他类别减少抵消，先前只看总量与新越线会漏报。已按既有严格大于2GiB阈值单列当前超预算类别增量；持平/下降/恰阈值及underbudget对照不额外触发。`nrm-grow4`正式35通过；既有三项lint失败保留，微修后`nrm-lint3`通过，`nrm-grow5`35通过及`nrm-route3`2/2通过，actual/wrapper0且源码一致。[证据与原失败](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-over-budget-class-growth/README.md)保留原PARTIAL基线；GiB反例仅内存构造，没有实际新增GiB、清理或全仓重测，49项仍0获清理资格。
 
 ### 2026-10-31 LM Studio profile收据归位
 
-49项固定清单的唯一当前完整字面量producer已将未来收据改由既有Node路径助手及正式dev分配器生成canonical worktree/run/artifacts/UUID目录。root部署补UTF8与测试env缺省恢复；`nrm-lmp2`原4合成策略+新3路径测试7通过、actual/wrapper0、源码一致。未执行main/SDK/client/真实模型、未改provider/profile/加载卸载策略，旧49仍0获清理资格。[证据](../history/storage-cleanup/2026-10-31-lm-profile-routing/README.md)。
+49项固定清单的唯一当前完整字面量producer已将未来收据改由既有Node路径助手及正式dev分配器生成canonical worktree/run/artifacts/UUID目录。root部署补UTF8与测试env缺省恢复；`nrm-lmp2`原4合成策略+新3路径测试7通过、actual/wrapper0、源码一致。未执行main/SDK/client/真实模型、未改provider/profile/加载卸载策略，旧49仍0获清理资格。[证据](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-lm-profile-routing/README.md)。
 
 ### 2026-10-31 同bpr1四格式分段恢复
 
@@ -3022,13 +3022,13 @@ Root最终[静态资格](../history/storage-cleanup/2026-10-31-backend-runtime-i
 
 ### 2026-10-31 F04自有连接终态修复
 
-`shared_sandbox.py`补自有Popen逐连接终态、严格wait/returncode核对、失败保全和重复收场不重试；环境ID消失不再替代进程回收证据。正式`f04d2`43项模拟测试后，root新增两项反例在`f04neg1`复现停止失败跳过回收；后继改为finally仍尝试回收，分别保留停止/回收双错误。正式`f04d3`45项、`f04lint3`Ruff均actual/wrapper0且源码一致，原反例和排序失败保留。实际沙盒/Core/模型启动均0，没有处理历史进程，旧F04“零环境、一进程”矛盾仍UNVERIFIED，不能追认通过。[源码身份、原失败与验证范围](../history/storage-cleanup/2026-10-31-owned-connection-terminal/README.md)。
+`shared_sandbox.py`补自有Popen逐连接终态、严格wait/returncode核对、失败保全和重复收场不重试；环境ID消失不再替代进程回收证据。正式`f04d2`43项模拟测试后，root新增两项反例在`f04neg1`复现停止失败跳过回收；后继改为finally仍尝试回收，分别保留停止/回收双错误。正式`f04d3`45项、`f04lint3`Ruff均actual/wrapper0且源码一致，原反例和排序失败保留。实际沙盒/Core/模型启动均0，没有处理历史进程，旧F04“零环境、一进程”矛盾仍UNVERIFIED，不能追认通过。[源码身份、原失败与验证范围](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-owned-connection-terminal/README.md)。
 
 ### 2026-10-31 混合批次实际续做与大型重复载荷核验
 
 `j1b1`实际复用原bpr1包，以六合成成员/四唯一job/六attempt验证终态间中断、running取消202后cancelled、显式新尝试、未处理成员续做和两次冷重启。160HTTP、七次同key摘要、两对快照一致；actual/wrapper0且clean35de7ce6源码一致。坏DOCX两次均失败且retryable=false，非成功恢复；三自有Core守卫成立，10035仍PENDING。阶段观测最大1,880,695B、0runtime复制；完整J1/CL/UI/安装仍未资格化。[角色、原失败及范围](../history/bpr1-mixed-batch-20261031/README.md)。
 
-体积线沿旧尺寸索引定位V11/V12，`nrm-port2`19,711对公共叶当前完整SHA及独立文件身份全部匹配，源侧1,350,261,264逻辑B，actual/wrapper0且源码一致。保留两个不同Host、manifest及V11原FAIL；33保护名排除。闲置/清理授权/删除句柄/恢复重放仍缺证，cleanup_qualified=false，删除搬迁0。[逐项映射身份及后续边界](../history/storage-cleanup/2026-10-31-portable-pair-qualification/README.md)。
+体积线沿旧尺寸索引定位V11/V12，`nrm-port2`19,711对公共叶当前完整SHA及独立文件身份全部匹配，源侧1,350,261,264逻辑B，actual/wrapper0且源码一致。保留两个不同Host、manifest及V11原FAIL；33保护名排除。闲置/清理授权/删除句柄/恢复重放仍缺证，cleanup_qualified=false，删除搬迁0。[逐项映射身份及后续边界](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/README.md)。
 
 ### 2026-10-31 F05可选结构化输出合同
 
@@ -3037,7 +3037,7 @@ Core→执行器→生产worker增加请求级有限类型schema，绑定持久�
 
 ### 2026-10-31 重复载荷条件核验与当前Core离线后继
 
-`nrm-port3`普通令牌核19,711对owner/DACL及19,711次源独占DELETE权限句柄，有限两样本25,201B恢复成功，未调用删除disposition。当前Owner精确清理条件授权已核，非缺用户授权；整批RM注册29，后继六资源查询成功但仅覆盖六项，同session固定256批第26批仍29。完整占用未核，全部HOLD/eligible0/cleanupfalse，删除迁移ACL均0；不是已回收1.35GB或全量恢复。三run actual/wrapper0且源码一致表示审计完成，不是清理PASS。[精确观察与原错误](../history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
+`nrm-port3`普通令牌核19,711对owner/DACL及19,711次源独占DELETE权限句柄，有限两样本25,201B恢复成功，未调用删除disposition。当前Owner精确清理条件授权已核，非缺用户授权；整批RM注册29，后继六资源查询成功但仅覆盖六项，同session固定256批第26批仍29。完整占用未核，全部HOLD/eligible0/cleanupfalse，删除迁移ACL均0；不是已回收1.35GB或全量恢复。三run actual/wrapper0且源码一致表示审计完成，不是清理PASS。[精确观察与原错误](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
 
 `cfcore-339a6bb6`以clean89b21d4e locked/offline显式构建当前Core，27,897,344B/SHA043834e0…，actual/wrapper0且源码一致。`v2prev-50860dba`纯预览及`v2unit-d6efc35b`16项全内存测试均0且源码一致；未运行新Core/API/model，bpr1原包不变。V2仅增加无正确值schema，保留问题/材料/prompt/预算，不能跨合同改判旧FAIL；独立静态审查不等于真实执行。混合入口须另冻结当期metadata并preflight，模型支持UNKNOWN、学习效果NOT_ESTABLISHED/F05 PARTIAL。[后继身份及边界](../history/backend-response-format-20261031/FOLLOWUP.md)。
 
@@ -3048,7 +3048,7 @@ Core→执行器→生产worker增加请求级有限类型schema，绑定持久�
 
 自有Core PID13056 reapexit1，端口50971双相完整IPv4/6无LISTEN，10035仍UNKNOWN；52选择成员、5混合成员和override前后同，root另核当前52SHA，未发生cleanup/identity次级失败。root只读检查曾把freeze字段当result字段产生KeyError，正确取freeze复核通过；原目标收据不改，不把检查错误算作产品失败或成功。
 
-`rm125-aff6b59c`一次固定原失败批125对+6guard/256资源：Start0/Register29/未GetList/End0，UNKNOWN/cleanupfalse，actual/wrapper0且源码一致仅表示审计完成。本诊断支路停止，不缩批换样本重试或多会话外推；六项成功与其他29无法确定具体系统根因。源侧1,350,261,264逻辑B全部保留，本批删除/迁移/ACL均0。[终态及边界](../history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
+`rm125-aff6b59c`一次固定原失败批125对+6guard/256资源：Start0/Register29/未GetList/End0，UNKNOWN/cleanupfalse，actual/wrapper0且源码一致仅表示审计完成。本诊断支路停止，不缩批换样本重试或多会话外推；六项成功与其他29无法确定具体系统根因。源侧1,350,261,264逻辑B全部保留，本批删除/迁移/ACL均0。[终态及边界](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
 
 
 ### 2026-10-31 R6未提交typed教学草稿的实际冷恢复
@@ -3060,12 +3060,12 @@ Core→执行器→生产worker增加请求级有限类型schema，绑定持久�
 
 ### 2026-10-31 两条现有短名的占用控制核验
 
-`shrt-3eebd817`两条261 UTF-16长路径各获现有151单元短名，long/alias身份相同；六guard保留原拼写，11close成功。`aliaspc-562bc26d`因Popen/RM身份不同HOLD、未做第二会话，自有child释放回收0，redirector仅假设；原收据保留。v2显式child实际身份先验门下，`alias2-807cb889`Popen/child/RM同PID30224及创建时间，file-only正控准确报告该child，释放回收0后同8资源无locker、两End0；9RM/2session，31+3close及自有processhandle关闭确认。三run actual/wrapper0且clean05cc2601源码一致。仅固定资源和普通读句柄的有限控制，不证明整批闲置或29根因；1,350,261,264源逻辑B仍保留，cleanupfalse，删除/迁移/ACL0。[身份、原HOLD与边界](../history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
+`shrt-3eebd817`两条261 UTF-16长路径各获现有151单元短名，long/alias身份相同；六guard保留原拼写，11close成功。`aliaspc-562bc26d`因Popen/RM身份不同HOLD、未做第二会话，自有child释放回收0，redirector仅假设；原收据保留。v2显式child实际身份先验门下，`alias2-807cb889`Popen/child/RM同PID30224及创建时间，file-only正控准确报告该child，释放回收0后同8资源无locker、两End0；9RM/2session，31+3close及自有processhandle关闭确认。三run actual/wrapper0且clean05cc2601源码一致。仅固定资源和普通读句柄的有限控制，不证明整批闲置或29根因；1,350,261,264源逻辑B仍保留，cleanupfalse，删除/迁移/ACL0。[身份、原HOLD与边界](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
 
 
 ### 2026-10-31 固定重复集合完整占用观察与有限真实ASR
 
-`fullalias-6f7260b4`前后各39424公共资源SHA/ID一致，70条既有短名身份相同；单session两19712登记0、GetList0空、End0，5RM，78989close成功。actual/wrapper0、58803b80+dirty9f61c1bd…源码一致；无payloadcopy，最多5.60GB精确读，主要观察59,054,428B。仅一次完整占用观察，非原子闲置；新鲜owner/ACL/同柄删除条件仍须独立满足，cleanupfalse，删除/迁移/ACL0。[原失败和完整后继](../history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
+`fullalias-6f7260b4`前后各39424公共资源SHA/ID一致，70条既有短名身份相同；单session两19712登记0、GetList0空、End0，5RM，78989close成功。actual/wrapper0、58803b80+dirty9f61c1bd…源码一致；无payloadcopy，最多5.60GB精确读，主要观察59,054,428B。仅一次完整占用观察，非原子闲置；新鲜owner/ACL/同柄删除条件仍须独立满足，cleanupfalse，删除/迁移/ACL0。[原失败和完整后继](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/QUALIFICATION-FOLLOWUP.md)。
 
 `asrwav-b2ab23a7`真实原bpr1 ASR+当前043834e0 Core，41HTTP/两独立job/两owned Core；同合成英文WAV两次4cue/4raw、14028ms，固定投影、原件/结果/时间anchor冷启精确一致，坏checksum400。actual/wrapper0、clean58803b80源码一致，52/5/123/4成员前后SHA同；0runtimecopy/LLM，计量11文件1165874逻辑B。两Core回收exit1且双相双族noLISTEN，10035仍UNKNOWN；异常取消未走、OS worker独立reap和尾垫正例未实测。仅该样本资格，不是MP3/MP4/中文普遍识别/安装/UI/完整J1/CL/F05。
 
@@ -3076,7 +3076,7 @@ Core→执行器→生产worker增加请求级有限类型schema，绑定持久�
 
 既有Owner条件授权下，已审v3仅一次执行`delleaves-49e75422`，精确删除19711公共重复叶、1,350,261,264源路径逻辑B；fresh全39424资源单RM五调用空/End0、4588目录pins、逐叶独占同柄身份/ownerACL/完整SHA门均满足。19711原生disposition成功及持久COMMIT、83507close全1，cleanup errors空。后继只读`delpost-55f1c4d0`逐项确认源WinError2缺失、全部保留件完整SHA/旧WinID一致、errors0；两run actual/wrapper0且clean144e2cc3源码一致，非作者另核收据及intent/COMMIT/POST精确双射。
 
-两个不同Host旧SHA/ID及两manifest旧SHA保持；manifest旧ID未冻结。root重哈V11原FAIL与V12后继PASS收据不变；33保护名不读/不探/不入操作集，身份仍未验证。合成12测试+13子测试及真实小叶删除/排他恢复通过；静态发现的错误保全、占用负例、入口收据、POST close计数/命令绑定问题均在执行前修正，旧候选和RM29保留。四新run计30,066,886逻辑B，不含准备/此前完整观察/后续门禁；不算物理释放或全仓净变化。V11旧重放须先按原map排他恢复19711原路径并重新资格核验，全量恢复未执行。[部署、64份身份和恢复边界](../history/storage-cleanup/2026-10-31-portable-pair-qualification/DEPLOYMENT.md)。49项归属等剩余治理、F05及完整J1/CL仍PARTIAL；无新队列/UI构建/上传/Green或真实库操作。
+两个不同Host旧SHA/ID及两manifest旧SHA保持；manifest旧ID未冻结。root重哈V11原FAIL与V12后继PASS收据不变；33保护名不读/不探/不入操作集，身份仍未验证。合成12测试+13子测试及真实小叶删除/排他恢复通过；静态发现的错误保全、占用负例、入口收据、POST close计数/命令绑定问题均在执行前修正，旧候选和RM29保留。四新run计30,066,886逻辑B，不含准备/此前完整观察/后续门禁；不算物理释放或全仓净变化。V11旧重放须先按原map排他恢复19711原路径并重新资格核验，全量恢复未执行。[部署、64份身份和恢复边界](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/DEPLOYMENT.md)。49项归属等剩余治理、F05及完整J1/CL仍PARTIAL；无新队列/UI构建/上传/Green或真实库操作。
 
 
 ### 2026-10-31 文字实践记录直接人工反馈
@@ -3088,19 +3088,19 @@ Core→执行器→生产worker增加请求级有限类型schema，绑定持久�
 
 ### 2026-10-31 六源公共重复载荷当前完整SHA与身份
 
-`batchhash-6c4aae2b`只读六历史portable源对V12保留端：每源19709项／1350213438B，源合计118254路径／8101280628B完整SHA均匹配；逐relative七个Windows身份独立、nonreparse/nlink1且读前后/重开同。28个Host/公共管理项另核、七manifest前后同；errors0，actual/wrapper0、clean961554cd源码一致。root重算19709映射行与七声明逐项相符；restore-map22499572B/SHA17ca4402…，主要proof22521385B，非物理收益。仅取得当前字节/身份层，33denied名不探，消费者/有效回滚/ownerACL/DELETE/fresh全占用及实际持久清理仍未资格化，删除搬迁载荷复制ACL0，不用旧V11计数直接操作本批。[16份身份、精确六源和后继边界](../history/storage-cleanup/2026-10-31-portable-pair-qualification/BATCH-CURRENT.md)；项目整体及原失败保持PARTIAL。
+`batchhash-6c4aae2b`只读六历史portable源对V12保留端：每源19709项／1350213438B，源合计118254路径／8101280628B完整SHA均匹配；逐relative七个Windows身份独立、nonreparse/nlink1且读前后/重开同。28个Host/公共管理项另核、七manifest前后同；errors0，actual/wrapper0、clean961554cd源码一致。root重算19709映射行与七声明逐项相符；restore-map22499572B/SHA17ca4402…，主要proof22521385B，非物理收益。仅取得当前字节/身份层，33denied名不探，消费者/有效回滚/ownerACL/DELETE/fresh全占用及实际持久清理仍未资格化，删除搬迁载荷复制ACL0，不用旧V11计数直接操作本批。[16份身份、精确六源和后继边界](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/BATCH-CURRENT.md)；项目整体及原失败保持PARTIAL。
 
 
 ### 2026-10-31 六源精确公共重复叶清理及独立POST
 
-既有Owner条件授权下，消费者/恢复合同、当前owner/DACL/DELETE/别名及六fresh全RM只读资格闭合后，仅一次执行`batchdel-40e21d2a`：六源每19709项，合计118254公共重复叶/8101280628源路径逻辑B；118254原生disposition及持久COMMIT、500963close全1，六对全部闭合，无cleanup error。后继`batchpost-b71be9b1`独立确认全部源WinError2缺失、19709保留件完整SHA/原WinID及35公开保护项原SHA/ID一致，errors0；两run actual/wrapper0、clean96e43008源码一致。目录/ACL/载荷复制/他人进程操作0，33denied名仍不探。完整恢复未演练，历史重放须先排他恢复原相对路径并重新核新身份；旧FAIL/PARTIAL与旧false收据不改。[部署、原收据身份及恢复](../history/storage-cleanup/2026-10-31-portable-pair-qualification/BATCH-DEPLOYMENT.md)。
+既有Owner条件授权下，消费者/恢复合同、当前owner/DACL/DELETE/别名及六fresh全RM只读资格闭合后，仅一次执行`batchdel-40e21d2a`：六源每19709项，合计118254公共重复叶/8101280628源路径逻辑B；118254原生disposition及持久COMMIT、500963close全1，六对全部闭合，无cleanup error。后继`batchpost-b71be9b1`独立确认全部源WinError2缺失、19709保留件完整SHA/原WinID及35公开保护项原SHA/ID一致，errors0；两run actual/wrapper0、clean96e43008源码一致。目录/ACL/载荷复制/他人进程操作0，33denied名仍不探。完整恢复未演练，历史重放须先排他恢复原相对路径并重新核新身份；旧FAIL/PARTIAL与旧false收据不改。[部署、原收据身份及恢复](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/BATCH-DEPLOYMENT.md)。
 
 一次`batchsize-12792afb`可读下界142280381205→134357299417B、差−7923081788B，PARTIAL/actual-wrapper1；674错误/243私有/581布局原列表逐项不变，NO_NEW_GROWTH_TRIGGER不是预算通过。四具名hash/eligibility/actual/POST run共184414241逻辑B，非物理释放或全仓原子净值。存量归属/规范化、producer大包增长门禁仍待后继；静态复核发现复制到EOF可突破尺寸门槛，候选已转有界copy，尚未应用/测试。F05第二题length未完成根因未确认，不强行调参重试，真实资格仍FAIL；完整J1/CL/R6及整体PARTIAL，无UI构建/上传/Green/真实库操作。
 
 
 ### 2026-10-31 正式便携producer复制前增长门禁
 
-既有assemble直接API/CLI现对>=1GiB强制三声明、同仓canonical artifacts、固定活动指针checkpoint及同步pre/投影growth_review；REVIEW_REQUIRED在mkdir/copy前停止，有效pre后finally尝试post保留PARTIAL及原复制主异常，无bypass/自动删除。基线绑定实际batchsize-12792afb原字节，不逐包滚动。每成员改有界copy，解决prestat后源增长仍向目标写到EOF；旧源21B计划写85B的反例已复现，当前目标不超21B。原首轮3FAIL保留，行为断言改实际尺寸后的正式RED2FAIL/1PASS；最终受影响57PASS、Ruff0、真实checkpoint/直接CLI读取0，同d7f17757+dirty68ca7987…源码一致，中途Ruff19项FAIL亦保留。[精确身份与限制](../history/storage-cleanup/2026-10-31-portable-pair-qualification/GROWTH-ENFORCEMENT.md)。
+既有assemble直接API/CLI现对>=1GiB强制三声明、同仓canonical artifacts、固定活动指针checkpoint及同步pre/投影growth_review；REVIEW_REQUIRED在mkdir/copy前停止，有效pre后finally尝试post保留PARTIAL及原复制主异常，无bypass/自动删除。基线绑定实际batchsize-12792afb原字节，不逐包滚动。每成员改有界copy，解决prestat后源增长仍向目标写到EOF；旧源21B计划写85B的反例已复现，当前目标不超21B。原首轮3FAIL保留，行为断言改实际尺寸后的正式RED2FAIL/1PASS；最终受影响57PASS、Ruff0、真实checkpoint/直接CLI读取0，同d7f17757+dirty68ca7987…源码一致，中途Ruff19项FAIL亦保留。[精确身份与限制](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/GROWTH-ENFORCEMENT.md)。
 
 本次仅微小合成复制/fake measure及读取已存真实报告，没有新大包/全仓扫描/UI或Host构建。linked common-owner路由未适配，缺本仓基线的CI/其他机器大包拒绝；不是跨producer原子容量保证。local_pinned_packaging、其他stager/build增长约束与存量49项归属/规范化仍待接续，F05/完整J1/CL/R6仍PARTIAL；无上传/Green/真实库/全局模型配置操作。
 
@@ -3113,16 +3113,16 @@ Owner随后质询“一晚上你就清理了这么点体积吗？什么项目能
 
 finalsize-28d9b4a7可读下界134357299417→62038724678B、净差−72318574739B，638904文件；PARTIAL、actual/wrapper1、clean a33a6204源码一致，674错误/243私有/581布局原列表逐项不变。固定operator checkpoint仅本次治理后登记原POST，不逐包滚动。最新两候选38,589公共成员存在/size匹配、7关键叶匹配、58顶层主输出metadata保持；非新运行/安装/Owner接受。五旧9月pytest DELETE拒绝保留（16219叶/1132875600B，代表WinError5），另conflict target整目录删除被policy拒绝且不换入口重试；未知/真实数据/私有/原件及必要依赖保持，不宣称只剩最新版或全仓预算通过。
 
-[实际28份身份、增量与恢复覆盖](../history/storage-cleanup/2026-10-31-portable-pair-qualification/LATEST-ONLY-RETIREMENT.md)；目录权威索引已收敛latest-only生命周期与紧凑留证，其他producer自动增长/保留约束仍未全面实现。F05、完整J1/CL/R6与其余后端仍PARTIAL，UI/监控暂停、本地-only边界不变；无产品代码/新构建/上传/ACL/Green/真实库操作。
+[实际28份身份、增量与恢复覆盖](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/LATEST-ONLY-RETIREMENT.md)；目录权威索引已收敛latest-only生命周期与紧凑留证，其他producer自动增长/保留约束仍未全面实现。F05、完整J1/CL/R6与其余后端仍PARTIAL，UI/监控暂停、本地-only边界不变；无产品代码/新构建/上传/ACL/Green/真实库操作。
 
 
 ### 2026-10-31 剩余清理再授权与管理员命令
 
-Owner追加“给你授权，如果还不行给我命令行”。当前token未提升，五pytest与target已有AdministratorsFull，无需先修ACL；原target同精确递归动作再次被工具policy拒绝且未执行，不换工具绕过。已冻结18,756公共叶/3,921,430,366B并准备管理员手动入口；原130保护名/5reparse/10reviewHold不纳，原62.04GB checkpoint不改，本轮实际删除0/ACL0。PowerShell5.1实际Review、Python语法/原清单集合一致/18,756路径及4边界负例通过；empty-dir close失败封存修正后脚本与plan SHA固化。只准备，未管理员Apply、不等于3.92GB收益；等用户终端实际收据再核。命令、绑定与失败边界见[管理员执行入口](../history/storage-cleanup/2026-10-31-portable-pair-qualification/ADMIN-REMAINING-CLEANUP.md)。产品/后端整体仍PARTIAL，UI/监控暂停、本地only不变。
+Owner追加“给你授权，如果还不行给我命令行”。当前token未提升，五pytest与target已有AdministratorsFull，无需先修ACL；原target同精确递归动作再次被工具policy拒绝且未执行，不换工具绕过。已冻结18,756公共叶/3,921,430,366B并准备管理员手动入口；原130保护名/5reparse/10reviewHold不纳，原62.04GB checkpoint不改，本轮实际删除0/ACL0。PowerShell5.1实际Review、Python语法/原清单集合一致/18,756路径及4边界负例通过；empty-dir close失败封存修正后脚本与plan SHA固化。只准备，未管理员Apply、不等于3.92GB收益；等用户终端实际收据再核。命令、绑定与失败边界见[管理员执行入口](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/ADMIN-REMAINING-CLEANUP.md)。产品/后端整体仍PARTIAL，UI/监控暂停、本地only不变。
 
 Owner纠正默认shell为PowerShell 7；已实测当前pwsh为7.6.5，实际Review退出0且18,756文件/3,921,430,366B/plan SHA与冻结清单一致。手动入口改为已验证pwsh.exe完整路径，避免依赖管理员终端PATH；5.1仅保留此前兼容性检查记录。本次没有Apply或ACL变更。
 
-Owner随后回传管理员Apply成功收据，原件已读取并绑定SHA；18,756公共叶/3,921,430,366逻辑B及14,077空目录实际删除，文件/目录HOLD0、ACL0、kill0。root独立只读逐项复核18,756路径均不存在、metadata错误0；5个pytest scope根/247个计划目录仍留有计划外条目，不进入或扩删私有/保护项。收据报告3个源文件hash前后不变，本地当前hash另登记；手动进程退出码未独立观测。累计577,168文件名/76,285,120,362逻辑B，物理释放/新全仓体积未测；原operator checkpoint不滚动。证据、完整SHA及范围限制已追加[管理员执行记录](../history/storage-cleanup/2026-10-31-portable-pair-qualification/ADMIN-REMAINING-CLEANUP.md)。只完成本次冻结公共清单，规范化/其他producer治理与后端整体仍PARTIAL，无新构建/上传/UI/Green/真实库变更。
+Owner随后回传管理员Apply成功收据，原件已读取并绑定SHA；18,756公共叶/3,921,430,366逻辑B及14,077空目录实际删除，文件/目录HOLD0、ACL0、kill0。root独立只读逐项复核18,756路径均不存在、metadata错误0；5个pytest scope根/247个计划目录仍留有计划外条目，不进入或扩删私有/保护项。收据报告3个源文件hash前后不变，本地当前hash另登记；手动进程退出码未独立观测。累计577,168文件名/76,285,120,362逻辑B，物理释放/新全仓体积未测；原operator checkpoint不滚动。证据、完整SHA及范围限制已追加[管理员执行记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/ADMIN-REMAINING-CLEANUP.md)。只完成本次冻结公共清单，规范化/其他producer治理与后端整体仍PARTIAL，无新构建/上传/UI/Green/真实库变更。
 
 ### 2026-10-31 Owner续清全部旧产物与外溢，正常UAC及管理员后验
 
@@ -3132,7 +3132,7 @@ Owner质疑剩余50多GB并要求全部未完清理/外溢，明确该提权提�
 
 Owner随后确认208个历史profile“都是测试，没有需要保留的资料或状态”，据此普通令牌实际退役54,683叶/1,460,157,114B，9关键当前文件size/mtime/SHA前后保持，未读DB/登录存储正文。Owner另手动退役10旧Host/Core preimage/139,617,974B，6份原manifest/脚本gzip读回通过、10叶独立全缺失，旧二进制即时回退保证明确退役；再清27,156空架子。本批总旧项目280,288叶/30,099,129,602B，累计857,456叶/106,384,249,964B，空目录本批56,647；105新raw证据副本仍单列不混旧收益。
 
-最终管理员v2原POST 28,352,993,453可读B/351,032文件、读取错误0/私有排除243/布局581，PARTIAL、actual/wrapper1、e1052d3f+本批文档dirty patch663bd53d源码前后一致。operator checkpoint仅登记此治理批次的原始POST，旧快照保留，不逐包自动滚动。源码Git blob仅785,203,413B；余下runs16.665GB不冒充全是必要依赖：当前主包7.319GB+sci0.439GB有消费者；历史metadata压缩、未确认数据归属、散落规范化及其他producer自动约束仍待后继，整体PARTIAL。完整范围/原SHA/收据/恢复映射见[深度续清记录](../history/storage-cleanup/2026-10-31-portable-pair-qualification/DEEP-RETIREMENT.md)。本批已核清单完成不等于全部清理或产品完成；F05/完整J1/CL/R6、UI/监控暂停与本地only边界不变。
+最终管理员v2原POST 28,352,993,453可读B/351,032文件、读取错误0/私有排除243/布局581，PARTIAL、actual/wrapper1、e1052d3f+本批文档dirty patch663bd53d源码前后一致。operator checkpoint仅登记此治理批次的原始POST，旧快照保留，不逐包自动滚动。源码Git blob仅785,203,413B；余下runs16.665GB不冒充全是必要依赖：当前主包7.319GB+sci0.439GB有消费者；历史metadata压缩、未确认数据归属、散落规范化及其他producer自动约束仍待后继，整体PARTIAL。完整范围/原SHA/收据/恢复映射见[深度续清记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-10-31-portable-pair-qualification/DEEP-RETIREMENT.md)。本批已核清单完成不等于全部清理或产品完成；F05/完整J1/CL/R6、UI/监控暂停与本地only边界不变。
 
 ### 2026-10-31 云端整合 v3：仅审计与统一归档
 
@@ -3222,7 +3222,7 @@ Owner要求“优先执行各类治理和规范任务，静默执行不要在问
 
 冻结后gov-code-final3为196P/1既有skip/3真实资源用例deselected，actual/wrapper0/source_consistent；CI Ruff、架构/路径/文档权威通过。仓库规范原FAIL发现两测试文件CRLF，统一LF后gov-conv-final2通过；后计量早于这次重测与文档封存，不滚动基线。早期gov-probe-red/green的并行变更INVALIDATED原件保留，不计资格；root从原Git blob在隔离合成目录、失败迁移stub下另复现旧证据删除与新保全。未做真实≥1GiB装包、NSIS/安装、MSVC/Tesseract或Ubuntu实机，不将本地fixturePASS移绑全产品。其他producer/linked-owner治理、533项布局和三Green mig后继来源绑定仍待接续；F05/CL/J/R6及整体产品PARTIAL不变。
 
-完整hash、原失败、恢复入口与本地资格范围见[本批治理记录](../history/storage-cleanup/2026-11-01-governance-normalization/README.md)及MANIFEST。只读资料/历史任务是导航，不产生新外发或真实库覆盖权限。
+完整hash、原失败、恢复入口与本地资格范围见[本批治理记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-normalization/README.md)及MANIFEST。只读资料/历史任务是导航，不产生新外发或真实库覆盖权限。
 
 ### 2026-11-01 新任务包目标覆盖、历史检索与治理续批
 
@@ -3234,7 +3234,7 @@ ignored散落规范化本轮另退役33叶/1,607,157原B，保全为2ZIP/194,431
 
 六probe改每次独立canonical输出，失败证据保留，ASR/格式矩阵不再复用固定收据。运行时stager/backend/bundle/Core安装接入既有pre/projected/finally-post审查，已知成员有界复制并核hash；未知生成需正数预计及声明，正式同仓rt沿原预算，当前隐式解释器根与显式链接边界分开。四workflow仅参数合同已接入，真实CI固定checkpoint及Python3.12/current-lock预计未初始化，缺件明确失败；旧3.13足迹不可代入，因此本批仍是本地候选，不宣称可推送合并或云端兼容资格。独立复核的resolve先抹链接、ASR分配过晚问题由各writer具名修正，实际后继命令与hash以续批MANIFEST登记为准。
 
-原RED/INVALIDATED和后继有效检查分层保留，没有真实大构建/依赖下载/ASR/云CI/NSIS/安装/模型或真实库验收。最终源码、原退出码和范围见[治理续批](../history/storage-cleanup/2026-11-01-governance-followup/README.md)及MANIFEST。500布局、后继历史消费者、CI初始化/其他producer、Green mig来源与F05/完整CL/J/R6继续具名接续，整体PARTIAL；没有ACL、全局配置、私有状态或新远端写入。
+原RED/INVALIDATED和后继有效检查分层保留，没有真实大构建/依赖下载/ASR/云CI/NSIS/安装/模型或真实库验收。最终源码、原退出码和范围见[治理续批](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-followup/README.md)及MANIFEST。500布局、后继历史消费者、CI初始化/其他producer、Green mig来源与F05/完整CL/J/R6继续具名接续，整体PARTIAL；没有ACL、全局配置、私有状态或新远端写入。
 
 ### 2026-11-01 治理连续执行：第二批旧正文、完整脚本组与CI基线
 
@@ -3248,7 +3248,7 @@ CI原确定失败点继续修复：显式reserve→前置Core/模型准备→一
 
 此前Owner“双端仓库一致”的公开源码交付授权继续适用于合格治理改动，治理优先没有撤销它；活动指针已澄清引用既有owner_delivery_20261101，不伪造新Owner原话。只读fetch与原生GitHub身份读回确认目标DTALEX66/ArcheAxis-Knowledge-OS、有效SSH，观察时origin/main仍da9fca0de9c617a0e8c100c32d9fcecf00f45ee7。后继push/检查/合格merge仍逐状态验收，不从local PASS自动越过a0-gates；无私有或ignored原包外发，不恢复UI/监控/产品发布或Green/真实库覆盖。
 
-原退出码、源码SHA、恢复工具和本轮最终检查见[续批登记CONTINUATION](../history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION.json)。其他producer/linked worktree、六主包硬钉输入的归一与重新资格、303布局、Green mig来源缺口及F05/完整CL/J/R6仍未闭合，整体PARTIAL。六主包合7.319GB与sci-build1约0.439GB是旧记录时点，不能作为新测量或永久保留判定。
+原退出码、源码SHA、恢复工具和本轮最终检查见[续批登记CONTINUATION](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION.json)。其他producer/linked worktree、六主包硬钉输入的归一与重新资格、303布局、Green mig来源缺口及F05/完整CL/J/R6仍未闭合，整体PARTIAL。六主包合7.319GB与sci-build1约0.439GB是旧记录时点，不能作为新测量或永久保留判定。
 
 ### 2026-11-01 公开治理交付与资源投影源绑定修复
 
@@ -3266,7 +3266,7 @@ CI原确定失败点继续修复：显式reserve→前置Core/模型准备→一
 
 本地后继修复：`.ignore`补入既有repo-meta风险分类；native预览负对照精确删除Core构建后的错误守卫，避免误改新增reserve守卫；OSS清单由真实生成器重建，55组件/705记录及CSV完全不变，JSON仅ledger输入指纹变化。四处初始uv sync与离线check一致跳过安装项目本身，后继五条uv run显式no-sync；setuptools83本地小样已证editable根egg-info生成机制，但实际CI拒绝原因仍待新测量，不将推断当确诊。seal先保存完整pre-seal及具名review，原布局/覆盖/预算拒绝优先，诊断写错只附note；证据失败仍拒绝，不生成可用baseline/descriptor。always上传仅五份精准公开JSON，原类预算、2GiB门槛、单次claim/seal及本地operator checkpoint不变。
 
-最终检查、源码和原退出码沿[CONTINUATION-2](../history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-2.json)登记；原失败/RED/INVALIDATED不覆盖。303布局快照、其他producer、六主包输入归一与重新资格、Green mig来源及F05/完整CL/J/R6继续未闭合，不把这次规范化称产品完成。公开PR合并仍待新SHA真实门禁，整体PARTIAL。
+最终检查、源码和原退出码沿[CONTINUATION-2](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-2.json)登记；原失败/RED/INVALIDATED不覆盖。303布局快照、其他producer、六主包输入归一与重新资格、Green mig来源及F05/完整CL/J/R6继续未闭合，不把这次规范化称产品完成。公开PR合并仍待新SHA真实门禁，整体PARTIAL。
 
 ### 2026-11-01 默认检索收敛与云端Python链接反例
 
@@ -3274,7 +3274,7 @@ CI原确定失败点继续修复：显式reserve→前置Core/模型准备→一
 
 39cb3249的[CI41263648803](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/41263648803)中Linux全量任务已success；green/desktop-fast/desktop-build在runtime准备时实际FAIL。green五份公开JSON已成功上传，原review为ACCEPTED、测量PASS且private/checkout/error/layout/budget均空；其失败点是官方Python3.12.10根`python3.exe`文件链接，backend链同样被原reparse守卫拒绝。后继最小兼容仅对当前implicit binding下该顶层alias校验同根`python.exe`、raw目标和源SHA，实体化为独立文件且完整计量，copy前后重核；显式donor、其他名称、目录/外部链接与换目标仍拒绝。去掉当前固定upload Action不支持且已证无效的4处输入，5个精确JSON路径/版本不变。
 
-本地原RED、最终组合回执、独立审查和源码绑定沿[CONTINUATION-3](../history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-3.json)接续。该修复不是新SHA云端PASS或合并结论；不滚动operator基线、不扩预算或增长门，不替代安装态及CL/J/R6业务验收，整体PARTIAL。
+本地原RED、最终组合回执、独立审查和源码绑定沿[CONTINUATION-3](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-3.json)接续。该修复不是新SHA云端PASS或合并结论；不滚动operator基线、不扩预算或增长门，不替代安装态及CL/J/R6业务验收，整体PARTIAL。
 
 ### 2026-11-01 Core构建输入与历史散落记录后继
 
@@ -3284,7 +3284,7 @@ c324b4ee的[CI41265388203](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/ac
 
 五项精确散落叶已无损归位：4,844原B→3,511B ZIP，五原路径缺失，CRC/SHA及两次恢复演练通过，另53保留对象原hash不变；7次dev各自child/wrapper0且source一致，prep绑定39cb、后继绑定c324，不拼成一个源码资格。未重扫整体布局、未计量物理释放，303仍只作为旧快照。cppcand1三份公开输入完整hash复核通过、缺已验证归档；只锁定Host角色，未复制或退役完整旧包。
 
-最新本地组合、独立六文件复核、原RED/失败、恢复入口与精确身份读取[CONTINUATION-4](../history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-4.json)。新源码云端资格和合格main合并仍逐阶段验收；其余生产者、六主包归一、Green mig缺口与F05/CL/J/R6任务继续未闭合。
+最新本地组合、独立六文件复核、原RED/失败、恢复入口与精确身份读取[CONTINUATION-4](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-4.json)。新源码云端资格和合格main合并仍逐阶段验收；其余生产者、六主包归一、Green mig缺口与F05/CL/J/R6任务继续未闭合。
 
 ### 2026-11-01 旧候选Host角色输入归一
 
@@ -3292,7 +3292,7 @@ c324b4ee的[CI41265388203](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/ac
 
 87项组合测试、14项subtests通过；独立真实复验确认三组原件/副本、源冻结元数据、映射及精确四个成员，无INCOMPLETE/FAILURE。dev本来覆盖公开untracked文件的完整字节，早先相反表述已由冻结收据显式纠正，原收据保留。此次增加保全副本，不计空间释放；只完成Host输入角色准备，完整旧包仍HOLD，六包归一和后继资格仍未闭合。
 
-精确源码、实际退出码及复验入口见[CONTINUATION-5](../history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-5.json)。历史记录186份及默认检索排除保持原身份；PR205的35f696云端资格、合并与本后继公开交付分别核验，不能互借PASS。其他生产者、Green mig及F05/CL/J/R6继续PARTIAL。
+精确源码、实际退出码及复验入口见[CONTINUATION-5](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/storage-cleanup/2026-11-01-governance-followup/CONTINUATION-5.json)。历史记录186份及默认检索排除保持原身份；PR205的35f696云端资格、合并与本后继公开交付分别核验，不能互借PASS。其他生产者、Green mig及F05/CL/J/R6继续PARTIAL。
 
 ### 2026-11-01 暂停期间AI侧知识转化目标纠偏
 
