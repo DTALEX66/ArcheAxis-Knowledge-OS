@@ -1,0 +1,71 @@
+{
+  "schema": "aaos.local-retirement-preservation/v1",
+  "recorded_at": "2026-12-26",
+  "archive_branch": "archive/aaos-history",
+  "previous_archive_tip": "7775ac6c6d3a3d7ce7c0bc69d1dbeece5b59e233",
+  "old_main": "e094837ab0932e307e08843b32dc5446abbe0a7c",
+  "candidate_before_retirement": "9fae49019ce8a98e1ece95429fb677d97348ab5a",
+  "local_heads": {
+    "codex/aaos-desktop-r6-layout": "6dace87b5883b4c2892e21359ea71fb4d3c8d3e7",
+    "codex/aaos-minimax-flash-20261221": "dcaa6d223414a99fa53a3ffdd4ac384a2a312ff2",
+    "codex/aaos-mobile-dot-20261221": "27006bfb2d6ee7d5f710fa650ffa404d88cf96f1",
+    "codex/aaos-orbit-v31-win-local": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+    "integration/aaos-current": "1b9cb530089e47c9348e4862985d6bc07c2d1c76",
+    "integration/aaos-unified-20261226": "3b7ce9bc86993d404814ce1a8a45d562f209bde9",
+    "integration/aaos-unified-r445-20261226": "c34c7924a0d24081dbfe3a45b1bee53ac27257c3",
+    "main": "e094837ab0932e307e08843b32dc5446abbe0a7c",
+    "release/aaos-authority-20261226": "9fae49019ce8a98e1ece95429fb677d97348ab5a",
+    "work/aaos-dsh-backend-20261225": "afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba",
+    "work/aaos-dsh-backend-20261225-merge": "8dd77f2defa665dca1a31292f4db7581d5a86ecc",
+    "work/aaos-frontend-first-20261222": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+    "work/aaos-governance-20261226": "a986936afc0d265432eafd42ae1e24cbd5e1188b",
+    "work/aaos-governance-merge-preview-20261226": "0c23b377141fa11e72da39cb01285062a254b866",
+    "work/aaos-mobile-companion-20261221": "68c9d8ef1a07fedd582ee83512d87e80b0f1ad93"
+  },
+  "local_tags": {
+    "history-archive": "697f76b96630e2fa32bfb79352e2a10c23cfaaf7",
+    "integration-current": "6b07b1d5db89cc725ce1b97e059d284e6e9e8927"
+  },
+  "stash": [
+    "stash@{0} 03eed1660fd246a0ff65458ca005be39a74293ba On codex/aaos-orbit-v31-win-local: dsh-20261225-prebaseline-storage-work-superseded-by-c367786f"
+  ],
+  "worktrees": [
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS",
+      "head": "9fae49019ce8a98e1ece95429fb677d97348ab5a",
+      "branch": "refs/heads/release/aaos-authority-20261226"
+    },
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS/.project-local/worktrees/aaos-dsh-merge-20261225",
+      "head": "8dd77f2defa665dca1a31292f4db7581d5a86ecc",
+      "branch": "refs/heads/work/aaos-dsh-backend-20261225-merge"
+    },
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS/.project-local/worktrees/aaos-frontend-first-20261222",
+      "head": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+      "branch": "refs/heads/work/aaos-frontend-first-20261222"
+    },
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS/.project-local/worktrees/aaos-governance-20261226",
+      "head": "a986936afc0d265432eafd42ae1e24cbd5e1188b",
+      "branch": "refs/heads/work/aaos-governance-20261226"
+    },
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS/.project-local/worktrees/aaos-governance-merge-preview-20261226",
+      "head": "0c23b377141fa11e72da39cb01285062a254b866",
+      "branch": "refs/heads/work/aaos-governance-merge-preview-20261226"
+    },
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS/.project-local/worktrees/dot-aaos-recovery-1223",
+      "head": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+      "detached": true,
+      "locked": "active Dot restore"
+    },
+    {
+      "worktree": "D:/All projects/ArcheAxis-Knowledge-OS/.project-local/worktrees/u479",
+      "head": "c34c7924a0d24081dbfe3a45b1bee53ac27257c3",
+      "branch": "refs/heads/integration/aaos-unified-r445-20261226"
+    }
+  ],
+  "note": "Public-safe code/diff preservation only; private runtime, raw logs, personal data and credentials remain outside Git."
+}

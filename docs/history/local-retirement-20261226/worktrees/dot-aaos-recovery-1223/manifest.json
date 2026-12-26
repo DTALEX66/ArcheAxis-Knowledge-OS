@@ -1,0 +1,739 @@
+{
+  "worktree": ".project-local/worktrees/dot-aaos-recovery-1223",
+  "head": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+  "status_entries": 104,
+  "changed_tracked": 104,
+  "untracked": 0,
+  "tracked_diff_bytes": 637815,
+  "tracked_diff_sha256": "eae5d96e25eb7fb908558ce2d0281c1eb2bc93a4ae66fdbef34d869ab15d64d3",
+  "files": [
+    {
+      "path": "docs/current/AAOS-ACTIVE-EXECUTION.json",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 472641,
+      "sha256": "ca9d045a8f5f22ceccbbcf19144e325c6aa9c2e1566725aaea1fc8cb19fec004"
+    },
+    {
+      "path": "frontend/index.html",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 471,
+      "sha256": "687e838b672579196aafc868a9fb8364efac430374435b2577d1999302f0efc0"
+    },
+    {
+      "path": "frontend/public/liquid-glass-web-LICENSE.txt",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 1221,
+      "sha256": "5a2ca216f7082505d22e4edd29a3fe35f87ec416f9496abd9e06f4c3c26c5bad"
+    },
+    {
+      "path": "frontend/src/__tests__/AiAssetPacketPanel.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 17113,
+      "sha256": "eba6bc3dde0e68f1ee47cf152ace2b74bd33c723752c0acfd780489141138634"
+    },
+    {
+      "path": "frontend/src/__tests__/AppearanceEditor.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6061,
+      "sha256": "ece4883ada30c4a5bd7caa46c859a3631120dc06d80cf4d72619370f9e4b7ce0"
+    },
+    {
+      "path": "frontend/src/__tests__/CanonicalAiAssetsSpace.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 33136,
+      "sha256": "bfa389891c3dc6383c7978390159547af82b5d191f0a2003aa38324059f850c7"
+    },
+    {
+      "path": "frontend/src/__tests__/CanonicalContextSpace.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 26569,
+      "sha256": "54084e5981591e9a6ba1564e364b3cfacd267a79ba2998faa358ec389dc58714"
+    },
+    {
+      "path": "frontend/src/__tests__/CanonicalControlledAiLayout.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2356,
+      "sha256": "4d41630407d822491c81bb67b439e2bc94ae464fb4086fcb2dac01776effde00"
+    },
+    {
+      "path": "frontend/src/__tests__/CanonicalLibrarySpace.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 84262,
+      "sha256": "11a398e39506544142a4c2db3290332a04d242a90eb8d793833970ec7eb6cae5"
+    },
+    {
+      "path": "frontend/src/__tests__/CanonicalResearchSpace.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 109383,
+      "sha256": "687be45a516d78f4a8ac4cc6059247ec3074d1e77a37374091ec22e9085e65d0"
+    },
+    {
+      "path": "frontend/src/__tests__/ControlledAiJourney.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 21492,
+      "sha256": "0081c60f4e91e64a6482a1a313a8736c2f2e17a8e6cc1672849ce90e932e45f3"
+    },
+    {
+      "path": "frontend/src/__tests__/DesignSystemGate.test.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 1236,
+      "sha256": "c5f96a0b8c52e030b879fec4d0e9fed1b640afb5e0524ad9ac6eaf428c1ab108"
+    },
+    {
+      "path": "frontend/src/__tests__/GlassSurface.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2872,
+      "sha256": "be6b9f7da5a0bda569b6258c887628b34679f642a8aaa82c5c64946ed7336970"
+    },
+    {
+      "path": "frontend/src/__tests__/KnowledgeCurrentnessConsumers.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 8437,
+      "sha256": "887d53fe559981aeb5c426c46ca14111629fbd169de2f90034c1a51f537624cd"
+    },
+    {
+      "path": "frontend/src/__tests__/LearningLibraryTabs.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 4228,
+      "sha256": "fcd1c0372e28b7f6c6128d37a07da4540485187961139ed8dfc22c1b44b64ac7"
+    },
+    {
+      "path": "frontend/src/__tests__/LibraryPagination.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 4185,
+      "sha256": "66437a42eb2b19ccbc85802827262b3ae422e87ecfa9b4b64c0aef8da4ea0993"
+    },
+    {
+      "path": "frontend/src/__tests__/LocalDocumentSearch.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 5769,
+      "sha256": "b12c3d581817b0181485cc2ee8fae09afaf8ff91dfd16b8064f134a687be2dee"
+    },
+    {
+      "path": "frontend/src/__tests__/OpticalLayer.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2867,
+      "sha256": "2121a02bb0de1d717319d225b74461696470b14a945f746ee374a1b4a59377c2"
+    },
+    {
+      "path": "frontend/src/__tests__/Orbit27Settings.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6351,
+      "sha256": "ba728f1ac3d4442e0d829e08e829373a878bdcc1c7822c9a53d1abc016217aa6"
+    },
+    {
+      "path": "frontend/src/__tests__/OrbitReading.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 16925,
+      "sha256": "f15853c601d26feaf704cd2b83667fc735f542309253bf572e526b3881ef7a0f"
+    },
+    {
+      "path": "frontend/src/__tests__/SecondaryRailContract.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6576,
+      "sha256": "1c1b381e38d52e30ee2bde6c39854011ba219141c955d6f6bd9e7e46d2709e39"
+    },
+    {
+      "path": "frontend/src/__tests__/UiCapabilityIntent.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 7003,
+      "sha256": "61e14f8461e12419083b2d91124f632fb7e141e7074cef5dab192f006c7d25bd"
+    },
+    {
+      "path": "frontend/src/__tests__/UiFirstThemes.test.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 874,
+      "sha256": "89168c11aa7e8573a74c75c80a6777d0174f91c41242106b37938ca1cedb9fbb"
+    },
+    {
+      "path": "frontend/src/__tests__/UiFirstWorkspace.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 17414,
+      "sha256": "71a4c1c43d89421c4232cb1e0fbe216e8ecef453c87a1f4557ebdf4b98516e66"
+    },
+    {
+      "path": "frontend/src/__tests__/UserJourneys.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 10446,
+      "sha256": "ba382e3962a1df2139a0bc6d4a3147595238f094dbb134cabc90b36e8ef0c994"
+    },
+    {
+      "path": "frontend/src/__tests__/WorkbenchDocuments.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3145,
+      "sha256": "1e52465c7949f2bdc7f6fa7efc1f479b5a93156318f5a3c15eb0dc68958ff666"
+    },
+    {
+      "path": "frontend/src/__tests__/XiaoqiVoice.test.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 9132,
+      "sha256": "b89b1a90d7c851eb4870fde5100d6922d0f5154212fbcf9180a057d56e72ad02"
+    },
+    {
+      "path": "frontend/src/__tests__/theme-preference.test.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3749,
+      "sha256": "1e3a6c67a5ff34928ae5f3771f431b4432d1a196811ce9ac984fec51a4861885"
+    },
+    {
+      "path": "frontend/src/app/App.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 82260,
+      "sha256": "946cb9fa9cd712288aae765b38e5dc7510dce054f67d1448973cbce5add1c44b"
+    },
+    {
+      "path": "frontend/src/components/AiAssetPacketPanel.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 24650,
+      "sha256": "3b190c55f44ea19c5868c84057ca9268025aa8f4d3a5bdb598a4c303adfea5a5"
+    },
+    {
+      "path": "frontend/src/components/AppearanceEditor.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6554,
+      "sha256": "88d0b4cfd63fb2a7d286662aa5708cb5f27ea59defd9259505981469b748eddb"
+    },
+    {
+      "path": "frontend/src/components/CommandPalette.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 10096,
+      "sha256": "0acf9655f110d05bdce1ac1b97f4bbab166caa48b81a47e2f576ede3a3ca8dcd"
+    },
+    {
+      "path": "frontend/src/components/FusionWorkspaceRail.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3640,
+      "sha256": "d5b280cd6a42c40ba5e6597b6019970e80864c0855245dbcfb6fac4c2672e023"
+    },
+    {
+      "path": "frontend/src/components/GlobalObjectSearch.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 10509,
+      "sha256": "ee01557c35da5d9158d9ab72b4d3106747e80cec6e53989c11a1d93e08614251"
+    },
+    {
+      "path": "frontend/src/components/ImportedCoursePanel.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3414,
+      "sha256": "fab9c54833a1f1bc6d44c04af0850a6bf7c69c4b206bc1c311a77c1cdf42c626"
+    },
+    {
+      "path": "frontend/src/components/ImportedCoursePanel.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 53113,
+      "sha256": "d370ba48615c93529ca3cebbbf8d62f48ad76ce374511929005dcb4ae440f72a"
+    },
+    {
+      "path": "frontend/src/components/MaterialControls.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2974,
+      "sha256": "9fdb72dd547631d3e951095499b190092a0a6c22cbc720281ff894512a9fac76"
+    },
+    {
+      "path": "frontend/src/components/OpenMaicClassroom.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 18497,
+      "sha256": "b2fbb639667554b3d9e523fc67c80c4f58ac37696c54f53b39ee4acc026ad3c7"
+    },
+    {
+      "path": "frontend/src/components/OpenMaicScenePanel.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 51901,
+      "sha256": "7ff6b57ee533bbd04d96e573ff0e344c119f0e45b19b82b5621f58fa56a79ff0"
+    },
+    {
+      "path": "frontend/src/components/ProjectHandoffReader.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 9332,
+      "sha256": "060dfc1ec7e490ca6fe1e743ca060f89c9dc96f9569220ce849c6c4fe100fbd7"
+    },
+    {
+      "path": "frontend/src/components/ThemePicker.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 694,
+      "sha256": "833e4ef0b8e1412114bfb7191cbd39c255e41624af0eb863bae846b1e23e3cb6"
+    },
+    {
+      "path": "frontend/src/components/TideLesson.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 14024,
+      "sha256": "2ca96345f6c38957442789f30a2a4aa6c40aec24fe35d64bb1fb4f3779e86bc9"
+    },
+    {
+      "path": "frontend/src/components/WorkbenchOrbit.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2014,
+      "sha256": "d9f0fc44c958db0bf4bf457e44b1090f9ddf33226ddf9be34680be22442c3c51"
+    },
+    {
+      "path": "frontend/src/components/XiaoqiVoiceButton.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2270,
+      "sha256": "12a296815899924e5f84b3af27e8a4c7ade376fb8b5646107f7083673a5fe22a"
+    },
+    {
+      "path": "frontend/src/components/subRipPreview.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6054,
+      "sha256": "4394db09ae48f8af16e0cbb40240dadc5067faf2c045bd2302c0b7f019cc5054"
+    },
+    {
+      "path": "frontend/src/design-system/AaosPrimitives.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 10852,
+      "sha256": "f74e130eb9992ac55279dc9a07e745c2b5327640ee22c756b0dd6ea58998deb3"
+    },
+    {
+      "path": "frontend/src/design-system/GlassSurface.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 1196,
+      "sha256": "de90470106e6822abc47be2c002507f110e8cead896924a634dae315c3dc764a"
+    },
+    {
+      "path": "frontend/src/design-system/NavigationLens.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2006,
+      "sha256": "9c7e15b66bcf31ffe72f9d15b8db70571900f01ce1c5d5154c727d1caece893b"
+    },
+    {
+      "path": "frontend/src/design-system/OpticalLayer.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 10422,
+      "sha256": "f6dc976684b50d685027559314f8e14364f0f5679f6f80bf959a0c2dd8988163"
+    },
+    {
+      "path": "frontend/src/design-system/ThemeProvider.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3103,
+      "sha256": "01b1a484504e346458b81145d5e7e371c9c370196c66c45bcf4a452c3c142a09"
+    },
+    {
+      "path": "frontend/src/design-system/appearance.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 7479,
+      "sha256": "91c0f36a13b578b4dc100d43fa9640ff6f69c0708052a255402fd5dabc8c5e69"
+    },
+    {
+      "path": "frontend/src/design-system/commercial.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 13266,
+      "sha256": "192a40d0ed32d4427f19cdd2a37cc429c494cdb38363eebff300c6f37d9df423"
+    },
+    {
+      "path": "frontend/src/design-system/fusion-workspace.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 15342,
+      "sha256": "0c5dbb4ae56fc8d38f197966dbd8067d9c30265841aa71fa69c368c453a2fb22"
+    },
+    {
+      "path": "frontend/src/design-system/glass.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 8330,
+      "sha256": "300c75aeacba23d1088cbbbc88388400ffd8bfa2ddc43c097fb5c389f6636109"
+    },
+    {
+      "path": "frontend/src/design-system/liquidGeometry.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 4940,
+      "sha256": "06bdecb999f96ab801edf1ac59e67fcb90da477a37fbd367fb44d8ef1c94c635"
+    },
+    {
+      "path": "frontend/src/design-system/material.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3233,
+      "sha256": "7748cdb028e6eef9c898124076e5976f3ffa03a3258834a79dd762c09ca2d0aa"
+    },
+    {
+      "path": "frontend/src/design-system/optical.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 5736,
+      "sha256": "6709caa5d1fdb96361195d6a6aa939eafa834ee7505625a46e43dec6b5296f5a"
+    },
+    {
+      "path": "frontend/src/design-system/orbit.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 23992,
+      "sha256": "0a68563e6fa2d3dca8ee8d8f073f0f8fff5cc0128964b6fd9f7ca043e69b4bf5"
+    },
+    {
+      "path": "frontend/src/design-system/pearl-workspace.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 7747,
+      "sha256": "d18e4770bb14b694959ae757a54abaf44305db618d07533abe0ad5134b05d53c"
+    },
+    {
+      "path": "frontend/src/design-system/shell.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 17809,
+      "sha256": "935fb39d9b7efff0512df582bac3b16aded3cb79188b8fea1fbc7c726108ab33"
+    },
+    {
+      "path": "frontend/src/design-system/shell.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 7611,
+      "sha256": "38b961ae271a4fec1867949f1ba84cacb6e195696284fd7cd6d1b7cc62316c50"
+    },
+    {
+      "path": "frontend/src/design-system/theme.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 1978,
+      "sha256": "fe777a0ae768b4df75fb24aedf5a7a8063d56c0f14b5a0f91e9a7e0aee82b47d"
+    },
+    {
+      "path": "frontend/src/design-system/themes.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 15959,
+      "sha256": "83fdbdab09eb97e217a6f8cd1a30b28710c6f0a256abcf5227ac92f1fcb67203"
+    },
+    {
+      "path": "frontend/src/design-system/tide.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 55612,
+      "sha256": "1d364053e5003abf5110fedac255cc06d04cc152b691b31082d216435842c9d8"
+    },
+    {
+      "path": "frontend/src/design-system/tokens.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 51112,
+      "sha256": "dfff54a8cf2d879c243ec1ec2079ed255b61b1017ba6d956f755729ee33859fb"
+    },
+    {
+      "path": "frontend/src/main.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 1539,
+      "sha256": "3c9effcb101f00dd56102ed843aaf0d42c334af2851bc2a918167c15383e0e6c"
+    },
+    {
+      "path": "frontend/src/presentation/xiaoqiVoice.ts",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 4179,
+      "sha256": "7c6ad5a5321e61a56aab04f571d02933868589e88d15bcf73921c1de06077d24"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 31875,
+      "sha256": "57f269b9a7b563a38ade521028760e6c96125332648cc83a20c4d46ebaeb2735"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalCapabilitiesSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 20948,
+      "sha256": "4ea29b4d4c3c3ca300418db5c4013b90663d8a45ba408fbaaeeb890579e6f8e1"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalContextSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 31234,
+      "sha256": "8e980dd681282a2aa45ae4d30390d1adac2b23caefa5a1e6cea77db1499fc54d"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalControlledAiSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6337,
+      "sha256": "83cc547750e5637fc8a3176e868d74617db85068fc3121b83c8578fe4f69ec03"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalExchangeSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 24889,
+      "sha256": "89be93718af2b6c2d91dc84920fc3307b46ba03a2768a45f6f3dcf2f09bb1a29"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalExpressionSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 38575,
+      "sha256": "bb25ecf8a9b9abf94d184d45110ab80d4d3407dd927c17c1323eb28c68901e6e"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalLearningJourneySpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 30082,
+      "sha256": "5d2a096f19d58eb189a95430320a11117b8bc4a43f2a667f7c4e623acb79c6e3"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalLibrarySpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 149852,
+      "sha256": "331e745ae0edd9bbd07777b71cbc6029e7f95f5a640e579ca1fefea0d86974c8"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalRelationSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 39729,
+      "sha256": "8ab7473a8a660c174146510b62a35e950f4067f8abfe6381a30f07e5c42f36e0"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalResearchSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 104484,
+      "sha256": "48682dc8ebe7d5955be0396a7e933c2df02dccfe3faf67f43b6ed06960c8df2e"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalResourcesSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 17819,
+      "sha256": "ef954c432e0bb0fc37d80df6c33455f6e6ba6441534449e8fbee322fd0842954"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalTeachingSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 74217,
+      "sha256": "4063c340fe7081650df861d6e2cec816bc860c266242e1d3cf357e1a4521f3d4"
+    },
+    {
+      "path": "frontend/src/spaces/CanonicalWorkspaceSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 10031,
+      "sha256": "5faefa17c375b634f4fd79f8c9d1dc2d76671075d2093d3be5564b39d42bcdaa"
+    },
+    {
+      "path": "frontend/src/spaces/LearningLibraryTabs.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 7857,
+      "sha256": "eba23212cc6f07ccb3b8cf95006a1cda70e77706098bc27f7f10079b13a9982b"
+    },
+    {
+      "path": "frontend/src/spaces/LearningPracticeList.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 4001,
+      "sha256": "0227f00b5c1cd07892af260996f1fb23254ed31c3a2b0ebeb977abd70a8ae2f7"
+    },
+    {
+      "path": "frontend/src/spaces/OrbitReading.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 12069,
+      "sha256": "b9bc1199f3855df15629105b6eafc992cb9dae2ca64de0d2974cc91700fd5643"
+    },
+    {
+      "path": "frontend/src/spaces/OrbitResearch.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 18483,
+      "sha256": "e7768d7011c8eebfe9dae9bd709cf44fcb7dbc79ef2ba67999193d8d7f9deaa9"
+    },
+    {
+      "path": "frontend/src/spaces/SpaceView.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 21483,
+      "sha256": "7dd8cfb519e30e54187cc4418208e30b57a2997971fce19f7a144799bf21e4c2"
+    },
+    {
+      "path": "frontend/src/spaces/StitchSettingsSpace.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6743,
+      "sha256": "3482ad20ffd5b493933e17da038effa285f56c27fcfd336a06ebc446ba2a3664"
+    },
+    {
+      "path": "frontend/src/spaces/WorkbenchDocuments.tsx",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3056,
+      "sha256": "ddf79e79aa62b1181615892bb9f0450ae13a3583c9a4ee2ea9b728c58261dbd9"
+    },
+    {
+      "path": "frontend/src/spaces/learning-interactive-course-sample.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 3828,
+      "sha256": "a7dbdd0e61760470888273c5a9457be765832a9777f72a0d81c529a3b5b5d850"
+    },
+    {
+      "path": "frontend/src/spaces/learning-library-tabs.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 5815,
+      "sha256": "a4eccc9a9a85ee0de63109ae060b0c24c543c9ebf1e07963d4f55b1ec00d2898"
+    },
+    {
+      "path": "frontend/src/spaces/stitch-expression.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 6856,
+      "sha256": "4b085efd360164d5880672608bd79c4267015abce0c014fedde05d0e2e394e99"
+    },
+    {
+      "path": "frontend/src/spaces/stitch-learning.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 31581,
+      "sha256": "877db605a3b4cc8c0d55b1fd7b199fa5482113b344e428f8b2ee882276e81cf0"
+    },
+    {
+      "path": "frontend/src/spaces/stitch-library.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 25956,
+      "sha256": "0c243182052b504d32d5539692f6b417a2ffb5342aead552e83def529086d605"
+    },
+    {
+      "path": "frontend/src/spaces/stitch-settings.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 9668,
+      "sha256": "f4f5b0affd2dc12efe2b3a9dd5020cd75ec9d04a113d01b8b2773d235d835328"
+    },
+    {
+      "path": "frontend/src/spaces/tide-ai.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 11861,
+      "sha256": "c7d0a9cb1d46519363dd9253de621a4b108e463a70de3a31131507ae2fafda99"
+    },
+    {
+      "path": "frontend/src/spaces/tide-reader.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 5357,
+      "sha256": "f624b66128bbc171a27cab1408d2ff9337c619c6a905f888b15946bf82b9aa20"
+    },
+    {
+      "path": "frontend/src/spaces/tide-research.css",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 17710,
+      "sha256": "6f6c66c00800221cf2d838a6b96ad57375bc452a2d1e2ffac391259182c95c1e"
+    },
+    {
+      "path": "mobile/check-lifecycle.mjs",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 16355,
+      "sha256": "53fa0b7b39e66b97531638a72b11df7d298b6a1bbc424803cde7d7f270216052"
+    },
+    {
+      "path": "mobile/check-protocol.mjs",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 16713,
+      "sha256": "a5153dd6f56dc90aa990bd3c2cff4615d5792ec827796420d8853b00726d545d"
+    },
+    {
+      "path": "mobile/exchange.js",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 17297,
+      "sha256": "337768b49172c9aaf828dc611412c44a46789dae7a25e8bc85a18c19e46bc276"
+    },
+    {
+      "path": "scripts/ci/check_design_system.py",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 12577,
+      "sha256": "58274e040f7779a536fdd74d874b302887fb55fa2fa40cfe5b02916a23630926"
+    },
+    {
+      "path": "services/python-workers/document/worker_light_formats.py",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 52884,
+      "sha256": "744c91beef01739fe7de18da7e330c512da36efbbdc121183db2e49d05edddf0"
+    },
+    {
+      "path": "src-tauri/src/main.rs",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 80576,
+      "sha256": "bb2421bdd30d5071beeaf67cadc22eb62989ffbf7611e5489f2a4550d14894a5"
+    },
+    {
+      "path": "src-tauri/tauri.conf.json",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 2250,
+      "sha256": "c406119d9fac426ffcb478e2ac7937fb443dce3a1102b90e3cc0ffaa8f7dd377"
+    },
+    {
+      "path": "tests/workers/test_light_formats_odf_rtf.py",
+      "kind": "tracked",
+      "state": "present",
+      "bytes": 14278,
+      "sha256": "43479d88cd69005e7c96d06de90871cac46592c722efe81719609b1882752837"
+    }
+  ]
+}

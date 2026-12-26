@@ -1,0 +1,29 @@
+{
+  "name": "ai-os-storage-governance-wip-20261223",
+  "commit": "a370b1384eb5aa3fe460d382d39c01406c1c0e05",
+  "tree": "b8571468d86bbf0f10af214dc82b50efebe3efda",
+  "parents": [
+    "6dace87b5883b4c2892e21359ea71fb4d3c8d3e7",
+    "bb2247e4d4d293b95ebf6f634594953d689e02a1",
+    "8b0753056540103b0b80a860124773f73d586ad8"
+  ],
+  "tracked_diff_bytes": 48747,
+  "tracked_diff_sha256": "b64e7d0cb7c2c423a3a0153eb39f462238c6911238c5b13a4ea43d0b43fa9284",
+  "untracked": [
+    {
+      "path": "config/runtime-storage-governance.json",
+      "bytes": 4327,
+      "sha256": "0f39747c520fdd518a3db4784142517cd021bb481ae6844b6bfcac1bee68dcb5"
+    },
+    {
+      "path": "scripts/runtime/project_storage.py",
+      "bytes": 42156,
+      "sha256": "30332e7a438e70b800fe11b72c78e83009ec8d6813dcb3f70a7a20e0f925b2ad"
+    },
+    {
+      "path": "tests/test_project_storage.py",
+      "bytes": 21993,
+      "sha256": "b4f70816d39fa1a1149347cc7f1e19da732348216d2ef9f5378a32f9162bb9b7"
+    }
+  ]
+}

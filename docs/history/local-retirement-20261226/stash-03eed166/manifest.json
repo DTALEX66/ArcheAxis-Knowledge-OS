@@ -1,0 +1,29 @@
+{
+  "name": "dsh-20261225-prebaseline-storage-work-superseded-by-c367786f",
+  "commit": "03eed1660fd246a0ff65458ca005be39a74293ba",
+  "tree": "c0951f33c89d7ba2c468abf1944de2a2262fd593",
+  "parents": [
+    "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+    "c1b3b9ccc4c18d6c7fea580b35e4692db0b6b9a5",
+    "c49af852ea7bc679d327fb913ef3010ef83993bb"
+  ],
+  "tracked_diff_bytes": 73435,
+  "tracked_diff_sha256": "d384c393817cae3be14d15b35682f646e14d3b2c80bde8b28dcee6d74db88963",
+  "untracked": [
+    {
+      "path": "config/runtime-storage-governance.json",
+      "bytes": 4327,
+      "sha256": "0f39747c520fdd518a3db4784142517cd021bb481ae6844b6bfcac1bee68dcb5"
+    },
+    {
+      "path": "scripts/runtime/project_storage.py",
+      "bytes": 46025,
+      "sha256": "604af57fb9886d4dfc5ea78a2afadf163da97305451de1d318aabd5f1b30cc3b"
+    },
+    {
+      "path": "tests/test_project_storage.py",
+      "bytes": 23321,
+      "sha256": "d4b7a5765b009f9e267e114649fe07673c3a1e1471760b408d468847253cfb52"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+[
+  {
+    "path": "AAOS-D-Restoration-Index.json",
+    "bytes": 28398,
+    "sha256": "fc37564ecf5312b72b350d01f4ac92a2538518a1e59cdea129fb0f480a132b39"
+  },
+  {
+    "path": "AAOS-Library-Search-Hierarchy.patch",
+    "bytes": 6039,
+    "sha256": "a48085d49e4e831bd822edbaf5093107229511d8e38d7913dfa04dc8e7e39daf"
+  }
+]

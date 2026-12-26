@@ -1,0 +1,1283 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 4e3736c9..223bcb6c 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -184,3 +184,25 @@ changes are two tasks, two branches, two PRs, two test suites, two rollbacks.
+ 原始字节保全在主项目 `.project-local/archives/record-20261009/`，属于本地保全资料，不提交 Git。
+ 确认归档及相关 ZIP 内成员后再报告 SOURCE_MISSING；路径失效应标 UNVERIFIED 并核实登记。
+ 索引是导航入口，归档的历史指令、补交分析与 TaskPack 不自动成为当前执行授权或完成证据。
++
++## 11. 项目工程存储（2026-12-23）
++
++所有开发/验收输出走 `scripts/runtime/dev.py`，其 `storage_owner` 是 Git common 项目根，
++`source_owner` 是真实工作树；linked worktree 合法产物可走正式容量预检，但源码身份、run、
++HEAD/tree/脏源指纹与候选绑定不会被合并。Cargo/npm 两个共享写入口仍只限主根。
++
++- 查看任务/租约/账本：`python -B scripts/runtime/project_storage.py status`；
++  对已确认 owner PID 不再运行的 active 租约，用 `... reap-leases` 标为 `expired` 待复核
++  （只改状态，不删除、不杀进程；活 PID 与缺 PID 保持保护）。
++  dry-run 回收计划：`python -B scripts/runtime/project_storage.py plan [--out 计划文件]`；
++  核对精确候选和 plan_id 后 `reclaim --plan <文件> --confirm <plan_id> --candidate <key>`。
++  新 run 自动 active → finished/failed/cancelled；只回收已完成、可再生、过宽限期、无引用/pin
++  的普通 run `tmp/` 与 `logs/`，保留回执、失败诊断、正式候选、pin/reference 与未知旧目录。
++- 容量报告：`python -B scripts/runtime/storage_report.py --check-budgets --json <仓内报告>`；
++  Windows 物理分配：`... --allocated repo|local|build|runs|...`。预算/水位是复核与优化触发，
++  不是固定容量上限或删除授权。
++- 可执行产物/回执身份：`scripts/release/tauri_portable_candidate.py` 的容量预检已按项目存储
++  owner 验证；不要绕过它复制 runtime/候选。CAS 身份可用 `project_storage.py cas-put/cas-get/
++  cas-verify`；正式候选 manifest 与已绑定验收证据不得改写。受影响任务先跑
++  `scripts/ci/classify.py --paths ...`；未知路径扩大检查，UI 变更所属原生候选必须重新构建，
++  不以旧宿主回执代签。改动生命周期/路径门禁后跑项目的 storage/path/portable 相关测试。
+diff --git a/docs/DIRECTORY_AUTHORITY_INDEX.md b/docs/DIRECTORY_AUTHORITY_INDEX.md
+index 898e438a..998c6227 100644
+--- a/docs/DIRECTORY_AUTHORITY_INDEX.md
++++ b/docs/DIRECTORY_AUTHORITY_INDEX.md
+@@ -90,17 +90,18 @@ Owner 要求先清理项目体积、规范全部项目目录和文件，再推
+ 
+ ### 生命周期与增长检查
+ 
+-正式便携 producer 的 >=1GiB 装配必须在 mkdir/copy 前提供用途、共享方式、保留理由，并同步生成本批 pre 计量，finally 封存 post；不接受旧 current 代替实时调用，不提供绕过参数。唯一固定治理基线为活动指针 `execution_control.owner_priority_20261030.operator_storage_checkpoint`，descriptor schema 为 `aaos.operator-storage-checkpoint/v1`，字段为 `schema/path/bytes/sha256/report_schema/recorded_by/measurement_scope`；`path` 为本仓 `.project-local/runs/<identity>/<run>/artifacts/<report>.json`，`report_schema` 为 `aaos.storage-footprint/v2`，bytes/SHA 绑定原始报告。Codex 仅在已有 Owner 授权的实际治理批次完成后登记，不冒称新增 Owner 原话。此处不重复可变基线值；基线不逐包自动滚动。缺登记、CI 无本仓可核 checkpoint 时明确失败，只能在对应已授权批次初始化，不自动继承、降级或绕过。本轮 large-copy 边界只支持 artifacts 落当前 REPO 内的 canonical run；linked worktree 的 common-owner artifacts 路由尚未适配，即使初始化 checkpoint 也不能解除此拒绝，后继须另行解决计量根/owner 映射，不视为本轮已支持。
++正式便携 producer 的 >=1GiB 装配必须在 mkdir/copy 前提供用途、共享方式、保留理由，并同步生成本批 pre 计量，finally 封存 post；不接受旧 current 代替实时调用，不提供绕过参数。唯一固定治理基线为活动指针 `execution_control.owner_priority_20261030.operator_storage_checkpoint`，descriptor schema 为 `aaos.operator-storage-checkpoint/v1`，字段为 `schema/path/bytes/sha256/report_schema/recorded_by/measurement_scope`；`path` 为本仓 `.project-local/runs/<identity>/<run>/artifacts/<report>.json`，`report_schema` 为 `aaos.storage-footprint/v2`，bytes/SHA 绑定原始报告。Codex 仅在已有 Owner 授权的实际治理批次完成后登记，不冒称新增 Owner 原话。此处不重复可变基线值；基线不逐包自动滚动。缺登记、CI 无本仓可核 checkpoint 时明确失败，只能在对应已授权批次初始化，不自动继承、降级或绕过。large-copy 的 storage owner 由 Git common 项目根决定，source owner 是真实工作树；合法 linked worktree 的 canonical run artifacts、active lease 与精确 HEAD/tree/脏源指纹通过绑定后，可作为正式 runtime 装配来源并写入 owner 的 canonical 计量/证据目录；只改 root、跨项目、外部、篡改、过期或覆盖不足的 checkpoint 仍拒绝。Cargo/npm 共享写入口仍仅限主根。
+ 
+ pre 或载荷投影的既有 growth_review 为 REVIEW_REQUIRED 时停止复制；NO_NEW_GROWTH_TRIGGER 与 measurement_status=PARTIAL 分开记录，旧债持平/下降不新增触发。PARTIAL 不等于完整预算合格，产品静态成员 PASS 不能替代存储覆盖结论。每个大批次同步前后计量，无人为时限；measured_at 不证明全仓静止。失败保留候选/原异常，不自动删除；backend-only 继续现有 in-place＋pinnedCore 路线。小于阈值的合成装配不触发全仓扫描。此边界只治理当前便携 producer，非跨 producer 原子容量保证。
+ 
+-1. `dev.py` 为新 run 创建 `run-metadata.json`，记录归属、worktree、源码身份、创建时间和 `UNCLASSIFIED_PRESERVE`。14 天是复核提醒，不是删除期限；旧未分类 run 同样保留待核。
++1. `dev.py` 为新 run 创建 `run-metadata.json`，记录 storage/source owner、worktree、源码身份、创建时间、task/lease 与明确生命周期。运行完成自动结算为 finished/failed/cancelled；成功且可再生的普通 run 仅有 `tmp/`、`logs/` 在宽限期后可由精确 plan 回收，执行回执与输出摘要保留；失败诊断、pin/reference、正式候选、回滚材料与旧未分类 run 保留待核。
+ 2. `storage_report.py` 计入源码、Git、环境、规范目录及散落目录的可读大小；不跟随 reparse point，不扫描凭据/Agent 私有目录。访问/长路径失败与排除项单列，可读下界不冒充完整体积。
+ 3. 既有预算是复核线，编译缓存也计入。`--check-budgets` 可退出 2 触发审查，不能自动删除。相对同仓库 v2 基线新增规范外路径、类别首次超预算、净增超过 2 GiB，或当前超预算类别自身增长超过 2 GiB，均触发审查；其他类别减少抵消总量不豁免新越线或旧超预算类别的大幅增长。各超预算类别的可比较字节增量单列；旧债持平或下降不因此新增触发。基线承接有类别记录的旧债，不能把 PARTIAL 计量改成 PASS；有限反例与实际源码验证见[预算越线记录](history/storage-cleanup/2026-10-31-budget-crossing/README.md)及[旧超预算类别增长修复](history/storage-cleanup/2026-10-31-over-budget-class-growth/README.md)。
+ 4. 大构建、打包、沙盒批次开始前和封存后各计量一次；单 run 预计超过 1 GiB，先记录载荷来源、共享方式、预计大小和保留理由。小测试不重复全仓扫描。生成者负责封存证据并清理可重建临时副本。
+ 5. 沙盒输入应按源码/候选/工具指纹复用已验证的只读输入，重试只生成独立输出；不默认复制整套仓库、解释器、PowerShell 和安装器。共享输入改造须验证 guest 权限、写入隔离和身份绑定。
+ 6. 目录规范化按“归属 → 消费者 → 目标与哈希 → 回退 → 执行 → 链接/行为验证”逐批处理。现有散落路径进入清单，不扩大 allowlist 掩盖问题，不一次批量改名破坏路径。
+ 7. 精确删除须确认项目根内、无 reparse 逃逸、无人使用、源码/保护证据不在清单；副本有保留的同哈希替代，可重建缓存有锁定输入和重建命令；事后核对缺失/保留及退出码。拒绝项保留，不改 ACL 或终止共享进程。
++8. 运行账本与不可变 CAS 身份由 [`project_storage.py`](../scripts/runtime/project_storage.py) 管理，状态、dry-run plan、精确确认 reclaim、pin/reference 与 cas-put/get/verify 是正式入口；账本不属于产品业务数据库。CAS 原子发布、SHA-256 核验并隔离损坏，正式 manifest/回执不覆写。预算、水位与增长复核仍只是自动优化/预约触发，不是固定容量上限；必要时先复用缓存、减并发或调整预留，只有真实空间不足才暂停相关构建并说明需要量与可回收量。
+ 
+ 检查示例（新的唯一 run ID；输出目录由 dev.py 创建）：
+ 
+diff --git a/scripts/ci/local_verify.py b/scripts/ci/local_verify.py
+index ba0b8f9c..21550bcf 100644
+--- a/scripts/ci/local_verify.py
++++ b/scripts/ci/local_verify.py
+@@ -116,7 +116,7 @@ def main():
+     args = parser.parse_args()
+     paths = dev.layout(ROOT, args.run_id)
+     env = dict(os.environ)
+-    env.update(dev.prepare(paths))
++    env.update(dev.prepare(paths, task="local-ci", regenerable=True))
+     # Use only this run's isolated data, never daily Green or recovery materials.
+     env.update(ARCHEAXIS_DATA_ROOT=str(paths["tmp"] / "data"),
+                ARCHEAXIS_DB_PATH=str(paths["tmp"] / "data/workspace.sqlite"),
+@@ -134,6 +134,22 @@ def main():
+                   "owner_local_source_preservation": "NOT_IN_PREFLIGHT_SCOPE" if args.preflight else "REQUIRED",
+                   "evidence_boundary": "local execution; no installation or human acceptance"}
+         destination = paths["artifacts"] / "local-ci.json"
++        lifecycle_closed = False
++
++        def close_lifecycle(exit_code, consistent):
++            nonlocal lifecycle_closed
++            if lifecycle_closed:
++                return
++            lifecycle_closed = True
++            try:
++                closed = dev.settle_run(
++                    paths, exit_code=exit_code, source_consistent=bool(consistent),
++                    record={"status": report.get("status", "FAIL")})
++                report["lifecycle"] = {"state": closed.get("run_state"),
++                                       "retention": closed.get("retention")}
++            except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
++                report["lifecycle"] = {"error": f"{type(lifecycle_error).__name__}: {lifecycle_error}"}
++                print(f"[local-ci] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
+ 
+         def save():
+             destination.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+@@ -183,7 +199,9 @@ def main():
+                         item["status"] = "INVALIDATED"
+             states = {item["status"] for item in report["checks"]}
+             report["status"] = "INVALIDATED" if not consistent else "FAIL" if "FAIL" in states else "PARTIAL" if "NOT_RUN" in states else "LOCAL_PASS"
+-            return 0 if report["status"] == "LOCAL_PASS" else 3 if not consistent else 1
++            exit_code = 0 if report["status"] == "LOCAL_PASS" else 3 if not consistent else 1
++            close_lifecycle(exit_code, consistent)
++            return exit_code
+ 
+         py = [sys.executable, "-B"]
+         try:
+@@ -278,6 +296,13 @@ def main():
+                 missing("installer-lifecycle", "Manual acceptance candidate and user confirmation required before actual install/uninstall/native windows")
+             return finish()
+         finally:
++            if not lifecycle_closed:
++                consistent = report.get("source_consistent")
++                if consistent is None:
++                    report["source_after"] = source_snapshot(ROOT)
++                    consistent = report["source_before"] == report["source_after"]
++                    report["source_consistent"] = consistent
++                close_lifecycle(3 if not consistent else 1, consistent)
+             report["ended_at"] = now()
+             save()
+             print(f"[local-ci] receipt={destination}", flush=True)
+diff --git a/scripts/release/tauri_portable_candidate.py b/scripts/release/tauri_portable_candidate.py
+index c2094b43..d1fb259e 100644
+--- a/scripts/release/tauri_portable_candidate.py
++++ b/scripts/release/tauri_portable_candidate.py
+@@ -7,6 +7,8 @@ import hashlib
+ import json
+ import os
+ import re
++import stat
++import subprocess
+ import sys
+ from datetime import datetime, timezone
+ from pathlib import Path, PurePosixPath
+@@ -80,6 +82,21 @@ class GrowthReviewRequiredError(ValueError):
+     """Exit 2 means review; no implicit permission or automatic cleanup."""
+ 
+ 
++def _storage_owner(paths=None) -> Path:
++    """The Git common project root owning shared runs, checkpoints and evidence."""
++    if isinstance(paths, dict) and paths.get("storage_owner"):
++        return dev.safe_path(Path(paths["storage_owner"]))
++    try:
++        if not (REPO / ".git").exists():
++            return dev.safe_path(REPO)
++        owner, _ = dev.owners(REPO)
++        return owner
++    except (ValueError, OSError, subprocess.CalledProcessError):
++        # Synthetic fixtures and non-Git directories keep the launcher's
++        # existing REPO boundary. A real linked worktree resolves its owner.
++        return dev.safe_path(REPO)
++
++
+ def _uint(value):
+     if type(value) is not int or value < 0:
+         raise ValueError("storage byte count must be a nonnegative integer")
+@@ -101,9 +118,10 @@ def _plan_bytes(manifest):
+     return total
+ 
+ 
+-def _footprint(report):
++def _footprint(report, owner=None):
++    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
+     if (not isinstance(report, dict) or report.get("schema") != "aaos.storage-footprint/v2"
+-            or report.get("repository") != str(REPO)
++            or report.get("repository") != str(owner)
+             or report.get("measurement_status") not in {"PASS", "PARTIAL"}
+             or not isinstance(report.get("measured_at"), str)):
+         raise ValueError("storage report must be same-repository v2, including coverage")
+@@ -129,15 +147,17 @@ def _footprint(report):
+     return report
+ 
+ 
+-def _identity(path):
++def _identity(path, owner=None):
++    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
+     raw = path.read_bytes()
+-    return raw, {"path": path.relative_to(REPO).as_posix(), "bytes": len(raw),
++    return raw, {"path": path.relative_to(owner).as_posix(), "bytes": len(raw),
+                  "sha256": hashlib.sha256(raw).hexdigest()}
+ 
+ 
+ def _checkpoint():
+-    pointer = dev.safe_path(REPO / "docs/current/AAOS-ACTIVE-EXECUTION.json")
+-    raw, pointer_identity = _identity(pointer)
++    owner = _storage_owner()
++    pointer = dev.safe_path(owner / "docs/current/AAOS-ACTIVE-EXECUTION.json")
++    raw, pointer_identity = _identity(pointer, owner)
+     try:
+         descriptor = json.loads(raw)["execution_control"]["owner_priority_20261030"]["operator_storage_checkpoint"]
+     except (KeyError, TypeError) as error:
+@@ -160,32 +180,73 @@ def _checkpoint():
+             or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", parts[3])
+             or parts[4] != "artifacts" or not parts[5].endswith(".json")):
+         raise ValueError("checkpoint must be a canonical repository run artifact")
+-    path = dev.safe_path(REPO / rel)
++    path = dev.safe_path(owner / rel)
+     if not path.is_file() or path.stat().st_nlink != 1:
+         raise ValueError("checkpoint must be a regular unlinked report")
+-    raw, identity = _identity(path)
++    raw, identity = _identity(path, owner)
+     if any(identity[k] != descriptor[k] for k in ("path", "bytes", "sha256")):
+         raise ValueError("checkpoint raw bytes differ from registered identity")
+     return _footprint(json.loads(raw)), {"descriptor": descriptor, "pointer": pointer_identity}
+ 
+ 
+-def _evidence(artifacts, name, value):
++def _evidence(artifacts, name, value, owner=None):
++    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
+     path = dev.safe_path(artifacts / name)
+     raw = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+     with path.open("xb") as stream:
+         stream.write(raw)
+-    return {"path": path.relative_to(REPO).as_posix(), "bytes": len(raw),
++    return {"path": path.relative_to(owner).as_posix(), "bytes": len(raw),
+             "sha256": hashlib.sha256(raw).hexdigest()}
+ 
+ 
+-def _measure(artifacts, phase):
++def _measure(artifacts, phase, owner=None):
++    owner = _storage_owner() if owner is None else dev.safe_path(Path(owner))
+     started = datetime.now(timezone.utc).isoformat()
+-    report = _footprint(storage_report.measure(REPO))
++    report = _footprint(storage_report.measure(owner), owner)
+     ended = datetime.now(timezone.utc).isoformat()
+-    identity = _evidence(artifacts, "portable-storage-" + phase + ".json", report)
++    identity = _evidence(artifacts, "portable-storage-" + phase + ".json", report, owner)
+     return report, {**identity, "measurement_started_at": started, "measurement_ended_at": ended}
+ 
+ 
++def _verify_run_source(canonical: dict):
++    """Bind shared-owner storage to the real source worktree and active run."""
++    source = canonical.get("source_owner", canonical["root"])
++    owner = canonical.get("storage_owner", source)
++    run = canonical["run"]
++    metadata_path = run / "run-metadata.json"
++    if not metadata_path.exists():
++        if source != owner:
++            raise ValueError("linked portable storage requires a canonical run identity")
++        return
++    metadata_path = dev.safe_path(metadata_path)
++    info = metadata_path.stat()
++    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
++        raise ValueError("run metadata must be a regular independent file")
++    value = json.loads(metadata_path.read_text(encoding="utf-8"))
++    if not isinstance(value, dict) or value.get("schema") != dev.RUN_RETENTION_SCHEMA:
++        raise ValueError("run metadata schema differs from the project lifecycle")
++    if (value.get("worktree_root") != str(source) or value.get("run_id") != run.name):
++        raise ValueError("run metadata belongs to another source worktree or run")
++    if value.get("storage_owner") not in (None, str(owner)):
++        raise ValueError("run metadata belongs to another storage owner")
++    dirty, patch = dev.worktree_identity(source)
++    head = dev.git(source, "rev-parse", "HEAD")
++    tree = dev.git(source, "rev-parse", "HEAD^{tree}")
++    if (value.get("source_commit") != head or value.get("source_patch_sha256") != patch
++            or ("source_tree" in value and value.get("source_tree") != tree)):
++        raise ValueError("run metadata source identity differs from the current worktree")
++    if source != owner:
++        if value.get("source_tree") != tree or value.get("source_dirty") != dirty:
++            raise ValueError("linked run metadata lacks a complete source fingerprint")
++        if value.get("status") != "active":
++            raise ValueError("linked portable storage requires an active source run")
++        lease = value.get("lease")
++        if not isinstance(lease, dict) or lease.get("state") != "active":
++            raise ValueError("linked portable storage requires an active run lease")
++    elif value.get("status") not in (None, "active"):
++        raise ValueError("portable storage run is no longer active")
++
++
+ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_cargo=False, formal_npm=False):
+     _uint(total)
+     if sum(map(bool, (formal_runtime, formal_cargo, formal_npm))) > 1:
+@@ -197,14 +258,34 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
+            for k in ("purpose", "sharing", "retention_reason")):
+         raise ValueError("large copy declarations must be nonempty")
+     paths = context["paths"]
+-    canonical = dev.layout(REPO, paths["run"].name)
+-    if any(paths[k] != canonical[k] for k in ("root", "run", "artifacts")):
++    try:
++        source_root = dev.safe_path(Path(paths["root"]))
++        run_name = Path(paths["run"]).name
++    except (KeyError, TypeError, ValueError, OSError) as error:
++        raise ValueError("foreign portable storage run context") from error
++    # Context paths must be the exact layout of the real source worktree (which
++    # may be a linked worktree), not merely any path inside the shared owner.
++    try:
++        canonical = dev.layout(source_root, run_name)
++    except (ValueError, OSError) as error:
++        raise ValueError("foreign portable storage run context") from error
++    if any(paths.get(k) != canonical.get(k) for k in ("root", "run", "artifacts")):
+         raise ValueError("foreign portable storage run context")
++    for key in ("dev", "storage_owner", "source_owner"):
++        if key in paths and paths[key] != canonical.get(key):
++            raise ValueError("foreign portable storage run context")
++    owner = _storage_owner()
++    if canonical.get("storage_owner", owner) != owner:
++        raise ValueError("portable storage run belongs to another project storage owner")
++    if canonical.get("source_owner", source_root) != source_root:
++        raise ValueError("portable storage run is not its real source worktree")
++    _verify_run_source(canonical)
+     artifacts = dev.safe_path(paths["artifacts"])
+     destination = dev.safe_path(destination)
+-    if not artifacts.is_relative_to(REPO):
+-        raise ValueError("large portable copy requires this checkout's in-root canonical artifacts; linked checkout evidence cannot silently inherit the main checkpoint")
+-    runtime_root = (formal_runtime and destination == dev.safe_path(REPO / ".project-local/rt")
++    project_dev = dev.safe_path(owner / ".project-local")
++    if not artifacts.is_relative_to(project_dev / "runs"):
++        raise ValueError("large portable copy requires this project's canonical run artifacts")
++    runtime_root = (formal_runtime and destination == dev.safe_path(project_dev / "rt")
+                     and storage_report.dev_allowed("rt"))
+     cargo_root = False
+     if formal_cargo:
+@@ -240,7 +321,7 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
+             raise ValueError("CI projection omits the sealed generated forecast")
+     else:
+         baseline, checkpoint = _checkpoint()
+-    current, identity = _measure(artifacts, "pre")
++    current, identity = _measure(artifacts, "pre", owner)
+     projected = copy.deepcopy(current)
+     projected["readable_bytes"] += total
+     storage_class = "build/" if cargo_root else "cache/" if npm_root else "rt/" if runtime_root else "runs/"
+@@ -259,6 +340,7 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
+     target_class["over_budget"] = target_class["total_over_budget"] = bool(budget and target_class["bytes"] > budget * 1024 ** 3)
+     target_class["gb"] = round(target_class["bytes"] / 1024 ** 3, 2)
+     return {"schema": "aaos.portable-storage-review/v1", "artifacts": artifacts,
++            "storage_owner": str(owner), "source_owner": str(source_root),
+             "baseline_report": baseline, "checkpoint": checkpoint, "pre": identity,
+             "pre_review": storage_report.growth_review(current, baseline),
+             "projected_review": storage_report.growth_review(projected, baseline),
+@@ -272,8 +354,10 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
+ 
+ def _storage_post(state, original_error):
+     post_error = None
++    owner = (dev.safe_path(Path(state["storage_owner"]))
++             if state.get("storage_owner") else _storage_owner())
+     try:
+-        post, identity = _measure(state["artifacts"], "post")
++        post, identity = _measure(state["artifacts"], "post", owner)
+         state["post"] = identity
+         state["post_review"] = storage_report.growth_review(post, state["baseline_report"])
+         if post["measurement_status"] != "PASS":
+@@ -288,7 +372,7 @@ def _storage_post(state, original_error):
+         state["original_error"] = {"type": type(original_error).__name__, "message": str(original_error)}
+     try:
+         _evidence(state["artifacts"], "portable-storage-receipt.json",
+-                  {k: v for k, v in state.items() if k not in {"artifacts", "baseline_report"}})
++                  {k: v for k, v in state.items() if k not in {"artifacts", "baseline_report"}}, owner)
+     except Exception as error:
+         if original_error is not None:
+             original_error.add_note("storage receipt could not be sealed: " + str(error))
+@@ -447,50 +531,62 @@ def main() -> int:
+     action.add_argument("--verify", type=Path, help="Verify an existing pristine project-local candidate against its build")
+     args = parser.parse_args()
+     paths = dev.layout(REPO, args.run_id)
+-    environment = dev.prepare(paths)
+-    receipt_path = dev.safe_path(args.build_receipt)
+-    if (receipt_path.suffix != ".json" or receipt_path.name.startswith(".")
+-            or receipt_path.parent.name != "artifacts"
+-            or receipt_path.parent.parent.parent != paths["run"].parent):
+-        raise ValueError("Host receipt is outside this worktree's artifacts")
+-    build = json.loads(regular(receipt_path).read_text(encoding="utf-8"))
+-    host = qualified_host(receipt_path, build, paths, environment)
+-    config = json.loads((REPO / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+-    manifest = plan(host, build, set(config["bundle"]["resources"].values()))
+-    manifest["build_receipt"] = {"path": str(receipt_path), "sha256": digest(receipt_path)}
+-    destination = paths["artifacts"] / "星环便携候选"
+-    if args.verify:
+-        destination = dev.safe_path(args.verify)
+-        destination.relative_to(paths["dev"] / "runs")
+-        checked = verify(destination)
+-        expected_files = {**manifest["files"], "portable.flag": {"bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()}}
+-        if checked["files"] != expected_files or checked["source_patch_sha256"] != manifest["source_patch_sha256"]:
+-            raise ValueError("Candidate members/source differ from the qualified build")
+-        if checked.get("build_receipt") != manifest["build_receipt"]:
+-            raise ValueError("Candidate build receipt binding differs")
+-        manifest = checked
+-    elif args.assemble:
++    environment = dev.prepare(paths, task="tauri-portable-candidate", regenerable=False)
++    exit_code = 1
++    consistent = False
++    try:
++        receipt_path = dev.safe_path(args.build_receipt)
++        if (receipt_path.suffix != ".json" or receipt_path.name.startswith(".")
++                or receipt_path.parent.name != "artifacts"
++                or receipt_path.parent.parent.parent != paths["run"].parent):
++            raise ValueError("Host receipt is outside this worktree's artifacts")
++        build = json.loads(regular(receipt_path).read_text(encoding="utf-8"))
++        host = qualified_host(receipt_path, build, paths, environment)
++        config = json.loads((REPO / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
++        manifest = plan(host, build, set(config["bundle"]["resources"].values()))
++        manifest["build_receipt"] = {"path": str(receipt_path), "sha256": digest(receipt_path)}
++        destination = paths["artifacts"] / "星环便携候选"
++        if args.verify:
++            destination = dev.safe_path(args.verify)
++            destination.relative_to(paths["dev"] / "runs")
++            checked = verify(destination)
++            expected_files = {**manifest["files"], "portable.flag": {"bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()}}
++            if checked["files"] != expected_files or checked["source_patch_sha256"] != manifest["source_patch_sha256"]:
++                raise ValueError("Candidate members/source differ from the qualified build")
++            if checked.get("build_receipt") != manifest["build_receipt"]:
++                raise ValueError("Candidate build receipt binding differs")
++            manifest = checked
++        elif args.assemble:
++            try:
++                manifest = assemble(host, destination, manifest, storage_context={
++                    "paths": paths, "purpose": args.storage_purpose, "sharing": args.storage_sharing,
++                    "retention_reason": args.storage_retention_reason})
++            except GrowthReviewRequiredError as error:
++                exit_code = 2
++                print(str(error), file=sys.stderr)
++                return exit_code
++        _, after = dev.worktree_identity(REPO)
++        consistent = after == environment["ARCHEAXIS_SOURCE_PATCH_SHA256"]
++        result = {"status": "PASS" if consistent else "FAIL",
++                  "action": "verify" if args.verify else "assemble" if args.assemble else "plan", "candidate": str(destination),
++                  "source_consistent": consistent,
++                  "manifest": manifest}
++        storage_receipt = paths["artifacts"] / "portable-storage-receipt.json"
++        if args.assemble and storage_receipt.is_file():
++            _, result["storage_review_receipt"] = _identity(storage_receipt)
++            result["storage_measurement_status"] = json.loads(storage_receipt.read_bytes())["measurement_status"]
++        (paths["artifacts"] / "portable-receipt.json").write_text(
++            json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
++        print(json.dumps({k: result[k] for k in ("status", "action", "candidate", "source_consistent")}, ensure_ascii=False))
++        print(f"members={len(manifest['files'])}; logical_bytes={manifest['logical_bytes']}")
++        exit_code = 0 if result["status"] == "PASS" else 1
++        return exit_code
++    finally:
+         try:
+-            manifest = assemble(host, destination, manifest, storage_context={
+-                "paths": paths, "purpose": args.storage_purpose, "sharing": args.storage_sharing,
+-                "retention_reason": args.storage_retention_reason})
+-        except GrowthReviewRequiredError as error:
+-            print(str(error), file=sys.stderr)
+-            return 2
+-    _, after = dev.worktree_identity(REPO)
+-    result = {"status": "PASS" if after == environment["ARCHEAXIS_SOURCE_PATCH_SHA256"] else "FAIL",
+-              "action": "verify" if args.verify else "assemble" if args.assemble else "plan", "candidate": str(destination),
+-              "source_consistent": after == environment["ARCHEAXIS_SOURCE_PATCH_SHA256"],
+-              "manifest": manifest}
+-    storage_receipt = paths["artifacts"] / "portable-storage-receipt.json"
+-    if args.assemble and storage_receipt.is_file():
+-        _, result["storage_review_receipt"] = _identity(storage_receipt)
+-        result["storage_measurement_status"] = json.loads(storage_receipt.read_bytes())["measurement_status"]
+-    (paths["artifacts"] / "portable-receipt.json").write_text(
+-        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+-    print(json.dumps({k: result[k] for k in ("status", "action", "candidate", "source_consistent")}, ensure_ascii=False))
+-    print(f"members={len(manifest['files'])}; logical_bytes={manifest['logical_bytes']}")
+-    return 0 if result["status"] == "PASS" else 1
++            dev.settle_run(paths, exit_code=exit_code, source_consistent=consistent,
++                           record={"status": "LOCAL_PASS" if exit_code == 0 and consistent else "FAIL"})
++        except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
++            print(f"[portable] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/runtime/cargo_test_growth.py b/scripts/runtime/cargo_test_growth.py
+index 1dd29cde..a9136a20 100644
+--- a/scripts/runtime/cargo_test_growth.py
++++ b/scripts/runtime/cargo_test_growth.py
+@@ -416,7 +416,7 @@ def run(cases: list[str], estimate: int, estimate_basis: str, context: dict, *,
+                                 "timeout termination is limited to the direct child")
+     state["child_results"] = []
+     try:
+-        pre_path = dev.safe_path(REPO / state["pre"]["path"])
++        pre_path = dev.safe_path(portable._storage_owner() / state["pre"]["path"])
+         raw, identity = portable._identity(pre_path)
+         if any(identity[key] != state["pre"][key] for key in ("path", "bytes", "sha256")):
+             raise ValueError("Cargo pre-measurement identity changed")
+diff --git a/scripts/runtime/dev.py b/scripts/runtime/dev.py
+index 6cc14815..9e54bec9 100644
+--- a/scripts/runtime/dev.py
++++ b/scripts/runtime/dev.py
+@@ -7,6 +7,7 @@ Never changes HOME, provider configuration, product workspaces or toolchain home
+ from __future__ import annotations
+ 
+ import argparse
++import atexit
+ import hashlib
+ import json
+ import os
+@@ -15,9 +16,10 @@ import signal
+ import stat
+ import subprocess
+ import sys
++import threading
+ import time
+ import uuid
+-from contextlib import suppress
++from contextlib import contextmanager, suppress
+ from datetime import datetime, timezone
+ from pathlib import Path
+ 
+@@ -51,12 +53,25 @@ def safe_path(path: Path) -> Path:
+     return path
+ 
+ 
+-def layout(root: Path, run_id: str | None = None) -> dict[str, Path]:
++def owners(root: Path) -> tuple[Path, Path]:
++    """Return (storage_owner, source_owner) for an exact Git worktree root.
++
++    ``storage_owner`` is the canonical project root beside the Git common
++    directory. All shared development storage (runs, caches, checkpoints and
++    evidence) belongs to that root. ``source_owner`` is the real checkout whose
++    HEAD/tree/dirty fingerprint and run identity are being measured; a linked
++    worktree is therefore a distinct source of one shared project.
++    """
+     root = safe_path(root)
+     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root.resolve():
+         raise ValueError("caller must name the exact Git worktree root")
+     common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+-    owner = safe_path(common.parent)
++    return safe_path(common.parent), root
++
++
++def layout(root: Path, run_id: str | None = None) -> dict[str, Path]:
++    root = safe_path(root)
++    owner, source_owner = owners(root)
+     default = owner / ".project-local"
+     dev = safe_path(Path(os.environ.get("ARCHEAXIS_DEV_ROOT", str(default))))
+     # External-root adoption requires a separate reviewed ownership configuration.
+@@ -73,7 +88,8 @@ def layout(root: Path, run_id: str | None = None) -> dict[str, Path]:
+     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
+         raise ValueError("invalid run ID")
+     run = dev / "runs" / identity / run_id
+-    paths = {"root": root, "dev": dev, "run": run,
++    paths = {"root": root, "source_owner": source_owner, "storage_owner": owner,
++             "dev": dev, "run": run,
+              "tmp": run / "tmp", "logs": run / "logs",
+              "artifacts": run / "artifacts", "cache": dev / "cache",
+              "build": dev / "build" / identity}
+@@ -373,6 +389,8 @@ def environment(paths: dict[str, Path]) -> dict[str, str]:
+         "ARCHEAXIS_SOURCE_DIRTY": "1" if dirty else "0",
+         "ARCHEAXIS_SOURCE_PATCH_SHA256": patch_sha256,
+         "ARCHEAXIS_WORKTREE_ROOT": str(paths["root"]),
++        "ARCHEAXIS_SOURCE_OWNER": str(paths.get("source_owner", paths["root"])),
++        "ARCHEAXIS_STORAGE_OWNER": str(paths.get("storage_owner", paths["root"])),
+         "ARCHEAXIS_RUN_ID": paths["run"].name,
+         "ARCHEAXIS_PYTHON": sys.executable,
+         "VNEXT_RECEIPT_OUT": str(paths["artifacts"] / "vnext-journey.json"),
+@@ -434,7 +452,164 @@ def tauri_overlay(paths: dict[str, Path]) -> dict[str, dict[str, str]]:
+     return {"build": {"frontendDist": directory.replace(os.sep, "/")}}
+ 
+ 
+-def prepare(paths: dict[str, Path], *, pytest_only: bool = False) -> dict[str, str]:
++RUN_RETENTION_SCHEMA = "aaos.run-retention/v1"
++RUN_LEDGER_SCHEMA = "aaos.run-ledger/v1"
++_THREAD_LOCKS: dict[str, threading.Lock] = {}
++_THREAD_LOCKS_GUARD = threading.Lock()
++_PENDING_RUNS: dict[str, dict[str, Path]] = {}
++
++
++def _utcnow() -> str:
++    return datetime.now(timezone.utc).isoformat()
++
++
++def atomic_write_json(path: Path, value) -> Path:
++    """Replace one JSON file atomically; never write a partial shared ledger/index."""
++    target = safe_path(path)
++    target.parent.mkdir(parents=True, exist_ok=True)
++    temporary = target.with_name(f".{target.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
++    try:
++        with temporary.open("x", encoding="utf-8", newline="\n") as output:
++            json.dump(value, output, ensure_ascii=False, indent=2)
++            output.write("\n")
++            output.flush()
++            os.fsync(output.fileno())
++        os.replace(temporary, target)
++    finally:
++        with suppress(FileNotFoundError):
++            temporary.unlink()
++    return target
++
++
++@contextmanager
++def file_lock(path: Path, *, timeout: float = 30.0):
++    """Serialise a project-local JSON transaction with OS file locks and threads."""
++    path = safe_path(path)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    key = os.path.normcase(str(path))
++    with _THREAD_LOCKS_GUARD:
++        thread_lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
++    with thread_lock, path.open("a+b") as handle:
++        if os.fstat(handle.fileno()).st_size == 0:
++            handle.write(b"\0")
++            handle.flush()
++        deadline = time.monotonic() + timeout
++        if os.name == "nt":
++            import msvcrt
++            while True:
++                handle.seek(0)
++                try:
++                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
++                    break
++                except OSError:
++                    if time.monotonic() >= deadline:
++                        raise TimeoutError(f"timed out waiting for lock {path}")
++                    time.sleep(0.01)
++            try:
++                yield
++            finally:
++                handle.seek(0)
++                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
++        else:
++            import fcntl
++            while True:
++                try:
++                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
++                    break
++                except OSError:
++                    if time.monotonic() >= deadline:
++                        raise TimeoutError(f"timed out waiting for lock {path}")
++                    time.sleep(0.01)
++            try:
++                yield
++            finally:
++                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
++
++
++def _ledger_owner(paths: dict[str, Path]) -> str:
++    return str(paths.get("storage_owner", paths["root"]))
++
++
++def run_key(paths: dict[str, Path]) -> str:
++    return paths["run"].relative_to(paths["dev"]).as_posix()
++
++
++def task_runtime_directory(paths: dict[str, Path]) -> Path:
++    return safe_path(paths["dev"] / "task-runtime")
++
++
++def ledger_path(paths: dict[str, Path]) -> Path:
++    return task_runtime_directory(paths) / "run-ledger.json"
++
++
++def _new_ledger(paths: dict[str, Path]) -> dict:
++    return {"schema": RUN_LEDGER_SCHEMA, "owner": _ledger_owner(paths), "runs": {}}
++
++
++def read_ledger(paths: dict[str, Path]) -> dict:
++    path = ledger_path(paths)
++    if not path.exists():
++        return _new_ledger(paths)
++    value = json.loads(safe_path(path).read_text(encoding="utf-8"))
++    if (not isinstance(value, dict) or value.get("schema") != RUN_LEDGER_SCHEMA
++            or not isinstance(value.get("runs"), dict)):
++        raise ValueError("invalid project run ledger")
++    if value.get("owner") != _ledger_owner(paths):
++        raise ValueError("run ledger belongs to another project storage owner")
++    return value
++
++
++@contextmanager
++def ledger_transaction(paths: dict[str, Path]):
++    """Read-modify-write the shared owner ledger under an OS file lock."""
++    directory = task_runtime_directory(paths)
++    lock = directory / "run-ledger.lock"
++    with file_lock(lock):
++        ledger = read_ledger(paths)
++        yield ledger
++        ledger["updated_at"] = _utcnow()
++        atomic_write_json(ledger_path(paths), ledger)
++
++
++def _run_metadata(paths: dict[str, Path]) -> dict | None:
++    path = paths["run"] / "run-metadata.json"
++    try:
++        raw = safe_path(path).read_bytes()
++    except FileNotFoundError:
++        return None
++    return json.loads(raw)
++
++
++def _register_run(paths: dict[str, Path], metadata: dict) -> None:
++    if "dev" not in paths:
++        return
++    key = run_key(paths)
++    with ledger_transaction(paths) as ledger:
++        ledger["runs"][key] = {
++            "run_id": metadata["run_id"],
++            "worktree_root": metadata["worktree_root"],
++            "source_owner": metadata["source_owner"],
++            "storage_owner": metadata["storage_owner"],
++            "task": metadata["task"],
++            "status": "active",
++            "retention": metadata["retention"],
++            "automatic_deletion": False,
++            "exit_code": None,
++            "pid": metadata["pid"],
++            "lease_id": metadata["lease"]["id"],
++            "lease_state": "active",
++            "created_at": metadata["created_at"],
++            "heartbeat_at": metadata["heartbeat"]["at"],
++            "finished_at": None,
++            "source_commit": metadata["source_commit"],
++            "source_tree": metadata.get("source_tree"),
++            "source_patch_sha256": metadata["source_patch_sha256"],
++        }
++    _PENDING_RUNS[key] = dict(paths)
++
++
++def prepare(paths: dict[str, Path], *, pytest_only: bool = False,
++            task: str = "dev command", regenerable: bool = True) -> dict[str, str]:
+     values = environment(paths)
+     # A linked checkout can live on a different drive from the shared run root.
+     # Pytest needs the run directory, not a Tauri manifest. Builds must still
+@@ -453,20 +628,199 @@ def prepare(paths: dict[str, Path], *, pytest_only: bool = False) -> dict[str, s
+         with paths["tauri_config"].open("x", encoding="utf-8", newline="\n") as output:
+             json.dump(overlay, output)
+             output.write("\n")
+-    # Every new run starts with a named ownership/retention record. Unknown
+-    # retention is preserved until reviewed, never expired by age alone.
++    # Every new run has an explicit task, lease and active lifecycle record in
++    # the shared owner ledger. Old/unclassified directories remain preserved.
++    now = _utcnow()
++    lease_id = uuid.uuid4().hex
++    metadata = {
++        "schema": RUN_RETENTION_SCHEMA,
++        "owner": "ArcheAxis-Knowledge-OS",
++        "worktree_root": str(paths["root"]),
++        "source_owner": str(paths.get("source_owner", paths["root"])),
++        "storage_owner": str(paths.get("storage_owner", paths["root"])),
++        "run_id": paths["run"].name,
++        "created_at": now,
++        "source_commit": values["ARCHEAXIS_SOURCE_COMMIT"],
++        "source_tree": values.get("ARCHEAXIS_SOURCE_TREE"),
++        "source_dirty": values.get("ARCHEAXIS_SOURCE_DIRTY") == "1",
++        "source_patch_sha256": values["ARCHEAXIS_SOURCE_PATCH_SHA256"],
++        "class": "run-evidence",
++        "task": {"name": str(task)[:200], "regenerable": bool(regenerable)},
++        "status": "active",
++        "retention": "ACTIVE_LEASE",
++        "review_after_days": 14,
++        "automatic_deletion": False,
++        "pid": os.getpid(),
++        "lease": {
++            "id": lease_id,
++            "holder_pid": os.getpid(),
++            "holder_host": os.environ.get("COMPUTERNAME") or os.environ.get("HOSTNAME") or "local",
++            "state": "active",
++            "acquired_at": now,
++            "heartbeat_at": now,
++        },
++        "heartbeat": {"at": now, "pid": os.getpid()},
++    }
+     with (paths["run"] / "run-metadata.json").open("x", encoding="utf-8", newline="\n") as output:
+-        json.dump({"schema": "aaos.run-retention/v1", "owner": "ArcheAxis-Knowledge-OS",
+-                   "worktree_root": str(paths["root"]), "run_id": paths["run"].name,
+-                   "created_at": datetime.now(timezone.utc).isoformat(),
+-                   "source_commit": values["ARCHEAXIS_SOURCE_COMMIT"],
+-                   "source_patch_sha256": values["ARCHEAXIS_SOURCE_PATCH_SHA256"],
+-                   "class": "run-evidence", "retention": "UNCLASSIFIED_PRESERVE",
+-                   "review_after_days": 14, "automatic_deletion": False}, output, indent=2)
++        json.dump(metadata, output, ensure_ascii=False, indent=2)
+         output.write("\n")
++    _register_run(paths, metadata)
+     return values
+ 
+ 
++def heartbeat(paths: dict[str, Path], *, pid: int | None = None) -> None:
++    """Refresh the active run heartbeat; never revive a terminal run."""
++    metadata = _run_metadata(paths)
++    if metadata is None or metadata.get("status") != "active":
++        return
++    now = _utcnow()
++    pid = os.getpid() if pid is None else pid
++    metadata["heartbeat"] = {"at": now, "pid": pid}
++    lease = metadata.get("lease")
++    if isinstance(lease, dict):
++        lease["heartbeat_at"] = now
++    atomic_write_json(paths["run"] / "run-metadata.json", metadata)
++    if "dev" in paths:
++        key = run_key(paths)
++        with ledger_transaction(paths) as ledger:
++            entry = ledger["runs"].get(key)
++            if entry is not None and entry.get("status") == "active":
++                entry["heartbeat_at"] = now
++
++
++def summarize_output(log_path: Path) -> dict | None:
++    """Small, deterministic summary; the full execution.log is retained in place."""
++    path = safe_path(log_path)
++    if not path.is_file():
++        return None
++    digest = hashlib.sha256()
++    size = 0
++    lines = 0
++    tail = b""
++    with path.open("rb") as source:
++        while True:
++            chunk = source.read(1024 * 1024)
++            if not chunk:
++                break
++            digest.update(chunk)
++            size += len(chunk)
++            lines += chunk.count(b"\n")
++            tail = (tail + chunk)[-2048:]
++    return {"path": str(path), "bytes": size, "lines": lines,
++            "sha256": digest.hexdigest(),
++            "tail": tail.decode("utf-8", errors="replace"),
++            "tail_truncated": size > len(tail)}
++
++
++def lifecycle_fields(paths: dict[str, Path], record: dict) -> dict:
++    """Classify the terminal run state without granting age-based deletion."""
++    consistent = record.get("source_consistent") is True
++    exit_code = record.get("exit_code")
++    if record.get("cancelled"):
++        state = "cancelled"
++    elif consistent and exit_code == 0:
++        state = "finished"
++    else:
++        state = "failed"
++    metadata = None
++    try:
++        metadata = _run_metadata(paths)
++    except (OSError, ValueError):
++        metadata = None
++    task = metadata.get("task") if isinstance(metadata, dict) else None
++    regenerable = isinstance(task, dict) and task.get("regenerable") is True
++    if state == "finished" and regenerable:
++        retention, automatic = "REGENERABLE_RUN_SCRATCH", True
++    elif state == "finished":
++        retention, automatic = "RETAINED_PRESERVE", False
++    else:
++        retention, automatic = "DIAGNOSTIC_PRESERVE", False
++    return {"run_state": state, "retention": retention,
++            "automatic_deletion": automatic}
++
++
++def close_run(paths: dict[str, Path], record: dict) -> None:
++    """Write terminal metadata and release the lease; artifacts stay untouched."""
++    metadata = _run_metadata(paths)
++    if metadata is None:
++        return
++    now = _utcnow()
++    state = record["run_state"]
++    metadata.update(status=state, retention=record["retention"],
++                    automatic_deletion=bool(record["automatic_deletion"]),
++                    finished_at=now, exit_code=record.get("exit_code"),
++                    receipt_status=record.get("status"),
++                    source_consistent=record.get("source_consistent"),
++                    pid=record.get("pid", os.getpid()),
++                    child_pid=record.get("child_pid"),
++                    output=record.get("output_summary"))
++    metadata["heartbeat"] = {"at": now, "pid": record.get("pid", os.getpid())}
++    lease = metadata.get("lease")
++    if isinstance(lease, dict):
++        lease.update(state="released", released_at=now, heartbeat_at=now)
++    atomic_write_json(paths["run"] / "run-metadata.json", metadata)
++    if "dev" in paths:
++        key = run_key(paths)
++        with ledger_transaction(paths) as ledger:
++            entry = ledger["runs"].get(key)
++            if entry is None:
++                entry = {}
++                ledger["runs"][key] = entry
++            entry.update(status=state, retention=record["retention"],
++                         automatic_deletion=bool(record["automatic_deletion"]),
++                         exit_code=record.get("exit_code"), finished_at=now,
++                         heartbeat_at=now, pid=record.get("pid", os.getpid()),
++                         child_pid=record.get("child_pid"),
++                         lease_state="released",
++                         receipt_status=record.get("status"),
++                         source_consistent=record.get("source_consistent"),
++                         output=record.get("output_summary"))
++    _PENDING_RUNS.pop(run_key(paths), None)
++
++
++def settle_run(paths: dict[str, Path], *, exit_code: int, source_consistent: bool,
++               record: dict | None = None, cancelled: bool = False) -> dict:
++    """Close a directly invoked producer run with its real outcome.
++
++    Producers such as frontend.py and local_verify.py call ``prepare`` themselves
++    and do not pass through ``main``. They must call this helper in ``finally``;
++    it records the same terminal metadata, output summary and released lease.
++    """
++    value = dict(record or {})
++    value.update(exit_code=exit_code, source_consistent=source_consistent)
++    if cancelled:
++        value["cancelled"] = True
++    if value.get("status") is None:
++        value["status"] = "INVALIDATED" if not source_consistent else (
++            "LOCAL_PASS" if exit_code == 0 else "FAIL")
++    value.setdefault("output_summary", summarize_output(paths["logs"] / "execution.log"))
++    value.update(lifecycle_fields(paths, value))
++    value.setdefault("ended_at", _utcnow())
++    close_run(paths, value)
++    return value
++
++
++@atexit.register
++def _settle_unfinished_runs() -> None:
++    """Normal interpreter exit without explicit producer settlement is not PASS.
++
++    This covers exploratory/direct callers that have not adopted the context.
++    A hard crash cannot run atexit; the owner PID check in ``reap-leases`` then
++    marks the still-active lease expired for review. Neither path deletes data.
++    """
++    for key, paths in list(_PENDING_RUNS.items()):
++        try:
++            metadata = _run_metadata(paths)
++            if not isinstance(metadata, dict) or metadata.get("status") != "active":
++                continue
++            settle_run(paths, exit_code=1, source_consistent=False,
++                       record={"status": "UNSETTLED_PROCESS_EXIT", "cancelled": True},
++                       cancelled=True)
++        except Exception:
++            # Process exit must not hide the producer's original outcome.
++            continue
++
++
+ def write_env_file(destination: Path, values: dict[str, str]) -> Path:
+     """Persist a run's environment for a later step of the *same* run.
+ 
+@@ -647,6 +1001,9 @@ def main() -> int:
+                         help="refuse to run unless the resolved Git worktree root is exactly "
+                              "this path; makes 'ran against the wrong checkout' impossible "
+                              "instead of a convention")
++    parser.add_argument("--task", help="explicit task name recorded in the run lifecycle ledger")
++    parser.add_argument("--preserve-run", action="store_true",
++                        help="record this run as non-regenerable; scratch is never auto-eligible")
+     parser.add_argument("command", nargs=argparse.REMAINDER)
+     args = parser.parse_args()
+     try:
+@@ -659,7 +1016,9 @@ def main() -> int:
+                     f"{required}")
+         env = dict(os.environ)
+         pytest_only = args.pytest and not args.github_env and args.env_file is None
+-        prepared = prepare(paths, pytest_only=pytest_only)
++        prepared = prepare(paths, pytest_only=pytest_only,
++                           task=args.task or ("pytest" if args.pytest else "dev command"),
++                           regenerable=not args.preserve_run)
+         if "ARCHEAXIS_TAURI_CONFIG" not in prepared:
+             env.pop("ARCHEAXIS_TAURI_CONFIG", None)
+             env.pop("ARCHEAXIS_FRONTEND_DIST", None)
+@@ -718,6 +1077,7 @@ def main() -> int:
+                   # committed-SHA qualification.
+                   "dirty": dirty, "source_patch_sha256": patch_sha256,
+                   "worktree_root": str(paths["root"]),
++                  "pid": os.getpid(),
+                   "started_at": started, "run_root": str(paths["run"]),
+                   "executable": command[0], "argument_count": len(command) - 1,
+                   "command": command,
+@@ -734,12 +1094,21 @@ def main() -> int:
+                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                 start_new_session=os.name != "nt",
+             )
++            child_pid = getattr(child, "pid", None)
++            record["child_pid"] = child_pid if isinstance(child_pid, int) else None
+             assert child.stdout is not None
++            last_heartbeat = time.monotonic()
+             with (paths["logs"] / "execution.log").open("x", encoding="utf-8") as log:
+                 for line in child.stdout:
+                     log.write(line)
+                     log.flush()
+                     print(line, end="", flush=True)
++                    if time.monotonic() - last_heartbeat >= 10:
++                        try:
++                            heartbeat(paths)
++                        except (OSError, ValueError, TimeoutError):
++                            pass
++                        last_heartbeat = time.monotonic()
+             code = child.wait()
+         except BaseException as exc:
+             if isinstance(exc, KeyboardInterrupt):
+@@ -779,9 +1148,24 @@ def main() -> int:
+             if not consistent:
+                 code = 3
+                 record.pop("core_build", None)
+-            record.update(exit_code=code, ended_at=datetime.now(timezone.utc).isoformat(), seconds=time.perf_counter() - started_tick)
+-            (paths["artifacts"] / "execution.json").write_text(
+-                json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
++            try:
++                record["output_summary"] = summarize_output(paths["logs"] / "execution.log")
++            except (OSError, ValueError):
++                record["output_summary"] = None
++            record.update(exit_code=code, ended_at=datetime.now(timezone.utc).isoformat(),
++                          seconds=time.perf_counter() - started_tick)
++            record.update(lifecycle_fields(paths, record))
++            execution_receipt = paths["artifacts"] / "execution.json"
++            atomic_write_json(execution_receipt, record)
++            try:
++                close_run(paths, record)
++            except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
++                # The execution receipt is already durable; never mask the child's
++                # original exception because heartbeat/ledger bookkeeping failed.
++                record["lifecycle_error"] = {"type": type(lifecycle_error).__name__,
++                                             "message": str(lifecycle_error)}
++                atomic_write_json(execution_receipt, record)
++                print(f"[dev] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
+         return code
+     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+         print(f"development environment failed: {exc}", file=sys.stderr)
+diff --git a/scripts/runtime/frontend.py b/scripts/runtime/frontend.py
+index cf069946..d97e088a 100644
+--- a/scripts/runtime/frontend.py
++++ b/scripts/runtime/frontend.py
+@@ -336,6 +336,13 @@ def build(root: Path, node: str, mode: str, arguments: list[str], receipt: Path
+                            **qualification}, output, indent=2)
+                 output.write("\n")
+             print(f"[frontend] receipt={destination}; dist={paths['frontend_dist']}", flush=True)
++            try:
++                dev.settle_run(
++                    paths, exit_code=code,
++                    source_consistent=(after is not None and after == env["ARCHEAXIS_SOURCE_PATCH_SHA256"]),
++                    record={"status": "LOCAL_PASS" if code == 0 else "FAIL"})
++            except (OSError, ValueError, KeyError, TimeoutError) as lifecycle_error:
++                print(f"[frontend] lifecycle finalization failed: {lifecycle_error}", file=sys.stderr)
+ 
+ 
+ def main() -> int:
+diff --git a/scripts/runtime/openmaic_npm_fetch.py b/scripts/runtime/openmaic_npm_fetch.py
+index ad8e09b3..4cf5dffc 100644
+--- a/scripts/runtime/openmaic_npm_fetch.py
++++ b/scripts/runtime/openmaic_npm_fetch.py
+@@ -541,7 +541,7 @@ def run(context: dict, selection: str = "default") -> list[dict]:
+                   "owner_lock_sha256": LOCK_SHA256, "projection_scope": "enforced archive and extracted byte caps plus run allowance; not a filesystem quota",
+                   "selection": selection, "packages": [], "network_scope": "direct official registry HTTPS; no scripts, auth, proxy or redirects; no operating-system network sandbox"})
+     try:
+-        raw, identity = portable._identity(_checked(REPO / state["pre"]["path"]))
++        raw, identity = portable._identity(_checked(portable._storage_owner() / state["pre"]["path"]))
+         if any(identity[key] != state["pre"][key] for key in ("path", "bytes", "sha256")):
+             raise FetchError("npm pre-measurement identity changed")
+         current = portable._footprint(json.loads(raw))
+diff --git a/scripts/runtime/storage_report.py b/scripts/runtime/storage_report.py
+index 92849ed9..0725f9f9 100644
+--- a/scripts/runtime/storage_report.py
++++ b/scripts/runtime/storage_report.py
+@@ -23,6 +23,7 @@ import json
+ import os
+ import re
+ import stat
++import subprocess
+ import sys
+ from datetime import datetime, timezone
+ from pathlib import Path
+@@ -99,7 +100,9 @@ DEV_ALLOWED = {"build", "runs", "task-runtime", "candidates", "recovery", "mig",
+                # AGENTS.md: byte-preserved input material; never a relocation candidate.
+                "archives",
+                # named by a tracked document, so it stays; sanctioned rather than re-flagged forever
+-               "tmp"}
++               "tmp",
++               # content-addressed immutable project metadata/summaries
++               "cas"}
+ # 2026-11-03 S01-A (Owner authorization): `.project-local` roots that tooling, state and
+ # recorded receipts already cite. Sanctioned in place because relocating them would
+ # invalidate the paths the execution record and its receipts use.
+@@ -134,7 +137,25 @@ S01A_FROZEN = {
+ }
+ # Budgets are ceilings for review, not delete triggers: exceeding one means the class needs a
+ # decision, and a class is only ever pruned with an audited path list and a preservation ref.
+-DEV_BUDGET_GB = {"build": 22.0, "task-runtime": 12.0, "candidates": 4.0, "runs": 2.0, "recovery": 4.0}
++_DEFAULT_DEV_BUDGET_GB = {"build": 22.0, "task-runtime": 12.0, "candidates": 4.0,
++                           "runs": 2.0, "recovery": 4.0, "cas": 0.5}
++
++
++def _configured_budgets() -> dict[str, float]:
++    """Read the tracked machine budget configuration; safe defaults if absent."""
++    path = REPO / "config" / "runtime-storage-governance.json"
++    try:
++        data = json.loads(path.read_text(encoding="utf-8"))
++        budgets = data["budgets_gb"]
++        parsed = {str(name): float(value) for name, value in budgets.items()}
++        if "runs" not in parsed or any(value < 0 for value in parsed.values()):
++            raise ValueError
++        return parsed
++    except (OSError, ValueError, KeyError, TypeError):
++        return dict(_DEFAULT_DEV_BUDGET_GB)
++
++
++DEV_BUDGET_GB = _configured_budgets()
+ # Donor/probe trees are named by number in the clean-up records (a3 = donor, a10 = restore target),
+ # and `rt`/`rt-before-*` are cited by hand-off notes. They are a class, not drift.
+ DEV_ALLOWED_PATTERN = __import__("re").compile(r"^(a\d+(-.*)?|rt(-.*)?|legacy-scratch.*)$")
+@@ -208,6 +229,42 @@ def safe_path(path: Path) -> Path:
+     return module.safe_path(path)
+ 
+ 
++def repository_owner(repo: Path) -> Path:
++    """Canonical project storage root for an exact Git worktree invocation.
++
++    A linked worktree shares the common project's ignored development storage;
++    its own HEAD/tree remain the source identity owned by ``dev.layout``. A
++    non-worktree or protected path is returned unchanged so callers keep their
++    existing validation before any filesystem measurement.
++    """
++    repo = safe_path(repo)
++    try:
++        top = subprocess.run(
++            ["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
++            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
++        if top.returncode != 0 or not top.stdout.strip():
++            return repo
++        if Path(top.stdout.strip()).resolve() != repo.resolve():
++            return repo
++        common = subprocess.run(
++            ["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
++            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
++    except OSError:
++        return repo
++    if common.returncode != 0 or not common.stdout.strip():
++        return repo
++    owner = safe_path(Path(common.stdout.strip()).parent)
++    try:
++        owner_top = subprocess.run(
++            ["git", "-C", str(owner), "rev-parse", "--show-toplevel"],
++            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
++    except OSError:
++        return repo
++    if owner_top.returncode == 0 and Path(owner_top.stdout.strip()).resolve() == owner.resolve():
++        return owner
++    return repo
++
++
+ def links_under(path: Path) -> list[dict[str, str]]:
+     """Links inside *path* with their targets, so shared bytes are attributed to their one owner
+     instead of being counted into every directory that points at them."""
+@@ -524,7 +581,7 @@ def known_run_identities(repo: Path) -> set[str]:
+     import hashlib
+ 
+     return {hashlib.sha256(str(root).casefold().encode()).hexdigest()[:10]
+-            for root in checkout_roots(repo)}
++            for root in checkout_roots(repository_owner(repo))}
+ 
+ 
+ def runs_layout(dev: Path, repo: Path) -> tuple[list[str], list[str]]:
+@@ -556,7 +613,7 @@ def rank_runs(repo: Path) -> dict:
+     """Measure individual launcher runs without turning age or size into deletion authority."""
+     import re
+ 
+-    repo = safe_path(repo)
++    repo = repository_owner(safe_path(repo))
+     runs = safe_path(repo / ".project-local" / "runs")
+     known = known_run_identities(repo)
+     rows, errors, excluded = [], [], []
+@@ -616,10 +673,11 @@ def rank_runs(repo: Path) -> dict:
+ 
+ 
+ def measure(repo: Path | None = None) -> dict:
+-    repo = REPO if repo is None else Path(repo)
++    requested = REPO if repo is None else Path(repo)
+     # Reuse the launcher's boundary before any measurement. This report must not
+     # follow a root junction or accept a protected drive through --repo.
+-    repo = safe_path(repo)
++    requested = safe_path(requested)
++    repo = repository_owner(requested)
+     out_of_layout: list[str] = []
+     tracked = _git_root_names(repo)
+     root_entries, ignored_entries, unclassified_entries, excluded_roots = [], [], [], []
+@@ -686,6 +744,7 @@ def measure(repo: Path | None = None) -> dict:
+         "schema": "aaos.storage-footprint/v2",
+         "measured_at": datetime.now(timezone.utc).isoformat(),
+         "repository": str(repo),
++        "measured_checkout": str(requested),
+         "root": root_entries,
+         "ignored_root_measurements": ignored_entries,
+         "unclassified_root_measurements": unclassified_entries,
+@@ -816,7 +875,7 @@ def main() -> int:
+     if args.allocated:
+         if os.name != "nt":
+             parser.error("--allocated requires Windows")
+-        repo = Path(args.repo) if args.repo else REPO
++        repo = repository_owner(Path(args.repo)) if args.repo else REPO
+         scope = repo
+         if args.allocated != "repo":
+             scope /= ".project-local"
+@@ -835,12 +894,12 @@ def main() -> int:
+             print(f"repository capacity {review['status']} against the 20 GiB target. "
+                   f"Minimum excess {review['minimum_excess_bytes']} bytes.")
+     elif args.rank_runs:
+-        report = rank_runs(Path(args.repo) if args.repo else REPO)
++        report = rank_runs(repository_owner(Path(args.repo)) if args.repo else REPO)
+         print(f"runs measurement {report['measurement_status']}: {report['readable_bytes']} readable bytes")
+         for row in report["rows"][:20]:
+             print(f"  {row['bytes']:12} B  {row['identity']}/{row['run_id']}  {row['measurement_status']} PRESERVE")
+     else:
+-        report = measure(Path(args.repo) if args.repo else None)
++        report = measure(repository_owner(Path(args.repo)) if args.repo else None)
+         baseline = json.loads(safe_path(args.baseline).read_text(encoding="utf-8")) if args.baseline else None
+         report["growth_review"] = growth_review(report, baseline)
+         print_report(report)
+diff --git a/tests/runtime-paths/test_dev_paths.py b/tests/runtime-paths/test_dev_paths.py
+index 22918d2b..7e5fd463 100644
+--- a/tests/runtime-paths/test_dev_paths.py
++++ b/tests/runtime-paths/test_dev_paths.py
+@@ -155,12 +155,50 @@ class DevelopmentPaths(unittest.TestCase):
+         self.assertEqual(len(receipt['source_commit']), 40)
+         metadata = json.loads((receipts[0].parent.parent / 'run-metadata.json').read_text(encoding='utf-8'))
+         self.assertEqual(metadata['source_commit'], receipt['source_commit'])
+-        self.assertEqual(metadata['retention'], 'UNCLASSIFIED_PRESERVE')
++        self.assertEqual(metadata['status'], 'failed')
++        self.assertEqual(metadata['retention'], 'DIAGNOSTIC_PRESERVE')
+         self.assertFalse(metadata['automatic_deletion'])
++        self.assertEqual(metadata['task']['name'], 'dev command')
++        self.assertTrue(metadata['task']['regenerable'])
++        self.assertEqual(metadata['lease']['state'], 'released')
++        self.assertEqual(metadata['lease']['holder_pid'], metadata['pid'])
++        self.assertEqual(metadata['heartbeat']['pid'], metadata['pid'])
++        self.assertEqual(receipt['run_state'], 'failed')
++        self.assertEqual(receipt['output_summary']['bytes'], 0)
++        ledger = json.loads((self.repo / '.project-local/task-runtime/run-ledger.json').read_text(encoding='utf-8'))
++        entry = next(iter(ledger['runs'].values()))
++        self.assertEqual(entry['status'], 'failed')
++        self.assertEqual(entry['lease_state'], 'released')
++        self.assertEqual(entry['exit_code'], 7)
+         after = {p.relative_to(self.repo) for p in self.repo.rglob('*') if '.git' not in p.parts}
+         self.assertTrue(all(p.parts[0] == '.project-local' for p in after - before))
+         self.assertFalse((self.repo / '.hermes').exists())
+ 
++    def test_successful_run_is_finished_with_released_lease_and_output_summary(self):
++        command = self.command()
++        command[-1] = 'print("finished-output-marker")'
++        result = subprocess.run([sys.executable, '-B', str(LAUNCHER), '--root', str(self.repo),
++                                 '--run-id', 'successful-run', '--task', 'fixture-task', '--',
++                                 *command[6:]], env=self.env, capture_output=True)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        run = next(self.repo.glob('.project-local/runs/*/successful-run'))
++        metadata = json.loads((run / 'run-metadata.json').read_text(encoding='utf-8'))
++        self.assertEqual(metadata['task'], {'name': 'fixture-task', 'regenerable': True})
++        self.assertEqual(metadata['status'], 'finished')
++        self.assertEqual(metadata['retention'], 'REGENERABLE_RUN_SCRATCH')
++        self.assertTrue(metadata['automatic_deletion'])
++        self.assertEqual(metadata['lease']['state'], 'released')
++        self.assertEqual(metadata['exit_code'], 0)
++        self.assertEqual(metadata['output']['lines'], 1)
++        self.assertIn('finished-output-marker', metadata['output']['tail'])
++        self.assertRegex(metadata['output']['sha256'], '^[0-9a-f]{64}$')
++        ledger = json.loads((self.repo / '.project-local/task-runtime/run-ledger.json').read_text(encoding='utf-8'))
++        entry = next(iter(ledger['runs'].values()))
++        self.assertEqual(entry['status'], 'finished')
++        self.assertEqual(entry['retention'], 'REGENERABLE_RUN_SCRATCH')
++        self.assertEqual(entry['lease_state'], 'released')
++        self.assertEqual(entry['task'], {'name': 'fixture-task', 'regenerable': True})
++
+     def test_source_mutation_invalidates_successful_child(self):
+         command = self.command()
+         command[-1] = 'from pathlib import Path; Path("changed.py").write_text("fixture = 1\\n"); print("child passed")'
+diff --git a/tests/test_execution_reliability.py b/tests/test_execution_reliability.py
+index 51cc2061..d0ae2231 100644
+--- a/tests/test_execution_reliability.py
++++ b/tests/test_execution_reliability.py
+@@ -181,7 +181,7 @@ def runner_fixture(tmp_path, monkeypatch):
+     for path in paths.values():
+         path.mkdir()
+     monkeypatch.setattr(runner.dev, 'layout', lambda *_: paths)
+-    monkeypatch.setattr(runner.dev, 'prepare', lambda *_: {})
++    monkeypatch.setattr(runner.dev, 'prepare', lambda *_, **__: {})
+     monkeypatch.setattr(runner, 'source_snapshot', lambda *_: {'head': 'fixture'})
+     monkeypatch.setattr(sys, 'argv', ['local_verify.py', '--profile', 'quick', '--preflight'])
+     return runner, paths
+diff --git a/tests/test_local_ci_profiles.py b/tests/test_local_ci_profiles.py
+index f6ce1fe7..8a42ac8e 100644
+--- a/tests/test_local_ci_profiles.py
++++ b/tests/test_local_ci_profiles.py
+@@ -24,7 +24,7 @@ def test_preflight_never_requires_owner_local_sources_but_local_profiles_do(
+     for path in paths.values():
+         path.mkdir()
+     monkeypatch.setattr(runner.dev, 'layout', lambda *_: paths)
+-    monkeypatch.setattr(runner.dev, 'prepare', lambda *_: {})
++    monkeypatch.setattr(runner.dev, 'prepare', lambda *_, **__: {})
+     monkeypatch.setattr(runner, 'source_snapshot', lambda *_: {'head': 'synthetic'})
+     monkeypatch.setattr(runner.subprocess, 'run', lambda *a, **k: SimpleNamespace(
+         returncode=0, stdout='synthetic-version', stderr=''))
+diff --git a/tests/test_tauri_portable_candidate.py b/tests/test_tauri_portable_candidate.py
+index 4ddcf253..b38fd7ad 100644
+--- a/tests/test_tauri_portable_candidate.py
++++ b/tests/test_tauri_portable_candidate.py
+@@ -483,15 +483,16 @@ def test_source_changes_after_pre_stat_copy_is_bounded(tmp_path, monkeypatch, ch
+ 
+ 
+ 
+-def test_linked_common_owner_artifacts_are_explicitly_unsupported(tmp_path, monkeypatch):
++def test_changed_source_root_cannot_inherit_the_shared_owner_checkpoint(tmp_path, monkeypatch):
+     host, manifest, dest, context, report, calls, _, _ = growth_fixture(tmp_path, monkeypatch)
+     linked = tmp_path / "linked-checkout"
+     linked.mkdir()
+-    # Simulate dev.layout's common-owner routing without Git or product calls.
++    # Changing only the claimed source root must fail the exact dev.layout check;
++    # linked worktrees are admitted only through their real Git layout below.
+     context["paths"]["root"] = linked
+     monkeypatch.setattr(portable, "REPO", linked)
+     monkeypatch.setattr(portable, "_copy_candidate", lambda *a: pytest.fail("copy invoked"))
+     monkeypatch.setattr(portable, "_checkpoint", lambda: pytest.fail("checkpoint cannot lift root restriction"))
+-    with pytest.raises(ValueError, match="linked checkout evidence cannot silently inherit"):
++    with pytest.raises(ValueError, match="foreign portable storage run context|canonical run artifacts"):
+         portable.assemble(host, dest, manifest, storage_context=context)
+     assert not calls and not dest.exists()

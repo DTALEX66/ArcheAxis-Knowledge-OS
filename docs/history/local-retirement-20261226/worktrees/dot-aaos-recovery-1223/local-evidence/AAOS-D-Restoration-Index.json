@@ -1,0 +1,693 @@
+{
+  "schema": "aaos.dot-restoration/v1",
+  "worktree": "D:\\All projects\\ArcheAxis-Knowledge-OS\\.project-local\\worktrees\\dot-aaos-recovery-1223",
+  "head": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
+  "common_git_dir": "D:/All projects/ArcheAxis-Knowledge-OS/.git",
+  "worktree_locked": true,
+  "authority_ui_sha256": "82d5a13b930343dfff69d036f4ca389b343edea3f2ea3e6ad715340bbb1d24d1",
+  "baseline_visual_index_sha256": "072e53d389d25391f8b73a7c8b73394b4718122e1b1a22c472ef33f6813cbbd2",
+  "appearance_final_index_sha256": "6f7c7c83d695c9137b8475e2451d3e8f52fa9145a046b9e748815a04492f9c5f",
+  "patches_ordered": [
+    {
+      "path": ".project-local\\archives\\c-drive-retirement-20261223\\AAOS-dot-minimax-integrated-next-1223\\git-recovery\\staged-vs-head.patch",
+      "sha256": "1acc6f715a49cd8c955fe02c1177334df0c610eb8f067efabeb77a1c02190963",
+      "bytes": 576511
+    },
+    {
+      "path": ".project-local\\archives\\c-drive-retirement-20261223\\AAOS-dot-minimax-integrated-next-1223\\git-recovery\\worktree-vs-index.patch",
+      "sha256": "ecf036b50e56fd7705b533b724967f6d6db0ce80cd0ab0cc2b7647607baf736b",
+      "bytes": 47999
+    },
+    {
+      "path": ".project-local\\archives\\c-drive-retirement-20261223\\AAOS-dot-ux-draft-1223\\aaos-content-first-ux.patch",
+      "sha256": "8cb4c44b3b748502a814dda265e824108d9605cd31bda041a76dd18f91b631cd",
+      "bytes": 24925
+    },
+    {
+      "path": ".project-local\\archives\\c-drive-retirement-20261223\\AAOS-dot-ux-draft-1223\\aaos-classroom-read-only-draft-guard.patch",
+      "sha256": "65bc93df99f949d75415c346342901009b411fd7a56dd1f34d7a9881c991d527",
+      "bytes": 4375
+    },
+    {
+      "path": ".project-local\\archives\\dot-recovery-patches-20261223\\AAOS-Tide-Shared-Shell-Cumulative.patch",
+      "sha256": "1497ace2041e26cd69ddeec83198a6315622191cd923e9ed4eaa1454b3eecfc4",
+      "bytes": 17667
+    },
+    {
+      "path": ".project-local\\archives\\dot-recovery-patches-20261223\\AAOS-Teaching-Content-Track-Followup.patch",
+      "sha256": "6ba34c9cb46cf9f7eed913abbf3f7d24ba2145d93adf173e9fa89b30d723efb9",
+      "bytes": 896
+    },
+    {
+      "path": ".project-local\\archives\\c-drive-retirement-20261223\\AAOS-dot-appearance-next-1223\\AAOS-Local-Appearance-Recovery.patch",
+      "sha256": "253a9422620950c7181b71aa66d8700d499aa1183e6f9f88c4aa5165b84c0348",
+      "bytes": 12383
+    },
+    {
+      "path": ".project-local\\archives\\c-drive-retirement-20261223\\AAOS-dot-appearance-next-1223\\AAOS-Workbench-Wallpaper-Visibility.patch",
+      "sha256": "80e3e355df4db4c83a35fb9b164dc3ce026a6df144de730333ecb7b040d9e5d0",
+      "bytes": 1398
+    }
+  ],
+  "integrated_restore_original_status": {
+    "staged": 96,
+    "unstaged": 17,
+    "total": 102
+  },
+  "line_ending_only_restore": [
+    "frontend/src/__tests__/WorkbenchDocuments.test.tsx",
+    "frontend/src/components/OpenMaicScenePanel.tsx",
+    "frontend/src/design-system/glass.css",
+    "frontend/src/design-system/optical.css",
+    "frontend/src/design-system/pearl-workspace.css",
+    "frontend/src/spaces/CanonicalExpressionSpace.tsx",
+    "frontend/src/spaces/CanonicalRelationSpace.tsx",
+    "frontend/src/spaces/CanonicalTeachingSpace.tsx",
+    "frontend/src/spaces/CanonicalWorkspaceSpace.tsx",
+    "frontend/src/spaces/OrbitReading.tsx",
+    "frontend/src/spaces/WorkbenchDocuments.tsx"
+  ],
+  "frontend_files_exact": 737,
+  "frontend_final_map_sha256": "c67a33dfbc3abd7761f2def91df5f52ef83cf99f936f59dcafb54686b0bb499f",
+  "frontend_map_algorithm": "UTF-8 JSON sort_keys=True separators comma/colon",
+  "frontend_bytes_equal_C": true,
+  "nonfrontend_changed_exact_C": 9,
+  "changed_files": [
+    {
+      "file": "docs/current/AAOS-ACTIVE-EXECUTION.json",
+      "sha256": "ca9d045a8f5f22ceccbbcf19144e325c6aa9c2e1566725aaea1fc8cb19fec004",
+      "bytes": 472641
+    },
+    {
+      "file": "frontend/index.html",
+      "sha256": "687e838b672579196aafc868a9fb8364efac430374435b2577d1999302f0efc0",
+      "bytes": 471
+    },
+    {
+      "file": "frontend/public/liquid-glass-web-LICENSE.txt",
+      "sha256": "5a2ca216f7082505d22e4edd29a3fe35f87ec416f9496abd9e06f4c3c26c5bad",
+      "bytes": 1221
+    },
+    {
+      "file": "frontend/src/__tests__/AiAssetPacketPanel.test.tsx",
+      "sha256": "eba6bc3dde0e68f1ee47cf152ace2b74bd33c723752c0acfd780489141138634",
+      "bytes": 17113
+    },
+    {
+      "file": "frontend/src/__tests__/AppearanceEditor.test.tsx",
+      "sha256": "ece4883ada30c4a5bd7caa46c859a3631120dc06d80cf4d72619370f9e4b7ce0",
+      "bytes": 6061
+    },
+    {
+      "file": "frontend/src/__tests__/CanonicalAiAssetsSpace.test.tsx",
+      "sha256": "bfa389891c3dc6383c7978390159547af82b5d191f0a2003aa38324059f850c7",
+      "bytes": 33136
+    },
+    {
+      "file": "frontend/src/__tests__/CanonicalContextSpace.test.tsx",
+      "sha256": "54084e5981591e9a6ba1564e364b3cfacd267a79ba2998faa358ec389dc58714",
+      "bytes": 26569
+    },
+    {
+      "file": "frontend/src/__tests__/CanonicalControlledAiLayout.test.tsx",
+      "sha256": "4d41630407d822491c81bb67b439e2bc94ae464fb4086fcb2dac01776effde00",
+      "bytes": 2356
+    },
+    {
+      "file": "frontend/src/__tests__/CanonicalLibrarySpace.test.tsx",
+      "sha256": "11a398e39506544142a4c2db3290332a04d242a90eb8d793833970ec7eb6cae5",
+      "bytes": 84262
+    },
+    {
+      "file": "frontend/src/__tests__/CanonicalResearchSpace.test.tsx",
+      "sha256": "687be45a516d78f4a8ac4cc6059247ec3074d1e77a37374091ec22e9085e65d0",
+      "bytes": 109383
+    },
+    {
+      "file": "frontend/src/__tests__/ControlledAiJourney.test.tsx",
+      "sha256": "0081c60f4e91e64a6482a1a313a8736c2f2e17a8e6cc1672849ce90e932e45f3",
+      "bytes": 21492
+    },
+    {
+      "file": "frontend/src/__tests__/DesignSystemGate.test.ts",
+      "sha256": "c5f96a0b8c52e030b879fec4d0e9fed1b640afb5e0524ad9ac6eaf428c1ab108",
+      "bytes": 1236
+    },
+    {
+      "file": "frontend/src/__tests__/GlassSurface.test.tsx",
+      "sha256": "be6b9f7da5a0bda569b6258c887628b34679f642a8aaa82c5c64946ed7336970",
+      "bytes": 2872
+    },
+    {
+      "file": "frontend/src/__tests__/KnowledgeCurrentnessConsumers.test.tsx",
+      "sha256": "887d53fe559981aeb5c426c46ca14111629fbd169de2f90034c1a51f537624cd",
+      "bytes": 8437
+    },
+    {
+      "file": "frontend/src/__tests__/LearningLibraryTabs.test.tsx",
+      "sha256": "fcd1c0372e28b7f6c6128d37a07da4540485187961139ed8dfc22c1b44b64ac7",
+      "bytes": 4228
+    },
+    {
+      "file": "frontend/src/__tests__/LocalDocumentSearch.test.tsx",
+      "sha256": "b12c3d581817b0181485cc2ee8fae09afaf8ff91dfd16b8064f134a687be2dee",
+      "bytes": 5769
+    },
+    {
+      "file": "frontend/src/__tests__/OpticalLayer.test.tsx",
+      "sha256": "2121a02bb0de1d717319d225b74461696470b14a945f746ee374a1b4a59377c2",
+      "bytes": 2867
+    },
+    {
+      "file": "frontend/src/__tests__/Orbit27Settings.test.tsx",
+      "sha256": "ba728f1ac3d4442e0d829e08e829373a878bdcc1c7822c9a53d1abc016217aa6",
+      "bytes": 6351
+    },
+    {
+      "file": "frontend/src/__tests__/OrbitReading.test.tsx",
+      "sha256": "f15853c601d26feaf704cd2b83667fc735f542309253bf572e526b3881ef7a0f",
+      "bytes": 16925
+    },
+    {
+      "file": "frontend/src/__tests__/SecondaryRailContract.test.tsx",
+      "sha256": "1c1b381e38d52e30ee2bde6c39854011ba219141c955d6f6bd9e7e46d2709e39",
+      "bytes": 6576
+    },
+    {
+      "file": "frontend/src/__tests__/UiCapabilityIntent.test.tsx",
+      "sha256": "61e14f8461e12419083b2d91124f632fb7e141e7074cef5dab192f006c7d25bd",
+      "bytes": 7003
+    },
+    {
+      "file": "frontend/src/__tests__/UiFirstThemes.test.ts",
+      "sha256": "89168c11aa7e8573a74c75c80a6777d0174f91c41242106b37938ca1cedb9fbb",
+      "bytes": 874
+    },
+    {
+      "file": "frontend/src/__tests__/UiFirstWorkspace.test.tsx",
+      "sha256": "71a4c1c43d89421c4232cb1e0fbe216e8ecef453c87a1f4557ebdf4b98516e66",
+      "bytes": 17414
+    },
+    {
+      "file": "frontend/src/__tests__/UserJourneys.test.tsx",
+      "sha256": "ba382e3962a1df2139a0bc6d4a3147595238f094dbb134cabc90b36e8ef0c994",
+      "bytes": 10446
+    },
+    {
+      "file": "frontend/src/__tests__/WorkbenchDocuments.test.tsx",
+      "sha256": "1e52465c7949f2bdc7f6fa7efc1f479b5a93156318f5a3c15eb0dc68958ff666",
+      "bytes": 3145
+    },
+    {
+      "file": "frontend/src/__tests__/XiaoqiVoice.test.tsx",
+      "sha256": "b89b1a90d7c851eb4870fde5100d6922d0f5154212fbcf9180a057d56e72ad02",
+      "bytes": 9132
+    },
+    {
+      "file": "frontend/src/__tests__/theme-preference.test.ts",
+      "sha256": "1e3a6c67a5ff34928ae5f3771f431b4432d1a196811ce9ac984fec51a4861885",
+      "bytes": 3749
+    },
+    {
+      "file": "frontend/src/app/App.tsx",
+      "sha256": "946cb9fa9cd712288aae765b38e5dc7510dce054f67d1448973cbce5add1c44b",
+      "bytes": 82260
+    },
+    {
+      "file": "frontend/src/components/AiAssetPacketPanel.tsx",
+      "sha256": "3b190c55f44ea19c5868c84057ca9268025aa8f4d3a5bdb598a4c303adfea5a5",
+      "bytes": 24650
+    },
+    {
+      "file": "frontend/src/components/AppearanceEditor.tsx",
+      "sha256": "88d0b4cfd63fb2a7d286662aa5708cb5f27ea59defd9259505981469b748eddb",
+      "bytes": 6554
+    },
+    {
+      "file": "frontend/src/components/CommandPalette.tsx",
+      "sha256": "0acf9655f110d05bdce1ac1b97f4bbab166caa48b81a47e2f576ede3a3ca8dcd",
+      "bytes": 10096
+    },
+    {
+      "file": "frontend/src/components/FusionWorkspaceRail.tsx",
+      "sha256": "d5b280cd6a42c40ba5e6597b6019970e80864c0855245dbcfb6fac4c2672e023",
+      "bytes": 3640
+    },
+    {
+      "file": "frontend/src/components/GlobalObjectSearch.tsx",
+      "sha256": "ee01557c35da5d9158d9ab72b4d3106747e80cec6e53989c11a1d93e08614251",
+      "bytes": 10509
+    },
+    {
+      "file": "frontend/src/components/ImportedCoursePanel.css",
+      "sha256": "fab9c54833a1f1bc6d44c04af0850a6bf7c69c4b206bc1c311a77c1cdf42c626",
+      "bytes": 3414
+    },
+    {
+      "file": "frontend/src/components/ImportedCoursePanel.tsx",
+      "sha256": "d370ba48615c93529ca3cebbbf8d62f48ad76ce374511929005dcb4ae440f72a",
+      "bytes": 53113
+    },
+    {
+      "file": "frontend/src/components/MaterialControls.tsx",
+      "sha256": "9fdb72dd547631d3e951095499b190092a0a6c22cbc720281ff894512a9fac76",
+      "bytes": 2974
+    },
+    {
+      "file": "frontend/src/components/OpenMaicClassroom.css",
+      "sha256": "b2fbb639667554b3d9e523fc67c80c4f58ac37696c54f53b39ee4acc026ad3c7",
+      "bytes": 18497
+    },
+    {
+      "file": "frontend/src/components/OpenMaicScenePanel.tsx",
+      "sha256": "7ff6b57ee533bbd04d96e573ff0e344c119f0e45b19b82b5621f58fa56a79ff0",
+      "bytes": 51901
+    },
+    {
+      "file": "frontend/src/components/ProjectHandoffReader.tsx",
+      "sha256": "060dfc1ec7e490ca6fe1e743ca060f89c9dc96f9569220ce849c6c4fe100fbd7",
+      "bytes": 9332
+    },
+    {
+      "file": "frontend/src/components/ThemePicker.tsx",
+      "sha256": "833e4ef0b8e1412114bfb7191cbd39c255e41624af0eb863bae846b1e23e3cb6",
+      "bytes": 694
+    },
+    {
+      "file": "frontend/src/components/TideLesson.css",
+      "sha256": "2ca96345f6c38957442789f30a2a4aa6c40aec24fe35d64bb1fb4f3779e86bc9",
+      "bytes": 14024
+    },
+    {
+      "file": "frontend/src/components/WorkbenchOrbit.tsx",
+      "sha256": "d9f0fc44c958db0bf4bf457e44b1090f9ddf33226ddf9be34680be22442c3c51",
+      "bytes": 2014
+    },
+    {
+      "file": "frontend/src/components/XiaoqiVoiceButton.tsx",
+      "sha256": "12a296815899924e5f84b3af27e8a4c7ade376fb8b5646107f7083673a5fe22a",
+      "bytes": 2270
+    },
+    {
+      "file": "frontend/src/components/subRipPreview.tsx",
+      "sha256": "4394db09ae48f8af16e0cbb40240dadc5067faf2c045bd2302c0b7f019cc5054",
+      "bytes": 6054
+    },
+    {
+      "file": "frontend/src/design-system/AaosPrimitives.tsx",
+      "sha256": "f74e130eb9992ac55279dc9a07e745c2b5327640ee22c756b0dd6ea58998deb3",
+      "bytes": 10852
+    },
+    {
+      "file": "frontend/src/design-system/GlassSurface.tsx",
+      "sha256": "de90470106e6822abc47be2c002507f110e8cead896924a634dae315c3dc764a",
+      "bytes": 1196
+    },
+    {
+      "file": "frontend/src/design-system/NavigationLens.tsx",
+      "sha256": "9c7e15b66bcf31ffe72f9d15b8db70571900f01ce1c5d5154c727d1caece893b",
+      "bytes": 2006
+    },
+    {
+      "file": "frontend/src/design-system/OpticalLayer.tsx",
+      "sha256": "f6dc976684b50d685027559314f8e14364f0f5679f6f80bf959a0c2dd8988163",
+      "bytes": 10422
+    },
+    {
+      "file": "frontend/src/design-system/ThemeProvider.tsx",
+      "sha256": "01b1a484504e346458b81145d5e7e371c9c370196c66c45bcf4a452c3c142a09",
+      "bytes": 3103
+    },
+    {
+      "file": "frontend/src/design-system/appearance.ts",
+      "sha256": "91c0f36a13b578b4dc100d43fa9640ff6f69c0708052a255402fd5dabc8c5e69",
+      "bytes": 7479
+    },
+    {
+      "file": "frontend/src/design-system/commercial.css",
+      "sha256": "192a40d0ed32d4427f19cdd2a37cc429c494cdb38363eebff300c6f37d9df423",
+      "bytes": 13266
+    },
+    {
+      "file": "frontend/src/design-system/fusion-workspace.css",
+      "sha256": "0c5dbb4ae56fc8d38f197966dbd8067d9c30265841aa71fa69c368c453a2fb22",
+      "bytes": 15342
+    },
+    {
+      "file": "frontend/src/design-system/glass.css",
+      "sha256": "300c75aeacba23d1088cbbbc88388400ffd8bfa2ddc43c097fb5c389f6636109",
+      "bytes": 8330
+    },
+    {
+      "file": "frontend/src/design-system/liquidGeometry.ts",
+      "sha256": "06bdecb999f96ab801edf1ac59e67fcb90da477a37fbd367fb44d8ef1c94c635",
+      "bytes": 4940
+    },
+    {
+      "file": "frontend/src/design-system/material.ts",
+      "sha256": "7748cdb028e6eef9c898124076e5976f3ffa03a3258834a79dd762c09ca2d0aa",
+      "bytes": 3233
+    },
+    {
+      "file": "frontend/src/design-system/optical.css",
+      "sha256": "6709caa5d1fdb96361195d6a6aa939eafa834ee7505625a46e43dec6b5296f5a",
+      "bytes": 5736
+    },
+    {
+      "file": "frontend/src/design-system/orbit.css",
+      "sha256": "0a68563e6fa2d3dca8ee8d8f073f0f8fff5cc0128964b6fd9f7ca043e69b4bf5",
+      "bytes": 23992
+    },
+    {
+      "file": "frontend/src/design-system/pearl-workspace.css",
+      "sha256": "d18e4770bb14b694959ae757a54abaf44305db618d07533abe0ad5134b05d53c",
+      "bytes": 7747
+    },
+    {
+      "file": "frontend/src/design-system/shell.css",
+      "sha256": "935fb39d9b7efff0512df582bac3b16aded3cb79188b8fea1fbc7c726108ab33",
+      "bytes": 17809
+    },
+    {
+      "file": "frontend/src/design-system/shell.tsx",
+      "sha256": "38b961ae271a4fec1867949f1ba84cacb6e195696284fd7cd6d1b7cc62316c50",
+      "bytes": 7611
+    },
+    {
+      "file": "frontend/src/design-system/theme.ts",
+      "sha256": "fe777a0ae768b4df75fb24aedf5a7a8063d56c0f14b5a0f91e9a7e0aee82b47d",
+      "bytes": 1978
+    },
+    {
+      "file": "frontend/src/design-system/themes.css",
+      "sha256": "83fdbdab09eb97e217a6f8cd1a30b28710c6f0a256abcf5227ac92f1fcb67203",
+      "bytes": 15959
+    },
+    {
+      "file": "frontend/src/design-system/tide.css",
+      "sha256": "1d364053e5003abf5110fedac255cc06d04cc152b691b31082d216435842c9d8",
+      "bytes": 55612
+    },
+    {
+      "file": "frontend/src/design-system/tokens.css",
+      "sha256": "dfff54a8cf2d879c243ec1ec2079ed255b61b1017ba6d956f755729ee33859fb",
+      "bytes": 51112
+    },
+    {
+      "file": "frontend/src/main.tsx",
+      "sha256": "3c9effcb101f00dd56102ed843aaf0d42c334af2851bc2a918167c15383e0e6c",
+      "bytes": 1539
+    },
+    {
+      "file": "frontend/src/presentation/xiaoqiVoice.ts",
+      "sha256": "7c6ad5a5321e61a56aab04f571d02933868589e88d15bcf73921c1de06077d24",
+      "bytes": 4179
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
+      "sha256": "57f269b9a7b563a38ade521028760e6c96125332648cc83a20c4d46ebaeb2735",
+      "bytes": 31875
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalCapabilitiesSpace.tsx",
+      "sha256": "4ea29b4d4c3c3ca300418db5c4013b90663d8a45ba408fbaaeeb890579e6f8e1",
+      "bytes": 20948
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalContextSpace.tsx",
+      "sha256": "8e980dd681282a2aa45ae4d30390d1adac2b23caefa5a1e6cea77db1499fc54d",
+      "bytes": 31234
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalControlledAiSpace.tsx",
+      "sha256": "83cc547750e5637fc8a3176e868d74617db85068fc3121b83c8578fe4f69ec03",
+      "bytes": 6337
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalExchangeSpace.tsx",
+      "sha256": "89be93718af2b6c2d91dc84920fc3307b46ba03a2768a45f6f3dcf2f09bb1a29",
+      "bytes": 24889
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalExpressionSpace.tsx",
+      "sha256": "bb25ecf8a9b9abf94d184d45110ab80d4d3407dd927c17c1323eb28c68901e6e",
+      "bytes": 38575
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalLearningJourneySpace.tsx",
+      "sha256": "5d2a096f19d58eb189a95430320a11117b8bc4a43f2a667f7c4e623acb79c6e3",
+      "bytes": 30082
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalLibrarySpace.tsx",
+      "sha256": "837656f8c26ed13404adb421dd3d35d689d02dd199c766a0151108a70a36178d",
+      "bytes": 149760
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalRelationSpace.tsx",
+      "sha256": "8ab7473a8a660c174146510b62a35e950f4067f8abfe6381a30f07e5c42f36e0",
+      "bytes": 39729
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalResearchSpace.tsx",
+      "sha256": "48682dc8ebe7d5955be0396a7e933c2df02dccfe3faf67f43b6ed06960c8df2e",
+      "bytes": 104484
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalResourcesSpace.tsx",
+      "sha256": "ef954c432e0bb0fc37d80df6c33455f6e6ba6441534449e8fbee322fd0842954",
+      "bytes": 17819
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalTeachingSpace.tsx",
+      "sha256": "4063c340fe7081650df861d6e2cec816bc860c266242e1d3cf357e1a4521f3d4",
+      "bytes": 74217
+    },
+    {
+      "file": "frontend/src/spaces/CanonicalWorkspaceSpace.tsx",
+      "sha256": "5faefa17c375b634f4fd79f8c9d1dc2d76671075d2093d3be5564b39d42bcdaa",
+      "bytes": 10031
+    },
+    {
+      "file": "frontend/src/spaces/LearningLibraryTabs.tsx",
+      "sha256": "eba23212cc6f07ccb3b8cf95006a1cda70e77706098bc27f7f10079b13a9982b",
+      "bytes": 7857
+    },
+    {
+      "file": "frontend/src/spaces/LearningPracticeList.tsx",
+      "sha256": "0227f00b5c1cd07892af260996f1fb23254ed31c3a2b0ebeb977abd70a8ae2f7",
+      "bytes": 4001
+    },
+    {
+      "file": "frontend/src/spaces/OrbitReading.tsx",
+      "sha256": "b9bc1199f3855df15629105b6eafc992cb9dae2ca64de0d2974cc91700fd5643",
+      "bytes": 12069
+    },
+    {
+      "file": "frontend/src/spaces/OrbitResearch.tsx",
+      "sha256": "e7768d7011c8eebfe9dae9bd709cf44fcb7dbc79ef2ba67999193d8d7f9deaa9",
+      "bytes": 18483
+    },
+    {
+      "file": "frontend/src/spaces/SpaceView.tsx",
+      "sha256": "7dd8cfb519e30e54187cc4418208e30b57a2997971fce19f7a144799bf21e4c2",
+      "bytes": 21483
+    },
+    {
+      "file": "frontend/src/spaces/StitchSettingsSpace.tsx",
+      "sha256": "3482ad20ffd5b493933e17da038effa285f56c27fcfd336a06ebc446ba2a3664",
+      "bytes": 6743
+    },
+    {
+      "file": "frontend/src/spaces/WorkbenchDocuments.tsx",
+      "sha256": "ddf79e79aa62b1181615892bb9f0450ae13a3583c9a4ee2ea9b728c58261dbd9",
+      "bytes": 3056
+    },
+    {
+      "file": "frontend/src/spaces/learning-interactive-course-sample.css",
+      "sha256": "a7dbdd0e61760470888273c5a9457be765832a9777f72a0d81c529a3b5b5d850",
+      "bytes": 3828
+    },
+    {
+      "file": "frontend/src/spaces/learning-library-tabs.css",
+      "sha256": "a4eccc9a9a85ee0de63109ae060b0c24c543c9ebf1e07963d4f55b1ec00d2898",
+      "bytes": 5815
+    },
+    {
+      "file": "frontend/src/spaces/stitch-expression.css",
+      "sha256": "4b085efd360164d5880672608bd79c4267015abce0c014fedde05d0e2e394e99",
+      "bytes": 6856
+    },
+    {
+      "file": "frontend/src/spaces/stitch-learning.css",
+      "sha256": "877db605a3b4cc8c0d55b1fd7b199fa5482113b344e428f8b2ee882276e81cf0",
+      "bytes": 31581
+    },
+    {
+      "file": "frontend/src/spaces/stitch-settings.css",
+      "sha256": "f4f5b0affd2dc12efe2b3a9dd5020cd75ec9d04a113d01b8b2773d235d835328",
+      "bytes": 9668
+    },
+    {
+      "file": "frontend/src/spaces/tide-ai.css",
+      "sha256": "c7d0a9cb1d46519363dd9253de621a4b108e463a70de3a31131507ae2fafda99",
+      "bytes": 11861
+    },
+    {
+      "file": "frontend/src/spaces/tide-reader.css",
+      "sha256": "f624b66128bbc171a27cab1408d2ff9337c619c6a905f888b15946bf82b9aa20",
+      "bytes": 5357
+    },
+    {
+      "file": "frontend/src/spaces/tide-research.css",
+      "sha256": "6f6c66c00800221cf2d838a6b96ad57375bc452a2d1e2ffac391259182c95c1e",
+      "bytes": 17710
+    },
+    {
+      "file": "mobile/check-lifecycle.mjs",
+      "sha256": "53fa0b7b39e66b97531638a72b11df7d298b6a1bbc424803cde7d7f270216052",
+      "bytes": 16355
+    },
+    {
+      "file": "mobile/check-protocol.mjs",
+      "sha256": "a5153dd6f56dc90aa990bd3c2cff4615d5792ec827796420d8853b00726d545d",
+      "bytes": 16713
+    },
+    {
+      "file": "mobile/exchange.js",
+      "sha256": "337768b49172c9aaf828dc611412c44a46789dae7a25e8bc85a18c19e46bc276",
+      "bytes": 17297
+    },
+    {
+      "file": "scripts/ci/check_design_system.py",
+      "sha256": "58274e040f7779a536fdd74d874b302887fb55fa2fa40cfe5b02916a23630926",
+      "bytes": 12577
+    },
+    {
+      "file": "services/python-workers/document/worker_light_formats.py",
+      "sha256": "744c91beef01739fe7de18da7e330c512da36efbbdc121183db2e49d05edddf0",
+      "bytes": 52884
+    },
+    {
+      "file": "src-tauri/src/main.rs",
+      "sha256": "bb2421bdd30d5071beeaf67cadc22eb62989ffbf7611e5489f2a4550d14894a5",
+      "bytes": 80576
+    },
+    {
+      "file": "src-tauri/tauri.conf.json",
+      "sha256": "c406119d9fac426ffcb478e2ac7937fb443dce3a1102b90e3cc0ffaa8f7dd377",
+      "bytes": 2250
+    },
+    {
+      "file": "tests/workers/test_light_formats_odf_rtf.py",
+      "sha256": "43479d88cd69005e7c96d06de90871cac46592c722efe81719609b1882752837",
+      "bytes": 14278
+    }
+  ],
+  "status_records": [
+    " M docs/current/AAOS-ACTIVE-EXECUTION.json",
+    "M  frontend/index.html",
+    "A  frontend/public/liquid-glass-web-LICENSE.txt",
+    "M  frontend/src/__tests__/AiAssetPacketPanel.test.tsx",
+    "AM frontend/src/__tests__/AppearanceEditor.test.tsx",
+    "M  frontend/src/__tests__/CanonicalAiAssetsSpace.test.tsx",
+    "M  frontend/src/__tests__/CanonicalContextSpace.test.tsx",
+    "M  frontend/src/__tests__/CanonicalControlledAiLayout.test.tsx",
+    "M  frontend/src/__tests__/CanonicalLibrarySpace.test.tsx",
+    "M  frontend/src/__tests__/CanonicalResearchSpace.test.tsx",
+    "M  frontend/src/__tests__/ControlledAiJourney.test.tsx",
+    "M  frontend/src/__tests__/DesignSystemGate.test.ts",
+    "A  frontend/src/__tests__/GlassSurface.test.tsx",
+    "M  frontend/src/__tests__/KnowledgeCurrentnessConsumers.test.tsx",
+    "M  frontend/src/__tests__/LearningLibraryTabs.test.tsx",
+    "M  frontend/src/__tests__/LocalDocumentSearch.test.tsx",
+    "A  frontend/src/__tests__/OpticalLayer.test.tsx",
+    "M  frontend/src/__tests__/Orbit27Settings.test.tsx",
+    "M  frontend/src/__tests__/OrbitReading.test.tsx",
+    "A  frontend/src/__tests__/SecondaryRailContract.test.tsx",
+    "M  frontend/src/__tests__/UiCapabilityIntent.test.tsx",
+    "M  frontend/src/__tests__/UiFirstThemes.test.ts",
+    "M  frontend/src/__tests__/UiFirstWorkspace.test.tsx",
+    "M  frontend/src/__tests__/UserJourneys.test.tsx",
+    "MM frontend/src/__tests__/WorkbenchDocuments.test.tsx",
+    " M frontend/src/__tests__/XiaoqiVoice.test.tsx",
+    "M  frontend/src/__tests__/theme-preference.test.ts",
+    "M  frontend/src/app/App.tsx",
+    "M  frontend/src/components/AiAssetPacketPanel.tsx",
+    "AM frontend/src/components/AppearanceEditor.tsx",
+    "M  frontend/src/components/CommandPalette.tsx",
+    "M  frontend/src/components/FusionWorkspaceRail.tsx",
+    "M  frontend/src/components/GlobalObjectSearch.tsx",
+    "M  frontend/src/components/ImportedCoursePanel.css",
+    "M  frontend/src/components/ImportedCoursePanel.tsx",
+    "A  frontend/src/components/MaterialControls.tsx",
+    "M  frontend/src/components/OpenMaicClassroom.css",
+    "MM frontend/src/components/OpenMaicScenePanel.tsx",
+    "M  frontend/src/components/ProjectHandoffReader.tsx",
+    "M  frontend/src/components/ThemePicker.tsx",
+    "M  frontend/src/components/TideLesson.css",
+    "A  frontend/src/components/WorkbenchOrbit.tsx",
+    " M frontend/src/components/XiaoqiVoiceButton.tsx",
+    "M  frontend/src/components/subRipPreview.tsx",
+    "M  frontend/src/design-system/AaosPrimitives.tsx",
+    "AM frontend/src/design-system/GlassSurface.tsx",
+    "A  frontend/src/design-system/NavigationLens.tsx",
+    "AM frontend/src/design-system/OpticalLayer.tsx",
+    "MM frontend/src/design-system/ThemeProvider.tsx",
+    "AM frontend/src/design-system/appearance.ts",
+    "M  frontend/src/design-system/commercial.css",
+    "M  frontend/src/design-system/fusion-workspace.css",
+    "AM frontend/src/design-system/glass.css",
+    "A  frontend/src/design-system/liquidGeometry.ts",
+    "A  frontend/src/design-system/material.ts",
+    "AM frontend/src/design-system/optical.css",
+    "M  frontend/src/design-system/orbit.css",
+    "AM frontend/src/design-system/pearl-workspace.css",
+    "AM frontend/src/design-system/shell.css",
+    "A  frontend/src/design-system/shell.tsx",
+    "M  frontend/src/design-system/theme.ts",
+    "M  frontend/src/design-system/themes.css",
+    "MM frontend/src/design-system/tide.css",
+    "M  frontend/src/design-system/tokens.css",
+    "M  frontend/src/main.tsx",
+    " M frontend/src/presentation/xiaoqiVoice.ts",
+    "M  frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
+    "M  frontend/src/spaces/CanonicalCapabilitiesSpace.tsx",
+    "M  frontend/src/spaces/CanonicalContextSpace.tsx",
+    "MM frontend/src/spaces/CanonicalControlledAiSpace.tsx",
+    "MM frontend/src/spaces/CanonicalExchangeSpace.tsx",
+    "MM frontend/src/spaces/CanonicalExpressionSpace.tsx",
+    "M  frontend/src/spaces/CanonicalLearningJourneySpace.tsx",
+    "MM frontend/src/spaces/CanonicalLibrarySpace.tsx",
+    "MM frontend/src/spaces/CanonicalRelationSpace.tsx",
+    "M  frontend/src/spaces/CanonicalResearchSpace.tsx",
+    "M  frontend/src/spaces/CanonicalResourcesSpace.tsx",
+    "MM frontend/src/spaces/CanonicalTeachingSpace.tsx",
+    "MM frontend/src/spaces/CanonicalWorkspaceSpace.tsx",
+    "M  frontend/src/spaces/LearningLibraryTabs.tsx",
+    "M  frontend/src/spaces/LearningPracticeList.tsx",
+    "MM frontend/src/spaces/OrbitReading.tsx",
+    "M  frontend/src/spaces/OrbitResearch.tsx",
+    "MM frontend/src/spaces/SpaceView.tsx",
+    "MM frontend/src/spaces/StitchSettingsSpace.tsx",
+    "MM frontend/src/spaces/WorkbenchDocuments.tsx",
+    "M  frontend/src/spaces/learning-interactive-course-sample.css",
+    "M  frontend/src/spaces/learning-library-tabs.css",
+    "M  frontend/src/spaces/stitch-expression.css",
+    "M  frontend/src/spaces/stitch-learning.css",
+    "M  frontend/src/spaces/stitch-settings.css",
+    "M  frontend/src/spaces/tide-ai.css",
+    "M  frontend/src/spaces/tide-reader.css",
+    "M  frontend/src/spaces/tide-research.css",
+    "MM mobile/check-lifecycle.mjs",
+    "MM mobile/check-protocol.mjs",
+    "MM mobile/exchange.js",
+    "M  scripts/ci/check_design_system.py",
+    " M services/python-workers/document/worker_light_formats.py",
+    "M  src-tauri/src/main.rs",
+    "M  src-tauri/tauri.conf.json",
+    " M tests/workers/test_light_formats_odf_rtf.py"
+  ],
+  "existing_common_git_packed_refs_lock": "Preexisting 2026-12-21; left untouched. No ref operation required.",
+  "scope": "Source restoration only. No new runtime/build, no source commit/push, no mobile changes, no native acceptance, no real library/model, no dependency copying, no original checkout/DSH modifications; authority material remains external in canonical D archive."
+}

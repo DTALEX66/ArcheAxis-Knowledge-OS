@@ -1,0 +1,96 @@
+ M frontend/index.html
+MM frontend/src/__tests__/AiAssetPacketPanel.test.tsx
+ M frontend/src/__tests__/CanonicalAiAssetsSpace.test.tsx
+ M frontend/src/__tests__/CanonicalContextSpace.test.tsx
+ M frontend/src/__tests__/CanonicalControlledAiLayout.test.tsx
+M  frontend/src/__tests__/CanonicalLibrarySpace.test.tsx
+ M frontend/src/__tests__/CanonicalResearchSpace.test.tsx
+ M frontend/src/__tests__/ControlledAiJourney.test.tsx
+M  frontend/src/__tests__/DesignSystemGate.test.ts
+ M frontend/src/__tests__/KnowledgeCurrentnessConsumers.test.tsx
+MM frontend/src/__tests__/KnowledgeLedger.test.tsx
+MM frontend/src/__tests__/LearningLibraryTabs.test.tsx
+M  frontend/src/__tests__/LocalDocumentSearch.test.tsx
+ M frontend/src/__tests__/Orbit27Settings.test.tsx
+ M frontend/src/__tests__/OrbitReading.test.tsx
+MM frontend/src/__tests__/UiCapabilityIntent.test.tsx
+ M frontend/src/__tests__/UiFirstThemes.test.ts
+MM frontend/src/__tests__/UiFirstWorkspace.test.tsx
+M  frontend/src/__tests__/UserJourneys.test.tsx
+M  frontend/src/__tests__/WorkbenchDocuments.test.tsx
+ M frontend/src/__tests__/theme-preference.test.ts
+ M frontend/src/app/App.tsx
+MM frontend/src/components/AiAssetPacketPanel.tsx
+MM frontend/src/components/CommandPalette.tsx
+ M frontend/src/components/FusionWorkspaceRail.tsx
+ M frontend/src/components/GlobalObjectSearch.tsx
+M  frontend/src/components/ImportedCoursePanel.css
+M  frontend/src/components/ImportedCoursePanel.tsx
+M  frontend/src/components/OpenMaicClassroom.css
+MM frontend/src/components/OpenMaicScenePanel.tsx
+MM frontend/src/components/ProjectHandoffReader.tsx
+ M frontend/src/components/ThemePicker.tsx
+M  frontend/src/components/TideLesson.css
+M  frontend/src/components/subRipPreview.tsx
+MM frontend/src/design-system/AaosPrimitives.tsx
+ M frontend/src/design-system/ThemeProvider.tsx
+MM frontend/src/design-system/commercial.css
+MM frontend/src/design-system/fusion-workspace.css
+ M frontend/src/design-system/orbit.css
+ M frontend/src/design-system/theme.ts
+MM frontend/src/design-system/themes.css
+MM frontend/src/design-system/tide.css
+ M frontend/src/design-system/tokens.css
+ M frontend/src/main.tsx
+MM frontend/src/spaces/CanonicalAiAssetsSpace.tsx
+MM frontend/src/spaces/CanonicalCapabilitiesSpace.tsx
+ M frontend/src/spaces/CanonicalContextSpace.tsx
+MM frontend/src/spaces/CanonicalControlledAiSpace.tsx
+MM frontend/src/spaces/CanonicalExchangeSpace.tsx
+ M frontend/src/spaces/CanonicalExpressionSpace.tsx
+MM frontend/src/spaces/CanonicalLearningJourneySpace.tsx
+MM frontend/src/spaces/CanonicalLibrarySpace.tsx
+ M frontend/src/spaces/CanonicalRelationSpace.tsx
+MM frontend/src/spaces/CanonicalResearchSpace.tsx
+MM frontend/src/spaces/CanonicalResourcesSpace.tsx
+MM frontend/src/spaces/CanonicalTeachingSpace.tsx
+MM frontend/src/spaces/CanonicalWorkspaceSpace.tsx
+MM frontend/src/spaces/LearningLibraryTabs.tsx
+MM frontend/src/spaces/LearningPracticeList.tsx
+MM frontend/src/spaces/OrbitReading.tsx
+M  frontend/src/spaces/SpaceView.tsx
+MM frontend/src/spaces/StitchSettingsSpace.tsx
+M  frontend/src/spaces/WorkbenchDocuments.tsx
+M  frontend/src/spaces/learning-interactive-course-sample.css
+ M frontend/src/spaces/learning-library-tabs.css
+ M frontend/src/spaces/stitch-expression.css
+MM frontend/src/spaces/stitch-learning.css
+ M frontend/src/spaces/stitch-settings.css
+MM frontend/src/spaces/tide-ai.css
+ M frontend/src/spaces/tide-reader.css
+MM frontend/src/spaces/tide-research.css
+M  mobile/check-lifecycle.mjs
+M  mobile/check-protocol.mjs
+M  mobile/exchange.js
+ M scripts/ci/check_design_system.py
+ M src-tauri/src/main.rs
+ M src-tauri/tauri.conf.json
+?? frontend/public/
+?? frontend/src/__tests__/AppearanceEditor.test.tsx
+?? frontend/src/__tests__/GlassSurface.test.tsx
+?? frontend/src/__tests__/OpticalLayer.test.tsx
+?? frontend/src/__tests__/SecondaryRailContract.test.tsx
+?? frontend/src/components/AppearanceEditor.tsx
+?? frontend/src/components/MaterialControls.tsx
+?? frontend/src/components/WorkbenchOrbit.tsx
+?? frontend/src/design-system/GlassSurface.tsx
+?? frontend/src/design-system/NavigationLens.tsx
+?? frontend/src/design-system/OpticalLayer.tsx
+?? frontend/src/design-system/appearance.ts
+?? frontend/src/design-system/glass.css
+?? frontend/src/design-system/liquidGeometry.ts
+?? frontend/src/design-system/material.ts
+?? frontend/src/design-system/optical.css
+?? frontend/src/design-system/pearl-workspace.css
+?? frontend/src/design-system/shell.css
+?? frontend/src/design-system/shell.tsx

@@ -1,0 +1,54 @@
+/* Optical content is a bounded, isolated layer. No filter ever touches text. */
+.optical-wall {position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2;opacity:.54}
+.optical-wall canvas{width:100%;height:100%;display:block}
+html[data-finish] .app-shell.fusion-workspace[data-retained-workspace] {isolation:isolate}
+/* Every glass surface owns its optical layer: the film stays inside the
+   surface, above its own background and below the real content. */
+html[data-finish] .app-shell.fusion-workspace[data-retained-workspace] [data-glass-surface] {position:relative;isolation:isolate}
+html[data-finish] .app-shell.fusion-workspace[data-retained-workspace] .orbit-next[data-glass-surface] {position:relative;isolation:isolate}
+html[data-aaos-theme] body .optical-film[aria-hidden] {position:absolute;inset:0;display:block;width:auto;height:auto;border-radius:inherit;overflow:clip;pointer-events:none;z-index:-1;padding:0;margin:0;max-width:none;max-height:none}
+html[data-aaos-theme] body .optical-film[aria-hidden] > canvas {display:block;width:100%;height:100%;pointer-events:none;border-radius:inherit}
+[data-optic=lens] > .optical-film:after {content:'';position:absolute;inset:0;border-radius:inherit;opacity:var(--lens-light);background:radial-gradient(ellipse 28% 6px at var(--lens-shift) 0,#fff,transparent),linear-gradient(157deg,#ffffff3b,transparent 36%);box-shadow:inset 0 1px 1px white,inset 1px 0 1px #ffffff85,inset -1px -1px 1px #52608557}
+html[data-finish] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
+ & .fusion-header .tide-areas[data-optic=lens] {background:var(--glass-base);box-shadow:0 2px 8px -3px rgb(30 42 68 / var(--lens-shadow));}
+ & .fusion-header .tide-areas button:not([aria-current]) {color:var(--aaos-text);font-weight:520}
+ & .fusion-header .tide-lens[data-optic=lens] {box-shadow:0 2px 6px -1px rgb(25 36 58 / var(--lens-shadow));}
+ & .orbit-workbench[data-tide-desk] :is(.tide-workbench-next,section.orbit-next[data-optic]) {border-radius:20px;box-shadow:0 8px 26px -16px rgb(33 43 64 / var(--lens-shadow));}
+ & .orbit-workbench[data-tide-desk] .tide-greeting h2::after {display:none}
+ & .orbit-workbench[data-tide-desk] > .tide-reading-column > section.orbit-next[data-optic=lens] .tide-orbit-art {opacity:.96;top:50%;transform:none;translate:0 -50%;width:37%;right:3%;z-index:0;max-height:95%}
+ & .stitch-library-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;border:0;}
+ & .stitch-library-heading .stitch-library-search {grid-column:1/-1;grid-row:2;min-width:0;}
+ & .stitch-library-heading .stitch-library-search input {border-radius:13px;min-height:38px;}
+ & .stitch-library-heading .stitch-library-actions {display:flex;flex-wrap:wrap;gap:8px;}
+ & .stitch-library-heading .stitch-library-actions button {border-radius:12px;min-height:36px;}
+ & .space-view[data-space-page] .stitch-library-results {box-shadow:none;border-radius:16px;border:1px solid var(--glass-rim);padding:20px 24px;}
+ @container content (max-width:880px) { & .stitch-library-heading {display:flex;flex-wrap:wrap} }
+}
+html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {--pearl-light:#1d2029;--pearl-horizon:#242937;--pearl-cast:0 10px 32px -22px #000c;}
+html[data-finish] .command-palette[data-glass-surface=floating][data-optic] {isolation:isolate;backdrop-filter:none;background:var(--glass-paper);scroll-padding:18px;}
+html[data-finish] .command-palette [role=option] {scroll-margin-block:9px}
+html[data-finish][data-aaos-theme] [data-glass-surface][data-optic=solid] {background:var(--glass-paper);backdrop-filter:none}
+.appearance-editor .finish-options {display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;grid-column:1/-1}
+.appearance-editor .finish-options button[aria-pressed=true] {background:var(--aaos-selected);box-shadow:inset 0 0 0 2px var(--aaos-focus);font-weight:650}
+.appearance-editor .finish-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:14px;padding:12px 0;}
+.appearance-editor .finish-controls label span {float:right;font-variant-numeric:tabular-nums}
+.appearance-editor .finish-controls input[type=range] {display:block;width:100%;padding:0;min-height:28px;accent-color:var(--aaos-primary)}
+.appearance-editor .finish-controls small {grid-column:1/-1;color:var(--aaos-muted)}
+.appearance-editor .finish-options label:focus-within {outline:2px solid var(--aaos-focus)}
+html[data-image-error=true] .appearance-editor::after {content:'背景图片解码失败，已显示基础底色。'}
+@media (forced-colors:active),(prefers-reduced-transparency:reduce){.optical-film,.optical-wall{visibility:hidden}}
+
+/* A selected wallpaper belongs to the workbench shell, not merely its lens
+   samples. The desk's structural hosts become clear; reading and form
+   surfaces retain their existing opaque material. Keep text regions solid. */
+html:is([data-finish=image],[data-finish=gradient]):not([data-image-error=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-cabin-page="01"] {
+  & .optical-wall {opacity:1}
+  & :is(.fusion-desk,.app-center,.dock-workspace,.dock-surface,.dock-business-host,.dv-groupview,.dv-content-container,.dv-grid-view,.dv-view,.space-view[data-space-page="01"],.orbit-workbench) {
+    background:transparent;
+  }
+  & .dock-surface .dockview-theme-dark {--dv-background-color:transparent}
+  & .orbit-workbench .stitch-workbench-summary {
+    background:var(--commercial-surface);border-radius:12px;
+    box-shadow:0 0 0 6px var(--commercial-surface);width:max-content;max-width:100%;
+  }
+}

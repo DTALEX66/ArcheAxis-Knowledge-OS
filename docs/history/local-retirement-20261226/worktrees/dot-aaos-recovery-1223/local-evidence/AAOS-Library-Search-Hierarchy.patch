@@ -1,0 +1,91 @@
+--- a/frontend/src/spaces/CanonicalLibrarySpace.tsx
++++ b/frontend/src/spaces/CanonicalLibrarySpace.tsx
+@@ -1414,8 +1414,17 @@
+       <div className="library-content">
+     <PageHeader title="资料与知识" actions={
+       <Toolbar label="资料库操作" className="stitch-library-actions">
+-        <Field label="筛选已加载文档标题与来源" labelClassName="sr-only" ref={librarySearch} type="search"
+-          aria-label="筛选已加载文档标题与来源" placeholder="筛选已加载的标题、来源…" value={documentSearch}
++        {listControls}
++        {knowledgeLedger && <Button variant="secondary" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</Button>}
++        <Button variant="secondary" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</Button>
++        <Button variant="primary" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</Button>
++      </Toolbar>
++    } />
++    {knowledgeLedger?.panel}
++    {feedback}
++      <Toolbar label="筛选已保存内容" className="stitch-library-filters">
++        <Field label="筛选已加载文档标题与来源" ref={librarySearch} type="search"
++          aria-label="筛选已加载文档标题与来源" placeholder="标题、来源" value={documentSearch}
+           onKeyDown={event=>moveInList(event,true)} onChange={event=>setDocumentSearch(event.target.value)} />
+         <Select label="原件核对状态" value={reviewFilter} onChange={event=>{
+           const next=event.target.value as "all"|Review;
+@@ -1425,15 +1434,8 @@
+           <option value="all">全部状态</option>
+           {Object.entries(reviewLabels).map(([code,label])=><option key={code} value={code}>{label}</option>)}
+         </Select>
+-        <small>仅本次工作区 · 导入后待核对</small>
+-        {listControls}
+-        {knowledgeLedger && <Button variant="secondary" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</Button>}
+-        <Button variant="secondary" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</Button>
+-        <Button variant="primary" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</Button>
++        <small className="stitch-library-filter-scope">仅本次工作区 · 导入后待核对</small>
+       </Toolbar>
+-    } />
+-    {knowledgeLedger?.panel}
+-    {feedback}
+       <section ref={results} onKeyDown={event=>moveInList(event)} className="stitch-library-results" aria-label="已保存内容列表">
+         <header>
+           <h3>已保存内容</h3>
+--- a/frontend/src/spaces/stitch-library.css
++++ b/frontend/src/spaces/stitch-library.css
+@@ -269,3 +269,16 @@
+ .reader-practice article ul { list-style:none; padding:6px 0 0; }
+ .reader-practice article li { padding:4px 0; }
+ .reader-practice button { white-space:normal; overflow-wrap:anywhere; }
++
++/* Library actions create/manage content; filters belong beside the saved list. */
++.stitch-library-page .stitch-library-filters {
++  display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px 16px;
++  padding:0 0 14px;min-width:0;
++}
++.stitch-library-page .stitch-library-filters .aaos-field {margin:0;min-width:0;max-width:100%}
++.stitch-library-page .stitch-library-filters .aaos-field:has(input[type="search"]) {
++  flex:1 1 18rem;max-width:32rem;
++}
++.stitch-library-page .stitch-library-filters .aaos-field:has(select) {flex:0 1 12rem;}
++.stitch-library-page .stitch-library-filters :is(input,select) {width:100%;min-width:0;max-width:100%;min-height:36px;}
++.stitch-library-page .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;color:var(--commercial-muted);overflow-wrap:anywhere;}
+--- a/frontend/src/__tests__/LibraryPagination.test.tsx
++++ b/frontend/src/__tests__/LibraryPagination.test.tsx
+@@ -8,6 +8,30 @@
+ const doc = (id: string) => ({ document_id: id, source_id: null, source_revision: null, title: id, version: 1, content_sha256: "a".repeat(64) });
+ 
+ describe("canonical document pagination", () => {
++  it("keeps loaded-content search separate from content creation actions", async () => {
++    vi.mocked(coreCommand).mockImplementation(async operation => {
++      if (operation === "sources_list") return { sources: [] } as never;
++      return { documents: [doc("Alpha"), doc("Beta")], next_cursor: null, snapshot_count: 2 } as never;
++    });
++    render(<CanonicalLibrarySpace purpose="library" />);
++    const search = screen.getByRole("searchbox", {name: "筛选已加载文档标题与来源"});
++    const filters = screen.getByRole("group", {name: "筛选已保存内容"});
++    const actions = screen.getByRole("group", {name: "资料库操作"});
++    expect(filters).toContainElement(search);
++    expect(actions).not.toContainElement(search);
++    expect(actions).toContainElement(screen.getByRole("button", {name: "新建笔记"}));
++    await screen.findByRole("button", {name: "打开文档 Alpha"});
++    expect(screen.getByRole("button", {name: "打开文档 Beta"})).toBeInTheDocument();
++    fireEvent.keyDown(search, {key: "ArrowDown"});
++    expect(screen.getByRole("button", {name: "打开文档 Alpha"})).toHaveFocus();
++    search.focus();
++    fireEvent.change(search, {target: {value: "Beta"}});
++    expect(screen.queryByRole("button", {name: "打开文档 Alpha"})).not.toBeInTheDocument();
++    expect(screen.getByRole("button", {name: "打开文档 Beta"})).toBeInTheDocument();
++    fireEvent.click(screen.getByRole("button", {name: "清除全部筛选"}));
++    expect(search).toHaveValue("");
++    expect(screen.getByRole("button", {name: "打开文档 Alpha"})).toBeInTheDocument();
++  });
+   it("retains the first page on failure and retries the same finite cursor", async () => {
+     let attempts = 0;
+     vi.mocked(coreCommand).mockImplementation(async (operation, payload) => {
