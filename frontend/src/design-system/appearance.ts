@@ -9,7 +9,7 @@ type ColorField = typeof PALETTE_FIELDS[number][0];
 export type Palette = Record<ColorField, string> & { name: string; finish?: Finish };
 export type Palettes = Partial<Record<AaosThemeId, Palette>>;
 export const DEFAULT_PALETTES: Record<AaosThemeId, Palette> = {
-  white: { name: "珍珠白", canvas: "#f5f5f7", panel: "#ffffff", text: "#1d1d1f", muted: "#6e6e73", accent: "#0066cc", outline: "#85858a" },
+  white: { name: "珍珠白", canvas: "#f5f5f7", panel: "#ffffff", text: "#1d1d1f", muted: "#505056", accent: "#0066cc", outline: "#85858a" },
   black: { name: "深邃黑", canvas: "#050505", panel: "#141414", text: "#f7f7f7", muted: "#bdbdbd", accent: "#4c9bff", outline: "#8f8f8f" },
 };
 const storageKey = "aaos.ui.appearance.v1";

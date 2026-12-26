@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppearanceEditor } from "../components/AppearanceEditor";
 import { ThemeProvider } from "../design-system/ThemeProvider";
-import { DEFAULT_PALETTES, encodePalette, paletteError, readPalettes, savePalettes } from "../design-system/appearance";
+import { contrast, DEFAULT_PALETTES, encodePalette, paletteError, readPalettes, savePalettes } from "../design-system/appearance";
 import { baseFinish } from "../design-system/material";
 
 // True synthetic 96x64 PNG/JPEG bytes. jsdom does not decode or rasterize:
@@ -47,13 +47,22 @@ describe("direct production background entry",()=>{
     press("保存配色");expect(readPalettes().white).toMatchObject({canvas:"#f0f5ff",finish:{kind:"solid"}});
     first.unmount();render(tree);expect(screen.getByText("纯色背景 · #f0f5ff")).toBeVisible();
   });
+  it("keeps default helper text legible over sampled light glass and flat backgrounds",()=>{
+    // P02 filter labels and P01 greeting on the stock light backgrounds.
+    for(const backdrop of ["#9cccfc", "#eddec3"]){
+      expect(contrast(DEFAULT_PALETTES.white.muted,backdrop)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it("keeps the original low-contrast canvas rejected without preview or save",async()=>{
-    expect(paletteError({...DEFAULT_PALETTES.white,canvas:"#e8e8ed"},"white")).toContain("辅助文字对比度不足");
+    // Preserve the exact previous foreground/background pair and its rejection.
+    const legacy={...DEFAULT_PALETTES.white,muted:"#6e6e73"};
+    expect(paletteError({...legacy,canvas:"#e8e8ed"},"white")).toContain("辅助文字对比度不足");
+    savePalettes({white:legacy});
     render(tree);press("纯色");press("选择纯色背景");setHex("#e8e8ed");
     expect(document.documentElement.style.getPropertyValue("--appearance-canvas")).not.toBe("#e8e8ed");
     await finishPicker();expect(screen.getByRole("alert")).toHaveTextContent("辅助文字对比度不足");
-    expect(screen.getByRole("button",{name:"保存配色"})).toBeDisabled();expect(readPalettes()).toEqual({});
-    press("取消");expect(readPalettes()).toEqual({});
+    expect(screen.getByRole("button",{name:"保存配色"})).toBeDisabled();expect(readPalettes()).toEqual({white:legacy});
+    press("取消");expect(readPalettes()).toEqual({white:legacy});
   });
   it("direct gradient endpoints are edited in same transaction",async()=>{
     render(tree);press("渐变");press("选择渐变起点");setHex("#f0f5ff");await finishPicker();
