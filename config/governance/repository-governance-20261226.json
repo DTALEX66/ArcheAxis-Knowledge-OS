@@ -183,6 +183,19 @@
         "docs/authority/AGENTS.vnext-governance.md"
       ],
       "note": "Superseded pre-SUP-044 planning/reference documents with no current code or test consumer (only .ignore or old ledgers mention them). Archived to the fixed snapshot; deny-commit added."
+    },
+    {
+      "id": "20261226-external-taskpacks",
+      "category": "historical-external-taskpack-zips",
+      "original_prefix": "docs/history/external-taskpacks/",
+      "files": 3,
+      "bytes": 10997600,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/external-taskpacks/",
+      "deny_commit": [
+        "docs/history/external-taskpacks/**"
+      ],
+      "note": "Old external taskpack ZIPs; only referenced by historical ledgers and workspace reconciliation data, no code or test reads them. Archived to the fixed snapshot; deny-commit added."
     }
   ],
   "not_yet_retired_in_this_increment": [
@@ -236,6 +249,12 @@
       "commit_subject": "build(governance): retire pre-SUP-044 authority documents",
       "retirements": [
         "docs/authority/{taskpack-0905,taskpack-0906,taskpack-0908-r3,taskpack-1007-aaos-ui,vnext-reference,AGENTS.vnext-governance.md}"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): retire historical external taskpacks",
+      "retirements": [
+        "docs/history/external-taskpacks/**"
       ]
     }
   ],

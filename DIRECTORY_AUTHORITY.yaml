@@ -87,6 +87,10 @@ authorities:
     owner: none
     write_mode: deny-commit
     note: Retired 2026-12-26 old Agent governance contract; superseded by root AGENTS.md; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/AGENTS.vnext-governance.md. No re-entry without an explicit Owner exception.
+  - path: docs/history/external-taskpacks/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26; old external taskpack ZIPs (3 files, 10,997,600 bytes) are historical only. Archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/external-taskpacks/. No current-tree re-entry without an explicit Owner exception.
   - path: archeaxis/learning/__init__.py
     owner: legacy-compatibility
     execution_lane: migration
