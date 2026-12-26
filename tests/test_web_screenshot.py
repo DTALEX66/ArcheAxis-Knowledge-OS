@@ -55,6 +55,7 @@ def test_capture_scopes_browser_scratch_below_the_development_root(monkeypatch, 
         assert temp != dev
         if web_screenshot.os.name == "nt":
             assert temp.parent == dev / "task-runtime" / "c"
+            assert "--no-sandbox" not in command
         scratch.append(temp)
         (temp / "Importer_0_4").mkdir()
         (temp / "cv_debug.log").write_bytes(b"fixture")

@@ -186,7 +186,7 @@ def screenshot_web(url: str, out_path: str | Path, *, width: int = 1280) -> dict
                 browser,
                 "--headless",
                 "--disable-gpu",
-                "--no-sandbox",
+                *([] if os.name == "nt" else ["--no-sandbox"]),
                 f"--user-data-dir={profile}",
                 f"--window-size={width},800",
                 f"--screenshot={out}",
