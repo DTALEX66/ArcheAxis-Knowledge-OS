@@ -75,6 +75,9 @@ def main() -> int:
                 failures.append(
                     f"{len(hits)} retired path(s) re-entered the tracked tree under {pattern}: {hits[:3]}"
                 )
+        for relative in retirement.get("retired_paths", []):
+            if relative in tracked_set:
+                failures.append(f"exact retired path re-entered the tracked tree: {relative}")
 
     # 2. upstream closure is exact and byte-identical
     upstream_roots = tuple(manifest["retirements"][1]["original_prefixes"])
