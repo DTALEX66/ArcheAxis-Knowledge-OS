@@ -39,16 +39,27 @@ function sameNativeWhere(actual:unknown,expected:unknown):boolean {
   &&(typeof wanted[key]==="string"||typeof wanted[key]==="number")&&received[key]===wanted[key]);
 }
 
-export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, onQuote}:{sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location"|"subtitle_time";onAnchor?:(anchor:AnchorDto)=>void;onQuote?:(anchor:AnchorDto, quote:string)=>void}) {
+export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, onQuote, spreadsheet=false}:{spreadsheet?:boolean;sourceId:string;revision:string;jobId:string;kind:"worker_structure"|"pdf_line"|"ocr_line"|"format_location"|"subtitle_time";onAnchor?:(anchor:AnchorDto)=>void;onQuote?:(anchor:AnchorDto, quote:string)=>void}) {
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");const epoch=useRef(0);const flight=useRef<number|null>(null);const savedBindings=useRef(new Set<string>());
  const [ordinal,setOrdinal]=useState("1");
  const [preview,setPreview]=useState<{path:string;content:string;binding:string}|null>(null);
  const isSubtitle=kind==="subtitle_time";
- const isOds=kind==="format_location"&&!!onQuote;
+ const isOds=kind==="format_location"&&(spreadsheet||!!onQuote);
+ const [cells,setCells]=useState<{addresses:string[];stamp:string}|null>(null);
+ const [query,setQuery]=useState("");
+ function selectOrdinal(value:string){setOrdinal(value);setPreview(null);setMessage("");}
+ const matching:{name:string;value:string}[]=[];
+ if(cells){
+   const filter=query.trim().toLowerCase().replace(/[\s·]+/g,"");
+   for(let i=0;i<cells.addresses.length&&matching.length<13;i++){
+     const name=cells.addresses[i];
+     if(name.toLowerCase().replace(/[\s·]+/g,"").includes(filter))matching.push({name,value:String(i+1)});
+   }
+ }
  const needsPreview=isSubtitle||isOds;
  // Bind the mounted identity before the first click. A passive reset can discard its in-flight preview.
- useLayoutEffect(()=>{epoch.current++;flight.current=null;savedBindings.current.clear();setBusy(false);setMessage("");setOrdinal("1");setPreview(null);return()=>{epoch.current++;};},[sourceId,revision,jobId,kind]);
- async function cite(previewOnly=false){
+ useLayoutEffect(()=>{epoch.current++;flight.current=null;savedBindings.current.clear();setBusy(false);setMessage("");setOrdinal("1");setPreview(null);setCells(null);setQuery("");return()=>{epoch.current++;};},[sourceId,revision,jobId,kind,isOds]);
+ async function cite(previewOnly=false,browse=false){
   if(flight.current!==null||needsPreview&&!previewOnly&&(!preview||savedBindings.current.has(preview.binding)))return;
   const current=epoch.current;flight.current=current;setBusy(true);
   try{
@@ -61,6 +72,21 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
    const chars=Array.from(text.content);
    if(!Array.isArray(entries))throw new Error("structure missing");
    const valid=entries.filter(n=>kind==="format_location"?n&&typeof n.kind==="string"&&typeof n.path==="string"&&n.path&&nativeQuote(n,formatFacts?.format):n&&typeof n.kind==="string"&&Array.isArray(n.path)&&n.path.length&&Number.isSafeInteger(n.char_start)&&Number.isSafeInteger(n.char_end)&&n.char_start>=0&&n.char_end>n.char_start&&n.char_end<=chars.length&&chars.slice(n.char_start,n.char_end).join("").trim());
+   if(isOds){
+     const stamp=JSON.stringify([state.attempt,text.metadata.sha256,structure.metadata.sha256,loss.metadata.sha256]);
+     if(browse){
+       if(formatFacts?.format!=="ods"||!valid.length)throw new Error("missing spreadsheet");
+       const addresses=valid.map(n=>{
+         if(n.kind!=="odf_table_cell"||n.path!==n.sheet+"/r"+n.row+"c"+n.column||!n.sheet||
+           !Number.isSafeInteger(n.row)||n.row<1||!Number.isSafeInteger(n.column)||n.column<1)throw new Error("invalid cell");
+         return sheetAddress(n.path);
+       });
+       setCells({addresses,stamp});setQuery("");setPreview(null);setMessage("");return;
+     }
+     if(cells&&cells.stamp!==stamp){
+       setCells(null);setPreview(null);setOrdinal("");setMessage("表格处理结果已变化，请重新选择单元格。");return;
+     }
+   }
    const index=Number(ordinal)-1;if(!Number.isSafeInteger(index)||index<0)throw new Error("invalid selection");
    const node=valid[index];
    if(!node)throw new Error("locatable content missing");
@@ -102,5 +128,14 @@ export function StructureCitations({sourceId, revision, jobId, kind, onAnchor, o
   finally{if(current===epoch.current&&flight.current===current){flight.current=null;setBusy(false);}}
  }
  const alreadySaved=needsPreview&&preview!==null&&savedBindings.current.has(preview.binding);
- return <section aria-label="转换结构引用"><p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p><label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>{setOrdinal(event.target.value);setPreview(null);setMessage("");}}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre>{!alreadySaved&&<p>引用时会再次核对内容。</p>}</div>:null}<button disabled={busy||alreadySaved||(needsPreview&&!preview)} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
+ return <section aria-label="转换结构引用">{isOds?<div>
+   <p>按工作表和单元格选择，预览后再引用。</p>
+   <button disabled={busy} onClick={()=>void cite(true,true)}>浏览单元格</button>
+   {cells?<div role="group" aria-label="按地址选择单元格">
+     <label>查找工作表或单元格<input type="search" value={query} disabled={busy} onChange={e=>setQuery(e.target.value)} /></label>
+     {matching.slice(0,12).map(({name,value})=><button key={value} disabled={busy} aria-pressed={ordinal===value} onClick={()=>selectOrdinal(value)}>{name}</button>)}
+     {!matching.length?<p>没有匹配的非空单元格。</p>:matching.length>12?<p>已显示前 12 项，请输入更完整的地址。</p>:null}
+     {cells.addresses[Number(ordinal)-1]?<p>已选 {cells.addresses[Number(ordinal)-1]}</p>:null}
+   </div>:null}
+ </div>:<p>选择本次任务中非空结构位置的顺序，系统会再次检查原件和处理记录。</p>}<label>引用位置序号 <input type="number" min="1" step="1" value={ordinal} disabled={busy} onChange={event=>selectOrdinal(event.target.value)}/></label><button disabled={busy} onClick={()=>void cite(true)}>预览所选引用</button>{preview?<div aria-label="所选引用预览"><p>{preview.path}</p><pre>{preview.content}</pre>{!alreadySaved&&<p>引用时会再次核对内容。</p>}</div>:null}<button disabled={busy||alreadySaved||(needsPreview&&!preview)} onClick={()=>void cite()}>{isSubtitle?"引用此字幕段":"引用所选结构位置"}</button>{message?<p role="status">{message}</p>:null}</section>;
 }

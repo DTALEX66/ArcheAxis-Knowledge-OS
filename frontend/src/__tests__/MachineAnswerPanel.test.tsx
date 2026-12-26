@@ -210,6 +210,10 @@ describe("persisted correction and withdrawal history",()=>{
   });
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取机器学习历史"}));await screen.findAllByRole("button",{name:"查看独立复测任务"});await user.click(document.querySelector<HTMLButtonElement>('li[data-task-id="retest1"] button')!);
   expect(await screen.findByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("纠正后复测回答");expect(screen.getByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");
+  const comparison=screen.getByRole("region",{name:"独立复测结果对照"});
+  expect(comparison).toHaveFocus();
+  expect(comparison).toHaveTextContent("实际机器回答");
+  expect(comparison.compareDocumentPosition(screen.getByLabelText("实际问题")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("button",{name:"以已接受纠正知识运行独立复测"})).not.toBeInTheDocument();expect(bridge.call.mock.calls.some(([op])=>op==="machine_retest")).toBe(false);
  });
  it("requested accepted action cannot be confirmed by a candidate readback",async()=>{

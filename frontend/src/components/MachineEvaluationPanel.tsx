@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { machineTime, machineExcerpt } from "../presentation/machineHistory";
 import type { MachineTaskRowDto, MachineTasksPageDto, CoreOperation, DocumentDto, MachineAnswerSnapshotDto, MachineDocumentsPageDto, MachineDocumentSummaryDto, MachineEvaluationDto, MachineEvaluationRequestDto, MachineJudgmentDto, MachineRubricDto, MachineRubricSnapshotDto } from "../api/generated/core-contract";
@@ -138,9 +138,28 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
     finally{end();}
   }
   const historyValue=historical?metadata(historical,"archeaxis_machine_evaluation") as MachineEvaluationDto:null;
+  const recordView=useRef<HTMLElement>(null);
+  useLayoutEffect(()=>{
+    if(historical&&recordView.current){
+      recordView.current.focus({preventScroll:true});
+      recordView.current.scrollIntoView?.({block:"start",behavior:"instant"});
+    }
+  },[historical]);
   return <section aria-label="人工机器评测" className="semantic-panel">
     <h2>人工机器评测</h2>
     {snapshot?<p className="journey-result">{savedEvaluation===formSignature?"已保存本次评阅":evalDirty?"评阅草稿待保存":rubric?"待逐项评阅":"待选择评测准则"} · {snapshot.question}</p>:null}{message?<p role={error!=null?"alert":"status"}>{message}</p>:null}{error!=null?<RawReceiptButton label="评测操作失败" payload={error}/>:null}
+    {historical&&historyValue&&<section aria-label="固定历史评测" className="journey-review" ref={recordView} tabIndex={-1}>
+      <div className="journey-current">
+        <h3>{historical.title}</h3>
+        <strong>整体结果：{historyValue.outcome === "passed" ? "通过" : historyValue.outcome === "failed" ? "未通过" : "未测评"}</strong>
+      </div>
+      <p>历史评测第 {historical.version} 版 · 人工署名：{historyValue.reviewer}</p>
+      <p>{historyValue.basis}</p>
+      <ul>{historyValue.judgments.map((j,index)=><li key={j.criterion_id}>
+        准则 {index+1} · {j.outcome === "passed" ? "通过" : j.outcome === "failed" ? "未通过" : "未测评"} · {j.basis}
+      </li>)}</ul>
+      <RawReceiptButton label="历史人工评测" payload={historical}/>
+    </section>}
     <details><summary>查看评测说明</summary><p>先读取原回答，选择一版准则，再逐项填写人工判断和署名。</p><p>评测只记录判断，不会自动采纳为知识。</p></details>
     {taskId&&<p> <button disabled={busy} onClick={applyHint}>选择刚才的回答</button></p>}
     <fieldset disabled={busy||!!evaluationAttempt.current}><legend>选择要评测的回答</legend>
@@ -182,10 +201,10 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
     <button hidden={!snapshot||!rubric} disabled={busy||!!evaluationAttempt.current} onClick={()=>{setReviewer("");setBasis("");setJudgments(old=>old.map(j=>({...j,outcome:"unmeasured",basis:""})));setSavedEvaluation("");setError(null);setMessage("本地评测已清空，历史保留。");}}>清空本地评测</button>
     <button disabled={busy} onClick={()=>void list("evaluation")}>读取评测历史</button><button disabled={busy||!evaluationCursor} title={!evaluationCursor?"没有更多评测":undefined} onClick={()=>void list("evaluation",true)}>下一页评测</button>
     {evaluationRows.map(row=><HistoryRow key={row.document_id} row={row} busy={busy} verb="查看评测" onOpen={v=>void openHistory(row,v)}/>)}
-    {historical&&historyValue&&<section aria-label="固定历史评测"><p>历史评测第 {historical.version} 版 · 人工署名：{historyValue.reviewer}</p><p>{historyValue.basis}</p><p>整体结果：{historyValue.outcome === "passed" ? "通过" : historyValue.outcome === "failed" ? "未通过" : "未测评"}</p><ul>{historyValue.judgments.map((j,index)=><li key={j.criterion_id}>准则 {index+1} · {j.outcome === "passed" ? "通过" : j.outcome === "failed" ? "未通过" : "未测评"} · {j.basis}</li>)}</ul><RawReceiptButton label="历史人工评测" payload={historical}/></section>}
+
   </section>;
 }
 function HistoryRow({row,busy,verb,onOpen}:{row:MachineDocumentSummaryDto;busy:boolean;verb:string;onOpen:(version:number)=>void}) {
   const [version,setVersion]=useState(String(row.version));
-  return <div><span>{row.title} · 最新第 {row.version} 版</span><label>{verb}版本<input type="number" min={1} value={version} disabled={busy} onChange={e=>setVersion(e.target.value)}/></label><button disabled={busy||!Number.isInteger(Number(version))||Number(version)<1||Number(version)>row.version} onClick={()=>onOpen(Number(version))}>{verb} {row.title}</button></div>;
+  return <div className="journey-version"><span>{row.title} · 最新第 {row.version} 版</span><label>{verb}版本<input type="number" min={1} value={version} disabled={busy} onChange={e=>setVersion(e.target.value)}/></label><button disabled={busy||!Number.isInteger(Number(version))||Number(version)<1||Number(version)>row.version} onClick={()=>onOpen(Number(version))}>{verb} {row.title}</button></div>;
 }

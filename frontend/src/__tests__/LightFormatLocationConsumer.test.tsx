@@ -32,6 +32,7 @@ beforeEach(()=>{bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);vi.stu
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 
 function savedTransport(extension:string,node:NativeLocation){
+ let position:string|undefined;
  const body=`Extracted value: ${node.value}\n`;
  const controls:Controls={locations:[node],state:"succeeded",sourceId,driftHash:false,refuseAnchor:false};
  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
@@ -51,9 +52,10 @@ function savedTransport(extension:string,node:NativeLocation){
   if(op==="anchor_create"){
    if(controls.refuseAnchor)throw new Error("SIMULATED Core refuses ambiguous native location");
    const input=p.body as {revision:string;position:string;checksum:string};
-   return {anchor_id:"saved-anchor",source_id:sourceId,source_revision:input.revision,location_status:"located",position:JSON.stringify({...JSON.parse(input.position),checksum:input.checksum})};
+   position=JSON.stringify({...JSON.parse(input.position),checksum:input.checksum});
+   return {anchor_id:"saved-anchor",source_id:sourceId,source_revision:input.revision,location_status:"located",position};
   }
-  if(op==="anchor_resolve")return {anchor_id:"saved-anchor",source_id:sourceId,source_revision:revision,current_source_revision:revision,status:"CURRENT",scope:"locator_provenance_only"};
+  if(op==="anchor_resolve")return {position,anchor_id:"saved-anchor",source_id:sourceId,source_revision:revision,current_source_revision:revision,status:"CURRENT",scope:"locator_provenance_only"};
   throw new Error(`Unexpected mock operation: ${op}`);
  });
  return {controls,body};
@@ -113,6 +115,10 @@ it.each(["source-drift","unknown-task","output-digest"])("SIMULATED: %s during e
  const [extension,node]=examples[8];const {controls}=savedTransport(extension,node);
  render(<JobContent sourceId={sourceId} sourceRevision={revision} name={`source.${extension}`} readOnly/>);
  await screen.findByLabelText("Core 提取正文");
+ expect(screen.getByRole("button",{name:"引用所选结构位置"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"预览所选引用"}));
+ await screen.findByLabelText("所选引用预览");
+ expect(screen.getByRole("button",{name:"引用所选结构位置"})).toBeEnabled();
  if(fault==="source-drift")controls.sourceId="other-original";
  else if(fault==="unknown-task")controls.state="unknown";
  else controls.driftHash=true;
@@ -134,4 +140,27 @@ it("SIMULATED: repeated JSONL paths use their reported record to save the select
  expect(bridge.call.mock.calls.filter(([op])=>op==="anchor_create")).toHaveLength(1);
  expect(bridge.call).toHaveBeenCalledWith("anchor_resolve",{source_id:sourceId,anchor_id:"saved-anchor"});
  expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
+});
+
+it("SIMULATED: selects a sheet address across repeated ODS values and rejects a changed projection",async()=>{
+ const west={kind:"odf_table_cell",sheet:"西区",row:2,column:2,path:"西区/r2c2",value:"6371"};
+ const east={...west,sheet:"东区",path:"东区/r2c2"};
+ const {controls}=savedTransport("ods",west);
+ controls.locations=[east,west];
+ render(<StructureCitations sourceId={sourceId} revision={revision} jobId={jobId} kind="format_location" spreadsheet/>);
+ fireEvent.click(screen.getByRole("button",{name:"浏览单元格"}));
+ await screen.findByRole("button",{name:"西区 · B2"});
+ expect(screen.getByRole("button",{name:"东区 · B2"})).toBeVisible();
+ fireEvent.change(screen.getByRole("searchbox",{name:"查找工作表或单元格"}),{target:{value:"西区B2"}});
+ expect(screen.queryByRole("button",{name:"东区 · B2"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"西区 · B2"}));
+ expect(screen.getByLabelText("引用位置序号")).toHaveValue(2);
+ expect(screen.getByRole("button",{name:"引用所选结构位置"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"预览所选引用"}));
+ expect(await screen.findByLabelText("所选引用预览")).toHaveTextContent("西区/r2c2");
+ controls.locations=[west,east];
+ fireEvent.click(screen.getByRole("button",{name:"引用所选结构位置"}));
+ await screen.findByText("表格处理结果已变化，请重新选择单元格。");
+ expect(screen.getByRole("button",{name:"引用所选结构位置"})).toBeDisabled();
+ expect(bridge.call.mock.calls.some(([op])=>op==="anchor_create")).toBe(false);
 });

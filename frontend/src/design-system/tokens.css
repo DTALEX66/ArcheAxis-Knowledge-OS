@@ -2350,3 +2350,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --aaos-rail-width: 0px;
   --aaos-page-gap: 0px;
 }
+
+/* A05 compares two candidates. Color distinguishes columns without deciding the verdict. */
+:root {
+  --aaos-compare-original: #ee8177;
+  --aaos-compare-retest: #39c9b6;
+}
