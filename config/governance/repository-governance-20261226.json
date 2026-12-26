@@ -1,0 +1,194 @@
+{
+  "schema": "aaos.repository-governance/v1",
+  "recorded_at": "2026-12-26T22:30:00+08:00",
+  "owner_instruction": "AAOS 最终仓库治理、双线合流、云端主线晋升与本地旧仓库退役（2026-12-26）",
+  "status": "DSH_GOVERNANCE_CANDIDATE_NOT_MERGED_NOT_PROMOTED",
+  "lane": {
+    "branch": "work/aaos-governance-20261226",
+    "worktree": ".project-local/worktrees/aaos-governance-20261226",
+    "base_commit": "53429a6ae0818bb12b5a04969c1a01bb7324c4b2",
+    "base_tree": "ac1914ac0fa867d5a54221f5e9cf8314ca905ce8",
+    "note": "CODEX continues in its own u479 worktree; this lane never writes there."
+  },
+  "remote_baseline_at_lock": {
+    "observed_at": "2026-12-26T22:00:00+08:00",
+    "main": "e094837ab0932e307e08843b32dc5446abbe0a7c",
+    "main_tree": "5f10361c13c45f85a9ee5e1ad8a5fea440d24e96",
+    "integration/aaos-current": "785c523bb41100964bb165347ce5eced5df84750",
+    "archive/aaos-history_before": "beb1ac452ec4d113d19a27fd30ea4f10902bdfac",
+    "codex/aaos-unified-20261226-handoff": "3b7ce9bc86993d404814ce1a8a45d562f209bde9",
+    "dsh_final_local": "afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba",
+    "codex_candidate_observed": "175868e64bad58e6837850d93d7c6623b578abfe"
+  },
+  "archive": {
+    "branch": "archive/aaos-history",
+    "save_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+    "save_tree": "69a1a154bd672c4c56d4c740199a368261197c04",
+    "parent": "beb1ac452ec4d113d19a27fd30ea4f10902bdfac",
+    "snapshot_prefix": "docs/history/repository-governance-20261226/snapshots/",
+    "snapshots": [
+      {
+        "name": "main-e094837a",
+        "source": "e094837ab0932e307e08843b32dc5446abbe0a7c",
+        "source_tree": "5f10361c13c45f85a9ee5e1ad8a5fea440d24e96",
+        "files": 15185,
+        "bytes": 982109070,
+        "proof": "archive subtree SHA == source tree SHA"
+      },
+      {
+        "name": "dsh-r41-afbfb9e0",
+        "source": "afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba",
+        "source_tree": "08b9185f87e7a98230dd927173baa904af035901",
+        "files": 15791,
+        "bytes": 1004521968,
+        "proof": "archive subtree SHA == source tree SHA"
+      },
+      {
+        "name": "candidate-53429a6a",
+        "source": "53429a6ae0818bb12b5a04969c1a01bb7324c4b2",
+        "source_tree": "ac1914ac0fa867d5a54221f5e9cf8314ca905ce8",
+        "files": 15687,
+        "bytes": 1004131818,
+        "proof": "archive subtree SHA == source tree SHA"
+      },
+      {
+        "name": "local-stash-03eed166",
+        "source": "03eed166",
+        "source_tree": "c0951f33c89d7ba2c468abf1944de2a2262fd593",
+        "files": 15417,
+        "bytes": 1004981291,
+        "proof": "archive subtree SHA == source tree SHA"
+      }
+    ],
+    "dsh_branch_preserved_at": "refs/heads/work/aaos-dsh-backend-20261225 = afbfb9e07feb46a6b1747fe373e07dfba9d0d4ba (temporary, to retire after merge)"
+  },
+  "tree_baseline": {
+    "tracked_files": 15687,
+    "tracked_bytes": 1004131818
+  },
+  "tree_after_removals": {
+    "tracked_files": 7110,
+    "tracked_bytes": 226873458,
+    "removed_files": 8577,
+    "removed_bytes": 777258360,
+    "note": "removal-only accounting after both increments; governance records/tests/edits added by the commits are excluded"
+  },
+  "retirements": [
+    {
+      "id": "20261226-astryn-full",
+      "category": "historical-donor-assets",
+      "original_prefix": "assets/astryn-full/",
+      "files": 217,
+      "bytes": 571432452,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full/",
+      "locator": "docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json",
+      "locator_sha256": "9d130acbe52b2f5060b69c118ff31403c7892078993a8822993000e18d1e1a81",
+      "deny_commit": [
+        "assets/astryn/**",
+        "assets/astryn-full/**"
+      ],
+      "evidence": "docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md"
+    },
+    {
+      "id": "20261226-upstream-closure",
+      "category": "runtime-dependency-closure",
+      "original_prefixes": [
+        "services/learning-providers/openmaic/upstream/",
+        "services/learning-providers/deeptutor/upstream/"
+      ],
+      "removed_files": 8290,
+      "removed_bytes": 196512811,
+      "retained_files": 27,
+      "retained_bytes": 1600210,
+      "retention_manifest": "config/governance/upstream-retention-20261226.json",
+      "retention_manifest_sha256": "509c30285c69f136c856e35da7866d81a1f260394dd550a73c6229826686d5cc",
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+      "evidence": "docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md"
+    },
+    {
+      "id": "20261226-superseded-handoff-20261221-dot",
+      "category": "historical-handoff",
+      "original_prefix": "docs/handoff/20261221-dot/",
+      "files": 59,
+      "bytes": 3990069,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/",
+      "deny_commit": [
+        "docs/handoff/20261221-dot/**"
+      ],
+      "note": "Superseded 2026-12-21 handoff. Current unified handoff docs/handoff/20261226-unified/ kept. Current-doc links rewritten to the fixed archive commit."
+    },
+    {
+      "id": "20261226-superseded-design",
+      "category": "historical-visual-research-design",
+      "original_prefix": "docs/design/",
+      "files": 11,
+      "bytes": 5323028,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/design/",
+      "deny_commit": [
+        "docs/design/**"
+      ],
+      "note": "Superseded visual/research designs; historical only per SUP-044. AAOS-ACTIVE-EXECUTION research_ref points to fixed archive URL. Not a current UI authority."
+    }
+  ],
+  "not_yet_retired_in_this_increment": [
+    "docs/history/**",
+    "docs/authority/**",
+    "docs/taskpacks/**",
+    "workspace/intake/**",
+    "reports/history/**",
+    "LEGACY_MANIFEST.yaml"
+  ],
+  "not_uploaded_private_or_ignored": ".project-local/** is ignored and not part of this commit; private data stays local pending the four gates.",
+  "main_promoted": false,
+  "local_repo_deleted": false,
+  "increments": [
+    {
+      "commit_subject": "build(governance): retire ASTRYN donor tree and prune upstream to verified closure",
+      "retirements": [
+        "assets/astryn-full/**",
+        "services/learning-providers/*/upstream/** (8290 of 8317 archived)"
+      ],
+      "ledger_note": "Complete per-path baseline ledger archived at docs/history/repository-governance-20261226/analysis/"
+    },
+    {
+      "commit_subject": "build(governance): retire superseded handoff and historical design docs",
+      "retirements": [
+        "docs/handoff/20261221-dot/**",
+        "docs/design/**"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): reduce LEGACY_MANIFEST to the six-root gate view",
+      "retirements": [],
+      "current_view_filters": [
+        "LEGACY_MANIFEST.yaml: 1246 -> 410 entries"
+      ]
+    }
+  ],
+  "legacy_manifest_current_view": {
+    "path": "LEGACY_MANIFEST.yaml",
+    "entries": 410,
+    "bytes": 153926,
+    "roots": [
+      "app",
+      "shared",
+      "knowledge_base",
+      "frontend",
+      "src-tauri",
+      "desktop"
+    ],
+    "full_manifest_archive": {
+      "archive_branch": "archive/aaos-history",
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/LEGACY_MANIFEST.yaml",
+      "entries": 1246,
+      "bytes": 473533,
+      "sha256": "b9330307ebc3db133f4c5248801a9edc0eaf25799724f4d673bf554e235e46a5"
+    },
+    "note": "Current tree keeps only the six-root gate view read by check_path_conventions; the full 1,246-entry manifest is archived. No semantic absorption is claimed."
+  }
+}

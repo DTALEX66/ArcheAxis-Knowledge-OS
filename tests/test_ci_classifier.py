@@ -484,21 +484,22 @@ def test_green_candidate_assembly_changes_run_vnext_candidate_gate():
     assert "desktop-vnext" in gates
 
 
-def test_retained_astryn_assets_have_an_exact_owned_risk_class() -> None:
+def test_retired_astryn_assets_have_no_current_risk_class() -> None:
+    """2026-12-26: both ASTRYN donor roots moved to archive/aaos-history.
+
+    A re-added path must not silently regain the old donor classification (which
+    would let it bypass review); it is unclassified/blocked, and
+    DIRECTORY_AUTHORITY.yaml additionally denies it at commit time.
+    """
     from scripts.ci.classify import classify_paths
 
     for path in ("assets/astryn-full/PROJECT_CONTRACT.yaml",
-                 "assets/astryn-full/assets/character/STATE-ASSET-INDEX.json"):
+                 "assets/astryn-full/assets/character/STATE-ASSET-INDEX.json",
+                 "assets/astryn/character.png"):
         plan = classify_paths([path])
-        assert plan["unknown_paths"] == []
-        assert "astryn-preserved-donor-assets" in plan["matched_classes"]
-        assert {"static", "lint"} <= set(plan["required_gates"])
-        assert "browser-smoke" not in plan["required_gates"]
-        assert not plan["full_qualification"]
-    product = classify_paths(["assets/astryn/character.png"])
-    assert product["unknown_paths"] == []
-    assert "astryn-product-character-assets" in product["matched_classes"]
-    assert {"static", "lint", "browser-smoke"} <= set(product["required_gates"])
+        assert plan["unknown_paths"] == [path]
+        assert "astryn-preserved-donor-assets" not in plan["matched_classes"]
+        assert "astryn-product-character-assets" not in plan["matched_classes"]
     unknown = classify_paths(["assets/unreviewed/plugin.bin"])
     assert unknown["unknown_paths"] == ["assets/unreviewed/plugin.bin"]
     assert {"static", "lint", "py-primary"} <= set(unknown["required_gates"])

@@ -234,12 +234,18 @@ def test_consolidation_owner_migration_requires_staged_owned_identity_and_absent
 
 def test_new_donor_ownership_is_bounded_and_private_denials_remain_strict():
     rules = paths.load_rules(REPO)
-    for name in ("assets/astryn/character.png", "assets/astryn-full/docs/source.md",
-                 "archeaxis/learning/__init__.py", "archeaxis/learning/api.py",
+    for name in ("archeaxis/learning/__init__.py", "archeaxis/learning/api.py",
                  "archeaxis/learning/fsrs_scheduler.py"):
         verdict, rule, _ = paths.select_owner(name, rules)
         assert verdict == "owned", name
         assert rule["lanes"] == ["migration"]
+    # The 2026-12-26 governance retirement moved both ASTRYN donor roots to
+    # archive/aaos-history; they are denied-commit and may not re-enter the current tree.
+    for name in ("assets/astryn/character.png", "assets/astryn-full/docs/source.md"):
+        verdict, rule, _ = paths.select_owner(name, rules)
+        assert verdict == "denied", name
+        assert rule["pattern"] == ("assets/astryn/**" if name.startswith("assets/astryn/")
+                                    else "assets/astryn-full/**")
     for name in ("assets/future-unknown/source.py", "archeaxis/learning/future.py"):
         assert paths.select_owner(name, rules)[0] == "unowned", name
     for name in (".project-local/private-state", ".codex/private-state", ".dsh/private-state",

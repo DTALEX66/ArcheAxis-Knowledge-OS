@@ -188,7 +188,7 @@
       "date": "2026-12-21",
       "scope": "One-time Owner request to upload the reviewed AAOS desktop source and independent mobile candidate with a public-safe DOT handoff. No main merge, publication of a release, real data, inference or recurring authority.",
       "branches": ["codex/aaos-orbit-v31-win-local", "codex/aaos-mobile-dot-20261221"],
-      "handoff": "docs/handoff/20261221-dot/README.md",
+      "handoff": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221",
       "whole_scope": "PARTIAL",
       "reusable": false
@@ -1455,7 +1455,7 @@
     "owner_ui_research_and_delivery_20261102": {
       "ui_instructions": ["同时思考下界面到底怎么做？怎么展现？可以全部重构，也可以在现有基础上进行", "重新设计，在思考分析下，优先去调研全网搜索", "也可以参考那两个合并的项目可以看下 它们的界面是怎么样的"],
       "ui_scope": "Research and redesign exploration with public references and synthetic concept images. Owner later clarified that the reference concerns repository branches; a historically linked pair is examined in the research, without claiming it is the only possible pair. No product implementation, installation or acceptance is implied.",
-      "research_ref": "docs/design/20261102-ui-research/界面调研与重设计方案.md",
+      "research_ref": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/design/20261102-ui-research/界面调研与重设计方案.md",
       "delivery_instruction": "先全部上传  双端仓库保持一致   该合并的合并",
       "delivery_scope": "Publish reviewed project source, public task records and selected design deliverables; merge qualifying branches and verify corresponding local and remote refs. Preserve raw conversations, private credentials, archives, runtime data and caches locally; honor required checks and do not force push or bypass protections.",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"

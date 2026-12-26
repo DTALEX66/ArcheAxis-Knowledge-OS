@@ -1,0 +1,184 @@
+{
+  "schema": "archeaxis.learning-provider-upstream-closure/v1",
+  "baseline": "53429a6ae0818bb12b5a04969c1a01bb7324c4b2",
+  "retained": [
+    {
+      "path": "services/learning-providers/deeptutor/upstream/.gitattributes",
+      "bytes": 378,
+      "sha256": "ea15fca070be8f8b690339d9f5089e45f8ae8028f44b69b4ed0fc1cebd8d85fd",
+      "reason": "boundary: '** -text -eol ...' for donor files; root .gitattributes:4-13 pins the ten retained donor data/license files explicitly"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/DeepTutor-1.7.1-SOURCE-MANIFEST.json",
+      "bytes": 721897,
+      "sha256": "fdf8308742954f0e6bce38af2af2ad98a4daae488d219a75dd5c61f6ccecbcc5",
+      "reason": "retained_manifest contract: docs/current/AAOS-LEARNING-ABSORPTION.json:19; AAOS-ACTIVE-EXECUTION.json:865; scripts/maintenance/audit_unified_coverage.py:141 is_file()"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/README.md",
+      "bytes": 1673,
+      "sha256": "8ee8ca55e9ceaf42928ac762b2154b91bee33d09f3b4084063d7306c9f85c742",
+      "reason": "provenance; docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml:86 names this file"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/THIRD_PARTY_NOTICES.md",
+      "bytes": 5165,
+      "sha256": "d59dc01b43d1916db9418bc1ebcc213a4859047dc07e2766c4234391f9db033c",
+      "reason": "THIRD_PARTY_NOTICES.md:56,69; scripts/release_sbom.py:122,140-142; tests/test_release_sbom_coverage.py:109,215"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/agentic_labels.py",
+      "bytes": 7559,
+      "sha256": "5b72f0efb922741b8dde7c9082c12778dfb21cf087c431d872d7f4c806705c05",
+      "reason": "response_recovery.py:25,32-35; tests/test_deeptutor_response_recovery.py:68; release_sbom.py:138; check_repository_conventions.py:274-pinned"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/answers.py",
+      "bytes": 1538,
+      "sha256": "fdfbaee6cd0fa2c0f31de9a792e220e6989434fc1f44359db3e6afc62cd2472f",
+      "reason": "grade_worker.py:19-25; scripts/release/stage_backend_runtime.py:162; scripts/release_sbom.py:130; crates/archeaxis-application/src/executor/deeptutor_grade.rs:138"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/importing.py",
+      "bytes": 8880,
+      "sha256": "9ee4dd1abfa150fd81c3e3e31e2321761bab05509f6e4a5fca555ede2bbfd260",
+      "reason": "practice_import.py:33-36; stage_backend_runtime.py:163; release_sbom.py:131"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/learning_models.py",
+      "bytes": 31784,
+      "sha256": "97d4cd701700c31aaf421900fa3b403ac1b5fe334e70d884a5159d998c4b8507",
+      "reason": "teaching_feedback_worker.py:28-33; tests/test_deeptutor_teaching_feedback.py:392-398; stage_backend_runtime.py:180; release_sbom.py:137"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/question_language.py",
+      "bytes": 4860,
+      "sha256": "7ef192bca1cc8d91c838a4601847a2b40d09becca704e5f74ed65af855f55ce3",
+      "reason": "question_turn_worker.py:30-36; stage_backend_runtime.py:174; release_sbom.py:135"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/question_pipeline.en.yaml",
+      "bytes": 25482,
+      "sha256": "148ccde0f60f2d96724e1cbaa3db1f4bc676e87ed086bda1dac1bcdc27f2ae89",
+      "reason": "question_turn_worker.py:30-36; tests/test_deeptutor_question_turn.py:99-101,377-384; stage_backend_runtime.py:172; release_sbom.py:133"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/question_pipeline.py",
+      "bytes": 93738,
+      "sha256": "b0e11748806225b286cff92a2dbf2f5722aa4538c8dc42138fa81def42cc392f",
+      "reason": "question_normalizer.py:24-27; question_turn_worker.py:29-36; stage_backend_runtime.py:171; release_sbom.py:132"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/question_pipeline.zh.yaml",
+      "bytes": 22946,
+      "sha256": "ef14102e36f9c156528336b48112a3e8336269fdea5a3517119c651707a8ae58",
+      "reason": "question_turn_worker.py:30-36; tests/test_deeptutor_question_turn.py:99-101,377-384; stage_backend_runtime.py:173; release_sbom.py:134"
+    },
+    {
+      "path": "services/learning-providers/deeptutor/upstream/teaching.py",
+      "bytes": 8374,
+      "sha256": "79839b2d29c16146ba4ca6eba438941eacdd8cef2920ebca81e8541305013b4b",
+      "reason": "teaching_feedback_worker.py:28-33; tests/test_deeptutor_teaching_feedback.py:392-398; stage_backend_runtime.py:179; release_sbom.py:136"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/.gitattributes",
+      "bytes": 457,
+      "sha256": "d19a0466465d18bfa1403dccb99e70d7e282234d21c2ae25cb91f17e7c9f3476",
+      "reason": "boundary: '** -text -eol ...' keeps retained donor bytes exact (root .gitattributes:216-217 only marks linguist-vendored)"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0-SOURCE-MANIFEST.json",
+      "bytes": 626122,
+      "sha256": "f830deb6356746447b2d1927ccbdd6ba0c20bce0cf94849396da40edcf054a33",
+      "reason": "retained_manifest contract: docs/current/AAOS-LEARNING-ABSORPTION.json:11; AAOS-ACTIVE-EXECUTION.json:874; scripts/maintenance/audit_unified_coverage.py:141 is_file()"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/LICENSE",
+      "bytes": 1065,
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+      "reason": "frontend/vite.config.ts:87 emits OpenMAIC-Quiz-LICENSE.txt from this exact path"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/e2e/fixtures/interactive-state.ts",
+      "bytes": 3380,
+      "sha256": "e8b992713588fb6c6d0d8c222f26a1998c8860e8408175b1597c91956a926112",
+      "reason": "Rust include_str!: src-tauri/src/openmaic_html_preview.rs:295; frontend raw imports: src/__tests__/OpenMaicSceneReader.test.tsx:16 and src/adapters/openMaicCourseArchive.test.ts:5"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/lib/quiz/grading.ts",
+      "bytes": 3525,
+      "sha256": "da9cb41c146e2fa365aa00225f9372befb6c247a85b4b186b5c8c43c0ed6db3e",
+      "reason": "production import: frontend/src/presentation/importedCourse.ts:1 (gradeChoiceQuestions at :87); only type-import is aliased to vendor by frontend/tsconfig.json:10"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/lib/server/agent-runtime/import-pptx-worker.mjs",
+      "bytes": 3464,
+      "sha256": "b622f1f8bfda94fb263bb3874398a301f89a4b4f87ca94cb08c51e6a618aab43",
+      "reason": "current execution record link docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md:8393; keep only if that historical link must resolve"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/LICENSE",
+      "bytes": 1065,
+      "sha256": "ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19",
+      "reason": "test compares UPSTREAM/<key> with vendor/generation-0.3.28-slide-actions/ORIGINALS.json originals['LICENSE']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/package.json",
+      "bytes": 1798,
+      "sha256": "5308b268d06dd27e592de00f02d57b046588df0d6e160f4179788388d5a806d1",
+      "reason": "test compares UPSTREAM/<key> with ORIGINALS.json originals['package.json']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/snippets/speech-tts-readability.md",
+      "bytes": 1675,
+      "sha256": "d20aaa621ae3e0254cc7278afe5384bdf3ac31823de05572d9b732397f45af29",
+      "reason": "test compares UPSTREAM/<key> with ORIGINALS.json originals['snippets/speech-tts-readability.md']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/src/action-parser.ts",
+      "bytes": 5936,
+      "sha256": "bb0e690b785592f99949efc538c4bec0dc7b3942d9c6c1ad538040f1161d47fc",
+      "reason": "test compares UPSTREAM/<key> with ORIGINALS.json originals['src/action-parser.ts']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/src/prompt-formatters.ts",
+      "bytes": 6922,
+      "sha256": "5e36537e7f3091fa7e9ac066c7e36bf99e277e071d7afe991fd3c1d09f38469f",
+      "reason": "test compares UPSTREAM/<key> with ORIGINALS.json originals['src/prompt-formatters.ts']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/templates/slide-actions/system.md",
+      "bytes": 7907,
+      "sha256": "6f7119c8e2ae5d9b71b3aeb4f6a3de652db361aae0e725d1fbaea2528bd7ce44",
+      "reason": "test compares UPSTREAM/<key> with ORIGINALS.json originals['templates/slide-actions/system.md']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/packages/@openmaic/generation/templates/slide-actions/user.md",
+      "bytes": 393,
+      "sha256": "71a95329793ba0fae6030b6b9eb562bed62e9460bd26c2fcbd92d7c53f549512",
+      "reason": "test compares UPSTREAM/<key> with ORIGINALS.json originals['templates/slide-actions/user.md']"
+    },
+    {
+      "path": "services/learning-providers/openmaic/upstream/README.md",
+      "bytes": 2227,
+      "sha256": "c45589552456ee8228f312aed8133f1adbd8414801a88f1e85b00cff0a8da49c",
+      "reason": "provenance; docs/truth/CAPABILITY_ABSORPTION_REGISTRY.yaml:179 names this file"
+    }
+  ],
+  "summary": {
+    "tracked_before": 8317,
+    "retained": 27,
+    "archive": 8290,
+    "retained_bytes": 1600210,
+    "archive_bytes": 196512811,
+    "openmaic_tracked": 3833,
+    "deeptutor_tracked": 4484,
+    "openmaic_retained": 14,
+    "deeptutor_retained": 13,
+    "openmaic_closure_files": 702
+  },
+  "recorded_at": "2026-12-26",
+  "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+  "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/",
+  "note": "Retained upstream files are the minimal runtime/test/build/license closure verified by the DSH governance lane. The archived remainder is the candidate snapshot minus this retained[] list. No donor runtime or new qualification is granted; evidence: docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md."
+}

@@ -40,15 +40,21 @@ authorities:
     protected_resource: repository-metadata
     note: Exact root secret-scan security configuration; rule ownership does not relax scanning or allowlists.
   - path: assets/astryn/**
-    owner: astryn-donor-custody
-    execution_lane: migration
-    write_mode: maintenance-only-task-envelope
-    note: Bounded imported character donor assets; preserve provenance, no donor execution or runtime qualification granted.
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 with the ASTRYN donor tree. Historical originals only in archive/aaos-history (fixed save commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f); no current-tree re-entry without an explicit Owner exception.
   - path: assets/astryn-full/**
-    owner: astryn-donor-custody
-    execution_lane: migration
-    write_mode: maintenance-only-task-envelope
-    note: Bounded ASTRYN source/asset archive; original claims are historical and current integration follows the AAOS handoff.
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26. Full 217-file ASTRYN donor tree is archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full/; locator docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/handoff/20261221-dot/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 as superseded handoff; original bytes at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/. Current handoff is docs/handoff/20261226-unified/. No re-entry without an explicit Owner exception.
+  - path: docs/design/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26; superseded visual/research designs are historical only (SUP-044). Original bytes at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/design/. No re-entry without an explicit Owner exception.
   - path: archeaxis/learning/__init__.py
     owner: legacy-compatibility
     execution_lane: migration

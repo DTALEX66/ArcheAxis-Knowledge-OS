@@ -398,6 +398,9 @@ jobs:
       - name: Validate the tracked tree against the directory authority
         run: python scripts/check_path_conventions.py
 
+      - name: Validate the 2026-12-26 repository retirements and upstream closure
+        run: python -B scripts/maintenance/check_repository_governance.py
+
       - name: Run ruff
         run: python -m ruff check app shared knowledge_base inspiration_research Inspiration-Research shared-contracts/adapters app/workflow integration-tests scripts --select E9,F63,F7,F82
       - name: Reject document authority drift

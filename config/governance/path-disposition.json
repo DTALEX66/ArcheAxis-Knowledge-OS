@@ -1,7 +1,7 @@
 {
   "schema": "archeaxis.path-disposition/v1",
   "authority_source": "DIRECTORY_AUTHORITY.yaml",
-  "legacy_inventory_source": "LEGACY_MANIFEST.yaml",
+  "legacy_inventory_source": "LEGACY_MANIFEST.yaml (six-root current gate view; full manifest archived at fixed commit)",
   "measured_note": "the totals below are a measurement taken at measured_at_commit, and every check re-derives them at that same commit with git ls-tree, so the numbers quoted in the finding are claims a later reader can re-check; growth since that commit is reported as drift_since_measurement rather than treated as a falsified record; the enforced parts are the unowned set (reconciled against the working tree, because those paths have no write lane), the invariants and the legacy counts",
   "measured": {
     "measured_at_commit": "b81c789d8d6363f53ddfadf5e9da9e7735bb9338",
@@ -478,16 +478,21 @@
       "note": "the legacy desktop product: inventoried with a proposed target in LEGACY_MANIFEST.yaml; no asset in this root has had a semantic absorption review yet"
     }
   ],
-  "legacy_manifest_total_entries": 1246,
-  "legacy_manifest_note": "LEGACY_MANIFEST.yaml holds 1246 inventoried assets and every one of them is still INVENTORIED_NOT_SEMANTICALLY_REVIEWED, so nothing in it may be read as absorbed capability. Bulk cleanup or moving directories is not semantic absorption.",
+  "legacy_manifest_total_entries": 410,
+  "legacy_manifest_note": "2026-12-26 current gate view: LEGACY_MANIFEST.yaml holds the 410 entries for the six roots enforced by DIRECTORY_AUTHORITY.legacy_roots (app, shared, knowledge_base, frontend, src-tauri, desktop). The full 1,246-entry manifest is archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/LEGACY_MANIFEST.yaml. Every entry is still INVENTORIED_NOT_SEMANTICALLY_REVIEWED; nothing may be read as absorbed capability. Bulk cleanup or moving directories is not semantic absorption.",
   "current_ownership": {
     "unowned_paths": [
       "mobile/DOT-20261221.md",
+      "mobile/DOT-20261225-SUP044.md",
       "mobile/DOT.md",
       "mobile/README.md",
       "mobile/app.css",
       "mobile/app.js",
       "mobile/app.webmanifest",
+      "mobile/assets.manifest.json",
+      "mobile/authority.mjs",
+      "mobile/build-assets-manifest.mjs",
+      "mobile/check-authority.mjs",
       "mobile/check-desk.mjs",
       "mobile/check-env.mjs",
       "mobile/check-lifecycle.mjs",
@@ -508,15 +513,15 @@
       "mobile/server.mjs",
       "mobile/sw.js"
     ],
-    "unowned_count": 25,
+    "unowned_count": 30,
     "unowned_by_root": {
-      "mobile": 25
+      "mobile": 30
     },
     "source_baseline": "4729845771d90be3332d03fca9fddf9a50eba649",
     "authority": "DIRECTORY_AUTHORITY.yaml current classification; historical measurement remains bound to its original commit",
-    "note": "The current mobile integration added 25 tracked paths without a DIRECTORY_AUTHORITY rule; explicitly inventoried, not granted a write lane. The historical measurement remains unchanged."
+    "note": "Live census refreshed 2026-12-26 for the repository governance retirement. 30 tracked paths are explicitly inventoried as unowned/write-denied; no write grant follows. Historical measurement remains bound to its original commit."
   },
-  "current_finding": "The mobile companion has an active top-level disposition; 25 specifically inventoried paths remain unowned and write-denied by default. The existing checker detects any new or removed unowned path. This is metadata classification, not a write grant, native-device verification, or product completion.",
+  "current_finding": "Live tree at the 2026-12-26 governance candidate: 7115 tracked paths, 7085 owned, 30 explicitly inventoried unowned (all mobile companion), 0 deny-commit tracked, 0 ambiguous. Metadata classification only; no write grant, native verification or product completion.",
   "historical_source": "docs/authority/taskpack-0910-r3/R15-PATH-DISPOSITION.json",
   "retired_top_level_entries": {
     "source_commit": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
