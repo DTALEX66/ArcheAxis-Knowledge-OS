@@ -1110,6 +1110,15 @@ def _strict_json_pairs(pairs):
     return result
 
 
+# 2026-12-26 governance retirement: registrations whose tree moved to archive/aaos-history.
+# Their absence from the current tree is expected; the archive governance records carry the
+# fixed commit, byte identity and locator. All other registered manifests still must exist.
+_ARCHIVED_PRESERVED_MANIFEST_PREFIXES = (
+    "docs/authority/taskpack-20261013-frontend-ui/",
+    "docs/authority/taskpack-20261013-backend-host/",
+)
+
+
 def validate_preserved_manifests(
     contents: dict[str, bytes],
     *,
@@ -1130,6 +1139,8 @@ def validate_preserved_manifests(
     for manifest_path, registration in registrations.items():
         try:
             raw = contents.get(manifest_path)
+            if raw is None and manifest_path.startswith(_ARCHIVED_PRESERVED_MANIFEST_PREFIXES):
+                continue
             if raw is None:
                 raise ValueError("registered manifest absent from selected source")
             if (len(raw) != registration["bytes"]

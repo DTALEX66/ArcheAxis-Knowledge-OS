@@ -7,7 +7,7 @@
   "date": "2026-10-15",
   "role": "DESIGN_REQUIREMENTS_OVERLAY_NOT_REPLACEMENT_TASKPACK",
   "plan_id": "AX-UI-20261013",
-  "selected_package": "docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI",
+  "selected_package": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/",
   "canonical_progress": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
   "owner_request": "后端、体积清理和项目目录规范化、前端UI并行执行；能一次解决不重复执行；前端按新UI任务规划和所附效果图一比一复刻，全窗底层背景与较小的浮动界面。",
   "references": [

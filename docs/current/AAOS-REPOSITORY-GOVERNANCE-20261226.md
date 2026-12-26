@@ -1,4 +1,4 @@
-# 2026-12-26 仓库治理：DSH 治理线候选与退役记录（第一、二批）
+# 2026-12-26 仓库治理：DSH 治理线候选与退役记录（第一至五批）
 
 > 本文是 **DSH 独立治理线 `work/aaos-governance-20261226` 的治理记录**，不是已合流的正式权威，也不宣称主线已替换或本地旧仓库已删除。现行产品范围、权限和验收仍读 [活动指针](AAOS-ACTIVE-EXECUTION.json)、[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md)、[SUP-045](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。历史内容只用于恢复。
 
@@ -82,19 +82,31 @@
 - 当前树 `LEGACY_MANIFEST.yaml` 只保留 `DIRECTORY_AUTHORITY.legacy_roots` 真正校验的六个根：`app`(183)、`shared`(91)、`knowledge_base`(38)、`frontend`(53)、`src-tauri`(13)、`desktop`(32)，共 410 条（153,926 B）；每条原 `asset_id/path/category/review_status` 原样保留，全部仍为 `INVENTORIED_NOT_SEMANTICALLY_REVIEWED`。
 - `config/governance/path-disposition.json` 的 `legacy_manifest_total_entries` 已改为 410；`check_path_conventions.py` 未改断言继续通过。其余 836 条非六根条目只存在于固定归档快照，不再复制到现行树。
 
-## 5. 量测（仅本批移除，不含本提交新增的小型记录）
+### 4.6 已替代的旧前端任务包 docs/authority/taskpack-20261013-frontend-ui：105 文件 / 32,186,311 字节
 
-| 量测 | 基线 `53429a6a` | 两批移除后（仅按迁出计） | 变化 |
+- 原路径 `docs/authority/taskpack-20261013-frontend-ui/**`（含旧 UI 参考图、Noto 字体 15.68 MiB、vendor tarball、旧 TASKS/CHECKSUMS 合同）；归档在 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-frontend-ui/**`（固定提交 `32d26868…`）。
+- `.gitattributes` 的 6 条路径例外已移除；`docs/DOCUMENTATION_AUTHORITY_INDEX.md` 的旧前端合同链接、活动指针的 `frontend_execution_overlay.source`、`AAOS-UI-REFERENCE-DIRECTION-20261015.json` 的 `selected_package` 已改为固定归档 URL。链接测试现已允许 `http(s)://` 永久归档链接，其他本地链接仍必须可解析。
+- `scripts/check_repository_conventions.py` 的保留 manifest 校验仅对已归档的这一个前缀跳过“当前树必须存在”，其余登记仍必须存在并字节校验；`DIRECTORY_AUTHORITY.yaml` 已对该前缀设为 `deny-commit`。
+
+### 4.7 已替代的旧后端宿主任务包 docs/authority/taskpack-20261013-backend-host：34 文件 / 504,773 字节
+
+- 原路径 `docs/authority/taskpack-20261013-backend-host/**`；归档在 `docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-backend-host/**`（固定提交 `32d26868…`）。
+- `.gitattributes` 的 2 条路径例外已移除；`docs/DOCUMENTATION_AUTHORITY_INDEX.md` 的旧后端合同链接与活动指针 `backend_host_execution_overlay.source` 已改为固定归档 URL。
+- `scripts/check_repository_conventions.py` 的已归档 manifest 前缀加入该任务包；`DIRECTORY_AUTHORITY.yaml` 已设为 `deny-commit`。
+
+## 5. 量测（四批后，含治理新增记录）
+
+| 量测 | 基线 `53429a6a` | 四批后治理树 | 变化 |
 | --- | ---: | ---: | ---: |
-| tracked 文件 | 15,687 | 7,110 | −8,577 |
-| tracked 字节 | 1,004,131,818 | 226,873,458 | −777,258,360（−77.4%） |
-| 折合 | 957.6 MiB | 216.4 MiB | −741.1 MiB |
+| tracked 文件 | 15,687 | 6,976 | −8,711 |
+| tracked 字节 | 1,004,131,818 | 194,106,599 | −810,025,219（−80.7%） |
+| 折合 | 957.6 MiB | 185.1 MiB | −772.5 MiB |
 
-数值为 Git blob 字节合计（`git ls-tree -r -l`），按迁出文件计，不含本治理提交新增的小型记录/测试文本；不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
+数值为 Git blob 字节合计（`git ls-tree -r -l`），含本治理提交新增的小型记录/测试文本；不是磁盘物理占用，不含 `.git` 完整历史、`.project-local` 运行/缓存、其他 worktree 或 ignored 数据。Git 对象库仍保留历史 blob 与旧树，故**不会**因本批工作树缩水而减小可恢复性；之后需要小体积时用单分支浅克隆按需取历史。
 
 ## 6. 本批未退役（仍待后续治理，不得宣称已全部归档）
 
-仍留在当前树的明确历史载荷：`docs/history/**`（除已归档快照外）、`docs/authority/**`、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`。`LEGACY_MANIFEST.yaml` 的完整 1,246 条已归档，当前树只留六根门禁视图（见 §4.5）。
+仍留在当前树的明确历史载荷：`docs/history/**`（除已归档快照外）、`docs/authority/**`（除已退役的旧 2026-10-13 前后端任务包）、`docs/taskpacks/**`、`workspace/intake/**`、`reports/history/**`。`LEGACY_MANIFEST.yaml` 的完整 1,246 条已归档，当前树只留六根门禁视图（见 §4.5）。
 
 它们不是被遗忘：引用分析显示其中许多仍是现行门禁/测试的字节与哈希输入（活动任务包、格式矩阵、H01 来源追踪、资源目录生成、文档门禁、保留清单校验等）。整目录同时移除会破坏现有门禁与大量现行回归。下一批必须先逐个迁移这些消费者、更新记录与守卫，再追加归档并验证；不得为了赶进度绕过门禁或改写安全策略。`workspace/intake` 与 `docs/history` 中少量当前证据/材料按需迁到明确的现行位置，不复制成第二权威。
 
@@ -102,7 +114,7 @@
 
 ## 7. 验证与治理守卫
 
-- `python -B scripts/check_path_conventions.py`：通过。当前 owned 7,085/7,115（99.58%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，并刷新 `current_ownership` 现场（数值复核后）。
+- `python -B scripts/check_path_conventions.py`：通过。当前 owned 6,946/6,976（99.57%）；30 条 mobile 路径显式登记为 unowned（默认写拒绝），0 deny-but-tracked，0 ambiguous。历史测量块未改，并刷新 `current_ownership` 现场（数值复核后）。
 - `python -B scripts/maintenance/check_repository_governance.py`：通过。检查退役前缀不再进入 tracked、上游恰为 27 个闭包文件且字节/SHA-256 一致、217 条素材定位表的身份与归档 blob 一致（归档提交在本地时）。
 - `python -B scripts/ci/check_document_authority.py`：通过（在改动文档前已跑基线；本次文档修改后再复核）。
 - `python -B scripts/check_repository_conventions.py`：基线已有 39 项失败（29 在 `reports/history` 的 BOM/换行，4 在旧 `docs/handoff`，3 在 `workspace/intake`，3 个 2026-12-26 新增 frontend 文件缺末尾换行）；旧 handoff 退役后降为 35 项，本批未新增失败，后续归档/修正这些历史目录时一并消除。

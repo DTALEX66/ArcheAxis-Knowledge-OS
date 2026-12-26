@@ -132,11 +132,37 @@
         "docs/design/**"
       ],
       "note": "Superseded visual/research designs; historical only per SUP-044. AAOS-ACTIVE-EXECUTION research_ref points to fixed archive URL. Not a current UI authority."
+    },
+    {
+      "id": "20261226-old-frontend-ui-taskpack",
+      "category": "historical-planning-taskpack",
+      "original_prefix": "docs/authority/taskpack-20261013-frontend-ui/",
+      "files": 105,
+      "bytes": 32186311,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-frontend-ui/",
+      "deny_commit": [
+        "docs/authority/taskpack-20261013-frontend-ui/**"
+      ],
+      "note": "Superseded 2026-10-13 frontend UI taskpack (fonts, reference images, vendor tarballs, old contracts). Archived; .gitattributes entries removed; active pointers and docs index link to fixed archive URL; preserved-manifest validation skips only this archived prefix."
+    },
+    {
+      "id": "20261226-old-backend-host-taskpack",
+      "category": "historical-planning-taskpack",
+      "original_prefix": "docs/authority/taskpack-20261013-backend-host/",
+      "files": 34,
+      "bytes": 504773,
+      "archive_commit": "32d268680d359ecbe1ea754d81e3b11d80b4ac8f",
+      "archive_path_prefix": "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-backend-host/",
+      "deny_commit": [
+        "docs/authority/taskpack-20261013-backend-host/**"
+      ],
+      "note": "Superseded 2026-10-13 backend-host taskpack (34 files). Archived; .gitattributes entries removed; active-execution source pointer and docs index link use fixed archive URL; preserved-manifest validation skips this archived prefix."
     }
   ],
   "not_yet_retired_in_this_increment": [
     "docs/history/**",
-    "docs/authority/**",
+    "docs/authority/** (except the retired 2026-10-13 frontend-ui and backend-host taskpacks)",
     "docs/taskpacks/**",
     "workspace/intake/**",
     "reports/history/**",
@@ -166,6 +192,19 @@
       "retirements": [],
       "current_view_filters": [
         "LEGACY_MANIFEST.yaml: 1246 -> 410 entries"
+      ]
+    },
+    {
+      "commit_subject": "build(governance): retire the superseded 2026-10-13 frontend-ui taskpack",
+      "retirements": [
+        "docs/authority/taskpack-20261013-frontend-ui/**"
+      ],
+      "current_view_filters": []
+    },
+    {
+      "commit_subject": "build(governance): retire superseded backend-host taskpack",
+      "retirements": [
+        "docs/authority/taskpack-20261013-backend-host/**"
       ]
     }
   ],

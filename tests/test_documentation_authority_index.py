@@ -41,7 +41,7 @@ def test_documentation_authority_index_exists_and_its_local_links_resolve() -> N
     content = index.read_text(encoding="utf-8")
     links = re.findall(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)", content)
     assert links
-    unresolved = [link for link in links if not (index.parent / link).resolve().exists()]
+    unresolved = [link for link in links if not re.match(r"https?://", link) and not (index.parent / link).resolve().exists()]
     assert unresolved == []
 
 
@@ -116,7 +116,7 @@ def test_language_and_directory_authority_indexes_have_resolvable_local_links() 
         content = index.read_text(encoding="utf-8")
         links = re.findall(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)", content)
         assert links
-        unresolved = [link for link in links if not (index.parent / link).resolve().exists()]
+        unresolved = [link for link in links if not re.match(r"https?://", link) and not (index.parent / link).resolve().exists()]
         assert unresolved == []
 
 
