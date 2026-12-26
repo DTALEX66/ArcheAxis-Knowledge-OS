@@ -12,7 +12,7 @@ import { AaosIcon } from "../components/AaosIcon";
 import { WorkbenchDocuments } from "./WorkbenchDocuments";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { Button, PageHeader, SecondaryRail, Toolbar } from '../design-system/shell';
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, X } from 'lucide-react';
 import { OrbitReading, WORKBENCH_ENTRIES } from "./OrbitReading";
 import {GlassSurface} from '../design-system/GlassSurface';
 import "./stitch-workbench.css";
@@ -75,9 +75,10 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     if (searchOpen) searchOptions.current?.querySelector<HTMLInputElement>("input[type='search']")?.focus();
   }, [searchOpen]);
 
-  const findButton = <button type="button" aria-label={onReadSource?"搜索本地知识与资料":"查找文档"} title="查找本地文档"
+  const inlineSearch = Boolean(onReadSource && searchOpen);
+  const findButton = <button type="button" aria-label={inlineSearch?"收起本地搜索":onReadSource?"搜索本地知识与资料":"查找文档"} title={inlineSearch?"收起本地搜索":"查找本地文档"}
     aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
-    <AaosIcon name="Search" size={16}/>{onReadSource ? "搜索本地知识与资料" : "查找文档"}
+    {inlineSearch ? <X size={20}/> : <><AaosIcon name="Search" size={16}/>{onReadSource ? "搜索本地知识与资料" : "查找文档"}</>}
   </button>;
   const recentFindButton = <button type="button" aria-label="查找文档" title="查找本地文档"
     aria-expanded={searchOpen} aria-controls={searchId} onClick={event=>{searchTrigger.current=event.currentTarget;setSearchOpen(open=>!open);}}>
@@ -90,7 +91,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         event.stopPropagation();
         setSearchOpen(false);
         searchTrigger.current?.focus();
-      }}><LocalDocumentSearch
+      }}><LocalDocumentSearch compact={Boolean(onReadSource)}
       onOpenDocument={onOpenDocument}
       onOpenResult={onOpenReference && (row => onOpenReference(
         { kind: "document", document_id: row.document_id, version: row.version }, row.content_sha256
@@ -140,13 +141,12 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
     {!onReadSource && (docsState.state === "loading" || studyState.state === "loading") && <p role="status">正在读取本地工作区…</p>}
     {onReadSource && <div className="tide-reading-column"><OrbitReading documents={docsState.state === "ready" ? documents : []}
       documentsReady={docsState.state === "ready"} workspaceReadFailed={docsState.state==="error"} onReload={()=>setRetry(n=>n+1)} onOpenDocument={onOpenDocument} onReference={onOpenReference}
-      homeLayout searchTrigger={findButton} searchContent={<>{findPanel}
+      homeLayout searchTrigger={<>{findButton}{findPanel}</>} searchContent={
       <div className="sideglass-home-shortcuts" aria-label="工作台快捷任务">
         <button type="button" onClick={()=>onNavigate("library")}><AaosIcon name="Write" size={17}/>知识笔记</button>
         <button type="button" onClick={()=>onNavigate("learning")}><AaosIcon name="Review" size={17}/>继续学习</button>
       </div>
-      {searchOpen && <p>仅搜索已保存资料的标题和正文。</p>}
-      </>} findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
+      } findButton={recentFindButton} onRead={onReadSource} onNavigate={onNavigate} activationRevision={activationRevision}/></div>}
     {onReadSource ? <GlassSurface as="aside" material="pane" lens={false} className="tide-workbench-next" data-workbench-pane="plan" aria-label="今天接着做" tabIndex={0}>
       <h3>今日安排与待办</h3>
       <div className="workbench-pane-scroll" role="region" aria-label="待办与可续读文档" tabIndex={0}>{queue ?? <p className="orbit-empty-note">{docsState.state==="error"||studyState.state==="error"?"工作区读取未完成，无法确认今日安排。请重新读取。":!ready?"正在读取工作区安排…":"今天暂无待办。"}</p>}</div>

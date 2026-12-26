@@ -5,7 +5,8 @@ import type { DocumentSearchDto, SearchDto } from "../api/generated/core-contrac
 import { coreFailureReason } from "../presentation/labels";
 
 /** Explicit local Core text search, independent of AI/provider availability. */
-export function LocalDocumentSearch({ onOpenDocument, onOpenResult }: {
+export function LocalDocumentSearch({ onOpenDocument, onOpenResult, compact = false }: {
+  compact?: boolean;
   onOpenDocument?: (id: string) => void;
   onOpenResult?: (result: DocumentSearchDto) => void;
 }) {
@@ -44,10 +45,12 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult }: {
     } finally { if (request === epoch.current) setBusy(false); }
   }
   return <section className="ui-local-search" aria-label="本地文档搜索">
-    <h2>查找已保存文档</h2>
-    <p>搜索本地文档标题与正文，最多显示 20 个结果。AI 语义检索另行进入。</p>
+    {!compact && <><h2>查找已保存文档</h2>
+    <p>搜索本地文档标题与正文，最多显示 20 个结果。AI 语义检索另行进入。</p></>}
     <form onSubmit={event => { event.preventDefault(); void search(); }}>
-      <label>搜索本地文档<input type="search" value={query}
+      <label>{!compact && "搜索本地文档"}<input type="search" value={query}
+        aria-label={compact ? "搜索本地文档" : undefined}
+        placeholder={compact ? "搜索已保存文档的标题或正文" : undefined}
         onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
         onKeyDown={event => { if (event.key === "Enter" && ((event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || composing.current)) event.preventDefault(); }}
         onChange={event => {

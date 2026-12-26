@@ -72,6 +72,8 @@
 /* Formal learning workbench: actual lesson and actions, no sample facts or
    new imported-script runtime. Shared material tokens follow both themes
    and classic-flat. Ordinary standalone readers keep their previous layout. */
+[data-course-panel-workbench] .course-replace-file {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+[data-course-panel-workbench] .course-replace-file > summary {cursor:pointer;padding-block:8px}
 [data-course-panel-workbench] .course-file-control {
   position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:10px;
   max-inline-size:100%;min-width:0;

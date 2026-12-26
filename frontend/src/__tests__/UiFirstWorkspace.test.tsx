@@ -71,7 +71,9 @@ describe("UI-first real object entry",()=>{
     expect(search.closest(".home-search-bar")).toContainElement(start);
     expect(search).not.toContainElement(start);
     fireEvent.click(search);
+    expect(search.closest(".home-search-bar")).toContainElement(screen.getByRole("searchbox"));
     expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(search).toHaveAccessibleName("收起本地搜索");
     fireEvent.keyDown(screen.getByRole("searchbox"),{key:"Escape"});
     expect(search).toHaveFocus();
     expect(navigate).not.toHaveBeenCalled();

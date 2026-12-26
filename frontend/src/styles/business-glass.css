@@ -355,3 +355,11 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   }
 }
 }
+
+/* Keep the keyboard target visible inside both asset review panes. */
+.tide-ai-peer-scroll[data-business-scroll-owner="ai-asset-pane"] {
+  scroll-padding-block:8px;
+}
+.tide-ai-peer-scroll[data-business-scroll-owner="ai-asset-pane"]:focus-visible {
+  outline:2px solid var(--ring);outline-offset:-3px;
+}
