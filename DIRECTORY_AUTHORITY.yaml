@@ -63,6 +63,30 @@ authorities:
     owner: none
     write_mode: deny-commit
     note: Retired 2026-12-26; the old 2026-10-13 backend-host taskpack (34 files) is historical only. Original bytes at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-backend-host/. No re-entry without an explicit Owner exception.
+  - path: docs/authority/taskpack-0905/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 as superseded pre-SUP-044 planning/reference material; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-0905/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/authority/taskpack-0906/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 as superseded pre-SUP-044 planning/reference material; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-0906/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/authority/taskpack-0908-r3/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 as superseded pre-SUP-044 planning/reference material; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-0908-r3/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/authority/taskpack-1007-aaos-ui/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 as superseded pre-SUP-044 planning/reference material; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-1007-aaos-ui/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/authority/vnext-reference/**
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 as superseded pre-SUP-044 planning/reference material; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/vnext-reference/. No current-tree re-entry without an explicit Owner exception.
+  - path: docs/authority/AGENTS.vnext-governance.md
+    owner: none
+    write_mode: deny-commit
+    note: Retired 2026-12-26 old Agent governance contract; superseded by root AGENTS.md; archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/AGENTS.vnext-governance.md. No re-entry without an explicit Owner exception.
   - path: archeaxis/learning/__init__.py
     owner: legacy-compatibility
     execution_lane: migration
