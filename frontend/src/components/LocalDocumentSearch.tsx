@@ -1,3 +1,5 @@
+import { OpticalLayer } from "../design-system/OpticalLayer";
+import { AaosIcon } from "./AaosIcon";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -5,8 +7,8 @@ import type { DocumentSearchDto, SearchDto } from "../api/generated/core-contrac
 import { coreFailureReason } from "../presentation/labels";
 
 /** Explicit local Core text search, independent of AI/provider availability. */
-export function LocalDocumentSearch({ onOpenDocument, onOpenResult, compact = false }: {
-  compact?: boolean;
+export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: {
+  onImport?: () => void;
   onOpenDocument?: (id: string) => void;
   onOpenResult?: (result: DocumentSearchDto) => void;
 }) {
@@ -15,14 +17,16 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, compact = fa
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [canRetry, setCanRetry] = useState(false);
   const epoch = useRef(0);
+  const field = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   useEffect(() => () => { epoch.current++; }, []);
   async function search() {
-    if (composing.current) return;
+    if (busy || composing.current) return;
     const value = query.trim();
     const request = ++epoch.current;
-    setFailure(""); setResults([]); setSearchedQuery(null);
+    setFailure(""); setCanRetry(false); setResults([]); setSearchedQuery(null);
     if (!value) { setBusy(false); return; }
     if (new TextEncoder().encode(value).length > 512) {
       setBusy(false); setFailure("搜索文字超过本地检索长度限制，请缩短后重试。"); return;
@@ -41,29 +45,64 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, compact = fa
       }
       if (request === epoch.current) { setResults(rows); setSearchedQuery(value); }
     } catch (error) {
-      if (request === epoch.current) setFailure(coreFailureReason(error) ?? "本地文档搜索未完成，请重试。");
+      if (request === epoch.current) {
+        setCanRetry(true);
+        setFailure(onImport ? "本地搜索暂不可用。" : coreFailureReason(error) ?? "本地文档搜索未完成，请重试。");
+      }
     } finally { if (request === epoch.current) setBusy(false); }
   }
-  return <section className="ui-local-search" aria-label="本地文档搜索">
-    {!compact && <><h2>查找已保存文档</h2>
-    <p>搜索本地文档标题与正文，最多显示 20 个结果。AI 语义检索另行进入。</p></>}
-    <form onSubmit={event => { event.preventDefault(); void search(); }}>
-      <label>{!compact && "搜索本地文档"}<input type="search" value={query}
-        aria-label={compact ? "搜索本地文档" : undefined}
-        placeholder={compact ? "搜索已保存文档的标题或正文" : undefined}
-        onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
-        onKeyDown={event => { if (event.key === "Enter" && ((event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || composing.current)) event.preventDefault(); }}
-        onChange={event => {
-          epoch.current++; setQuery(event.target.value); setBusy(false); setResults([]); setSearchedQuery(null); setFailure("");
-        }} /></label>
-      <button disabled={busy || !query.trim()} title={!query.trim()?"请先输入关键词":busy?"搜索进行中":undefined}>搜索文档</button>
-    </form>
+  function changeQuery(value:string) {
+    epoch.current++;
+    setQuery(value); setBusy(false); setResults([]); setSearchedQuery(null); setFailure("");
+  }
+  const input = <input ref={field} type="search" value={query}
+    aria-label={onImport ? "搜索本地知识与资料" : undefined}
+    placeholder={onImport ? "搜索本地知识与资料" : undefined}
+    onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
+    onKeyDown={event => {
+      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || composing.current) {
+        if (event.key === "Enter") event.preventDefault();
+        return;
+      }
+      if (onImport && event.key==="Escape" && query) {
+        event.preventDefault(); event.stopPropagation(); changeQuery("");
+      }
+    }}
+    onChange={event => changeQuery(event.target.value)} />;
+  const matches = <>
     {busy ? <p role="status">正在搜索本地文档…</p> : null}
-    {failure ? <p role="alert">{failure}</p> : null}
+    {failure ? <p role="alert">{failure}{onImport && canRetry && <button type="button" onClick={()=>void search()}>重试</button>}</p> : null}
     {searchedQuery !== null ? <p role="status">“{searchedQuery}” · {results.length} 个文档结果{results.length === 20 ? "（达到本次上限，可缩小搜索范围）" : ""}</p> : null}
-    <ul aria-label="本地文档搜索结果">{results.map(row => <li key={row.document_id}>
+    {results.length > 0 && <ul aria-label="本地文档搜索结果">{results.map(row => <li key={row.document_id}>
       <button disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{documentDisplayTitle(row.title)} · 第 {row.version} 版</button>
       <p>{row.head}</p><small>{row.source_id ? "关联原件" : "原创文档"}</small>
-    </li>)}</ul>
+    </li>)}</ul>}
+  </>;
+  if (onImport) return <>
+    <form role="search" aria-label="本地文档搜索" className="home-search-bar"
+      onSubmit={event=>{event.preventDefault(); void search();}}>
+      <OpticalLayer role="segments"/>
+      <button type="submit" aria-label="搜索文档" title="搜索文档" disabled={busy}>
+        <AaosIcon name="Search" size={22}/>
+      </button>
+      {input}
+      <span aria-hidden="true" className="home-search-divider"/>
+      <button type="button" className="home-import" onClick={onImport}>
+        <AaosIcon name="ImportDocument" size={20}/>导入资料
+      </button>
+    </form>
+    {(busy || failure || searchedQuery !== null) && <div className="home-search-results">
+      <button type="button" onClick={()=>{changeQuery("");field.current?.focus();}}>清除搜索</button>
+      {matches}
+    </div>}
+  </>;
+  return <section className="ui-local-search" aria-label="本地文档搜索">
+    <h2>查找已保存文档</h2>
+    <p>搜索本地文档标题与正文，最多显示 20 个结果。AI 语义检索另行进入。</p>
+    <form onSubmit={event => { event.preventDefault(); void search(); }}>
+      <label>搜索本地文档{input}</label>
+      <button disabled={busy || !query.trim()} title={!query.trim()?"请先输入关键词":busy?"搜索进行中":undefined}>搜索文档</button>
+    </form>
+    {matches}
   </section>;
 }

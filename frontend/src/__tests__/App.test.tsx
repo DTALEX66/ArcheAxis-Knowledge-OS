@@ -46,7 +46,7 @@ describe("App shell", () => {
     vi.stubGlobal("cancelAnimationFrame",(key:number)=>frames.delete(key));
     window.history.replaceState(null,"","#page=01");
     render(<App/>);
-    const title=screen.getByRole("heading",{name:"正在核对阅读位置…"});
+    const title=screen.getByRole("heading",{name:"今天想探索什么？"});
     expect(title).toBeVisible();
     Object.defineProperties(title,{
       getClientRects:{value:()=>[{}]},offsetHeight:{value:28},scrollIntoView:{value:vi.fn()},

@@ -63,3 +63,25 @@ it("orders only verified due deadlines and treats SQLite timestamps as UTC",()=>
   expect(reviewDeadline("2026-02-30 00:00:00")).toBeNull();expect(reviewDeadline("tomorrow")).toBeNull();
   expect(workspaceReviews([{item_key:"later",next_review:"2026-10-10 01:00:00"},{item_key:"first",next_review:"2026-10-09 00:00:00"},{item_key:"future",next_review:"2099-01-01T00:00:00Z"},{item_key:"none",next_review:null},{item_key:"bad",next_review:"yesterday"}],Date.parse("2026-10-10T02:00:00Z"))).toEqual({due:[{item_key:"first",next_review:"2026-10-09 00:00:00"},{item_key:"later",next_review:"2026-10-10 01:00:00"}],unscheduled:1,unverified:1});
 });
+
+it("uses one persistent home field for retry, pinned results and clear, separate from import",async()=>{
+  const open=vi.fn(),latest=vi.fn(),intake=vi.fn();
+  bridge.call.mockRejectedValueOnce(new Error("PRIVATE_DETAIL")).mockResolvedValueOnce(response());
+  render(<LocalDocumentSearch onImport={intake} onOpenResult={open} onOpenDocument={latest}/>);
+  const field=screen.getByRole("searchbox");
+  fireEvent.change(field,{target:{value:"本地"}});
+  fireEvent.click(screen.getByRole("button",{name:"导入资料"}));
+  expect(intake).toHaveBeenCalledOnce();
+  expect(bridge.call).not.toHaveBeenCalled();
+  fireEvent.submit(screen.getByRole("search"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("本地搜索暂不可用");
+  expect(screen.queryByText(/PRIVATE_DETAIL/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"重试"}));
+  fireEvent.click(await screen.findByRole("button",{name:"本地文档 · 第 3 版"}));
+  expect(open).toHaveBeenCalledWith(row);
+  expect(latest).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"清除搜索"}));
+  expect(screen.getByRole("searchbox")).toBe(field);
+  expect(field).toHaveFocus();
+  expect(screen.queryByRole("list")).toBeNull();
+});
