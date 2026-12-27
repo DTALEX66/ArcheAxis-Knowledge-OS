@@ -22,7 +22,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>'
 const ib=(a,k,title)=>btn(a,icon(k),'ib','aria-label="'+title+'"')
 const arrow=icon('more')
-const label=i=>({pdf:'PDF',srt:'字幕',note:'说明',link:'链接'}[i.kind])
+const label=i=>({pdf:'PDF',srt:'字幕',note:'笔记',link:'链接'}[i.kind])
 const art=i=>({pdf:'arch',srt:'wave',note:'leaf',link:'city'}[i.kind])
 const title=i=>i.kind==='link'?text(i):i.kind==='note'?text(i).slice(0,42):i.name.replace(/\.[^.]+$/,'')
 const clock=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
@@ -80,7 +80,7 @@ function home(){
   const has=rows().length
   const recent=rows().filter(x=>x.o.seen?.[x.k])
   const t=valid?title(i):has?'打开资料':'收下第一份资料'
-  const subtitle=valid?location(m):has?'手机已留存 '+has+' 份资料':'文件、链接或一段想法'
+  const subtitle=valid?location(m):has?'手机已留存 '+has+' 份资料':'文件、链接、笔记或经验'
   return `<div class="between"><h1>工作台</h1>${device()}</div>
     ${btn('search',icon('search')+'<span>搜索本机资料</span>'+arrow,'home-search','aria-label="搜索本机资料"')}
     <section class="hero">
@@ -99,7 +99,7 @@ function home(){
 function learn(search=false){
   const notes=state.ops.filter(o=>o.progress?.note)
   return '<h1>'+(search?'搜索':'学习')+'</h1>'+
-    (search?'<input id="query" type="search" placeholder="搜索本机文件名、链接和说明" aria-label="搜索本机资料">':
+    (search?'<input id="query" type="search" placeholder="搜索本机文件名、链接和笔记" aria-label="搜索本机资料">':
      (state.mark?(markState(state.mark)?'<p>'+esc(markState(state.mark))+'</p>':btn('resume',icon('mark')+'<span>继续阅读<small>'+esc(location(state.mark))+'</small></span>'+arrow,'row panel')):'')+heading('本机资料'))+
     '<div id="results" class="panel">'+(rows().map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+'</div>'+
     (!search&&notes.length?heading('批注与作答')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')
@@ -110,7 +110,7 @@ function collectPage(){
     <label class="picker">${icon('add')}<b>选择本地文件</b><small>文本 PDF 或 SRT 字幕 · 共 8 MiB 以内</small><input type="file" multiple accept=".pdf,.srt" id="files"></label>
     <div id="chosen"></div>
     <label>网页链接<input type="url" id="url" placeholder="https://" autocomplete="off"></label>
-    <label>说明<textarea id="note" rows="3" placeholder="把想法记在这里"></textarea></label>
+    <label>笔记、灵感与经验<textarea id="note" rows="3" placeholder="记录想法、心得或工作经验"></textarea></label>
     ${btn('capture','保存到手机','primary wide')}
   </form><p>无需配对。链接只保存地址，资料不会自动交给 AI。</p>
   <details><summary>哪些内容要在桌面处理</summary><p>扫描件和照片需在桌面识别，无字幕媒体需转写。请先核对结果，再用于学习。</p></details>
