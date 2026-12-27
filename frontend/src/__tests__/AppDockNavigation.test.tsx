@@ -12,9 +12,9 @@ import {layoutPresets} from "../workspace/WorkspaceController";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue(undefined)}));
 vi.mock("../api/workspace",async original=>({...await original<typeof import("../api/workspace")>(),getRecoveryStatus:vi.fn().mockResolvedValue({state:"ready",safe_mode:false,backend_available:true,message:"SIMULATED ready",backups:[],external_dev:false})}));
-vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onInspect?:(target:{title:string;source:string;lifecycle:string},options?:{reveal?:boolean})=>void})=>{
+vi.mock("../spaces/SpaceView",async original=>({...await original<typeof import("../spaces/SpaceView")>(),SpaceView:(props:{uiPageId?:string;receiptReturnPage?:"13"|"14";initialLearningItemKey?:string;onReviewItem?:(key:string)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onInspect?:(target:{title:string;source:string;lifecycle:string},options?:{reveal?:boolean})=>void})=>{
  const [draft,setDraft]=useState("");
- return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output><input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onInspect?.({title:"合成条目",source:"已保存固定资料",lifecycle:"仅只读"},{reveal:true})}>模拟显式详情</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
+ return <section aria-label={`SIMULATED view ${props.uiPageId}`}>{props.uiPageId==="06"&&<><button onClick={()=>props.onReviewItem?.("same-draft")}>模拟打开草稿题目</button><output data-testid="review-key">{props.initialLearningItemKey}</output></>}<output data-testid="dock-document">{props.initialDocumentId}</output>{props.uiPageId==="22"&&<output aria-label="回执返回来源">{props.receiptReturnPage}</output>}<input aria-label={`draft-${props.uiPageId}`} value={draft} onChange={event=>setDraft(event.target.value)}/><button onClick={()=>props.onOpenDocument?.("doc_a")}>模拟打开A</button><button onClick={()=>props.onOpenDocument?.("doc_b")}>模拟打开B</button><button onClick={()=>props.onInspect?.({title:"合成条目",source:"已保存固定资料",lifecycle:"仅只读"},{reveal:true})}>模拟显式详情</button><button onClick={()=>props.onOpenPage?.("22")}>模拟查看回执</button><button onClick={()=>props.onOpenPage?.("14")}>SIMULATED goto 14</button></section>;
 }}));
 class ResizeObserverStub{observe(){}unobserve(){}disconnect(){}}
 let read:WorkingRead;
@@ -217,8 +217,18 @@ it("native return to an AI family restores the last requested receipt page and r
  await start();revealHomeTab();await page("14");const draft=screen.getByLabelText("draft-14");fireEvent.change(draft,{target:{value:"frozen request"}});dirty(true);
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
  await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expectNoUnsavedDraftDialog();expect(confirm).not.toHaveBeenCalled();expect(screen.getByLabelText("draft-22")).toBe(draft);
+ expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("14");
  dirty(false);await page("17");select("任务与记录");
- await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");
+ await waitFor(()=>expect(window.location.hash).toBe("#page=22"));expect(screen.getByLabelText("draft-22")).toBe(draft);expect(draft).toHaveValue("frozen request");expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("14");
+});
+it("distinguishes direct receipt navigation from the actual accepted AI source",async()=>{
+ await start();await page("22");expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("13");
+ await page("14");fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
+ await waitFor(()=>expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("14"));
+ await page("13");fireEvent.click(screen.getByRole("button",{name:"模拟查看回执"}));
+ await waitFor(()=>expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("13"));
+ await page("14");await page("01");await page("22");
+ expect(screen.getByLabelText("回执返回来源")).toHaveTextContent("13");
 });
 it("native object activation preserves full document identity and does not overwrite the singleton reader",async()=>{
  await start();fireEvent.click(screen.getByRole("button",{name:"模拟打开A"}));await screen.findByLabelText("draft-03");

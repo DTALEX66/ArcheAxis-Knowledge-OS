@@ -32,7 +32,7 @@ function unverifiedQuestionPreview(row: MachineTaskRowDto) {
 /** Durable Core history, separate from human mastery and general agent execution. */
 type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
 type ReceiptTarget = {kind:"listed";row:TaskIdentity} | {kind:"pinned";id:string};
-export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenFolderBatch,futureHostActive=false}:{initialTaskId?:string;active?:boolean;futureHostActive?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,active=true,onOpenFolderBatch,futureHostActive=false}:{initialTaskId?:string;initialTaskRequest?:number;active?:boolean;futureHostActive?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
   const futureHost=useFutureHostReadBasis();
   const [rows, setRows] = useState<MachineTaskRowDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -41,13 +41,14 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
   const [error, setError] = useState<unknown>(null);
   const [selected, setSelected] = useState<TaskIdentity | null>(null);
   const [detailTarget,setDetailTarget]=useState<ReceiptTarget|null>(null);
-  const detailTrigger=useRef<HTMLButtonElement|null>(null);
+  const detailTriggerId=useRef<string|null>(null);
+  const rowTriggers=useRef(new Map<string,HTMLButtonElement>());
   const refreshTrigger=useRef<HTMLButtonElement|null>(null);
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [reading, setReading] = useState(false);
   const [detailError, setDetailError] = useState<unknown>(null);
   const [pane, setPane] = useState<"history"|"processing"|"folder">("history");
-  useEffect(()=>{if(active&&initialTaskId)setPane("history");},[active,initialTaskId]);
+  useEffect(()=>{if(active&&initialTaskId)setPane("history");},[active,initialTaskId,initialTaskRequest]);
   const listEpoch = useRef(0), detailEpoch = useRef(0);
 
   async function load(next?: string) {
@@ -88,17 +89,17 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
   function closeDetail(){
     detailEpoch.current++;
     setDetailTarget(null);setSelected(null);setReceipt(null);setReading(false);setDetailError(null);
-    const trigger=detailTrigger.current;
-    if(trigger?.isConnected)trigger.focus();
+    const trigger=detailTriggerId.current?rowTriggers.current.get(detailTriggerId.current):undefined;
+    if(trigger?.isConnected&&!trigger.disabled&&!trigger.closest("[hidden],[inert],[aria-hidden=true]"))trigger.focus();
     else refreshTrigger.current?.focus();
-    detailTrigger.current=null;
+    detailTriggerId.current=null;
   }
   useEffect(()=>{
     if(!initialTaskId)return;
-    detailTrigger.current=null;
+    detailTriggerId.current=null;
     void readTarget({kind:"pinned",id:initialTaskId});
     return()=>{detailEpoch.current++;};
-  },[initialTaskId]);
+  },[initialTaskId,initialTaskRequest]);
   const receiptSlot=selected?projectReceiptReadSlot(selected,receipt):null;
   let conditions: Record<string, unknown> | null = null;
   if (receiptSlot?.state==="historical" && receipt && selected?.scope!=="runtime.execution.withheld" && typeof receipt.conditions === "string") {
@@ -131,7 +132,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
       <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
         const preview = unverifiedQuestionPreview(row);
         return <li key={row.task_id}>
-          <button type="button" aria-pressed={selected?.task_id === row.task_id} onClick={event=>{detailTrigger.current=event.currentTarget;void readTarget({kind:"listed",row});}}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
+          <button type="button" ref={node=>{if(node)rowTriggers.current.set(row.task_id,node);else rowTriggers.current.delete(row.task_id);}} aria-pressed={selected?.task_id === row.task_id} onClick={()=>{detailTriggerId.current=row.task_id;void readTarget({kind:"listed",row});}}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
           <p className="machine-receipt-observation">列表记录 · 未核对</p>
           {preview && <p className="machine-task-question-preview">{preview}</p>}
           <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>

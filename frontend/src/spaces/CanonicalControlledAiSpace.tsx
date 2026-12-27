@@ -17,7 +17,7 @@ import "./stitch-ai.css";
 import "./tide-ai.css";
 
 /** The three formal pages retain one journey; grants are still explicit Core documents. */
-export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpenReference,initialLearningItemKey,onOpenFolderBatch,futureHostActive=false}:{futureHostActive?:boolean;parentReturn?:import("react").ReactNode;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;pageId:string;onOpenPage?:(id:string)=>void;onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
+export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpenReference,initialLearningItemKey,onOpenFolderBatch,receiptReturnPage="13",futureHostActive=false}:{futureHostActive?:boolean;receiptReturnPage?:"13"|"14";parentReturn?:import("react").ReactNode;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;pageId:string;onOpenPage?:(id:string, keepRailFocus?:boolean, onAccepted?:()=>void)=>boolean|void|"pending";onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
  const [visited,setVisited]=useState(()=>new Set([pageId]));
  const [original,setOriginal]=useState<ContextConsumptionDto>();
  const [corrected,setCorrected]=useState<ContextConsumptionDto>();
@@ -26,6 +26,7 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
  const [proposedKnowledge,setProposedKnowledge]=useState<string>();
  const [boundKnowledge,setBoundKnowledge]=useState<string>();
  const [taskId,setTaskId]=useState<string>();
+ const [taskOpenRequest,setTaskOpenRequest]=useState(0);
  const [error,setError]=useState<string|null>(null);
  const [contextPane,setContextPane]=useState<"assets"|"context">(()=>initialLearningItemKey?"context":"assets");
  const [grantWrite,setGrantWrite]=useState<GrantWrite>();
@@ -68,7 +69,7 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
    </div></GlassSurface>
   </div>:null}
   {(visited.has("14")||pageId==="14")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-stage" hidden={pageId!=="14"}>
-    <div className="stitch-ai-card"><CanonicalAiJourneySpace returnAction={parentReturn} supplementalContent={<details className="journey-option"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details>} active={pageId==="14"} grantWrite={grantWrite} initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>{setTaskId(id);onOpenPage?.("22");}}/></div></GlassSurface>:null}
-  {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}>{pageId==="22"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史" actions={onOpenPage?<Button variant="secondary" onClick={()=>onOpenPage("14")}>返回纠正与复测</Button>:parentReturn}/>}<p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace futureHostActive={futureHostActive&&pageId==="22"} initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/></GlassSurface>:null}
+    <div className="stitch-ai-card"><CanonicalAiJourneySpace returnAction={parentReturn} supplementalContent={<details className="journey-option"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details>} active={pageId==="14"} grantWrite={grantWrite} initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>onOpenPage?.("22",false,()=>{setTaskId(id);setTaskOpenRequest(value=>value+1);})}/></div></GlassSurface>:null}
+  {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}>{pageId==="22"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史" actions={receiptReturnPage==="14"&&onOpenPage?<Button variant="secondary" onClick={()=>onOpenPage("14")}>返回纠正与复测</Button>:parentReturn??(onOpenPage?<Button variant="secondary" onClick={()=>onOpenPage("13")}>返回 AI 库</Button>:undefined)}/>}<p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace futureHostActive={futureHostActive&&pageId==="22"} initialTaskId={taskId} initialTaskRequest={taskOpenRequest} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/></GlassSurface>:null}
  </section>;
 }

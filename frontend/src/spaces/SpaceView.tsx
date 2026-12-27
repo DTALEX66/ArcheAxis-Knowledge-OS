@@ -78,7 +78,7 @@ export function SpaceView({
   selectedCapabilityId, uiPageId, initialDocumentId, readerFocusRequest, onOpenDocument, hasUnsavedDrafts, settingsEntry, onSettingsSection,
   onTrail,
   initialLearningItemKey, onReviewItem, initialPracticePreparation, onOpenPracticePreparation, requestedBatch, onOpenFolderBatch,
-  activationRevision, sourceJourney, pageRequest, sourceVisitActive = true, returnedCourse, onReturnedCourse, onOpenPinnedReference,
+  activationRevision, sourceJourney, pageRequest, receiptReturnPage, sourceVisitActive = true, returnedCourse, onReturnedCourse, onOpenPinnedReference,
 }: {
   spaceId: SpaceId;
   onInspect: InspectionHandler;
@@ -98,6 +98,7 @@ export function SpaceView({
   requestedBatch?:FolderBatchSelection; onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;
   onOpenPracticePreparation?: (preparation: PblPracticeSnapshot) => void;
   pageRequest?:{id:string;sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget};
+  receiptReturnPage?: "13"|"14";
   activationRevision?: number;
   sourceVisitActive?: boolean;
   onOpenPinnedReference?: OpenPinnedReference;
@@ -253,7 +254,7 @@ export function SpaceView({
     return <CollectionPanel document={document} value={attrs.archeaxis_collection} readOnly={readOnly} onPendingEditChange={pending} onOpenReference={setPinnedReference} onChange={value=>change({...envelope,attrs:{...attrs,archeaxis_collection:value}})}/>;
   }}/>;
   if (uiPageId === "05") return <CanonicalResearchSpace futureHostActive={sourceVisitActive} startAtTopics onOpenReference={setPinnedReference} onReadSource={readSourceJourney} onTrail={onTrail}/>;
-  if(uiPageId&&["13","14","22"].includes(uiPageId))return <CanonicalControlledAiSpace futureHostActive={sourceVisitActive} parentReturn={parentReturn} pageId={uiPageId} initialLearningItemKey={initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onOpenReference={setPinnedReference} onOpenFolderBatch={onOpenFolderBatch}/>;
+  if(uiPageId&&["13","14","22"].includes(uiPageId))return <CanonicalControlledAiSpace futureHostActive={sourceVisitActive} parentReturn={parentReturn} receiptReturnPage={receiptReturnPage} pageId={uiPageId} initialLearningItemKey={initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onOpenReference={setPinnedReference} onOpenFolderBatch={onOpenFolderBatch}/>;
   if (uiPageId === "15") return <CanonicalResourcesSpace futureHostActive={sourceVisitActive} parentReturn={parentReturn} onOpenDocument={onOpenDocument} onOpenCapability={onOpenCapability}/>;
   if (uiPageId === "06" || uiPageId === "07") return <CanonicalLearningJourneySpace onOpenReference={setPinnedReference} reviewRequest={pageRequest?.id==="06"?pageRequest.sequence:undefined} libraryTabs={Boolean(onOpenPage)} pageId={uiPageId} initialItemKey={initialLearningItemKey} onLearningItem={onReviewItem} onResumePractice={onReviewItem?draft=>onReviewItem(draft.item_key,"11",draft):undefined} onOpenPage={onOpenPage} onTrail={onTrail} onOpenPracticePreparation={onOpenPracticePreparation} onReadSource={readSourceJourney} sourceVisitActive={uiPageId==="07"&&sourceVisitActive} courseReturn={uiPageId==="07" && courseReturn!==focusedCourseReturn.current?courseReturn:undefined}
     consumeCourseReturn={receipt=>{if(courseReturn===receipt)focusedCourseReturn.current=receipt;}} activationRevision={activationRevision} interactiveRequest={pageRequest?.id==="07"&&pageRequest.interactiveScene?{target:pageRequest.interactiveScene,sequence:pageRequest.sequence}:undefined}/>;

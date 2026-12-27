@@ -3,8 +3,8 @@ import {expect,it,vi} from "vitest";
 import {CanonicalControlledAiSpace} from "../spaces/CanonicalControlledAiSpace";
 vi.mock("../spaces/CanonicalAiAssetsSpace",()=>({CanonicalAiAssetsSpace:({workspaceHeader}:{workspaceHeader?:import("react").ReactNode})=><section><div className="tide-ai-asset-main" data-glass-surface="pane">{workspaceHeader}<div role="region" aria-label="资产与评审滚动区域"><label>资产保留草稿<input defaultValue=""/></label></div></div><div className="tide-ai-asset-inspector" data-glass-surface="pane"/></section>}));
 vi.mock("../spaces/CanonicalContextSpace",()=>({CanonicalContextSpace:()=> <label>上下文保留草稿<input defaultValue=""/></label>}));
-vi.mock("../spaces/CanonicalAiJourneySpace",()=>({CanonicalAiJourneySpace:()=> <p>纠正与复测</p>}));
-vi.mock("../spaces/CanonicalMachineReceiptsSpace",()=>({CanonicalMachineReceiptsSpace:()=> <p>任务记录</p>}));
+vi.mock("../spaces/CanonicalAiJourneySpace",()=>({CanonicalAiJourneySpace:({onOpenReceipts}:{onOpenReceipts?:(id:string)=>void})=> <><p>纠正与复测</p><button onClick={()=>onOpenReceipts?.("fixture-receipt")}>模拟打开指定回执</button></>}));
+vi.mock("../spaces/CanonicalMachineReceiptsSpace",()=>({CanonicalMachineReceiptsSpace:({initialTaskRequest,initialTaskId}:{initialTaskRequest?:number;initialTaskId?:string})=> <p aria-label="模拟回执请求">{initialTaskRequest}:{initialTaskId??"none"}</p>}));
 vi.mock("../components/CharacterMemoryPanel",()=>({CharacterMemoryPanel:()=>null}));
 it("keeps a single visible current workflow label when moving between AI pages",()=>{
  const open=vi.fn();
@@ -30,21 +30,35 @@ it("shows one object editor and retains both mounted drafts while switching work
  expect(context).toBeVisible();expect(context).toHaveValue("上下文未保存内容");expect(asset).toHaveValue("资产未保存内容");
 });
 
-it("keeps the one real receipt return action and the retained review destination",()=>{
- const open=vi.fn(); const generic=vi.fn();
- render(<CanonicalControlledAiSpace pageId="22" onOpenPage={open} parentReturn={<button onClick={generic}>返回AI库</button>}/>);
- expect(screen.queryByRole("button",{name:"返回AI库"})).toBeNull();
+it.each(["13","14"] as const)("keeps one real receipt return action matching its accepted source %s",origin=>{
+ const open=vi.fn();const generic=vi.fn();
+ render(<CanonicalControlledAiSpace pageId="22" receiptReturnPage={origin} onOpenPage={open} parentReturn={<button onClick={generic}>返回AI库</button>}/>);
  const title=screen.getByRole("heading",{name:"调用与处理历史"});
  const peer=title.closest(".sideglass-stage-body")!;
  expect(peer).toHaveAttribute("data-glass-surface","pane");
  expect(title.closest(".aaos-page-header")?.parentElement).toBe(peer);
- const back=within(peer as HTMLElement).getByRole("button",{name:"返回纠正与复测"});
- expect(screen.getAllByRole("button",{name:"返回纠正与复测"})).toHaveLength(1);
- expect(back).toBeVisible();fireEvent.click(back);
- expect(open).toHaveBeenLastCalledWith("14");expect(generic).not.toHaveBeenCalled();
+ const label=origin==="14"?"返回纠正与复测":"返回AI库";
+ expect(screen.getAllByRole("button",{name:label})).toHaveLength(1);
+ expect(screen.queryByRole("button",{name:origin==="14"?"返回AI库":"返回纠正与复测"})).toBeNull();
+ fireEvent.click(within(peer as HTMLElement).getByRole("button",{name:label}));
+ if(origin==="14"){expect(open).toHaveBeenLastCalledWith("14");expect(generic).not.toHaveBeenCalled();}
+ else{expect(generic).toHaveBeenCalledTimes(1);expect(open).not.toHaveBeenCalled();}
 });
 
 
+it("publishes an explicit receipt request only after the guarded navigation is accepted",()=>{
+ const open=vi.fn().mockReturnValue(false);
+ const ui=render(<CanonicalControlledAiSpace pageId="14" onOpenPage={open}/>);
+ fireEvent.click(screen.getByRole("button",{name:"模拟打开指定回执"}));
+ expect(open.mock.calls[0][0]).toBe("22");
+ ui.rerender(<CanonicalControlledAiSpace pageId="22" onOpenPage={open}/>);
+ expect(screen.getByLabelText("模拟回执请求")).toHaveTextContent("0:none");
+ ui.rerender(<CanonicalControlledAiSpace pageId="14" onOpenPage={open}/>);
+ open.mockImplementation((_id:string,_keep?:boolean,accepted?:()=>void)=>{accepted?.();return true;});
+ fireEvent.click(screen.getByRole("button",{name:"模拟打开指定回执"}));
+ ui.rerender(<CanonicalControlledAiSpace pageId="22" onOpenPage={open}/>);
+ expect(screen.getByLabelText("模拟回执请求")).toHaveTextContent("1:fixture-receipt");
+});
 it("keeps context commands inside its stationary peer and returns focus across the retained two modes",()=>{
  const back=vi.fn();
  render(<CanonicalControlledAiSpace pageId="13" onOpenPage={vi.fn()} parentReturn={<button onClick={back}>返回AI库</button>}/>);

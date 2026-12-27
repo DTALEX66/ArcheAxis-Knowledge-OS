@@ -226,7 +226,17 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
   const readyForUse=!!value&&!!base&&!!savedGrant&&savedGrant.state==="granted"&&eq(savedGrant,value)&&!selectionFenced&&!savedExpiry&&!dirty&&!busy&&!write.current&&!request.current&&expiry===null&&value.state==="granted";
   const manualPrimary=readyForUse&&value?.consumer==="manual-context-packet"&&value.operations.includes("read_packet");
   const localPrimary=readyForUse&&value?.consumer==="local-machine"&&onUse?(value.operations.includes("answer")?"answer":value.operations.includes("retest")?"retest":null):null;
-  const currentGrantSummary=selectionBusy?"正在读取另一固定版本，使用操作暂停。":!asset?"没有可操作的当前固定版本。":!adopted?"此固定资产未采用、已到期或不可读取；不能新建使用。":!value||selectionMismatch?"当前固定版本的使用授权尚未读取核对。":write.current||grantWrite?grantStatus:dirty||expiry!==null?"授权编辑尚未保存；当前使用已暂停。":grantStatus;
+  function assetUnavailableSummary(){
+    if(!asset)return "没有可操作的当前固定版本。";
+    try{
+      const parsed=parseAsset(record(record(asset.editor_json).attrs).archeaxis_ai_asset);
+      if(parsed?.state==="candidate")return "此固定版本尚未采用，不能新建使用授权。";
+      if(parsed?.state==="withdrawn")return "此固定版本的资产已撤回，不能新建使用授权。";
+      if(parsed?.state==="adopted"&&expired(parsed.expires_at))return "此固定资产已到期，不能新建使用授权。";
+    }catch{/* Keep the original permission gates; describe only the unreadable content. */}
+    return "此固定资产的内容尚无法识别，不能新建使用授权。";
+  }
+  const currentGrantSummary=selectionBusy?"正在读取另一固定版本，使用操作暂停。":!adopted?assetUnavailableSummary():!value||selectionMismatch?"当前固定版本的使用授权尚未读取核对。":write.current||grantWrite?grantStatus:dirty||expiry!==null?"授权编辑尚未保存；当前使用已暂停。":grantStatus;
   const newGrant = adopted && <AaosButton ref={grantTrigger} variant={manualPrimary||localPrimary||isNewDraft||write.current?"secondary":"primary"} className={manualPrimary||localPrimary||isNewDraft||write.current?undefined:"tide-primary"} aria-controls={grantEditorId}
     disabled={selectionBusy||busy||dirty||picking||!!write.current||!!request.current||expiry!==null}
     onClick={start}>为当前已采用资产新建授权</AaosButton>;
@@ -305,7 +315,7 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
    </div><p role="status">{receipt.duplicate?"已取回原手工包，未发送或执行。":"已准备手工包，未发送或执行。"}</p></>:null}{message?<p role="status">{message}</p>:null}{error!=null?<><p role="alert">{failureMessage(error)}</p><RawReceiptButton label="资产授权错误详细信息" payload={error}/></>:null}
   </div>
   <div className="tide-ai-actions">
-   {value?(actionHost&&(manualPrimary||value.consumer!=="manual-context-packet")?null:manualButton):adopted?(anchoredGrant?null:newGrant):<p>{asset?"请先采用资产再授权。":"保存并采用资产后，可为该版本单独授权。"}</p>}{actionHost&&(manualPrimary||localPrimary)?newGrant:null}
+   {value?(actionHost&&(manualPrimary||value.consumer!=="manual-context-packet")?null:manualButton):adopted?(anchoredGrant?null:newGrant):actionHost?null:<p>{selectionBusy||asset?currentGrantSummary:"保存并采用资产后，可为该版本单独授权。"}</p>}{actionHost&&(manualPrimary||localPrimary)?newGrant:null}
   </div>
   </section>;
   return <>{actionHost?createPortal(<><div className="tide-current-grant-summary" role="status"><strong>固定版使用授权</strong><span>当前版本：{currentGrantSummary}</span>{asset&&value&&!selectionMismatch&&base&&!selectionBusy?<small>授权记录 v{base.version} · {value.consumer==="manual-context-packet"?"手工包":"本地机器"} · {value.operations.map(op=>op==="answer"?"回答":op==="retest"?"独立复测":"读取").join("、")||"未选择"} · {expiryDescription(value.expires_at)}</small>:null}</div><div className="tide-ai-actions">{portalNext}</div></>,actionHost):null}

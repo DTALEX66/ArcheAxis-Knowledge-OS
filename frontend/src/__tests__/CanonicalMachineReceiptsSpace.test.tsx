@@ -189,3 +189,48 @@ it("ignores a late pinned ACK after a new explicit target is opened",async()=>{
   expect(screen.getByLabelText("历史机器回答")).toHaveTextContent("NEWER ANSWER");
   expect(screen.queryByText("SYNTHETIC answer")).toBeNull();
 });
+
+
+it("reopens exactly the same pinned task only on a new explicit request, without executing it",async()=>{
+  bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:[],next_cursor:null}:row("pinned"));
+  const {rerender}=render(<CanonicalMachineReceiptsSpace initialTaskId="pinned" initialTaskRequest={1}/>);
+  expect(await screen.findByLabelText("历史机器回答")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
+  expect(screen.queryByLabelText("历史机器回答")).toBeNull();
+  rerender(<CanonicalMachineReceiptsSpace active={false} initialTaskId="pinned" initialTaskRequest={1}/>);
+  rerender(<CanonicalMachineReceiptsSpace active initialTaskId="pinned" initialTaskRequest={1}/>);
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_task_get")).toHaveLength(1);
+  rerender(<CanonicalMachineReceiptsSpace initialTaskId="pinned" initialTaskRequest={2}/>);
+  expect(await screen.findByLabelText("历史机器回答")).toBeVisible();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_task_get")).toEqual([["machine_task_get",{task_id:"pinned"}],["machine_task_get",{task_id:"pinned"}]]);
+  expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get","sources_list"].includes(op))).toBe(true);
+});
+
+it("restores the exact listed task trigger after refresh removes and pagination remounts that identity",async()=>{
+  bridge.call.mockImplementation(async(op:string,p:{cursor?:string;task_id?:string}={})=>{
+    if(op==="machine_tasks_list")return p.cursor?{items:[row("answer_b")],next_cursor:null}:{items:[row()],next_cursor:"answer_a"};
+    if(op==="machine_task_get"&&p.task_id==="answer_b")return row("answer_b");
+    throw new Error("unexpected operation");
+  });
+  render(<CanonicalMachineReceiptsSpace/>);
+  fireEvent.click(await screen.findByRole("button",{name:"查看更多任务记录"}));
+  const old=await screen.findByRole("button",{name:"AI 回答 2 · 未测评"});
+  fireEvent.click(old);expect(await screen.findByLabelText("历史机器回答")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"刷新任务记录"}));
+  const more=await screen.findByRole("button",{name:"查看更多任务记录"});
+  expect(old.isConnected).toBe(false);
+  expect(screen.getByLabelText("历史机器回答")).toBeVisible();
+  fireEvent.click(more);
+  const replacement=await screen.findByRole("button",{name:"AI 回答 2 · 未测评"});
+  expect(replacement).not.toBe(old);
+  fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
+  expect(replacement).toHaveFocus();
+  expect(screen.queryByLabelText("历史机器回答")).toBeNull();
+  fireEvent.click(replacement);expect(await screen.findByLabelText("历史机器回答")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"刷新任务记录"}));
+  await screen.findByRole("button",{name:"查看更多任务记录"});
+  expect(replacement.isConnected).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
+  expect(screen.getByRole("button",{name:"刷新任务记录"})).toHaveFocus();
+  expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get","sources_list"].includes(op))).toBe(true);
+});

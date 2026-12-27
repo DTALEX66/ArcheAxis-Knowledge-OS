@@ -263,7 +263,7 @@ function reading(){
     ${entry?'<div class="between controls">'+ib('prev','back','上一处')+'<b>'+esc(at(l))+'</b>'+ib('next','arrow','下一处')+'</div>':''}
     ${pdf?'<canvas aria-label="PDF 原件"></canvas><small id="pdfStatus"></small>':''}
     ${i.kind==='srt'&&entry?'<div class="subtitle"><small>'+clock(l.start_ms)+' – '+clock(l.end_ms)+'</small><blockquote>'+esc(entry.quote)+'</blockquote><small>第 '+(cursor+1)+' / '+entries.length+' 处</small></div>':''}
-    ${entry&&v&&i.kind==='pdf'?'<blockquote>'+esc(entry.quote)+'</blockquote>':''}
+    ${entry&&v&&i.kind==='pdf'?'<small>解析副本摘录 · 正文请对照原件</small><blockquote>'+esc(entry.quote)+'</blockquote>':''}
     ${!entry&&i.kind!=='pdf'?'<article class="original">'+esc(text(i))+'</article>':''}
     ${copy&&copy.total>entries.length?'<p>已带回前 '+entries.length+' 处。可从桌面导出同版本的后续位置，或在桌面打开。</p>':''}
     ${entry?`<label>阅读批注<textarea rows="2" id="annotation" placeholder="写下你对这一处的理解">${esc(note)}</textarea></label>

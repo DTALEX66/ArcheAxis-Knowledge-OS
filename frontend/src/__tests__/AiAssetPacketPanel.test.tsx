@@ -20,7 +20,33 @@ afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 async function authorize(){fireEvent.click(screen.getByRole("button",{name:"为当前已采用资产新建授权"}));fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"手工接续"}});fireEvent.change(screen.getByLabelText("使用授权依据"),{target:{value:"本人明确决定"}});fireEvent.click(screen.getByRole("button",{name:"明确授权手工包"}));await screen.findByText("已读回此固定版本的授权记录；使用前仍需核对。");await waitFor(()=>expect(screen.getByRole("button",{name:"准备手工上下文包"})).toBeEnabled());}
 it("candidate asset cannot grant and candidate authorization saves without complete purpose",async()=>{render(<AiAssetPacketPanel asset={{...doc,editor_json:{type:"doc",attrs:{archeaxis_ai_asset:{...asset,state:"candidate"}}}}} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={vi.fn()}/>);expect(screen.queryByRole("button",{name:"为当前已采用资产新建授权"})).toBeNull();
  expect(screen.queryByRole("button",{name:"保存授权候选"})).toBeNull();
- await screen.findByText("请先采用资产再授权。");expect(writes).toEqual([]);});
+ await screen.findByText("此固定版本尚未采用，不能新建使用授权。");expect(writes).toEqual([]);});
+it.each([
+  ["candidate","此固定版本尚未采用，不能新建使用授权。"],
+  ["withdrawn","此固定版本的资产已撤回，不能新建使用授权。"],
+  ["expired","此固定资产已到期，不能新建使用授权。"],
+  ["null","此固定资产的内容尚无法识别，不能新建使用授权。"],
+  ["throw","此固定资产的内容尚无法识别，不能新建使用授权。"],
+] as const)("reports only the known fixed asset restriction (%s), without offering new use", (mode,summary)=>{
+ const actionHost=document.createElement("div");document.body.append(actionHost);
+ const packet=vi.fn(),onUse=vi.fn();
+ const fixed:DocumentDto={...doc,version:3,editor_json:{type:"doc",attrs:{archeaxis_ai_asset:{...asset,state:mode==="candidate"?"candidate":mode==="withdrawn"?"withdrawn":"adopted",expires_at:mode==="expired"?1:null}},content:[]}};
+ const decode=(v:unknown)=>{if(mode==="throw")throw new Error("invalid fixture content");return mode==="null"?null:parseAsset(v);};
+ try{
+  const props={asset:fixed,parseAsset:decode,parseGrant,packetCommand:packet,onUse,actionHost};
+  const view=render(<AiAssetPacketPanel {...props}/>);
+  expect(within(actionHost).getByRole("status")).toHaveTextContent("当前版本："+summary);
+  expect(screen.getAllByText("当前版本："+summary)).toHaveLength(1);
+  expect(screen.queryByRole("button",{name:"为当前已采用资产新建授权"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"准备手工上下文包"})).toBeNull();
+  expect(screen.queryByRole("button",{name:/使用实际资产授权进入/})).toBeNull();
+  expect(screen.getByRole("button",{name:"选择已保存资产授权"})).toBeEnabled();
+  view.rerender(<AiAssetPacketPanel {...props} selectionBusy/>);
+  expect(within(actionHost).getByRole("status")).toHaveTextContent("正在读取另一固定版本，使用操作暂停。");
+  expect(screen.getByRole("button",{name:"选择已保存资产授权"})).toBeDisabled();
+  expect(writes).toEqual([]);expect(bridge.call).not.toHaveBeenCalled();expect(packet).not.toHaveBeenCalled();expect(onUse).not.toHaveBeenCalled();
+ }finally{actionHost.remove();}
+});
 it("discards an unsubmitted new grant in the main column and returns focus without a write",()=>{
  const actionHost=document.createElement("div"),draftHost=document.createElement("div");
  document.body.append(actionHost,draftHost);

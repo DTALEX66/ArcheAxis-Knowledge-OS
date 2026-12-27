@@ -39,7 +39,7 @@ function setup(){bridge.call.mockImplementation(async(op:string,p:J={})=>{
  if(op==="machine_retest"){writes.push({op,body:structuredClone(p.body)});const b=p.body,answer={schema:"archeaxis.machine-retest/v1",answer_id:"retest-exact",retest_task_id:"retest-exact",retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,answer:{answer:"SIMULATED 复测回答",model:"SIMULATED-model"},authority:"candidate",request:{retest_of:b.retest_of,knowledge_id:b.knowledge_id,question:b.question,max_tokens:b.max_tokens,context_grant:b.context_grant}};Object.assign(answer,{execution_request:{schema:"archeaxis.machine-retest-execution/v1",timeout_s:b.timeout_s,context_sha256:hash,request:answer.request}});tasks.set("retest-exact",task(answer,"runtime.retest"));return answer;}
  throw new Error(`unconfigured ${op}`);
 });}
-function Journey(){const[page,setPage]=useState("13");return <SpaceView spaceId={findUiPage(page)!.space} uiPageId={page} onOpenPage={setPage} initialLearningItemKey="assessment-exact" onInspect={()=>{}} onNavigate={()=>{throw new Error("legacy navigation forbidden");}}/>;}
+function Journey(){const[page,setPage]=useState("13");const[receiptReturnPage,setReceiptReturnPage]=useState<"13"|"14">("13");function go(id:string,_keep?:boolean,accepted?:()=>void){if(id==="22"&&page!=="22")setReceiptReturnPage(page==="14"?"14":"13");setPage(id);accepted?.();return true;}return <SpaceView spaceId={findUiPage(page)!.space} uiPageId={page} onOpenPage={go} receiptReturnPage={receiptReturnPage} initialLearningItemKey="assessment-exact" onInspect={()=>{}} onNavigate={()=>{throw new Error("legacy navigation forbidden");}}/>;}
 beforeEach(()=>{vi.stubGlobal("crypto",webcrypto);docs.clear();tasks.clear();writes.length=0;correctionStatus="candidate";bridge.call.mockReset();setup();});
 async function grant(operation:"answer"|"retest",purpose:string){
  fireEvent.click(await screen.findByRole("button",{name:"读取指定知识并建立上下文候选"}));await screen.findByText(/已选知识，请填写用途和授权依据/);
@@ -194,6 +194,13 @@ it("SIMULATED actual mounted 13→14 correction/review→13 independent grant→
  expect(knowledge(candidateId)).toMatchObject({source_id:null,anchor_id:null});const correction=writes.find(w=>w.op==="machine_correction")!.body;expect(correction.knowledge_id).toBe(originalId);expect(correction.answer_id).toBe("answer_req_"+createHash("sha256").update(answer.client_request_id).digest("hex"));expect(correction.question).toBe(answer.question);expect(correction.machine_answer).toBe("SIMULATED 错误回答");
  expect(answer.knowledge_id).toBe(originalId);expect(retest.knowledge_id).toBe(candidateId);expect(retest.question).toBe(answer.question);expect(retest.retest_of).toBe("evaluation_"+"answer_req_"+createHash("sha256").update(answer.client_request_id).digest("hex"));expect(retest.context_grant.document_id).not.toBe(answer.context_grant.document_id);
  fireEvent.click(screen.getByRole("button",{name:"查看本次运行详细记录"}));expect(await screen.findByLabelText("历史机器回答")).toHaveTextContent("SIMULATED 复测回答");expect(bridge.call).toHaveBeenCalledWith("machine_task_get",{task_id:"retest-exact"});
+ fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
+ expect(screen.queryByLabelText("历史机器回答")).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"返回纠正与复测"}));expect(screen.getByLabelText("独立复测机器回答")).toHaveTextContent("SIMULATED 复测回答");
+ const previousReads=bridge.call.mock.calls.filter(([op,p])=>op==="machine_task_get"&&p?.task_id==="retest-exact").length;
+ fireEvent.click(screen.getByRole("button",{name:"查看本次运行详细记录"}));
+ expect(await screen.findByLabelText("历史机器回答")).toHaveTextContent("SIMULATED 复测回答");
+ expect(bridge.call.mock.calls.filter(([op,p])=>op==="machine_task_get"&&p?.task_id==="retest-exact")).toHaveLength(previousReads+1);
  fireEvent.click(screen.getByRole("button",{name:"返回纠正与复测"}));expect(screen.getByLabelText("独立复测机器回答")).toHaveTextContent("SIMULATED 复测回答");expect(writes.filter(w=>w.op==="machine_answer")).toHaveLength(1);expect(writes.filter(w=>w.op==="machine_retest")).toHaveLength(1);
 });
 it("SIMULATED binding learning knowledge only reads a candidate and never grants permissions or invokes a model",async()=>{

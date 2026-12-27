@@ -4,9 +4,10 @@
 
 ## 2026-12-27 V14
 
-**现行移动端候选。** 继承桌面 V14 的 SUP-044 视觉权威，适配实际手机浏览器触控、三导航、真实搜索/采集/学习/续读、原件与显式交接。原生真机暂不验；不提供未实现的模型、插件或专业桌面编辑入口。提供独立移动表现层，绝不改变桌面能力。Provider、权威登记、15 条回环 URL 和文件协议不变。六张现行素材共 177,346 字节；两张源自批准底图，四张独立生成的冰蓝星环玻璃卡片图。实际来源和 SHA 见 [ASSET-PROVENANCE.json](ASSET-PROVENANCE.json)，不使用任何旧 r6 原字节。
+**现行移动端候选。** 继承桌面 V14 的 SUP-044 视觉权威，适配实际手机浏览器触控、三导航、真实搜索/采集/学习/续读、原件与显式交接。原生真机暂不验；不提供未实现的模型、插件或专业桌面编辑入口。提供独立移动表现层，绝不改变桌面能力。Provider、权威登记、16 条固定回环 URL；文件协议不变。七张现行 WebP 素材共 4,718,276 字节，包括三张桌面权威底图及四张玻璃卡片图。实际来源和 SHA 见 [ASSET-PROVENANCE.json](ASSET-PROVENANCE.json)，不使用任何旧 r6 原字节。
 
 ```sh
+node mobile/project-desktop-appearance.mjs --check  # 维护/发布时校验桌面外观投影
 node mobile/build-assets-manifest.mjs --check
 node mobile/check-authority.mjs
 node --test mobile/check-lifecycle.mjs
@@ -135,14 +136,14 @@ node --test mobile/check-lifecycle.mjs
 node mobile/check-protocol.mjs
 # 现行供应商合同（不需要完整手机视觉即可运行）：
 node mobile/check-authority.mjs
-node mobile/build-assets-manifest.mjs --check       # 当前应退出 1：PENDING_DOT_MUSE；有 6 张真实 WebP 后先跑写入模式
+node mobile/build-assets-manifest.mjs --check       # 当前七张视觉齐备时应通过；缺失或未核实则退出 1
 node mobile/build-assets-manifest.mjs               # 仅哈希 mobile/assets/<slot>.webp 并写清单；无资产时退出 1 且不改清单
-# 下列整页/单文件检查在 mobile/assets.manifest.json 补齐 6 个 DOT/MUSE 视觉前会因 MOBILE_VISUALS_PENDING 退出 1：
+# 当前七张 DOT/MUSE 视觉通过清单校验后执行；缺失时仍以 MOBILE_VISUALS_PENDING 拒绝：
 node mobile/check.mjs
 node mobile/check-portable.mjs
 ```
 
-需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认以本 `mobile/` 所属检出为设计根，校验 SUP-044 登记、品牌、底图与 `mobile/assets.manifest.json`；也可用 AAOS_DESIGN_ROOT 指向具备同一 pin 与清单的授权检出。**只检出此分支不足以运行手机视觉服务：还需要 DOT/MUSE 的 6 个清单视觉。** 现行交接见 [SUP-044 接续说明](DOT-20261225-SUP044.md)；[旧 DOT 提示](DOT.md) 仅作历史线索，不要用旧稿或空图替代。
+需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认以本 `mobile/` 所属检出为设计根，校验 SUP-044 登记、品牌、底图与 `mobile/assets.manifest.json`；也可用 AAOS_DESIGN_ROOT 指向具备同一 pin 与清单的授权检出。**运行手机视觉服务须同时具备权威登记及 DOT/MUSE 已核实的七张清单视觉。** 现行交接见 [SUP-044 接续说明](DOT-20261225-SUP044.md)；[旧 DOT 提示](DOT.md) 仅作历史线索，不要用旧稿或空图替代。
 
 ### 旧 Windows 环境与结果，仅供回查
 
