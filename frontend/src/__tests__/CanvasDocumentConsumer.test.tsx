@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { DocumentDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
-import vaultCanvas from "../../../crates/archeaxis-archive/tests/fixtures/obsidian-vault/vault.canvas?raw";
+import { readRepositoryFixture } from "../test/repositoryFixture";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { decodeEditorContent } from "../components/DocumentEditor";
@@ -12,6 +12,8 @@ import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { CoreWorkingStateSession, type WorkingRead, type WorkingState, type WorkingTransport } from "../presentation/coreWorkingState";
 import { assertCanvasBudget, assertCanvasOriginalSize, CANVAS_ORIGINAL_LIMIT, confirmCanvasDocument, mappedCanvasEdgeEndpoints, mappedCanvasGeometry, mappedCanvasNodeOrder, mappedCanvasTexts, parseCanvas, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport } from "../presentation/canvasDocument";
 import type { OriginalNoteAttempt } from "../presentation/originalNoteWrite";
+
+const vaultCanvas = readRepositoryFixture("obsidianCanvas");
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));

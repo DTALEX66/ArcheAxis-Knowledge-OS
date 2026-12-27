@@ -26,7 +26,7 @@ LMSTUDIO_DIRECTORY = "workers/machine/lmstudio-sdk"
 BUNDLED_MACHINE = "machine/worker_machine_bundled.py"
 # Digest of sorted UTF-8 member names, NUL and binary SHA-256 for the
 # 12 official npm tarballs pinned by config/model-profiles/lm-studio-sdk.
-LMSTUDIO_NPM_TREE = "7b89b325f03a5b322ec738b84a1ebdf112937788b0e3d6581aa31e8b1b2af4a6"
+LMSTUDIO_NPM_TREE = "79b8d6846bb346f0b63102bdbe1f66072ad75ef7afff0309a930c05333587c93"
 MAX_OPENMAIC_MANIFEST_BYTES = 16 * 1024 * 1024
 FIXED_WEBVIEW2_MANIFEST_SHA256 = "d465623969d3ba9ac271deb6fb81865007261e20c93dd723ff65c38144bc89f7"
 # Public file shipped by the already qualified locked FastAPI distribution.

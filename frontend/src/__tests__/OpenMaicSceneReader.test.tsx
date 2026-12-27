@@ -13,7 +13,9 @@ import "../components/DocumentEditor";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { sha256 } from "../presentation/exchangeProof";
 import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
-import officialInteractiveSource from "../../../services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/e2e/fixtures/interactive-state.ts?raw";
+import { readRepositoryFixture } from "../test/repositoryFixture";
+
+const officialInteractiveSource = readRepositoryFixture("openMaicInteractive");
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const working = vi.hoisted(() => ({ pendingMaterial: null as null | {document_id:string;version:number;content_sha256:string}, status: "ready", server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));

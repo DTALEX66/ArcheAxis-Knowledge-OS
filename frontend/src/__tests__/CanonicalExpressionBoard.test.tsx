@@ -299,7 +299,11 @@ describe("DSH handoff P21 dense canvas view and source media",()=>{
     Object.defineProperties(region,{clientWidth:{value:600},clientHeight:{value:320}});
     const plane=container.querySelector<HTMLElement>(".expression-plane")!;
     const scale=()=>Number(plane.style.transform.match(/scale\((.+)\)/)![1]);
-    fireEvent.click(screen.getByRole("button",{name:"适应全部"}));const fitted=scale();
+    fireEvent.click(screen.getByRole("button",{name:"适应全部"}));
+    // CSSOM rounds scale() when serialized. Derive the ratio from the actual plane.
+    const fitted = Math.min(1, (region.clientWidth - 2) / parseFloat(plane.style.width),
+      (region.clientHeight - 2) / parseFloat(plane.style.height));
+    expect(scale()).toBeCloseTo(fitted, 8);
     expect(fitted).toBeLessThan(.02);expect(fitted).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button",{name:"放大画布"}));
     expect(scale()).toBeCloseTo(fitted*Math.SQRT2,8);expect(scale()).toBeLessThan(.05);

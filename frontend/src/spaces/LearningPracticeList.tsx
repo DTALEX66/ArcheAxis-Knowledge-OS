@@ -65,7 +65,7 @@ export function LearningPracticeList({ current, open, courses, tools, review }: 
         const drafting = Object.values(working?.state.learning_drafts ?? {}).some(row => row.item_key === key && row.answer.trim());
         return <li key={key}><button type="button" data-learning-item-key={key} ref={current === key ? selection : undefined}
           onClick={() => open(key, review || history || pending ? "12" : "11")}>
-          <span>{usable || history ? learningTitle(item.display_title, "复习题") : "学习记录暂不可用"}</span>
+          <span>{usable || history ? learningTitle(item.display_title, "复习题") : "学习记录暂不可用"}</span>{" "}
           <small>{history ? "历史答卷 · 只读" : !usable ? "重新核对" : pending ? "提交待核对" :
             review ? drafting ? "核对未提交作答" : "查看反馈与修订" : drafting ? "继续作答" : "开始练习"}</small>
         </button></li>;

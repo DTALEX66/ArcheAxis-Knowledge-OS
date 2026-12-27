@@ -63,7 +63,9 @@ it("SIMULATED zoom/pan/fit update view state without opening or changing graph d
   const world = container.querySelector("[data-graph-viewport]")!, previous = world.getAttribute("transform");
   fireEvent.keyDown(screen.getByLabelText("关系星图视口"), { key: "ArrowRight" }); expect(world.getAttribute("transform")).not.toBe(previous);
   const graph = screen.getByLabelText("关系星图视口"), beforeDrag = world.getAttribute("transform");
+  const capture = vi.spyOn(graph, "setPointerCapture").mockImplementation(() => undefined);
   fireEvent.pointerDown(graph, { pointerId: 7, button: 0, clientX: 10, clientY: 10 });
+  expect(capture).toHaveBeenCalledWith(7);
   fireEvent.pointerMove(graph, { pointerId: 7, clientX: 100, clientY: 60 }); fireEvent.pointerUp(graph, { pointerId: 7 });
   expect(world.getAttribute("transform")).not.toBe(beforeDrag);
   fireEvent.click(screen.getByRole("button", { name: "适应全部节点" }));

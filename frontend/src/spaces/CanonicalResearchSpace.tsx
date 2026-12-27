@@ -965,7 +965,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         {error?<StatusBanner tone="danger" title="文档列表读取失败。" action={<Button variant="secondary" disabled={loading} onClick={()=>void list(false)}>重试</Button>}/>:
           loading?<p role="status">正在读取专题…</p>:!summaries.length?<p>当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。</p>:null}
         {summaries.map(item=><button type="button" key={item.document_id} className="tide-fact" onClick={()=>enterStudy(item.document_id)}>
-          <span>版本 {item.version}</span><strong>{item.research_summary?.question_preview||documentDisplayTitle(item.title)}</strong><span>{documentDisplayTitle(item.title)}</span>
+          <span>版本 {item.version}</span>{" "}<strong>{item.research_summary?.question_preview||documentDisplayTitle(item.title)}</strong>{" "}<span>{documentDisplayTitle(item.title)}</span>
         </button>)}
         {cursor&&<Button variant="secondary" disabled={loading} onClick={()=>void list(true)}>继续查找专题</Button>}
       </section>}
@@ -980,11 +980,11 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       </div>
         <div className="tide-study-tabs">
           <button type="button" aria-pressed={researchPane==="evidence"} onClick={()=>focusResearchPane("evidence")}>
-            <BookMarked size={16}/>文献与批注<span className="sr-only"> · 证据对比 ({b.value.materials.length})</span>
+            <BookMarked size={16}/>文献与批注{" "}<span className="sr-only">· 证据对比 ({b.value.materials.length})</span>
           </button>
           <button type="button" aria-pressed={researchPane==="tools"} onClick={()=>focusResearchPane("tools")}><FlaskConical size={16}/>研究工具</button>
           <button type="button" className="tide-primary" aria-pressed={researchPane==="conclusions"} onClick={()=>focusResearchPane("conclusions")}>
-            <SquarePen size={16}/>记录判断<span className="sr-only"> · 结论 ({b.value.conclusions.length})</span>
+            <SquarePen size={16}/>记录判断{" "}<span className="sr-only">· 结论 ({b.value.conclusions.length})</span>
           </button>
         </div>
     </GlassSurface>}

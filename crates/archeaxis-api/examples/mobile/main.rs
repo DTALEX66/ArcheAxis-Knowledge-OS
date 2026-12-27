@@ -47,7 +47,10 @@ impl Core {
         {
             Some(value) => {
                 let path = PathBuf::from(value);
-                check(path.is_absolute() && path.is_file(), "invalid_mobile_python")?;
+                check(
+                    path.is_absolute() && path.is_file(),
+                    "invalid_mobile_python",
+                )?;
                 path
             }
             None => repo.join(if cfg!(windows) {

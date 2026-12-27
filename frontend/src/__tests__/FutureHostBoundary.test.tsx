@@ -22,7 +22,7 @@ async function session(){
  return {state,get};
 }
 const wrap=(state:CoreWorkingStateSession)=>({children}:{children:ReactNode})=><CoreWorkingStateProvider session={state}>{children}</CoreWorkingStateProvider>;
-beforeEach(()=>bridge.call.mockReset());
+beforeEach(() => { bridge.call.mockReset(); });
 afterEach(()=>vi.restoreAllMocks());
 const fixed={document_id:"doc-a",version:2,content_sha256:"c".repeat(64)};
 const row=(id:string)=>({task_id:id,principal:"machine",conditions:JSON.stringify({question:id}),model_version:"fixture/model",scope:"runtime.answer",outcome:"unmeasured",knowledge_version:"knowledge@v1",method_version:null,tool_version:null,failure:null,retest_of:null,recorded_at:"2026-10-10"});

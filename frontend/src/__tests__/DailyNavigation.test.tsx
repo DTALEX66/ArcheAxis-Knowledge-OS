@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import mappingText from "../../../docs/history/ui-design-increment-20261009/PAGE-ENTRY-MAPPING.csv?raw";
+import { readRepositoryFixture } from "../test/repositoryFixture";
 import { SpaceRail } from "../components/SpaceRail";
 import { CommandPalette } from "../components/CommandPalette";
 import { SPACES } from "../spaces/spaces";
 import { UI_PAGES, UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS, uiEntryForPage } from "../presentation/uiPages";
 import { EFFECTIVE_NAVIGATION_ENTRIES, resolveNavigationHash } from "../presentation/navigation";
+
+const mappingText = readRepositoryFixture("pageMapping");
 
 // SIMULATED UI evidence; no fixture is a Core authorization or implementation claim.
 describe("current daily navigation", () => {

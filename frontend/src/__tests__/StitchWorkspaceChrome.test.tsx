@@ -266,7 +266,9 @@ it("companion drag has keyboard equivalence, bounded position and pointer-cancel
   vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({ x: 100, y: 100, left: 100, top: 100, right: 400, bottom: 400, width: 300, height: 300, toJSON() {} });
   const handle = screen.getByRole("button", { name: "知知 · 陪伴会话，移动知知窗口" }), titlebar = handle.parentElement!;
   fireEvent.keyDown(handle, { key: "ArrowRight" }); expect(panel.style.left).toBe("110px");
+  const capture = vi.spyOn(titlebar, "setPointerCapture").mockImplementation(() => undefined);
   fireEvent.pointerDown(titlebar, { pointerId: 3, button: 0, clientX: 100, clientY: 100 });
+  expect(capture).toHaveBeenCalledWith(3);
   fireEvent.pointerMove(titlebar, { pointerId: 3, clientX: -900, clientY: -900 }); expect(panel.style.left).toBe("0px"); expect(panel.style.top).toBe("48px");
   fireEvent.pointerCancel(titlebar, { pointerId: 3 }); expect(panel.style.left).toBe("110px");
 });

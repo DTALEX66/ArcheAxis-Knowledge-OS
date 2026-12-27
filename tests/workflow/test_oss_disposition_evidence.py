@@ -65,6 +65,22 @@ def test_labels_literals_and_comments_do_not_become_runtime_donor_identifiers(tm
     assert set(mentions) == {'WeKnora','XYFlow','DonorTemplate','DonorComment','RustDonor'}
 
 
+def test_display_map_keys_are_mentions_but_the_next_use_can_still_be_code(tmp_path):
+    spec = importlib.util.spec_from_file_location("map_donor_evidence", SCRIPT)
+    audit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(audit)
+    src = tmp_path / "display.tsx"
+    src.write_text(
+        "const labels = {first: 'First',\n  second : \"Second\", third: `Third`};\n"
+        "const active = {refresh: SecondClient()};\n"
+        "const other = {literal: \"a\", close: 'b'}; Third();\n",
+        encoding="utf-8",
+    )
+    identifiers, _, _, _ = audit._scan(src)
+    assert "first" not in identifiers and "second" not in identifiers
+    assert identifiers["secondclient"] == 3 and identifiers["third"] == 4
+
+
 def run_check(tmp_path: Path) -> tuple[str, dict]:
     out = tmp_path / "evidence.json"
     finished = subprocess.run(
@@ -94,9 +110,12 @@ def test_the_check_separates_evidence_from_the_rows_verdict(tmp_path):
     for row_id in ("A018", "A019", "A020", "A021"):
         assert rows[row_id]["evidence_state"] == "IMPLEMENTED_IN_SOURCE", rows[row_id]
 
-    # Nothing in the repository backs these two, and the report says so instead of assuming.
+    # A display label is traceable without giving the named tool implementation credit.
     assert rows["A012"]["evidence_state"] == "NONE", rows["A012"]
-    assert rows["A022"]["evidence_state"] == "NONE", rows["A022"]
+    syft = rows["A022"]
+    assert syft["evidence_state"] == "MENTIONED_IN_SOURCE", syft
+    assert not syft["source"] and not syft["stub_source"], syft
+    assert any("CanonicalResourcesSpace.tsx:" in hit for hit in syft["mentions"]["syft"]), syft
 
     # Every row carries both facts, and the verdict's own definition status is one of them.
     assert all("verdict_defined" in row and "evidence_state" in row for row in document["rows"])
