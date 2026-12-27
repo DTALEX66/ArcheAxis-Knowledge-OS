@@ -1226,14 +1226,6 @@ function AppBody() {
       {!workspaceMounted.current ? <DiagnosticCenterTrigger /> : null}
       </>
     ) : null;
-  if (recoveryContent && !workspaceMounted.current) return recoveryContent;
-
-  const currentSpaceLabel = uiEntryForPage(uiPageId ?? "")?.label ?? SPACES.find((space) => space.id === activeSpace)?.label ?? "";
-  const firstReadyRegion = sections.find((section) => section.state === "ready" && section.region)?.region;
-  const trailLevels: readonly ObjectTrailLevel[] = objectTrail.length === 0 ? [] : [
-    { id: `space:${activeSpace}`, label: currentSpaceLabel, ...(firstReadyRegion ? { region: firstReadyRegion } : {}) },
-    ...objectTrail,
-  ];
   const toggleCompanion = (opener?: HTMLElement) => {
     if (restoringRef.current || recoveryBarrier.current) return;
     if (companionOpen) {
@@ -1283,6 +1275,15 @@ function AppBody() {
     window.addEventListener("keydown", closeCompanionWhenFocusIsLost);
     return () => window.removeEventListener("keydown", closeCompanionWhenFocusIsLost);
   }, [companionVisible, commandPaletteOpen, toggleCompanion]);
+
+  if (recoveryContent && !workspaceMounted.current) return recoveryContent;
+
+  const currentSpaceLabel = uiEntryForPage(uiPageId ?? "")?.label ?? SPACES.find((space) => space.id === activeSpace)?.label ?? "";
+  const firstReadyRegion = sections.find((section) => section.state === "ready" && section.region)?.region;
+  const trailLevels: readonly ObjectTrailLevel[] = objectTrail.length === 0 ? [] : [
+    { id: `space:${activeSpace}`, label: currentSpaceLabel, ...(firstReadyRegion ? { region: firstReadyRegion } : {}) },
+    ...objectTrail,
+  ];
   const viewTools = desktop && <div className="fusion-view-tools" ref={setDockToolsHost} />;
   const statusSummary=[workingNoticeVisible?recovering?"草稿恢复待确认":working.error?"工作草稿状态异常":unsavedDrafts?"有未提交内容":"工作草稿待核对":unsavedDrafts?"有待核对内容":"",layoutSummary?.text,nativeClosePending?"正在确认退出":nativeCloseError?"退出未确认":null,restoreNotice?restoreNotice.confirmed?"工作区恢复已确认":"工作区恢复待核对":null,!learningFocus&&activitySummary?.text].filter(Boolean).join("；");
   const workspaceStatus={summary:statusSummary,alert:Boolean(working.error||working.status==="blocked"||layoutSummary?.alert||nativeCloseError||(restoreNotice&&!restoreNotice.confirmed)||(!learningFocus&&activitySummary?.alert)),urgent:Boolean(forceWorkingDetails||layoutSummary?.urgent),autoOpen:Boolean(layoutSummary?.urgent&&!forceWorkingDetails),hasDraft:unsavedDrafts,content:<>
