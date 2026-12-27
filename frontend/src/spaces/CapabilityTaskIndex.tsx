@@ -82,6 +82,7 @@ const notes: Record<string,string> = {
 
 // Keep discovery metadata separate from the formal runtime catalog and permissions.
 export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items }) => {
+  const displayStep = area === "学习库" && step === "备课与课程生成" && relatedPage === "07" ? "学习素材与课程内容" : step;
   const authored = items.map(([id, source, title]) => ({ id, source, title, state: "" }));
   if (step === "知识库兼容性") authored.push(...directionTasks);
   const rows = authored.map(({ id, title, source, state }) => {
@@ -92,13 +93,13 @@ export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items 
     const future = futureSlotFor(id);
     const label = future ? futureTitles[future.id] : capability ? capabilityDetailText(original) : original;
     const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
-    const search = [id, original, label, source, area, step, aliases, capability?.atlas.canonical_name,
+    const search = [id, original, label, source, area, step, displayStep, aliases, capability?.atlas.canonical_name,
       future?.container, future?.object_context, future?.display_context,
       page?.label, page && "PAGE-" + page.id, source === "兼容方向" ? state + " " + compatibilityHistoryLabel(state) + " " + compatibilityDirectionAliases(id) : ""].join(" ").toLowerCase();
     const note = id === "F09" ? "历史合成单摆计算已有限验证；研究页中的同版操作闭环尚未验证。完整仿真扩展仍为规划。" : source !== "兼容方向" ? notes[source] : compatibilityHistoryNote(state);
     return { id, label, source, search, capability, page, note, state };
   });
-  return { area, step, relatedPage, rows };
+  return { area, step, displayStep, relatedPage, rows };
 });
 const areas = [...new Set(capabilityTasks.map(group => group.area))];
 const sources = [...new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.source)))];
@@ -183,7 +184,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
   const page = findUiPage(group.relatedPage);
   const setting = page?.id === "19" ? settingsDestinations[group.step] : undefined;
   return <details className="org-step" open={expand}>
-    <summary>{group.step} · {group.rows.length}</summary>
+    <summary>{group.displayStep} · {group.rows.length}</summary>
     {group.area === "协作" && <p>跨端同步和外部审阅尚未接入。可先到导入导出页查阅交接材料。</p>}
     {setting && onSettingsSection
       ? <button type="button" onClick={() => onSettingsSection(setting[0])}>相关页面 · {setting[1]}</button>
@@ -191,13 +192,15 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
       <button type="button" onClick={() => onOpenPage(page.id)}>相关页面 · {page.label}</button>}
     {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page: rowPage, state }) => {
       const SourceGlyph=sourceGlyphs[source] ?? Layers;
+      const placement=capabilityPlacementFor(id);
+      const rowSettingsSection=rowPage?.id==="19"&&placement?.landingPage==="P19"?placementSettings[placement.navigationSecondary]:undefined;
       return <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-future-slot={source === "未来扩展" ? id : undefined} data-direction-state={source === "兼容方向" ? state : undefined}>
         <div><strong className="org-entry-title"><SourceGlyph size={18} strokeWidth={1.8} aria-hidden="true"/><span>{label}</span></strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source}{showIdentity ? ` · ${id}` : ""}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p>
           <PlacementDisclosure id={id} rowPageId={rowPage?.id} groupPageId={page?.id} groupSection={setting && onSettingsSection ? setting[0] : undefined}
             onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
         {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
         {rowPage?.implemented && rowPage.id !== "17" && onOpenPage && (rowPage.id!==page?.id || Boolean(setting&&onSettingsSection)) &&
-          <button type="button" onClick={() => onOpenPage(rowPage.id)}>打开{rowPage.label}</button>}
+          <button type="button" onClick={() => rowSettingsSection&&onSettingsSection ? onSettingsSection(rowSettingsSection) : onOpenPage(rowPage.id)}>打开{rowSettingsSection&&onSettingsSection ? placement?.navigationSecondary : rowPage.label}</button>}
       </div>;
     })}
     {group.rows.length > size && <div className="org-pages">

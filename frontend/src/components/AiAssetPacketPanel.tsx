@@ -10,7 +10,8 @@ import { failureMessage } from "../presentation/labels";
 import { readAssetConsumption } from "../presentation/assetConsumption";
 import { ObjectReferencePicker } from "./ObjectReferencePicker";
 import { RawReceiptButton } from "./DiagnosticConsole";
-import { AaosButton } from "../design-system/AaosPrimitives";
+import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
+import { focusVisibleTarget } from "../presentation/focus";
 import {useOptionalCoreWorkingState} from "../presentation/useCoreWorkingState";
 
 type Obj=Record<string,unknown>;
@@ -55,6 +56,8 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
   const anchoredGrant=actionHost!==undefined||draftHost!==undefined;
   const [historicalSelection,setHistoricalSelection]=useState(false);
   const [grantFieldsOpen,setGrantFieldsOpen]=useState(false);
+  const [discardSavedOpen,setDiscardSavedOpen]=useState(false);
+  const discardSavedRequest=useRef<{base:DocumentDto;value:AssetContextGrant;serial:number;scope:string;contextEpoch:number;opener:HTMLButtonElement;confirmed:boolean}|null>(null);
   const [clock,setClock]=useState(()=>Math.floor(Date.now()/1000));
   const expired=(time:number|null|undefined)=>time!=null&&time<=Math.floor(Date.now()/1000);
   const adoptedAsset=(doc:DocumentDto|null)=>{
@@ -66,6 +69,7 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
   // for an authorization opened cold from history.
   const working=useOptionalCoreWorkingState();
   const titleScope=working?(working.server&&!["loading","blocked","recovery"].includes(working.status)?JSON.stringify([working.server.workspace_id,working.server.restore_epoch]):null):"standalone";
+  const titleScopeRef=useRef(titleScope);titleScopeRef.current=titleScope;
   const knownAssetTitles=useRef<{scope:string|null;titles:Map<string,string>}>({scope:titleScope,titles:new Map()});
   useEffect(()=>{
     if(knownAssetTitles.current.scope!==titleScope)knownAssetTitles.current={scope:titleScope,titles:new Map()};
@@ -185,6 +189,40 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
     generation.current++;serial.current++;expiryRef.current=null;setExpiry(null);
     setReceipt(null);setError(null);setMessage("");returnGrantFocus.current=true;setGrant(null,null,false);
   }
+  function canDiscardSaved(){return !!baseRef.current&&!!valueRef.current&&dirtyRef.current&&!busyRef.current&&!write.current&&!request.current&&!pickingRef.current&&expiryRef.current===null&&!context.current.selectionBusy&&titleScopeRef.current!==null;}
+  function requestDiscardSaved(opener:HTMLButtonElement){
+    if(!canDiscardSaved()||!baseRef.current||!valueRef.current||titleScopeRef.current===null)return;
+    discardSavedRequest.current={base:baseRef.current,value:valueRef.current,serial:serial.current,scope:titleScopeRef.current,contextEpoch:context.current.epoch,opener,confirmed:false};
+    setDiscardSavedOpen(true);
+  }
+  async function confirmDiscardSaved(){
+    const req=discardSavedRequest.current;
+    const sameDraft=()=>!!req&&mounted.current&&req.base===baseRef.current&&req.value===valueRef.current&&req.serial===serial.current&&req.scope===titleScopeRef.current&&req.contextEpoch===context.current.epoch;
+    if(!req||!sameDraft()||!canDiscardSaved()){
+      setDiscardSavedOpen(false);setMessage("当前授权或草稿已变化，未放弃任何修改。");return;
+    }
+    req.confirmed=true;setDiscardSavedOpen(false);busyRef.current=true;setBusy(true);setError(null);publish();
+    try{
+      // Read only; do not submit new version or change the old grant. A changed,
+      // unavailable or fenced read is not permission to restore an old grant.
+      const read=await coreCommand<DocumentDto>("document_get",{document_id:req.base.document_id});
+      if(!sameDraft()){if(mounted.current)setMessage("工作区或选择已变化，未放弃当前草稿。");return;}
+      const original=parseGrant(record(record(read.editor_json).attrs).archeaxis_asset_context_grant);
+      if(!original||!eq(snap(read),snap(req.base))||read.title!==req.base.title||read.source_id!==req.base.source_id||read.source_revision!==req.base.source_revision||!eq(read.editor_json,req.base.editor_json)||!eq(read.context_grant_access,req.base.context_grant_access)||read.context_grant_access?.fenced)throw new Error("保存授权的身份或状态已变化。");
+      generation.current++;serial.current++;setGrantFieldsOpen(false);
+      setGrant(structuredClone(original),read,false);setMessage("已放弃未保存修改，已保存授权版本不变。");
+    }catch(error){
+      if(!sameDraft())return;
+      // The user explicitly chose to discard local edits. An unavailable exact
+      // read clears the local selection, never marks the original as revoked or valid.
+      generation.current++;serial.current++;setGrantFieldsOpen(false);setGrant(null,null,false);setError(error);
+      setMessage("已放弃未保存修改；原授权状态未核对，请重新选择已保存的授权。");
+    }finally{busyRef.current=false;if(mounted.current){setBusy(false);publish();}}
+  }
+  function restoreDiscardSavedFocus(event:Event){
+    event.preventDefault();const req=discardSavedRequest.current;discardSavedRequest.current=null;if(!req)return;
+    focusVisibleTarget(req.confirmed?grantSummary.current:req.opener,grantSummary.current);
+  }
   const readyForUse=!!value&&!!base&&!!savedGrant&&savedGrant.state==="granted"&&eq(savedGrant,value)&&!selectionFenced&&!savedExpiry&&!dirty&&!busy&&!write.current&&!request.current&&expiry===null&&value.state==="granted";
   const manualPrimary=readyForUse&&value?.consumer==="manual-context-packet"&&value.operations.includes("read_packet");
   const localPrimary=readyForUse&&value?.consumer==="local-machine"&&onUse?(value.operations.includes("answer")?"answer":value.operations.includes("retest")?"retest":null):null;
@@ -205,7 +243,8 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
     </AaosButton>
   </div>{value.state==="candidate"&&!mayConfirm?<p className="tide-ai-muted">明确授权前须填写用途和授权依据，核对使用端、操作及期限。保存候选不会授权。</p>:null}</>:null;
   const grantSafetyActions=value?<div className="tide-ai-actions tide-grant-history-actions">
-    {value.state==="granted"&&base&&!dirty&&!write.current?<AaosButton disabled={!canRevokeHistorical||busy||!documentLease.canWrite||!!request.current||expiry!==null} onClick={event=>{rememberGrantAction(event.currentTarget);void save("revoked");}}>撤回使用授权</AaosButton>:null}
+    {base&&dirty?<AaosButton type="button" variant="secondary" disabled={!canDiscardSaved()} onClick={event=>requestDiscardSaved(event.currentTarget)}>放弃授权未保存修改</AaosButton>:null}
+     {value.state==="granted"&&base&&!dirty&&!write.current?<AaosButton disabled={!canRevokeHistorical||busy||!documentLease.canWrite||!!request.current||expiry!==null} onClick={event=>{rememberGrantAction(event.currentTarget);void save("revoked");}}>撤回使用授权</AaosButton>:null}
     {write.current?<AaosButton disabled={selectionBusy||busy} onClick={event=>{rememberGrantAction(event.currentTarget);void recheck();}}>核对原保存结果</AaosButton>:null}
   </div>:null;
   const manualButton=value?<AaosButton variant={manualPrimary||request.current?"primary":"secondary"} className={manualPrimary||request.current?"tide-primary":undefined}
@@ -219,7 +258,11 @@ export function AiAssetPacketPanel({asset,parseAsset,parseGrant,packetCommand,on
   const panel=<section aria-label="资产使用授权与手工交换" className="tide-ai-panel tide-ai-grant">
   {isNewDraft?<div className="tide-ai-actions tide-asset-editor-heading"><h3>新建固定版本授权</h3>
     {!write.current&&!request.current?<button type="button" disabled={busy||picking} onClick={cancelNewGrant}>取消授权草稿</button>:null}</div>:<h3>使用授权与手工上下文包</h3>}
-  {receipt&&showPacket?<div className="tide-ai-body tide-packet-result" role="region" aria-label="手工包内容"
+  <AaosDialog role="alertdialog" title="放弃授权未保存修改？" description="只放弃本地编辑，并重新读取原保存的固定授权；此操作不会修改或撤回原授权。" open={discardSavedOpen} onOpenChange={setDiscardSavedOpen} onCloseAutoFocus={restoreDiscardSavedFocus}>
+     <AaosButton type="button" variant="secondary" onClick={()=>setDiscardSavedOpen(false)}>继续编辑</AaosButton>
+     <AaosButton type="button" variant="primary" onClick={()=>void confirmDiscardSaved()}>确认放弃</AaosButton>
+   </AaosDialog>
+   {receipt&&showPacket?<div className="tide-ai-body tide-packet-result" role="region" aria-label="手工包内容"
      tabIndex={0} ref={packetView} onKeyDown={event=>{
        if(event.key==="Escape"&&!event.nativeEvent.isComposing&&!event.defaultPrevented){
          event.preventDefault();event.stopPropagation();setShowPacket(false);packetToggle.current?.focus();

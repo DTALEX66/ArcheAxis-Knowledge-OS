@@ -280,3 +280,66 @@ it("R460 anchored no-pin history can revoke only after choosing the actual saved
   expect(writes[1].body.editor_json.attrs.archeaxis_asset_context_grant.state).toBe("revoked");expect(packet).not.toHaveBeenCalled();
  }finally{host.remove();draftHost.remove();}
 });
+
+it("cancels edits to a saved asset grant with exact readback and no write, then permits explicit fixed withdrawal",async()=>{
+ const packet=vi.fn();render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ await authorize();const saved=structuredClone([...docs.values()][0]);
+ fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:""}});
+ fireEvent.change(screen.getByLabelText("使用授权依据"),{target:{value:"仅编辑中的新依据"}});
+ expect(screen.queryByRole("button",{name:"撤回使用授权"})).toBeNull();
+ const discard=screen.getByRole("button",{name:"放弃授权未保存修改"});discard.focus();fireEvent.click(discard);
+ let dialog=await screen.findByRole("alertdialog",{name:"放弃授权未保存修改？"});
+ expect(within(dialog).getByRole("button",{name:"继续编辑"})).toHaveFocus();
+ fireEvent.click(within(dialog).getByRole("button",{name:"继续编辑"}));await waitFor(()=>expect(discard).toHaveFocus());
+ expect(screen.getByLabelText("使用用途")).toHaveValue("");
+ expect(screen.getByLabelText("使用授权依据")).toHaveValue("仅编辑中的新依据");
+ expect(writes).toHaveLength(1);
+ fireEvent.click(discard);dialog=await screen.findByRole("alertdialog");
+ const before=bridge.call.mock.calls.filter(([op])=>op==="document_get").length;
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await screen.findByText("已放弃未保存修改，已保存授权版本不变。");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_get")).toHaveLength(before+1);
+ expect(screen.getByRole("region",{name:"固定版授权"})).toHaveFocus();
+ expect(screen.getByLabelText("使用用途")).toHaveValue("手工接续");
+ expect(screen.getByLabelText("使用授权依据")).toHaveValue("本人明确决定");
+ expect(docs.get(saved.document_id)).toEqual(saved);expect(writes).toHaveLength(1);expect(packet).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"撤回使用授权"}));
+ await screen.findByText("授权已撤回，历史记录和此前取出的手工包保留。");
+ const fixed=structuredClone(saved.editor_json) as J;fixed.attrs.archeaxis_asset_context_grant.state="revoked";
+ expect(writes[1]).toEqual({document_id:saved.document_id,body:{expected_version:1,editor_json:fixed}});
+ expect(packet).not.toHaveBeenCalled();
+});
+
+it.each(["changed","offline","fenced"])("discard of saved asset grant clears local edits but never restores unverified authority (%s)",async(mode)=>{
+ const packet=vi.fn();render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ await authorize();const saved=structuredClone([...docs.values()][0]);const prior=bridge.call.getMockImplementation()!;
+ fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"不提交的变更"}});
+ fireEvent.click(screen.getByRole("button",{name:"放弃授权未保存修改"}));const dialog=await screen.findByRole("alertdialog");
+ bridge.call.mockImplementation(async(op,p)=>{
+   if(op==="document_get"&&p.document_id===saved.document_id){
+     if(mode==="offline")throw Error("read refused");
+     if(mode==="changed")return {...saved,version:2,content_sha256:"b".repeat(64)};
+     return {...saved,context_grant_access:{workspace_id:"workspace_one",restore_epoch:"after_restore",fenced:true}};
+   }
+   return prior(op,p);
+ });
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await screen.findByText("已放弃未保存修改；原授权状态未核对，请重新选择已保存的授权。");
+ expect(screen.queryByRole("button",{name:"撤回使用授权"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"准备手工上下文包"})).toBeNull();
+ expect(screen.getByRole("button",{name:"选择已保存资产授权"})).toBeEnabled();
+ expect(writes).toHaveLength(1);expect(docs.get(saved.document_id)).toEqual(saved);expect(packet).not.toHaveBeenCalled();
+});
+
+it("saved asset grant discard is unavailable while a previous edit write remains uncertain",async()=>{
+ const packet=vi.fn();render(<AiAssetPacketPanel asset={doc} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packet}/>);
+ await authorize();const prior=bridge.call.getMockImplementation()!;
+ fireEvent.change(screen.getByLabelText("使用用途"),{target:{value:"待核对的授权候选"}});
+ bridge.call.mockImplementation(async(op,p)=>{const r=await prior(op,p);if(op==="document_draft")throw Error("lost grant update ACK");return r;});
+ fireEvent.click(screen.getByRole("button",{name:"保存授权候选"}));
+ await screen.findByText("授权保存待核对，未自动重试。");
+ expect(screen.getByRole("button",{name:"放弃授权未保存修改"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"核对原保存结果"})).toBeVisible();
+ expect(screen.getByLabelText("使用用途")).toHaveValue("待核对的授权候选");
+ expect(writes).toHaveLength(2);expect(packet).not.toHaveBeenCalled();
+});

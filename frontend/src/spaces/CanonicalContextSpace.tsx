@@ -11,7 +11,8 @@ import { grantScopeHold, notifyGrantWrite, useRetainedGrant, type GrantWrite } f
 import { failureMessage, stateLabel } from "../presentation/labels";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
-import { AaosButton } from "../design-system/AaosPrimitives";
+import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
+import { focusVisibleTarget } from "../presentation/focus";
 import type { ObjectReference } from "../api/generated/research-contract";
 
 const revokedWithDraft = "已撤回并核对原授权。未保存的编辑已保留为新草稿，尚未授权。";
@@ -54,7 +55,9 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
   const [listFailure, setListFailure] = useState<{ reason: unknown } | null>(null);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [editorOpen,setEditorOpen]=useState(false);
-  const heading=useRef<HTMLHeadingElement>(null);
+  const heading=useRef<HTMLHeadingElement>(null), newContextButton=useRef<HTMLButtonElement>(null);
+  const [discardOpen,setDiscardOpen]=useState(false);
+  const discardRequest=useRef<{draft:Draft;serial:number;opener:HTMLButtonElement;confirmed:boolean;newCandidate:boolean}|null>(null);
   useEffect(()=>{if(editorOpen)heading.current?.focus();},[editorOpen]);
   const [error, setError] = useState<unknown>(null), [unsupported, setUnsupported] = useState<DocumentDto | null>(null);
   const [search, setSearch] = useState(""), [hits, setHits] = useState<Array<{ id: string; title: string }>>([]);
@@ -77,7 +80,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
     if (!attempt.current) { setMessage(""); setError(null); }
     draft.current = { ...draft.current, value: { ...draft.current.value, ...change }, serial: draft.current.serial + 1, dirty: true }; publish();
   }
-  function blocked() { if (saving.current || draft.current.dirty || attempt.current || expiryRef.current !== null) { setMessage("切换前请保存或核对草稿。"); return true; } return false; }
+  function blocked() { if (saving.current || draft.current.dirty || attempt.current || expiryRef.current !== null) { setMessage("切换前请保存、放弃或核对草稿。"); return true; } return false; }
   async function open(expected: MachineDocumentSummaryDto) {
     const id = expected.document_id;
     if (blocked()) return; const seq = ++epoch.current; const serial = draft.current.serial;
@@ -143,9 +146,11 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
     const current = draft.current;
     const retrying = !!attempt.current;
     if (!retrying) {
-      const value = current.value;
+      // Revocation always concerns the last fixed grant, never the unsaved form.
+      // Core still requires the saved grant's own valid purpose and exact version.
+      const value = target === "revoked" && current.base ? metadata(current.base) : current.value;
+      if (value.state === "revoked" || (target === "revoked" && (!current.base || value.state !== "granted" || stale || !!readHold || busy || !documentLease.canWrite))) return;
       if (!value.purpose.trim()) { setMessage("请先填写用途。"); return; }
-      if (value.state === "revoked" || (target === "revoked" && (!current.base || value.state !== "granted"))) return;
       if ((target ?? value.state) === "granted" && (!value.knowledge_id || !value.authorization_basis.trim() || !value.operations.length)) return;
     }
     searchEpoch.current++;
@@ -160,8 +165,9 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
       if (!attempt.current) {
         const value = structuredClone(target === "revoked" && current.base ? metadata(current.base) : current.value);
         if (target) value.state = target;
-        const attrs = current.envelope.attrs ? record(current.envelope.attrs) : {};
-        const editor = { ...current.envelope, attrs: { ...attrs, archeaxis_context_grant: value } };
+        const envelope = target === "revoked" && current.base ? record(current.base.editor_json) : current.envelope;
+        const attrs = envelope.attrs ? record(envelope.attrs) : {};
+        const editor = { ...envelope, attrs: { ...attrs, archeaxis_context_grant: value } };
         const requestId = `context_${crypto.randomUUID()}`;
         attempt.current = current.base ? { operation: "document_draft", payload: { document_id: current.base.document_id, body: { expected_version: current.base.version, editor_json: editor } }, expectedId: current.base.document_id, version: current.base.version + 1, serial: current.serial, value }
           : { operation: "document_create", payload: { body: { create_request_id: requestId, title: value.purpose, editor_json: editor } }, expectedId: await documentRequestIdentity(requestId), version: 1, serial: current.serial, value };
@@ -268,12 +274,38 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
   const locked = busy || stale || !!readHold?.fenced || !documentLease.canWrite || grant.state === "revoked" || !!pendingAction;
   const missingPurpose = !grant.purpose.trim();
   const grantReady = !missingPurpose && !!grant.knowledge_id && !!grant.authorization_basis.trim() && grant.operations.length > 0;
+  // Discard changes only this local buffer; it does not confer permission.
+  // Existing stale/version/expiry/lease and readback guards remain intact.
+  function canDiscard(){return draft.current.dirty&&!saving.current&&!busy&&!attempt.current&&!written.current&&expiryRef.current===null&&!readHold&&!unsupported;}
+  function requestDiscard(opener:HTMLButtonElement){
+    if(!canDiscard())return;
+    const d=draft.current;
+    discardRequest.current={draft:d,serial:d.serial,opener,confirmed:false,newCandidate:!d.base};
+    setDiscardOpen(true);
+  }
+  function confirmDiscard(){
+    const req=discardRequest.current,d=draft.current;
+    if(!req||req.draft!==d||req.serial!==d.serial||!canDiscard()){
+      setDiscardOpen(false);setMessage("当前操作或草稿已变化，未放弃任何修改。");return;
+    }
+    let restored:Draft;
+    try{restored=d.base?{value:structuredClone(metadata(d.base)),envelope:structuredClone(record(d.base.editor_json)),base:d.base,serial:d.serial+1,dirty:false}:{...blank(),serial:d.serial+1};}
+    catch(error){setError(error);setDiscardOpen(false);return;}
+    epoch.current++;searchEpoch.current++;draft.current=restored;setSearch("");setHits([]);
+    setError(null);setMessage(d.base?"已放弃未保存修改，已保存授权版本不变。":"已放弃未保存的上下文候选。");
+    req.confirmed=true;setDiscardOpen(false);if(!d.base)setEditorOpen(false);publish();
+  }
+  function restoreDiscardFocus(event:Event){
+    event.preventDefault();const req=discardRequest.current;discardRequest.current=null;if(!req)return;
+    if(req.confirmed)focusVisibleTarget(req.newCandidate?newContextButton.current:heading.current,newContextButton.current);
+    else focusVisibleTarget(req.opener,heading.current);
+  }
   const rowLabels = contextRowLabels(rows);
   return <section aria-label="项目记忆与上下文内容" className="ui-content-main-side">{!documentLease.canWrite?<p role="status">另一视图正在编辑，当前只读。</p>:null}
     <div><h2>已保存的上下文</h2>
       <div className="context-library-actions">
       {initialLearningItemKey||proposedKnowledgeId?<button disabled={busy} onClick={()=>void prepareJourneyContext()}>读取指定知识并建立上下文候选</button>:null}
-      <button disabled={busy} onClick={() => { if (!blocked()) { epoch.current++; searchEpoch.current++; draft.current = blank(); setUnsupported(null); setEditorOpen(true); setMessage(""); setError(null); publish(); } }} className={listFailure?undefined:"tide-primary"}>新建上下文候选</button>
+      <button ref={newContextButton} disabled={busy} onClick={() => { if (!blocked()) { epoch.current++; searchEpoch.current++; draft.current = blank(); setUnsupported(null); setEditorOpen(true); setMessage(""); setError(null); publish(); } }} className={listFailure?undefined:"tide-primary"}>新建上下文候选</button>
       <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复上下文列表">
         {listFailure?<p role="alert">上下文列表读取失败，请刷新。</p>:null}
         <AaosButton variant={listFailure?"primary":"secondary"} disabled={busy||listing} onClick={()=>void list()}>刷新上下文</AaosButton>
@@ -304,7 +336,7 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
           {readHold?.error != null && <RawReceiptButton iconOnly label="上下文授权核对失败" payload={readHold.error} />}
         </div>
         {refusal && <p role="alert">{checked ? revokeChecked : revokeUnknown}</p>}
-        {missingPurpose && !pending && grant.knowledge_id && <p role="status">{grant.state === "granted" ? "补填用途后才能撤回。" : "授权前请填写用途。"}</p>}
+        {missingPurpose && !pending && grant.knowledge_id && <p role="status">{saved?.state === "granted" ? "未保存的用途为空；撤回仍针对已保存的原授权。" : "授权前请填写用途。"}</p>}
         {!busy&&!pending&&!stale&&!readHold&&(!refusal||checked)&&(
           saved?.state==="granted"&&current.base?<p>第 {current.base.version} 版授权用于“{saved.purpose}”，范围为{saved.operations.map(op=>op==="answer"?"本地回答":"本地复测").join("、")}。{current.dirty?"撤回只针对已保存的授权，未保存的修改将保留为新草稿。":""}撤回将保存第 {nextVersion} 版，停止用这份授权发起新任务。历史回答和其他授权保留。</p>:
           saved?.state==="revoked"&&current.base?<p>第 {current.base.version} 版已撤回。既有回答仍可查阅，继续使用请另行授权。</p>:
@@ -329,7 +361,8 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
           </button>}
           {attempt.current ? <button disabled={busy} onClick={() => void reconcile()}>核对原保存结果</button> : null}
           <button className="tide-primary" disabled={locked || !!attempt.current || expiry !== null || grant.state !== "candidate" || !grantReady} onClick={() => void save("granted")}>明确授权并保存</button>
-          {current.base&&saved?.state!=="revoked"&&!readHold?.revoked&&!readHold?.fenced&&<button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted" || missingPurpose} onClick={() => void save("revoked")}>撤回上下文授权</button>}
+          {current.base&&saved?.state!=="revoked"&&!readHold?.revoked&&!readHold?.fenced&&<button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || saved?.state !== "granted" || !saved.purpose.trim()} onClick={() => void save("revoked")}>撤回上下文授权</button>}
+           {current.dirty?<AaosButton type="button" variant="secondary" disabled={!canDiscard()} onClick={event=>requestDiscard(event.currentTarget)}>放弃上下文未保存修改</AaosButton>:null}
           <button disabled={busy || stale || expired || !!readHold || (!!refusal && !checked) || current.dirty || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted"} onClick={() => {
             if (stale || readHold || !current.base || !grant.knowledge_id || (savedExpiry != null && savedExpiry * 1000 <= Date.now())) return;
             onUse?.({ document_id: current.base.document_id, version: current.base.version, content_sha256: current.base.content_sha256, purpose: grant.purpose }, grant);
@@ -337,7 +370,11 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
         </div>
         </div>
       </>}
-      {error != null ? <>{error instanceof ContextSnapshotMismatch ? <p role="alert">{error.message}</p> : !refusal && <p role="alert">{attempt.current || message === "未保存，已保留输入。" ? message || "请核对原保存结果。" : failureMessage(error)}</p>}<RawReceiptButton label="上下文操作失败" payload={error}/></> : message && !(readHold && ["已保存并核对授权。","已读取授权版本。","原保存结果已核对。"].includes(message)) ? <p role="status">{message}</p> : null}
+      <AaosDialog role="alertdialog" title="放弃上下文未保存修改？" description={current.base?"只放弃编辑中的修改，已保存授权、历史和权限状态不变。":"只放弃尚未保存的上下文候选，不撤销或删除其他授权。"} open={discardOpen} onOpenChange={setDiscardOpen} onCloseAutoFocus={restoreDiscardFocus}>
+         <AaosButton type="button" variant="secondary" onClick={()=>setDiscardOpen(false)}>继续编辑</AaosButton>
+         <AaosButton type="button" variant="primary" onClick={confirmDiscard}>确认放弃</AaosButton>
+       </AaosDialog>
+       {error != null ? <>{error instanceof ContextSnapshotMismatch ? <p role="alert">{error.message}</p> : !refusal && <p role="alert">{attempt.current || message === "未保存，已保留输入。" ? message || "请核对原保存结果。" : failureMessage(error)}</p>}<RawReceiptButton label="上下文操作失败" payload={error}/></> : message && !(readHold && ["已保存并核对授权。","已读取授权版本。","原保存结果已核对。"].includes(message)) ? <p role="status">{message}</p> : null}
     </div>
   </section>;
 }

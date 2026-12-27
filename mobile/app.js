@@ -10,7 +10,6 @@ const icons={
  add:'M5 12H19M12 5V19',
  tray:'M3 14L6 4H18L21 14V20H3ZM3 14H8L10 16H14L16 14H21',
  search:'M16 16L21 21M18 10.5A7.5 7.5 0 1 1 3 10.5A7.5 7.5 0 1 1 18 10.5',
- sun:'M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
  pc:'M3 4H21V17H3ZM12 17V21M8 21H16',
  arrow:'M4 12H20M14 6L20 12L14 18',
  back:'M20 12H4M10 6L4 12L10 18',
@@ -18,13 +17,36 @@ const icons={
  more:'M10 6L16 12L10 18', file:'M5 3H14L19 8V21H5ZM14 3V9H19M9 13H15M9 17H13',
  send:'M12 16V3M6 9L12 3L18 9M4 15V21H20V15'
 }
-const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'
+/*
+ * Palette from lucide-react 1.61.0 (the desktop 通用与外观 icon).
+ * ISC License, Copyright (c) 2026 Lucide Icons and Contributors.
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+const appearanceGlyph='<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>'
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+(k==='palette'?appearanceGlyph:'<path d="'+icons[k]+'"/>')+'</svg>'
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>'
 const ib=(a,k,title)=>btn(a,icon(k),'ib','aria-label="'+title+'"')
 const arrow=icon('more')
 const label=i=>({pdf:'PDF',srt:'字幕',note:'笔记',link:'链接'}[i.kind])
 const art=i=>({pdf:'arch',srt:'wave',note:'leaf',link:'city'}[i.kind])
 const title=i=>i.kind==='link'?text(i):i.kind==='note'?text(i).slice(0,42):i.name.replace(/\.[^.]+$/,'')
+// The recent card is an offline opening action, not an external link.
+function recentCardTitle(i){
+  const full=title(i)
+  if(i.kind!=='link')return '<strong>'+esc(full)+'</strong>'
+  let host=full,path=''
+  try{const url=new URL(full);host=url.host||full;path=url.pathname+url.search+url.hash}catch{}
+  return '<strong class="card-link-title" title="'+esc(full)+'"><span>'+esc(host)+'</span>'+(path&&path!=='/'?'<span>'+esc(path)+'</span>':'')+'</strong>'
+}
 const clock=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
 const at=l=>l.type==='time'?'第 '+(l.cue_index+1)+' 条字幕 · '+clock(l.start_ms):l.path?'第 '+l.path[0].slice(5)+' 页 · 行 '+l.path[1].slice(5):'第 '+l.page+' 页'
 let state,page='home',reader,toastTimer,busy=false,back='home',renderId=0,searchQuery='',secondaryHistory=[]
@@ -111,7 +133,7 @@ function home(){
     const v=o.last?.[k]??versions(o,k)[0]?.version??0
     const restart=valid&&m.id===o.id&&m.k===k&&m.v===v
     const name=(restart?'从头打开':'打开')+title(i)+' · '+ver(v)
-    return btn(readAction(o,k,v),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${restart?'从头 · ':''}${ver(v)}</small>`,'card','aria-label="'+esc(name)+'" style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0;align-items:start"')
+    return btn(readAction(o,k,v),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span>${recentCardTitle(i)}<small>${restart?'从头 · ':''}${ver(v)}</small>`,'card','aria-label="'+esc(name)+'" style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0;align-items:start"')
   }).join('')+'</div>':''
   const continuation=valid?`<div class="home-continuation"><div class="home-resume-text"><div class="kicker">${icon('mark')}上次读到</div><strong>${esc(title(i))}</strong><small>${esc(location(m))}</small></div>${btn('resume','继续阅读'+icon('arrow'),'primary')}</div>`:
     issue?`<div class="home-continuation"><div class="home-resume-text"><strong>阅读位置待核对</strong><small>${esc(issue)}</small></div>${btn(has?'learn':'collect',has?'打开资料库':'收资料','link')}</div>`:
@@ -133,7 +155,7 @@ function home(){
     </section>
     <section class="panel home-peer" aria-label="桌面交接">
       <div class="between home-peer-heading"><h2>桌面交接</h2>${device()}</div>
-      ${btn('queue',icon('tray')+'<span>收件队列<small>'+(waiting()?waiting()+' 批待发':'暂无待发内容')+'</small></span>'+arrow,'row')}
+      ${btn('queue',icon('tray')+'<span>交接队列<small>'+(waiting()?waiting()+' 批待发':'暂无待发内容')+'</small></span>'+arrow,'row')}
       ${btn('import',icon('file')+'<span>导入交接文件<small>工作区、回执或阅读副本</small></span>'+arrow,'row')}
     </section>`
 }
@@ -158,14 +180,14 @@ function collectPage(){
   ${btn('import','导入桌面交接文件'+arrow,'link')}`
 }
 function queue(){
-  return `<div class="between"><h1>收件队列</h1>${device()}</div>
+  return `<div class="between"><h1>交接队列</h1>${device()}</div>
   <p>文件需手动送到桌面，带回回执后才算收到。</p>${btn('import',icon('file')+'导入交接文件','wide')}
   ${state.ops.map(o=>{
     const d=o.ack?.desktop
     const delivery=deliveryState(state.target,o)
     const already=state.ops.some(x=>x.replayOf===o.id)
     const conflict=!stale(o)&&!o.choice&&d&&d.status&&(d.status==='desktop_only'||d.place&&d.place.anchor_id!==o.progress?.pin.place.anchor_id)
-    return `<article><div class="between"><b class="flag">${status(o)}</b><small>${o.progress?'学习进度':o.items.length+' 项'}</small></div>
+    return `<article><div class="between"><b class="flag">${status(o)}</b><small>${o.progress?'阅读续点与批注':o.items.length+' 项'}</small></div>
       ${o.items.map((i,k)=>row({o,i,k})).join('')}
       ${o.progress?'<h3>'+esc(o.title)+'</h3><small>手机 · '+esc(at(o.progress.pin.locator))+' · V'+o.progress.pin.version+'</small><p>'+esc(o.progress.note)+'</p>':''}
       ${!stale(o)&&o.choice?'<small>来自桌面的选择回件。当前状态若有变化，请在桌面核对。</small>':''}
@@ -181,14 +203,14 @@ function queue(){
         delivery==='pending'?btn('export:'+o.id,icon('send')+(!state.target?'先导入工作区文件':o.digest?'再次导出同一包':'导出交接包'),'wide'):''}
       <details><summary>交接记录</summary><small>操作 ID · ${o.id}</small><small>回执 · ${esc(o.ack?.receipt_id||'尚未带回')}</small></details>
     </article>`
-  }).join('')||'<p>暂无收件。</p>'}${btn('collect','再收一份'+icon('add'),'link')}`
+  }).join('')||'<p>暂无交接内容。</p>'}${btn('collect','再收一份'+icon('add'),'link')}`
 }
 function devicePage(){
   const t=state.target
   return '<h1>桌面交接</h1><article><b>'+icon('pc')+' 当前未直连</b><p>桌面开关机状态未知。可阅读手机副本、收资料、保留待发内容。</p><small>'+
    (t?'已记住工作区':'尚未指定工作区')+'</small>'+(t?'<details><summary>工作区详情</summary><small>工作区标识 · '+esc(t.workspace_id)+'<br>恢复代次 · '+esc(t.restore_epoch)+'</small></details>':'')+'</article>'+
    heading('通过文件交接')+'<ol><li>在桌面导出工作区文件，带到手机。</li><li>从队列导出交接包，手动复制到桌面。</li><li>桌面确认后，导入回执或指定版本。</li></ol>'+
-   btn('import','导入交接文件','primary wide')+btn('queue','打开收件队列'+arrow,'wide')+
+   btn('import','导入交接文件','primary wide')+btn('queue','打开交接队列'+arrow,'wide')+
    '<p>只导入来自自己桌面的文件。没有加密或签名，请妥善保管。撤销后不会远程删除已有副本。</p><p>手机资料、笔记与续读保存在此浏览器的本机副本。清除站点数据会丢失，需要保留的原件请另存、需送桌面的内容请从队列交接。应用离线缓存不等于资料。</p><small id="offline"></small>'
 }
 let pdf,loadingTask,renderTask
@@ -246,7 +268,7 @@ function reading(){
     ${copy&&copy.total>entries.length?'<p>已带回前 '+entries.length+' 处。可从桌面导出同版本的后续位置，或在桌面打开。</p>':''}
     ${entry?`<label>阅读批注<textarea rows="2" id="annotation" placeholder="写下你对这一处的理解">${esc(note)}</textarea></label>
       ${btn('bookmark',icon('mark')+'读到这里','primary wide')}
-      <small>${v&&!stale(o)?'保存到手机，续点和批注由你手动送出。':'只保存在手机。同步精确续点需带回有效的桌面版本。'}</small>`:''}
+      <small>${v&&!stale(o)?'保存到手机，续点和批注由你从交接队列手动导出。':'只保存在手机。需带回当前工作区的有效桌面版本，才能通过文件交接送出精确续点。'}</small>`:''}
     <details><summary>来源、纠错与 AI 使用</summary><p>${esc(i.name)} · ${ver(v)}</p>
     <p>核对与纠错状态未带回。收集没有授予 AI 权限。请在桌面查看授权、研究证据和学习成果。</p>
     <p>手机只保留阅读批注与续点。如果想独立练习，可在桌面选择已核对且仍有效的知识，不必创建课程。</p>
@@ -517,7 +539,7 @@ function show(route,returning=false){
   const mark='<img class="aaos-brand-mark" src="'+asset('brand.svg')+'" alt="星环知识系统" width="592" height="174" style="display:block;width:100%;height:auto;object-fit:contain;background:none;border-radius:0;padding:0">'
   $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
     btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
-    '<div class="tools">'+(['home','search'].includes(route)?'':ib('search','search','搜索'))+ib('theme','sun','外观设置')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'
+    '<div class="tools">'+(['home','search'].includes(route)?'':ib('search','search','搜索'))+btn('theme',icon('palette'),'ib','aria-label="外观设置" aria-haspopup="dialog" aria-controls="appearance-dialog"')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'
   applyTheme()
   $('nav').innerHTML=[['home','工作台','home'],['learn','资料库','book'],['collect','收集','tray']].map(([k,t,s])=>
     btn(k,icon(s)+t,'',k===({reader:'learn',queue:'collect'}[page]||page)?'aria-current="page"':'')).join('')

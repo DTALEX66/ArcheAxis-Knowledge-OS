@@ -188,3 +188,37 @@ it("distinguishes F09's historically verified limited calculation from the still
   expect(within(row).queryByRole("button",{name:/运行实验|执行仿真|安装/})).toBeNull();
   expect(bridge).not.toHaveBeenCalled();
 });
+
+
+it("opens UI-19 at its exact declared general settings section instead of its catalog group backup or prior subsection",async()=>{
+  const user=userEvent.setup(),open=vi.fn(),settings=vi.fn();
+  const {container}=render(<CapabilityTaskIndex query="UI-19" onOpenPage={open} onDetails={vi.fn()} onSettingsSection={settings}/>);
+  const row=container.querySelector<HTMLElement>('[data-task-id="UI-19"]')!;
+  expect(row).toBeVisible();
+  await user.click(within(row).getByText("位置与使用条件"));
+  expect(row.querySelector("details.org-entry-placement")).toHaveTextContent("设置 / 通用与外观");
+  expect(within(row).getAllByRole("button")).toHaveLength(1);
+  await user.click(within(row).getByRole("button",{name:"打开通用与外观"}));
+  expect(settings.mock.calls).toEqual([["general"]]);
+  expect(open).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"相关页面 · 数据与备份"}));
+  expect(settings.mock.calls).toEqual([["general"],["workspace"]]);
+  expect(bridge).not.toHaveBeenCalled();
+});
+
+it("shows the learner-facing P07 display label but preserves exact historical index and both search aliases",async()=>{
+  const expected=["CAP-0060#1","CAP-0060#2","CAP-0060#3","CAP-0060#5","CAP-0060#6","BLUE-3","UI-08","UI-09"].sort();
+  for(const term of ["备课与课程生成","学习素材与课程内容"]){
+    const user=userEvent.setup();
+    const ui=render(<CapabilityTaskIndex query={term} onDetails={vi.fn()}/>);
+    const summary=screen.getByText("学习素材与课程内容 · 8",{selector:"summary"});
+    await user.click(summary);
+    const details=summary.closest("details")!;
+    const ids=()=>Array.from(details.querySelectorAll<HTMLElement>(".org-entry[data-task-id]")).map(x=>x.dataset.taskId!);
+    const first=ids();
+    await user.click(within(details).getByRole("button",{name:"下一页"}));
+    expect([...first,...ids()].sort()).toEqual(expected);
+    expect(bridge).not.toHaveBeenCalled();
+    ui.unmount();
+  }
+});

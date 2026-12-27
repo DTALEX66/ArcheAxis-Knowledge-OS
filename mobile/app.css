@@ -270,6 +270,10 @@ body[data-page=reader] label{margin-top:10px}
 .home-orbit-intro.home-has-materials h1{margin-bottom:16px}
 .home-peer .card img{height:64px;margin-bottom:6px}
 .home-peer .card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Keep the complete URL in the existing offline button's accessible name.
+   A hostname and path each get a real ellipsis, not a split hostname. */
+.home-peer .card .card-link-title{display:block;-webkit-line-clamp:unset}
+.home-peer .card .card-link-title>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 #capture .picker{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:12px;padding:13px;text-align:left}
 #capture .picker svg{grid-row:1/3;margin:0;justify-self:center;width:26px;height:26px}
 #capture .picker b,#capture .picker small{grid-column:2}

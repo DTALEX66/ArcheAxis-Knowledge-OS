@@ -165,7 +165,7 @@ export const taskGroups: { area:string; step:string; relatedPage:string; items:[
     ["UI-06", "页面职责", "学习路径"],
     ["NEW-04", "调研补充", "辅助阅读"],
   ]},
-  {area:"学习库", step:"学习素材与课程内容", relatedPage:"07", items:[
+  {area:"学习库", step:"备课与课程生成", relatedPage:"07", items:[
     ["CAP-0060#1", "原始能力", ""],
     ["CAP-0060#2", "原始能力", ""],
     ["CAP-0060#3", "原始能力", ""],

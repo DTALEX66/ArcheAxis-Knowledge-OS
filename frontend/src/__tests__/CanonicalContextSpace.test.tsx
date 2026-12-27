@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import type { CoreWorkingStateSession } from "../presentation/coreWorkingState";
 import { ApiError } from "../api/client";
@@ -99,11 +99,28 @@ const transitions = [
 const useLabel="使用已保存上下文进入纠正与评测";
 const button=(name:string)=>screen.getByRole("button",{name});
 
-it.each(transitions)("empty purpose cannot change $from to $to or lock the editor",async({from,action,label})=>{
-  docs.set("context_saved",dto("context_saved",grant(from)));
-  render(<CanonicalContextSpace/>); await open();
+it.each(transitions)("empty draft purpose blocks authorization; withdrawal obeys the saved authority ($from to $to)",async({from,action,label})=>{
+  const saved=dto("context_saved",grant(from)); docs.set(saved.document_id,saved); const use=vi.fn(); const neighbor=dto("context_neighbor",grant("granted")); if(from==="granted") docs.set(neighbor.document_id,neighbor);
+  render(<CanonicalContextSpace onUse={use}/>); await open();
   const input=screen.getByLabelText("用途");
   fireEvent.change(input,{target:{value:"  "}});
+  if(from==="granted"){
+    expect(button(action)).toBeEnabled();
+    expect(button(useLabel)).toBeDisabled(); expect(writes).toEqual([]);
+    fireEvent.click(button(action));
+    await screen.findByText("已撤回并核对原授权。未保存的编辑已保留为新草稿，尚未授权。");
+    const exact=structuredClone(saved.editor_json) as J;
+    exact.attrs.archeaxis_context_grant.state="revoked";
+    expect(writes).toEqual([{document_id:saved.document_id,body:{expected_version:1,editor_json:exact}}]);
+    expect(writes[0].body.editor_json.attrs.archeaxis_context_grant.purpose).toBe("学习资料");
+    expect(docs.get(saved.document_id)).toEqual({...saved,version:2,editor_json:exact});
+    expect(docs.get(neighbor.document_id)).toEqual(neighbor); expect(docs.size).toBe(2);
+    expect(input).toHaveValue("  "); expect(input).toBeEnabled();
+    expect(screen.getByText(/^状态：/)).toHaveTextContent("候选");
+    expect(button(useLabel)).toBeDisabled(); expect(button("明确授权并保存")).toBeDisabled();
+    fireEvent.click(button(useLabel)); fireEvent.click(button("明确授权并保存"));
+    expect(writes).toHaveLength(1); expect(use).not.toHaveBeenCalled(); return;
+  }
   expect(button(action)).toBeDisabled();
   fireEvent.click(button(action));
   expect(screen.getByText(/^状态：/)).not.toHaveTextContent(label);
@@ -368,4 +385,69 @@ it("places knowledge, purpose, basis and expiry before the single explicit grant
  expect(actions.contains(confirm)).toBe(true);
  expect(confirm).toBeEnabled();
  expect(writes).toEqual([]);
+});
+
+it.each(["","  "])("revokes the fixed saved context despite a blank unsaved purpose (%j)",async(purpose)=>{
+ const saved=dto("context_saved",grant("granted"));docs.set(saved.document_id,saved);
+ const use=vi.fn();render(<CanonicalContextSpace onUse={use}/>);await open();
+ fireEvent.change(screen.getByLabelText("用途"),{target:{value:purpose}});
+ fireEvent.click(screen.getByRole("checkbox",{name:"允许本地复测"}));
+ expect(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"})).toBeDisabled();
+ const revoke=screen.getByRole("button",{name:"撤回上下文授权"});
+ expect(revoke).toBeEnabled();fireEvent.click(revoke);
+ await screen.findByText(/已撤回并核对原授权/);
+ const exact=structuredClone(saved.editor_json) as J;exact.attrs.archeaxis_context_grant.state="revoked";
+ expect(writes).toEqual([{document_id:saved.document_id,body:{expected_version:1,editor_json:exact}}]);
+ expect(screen.getByLabelText("用途")).toHaveValue(purpose);
+ expect(screen.getByRole("checkbox",{name:"允许本地复测"})).toBeChecked();
+ expect(screen.getByText(/^状态：/)).toHaveTextContent("候选，尚未授权");
+ expect(screen.getByRole("button",{name:"使用已保存上下文进入纠正与评测"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"明确授权并保存"})).toBeDisabled();
+ expect(use).not.toHaveBeenCalled();expect(docs.size).toBe(1);
+});
+
+it("confirmed context discard cancels a new blank-purpose draft without creating an authorization",async()=>{
+ render(<CanonicalContextSpace/>);
+ const create=await screen.findByRole("button",{name:"新建上下文候选"});fireEvent.click(create);
+ fireEvent.change(screen.getByLabelText("授权依据"),{target:{value:"未保存的依据"}});
+ const discard=screen.getByRole("button",{name:"放弃上下文未保存修改"});
+ discard.focus();fireEvent.click(discard);
+ let dialog=await screen.findByRole("alertdialog",{name:"放弃上下文未保存修改？"});
+ expect(within(dialog).getByRole("button",{name:"继续编辑"})).toHaveFocus();
+ fireEvent.click(within(dialog).getByRole("button",{name:"继续编辑"}));
+ await waitFor(()=>expect(discard).toHaveFocus());
+ expect(screen.getByLabelText("授权依据")).toHaveValue("未保存的依据");
+ expect(writes).toEqual([]);
+ fireEvent.click(discard);dialog=await screen.findByRole("alertdialog");
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(create).toHaveFocus());
+ expect(screen.getByText("已放弃未保存的上下文候选。")).toBeVisible();
+ expect(writes).toEqual([]);expect(docs.size).toBe(1);
+ fireEvent.click(create);expect(screen.getByLabelText("用途")).toHaveValue("");expect(screen.getByLabelText("授权依据")).toHaveValue("");
+});
+
+it("confirmed context discard restores an exact saved grant and leaves all persisted fields untouched",async()=>{
+ const saved=dto("context_saved",grant("granted"));docs.set(saved.document_id,saved);
+ const use=vi.fn();render(<CanonicalContextSpace onUse={use}/>);await open();
+ fireEvent.change(screen.getByLabelText("用途"),{target:{value:"不提交的变更"}});
+ fireEvent.click(screen.getByRole("checkbox",{name:"允许本地复测"}));
+ const discard=screen.getByRole("button",{name:"放弃上下文未保存修改"});fireEvent.click(discard);
+ const dialog=await screen.findByRole("alertdialog");
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.getByRole("heading",{name:"上下文版本 1"})).toHaveFocus());
+ expect(screen.getByLabelText("用途")).toHaveValue("学习资料");
+ expect(screen.getByRole("checkbox",{name:"允许本地复测"})).not.toBeChecked();
+ expect(docs.get(saved.document_id)).toEqual(saved);expect(writes).toEqual([]);expect(use).not.toHaveBeenCalled();
+ expect(screen.getByRole("button",{name:"撤回上下文授权"})).toBeEnabled();
+});
+
+it("context discard never clears a submitted or uncertain original save",async()=>{
+ const prior=original;bridge.call.mockImplementation(async(op,p)=>{const r=await prior(op,p);if(op==="document_create")throw Error("lost original context write");return r;});
+ render(<CanonicalContextSpace/>);fireEvent.click(screen.getByRole("button",{name:"新建上下文候选"}));
+ fireEvent.change(screen.getByLabelText("用途"),{target:{value:"待核对的原用途"}});
+ fireEvent.click(screen.getByRole("button",{name:"保存上下文草稿"}));await screen.findByRole("alert");
+ expect(screen.getByRole("button",{name:"核对原保存结果"})).toBeVisible();
+ expect(screen.getByRole("button",{name:"放弃上下文未保存修改"})).toBeDisabled();
+ expect(screen.queryByRole("alertdialog")).toBeNull();expect(writes).toHaveLength(1);
+ expect(screen.getByLabelText("用途")).toHaveValue("待核对的原用途");
 });
