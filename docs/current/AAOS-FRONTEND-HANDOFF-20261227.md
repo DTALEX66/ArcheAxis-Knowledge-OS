@@ -2,6 +2,8 @@
 
 **状态：已冻结，供 DOT 独占接手。** 按 Owner 2026-12-27 分工调整，DSH 不再修改 `frontend/src/**`、UI/UX、视觉、设计规范或扩展槽界面；本提交是恢复基点，不是产品验收或视觉签收。DOT 可在其独立工作分支上从此基点继续，全部未解决界面问题见本文件第 3 节。
 
+> **最新接续（2026-12-27）**：以下为 DSH 冻结交接原账，非 DOT 最新候选。DOT 独立前端源及实际证据、DSH 暂停边界、发布未过门禁只以[唯一执行记录 · DOT 当前候选](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)为准；不要从旧交接快照重做 UI。
+
 - 交接分支：`handoff/aaos-frontend-20261227`（唯一前端交接分支，基线 `88593db3d84934e68e2ca112923f530370e81031`）。
 - 恢复标签：`frontend-handoff-20261227`（推送后由 DSH 建立；实际 SHA 以标签/远端引用为准，记录在私有归档 release 与最终交接消息中）。
 - 基线权威：`PROJECT_CURRENT.md`、`AAOS-UI-AUTHORITY.json`（SUP-044）、SUP-046、SUP-045 §40.7。

@@ -145,6 +145,29 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_dot_frontend_isolation_20261227": {
+      "decision_id": "OWNER-DOT-FRONTEND-ISOLATION-20261227",
+      "date": "2026-12-27",
+      "state": "RUNNING_BY_OWNER",
+      "supersession": "SUP-044",
+      "execution_supersession": "SUP-045",
+      "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
+      "native_learning_scope": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226",
+      "native_learning_ledger": "docs/current/AAOS-LEARNING-ABSORPTION.json",
+      "continues": "#/execution_control/owner_two_lane_delivery_20261225",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-dot-frontend-isolation-20261227",
+      "implementation_reuse_policy_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "scope": "DOT continues formal frontend in cloud, unified visuals, consumers and typed slots. DSH owns non-UI Core/worker/protocol/data/permissions/host/mobile/extension-runtime/repository governance but was stopped by Owner; no restart or takeover. Reuse shared schema and real joint acceptance. Preserve 535/22/185 and F01–F26 future plans, not execution qualification. Resolve candidate and authority records in current branch; do not reopen retired design.",
+      "window_acceptance": "#/native_window_policy/acceptance_viewports",
+      "limits": "Cloud frontend only, existing D-drive isolated incremental receiver only when explicitly authorized. No unattended local wake, DSH restart, arbitrary deletion, production egress, real model invocation, force or main/release promotion until exact integrated evidence and current Owner explicit authorization. Owner 2026-12-27 15:07: preserve existing historical branch as backup; retire pre-baseline working versions and stop making old-history full reread a release gate. The new baseline is the final verified integrated version, not an unverified frontend build. Preserve current user data and independent current work; no Git history rewrite. Owner 15:11: AI Agent software, account/configuration and personal records are cleaned by Owner, not by DOT.",
+      "previous_remote_description_permission": "DENIED_CURRENT_LOCAL_HANDOFF_AND_ZCODE_PHASE_OWNER_20261029",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227",
+      "whole_scope": "PARTIAL",
+      "monitor": "Owner requests continued scoped frontend work and actual progress; DSH remains stopped.",
+      "automatic_continuation": false
+    },
     "owner_two_lane_delivery_20261225": {
       "decision_id": "OWNER-TWO-LANE-DELIVERY-20261225",
       "date": "2026-12-25",
@@ -3448,8 +3471,8 @@
   },
   "owner_scope_current": {
     "window_acceptance_ref": "#/native_window_policy",
-    "latest_execution_overlay": "execution_control.owner_two_lane_delivery_20261225",
-    "execution_state_ref": "#/execution_control/owner_two_lane_delivery_20261225",
+    "latest_execution_overlay": "execution_control.owner_dot_frontend_isolation_20261227",
+    "execution_state_ref": "#/execution_control/owner_dot_frontend_isolation_20261227",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [

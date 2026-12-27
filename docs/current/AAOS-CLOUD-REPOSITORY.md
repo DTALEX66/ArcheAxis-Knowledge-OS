@@ -32,6 +32,10 @@
 | [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 2026-12-26 起为星环知识系统现行权威；保留旧 main 为祖先，不重写历史。 | 唯一现行权威与发布基线；未获发布授权不产生安装包。 |
 | [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 覆盖旧 main、旧分支/标签、旧设计/权威、治理快照、DOT 项目记忆、旧 stash 与 dirty worktree 原件。 | **仅历史保全**；不是现行规范、运行、构建或发布分支。 |
 | [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 至 2026-12-26 的开发集成线；`0c23b377` 是最终合流基线。 | 旧开发入口，已退役；只读追溯，不再接收现行修改。 |
+| [`dot/aaos-frontend-20261227`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/dot/aaos-frontend-20261227) | 2026-12-27 DOT 独立 UI、UX、主题、业务工作面、成熟组件与受控扩展位置；同版源和实际验收见[当前执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。 | **前端独立候选，不等于主线或发布**；保留同版负证、后端合流待验。 |
+| [`fix/aaos-backend-20261227`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/fix/aaos-backend-20261227) | 2026-12-27 DSH 非界面 Core/worker/合同/验证修复线。 | Owner 已暂停该轮；精确最新远端与本机独有成果核清后合流，不擅自启动。 |
+| [`handoff/aaos-frontend-20261227`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/handoff/aaos-frontend-20261227) | 2026-12-27 DSH → DOT 原冻结交接。 | 追溯和恢复入口，不是继续套旧前端的当前源码。 |
+
 
 ## 归档与恢复入口
 

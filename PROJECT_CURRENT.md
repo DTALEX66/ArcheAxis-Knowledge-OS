@@ -6,6 +6,8 @@
 
 **0.6.14 恢复与修复**｜从[当前主线、冻结身份及未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)核对证据。候选的运行资格按同一提交单独验证。
 
+**2026-12-27 DOT 独立前端接续**｜[当前候选、真实证据与未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。此候选未替换 main；DSH 已由 Owner 暂停。
+
 **重开会话**｜打开[当前交接与可复制提示词](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#new-chat-prompt)，随后按[闭环对账与接续动作](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)继续。
 
 | 要找的内容 | 从这里进入 |
