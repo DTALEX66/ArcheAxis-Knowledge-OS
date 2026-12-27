@@ -404,3 +404,20 @@ it("P16 does not switch the user's working tab when a slow import confirmation a
  await act(async()=>release({source_id:"source-1",sha256:sha,duplicate:false}));await waitFor(()=>expect(coreCommand).toHaveBeenCalledWith("source_original",{source_id:"source-1"}));
  expect(screen.getByRole("button",{name:"人工教学交换"})).toHaveAttribute("aria-pressed","true");fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));await screen.findByRole("heading",{name:"原件.txt"});
 });
+
+it("puts exactly one current context row and parent return inside the existing active business peer",async()=>{
+ const back=vi.fn();render(<CanonicalExchangeSpace parentReturn={<button type="button" onClick={back}>返回资料库</button>}/>);
+ await screen.findByRole("button",{name:/原件.txt/});
+ const modes=[["原件与转换","导入资料"],["文档导出","审阅导出范围"],["人工教学交换","人工教学交换"],["互通资格","分别核验四类互通目标"]] as const;
+ for(const [mode,title] of modes){
+  fireEvent.click(screen.getByRole("button",{name:mode,exact:true}));
+  const h=screen.getByRole("heading",{name:title,level:2});
+  const row=h.closest(".exchange-context-heading")!;
+  expect(row.closest('[data-business-glass-frame="peer"]')).toBeTruthy();
+  expect(document.querySelectorAll(".exchange-context-heading")).toHaveLength(1);
+  expect(within(row as HTMLElement).getByRole("button",{name:"返回资料库"})).toBeVisible();
+ }
+ fireEvent.click(screen.getByRole("button",{name:"返回人工教学交换"}));
+ expect(screen.getByRole("heading",{name:"人工教学交换",level:2})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"返回资料库"}));expect(back).toHaveBeenCalledOnce();
+});

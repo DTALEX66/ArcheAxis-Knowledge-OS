@@ -109,7 +109,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   }
   /* Existing standalone sticky command strips are a small optical control,
      distinct from an outer reading pane. Keep prior sticky positioning. */
-  & .space-view:is([data-space-page="16"],[data-space-page="17"],[data-space-page="18"]) [data-sideglass-stage-header][data-sideglass-compact-header] {
+  & .space-view:is([data-space-page="17"],[data-space-page="18"]) [data-sideglass-stage-header][data-sideglass-compact-header] {
     background:var(--business-control-plane);box-shadow:var(--business-control-glint);
     backdrop-filter:blur(var(--sideglass-control-blur,19px)) saturate(143%);
     &::after {
@@ -259,7 +259,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       display:grid;grid-auto-rows:max-content;gap:clamp(12px,1.5vw,22px);align-content:start;
     }
   }
-  & .space-view[data-space-page="16"] .stitch-exchange-workspace > details.exchange-card {margin-block-start:12px}
 }
 
 /* The genuinely empty P13 overview keeps one frame, not two nested
@@ -388,4 +387,54 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 }
 .tide-ai-peer-scroll[data-business-scroll-owner="ai-asset-pane"]:focus-visible {
   outline:2px solid var(--ring);outline-offset:-3px;
+}
+
+
+/* Fixed reference: keep the existing host as the physical frame and its
+   existing reader as the scroll owner, so the optical rim cannot scroll away.
+   Stacked small windows still use the existing outer desk scroll. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.fusion-reference[data-pinned-reference-host="true"]:is([data-workspace-reference-layout="overlay"],[data-workspace-reference-layout="split"]) {
+  display:flex;flex-direction:column;isolation:isolate;overflow:clip;
+  & > .ui-pinned-reference {
+    flex:1 1 auto;min-block-size:0;max-block-size:100%;overflow:auto;
+    overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:12px;
+  }
+}
+
+/* Only the actual chrome is glass. Original reference excerpt/pre remains
+   the unchanged solid reading paper. Overlay has a high-coverage tinted veil
+   to prevent underlying toolbar/document text from competing with the reader. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .fusion-reference[data-pinned-reference-host="true"]:is([data-workspace-reference-layout="overlay"],[data-workspace-reference-layout="split"]) {
+    background:var(--business-plane);border-color:var(--sideglass-edge);
+    box-shadow:var(--business-glass-shadow);backdrop-filter:var(--workbench-filter);
+    isolation:isolate;
+    &::after {
+      content:"";position:absolute;inset:0;border-radius:inherit;padding:1.9px;
+      pointer-events:none;background:var(--business-edge-shine);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;z-index:3;
+    }
+    &::before {
+      content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;
+      box-shadow:var(--business-edge-groove);z-index:2;
+    }
+    &[data-workspace-reference-layout="overlay"] {
+      background:linear-gradient(145deg,color-mix(in srgb,var(--commercial-panel) 84%,transparent),color-mix(in srgb,var(--sideglass-cool) 76%,transparent)),var(--business-plane);
+    }
+    & > .ui-pinned-reference > header {
+      background:var(--business-control-plane),color-mix(in srgb,var(--commercial-panel) 76%,transparent);
+      border-bottom-color:var(--sideglass-edge);border-radius:12px 12px 0 0;
+      backdrop-filter:var(--workbench-filter);
+      padding-inline:8px;
+    }
+    & > .ui-pinned-reference > :is(button,.raw-receipt):not(:disabled),
+    & > .ui-pinned-reference > header > button:not(:disabled) {
+      background:var(--business-control-plane);color:var(--commercial-fg);
+      border-color:var(--business-control-edge);box-shadow:var(--business-control-glint);
+      border-radius:max(12px,var(--aaos-radius-control,12px));
+    }
+    & > .ui-pinned-reference > header > button:not(:disabled) {border-radius:999px}
+  }
 }
