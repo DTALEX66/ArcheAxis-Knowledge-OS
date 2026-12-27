@@ -364,6 +364,21 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
     background:var(--sideglass-contained-panel);border:1px solid var(--sideglass-edge);
     border-radius:var(--aaos-radius-control,12px);box-shadow:none;
   }
+  /* The saved course is one selectable list row, not a paper card with a
+     second floating toolbar button. Keep the existing row and its target;
+     reuse the same contained material and selected accent as evidence lists. */
+  & .space-view[data-space-page="07"] .fusion-learning .learning-directory > .stitch-learning-course-list > li {
+    background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge);box-shadow:none;
+    &:hover {border-color:var(--aaos-focus)}
+    &[data-selected="true"] {
+      border-color:var(--aaos-primary);background:linear-gradient(color-mix(in srgb,var(--aaos-primary) 8%,transparent),color-mix(in srgb,var(--aaos-primary) 8%,transparent)),var(--sideglass-contained-panel);
+    }
+    & > button {
+      background:transparent;border-color:transparent;box-shadow:none;
+      &:hover:not(:disabled) {background:color-mix(in srgb,var(--commercial-panel) 18%,transparent);border-color:transparent;box-shadow:none}
+      &:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:3px}
+    }
+  }
 }
 }
 
