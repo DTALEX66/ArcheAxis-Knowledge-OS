@@ -2,7 +2,7 @@ import type { Palette } from './appearance';
 import { ADVANCED_GEOMETRY_EVENT } from './advancedAppearance';
 
 type Rgb = readonly [number, number, number];
-const rgb=(hex:string):Rgb=>[1,3,5].map(i=>Number.parseInt(hex.slice(i,i+2),16)) as unknown as Rgb;
+const rgb=(hex:string):Rgb=>[Number.parseInt(hex.slice(1,3),16),Number.parseInt(hex.slice(3,5),16),Number.parseInt(hex.slice(5,7),16)];
 const luminance=([r,g,b]:Rgb)=>{
   const linear=(x:number)=>x/255<=.04045?x/255/12.92:((x/255+.055)/1.055)**2.4;
   return .2126*linear(r)+.7152*linear(g)+.0722*linear(b);
@@ -30,13 +30,36 @@ export function requiredWallpaperBacking(low:Rgb,high:Rgb,panel:Rgb,inks:readonl
   for(let i=0;i<10;i++){const mid=(left+right)/2;if(safe(mid))right=mid;else left=mid;}
   return Math.min(1,Math.ceil(right*100)/100+.02);
 }
-export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean){
+type WallpaperTextPlan={ink?:Rgb;backing:Rgb;alpha:number};
+/** Prefer the user's original decorative ink. A common uniformly light/dark
+ * wallpaper needs only the opposite neutral ink, not a second glass card.
+ * On mixed textures, choose the smallest safe local backing. */
+export function wallpaperTextPlan(low:Rgb,high:Rgb,panel:Rgb,ink:Rgb,threshold=4.5):WallpaperTextPlan {
+  const original:WallpaperTextPlan={backing:panel,alpha:requiredWallpaperBacking(low,high,panel,[ink],threshold)};
+  if(original.alpha===0)return original;
+  const neutralDark:Rgb=[17,17,20],neutralLight:Rgb=[255,255,255];
+  const alternatives:WallpaperTextPlan[]=[
+    {ink:neutralDark,backing:neutralLight,alpha:requiredWallpaperBacking(low,high,neutralLight,[neutralDark],threshold)},
+    {ink:neutralLight,backing:neutralDark,alpha:requiredWallpaperBacking(low,high,neutralDark,[neutralLight],threshold)},
+  ];
+  const noBacking=alternatives.find(candidate=>candidate.alpha===0);
+  if(noBacking)return noBacking;
+  // A real backing retains the active theme's light/dark surface polarity.
+  const compatible=alternatives.find(candidate=>(luminance(candidate.backing)>.5)===(luminance(panel)>.5))!;
+  return compatible.alpha+.03<original.alpha?compatible:original;
+}
+export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false){
   const markers=new Set<HTMLElement>();
   let frame=0,disposed=false,revision=0;
   const lastMeasure=new WeakMap<HTMLElement,string>();
   const forced=window.matchMedia('(forced-colors: active)'),reduced=window.matchMedia('(prefers-reduced-transparency: reduce)');
-  const panel=rgb(palette.panel),inks=[rgb(palette.text),rgb(palette.muted)];
-  function clear(el:HTMLElement){el.removeAttribute('data-aaos-backdrop-guard');el.style.removeProperty('--aaos-wall-readable-fill');markers.delete(el);}
+  const panel=rgb(palette.panel),text=rgb(palette.text),muted=rgb(palette.muted);
+  const mutedInk=flat?muted:blended(text,muted,.16);
+  function clear(el:HTMLElement){
+    el.removeAttribute('data-aaos-backdrop-guard');el.removeAttribute('data-aaos-wall-ink');
+    el.style.removeProperty('--aaos-wall-readable-fill');el.style.removeProperty('--aaos-wall-readable-ink');
+    markers.delete(el);
+  }
   function measure(){
     if(disposed)return;
     const available=enabled&&!forced.matches&&!reduced.matches&&source.width>0&&source.height>0;
@@ -46,7 +69,9 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
     const current=new Set<HTMLElement>();
     for(const el of document.querySelectorAll<HTMLElement>('[data-aaos-wall-readable]')){
       if(el.closest('[hidden],[inert],[aria-hidden=true]'))continue;
-      const r=el.getBoundingClientRect();
+      const role=el.dataset.aaosWallReadable;
+      const target=role==='large'?el.querySelector<HTMLElement>(':scope > span')??el:el;
+      const r=target.getBoundingClientRect();
       const x=Math.max(0,Math.floor(r.left*sx)),y=Math.max(0,Math.floor(r.top*sy));
       const right=Math.min(source.width,Math.ceil(r.right*sx)),bottom=Math.min(source.height,Math.ceil(r.bottom*sy));
       if(right<=x||bottom<=y||getComputedStyle(el).visibility!=='visible')continue;
@@ -54,7 +79,7 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
       const key=[revision,x,y,right,bottom].join(':');
       if(lastMeasure.get(el)===key)continue;
       lastMeasure.set(el,key);
-      let alpha=1;
+      let plan:WallpaperTextPlan={backing:panel,alpha:1};
       try{
         if(context){
           const pixels=context.getImageData(x,y,right-x,bottom-y).data;
@@ -63,14 +88,18 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
             if(pixels[i+c]<low[c])low[c]=pixels[i+c];
             if(pixels[i+c]>high[c])high[c]=pixels[i+c];
           }
-          alpha=requiredWallpaperBacking(low,high,panel,inks);
+          plan=wallpaperTextPlan(low,high,panel,role==='muted'?mutedInk:text,role==='large'?3.1:4.6);
         }
       }catch{/* unavailable pixel read: retain local palette-backed text */}
-      if(alpha>0){
+      if(plan.ink){
+        el.setAttribute('data-aaos-wall-ink',luminance(plan.ink)>.5?'light':'dark');
+        el.style.setProperty('--aaos-wall-readable-ink',`rgb(${plan.ink.join(' ')})`);
+      }else{el.removeAttribute('data-aaos-wall-ink');el.style.removeProperty('--aaos-wall-readable-ink');}
+      if(plan.alpha>0){
         el.setAttribute('data-aaos-backdrop-guard','true');
-        el.style.setProperty('--aaos-wall-readable-fill',`rgb(${panel.join(' ')} / ${alpha})`);
-        markers.add(el);
-      }else clear(el);
+        el.style.setProperty('--aaos-wall-readable-fill',`rgb(${plan.backing.join(' ')} / ${plan.alpha})`);
+      }else{el.removeAttribute('data-aaos-backdrop-guard');el.style.removeProperty('--aaos-wall-readable-fill');}
+      if(plan.alpha>0||plan.ink)markers.add(el);else clear(el);
     }
     for(const el of markers)if(!current.has(el)){lastMeasure.delete(el);clear(el);}
   }

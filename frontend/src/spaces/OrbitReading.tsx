@@ -143,7 +143,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   return <>
     <section className="orbit-next sideglass-intent" tabIndex={-1} data-home-state={state}
       data-empty={empty || undefined} aria-label={heading}>
-      <h3><span data-aaos-wall-readable="">{heading}</span></h3>
+      <h3 data-aaos-wall-readable="large"><span>{heading}</span></h3>
       <LocalDocumentSearch onImport={()=>onNavigate("intake")} onOpenDocument={onOpenDocument}
         onOpenResult={onReference && (row=>onReference(
           {kind:"document",document_id:row.document_id,version:row.version},row.content_sha256

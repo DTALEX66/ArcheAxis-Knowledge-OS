@@ -140,7 +140,7 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
     const f=scene.colors.finish??baseFinish;
     const root=document.documentElement;
     let disposed=false,frame=0,image:HTMLImageElement|undefined;
-    const readability=mountWallpaperReadability(scene.source,scene.colors,f.kind==='gradient'||f.kind==='image');
+    const readability=mountWallpaperReadability(scene.source,scene.colors,f.kind==='gradient'||f.kind==='image',scene.surfaceStyle==='classic-flat');
     const refresh=()=>{
       if(disposed)return;
       paint(scene,image);

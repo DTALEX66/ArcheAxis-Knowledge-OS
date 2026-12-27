@@ -1965,14 +1965,22 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
   }
 }
 
-/* Only exposed text on an actual custom wallpaper receives a local, soft
-   readability backing. No additional panel, layout shift or palette change. */
+/* A custom wallpaper may need adaptive ink on exposed decorative text.
+   Keep the user's body palette and wallpaper untouched. Only mixed texture
+   requiring a backing gets a low-glow local treatment, not a new panel. */
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
-  html[data-finish]:is([data-finish=gradient],[data-finish=image]) [data-aaos-wall-readable][data-aaos-backdrop-guard=true] {
-    background-color:var(--aaos-wall-readable-fill);
-    border-radius:6px;
-    box-shadow:0 0 4px 4px var(--aaos-wall-readable-fill),0 0 15px 8px color-mix(in srgb,var(--aaos-wall-readable-fill) 70%,transparent);
-    box-decoration-break:clone;
+  html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+    & [data-aaos-wall-readable][data-aaos-wall-ink] {color:var(--aaos-wall-readable-ink);text-shadow:none}
+    & .fusion-brand[data-aaos-wall-ink] .sideglass-brand-wordmark {color:var(--aaos-wall-readable-ink)}
+    & .fusion-brand[data-aaos-wall-ink=dark] .aaos-brand-mark {filter:brightness(0)}
+    & :is([data-aaos-wall-readable]:not([data-aaos-wall-readable=large])[data-aaos-backdrop-guard=true],
+          [data-aaos-wall-readable=large][data-aaos-backdrop-guard=true] > span) {
+      background-color:var(--aaos-wall-readable-fill);
+      border-radius:5px;
+      box-shadow:0 0 8px 3px color-mix(in srgb,var(--aaos-wall-readable-fill) 45%,transparent);
+      text-shadow:none;box-decoration-break:clone;
+    }
   }
 }
 

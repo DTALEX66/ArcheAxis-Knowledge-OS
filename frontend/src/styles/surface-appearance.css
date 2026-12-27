@@ -303,3 +303,49 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .appearance-sample[data-sample-dock=split] .appearance-sample-hero > strong {white-space:normal;text-align:center}
   & .appearance-sample[data-sample-dock=split] .appearance-sample-search {width:100%}
 }
+
+/* P19 desktop: the visible collapsed-rail section heading spends space from
+   the same fixed work budget as the existing preview/controls. Never add its
+   height on top of two independently full-height appearance peers. */
+@media(min-width:1240px) and (min-height:640px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page="19"] .stitch-settings-layout[data-sideglass-dock-frame] {
+    block-size:var(--sideglass-work-min,calc(100dvh - 119px));
+    max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));
+    min-block-size:0;box-sizing:border-box;grid-template-rows:minmax(0,1fr);
+    & > .stitch-settings-content {
+      align-self:stretch;min-block-size:0;max-block-size:100%;
+      & > [role=tabpanel]:not([hidden]) {
+        block-size:100%;min-block-size:0;min-inline-size:0;
+        & > .stitch-settings-pane.sideglass-stage-body {
+          block-size:100%;min-block-size:0;max-block-size:100%;overflow:auto;
+          overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:12px;
+        }
+        & > .stitch-settings-general.sideglass-stage-body {
+          display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;
+          overflow:visible;scrollbar-gutter:auto;
+          & > [data-sideglass-compact-header] {grid-row:1}
+          & > .sideglass-appearance-region {grid-row:2;min-block-size:0;min-inline-size:0}
+          & .sideglass-full-appearance {
+            block-size:100%;min-block-size:0;grid-template-rows:minmax(0,1fr);
+            & > .sideglass-appearance-pane {max-block-size:100%;min-block-size:0}
+            & > .appearance-preference-controls {block-size:100%;max-block-size:100%}
+          }
+        }
+      }
+    }
+    /* A sufficiently narrow content column still uses the same paired DOM,
+       stacked in one real inner owner rather than two clipped full heights. */
+    @container content (max-width:900px) {
+      & > .stitch-settings-content > [role=tabpanel]:not([hidden]) > .stitch-settings-general.sideglass-stage-body {
+        & > .sideglass-appearance-region {overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+        & .sideglass-full-appearance {
+          block-size:auto;grid-template-rows:auto;
+          & > .sideglass-appearance-pane {max-block-size:none;overflow:visible}
+          & > .appearance-preference-controls {block-size:auto;grid-template-rows:auto auto}
+          & .appearance-preference-scroll {overflow:visible}
+        }
+      }
+    }
+  }
+}

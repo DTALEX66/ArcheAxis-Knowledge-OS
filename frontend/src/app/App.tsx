@@ -1340,7 +1340,7 @@ function AppBody() {
           <button type="button" onClick={()=>setDrawerOpen(false)}>关闭导航抽屉</button>
           {rail}
         </AaosDialog>}
-        <button type="button" className="fusion-brand" data-aaos-wall-readable="" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
+        <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
           <span className="fusion-brand-art">
             <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
             <span className="fusion-brand-glass" aria-hidden="true" />
