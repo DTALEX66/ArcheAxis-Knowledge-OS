@@ -562,8 +562,8 @@ UPSTREAM = {
 }
 
 OPENMAIC_MODULES = [
-    ("完整 1.3.0 源码快照", "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0-SOURCE-MANIFEST.json",
-     "保留 3,830 个文件；清单标记 runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT；为来源/回查基线，不等于运行。",
+    ("1.3.0 源码快照清单", "services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0-SOURCE-MANIFEST.json",
+     "历史清单列出 3,830 个文件。当前仓库在 `upstream/OpenMAIC-1.3.0/` 保留 11 个原路径文件，含许可和选用模块。清单标记 runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT。",
      "非运行；未完整接 1.7.1", "MAJOR（1.3.0 → 1.7.1）"),
     ("@openmaic/dsl 0.12.0 actions", "services/learning-providers/openmaic/vendor/dsl-0.12.0-actions; slide/quiz actions replay workers",
      "局部选取 actions 源码与 replay worker，供课堂动作校验/回放；离线、无模型。", "局部融合；未升级到 1.7.0 的 @openmaic/dsl 0.14.0", "MINOR/MODERATE"),
@@ -590,8 +590,8 @@ OPENMAIC_MODULES = [
 ]
 
 DEEPTUTOR_MODULES = [
-    ("完整 1.7.1 源码快照", "services/learning-providers/deeptutor/upstream/DeepTutor-1.7.1-SOURCE-MANIFEST.json",
-     "保留 4,471 个文件；清单标记 runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT；为来源/回查基线，不等于运行。",
+    ("1.7.1 源码快照清单", "services/learning-providers/deeptutor/upstream/DeepTutor-1.7.1-SOURCE-MANIFEST.json",
+     "历史清单列出 4,471 个文件。当前仓库在 `upstream/` 保留 9 个代码或提示文件及 `THIRD_PARTY_NOTICES.md`，没有整棵旧版本源码树。清单标记 runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT。",
      "非运行；未完整接 1.7.7", "MAJOR（1.7.1 → 1.7.7）"),
     ("客观题评分 answers.py + grade_worker.py", "services/learning-providers/deeptutor/upstream/answers.py; grade_worker.py; tests",
      "保留 1.7.1 原始评分函数并做有界 adapter；不启动 DeepTutor、不调模型；Core/UI 资格另行取证。", "局部融合；仅客观评分窄路径；开放题/真实模型未验", "LOW"),
@@ -1808,16 +1808,16 @@ def render_upstream_md(research_summary: dict[str, Any]) -> str:
         "",
         "| 项目 | 仓库 | AAOS 保留 | AAOS 实际使用 | 官方最新 | 发布日期 | 最新 commit | 许可 | 官方 URL |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-        f"| OpenMAIC | {openmaic['repository']} | {openmaic['retained']}（3830 文件快照） | 固定 1.3.0 模块 + 个别 1.7.1 选择件（局部） | **{openmaic['release']}** | {openmaic['release_date']} | `{openmaic['commit']}` | {openmaic['license']} | [release]({openmaic['release_url']}) |",
-        f"| DeepTutor | {deeptutor['repository']} | {deeptutor['retained']}（4471 文件快照） | 1.7.1 评分/问题/练习/反馈等窄模块（局部） | **{deeptutor['release']}** | {deeptutor['release_date']} | `{deeptutor['commit']}` | {deeptutor['license']} | [release]({deeptutor['release_url']}) |",
+        f"| OpenMAIC | {openmaic['repository']} | {openmaic['retained']}（历史清单 3,830 项，原路径选件 11 项） | 固定 1.3.0 模块 + 个别 1.7.1 选择件（局部） | **{openmaic['release']}** | {openmaic['release_date']} | `{openmaic['commit']}` | {openmaic['license']} | [release]({openmaic['release_url']}) |",
+        f"| DeepTutor | {deeptutor['repository']} | {deeptutor['retained']}（历史清单 4,471 项，选件 9 项及第三方声明） | 1.7.1 评分/问题/练习/反馈等窄模块（局部） | **{deeptutor['release']}** | {deeptutor['release_date']} | `{deeptutor['commit']}` | {deeptutor['license']} | [release]({deeptutor['release_url']}) |",
         "",
         f"- 核验来源：GitHub API `repos/THU-MAIC/OpenMAIC/git/ref/tags/v1.7.1`（commit `5452b1bd...`）与 "
         "`releases/tags/v1.7.1`、`releases/tags/v1.7.0`；`repos/HKUDS/DeepTutor/git/ref/tags/v1.7.7`（tag 对象 `01e9f16c...` → commit `1961fbe9...`）"
         "与 `releases/tags/v1.7.7`/`v1.7.6`/`v1.7.4` 及官方 changelog；均为 2026-12-27 读取。",
-        f"- 保留件：`{openmaic['retained_manifest']}`（3,830 文件；archive SHA-256 `7cea2a58...`，LICENSE MIT `ba252563...`）；"
-        f"`{deeptutor['retained_manifest']}`（4,471 文件；archive SHA-256 `9614f50c...`，LICENSE Apache-2.0 `cd2f54e1...`）。"
-        "两份清单均标记 `runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT`；清单文件数与吸收登记/收据身份文件中的 `upstream_files`"
-        "（OpenMAIC 4712、DeepTutor 6068）口径不同，后者指当前上游/登记口径，不能混用为保留件数量。",
+        f"- 历史快照清单见 `{openmaic['retained_manifest']}`（3,830 文件，archive SHA-256 `7cea2a58...`，LICENSE MIT `ba252563...`）；"
+        f"`{deeptutor['retained_manifest']}`（4,471 文件，archive SHA-256 `9614f50c...`，LICENSE Apache-2.0 `cd2f54e1...`）。"
+        "两份清单均标记 `runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT`。吸收登记与收据中的 `upstream_files`"
+        "（OpenMAIC 4,712、DeepTutor 6,068）对应所列新版上游的文件数。当前仓库仅保留经筛选的内容，各项实际运行证据另核。",
         "- 发布说明中的功能为上游官方声明，不构成本项目已接或已验证；候选评估/许可/资源仍需逐项核验。",
         "",
         "## 2. OpenMAIC：1.3.0 保留 vs 1.7.1 官方（逐模块）",
@@ -1873,7 +1873,7 @@ def render_upstream_md(research_summary: dict[str, Any]) -> str:
         "- **OpenMAIC：MIT**（LICENSE 1065 B，SHA-256 `ba252563743227138231604c9138dd400faca5a10c3cf206b466e5466c565a19`）；"
         "子包 `@openmaic/*` 各自 package/许可证随 vendor ORIGINALS 核验；模型、媒体、部署资源与云额度另计。",
         "- **DeepTutor：Apache-2.0**（LICENSE 11,408 B，SHA-256 `cd2f54e1e5066644023203dcbd956776a9f4ef6eb8b6225afe1ffa2d380fede4`）；"
-        "源码保留在 `upstream/`，模块适配保留版权与 NOTICE；模型/Provider/技能单独条款。",
+        "选件与第三方声明保留在 `upstream/`，模块适配保留版权与 NOTICE。模型、服务商及技能的许可另核。",
         "- **不导入完整独立 UI、不嵌入网页冒充**：两项目均保留来源/模块级适配，不运行其完整产品壳、账号、PocketBase 或第二数据库；"
         "SSO/移动端/完整课堂 UI 不进入正式产品。",
         "- 上游版本每天可能变化；本文件 as-of 2026-12-27，后续实施前须重新核对官方 release/tag、commit、子包许可与 NOTICE，"

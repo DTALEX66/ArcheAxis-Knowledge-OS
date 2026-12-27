@@ -236,6 +236,19 @@ def test_upstream_gaps_record_official_versions_as_of_and_132_mapping() -> None:
                    "THU-MAIC/OpenMAIC", "HKUDS/DeepTutor"):
         assert needle in markdown, needle
     assert "runtime_integration=NOT_WIRED_BY_THIS_SNAPSHOT" in markdown
+    assert "1.3.0 源码快照清单" in markdown and "1.7.1 源码快照清单" in markdown
+    assert "完整 1.3.0 源码快照" not in markdown and "完整 1.7.1 源码快照" not in markdown
+    # Governance verifies each archived selection against the live index and file hashes.
+    manifest = ROOT / "config/governance/upstream-retention-20261226.json"
+    paths = {Path(row["path"]) for row in json.loads(manifest.read_bytes())["retained"]}
+    providers = Path("services/learning-providers")
+    maic = providers / "openmaic/upstream/OpenMAIC-1.3.0"
+    tutor = providers / "deeptutor/upstream"
+    maic_count = sum(p.is_relative_to(maic) for p in paths)
+    tutor_count = sum(p.parent == tutor and p.suffix in {".py", ".yaml"} for p in paths)
+    assert maic_count == 11 and f"保留 {maic_count} 个原路径文件" in markdown
+    assert tutor_count == 9 and f"保留 {tutor_count} 个代码或提示文件" in markdown
+    assert (tutor / "THIRD_PARTY_NOTICES.md") in paths
     assert "未逐 PR 审计" in markdown
 
     rows = _read_csv(RESEARCH_CSV)
