@@ -97,3 +97,7 @@
 :is(.stitch-storage-libraries,.stitch-storage-facts) dt {color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);font-weight:600;}
 :is(.stitch-storage-libraries,.stitch-storage-facts) dd {margin:4px 0 0;color:var(--ax-fg);overflow-wrap:anywhere;}
 .stitch-storage-summary summary {cursor:pointer;width:fit-content;max-width:100%;}
+.workspace-usage .stitch-storage-facts dd {font-variant-numeric:tabular-nums;}
+.workspace-usage .stitch-storage-facts strong {color:var(--ax-accent);}
+.workspace-usage .stitch-settings-shortcuts {padding:4px 0 4px 4px;}
+.workspace-usage button[aria-disabled="true"] {cursor:wait;opacity:.7;}
