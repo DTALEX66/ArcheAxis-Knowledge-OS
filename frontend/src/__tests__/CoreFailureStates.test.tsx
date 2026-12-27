@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
@@ -36,13 +36,20 @@ describe("UI-03 distinct failure states", () => {
     const user = userEvent.setup();
     render(<CanonicalCapabilitiesSpace onNavigate={() => {}} selectedCapabilityId="CAP-0050" />);
     await screen.findByText(/^离线：/);
+    const observedCalls=bridge.call.mock.calls.length;
     await user.click(screen.getByRole("tab", { name: "目录与搜索" }));
-    const refresh = screen.getByRole("button", { name: "刷新当前健康与权限" });
+    expect(screen.queryByRole("button", { name: "刷新当前健康与权限" })).toBeNull();
+    expect(screen.queryByText(/^离线：/)).not.toBeInTheDocument();
+    expect(screen.queryByText("权限读取失败，显示未知。")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "能力详情" }));
+    const detail=screen.getByRole("article",{name:"能力详情"});
+    expect(await within(detail).findByText(/^离线：/)).toBeVisible();expect(bridge.call.mock.calls).toHaveLength(observedCalls);
+    const refresh=within(detail).getByRole("button", {name:"刷新当前健康与权限"});
     bridge.call.mockResolvedValueOnce(scopedReadiness({scope:"view:CAP-0050",operations:CAPABILITY_CATALOG.entries.find(entry=>entry.atlas.capability_id==="CAP-0050")!.implementation.runtime_capabilities}));
     await user.click(refresh);
     await screen.findByText("已读取当前视图权限，不加载模型。");
     expect(screen.queryByText(/^离线：/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(within(detail).getAllByRole("status")).toHaveLength(1);
     bridge.call.mockRejectedValueOnce(new ApiError(403, "denied", "unauthorized"));
     await user.click(refresh);
     await screen.findByText(/^权限：/);
@@ -51,7 +58,7 @@ describe("UI-03 distinct failure states", () => {
     await screen.findByText("权限读取失败，显示未知。");
     expect(screen.queryByText(/^权限：/)).not.toBeInTheDocument();
     expect(screen.queryByText("已读取当前视图权限，不加载模型。")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(within(detail).getAllByRole("status")).toHaveLength(1);
   });
 
   it.each([

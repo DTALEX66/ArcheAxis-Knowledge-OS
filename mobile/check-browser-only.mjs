@@ -27,7 +27,7 @@ const port=process.env.PORT||'4187';process.env.PORT=port
 const {server}=await import('./server.mjs'),origin='http://127.0.0.1:'+port+'/'
 await new Promise((resolve,reject)=>server.listening?resolve():server.once('listening',resolve).once('error',reject))
 let ctx,p,closed=false
-const allowed=new Set(['home','learn','collect','queue','search','device','theme','back','read','capture','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
+const allowed=new Set(['home','learn','collect','queue','search','device','theme','back','read','capture','clear-capture-files','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
 async function launch(offline=false){
  ctx=await chromium.launchPersistentContext(join(out,'chrome'),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
  args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
@@ -41,7 +41,7 @@ async function launch(offline=false){
 }
 const visible=s=>p.getByText(s,{exact:false}).first().waitFor()
 const btn=a=>p.locator('[data-a="'+a+'"]').first()
-async function act(a){await btn(a).waitFor({state:'visible'});await btn(a).click()}
+async function act(a){await btn(a).waitFor({state:'visible'});await btn(a).click();if(a==='theme'){const black=await p.locator('html').getAttribute('data-theme')==='dark';await p.locator('#appearance-mode').selectOption(black?'white':'black');await p.locator('#appearance-save').click();await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.mobileWallpaperReady==='true')}}
 async function hit(loc){
  await loc.scrollIntoViewIfNeeded()
  const g=await loc.evaluate(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,v=document.elementFromPoint(x,y);return {rect:r.toJSON(),viewport:[innerWidth,innerHeight],hit:!!v&&(v===e||e.contains(v)),whole:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1}})
@@ -122,7 +122,7 @@ try{
  await act('home');await act('queue');await act('theme')
  const pdfrow=p.locator('.row').filter({hasText:'潮汐观测手册'}).first()
  await pdfrow.click();await visible('原件 · 第 1 / 2 页');await act('next');await visible('原件 · 第 2 / 2 页')
- const pixel=await p.locator('canvas').evaluate(e=>{const c=e.getContext('2d'),d=c.getImageData(0,0,e.width,e.height).data;let ink=0;for(let i=0;i<d.length;i+=4)if(d[i+3]&&Math.min(d[i],d[i+1],d[i+2])<200)ink++;return {width:e.width,height:e.height,ink}})
+ const pixel=await p.locator('main canvas').evaluate(e=>{const c=e.getContext('2d'),d=c.getImageData(0,0,e.width,e.height).data;let ink=0;for(let i=0;i<d.length;i+=4)if(d[i+3]&&Math.min(d[i],d[i+1],d[i+2])<200)ink++;return {width:e.width,height:e.height,ink}})
  assert.ok(pixel.width>0&&pixel.height>0&&pixel.ink>100)
  await p.locator('#annotation').fill(notePdf);const pdfHit=await hit(btn('bookmark'));await act('bookmark');await visible('上次读到')
  await p.reload();await act('resume');await visible('原件 · 第 2 / 2 页');assert.equal(await p.inputValue('#annotation'),notePdf)

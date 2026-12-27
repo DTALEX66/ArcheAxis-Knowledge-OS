@@ -71,6 +71,24 @@ describe('formal capability detail navigation',()=>{
   expect(within(index).getByRole("button",{name:"查看所属能力"})).toBe(opener);
   await waitFor(()=>expect(opener).toHaveFocus());
  });
+ it('resets actual results only on explicit user filters and retains previous scroll/opener on detail return',async()=>{
+  const user=userEvent.setup();
+  function Routed(){
+    const [id,setId]=useState<string|null>(null);
+    return <CanonicalCapabilitiesSpace onNavigate={vi.fn()} detailLanding={!!id} selectedCapabilityId={id} onCapabilityRoute={setId} onCatalogRoute={()=>setId(null)}/>;
+  }
+  render(<Routed/>);
+  const search=screen.getByLabelText("查找能力"),results=screen.getByRole("region",{name:"能力列表"});
+  results.scrollTop=240;fireEvent.change(search,{target:{value:"CAP-0080#1"}});expect(results.scrollTop).toBe(0);
+  results.scrollTop=185;const index=screen.getByRole("region",{name:"按区域与环节查找"});
+  await chooseRadix(within(index).getByRole("combobox",{name:"按来源筛选"}),"原始能力");expect(results.scrollTop).toBe(0);
+  const opener=within(index).getByRole("button",{name:"查看所属能力"});
+  results.scrollTop=123;opener.focus();await user.keyboard("{Enter}");expect(search).not.toBeVisible();
+  await user.click(screen.getByRole("button",{name:"返回能力目录"}));
+  expect(screen.getByRole("region",{name:"能力列表"})).toBe(results);expect(results.scrollTop).toBe(123);
+  expect(search).toHaveValue("CAP-0080#1");await waitFor(()=>expect(opener).toHaveFocus());expect(bridge.call).not.toHaveBeenCalled();
+  results.scrollTop=90;await user.click(screen.getByRole("button",{name:/^未来规划$/}));expect(results.scrollTop).toBe(0);
+ });
  it('restores search when a direct deep link has no directory opener',async()=>{
   const user=userEvent.setup();
   function Routed(){
@@ -90,6 +108,15 @@ describe("P17/P18 coherent work surfaces",()=>{
  it("keeps search and five classification controls in one toolbar, seven real quick routes, and a single retained search result",async()=>{
   const onPage=vi.fn(),user=userEvent.setup();
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={onPage}/>);
+  const directory=screen.getByRole("region",{name:"能力列表"});
+  const familyButtons=Array.from(directory.querySelectorAll<HTMLButtonElement>("button[data-entry-id]"));
+  expect(familyButtons).toHaveLength(16);
+  const glyphs=familyButtons.map(button=>{
+    const glyph=button.querySelector(".capability-family-glyph");
+    expect(glyph).toHaveAttribute("aria-hidden","true");expect(glyph?.querySelectorAll("svg")).toHaveLength(1);
+    expect(button.querySelector("b")?.textContent).toBeTruthy();return glyph?.querySelector("svg")?.getAttribute("class");
+  });
+  expect(new Set(glyphs).size).toBe(16);expect(new Set(familyButtons.map(button=>button.dataset.entryId)).size).toBe(16);
   const toolbar=screen.getByRole("group",{name:"能力目录筛选"});
   const query=within(toolbar).getByRole("textbox",{name:"查找能力"});
   const categories=within(toolbar).getByRole("group",{name:"能力分类"});

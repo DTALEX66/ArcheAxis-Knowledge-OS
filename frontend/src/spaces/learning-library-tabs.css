@@ -142,3 +142,6 @@ html[data-aaos-theme] .app-shell .aaos-learning-rail .aaos-learning-tablist butt
   color: var(--aaos-text);
   font-weight: 650;
 }
+
+/* Optional teaching via the same guarded routes; native disclosure, no second UI shell. */
+.aaos-teaching-optional > summary { cursor:pointer; margin:0 10px 6px; min-height:24px; color:var(--aaos-muted); font:600 12px/1.5 var(--commercial-text); }

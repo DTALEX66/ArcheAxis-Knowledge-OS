@@ -49,6 +49,31 @@ describe("resource source catalog", () => {
     expect(bridge.call).toHaveBeenCalledWith("capabilities_list");
   });
 
+  it("renders one accessible row action and a decorative category glyph across every resource entry",async()=>{
+    render(<CanonicalResourcesSpace/>);
+    await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await screen.findByText(/当前没有返回可确认的能力设置/);
+    const glyphKeys=new Set<string>();
+    for(let i=0;i<10;i++){
+      for(const button of sourceButtons()){
+        const li=button.closest("li")!;
+        const icon=button.querySelector("svg.resource-class-icon");
+        expect(icon).toHaveAttribute("aria-hidden","true");
+        expect(icon).toHaveAttribute("focusable","false");
+        expect(button.querySelector(".resources-row-copy > strong")?.textContent?.trim()).toBeTruthy();
+        expect(button.querySelector(".resources-row-meta > span:first-child")?.textContent?.trim()).toBeTruthy();
+        expect(button.querySelector(".resource-directory-observation")?.textContent?.trim()).toBeTruthy();
+        expect(within(li).getAllByRole("button")).toEqual([button]);
+        const key=li.getAttribute("data-resource-key")!;expect(glyphKeys.has(key)).toBe(false);glyphKeys.add(key);
+      }
+      const next=screen.queryByRole("button",{name:"下一页来源"});
+      if(!next||next.hasAttribute("disabled"))break;
+      fireEvent.click(next);
+    }
+    expect([...glyphKeys]).toEqual(RESOURCE_CATALOG.entries.map(entry=>entry.stable_key));
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+
   it("uses only the exact registered route and current read to show directory status; filters are readonly and preserve the selected detail",async()=>{
     const user=userEvent.setup();
     const make=(capability:string,enabled:boolean,health:string)=>({capability,enabled,enabled_basis:CAPABILITY_ENABLED_BASIS,health});

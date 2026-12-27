@@ -94,7 +94,7 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     await screen.findByRole("dialog", { name: "首次使用引导" });
     const start=within(screen.getByRole("region",{name:"先完成一次真实保存"}));
     expect(start.getByRole("button",{name:"带我操作：导入、阅读与保存"})).toBeEnabled();
-    expect(start.getByText("离线也能用，请自行选择文件并保存。")).toBeVisible();
+    expect(start.getByText("离线也能用，请自行选择文件并保存；也可在资料库直接新建笔记。")).toBeVisible();
     fireEvent.click(screen.getByText("查看完整10步流程参考"));
     for (const step of FIRST_USE_STEPS) {
       fireEvent.click(within(screen.getByRole("navigation", { name: "引导步骤" })).getByRole("button", { name: step.label }));

@@ -168,7 +168,7 @@ it("reconciles a saved passing review after lost ACK, closes transient inputs an
 
 it("plain JSON-looking text stays text and structured existing content is retained without conversion",async()=>{
  const content={nested:[null,{value:"原结构"}],enabled:false};docs.set("asset_saved",dto("asset_saved",{...asset(),content}));render(<CanonicalAiAssetsSpace {...props}/>);
- fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));fireEvent.click(await screen.findByRole("button",{name:"编辑资产"}));expect(await screen.findByLabelText("结构化内容原文")).toBeVisible();expect(screen.queryByLabelText("资产内容")).not.toBeInTheDocument();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"新的说明"}});fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await screen.findByText("已保存并核对资产。");expect(writes[0].body.editor_json.attrs.archeaxis_ai_asset.content).toEqual(content);
+ fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));fireEvent.click(await screen.findByRole("button",{name:"编辑资产"}));const structured=await screen.findByLabelText("结构化内容原文");expect(structured.closest("details")).not.toHaveAttribute("open");fireEvent.click(screen.getByText("高级：结构化内容与完整引用"));expect(structured.closest("details")).toHaveAttribute("open");expect(structured).toHaveTextContent("原结构");expect(screen.queryByLabelText("资产内容")).not.toBeInTheDocument();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"新的说明"}});fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await screen.findByText("已保存并核对资产。");expect(writes[0].body.editor_json.attrs.archeaxis_ai_asset.content).toEqual(content);
  fireEvent.click(screen.getByRole("button",{name:"新建资产候选"}));fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:'{"looks":"structured"}'}});fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await waitFor(()=>expect(writes).toHaveLength(2));expect(writes[1].body.editor_json.attrs.archeaxis_ai_asset.content).toBe('{"looks":"structured"}');
 });
 it("local expiry edits are staged, cancelable and stored as exact seconds only after apply",async()=>{
@@ -396,12 +396,44 @@ it("R460 exact source metadata becomes a human label without claiming reviewed c
  render(<CanonicalAiAssetsSpace {...props} onOpenReference={openReference}/>);
  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));
  const named=await screen.findByRole("button",{name:"查看实际来源 1 · 原件 · 真实潮位原件.tsv"});
+ expect(within(named).getByText("真实潮位原件.tsv")).toBeVisible();
+ expect(within(named).getByText("原件",{exact:true})).toBeVisible();
+ expect(named.querySelector("[data-aaos-icon=Source]")).not.toBeNull();
  await screen.findByText("引用暂时无法核对，未替换");
  expect(screen.queryByText(/不能显示的错名/)).toBeNull();
- expect(screen.getByText("固定引用元数据已匹配 · 正文待人工核对")).toBeVisible();
+ expect(screen.getByText("引用身份已匹配 · 正文待人工核对")).toBeVisible();
  const identity=screen.getAllByText("固定引用身份")[0];expect(identity.closest("details")).not.toHaveAttribute("open");
  fireEvent.click(identity);expect(screen.getByText("source_fixed · 指纹 "+source.sha256)).toBeVisible();
  fireEvent.click(named);expect(openReference).toHaveBeenCalledWith(source);
+ expect(writes).toEqual([]);expect(props.packetCommand).not.toHaveBeenCalled();
+});
+
+it("keeps same-named matched fixed source and scope references visibly numbered and opens each exact identity",async()=>{
+ const first={kind:"source" as const,source_id:"source_a",sha256:"b".repeat(64)};
+ const second={kind:"source" as const,source_id:"source_b",sha256:"c".repeat(64)};
+ docs.set("asset_saved",dto("asset_saved",{...asset(),provenance:[first,second],scope:[second,first]}));
+ bridge.call.mockImplementation(async(op,p)=>{
+  if(op==="source_get"){
+   const fixed=p.source_id===first.source_id?first:second;
+   return {source_id:fixed.source_id,sha256:fixed.sha256,source_revision:fixed.sha256,original_name:"同名潮位.tsv",imported_at:"2026-01-01T00:00:00Z"};
+  }
+  return original(op,p);
+ });
+ const openReference=vi.fn();
+ render(<CanonicalAiAssetsSpace {...props} onOpenReference={openReference}/>);
+ fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));
+ const reading=await screen.findByRole("region",{name:"固定版本只读内容与引用"});
+ for(const [label,refs] of [["实际来源",[first,second]],["适用范围",[second,first]]] as const){
+  for(const [index,ref] of refs.entries()){
+   const button=await within(reading).findByRole("button",{name:`查看${label} ${index+1} · 原件 · 同名潮位.tsv`});
+   expect(within(button).getByText(String(index+1),{exact:true})).toBeVisible();
+   expect(within(button).getByText("同名潮位.tsv")).toBeVisible();
+   expect(within(button).getByText("原件",{exact:true})).toBeVisible();
+   expect(button).not.toHaveTextContent(ref.sha256);expect(button).not.toHaveTextContent(ref.source_id);
+   fireEvent.click(button);expect(openReference).toHaveBeenLastCalledWith(ref);
+  }
+ }
+ expect(openReference.mock.calls).toEqual([[first],[second],[second],[first]]);
  expect(writes).toEqual([]);expect(props.packetCommand).not.toHaveBeenCalled();
 });
 

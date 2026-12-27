@@ -197,6 +197,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .tide-queue-record .tide-queue-title[aria-current] {
     border-color:var(--commercial-edge);background:var(--commercial-subtle);color:var(--sea);
+    border-inline-start:3px solid currentColor;padding-inline-start:6px;
   }
   & :is(.tide-ai-queue,.tide-ai-selection,.tide-ai-editor) > button { align-self:start; }
   & .tide-ai-editor .tide-asset-fields { min-width:0;overflow-wrap:anywhere; }
@@ -226,6 +227,38 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-ai-overview .tide-reference-row .aaos-button {
     min-height:36px;padding:6px 8px;box-shadow:none;border-color:transparent;
     background:transparent;color:var(--sea);justify-content:flex-start;
+  }
+  /* Existing fixed-reference row: visible ordinal and name, exact kind/version,
+     read status and the existing separately disclosed technical identity. */
+  & .tide-ai-overview .tide-fixed-reading .tide-reference-row {
+    grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:10px;
+  }
+  & .tide-ai-overview .tide-reference-row .tide-reference-link {
+    grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;
+    width:100%;min-width:0;justify-self:stretch;padding-inline:0;
+  }
+  & .tide-ai-overview .tide-reference-ordinal {
+    flex:none;min-inline-size:1.25em;text-align:center;font-size:12px;font-weight:600;
+    font-variant-numeric:tabular-nums;color:var(--commercial-muted);
+  }
+  & .tide-ai-overview .tide-reference-link > svg {flex:none}
+  & .tide-ai-overview .tide-reference-name {flex:1 1 8rem;min-width:0;overflow-wrap:anywhere;font-weight:600;text-align:start}
+  & .tide-ai-overview .tide-reference-kind {
+    flex:none;font-size:12px;font-weight:500;color:var(--commercial-muted);
+    padding:2px 6px;border:1px solid var(--commercial-edge);border-radius:6px;
+  }
+  & .tide-ai-overview .tide-reference-status {grid-column:1;grid-row:2}
+  & .tide-ai-overview .tide-reference-row > small:not(.tide-reference-status) {grid-column:1/-1}
+  & .tide-ai-overview .tide-reference-row > .tide-reference-technical {
+    grid-column:2;grid-row:1/3;align-self:center;min-width:0;
+  }
+  & .tide-ai-overview .tide-reference-row > .tide-reference-technical[open] {
+    grid-column:1/-1;grid-row:auto;align-self:start;
+  }
+  & .tide-ai-overview .tide-fixed-references {container:aaos-fixed-reference / inline-size}
+  @container aaos-fixed-reference (max-width:450px) {
+    & .tide-ai-overview .tide-fixed-reading .tide-reference-row {grid-template-columns:minmax(0,1fr)}
+    & .tide-ai-overview .tide-reference-row > .tide-reference-technical {grid-column:1;grid-row:auto;align-self:start}
   }
   & .tide-ai-overview .tide-reference-technical summary {
     width:fit-content;color:var(--commercial-muted);font-size:13px;

@@ -8,6 +8,7 @@ import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { resolveNavigationHash } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
 import { capabilityTasks } from "../spaces/CapabilityTaskIndex";
+import { capabilityPlacementFor } from "../api/generated/capability-placement";
 import { platformHistory } from "../spaces/capabilityTaskGroups";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 import { scopedReadiness } from "../test/fixtures/readiness";
@@ -71,7 +72,8 @@ it("filters, pages and routes to the existing exchange surface without attemptin
   expect(open.mock.calls).toEqual([["16"]]);
   await chooseRadix(view.getByRole("combobox",{name:"按来源筛选"}),"未来扩展");
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"F03"}});
-  expect(view.getByText(/Zotero.*PaperQA2/)).toBeVisible();
+  const futureTitle=view.getByText(/Zotero.*PaperQA2/,{selector:".org-entry-title > span"});
+  expect(futureTitle).toBeVisible();expect(futureTitle.closest("[data-task-id]")).toHaveAttribute("data-task-id","F03");
   expect(view.getByText(/完整扩展尚未接入/)).toBeVisible();
   expect(core).not.toHaveBeenCalled();
 });
@@ -101,6 +103,7 @@ it("shows five exact Obsidian compatibility directions with historical states wi
     const row=view.querySelector(`[data-task-id="obsidian/${id}"]`)!;
     expect(row).toBeVisible();expect(row).toHaveTextContent("Obsidian · "+title);
     expect(row).toHaveAttribute("data-direction-state","PARTIAL");
+    expect(row).not.toHaveTextContent("PARTIAL");expect(row).not.toHaveTextContent("obsidian/"+id);
     expect(row).toHaveTextContent("历史部分验证 · 当前待核");
   }
   // A different query must not retain a previously selected matched area or silently show old software.
@@ -152,4 +155,23 @@ it("matches software plus natural incremental/roundtrip terms against exactly th
     expect(within(view).getByText(new RegExp("命中 "+ids.length+" 条兼容方向"))).toBeVisible();
   }
   expect(core).not.toHaveBeenCalled();
+});
+
+it("keeps real region counts, exact searched identity and original placement facts",async()=>{
+  const user=userEvent.setup();render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const region=screen.getByRole("region",{name:"按区域与环节查找"});
+  for(const area of new Set(capabilityTasks.map(group=>group.area))){
+    const count=capabilityTasks.filter(group=>group.area===area).reduce((sum,group)=>sum+group.rows.length,0);
+    const button=within(region).getByRole("button",{name:`${area} · ${count}`});
+    expect(button).toHaveClass("org-area-card");expect(button.querySelector(".org-area-glyph svg")).toBeInTheDocument();
+    expect(button).toHaveTextContent(`${count} 条目录项`);
+  }
+  fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"F14"}});
+  const row=region.querySelector('[data-task-id="F14"]')!;expect(row).toHaveTextContent("未来扩展 · F14");
+  const place=capabilityPlacementFor("F14")!,disclosure=row.querySelector<HTMLDetailsElement>("details.org-entry-placement")!;
+  expect(disclosure.querySelector("[data-placement-summary]")).toHaveTextContent(`${place.navigationPrimary} / ${place.navigationSecondary}`);
+  expect(disclosure.open).toBe(false);const summary=disclosure.querySelector("summary")!;
+  await user.click(summary);expect(disclosure.open).toBe(true);expect(summary).toHaveFocus();
+  expect(disclosure.querySelector("dl")).toHaveTextContent(place.prerequisites);expect(disclosure.querySelector("dl")).toHaveTextContent(place.ifUnavailable);
+  await user.click(summary);expect(disclosure.open).toBe(false);expect(core).not.toHaveBeenCalled();
 });

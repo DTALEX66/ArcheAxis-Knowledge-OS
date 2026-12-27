@@ -27,18 +27,18 @@ describe("whole workspace recovery confirmation",()=>{
   bridge.call.mockResolvedValue({backups:[receipt],unavailable_backups:[invalid]});render(<BackupPanel/>);const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"刷新备份列表"}));
   const unavailable=screen.getByRole("region",{name:"无法核验的备份"});
-  expect(unavailable).toHaveTextContent("有 1 份备份无法核验，已保留。");expect(within(unavailable).getByText(invalid.filename)).toBeInTheDocument();
-  expect(within(unavailable).getByRole("button",{name:"此备份无法恢复"})).toBeDisabled();expect(screen.getByText(receipt.filename)).toBeInTheDocument();
+  expect(unavailable).toHaveTextContent("有 1 份备份无法核验，已保留。");expect(within(unavailable).getByText("备份 · 尾号 "+invalid.backup_id.slice(-8))).toBeInTheDocument();
+  expect(within(unavailable).getByRole("button",{name:"此备份无法恢复"})).toBeDisabled();expect(screen.getByText("备份 · 尾号 "+receipt.backup_id.slice(-8))).toBeInTheDocument();
   await user.click(screen.getByRole("button",{name:"检查此备份"}));expect(bridge.preview).toHaveBeenCalledOnce();expect(bridge.preview).toHaveBeenCalledWith(receipt.backup_id,receipt.sha256);
  });
  it("legacy list producers default unavailable backups to empty",async()=>{
   render(<BackupPanel/>);await userEvent.setup().click(screen.getByRole("button",{name:"刷新备份列表"}));
-  expect(screen.getByText(receipt.filename)).toBeInTheDocument();expect(screen.queryByRole("region",{name:"无法核验的备份"})).not.toBeInTheDocument();
+  expect(screen.getByText("备份 · 尾号 "+receipt.backup_id.slice(-8))).toBeInTheDocument();expect(screen.queryByRole("region",{name:"无法核验的备份"})).not.toBeInTheDocument();
  });
  it("malformed unavailable metadata leaves the last valid list in place",async()=>{
   render(<BackupPanel/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"刷新备份列表"}));
   bridge.call.mockResolvedValue({backups:[],unavailable_backups:null});await user.click(screen.getByRole("button",{name:"刷新备份列表"}));
-  expect(screen.getByText("备份列表读取失败，原列表仍保留。")).toBeInTheDocument();expect(screen.getByText(receipt.filename)).toBeInTheDocument();
+  expect(screen.getByText("备份列表读取失败，原列表仍保留。")).toBeInTheDocument();expect(screen.getByText("备份 · 尾号 "+receipt.backup_id.slice(-8))).toBeInTheDocument();
  });
  it("a refreshed unavailable identity removes its old successful preview",async()=>{
   render(<BackupPanel/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"刷新备份列表"}));await user.click(screen.getByRole("button",{name:"检查此备份"}));

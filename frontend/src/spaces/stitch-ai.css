@@ -45,6 +45,7 @@
 .stitch-ai-space [data-section=ai-journey] {
   display:grid;gap:16px;min-width:0;
   & .journey-current {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  & .journey-progress-caption {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--sideglass-readable-muted);font-size:13px}
   & .journey-progress {
     display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;
     padding:0;margin:0 0 8px;list-style:none;color:var(--sideglass-readable-muted);
@@ -81,6 +82,22 @@
     white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;
     padding:0;margin-block:20px 0;background:transparent;border:0;
   }
+  /* Counts derive from actual human judgments only; no computed model score. */
+  & .journey-judgment-summary {
+    display:flex;flex-wrap:wrap;gap:8px;margin-block:8px 12px;min-width:0;
+  }
+  & .journey-judgment-state {
+    display:inline-flex;align-items:center;gap:6px;min-width:0;
+    color:var(--commercial-fg);font-size:13px;line-height:1.5;
+    background:var(--commercial-subtle);border:1px solid var(--commercial-edge);
+    border-radius:999px;padding:4px 9px;
+  }
+  & .journey-judgment-state > svg {flex:none}
+  & .journey-judgment-state > strong {font-variant-numeric:tabular-nums}
+  & .journey-judgment-records {list-style:none;margin:0;padding:0}
+  & .journey-judgment-records > li {border-block-start:1px solid var(--commercial-edge);padding-block:10px;min-width:0}
+  & .journey-judgment-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  & .journey-judgment-records > li > p {margin:5px 0 0;overflow-wrap:anywhere}
   & .journey-review .ai-grant-actions {margin:0}
   & .journey-pair {
     display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));

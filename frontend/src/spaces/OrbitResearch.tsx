@@ -287,11 +287,11 @@ export function comparisonCaption(value:ResearchDocument, ref:Original, original
   return ["原件","A","B"][index]+" · "+sourceCaption(shown[index],{...ref,original_name});
 }
 
-export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
+export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,children}:{
   children?:ReactNode;
   doc:DocumentDto;value:ResearchDocument;
   decode:(d:DocumentDto)=>ResearchDocument|null;
-  open:(material:Material)=>void;opened?:Original;history:(version:number,expectedSha:string)=>void;
+  open:(material:Material)=>void;opened?:Original;failed?:readonly Original[];history:(version:number,expectedSha:string)=>void;
 }) {
   const [names,setNames]=useState(new Map<string,string>());
   const [seen,setSeen]=useState<string[]>([]);
@@ -321,9 +321,11 @@ export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
   },[opened]);
   const key=(ref:Original)=>ref.source_id+":"+ref.sha256;
   const name=(ref:Original)=>names.get(key(ref))??"原件名称待核";
-  const allChecked=!!claim&&sources.length===2 && [claim,...sources].every(m=>checked.includes(key(m.reference)));
+  const unreadable=(ref:Original)=>failed.some(f=>key(f)===key(ref));
+  const allChecked=!!claim&&sources.length===2 && [claim,...sources].every(m=>!unreadable(m.reference)&&checked.includes(key(m.reference)));
   function status(ref:Original) {
     const id=key(ref);
+    if(unreadable(ref))return <small className="orbit-source-failure" role="status">原件暂未打开</small>;
     if(!seen.includes(id))return <small>已展示</small>;
     const done=checked.includes(id);
     return <label className="orbit-check">
@@ -339,15 +341,15 @@ export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
     {claim?<><div className="orbit-claim">
       <div><small>{claim.publicInfo?.lead?"固定来源":boundQuote(claim)?"原文引文":"原件说明"}</small>{status(claim.reference)}</div>
       <h3>{excerpt(claim)}</h3>
-      <button onClick={()=>open(claim)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · 打开原文</button>
+      <button onClick={()=>open(claim)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · {unreadable(claim.reference)?"重试原文":"打开原文"}</button>
     </div>
     <header><h3>对照来源</h3><small>{allChecked&&"本次已核对当前展示的 3 项 · "}来源独立性待人工确认</small></header>
     {groups.length>3&&<p>共 {groups.length} 组，当前展示前 3 组。其余请在「证据对比」中查看。</p>}
     <div className="orbit-pair">{sources.map((m,i)=>
       <article key={m.id}>
-        <button onClick={()=>open(m)} aria-label={"打开来源 "+(i+1)+" 原文"}>
+        <button onClick={()=>open(m)} aria-label={(unreadable(m.reference)?"重试来源 ":"打开来源 ")+(i+1)+" 原文"}>
           <i><FileText size={16}/></i><span><b title={name(m.reference)}>{i===0?"A · ":"B · "}{m.publicInfo?.title||name(m.reference)}</b>
-          <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>打开原文<ChevronRight size={14}/>
+          <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>{unreadable(m.reference)?"重试原文":"打开原文"}<ChevronRight size={14}/>
         </button>
         {status(m.reference)}
         <p tabIndex={0}>{excerpt(m)}</p>

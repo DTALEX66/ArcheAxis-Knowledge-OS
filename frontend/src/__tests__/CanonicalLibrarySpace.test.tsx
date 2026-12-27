@@ -730,11 +730,11 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op]) => op === "document_graph")).toBe(false);
     await user.click(history.getByRole("button", { name: "读取第 1 版反向链接" }));
     expect(bridge.call).toHaveBeenCalledWith("document_graph", { document_id: doc.document_id, version: 1 });
-    await user.click(await history.findByRole("button", { name: "打开来源固定版本 source_note · v4" }));
+    await user.click(await history.findByRole("button", { name: "打开来源固定版本 1 · 名称待核对 · 第 4 版" }));
     expect(open).toHaveBeenCalledWith(source);
     await user.click(screen.getByRole("button", { name: "只读查看第 2 版" }));
     expect(await screen.findByRole("button", { name: "读取第 2 版反向链接" })).toBeVisible();
-    expect(screen.queryByText("来源 source_note · v4")).toBeNull();
+    expect(screen.queryByText("来源 1 · 名称待核对 · 第 4 版")).toBeNull();
     expect(screen.getByRole("textbox", { name: "文档草稿" })).toBe(editor);
     expect(bridge.call.mock.calls.some(([op]) => ["document_draft", "document_restore", "document_create"].includes(op))).toBe(false);
   });
@@ -1186,6 +1186,47 @@ describe("canonical content sample", () => {
     await user.type(screen.getByLabelText("下一次修订理由"),"修订说明");await user.click(screen.getByRole("button",{name:"用于下一次修订"}));
     await user.click(screen.getByRole("button",{name:"保存草稿"}));
     await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("document_draft",{document_id:doc.document_id,body:{expected_version:1,editor_json:expect.anything(),revision_basis:{rationale:"修订说明",reference_version:1,check_id:"check1"}}}));
+  });
+  it("SIMULATED P02-P03 independent inspiration/experience note can create, save and reopen without teaching",async()=>{
+    await import("../components/DocumentEditor"); // prewarm lazy module in isolated JSDOM, not change production behavior.
+    let stored:Awaited<ReturnType<typeof noteAck>>|undefined;
+    const base=bridge.call.getMockImplementation();
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="sources_list")return {sources:[]};
+      if(op==="documents_list")return {documents:stored?[stored]:[],snapshot_count:stored?1:0,next_cursor:null};
+      if(op==="document_create"){stored=noteAck(payload);return structuredClone(stored);}
+      if(op==="document_get"||op==="document_version"){if(!stored||payload.document_id!==stored.document_id)throw new Error("unknown direct note");return structuredClone(stored);}
+      if(op==="document_draft"){
+        if(!stored||payload.document_id!==stored.document_id)throw new Error("wrong independent note identity");
+        const body=payload.body as {expected_version:number;editor_json:typeof doc.editor_json};
+        expect(body.expected_version).toBe(stored.version);
+        const text=body.editor_json.content[0].content[0].text;
+        stored={...stored,version:stored.version+1,editor_json:structuredClone(body.editor_json),text_projection:text,content_sha256:createHash("sha256").update(JSON.stringify(body.editor_json)).digest("hex"),blocks:[{block_id:body.editor_json.content[0].attrs.block_id,kind:"paragraph",ordinal:0,node_json:body.editor_json.content[0],text_projection:text,codec_status:"known"}]};
+        return structuredClone(stored);
+      }
+      return base?.(op,payload);
+    });
+    const open=vi.fn(),user=userEvent.setup();
+    const library=render(<CanonicalLibrarySpace purpose="library" onOpenDocument={open}/>);
+    await screen.findByText(/灵感、经验或阶段成果可直接新建笔记/);
+    await user.click(screen.getByRole("button",{name:"新建笔记"}));
+    await waitFor(()=>expect(open).toHaveBeenCalledWith(stored?.document_id));
+    expect(stored?.source_id).toBeNull();expect(stored?.source_revision).toBeNull();
+    const id=stored!.document_id;library.unmount();
+    const body=render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={id}/>);
+    const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
+    const noteText="灵感：记录方案试错及可复用经验";
+    fireEvent.compositionStart(textbox);
+    act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:noteText}]}]},{emitUpdate:true});});
+    fireEvent.compositionEnd(textbox);
+    await user.click(screen.getByRole("button",{name:"保存草稿"}));
+    await waitFor(()=>expect(stored?.version).toBe(2));
+    expect(stored).toMatchObject({document_id:id,version:2,source_id:null,source_revision:null,text_projection:noteText});
+    body.unmount();render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={id}/>);
+    expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent(noteText);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_draft")).toHaveLength(1);
+    expect(bridge.call.mock.calls.some(([op])=>/teaching|course|assessment|learning.*(?:create|record|write)|anchor_create|machine_answer/.test(String(op)))).toBe(false);
   });
   it("creates and edits an original note without source or review prerequisites", async()=>{
     const originalDoc={...doc,source_id:null,source_revision:null,title:"原创笔记"};

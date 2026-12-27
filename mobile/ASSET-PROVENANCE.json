@@ -58,6 +58,50 @@
       "sha256": "da8a57f5c064c59e2017da36a276b95fd4f95100c3a537263fdea6fe916cdfb1"
     },
     "sea": {
+      "source": "frontend/src/assets/tide/sea.webp",
+      "source_sha256": "85bcdc0efb9b892b7dc9ad7b79d6822990d45606abc55fa9770d400b70f718f7",
+      "size": [
+        2400,
+        600
+      ],
+      "path": "mobile/assets/sea.webp",
+      "bytes": 1768636,
+      "sha256": "e6586d880b60d38a7ae681f32ce2c0df4744b43d8def03a013d04c3e213ba731",
+      "decoded_rgb_sha256": "598eeb06e740bfa437d378cccab24449f1eb69e4004d0611f1817c6f19cb8ff7",
+      "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
+    },
+    "night": {
+      "source": "frontend/src/assets/tide/night.webp",
+      "source_sha256": "a9e57d6a7fa17ef3e123782527dc826359c8295ae1ebedf0d87d48c8d6b48964",
+      "size": [
+        2400,
+        600
+      ],
+      "path": "mobile/assets/night.webp",
+      "bytes": 1689526,
+      "sha256": "883ac2a8ab5c76fed3957f9676dbf0cb71a9af3976296e120c2a3df2f3839003",
+      "decoded_rgb_sha256": "756693c74e1dbf46036c3fec31eb529b9e290c334e0f1df197d245c2181156b0",
+      "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
+    },
+    "lake": {
+      "source": "frontend/src/assets/sideglass/approved-lake-orbit.png",
+      "source_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
+      "size": [
+        1672,
+        941
+      ],
+      "path": "mobile/assets/lake.webp",
+      "bytes": 1179220,
+      "sha256": "59c9acb2110f77e706780fb2f7fa2c4cc7829273958b1464a202a160589ef428",
+      "decoded_rgb_sha256": "2a05d262e00f6cc61acaa6634f5e0ab2f1c893d7b05d333266a6554df1847268",
+      "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
+    }
+  },
+  "note": "Original generated raster hashes were measured before mobile derivation; raw originals are not persisted in the repository. Exact compact intermediate bytes were verified before WebP. Four distinct generated assets, not retired bytes; only sea/night derive from the approved wallpaper.",
+  "authority": "SUP-044 / OWNER-MOBILE-FROM-DESKTOP-20261227",
+  "manifest_sha256": "74f698910f7cdcde6ec393d3b28edb9d899b6d568b0be275b200a5869d4284ff",
+  "replaced_mobile_wallpaper_history": {
+    "sea": {
       "source": "Approved wallpaper mobile technical crop",
       "size": [
         1200,
@@ -77,8 +121,5 @@
       "bytes": 37602,
       "sha256": "28ef6725fe1325d7d8146583209fd92fbdf8fec6265ac7e2907e44a1406d0c77"
     }
-  },
-  "note": "Original generated raster hashes were measured before mobile derivation; raw originals are not persisted in the repository. Exact compact intermediate bytes were verified before WebP. Four distinct generated assets, not retired bytes; only sea/night derive from the approved wallpaper.",
-  "authority": "SUP-044 / OWNER-MOBILE-FROM-DESKTOP-20261227",
-  "manifest_sha256": "74f698910f7cdcde6ec393d3b28edb9d899b6d568b0be275b200a5869d4284ff"
+  }
 }

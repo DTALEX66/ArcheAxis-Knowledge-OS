@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { Cable, GraduationCap } from "lucide-react";
+import { Cable, GraduationCap, Puzzle, Cpu, PanelsTopLeft, FileCode, Package, Clock3, CircleSlash } from "lucide-react";
 import { coreCommand } from "../api/core";
 import { RESOURCE_CATALOG, type ResourceClass, type ResourceEntry, type ResourceEvidence } from "../api/generated/resource-catalog";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
@@ -30,6 +30,12 @@ const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理�
 // package variants and exact historical names remain in the one diagnostic record.
 const conciseNames:Readonly<Record<string,string>>={antiword:"antiword",apachetika:"Apache Tika",apscheduler:"APScheduler",azulzulucommunityjre21:"Azul Zulu Community JRE 21",chromium:"Chromium",crawl4ai:"Crawl4AI",fasterwhisper:"faster-whisper",ffmpeg:"FFmpeg",fsrs:"py-fsrs",jiwer:"JiWER",jsonschemaspec:"JSON Schema",kuzu:"Kùzu",langfuse:"Langfuse",litellm:"LiteLLM",loguru:"Loguru",magika:"Magika",markitdown:"MarkItDown",networkx:"NetworkX",openapispecification:"OpenAPI Specification",pdfjs:"PDF.js",prosemirror:"ProseMirror",pymupdf:"PyMuPDF",pytesseracttesseractocr:"Tesseract-OCR",rapidfuzz:"RapidFuzz",rapidocr:"RapidOCR",sherpaonnx:"sherpa-onnx",silerovad:"Silero VAD",sqlitevec:"sqlite-vec",structlog:"structlog",syft:"Syft",tiptap:"Tiptap",trafilatura:"Trafilatura"};
 const RESOURCE_PAGE_SIZE=8;
+// Category glyphs are the existing Lucide primitives, not upstream logos or
+// indicators of installation, availability, connection, or endorsement.
+const resourceClassGlyph:Record<ResourceClass,typeof Puzzle>={
+  enableable_plugin:Puzzle,absorbed_algorithm:Cpu,ux_donor:PanelsTopLeft,
+  format_spec:FileCode,base_dependency:Package,future_candidate:Clock3,not_adopted:CircleSlash,
+};
 const resourceFutureSlots=FUTURE_SLOTS.filter(slot=>slot.landing_page==="P15");
 const resourceCategoryOptions:readonly {value:ResourceClass|"all";label:string}[]=[{value:"all",label:"全部来源"},...Object.entries(SURFACE_CLASS_LABEL).map(([value,label])=>({value:value as ResourceClass,label}))];
 const capabilityName = (capability: string) => capability === "text.extract" ? jobKindLabel(capability) : capabilityOperationName(capability);
@@ -219,9 +225,13 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     <p>筛选结果 {visible.length} 项。浏览不会安装、升级、授权或启动组件。</p>
     {!visible.length?<p>没有匹配的来源。<Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");setSourcePage(0);}}>清空来源筛选</Button></p>:null}
     <div className="stitch-resource-browser resources-directory">
-      <div className="resources-list-pane"><ul className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => <li key={entry.stable_key} data-resource-key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
-        <strong>{resourceTitle(entry)}</strong><span className="resources-row-meta"><span>{SURFACE_CLASS_LABEL[entry.surface_class]}</span><span className="resource-directory-observation">{directoryStatusLabel(slot)}</span></span>
-      </button></li>)}</ul>
+      <div className="resources-list-pane"><ul className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => {
+        const Glyph=resourceClassGlyph[entry.surface_class];
+        return <li key={entry.stable_key} data-resource-key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
+          <Glyph size={22} className="resource-class-icon" aria-hidden="true" focusable="false"/>
+          <span className="resources-row-copy"><strong>{resourceTitle(entry)}</strong><span className="resources-row-meta"><span>{SURFACE_CLASS_LABEL[entry.surface_class]}</span><span className="resource-directory-observation">{directoryStatusLabel(slot)}</span></span></span>
+        </button></li>;
+      })}</ul>
       {visible.length>RESOURCE_PAGE_SIZE?<div className="resources-pagination" role="group" aria-label="来源分页">
         <Button disabled={currentPage===0} onClick={()=>setSourcePage(currentPage-1)}>上一页来源</Button>
         <span aria-live="polite">第 {currentPage+1} / {pageCount} 页 · {visible.length} 项</span>

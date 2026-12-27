@@ -9,7 +9,7 @@
 .stitch-resources .resources-list button { gap:3px; padding:8px 12px; font:inherit; border:1px solid var(--ax-border-strong); border-radius:var(--aaos-radius-control,12px); background:var(--ax-panel); align-items:flex-start; text-align:start; }
 .stitch-resources .resources-list button[aria-pressed="true"] { color:var(--ax-accent); background:var(--ax-accent-soft); border-color:var(--ax-accent); }
 .stitch-resources .resources-list span { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
-.stitch-resources .resources-list .resource-directory-observation { font-weight:600; }
+.stitch-resources .resources-list .resource-directory-observation { font-weight:400; }
 .stitch-resources [aria-label="工作区能力设置与连接"] { margin-top:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
 .stitch-resources :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 @container content (max-width:680px) { .stitch-resource-browser { grid-template-columns:minmax(0,1fr); } }
@@ -90,8 +90,13 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 .resource-directory-pane .stitch-resource-details h3[tabindex]:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:4px;}
 
 /* Resource rows show actual name and actionable availability, not an engineering ledger. */
-.resources-row-meta {display:flex;gap:var(--ax-space-2);flex-wrap:wrap;align-items:center;justify-content:space-between;inline-size:100%;}
-.resource-directory-pane .resources-list > li > button {min-block-size:54px;}
+.resource-directory-pane .resources-list > li > button {display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:var(--ax-space-3);min-block-size:54px;}
+.resource-directory-pane .resource-class-icon {color:var(--ax-fg-secondary);flex:none;align-self:center;}
+.resource-directory-pane .resources-list > li > button[aria-pressed="true"] .resource-class-icon {color:var(--ax-accent);}
+.resource-directory-pane .resources-row-copy {display:grid;min-inline-size:0;gap:var(--ax-space-1);line-height:1.35;}
+.resource-directory-pane .resources-row-copy > strong {color:var(--ax-fg);font-size:var(--ax-text-ui);font-weight:600;min-inline-size:0;text-align:start;}
+.resource-directory-pane .resources-row-meta {display:flex;column-gap:var(--ax-space-2);row-gap:var(--ax-space-1);flex-wrap:wrap;align-items:baseline;justify-content:space-between;inline-size:100%;min-inline-size:0;}
+.resource-directory-pane .resource-directory-observation {max-inline-size:100%;overflow-wrap:anywhere;font-weight:400;}
 .resource-directory-pane .stitch-resource-details :is(h4,p) {margin-block:0 var(--ax-space-1);}
 .resource-directory-pane .stitch-resource-details > section {margin-block:var(--ax-space-2);}
 .resource-directory-pane .stitch-resource-details .resources-technical {margin-block-start:var(--ax-space-2);}

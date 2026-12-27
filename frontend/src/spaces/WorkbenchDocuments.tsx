@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DocumentSummaryDto } from "../api/generated/core-contract";
 import { AaosIcon } from "../components/AaosIcon";
 
-const views = [["all", "全部"], ["linked", "关联原件"], ["notes", "未关联原件"]] as const;
+const views = [["all", "全部"], ["linked", "关联原件"], ["notes", "独立文档"]] as const;
 type View = typeof views[number][0];
 const pageSize = 8;
 
@@ -37,10 +37,10 @@ export function WorkbenchDocuments({ documents, onOpen, onLibrary, previewCount 
     {rows.length ? <ul ref={list} className="stitch-workbench-objects">{rows.slice(0, limit).map(doc =>
       <li key={doc.document_id}>
         <button type="button" disabled={!onOpen} onClick={() => onOpen?.(doc.document_id)}
-          aria-label={[documentDisplayTitle(doc.title), doc.source_id ? "关联原件" : "未关联原件", "第 " + doc.version + " 版"].join(" ")}>
+          aria-label={[documentDisplayTitle(doc.title), doc.source_id ? "关联原件" : "独立文档", "第 " + doc.version + " 版"].join(" ")}>
           <AaosIcon name={doc.source_id ? "Evidence" : "Source"} size={18}/>
           <span>{documentDisplayTitle(doc.title)}</span>
-          <small>{doc.source_id ? "关联原件" : "未关联原件"}</small>
+          <small>{doc.source_id ? "关联原件" : "独立文档"}</small>
           <small>第 {doc.version} 版</small>
         </button>
       </li>)}</ul> : <p className="stitch-workbench-empty">

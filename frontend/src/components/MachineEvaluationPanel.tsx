@@ -5,6 +5,7 @@ import type { MachineTaskRowDto, MachineTasksPageDto, CoreOperation, DocumentDto
 import { assertCoreDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { RawReceiptButton } from "./DiagnosticConsole";
+import { AaosIcon } from "./AaosIcon";
 
 type Outcome = MachineJudgmentDto["outcome"];
 type Attempt = { operation: CoreOperation; body: MachineRubricDto | MachineEvaluationRequestDto; metadata: unknown; title: string; namespace: string; expectedId?: string };
@@ -28,6 +29,19 @@ function rubricFrom(d: DocumentDto): MachineRubricDto {
   return r;
 }
 const overall = (items: MachineJudgmentDto[]): Outcome => items.some(x=>x.outcome==="failed") ? "failed" : items.some(x=>x.outcome==="unmeasured") ? "unmeasured" : "passed";
+
+const outcomeLabel=(outcome:Outcome)=>outcome==="passed"?"通过":outcome==="failed"?"未通过":"未测评";
+function JudgmentState({outcome,count}:{outcome:Outcome;count?:number}){
+  return <span className="journey-judgment-state" data-outcome={outcome}>
+    <AaosIcon name={outcome==="passed"?"Review":outcome==="failed"?"Close":"Help"} size={16}/>
+    {outcomeLabel(outcome)}{count===undefined?null:<strong>{count}</strong>}
+  </span>;
+}
+function JudgmentSummary({items,label}:{items:MachineJudgmentDto[];label:string}){
+  return <div className="journey-judgment-summary" role="group" aria-label={label}>
+    {(["passed","failed","unmeasured"] as const).map(outcome=><JudgmentState key={outcome} outcome={outcome} count={items.filter(j=>j.outcome===outcome).length}/>)}
+  </div>;
+}
 
 /** Human observations only; the finite Core routes enforce the trusted actor. */
 export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
@@ -148,18 +162,6 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
   return <section aria-label="人工机器评测" className="semantic-panel">
     <h2>人工机器评测</h2>
     {snapshot?<p className="journey-result">{savedEvaluation===formSignature?"已保存本次评阅":evalDirty?"评阅草稿待保存":rubric?"待逐项评阅":"待选择评测准则"} · {snapshot.question}</p>:null}{message?<p role={error!=null?"alert":"status"}>{message}</p>:null}{error!=null?<RawReceiptButton label="评测操作失败" payload={error}/>:null}
-    {historical&&historyValue&&<section aria-label="固定历史评测" className="journey-review" ref={recordView} tabIndex={-1}>
-      <div className="journey-current">
-        <h3>{historical.title}</h3>
-        <strong>整体结果：{historyValue.outcome === "passed" ? "通过" : historyValue.outcome === "failed" ? "未通过" : "未测评"}</strong>
-      </div>
-      <p>历史评测第 {historical.version} 版 · 人工署名：{historyValue.reviewer}</p>
-      <p>{historyValue.basis}</p>
-      <ul>{historyValue.judgments.map((j,index)=><li key={j.criterion_id}>
-        准则 {index+1} · {j.outcome === "passed" ? "通过" : j.outcome === "failed" ? "未通过" : "未测评"} · {j.basis}
-      </li>)}</ul>
-      <RawReceiptButton label="历史人工评测" payload={historical}/>
-    </section>}
     <details><summary>查看评测说明</summary><p>先读取原回答，选择一版准则，再逐项填写人工判断和署名。</p><p>评测只记录判断，不会自动采纳为知识。</p></details>
     {taskId&&<p> <button disabled={busy} onClick={applyHint}>选择刚才的回答</button></p>}
     <fieldset disabled={busy||!!evaluationAttempt.current}><legend>选择要评测的回答</legend>
@@ -175,7 +177,7 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
       <details><summary>按编号选择历史回答</summary><label>回答记录编号<input value={taskInput} onChange={e=>setTaskInput(e.target.value)}/></label></details>
       <p>{taskInput?"读取所选回答后开始评测。":"请先选择一条回答。"}</p><button onClick={()=>void loadTask()}>读取所选回答</button>
     </fieldset>
-    {snapshot&&<section aria-label="固定原答案"><p>模型：{snapshot.model_version}</p><p>{snapshot.question}</p><pre>{snapshot.original_answer}</pre><RawReceiptButton label="机器答案快照" payload={snapshot}/></section>}
+    {snapshot&&<section aria-label="固定原答案"><details open={!rubric}><summary>查看固定原答案 · {snapshot.model_version}</summary><p>{snapshot.question}</p><pre>{snapshot.original_answer}</pre><RawReceiptButton label="机器答案快照" payload={snapshot}/></details></section>}
     <section aria-label="评测准则"><h3>评测准则</h3>
       <button disabled={busy} onClick={()=>void list("rubric")}>浏览评测准则</button><button disabled={busy||!rubricCursor} title={!rubricCursor?"没有更多评测准则":undefined} onClick={()=>void list("rubric",true)}>更多评测准则</button>
       {rubricRows.map(row=><HistoryRow key={row.document_id} row={row} busy={busy} verb="选择评测准则" onOpen={v=>void openRubric(row,v)}/>)}
@@ -187,9 +189,10 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
       <button disabled={busy||!rubricAttempt.current} title={!rubricAttempt.current?"当前没有待确认的准则保存请求":undefined} onClick={()=>void execute("rubric",true)}>检查待确认的准则保存</button>
       </details>
     </section>
-    {rubric&&<><p>已选评测准则：{rubric.doc.title} · 第 {rubric.doc.version} 版。</p><RawReceiptButton label="评测准则版本详细信息" category="data" payload={rubric.doc}/></>}
+    {rubric&&<details><summary>已选评测准则：{rubric.doc.title} · 第 {rubric.doc.version} 版。</summary><RawReceiptButton label="评测准则版本详细信息" category="data" payload={rubric.doc}/></details>}
     {!snapshot||!rubric?<p>先读取固定原回答，再选择已保存的准则版本，即可开始逐项评测。</p>:null}
     <fieldset hidden={!snapshot||!rubric} disabled={busy||!!evaluationAttempt.current||!snapshot||!rubric}><legend>逐项人工判断</legend>
+      {snapshot&&rubric?<JudgmentSummary items={judgments} label="当前评测的判断分布"/>:null}
       <label>评测者署名<input value={reviewer} onChange={e=>setReviewer(e.target.value)}/></label><label>整体评测依据<textarea value={basis} onChange={e=>setBasis(e.target.value)}/></label>
       {rubric?.body.criteria.map((c,i)=><div key={c.criterion_id}><h4>{c.label}</h4><p>{c.expectation}</p>
         <label>判断 {i+1}<select value={judgments[i]?.outcome??"unmeasured"} onChange={e=>setJudgments(old=>old.map((j,n)=>n===i?{...j,outcome:e.target.value as Outcome}:j))}><option value="unmeasured">未测评</option><option value="passed">通过此准则</option><option value="failed">未通过此准则</option></select></label>
@@ -201,6 +204,20 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
     <button hidden={!snapshot||!rubric} disabled={busy||!!evaluationAttempt.current} onClick={()=>{setReviewer("");setBasis("");setJudgments(old=>old.map(j=>({...j,outcome:"unmeasured",basis:""})));setSavedEvaluation("");setError(null);setMessage("本地评测已清空，历史保留。");}}>清空本地评测</button>
     <button disabled={busy} onClick={()=>void list("evaluation")}>读取评测历史</button><button disabled={busy||!evaluationCursor} title={!evaluationCursor?"没有更多评测":undefined} onClick={()=>void list("evaluation",true)}>下一页评测</button>
     {evaluationRows.map(row=><HistoryRow key={row.document_id} row={row} busy={busy} verb="查看评测" onOpen={v=>void openHistory(row,v)}/>)}
+    {historical&&historyValue&&<section aria-label="固定历史评测" className="journey-review" ref={recordView} tabIndex={-1}>
+      <div className="journey-current">
+        <h3>{historical.title}</h3>
+        <strong>整体结果：{historyValue.outcome === "passed" ? "通过" : historyValue.outcome === "failed" ? "未通过" : "未测评"}</strong>
+      </div>
+      <p>历史评阅 · 只读 · 第 {historical.version} 版 · 人工署名：{historyValue.reviewer}</p>
+      <p>{historyValue.basis}</p>
+      <JudgmentSummary items={historyValue.judgments} label="历史评测的判断分布"/>
+      <ul className="journey-judgment-records">{historyValue.judgments.map((j,index)=><li key={j.criterion_id}>
+        <div className="journey-judgment-heading"><strong>准则 {index+1}</strong><JudgmentState outcome={j.outcome}/></div>
+        <p>{j.basis}</p>
+      </li>)}</ul>
+      <RawReceiptButton label="历史人工评测" payload={historical}/>
+    </section>}
 
   </section>;
 }

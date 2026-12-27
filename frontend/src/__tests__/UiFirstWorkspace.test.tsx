@@ -177,13 +177,13 @@ describe("UI-first real object entry",()=>{
     expect(disclosure.closest("details")).not.toHaveAttribute("open");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(disclosure);expect(disclosure.closest("details")).toHaveAttribute("open");
-    fireEvent.click(plan.getByRole("button",{name:"保留文档 未关联原件 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+    fireEvent.click(plan.getByRole("button",{name:"保留文档 独立文档 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
   });
   it("SIMULATED: Stitch workbench preserves real object callbacks and uses the shared companion without a home conversation request", async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[{item_key:"due_item",next_review:"2020-01-01T00:00:00Z"}]});
     const navigate=vi.fn(),open=vi.fn(),review=vi.fn();
     render(<div className="cabin-shell" data-navigation-appearance="top"><CanonicalWorkspaceSpace onNavigate={navigate} onOpenDocument={open} onReviewItem={review}/></div>);
-    fireEvent.click(await screen.findByRole("button",{name:"保留文档 未关联原件 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
+    fireEvent.click(await screen.findByRole("button",{name:"保留文档 独立文档 第 2 版"}));expect(open).toHaveBeenCalledWith("kept_doc");
     expect(getLearningItemButton("due_item")).toHaveTextContent("学习项目");
     fireEvent.click(getLearningItemButton("due_item"));expect(review).toHaveBeenCalledWith("due_item");
     fireEvent.click(screen.getByRole("button",{name:"导入资料"}));expect(navigate).toHaveBeenLastCalledWith("intake");
@@ -237,7 +237,7 @@ describe("UI-first real object entry",()=>{
   it("SIMULATED: opens the returned stable document ID without a save or model call",async()=>{
     bridge.call.mockImplementation(async(operation:string)=>operation==="documents_list"?{documents:[{document_id:"doc_actual",title:"中文笔记",version:4,source_id:null,source_revision:null,content_sha256:"hash"}]}:{items:[]});
     const open=vi.fn();render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onOpenDocument={open}/>);
-    fireEvent.click(await screen.findByRole("button",{name:"中文笔记 未关联原件 第 4 版"}));
+    fireEvent.click(await screen.findByRole("button",{name:"中文笔记 独立文档 第 4 版"}));
     expect(open).toHaveBeenCalledWith("doc_actual");
     expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["documents_list","learning_items"]);
   });

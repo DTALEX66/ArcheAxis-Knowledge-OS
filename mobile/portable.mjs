@@ -10,8 +10,8 @@ export function bundle(routes){
     const [type,data]=routes.get('/'+key)
     return 'data:'+type+';base64,'+data.toString('base64')
   }
-  const files=Object.fromEntries(['brand.svg','wave.webp','arch.webp','city.webp','leaf.webp','pdf.mjs','pdf.worker.mjs'].map(k=>[k,inline(k)]))
-  const css=get('app.css').replaceAll(/url\(\/(night|sea)\.webp\)/g,(_,name)=>'url('+inline(name+'.webp')+')')
+  const files=Object.fromEntries(['brand.svg','lake.webp','sea.webp','night.webp','wave.webp','arch.webp','city.webp','leaf.webp','pdf.mjs','pdf.worker.mjs'].map(k=>[k,inline(k)]))
+  const css=get('app.css').replaceAll(/url\(\/(lake|night|sea)\.webp\)/g,(_,name)=>'url('+inline(name+'.webp')+')')
   const script=get('app.js').replace("'./exchange.js'","'"+inline('exchange.js')+"'")
   const license=readFileSync(new URL('./node_modules/pdfjs-dist/LICENSE',import.meta.url),'utf8')
   const content=get('').replace(/<link [^>]*>\s*/g,'').replace('<script type="module" src="/app.js"></script>',()=>

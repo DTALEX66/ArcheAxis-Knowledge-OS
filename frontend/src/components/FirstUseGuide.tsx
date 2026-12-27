@@ -124,7 +124,7 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
       setOpen(false); navigating.current = true;
       stopTour.current?.();
       stopTour.current = beginFirstUseTour(onPage, message => { setNotice(message); setOpen(true); });
-    }}>带我操作：导入、阅读与保存</button><p className="first-use-guide-quickstart-note">离线也能用，请自行选择文件并保存。</p></section>
+    }}>带我操作：导入、阅读与保存</button><p className="first-use-guide-quickstart-note">离线也能用，请自行选择文件并保存；也可在资料库直接新建笔记。</p></section>
     <details className="first-use-guide-reference" open={referenceOpen} onToggle={event=>setReferenceOpen(event.currentTarget.open)}><summary>查看完整10步流程参考</summary>
     <div className="first-use-guide-layout">
       <nav aria-label="引导步骤"><ol>{FIRST_USE_STEPS.map((entry, index) => <li key={entry.id}><button type="button" aria-current={progress.current === index ? "step" : undefined} onClick={() => { save({ ...progress, current: index }); setNotice(""); }}><span aria-hidden="true">{progress.completed.includes(entry.id) ? "✓" : index + 1}</span><span>{entry.label}</span>{progress.completed.includes(entry.id) ? <span className="aaos-sr-only">已手动记录</span> : null}</button></li>)}</ol></nav>

@@ -13,6 +13,7 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { ObjectReferencePicker } from "../components/ObjectReferencePicker";
 import { AiAssetPacketPanel } from "../components/AiAssetPacketPanel";
 import { AaosButton } from "../design-system/AaosPrimitives";
+import { AaosIcon } from "../components/AaosIcon";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 
@@ -90,10 +91,14 @@ function FixedReferenceRow({label,reference,index,onOpen}:{label:string;referenc
     return()=>{active=false;};
   },[identity]);
   return <li className="tide-reference-row">
-    <AaosButton variant="ghost" disabled={!onOpen} onClick={()=>onOpen?.(reference)}>
-      查看{label} {index+1} · {kind}{shown?.matched&&shown.text?" · "+shown.text:""}
+    <AaosButton variant="ghost" className="tide-reference-link" disabled={!onOpen} onClick={()=>onOpen?.(reference)}
+      aria-label={`查看${label} ${index+1} · ${kind}${shown?.matched&&shown.text?" · "+shown.text:""}`}>
+      <span className="tide-reference-ordinal" aria-hidden="true">{index+1}</span>
+      <AaosIcon name={reference.kind==="knowledge"?"Knowledge":"Source"} size={17}/>
+      <span className="tide-reference-name">{shown?.matched&&shown.text?shown.text:label}</span>
+      <span className="tide-reference-kind">{kind}</span>
     </AaosButton>
-    <small>{!shown?"正在读取引用名称…":!shown.matched?"引用暂时无法核对，未替换":reference.kind==="knowledge"?"知识身份已匹配 · 当前版本及内容仍待核对":"固定引用元数据已匹配 · 正文待人工核对"}</small>
+    <small className="tide-reference-status">{!shown?"正在读取引用名称…":!shown.matched?"引用暂时无法核对，未替换":reference.kind==="knowledge"?"知识身份已匹配 · 当前版本及内容仍待核对":"引用身份已匹配 · 正文待人工核对"}</small>
     {shown?.detail?<small role="status">{shown.detail}</small>:null}
     <details className="tide-reference-technical"><summary>固定引用身份</summary>
       <small>{reference.kind==="document"?reference.document_id+(reference.block_id?" · 块 "+reference.block_id:""):reference.kind==="source"?reference.source_id+" · 指纹 "+reference.sha256:reference.knowledge_id}</small>
@@ -247,14 +252,14 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   </div>
   <div className="tide-asset-form-grid tide-asset-text-fields">
   {typeof v.content==="string"&&raw===null?<label>资产内容<textarea disabled={readonly} value={v.content} onChange={e=>edit({content:e.target.value})}/></label>:null}
-  {typeof v.content!=="string"?<><p>展开高级编辑可修改结构化内容。</p><pre aria-label="结构化内容原文">{JSON.stringify(v.content,null,2)}</pre></>:null}
+  {typeof v.content!=="string"?<p>已保留结构化内容，可按需展开高级编辑查看原文或修改。</p>:null}
   <label>资产用途<textarea disabled={readonly} value={v.purpose} onChange={e=>edit({purpose:e.target.value})}/></label>
   </div>
   <div className="tide-ai-actions tide-asset-save">
      <button className="tide-primary" disabled={readonly||!!attempt.current} onClick={()=>void save()}>保存资产候选</button>
   </div>
   {recoveryActions}
-  <details><summary>高级：结构化内容与完整引用</summary><button disabled={readonly||raw!==null} onClick={()=>transient(JSON.stringify(v.content,null,2))}>编辑结构化内容</button><RawReceiptButton label="资产内容与引用详情" payload={v}/></details>
+  <details><summary>高级：结构化内容与完整引用</summary>{typeof v.content!=="string"?<pre aria-label="结构化内容原文">{JSON.stringify(v.content,null,2)}</pre>:null}<button disabled={readonly||raw!==null} onClick={()=>transient(JSON.stringify(v.content,null,2))}>编辑结构化内容</button><RawReceiptButton label="资产内容与引用详情" payload={v}/></details>
   {raw!==null?<><label>结构化内容草稿<textarea disabled={readonly} value={raw} onChange={e=>transient(e.target.value)}/></label><button disabled={readonly} onClick={()=>{try{edit({content:JSON.parse(raw)});transient(null);}catch{setError("结构化内容不完整，原资产未改变。");}}}>应用结构化内容</button><button onClick={()=>transient(null)}>取消结构化编辑</button></>:null}
   <div className="tide-asset-form-grid tide-asset-reference-fields">
   {(["provenance","scope"] as const).map(key=><fieldset key={key}><legend>{key==="provenance"?"实际来源":"适用范围"}</legend><button disabled={readonly} onClick={()=>selectPicker(key)}>添加{key==="provenance"?"来源":"范围"}</button>{v[key].map((r,i)=><div key={i}><button onClick={()=>onOpenReference?.(r)}>查看固定引用 {i+1}</button>{r.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={r.knowledge_id} onOpenReference={onOpenReference}/>:null}<button disabled={readonly} onClick={()=>edit({[key]:v[key].filter((_,j)=>j!==i)})}>移除{{provenance:"来源",scope:"范围",members:"成员",conflicts:"冲突"}[key]} {i+1}</button></div>)}</fieldset>)}

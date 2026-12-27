@@ -70,6 +70,27 @@ describe("SIMULATED finite human machine evaluation UI",()=>{
    const detail=screen.getByRole("region",{name:"诊断控制台"});expect(detail).toHaveTextContent(answerHash);expect(detail).toHaveTextContent(receiptHash);expect(detail).toHaveTextContent('"task_id": "task1"');
   });
  beforeEach(()=>{cleanup();bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);});
+ it("keeps selected evidence compact and allows the unchanged full original and rubric receipt to be opened during a draft",async()=>{
+  await defaultBridge();render(<MachineEvaluationPanel/>);const user=await setupEvaluation();
+  const evidence=screen.getByLabelText("固定原答案");
+  const original=within(evidence).getByText("实际持久化原答案");
+  expect(original).not.toBeVisible();
+  await user.click(within(evidence).getByText("查看固定原答案 · local-model"));
+  expect(original).toBeVisible();
+  expect(within(evidence).getByRole("button",{name:"查看诊断：机器答案快照"})).toBeVisible();
+  const rubricDisclosure=screen.getByText("已选评测准则：既有量规 · 第 1 版。");
+  expect(rubricDisclosure.closest("details")).not.toHaveAttribute("open");
+  await user.click(rubricDisclosure);
+  expect(screen.getByRole("button",{name:"查看诊断：评测准则版本详细信息"})).toBeVisible();
+  const current=screen.getByRole("group",{name:"当前评测的判断分布"});
+  expect(current.querySelector('[data-outcome="unmeasured"] strong')?.textContent).toBe("1");
+  const criterion=screen.getByRole("group",{name:"逐项人工判断"}).querySelector('select')!;
+  await user.selectOptions(criterion,"failed");
+  expect(current.querySelector('[data-outcome="failed"] strong')?.textContent).toBe("1");
+  expect(current.querySelector('[data-outcome="unmeasured"] strong')?.textContent).toBe("0");
+  expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_answer"||op==="machine_evaluation_create")).toHaveLength(0);
+ });
  it("binds the actual original answer and pinned rubric; never sends trusted actor from reviewer annotation",async()=>{
   const {source}=await defaultBridge();render(<MachineEvaluationPanel/>);const user=await setupEvaluation();await user.click(screen.getByRole("button",{name:"登记人工评测"}));
   await screen.findByText(/已登记并核对固定版本/);const [,payload]=bridge.call.mock.calls.find(([op])=>op==="machine_evaluation_create")!;
@@ -104,7 +125,7 @@ describe("SIMULATED finite human machine evaluation UI",()=>{
  it("keeps an edited evaluation while reading a pinned historical evaluation document",async()=>{
   const {persisted}=await defaultBridge();const e={request_id:"historical-eval",task_id:"task1",rubric:{document_id:(await doc(rubric)).document_id,version:1,content_sha256:hash},reviewer:"历史署名",basis:"历史依据",judgments:[{criterion_id:"criterion1",outcome:"failed",basis:"历史差异"}],outcome:"failed",schema:"archeaxis.machine-evaluation/v1",knowledge_id:"k1",original_answer_sha256:answerHash,task_receipt_sha256:receiptHash};const d=await doc(e,"archeaxis_machine_evaluation");persisted.set(d.document_id,d);
   const impl=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>op==="machine_evaluations_list"?{items:[d],next_cursor:null}:impl(op,p));
-  render(<MachineEvaluationPanel/>);const user=await setupEvaluation();await user.click(screen.getByRole("button",{name:"读取评测历史"}));await user.click(await screen.findByRole("button",{name:"查看评测 人工机器评测"}));await screen.findByText("历史依据");expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:d.document_id,version:1});expect(bridge.call.mock.calls.map(c=>c[0])).not.toContain("document_get");
+  render(<MachineEvaluationPanel/>);const user=await setupEvaluation();await user.click(screen.getByRole("button",{name:"读取评测历史"}));await user.click(await screen.findByRole("button",{name:"查看评测 人工机器评测"}));await screen.findByText("历史依据");const history=screen.getByRole("region",{name:"固定历史评测"});expect(history).toHaveTextContent("历史评阅 · 只读");expect(screen.getByRole("button",{name:"读取评测历史"}).compareDocumentPosition(history)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();const historyCounts=screen.getByRole("group",{name:"历史评测的判断分布"});expect(historyCounts.querySelector('[data-outcome="failed"] strong')?.textContent).toBe("1");expect(historyCounts.querySelector('[data-outcome="passed"] strong')?.textContent).toBe("0");expect(historyCounts.querySelector('[data-outcome="unmeasured"] strong')?.textContent).toBe("0");expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:d.document_id,version:1});expect(bridge.call.mock.calls.map(c=>c[0])).not.toContain("document_get");
  });
  it("withholds success when the saved evaluation binds another original answer hash",async()=>{
   await defaultBridge();const impl=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{const result=await impl(op,p);if(op==="machine_evaluation_create"){const broken=structuredClone(result);broken.editor_json.attrs.archeaxis_machine_evaluation.original_answer_sha256="d".repeat(64);return broken;}return result;});

@@ -1,6 +1,6 @@
 // Provider-side shared asset contract for the AAOS mobile companion (SUP-044).
 //
-// DSH owns this verifier and the serving rules. DOT/MUSE owns the six mobile
+// DSH owns this verifier and the serving rules. DOT/MUSE owns the seven mobile
 // visual slots and the bytes they place under mobile/assets/. The contract
 // verifies the current Sideglass UI authority, the hash-pinned shared brand and
 // every manifest visual before any route is built. It never reads the retired
@@ -57,8 +57,9 @@ export const EXPECTED = Object.freeze({
 // names are legacy URL keys only: DOT/MUSE decides the Sideglass mobile visual
 // bytes, DSH only refuses to serve anything that is missing or unverified.
 export const VISUAL_SLOTS = Object.freeze({
-  sea: {url: '/sea.webp', role: 'home hero background, light theme (app.css --hero)'},
-  night: {url: '/night.webp', role: 'home hero background, dark theme (app.css --hero)'},
+  lake: {url: '/lake.webp', role: 'shared current PC lake background, white/black liquid glass'},
+  sea: {url: '/sea.webp', role: 'current PC classic-flat white background'},
+  night: {url: '/night.webp', role: 'current PC classic-flat black background'},
   arch: {url: '/arch.webp', role: 'PDF row/card illustration (app.js art)'},
   wave: {url: '/wave.webp', role: 'subtitle row/card illustration (app.js art)'},
   leaf: {url: '/leaf.webp', role: 'note row/card illustration (app.js art)'},
@@ -256,7 +257,7 @@ export function verifyManifest(designRoot, authority) {
   }
 
   if (!Array.isArray(manifest.visuals)) {
-    fail('MANIFEST_SCHEMA_INVALID', 'manifest.visuals must be an array (empty until DOT/MUSE supplies the six mobile visuals).')
+    fail('MANIFEST_SCHEMA_INVALID', 'manifest.visuals must be an array (empty until DOT/MUSE supplies the seven mobile visuals).')
   }
   const visuals = new Map()
   const seen = new Set()

@@ -87,3 +87,11 @@
 .appearance-editor .appearance-import input { color:var(--ax-fg); }
 .appearance-editor .appearance-warning { border-inline-start:3px solid var(--ax-focus-ring); padding-inline-start:9px; }
 .appearance-editor .appearance-status:empty { margin:0; }
+
+/* Compact content ownership and read-only storage facts; shared material only. */
+.stitch-storage-summary {margin-block-end:20px;}
+.stitch-storage-libraries,.stitch-storage-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:8px 18px;margin-block:10px;}
+:is(.stitch-storage-libraries,.stitch-storage-facts)>div {min-width:0;}
+:is(.stitch-storage-libraries,.stitch-storage-facts) dt {color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);font-weight:600;}
+:is(.stitch-storage-libraries,.stitch-storage-facts) dd {margin:4px 0 0;color:var(--ax-fg);overflow-wrap:anywhere;}
+.stitch-storage-summary summary {cursor:pointer;width:fit-content;max-width:100%;}

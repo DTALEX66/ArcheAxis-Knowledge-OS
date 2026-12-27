@@ -99,7 +99,12 @@ it("does not infer authorship for saved course records or show empty tag setting
  await screen.findByRole("button",{name:"打开文档 地质勘探 · 课堂位置"});
  expect(screen.queryByText("原创笔记")).toBeNull();
  expect(screen.queryByRole("combobox",{name:"标签排序方式"})).toBeNull();
- expect(screen.getByRole("button",{name:"未关联原件"})).toBeVisible();
+ const independent=screen.getByRole("button",{name:"独立文档"});
+ expect(independent).toBeVisible();
+ fireEvent.click(independent);
+ expect(independent).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByRole("button",{name:"打开文档 地质勘探 · 课堂位置"})).toBeVisible();
+ expect(screen.queryByText("原创笔记")).toBeNull();
 });
 
 it("can clear title, source and tag together without refreshing or moving to a new page",async()=>{
@@ -159,4 +164,14 @@ it("SYNTHETIC library review filter uses real Radix options without rereading or
  expect(bridge.call).toHaveBeenCalledTimes(requests);
  fireEvent.click(screen.getByRole("button",{name:"打开原件 第一原件.srt · 111111111111"}));
  expect(readSource).toHaveBeenCalledWith({source_id:first.source_id,source_revision:first.source_revision,sha256:first.sha256});
+});
+
+it("independent capture and knowledge lookup do not require a course",async()=>{
+ const toggle=vi.fn();render(<CanonicalLibrarySpace purpose="library" knowledgeLedger={{expanded:false,onToggle:toggle,panel:null}}/>);
+ await screen.findByRole("button",{name:"打开文档 第一篇"});
+ expect(screen.getByRole("button",{name:"新建笔记"})).toBeEnabled();
+ expect(screen.getByText(/灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程/)).toBeVisible();
+ expect(screen.queryByText(/建课用的已接纳知识/)).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"浏览知识账本"}));expect(toggle).toHaveBeenCalledOnce();
+ expect(bridge.call.mock.calls.every(([op])=>["documents_list","sources_list"].includes(op))).toBe(true);
 });

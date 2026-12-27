@@ -80,7 +80,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
     {searchedQuery !== null ? <p role="status">“{searchedQuery}” · {results.length} 个文档结果{results.length === 20 ? "（达到本次上限，可缩小搜索范围）" : ""}</p> : null}
     {results.length > 0 && <ul aria-label="本地文档搜索结果" tabIndex={onImport ? 0 : undefined}>{results.map(row => <li key={row.document_id}>
       <button disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{documentDisplayTitle(row.title)} · 第 {row.version} 版</button>
-      <p>{row.head}</p><small>{row.source_id ? "关联原件" : "原创文档"}</small>
+      <p>{row.head}</p><small>{row.source_id ? "关联原件" : "独立文档"}</small>
     </li>)}</ul>}
   </>;
   if (onImport) return <>

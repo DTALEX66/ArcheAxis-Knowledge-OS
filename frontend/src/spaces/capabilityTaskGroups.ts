@@ -165,15 +165,15 @@ export const taskGroups: { area:string; step:string; relatedPage:string; items:[
     ["UI-06", "页面职责", "学习路径"],
     ["NEW-04", "调研补充", "辅助阅读"],
   ]},
-  {area:"学习库", step:"备课与课程生成", relatedPage:"07", items:[
+  {area:"学习库", step:"学习素材与课程内容", relatedPage:"07", items:[
     ["CAP-0060#1", "原始能力", ""],
     ["CAP-0060#2", "原始能力", ""],
     ["CAP-0060#3", "原始能力", ""],
     ["CAP-0060#5", "原始能力", ""],
     ["CAP-0060#6", "原始能力", ""],
     ["BLUE-3", "蓝图交叉项", "05 · 新课增强提示词"],
-    ["UI-08", "页面职责", "教学需求"],
-    ["UI-09", "页面职责", "表达方案审阅"],
+    ["UI-08", "页面职责", "学习目标与资料"],
+    ["UI-09", "页面职责", "讲解方案与预览"],
   ]},
   {area:"学习库", step:"课堂讲解与反馈", relatedPage:"07", items:[
     ["CAP-0040#8", "原始能力", ""],
@@ -248,7 +248,7 @@ export const taskGroups: { area:string; step:string; relatedPage:string; items:[
     ["CAP-0100#8", "原始能力", ""],
     ["CAP-0100#9", "原始能力", ""],
     ["BLUE-12", "蓝图交叉项", "05、10 学习与互通"],
-    ["UI-10", "页面职责", "交付登记与版本"],
+    ["UI-10", "页面职责", "学习内容与版本"],
   ]},
   {area:"研究库", step:"选题与证据", relatedPage:"05", items:[
     ["CAP-0030#1", "原始能力", ""],

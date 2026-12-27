@@ -170,11 +170,11 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
     <header className="journey-workspace-header">
       <div className="journey-title-row"><h2>回答质量与反馈</h2>{returnAction}</div>
-      <ol className="journey-progress" aria-label="当前任务进度">
+      <div className="journey-progress-caption"><span>当前回答任务进度</span><ol className="journey-progress" aria-label="当前任务进度">
         <li aria-current={!latestTask&&!retestKnowledgeId?"step":undefined}>准备回答</li>
         <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅</li>
         <li aria-current={retestKnowledgeId?"step":undefined}>独立复测</li>
-      </ol>
+      </ol></div>
     </header>
     <div className="journey-workspace-content" aria-label="回答与评阅任务内容" role="region" tabIndex={0}>
     <section className="journey-step" aria-label="实际上下文授权" data-list-unavailable={!!listFailure&&!rows.length&&!original&&!corrected||undefined}>

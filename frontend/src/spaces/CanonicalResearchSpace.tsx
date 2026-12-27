@@ -163,6 +163,7 @@ function same(a: unknown,b: unknown) { return JSON.stringify(canonical(a)) === J
 function preserved(sent: unknown, received: unknown): boolean { return Array.isArray(sent) ? Array.isArray(received) && sent.length===received.length && sent.every((v,i)=>preserved(v,received[i])) : object(sent) ? object(received) && Object.keys(sent).every(k=>preserved(sent[k],received[k])) : sent===received; }
 
 type FixedSource = Extract<ResearchReference,{kind:"source"}>;
+type SourcePreviewFailure = {ref:FixedSource;owner:string;epoch:number;serial:number;noticeRevision:number};
 const sourcePinKey=(source:Pick<SourceDto,"source_id"|"sha256">)=>JSON.stringify([source.source_id,source.sha256]);
 function fixedSources(value:ResearchValue):FixedSource[]{
   const refs:ResearchReference[]=[
@@ -285,6 +286,15 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   const [citationRead,setCitationRead]=useState<CitationRead|null>(null);
   const [knowledgeRead,setKnowledgeRead]=useState<KnowledgeRead>({state:"not_read"});
   const citationRequest=useRef(0),messageRevision=useRef(0),citationNoticeRevision=useRef<number|null>(null);
+  // A failure belongs to an exact original/locator request. Successful reads of a
+  // different source (or a different location) must not acknowledge that failure.
+  const sourceFailureRecords=useRef(new Map<string,SourcePreviewFailure>());
+  const [sourcePreviewFailures,setSourcePreviewFailures]=useState<SourcePreviewFailure[]>([]);
+  function clearSourceFailures(){
+    sourceFailureRecords.current.clear();
+    setSourcePreviewFailures([]);
+  }
+  function publishSourceFailures(){setSourcePreviewFailures([...sourceFailureRecords.current.values()]);}
   const researchRegion=useRef<HTMLDivElement>(null),pickerOpener=useRef<HTMLElement|null>(null),switchOpener=useRef<HTMLElement|null>(null);
   useLayoutEffect(()=>{
     if (!sourceRead) return;
@@ -399,7 +409,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     paneFocus.current='[data-research-pane="notes"] textarea[aria-label="未决 '+(index+1)+'"]';
     setResearchPane("notes");
   }
-  async function open(key:string){historyGeneration.current++;sourceRequest.current++;const request=++epoch.current;const old=active.current,serial=buffers.current.get(old)!.serial;setSwitchTo(null);setHistory(null);setUnsupported(null);setSourceRead(null);setPinnedRead(null);pinnedOpener.current=null;
+  async function open(key:string){historyGeneration.current++;sourceRequest.current++;const request=++epoch.current;const old=active.current,serial=buffers.current.get(old)!.serial;setSwitchTo(null);setHistory(null);setUnsupported(null);setSourceRead(null);setPinnedRead(null);pinnedOpener.current=null;clearSourceFailures();
     conversationRequest.current++;setConversationBinding(null);setConversationMaterial("");
     if(key==="__new"){const id=`local_${crypto.randomUUID()}`;buffers.current.set(id,{value:blank(),envelope:{type:"doc",content:[]},title:"研究草稿",base:null,serial:0,dirty:false});active.current=id;publish();return;}
     const cached=buffers.current.get(key);
@@ -433,7 +443,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     // Invalidate both an already-open preview and in-flight reads owned by the previous version.
     sourceRequest.current++;citationRequest.current++;
     setSourceRead(null);setPinnedRead(null);pinnedOpener.current=null;
-    setCitationRead(null);setDrawnPdf(undefined);
+    setCitationRead(null);setDrawnPdf(undefined);clearSourceFailures();
   }
   function returnFromHistory(){
     historyGeneration.current++;
@@ -470,12 +480,16 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   function addPicked(){if(!target||!picked||pickerBusy)return;if(picked.kind==="source"&&(sourceChoicesState!=="read"||!sources.some(src=>src.source_id===picked.source_id&&src.sha256===picked.sha256))){note("所选原件身份未核对；请重新读取来源列表。",true);return;}const next=structuredClone(b.value);if(target.kind==="material")next.materials.push({id:crypto.randomUUID(),note:materialNote,reference:picked});else if(target.kind==="conclusion"){const item=next.conclusions.find(v=>v.id===target.id);if(item)item[target.field].push(picked);}else{const item=next[target.kind].find(v=>v.id===target.id);if(item)item.references.push(picked);}if(!parseResearch(next)){note("研究条目或引用超过保存限制；临时选择保留。",true);return;}edit(next);cancelPick();}
   function keepUnboundMaterial(){if(!target||target.kind!=="material")return;const next=structuredClone(b.value);next.unresolved.push({id:crypto.randomUUID(),text:materialNote,references:[]});if(!parseResearch(next)){note("待整理材料说明超过限制，原输入保留。",true);return;}edit(next);cancelPick();note("说明已保留为未决草稿；未伪造材料来源。");}
   async function readSource(ref:Extract<ResearchReference,{kind:"source"}>,materialId?:string,pdfPage?:number,odsCell?:OdsCell,textLocation?:TextLocation,focusOrigin=document.activeElement){
-    const request=epoch.current,serial=++sourceRequest.current;
+    const request=epoch.current,serial=++sourceRequest.current,owner=active.current;
+    const current=()=>mounted.current&&request===epoch.current&&serial===sourceRequest.current&&owner===active.current;
+    const failureKey=JSON.stringify([sourcePinKey(ref),pdfPage??null,odsCell??null,
+      textLocation?[textLocation.start,textLocation.end,textLocation.quote]:null]);
+    const retry=sourceFailureRecords.current.get(failureKey);
     setDrawnPdf(undefined);
     relatedOutlet?.onPreview?.();setPinnedRead(null);pinnedOpener.current=null;setSourceRead(null);
     try {
       const {original,raw,hash}=await verifiedOriginal(ref);
-      if(request!==epoch.current||serial!==sourceRequest.current||!mounted.current)return;
+      if(!current())return;
       if(pdfPage!==undefined&&original.media_type!=="application/pdf")throw new Error("PDF original identity");
       if(odsCell&&original.media_type!==ODS_MEDIA)throw new Error("ODS original identity");
       // Research stores an exact original byte span, distinct from the
@@ -486,12 +500,21 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       if(textLocation && text===undefined)throw new Error("text original identity");
       const verifiedCell=odsCell?await readOdsWindow(ref.source_id,odsCell):undefined;
       const marked=textLocation?markedText(raw,textLocation):undefined;
-      if(request!==epoch.current||serial!==sourceRequest.current||!mounted.current)return;
+      if(!current())return;
       setPdfPreviewPage(pdfPage??1);
-      setSourceRead({ref,odsCell:verifiedCell,name:original.name,sha256:hash,length:raw.length,raw,fixedPdfPage:pdfPage,materialId,owner:active.current,focusOrigin,marked,onDisplay:textLocation?.onDisplay,
+      setSourceRead({ref,odsCell:verifiedCell,name:original.name,sha256:hash,length:raw.length,raw,fixedPdfPage:pdfPage,materialId,owner,focusOrigin,marked,onDisplay:textLocation?.onDisplay,
         mediaType:original.media_type,text,textError:decoded && "error" in decoded ? decoded.error : undefined});
+      if(retry&&retry.owner===owner&&retry.epoch===request&&retry.serial<serial&&sourceFailureRecords.current.get(failureKey)===retry){
+        sourceFailureRecords.current.delete(failureKey);publishSourceFailures();
+        // Never replace a newer save, citation or unrelated source notice.
+        // The earlier diagnostic observation remains independent and intact.
+        if(messageRevision.current===retry.noticeRevision)note("原件已重新读取并核对指纹；仍需人工核对内容。");
+      }
     } catch {
-      if(request===epoch.current&&serial===sourceRequest.current)note(textLocation?"原件内容与引文位置不符，未跳转到其他位置。":"原件读取或内容指纹核对失败，未显示未经核对的内容。",true);
+      if(!current())return;
+      note(textLocation?"原件内容与引文位置不符，未跳转到其他位置。":"原件读取或内容指纹核对失败，未显示未经核对的内容。",true);
+      sourceFailureRecords.current.set(failureKey,{ref,owner,epoch:request,serial,noticeRevision:messageRevision.current});
+      publishSourceFailures();
     }
   }
   async function exportSaved(){if(!b.base||saving.current)return;const base=b.base;saving.current=true;setBusy(true);publish();try{const result=await coreCommand<DocumentExportDto>("document_export",{document_id:base.document_id,format:"markdown"});if(result.document_id!==base.document_id||result.version!==base.version)throw new Error("export version");const artifact={schema:"archeaxis.authored-research-snapshot/v1",document:base,projection:result,role:"authored_not_verified"};const url=URL.createObjectURL(new Blob([JSON.stringify(artifact,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=`research-${base.document_id}-v${base.version}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),0);note("已导出保存版本与引用；未保存草稿不在此快照，未打包原件或传给外部检索。");}catch{note("导出失败或版本已变化；没有报告导出成功。",true);}finally{saving.current=false;if(mounted.current){setBusy(false);publish();}}}
@@ -1004,7 +1027,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       </section>}
       {b.base && saved && researchPane==="overview" &&
         <OrbitResearch key={b.base.document_id+":"+b.base.version+":"+b.base.content_sha256} doc={b.base} value={saved} decode={decode}
-          opened={previewed} open={({id,reference:ref,citation})=>{
+          opened={previewed} failed={sourcePreviewFailures.filter(f=>f.owner===active.current&&f.epoch===epoch.current).map(f=>f.ref)} open={({id,reference:ref,citation})=>{
             const match=b.value.materials.find(m=>m.id===id&&same(m.reference,ref));
             if(match)changeSelection(match.id);
             if(citation)void replayCitation(citation,ref,true);

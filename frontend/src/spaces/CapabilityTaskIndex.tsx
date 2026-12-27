@@ -1,5 +1,6 @@
 import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, BookOpen, ClipboardList, Clock3, FileStack, FlaskConical, House, Layers, MapPin, Search, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { capabilityPlacementFor } from "../api/generated/capability-placement";
 import { futureSlotFor } from "../api/generated/future-slot-projection";
@@ -16,6 +17,15 @@ const settingsDestinations: Record<string, [SettingsSection, string]> = {
   "权限与外发": ["privacy", "隐私与权限"], "备份与恢复": ["workspace", "数据与备份"],
 };
 type SettingsLink = { onSettingsSection?: (section:SettingsSection) => void };
+// The glyph describes the authored area/source; it is not execution evidence.
+const areaGlyphs: Readonly<Record<string,LucideIcon>> = {
+  "工作台":House, "资料库":FileStack, "学习库":BookOpen, "研究库":FlaskConical,
+  "AI 库":Sparkles, "协作":Users, "设置":Settings,
+};
+const sourceGlyphs: Readonly<Record<string,LucideIcon>> = {
+  "原始能力":Layers, "页面职责":ClipboardList, "未来扩展":Clock3, "平台特色":FileStack,
+  "蓝图交叉项":Layers, "调研补充":Search, "教学情境":BookOpen, "兼容方向":ArrowLeftRight,
+};
 const placementSettings: Readonly<Partial<Record<string, SettingsSection>>> = {
   "通用与外观": "general", "模型与匹配": "models", "资料处理与连接": "materials",
   "扩展与插件": "extensions", "数据与备份": "workspace", "隐私与权限": "privacy", "系统与诊断": "diagnostics",
@@ -39,15 +49,16 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
   const state = placement.recommendedDisplayState
     .replace("能力族声明 core_native", "所属能力声明：核心实现")
     .replace("能力族声明 worker_backed", "所属能力声明：工作器接入");
+  const location=`${placement.navigationPrimary} / ${placement.navigationSecondary}${target ? ` · ${target.label}` : ""}`;
   return <details className="org-entry-placement" data-planned-slot={future ? future.id : undefined}>
-    <summary>位置与使用条件</summary>
+    <summary>位置与使用条件 <span className="org-placement-preview" data-placement-summary aria-hidden="true"><MapPin size={15} aria-hidden="true"/><span>{location}</span></span></summary>
     <dl>
-      <div><dt>对应位置</dt><dd>{placement.navigationPrimary} / {placement.navigationSecondary}{target ? ` · ${target.label}` : ""}</dd></div>
-      <div><dt>对应操作情境</dt><dd>{placement.displayContext}</dd></div>
+      <div><dt><MapPin size={15} aria-hidden="true"/>对应位置</dt><dd>{location}</dd></div>
+      <div><dt><ClipboardList size={15} aria-hidden="true"/>对应操作情境</dt><dd>{placement.displayContext}</dd></div>
       <div><dt>登记状态</dt><dd>{state}</dd></div>
       {future && <><div><dt>规划范围</dt><dd>{futurePlanningScope(future.id)}</dd></div><div><dt>计划承载位置</dt><dd>{future.container}</dd></div>
         <div><dt>对应对象</dt><dd>{future.object_context}</dd></div></>}
-      <div><dt>使用前提</dt><dd>{placement.prerequisites}</dd></div>
+      <div><dt><Layers size={15} aria-hidden="true"/>使用前提</dt><dd>{placement.prerequisites}</dd></div>
       <div><dt>未取得资格时</dt><dd>{placement.ifUnavailable}</dd></div>
     </dl>
     <p>上述为目录位置与条件声明，不代表本项已接入、已授权或已独立通过运行验收。</p>
@@ -101,8 +112,9 @@ export function countFutureMatches(query: string) {
     (exact ? row.id.toLowerCase()===term : words.every(word=>row.search.includes(word)))).length,0);
 }
 
-export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection, fixedSource }: SettingsLink & {
+export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection, fixedSource, onDiscoveryFilterChange }: SettingsLink & {
   fixedSource?: "未来扩展";
+  onDiscoveryFilterChange?: () => void;
   linkedId?: string;
   query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void;
 }) {
@@ -141,24 +153,30 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
       <strong>{fixedSource ? "按业务区域查看计划位置" : "按区域与环节查找"}</strong>
       {fixedSource ? <small role="status">{groups.reduce((total, group) => total + group.rows.length, 0)} 条未来扩展 · 完整接入待实现</small> : <AaosSelect label="按来源筛选" showLabel={false} value={source}
         options={[{value:"",label:"全部来源"},...sources.map(name=>({value:name,label:name}))]}
-        onValueChange={next=>{setSource(next);setSelection({area:"",query});}}/>}
+        onValueChange={next=>{if(next!==source)onDiscoveryFilterChange?.();setSource(next);setSelection({area:"",query});}}/>}
     </div>
     {term && directionCount>0 && <p role="status">命中 {directionCount} 条兼容方向 · 历史记录，不等于当前运行资格。</p>}
     {term && directionCount>0 && <p className="org-area-context">下列区域计数含所有匹配来源；上方单独统计兼容方向。</p>}
     <div className="org-areas">
-      {matched.map(zone => <button key={zone} type="button" aria-pressed={zone === current}
-        onClick={() => setSelection({area:zone,query})}>{zone} · {count(zone)}</button>)}
+      {matched.map(zone => {
+        const AreaGlyph=areaGlyphs[zone] ?? Layers,total=count(zone);
+        return <button key={zone} type="button" className="org-area-card" aria-pressed={zone === current}
+          aria-label={`${zone} · ${total}`} onClick={() => setSelection({area:zone,query})}>
+          <span className="org-area-glyph" aria-hidden="true"><AreaGlyph size={24} strokeWidth={1.7}/></span>
+          <span className="org-area-copy"><strong>{zone}</strong><small>{total} 条目录项</small></span>
+        </button>;
+      })}
     </div>
     {!matched.length && <p>{fixedSource ? "没有匹配的计划位置，可清空搜索查看全部。" : "此来源下没有匹配项，可切换来源或清空搜索。"}</p>}
     {current && groups.filter(group => group.area === current && group.rows.length).map(group =>
       <TaskStep key={[current,group.step,source,query].join("/")} group={group} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
-        expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}
+        showIdentity={exact} expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}
   </section>;
 }
 
-function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: SettingsLink & {
+function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettingsSection }: SettingsLink & {
   group: typeof capabilityTasks[number]; onOpenPage?: (id:string) => void;
-  onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void; expand:boolean;
+  onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void; expand:boolean;showIdentity:boolean;
 }) {
   const [pageIndex, setPageIndex] = useState(0);
   const size = 6;
@@ -171,15 +189,17 @@ function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: S
       ? <button type="button" onClick={() => onSettingsSection(setting[0])}>相关页面 · {setting[1]}</button>
       : onOpenPage && page?.implemented && page.id !== "17" &&
       <button type="button" onClick={() => onOpenPage(page.id)}>相关页面 · {page.label}</button>}
-    {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page: rowPage, state }) =>
-      <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-future-slot={source === "未来扩展" ? id : undefined} data-direction-state={source === "兼容方向" ? state : undefined}>
-        <div><strong>{label}</strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source} · {id}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)} · {state}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p>
+    {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page: rowPage, state }) => {
+      const SourceGlyph=sourceGlyphs[source] ?? Layers;
+      return <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-future-slot={source === "未来扩展" ? id : undefined} data-direction-state={source === "兼容方向" ? state : undefined}>
+        <div><strong className="org-entry-title"><SourceGlyph size={18} strokeWidth={1.8} aria-hidden="true"/><span>{label}</span></strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source}{showIdentity ? ` · ${id}` : ""}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p>
           <PlacementDisclosure id={id} rowPageId={rowPage?.id} groupPageId={page?.id} groupSection={setting && onSettingsSection ? setting[0] : undefined}
             onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
         {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
         {rowPage?.implemented && rowPage.id !== "17" && onOpenPage && (rowPage.id!==page?.id || Boolean(setting&&onSettingsSection)) &&
           <button type="button" onClick={() => onOpenPage(rowPage.id)}>打开{rowPage.label}</button>}
-      </div>)}
+      </div>;
+    })}
     {group.rows.length > size && <div className="org-pages">
       <button type="button" disabled={!pageIndex} onClick={() => setPageIndex(pageIndex-1)}>上一页</button>
       <span>{pageIndex+1} / {Math.ceil(group.rows.length/size)}</span>

@@ -97,3 +97,14 @@ it("keeps the explicit graph work title and return together, preserving the wrap
  expect(within(screen.getByRole("tabpanel").querySelector(":scope > .sideglass-learning-body > .aaos-page-header") as HTMLElement).getByRole("heading",{name:"互动课件"})).toBeVisible();
  expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
 });
+
+it.each(["04","06","21"])("learner content editing is optional and all existing guarded routes are reachable on %s",page=>{
+ const onPage=vi.fn();render(<LearningLibraryTabs page={page} active openPage={onPage}><span>独立工作内容</span></LearningLibraryTabs>);
+ const group=screen.getByRole("navigation",{name:"学习内容与进阶编辑"}),disclosure=group.querySelector("details")!,summary=within(group).getByText("学习内容与进阶编辑");
+ expect(disclosure.open).toBe(false);expect(screen.getByText("独立工作内容")).toBeVisible();expect(onPage).not.toHaveBeenCalled();
+ fireEvent.click(summary);expect(disclosure.open).toBe(true);
+ for(const [label,id] of [["学习目标与资料","08"],["讲解方案与预览","09"],["学习内容与版本","10"]]){
+  fireEvent.click(within(group).getByRole("button",{name:label}));expect(onPage).toHaveBeenLastCalledWith(id);
+ }
+ expect(onPage).toHaveBeenCalledTimes(3);fireEvent.click(summary);expect(disclosure.open).toBe(false);
+});

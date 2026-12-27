@@ -54,3 +54,71 @@
   border-top:1px solid var(--ax-border);padding-block:3px 0;
 }
 .task-index .org-future-status {color:var(--ax-fg-secondary);}
+
+
+/* P17 only: shared Settings directory collection cards, real catalog symbols,
+   native facts and existing contained surface. No additional library. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="17"] .task-index {
+  & .org-areas {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(9.25rem,calc((100% - 48px) / 7))),1fr));gap:8px;margin-block:10px 14px;}
+  & .org-areas > button.org-area-card {display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;gap:10px;text-align:start;white-space:normal;min-width:0;min-height:62px;padding:8px 10px;border-radius:12px;box-sizing:border-box;}
+  & .org-areas > button.org-area-card:only-child {inline-size:100%;max-inline-size:min(100%,16rem);justify-self:start;}
+  & .org-area-glyph {display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--sideglass-control,var(--ax-accent-soft));color:var(--commercial-link,var(--ax-accent));}
+  & .org-area-copy {min-width:0;display:grid;gap:2px;overflow-wrap:anywhere;}
+  & .org-area-copy > strong {font-size:var(--ax-text-ui);line-height:1.3;}
+  & .org-area-copy > small {margin:0;color:var(--commercial-fg,var(--ax-fg));font-size:.75rem;line-height:1.35;}
+  & .org-areas > button.org-area-card[aria-pressed=true] {border-color:var(--aaos-primary);outline:1px solid var(--aaos-primary);outline-offset:-1px;}
+  & .org-areas > button.org-area-card:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:2px;}
+  & .org-entry {border:1px solid var(--sideglass-edge,var(--ax-border));border-radius:12px;background:var(--sideglass-contained-panel,var(--ax-panel));box-shadow:none;padding:10px 14px;gap:8px 12px;margin-block:6px;}
+  & .org-step:not(:has(> .org-entry ~ .org-entry)) > .org-entry {max-inline-size:min(100%,56rem);box-sizing:border-box;}
+  & .org-entry-title {display:flex;align-items:flex-start;gap:8px;}
+  & .org-entry-title > svg {flex:none;margin-block-start:1px;color:var(--commercial-link,var(--ax-accent));}
+  & .org-entry-title > span {min-width:0;overflow-wrap:anywhere;}
+  & .org-entry-placement {grid-column:1/-1;max-inline-size:100%;}
+  & .org-step:not(:has(> .org-entry ~ .org-entry)) > .org-entry .org-entry-placement dl {grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:9px 18px;align-items:start;margin-block:10px;}
+  & .org-entry-placement dt {display:flex;align-items:center;gap:6px;}
+  & .org-entry-placement dt > svg {flex:none;color:var(--commercial-link,var(--ax-accent));}
+  & .org-entry-placement > summary {min-height:36px;box-sizing:border-box;line-height:1.5;}
+  & .org-placement-preview {display:inline-flex;align-items:flex-start;gap:5px;max-inline-size:100%;margin-inline-start:10px;padding:3px 8px;border-radius:8px;background:var(--sideglass-contained-panel,var(--ax-panel));color:var(--commercial-fg,var(--ax-fg));font-size:.75rem;font-weight:500;vertical-align:middle;overflow-wrap:anywhere;white-space:normal;}
+  & .org-placement-preview > svg {flex:none;margin-block-start:1px;}
+  & .org-placement-preview > span {min-width:0;overflow-wrap:anywhere;}
+  & .org-entry-placement[open] .org-placement-preview {display:none;}
+}
+@media(forced-colors:none) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page="17"] .task-index .org-areas > button.org-area-card:not([aria-pressed=true]) {
+    background:var(--sideglass-contained-panel,var(--commercial-panel))!important;border-color:var(--sideglass-edge,var(--commercial-edge))!important;color:var(--commercial-fg)!important;box-shadow:none!important;
+  }
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page="17"] .task-index .org-areas > button.org-area-card:not([aria-pressed=true]):hover:not(:disabled) {
+    background:var(--commercial-subtle)!important;border-color:var(--commercial-edge)!important;
+  }
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="17"] .stitch-capability-space .capability-directory.capability-center-list > li {
+  gap:8px;padding:13px 14px;
+  & > button {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"glyph title title" "glyph purpose purpose" "facts facts action";justify-items:start;align-items:start;gap:7px 10px;min-height:0;
+    & > .capability-family-glyph {grid-area:glyph;position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;inline-size:60px;block-size:60px;border-radius:13px;background:var(--sideglass-control,var(--ax-accent-soft));color:var(--commercial-link,var(--ax-accent));}
+    & > .capability-family-glyph::before {content:"";pointer-events:none;position:absolute;inset:19px -6px;border:1px solid currentColor;border-radius:50%;transform:rotate(-24deg);opacity:.22;z-index:-1;}
+    & > .capability-family-glyph > svg {position:relative;flex:none;}
+    & > b {grid-area:title;}
+    & > span:not(.capability-card-action,.capability-family-glyph) {grid-area:purpose;}
+    & > small {grid-area:facts;}
+    & > .capability-card-action {grid-area:action;margin:0;justify-self:end;align-self:end;}
+  }
+}
+@container content (max-width:680px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page="17"] .stitch-capability-space .capability-directory.capability-center-list > li > button {
+    grid-template-columns:auto minmax(0,1fr);grid-template-areas:"glyph title" "glyph purpose" "facts facts" "action action";
+    & > .capability-family-glyph {inline-size:52px;block-size:52px;}
+    & > .capability-family-glyph > svg {inline-size:30px;block-size:30px;}
+    & > .capability-card-action {justify-self:start;}
+  }
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {.space-view[data-space-page="17"] .capability-family-glyph::before {display:none;}}
+@media(forced-colors:active) {
+  html[data-aaos-theme] .space-view[data-space-page="17"] .task-index .org-area-card[aria-pressed=true] {outline:2px solid Highlight;}
+  html[data-aaos-theme] .space-view[data-space-page="17"] :is(.org-area-glyph,.org-placement-preview,.capability-family-glyph) {background:Canvas!important;color:CanvasText!important;}
+}

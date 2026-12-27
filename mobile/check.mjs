@@ -43,7 +43,7 @@ async function launch(offline=false,limited=false){
   await p.goto(origin)
   await p.locator('h1').waitFor()
 }
-const act=a=>p.locator('[data-a="'+a+'"]').first().click()
+const act=async a=>{await p.locator('[data-a="'+a+'"]').first().click();if(a==='theme'){const black=await p.locator('html').getAttribute('data-theme')==='dark';await p.locator('#appearance-mode').selectOption(black?'white':'black');await p.locator('#appearance-save').click();await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.mobileWallpaperReady==='true')}}
 const visible=s=>p.getByText(s,{exact:false}).first().waitFor()
 async function shot(name,width=390){
   await p.setViewportSize({width,height:width===320?700:844})

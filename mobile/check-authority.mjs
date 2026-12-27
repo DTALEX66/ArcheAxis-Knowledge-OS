@@ -30,6 +30,7 @@ const ephemeralFixtures = !fixturesArg && !keepFixtures
 // Tiny valid WebP images used ONLY as isolated contract fixtures. They are not
 // product mobile visuals and are never written into the repository assets.
 const FIXTURE_WEBP = Object.freeze({
+  lake: 'UklGRh4AAABXRUJQVlA4TBEAAAAvD8ADAAdQrmIUr/+BiOh/AAA=',
   sea: 'UklGRh4AAABXRUJQVlA4TBEAAAAvD8ADAAdQrmIUr/+BiOh/AAA=',
   night: 'UklGRh4AAABXRUJQVlA4TBEAAAAvD8ADAAdQiTIUpf+BiOh/AAA=',
   arch: 'UklGRh4AAABXRUJQVlA4TBEAAAAvD8ADAAdQy9LWrf+BiOh/AAA=',
@@ -181,7 +182,8 @@ function checkUnchangedAppMapping() {
   const css = readFileSync(join(root, 'mobile', 'app.css'), 'utf8')
   const js = readFileSync(join(root, 'mobile', 'app.js'), 'utf8')
   const sw = readFileSync(join(root, 'mobile', 'sw.js'), 'utf8')
-  assert.match(css, /--hero:url\(\/sea\.webp\)/, 'app.css light hero must be /sea.webp')
+  assert.match(css, /--hero:url\(\/lake\.webp\)/, 'app.css glass hero must be /lake.webp')
+  assert.match(css, /data-aaos-surface-style=classic-flat\].*--hero:url\(\/sea\.webp\)/, 'app.css white flat hero must be /sea.webp')
   assert.match(css, /--hero:url\(\/night\.webp\)/, 'app.css dark hero must be /night.webp')
   const artBlock = js.match(/const art=i=>\(\{([^}]+)\}\[i\.kind\]\)/)
   assert.ok(artBlock, 'app.js art(kind) mapping not found; recheck VISUAL_SLOTS before changing the contract')
@@ -192,7 +194,7 @@ function checkUnchangedAppMapping() {
   const referenced = new Set([...css.matchAll(/url\(\/([a-z0-9-]+\.webp)\)/g)].map(match => '/' + match[1]))
   for (const name of pairs.map(match => match[2])) referenced.add('/' + name + '.webp')
   referenced.add('/brand.svg')
-  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand.svg', '/city.webp', '/leaf.webp', '/night.webp', '/sea.webp', '/wave.webp'].sort(),
+  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand.svg', '/city.webp', '/lake.webp', '/leaf.webp', '/night.webp', '/sea.webp', '/wave.webp'].sort(),
     'mobile visual source references image URLs outside the fixed contract table')
   assert.match(sw, /const version='aaos-mobile-v1'/, 'sw.js must keep the placeholder version replaced by the route build digest')
   const cacheBlock = sw.match(/const cacheFiles=(\[[^\]]+\])/)
@@ -237,7 +239,7 @@ async function main() {
     assert.ok(!helperPending.error, 'helper spawn error: ' + (helperPending.error?.message || helperPending.error))
     assert.equal(helperPending.status, 1)
     assert.match(helperPending.stdout || '', /SUMMARY .*"state":"PENDING_DOT_MUSE"/)
-    assert.match(helperPending.stdout || '', /"missing":\["mobile\/assets\/sea\.webp"/)
+    assert.match(helperPending.stdout || '', /"missing":\["mobile\/assets\/lake\.webp"/)
     assert.deepEqual(readFileSync(join(root, EXPECTED.manifest)), helperBefore, 'helper --check must not modify the manifest')
     note(`current manifest brand verified; ${missing.length}/${REQUIRED_VISUALS.length} DOT/MUSE mobile visuals pending (${missing.join(', ')})`,
       'server.mjs and --portable exit 1: MOBILE_VISUALS_PENDING; DOT helper --check also PENDING; not a visual pass')
@@ -246,7 +248,7 @@ async function main() {
     const built = buildRoutes({designRoot: root, mobileDir: join(root, 'mobile')})
     assert.ok(built.routes.has('/brand.svg'))
     for (const key of REQUIRED_VISUALS) assert.ok(built.routes.has(VISUAL_SLOTS[key].url), `route missing for ${key}`)
-    note('current manifest supplies all six hash-verified DOT/MUSE visuals')
+    note('current manifest supplies all seven hash-verified DOT/MUSE visuals')
   }
 
   // 3. Positive isolated fixture: same server code serves only verified routes.
@@ -258,8 +260,8 @@ async function main() {
   assert.deepEqual(fixtureManifest.missing, [])
   const built = buildRoutes({designRoot: complete.dir, mobileDir: complete.mobile})
   assert.match(built.build, /^aaos-mobile-[0-9a-f]{16}$/)
-  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand.svg', '/city.webp', '/exchange.js', '/leaf.webp', '/night.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sea.webp', '/sw.js', '/wave.webp'])
-  note('complete fixture accepted; route table contains only brand + 6 manifest visuals + fixed mobile files', 'routes=' + built.routes.size + ' build=' + built.build)
+  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand.svg', '/city.webp', '/exchange.js', '/lake.webp', '/leaf.webp', '/night.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sea.webp', '/sw.js', '/wave.webp'])
+  note('complete fixture accepted; route table contains only brand + 7 manifest visuals + fixed mobile files', 'routes=' + built.routes.size + ' build=' + built.build)
 
   await withFixtureServer(complete, async port => {
     const home = await get(port, '/')
@@ -304,7 +306,7 @@ async function main() {
     assert.equal((await get(port, '/', {method: 'POST'})).status, 404)
     assert.equal((await get(port, '/', {host: 'localhost:' + port})).status, 200, 'localhost Host on the fixed loopback port remains allowed')
   })
-  note('fixture server serves verified brand + 6 visuals + app files with CSP/Host/GET/unknown-route rejection')
+  note('fixture server serves verified brand + 7 visuals + app files with CSP/Host/GET/unknown-route rejection')
 
   // Portable single-file smoke on the isolated fixture (not check-portable acceptance).
   const portable = spawnSync(process.execPath, [join(complete.mobile, 'server.mjs'), '--portable'], {
@@ -469,7 +471,7 @@ async function main() {
   runServerFailure(join(retiredBytes.mobile, 'server.mjs'), retiredBytes.dir, 'MANIFEST_VISUAL_RETIRED', /retired SUP-042\/r6 sea/)
   note('retired SUP-042/r6/tide bytes rejected even when copied into mobile/assets/ with matching hash')
 
-  // 11. DOT/MUSE manifest helper: hashes the six existing files only; never draws/selects artwork.
+  // 11. DOT/MUSE manifest helper: hashes the seven existing files only; never draws/selects artwork.
   const helperSource = join(root, 'mobile', 'build-assets-manifest.mjs')
   const runHelper = args => spawnSync(process.execPath, [helperSource, ...args], {cwd: root, encoding: 'utf8', timeout: 20000, windowsHide: true})
   const helperReady = makeFixture('helper-ready')
@@ -486,12 +488,12 @@ async function main() {
   assert.ok(!helperWrite.error, 'helper spawn error: ' + (helperWrite.error?.message || helperWrite.error))
   assert.equal(helperWrite.status, 0, 'helper write failed: ' + helperWrite.stderr)
   assert.equal(helperWrite.stderr.trim(), '', 'helper write should not warn on a clean fixture: ' + helperWrite.stderr)
-  assert.match(helperWrite.stdout || '', /SUMMARY .*"state":"READY","written":true,"manifest_matches":true,"visuals":6/)
+  assert.match(helperWrite.stdout || '', /SUMMARY .*"state":"READY","written":true,"manifest_matches":true,"visuals":7/)
   const helperWritten = readFixtureJson(helperReady.dir, EXPECTED.manifest)
-  assert.ok(isDeepStrictEqual(helperWritten, helperOriginal), 'helper must reproduce the same schema/pins/visuals from the six files')
+  assert.ok(isDeepStrictEqual(helperWritten, helperOriginal), 'helper must reproduce the same schema/pins/visuals from the seven files')
   const helperVerified = verifyManifest(helperReady.dir, verifyAuthority(helperReady.dir))
   assert.deepEqual(helperVerified.missing, [])
-  assert.equal(buildRoutes({designRoot: helperReady.dir, mobileDir: helperReady.mobile}).routes.size, 15)
+  assert.equal(buildRoutes({designRoot: helperReady.dir, mobileDir: helperReady.mobile}).routes.size, 16)
   const helperReadyCheck = runHelper(['--check', '--design-root', helperReady.dir])
   assert.equal(helperReadyCheck.status, 0, 'helper --check failed after write: ' + helperReadyCheck.stderr)
   assert.match(helperReadyCheck.stdout || '', /SUMMARY .*"state":"READY","written":false,"manifest_matches":true/)

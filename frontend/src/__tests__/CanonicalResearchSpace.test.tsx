@@ -1372,3 +1372,77 @@ it("keeps a previously saved pinned source after a rejected list and never migra
  expect((docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research).toEqual(saved);
  expect(requests).toHaveLength(0);
 });
+
+
+async function fixedEvidenceRetryFixture(){
+ const hashes=async(text:string)=>Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))).map(v=>v.toString(16).padStart(2,"0")).join("");
+ const refs=await Promise.all(["claim","a","b"].map(async(id)=>({id,source_id:"retry_"+id,name:id+".txt",text:"verified "+id,sha256:await hashes("verified "+id)})));
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=refs.map(r=>({id:r.id,note:r.id,reference:{kind:"source",source_id:r.source_id,sha256:r.sha256}}));
+ const envelope=(id:string)=>{const r=refs.find(r=>r.source_id===id)!;return {source_id:id,name:r.name,media_type:"text/plain",sha256:r.sha256,content_base64:btoa(r.text)};};
+ const originalSource=original;
+ const setup=(read:(id:string)=>Promise<unknown>)=>bridge.call.mockImplementation((op:string,p:J)=>op==="source_get"?Promise.resolve(envelope(p.source_id)):op==="source_original"?read(p.source_id):originalSource(op,p));
+ return {envelope,setup,research};
+}
+
+it("localizes original failure to its fixed evidence, does not mark it read, and clears only its own recovered notice",async()=>{
+ const {envelope,setup,research}=await fixedEvidenceRetryFixture();
+ const saved=structuredClone(research);let fail=true;
+ setup(async id=>{if(id==="retry_a"&&fail)throw Error("source temporarily unavailable");return envelope(id);});
+ render(<CanonicalResearchSpace/>);await openA();
+ const orbit=within(screen.getByRole("region",{name:"固定原件与来源对照"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 1 原文"}));
+ await orbit.findByText("原件暂未打开");
+ expect(orbit.queryByRole("checkbox")).toBeNull();
+ expect(screen.queryByRole("region",{name:"已读取并核对指纹的原件"})).toBeNull();
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("原件读取或内容指纹核对失败");
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 2 原文"}));
+ await screen.findByText("verified b");
+ expect(orbit.getByText("原件暂未打开")).toBeVisible();
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("原件读取或内容指纹核对失败");
+ expect(orbit.getAllByRole("checkbox")).toHaveLength(1);
+ expect(orbit.getByRole("checkbox")).not.toBeChecked();
+ fail=false;fireEvent.click(orbit.getByRole("button",{name:"重试来源 1 原文"}));
+ await screen.findByText("verified a");
+ expect(orbit.queryByText("原件暂未打开")).toBeNull();
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("原件已重新读取并核对指纹；仍需人工核对内容。");
+ expect(orbit.getAllByRole("checkbox")).toHaveLength(2);
+ for(const check of orbit.getAllByRole("checkbox"))expect(check).not.toBeChecked();
+ expect(research).toEqual(saved);expect(requests).toHaveLength(0);
+});
+
+it("a fixed-source retry cannot acknowledge an independent newer operation failure",async()=>{
+ const {envelope,setup}=await fixedEvidenceRetryFixture();
+ let fail=true,finish!:(v:unknown)=>void;
+ setup(async id=>{if(id==="retry_a"){if(fail)throw Error("source temporarily unavailable");return new Promise(resolve=>{finish=resolve;});}return envelope(id);});
+ render(<CanonicalResearchSpace/>);await openA();
+ const orbit=within(screen.getByRole("region",{name:"固定原件与来源对照"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 1 原文"}));await orbit.findByText("原件暂未打开");
+ fail=false;fireEvent.click(orbit.getByRole("button",{name:"重试来源 1 原文"}));
+ openResearchTools();fireEvent.change(screen.getByLabelText("研究历史版本"),{target:{value:"0"}});
+ fireEvent.click(screen.getByRole("button",{name:"读取研究历史"}));
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("请输入已有的正整数历史版本");
+ await act(async()=>finish(envelope("retry_a")));
+ await screen.findByText("verified a");
+ expect(orbit.queryByText("原件暂未打开")).toBeNull();
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("请输入已有的正整数历史版本");
+ expect(requests).toHaveLength(0);
+});
+
+it("late failure from an abandoned original never steals a newer verified preview or creates a retry marker",async()=>{
+ const {envelope,setup}=await fixedEvidenceRetryFixture();
+ let rejectLate!:(v:unknown)=>void;
+ setup(async id=>id==="retry_b"?new Promise((_,reject)=>{rejectLate=reject;}):envelope(id));
+ render(<CanonicalResearchSpace/>);await openA();
+ const orbit=within(screen.getByRole("region",{name:"固定原件与来源对照"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 2 原文"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 1 原文"}));await screen.findByText("verified a");
+ await act(async()=>rejectLate(Error("late original failure")));
+ expect(screen.getByText("verified a")).toBeVisible();
+ expect(orbit.queryByText("原件暂未打开")).toBeNull();
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(orbit.getAllByRole("checkbox")).toHaveLength(1);
+ expect(orbit.getByRole("checkbox")).not.toBeChecked();
+ expect(requests).toHaveLength(0);
+});

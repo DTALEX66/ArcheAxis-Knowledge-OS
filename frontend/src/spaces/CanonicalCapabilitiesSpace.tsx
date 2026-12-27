@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { Layers, Search } from "lucide-react";
+import { Archive, ArrowLeftRight, Atom, BookOpen, BrainCircuit, FileSearch, FileStack, FlaskConical, Layers, Network, Orbit, PanelsTopLeft, Presentation, ScanText, Search, Settings2, Shapes, Workflow, type LucideIcon } from "lucide-react";
 import { AaosField } from "../design-system/AaosPrimitives";
 import { Button, EmptyState, PageHeader, PageShell, Panel, SecondaryRail, StatusBanner, Toolbar } from "../design-system/shell";
 import { coreCommand } from "../api/core";
@@ -24,6 +24,14 @@ import { FUTURE_SLOTS } from "../api/generated/future-slot-projection";
 import "./capabilities.css";
 import "./capability-discovery.css";
 
+// Stable authored catalog type, not a live readiness or permission badge.
+const capabilityFamilyGlyphs: Readonly<Record<string,LucideIcon>> = {
+  "CAP-0010":FileStack, "CAP-0020":ScanText, "CAP-0030":FileSearch, "CAP-0040":BookOpen,
+  "CAP-0050":BrainCircuit, "CAP-0060":Presentation, "CAP-0070":Atom, "CAP-0080":Orbit,
+  "CAP-0090":FlaskConical, "CAP-0100":ArrowLeftRight, "CAP-0110":Network, "CAP-0120":PanelsTopLeft,
+  "CAP-0130":Workflow, "CAP-0140":Archive, "CAP-0150":Settings2, "CAP-0160":Shapes,
+};
+
 // These are already existing, narrower work surfaces. A link to one must
 // never change the formal future-family declaration or its disabled execution entry.
 const relatedExistingSurfaces: Readonly<Partial<Record<string, { page: string; label: string; boundary: string }>>> = {
@@ -39,6 +47,9 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   const detailsHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
   const [query, setQuery] = useState("");
   const catalogSearch = useRef<HTMLInputElement>(null);
+  const catalogResults=useRef<HTMLElement>(null);
+  // The actual user query/filter changes only. Keep retained detail and opener.
+  const resetCatalogResults=()=>{if(catalogResults.current) catalogResults.current.scrollTop=0;};
   const catalogOrigin = useRef<{ capabilityId:string; element:HTMLElement }>();
   const focusCatalog = useRef(false);
   const wasDetailRoute = useRef(Boolean(selectedCapabilityId || detailLanding));
@@ -174,10 +185,10 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     <div className="stitch-capability-browser">
       <section className="stitch-capability-controls" aria-label="能力筛选与状态">
         <Toolbar label="能力目录筛选" className="capability-search-toolbar">
-          <AaosField label="查找能力" ref={catalogSearch} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、任务、原编号或依赖" />
+          <AaosField label="查找能力" ref={catalogSearch} value={query} onChange={(event)=>{const next=event.currentTarget.value;if(next!==query)resetCatalogResults();setQuery(next);}} placeholder="名称、任务、原编号或依赖" />
           <div className="capability-center-filters" role="group" aria-label="能力分类">{([
             ["all", "全部"], ["builtin", "内置能力"], ["extension", "扩展能力"], ["future", "未来规划"], ["design", "全部设计细项"],
-          ] as const).map(([id,label])=><Button key={id} variant="secondary" aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</Button>)}</div>
+          ] as const).map(([id,label])=><Button key={id} variant="secondary" aria-pressed={category===id} onClick={()=>{if(id!==category)resetCatalogResults();setCategory(id);}}>{label}</Button>)}</div>
         </Toolbar>
         <div className="capability-directory-context">
           <p>{category === "future" ? "计划位置已确定，完整扩展尚未接入执行。" : "点能力可查本机条件。未来规划暂不可用。"}</p>
@@ -194,12 +205,13 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         </nav>}
         {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
       </section>
-      <section className="stitch-capability-results" aria-label="能力列表">
+      <section ref={catalogResults} className="stitch-capability-results" aria-label="能力列表">
     {(category === "all" || (category === "future" && futureMatches > 0)) && <CapabilityTaskIndex key={category + ":" + (catalogLink?.sequence ?? 0)} linkedId={category === "all" ? catalogLink?.id : undefined} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
-      fixedSource={category === "future" ? "未来扩展" : undefined} onDetails={openDetails}/>}
+      fixedSource={category === "future" ? "未来扩展" : undefined} onDetails={openDetails} onDiscoveryFilterChange={resetCatalogResults}/>}
     {!visible.length && category !== "all" && (category !== "future" || futureMatches === 0) ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
-    <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
+    <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;const FamilyGlyph=capabilityFamilyGlyphs[navigationEntry.entry_id] ?? Layers;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
       <button data-entry-id={navigationEntry.entry_id} data-context-command="details" data-context-label="查看能力详情" onClick={event => openDetails(navigationEntry.capability,event.currentTarget)}>
+        <span className="capability-family-glyph" aria-hidden="true"><FamilyGlyph size={34} strokeWidth={1.65}/></span>
         <b>{navigationEntry.label}</b><span>{view.purpose}</span><small>{view.group === "extension" && "可选适配器 · "}{details.length} 条设计细项</small><span className="capability-card-action">{view.group === "future" ? "查看规划" : "查看详情"} →</span>
       </button>
       <span className="capability-state-badge">{statusFor(navigationEntry.capability)}</span>
@@ -311,7 +323,6 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         <TabsPrimitive.Content value="details" forceMount hidden={activeTab !== "details"}
           tabIndex={activeTab === "details" ? 0 : -1}>{details}</TabsPrimitive.Content>
       </div>
-      {activeTab === "catalog" ? runtimeHealth : null}
     </PageShell>
   </TabsPrimitive.Root>;
 }

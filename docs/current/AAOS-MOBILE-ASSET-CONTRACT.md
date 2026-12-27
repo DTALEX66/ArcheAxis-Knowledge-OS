@@ -13,6 +13,15 @@
 
 12-25 的资产-only 限制仅就 DOT 的移动呈现适配（`mobile/app.css`、`mobile/app.js` 中现有真实操作位置）被本次决定替代；禁止更改 provider、权威 pin、品牌原件、URL、协议、权限及 Core。浏览器验收与真机/生产 Core/Owner 签收独立。最新验证见 [手机 README](../../mobile/README.md#2026-12-27-v14)。
 
+## 2026-12-27 新增权威：手机继承电脑外观材质
+
+Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻璃 / 经典扁平是仅有两款材质；珍珠白、深邃黑、跟随系统是颜色预设而非第三风格。用户可使用既有外观合同中的本机配色、背景与色调设置。桌面保持现行母版，无新导航或业务权限。经此次同源边界授权，唯一新增固定静态资源 URL 为 `/lake.webp`；原六路仍保，合计七个视觉、16 个固定回环路由。旧 r6 原 byte SHA 拒绝、未知/缺失视觉拒绝、CSP/回环/GET 限制及交接协议/Core 保持不变。
+
+- `lake`：现行批准 desktop `frontend/src/assets/sideglass/approved-lake-orbit.png` 完整无损 WebP，白黑玻璃共用；黑玻璃由现行桌面 paint 函数应用其遮罩，仅一次，无独立手机蓝色配方。
+- `sea` / `night`：现行 desktop OpticalLayer 的 classic-flat 白/黑背景，分别从当前 `frontend/src/assets/tide/sea.webp` / `night.webp` 解码 RGB 后无损转码，保完整尺寸与 RGB，不复制历史原 WebP 字节，不引用历史归档；其精确哈希/源路径/像素证据见 [desktop-appearance-assets.json](../../mobile/desktop-appearance-assets.json)。另四个资料类型图不改。
+- 当前移动端用已锁 esbuild 把桌面纯配色验证、材质/偏好合同、当前 paint 与真实边框/光影令牌投影到已有 `app.js` / `app.css`，不引入运行时模块路由/依赖。 `node mobile/project-desktop-appearance.mjs --check` 核对生成物与源、3张资产源/成品 hash；`python mobile/check-desktop-appearance-assets.py`（项目 QA 已有 Pillow）再核 3 个图的 RGB 逐字节。旧版 6/15 数量是下文历史合同与回执，当前以 7/16 及新实测为准。
+- 手机外观使用同 PC `aaos.ui.theme.v1` / `aaos.ui.appearance.v1` / `aaos.ui.surface.v1` 验证 schema 和独立本机 localStorage，旧手机偏好只读兼容；不写业务 seq、ops、读位或草稿。不是跨端同步。手机高级光学/高级布局参数未接，对应桌面独有能力不冒充。实际浏览器、真机、生产 Core、Owner 审美验收分别记账；任何静态哈希结果不能替代实图。
+
 ## 1. 目的与分工（12-25 原合同）
 
 手机 P0 原按 SUP-042 `20261221-tide-liquid-r6` 编写：旧 `server.mjs` 强制校验 r6 归档 `.project-local/archives/frontend-ui/current/index.html`，再从其中抽取 6 张 WebP 和品牌标记。SUP-044 已替代该视觉选型，旧归档与旧 `index.html` 不是现行资产。
