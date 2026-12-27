@@ -188,24 +188,52 @@ def main():
             "version": worker.PROMPT_VERSION,
             "text": worker.PROMPT_TEMPLATE.format(context=context, question=QUESTION),
         }
+        # The automated review above is not an authorization to run a model.
+        scope = {
+            "schema": "archeaxis.context-grant/v1", "purpose": "synthetic machine restart check",
+            "consumer": "local-machine", "operations": ["answer"], "knowledge_id": knowledge_id,
+            "provenance": [], "authorization_basis": FIXTURE_LABEL, "expires_at": None,
+            "state": "granted",
+        }
+        grant = call("POST", "/api/v1/documents", {
+            "title": "Synthetic machine restart grant",
+            "create_request_id": "machine-probe-grant-" + uuid.uuid4().hex,
+            "editor_json": {"type": "doc", "content": [], "attrs": {"archeaxis_context_grant": scope}},
+        })
+        if grant["editor_json"]["attrs"]["archeaxis_context_grant"] != scope:
+            raise RuntimeError("machine probe grant scope changed")
+        snapshot = {key: grant[key] for key in ("document_id", "version", "content_sha256")}
+        consumption = {**snapshot, "purpose": scope["purpose"]}
+        receipt["grant"] = grant
         answer = call(
             "POST",
             "/api/v1/machine/answers",
             {
                 "knowledge_id": knowledge_id,
                 "question": QUESTION,
+                "context_grant": consumption,
+                "client_request_id": "machine-probe-answer-" + uuid.uuid4().hex,
                 "max_tokens": 2048,
                 "timeout_s": 120,
             },
             timeout=135,
         )
         receipt["answer"] = answer
+        auth = answer["context_authorization"]
+        if (answer["request"]["context_grant"] != consumption
+                or any(auth.get(key) != value for key, value in snapshot.items())
+                or auth["authorization"] != scope or auth["operation"] != "answer"
+                or auth["current_permission_valid"] is not True):
+            raise RuntimeError("persisted machine authorization mismatch")
         receipt["evidence_level"] = "REAL_LOCAL_CORE_WORKER_MODEL"
         actual = answer["answer"]
         if (
             not actual["answer"].strip()
             or actual["endpoint"] != LOCAL_ENDPOINT
             or actual["model"] != MODEL
+            or actual["observed_model"] != MODEL
+            or actual["finish_reason"] != "stop"
+            or actual["truncated"] is not False
             or answer["authority"] != "candidate"
         ):
             raise RuntimeError("machine output identity or candidate boundary mismatch")

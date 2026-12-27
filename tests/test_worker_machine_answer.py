@@ -644,6 +644,42 @@ def test_answer_policy_reaches_actual_outbound_prompt(monkeypatch, policy, versi
         assert "Do not claim to execute tools" in prompt
 
 
+@pytest.mark.parametrize("effort", [None, "none"])
+def test_local_text_effort_is_explicit_and_recorded_without_changing_the_budget(monkeypatch, effort):
+    import io
+    if effort:
+        monkeypatch.setenv("ARCHEAXIS_MACHINE_REASONING_EFFORT", effort)
+    else:
+        monkeypatch.delenv("ARCHEAXIS_MACHINE_REASONING_EFFORT", raising=False)
+    endpoint = {"protocol": "openai", "base": machine.OPENAI_BASE, "model": "sample"}
+    monkeypatch.setattr(machine, "_endpoint", lambda: endpoint)
+    observed = []
+    def capture(request, timeout):
+        observed.append(json.loads(request.data))
+        return io.BytesIO(b'{"model":"sample","choices":[{"message":{"content":"sample"},"finish_reason":"stop"}]}')
+    monkeypatch.setattr(machine, "local_urlopen", capture)
+    result = machine.answer("context", "question", max_tokens=2048)
+    assert observed[0]["max_tokens"] == result["max_tokens"] == 2048
+    for record in (observed[0], result, result["loss_receipt"]["params"]):
+        assert ("reasoning_effort" in record) == bool(effort)
+        assert record.get("reasoning_effort") == effort
+    assert "reasoning_effort" not in endpoint
+
+
+@pytest.mark.parametrize("protocol,base,effort", [
+    ("ollama", machine.OPENAI_BASE, "none"),
+    ("openai", "http://127.0.0.1:8080/v1", "none"),
+    ("openai", machine.OPENAI_BASE, "off"),
+])
+def test_invalid_effort_never_sends_a_request(monkeypatch, protocol, base, effort):
+    monkeypatch.setenv("ARCHEAXIS_MACHINE_REASONING_EFFORT", effort)
+    monkeypatch.setattr(machine, "_endpoint", lambda: {"protocol": protocol, "base": base, "model": "sample"})
+    monkeypatch.setattr(machine, "local_urlopen", lambda *a, **k: pytest.fail("unsupported lane"))
+    with pytest.raises(machine.ModelCallFailure) as failed:
+        machine.answer("context", "question")
+    assert "unsupported reasoning effort" in str(failed.value.__cause__)
+
+
 def test_general_companion_can_advise_without_material_context(monkeypatch):
     monkeypatch.setattr(machine, "_endpoint", lambda: {
         "protocol": "openai", "base": "http://127.0.0.1:1/v1", "model": "m"})

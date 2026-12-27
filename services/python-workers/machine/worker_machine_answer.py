@@ -477,6 +477,8 @@ def _structured_sdk(endpoint, model, prompt, timeout_s, max_tokens, response_for
         if model != runtime["model"]:
             return None
         node = Path(runtime["node"])
+    if "reasoning_effort" in endpoint:
+        raise ValueError("explicit HTTP reasoning effort is unsupported by the structured SDK lane")
     if not node.is_absolute() or not node.is_file():
         raise ValueError("configured Node runtime is unavailable")
     data = {"model": model, "prompt": prompt, "schema": response_format["json_schema"]["schema"],
@@ -527,6 +529,8 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
         }
+        if "reasoning_effort" in endpoint:
+            body["reasoning_effort"] = endpoint["reasoning_effort"]
     else:
         url = f"{endpoint['base']}/api/generate"
         body = {
@@ -619,6 +623,12 @@ def answer(context: str, question: str, model: str | None = None,
                 or len(model) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in model)):
             raise ValueError("MODEL_SELECTION_REQUIRED")
         diagnostics["requested_model"] = model
+        effort = _env("ARCHEAXIS_MACHINE_REASONING_EFFORT")
+        if effort:
+            if (effort != "none" or endpoint["protocol"] != "openai"
+                    or endpoint["base"].rstrip("/") != OPENAI_BASE):
+                raise ValueError("unsupported reasoning effort for the selected local text lane")
+            endpoint = {**endpoint, "reasoning_effort": effort}
         # 发现服务消耗同一预算；过期后不再发起推理。Core另有严格进程总时限。
         remaining = timeout_s - (time.monotonic() - started)
         if remaining <= 0:
@@ -678,6 +688,8 @@ def answer(context: str, question: str, model: str | None = None,
     connection = ({"endpoint": transport["endpoint"], "protocol": transport["protocol"],
                    "structured_transport": transport} if transport else
                   {"endpoint": endpoint["base"], "protocol": endpoint["protocol"]})
+    if effort:
+        connection["reasoning_effort"] = effort
     return {
         **format_receipt,
         "engine": ENGINE,
@@ -744,6 +756,7 @@ def extract(path: str, question: str | None = None,
                     **({"response_format": response_format} if response_format is not None else {}))
     return {
         **({"structured_transport": result["structured_transport"]} if "structured_transport" in result else {}),
+        **({"reasoning_effort": result["reasoning_effort"]} if "reasoning_effort" in result else {}),
         **({k: result[k] for k in ("response_format", "response_format_sha256", "format_validation")}
            if response_format is not None else {}),
         "engine": ENGINE,

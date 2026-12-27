@@ -687,6 +687,9 @@ impl Executor {
                 command.env("ARCHEAXIS_MACHINE_ENDPOINT", &c.profile.endpoint);
                 command.env("ARCHEAXIS_MACHINE_MODEL", &c.profile.model);
                 command.env("ARCHEAXIS_MACHINE_PROTOCOL", &c.profile.protocol);
+            } else if let Some(effort) = std::env::var_os("ARCHEAXIS_MACHINE_REASONING_EFFORT") {
+                // Local launch policy never overrides a saved model configuration.
+                command.env("ARCHEAXIS_MACHINE_REASONING_EFFORT", effort);
             }
             for key in [
                 "TEMP",
