@@ -1987,11 +1987,11 @@
         "owner_confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收"
       },
       "operator_storage_checkpoint": {
-        "path": ".project-local/runs/be268a2d33/recovery28/artifacts/operator.json",
-        "bytes": 16354,
-        "sha256": "a31d8b3d0909b22d38a7dcda38b0428f7c092fb934c6f9f69cfc758a5b937b65",
-        "measurement_scope": "49320905990 readable bytes, 115854 files. PASS measurement. REVIEW_REQUIRED for build/ at 45576496091 bytes, retained for incremental reuse. No out-of-layout entries. Keep the 2 GiB cumulative pre-copy, projection and post-copy checks.",
-        "recorded_by": "Codex, 2026-12-28 fresh checkout recovery and directory governance. Local evidence review28/artifacts/plan.json preserved 51 entries and 4 unknown run directories, zero reclaim candidates. Prior L6 checkpoint remains historical at af74e8c0.",
+        "path": ".project-local/runs/be268a2d33/store28b/artifacts/operator.json",
+        "bytes": 123462,
+        "sha256": "463faef0b95305154e2e456a2b1210cbd95564e16925c1ee06031b172f55e6f2",
+        "measurement_scope": "PARTIAL lower bound 121153018270 readable bytes, 593537 files. 123 excluded private fixture paths reconciled, 145 links not followed, zero measurement errors or layout exceptions. REVIEW_REQUIRED for build/ and runs/ remains recorded. No release qualification or budget change. Enforce 2 GiB cumulative growth at pre-copy, projection and post-copy.",
+        "recorded_by": "Codex, 2026-12-28 intake relocation and retention review. Store report for 9d4c35be. plan28b preserved 254 entries and 5 unknown run directories. No scratch reclaimed. See storemeta28a/artifacts/storage-review.json. The recovery28 checkpoint remains in history at 93cdaf59.",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1"
       },
