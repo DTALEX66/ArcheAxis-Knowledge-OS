@@ -75,7 +75,7 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
     const desktop=window.matchMedia("(min-width:1240px) and (min-height:640px)");let frame=0,last=-1;
     const measure=()=>{frame=0;if(!desktop.matches||owner.clientHeight===0){el.style.removeProperty("--relation-viewport-budget");last=-1;return;}
       const before=el.getBoundingClientRect().top-owner.getBoundingClientRect().top-owner.clientTop+owner.scrollTop;
-      const legend=root.querySelector<HTMLElement>(".cg-legend");const after=(legend?.getBoundingClientRect().height??0)+8;
+      const legend=root.querySelector<HTMLElement>(":scope > .cg-legend");const after=(legend?.getBoundingClientRect().height??0)+8;
       const next=Math.max(160,Math.min(620,Math.floor(owner.clientHeight-before-after)));
       if(Math.abs(next-last)>1){el.style.setProperty("--relation-viewport-budget",`${next}px`);last=next;}
     };
@@ -216,6 +216,7 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
       y: (event.clientY-(rect?.top??0)-((rect?.height||GRAPH_SIZE.y)-GRAPH_SIZE.y*ratio)/2)/ratio };
   }
   const groupCounts = new Map(GRAPH_GROUPS.map(group => [group.id, nodes.filter(node => node.id !== centerId && node.group === group.id).length]));
+  const legend=<p className="cg-legend">实线与箭头表示固定关系，暖色弯线表示实际互向连接。{!readable&&"虚线仅表示星团分区。"}{(overviewNames||(smallLabels&&labelPoints&&labelPoints.size<drawableEdges.length))&&"空间不足的完整关系名称请在同版本关系列表查看；连线均保留。"}</p>
   return <div ref={host} className="constellation-graph" data-fit-available-height={fitAvailableHeight||undefined} data-reading-layout={readable} aria-label="同版本关系图" data-license-notice={noticeUrl} data-animated={animated} data-quality={effectiveQuality} data-focus-group={focusedGroup ?? "all"}>
     <div className="cg-toolbar" role="toolbar" aria-label="关系星图控制">
       {toolbarActions}
@@ -230,6 +231,7 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
       <label>星图显示质量<select value={quality} onChange={event => setQuality(event.target.value as QualityProfile)}><option value="high">完整装饰</option><option value="medium">均衡装饰</option><option value="low">静态装饰</option></select></label>
       <button type="button" disabled={reduced || effectiveQuality === "low"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? "继续星图动画" : "暂停星图动画"}</button>
       <p className="cg-help">聚焦星团展开列队；悬停或键盘聚焦查看一跳连接，选择节点打开固定对象。100% 返回阅读尺度，适应全部为总览；对象较多时名称可能缩小。拖动空白平移，聚焦图面后方向键平移、＋/−缩放、Home适应全部。</p>
+      {fitAvailableHeight&&legend}
       </div></details>
     </div>
     {large && <p className="cg-budget" aria-live="polite">当前图包含 {nodes.length} 个节点、{edges.length} 条关系，已降低装饰并停止连续动画；全部节点和关系列表保留。</p>}
@@ -313,6 +315,6 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
       </g>
     </svg>
     {!nodes.length && <p className="cg-empty">此页没有可绘制的节点；扫描范围与关系列表见下方。</p>}
-    <p className="cg-legend">实线与箭头表示固定关系，暖色弯线表示实际互向连接。{!readable&&"虚线仅表示星团分区。"}{(overviewNames||(smallLabels&&labelPoints&&labelPoints.size<drawableEdges.length))&&"空间不足的完整关系名称请在同版本关系列表查看；连线均保留。"}</p>
+    {!fitAvailableHeight&&legend}
   </div>;
 }
