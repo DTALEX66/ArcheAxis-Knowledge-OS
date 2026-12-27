@@ -23,9 +23,12 @@ it("SIMULATED: failed list cannot masquerade as empty or success, keeps recovery
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("运行一次回答后可查看记录。")).toBeNull();
   const toolbar=screen.getByRole("group",{name:"任务操作"});
-  expect(within(toolbar).getByRole("button",{name:"刷新任务记录"})).toBeVisible();
+  expect(within(toolbar).getByRole("button",{name:"AI 任务记录"})).toBeVisible();
+  const recovery=screen.getByRole("group",{name:"读取与恢复任务记录"});
+  expect(within(recovery).getByRole("alert")).toHaveTextContent("任务读取失败，请刷新记录。");
+  expect(within(recovery).getByRole("button",{name:"刷新任务记录"})).toBeVisible();
   expect(screen.getAllByRole("button",{name:"刷新任务记录"})).toHaveLength(1);
-  expect(screen.getByRole("button",{name:"查看诊断：任务读取失败"})).toBeVisible();
+  expect(within(recovery).getByRole("button",{name:"查看诊断：任务读取失败"})).toBeVisible();
   expect(container.querySelector(".machine-history-workspace")).toHaveAttribute("data-history-unavailable","true");
   expect(container.querySelector(".machine-history-workspace")).not.toHaveAttribute("data-history-empty");
   expect(container.querySelector(".machine-task-detail")).toHaveAttribute("hidden");

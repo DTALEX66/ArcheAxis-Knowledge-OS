@@ -11,6 +11,7 @@ import { grantScopeHold, notifyGrantWrite, useRetainedGrant, type GrantWrite } f
 import { failureMessage, stateLabel } from "../presentation/labels";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import type { ObjectReference } from "../api/generated/research-contract";
 
 const revokedWithDraft = "已撤回并核对原授权。未保存的编辑已保留为新草稿，尚未授权。";
@@ -272,11 +273,14 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
     <div><h2>已保存的上下文</h2>
       <div className="context-library-actions">
       {initialLearningItemKey||proposedKnowledgeId?<button disabled={busy} onClick={()=>void prepareJourneyContext()}>读取指定知识并建立上下文候选</button>:null}
-      <button disabled={busy || listing} onClick={() => void list()}>刷新上下文</button>
-      <button disabled={busy} onClick={() => { if (!blocked()) { epoch.current++; searchEpoch.current++; draft.current = blank(); setUnsupported(null); setEditorOpen(true); setMessage(""); setError(null); publish(); } }} className="tide-primary">新建上下文候选</button>
+      <button disabled={busy} onClick={() => { if (!blocked()) { epoch.current++; searchEpoch.current++; draft.current = blank(); setUnsupported(null); setEditorOpen(true); setMessage(""); setError(null); publish(); } }} className={listFailure?undefined:"tide-primary"}>新建上下文候选</button>
+      <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复上下文列表">
+        {listFailure?<p role="alert">上下文列表读取失败，请刷新。</p>:null}
+        <AaosButton variant={listFailure?"primary":"secondary"} disabled={busy||listing} onClick={()=>void list()}>刷新上下文</AaosButton>
+        {listFailure?<RawReceiptButton label="上下文列表读取失败" payload={listFailure.reason}/>:null}
+      </div>
       </div>
       {listing ? <p role="status">正在读取上下文…</p> : null}
-      {listFailure && <><p role="alert">上下文列表读取失败，请刷新。</p><RawReceiptButton label="上下文列表读取失败" payload={listFailure.reason}/></>}
       {loaded && !listing && !listFailure && !error && !current.base && !grant.knowledge_id && rows.length === 0 ? <p>先查找要授权的知识。</p> : null}
       <ul className="action-list">{rows.map((row, index) => <li key={row.document_id}><button
         aria-current={current.base?.document_id === row.document_id && current.base.version === row.version && current.base.content_sha256 === row.content_sha256 ? "true" : undefined}

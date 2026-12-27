@@ -1720,16 +1720,27 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --sideglass-paper-min:0px;min-block-size:0;align-self:start;
 }
 
-/* History's unselected dataset is independently scrollable rather than a
+/* The chooser uses the common header and business gutter. Its inline rail
+   is managed by the shared dock instead of adding P03's old second inset. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail],.tide-section-rail,[data-sideglass-stage-header]) {
+  margin-inline:0;max-inline-size:100%;
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page:has(> .stitch-reader-empty[data-glass-surface=pane]) {
+  & .aaos-page-actions > .library-list-controls {justify-content:flex-end;align-items:center}
+  & .reader-choice-scroll > .reader-batch-tools {margin-block-start:12px;padding:6px 0 0;border:0;border-block-start:1px solid var(--sideglass-edge);background:transparent}
+}
+/* P03/P20 unselected datasets share one independently scrollable chooser rather than a
    tall glass film whose lower edge is lost below the window. The original
    document navigation and load-more actions remain inside the same region;
    the selected fixed-version reader keeps its existing independent panes. */
 @media(min-width:1240px) and (min-height:640px) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"]:has(> .stitch-reader-empty[data-glass-surface=pane]) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"],.space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"]):has(> .stitch-reader-empty[data-glass-surface=pane]) {
     display:flex;flex-direction:column;position:relative;min-block-size:0;
     block-size:var(--sideglass-work-min,calc(100dvh - 119px));gap:6px;overflow:visible;align-items:stretch;
+    max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));box-sizing:border-box;
     & > [data-sideglass-managed-rail] {position:absolute;inset-block-start:0;inset-inline-start:0;grid-row:auto}
     & > :not([data-sideglass-managed-rail],.stitch-reader-empty) {flex:0 0 auto;min-width:0}
+    & > :not([data-sideglass-managed-rail]) {margin-inline:0;max-inline-size:100%}
     & > .stitch-reader-empty[data-glass-surface=pane] {
       display:flex;flex-direction:column;flex:1 1 auto;min-block-size:0;gap:10px;overflow:clip;
       box-sizing:border-box;inline-size:100%;max-inline-size:100%;align-self:stretch;
@@ -1910,11 +1921,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authority] [data-sideglass-dock-mode=split] {transition:none!important}
 
-/* The unselected history chooser is deliberately a bounded column flex frame,
+/* The unselected reader and history chooser is deliberately a bounded column flex frame,
    not a grid. Reserve the same real fixed track on its business children,
    leaving the measured frame and its absolute navigation rail unchanged. */
 @media(min-width:1240px) and (min-height:640px) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-sideglass-dock-frame][data-sideglass-dock-mode=split]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail]) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"],.space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"])[data-sideglass-dock-frame][data-sideglass-dock-mode=split]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail]) {
     box-sizing:border-box;margin-inline-start:var(--section-width);
     inline-size:calc(100% - var(--section-width));max-inline-size:calc(100% - var(--section-width));
     transition:margin-inline-start var(--sideglass-dock-duration) var(--sideglass-dock-ease),
@@ -1922,7 +1933,7 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
       max-inline-size var(--sideglass-dock-duration) var(--sideglass-dock-ease);
     @media(prefers-reduced-motion:reduce) {transition:none!important}
   }
-  html[data-aaos-theme][data-optical-motion=off] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-sideglass-dock-frame][data-sideglass-dock-mode=split]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail]) {transition:none!important}
+  html[data-aaos-theme][data-optical-motion=off] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"],.space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"])[data-sideglass-dock-frame][data-sideglass-dock-mode=split]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail]) {transition:none!important}
 }
 
 

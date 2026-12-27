@@ -45,3 +45,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 
 /* Recovery remains close to the failed record, not in the global toolbar. */
 .machine-receipt-recovery {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px 16px;min-width:0}
+
+/* Explicit no-record flags exclude selected/pending details and other tabs.
+ * The existing detail area and body scroll owner are retained. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="22"] .stitch-ai-space[data-sideglass-dock-frame] > .sideglass-stage-body:not([hidden]):has(> .ui-machine-receipts > .machine-history-workspace:not([hidden]):is([data-history-empty="true"],[data-history-unavailable="true"])) {
+  --sideglass-paper-min:0px;
+  block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+  grid-template-rows:max-content minmax(0,max-content);
+  & > .ui-machine-receipts {grid-template-rows:max-content minmax(0,max-content);}
+  & .machine-task-list > .aaos-read-recovery {margin-block:0 12px;}
+}

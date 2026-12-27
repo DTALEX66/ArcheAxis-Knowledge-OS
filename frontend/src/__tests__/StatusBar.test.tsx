@@ -128,13 +128,40 @@ describe("R459 shared status center keeps one nonblocking owner",()=>{
     expect(screen.getByLabelText("保留的工具状态")).toBe(input);
     expect(input).toHaveValue("retained");
   });
-  it("opens the existing disclosure for a real required layout decision without another full-width banner",()=>{
-    render(<StatusBar activeSpace="settings" backendState="available" workspaceStatus={{summary:"布局需要确认恢复",alert:true,urgent:true,autoOpen:true,hasDraft:false,content:<button>确认布局恢复</button>}}/>);
-    const trigger=screen.getByTitle("更多");
+  it("announces a required layout decision without automatically covering the active business, even with legacy autoOpen",async()=>{
+    const user=userEvent.setup(),recover=vi.fn();
+    const status={summary:"布局需要确认恢复",alert:true,urgent:true,autoOpen:true,hasDraft:false,content:<button onClick={recover}>确认布局恢复</button>};
+    const view=render(<><button>当前业务操作</button><StatusBar activeSpace="settings" backendState="available" workspaceStatus={status}/></>);
+    const trigger=screen.getByTitle("更多"),center=trigger.parentElement as HTMLDetailsElement;
+    const business=screen.getByRole("button",{name:"当前业务操作"});
     expect(trigger).toHaveTextContent("待确认");
-    expect((trigger.parentElement as HTMLDetailsElement).open).toBe(true);
-    expect(screen.getByRole("button",{name:"确认布局恢复"})).toBeVisible();
+    expect(trigger).toHaveAccessibleName(/布局需要确认恢复/);
+    expect(center).toHaveAttribute("data-state-attention","urgent");
+    expect(screen.getByRole("alert")).toHaveTextContent("布局需要确认恢复");
+    expect(center.open).toBe(false);
     expect(document.querySelector("footer.activity-dock")).toBeNull();
+    business.focus();
+    view.rerender(<><button>当前业务操作</button><StatusBar activeSpace="settings" backendState="available" workspaceStatus={{...status,summary:"再次核对布局",alert:true}}/></>);
+    expect(center.open).toBe(false);
+    expect(business).toHaveFocus();
+    fireEvent.keyDown(window,{key:"j",ctrlKey:true,altKey:true});
+    expect(center.open).toBe(true);
+    expect(trigger).toHaveFocus();
+    await user.click(screen.getByRole("button",{name:"确认布局恢复"}));
+    expect(recover).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button",{name:"系统与诊断"})).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(center.open).toBe(false);
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    expect(center.open).toBe(true);
+    await user.click(business);
+    expect(center.open).toBe(false);
+    expect(business).toHaveFocus();
+    view.rerender(<><button>当前业务操作</button><StatusBar activeSpace="workspace" backendState="available" workspaceStatus={{...status,alert:false,urgent:false,autoOpen:false}}/></>);
+    view.rerender(<><button>当前业务操作</button><StatusBar activeSpace="workspace" backendState="available" workspaceStatus={status}/></>);
+    expect(center.open).toBe(false);
+    expect(business).toHaveFocus();
   });
   it("uses the existing task shortcut only for the one status center and respects the command palette",async()=>{
     const status={summary:"处理记录：1 条",alert:false,urgent:false,hasDraft:false,content:<button>任务与记录</button>};

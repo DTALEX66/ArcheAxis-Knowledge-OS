@@ -198,7 +198,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const originalConflicts = selected?.original_surface.conflicts;
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
 
-  const directory = <section aria-label="资源目录">
+  const directory = <section className="resource-directory-pane" data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
     <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源 · {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条原冲突。开关与连接仅依据本轮读回；具体任务的执行与当前授权未核实。</p>
     <div className="resources-controls"><AaosField label="查找资源与原冲突" value={query} onChange={event => setQuery(event.currentTarget.value)}/>
       <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={setCategory}/>
@@ -211,7 +211,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         <strong>{resourceTitle(entry)}</strong><span>{SURFACE_CLASS_LABEL[entry.surface_class]} · {absorptionLabel[entry.absorption_mode] ?? "待确认"}</span>
         <span className="resource-directory-observation">{directoryStatusLabel(slot)}</span>
       </button></li>)}</ul>
-      <aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
+      <div className="resources-inspector-stack"><aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
         <h3>{resourceTitle(selected)}</h3>
         {!visible.some(({entry})=>entry.stable_key===selected.stable_key)?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:null}
         <p>来源类别：{SURFACE_CLASS_LABEL[selected.surface_class]}；接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
@@ -239,8 +239,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
           <Evidence title="运行证据" evidence={selected.qualification.evidence.runtime}/>
           <Evidence title="实测资格" evidence={selected.qualification.evidence.qualification}/>
         </details>
-      </> : <p>选择来源，查看接入条件和冲突。</p>}</aside>
-    </div>
+      </> : <><h3>资源来源详情</h3><p>从来源列表选择一项，查看版本、接入条件与历史冲突。此处不会启动或安装组件。</p></>}</aside>
     <section aria-label="工作区能力设置与连接"><h3>工作区能力设置与连接</h3>
       <Button variant="secondary" disabled={changing !== null||restoring} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
       {restoring?<p role="status">工作区正在恢复，暂停读取和变更设备设置。</p>:workspaceNotice?<p role="status">{workspaceNotice}</p>:null}
@@ -265,6 +264,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     <details className="resources-technical"><summary>资源目录登记与启用规则</summary>
       <RawReceiptButton visibleLabel="查看目录原始登记" label="资源来源与启用规则详情" payload={{ sources: RESOURCE_CATALOG.sources, original: RESOURCE_CATALOG.crosswalk_metadata, overlay: RESOURCE_CATALOG.qualification_metadata, freeze: RESOURCE_CATALOG.freeze_register }}/>
     </details>
+    </div></div>
   </section>;
   return <TabsPrimitive.Root orientation="vertical" value={tab} onValueChange={changeTab} activationMode="manual">
     <PageShell sideglassStage label="资源与扩展内容" rail={<SecondaryRail className="tide-section-rail">

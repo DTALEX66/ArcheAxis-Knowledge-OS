@@ -177,7 +177,7 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
       </ol>
     </header>
     <div className="journey-workspace-content" aria-label="回答与评阅任务内容" role="region" tabIndex={0}>
-    <section className="journey-step" aria-label="实际上下文授权">
+    <section className="journey-step" aria-label="实际上下文授权" data-list-unavailable={!!listFailure&&!rows.length&&!original&&!corrected||undefined}>
       <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:emptyList?"选择要用于回答的知识":"选择已保存授权"}</h3>
       <p>{emptyList&&!original?"请先在项目记忆页授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择一条知识用于本次回答，或从历史中继续评阅。"}</p>
       {retestKnowledgeId?<div className="ai-grant-actions">
@@ -189,10 +189,10 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
       </div>
-      <div className="ai-grant-actions" role="group" aria-label="读取与恢复授权列表">
-      {listFailure?<span className="journey-load-error" role="alert">授权列表读取失败，请刷新。</span>:null}
+      <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复授权列表">
+      {listFailure?<p role="alert">授权列表读取失败，请刷新。</p>:null}
       <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
-      {listFailure?<RawReceiptButton iconOnly label="授权列表读取失败" payload={listFailure.reason}/>:null}
+      {listFailure?<RawReceiptButton label="授权列表读取失败" payload={listFailure.reason}/>:null}
       </div>
       {listing?<p role="status">正在读取授权…</p>:null}
       {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>

@@ -101,3 +101,24 @@
 
 /* Explicit authorization actions follow the knowledge, terms and expiry fields. */
 .stitch-ai-object-pane .context-grant-actions {margin-block:16px 0;padding-block-start:14px;border-block-start:1px solid var(--commercial-edge)}
+
+/* One genuine recovery affordance: keep exactly one retry and the original
+ * diagnostic adjacent to their own alert, preserving the theme's semantic
+ * alert color instead of painting an unrelated full-width warning strip. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-ai-space {
+  & .aaos-read-recovery {
+    display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+    gap:8px;min-inline-size:0;max-inline-size:100%;
+  }
+  & .aaos-read-recovery > [role=alert] {
+    flex:0 1 auto;inline-size:fit-content;max-inline-size:100%;min-inline-size:0;
+    margin:0;padding:6px 10px;overflow-wrap:anywhere;
+  }
+  & .aaos-read-recovery > button {flex:none;max-inline-size:100%;}
+  & :is(.tide-queue-toolbar,.context-library-actions) > .aaos-read-recovery[data-read-failed] {flex-basis:100%;}
+  & .journey-workspace-content:has(> .journey-step[data-list-unavailable="true"]) {
+    gap:10px;
+    & > .journey-option:not([open]) {padding-block:4px;}
+    & > .journey-option:not([open]) > summary {min-block-size:40px;box-sizing:border-box;padding-block:8px;}
+  }
+}

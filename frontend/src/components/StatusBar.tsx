@@ -41,10 +41,9 @@ export function StatusBar({ auxiliaryActions, mastActions, workspaceStatus, comm
   const [settingsOpen, setSettingsOpen] = useState(false);
   const statusCenter=useRef<HTMLDetailsElement>(null);
   const hasStatus=Boolean(workspaceStatus);
-  const urgent=Boolean(workspaceStatus?.autoOpen??workspaceStatus?.urgent);
-  // The existing disclosure keeps dock/tool portals mounted even when closed.
-  // A required layout/recovery decision may open it; ordinary autosaves never steal focus.
-  useEffect(()=>{if(urgent&&statusCenter.current)statusCenter.current.open=true;},[urgent]);
+  // Status urgency is an announcement, not permission to cover the active page.
+  // Keep the existing disclosure mounted; only the user opens it via its
+  // summary or shortcut. The legacy autoOpen input is intentionally ignored.
   useEffect(()=>{
     if(!hasStatus)return;
     const shortcut=(event:KeyboardEvent)=>{
@@ -67,11 +66,11 @@ export function StatusBar({ auxiliaryActions, mastActions, workspaceStatus, comm
     <CommandPalette openRequest={commandPaletteOpenRequest} onPage={onPage} onOpenObject={onOpenObject} onNavigate={onNavigate} onOpenCapability={onOpenCapability} onOpenChange={onCommandPaletteOpenChange}/>
     {mastActions}
     {!auxiliaryActions&&!workspaceStatus && <>{connection}{inspector}</>}
-    {workspaceStatus?.summary?<span className="sr-only" role={workspaceStatus.alert?"alert":"status"}>{workspaceStatus.summary}</span>:null}
+    {workspaceStatus?.summary?<span className="sr-only" role={workspaceStatus.alert||workspaceStatus.urgent?"alert":"status"}>{workspaceStatus.summary}</span>:null}
     {auxiliaryActions||workspaceStatus ? <details className="orbit-utilities" ref={statusCenter} data-workspace-status-center={workspaceStatus?true:undefined} data-state-attention={workspaceStatus?.urgent?"urgent":workspaceStatus?.alert?"alert":workspaceStatus?.hasDraft?"draft":undefined}
       onBlur={event => {
         // Dialogs and unsaved-draft guards restore focus to their originating control.
-        if (event.relatedTarget?.closest?.('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="option"],[data-radix-popper-content-wrapper]')||workspaceStatus?.urgent) return;
+        if (event.relatedTarget?.closest?.('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="option"],[data-radix-popper-content-wrapper]')) return;
         if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
       }}
       onKeyDown={event => {

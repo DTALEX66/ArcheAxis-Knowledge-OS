@@ -266,11 +266,14 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     <h2>资产与评审队列</h2>
     <p className="tide-ai-muted">先核对知识、固定版本和用途，逐项评审；采用不等于授权，撤回保留历史。</p>
     <div className="tide-ai-actions tide-queue-toolbar">
-      <button ref={newCandidateButton} type="button" className="tide-primary" disabled={busy} onClick={newCandidate}>新建资产候选</button>
-      <button type="button" disabled={busy||listing} onClick={()=>void list()}>刷新资产</button>
+      <AaosButton ref={newCandidateButton} type="button" variant={listFailure?"secondary":"primary"} className={listFailure?undefined:"tide-primary"} disabled={busy} onClick={newCandidate}>新建资产候选</AaosButton>
+      <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复资产列表">
+        {listFailure?<p role="alert">资产列表读取失败，请刷新。{rows.length?"保留上次读取的列表，当前未重新核对。":""}</p>:null}
+        <AaosButton variant={listFailure?"primary":"secondary"} disabled={busy||listing} onClick={()=>void list()}>刷新资产</AaosButton>
+        {listFailure?<RawReceiptButton label="资产列表读取失败" payload={listFailure.reason}/>:null}
+      </div>
     </div>
     {listing?<p role="status">正在读取资产队列…</p>:null}
-    {listFailure?<div><p role="alert">资产列表读取失败，请刷新。{rows.length?"保留上次读取的列表，当前未重新核对。":""}</p><RawReceiptButton label="资产列表读取失败" payload={listFailure.reason}/></div>:null}
     {listRevision>0&&!listing&&!listFailure&&!rows.length?<div className="tide-ai-empty"><strong>还没有已保存的资产</strong><p>新建候选，记录用途和来源，再评审是否采用。</p></div>:null}
     <ul className="tide-asset-rows">{rows.slice(0,visibleCount).map(row=><AssetQueueRow key={`${listRevision}:${row.document_id}:${row.version}:${row.content_sha256}`}
       row={row} parseAsset={parseAsset} selected={!!selection&&matchesAssetRow(row,selection)} disabled={busy} onOpen={()=>void open(row)}/>)}</ul>

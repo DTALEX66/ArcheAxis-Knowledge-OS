@@ -242,8 +242,11 @@ it("marks a changed fixed version unknown instead of offering adoption or a new 
 it("distinguishes an unavailable queue from a genuinely empty one",async()=>{
  bridge.call.mockRejectedValueOnce(new Error("offline"));render(<CanonicalAiAssetsSpace {...props}/>);
  expect(await screen.findByRole("alert")).toHaveTextContent("资产列表读取失败");
+ const recovery=screen.getByRole("group",{name:"读取与恢复资产列表"});
+ expect(within(recovery).getByRole("alert")).toHaveTextContent("资产列表读取失败");
+ expect(within(recovery).getByRole("button",{name:"查看诊断：资产列表读取失败"})).toBeVisible();
  expect(screen.queryByText("还没有已保存的资产")).not.toBeInTheDocument();
- docs.clear();fireEvent.click(screen.getByRole("button",{name:"刷新资产"}));
+ docs.clear();fireEvent.click(within(recovery).getByRole("button",{name:"刷新资产"}));
  expect(await screen.findByText("还没有已保存的资产")).toBeVisible();
  expect(writes).toEqual([]);
 });

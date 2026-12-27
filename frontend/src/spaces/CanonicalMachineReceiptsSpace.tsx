@@ -113,15 +113,19 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
   // A failed list without any known/pinned task is not an empty history. Only remove its unused detail column.
   const historyUnavailable=error!=null&&rows.length===0&&!cursor&&!detailTarget&&!selected&&!reading&&receipt==null&&detailError==null;
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
-    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div>{pane==="history"?<Button ref={refreshTrigger} variant="secondary" disabled={loading} onClick={()=>void load()}>刷新任务记录</Button>:null}</Toolbar></header>
+    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></Toolbar></header>
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
     <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
     <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">
 
+      <div className="aaos-read-recovery" data-read-failed={error!=null||undefined} role="group" aria-label="读取与恢复任务记录">
+        {error!=null?<p role="alert">任务读取失败，请刷新记录。</p>:null}
+        <Button ref={refreshTrigger} variant={error!=null?"primary":"secondary"} disabled={loading} onClick={()=>void load()}>刷新任务记录</Button>
+        {error!=null?<RawReceiptButton label="任务读取失败" payload={error}/>:null}
+      </div>
       {historyEmpty ? <EmptyState compact icon={History} title="还没有 AI 任务记录"
         description="运行一次回答后可查看记录。这里不发起模型调用，也不会重发以前的任务。"/> : null}
       {loading ? <p role="status">正在读取任务记录…</p> : null}
-      {error!=null ? <><p role="alert">任务读取失败，请刷新记录。</p><RawReceiptButton label="任务读取失败" payload={error}/></> : null}
       <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
         const preview = unverifiedQuestionPreview(row);
         return <li key={row.task_id}>

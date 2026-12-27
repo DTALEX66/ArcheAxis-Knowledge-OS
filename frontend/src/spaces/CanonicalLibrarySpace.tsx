@@ -1669,6 +1669,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     <GlassSurface as="aside" material="sidebar" lens={false} className="cue-index sideglass-stage-body p03-cue-index" aria-label="字幕定位索引">{backToLibrary}{citations}{listControls}</GlassSurface>
     {originalReadingSurface}
   </div>:originalReadingSurface;
+  const readerChooser=!document&&!source&&!readerSourceTools;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   if(assetGrantRecord&&document&&purpose==="reader"){
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
@@ -1746,7 +1747,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         {backToLibrary}
         {libraryToolGroup}
       </SecondaryRail>}
-    <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>
+    <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={readerChooser?<>{listControls}{parentReturn}</>:parentReturn}/>
     {!subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}
@@ -1755,7 +1756,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     {onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
       initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
       <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null}
-    {!document&&!readerSourceTools?listControls:null}
+    {!document&&!readerSourceTools&&!readerChooser?listControls:null}
     {!document&&readerSourceTools?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</GlassSurface></>:null}
     {document ? <>
       {(purpose!=="reader"||initialSourceTarget)&&<header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">{purpose === "history" ? "历史与版本" : "阅读与编辑"}</span><h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>{onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}</div><p><span>{document.source_id ? "关联原件文档" : "未关联原件"}</span><span className="stitch-document-version">v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span></p></header>}
@@ -1835,9 +1836,11 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         <button type="button" data-guide="new-note" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建原创笔记</button>
       </div>}
       {purpose==="reader"&&visibleOriginals.length>0&&documents.length>0? <h3 className="stitch-reader-choice-heading">已保存文档</h3>:null}
-      {purpose==="history"?<div className="reader-choice-scroll" role="region" aria-label="可滚动历史文档" tabIndex={0}>{documentList}</div>:<>{documentList}{originalsList}</>}
+      <div className="reader-choice-scroll" role="region" aria-label={purpose==="history"?"可滚动历史文档":"可滚动阅读资料"} tabIndex={0}>
+        {documentList}{purpose==="reader"?<>{originalsList}{readerBatchTools}</>:null}
+      </div>
     </GlassSurface>}
-    {purpose==="reader"&&(showReaderDetails||!document&&!source||relationSelection||relationPending.current||relationToolsOpen)?readerBatchTools:null}
+    {purpose==="reader"&&!readerChooser&&(showReaderDetails||!document&&!source||relationSelection||relationPending.current||relationToolsOpen)?readerBatchTools:null}
   </section></>;
   return <Section title="资料库">
     {listControls}

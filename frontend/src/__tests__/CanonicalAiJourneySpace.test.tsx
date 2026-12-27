@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CanonicalAiJourneySpace } from "../spaces/CanonicalAiJourneySpace";
 import type { ContextConsumptionDto, ContextGrantDto, DocumentDto } from "../api/generated/core-contract";
@@ -23,6 +23,9 @@ beforeEach(()=>{bridge.call.mockReset();});
   const user=userEvent.setup();
   render(<CanonicalAiJourneySpace/>);
   expect(await screen.findByRole("alert")).toHaveTextContent("授权列表读取失败");
+  const recovery=screen.getByRole("group",{name:"读取与恢复授权列表"});
+  expect(within(recovery).getByRole("alert")).toHaveTextContent("授权列表读取失败");
+  expect(within(recovery).getByRole("button",{name:"查看诊断：授权列表读取失败"})).toHaveTextContent("查看诊断");
   expect(screen.getByText("找回历史回答与人工评测")).toBeVisible();
   expect(screen.getByRole("list",{name:"当前任务进度"}).querySelector('[aria-current="step"]')).toHaveTextContent("准备回答");
   await user.click(screen.getByRole("button",{name:"刷新上下文列表"}));
