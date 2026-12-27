@@ -432,6 +432,20 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     return Object.values(working?.session.getSnapshot().state.pending_machine??{}).some(entry=>entry.owner_knowledge_id===knowledgeId);
   }
 
+  function machineFailureMessage(reason: unknown, operation: "回答" | "复测"): string {
+    if (!(reason instanceof ApiError && reason.machineFailure)) {
+      return operation + "结果待核对，请读取历史。";
+    }
+    const failure = reason.machineFailure;
+    if (failure.reason_code === "NO_FINAL_ANSWER" && failure.diagnostics?.finish_reason === "length") {
+      const next = hasPendingOwner()
+        ? "请先检查上次调用结果。确认失败并保留草稿后，可在「本地模型与输出设置」核对预算。"
+        : "请先查看回答与复测历史。";
+      return "生成达到长度上限，模型未返回最终答案。" + next;
+    }
+    return reason.message.split("；")[0] + "，请核对历史。";
+  }
+
   async function inspectWithheld(row: MachineTaskRowDto) {
     const generation=epoch.current;setBusy(true);setWithheldAudit(null);
     try {
@@ -582,7 +596,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         }
         else if (reason instanceof ApiError && reason.execution) {frozenAnswer.current=null;setUncertain(true);setWithheld(true);setMessage(reason.execution.audit_status === "RECORDED" ? `推理已执行，答案未发布，请核对授权。` : "推理已执行，答案未发布，记录待核对。");}
         else if (reason instanceof ApiError && [400,403,404,422].includes(reason.status)) {setUncertain(true);setMessage("本次回答请求被拒绝，请核对历史。");}
-        else {setUncertain(true); setMessage(reason instanceof ApiError && reason.machineFailure ? reason.message.split("；")[0]+"，请核对历史。" : "回答结果待核对，请读取历史。");}
+        else {setUncertain(true); setMessage(machineFailureMessage(reason, "回答"));}
       }
     } finally { if (requestLive(generation)) setBusy(false); }
   }
@@ -769,7 +783,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         }
         else if (reason instanceof ApiError && reason.execution) {frozenRetest.current=null;setUncertain(true);setWithheld(true);setMessage(reason.execution.audit_status === "RECORDED" ? `复测已执行，答案未发布，请核对授权。` : "复测已执行，答案未发布，记录待核对。");}
         else if (reason instanceof ApiError && [400,403,404,422].includes(reason.status)) {setMessage("本次复测请求被拒绝，请核对历史。");}
-        else {setUncertain(true);setMessage(reason instanceof ApiError && reason.machineFailure ? reason.message.split("；")[0]+"，请核对历史。" : "复测结果待核对，请读取历史。");}
+        else {setUncertain(true); setMessage(machineFailureMessage(reason, "复测"));}
         setRetestFailure({phase,...(reason instanceof ApiError && reason.execution ? {execution:reason.execution} : {}),status:reason instanceof ApiError ? reason.status : null,code:reason instanceof ApiError ? reason.code : "unverified",...(reason instanceof ApiError && reason.machineFailure ? {reason_code:reason.machineFailure.reason_code,...(reason.machineFailure.diagnostics?{diagnostics:reason.machineFailure.diagnostics}:{})}: {})});
         setUncertain(true);
       }

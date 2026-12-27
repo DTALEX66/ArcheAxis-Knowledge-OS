@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import {webcrypto} from "node:crypto";
 import {act} from "@testing-library/react";
 import {MachineAnswerPanel} from "../components/MachineAnswerPanel";
+import {ApiError} from "../api/client";
 import {CoreWorkingStateSession,type WorkingRead,type WorkingTransport} from "../presentation/coreWorkingState";
 import {CoreWorkingStateProvider} from "../presentation/useCoreWorkingState";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
@@ -70,6 +71,49 @@ it("SIMULATED multiple unresolved requests prevent a fresh inference",async()=>{
   render(<CoreWorkingStateProvider session={session}><MachineAnswerPanel knowledgeId="k1"/></CoreWorkingStateProvider>);
   await screen.findByText(/多条未确认机器请求/);
   expect(screen.getByRole("button",{name:"执行本地机器回答"})).toBeDisabled();expect(bridge.call).not.toHaveBeenCalled();
+});
+it("SIMULATED output limit guides a manual journal check before preserving the draft and changing the budget",async()=>{
+  bridge.call.mockReset();
+  vi.stubGlobal("crypto",webcrypto);
+  try {
+    let server:WorkingRead={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:0,state:{drafts:{},opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+    const clear=vi.fn(async()=>{
+      const state={...server.state};delete state.pending_machine;
+      server={...server,state_revision:server.state_revision+1,state};
+      return structuredClone(server);
+    });
+    const session=new CoreWorkingStateSession({
+      read:async()=>structuredClone(server),write:async body=>{
+        server={...server,state_revision:server.state_revision+1,state:structuredClone(body.state)};
+        return structuredClone(server);
+      },clearSaved:vi.fn(),recover:vi.fn(),clearMachine:clear,
+    });
+    await session.load();
+    bridge.call.mockImplementation(async(op:string,p:{body:{journal_id:string}})=>{
+      if(op==="model_configuration_get")return {schema:"archeaxis.model-configuration/v1",revision:0,profiles:{},bindings:[],workspace_id:server.workspace_id,restore_epoch:server.restore_epoch};
+      if(op==="machine_answer")throw new ApiError(503,"模型未返回最终答案","unavailable",undefined,undefined,undefined,{
+        reason_code:"NO_FINAL_ANSWER",execution_state:"UNVERIFIED",answer_published:false,diagnostics:{finish_reason:"length"},
+      });
+      if(op==="ui_state_machine_status")return {schema:"archeaxis.machine-journal-status/v1",journal_id:p.body.journal_id,status:"FAILED",can_clear:true,task_id:"failure_exact",attempt:1};
+      throw new Error("Unexpected command "+op);
+    });
+    render(<CoreWorkingStateProvider session={session}><MachineAnswerPanel knowledgeId="k1"/></CoreWorkingStateProvider>);
+    const user=userEvent.setup();
+    await user.type(screen.getByLabelText("实际问题"),"保留问题");
+    await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
+    expect(await screen.findByText(/生成达到长度上限，模型未返回最终答案/)).toHaveTextContent("请先检查上次调用结果");
+    expect(screen.getByText(/确认失败并保留草稿后/)).toHaveTextContent("本地模型与输出设置");
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get","machine_answer"]);
+    expect(screen.getByLabelText(/本次输出预算/)).toBeDisabled();
+    expect(screen.queryByRole("button",{name:"结束失败请求，保留草稿"})).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button",{name:"检查上次调用结果"}));
+    expect(clear).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button",{name:"结束失败请求，保留草稿"}));
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("实际问题")).toHaveValue("保留问题");
+    expect(screen.getByLabelText(/本次输出预算/)).toBeEnabled();
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["model_configuration_get","machine_answer","ui_state_machine_status"]);
+  } finally {bridge.call.mockReset();vi.unstubAllGlobals();}
 });
 it("SIMULATED journal ACK loss prevents inference and reopening restores a read-only pending answer",async()=>{
   bridge.call.mockImplementation(async(op:string)=>{if(op==="model_configuration_get")return {schema:"archeaxis.model-configuration/v1",revision:0,profiles:{},bindings:[],workspace_id:"a".repeat(32),restore_epoch:"initial"};throw new Error("Unexpected inference or command "+op);});
