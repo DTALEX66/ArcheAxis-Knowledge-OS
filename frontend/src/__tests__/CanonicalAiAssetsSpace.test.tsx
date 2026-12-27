@@ -404,3 +404,21 @@ it("R460 exact source metadata becomes a human label without claiming reviewed c
  fireEvent.click(named);expect(openReference).toHaveBeenCalledWith(source);
  expect(writes).toEqual([]);expect(props.packetCommand).not.toHaveBeenCalled();
 });
+
+it("mounts the shared command row inside the real left glass peer before its independent scroll, never a third peer",async()=>{
+ const action=vi.fn();
+ render(<CanonicalAiAssetsSpace {...props} workspaceHeader={<div data-sideglass-compact-header="toolbar"><h2>可复用知识资产</h2><button onClick={action}>授权上下文</button></div>}/>);
+ const heading=screen.getByRole("heading",{name:"可复用知识资产"});
+ const peer=heading.closest(".tide-ai-asset-main")!;
+ expect(peer).toHaveAttribute("data-glass-surface","pane");
+ expect(heading.parentElement?.parentElement).toBe(peer);
+ const leftScroll=screen.getByRole("region",{name:"资产与评审滚动区域"});
+ const rightScroll=screen.getByRole("region",{name:"固定版本与授权滚动区域"});
+ expect(heading.parentElement?.nextElementSibling).toBe(leftScroll);
+ expect(peer).not.toContainElement(rightScroll);
+ expect(rightScroll.parentElement).toHaveAttribute("data-glass-surface","pane");
+ expect(peer.parentElement?.querySelectorAll(':scope > [data-glass-surface="pane"]')).toHaveLength(2);
+ fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));expect(action).toHaveBeenCalledTimes(1);
+ await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资产"})).toBeEnabled());
+ expect(writes).toHaveLength(0);
+});

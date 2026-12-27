@@ -116,3 +116,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media(forced-colors:active) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="16"] :is(.exchange-qualification-item,.exchange-handoff-disclosure) {background:Canvas;color:CanvasText;border-color:CanvasText}
 }
+
+/* Standalone teaching exchange reuses the actual P16 file chooser label,
+   including native input, keyboard and focus; suppress browser-localized
+   chrome without replacing the file mechanism. The history row's exact
+   registry fields remain in its existing expandable evidence. */
+.stitch-teaching .exchange-choose-file {display:inline-flex;flex-direction:row;align-self:flex-start}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="16"] {
+  & .exchange-direction-directory-contained .org-entry[data-direction-state] > div > :is(.org-direction-note,.exchange-direction-evidence) {grid-column:1/-1;grid-row:auto}
+}
+.exchange-direction-identity {display:grid;gap:6px 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));margin:8px 0 10px;min-width:0}
+.exchange-direction-identity dd {overflow-wrap:anywhere;margin:2px 0 0}

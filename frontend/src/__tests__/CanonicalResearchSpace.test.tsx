@@ -816,7 +816,7 @@ it("clears a prior preview only on a real historical switch, rejects a late old 
  const openCell=()=>within(old).findByRole("button",{name:"打开原件单元格 Beta · C14"});
  reload();hold=true;fireEvent.click(await openCell());
  await waitFor(()=>expect(release).toBeTypeOf("function"));
- fireEvent.click(within(old).getByRole("button",{name:"返回当前研究草稿"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"历史研究导航"})).getByRole("button",{name:"返回当前研究草稿"}));
  await act(async()=>release!(originalFile));
  expect(preview()).not.toBeInTheDocument();
  expect(screen.queryByLabelText("原件单元格")).not.toBeInTheDocument();
@@ -829,7 +829,7 @@ it("clears a prior preview only on a real historical switch, rejects a late old 
  const cell=await screen.findByLabelText("原件单元格");
  expect(cell).toHaveTextContent("Beta/r14c3");expect(cell).not.toHaveTextContent("Alpha");
  expect(screen.queryByText("当前研究草稿")).toBeNull();
- fireEvent.click(within(fresh).getByRole("button",{name:"返回当前研究草稿"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"历史研究导航"})).getByRole("button",{name:"返回当前研究草稿"}));
  expect(document.querySelector(".aaos-page-title")).toHaveFocus();
  expect(preview()).not.toBeInTheDocument();expect(requests).toHaveLength(0);
 });
@@ -889,7 +889,7 @@ it.each(["sheet","bytes","late"])("keeps a pinned ODS citation on a mismatched o
  fireEvent.click(await screen.findByRole("button",{name:"对比研究 V2"}));
  if(problem==="late"){
    await waitFor(()=>expect(release).toBeTypeOf("function"));
-   fireEvent.click(history.getByRole("button",{name:"返回当前研究草稿"}));
+   fireEvent.click(within(screen.getByRole("navigation",{name:"历史研究导航"})).getByRole("button",{name:"返回当前研究草稿"}));
    await act(async()=>release!(second.file));
    expect(screen.queryByLabelText("原件单元格")).toBeNull();
    expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("研究 V2");
@@ -1199,11 +1199,16 @@ it("historical research exposes an explicit top-level return to the current draf
  render(<CanonicalResearchSpace/>);openResearchTools();fireEvent.click(await screen.findByRole("button",{name:"doc_a · 版本 2"}));
  await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue("当前 V2"));
  editQuestion("保留尚未保存的问题");
- fireEvent.click(screen.getByRole("button",{name:"读取研究历史"}));
- await screen.findByRole("heading",{name:"doc_a · 版本 1 · 只读"});
+ const stage=screen.getByRole("region",{name:"当前研究内容"});stage.scrollTop=240;
+ const readHistory=screen.getByRole("button",{name:"读取研究历史"});readHistory.focus();fireEvent.click(readHistory);
+ const heading=await screen.findByRole("heading",{name:"doc_a · 版本 1 · 只读"});
+ expect(stage.scrollTop).toBe(0);expect(heading).toHaveFocus();
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("历史只读，当前草稿未替换。");
  const nav=screen.getByRole("navigation",{name:"历史研究导航"});
  expect(within(nav).getByRole("button",{name:"返回研究库"})).toBeVisible();
- fireEvent.click(within(nav).getByRole("button",{name:"回到当前研究草稿"}));
+ expect(screen.getAllByRole("button",{name:"返回当前研究草稿"})).toHaveLength(1);
+ expect(screen.queryByRole("button",{name:"回到当前研究草稿"})).not.toBeInTheDocument();
+ fireEvent.click(within(nav).getByRole("button",{name:"返回当前研究草稿"}));
  expect(screen.getByLabelText("研究问题")).toHaveValue("保留尚未保存的问题");
  expect(screen.queryByRole("complementary",{name:"只读文档"})).not.toBeInTheDocument();
  expect(requests).toHaveLength(0);

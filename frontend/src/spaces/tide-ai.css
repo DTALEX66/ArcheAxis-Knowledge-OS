@@ -70,7 +70,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-asset-rows {display:flex;list-style:none;gap:8px;flex-wrap:wrap;padding:0;margin:4px 0}
   & .tide-asset-rows:empty,& .tide-memories:empty {display:none}
   & :is(.tide-ai-pair,.tide-memory) :is(button,summary):not(:disabled) {cursor:pointer}
-  & :is(.tide-ai-pair,.tide-memory) button {
+  & :is(.tide-ai-pair,.tide-memory) button:not(:where(.tide-ai-assets-header *)) {
     display:inline-flex;align-items:center;justify-content:center;gap:8px;
     min-height:39px;height:auto;max-width:100%;padding:8px 16px;border-radius:16px;
     background:linear-gradient(160deg,var(--mist),transparent),var(--wash);color:inherit;
@@ -78,9 +78,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     font:550 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:normal;overflow-wrap:anywhere;
   }
   & :is(.tide-ai-body,.tide-memories) button,& .tide-memory>button {margin:5px 8px 5px 0}
-  & :is(.tide-ai-pair,.tide-memory) button:disabled {opacity:.54;cursor:not-allowed}
-  & :is(.tide-ai-pair,.tide-memory) button:not(:disabled):hover {background-color:var(--rail)}
-  & :is(.tide-ai-pair,.tide-memory) button.tide-primary {
+  & :is(.tide-ai-pair,.tide-memory) button:disabled:not(:where(.tide-ai-assets-header *)) {opacity:.54;cursor:not-allowed}
+  & :is(.tide-ai-pair,.tide-memory) button:not(:disabled):hover:not(:where(.tide-ai-assets-header *)) {background-color:var(--rail)}
+  & :is(.tide-ai-pair,.tide-memory) button.tide-primary:not(:where(.tide-ai-assets-header *)) {
     background:var(--filled);color:var(--filled-ink);border:0;border-radius:40px;box-shadow:var(--fill-shadow)
   }
   & .tide-ai-body :is(h3,h4) {font-size:17px;margin:8px 0}
@@ -108,7 +108,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .tide-ai-grant>.tide-ai-feedback {max-height:8rem}
   }
   @media (forced-colors:active) {
-    & .tide-ai-panel,& :is(.tide-ai-pair,.tide-memory) button {border:1px solid ButtonText}
+    & .tide-ai-panel,& :is(.tide-ai-pair,.tide-memory) button:not(:where(.tide-ai-assets-header *)) {border:1px solid ButtonText}
   }
 }
 

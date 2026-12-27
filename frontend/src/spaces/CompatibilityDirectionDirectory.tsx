@@ -45,6 +45,7 @@ function DirectionEvidence({id,state}:{id:string;state:string}) {
   },[id,state,open,data,retry]);
   return <details className="exchange-direction-evidence" onToggle={event=>setOpen(event.currentTarget.open)}>
     <summary>查看历史依据与限制</summary>
+    {open&&<dl className="exchange-direction-identity"><div><dt>历史登记编号</dt><dd>{id}</dd></div><div><dt>历史登记状态（原文）</dt><dd>{state}</dd></div></dl>}
     {open&&!data&&!failed?<p role="status">正在读取随应用保留的历史登记…</p>:null}
     {open&&failed?<><p role="alert">历史依据暂不可核对；不会将此方向标记为可运行。</p><AaosButton onClick={()=>setRetry(value=>value+1)}>重读历史依据</AaosButton></>:null}
     {open&&data?<div className="exchange-direction-content">
@@ -88,7 +89,7 @@ export function CompatibilityDirectionDirectory() {
     <p role="status">命中 {results.length} / {directionTasks.length} 条方向</p>
     {!results.length&&<p>没有匹配的兼容方向；清空筛选或尝试其他软件名称。</p>}
     {results.slice(page*6,(page+1)*6).map(row=><div className="org-entry" key={row.id} data-direction-id={row.id} data-direction-state={row.state}>
-      <div><strong>{row.title}</strong><small className="org-direction-state">{compatibilityHistoryLabel(row.state)} · {row.state}</small><small className="org-direction-id">{row.id}</small><p className="org-direction-note">{compatibilityHistoryNote(row.state)}</p><DirectionEvidence id={row.id} state={row.state}/></div>
+      <div><strong>{row.title}</strong><small className="org-direction-state">{compatibilityHistoryLabel(row.state)}</small><p className="org-direction-note">{compatibilityHistoryNote(row.state)}</p><DirectionEvidence id={row.id} state={row.state}/></div>
     </div>)}
     {results.length>6&&<div className="org-pages">
       <button type="button" disabled={page===0} onClick={()=>setPage(n=>n-1)}>上一页</button>

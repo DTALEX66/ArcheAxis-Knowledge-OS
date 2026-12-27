@@ -917,13 +917,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     align-self:start;
     & > .stitch-ai-asset-workspace:not([hidden]) {
       box-sizing:border-box;isolation:isolate;align-self:start;min-block-size:0;
-      gap:clamp(8px,1vw,16px);
       padding:clamp(16px,1.6vw,26px) calc(24px + var(--aaos-advanced-content-padding-delta,0px));
       border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
       background:var(--p13-idle-surface);box-shadow:var(--p13-idle-shadow);backdrop-filter:var(--p13-idle-filter);
-      & > [data-sideglass-compact-header] {
-        margin:0;padding:0 0 8px;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;
-      }
+    }
+    & .tide-ai-overview > .tide-ai-asset-main > .tide-ai-assets-header {
+      margin:0;padding:0 0 8px;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;
     }
     & .tide-ai-overview {
       box-sizing:border-box;align-items:start;align-self:start;min-block-size:0;
@@ -932,7 +931,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     @media (min-width:1240px) and (min-height:640px) {
       @container content (min-width:1131px) {
         & > .stitch-ai-asset-workspace:not([hidden]) {
-          max-block-size:100%;overflow:clip;grid-template-rows:max-content minmax(0,1fr);
+          max-block-size:100%;overflow:clip;grid-template-rows:minmax(0,1fr);
         }
         & .tide-ai-overview {min-block-size:0;max-block-size:100%;overflow:auto;overscroll-behavior:contain}
       }
@@ -963,7 +962,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]):not(.sideglass-stage-body) > .tide-ai-overview :is(.tide-asset-rows:not(:empty),.tide-fixed-title,.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty))) {
         min-block-size:0;grid-template-rows:minmax(0,1fr);align-self:stretch;align-items:stretch;
         & > .stitch-ai-asset-workspace:not([hidden]) {
-          min-block-size:0;max-block-size:100%;grid-template-rows:max-content minmax(0,1fr);align-self:stretch;align-items:stretch;
+          min-block-size:0;max-block-size:100%;grid-template-rows:minmax(0,1fr);align-self:stretch;align-items:stretch;
         }
         & .tide-ai-overview {
           min-block-size:0;grid-template-rows:minmax(0,1fr);align-self:stretch;align-items:stretch;
@@ -1702,23 +1701,18 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 
-/* P13 assets have one stationary workspace command row and two independent
-   saved-record peers. The existing parent supplies the one physical idle
-   material; when records or drafts exist the header is a compact shared
-   tool strip (not another GlassSurface). A managed rail never sizes it. */
+/* P13 assets retain both physical peers at the same safe top and bottom.
+   The one stationary workspace command row belongs to the left peer above
+   its existing scroll owner; the existing parent is the only idle rim.
+   A managed rail never sizes the business row. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-assets-header="true"] {
   position:relative;grid-template-rows:auto;align-content:start;row-gap:0;
   & > [data-sideglass-managed-rail] {grid-row:1}
   & > .stitch-ai-context-layout:not([hidden]) {
     grid-row:1;grid-column:2;min-inline-size:0;min-block-size:0;
     & > .stitch-ai-asset-workspace:not([hidden]) {
-      display:grid;grid-template-rows:max-content auto;align-self:start;
-      min-inline-size:0;min-block-size:0;gap:12px;
-      & > [data-sideglass-compact-header] {
-        min-inline-size:0;margin:0;padding:8px 14px;
-        background:var(--p13-idle-surface);backdrop-filter:var(--p13-idle-filter);
-        border:1px solid var(--sideglass-edge);border-radius:14px;box-shadow:none;
-      }
+      display:grid;grid-template-rows:auto;align-self:start;
+      min-inline-size:0;min-block-size:0;
     }
   }
 }
@@ -2066,4 +2060,28 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:block;overflow:visible;max-block-size:none;
     & > .tide-context-scroll {overflow:visible;max-block-size:none}
   }
+}
+
+/* Readability belongs to the glass text role; the user's raw accent, fill,
+   original content and semantic status badge colors remain untouched. */
+@media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+ html[data-aaos-theme=white][data-aaos-surface-style=sideglass] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority],
+ html[data-aaos-theme][data-aaos-surface-style=sideglass]:is([data-finish=gradient],[data-finish=image]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  --commercial-link:var(--aaos-readable-link-ink,var(--aaos-primary));
+  /* The previous appearance editor used raw muted ink on transparent
+     surfaces. Reuse the existing shared sideglass readable-muted role. */
+  & .appearance-editor :is(.aaos-gc-range-caption,.appearance-save-scope,.finish-controls > small,.aaos-background-file > small) {color:var(--sideglass-readable-muted)}
+  & .appearance-editor .aaos-gc-range-caption .aaos-gc-range-value {color:var(--commercial-fg)}
+ }
+}
+/* Radix floating surfaces are portalled outside the workspace shell.
+   Only actual custom glass floating material which needed its own protection
+   receives the same foreground semantic aliases; untouched dialogs retain
+   their existing colors and native/forced/flat behavior. */
+@media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+ html[data-aaos-theme][data-aaos-surface-style=sideglass]:is([data-finish=gradient],[data-finish=image])
+ .aaos-dialog-content[data-glass-surface="floating"][data-aaos-material-guard] {
+  --commercial-link:var(--aaos-readable-link-ink,var(--aaos-primary));
+  --commercial-muted:var(--sideglass-readable-muted,var(--aaos-muted));
+ }
 }

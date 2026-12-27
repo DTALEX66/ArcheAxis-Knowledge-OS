@@ -129,7 +129,8 @@ function FixedAssetReading({doc,asset,dirty,onOpenReference}:{doc:DocumentDto;as
 const GRANT_PENDING_NOTICE="请先取消或保存当前授权草稿，或核对待处理的授权操作。当前固定资产保留。";
 const blank=():Draft=>({value:{schema:"archeaxis.ai-asset/v1",kind:"memory",content:"",purpose:"",scope:[],provenance:[],expires_at:null,state:"candidate",members:[],conflicts:[],revises:null,review:null,source_payload:null},envelope:{type:"doc",content:[]},base:null,serial:0,dirty:false});
 /** Parser supplied by the generated-contract integration. Never strip unsupported fields. */
-export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,packetCommand,onUseAsset}: {
+export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,packetCommand,onUseAsset,workspaceHeader}: {
+  workspaceHeader?:import("react").ReactNode;
   parseAsset:(value:unknown)=>AiAsset|null;onOpenReference?:(reference:ObjectReference)=>void;
   parseGrant:(value:unknown)=>AssetContextGrant|null;packetCommand:(request:AssetPacketRequest)=>Promise<AssetPacketResponse>;onUseAsset?:(request:AssetPacketRequest)=>void;
 }) {
@@ -222,6 +223,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   useEffect(()=>{if(editorOpen)editorTitle.current?.focus();},[editorOpen]);
   return <section ref={assetWorkspace} aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview">
   <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-main">
+  {workspaceHeader}
   <div data-business-scroll-owner="ai-asset-pane" className="tide-ai-peer-scroll" role="region" aria-label="资产与评审滚动区域" tabIndex={0}>
   <div className="tide-grant-draft-host" ref={setGrantDraftHost}/>
   <section className="tide-ai-panel tide-ai-editor" id={editorId} hidden={!editorOpen||!!unsupported} aria-label="资产编辑与历史">

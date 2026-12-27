@@ -1,7 +1,7 @@
 import {render,screen,fireEvent,within} from "@testing-library/react";
 import {expect,it,vi} from "vitest";
 import {CanonicalControlledAiSpace} from "../spaces/CanonicalControlledAiSpace";
-vi.mock("../spaces/CanonicalAiAssetsSpace",()=>({CanonicalAiAssetsSpace:()=> <label>资产保留草稿<input defaultValue=""/></label>}));
+vi.mock("../spaces/CanonicalAiAssetsSpace",()=>({CanonicalAiAssetsSpace:({workspaceHeader}:{workspaceHeader?:import("react").ReactNode})=><section><div className="tide-ai-asset-main" data-glass-surface="pane">{workspaceHeader}<div role="region" aria-label="资产与评审滚动区域"><label>资产保留草稿<input defaultValue=""/></label></div></div><div className="tide-ai-asset-inspector" data-glass-surface="pane"/></section>}));
 vi.mock("../spaces/CanonicalContextSpace",()=>({CanonicalContextSpace:()=> <label>上下文保留草稿<input defaultValue=""/></label>}));
 vi.mock("../spaces/CanonicalAiJourneySpace",()=>({CanonicalAiJourneySpace:()=> <p>纠正与复测</p>}));
 vi.mock("../spaces/CanonicalMachineReceiptsSpace",()=>({CanonicalMachineReceiptsSpace:()=> <p>任务记录</p>}));
@@ -51,7 +51,11 @@ it("keeps context commands inside its stationary peer and returns focus across t
  const context=screen.getByLabelText("上下文保留草稿"),asset=screen.getByLabelText("资产保留草稿");
  const assetPane=screen.getByLabelText("资产候选工作区");
  const assetHeader=within(assetPane).getByRole("heading",{name:"可复用知识资产"}).closest(".aaos-page-header");
- expect(assetHeader?.parentElement).toBe(assetPane);
+ const assetPeer=assetPane.querySelector(".tide-ai-asset-main")!;
+ expect(assetHeader?.parentElement).toBe(assetPeer);
+ expect(assetPeer).toHaveAttribute("data-glass-surface","pane");
+ expect(assetPane).toContainElement(assetPeer as HTMLElement);
+ expect(assetHeader?.nextElementSibling).toBe(within(assetPane).getByRole("region",{name:"资产与评审滚动区域"}));
  expect(assetPane).not.toHaveAttribute("data-glass-surface");
  expect(screen.getByLabelText("AI 受控工作区")).toHaveAttribute("data-ai-assets-header","true");
  expect(screen.getAllByRole("heading",{name:"可复用知识资产"})).toHaveLength(1);
@@ -67,7 +71,8 @@ it("keeps context commands inside its stationary peer and returns focus across t
  fireEvent.click(within(peer).getByRole("button",{name:"AI 资产候选"}));
  expect(screen.getByRole("button",{name:"AI 资产候选"})).toHaveFocus();
  expect(screen.getByLabelText("资产候选工作区")).toBe(assetPane);
- expect(within(assetPane).getByRole("heading",{name:"可复用知识资产"}).closest(".aaos-page-header")?.parentElement).toBe(assetPane);
+ expect(within(assetPane).getByRole("heading",{name:"可复用知识资产"}).closest(".aaos-page-header")?.parentElement).toBe(assetPeer);
+ expect(assetPane.querySelector(".tide-ai-asset-main")).toBe(assetPeer);
  expect(screen.getAllByRole("heading",{name:"可复用知识资产"})).toHaveLength(1);
  expect(asset).toHaveValue("资产未保存");
  expect(screen.getAllByRole("button",{name:"返回AI库"})).toHaveLength(1);

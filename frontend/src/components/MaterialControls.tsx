@@ -52,6 +52,6 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
   </div>:<div className="finish-controls">
     {range('transparency','透明度')}{range('blur','模糊')}{range('refraction','折射强度')}{range('light','边缘高光')}{range('shadow','阴影')}{range('motion','动效')}
     <label className="finish-solid-controls"><input type="checkbox" checked={value.solidControls} onChange={e=>update({solidControls:e.target.checked})}/><span>使用实色控件</span></label>
-    <small>系统减少透明度时使用实色。文字区保留可读底色，动效跟随系统限制。</small>
+    <small>复杂背景会自动补足保持文字清晰所需的最低玻璃底色，不改变已保存的透明度或配色。系统减少透明度时使用实色，动效跟随系统限制。</small>
   </div>;
 }

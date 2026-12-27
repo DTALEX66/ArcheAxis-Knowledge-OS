@@ -57,8 +57,7 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
 
    <div hidden={contextPane!=="assets"} className="stitch-ai-object-pane stitch-ai-asset-workspace" aria-label="资产候选工作区">
-   {assetsActive&&<PageHeader sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{parentReturn}</>} title="可复用知识资产"/>}
-   <CanonicalAiAssetsSpace onUseAsset={value=>{setAsset(structuredClone(value));onOpenPage?.("14");}} parseAsset={parseAiAsset} parseGrant={parseAssetGrant} packetCommand={prepareAssetPacket} onOpenReference={onOpenReference}/>
+   <CanonicalAiAssetsSpace workspaceHeader={assetsActive?<PageHeader className="tide-ai-assets-header" sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{parentReturn}</>} title="可复用知识资产"/>:undefined} onUseAsset={value=>{setAsset(structuredClone(value));onOpenPage?.("14");}} parseAsset={parseAiAsset} parseGrant={parseAssetGrant} packetCommand={prepareAssetPacket} onOpenReference={onOpenReference}/>
    </div><GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card stitch-ai-object-pane" hidden={contextPane!=="context"} aria-label="授权上下文工作区">
    {pageId==="13"&&contextPane==="context"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="知识使用授权" actions={<>{contextActions}{parentReturn}</>}/>}
    <div className="tide-context-scroll" data-business-scroll-owner="ai-context-pane" role="region" aria-label="上下文滚动区域" tabIndex={0}>

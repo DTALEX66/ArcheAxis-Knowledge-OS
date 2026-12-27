@@ -259,6 +259,20 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       display:grid;grid-auto-rows:max-content;gap:clamp(12px,1.5vw,22px);align-content:start;
     }
   }
+  /* The existing left peer owns the workspace commands. Narrow peers wrap
+     real controls; the original queue/editor body is the only scroll. */
+  & .space-view[data-space-page="13"] .tide-ai-overview > .tide-ai-asset-main:has(> .tide-ai-assets-header) {
+    gap:0;
+    & > .tide-ai-assets-header {
+      flex:0 0 auto;min-inline-size:0;max-inline-size:100%;margin:0;
+      padding:clamp(16px,1.4vw,24px) calc(30px + var(--aaos-advanced-content-padding-delta,0px)) 8px;
+      & .aaos-page-heading,& .aaos-page-actions {min-inline-size:0;max-inline-size:100%;flex-wrap:wrap}
+      & .aaos-page-actions {justify-content:flex-start;gap:6px}
+      & .stitch-ai-object-switcher,& .stitch-ai-object-switcher [role=group] {min-inline-size:0;max-inline-size:100%;flex-wrap:wrap}
+      & .stitch-ai-object-switcher > details {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+    }
+    & > [data-business-scroll-owner="ai-asset-pane"] {padding-block-start:12px}
+  }
 }
 
 /* The genuinely empty P13 overview keeps one frame, not two nested
@@ -437,4 +451,31 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     }
     & > .ui-pinned-reference > header > button:not(:disabled) {border-radius:999px}
   }
+}
+
+
+/* P05: the comparison sources and authored field diff are business cards,
+   not original reading paper. One contained layer, no opaque pair wrapper.
+   The genuine original preview stays in its existing reading material. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="05"] .research-editor .orbit-research :is(.orbit-pair,.orbit-diff) {
+    background:transparent;border-color:transparent;box-shadow:none;
+    & > article {background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge);box-shadow:none}
+  }
+  & .space-view[data-space-page="05"] .research-editor .orbit-research > .orbit-pair > article > button {
+    background:transparent;border-color:transparent;box-shadow:none;
+    &:hover:not(:disabled) {background:color-mix(in srgb,var(--commercial-panel) 18%,transparent);border-color:transparent;box-shadow:none}
+    &:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
+  }
+  & .space-view[data-space-page="05"] .research-related-materials .tide-original-scroll > ul > li > button:hover:not(:disabled) {
+    background:color-mix(in srgb,var(--commercial-panel) 18%,transparent);box-shadow:none;
+  }
+}
+}
+/* A fixed source's readable filename may wrap in the shared narrow comparison
+   card. Flat/solid/glass use exactly the same layout and source controls. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="05"] .research-editor .orbit-research > .orbit-pair > article > button > span > :is(b,small) {
+  white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
 }

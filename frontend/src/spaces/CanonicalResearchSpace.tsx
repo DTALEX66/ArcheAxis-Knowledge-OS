@@ -269,6 +269,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   }, [researchPane]);
   const pickerBusy=documentBusy||searchBusy;
   const historyGeneration=useRef(0);
+  const historyEntryOrigin=useRef<Element|null>(null);
+  const displayedHistory=useRef<string|null>(null);
   const researchHeading=useRef<HTMLHeadingElement>(null);
   useLayoutEffect(()=>{
     if(wasTopics.current===topics)return;
@@ -436,9 +438,9 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   function returnFromHistory(){
     historyGeneration.current++;
     clearVersionPreview();setHistory(null);setUnsupported(null);
-    researchHeading.current?.focus();
+    researchHeading.current?.focus({preventScroll:true});
   }
-  async function readHistory(selectedVersion?:number,expectedSha?:string){if(pending.current||saving.current){note("先完成或取消引用选择／保存；历史未改变临时输入。",true);return;}if(!b.base)return;const id=b.base.document_id,v=selectedVersion??Number(historyVersion),request=epoch.current,key=active.current,serial=b.serial,generation=++historyGeneration.current;if(!Number.isSafeInteger(v)||v<1||v>b.base.version){note("请输入已有的正整数历史版本。",true);return;}const current=()=>generation===historyGeneration.current&&request===epoch.current&&active.current===key&&buffers.current.get(key)?.serial===serial&&mounted.current;try{const doc=await coreCommand<DocumentDto>("document_version",{document_id:id,version:v});if(doc.document_id!==id||doc.version!==v||(expectedSha&&doc.content_sha256!==expectedSha))throw new Error("history identity");if(current()){const previous=history??unsupported??b.base;if(previous.document_id!==doc.document_id||previous.version!==doc.version||previous.content_sha256!==doc.content_sha256)clearVersionPreview();setHistory(doc);note("历史只读，当前草稿未替换。");}}catch{if(current())note("历史读取失败；当前草稿保留。",true);}}
+  async function readHistory(selectedVersion?:number,expectedSha?:string){if(pending.current||saving.current){note("先完成或取消引用选择／保存；历史未改变临时输入。",true);return;}if(!b.base)return;const focusOrigin=document.activeElement;const id=b.base.document_id,v=selectedVersion??Number(historyVersion),request=epoch.current,key=active.current,serial=b.serial,generation=++historyGeneration.current;if(!Number.isSafeInteger(v)||v<1||v>b.base.version){note("请输入已有的正整数历史版本。",true);return;}const current=()=>generation===historyGeneration.current&&request===epoch.current&&active.current===key&&buffers.current.get(key)?.serial===serial&&mounted.current;try{const doc=await coreCommand<DocumentDto>("document_version",{document_id:id,version:v});if(doc.document_id!==id||doc.version!==v||(expectedSha&&doc.content_sha256!==expectedSha))throw new Error("history identity");if(current()){const previous=history??unsupported??b.base;if(previous.document_id!==doc.document_id||previous.version!==doc.version||previous.content_sha256!==doc.content_sha256)clearVersionPreview();historyEntryOrigin.current=focusOrigin;setHistory(doc);note("历史只读，当前草稿未替换。");}}catch{if(current())note("历史读取失败；当前草稿保留。",true);}}
   async function loadSourceChoices(session:number){
     const request=epoch.current,serial=++sourceChoicesRequest.current;
     const current=()=>request===epoch.current&&session===pickerSession.current&&serial===sourceChoicesRequest.current&&mounted.current;
@@ -614,6 +616,22 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   }
   function showRefs(refs:ResearchReference[],remove?:(index:number)=>void){return <ul className="research-reference-list">{refs.map((ref,i)=><li key={`${JSON.stringify(ref)}-${i}`}><span className="research-reference-name">{refName(ref)}</span><RawReceiptButton iconOnly label={`研究引用 ${i+1} 的原始身份`} payload={ref} category="data"/>{ref.kind!=="knowledge"||onOpenReference?<button type="button" onClick={()=>navigateRef(ref)}>{ref.kind==="source"?"读取校验原件":ref.kind==="knowledge"?"打开不变知识版本":"打开固定版本"}</button>:<span>作者引用；不表示知识已接受或AI资格</span>}{ref.kind==="knowledge"?<KnowledgeCurrentnessNotice knowledgeId={ref.knowledge_id} onOpenReference={onOpenReference}/>:null}{remove?<button type="button" onClick={()=>remove(i)} aria-label={`删除引用 ${i+1}`}>删除引用</button>:null}</li>)}</ul>;}
   const readonly=!!history||!!unsupported||!documentLease.canWrite;const shown=history??unsupported;const shownValue=shown?decode(shown):null;
+  const shownIdentity=shown?JSON.stringify([shown.document_id,shown.version,shown.content_sha256]):null;
+  useLayoutEffect(()=>{
+    if(displayedHistory.current===shownIdentity)return;
+    displayedHistory.current=shownIdentity;
+    if(!shownIdentity||topics)return;
+    // A new immutable history has its own local first screen. Do not carry
+    // the former diff's scroll offset into it or alter either original pane,
+    // the outer workspace, other documents, or a saved reading position.
+    const stage=researchRegion.current?.querySelector<HTMLElement>(".research-stage-content");
+    if(stage)stage.scrollTop=0;
+    const origin=historyEntryOrigin.current;
+    historyEntryOrigin.current=null;
+    const focused=document.activeElement;
+    if(!workspaceDialogOpen()&&(!focused?.isConnected||focused===origin||focused===document.body))
+      stage?.parentElement?.querySelector<HTMLElement>(":scope > .tide-pane-heading")?.focus({preventScroll:true});
+  },[shownIdentity,topics]);
   function keepPublicMaterial(selection:PublicResearchSelectionDto,identity:string):boolean|"already-present" {
     if(readonly||busy||b.attempt||pending.current||saving.current)return false;
     try {
@@ -924,17 +942,12 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     </div>
   </section>;
   return <section className="stitch-research-space tide-study" aria-label="研究专题内容"><div className="research-editor tide-study-wrap" ref={researchRegion} tabIndex={-1} role="region" aria-label="研究编辑区" data-section="research" data-active-pane={researchPane} data-history-view={!!shown}>
-    <GlassSurface as="nav" material="sidebar" className={shown?"tide-history-navigation":"tide-section-rail"} aria-label={shown?"历史研究导航":"研究内容导航"}>
-{shown&&<button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
-      epoch.current++;historyGeneration.current++;
-      clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
-    }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>}
-      {shown&&<button type="button" className="tide-history-current" onClick={returnFromHistory}>回到当前研究草稿</button>}
-      {!shown && <div className="tide-study-tabs">
+    {!shown&&<GlassSurface as="nav" material="sidebar" className="tide-section-rail" aria-label="研究内容导航">
+      <div className="tide-study-tabs">
         {([["overview","证据对照",Scale],["notes","假设与方法",Notebook],["log","修订与成果",History],["export","导出",FileOutput]] as const).map(([id,label,Icon])=>
           <button type="button" key={id} aria-pressed={researchPane===id} onClick={()=>focusResearchPane(id)}><Icon size={18} aria-hidden/>{label}</button>)}
-      </div>}
-        {!shown && <div className="tide-study-tabs">
+      </div>
+        <div className="tide-study-tabs">
           <button type="button" aria-pressed={researchPane==="evidence"} onClick={()=>focusResearchPane("evidence")}>
             <BookMarked size={16}/>文献与批注<span className="sr-only"> · 证据对比 ({b.value.materials.length})</span>
           </button>
@@ -942,15 +955,16 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
           <button type="button" className="tide-primary" aria-pressed={researchPane==="conclusions"} onClick={()=>focusResearchPane("conclusions")}>
             <SquarePen size={16}/>记录判断<span className="sr-only"> · 结论 ({b.value.conclusions.length})</span>
           </button>
-        </div>}
-    </GlassSurface>
-    <header className="tide-study-nav">
-      {!shown&&<button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
+        </div>
+    </GlassSurface>}
+    <header className="tide-study-nav" role={shown?"navigation":undefined} aria-label={shown?"历史研究导航":undefined}>
+      <button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
       epoch.current++;historyGeneration.current++;
       clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
-    }}><ArrowLeft size={16}/>返回</button>}
+    }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>
       <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
         title={shown ? shownValue?.question||shown.title : b.value.question.trim()||"新研究问题"}
+        actions={shown?<button type="button" className="tide-history-current" onClick={returnFromHistory}>返回当前研究草稿</button>:undefined}
         headingRef={researchHeading} headingProps={{tabIndex:-1}} />
     </header>
     {error&&b.attempt?<div className="research-save-recovery"><p>保存结果待确认，草稿已保留，请重试原请求以免重复创建。</p><button type="button" disabled={busy||readonly} onClick={()=>void save()}>重试原保存请求</button></div>:null}
@@ -961,7 +975,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
 
     <div className="research-workspace-grid" data-related-external={relatedOutlet ? true : undefined}><div className="research-main-column" data-business-glass-frame="peer"
       role={shown?"complementary":undefined} aria-label={shown?"只读文档":undefined}><OpticalLayer role="pane"/>
-      {shown && <h3 className="tide-pane-heading">{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
+      {shown && <h3 className="tide-pane-heading" tabIndex={-1}>{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
       {!shown && <h3 className="tide-pane-heading">{({overview:"主张与证据",evidence:"主张与证据",notes:"假设与方法",conclusions:"判断与修订",log:"修订与成果",tools:"研究工具",export:"导出研究摘录",conversation:"研究对话"} as Record<string,string>)[researchPane]}</h3>}
     <div className="research-stage-content" tabIndex={0} role="region" aria-label="当前研究内容">
       {!shown && researchPane==="log" && <section tabIndex={-1} data-research-pane="log">
@@ -1072,7 +1086,6 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     </div>
     {shown&&<footer className="research-save-bar">
       <RawReceiptButton label="完整原文与未知载荷" payload={shown.editor_json}/>
-      <button type="button" className="research-save-primary" onClick={returnFromHistory}>返回当前研究草稿</button>
     </footer>}
     <footer hidden={!!shown} className="research-save-bar"><div>{!freshOverview?<button type="button" onClick={()=>focusResearchPane("conclusions")}>草稿预览</button>:null}<button className="research-save-primary" type="button" disabled={busy||readonly} onClick={()=>void save()}>{b.attempt?"重试本次保存":"保存研究草稿"}</button></div></footer>
     </div>{relatedOutlet ? relatedOutlet.host ? createPortal(relatedMaterials, relatedOutlet.host) : null : relatedMaterials}</div>
