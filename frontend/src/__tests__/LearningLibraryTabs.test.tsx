@@ -4,6 +4,10 @@ import { expect, it, vi } from "vitest";
 import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
 
 it("opens the bundled course only on activation, keeps the original study draft mounted, and supports keyboard roving", async () => {
+  // Load the real modules before the 1s JSDOM query. Actual mounting remains
+  // gated by tab activation; production browser tests cover real lazy loading.
+  await import("../spaces/LearningInteractiveCatalog");
+  await import("../spaces/LearningInteractiveCourseSample");
   const openPage = vi.fn();
   render(<LearningLibraryTabs page="06" active openPage={openPage}><textarea aria-label="练习草稿" defaultValue="已有原稿"/></LearningLibraryTabs>);
   const list = screen.getByRole("tablist", { name:"学习库功能" });
@@ -78,4 +82,18 @@ it("routes through the guarded graph page and retains the same selected tab orde
   fireEvent.click(screen.getByRole("tab",{name:"双链与图谱"}));
   expect(screen.getByRole("tab",{name:"双链与图谱"})).toHaveAttribute("aria-selected","true");
   expect(screen.getByText("内容 04")).toBeVisible();
+});
+
+it("keeps the explicit graph work title and return together, preserving the wrapper heading for local learning tabs",async()=>{
+ const back=vi.fn(),openPage=vi.fn((_id:string,_retain?:boolean,accept?:()=>void)=>{accept?.();return true;});
+ render(<LearningLibraryTabs page="04" active openPage={openPage} contentOwnsHeader parentReturn={<button onClick={back}>返回学习库</button>}>
+   <section aria-label="关系内容"><h2>双链与关系工作区</h2><button onClick={back}>返回学习库</button></section>
+ </LearningLibraryTabs>);
+ expect(screen.getByRole("heading",{name:"双链与关系工作区"})).toBeVisible();
+ expect(screen.queryByRole("heading",{name:"双链与图谱"})).toBeNull();
+ expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
+ fireEvent.click(screen.getByRole("tab",{name:"互动课件"}));
+ expect(await screen.findByRole("region",{name:"互动课件目录"})).toBeVisible();
+ expect(within(screen.getByRole("tabpanel").querySelector(":scope > .sideglass-learning-body > .aaos-page-header") as HTMLElement).getByRole("heading",{name:"互动课件"})).toBeVisible();
+ expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
 });

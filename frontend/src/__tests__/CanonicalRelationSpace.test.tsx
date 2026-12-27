@@ -24,7 +24,15 @@ async function open(id = 'doc_a') { fireEvent.click(await screen.findByRole('but
 async function filterRelation(label:string,option:string){const summary=screen.getByText(/^筛选当前关系/,{selector:"summary"});if(!summary.parentElement!.hasAttribute("open"))fireEvent.click(summary);await chooseRadix(screen.getByRole("combobox",{name:label}),option);}
 function openNodeIndex(){const summary=screen.getByText(/^关系节点与固定对象/,{selector:"summary"});if(!summary.parentElement!.hasAttribute("open"))fireEvent.click(summary);return screen.getByRole("list",{name:"关系节点"});}
 it('starts with the graph and exact object actions while advanced filters and relation edits remain collapsed',async()=>{
- render(<CanonicalRelationSpace/>);
+ const back=vi.fn();
+ render(<CanonicalRelationSpace parentReturn={<button onClick={back}>返回学习库</button>}/>);
+ const heading=screen.getByRole("heading",{name:"双链与关系工作区"});
+ const header=heading.closest(".aaos-page-header")!;
+ expect(header).toHaveAttribute("data-sideglass-compact-header","toolbar");
+ expect(within(header as HTMLElement).getByRole("button",{name:"新关系草稿"})).toBeVisible();
+ const backButton=within(header as HTMLElement).getByRole("button",{name:"返回学习库"});
+ expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
+ fireEvent.click(backButton);expect(back).toHaveBeenCalledTimes(1);
  expect(screen.queryByRole("button",{name:"只看列表"})).toBeNull();
  expect(screen.queryByText(/图形不可用/)).toBeNull();
  expect(screen.getByText("从已保存知识查看双链")).toBeVisible();

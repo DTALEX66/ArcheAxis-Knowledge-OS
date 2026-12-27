@@ -1,4 +1,4 @@
-import {render,screen,fireEvent} from "@testing-library/react";
+import {render,screen,fireEvent,within} from "@testing-library/react";
 import {expect,it,vi} from "vitest";
 import {CanonicalControlledAiSpace} from "../spaces/CanonicalControlledAiSpace";
 vi.mock("../spaces/CanonicalAiAssetsSpace",()=>({CanonicalAiAssetsSpace:()=> <label>资产保留草稿<input defaultValue=""/></label>}));
@@ -34,7 +34,12 @@ it("keeps the one real receipt return action and the retained review destination
  const open=vi.fn(); const generic=vi.fn();
  render(<CanonicalControlledAiSpace pageId="22" onOpenPage={open} parentReturn={<button onClick={generic}>返回AI库</button>}/>);
  expect(screen.queryByRole("button",{name:"返回AI库"})).toBeNull();
- const back=screen.getByRole("button",{name:"返回纠正与复测"});
+ const title=screen.getByRole("heading",{name:"调用与处理历史"});
+ const peer=title.closest(".sideglass-stage-body")!;
+ expect(peer).toHaveAttribute("data-glass-surface","pane");
+ expect(title.closest(".aaos-page-header")?.parentElement).toBe(peer);
+ const back=within(peer as HTMLElement).getByRole("button",{name:"返回纠正与复测"});
+ expect(screen.getAllByRole("button",{name:"返回纠正与复测"})).toHaveLength(1);
  expect(back).toBeVisible();fireEvent.click(back);
  expect(open).toHaveBeenLastCalledWith("14");expect(generic).not.toHaveBeenCalled();
 });

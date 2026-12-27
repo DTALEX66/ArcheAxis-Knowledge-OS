@@ -1689,7 +1689,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    220px. A positioned overlay retains the exact x/y and focus contract;
    only the actual header and bounded business row take part in layout. */
 @media(min-width:1240px) and (min-height:640px) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="13"],[data-space-page="22"]) .stitch-ai-space[data-sideglass-dock-frame]:has(> [data-sideglass-compact-header]) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame]:has(> [data-sideglass-compact-header]) {
     position:relative;block-size:var(--sideglass-work-min);min-block-size:0;
     grid-template-rows:max-content minmax(0,1fr);align-content:start;row-gap:0;
     & > [data-sideglass-managed-rail] {position:absolute;inset-block-start:0;inset-inline-start:0;grid-row:auto}
@@ -1701,6 +1701,16 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     }
   }
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="22"] .stitch-ai-space[data-sideglass-dock-frame] {
+    & [data-business-scroll-owner] {min-inline-size:0}
+    &.stitch-ai-space[data-ai-receipts-header="true"] {
+      position:relative;block-size:var(--sideglass-work-min);min-block-size:0;
+      grid-template-rows:minmax(0,1fr);align-content:start;row-gap:0;
+      & > [data-sideglass-managed-rail] {position:absolute;inset-block-start:0;inset-inline-start:0;grid-row:auto}
+      & > .sideglass-stage-body:not([hidden]) {
+        grid-row:1;grid-column:2;display:grid;min-block-size:0;
+        grid-template-rows:max-content max-content minmax(0,1fr);overflow:clip;
+      }
+    }
     & .ui-machine-receipts {display:grid;min-height:0;grid-template-rows:auto minmax(0,1fr);overflow:clip;gap:14px}
     & .ui-machine-receipts > :not(.machine-receipts-heading,[hidden]) {
       min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding:8px;

@@ -248,7 +248,7 @@ export function SpaceView({
       onLearning={key => { if (key) onReviewItem?.(key); else onOpenPage?.("06"); }} />,
   } : undefined}/>;
   if (uiPageId === "21") return <CanonicalExpressionSpace onTrail={onTrail} onOpenCapability={onOpenCapability}/>;
-  if (uiPageId === "04") return <CanonicalRelationSpace onOpenReference={setPinnedReference} onOpenLibrary={()=>onOpenPage?onOpenPage("02"):onNavigate("vault")} onOpenImport={()=>onOpenPage?onOpenPage("16"):onNavigate("intake")} renderCollection={(document,envelope,change,pending,readOnly)=>{
+  if (uiPageId === "04") return <CanonicalRelationSpace parentReturn={learningLibrary?parentReturn:undefined} onOpenReference={setPinnedReference} onOpenLibrary={()=>onOpenPage?onOpenPage("02"):onNavigate("vault")} onOpenImport={()=>onOpenPage?onOpenPage("16"):onNavigate("intake")} renderCollection={(document,envelope,change,pending,readOnly)=>{
     const attrs=envelope.attrs && typeof envelope.attrs==="object" && !Array.isArray(envelope.attrs) ? envelope.attrs as Record<string,unknown> : {};
     return <CollectionPanel document={document} value={attrs.archeaxis_collection} readOnly={readOnly} onPendingEditChange={pending} onOpenReference={setPinnedReference} onChange={value=>change({...envelope,attrs:{...attrs,archeaxis_collection:value}})}/>;
   }}/>;
@@ -282,6 +282,6 @@ export function SpaceView({
   return <div ref={view} className="space-view" data-space-page={uiPageId} data-sideglass-active-view={sourceVisitActive?"true":"false"} data-motion="enter">
     {!contentOwnsParentReturn && parentReturn}
     {learningLibrary
-    ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} parentReturn={parentReturn}>{content}</LearningLibraryTabs>
+    ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} parentReturn={parentReturn} contentOwnsHeader={uiPageId==="04"}>{content}</LearningLibraryTabs>
     : content}{candidateTarget?<section ref={reviewRegion} tabIndex={-1} aria-label="同源候选审核"><button onClick={()=>setCandidateTarget(undefined)}>关闭候选审核</button><CanonicalKnowledgeSpace key={candidateTarget.knowledge_id} initialCandidate={candidateTarget} showMachine={false} onLearning={key=>{if(key)onReviewItem?.(key);else onOpenPage?.("06");}}/></section>:null}{!onOpenPinnedReference && pinned && <PinnedReferencePanel reference={pinned.reference} expectedDocumentSha={pinned.expectedDocumentSha} onClose={()=>setPinnedReference(null)} onOpenReference={setPinnedReference}/>}</div>;
 }

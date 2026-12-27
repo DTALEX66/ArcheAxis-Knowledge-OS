@@ -35,13 +35,15 @@ export function isLearningLibraryPage(page?: string): boolean {
   return page === "21" || page === "04" || page === "06" || page === "07" || page === "11" || page === "12";
 }
 
-export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, parentReturn, children }: {
+export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, parentReturn, contentOwnsHeader=false, children }: {
   page: string;
   active: boolean;
   activationRevision?: number;
   openPage?: (id: string, keepRailFocus?: boolean, onAccepted?: () => void, stillCurrent?: () => boolean) => boolean | void | "pending";
   onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
   parentReturn?: ReactNode;
+  /** Content supplies the real header; local learning tabs still own the wrapper header. */
+  contentOwnsHeader?: boolean;
   children: ReactNode;
 }) {
   const normal = page === "21" ? "canvas" : page === "04" ? "graph" : page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
@@ -129,7 +131,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
     </SecondaryRail>
     <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-learning-body">
-      <PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>
+      {(!contentOwnsHeader||localTab)&&<PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>}
       <LearningContentVisible.Provider value={active && !localTab}>
         <div hidden={!!localTab}>{children}</div>
       </LearningContentVisible.Provider>

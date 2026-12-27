@@ -88,3 +88,22 @@
 .stitch-relations-chooser li button {min-block-size:68px;}
 .stitch-relations-chooser li button > strong,.stitch-relations-card>ul[aria-label="已保存文档"] button > strong {font-weight:600;color:var(--ax-fg);text-align:left;}
 .stitch-relations-chooser li button > span,.stitch-relations-card>ul[aria-label="已保存文档"] button > span {font-size:var(--ax-text-caption);}
+
+/* One real title/actions row is supplied by the relation workspace itself.
+ * The chooser is a contained task, not a card inside a second legacy card.
+ * Only a genuinely short unopened directory takes content height; all
+ * selected/dirty/history workspaces keep their existing bounded graph scroll. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="04"] {
+  & .stitch-relations-page:has(> .stitch-relations-chooser) {
+    padding:0;border:0;background:transparent;box-shadow:none;
+  }
+  & .sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser):not(:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser > ul > li:nth-child(5))) {
+    --sideglass-paper-min:0px;min-block-size:0;align-self:start;
+    padding-block:clamp(16px,1.6vw,26px);
+  }
+  & .stitch-relations-chooser > ul[aria-label="已保存文档"] > li > button {
+    display:grid;align-content:center;justify-items:start;justify-content:stretch;
+    min-block-size:68px;height:auto;padding:10px 14px;text-align:start;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+}
