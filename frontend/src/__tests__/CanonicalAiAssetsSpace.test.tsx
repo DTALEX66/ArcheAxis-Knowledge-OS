@@ -281,6 +281,111 @@ it("keeps the editor ahead of the queue and blocks a return with unsaved content
  expect(screen.getByLabelText("资产内容")).toHaveValue("不能丢的草稿");expect(writes).toEqual([]);
 });
 
+it("ordinary discard keeps a new experience draft on cancel, then releases it without creating an asset",async()=>{
+ render(<CanonicalAiAssetsSpace {...props}/>);
+ const create=await screen.findByRole("button",{name:"新建资产候选"});
+ fireEvent.click(create);
+ fireEvent.change(screen.getByLabelText("资产类型"),{target:{value:"experience"}});
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"本次经验待考虑"}});
+ fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"试用目的"}});
+ const discard=screen.getByRole("button",{name:"放弃本次未保存修改"});
+ discard.focus();fireEvent.click(discard);
+ let dialog=await screen.findByRole("alertdialog",{name:"放弃本次未保存修改？"});
+ expect(within(dialog).getByText("仅放弃这个尚未保存的候选，不会删除已保存资产。")).toBeVisible();
+ expect(within(dialog).getByRole("button",{name:"继续编辑"})).toHaveFocus();
+ fireEvent.click(within(dialog).getByRole("button",{name:"继续编辑"}));
+ await waitFor(()=>expect(discard).toHaveFocus());
+ expect(screen.getByLabelText("资产类型")).toHaveValue("experience");
+ expect(screen.getByLabelText("资产内容")).toHaveValue("本次经验待考虑");
+ expect(screen.getByLabelText("资产用途")).toHaveValue("试用目的");
+ expect(writes).toEqual([]);
+ fireEvent.click(discard);dialog=await screen.findByRole("alertdialog");
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+ await waitFor(()=>expect(create).toHaveFocus());
+ expect(screen.queryByRole("region",{name:"资产编辑与历史"})).not.toBeInTheDocument();
+ expect(screen.getByText("已放弃未保存候选。")).toBeVisible();
+ expect(docs.size).toBe(1);expect(writes).toEqual([]);
+ fireEvent.click(create);
+ expect(screen.getByLabelText("资产类型")).toHaveValue("memory");
+ expect(screen.getByLabelText("资产内容")).toHaveValue("");
+ expect(screen.getByLabelText("资产用途")).toHaveValue("");
+});
+
+it("ordinary discard restores the exact saved candidate envelope, version and original text without writing",async()=>{
+ const saved=structuredClone(docs.get("asset_saved")!);
+ render(<CanonicalAiAssetsSpace {...props}/>);await open();
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"只在编辑中的经验"}});
+ fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"不保存的新用途"}});
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ const dialog=await screen.findByRole("alertdialog");
+ expect(within(dialog).getByText("仅放弃尚未保存的编辑，已保存版本及历史不变。")).toBeVisible();
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.getByRole("heading",{name:"《asset_saved》 · v1"})).toHaveFocus());
+ expect(screen.getByText("已放弃未保存修改，已保存版本不变。")).toBeVisible();
+ expect(screen.queryByRole("region",{name:"资产编辑与历史"})).not.toBeInTheDocument();
+ expect(docs.get("asset_saved")).toEqual(saved);expect(writes).toEqual([]);
+ fireEvent.click(screen.getByRole("button",{name:"编辑资产"}));
+ expect(screen.getByLabelText("资产内容")).toHaveValue("原始内容");
+ expect(screen.getByLabelText("资产用途")).toHaveValue("");
+ fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"后来明确保存的用途"}});
+ fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));
+ await screen.findByText("已保存并核对资产。");
+ expect(writes).toHaveLength(1);expect(writes[0].body.expected_version).toBe(1);
+ expect(writes[0].body.editor_json).toEqual({...(saved.editor_json as J),attrs:{...(saved.editor_json as J).attrs,archeaxis_ai_asset:{...asset(),purpose:"后来明确保存的用途"}}});
+});
+
+it("ordinary discard never abandons a pending or unacknowledged save and keeps original retry identity",async()=>{
+ let release!:()=>void;
+ bridge.call.mockImplementation(async(op,p)=>{
+   if(op==="document_create"&&!release){
+     await new Promise<void>(resolve=>{release=resolve;});
+     await original(op,p);throw new Error("lost ACK for original candidate");
+   }
+   return original(op,p);
+ });
+ render(<CanonicalAiAssetsSpace {...props}/>);
+ fireEvent.click(screen.getByRole("button",{name:"新建资产候选"}));
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"待核对的提交"}});
+ fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));
+ await waitFor(()=>expect(release).toBeTypeOf("function"));
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+ release();
+ await screen.findByRole("alert");
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"仍须保留的后续草稿"}});
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+ expect(screen.getByLabelText("资产内容")).toHaveValue("仍须保留的后续草稿");
+ expect(writes).toHaveLength(1);
+ fireEvent.click(screen.getByRole("button",{name:"重试原资产保存"}));
+ await screen.findByText("已确认提交版本，后续草稿已保留。");
+ expect(writes).toHaveLength(2);expect(writes[0]).toEqual(writes[1]);
+ expect(screen.getByLabelText("资产内容")).toHaveValue("仍须保留的后续草稿");
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeEnabled();
+});
+
+it("ordinary discard does not let a newer draft or unapplied transient input be silently discarded",async()=>{
+ render(<CanonicalAiAssetsSpace {...props}/>);await open();
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"编辑一"}});
+ fireEvent.click(screen.getByText("高级：结构化内容与完整引用"));
+ fireEvent.click(screen.getByRole("button",{name:"编辑结构化内容"}));
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"取消结构化编辑"}));
+ const textarea=screen.getByLabelText("资产内容");
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ const dialog=await screen.findByRole("alertdialog");
+ // Synthetic cross-event change while the modal is open simulates a stale confirmation.
+ fireEvent.change(textarea,{target:{value:"编辑二"}});
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+ expect(screen.getByText("当前操作或草稿已变化，未放弃任何修改。")).toBeVisible();
+ expect(screen.getByLabelText("资产内容")).toHaveValue("编辑二");
+ expect(writes).toEqual([]);
+});
+
 it("restores a usable queue trigger after closing the unsaved but untouched new candidate",async()=>{
  render(<CanonicalAiAssetsSpace {...props}/>);
  const create=await screen.findByRole("button",{name:"新建资产候选"});

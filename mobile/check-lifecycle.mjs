@@ -315,3 +315,17 @@ test('a bounded fixed copy can cite the original cue beyond the optional raw pre
   await assert.rejects(receive(state,wrong),/字幕序号或时间/)
   assert.deepEqual(state,previous)
 })
+
+
+test('a fixed phone reading copy does not authorize an unsupported knowledge or practice handoff',async()=>{
+  const {state,op}=await open()
+  const ack=await send(op),admit=admission(op,ack)
+  await receive(state,await makeCopy(admit))
+  const before=structuredClone(state)
+  // Deliberately unregistered negative fixture, not a supported production protocol.
+  await assert.rejects(receive(state,{format:'unsupported.knowledge-practice.test/1',target:first,
+    knowledge:{status:'accepted'},practice:{state:'created'}}),/请选择桌面导出的工作区、回执或阅读副本/)
+  assert.deepEqual(state,before)
+  assert.equal(op.copies[0].pins[0].locator.start_ms,26500)
+  assert.equal(deliveryState(state.target,op),'acknowledged')
+})

@@ -50,5 +50,5 @@ export async function resolveLearningJourney(item_key:string,read:LearningJourne
   if(course.id!==match[1]||course.artifactId!==match[2]||course.sourceId!==a.source_id)throw new Error("course learning identity mismatch");
  }
  const archive=course?.stale&&archiveScope?await archivedReview(course,a,read,archiveScope):undefined;
- return {...(archive?{archivedReview:archive}:{}),item_key,display_title:learningTitle(course?.title,a.content),knowledge_id:a.knowledge_id,knowledge_version:a.knowledge_id,assessment_id:a.assessment_id,source_id:a.source_id as string|null,anchor_id:a.anchor_id as string|null,course};
+ return {...(archive?{archivedReview:archive}:{}),item_key,display_title:learningTitle(course?.title,"独立练习"),knowledge_id:a.knowledge_id,knowledge_version:a.knowledge_id,assessment_id:a.assessment_id,source_id:a.source_id as string|null,anchor_id:a.anchor_id as string|null,course};
 }

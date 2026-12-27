@@ -143,7 +143,7 @@ function learn(search=false){
     (search?'<input id="query" type="search" placeholder="搜索本机文件名、链接和笔记" aria-label="搜索本机资料">':
      (state.mark?(markState(state.mark)?'<p>'+esc(markState(state.mark))+'</p>':btn('resume',icon('mark')+'<span>继续阅读<small>'+esc(location(state.mark))+'</small></span>'+arrow,'row library-resume')):'')+heading('本机资料'))+
     '<div id="results" class="mobile-library-results">'+(rows().map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+'</div>'+
-    (!search&&notes.length?heading('批注与作答')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')+'</section>'
+    (!search&&notes.length?heading('阅读批注')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')+'</section>'
 }
 function collectPage(){
   return `<form id="capture"><div class="between capture-heading"><h1>收集</h1>${btn('queue','队列 · '+waiting()+arrow,'pill')}</div>
@@ -244,11 +244,12 @@ function reading(){
     ${entry&&v&&i.kind==='pdf'?'<blockquote>'+esc(entry.quote)+'</blockquote>':''}
     ${!entry&&i.kind!=='pdf'?'<article class="original">'+esc(text(i))+'</article>':''}
     ${copy&&copy.total>entries.length?'<p>已带回前 '+entries.length+' 处。可从桌面导出同版本的后续位置，或在桌面打开。</p>':''}
-    ${entry?`<label>批注或作答<textarea rows="2" id="annotation" placeholder="写下你对这一处的理解">${esc(note)}</textarea></label>
+    ${entry?`<label>阅读批注<textarea rows="2" id="annotation" placeholder="写下你对这一处的理解">${esc(note)}</textarea></label>
       ${btn('bookmark',icon('mark')+'读到这里','primary wide')}
       <small>${v&&!stale(o)?'保存到手机，续点和批注由你手动送出。':'只保存在手机。同步精确续点需带回有效的桌面版本。'}</small>`:''}
     <details><summary>来源、纠错与 AI 使用</summary><p>${esc(i.name)} · ${ver(v)}</p>
     <p>核对与纠错状态未带回。收集没有授予 AI 权限。请在桌面查看授权、研究证据和学习成果。</p>
+    <p>手机只保留阅读批注与续点。如果想独立练习，可在桌面选择已核对且仍有效的知识，不必创建课程。</p>
     <details><summary>技术详情（固定来源）</summary><small>原件 SHA-256 · ${i.sha256}</small>
     ${o.sources?'<small>资料 ID · '+esc(o.sources[k].source_id)+'</small>':''}
     ${v?'<small>解析 · '+esc(l.job_id)+' / '+l.attempt+'<br>结果 · '+l.result_sha256+'<br>锚 · '+esc(entry.place.anchor_id)+'</small>':''}</details></details>

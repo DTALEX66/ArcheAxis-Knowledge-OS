@@ -373,15 +373,40 @@ it.each(["missing","stale","artifact","source"])("SIMULATED course return refuse
 });
 
 
-it("SIMULATED non-course journey derives a title from the fixed assessment without another Core read",async()=>{
+it("SIMULATED non-course journey never uses the fixed answer as a title and makes no extra Core read",async()=>{
  setup();const original=bridge.call.getMockImplementation()!;const item_key="legacy-assessment-card";
  bridge.call.mockImplementation((operation:string,payload:Record<string,unknown>)=>operation==="assessment_get"
   ?Promise.resolve({...assessment(),item_key,content:"\n 固定\t题面标题\n第二行保持在快照中"})
   :original(operation,payload));
  const target=await resolveLearningJourney(item_key);
- expect(target).toMatchObject({item_key,display_title:"固定 题面标题",knowledge_id:knowledgeId,assessment_id:"assessment-exact"});
+ expect(target).toMatchObject({item_key,display_title:"独立练习",knowledge_id:knowledgeId,assessment_id:"assessment-exact"});
+ expect(target.display_title).not.toContain("固定");
  expect(bridge.call.mock.calls.map(([operation])=>operation)).toEqual(["assessment_get","knowledge_get"]);
  expect(events).toHaveLength(0);
+});
+
+it.each(["11","12"])("SIMULATED fixed standalone answer stays concealed in page%s until the explicit reveal",async page=>{
+ setup();const original=bridge.call.getMockImplementation()!;
+ const item_key="standalone-assessment-card", answer="核对正文：蒸发吸热、冷凝放热。",question="解释能量交换的方向";
+ const fixed={...assessment(),item_key,question,content:answer};
+ bridge.call.mockImplementation((operation:string,payload:Record<string,unknown>={})=>{
+  if(operation==="assessment_get")return Promise.resolve(fixed);
+  if(operation==="learning_state")return Promise.resolve({item_key,learner:{assessment:fixed,references:[{knowledge_id:knowledgeId,active:true}]},machine:{status:"not_recorded"}});
+  if(operation==="learning_history")return Promise.resolve({item_key,events:[]});
+  return original(operation,payload);
+ });
+ render(<CanonicalTeachingSpace pageId={page} initialItemKey={item_key}/>);
+ const draft=await screen.findByRole("textbox",{name:"本次答案"});
+ const editor=screen.getByLabelText("同对象练习与复习");
+ expect(within(editor).getByRole("heading",{name:"独立练习"})).toBeVisible();
+ expect(within(editor).getByText(question,{exact:true})).toBeVisible();
+ expect(within(editor).queryByText(answer,{exact:true})).toBeNull();
+ fireEvent.change(draft,{target:{value:"我的独立作答"}});
+ expect(within(editor).queryByText(answer,{exact:true})).toBeNull();
+ fireEvent.click(within(editor).getByRole("button",{name:"查看答案与核对内容"}));
+ expect(within(editor).getByText(answer,{exact:true})).toBeVisible();
+ expect(events).toHaveLength(0);
+ expect(bridge.call.mock.calls.some(([op])=>["assessment_create","learning_reference","learning_review","knowledge_review","machine_answer","course_from_knowledge"].includes(op))).toBe(false);
 });
 
 it.each(["11","12"])("SYNTHETIC page%s presents the verified course title and publishes all binding identities only on request",async page=>{

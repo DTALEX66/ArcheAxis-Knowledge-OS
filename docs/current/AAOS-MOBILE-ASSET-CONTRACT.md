@@ -41,7 +41,7 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 | --- | --- | --- |
 | `schema=aaos.ui-authority/v2`、`decision=OWNER-SIDEGLASS-AUTHORITY-20261225`、`supersession=SUP-044`、`version=20261225-sideglass-owner`、`entry=frontend/src/main.tsx` | `docs/current/AAOS-UI-AUTHORITY.json` | `AUTHORITY_NOT_SUP_044`（旧 SUP-042/r6、未知或未来权威均拒绝） |
 | 现行选择仍指向该登记：`AAOS-ACTIVE-EXECUTION.json` 的 `ui_design_authority`、所选 `execution_control` 的 `supersession`/`design`，以及 `config/product/UI_CONTRACT_V2.json` 的 `uiDesignAuthority` | 活动执行指针、UI 合同 | `AUTHORITY_ROUTING_MISMATCH` |
-| 视觉源清单 SHA-256 = `651fcd1e97ad0be98e9fc53c961542114f211413c81d944b0071ac789e4bac63`；`schema=aaos.visual-source-index/v1`、`decision=SUP-044`、基线 `c367786f73b24e6843622601f8d027109e6ae30d`；`approved_wallpaper`/`existing_brand` 与权威登记一致 | `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `SOURCE_INDEX_MISMATCH` |
+| 视觉源清单 SHA-256 = `85517e649c3e09182daca5ff942cad1d9b921799d01a2dff82e888164928a352`；`schema=aaos.visual-source-index/v1`、`decision=SUP-044`、基线 `c367786f73b24e6843622601f8d027109e6ae30d`；`approved_wallpaper`/`existing_brand` 与权威登记一致 | `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `SOURCE_INDEX_MISMATCH` |
 | 唯一批准底图 `frontend/src/assets/sideglass/approved-lake-orbit.png`：1,753,871 字节、SHA-256 `a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778`、PNG 1672×941 | 权威 `visual_input` | `VISUAL_INPUT_MISMATCH` |
 | 共享横标 `frontend/src/assets/brand/AAOS-2.svg`：18,083 字节、SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`（清单、权威与源清单必须一致） | 权威 `existing_brand` + 清单 `brand` | `BRAND_MISMATCH` |
 | 清单固定 schema/合同路径、`authority` pin 与现行权威完全一致 | `mobile/assets.manifest.json` | `MANIFEST_SCHEMA_INVALID` / `MANIFEST_AUTHORITY_MISMATCH` |

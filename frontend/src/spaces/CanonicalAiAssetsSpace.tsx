@@ -13,7 +13,8 @@ import { failureMessage } from "../presentation/labels";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { ObjectReferencePicker } from "../components/ObjectReferencePicker";
 import { AiAssetPacketPanel } from "../components/AiAssetPacketPanel";
-import { AaosButton } from "../design-system/AaosPrimitives";
+import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
+import { focusVisibleTarget } from "../presentation/focus";
 import { AaosIcon } from "../components/AaosIcon";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
@@ -149,6 +150,8 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   const editorId=useId(),assetTitle=useRef<HTMLHeadingElement>(null),editorTitle=useRef<HTMLHeadingElement>(null);
   const newCandidateButton=useRef<HTMLButtonElement>(null),grantPending=useRef(false),assetWorkspace=useRef<HTMLElement>(null);
   const editorReturnFocus=useRef<{opener:Element|null}|null>(null);
+  const [discardOpen,setDiscardOpen]=useState(false);
+  const discardRequest=useRef<{draft:Draft;serial:number;opener:HTMLButtonElement;confirmed:boolean}|null>(null);
   const [grantActionHost,setGrantActionHost]=useState<HTMLDivElement|null>(null);
   const [grantDraftHost,setGrantDraftHost]=useState<HTMLDivElement|null>(null);
   const [unsupported,setUnsupported]=useState<DocumentDto|null>(null),[history,setHistory]=useState<DocumentDto|null>(null),[historyVersion,setHistoryVersion]=useState("1");
@@ -215,6 +218,34 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     setError(null);setMessage("");setEditorOpen(true);publish();
   }
   function closeEditor(){if(blocked())return;editorReturnFocus.current={opener:document.activeElement};setEditorOpen(false);}
+  // Discard is only a local editor operation. Never abandon a submitted/uncertain
+  // write, authorization, review or transient input through this confirmation.
+  function canDiscardDraft(){return draft.current.dirty&&!saving.current&&!busy&&!attempt.current&&!grantPending.current&&!pickerRef.current&&rawRef.current===null&&expiryRef.current===null&&!reviewPending.current&&!review&&!unsupported;}
+  function requestDiscard(opener:HTMLButtonElement){
+    if(!canDiscardDraft())return;
+    discardRequest.current={draft:draft.current,serial:draft.current.serial,opener,confirmed:false};
+    setDiscardOpen(true);
+  }
+  function confirmDiscard(){
+    const request=discardRequest.current,d=draft.current;
+    if(!request||request.draft!==d||request.serial!==d.serial||!canDiscardDraft()){
+      setDiscardOpen(false);setMessage("当前操作或草稿已变化，未放弃任何修改。");return;
+    }
+    let restored:Draft;
+    try{restored=d.base?{value:structuredClone(readAsset(d.base)),envelope:structuredClone(object(d.base.editor_json)),base:d.base,serial:d.serial+1,dirty:false}:{...blank(),serial:d.serial+1};}
+    catch(error){setError(error);setDiscardOpen(false);return;}
+    epoch.current++;historyEpoch.current++;draft.current=restored;
+    setHistory(null);setError(null);
+    setMessage(d.base?"已放弃未保存修改，已保存版本不变。":"已放弃未保存候选。");
+    request.confirmed=true;setDiscardOpen(false);closeEditor();publish();
+  }
+  function restoreDiscardFocus(event:Event){
+    event.preventDefault();
+    const request=discardRequest.current;discardRequest.current=null;
+    if(!request)return;
+    if(request.confirmed)focusVisibleTarget(draft.current.base?assetTitle.current:newCandidateButton.current,newCandidateButton.current);
+    else focusVisibleTarget(request.opener,editorTitle.current);
+  }
   useEffect(()=>{
     if(editorOpen||!editorReturnFocus.current)return;
     const {opener}=editorReturnFocus.current;editorReturnFocus.current=null;
@@ -239,6 +270,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   <div className="tide-ai-actions tide-asset-editor-heading">
    <h3 ref={editorTitle} tabIndex={-1}>{selection?(readonly&&!busy?"资产内容与历史":"编辑与评审资产") : "新建资产候选"}</h3>
    <button type="button" onClick={closeEditor}>返回资产队列</button>
+   {current.dirty?<AaosButton type="button" variant="secondary" disabled={!canDiscardDraft()} title={!canDiscardDraft()?"请先处理临时输入、评审或待核对的保存及授权":undefined} onClick={event=>requestDiscard(event.currentTarget)}>放弃本次未保存修改</AaosButton>:null}
   </div>
   <div className="tide-ai-body tide-asset-fields">
   {feedback}
@@ -326,6 +358,10 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
        </div>
       </>}
   </section>
+  <AaosDialog role="alertdialog" title="放弃本次未保存修改？" description={current.base?"仅放弃尚未保存的编辑，已保存版本及历史不变。":"仅放弃这个尚未保存的候选，不会删除已保存资产。"} open={discardOpen} onOpenChange={setDiscardOpen} onCloseAutoFocus={restoreDiscardFocus}>
+    <AaosButton type="button" variant="secondary" onClick={()=>setDiscardOpen(false)}>继续编辑</AaosButton>
+    <AaosButton type="button" variant="primary" onClick={confirmDiscard}>确认放弃</AaosButton>
+  </AaosDialog>
   <AiAssetPacketPanel actionHost={grantActionHost} draftHost={grantDraftHost} selectionBusy={busy} onPendingChange={pending=>{const previous=grantPending.current;grantPending.current=pending;if(previous&&!pending&&mounted.current)setMessage(message=>message===GRANT_PENDING_NOTICE?"":message);}} asset={current.dirty||attempt.current||unsupported||raw!==null||expiry!==null?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
   </div></GlassSurface>
   </section>;
