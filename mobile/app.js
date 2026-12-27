@@ -27,7 +27,7 @@ const art=i=>({pdf:'arch',srt:'wave',note:'leaf',link:'city'}[i.kind])
 const title=i=>i.kind==='link'?text(i):i.kind==='note'?text(i).slice(0,42):i.name.replace(/\.[^.]+$/,'')
 const clock=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
 const at=l=>l.type==='time'?'第 '+(l.cue_index+1)+' 条字幕 · '+clock(l.start_ms):l.path?'第 '+l.path[0].slice(5)+' 页 · 行 '+l.path[1].slice(5):'第 '+l.page+' 页'
-let state,page='home',reader,toastTimer,busy=false,back='home',renderId=0,searchQuery=''
+let state,page='home',reader,toastTimer,busy=false,back='home',renderId=0,searchQuery='',secondaryHistory=[]
 function toast(msg){
   clearTimeout(toastTimer);$('#toast').textContent=msg
   toastTimer=setTimeout(()=>$('#toast').textContent='',4800)
@@ -89,7 +89,7 @@ function home(){
       ${btn(valid?'resume':has?'learn':'collect',(valid?'继续阅读':has?'选一份':'收资料')+icon('arrow'),'primary')}
     </section>
     ${issue?'<p>'+esc(issue)+'</p>':''}
-    ${heading(recent.length||!has?'最近打开':'本机资料',has?btn('learn','查看全部'+arrow,'link'):'')}
+    ${heading(recent.length||!has?'最近打开':'本机资料',has&&valid?btn('learn','查看全部'+arrow,'link'):'')}
     ${has?'<div class="cards">'+(recent.length?recent:rows()).sort((a,b)=>(b.o.seen?.[b.k]||0)-(a.o.seen?.[a.k]||0)).slice(0,2).map(({i,o,k})=>btn(readAction(o,k,o.last?.[k]),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${ver(o.last?.[k]??versions(o,k)[0]?.version)}</small>`,'card','style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0;align-items:start"')).join('')+'</div>':
     '<div class="empty">'+icon('book')+'<div><b>还没有阅读记录</b><small>收下的原件可以离线打开。</small></div></div>'}
     ${heading('桌面交接')}
@@ -193,7 +193,7 @@ function reading(){
   const o=opBy(id),i=o.items[k],entry=entries?.[cursor],l=entry?.locator
   const options=[...versions(o,k).map(c=>c.version),0]
   const list=options.map(n=>'<option value="'+n+'" '+(n===v?'selected':'')+'>'+ver(n)+(n&&n!==options[0]?' · 旧版':'')+'</option>').join('')
-  return `<div class="between"><small>${label(i)} · 本机可读</small><select aria-label="选择版本" id="versions">${list}</select></div>
+  return `<div class="between"><small>${label(i)} · 本机可读</small>${options.length>1?'<select aria-label="选择版本" id="versions">'+list+'</select>':'<small class="reader-version-static">'+ver(v)+'</small>'}</div>
     <h1 class="reader-title">${esc(title(i))}</h1>
     ${v&&v!==options[0]?'<div class="notice">正在读 V'+v+'，已留存 V'+options[0]+'。不会自动跳转。</div>':''}
     ${fallback?'<p class="notice">'+fallback+'</p>':''}
@@ -250,7 +250,14 @@ function applyTheme(){
   document.documentElement.dataset.theme=state.theme
   $('header .aaos-brand-mark').style.filter=state.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'
 }
-function show(route){
+function show(route,returning=false){
+  if(!returning&&route!==page&&route!=='reader'){
+    if(['search','device','queue'].includes(route)){
+      const origin=page==='reader'?back:page
+      if(secondaryHistory.at(-1)===route)secondaryHistory.pop()
+      else if(origin!==route)secondaryHistory.push(origin)
+    }else secondaryHistory=[]
+  }
   if(page==='reader'&&route!=='reader')dispose()
   document.body.dataset.page=route
   page=route
@@ -284,7 +291,7 @@ function download(data,name){
 async function act(action){
   const [a,id,k,v]=action.split(':')
   if(page==='reader'&&$('#annotation')&&$('#annotation').value!==reader.note&&['back','home','search','device','learn','collect'].includes(a)&&!confirm('这段批注还没保存。放弃修改并离开？'))return
-  if(a==='back')return show(page==='reader'?back:'home')
+  if(a==='back')return show(page==='reader'?back:secondaryHistory.pop()||'home',true)
   if(a==='theme'){
     await save(s=>s.theme=s.theme==='dark'?'light':'dark')
     applyTheme();return
