@@ -128,6 +128,84 @@ def run_stager(case, callback=None, environment=None, extra=()):
                            _environment=case["env"])))
 
 
+def test_live_run_heartbeat_during_prepare_and_staging(prepared, monkeypatch):
+    """dev.py refreshes an active lease while it drains the producer's stdout."""
+    c = prepared
+    paths = c["context"]["paths"]
+    meta = paths["run"] / "run-metadata.json"
+    observed = [meta.read_bytes()]
+
+    def beat():
+        producer.runtime_paths.heartbeat(paths)
+        observed.append(meta.read_bytes())
+        assert observed[-1] != observed[-2]
+
+    def build(root):
+        path = c["prepare"](repository=c["repo"], destination=root, _backend_in_place=True,
+                            _environment=c["env"])
+        beat()
+        return path
+
+    stage = stager.stage_app_local_vc_runtime
+
+    def copy_with_heartbeat(*args, **kwargs):
+        result = stage(*args, **kwargs)
+        beat()
+        return result
+
+    monkeypatch.setattr(stager, "stage_app_local_vc_runtime", copy_with_heartbeat)
+    assert run_stager(c, callback=build) == 0
+    assert len(observed) == 3
+    assert (c["output"] / "backend-runtime-manifest.json").is_file()
+
+
+@pytest.mark.parametrize("change", [
+    "holder", "lease", "state", "source", "pid", "mismatch", "rollback", "unknown",
+    "format", "extra", "ledger", "future",
+])
+def test_heartbeat_does_not_admit_other_owner_or_byte_drift(prepared, change):
+    c = prepared
+    paths = c["context"]["paths"]
+    dev = producer.runtime_paths
+
+    def build(root):
+        result = c["prepare"](repository=c["repo"], destination=root, _backend_in_place=True,
+                              _environment=c["env"])
+        meta = paths["run"] / "run-metadata.json"
+        dev.heartbeat(paths)
+        data = json.loads(meta.read_bytes())
+        if change == "holder":
+            data["lease"]["holder_pid"] += 1
+        elif change == "lease":
+            data["lease"]["id"] += "-foreign"
+        elif change == "state":
+            data["lease"]["state"] = "released"
+        elif change == "source":
+            data["source_tree"] = "a" * 40
+        elif change == "pid":
+            data["heartbeat"]["pid"] += 1
+        elif change == "mismatch":
+            data["lease"]["heartbeat_at"] = data["created_at"]
+        elif change in ("rollback", "unknown", "future"):
+            values = {"rollback": "2001-01-01T00:00:00+00:00", "unknown": "not-a-time",
+                      "future": "2999-01-01T00:00:00+00:00"}
+            data["heartbeat"]["at"] = data["lease"]["heartbeat_at"] = values[change]
+        elif change == "format":
+            meta.write_bytes(meta.read_bytes() + b"\n")
+            return result
+        elif change == "extra":
+            data["heartbeat"]["extra"] = True
+        elif change == "ledger":
+            with dev.ledger_transaction(paths) as ledger:
+                ledger["runs"][dev.run_key(paths)]["lease_id"] += "-other"
+        dev.atomic_write_json(meta, data)
+        return result
+
+    with pytest.raises(ValueError, match="changed|owner|lease"):
+        run_stager(c, callback=build)
+    assert not (c["output"] / "backend-runtime-manifest.json").exists()
+
+
 def test_synthetic_repository_still_rejects_foreign_dev_root(prepared, monkeypatch):
     case = prepared
     monkeypatch.setenv("ARCHEAXIS_DEV_ROOT", str(case["repo"].parent / "foreign/.project-local"))

@@ -108,6 +108,7 @@ class CiRuntimeJobHandoff(unittest.TestCase):
     sys.path.insert(0, {str(ROOT)!r})
     from scripts.runtime import dev
     from scripts.release import tauri_portable_candidate as portable, ci_runtime_checkpoint as checkpoint
+    from scripts.release.stage_backend_runtime import prepared_context
     paths = dev.layout(Path(os.environ["GITHUB_WORKSPACE"]), os.environ["ARCHEAXIS_RUN_ID"])
     metadata = dev._run_metadata(paths)
     assert metadata["pid"] == os.getppid()
@@ -115,6 +116,14 @@ class CiRuntimeJobHandoff(unittest.TestCase):
     assert dev.process_state(metadata["pid"]) == "alive"
     portable._verify_run_source(paths)
     assert checkpoint._context(paths["root"], paths)["run"] == str(paths["run"])
+    # Exercise the same lease and ledger across a producer heartbeat. No
+    # runtime bytes are needed for this identity-only check.
+    root = paths["dev"] / "rt"
+    before = prepared_context(root, root / "runtime", dict(os.environ))
+    dev.heartbeat(paths, pid=metadata["pid"])
+    after = prepared_context(root, root / "runtime", dict(os.environ), previous=before)
+    assert before != after
+    portable._verify_run_source(paths)
     second = subprocess.run([sys.executable, "-B", {str(LAUNCHER)!r},
                              "--root", str(paths["root"]), "--run-id", paths["run"].name,
                              "--claim-ci-runtime", "--", sys.executable, "-c", "raise AssertionError()"])

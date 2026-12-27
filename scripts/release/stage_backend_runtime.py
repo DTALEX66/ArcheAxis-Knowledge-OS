@@ -36,6 +36,7 @@ import stat
 import subprocess
 import sys
 import zipfile
+from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path, PurePosixPath
 
@@ -1287,7 +1288,54 @@ def prepared_runtime_snapshot(runtime: Path) -> dict:
     return files
 
 
-def prepared_context(root: Path, runtime: Path, environment: dict) -> tuple:
+def _same_live_producer(dev, paths, before: bytes, after: bytes, current: dict) -> bool:
+    """Only dev.heartbeat's two synchronized UTC timestamps may advance.
+
+    Pin the original bytes, including field order and whitespace. Re-render the
+    original with exactly the producer's two timestamp edits and require byte
+    equality, an active registered lease and a live holder at the point of use.
+    """
+    if before == after:
+        return True
+
+    def encoded(value):
+        return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    original = json.loads(before)
+    if not isinstance(original, dict) or encoded(original) != before:
+        return False
+    try:
+        pid = original["pid"]
+        lease = original["lease"]
+        old = original["heartbeat"]["at"]
+        stamp = current["heartbeat"]["at"]
+        start = datetime.fromisoformat(old)
+        end = datetime.fromisoformat(stamp)
+        if (type(pid) is not int or pid <= 0 or original["status"] != "active"
+                or original["heartbeat"]["pid"] != pid or lease["holder_pid"] != pid
+                or lease["state"] != "active" or lease["heartbeat_at"] != old
+                or not isinstance(lease["id"], str) or not lease["id"]
+                or start.tzinfo != timezone.utc or end.tzinfo != timezone.utc
+                or start.isoformat() != old or end.isoformat() != stamp
+                or not start < end <= datetime.now(timezone.utc)):
+            return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    original["heartbeat"]["at"] = lease["heartbeat_at"] = stamp
+    if encoded(original) != after:
+        return False
+    if "ci_runtime_job" in current:
+        dev.validate_active_ci_runtime(paths, current)
+    entry = dev.read_ledger(paths)["runs"].get(dev.run_key(paths))
+    return (isinstance(entry, dict) and entry.get("lease_id") == lease["id"]
+            and entry.get("lease_state") == "active" and entry.get("automatic_deletion") is False
+            and all(entry.get(key) == current.get(key) for key in (
+                "pid", "status", "run_id", "worktree_root", "source_owner", "storage_owner",
+                "source_commit", "source_tree", "source_patch_sha256"))
+            and dev.process_state(pid) == "alive")
+
+
+def prepared_context(root: Path, runtime: Path, environment: dict, *, previous=None) -> tuple:
     """Only the current producer's fresh output; never an existing runtime adoption."""
     if not isinstance(environment, dict):
         raise ValueError("prepared runtime requires its canonical build environment")
@@ -1307,7 +1355,16 @@ def prepared_context(root: Path, runtime: Path, environment: dict) -> tuple:
     if inherited_worktree and inherited_worktree != str(repository):
         raise ValueError("prepared runtime has a foreign worktree")
     meta_path = paths_module.safe_path(run / "run-metadata.json")
-    metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+    info = meta_path.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("prepared runtime owner must be an independent regular file")
+    raw = meta_path.read_bytes()
+    metadata = json.loads(raw.decode("utf-8"))
+    if not isinstance(metadata, dict):
+        raise ValueError("invalid prepared runtime owner")
+    if previous is not None and (previous[0] != meta_path or not _same_live_producer(
+            paths_module, paths, previous[1], raw, metadata)):
+        raise ValueError("prepared runtime canonical owner changed")
     if (metadata.get("schema") != "aaos.run-retention/v1"
             or metadata.get("owner") != "ArcheAxis-Knowledge-OS"
             or metadata.get("worktree_root") != str(repository)
@@ -1320,7 +1377,7 @@ def prepared_context(root: Path, runtime: Path, environment: dict) -> tuple:
         raise ValueError("prepared runtime output is outside its caller artifacts or formal rt")
     if root == paths["artifacts"] or runtime != root / "runtime":
         raise ValueError("prepared runtime output layout differs")
-    return meta_path, sha256(meta_path)
+    return meta_path, raw
 
 
 def expected_model_members(model: Path, name: str | None) -> dict:
@@ -1860,10 +1917,9 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         root.mkdir(parents=True, exist_ok=False)
         returned = _runtime_preparer(root)
         if (returned != root / "runtime/python.exe"
-                or {path.name for path in root.iterdir()} != {"runtime"}
-                or sha256(prepared_owner[0]) != prepared_owner[1]):
-            raise ValueError("prepared runtime layout or canonical owner changed")
-        prepared_context(root, args.runtime, _runtime_environment)
+                or {path.name for path in root.iterdir()} != {"runtime"}):
+            raise ValueError("prepared runtime layout changed")
+        prepared_owner = prepared_context(root, args.runtime, _runtime_environment, previous=prepared_owner)
         prepared_files = prepared_runtime_snapshot(args.runtime)
     validate_runtime_tree(args.runtime)
     validate_app_local_vc_runtime(args.runtime)
@@ -2075,10 +2131,9 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
                          "start-backend.py", "start-backend.cmd", *APP_LOCAL_VC_RUNTIME}
         if {path.name for path in root.iterdir()} != expected_root:
             raise ValueError("unexpected member in prepared backend root")
-        if (prepared_runtime_snapshot(args.runtime) != prepared_files
-                or sha256(prepared_owner[0]) != prepared_owner[1]):
-            raise ValueError("prepared runtime or canonical owner changed during staging")
-        prepared_context(root, args.runtime, _runtime_environment)
+        if prepared_runtime_snapshot(args.runtime) != prepared_files:
+            raise ValueError("prepared runtime changed during staging")
+        prepared_context(root, args.runtime, _runtime_environment, previous=prepared_owner)
     files: dict[str, dict[str, object]] = {}
     for path in sorted(ordinary_path(p) for p in filesystem_path(root).rglob("*") if p.is_file()):
         relative = path.relative_to(root).as_posix()
