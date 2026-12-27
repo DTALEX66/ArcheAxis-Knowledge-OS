@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Cable, GraduationCap } from "lucide-react";
 import { coreCommand } from "../api/core";
@@ -26,6 +26,7 @@ const evidenceStateLabel: Record<string,string> = { FORMAT_REFERENCE:"格式说�
 const dispositionLabel: Record<string,string> = { CURRENT_PAGE_SELECTED:"当时选用", FROZEN_NOT_SELECTED:"当时未选用", "REJECT-CORE":"当时不适用", "REVIEW-BLOCK":"当时等待审核" };
 const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理方法", CONTRACT_ADAPTER:"通过适配器接入", DIRECT_DEPENDENCY:"作为基础组件", PYTHON_WORKER:"通过文件处理服务接入", REFERENCE_ONLY:"仅供参考", SELF_BUILD_GAP:"功能仍待实现", SIDECAR:"通过独立服务接入", UX_DONOR:"参考交互设计" };
 const resourceFutureTitles:Readonly<Record<string,string>>={F18:"扩展身份、版本与资格",F20:"API 专用适配",F21:"CLI 专用适配",F22:"SDK 专用适配",F23:"MCP 专用适配",F26:"许可、安装与维护"};
+const RESOURCE_PAGE_SIZE=8;
 const resourceFutureSlots=FUTURE_SLOTS.filter(slot=>slot.landing_page==="P15");
 const resourceCategoryOptions:readonly {value:ResourceClass|"all";label:string}[]=[{value:"all",label:"全部来源"},...Object.entries(SURFACE_CLASS_LABEL).map(([value,label])=>({value:value as ResourceClass,label}))];
 const capabilityName = (capability: string) => capability === "text.extract" ? jobKindLabel(capability) : capabilityOperationName(capability);
@@ -84,6 +85,8 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ResourceClass | "all">("all");
   const [statusFilter,setStatusFilter]=useState<DirectoryStatusFilter>("all");
+  const [sourcePage,setSourcePage]=useState(0);
+  const selectedHeading=useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<ResourceEntry | null>(null);
   const [read, setRead] = useState<Read>({ state: "not_read" });
   const [message, setMessage] = useState("");
@@ -189,10 +192,16 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     setMessage(""); setTab(next);
   }
   const term = query.trim().toLocaleLowerCase();
-  const projected = RESOURCE_CATALOG.entries.map(entry => ({entry,slot:projectResourceReadSlot(entry,read)}));
-  const visible = projected.filter(({entry,slot}) => (category === "all" || entry.surface_class === category)
+  const projected = useMemo(()=>RESOURCE_CATALOG.entries.map(entry => ({entry,slot:projectResourceReadSlot(entry,read)})),[read]);
+  const visible = useMemo(()=>projected.filter(({entry,slot}) => (category === "all" || entry.surface_class === category)
     && matchesDirectoryStatus(slot,statusFilter)
-    && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term)));
+    && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term))),[projected,category,statusFilter,term]);
+  const pageCount=Math.max(1,Math.ceil(visible.length/RESOURCE_PAGE_SIZE));
+  const currentPage=Math.min(sourcePage,pageCount-1);
+  const pageRows=visible.slice(currentPage*RESOURCE_PAGE_SIZE,(currentPage+1)*RESOURCE_PAGE_SIZE);
+  const selectedIndex=selected?visible.findIndex(({entry})=>entry.stable_key===selected.stable_key):-1;
+  function chooseSource(entry:ResourceEntry){if(selected===entry){selectedHeading.current?.scrollIntoView?.({block:"nearest"});selectedHeading.current?.focus({preventScroll:true});}else setSelected(entry);}
+  useEffect(()=>{if(!selected||tab!=="resources")return;selectedHeading.current?.scrollIntoView?.({block:"nearest"});selectedHeading.current?.focus({preventScroll:true});},[selected]);
   const connection = selected ? projectResourceReadSlot(selected, read) : null;
   const canLocate=connection?.state==="observed"&&connection.setting!=="unknown"&&!!connection.route&&!restoring&&changing===null;
   const originalConflicts = selected?.original_surface.conflicts;
@@ -200,20 +209,25 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
 
   const directory = <section className="resource-directory-pane" data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
     <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源 · {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条原冲突。开关与连接仅依据本轮读回；具体任务的执行与当前授权未核实。</p>
-    <div className="resources-controls"><AaosField label="查找资源与原冲突" value={query} onChange={event => setQuery(event.currentTarget.value)}/>
-      <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={setCategory}/>
-      <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={setStatusFilter}/>
+    <div className="resources-controls"><AaosField label="查找资源与原冲突" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
+      <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={value=>{setCategory(value);setSourcePage(0);}}/>
+      <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={value=>{setStatusFilter(value);setSourcePage(0);}}/>
     </div>
     <p>筛选结果 {visible.length} 项。浏览不会安装、升级、授权或启动组件。</p>
-    {!visible.length?<p>没有匹配的来源。<Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");}}>清空来源筛选</Button></p>:null}
+    {!visible.length?<p>没有匹配的来源。<Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");setSourcePage(0);}}>清空来源筛选</Button></p>:null}
     <div className="stitch-resource-browser resources-directory">
-      <ul className="resources-list" aria-label="来源列表">{visible.map(({entry,slot}) => <li key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => setSelected(entry)}>
+      <div className="resources-list-pane"><ul className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => <li key={entry.stable_key} data-resource-key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
         <strong>{resourceTitle(entry)}</strong><span>{SURFACE_CLASS_LABEL[entry.surface_class]} · {absorptionLabel[entry.absorption_mode] ?? "待确认"}</span>
         <span className="resource-directory-observation">{directoryStatusLabel(slot)}</span>
       </button></li>)}</ul>
+      {visible.length>RESOURCE_PAGE_SIZE?<div className="resources-pagination" role="group" aria-label="来源分页">
+        <Button disabled={currentPage===0} onClick={()=>setSourcePage(currentPage-1)}>上一页来源</Button>
+        <span aria-live="polite">第 {currentPage+1} / {pageCount} 页 · {visible.length} 项</span>
+        <Button disabled={currentPage+1>=pageCount} onClick={()=>setSourcePage(currentPage+1)}>下一页来源</Button>
+      </div>:null}</div>
       <div className="resources-inspector-stack"><aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
-        <h3>{resourceTitle(selected)}</h3>
-        {!visible.some(({entry})=>entry.stable_key===selected.stable_key)?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:null}
+        <h3 ref={selectedHeading} tabIndex={-1}>{resourceTitle(selected)}</h3>
+        {selectedIndex<0?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)!==currentPage?<p>已选来源位于第 {Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)+1} 页，详情仍保留。 <Button onClick={()=>setSourcePage(Math.floor(selectedIndex/RESOURCE_PAGE_SIZE))}>返回所选来源页</Button></p>:null}
         <p>来源类别：{SURFACE_CLASS_LABEL[selected.surface_class]}；接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
         <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"}</p>
         <section aria-label="启用条件"><h4>登记时启用条件 · {selected.qualification.activation.state === "FROZEN" ? "当时冻结" : "仅供参考"}</h4>

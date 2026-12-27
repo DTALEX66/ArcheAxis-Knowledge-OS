@@ -1744,6 +1744,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > .stitch-reader-empty[data-glass-surface=pane] {
       display:flex;flex-direction:column;flex:1 1 auto;min-block-size:0;gap:10px;overflow:clip;
       box-sizing:border-box;inline-size:100%;max-inline-size:100%;align-self:stretch;
+      & > [data-sideglass-stage-header] {flex:0 0 auto;min-width:0}
       & > :is(h2,h3,.stitch-reader-empty-actions) {flex:0 0 auto;margin-block:0}
     }
     & .reader-choice-scroll {flex:1 1 auto;min-block-size:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding:8px;padding:0 6px 1px 1px}

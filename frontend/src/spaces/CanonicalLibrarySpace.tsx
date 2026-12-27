@@ -1670,6 +1670,9 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     {originalReadingSurface}
   </div>:originalReadingSurface;
   const readerChooser=!document&&!source&&!readerSourceTools;
+  const returnCourseAction=onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
+      initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
+      <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null;
   const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
   if(assetGrantRecord&&document&&purpose==="reader"){
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
@@ -1747,15 +1750,13 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         {backToLibrary}
         {libraryToolGroup}
       </SecondaryRail>}
-    <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={readerChooser?<>{listControls}{parentReturn}</>:parentReturn}/>
-    {!subtitleDesk && (document || !readerSourceTools) && feedback}
+    {!readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>}
+    {!readerChooser && !subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}
       <SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>
-    </div>:!subtitleDesk && (source || document || readerSourceTools || !onLibraryView) && backToLibrary}
-    {onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
-      initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
-      <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null}
+    </div>:!readerChooser && !subtitleDesk && (source || document || readerSourceTools || !onLibraryView) && backToLibrary}
+    {!readerChooser&&returnCourseAction}
     {!document&&!readerSourceTools&&!readerChooser?listControls:null}
     {!document&&readerSourceTools?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</GlassSurface></>:null}
     {document ? <>
@@ -1830,6 +1831,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     </> : source ? readerSourceTools ? null : <>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents">
       <summary>打开其他已保存文档</summary>{documentList}
     </details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</> : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty">
+      {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{!onLibraryView&&backToLibrary}{returnCourseAction}</>}/>}
+      {readerChooser&&feedback}
       <h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>
       {!refreshingLists && !listError && documents.length === 0 && <div className="stitch-reader-empty-actions">
         {onOpenImport && sources.length===0 && <button type="button" className="stitch-library-primary" onClick={onOpenImport}>导入第一份资料</button>}

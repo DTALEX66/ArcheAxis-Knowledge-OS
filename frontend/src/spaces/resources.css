@@ -81,3 +81,10 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 @media(forced-colors:active) {
  .resource-directory-pane :is(.stitch-resource-details,[aria-label="工作区能力设置与连接"]) {background:Canvas;color:CanvasText;border-color:CanvasText;}
 }
+
+/* Same pager pattern as P16/P17, with one bounded business scroll owner. */
+.resources-list-pane {min-width:0;display:grid;gap:var(--ax-space-2);align-content:start;}
+.resources-pagination {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ax-space-2);min-width:0;}
+.resources-pagination > span {font-size:var(--ax-text-caption);color:var(--ax-fg-secondary);}
+.resources-pagination button {min-block-size:36px;white-space:normal;}
+.resource-directory-pane .stitch-resource-details h3[tabindex]:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:4px;}
