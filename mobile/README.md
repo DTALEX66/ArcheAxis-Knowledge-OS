@@ -20,7 +20,8 @@ node mobile/server.mjs
 - 2026-12-27 首次当前完整手机候选远端 `6e465c2da909d3d620434b4e92d818f5ca353468`（本地测试等树 `7f277119cc01ed1da20bdccd1712d89cbbcc02a8` / tree `95f7c4cd940487a9103f250c744756c96213abdf`），真实构建 `aaos-mobile-541b78d6c5c60861`。
 - 同版 provider 权威 25/25、生命期 15/15、独立 Chromium 执行 21 张截图/11 里程碑/0 视觉硬红、0 外连/HTTP/JS；320/390/430 双主题、320 底部操作真命中、搜索返回保留、PDF 2 页与原注记、SRT 精确第二条与注记通过断开 HTTP 后冷重启，手动交接包原件 SHA 及重复导出逐字节相同。PWA receipt SHA-256 `2f3bd0e5a919ab09db6f626246b66dccc83f5298f75d1e96bdaf282cde2bb721`。
 - 同版经验笔记/链接真实追加验证 3/3（中文、多行、emoji、结合字符、搜索、离线读回及实际交接导出原 UTF-8 SHA；非桌面回执）；receipt `21b1d1fdcca745aba3e6546b42f22ed7df9ddca9a125147716e2079b5567e490`。原 portable 测试也通过，生成离线 HTML SHA `c252752dee18914bfb594f22759ccdd1b4d4a5fa1ff0caae58b29e6880bfd82f`。完整受控证据 ZIP SHA `a2ec173479830c5ef0c991a6004b29fa26a05d98348c35ae99f6de57f9dbd6de`。
-- 以上基线非正式发行，不包括真机、生产桌面 Core 或 Owner 视觉签收。后继仅明确笔记/经验入口文案，另取同版验收，不能把前版凭证冒充后继。
+- 后继微文案正式远端 `36c0d2e90352be174d246793f0feedd3f725649a`（本地 `31c39e8b3a17380357f35cd7f39646a94cf6efd2` / tree `3a6d9f73731ffeda55569b080bdc7ac1ed01d49c`）；16 真图、7 真实记录，四处新文案在 320/390/430 均完整命中，原笔记/链接/搜索返回/冷离线读回/导出与原 portable 复验通过；0 外网/HTTP/JS，build `aaos-mobile-a2fd2227f6580dd3`，receipt `1bf473b1686ebd767575f0736900cfabfd8f4538655ab0741b0cd3c182ca06c0`，便携 HTML SHA `f244b91ff0b9f1cfbbe4f5895a0a40dedd4976833648b62e5a4b7186142b89eb`，专项 ZIP SHA `bd683fb15d1c96616414e31f0905afb509f98a7c40bda6512182e110fd662a4f`。此处测试的 note 是文字输入，保存时去首尾空白，哈希与保存后的 UTF-8 一致；不宣称手写识别。
+- 以上两个基线均非正式发行，不包括真机、生产桌面 Core 或 Owner 视觉签收。微文案专项并非后继完整21图重跑；继承未变的协议及源码范围需明示。纯笔记、链接、经验、阅读不需要配对或开启课程/课件/复习；配对及回执仅是用户选择文件交接时的真实边界。遵照 [Owner 自主工作流](../docs/truth/PRODUCT_IDENTITY_V2.md#owner-user-directed-workflow-20261227)。
 - 复跑：`node mobile/check-browser-only.mjs`、`node mobile/check-portable.mjs`；原 Core 相关门不绕过。
 
 ## 历史状态（2026-12-25 · SUP-044 共享资产权威）

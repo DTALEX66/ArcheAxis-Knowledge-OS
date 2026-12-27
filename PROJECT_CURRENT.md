@@ -8,6 +8,8 @@
 
 **2026-12-27 DOT 独立前端接续**｜[当前候选、真实证据与未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。此候选未替换 main；DSH 已由 Owner 暂停。 [移动端桌面派生当前范围](docs/current/AAOS-MOBILE-ASSET-CONTRACT.md#最新-owner-决定2026-12-27-1525-北京时间)。
 
+**用户自主工作流**｜[产品身份最新 Owner 决定](docs/truth/PRODUCT_IDENTITY_V2.md#owner-user-directed-workflow-20261227)；[完整闭环是产品验收、不是用户必经流程](docs/truth/CLOSED_LOOP_DEFINITION.md#owner-optional-workflow-20261227)。
+
 **重开会话**｜打开[当前交接与可复制提示词](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md#new-chat-prompt)，随后按[闭环对账与接续动作](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)继续。
 
 | 要找的内容 | 从这里进入 |
