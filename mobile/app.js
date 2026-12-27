@@ -1,4 +1,4 @@
-import {open,commit,collect,same,uuid,text,raw,cues,prepare,receive,sha,bytes,ensure,deliveryState,moveUnsentDraft,resendMissingCapture,reconciliationRequest} from './exchange.js'
+import {open,readState,StateChanged,commit,collect,same,uuid,text,raw,cues,prepare,receive,sha,bytes,ensure,deliveryState,moveUnsentDraft,resendMissingCapture,reconciliationRequest} from './exchange.js'
 const assets=globalThis.AAOS_BUNDLE
 const asset=key=>assets?.[key]||'/'+key
 const $=q=>document.querySelector(q)
@@ -600,6 +600,19 @@ async function act(action){
       // Success is the persistent transaction, not merely opening another page.
       form.reset();captureForm=null;captureFiles=[];captureDraftChanged()
       show('queue');toast('手机已保存')
+    }catch(error){
+      if(!(error instanceof StateChanged))throw error
+      // Only a new capture can rebase. Keep the form and File objects in
+      // memory, never replay an approval, a target change or a stale edit.
+      let latest
+      try{latest=await readState()}catch{
+        toast('未能重新读取队列。草稿仍在本页，请稍后再保存。');return
+      }
+      const targetChanged=!!(state.target||latest.target)&&!same(state.target,latest.target)
+      state=latest
+      form.querySelector('[data-a="queue"]').innerHTML='队列 · '+waiting()+arrow
+      toast(targetChanged?'收件目标已变更。草稿仍在本页，请再次点“保存到手机”，导出前核对目标。'
+        :'另一个窗口已保存新内容。草稿仍在本页，请再次点“保存到手机”。')
     }finally{
       controls.forEach(e=>e.disabled=false)
       if(form.isConnected&&focused?.isConnected)focused.focus({preventScroll:true})
@@ -615,7 +628,7 @@ async function act(action){
   if(a==='reconcile-request'){
     const request=reconciliationRequest(state.target,opBy(id))
     download(JSON.stringify(request),id+'-reconcile.aaoshandoff')
-    toast('已导出核查请求，未发送原件。');return
+    toast('已请求下载核查文件。请核对保存位置，未发送原件。');return
   }
   if(a==='resend'){
     if(!confirm('为当前收件箱建立一份重送草稿？它仍留在手机，需另行导出并送到桌面。'))return

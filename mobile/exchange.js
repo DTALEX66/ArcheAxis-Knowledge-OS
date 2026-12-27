@@ -52,11 +52,17 @@ export async function open(){
     r.onsuccess=()=>ok(r.result)
     r.onerror=()=>no(r.error)
   })
+  return readState()
+}
+export function readState(){
   return new Promise((ok,no)=>{
     const r=db.transaction('local').objectStore('local').get('state')
     r.onsuccess=()=>ok(r.result||structuredClone(state0))
     r.onerror=()=>no(r.error)
   })
+}
+export class StateChanged extends Error{
+  constructor(){super('另一个窗口已保存新内容。请先保留未保存的编辑，再重新打开。')}
 }
 export function commit(next){
   return new Promise((ok,no)=>{
@@ -67,7 +73,7 @@ export function commit(next){
     let sequence
     tx.oncomplete=()=>{next.seq=sequence;ok(next)}
     r.onsuccess=()=>{
-      if((r.result?.seq||0)!==next.seq){no(Error('另一个窗口保存了新内容。请刷新后重新选择。'));tx.abort();return}
+      if((r.result?.seq||0)!==next.seq){no(new StateChanged());tx.abort();return}
       sequence=next.seq+1
       store.put({...next,seq:sequence},'state')
     }
