@@ -93,8 +93,10 @@ export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items 
     const future = futureSlotFor(id);
     const label = future ? futureTitles[future.id] : capability ? capabilityDetailText(original) : original;
     const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
+    const placement=capabilityPlacementFor(id);
     const search = [id, original, label, source, area, step, displayStep, aliases, capability?.atlas.canonical_name,
       future?.container, future?.object_context, future?.display_context,
+      placement?.navigationPrimary, placement?.navigationSecondary, placement?.displayContext, placement?.landingPage,
       page?.label, page && "PAGE-" + page.id, source === "兼容方向" ? state + " " + compatibilityHistoryLabel(state) + " " + compatibilityDirectionAliases(id) : ""].join(" ").toLowerCase();
     const note = id === "F09" ? "历史合成单摆计算已有限验证；研究页中的同版操作闭环尚未验证。完整仿真扩展仍为规划。" : source !== "兼容方向" ? notes[source] : compatibilityHistoryNote(state);
     return { id, label, source, search, capability, page, note, state };
@@ -105,12 +107,20 @@ const areas = [...new Set(capabilityTasks.map(group => group.area))];
 const sources = [...new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.source)))];
 
 const ids = new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.id.toLowerCase())));
+// A known explicit ID selects the exact registered row, never another row
+// that only mentions its prefix or cross-reference. Multiple explicit IDs
+// select that set; ordinary words remain conjunctive across the merged text.
+function taskMatches(row:{id:string;search:string},words:readonly string[]) {
+  const explicit=words.filter(word=>ids.has(word));
+  return (!explicit.length||explicit.includes(row.id.toLowerCase()))
+    && words.every(word=>ids.has(word)||row.search.includes(word));
+}
 export function countFutureMatches(query: string) {
   const term=query.toLowerCase().trim();
   const exact=ids.has(term);
   const words=term.split(/\s+/).filter(Boolean);
   return capabilityTasks.reduce((n,group)=>n+group.rows.filter(row=>row.source==="未来扩展" &&
-    (exact ? row.id.toLowerCase()===term : words.every(word=>row.search.includes(word)))).length,0);
+    (exact ? row.id.toLowerCase()===term : taskMatches(row,words))).length,0);
 }
 
 export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection, fixedSource, onDiscoveryFilterChange }: SettingsLink & {
@@ -140,7 +150,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   const exact = ids.has(term);
   const words = term.split(/\s+/).filter(Boolean);
   const groups = capabilityTasks.map(group => ({ ...group, rows: group.rows.filter(row =>
-    (!source || source === row.source) && (exact ? row.id.toLowerCase() === term : words.every(token => row.search.includes(token)))) }));
+    (!source || source === row.source) && (exact ? row.id.toLowerCase() === term : taskMatches(row,words))) }));
   const count = (zone:string) => groups.reduce((n, group) => n + (zone === group.area ? group.rows.length : 0), 0);
   const matched = areas.filter(zone => count(zone));
   // A software query can also match unrelated family/feature rows in other areas.

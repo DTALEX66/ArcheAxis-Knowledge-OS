@@ -14,6 +14,7 @@ import { CanonicalLearningSpace } from "./CanonicalLearningSpace";
 import type { LearningDraft } from "../presentation/coreWorkingState";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { EmptyState } from "../design-system/shell";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { OpenDesignCoursePath } from "../design-system/OpenDesignCoursePath";
 import "./stitch-learning.css";
@@ -187,6 +188,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   const opener=useRef<HTMLButtonElement|null>(null);
   const back=useRef<HTMLButtonElement|null>(null);
   const directory=learningPane==="courses"&&!courseId&&!knowledgeId;
+  const directoryCatalogFailure=libraryTabs&&pageId==="07"&&directory&&!start.visible?catalogFailure:null;
   // Direct reading retains the practice editors, never an old permission
   // decision or lesson body. Remount only the read-only stored projection.
   const visibleInLibrary=useContext(LearningContentVisible);
@@ -283,7 +285,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       <button type="button" aria-pressed={learningPane === "imports"} onClick={() => showLearningPane("imports")}>课堂与外部课程</button>
       <button type="button" aria-pressed={learningPane === "context"} onClick={() => showLearningPane("context")}>学习说明</button>
     </nav>}
-    {failure && (!libraryTabs||!start.visible&&pageId==="07"&&(!courseId||learningPane==="sources")) ? <div className="stitch-learning-notice"><p role="alert">{failure.message}</p>{reason ? <p className="state-reason">{reason}</p> : null}<RawReceiptButton label={failure.label} payload={failure.cause}/></div> : null}
+    {failure && !directoryCatalogFailure && (!libraryTabs||!start.visible&&pageId==="07"&&(!courseId||learningPane==="sources")) ? <div className="stitch-learning-notice"><p role="alert">{failure.message}</p>{reason ? <p className="state-reason">{reason}</p> : null}<RawReceiptButton label={failure.label} payload={failure.cause}/></div> : null}
     <div className="stitch-learning-stage-content" ref={stageContent} hidden={start.visible}>
       <section tabIndex={-1} hidden={learningPane !== "courses"} className="stitch-learning-stage" aria-label="课程内容槽">
         <section className="stitch-learning-glass learning-directory" aria-label="已保存课程" hidden={libraryTabs&&!directory}>
@@ -293,6 +295,12 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
               {libraryTabs?"用资料生成 AI 课程":"用资料制作课件"}</button>
             {!libraryTabs&&<button disabled={loading} onClick={() => void load()}>刷新课程</button>}
           </header>
+          {directoryCatalogFailure&&<div className="aaos-read-recovery learning-directory-recovery" data-read-failed="true" role="group" aria-label="读取与恢复课程列表">
+            <p role="alert">{directoryCatalogFailure.message}</p>
+            <AaosButton variant="primary" className="learning-primary" disabled={loading} onClick={()=>{directoryHeading.current?.focus();void load();start.reload();}}>重试读取课程</AaosButton>
+            <RawReceiptButton label={directoryCatalogFailure.label} payload={directoryCatalogFailure.cause}/>
+            {reason?<p className="state-reason">{reason}</p>:null}
+          </div>}
           {loading || start.checking ? <p role="status">正在读取课程…</p> : null}
           {complete && !savedCount && !positions.length ? <EmptyState icon={GraduationCap}
             title="尚无已保存课程。"
@@ -337,7 +345,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
               <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("imports");}}>浏览已存课件</button>
               <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("external");}}>导入或打开外部课程</button>
               <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("context");}}>学习说明</button>
-              <button type="button" disabled={loading} onClick={()=>{void load();start.reload();}}>刷新课程</button>
+              {!directoryCatalogFailure&&<button type="button" disabled={loading} onClick={()=>{void load();start.reload();}}>刷新课程</button>}
             </div>
           </details>}
         </section>

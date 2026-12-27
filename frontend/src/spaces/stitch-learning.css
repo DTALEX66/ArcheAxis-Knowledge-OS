@@ -42,6 +42,12 @@
 .stitch-learning-item-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .stitch-learning-item-actions button { flex:1 1 12rem; }
 .stitch-learning-notice { display:grid; gap:4px; padding:8px 12px; border-inline-start:2px solid var(--ax-accent); background:var(--ax-bg-inset); flex:none; }
+/* The course directory uses the same compact local recovery row as other
+   business surfaces, without an extra global notice or repeated refresh. */
+.stitch-learning-family .learning-directory-recovery { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:8px; min-inline-size:0; max-inline-size:100%; }
+.stitch-learning-family .learning-directory-recovery > [role=alert] { flex:0 1 auto; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; margin:0; padding:6px 10px; overflow-wrap:anywhere; }
+.stitch-learning-family .learning-directory-recovery > button { flex:none; inline-size:fit-content; max-inline-size:100%; }
+.stitch-learning-family .learning-directory-recovery > .state-reason { flex:1 1 100%; margin:0; overflow-wrap:anywhere; }
 .stitch-learning-empty { color:var(--ax-fg-secondary); }
 .stitch-learning-steps { display:grid; gap:6px; padding-inline-start:22px; margin:0; }
 .stitch-learning-queue { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:8px; padding:0; margin:0; list-style:none; }

@@ -163,3 +163,19 @@ it("keeps the guide start visible and leaves the complete reference collapsed",a
   expect(details).not.toHaveAttribute("open");
   expect(reference).toHaveFocus();
 });
+
+it("makes independent study and storage explicit without advancing the checklist on navigation", async () => {
+  localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY,JSON.stringify({version:1,shown:true,current:4,completed:[]}));
+  const user=userEvent.setup(),onPage=vi.fn().mockReturnValue(true);
+  render(<FirstUseGuide onPage={onPage} autoOpen={false}/>);
+  act(()=>requestFirstUseGuide());
+  expect(within(dialog()).getByText("资料、笔记、经验与灵感可独立保存；学习路径可选。")).toBeVisible();
+  expect(within(dialog()).getByText("按需阅读知识、选课程、练习或讲解。")).toBeVisible();
+  await user.click(within(dialog()).getByText("核对结果与名词说明",{selector:"summary"}));
+  expect(within(dialog()).getByText("已接纳且仍有效的知识可直接练习，无需课程或 AI。展示过内容不等于掌握。")).toBeVisible();
+  expect(within(dialog()).getByRole("checkbox")).not.toBeChecked();
+  await user.click(within(dialog()).getByRole("button",{name:"打开学习库"}));
+  expect(onPage).toHaveBeenCalledWith("06");
+  expect(screen.queryByRole("dialog",{name:"首次使用引导"})).toBeNull();
+  expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!)).toMatchObject({current:4,completed:[]});
+});

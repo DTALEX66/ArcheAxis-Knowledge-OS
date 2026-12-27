@@ -9,7 +9,7 @@ import { CAPABILITY_PLACEMENT_SOURCE, capabilityPlacementFor } from "../api/gene
 import { FUTURE_SLOT_SOURCE, FUTURE_SLOTS, futureSlotFor } from "../api/generated/future-slot-projection";
 import { canNavigateToCapability } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
-import { CapabilityTaskIndex, capabilityTasks } from "../spaces/CapabilityTaskIndex";
+import { CapabilityTaskIndex, capabilityTasks, countFutureMatches } from "../spaces/CapabilityTaskIndex";
 import { futureTitles, futurePlanningScope } from "../spaces/futurePlanningPresentation";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 
@@ -26,6 +26,7 @@ it("projects all535 exact published placements, without changing IDs, historic d
   const authority=JSON.parse(raw.toString("utf8")).entries as
     (Record<typeof fields[number],string>&{id:string;actualLeafExecutionQualified:boolean;entryState:string;source:string;originalIndexArea:string;originalIndexStep:string;originalRelatedPage:string})[];
   const rows=capabilityTasks.flatMap(g=>g.rows);
+  const indexed=new Map(rows.map(row=>[row.id,row] as const));
   const sourceRows=new Map(capabilityTasks.flatMap(g=>g.rows.map(row=>[row.id,{source:row.source,area:g.area,step:g.step,page:"P"+g.relatedPage,state:row.state||"SOURCE_REGISTERED"}] as const)));
   expect(authority).toHaveLength(535);
   expect(new Set(authority.map(x=>x.id)).size).toBe(535);
@@ -33,6 +34,7 @@ it("projects all535 exact published placements, without changing IDs, historic d
   const pages=new Set(UI_PAGES.map(p=>"P"+p.id));
   for(const item of authority){
     expect(capabilityPlacementFor(item.id)).toEqual(Object.fromEntries(fields.map(field=>[field,item[field]])));
+    for(const alias of ["navigationPrimary","navigationSecondary","displayContext","landingPage"] as const) expect(indexed.get(item.id)?.search).toContain(item[alias].toLowerCase());
     expect(item.actualLeafExecutionQualified).toBe(false);
     expect(sourceRows.get(item.id)).toEqual({source:item.source,area:item.originalIndexArea,step:item.originalIndexStep,page:item.originalRelatedPage,state:item.entryState});
     expect(pages.has(item.landingPage)||item.landingPage==="GLOBAL-COLLAB").toBe(true);
@@ -221,4 +223,62 @@ it("shows the learner-facing P07 display label but preserves exact historical in
     expect(bridge).not.toHaveBeenCalled();
     ui.unmount();
   }
+});
+
+// Discover by the published user-facing placement, not only by the internal ID.
+// The original source group and its real route remain intact.
+it.each([
+  ["UI-04","学习库 双链与图谱","全部","04"],
+  ["CAP-0120#7","通用与外观 浅色","全部","19"],
+  ["F20","扩展与插件 应用接口适配","未来规划","15"],
+  ["F23","扩展与插件 MCP 工具接入与授权","未来规划","15"],
+] as const)("discovers the registered placement of %s through real site search",async(id,query,filter,target)=>{
+  const user=userEvent.setup(),open=vi.fn(),settings=vi.fn(),navigate=vi.fn();
+  const historical=capabilityTasks.find(g=>g.rows.some(row=>row.id===id))!;
+  const {container}=render(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={open} onSettingsSection={settings}/>);
+  await user.click(screen.getByRole("button",{name:filter}));
+  await user.type(screen.getByLabelText("查找能力"),query);
+  const area=screen.getByRole("button",{name:new RegExp("^"+historical.area+" · [0-9]+$")});
+  await user.click(area);
+  const step=Array.from(container.querySelectorAll<HTMLDetailsElement>("details.org-step")).find(x=>x.querySelector(":scope > summary")?.textContent?.startsWith(historical.displayStep+" · "));
+  expect(step).toBeDefined();
+  if(!step!.open)await user.click(step!.querySelector(":scope > summary")!);
+  let row=step!.querySelector<HTMLElement>('[data-task-id="'+id+'"]');
+  while(!row){
+    const next=within(step!).queryByRole("button",{name:"下一页"});
+    if(!next||next.hasAttribute("disabled"))break;
+    await user.click(next);row=step!.querySelector<HTMLElement>('[data-task-id="'+id+'"]');
+  }
+  expect(row).toBeVisible();
+  await user.click(within(row!).getByText("位置与使用条件"));
+  const disclosure=row!.querySelector("details.org-entry-placement")!;
+  const placement=capabilityPlacementFor(id)!;
+  expect(disclosure).toHaveTextContent(placement.navigationPrimary+" / "+placement.navigationSecondary);
+  expect(disclosure).toHaveTextContent(placement.displayContext);
+  if(target==="19"){
+    await user.click(within(row!).getByRole("button",{name:"前往关联设置 · 通用与外观"}));
+    expect(settings.mock.calls).toEqual([["general"]]);expect(open).not.toHaveBeenCalled();
+  }else{
+    if(filter==="未来规划"){
+      expect(disclosure).toHaveTextContent("计划位置已确定，接入、授权和运行验收完成后才提供操作入口");
+      expect(row).toHaveTextContent("设置 / 扩展与插件 / 资源与扩展 · 资源与扩展");
+      expect(within(row!).queryByRole("button",{name:/执行|启用|安装|授权/})).toBeNull();
+    }
+    await user.click(within(step!).getByRole("button",{name:/^相关页面 · /}));
+    expect(open.mock.calls).toEqual([[target]]);expect(settings).not.toHaveBeenCalled();
+  }
+  expect(navigate).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});
+
+it("treats a registered ID token as a row selector instead of a prefix or another row's placement reference",()=>{
+  const open=vi.fn();
+  const view=render(<CapabilityTaskIndex query="CAP-0050#1 项目记忆" onOpenPage={open} onDetails={vi.fn()}/>);
+  const matched=()=>Array.from(view.container.querySelectorAll<HTMLElement>(".org-entry[data-task-id]")).map(row=>row.dataset.taskId);
+  expect(matched()).toEqual(["CAP-0050#1"]);
+  view.rerender(<CapabilityTaskIndex query="CAP-0050#1 CAP-0050#11 项目记忆" onOpenPage={open} onDetails={vi.fn()}/>);
+  expect(matched().sort()).toEqual(["CAP-0050#1","CAP-0050#11"]);
+  expect(countFutureMatches("F20 F23")).toBe(2);
+  expect(countFutureMatches("F20 扩展与插件")).toBe(1);
+  expect(countFutureMatches("UI-04 双链与图谱")).toBe(0);
+  expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
 });

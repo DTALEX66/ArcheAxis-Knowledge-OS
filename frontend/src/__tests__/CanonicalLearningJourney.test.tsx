@@ -277,3 +277,38 @@ it("ordinary course source back navigation does not re-read the existing directo
  await user.click(screen.getByRole("button",{name:"返回课程目录"}));
  expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(reads);
 });
+
+it("offers exactly one visible P07 catalog retry beside its diagnostic, retaining history and reporting a genuine read",async()=>{
+ readyCourseScope();
+ let reads=0, resolveRetry!:(value:unknown)=>void;
+ let retry=new Promise(resolve=>{resolveRetry=resolve;});
+ bridge.call.mockImplementation(async(op:string)=>{
+  if(op==="documents_list")return {documents:[],next_cursor:null};
+  if(op==="course_list"){
+   if(++reads===1)throw Error("synthetic catalog failure");
+   return retry;
+  }
+  throw Error(op);
+ });
+ render(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
+ const panel=await screen.findByRole("group",{name:"读取与恢复课程列表"});
+ expect(within(panel).getByRole("alert")).toHaveTextContent("课程列表读取失败，请重试。");
+ expect(screen.queryByText("尚无已保存课程。")).toBeNull();
+ const button=within(panel).getByRole("button",{name:"重试读取课程"});
+ expect(button).toBeVisible();
+ expect(within(panel).getByRole("button",{name:"查看诊断：课程列表读取失败"})).toBeVisible();
+ expect(screen.getAllByRole("button",{name:"重试读取课程",hidden:true})).toHaveLength(1);
+ expect(screen.queryByRole("button",{name:"刷新课程",hidden:true})).toBeNull();
+ await userEvent.click(button);
+ expect(screen.getByRole("heading",{name:"已保存课程"})).toHaveFocus();
+ expect(screen.getByText("正在读取课程…")).toBeVisible();
+ expect(screen.queryByRole("button",{name:"查看诊断：课程列表读取失败"})).toBeNull();
+ expect(screen.queryByText("尚无已保存课程。")).toBeNull();
+ resolveRetry({items:[row("recovered")],next_cursor:null});
+ expect(await screen.findByRole("button",{name:"课程recovered"})).toBeVisible();
+ expect(screen.queryByRole("group",{name:"读取与恢复课程列表"})).toBeNull();
+ expect(screen.queryByRole("alert")).toBeNull();
+ expect(screen.queryByText("尚无已保存课程。")).toBeNull();
+ expect(reads).toBe(2);
+ expect(bridge.call.mock.calls.every(([op])=>["course_list","documents_list"].includes(op))).toBe(true);
+});
