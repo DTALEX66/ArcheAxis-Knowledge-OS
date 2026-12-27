@@ -61,6 +61,8 @@ denied for commit.
 
 两份仍被原始清单引用的记录继续保留。旧目录名不能单独决定是否移出。现有验收门实际读取的证据、许可、兼容测试和原件定位继续按各自合同保管。当前决策和进度仍从本页顶部的现行入口读取。
 
+此后又逐字节核对 6 份旧资料，共 150,634 字节。原路径与历史分支固定提交一致，包括[根目录迁移记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/ROOT-RELOCATIONS.md)、[2026 年 10 月 24 日交接及清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/7087a94e2869bff30548adb33c769e2446deba69/docs/history/trae-agent-handoff-20261024)和[10 月 28 日交接、原文及映射](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/7087a94e2869bff30548adb33c769e2446deba69/docs/history/session-handoff-20261028-ui-followup)。恢复时可在空目录按固定提交取回原文件，再与候选 `ebf72f6c` 同路径的 Git 对象核对。10 月 8 日的复用交叉表清单仍是归档映射的直接输入，继续在原位保管。
+
 ## Required records before a move
 
 Every proposed relocation or archival action must first have one row compliant

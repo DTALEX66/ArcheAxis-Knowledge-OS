@@ -1855,7 +1855,7 @@ main01：`.project-local/runs/be268a2d33/document-check-missing-credential-nativ
 
 ### 2026-10-24 换TRAE Agent完整交接维护（产品仍PARTIAL）
 
-- Owner要求汇总已完成、未完成以及审计／体积清理，供TRAE新会话接续；新增 `docs/history/trae-agent-handoff-20261024/README.md` 和 `MANIFEST.json`，现行handoff与历史入口仅新增导航。内容区分旧5822整包与新b2 Host／2e Core、安装04残留与原stop、Green待五件资格、有限首版／延期、规则入口／接口／路径审计、七批175515文件／6504770283逻辑字节清理及策略拒绝，包含可直接粘贴提示词。
+- Owner要求汇总已完成、未完成以及审计／体积清理，供TRAE新会话接续；新增 [10 月 24 日交接记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/trae-agent-handoff-20261024/README.md) 和 [原清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/trae-agent-handoff-20261024/MANIFEST.json)，现行handoff与历史入口仅新增导航。内容区分旧5822整包与新b2 Host／2e Core、安装04残留与原stop、Green待五件资格、有限首版／延期、规则入口／接口／路径审计、七批175515文件／6504770283逻辑字节清理及策略拒绝，包含可直接粘贴提示词。
 - 仅只读重核Git／精确原沙盒与停止请求、现有checkpoint／指定回执，并检查文档引用和摘要；本轮没有产品开发、构建、模型推理、安装、Green、删除、推送或全量容量审计。交接是冻结快照，不替代活动指针／本唯一执行记录；TRAE实际规则加载与工具能力未验证。具体检查结果见本次本地 `trae-handoff-*` 回执，不能由本文预写结果推断PASS。
 
 ### 2026-10-24 TRAE接手现场核验、路径与增量体积审计（G01／CL-07／J6，整体PARTIAL）
@@ -2662,7 +2662,7 @@ Owner最新原话：“补齐最新截图包 不要再做了 该删掉的删掉 
 
 #### 2026-10-28 新会话交接已整理
 
-Owner要求梳理全部本项目对话、未完成任务并开启新会话。完整冻结提示词为 [session-handoff-20261028-ui-followup/README.md](../history/session-handoff-20261028-ui-followup/README.md)，覆盖最新取消项、24项已完成静态审计的问题、原af1风险与原始结果、已实现和待验层、a45／4c8／877分层CI、剩余任务顺序、完整双侧闭环与云推理延期、保护文件和本地未提交文档、候选／收据路径及暂停规则；不另建可变进度账本。此次仅核本地git身份和已有收据，未联网重查远端或CI。当前本地HEAD／origin跟踪仍a45de651、main／origin-main仍8d367bac，真实远端最后读回时点仍为前次交付收据的2026-10-27T21:48:23.4399844Z。
+Owner要求梳理全部本项目对话、未完成任务并开启新会话。完整冻结提示词为 [session-handoff-20261028-ui-followup/README.md](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/session-handoff-20261028-ui-followup/README.md)，覆盖最新取消项、24项已完成静态审计的问题、原af1风险与原始结果、已实现和待验层、a45／4c8／877分层CI、剩余任务顺序、完整双侧闭环与云推理延期、保护文件和本地未提交文档、候选／收据路径及暂停规则；不另建可变进度账本。此次仅核本地git身份和已有收据，未联网重查远端或CI。当前本地HEAD／origin跟踪仍a45de651、main／origin-main仍8d367bac，真实远端最后读回时点仍为前次交付收据的2026-10-27T21:48:23.4399844Z。
 
 Owner随后明确授权读取私有记忆索引，仅按授权查询MEMORY.md中AAOS交接与审计条目；此前自动审批因私有数据范围拒绝的首次请求保留为历史，追加明确授权后的正常调用成功，未访问无关私人内容或更新记忆。此次交接文件与三份current文档尚未提交／推送；六项原有dirty/untracked材料继续保护。新会话仅接收并只读核对交接，然后保持PAUSED；“开启新会话／给权限／读取私有记忆索引”不自行解释为恢复产品开发、额度监控或取消10%停止条件。新会话创建结果以官方工具回执为准。
 
@@ -2719,7 +2719,7 @@ Rust补充：a45-worker-preparation-mechanism及-312受控实验在3.13.14/3.12.
 
 #### 2026-10-28 当前入口规范化与恢复链复验
 
-当前交接入口已收敛，原13190字节/SHA256 312512b6d19e20d552f0848886bd2b12ffc86b4e044e8454bcbc006276559ed0按原字节保全于 docs/history/session-handoff-20261028-ui-followup/current-handoff-before-normalization-20261028.md，映射current-handoff-normalization-20261028.json记录原docs/current相对链接基准、归档与新入口摘要。当前入口6263字节，仅保留接续导航、Owner小窗要求及保护边界；10/26候选、最大化预览与旧CI状态迁出，冻结README及更早归档未改。文档权威检查通过；这是减少当前上下文冗余，不声明额外磁盘回收。六项预存材料逐SHA仍一致。
+当前交接入口已收敛，原13190字节/SHA256 312512b6d19e20d552f0848886bd2b12ffc86b4e044e8454bcbc006276559ed0按原字节保全于 [原交接文件](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/session-handoff-20261028-ui-followup/current-handoff-before-normalization-20261028.md)，[原映射](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/7087a94e2869bff30548adb33c769e2446deba69/docs/history/session-handoff-20261028-ui-followup/current-handoff-normalization-20261028.json)记录原docs/current相对链接基准、归档与新入口摘要。当前入口6263字节，仅保留接续导航、Owner小窗要求及保护边界；10/26候选、最大化预览与旧CI状态迁出，冻结README及更早归档未改。文档权威检查通过；这是减少当前上下文冗余，不声明额外磁盘回收。六项预存材料逐SHA仍一致。
 
 原生探针仅补受限点击诊断：事件时按钮rect、同节点/可见性、命中元素及最多12项结构tag/button组成路径，不记材料文本/URL/路径，不放宽可信三事件或自动重放。gpr208ptrtest为4通过/16子测试通过，LOCAL_PASS/source_consistent=true。gpr208d1诊断复验为ok/source_consistent=true、退出0/cleanup_error=null/remaining_owned=[]；恢复、旧授权失效拒绝及capability_refusal_recovery路径完成，5次Host退出RETURNED（107/101/205/107/95ms），最终Host31464关联Core2744 GRACEFUL58ms。检查此备份本次三事件均BUTTON/target=true，同节点可见；约1px按压变化未造成错点，旧STRONG命中未复现。尚不能证实异步重排根因，未改动作时序，原webdriver-10b4cc5c20e5失败保留。
 
