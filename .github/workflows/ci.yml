@@ -966,6 +966,7 @@ jobs:
           # Keep the exact commands in one actual producer process; do not
           # treat the earlier runner environment export as an active PID.
           $runtimeProducer = @'
+          $ErrorActionPreference = 'stop'
           uv sync --frozen --no-install-project
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $runtimeRunId = Split-Path -Leaf $env:ARCHEAXIS_RUN_ROOT
@@ -974,6 +975,7 @@ jobs:
           $runtimeCheckpoint = Join-Path $env:ARCHEAXIS_RUN_ROOT 'artifacts/ci-runtime-checkpoint.json'
           python -B -m desktop.scripts.prepare_bundle --repository . --destination .project-local/rt --run-id "$runtimeRunId" --ci-runtime-checkpoint "$runtimeCheckpoint" --storage-purpose "Locked runtime qualification" --storage-sharing "Shared cache and isolated runtime" --storage-retention-reason "Current job qualification evidence"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }
           '@
           $runtimeEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($runtimeProducer))
           python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --claim-ci-runtime -- pwsh -NoProfile -NonInteractive -EncodedCommand "$runtimeEncoded"
@@ -1175,6 +1177,7 @@ jobs:
           # Keep the exact commands in one actual producer process; do not
           # treat the earlier runner environment export as an active PID.
           $runtimeProducer = @'
+          $ErrorActionPreference = 'stop'
           $runtimeRunId = Split-Path -Leaf $env:ARCHEAXIS_RUN_ROOT
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --reserve
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -1197,6 +1200,7 @@ jobs:
           }
           python -m desktop.scripts.prepare_bundle --backend-candidate --repository . --destination .project-local/rt --core "$env:CARGO_TARGET_DIR/release/archeaxis-api.exe" --asr-model .project-local/cache/asr-models/faster-whisper-base --openmaic-node-dir "$nodeDir" --run-id "$runtimeRunId" --ci-runtime-checkpoint "$runtimeCheckpoint" --storage-purpose "Locked runtime qualification" --storage-sharing "Shared cache and isolated runtime" --storage-retention-reason "Current job qualification evidence"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }
           '@
           $runtimeEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($runtimeProducer))
           python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --claim-ci-runtime -- pwsh -NoProfile -NonInteractive -EncodedCommand "$runtimeEncoded"
@@ -1518,6 +1522,7 @@ jobs:
           # Keep the exact commands in one actual producer process; do not
           # treat the earlier runner environment export as an active PID.
           $runtimeProducer = @'
+          $ErrorActionPreference = 'stop'
           $runtimeRunId = Split-Path -Leaf $env:ARCHEAXIS_RUN_ROOT
           python -B -m scripts.release.ci_runtime_checkpoint --repository . --run-id "$runtimeRunId" --reserve
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -1535,6 +1540,7 @@ jobs:
           }
           python -m desktop.scripts.prepare_bundle --backend-candidate --repository . --destination .project-local/rt --core "$env:CARGO_TARGET_DIR/release/archeaxis-api.exe" --asr-model .project-local/cache/asr-models/faster-whisper-base --openmaic-node-dir "$nodeDir" --run-id "$runtimeRunId" --ci-runtime-checkpoint "$runtimeCheckpoint" --storage-purpose "Locked runtime qualification" --storage-sharing "Shared cache and isolated runtime" --storage-retention-reason "Current job qualification evidence"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }
           '@
           $runtimeEncoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($runtimeProducer))
           python -B scripts/runtime/dev.py --run-id "$env:ARCHEAXIS_RUN_ID" --claim-ci-runtime -- pwsh -NoProfile -NonInteractive -EncodedCommand "$runtimeEncoded"
