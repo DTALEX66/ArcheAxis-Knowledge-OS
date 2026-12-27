@@ -32,7 +32,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
      single existing P13 idle owner; no extra frame on inner contained cards. */
   & .space-view[data-space-page] [data-business-glass-frame="peer"]:not(.stitch-settings-general),
   & .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"]:not([hidden]),
-  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) .tide-ai-overview {
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) > .stitch-ai-asset-workspace:not([hidden]) {
     position:relative;isolation:isolate;
     background:var(--business-plane);
     border-color:var(--sideglass-edge);
@@ -46,7 +46,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
     }
     /* Keep the decorative rim inside the preview's scrollable area. On
        Windows an extra pixel can summon both scrollbars and resize the sample. */
-    &.aaos-appearance-preview::after {inset:0}
+    &.aaos-appearance-preview::after,&.stitch-ai-asset-workspace::after {inset:0}
     &::before {
       content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;
       box-shadow:var(--business-edge-groove);z-index:2;

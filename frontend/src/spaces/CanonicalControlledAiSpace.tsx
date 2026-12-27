@@ -47,16 +47,17 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
  useEffect(()=>{if(initialLearningItemKey)setContextPane("context");},[initialLearningItemKey]);
  function openContext(next:"original"|"corrected"="original",id?:string){setContextPane("context");setSlot(next);setProposedKnowledge(id);setBoundKnowledge(id);setError(null);onOpenPage?.("13");}
  const contextActions=pageId==="13"?<Toolbar label="AI 资产与授权工具" className="stitch-ai-object-switcher"><div role="group" aria-label="上下文对象类型"><Button variant="secondary" aria-pressed={contextPane==="context"} onClick={()=>switchContextPane("context")}>授权上下文</Button><Button variant="secondary" aria-pressed={contextPane==="assets"} onClick={()=>switchContextPane("assets")}>AI 资产候选</Button></div><details><summary>查看说明</summary><p>上下文限定 AI 可用的知识、用途、操作和时限，使用时会再次核对。</p><p>保存或采用资产不会自动授权。</p></details></Toolbar>:null;
+ const assetsActive=pageId==="13"&&contextPane==="assets";
  const pages=[["13","项目记忆与上下文"],["14","纠正、评测与复测"],["22","任务与记录"]] as const;
- return <section ref={workspaceRef} className="stitch-ai-space" aria-label="AI 受控工作区" data-ai-receipts-header={pageId==="22"||undefined} data-ai-context-header={pageId==="13"&&contextPane==="context"||undefined}>
+ return <section ref={workspaceRef} className="stitch-ai-space" aria-label="AI 受控工作区" data-ai-receipts-header={pageId==="22"||undefined} data-ai-context-header={pageId==="13"&&contextPane==="context"||undefined} data-ai-assets-header={assetsActive||undefined}>
   <SecondaryRail className="tide-section-rail" title="AI 库" label="AI 工作流" items={pages.map(([id,label])=>({
       key:id, label, icon:id==="13"?KeyRound:id==="14"?ClipboardCheck:History,
       current:pageId===id, disabled:!onOpenPage, onSelect:()=>onOpenPage?.(id),
     }))} />
-  {pageId==="13"&&contextPane==="assets"&&<PageHeader sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{parentReturn}</>} title="可复用知识资产"/>}
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
 
-   <div hidden={contextPane!=="assets"} className="stitch-ai-object-pane" aria-label="资产候选工作区">
+   <div hidden={contextPane!=="assets"} className="stitch-ai-object-pane stitch-ai-asset-workspace" aria-label="资产候选工作区">
+   {assetsActive&&<PageHeader sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{parentReturn}</>} title="可复用知识资产"/>}
    <CanonicalAiAssetsSpace onUseAsset={value=>{setAsset(structuredClone(value));onOpenPage?.("14");}} parseAsset={parseAiAsset} parseGrant={parseAssetGrant} packetCommand={prepareAssetPacket} onOpenReference={onOpenReference}/>
    </div><GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card stitch-ai-object-pane" hidden={contextPane!=="context"} aria-label="授权上下文工作区">
    {pageId==="13"&&contextPane==="context"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="知识使用授权" actions={<>{contextActions}{parentReturn}</>}/>}

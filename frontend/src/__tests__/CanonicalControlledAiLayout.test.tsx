@@ -49,6 +49,12 @@ it("keeps context commands inside its stationary peer and returns focus across t
  const back=vi.fn();
  render(<CanonicalControlledAiSpace pageId="13" onOpenPage={vi.fn()} parentReturn={<button onClick={back}>返回AI库</button>}/>);
  const context=screen.getByLabelText("上下文保留草稿"),asset=screen.getByLabelText("资产保留草稿");
+ const assetPane=screen.getByLabelText("资产候选工作区");
+ const assetHeader=within(assetPane).getByRole("heading",{name:"可复用知识资产"}).closest(".aaos-page-header");
+ expect(assetHeader?.parentElement).toBe(assetPane);
+ expect(assetPane).not.toHaveAttribute("data-glass-surface");
+ expect(screen.getByLabelText("AI 受控工作区")).toHaveAttribute("data-ai-assets-header","true");
+ expect(screen.getAllByRole("heading",{name:"可复用知识资产"})).toHaveLength(1);
  fireEvent.change(asset,{target:{value:"资产未保存"}});
  fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));
  const peer=screen.getByLabelText("授权上下文工作区");
@@ -60,6 +66,9 @@ it("keeps context commands inside its stationary peer and returns focus across t
  fireEvent.change(context,{target:{value:"上下文未保存"}});
  fireEvent.click(within(peer).getByRole("button",{name:"AI 资产候选"}));
  expect(screen.getByRole("button",{name:"AI 资产候选"})).toHaveFocus();
+ expect(screen.getByLabelText("资产候选工作区")).toBe(assetPane);
+ expect(within(assetPane).getByRole("heading",{name:"可复用知识资产"}).closest(".aaos-page-header")?.parentElement).toBe(assetPane);
+ expect(screen.getAllByRole("heading",{name:"可复用知识资产"})).toHaveLength(1);
  expect(asset).toHaveValue("资产未保存");
  expect(screen.getAllByRole("button",{name:"返回AI库"})).toHaveLength(1);
  fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));
