@@ -2,7 +2,20 @@
 
 **P0 只使用合成资料和隔离库。** 跨设备真机、原生系统分享、正式宿主和 P1 直连尚未放行。云端请先读 [本轮 DOT 接续说明](DOT-20261221.md)。
 
-## 现行状态（2026-12-25 · SUP-044 共享资产权威）
+## 2026-12-27 V14
+
+**现行移动端候选。** 继承桌面 V14 的 SUP-044 视觉权威，适配实际手机浏览器触控、三导航、真实搜索/采集/学习/续读、原件与显式交接。原生真机暂不验；不提供未实现的模型、插件或专业桌面编辑入口。提供独立移动表现层，绝不改变桌面能力。Provider、权威登记、15 条回环 URL 和文件协议不变。六张现行素材共 177,346 字节；两张源自批准底图，四张独立生成的冰蓝星环玻璃卡片图。实际来源和 SHA 见 [ASSET-PROVENANCE.json](ASSET-PROVENANCE.json)，不使用任何旧 r6 原字节。
+
+```sh
+node mobile/build-assets-manifest.mjs --check
+node mobile/check-authority.mjs
+node --test mobile/check-lifecycle.mjs
+node mobile/server.mjs
+```
+
+手机搜索仅查本机文件名、链接、说明，保留当前页面/从阅读返回的查询，不跨会话保存查询。未指定工作区时，导出入口准确提示先导入工作区文件。编号、恢复代次等工程标识归折叠详情。未通过生产 Core、真机或 Owner 视觉签收之前不得称正式放行。
+
+## 历史状态（2026-12-25 · SUP-044 共享资产权威）
 
 现行 UI 权威已由 SUP-044 `OWNER-SIDEGLASS-AUTHORITY-20261225` 替代 SUP-042 `tide-liquid-r6`。手机服务改为校验 [现行 UI 登记](../docs/current/AAOS-UI-AUTHORITY.json)、其绑定视觉源清单、共享品牌 `AAOS-2.svg` 与 [手机共享资产合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md) 下的 [assets.manifest.json](assets.manifest.json)；旧 r6 归档 `.project-local/archives/frontend-ui/current/index.html` 不再被读取，也不作回退。
 

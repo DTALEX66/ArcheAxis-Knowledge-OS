@@ -27,7 +27,7 @@ const art=i=>({pdf:'arch',srt:'wave',note:'leaf',link:'city'}[i.kind])
 const title=i=>i.kind==='link'?text(i):i.kind==='note'?text(i).slice(0,42):i.name.replace(/\.[^.]+$/,'')
 const clock=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
 const at=l=>l.type==='time'?'第 '+(l.cue_index+1)+' 条字幕 · '+clock(l.start_ms):l.path?'第 '+l.path[0].slice(5)+' 页 · 行 '+l.path[1].slice(5):'第 '+l.page+' 页'
-let state,page='home',reader,toastTimer,busy=false,back='home',renderId=0
+let state,page='home',reader,toastTimer,busy=false,back='home',renderId=0,searchQuery=''
 function toast(msg){
   clearTimeout(toastTimer);$('#toast').textContent=msg
   toastTimer=setTimeout(()=>$('#toast').textContent='',4800)
@@ -82,6 +82,7 @@ function home(){
   const t=valid?title(i):has?'打开资料':'收下第一份资料'
   const subtitle=valid?location(m):has?'手机已留存 '+has+' 份资料':'文件、链接或一段想法'
   return `<div class="between"><h1>工作台</h1>${device()}</div>
+    ${btn('search',icon('search')+'<span>搜索本机资料</span>'+arrow,'home-search','aria-label="搜索本机资料"')}
     <section class="hero">
       <div class="kicker">${icon('mark')}${valid?'上次读到':'本机留存'}</div>
       <h2>${esc(t)}</h2><p>${esc(subtitle)}</p>
@@ -136,7 +137,7 @@ function queue(){
         (delivery==='reconciled_absent'?(already?'<small>已有后续重送草稿，请在那里核对。</small>':
           o.items.every(i=>i.content_base64)?btn('resend:'+o.id,'为当前收件箱创建重送草稿','link'):'<small>手机原件不可用，请重新取回原件。</small>'):'')+
         (delivery==='reconciled_present'?'<small>已复核当前收件记录，不代表已核对或正式入库。</small>':''):
-        delivery==='pending'?btn('export:'+o.id,icon('send')+(o.digest?'再次导出同一包':'导出交接包'),'wide'):''}
+        delivery==='pending'?btn('export:'+o.id,icon('send')+(!state.target?'先导入工作区文件':o.digest?'再次导出同一包':'导出交接包'),'wide'):''}
       <details><summary>交接记录</summary><small>操作 ID · ${o.id}</small><small>回执 · ${esc(o.ack?.receipt_id||'尚未带回')}</small></details>
     </article>`
   }).join('')||'<p>暂无收件。</p>'}${btn('collect','再收一份'+icon('add'),'link')}`
@@ -144,7 +145,7 @@ function queue(){
 function devicePage(){
   const t=state.target
   return '<h1>桌面交接</h1><article><b>'+icon('pc')+' 当前未直连</b><p>桌面开关机状态未知。可阅读手机副本、收资料、保留待发内容。</p><small>'+
-   (t?'已记住工作区 · '+esc(t.workspace_id)+'<br>恢复代次 · '+esc(t.restore_epoch):'尚未指定工作区')+'</small></article>'+
+   (t?'已记住工作区':'尚未指定工作区')+'</small>'+(t?'<details><summary>工作区详情</summary><small>工作区标识 · '+esc(t.workspace_id)+'<br>恢复代次 · '+esc(t.restore_epoch)+'</small></details>':'')+'</article>'+
    heading('通过文件交接')+'<ol><li>在桌面导出工作区文件，带到手机。</li><li>从队列导出交接包，手动复制到桌面。</li><li>桌面确认后，导入回执或指定版本。</li></ol>'+
    btn('import','导入交接文件','primary wide')+btn('queue','打开收件队列'+arrow,'wide')+
    '<p>只导入来自自己桌面的文件。没有加密或签名，请妥善保管。撤销后不会远程删除已有副本。</p><small id="offline"></small>'
@@ -256,7 +257,7 @@ function show(route){
   const mark='<img class="aaos-brand-mark" src="'+asset('brand.svg')+'" alt="星环知识系统" width="592" height="174" style="display:block;width:100%;height:auto;object-fit:contain;background:none;border-radius:0;padding:0">'
   $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
     btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
-    '<div class="tools">'+ib('search','search','搜索')+ib('theme','sun','切换主题')+ib('device','pc','桌面交接')+'</div>'
+    '<div class="tools">'+(['home','search'].includes(route)?'':ib('search','search','搜索'))+ib('theme','sun','切换主题')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'
   applyTheme()
   $('nav').innerHTML=[['home','继续','home'],['learn','学习','book'],['collect','收集','tray']].map(([k,t,s])=>
     btn(k,icon(s)+t,'',k===({reader:'learn',queue:'collect'}[page]||page)?'aria-current="page"':'')).join('')
@@ -269,7 +270,7 @@ function show(route){
     }
     paintPdf()
   }
-  if(route==='search')$('#query').focus()
+  if(route==='search'){ $('#query').value=searchQuery; renderSearchResults(); $('#query').focus() }
   if(route==='device'&&assets)$('#offline').textContent='单文件离线版。请保留原文件及浏览器数据。'
   else if(route==='device'&&'caches' in window)caches.match('/').then(v=>{if($('#offline'))$('#offline').textContent=v?'本机已缓存应用。清理浏览器数据会丢失副本。':'应用尚未缓存，请保持页面打开。'})
   main.scrollTo(0,0)
@@ -347,11 +348,13 @@ document.addEventListener('click',e=>{
   const button=e.target.closest('[data-a]')
   if(button)run(()=>act(button.dataset.a))
 })
+function renderSearchResults(){
+  const q=searchQuery.toLowerCase().trim()
+  if(!q&&!rows().length){$('#results').innerHTML='<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>';return}
+  $('#results').innerHTML=rows().filter(({i})=>(i.name+' '+(['note','link'].includes(i.kind)?text(i):'')).toLowerCase().includes(q)).map(row).join('')||'<p class="pad">没有匹配的本机资料。</p>'
+}
 document.addEventListener('input',e=>{
-  if(e.target.id==='query'){
-    const q=e.target.value.toLowerCase().trim()
-    $('#results').innerHTML=rows().filter(({i})=>(i.name+' '+(['note','link'].includes(i.kind)?text(i):'')).toLowerCase().includes(q)).map(row).join('')||'<p class="pad">没有匹配的本机资料。</p>'
-  }
+  if(e.target.id==='query'){searchQuery=e.target.value;renderSearchResults()}
 })
 document.addEventListener('submit',e=>e.preventDefault())
 document.addEventListener('change',e=>{

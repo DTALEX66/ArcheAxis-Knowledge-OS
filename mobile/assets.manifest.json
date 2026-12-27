@@ -16,5 +16,54 @@
     "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb",
     "media_type": "image/svg+xml"
   },
-  "visuals": []
+  "visuals": [
+    {
+      "key": "sea",
+      "url": "/sea.webp",
+      "path": "mobile/assets/sea.webp",
+      "bytes": 58850,
+      "sha256": "251b668eec195e1f1be2dbf0bc4e3e8947966bfa1e38e6defa54474342671004",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "night",
+      "url": "/night.webp",
+      "path": "mobile/assets/night.webp",
+      "bytes": 37602,
+      "sha256": "28ef6725fe1325d7d8146583209fd92fbdf8fec6265ac7e2907e44a1406d0c77",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "arch",
+      "url": "/arch.webp",
+      "path": "mobile/assets/arch.webp",
+      "bytes": 24062,
+      "sha256": "158cf5354f8e471d63d289c3e5ec7b60e7da10f77fdb35d01940b7cdebd7c3c6",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "wave",
+      "url": "/wave.webp",
+      "path": "mobile/assets/wave.webp",
+      "bytes": 21364,
+      "sha256": "5d5df32c7b5aef9ae1ad664b410dcc7d4b88243d547aec37c690d1b24f1cd583",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "leaf",
+      "url": "/leaf.webp",
+      "path": "mobile/assets/leaf.webp",
+      "bytes": 15492,
+      "sha256": "8bdecfb757fbf61dcf5c9fc5f17950e9e94790ef0f9975b880e5c9cf56ebc254",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "city",
+      "url": "/city.webp",
+      "path": "mobile/assets/city.webp",
+      "bytes": 19976,
+      "sha256": "da8a57f5c064c59e2017da36a276b95fd4f95100c3a537263fdea6fe916cdfb1",
+      "media_type": "image/webp"
+    }
+  ]
 }

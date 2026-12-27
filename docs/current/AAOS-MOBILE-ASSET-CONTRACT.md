@@ -1,13 +1,19 @@
 # AAOS 手机伴侣共享资产合同（SUP-044）
 
-2026-12-25 · 状态：Provider 合同已实现；手机视觉仍待 DOT/MUSE 交接（fail-closed）。
+2026-12-27 · 状态：SUP-044 Provider 合同不变；手机现行资产及桌面派生呈现候选见下方最新决定。原 12-25 状态保留为历史证据。
 
 - Owner 决定：`OWNER-SIDEGLASS-AUTHORITY-20261225`（`SUP-044`）。
 - 唯一 UI 指针：[AAOS-UI-AUTHORITY.json](AAOS-UI-AUTHORITY.json)；视觉源清单：[AAOS-VISUAL-SOURCE-INDEX.json](AAOS-VISUAL-SOURCE-INDEX.json)；品牌：[NAMING_CONTRACT_V2.md](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。
 - 实现：[mobile/authority.mjs](../../mobile/authority.mjs)、[mobile/server.mjs](../../mobile/server.mjs)、[mobile/check-authority.mjs](../../mobile/check-authority.mjs)、[mobile/build-assets-manifest.mjs](../../mobile/build-assets-manifest.mjs)、[mobile/assets.manifest.json](../../mobile/assets.manifest.json)。
 - 接续说明：[mobile/DOT-20261225-SUP044.md](../../mobile/DOT-20261225-SUP044.md)；总入口见 [mobile/README.md](../../mobile/README.md)。
 
-## 1. 目的与分工
+## 最新 Owner 决定（2026-12-27 15:25 北京时间）
+
+`OWNER-MOBILE-FROM-DESKTOP-20261227`：以当前 V14 桌面（正式源码 `3a4a64e6ab35731172a7f186479e258e4db972cc`）为母版反推移动界面，先跑通浏览器/PWA/离线单文件；原生真机延期。15:35 Owner 要求双端持续推进，15:37 明确锁定界面、不再大改；现有布局、导航、材质及品牌为准，仅修可复现的缺陷。手机仅呈现真实可用的本机搜索、收集、原件阅读、续读、笔记、显式文件交接与回件。复杂桌面编辑、专业画布/图谱、课程生成、AI 模型授权、插件运行、诊断不冒充手机已实现；不影响桌面本身。移动使用同品牌、主题和玻璃材质语义，不将桌面多栏硬塞到小屏。
+
+12-25 的资产-only 限制仅就 DOT 的移动呈现适配（`mobile/app.css`、`mobile/app.js` 中现有真实操作位置）被本次决定替代；禁止更改 provider、权威 pin、品牌原件、URL、协议、权限及 Core。浏览器验收与真机/生产 Core/Owner 签收独立。最新验证见 [手机 README](../../mobile/README.md#2026-12-27-v14)。
+
+## 1. 目的与分工（12-25 原合同）
 
 手机 P0 原按 SUP-042 `20261221-tide-liquid-r6` 编写：旧 `server.mjs` 强制校验 r6 归档 `.project-local/archives/frontend-ui/current/index.html`，再从其中抽取 6 张 WebP 和品牌标记。SUP-044 已替代该视觉选型，旧归档与旧 `index.html` 不是现行资产。
 
@@ -73,10 +79,10 @@
 ```
 
 - `brand` 与 `authority` 是共享 pin，由 DSH 维护；DOT/MUSE 不修改。`owner`、`note` 等附加字段仅说明用途，不参与判断。`build-assets-manifest.mjs` 从当前 SUP-044 权威重新派生 `authority`/`brand`，并保留已有 `owner`/`note`。
-- `visuals` 当前为 `[]`（6 个槽位全部缺失）。DOT/MUSE 交接后必须恰好包含下表的 6 个 `key`，不得重复或新增未知 key；缺任一槽位即 `MOBILE_VISUALS_PENDING`，不会降级服务。
+- `visuals` 12-25 原始值为 `[]`（6 个槽位全部缺失）。DOT/MUSE 交接后必须恰好包含下表的 6 个 `key`，不得重复或新增未知 key；缺任一槽位即 `MOBILE_VISUALS_PENDING`，不会降级服务。
 - 每个手机视觉文件必须是 `mobile/assets/` 下的真实 WebP；`bytes` 与 `sha256` 必须按最终文件重算。推荐把 6 张图放到固定平铺路径 `mobile/assets/{sea,night,arch,wave,leaf,city}.webp` 后运行 `node mobile/build-assets-manifest.mjs`（一次性重算并写入；`--check` 只核这组平铺路径）。若使用子目录或其它文件名，请按 schema 手工填写 `path`（仍须在 `mobile/assets/` 下），再用 `node mobile/check-authority.mjs` 复核；helper 不识别自定义路径。不要先写清单再改文件。
 
-### 固定 URL 槽位（现有手机界面请求的映射，未改布局）
+### 固定 URL 槽位（现有手机界面请求映射，不新增 URL）
 
 | key | 服务 URL | 现有界面用途 | 字节归属 |
 | --- | --- | --- | --- |
@@ -88,7 +94,7 @@
 | `city` | `/city.webp` | `app.js` 链接行/卡片插图 | DOT/MUSE |
 | `brand` | `/brand.svg` | 顶栏共享 AAOS-2 横标（深色 `brightness(0) invert(1)`，浅色 `brightness(0)`） | Provider（SUP-044 共享） |
 
-槽位名是现有界面使用的 URL 键；DOT/MUSE 可以按 Sideglass 方向自由设计这 6 张手机画面（包括统一使用批准底图的不同裁切/主题变体），但不得改 `app.js` / `app.css` / `index.html` 的布局或新增 URL。`approved-lake-orbit.png` 只作为 SUP-044 权威输入被校验，不直接作为手机资产提供。
+槽位名是现有界面使用的 URL 键；DOT/MUSE 可以按 Sideglass 方向自由设计这 6 张手机画面（包括统一使用批准底图的不同裁切/主题变体），12-25 原资产-only 限制不得改布局；2026-12-27 Owner 决定允许上述 app.js/app.css 现有真实动作及呈现适配，仍不得新增 URL。`approved-lake-orbit.png` 只作为 SUP-044 权威输入被校验，不直接作为手机资产提供。
 
 ## 4. 服务面与保留的安全属性
 
@@ -110,12 +116,12 @@
    node mobile/build-assets-manifest.mjs
    ```
 
-   成功时输出 `mobile assets manifest: READY — wrote mobile/assets.manifest.json`、6 行 `key/path/bytes/sha256`、`verified: 6/6 visuals resolve…` 和 `SUMMARY {"ok":true,"state":"READY","written":true,…}`。无资产/缺任一/非 WebP/旧 r6 原字节时退出 1，且不写半份清单。想先只核不写：`node mobile/build-assets-manifest.mjs --check`；当前仓库应返回 1 与 `PENDING_DOT_MUSE`。
+   成功时输出 `mobile assets manifest: READY — wrote mobile/assets.manifest.json`、6 行 `key/path/bytes/sha256`、`verified: 6/6 visuals resolve…` 和 `SUMMARY {"ok":true,"state":"READY","written":true,…}`。无资产/缺任一/非 WebP/旧 r6 原字节时退出 1，且不写半份清单。想先只核不写：`node mobile/build-assets-manifest.mjs --check`；12-25 原状态返回 1 与 `PENDING_DOT_MUSE`；当前以实际校验输出为准。
 4. 运行 `node mobile/check-authority.mjs`：应显示当前权威接受、清单 6/6 就绪、全部 25 个用例 PASS，`SUMMARY` 的 `state` 为 `DOT_MUSE_VISUALS_PRESENT`；若仍显示 `PENDING_DOT_MUSE`，说明清单未完整。
 5. 之后才能运行整页与单文件验收：`node mobile/check.mjs`、`node mobile/check-portable.mjs`，并在真机/宿主另验。整页通过仍不等同真机、视觉或 Owner 签收。
 6. 若 SUP-044 权威字段更新（新决定/版本/哈希/入口）：这是受控变更，必须复核并同步更新 `mobile/authority.mjs` 的 `EXPECTED`、清单 `authority` pin 与本文件；否则服务按设计拒绝启动。
 
-## 6. 当前状态与验证（2026-12-25，真实读数）
+## 6. 历史状态与验证（2026-12-25，原始真实读数）
 
 | 检查 | 结果 |
 | --- | --- |
