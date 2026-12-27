@@ -38,6 +38,8 @@ denied for commit.
 
 ## 现行仓库目录校验
 
+归档定位另跑 `python -B scripts/maintenance/check_repository_governance.py`。完整对象库直接核对 Git 对象。若按 `blob:none` 检出并有归档提交，用定位表的归档提交、快照路径和原目录运行 `git rev-parse <commit>:<path>` 取得目录树编号。将本仓 GitHub Git Trees API 的 `git/trees/<oid>?recursive=1` 原始 JSON 存入 `.project-local/cache/archive-trees/<oid>.json`。校验器逐项比对本地 Git 树、已在本地的对象大小和定位表，拒绝不完整、错源或不一致的元数据。该结果只证明定位信息。
+
 在现行集成分支的独立工作树运行 `python scripts/check_path_conventions.py`。它只核对 Git 跟踪路径的归属、历史测量和根目录角色，不代替体积、发布或运行验收。历史测量提交须存在于本地；浅克隆缺少该提交时，补取记录所指的 Git 对象后再跑，不跳过。体积及生成输出走下方已有存储检查，不复制成第二套目录规范。
 
 ## 已实际归档

@@ -42,7 +42,7 @@ export const EXPECTED = Object.freeze({
   brandBytes: 18083,
   brandSha256: '07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',
   sourceIndex: 'docs/current/AAOS-VISUAL-SOURCE-INDEX.json',
-  sourceIndexSha256: '85517e649c3e09182daca5ff942cad1d9b921799d01a2dff82e888164928a352',
+  sourceIndexSha256: '3658e696cb45a2d93225cc9c36aad03c380b5ff5d59d92ae998571d6a2d7ffff',
   baselineCommit: 'c367786f73b24e6843622601f8d027109e6ae30d',
   manifest: 'mobile/assets.manifest.json',
   manifestSchema: 'aaos.mobile-assets/v1',

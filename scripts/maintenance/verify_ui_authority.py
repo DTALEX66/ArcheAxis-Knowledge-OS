@@ -73,6 +73,71 @@ def git_blob(path):
     return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
 
+# a67ba739 updated learning page labels after the external design inventory
+# was frozen. Check both the live bytes and the exact archived representation.
+PLACEMENT = "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json"
+CATALOG = "frontend/src/spaces/capabilityTaskGroups.ts"
+BASE_MAP = (876709, "aa00f1ec2bde95f9f6209a696307069e366b381bc2316ab9f9154107fa8f01e2")
+LIVE_MAP = (877263, "6f79d31e4c4486f8ed01233139aec19783f7ad32ec2e0b74d0c013a47a07ae6e")
+LEARNING_PAGES = {
+    "P08": ("教学需求", "学习目标与资料", {
+        "CAP-0060#2": "课程目标与先修",
+        "CAP-0060#5": "新建/编辑明确教学需求",
+        "UI-08": "教学需求",
+    }),
+    "P09": ("表达方案", "讲解方案与预览", {
+        "CAP-0060#6": "表达方案候选/审阅",
+        "BLUE-3": "增强新课提示词研究参考，不冒已接生成器",
+        "UI-09": "表达方案审阅",
+    }),
+    "P10": ("交付与版本", "学习内容与版本", {
+        "CAP-0060#7": "试学、登记、交付来源、版本和用途",
+        "CAP-0060#12": "保存、迁出交付，P16导出资格",
+        "BLUE-12": "试学、登记、交付来源、版本和用途",
+        "UI-10": "交付与版本",
+    }),
+}
+
+
+def verify_learning_presentation(root, item, index, manifest):
+    nav = index["navigation"]
+    current = nav["placement_catalog"]
+    require(item["path"] == current["path"] == PLACEMENT
+            and item["archive_id"] == "02" and item["member"] == "13 静态复排材料/work/map.json"
+            and (item["bytes"], item["sha256"]) == BASE_MAP
+            and (current["bytes"], current["sha256"]) == LIVE_MAP,
+            "unreviewed historical or current placement identity")
+    placement = read(exact(root, current))
+    baseline = placement["canonical_source"]
+    live = nav["current_canonical_source"]
+    pins = manifest["baseline_design_audit"]["git_blob_identities"]
+    require(baseline["path"] == live["path"] == CATALOG
+            and {"path": CATALOG, "sha": baseline["git_blob"]} in pins,
+            "historical capability source binding")
+    # Revert only the reviewed 26 display strings for a digest comparison.
+    # Preserve all other values, key order, row order, and trailing LF.
+    count = 0
+    for row in placement["entries"]:
+        page = row["landingPage"]
+        if page not in LEARNING_PAGES:
+            continue
+        old, new, contexts = LEARNING_PAGES[page]
+        ident = row["id"]
+        require(ident in contexts and row["navigationSecondary"] == f"学习内容与进阶编辑 / {new}",
+                "unknown learning placement or navigation")
+        row["navigationSecondary"] = f"手工教学 / {old}"
+        row["displayContext"] = contexts[ident]
+        count += 2
+        if ident == "UI-" + page[1:]:
+            for key in ("leafDisplay", "actualDirectoryAction"):
+                require(row[key].count(new) == 1, "learning label missing")
+                row[key] = row[key].replace(new, old)
+                count += 1
+    raw = (json.dumps(placement, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    require(count == 26 and (len(raw), hashlib.sha256(raw).hexdigest()) == BASE_MAP,
+            "unreviewed change outside of 26 learning presentation values")
+
+
 def verify_final_visual_delivery(root, index, info):
     """Check the owner-confirmed external reference inventory, not visual runtime."""
     ref = index["final_design_delivery"]
@@ -145,7 +210,10 @@ def verify_final_visual_delivery(root, index, info):
         counterpart=next((i for i in all_members if i["archive_id"]==item["archive_id"] and i["member"]==item["member"]),None)
         require(counterpart and counterpart["sha256"]==item["sha256"] and counterpart["bytes"]==item["bytes"],
                 "archive current material mismatch")
-        exact(root,item)
+        if item["path"] == PLACEMENT:
+            verify_learning_presentation(root, item, index, manifest)
+        else:
+            exact(root,item)
     a=manifest["baseline_design_audit"]
     require(a["capability_rows"] == 535 and a["fields_compared"] == 9 and a["capability_field_mismatches"] == 0
             and a["page_rows"] == 22 and a["page_fields_compared"] == 5 and a["page_field_mismatches"] == 0
@@ -265,7 +333,7 @@ def verify(root=ROOT, reference_only=False, history=False):
         main = local(root, source["entry"]).read_text(encoding="utf-8")
         entry_rel = str(Path(source["layout_style"]).relative_to(Path(source["entry"]).parent)).replace("\\","/")
         require(has_static_side_effect_import(main, "./"+entry_rel), "Sideglass css has no real static side-effect import in formal entry")
-        canonical_catalog = placement["canonical_source"]
+        canonical_catalog = index["navigation"]["current_canonical_source"]
         require(git_blob(local(root, canonical_catalog["path"])) == canonical_catalog["git_blob"],
                 "formal capability source drift: re-audit and regenerate the placement projection")
         result["canonical_capability_source"] = "PASS_PINNED_SOURCE_BLOB; NOT_RUNTIME_QUALIFICATION"

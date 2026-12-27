@@ -52,6 +52,16 @@ def _read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def test_page_component_projection_does_not_depend_on_git_history(monkeypatch) -> None:
+    module = _load_generator()
+    def unexpected_git(*args, **kwargs):
+        raise AssertionError("page evidence must use the checked-out source")
+    monkeypatch.setattr(subprocess, "run", unexpected_git)
+    evidence = module.load_page_evidence()
+    assert set(evidence) == {row["sourcePlacementEvidence"] for row in _read_json(PLACEMENT)["entries"]}
+    assert all((ROOT / path).is_file() for path in evidence)
+
+
 def test_generated_docs_are_byte_synchronised() -> None:
     completed = subprocess.run(
         [sys.executable, "-B", str(GENERATOR), "--check"],

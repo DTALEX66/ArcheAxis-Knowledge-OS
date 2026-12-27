@@ -97,9 +97,10 @@
       "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
     }
   },
-  "note": "Original generated raster hashes were measured before mobile derivation; raw originals are not persisted in the repository. Exact compact intermediate bytes were verified before WebP. Four distinct generated assets, not retired bytes; only sea/night derive from the approved wallpaper.",
+  "note": "Four independent generated assets retain original and compact intermediate hashes. The raw originals are not in this tree. The three current desktop derivatives are lake (approved wallpaper), sea and night (classic backgrounds). The replaced mobile crops below are historical only.",
   "authority": "SUP-044 / OWNER-MOBILE-FROM-DESKTOP-20261227",
-  "manifest_sha256": "74f698910f7cdcde6ec393d3b28edb9d899b6d568b0be275b200a5869d4284ff",
+  "manifest_sha256": "9838f24614b85222b58d693bcd26e5953c3c6451be653aa0f482d63be23d8284",
+  "previous_recorded_manifest_sha256": "74f698910f7cdcde6ec393d3b28edb9d899b6d568b0be275b200a5869d4284ff",
   "replaced_mobile_wallpaper_history": {
     "sea": {
       "source": "Approved wallpaper mobile technical crop",

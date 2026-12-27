@@ -1,10 +1,10 @@
 # AAOS 新会话交接
 
-> 2026-12-27 最新执行接续：先读[唯一执行记录 · DOT 独立前端候选](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)和新活动指针。旧交接与规划仍是来源，不作为重新套用旧 UI 或重启已经停止的 DSH 的授权。
+> 从 `integration/aaos-current` 继续。先读[集成恢复与同源联调](AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228)和[活动指针](AAOS-ACTIVE-EXECUTION.json)。已合入的 [DOT 双端前端](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)保留，旧资料只供追溯。
 
-> **云端接手更新：** 最新 Owner 范围为 [SUP-045 双线实施与合流](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)，从唯一主线 `main` 核对最新提交，[旧集成候选](AAOS-INTEGRATION-CANDIDATE-20261221.md)只供追溯，分支、安装包和归档看[云端仓库治理](AAOS-CLOUD-REPOSITORY.md)。下文保留各时点的证据身份；已退役的分支名不能作当前检出命令。
+> [云端仓库治理](AAOS-CLOUD-REPOSITORY.md)登记开发、主线和归档的不同用途。[12 月 27 日后继决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-dot-frontend-isolation-20261227)规定晋升与收仓条件。以下交接保留当时的证据身份和授权范围。
 
-本轮云端 DOT 先看[分支、复原命令、对话决定及待办](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。上述 12-21 交接仅供历史溯源；当前采用 SUP-044，手机线独立。
+2026-12-21 的云端 DOT 交接见[分支、复原命令、对话决定及待办](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md)，再对照[接续回执](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-handoff-1221)。上述 12-21 交接仅供历史溯源；当前采用 SUP-044，手机线独立。
 
 2026-12-21 按新指令恢复本机源码、接入及隔离合成验证。当前范围见[活动指针](AAOS-ACTIVE-EXECUTION.json)，结果见[本机联调](AAOS-UI-FIRST-EXECUTION-20261009.md#tide-local-1221)。下列暂停记录和一次性授权只描述当时的决定。
 

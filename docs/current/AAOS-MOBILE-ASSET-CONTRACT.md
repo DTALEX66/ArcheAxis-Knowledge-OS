@@ -41,13 +41,13 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 | --- | --- | --- |
 | `schema=aaos.ui-authority/v2`、`decision=OWNER-SIDEGLASS-AUTHORITY-20261225`、`supersession=SUP-044`、`version=20261225-sideglass-owner`、`entry=frontend/src/main.tsx` | `docs/current/AAOS-UI-AUTHORITY.json` | `AUTHORITY_NOT_SUP_044`（旧 SUP-042/r6、未知或未来权威均拒绝） |
 | 现行选择仍指向该登记：`AAOS-ACTIVE-EXECUTION.json` 的 `ui_design_authority`、所选 `execution_control` 的 `supersession`/`design`，以及 `config/product/UI_CONTRACT_V2.json` 的 `uiDesignAuthority` | 活动执行指针、UI 合同 | `AUTHORITY_ROUTING_MISMATCH` |
-| 视觉源清单 SHA-256 = `85517e649c3e09182daca5ff942cad1d9b921799d01a2dff82e888164928a352`；`schema=aaos.visual-source-index/v1`、`decision=SUP-044`、基线 `c367786f73b24e6843622601f8d027109e6ae30d`；`approved_wallpaper`/`existing_brand` 与权威登记一致 | `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `SOURCE_INDEX_MISMATCH` |
+| 视觉源清单 SHA-256 = `3658e696cb45a2d93225cc9c36aad03c380b5ff5d59d92ae998571d6a2d7ffff`；`schema=aaos.visual-source-index/v1`、`decision=SUP-044`、基线 `c367786f73b24e6843622601f8d027109e6ae30d`；`approved_wallpaper`/`existing_brand` 与权威登记一致 | `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `SOURCE_INDEX_MISMATCH` |
 | 唯一批准底图 `frontend/src/assets/sideglass/approved-lake-orbit.png`：1,753,871 字节、SHA-256 `a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778`、PNG 1672×941 | 权威 `visual_input` | `VISUAL_INPUT_MISMATCH` |
 | 共享横标 `frontend/src/assets/brand/AAOS-2.svg`：18,083 字节、SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`（清单、权威与源清单必须一致） | 权威 `existing_brand` + 清单 `brand` | `BRAND_MISMATCH` |
 | 清单固定 schema/合同路径、`authority` pin 与现行权威完全一致 | `mobile/assets.manifest.json` | `MANIFEST_SCHEMA_INVALID` / `MANIFEST_AUTHORITY_MISMATCH` |
 | 清单 `brand` 必须等于上述共享横标；文件字节与哈希再核 | 清单 `brand` | `MANIFEST_BRAND_MISMATCH` |
 | `visuals` 中每个条目的 `key`/`url`/`media_type`/`path`/`bytes`/`sha256`，文件字节数、SHA-256、RIFF/WEBP 标记，且不是已退役 r6/tide 原字节 | 清单 `visuals` | `MANIFEST_VISUAL_INVALID` / `MANIFEST_VISUAL_PATH_INVALID` / `MANIFEST_VISUAL_MISSING` / `MANIFEST_VISUAL_SIZE_MISMATCH` / `MANIFEST_VISUAL_HASH_MISMATCH` / `MANIFEST_VISUAL_RETIRED` / `MANIFEST_VISUAL_FORMAT_INVALID` |
-| 6 个必需槽位全部存在 | 清单 `visuals` | `MOBILE_VISUALS_PENDING`（列出缺失槽位；2026-12-25 当前状态） |
+| 7 个必需槽位全部存在 | 清单 `visuals` | `MOBILE_VISUALS_PENDING`（列出缺失槽位） |
 
 路径硬规则：一律为相对设计根的 POSIX 路径，禁止绝对路径、反斜杠、盘符、空段、`.`、`..`、控制字符；`mobile/assets/` 下的视觉经 `realpath` 复核，符号链接不得指向该目录之外。手机视觉不得引用 `frontend/src/assets/...`、旧 r6 归档、旧 `index.html` 或 `.project-local/` 内文件；旧 r6/tide 路径即使字节哈希有效也会被拒绝。`authority.mjs` 另以精确 SHA-256 拒绝 6 张已退役 SUP-042/r6 原字节（含只在旧 r6 归档中的 `wave.webp`），因此把旧 r6/tide 图复制进 `mobile/assets/` 并重算哈希同样会得到 `MANIFEST_VISUAL_RETIRED`，不会被视为现行手机视觉。
 
@@ -88,13 +88,14 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 ```
 
 - `brand` 与 `authority` 是共享 pin，由 DSH 维护；DOT/MUSE 不修改。`owner`、`note` 等附加字段仅说明用途，不参与判断。`build-assets-manifest.mjs` 从当前 SUP-044 权威重新派生 `authority`/`brand`，并保留已有 `owner`/`note`。
-- `visuals` 12-25 原始值为 `[]`（6 个槽位全部缺失）。DOT/MUSE 交接后必须恰好包含下表的 6 个 `key`，不得重复或新增未知 key；缺任一槽位即 `MOBILE_VISUALS_PENDING`，不会降级服务。
-- 每个手机视觉文件必须是 `mobile/assets/` 下的真实 WebP；`bytes` 与 `sha256` 必须按最终文件重算。推荐把 6 张图放到固定平铺路径 `mobile/assets/{sea,night,arch,wave,leaf,city}.webp` 后运行 `node mobile/build-assets-manifest.mjs`（一次性重算并写入；`--check` 只核这组平铺路径）。若使用子目录或其它文件名，请按 schema 手工填写 `path`（仍须在 `mobile/assets/` 下），再用 `node mobile/check-authority.mjs` 复核；helper 不识别自定义路径。不要先写清单再改文件。
+- `visuals` 12-25 原始值为 `[]`（6 个槽位全部缺失）。按 12-27 决定，现行清单必须恰好包含下表的 7 个视觉 `key`，不得重复或新增未知 key；缺任一槽位即 `MOBILE_VISUALS_PENDING`，不会降级服务。
+- 每个手机视觉文件必须是 `mobile/assets/` 下的真实 WebP；`bytes` 与 `sha256` 必须按最终文件重算。推荐把 7 张图放到固定平铺路径 `mobile/assets/{lake,sea,night,arch,wave,leaf,city}.webp` 后运行 `node mobile/build-assets-manifest.mjs`（一次性重算并写入；`--check` 只核这组平铺路径）。若使用子目录或其它文件名，请按 schema 手工填写 `path`（仍须在 `mobile/assets/` 下），再用 `node mobile/check-authority.mjs` 复核；helper 不识别自定义路径。不要先写清单再改文件。
 
 ### 固定 URL 槽位（现有手机界面请求映射，不新增 URL）
 
 | key | 服务 URL | 现有界面用途 | 字节归属 |
 | --- | --- | --- | --- |
+| `lake` | `/lake.webp` | 玻璃主题沿用桌面批准底图 | 桌面同源投影 |
 | `sea` | `/sea.webp` | `app.css` 浅色主题首页 hero 背景 | DOT/MUSE |
 | `night` | `/night.webp` | `app.css` 深色主题首页 hero 背景 | DOT/MUSE |
 | `arch` | `/arch.webp` | `app.js` PDF 行/卡片插图 | DOT/MUSE |
@@ -103,30 +104,30 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 | `city` | `/city.webp` | `app.js` 链接行/卡片插图 | DOT/MUSE |
 | `brand` | `/brand.svg` | 顶栏共享 AAOS-2 横标（深色 `brightness(0) invert(1)`，浅色 `brightness(0)`） | Provider（SUP-044 共享） |
 
-槽位名是现有界面使用的 URL 键；DOT/MUSE 可以按 Sideglass 方向自由设计这 6 张手机画面（包括统一使用批准底图的不同裁切/主题变体），12-25 原资产-only 限制不得改布局；2026-12-27 Owner 决定允许上述 app.js/app.css 现有真实动作及呈现适配，仍不得新增 URL。`approved-lake-orbit.png` 只作为 SUP-044 权威输入被校验，不直接作为手机资产提供。
+现行七个视觉槽位使用固定 URL。`lake`、`sea`、`night` 按 12-27 桌面派生合同核对解码像素，另四项保留独立来源记录。手机服务仅提供清单内的派生文件。批准底图本身仍是 SUP-044 校验输入。
 
 ## 4. 服务面与保留的安全属性
 
-完整清单通过后，`server.mjs` 只注册 15 条路由：`/`、`/app.css`、`/app.webmanifest`、`/app.js`、`/exchange.js`、`/sw.js`、`/pdf.mjs`、`/pdf.worker.mjs`、`/brand.svg` 与 6 个视觉 URL；不挂载仓库、文档或 lab 目录。
+完整清单通过后，`server.mjs` 只注册 16 条路由：`/`、`/app.css`、`/app.webmanifest`、`/app.js`、`/exchange.js`、`/sw.js`、`/pdf.mjs`、`/pdf.worker.mjs`、`/brand.svg` 与 7 个视觉 URL；不挂载仓库、文档或 lab 目录。
 
 - 只监听 `127.0.0.1`；仅接受 `GET`；`Host` 只允许 `localhost:<port>` 与 `127.0.0.1:<port>`；其它路径、查询串、方法、Host 一律 404 空响应。
 - 响应头保持 `Content-Type`、`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`、既有 CSP（`default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'`）、`Referrer-Policy: no-referrer`。
 - `sw.js` 的版本 `aaos-mobile-v1` 仍由全部已核路由字节的 SHA-256 前 16 位替换；`sw.js` 缓存表与可服务 app 资源集合一致（`check-authority.mjs` 静态核对）。
-- `--portable` 仍由 `portable.mjs` 将 brand、6 张视觉、`app.js`/`exchange.js`、PDF.js 内联为单个 HTML；清单不完整时同样在生成前失败退出。
+- `--portable` 仍由 `portable.mjs` 将 brand、7 张视觉、`app.js`/`exchange.js`、PDF.js 内联为单个 HTML；清单不完整时同样在生成前失败退出。
 - 不新增账号、网络请求、上传、真实模型或真实库写入。
 
 ## 5. DOT/MUSE 交接步骤
 
-1. 读 [SUP-044 决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225) 与 [sideglass intake](../../workspace/intake/20261225-sideglass-authority/README.md)，按定稿方向制作 6 张手机画面；共享横标保持不变。
-2. 将 6 张真实 WebP 成品写入 `mobile/assets/<key>.webp`（`sea,night,arch,wave,leaf,city`；固定 URL 不变）。不要复制旧 r6/tide 图；旧原字节会被 `MANIFEST_VISUAL_RETIRED` 拒绝。
-3. 运行一步命令（只读取上述 6 个文件并计算 `key/url/path/bytes/sha256/media_type`；不生成、不选择、不复制画面）：
+1. 读 [SUP-044 决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225) 与 [sideglass intake](../../workspace/intake/20261225-sideglass-authority/README.md)，按 12-27 同源决定核对 7 个视觉槽位，共享横标保持不变。
+2. 将 7 张真实 WebP 成品写入 `mobile/assets/<key>.webp`（`lake,sea,night,arch,wave,leaf,city`；固定 URL 不变）。不要复制旧 r6/tide 图；旧原字节会被 `MANIFEST_VISUAL_RETIRED` 拒绝。
+3. 运行一步命令（只读取上述 7 个文件并计算 `key/url/path/bytes/sha256/media_type`；不生成、不选择、不复制画面）：
 
    ```powershell
    node mobile/build-assets-manifest.mjs
    ```
 
-   成功时输出 `mobile assets manifest: READY — wrote mobile/assets.manifest.json`、6 行 `key/path/bytes/sha256`、`verified: 6/6 visuals resolve…` 和 `SUMMARY {"ok":true,"state":"READY","written":true,…}`。无资产/缺任一/非 WebP/旧 r6 原字节时退出 1，且不写半份清单。想先只核不写：`node mobile/build-assets-manifest.mjs --check`；12-25 原状态返回 1 与 `PENDING_DOT_MUSE`；当前以实际校验输出为准。
-4. 运行 `node mobile/check-authority.mjs`：应显示当前权威接受、清单 6/6 就绪、全部 25 个用例 PASS，`SUMMARY` 的 `state` 为 `DOT_MUSE_VISUALS_PRESENT`；若仍显示 `PENDING_DOT_MUSE`，说明清单未完整。
+   成功时输出 `mobile assets manifest: READY — wrote mobile/assets.manifest.json`、7 行 `key/path/bytes/sha256`、`verified: 7/7 visuals resolve…` 和 `SUMMARY {"ok":true,"state":"READY","written":true,…}`。无资产/缺任一/非 WebP/旧 r6 原字节时退出 1，且不写半份清单。想先只核不写：`node mobile/build-assets-manifest.mjs --check`；12-25 原状态返回 1 与 `PENDING_DOT_MUSE`；当前以实际校验输出为准。
+4. 运行 `node mobile/check-authority.mjs`：应显示当前权威接受、清单 7/7 就绪、全部 25 个用例 PASS，`SUMMARY` 的 `state` 为 `DOT_MUSE_VISUALS_PRESENT`；若仍显示 `PENDING_DOT_MUSE`，说明清单未完整。
 5. 之后才能运行整页与单文件验收：`node mobile/check.mjs`、`node mobile/check-portable.mjs`，并在真机/宿主另验。整页通过仍不等同真机、视觉或 Owner 签收。
 6. 若 SUP-044 权威字段更新（新决定/版本/哈希/入口）：这是受控变更，必须复核并同步更新 `mobile/authority.mjs` 的 `EXPECTED`、清单 `authority` pin 与本文件；否则服务按设计拒绝启动。
 

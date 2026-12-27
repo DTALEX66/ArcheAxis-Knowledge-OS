@@ -54,7 +54,7 @@ Release Spine覆盖新包X1—X8与原CL/J的本期required；不会以PDF代表
 
 `工作台｜资料库｜学习库｜研究库｜AI 库`
 
-UI 设计与变更由 [唯一 UI 设计入口](../current/AAOS-UI-AUTHORITY.json)（SUP-042）选定。工作台与四库之后显示「协作」，用于同步、审阅与交接。设置保持辅助入口。
+UI 设计与变更由 [唯一 UI 设计入口](../current/AAOS-UI-AUTHORITY.json)（SUP-044）选定。工作台与四库之后显示「协作」，用于同步、审阅与交接。设置保持辅助入口。
 
 按 [SUP-041 对应决定](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)，工作台只读聚合。资料库含检索与校对。同一固定版可以独立进入人的学习、专题研究或 AI 知识治理。设置独立常驻，模型与匹配归设置。新能力进入所属库。此前的“工作台、资料与知识、研究与比较、学习与表达、AI 复用”只作历史映射。
 

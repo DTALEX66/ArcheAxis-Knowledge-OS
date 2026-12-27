@@ -3,6 +3,7 @@
 **as-of 2026-12-27 · 证据截至基线 `88593db3d84934e68e2ca112923f530370e81031` 与 2026-12-27 本机最终验收收据 · 派生投影，不是运行验收收据。**
 
 **基线边界：** 截至基线 `88593db3`；本轮修复（Python 测试、前端/P19、重建宿主等）结果见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)，本文件不把后续修复回填为已验证，也不代替新回执。若新同版回执关闭了本文件中的失败项，以唯一执行记录为准并由 Lead 重新生成/注明；`RUNTIME_VERIFIED` 的 22 条来自该基线 2026-12-27 收据的页面级原生限定 264/264，不是新宿主回执。
+页面组件、组件许可和静态 Core 命令按本次检出的前端源码生成。完整 Git、浅检出与源码包使用同一组文件。这些静态字段不改变原有验收状态。
 
 本文件回答“每个既有能力/职责/方向/未来项登记在哪里、当前到底做到哪一步、依据是什么”，不新增能力 ID、菜单、按钮或第二套界面。唯一执行记录仍为[当前实施进度](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)；全部未通过项与后续入口见[开放缺口](AAOS-OPEN-GAPS-20261227.md)。
 
@@ -79,7 +80,7 @@
 
 下表覆盖全部 535 条，可按 ID 或名称检索；`依据`列为压缩摘要，完整依据在 CSV `status_basis`。
 
-**CSV 字段索引（每行 535 条同一结构）：** `id`（唯一能力/职责/方向 ID）、`label`、`source`（原始能力/兼容方向/平台特色/未来扩展/页面职责/调研补充/蓝图交叉项/教学情境）、`entry_state`（350/104/81 原口径）、`evidence_boundary`、`family_id` / `family_declaration`（16 族声明）、`business_owner`（一级/二级/落点业务归属）、`target_user`（按页面组归纳）、`usage_scenario`、`object_context`、`l1` / `l2` / `l3_position`（一级工作区/二级菜单/三级页面或操作位置）、`landing_page` / `landing_page_title`、`carrier`（主业务面/图谱/阅读器·编辑器/专业画布/弹窗/扩展槽等）、`frontend_component`（落点源组件与分发器）、`mature_ui_components`（页面级成熟 UI 组件、版本、许可证、账本 ID）、`functional_components`（落点页直接导入的业务组件）、`component_scope`、`backend_interface_evidence`（叶级或族级接口证据）、`page_core_commands`（基线 `88593db3` 落点页/直接子组件静态扫描的 Core 命令）、`data_structure`、`permission_boundary`、`acceptance_case`、`state`（真实状态）、`four_state`（四态）、`status_basis`（完整依据）、`status_basis_short`、`leaf_runtime_qualified`（全部 false）、`research_standalone_evidence`、`placement_evidence_file`、`source_version_license`、`notes`。
+**CSV 字段索引（每行 535 条同一结构）：** `id`（唯一能力/职责/方向 ID）、`label`、`source`（原始能力/兼容方向/平台特色/未来扩展/页面职责/调研补充/蓝图交叉项/教学情境）、`entry_state`（350/104/81 原口径）、`evidence_boundary`、`family_id` / `family_declaration`（16 族声明）、`business_owner`（一级/二级/落点业务归属）、`target_user`（按页面组归纳）、`usage_scenario`、`object_context`、`l1` / `l2` / `l3_position`（一级工作区/二级菜单/三级页面或操作位置）、`landing_page` / `landing_page_title`、`carrier`（主业务面/图谱/阅读器·编辑器/专业画布/弹窗/扩展槽等）、`frontend_component`（落点源组件与分发器）、`mature_ui_components`（页面级成熟 UI 组件、版本、许可证、账本 ID）、`functional_components`（落点页直接导入的业务组件）、`component_scope`、`backend_interface_evidence`（叶级或族级接口证据）、`page_core_commands`（现行落点页和直接子组件静态扫描的 Core 命令）、`data_structure`、`permission_boundary`、`acceptance_case`、`state`（真实状态）、`four_state`（四态）、`status_basis`（完整依据）、`status_basis_short`、`leaf_runtime_qualified`（全部 false）、`research_standalone_evidence`、`placement_evidence_file`、`source_version_license`、`notes`。
 
 | ID | 能力/职责/方向 | 来源 | 落点 | 承载方式 | 四态 | 真实状态 | 依据（摘要） |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -633,6 +634,6 @@
 | `docs/current/AAOS-LEARNING-ABSORPTION.json` | `53e70241d8b973fa8b7f8fe497100fa900a8344e0a2814612af14fcd6a599c91` |
 | `docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json` | `d581b8d22362200dfdffbd65b6364b2084ad805eda679345a401826dc480e21f` |
 | `frontend/src/presentation/uiPages.ts` | `d6014c8c229b710b49b55ef89f34315c0168fa62a2986656dae0ca0ee8b2b0af` |
-| `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `85517e649c3e09182daca5ff942cad1d9b921799d01a2dff82e888164928a352` |
+| `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `3658e696cb45a2d93225cc9c36aad03c380b5ff5d59d92ae998571d6a2d7ffff` |
 
 复生成/校验：`python -B scripts/maintenance/generate_capability_interface_docs.py --check`。生成物变化意味着输入或代码注册表变化，需重跑测试并更新唯一执行记录中的真实进度。后续新同版回执（如本轮重建宿主/新矩阵）由 Lead 在生成器的 `RECEIPT` 常量与 `RUNTIME_VERIFIED` 依据中更新后重生成；不要手改本文件，否则 `--check` 会失败。

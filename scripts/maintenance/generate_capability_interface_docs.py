@@ -20,7 +20,6 @@ import io
 import json
 import posixpath
 import re
-import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -786,65 +785,26 @@ def first_sentence(value: str, limit: int = 160) -> str:
 CORE_COMMAND_RE = re.compile(r"coreCommand(?:<[^>]*>)?\(\s*[\"'`]([A-Za-z0-9_.:-]+)")
 IMPORT_RE = re.compile(r"from\s+[\"']([^\"']+)[\"']")
 
-# The page-level component/command scan is pinned to the dated baseline commit,
-# not the live working tree: parallel frontend edits must not make the generated
-# registry drift or make --check depend on uncommitted files.
-BASELINE_COMMIT = CANDIDATE
-_BASELINE_FILES: set[str] | None = None
-_BASELINE_TEXT: dict[str, str] = {}
-
-
-def _git_output(args: list[str]) -> bytes | None:
-    try:
-        completed = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=False)
-    except OSError:
-        return None
-    return completed.stdout if completed.returncode == 0 else None
-
-
-def _baseline_files() -> set[str] | None:
-    global _BASELINE_FILES
-    if _BASELINE_FILES is None:
-        raw = _git_output(["ls-tree", "-r", "--name-only", BASELINE_COMMIT])
-        _BASELINE_FILES = set(raw.decode("utf-8", errors="replace").splitlines()) if raw is not None else set()
-    return _BASELINE_FILES or None
-
-
-def _baseline_text(relative: str) -> str:
-    if relative in _BASELINE_TEXT:
-        return _BASELINE_TEXT[relative]
-    raw = _git_output(["show", f"{BASELINE_COMMIT}:{relative}"])
-    if raw is not None:
-        text = raw.decode("utf-8", errors="replace")
-    else:
-        text = _read_text(ROOT / relative)
-    _BASELINE_TEXT[relative] = text
-    return text
-
-
-def _read_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except OSError:
-        return ""
+def _page_text(relative: str) -> str:
+    path = (ROOT / relative).resolve(strict=True)
+    if not path.is_relative_to(ROOT):
+        raise ValueError(f"Page evidence outside this source tree: {relative}")
+    return path.read_text(encoding="utf-8")
 
 
 def _resolve_import(module_relative: str, specifier: str) -> str | None:
-    """Resolve a relative import against the baseline tree (or working tree fallback)."""
+    """Use the same source files in a full clone, shallow CI checkout or source ZIP."""
     joined = posixpath.normpath(posixpath.join(posixpath.dirname(module_relative), specifier))
-    files = _baseline_files()
     for suffix in ("", ".ts", ".tsx", "/index.ts", "/index.tsx"):
         candidate = joined + suffix
-        if files is not None:
-            if candidate in files:
-                return candidate
-        elif (ROOT / candidate).is_file():
+        target = ROOT / candidate
+        if target.resolve().is_relative_to(ROOT) and target.is_file():
             return candidate
     return None
 
 
 def _local_imports(module_relative: str) -> list[str]:
-    text = _baseline_text(module_relative) if _baseline_files() is not None else _read_text(ROOT / module_relative)
+    text = _page_text(module_relative)
     result: list[str] = []
     for specifier in IMPORT_RE.findall(text):
         if not specifier.startswith("."):
@@ -876,9 +836,8 @@ def read_visual_pages() -> dict[str, str]:
 def load_page_evidence() -> dict[str, dict[str, Any]]:
     """Static per-landing-page evidence: source commands, components, mature UI imports.
 
-    Reads the baseline commit when git is available so uncommitted parallel
-    frontend edits cannot make the generated registry drift. In a source-only
-    checkout without git it falls back to the working tree.
+    The live component projection follows the same checkout as the placement
+    manifest. Dated execution counts and evidence remain on their original SHA.
     """
     placements = load_json(PLACEMENT)["entries"]
     files = sorted({row["sourcePlacementEvidence"] for row in placements})
@@ -895,7 +854,7 @@ def load_page_evidence() -> dict[str, dict[str, Any]]:
         package_names: set[str] = set()
         ledger_ids: set[str] = set()
         for module in modules:
-            text = _baseline_text(module) if _baseline_files() is not None else _read_text(ROOT / module)
+            text = _page_text(module)
             commands.update(CORE_COMMAND_RE.findall(text))
             for specifier in IMPORT_RE.findall(text):
                 package_names.add(specifier)
@@ -1541,6 +1500,8 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
         "**基线边界：** 截至基线 `88593db3`；本轮修复（Python 测试、前端/P19、重建宿主等）结果见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)，"
         "本文件不把后续修复回填为已验证，也不代替新回执。若新同版回执关闭了本文件中的失败项，以唯一执行记录为准并由 Lead 重新生成/注明；"
         "`RUNTIME_VERIFIED` 的 22 条来自该基线 2026-12-27 收据的页面级原生限定 264/264，不是新宿主回执。",
+        "页面组件、组件许可和静态 Core 命令按本次检出的前端源码生成。完整 Git、浅检出与源码包使用同一组文件。"
+        "这些静态字段不改变原有验收状态。",
         "",
         "本文件回答“每个既有能力/职责/方向/未来项登记在哪里、当前到底做到哪一步、依据是什么”，不新增能力 ID、"
         "菜单、按钮或第二套界面。唯一执行记录仍为[当前实施进度](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)；"
@@ -1616,7 +1577,7 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
               "`l1` / `l2` / `l3_position`（一级工作区/二级菜单/三级页面或操作位置）、`landing_page` / `landing_page_title`、"
               "`carrier`（主业务面/图谱/阅读器·编辑器/专业画布/弹窗/扩展槽等）、`frontend_component`（落点源组件与分发器）、"
               "`mature_ui_components`（页面级成熟 UI 组件、版本、许可证、账本 ID）、`functional_components`（落点页直接导入的业务组件）、"
-              "`component_scope`、`backend_interface_evidence`（叶级或族级接口证据）、`page_core_commands`（基线 `88593db3` 落点页/直接子组件静态扫描的 Core 命令）、"
+              "`component_scope`、`backend_interface_evidence`（叶级或族级接口证据）、`page_core_commands`（现行落点页和直接子组件静态扫描的 Core 命令）、"
               "`data_structure`、`permission_boundary`、`acceptance_case`、`state`（真实状态）、`four_state`（四态）、`status_basis`（完整依据）、"
               "`status_basis_short`、`leaf_runtime_qualified`（全部 false）、`research_standalone_evidence`、`placement_evidence_file`、"
               "`source_version_license`、`notes`。",

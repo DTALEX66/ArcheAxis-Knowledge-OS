@@ -179,10 +179,14 @@
     ],
     "placement_catalog": {
       "path": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json",
-      "sha256": "aa00f1ec2bde95f9f6209a696307069e366b381bc2316ab9f9154107fa8f01e2",
-      "bytes": 876709
+      "sha256": "6f79d31e4c4486f8ed01233139aec19783f7ad32ec2e0b74d0c013a47a07ae6e",
+      "bytes": 877263
     },
-    "source_contract": "SUP-041, SUP-044. Dialogs do not create P23; P04/P21 route to existing pages. The personal library dock is not the task secondary menu."
+    "source_contract": "SUP-041, SUP-044. Dialogs do not create P23; P04/P21 route to existing pages. The personal library dock is not the task secondary menu.",
+    "current_canonical_source": {
+      "path": "frontend/src/spaces/capabilityTaskGroups.ts",
+      "git_blob": "62afbf4a920a21e2feb31584b3b496b47bb5e8f9"
+    }
   },
   "readback": "Source/reference integrity is not runtime fidelity; true same-candidate default and fullscreen, two themes, keyboard, safe fallback, existing business and Owner visual acceptance remain separate.",
   "final_design_delivery": {

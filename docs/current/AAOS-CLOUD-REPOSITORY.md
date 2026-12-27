@@ -4,7 +4,17 @@
 
 这里管理仓库入口和引用，不定义产品能力，也不替代验收门槛。文件身份及旧路径见[文档路由登记](AAOS-AUTHORITY-ROUTES.json)。
 
-## 2026-12-26 最终权威状态
+## 当前分支角色
+
+| 分支 | 用途和范围 |
+| --- | --- |
+| `integration/aaos-current` | 当前双端和 Core 开发入口。按[集成执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228)核对候选身份与未过项。 |
+| `main` | 受保护的主线。晋升前核对同一提交的完整联调、安全、原生安装、`a0-gates`、独立恢复和用户视觉签收。 |
+| `archive/aaos-history` | 只作恢复和历史追溯。[旧分支及恢复点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/retired-refs/BRANCH-RETIREMENT-20261227.md)保留原始提交，禁止把旧文件树合回开发入口。 |
+
+这是最终保留目标。退役前须再次逐项核对旧引用、可达性、独有内容、在途写入、保护规则和授权。已有标签、草稿和旧冻结分支仅代表各自的时间点。
+
+## 2026-12-26 冻结时的权威状态
 
 | 引用 | 用途 | 禁止混淆 |
 | --- | --- | --- |

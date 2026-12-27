@@ -19,12 +19,18 @@ commit it verifies the current tree and the locator itself, and prints that the
 archive-content proof was skipped. Run it from any directory:
 
     python -B scripts/maintenance/check_repository_governance.py
+
+For a blob-filtered clone the optional project cache may contain the complete
+GitHub Git Trees API response for the retired subtree (recursive=1), saved to
+.project-local/cache/archive-trees/<tree-oid>.json. No model, asset payload or
+network access is needed by this check. A missing size is never a match.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -35,7 +41,31 @@ LOCATOR = ROOT / "docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json"
 
 
 def git(*args: str) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True,
+                          env={**os.environ, "GIT_NO_LAZY_FETCH": "1"})
+
+
+def check_tree_metadata(data: dict, tree: str, paths: dict[str, tuple[str, int | None]]) -> dict[str, int]:
+    """Independently bind every cached path, blob and available size to the local Git tree."""
+    url = f"https://api.github.com/repos/DTALEX66/ArcheAxis-Knowledge-OS/git/trees/{tree}"
+    if (not isinstance(data, dict) or data.get("truncated") is not False or data.get("sha") != tree
+            or data.get("url") != url or not isinstance(data.get("tree"), list)):
+        raise ValueError("incomplete or foreign archive tree metadata")
+    sizes = {}
+    for row in data["tree"]:
+        if not isinstance(row, dict):
+            raise ValueError("invalid tree record")
+        if row.get("type") == "tree":
+            continue
+        path, size = row.get("path"), row.get("size")
+        if (row.get("type") != "blob" or not isinstance(path, str) or path in sizes
+                or path not in paths or paths[path][0] != row.get("sha")
+                or type(size) is not int or size < 0 or paths[path][1] not in (None, size)):
+            raise ValueError("archive tree metadata disagrees with local Git")
+        sizes[path] = size
+    if sizes.keys() != paths.keys():
+        raise ValueError("incomplete archive path set")
+    return sizes
 
 
 def sha256_file(path: Path) -> str:
@@ -125,23 +155,39 @@ def main() -> int:
     present = git("cat-file", "-e", f"{archive_commit}^{{commit}}").returncode == 0
     if present:
         prefix = "docs/history/repository-governance-20261226/snapshots/candidate-53429a6a"
-        # -l needs each blob's size. Limit traversal to the retired donor so a
-        # partial clone never fetches unrelated snapshots just to size them.
-        listing = git("-c", "core.quotepath=false", "ls-tree", "-r", "-l", "-z",
-                      f"{archive_commit}:{prefix}", "--", astryn["original_prefix"])
+        retired = astryn["original_prefix"].rstrip("/")
+        tree_ref = f"{archive_commit}:{prefix}/{retired}"
+        listing = git("ls-tree", "-r", "-l", "-z", tree_ref)
         if listing.returncode != 0:
             failures.append("archive snapshot tree is missing from the archive commit")
         else:
-            archived: dict[str, tuple[str, int]] = {}
+            local: dict[str, tuple[str, int | None]] = {}
             for raw in listing.stdout.split(b"\0"):
                 if not raw:
                     continue
                 meta, path = raw.split(b"\t", 1)
                 parts = meta.split()
-                if len(parts) != 4 or parts[1] != b"blob" or not parts[3].isdigit():
-                    failures.append(f"archive blob unavailable: {path.decode('utf-8')}")
+                if len(parts) != 4 or parts[1] != b"blob" or not (parts[3].isdigit() or parts[3] == b"BAD"):
+                    failures.append("invalid archive blob listing")
                     continue
-                archived[path.decode("utf-8")] = (parts[2].decode("ascii"), int(parts[3]))
+                local[path.decode("utf-8")] = (parts[2].decode("ascii"), int(parts[3]) if parts[3].isdigit() else None)
+            missing = sum(size is None for _, size in local.values())
+            sizes: dict[str, int] = {}
+            if missing:
+                if git("config", "--bool", "--get", "remote.origin.promisor").stdout.strip() != b"true":
+                    failures.append(f"{missing} unavailable archive blobs in a non-promisor checkout")
+                else:
+                    tree = git("rev-parse", "--verify", tree_ref).stdout.decode("ascii").strip()
+                    cache = ROOT / ".project-local/cache/archive-trees" / f"{tree}.json"
+                    try:
+                        data = json.loads(cache.read_text(encoding="utf-8-sig"))
+                        sizes = check_tree_metadata(data, tree, local)
+                        notes.append(f"promisor checkout: {missing} sizes from verified Git Trees metadata for {tree}, "
+                                     f"{len(local) - missing} from local objects; no archived payload checkout")
+                    except (OSError, ValueError) as exc:
+                        failures.append(f"archive tree metadata required for {tree}: {exc}")
+            archived = {f"{retired}/{key}": (blob, size if size is not None else sizes.get(key))
+                        for key, (blob, size) in local.items()}
             if set(archived) != {item["original_path"] for item in entries}:
                 failures.append("archive donor path set differs from locator")
             for entry in entries:
@@ -152,7 +198,7 @@ def main() -> int:
                 blob, size = archived[relative]
                 if blob != entry["git_blob"] or size != entry["bytes"]:
                     failures.append(f"archived blob/size mismatch: {relative}")
-            notes.append(f"archive content proof: {len(entries)} locator blobs checked against {archive_commit}")
+            notes.append(f"archive tree proof: {len(entries)} blob IDs and sizes checked against {archive_commit}")
     else:
         notes.append("archive commit not fetched locally; archive-content proof skipped (current tree + locator still verified)")
 

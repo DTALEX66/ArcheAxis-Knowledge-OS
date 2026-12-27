@@ -1,5 +1,7 @@
 # AAOS 当前状态与执行入口
 
+**当前开发入口**为 `integration/aaos-current`。先核对远端提交，再读[集成恢复与同源联调](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228)。保留已合入的 DOT 桌面和手机源码。主线、历史归档与分支退役条件见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
+
 文档身份按[权威路由登记](docs/current/AAOS-AUTHORITY-ROUTES.json)核对。
 
 入口角色：navigation-only。项目身份：**ArcheAxis-Knowledge-OS（AAOS／星环知识系统）**。本地优先的个人知识、研究与 Human–AI 双向学习工作台；项目行为、两条学习链和完成标准分别沿下表的唯一规范读取。
