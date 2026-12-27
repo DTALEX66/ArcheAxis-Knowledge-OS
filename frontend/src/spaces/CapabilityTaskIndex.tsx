@@ -177,7 +177,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: S
           <PlacementDisclosure id={id} rowPageId={rowPage?.id} groupPageId={page?.id} groupSection={setting && onSettingsSection ? setting[0] : undefined}
             onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
         {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
-        {rowPage?.implemented && rowPage.id !== "17" && onOpenPage &&
+        {rowPage?.implemented && rowPage.id !== "17" && onOpenPage && (rowPage.id!==page?.id || Boolean(setting&&onSettingsSection)) &&
           <button type="button" onClick={() => onOpenPage(rowPage.id)}>打开{rowPage.label}</button>}
       </div>)}
     {group.rows.length > size && <div className="org-pages">

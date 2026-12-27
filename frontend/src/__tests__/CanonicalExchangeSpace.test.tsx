@@ -146,6 +146,21 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
   expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>op==="source_get"||op==="source_original"))
    .toEqual([["source_get",{source_id:"source-1"}],["source_original",{source_id:"source-1"}]]);
  });
+ it("opens only the requested retained Exchange tab, focuses it, and does not replay it after a manual tab change",async()=>{
+  const {rerender}=render(<CanonicalExchangeSpace navigation={{section:"export",sequence:1}} active={false}/>);
+  const originals=screen.getByRole("region",{name:/^原件与转换$/});
+  expect(originals).toBeVisible();
+  rerender(<CanonicalExchangeSpace navigation={{section:"export",sequence:1}} active/>);
+  const documents=await screen.findByRole("region",{name:/^文档导出$/});
+  expect(documents).toBeVisible();expect(documents).toHaveFocus();
+  fireEvent.click(screen.getByRole("button",{name:/^原件与转换$/}));
+  expect(originals).toBeVisible();expect(documents).not.toBeVisible();
+  rerender(<CanonicalExchangeSpace navigation={{section:"export",sequence:2}} active/>);
+  expect(documents).toBeVisible();expect(documents).toHaveFocus();
+  rerender(<CanonicalExchangeSpace navigation={{section:"sources",sequence:3}} active/>);
+  expect(originals).toBeVisible();expect(originals).toHaveFocus();
+  expect(vi.mocked(coreCommand).mock.calls.every(([op])=>op==="sources_list"||op==="documents_list")).toBe(true);
+ });
  it("pins the selected namesake rather than the first row",async()=>{
   const read=vi.fn(),normal=implementation,digest="d".repeat(64);
   implementation=async(op,p)=>op==="sources_list"?{sources:[{...source(),source_id:"other",source_revision:digest,sha256:digest},source()]}:normal(op,p);

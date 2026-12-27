@@ -568,6 +568,8 @@ function AppBody() {
       if(window.location.hash!==hash) window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
       navigationHash.current=hash;
       if(id==="19") setSettingsEntry(undefined);
+      // A new explicit visit to Exchange must not replay an older object-tab request.
+      if(id==="16")setSectionNavigation(previous=>({spaceId:"exchange",section:"",sequence:previous.sequence+1}));
       onAccepted?.();
     },forceGuard || (!same && !retainedAiJourney && !returningToDraft));
   },[enterSpace, guardTransition, uiPageId, activeSpace, selectedCapabilityId, requestDockNavigation]);
@@ -718,7 +720,10 @@ function AppBody() {
   }, [pinnedOutlet.dismiss,rememberInspectorOrigin]);
 
   const surface = canonicalSurface(activeSpace, desktop);
-  const sections = spaceSectionsFor(activeSpace, surface);
+  const sections = spaceSectionsFor(activeSpace, surface).filter(section=>
+    // In the actual settings/catalog pages, a family detail is chosen from P17;
+    // don't offer an empty duplicate object entry from the legacy navigation.
+    !(activeSpace==="settings"&&(uiPageId==="19"||uiPageId==="17")&&section.id==="details"));
   const activeSection = sectionNavigation.spaceId === activeSpace
     ? sectionNavigation.section
     : sections.find((section) => section.state === "ready")?.id;
@@ -735,6 +740,20 @@ function AppBody() {
   const activateSection = useCallback((section: SpaceSectionDef) => {
     if(restoringRef.current||recoveryBarrier.current)return;
     if (section.state !== "ready") return;
+    if(section.route){
+      if(section.route.settingsSection)requestSettingsSection(section.route.settingsSection);
+      else requestPage(section.route.pageId);
+      return;
+    }
+    if(uiPageId==="16"&&activeSpace==="exchange"&&(section.id==="sources"||section.id==="export")){
+      // This is the existing retained Exchange tab switch, not a cross-page
+      // transition or a global DOM focus guess.
+      guardTransition(()=>{
+        setSectionNotice(null);
+        setSectionNavigation(previous=>({spaceId:"exchange",section:section.id,sequence:previous.sequence+1}));
+      },false);
+      return;
+    }
     if (section.goto) {
       const target = section.goto;
       guardTransition(()=>{
@@ -748,7 +767,7 @@ function AppBody() {
     }
     setSectionNavigation((previous) => ({ spaceId: activeSpace, section: section.id, sequence: previous.sequence + 1 }));
     if (section.region) focusRegion(section.region);
-  }, [activeSpace, desktop, focusRegion, enterSpace, guardTransition]);
+  }, [activeSpace, uiPageId, desktop, focusRegion, enterSpace, guardTransition,requestPage,requestSettingsSection]);
 
   const toggleInspector = useCallback(() => {
     if (restoringRef.current || recoveryBarrier.current) return;

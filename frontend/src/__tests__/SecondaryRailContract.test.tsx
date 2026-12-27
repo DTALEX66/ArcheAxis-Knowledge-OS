@@ -21,6 +21,18 @@ function expectFullRow(button: HTMLElement, label: string) {
 }
 
 describe("shared secondary navigation contract", () => {
+  it("uses the dedicated classroom destination once without redirecting the general learning shortcut",async()=>{
+    bridge.call.mockImplementation(async (op: string) => ({
+      documents_list: {documents:[]}, learning_items:{items:[]},sources_list:{sources:[]},
+    }[op]));
+    const classroom=vi.fn(),navigate=vi.fn();
+    render(<CanonicalWorkspaceSpace onNavigate={navigate} onOpenClassroom={classroom} onReadSource={()=>true}/>);
+    const rail=await screen.findByRole("navigation",{name:"工作台常用入口"});
+    within(rail).getByRole("button",{name:/^学习课堂$/}).click();
+    expect(classroom).toHaveBeenCalledTimes(1);expect(navigate).not.toHaveBeenCalled();
+    within(rail).getByRole("button",{name:/^知识笔记$/}).click();
+    expect(navigate).toHaveBeenCalledWith("library");
+  });
   it("keeps every workbench entry on one full row inside the shared glass rail", async () => {
     bridge.call.mockImplementation(async (op: string) => ({
       documents_list: { documents: [] },

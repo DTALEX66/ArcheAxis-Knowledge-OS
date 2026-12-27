@@ -110,7 +110,7 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
       setOpen(false); setNotice("");
     } catch { navigating.current = false; setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
   }
-  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="可随时暂停，在「使用引导」中继续。"
+  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="步骤只是按需参考，可以任意选用或跳过；普通记录、阅读和检索无需走完整流程。可随时暂停，在「使用引导」中继续。"
     contentClassName="first-use-guide" overlayClassName="first-use-guide-overlay"
     onOpenAutoFocus={event => { event.preventDefault(); (referenceOpen?routeButton.current:startButton.current)?.focus(); }}
     onCloseAutoFocus={event => {

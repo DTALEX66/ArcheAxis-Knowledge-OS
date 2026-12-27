@@ -14,7 +14,7 @@ import { canonicalSurface } from "../spaces/SpaceView";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
-import { SPACE_SECTIONS, spaceSectionsFor, validateSpaceSections } from "../presentation/spaceSections";
+import { SPACE_SECTIONS, focusSpaceSection, spaceSectionsFor, validateSpaceSections } from "../presentation/spaceSections";
 import { resolveLegacySpaceAlias } from "../presentation/navigation";
 import { localDateTime } from "../presentation/display";
 
@@ -29,6 +29,20 @@ describe("UI-02 secondary level covers every space", () => {
     }
   });
 
+  it("routes model configuration and capability discovery to existing guarded pages",()=>{
+    const sections=spaceSectionsFor("settings","canonical_capabilities");
+    expect(sections.find(s=>s.id==="provider")).toMatchObject({state:"ready",route:{pageId:"19",settingsSection:"models"}});
+    expect(sections.find(s=>s.id==="capabilities")).toMatchObject({state:"ready",route:{pageId:"17"}});
+  });
+  it("never focuses an inactive retained region, even if it is first in DOM",()=>{
+    const {container}=render(<main className="app-center">
+      <div className="space-view" data-sideglass-active-view="false"><section tabIndex={-1} data-section="sources">parked</section></div>
+      <div className="space-view" data-sideglass-active-view="true"><section hidden tabIndex={-1} data-section="anchors">hidden</section><section tabIndex={-1} data-section="sources">active</section></div>
+    </main>);
+    expect(focusSpaceSection("sources")).toBe(container.querySelector('[data-sideglass-active-view="true"] [data-section="sources"]'));
+    expect(screen.getByText("active")).toHaveFocus();
+    expect(focusSpaceSection("anchors")).toBeNull();expect(screen.getByText("active")).toHaveFocus();
+  });
   it("keeps the library group at the four object lists the installed-candidate probe counts", () => {
     // scripts/probes/aaos01_tauri_webdriver_loop.py waits for exactly four buttons in
     // ul[aria-label='资料库对象导航']; a silent change here breaks that real-host evidence.

@@ -110,6 +110,16 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .stitch-exchange-page .exchange-columns {grid-template-columns:minmax(0,1fr)}
   }
 }
+/* The handoff disclosure is a sibling of the three business peers, not
+   contained inside their frost. Use the same pane veil on this standalone
+   small disclosure, with no extra physical rim or added raster surface. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="16"] .stitch-exchange-workspace > .exchange-handoff-disclosure {
+    background:var(--business-plane,var(--sideglass-plane,var(--commercial-panel)));
+    backdrop-filter:var(--workbench-filter);
+    & > summary {color:var(--commercial-fg,var(--ax-fg))}
+  }
+}
 @media(max-width:760px) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="16"] .stitch-exchange-page .exchange-columns {grid-template-columns:minmax(0,1fr)}
 }

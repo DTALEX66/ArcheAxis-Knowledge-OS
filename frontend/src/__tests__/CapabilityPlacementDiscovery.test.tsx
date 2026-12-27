@@ -63,6 +63,16 @@ it("opens the exact placement in the existing compact row without probing the co
   expect(open).not.toHaveBeenCalled();expect(detail).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
 });
 
+it.each(["UI-01","UI-04","UI-21","UI-16","UI-06","UI-07","UI-10","UI-05","UI-13","UI-14","UI-22","UI-15"])("keeps one exact page route for an isolated %s row and its group",async(id)=>{
+  const open=vi.fn(),user=userEvent.setup();
+  const {container}=render(<CapabilityTaskIndex query={id} onDetails={vi.fn()} onOpenPage={open}/>);
+  const row=container.querySelector<HTMLElement>(`[data-task-id="${id}"]`)!;
+  expect(row).toBeVisible();
+  const route=screen.getByRole("button",{name:/^相关页面 · /});
+  expect(within(row).queryByRole("button",{name:/^打开/})).toBeNull();
+  await user.click(route);expect(open).toHaveBeenCalledTimes(1);expect(open).toHaveBeenCalledWith(id.slice(3));
+  expect(bridge).not.toHaveBeenCalled();
+});
 it("keeps the group shortcut while a different row placement reaches its actual related page",async()=>{
   const open=vi.fn(),user=userEvent.setup();
   const {container}=render(<CapabilityTaskIndex query="CAP-0010#8" onDetails={vi.fn()} onOpenPage={open}/>);
