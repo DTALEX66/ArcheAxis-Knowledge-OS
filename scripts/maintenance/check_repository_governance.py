@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""2026-12-26 repository governance gate (DSH governance lane).
+"""Repository governance gate for the 2026-12-26 and 2026-12-28 archive moves.
 
 Checks that the two retired payloads of the 2026-12-26 increment stay retired
 and that the retained upstream closure is exact:
@@ -76,6 +76,50 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def check_historical_intake(tracked: set[str], *, require_archive: bool) -> str:
+    """Keep the exact retired paths out of the active tree and preserve recoverability."""
+    locator = ROOT / "config/governance/historical-intake-20261228.json"
+    if sha256_file(locator) != "182beb4c4607a799ef5dda1f27cbd9e1e496f7bdc2c138f4d7b156fc2ddf92b2":
+        raise ValueError("historical intake locator changed")
+    data = json.loads(locator.read_bytes())
+    prefix = "workspace/intake/"
+    entries = {prefix + row["path"]: row for row in data["entries"]}
+    if (len(entries) != data["files"] or len(entries) != 23
+            or sum(row["bytes"] for row in entries.values()) != data["bytes"]):
+        raise ValueError("historical intake count or size mismatch")
+    if {path.casefold() for path in entries} & {path.casefold() for path in tracked}:
+        raise ValueError("historical intake path re-entered the current tree")
+    commit = data["archive_commit"]
+    if git("cat-file", "-e", commit + "^{commit}").returncode:
+        if require_archive:
+            raise ValueError("historical intake commit missing")
+        return "historical intake locator checked, archive commit unavailable for byte verification"
+    for suffix, field in (("^{tree}", "archive_tree"), (":workspace/intake", "archive_intake_tree")):
+        if git("rev-parse", "--verify", commit + suffix).stdout.strip().decode("ascii") != data[field]:
+            raise ValueError("historical intake tree mismatch")
+    objects = git("ls-tree", "-rz", commit, "--", *entries)
+    if objects.returncode:
+        raise ValueError("historical intake archive tree unreadable")
+    found = {}
+    for item in objects.stdout.split(b"\0"):
+        if item:
+            header, path = item.split(b"\t", 1)
+            found[path.decode("utf-8")] = header.decode("ascii")
+    if found != {path: "100644 blob " + entry["blob"] for path, entry in entries.items()}:
+        raise ValueError("historical intake archived identities differ")
+    verified = 0
+    for entry in entries.values():
+        obj = git("cat-file", "blob", entry["blob"])
+        if obj.returncode:
+            if require_archive or git("config", "--bool", "--get", "remote.origin.promisor").stdout.strip() != b"true":
+                raise ValueError("historical intake archive bytes missing")
+            continue
+        if len(obj.stdout) != entry["bytes"] or hashlib.sha256(obj.stdout).hexdigest() != entry["sha256"]:
+            raise ValueError("historical intake payload drift")
+        verified += 1
+    return f"23 historical intake paths retired, 23 archive Git identities, {verified}/23 raw files verified"
+
+
 def main(*, require_archive: bool = False) -> int:
     failures: list[str] = []
     notes: list[str] = []
@@ -95,6 +139,10 @@ def main(*, require_archive: bool = False) -> int:
         return 1
     tracked = [p.decode("utf-8") for p in status.stdout.split(b"\0") if p]
     tracked_set = set(tracked)
+    try:
+        notes.append(check_historical_intake(tracked_set, require_archive=require_archive))
+    except (OSError, KeyError, ValueError) as exc:
+        failures.append(f"retired intake proof failed: {exc}")
 
     # 1. retired prefixes must be absent from the tracked tree
     for retirement in manifest["retirements"]:

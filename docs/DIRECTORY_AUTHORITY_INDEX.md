@@ -55,6 +55,12 @@ denied for commit.
 - **角色供体与恢复原件（2026-12-26 已退役归档）**：`assets/astryn-full/` 的 217 文件 / 571,432,452 字节已于 2026-12-26 整体退役，只保留在 `archive/aaos-history` 的固定提交 `32d268680d359ecbe1ea754d81e3b11d80b4ac8f`（`docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/assets/astryn-full/`）。逐文件原路径、原 Git blob、字节数、SHA-256 与恢复命令见[归档素材定位表](current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json)；`DIRECTORY_AUTHORITY.yaml` 已将 `assets/astryn/**`、`assets/astryn-full/**` 设为 `deny-commit`。正式会话使用的状态位图独立位于 `frontend/src/companion/assets/`，来源由 `frontend/src/companion/PROVENANCE.json` 绑定；旧126条同字节文件的恢复映射随其历史一起归档。外部源仓库、私有状态、原始用户资料未进入该次归档。
 - **执行顺序**：先以逐路径所有权、业务/装配/测试/归档消费者、旧路径和回退定位形成 AX-DIR-010 兼容记录；对确认无活动消费者且有固定历史原件的独立载荷，可先作小批退役并保留索引。再由兼容/非 UI 维护线逐个迁移正式供体到明确 worker 边界，保持兼容导入和安装侧相对路径，实测同身份 Core/worker、正式装配与固定版本恢复；最后才审阅其余 Green 兼容聚合与恢复壳是否达退役条件。不得为整理目录跳过历史原件检查或降低现行构建、合同和恢复门禁。
 
+### 2026-12-28 · 旧交接记录
+
+2026 年 9 月至 12 月的 23 份旧接手与计划记录共 54,130 字节，已在[历史分支固定提交的原路径](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/7087a94e2869bff30548adb33c769e2446deba69/workspace/intake)逐件核对。当前源树只保留这些记录的[恢复索引](../config/governance/historical-intake-20261228.json)。索引记录来源提交、两侧目录树、每份原件的路径、字节数、Git 对象和 SHA-256。需要恢复时按归档提交和同名路径单独读取，在隔离目录核对身份。
+
+两份仍被原始清单引用的记录继续保留。旧目录名不能单独决定是否移出。现有验收门实际读取的证据、许可、兼容测试和原件定位继续按各自合同保管。当前决策和进度仍从本页顶部的现行入口读取。
+
 ## Required records before a move
 
 Every proposed relocation or archival action must first have one row compliant

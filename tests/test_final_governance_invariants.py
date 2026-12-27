@@ -139,6 +139,17 @@ def test_partial_archive_checkout_must_still_match_the_entire_tree(fault):
         check_tree_metadata(meta, tree, local)
 
 
+def test_historical_intake_stays_in_the_archive_only() -> None:
+    from scripts.maintenance.check_repository_governance import check_historical_intake
+
+    data = json.loads((ROOT / "config/governance/historical-intake-20261228.json").read_bytes())
+    for item in data["entries"]:
+        path = "workspace/intake/" + item["path"]
+        assert not (ROOT / path).exists()
+        with pytest.raises(ValueError, match="re-entered"):
+            check_historical_intake({path.upper()}, require_archive=False)
+
+
 def test_repository_governance_gate_passes_on_the_tracked_tree() -> None:
     result = subprocess.run(
         [sys.executable, "-B", str(ROOT / "scripts/maintenance/check_repository_governance.py")],
