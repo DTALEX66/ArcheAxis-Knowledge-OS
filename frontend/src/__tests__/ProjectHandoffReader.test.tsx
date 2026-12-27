@@ -156,3 +156,15 @@ it("SIMULATED successful fixed reading folds original proposal without losing it
   await userEvent.setup().keyboard("{Escape}");
   await waitFor(()=>expect(screen.getByRole("button",{name:"预览跨项目引用"})).toHaveFocus());
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future collaboration seam binds only the exact locally verified snapshot in canonical collaboration, no execution or hidden duplicate",async()=>{
+ const h=await futureHostFixture(),user=userEvent.setup();render(h.wrap(<ProjectHandoffReader navigation/>));
+ expect(h.spy).not.toHaveBeenCalled();
+ await user.click(screen.getByRole("button",{name:"协作"}));fireEvent.change(screen.getByRole("textbox",{name:"上下文提案 JSON"}),{target:{value:JSON.stringify(data.proposal)}});
+ await preview();expect(h.spy).not.toHaveBeenCalled();await body();
+ const recent=h.spy.mock.calls.slice(-3);expect(recent.map(([id])=>id)).toEqual(["exchange.syncAdapter","content.staticRenderer","exchange.orchestrationHandoff"]);
+ expect(recent.every(([,c])=>c.scope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.objectScope?.restoreEpoch===HOST_FIXTURE_SCOPE.restoreEpoch&&c.object?.id===data.snapshot.reference.document_id&&c.object.version.state==="fixed")).toBe(true);
+ expect(h.spy.mock.results.slice(-3).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ const before=bridge.call.mock.calls.length;h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"关闭并返回"}));expect(h.spy).not.toHaveBeenCalled();expect(bridge.call.mock.calls.length).toBe(before);expect(h.call).toHaveBeenCalledTimes(1);
+});

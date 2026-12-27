@@ -115,3 +115,13 @@ it("preserves mounted model and backup drafts across switches and a settings dee
   expect(visits.modelsUnmount).not.toHaveBeenCalled();
   expect(visits.backupUnmount).not.toHaveBeenCalled();
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future privacy seam appears only at existing privacy tab and never infers policy revision or grant",async()=>{
+ const h=await futureHostFixture();const user=userEvent.setup();render(h.wrap(<StitchSettingsSpace futureHostActive entry={{section:"general"}}/>));
+ expect(h.spy).not.toHaveBeenCalled();
+ await user.click(screen.getByRole("tab",{name:"隐私与权限"}));
+ expect(h.spy.mock.calls.at(-1)?.[1]).toMatchObject({page:"P19",anchor:"settings.privacy",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"workspace-settings",id:HOST_FIXTURE_SCOPE.workspaceId,version:{state:"not-read"}},permission:{state:"not-read"}});
+ expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
+ h.spy.mockClear();await user.click(screen.getByRole("tab",{name:"通用与外观"}));expect(h.spy).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
+});

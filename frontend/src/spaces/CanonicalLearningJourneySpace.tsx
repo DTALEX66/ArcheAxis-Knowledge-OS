@@ -296,7 +296,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
           {loading || start.checking ? <p role="status">正在读取课程…</p> : null}
           {complete && !savedCount && !positions.length ? <EmptyState icon={GraduationCap}
             title="尚无已保存课程。"
-            description="想直接看原文或笔记，打开左侧「知识」。需要分课时讲解时，再选择资料生成课程。" /> : null}
+            description="只想阅读原文或笔记，可直接返回资料库。想分课时学习时，再选择资料生成课程。" /> : null}
           {resumeTitle && <header className="learning-path-lead">
             <div><p className="learning-path-eyebrow">{singlePosition?"上次学到":"已保存课程"}</p>
               <h2>{resumeTitle}</h2>

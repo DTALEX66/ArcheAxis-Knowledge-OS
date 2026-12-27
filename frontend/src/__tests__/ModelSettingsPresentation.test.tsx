@@ -115,3 +115,14 @@ it("local test confirms inventory only and preserves config on failure",async()=
  expect(screen.getByLabelText("模型名称")).toHaveValue("same-model");
  expect(core.mock.calls).toEqual([["model_configuration_get"]]);
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future model seam observes saved response scope and exact revision only, not model/credential details or a permission",async()=>{
+ const h=await futureHostFixture();core.mockImplementation(async(op)=>op==="model_configuration_get"?{...initial,restore_epoch:HOST_FIXTURE_SCOPE.restoreEpoch}:Promise.reject(new Error(op)));
+ const user=userEvent.setup();render(h.wrap(<ModelConfigurationPanel futureHostActive/>));
+ await user.click(screen.getByRole("button",{name:"读取模型配置"}));
+ await waitFor(()=>expect(h.spy.mock.calls.at(-1)?.[1].object?.version.state).toBe("fixed"));
+ const calls=h.spy.mock.calls.slice(-2);expect(calls.every(([,c])=>c.scope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.objectScope?.restoreEpoch===HOST_FIXTURE_SCOPE.restoreEpoch&&c.object?.version.state==="fixed"&&c.object.version.revision==="3")).toBe(true);
+ expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
+});

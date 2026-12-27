@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, libraryDirectoryObject } from "../components/FutureHostBoundary";
 import { OpticalLayer } from "../design-system/OpticalLayer";
 import { Button, Field, PageHeader, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
 import { AaosSelect } from "../design-system/AaosSelect";
@@ -218,7 +219,8 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 }
 
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
-export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger}:{parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}}) {
+export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false}:{futureHostActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}}) {
+  const futureHost=useFutureHostReadBasis();
   const workingContext=useOptionalCoreWorkingState();
   const coreReading=useCoreReadingPlace();
   const closeTabConfirm=useAaosConfirm();
@@ -540,6 +542,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
   useEffect(()=>{void refreshLists();},[activationRevision,sourceTargetKey]);
   // List reads have their own generation. Refreshing never reopens selected content or resets a write.
   async function refreshLists() {
+    const hostRead=futureHost.capture();
     const current=++listGeneration.current;
     listRefreshInFlight.current=true;documentPageInFlight.current=false;
     setRefreshingLists(true);setLoadingDocuments(false);setListError(null);setListFailure(null);
@@ -548,6 +551,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         coreCommand<{sources:SourceDto[]}>("sources_list"),coreCommand<DocumentsListDto>("documents_list"),
       ]);
       if(!libraryMounted.current||current!==listGeneration.current)return;
+      sourcesResult.sources.forEach(row=>futureHost.remember(row,hostRead));docsResult.documents.forEach(row=>futureHost.remember(row,hostRead));
       setSources(sourcesResult.sources);setDocuments(docsResult.documents);setSourcePage(0);
       setNextDocumentCursor(docsResult.next_cursor ?? null);
       documentSnapshotCount.current = docsResult.snapshot_count ?? null;
@@ -562,6 +566,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     void refreshLists();
   }
   async function loadMoreDocuments() {
+    const hostRead=futureHost.capture();
     if (!nextDocumentCursor || documentPageInFlight.current || listRefreshInFlight.current) return;
     const cursor = nextDocumentCursor;
     const current=listGeneration.current;
@@ -574,7 +579,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         || (result.next_cursor && consumedDocumentCursors.current.has(result.next_cursor))) {
         throw new Error("document pagination snapshot is incompatible");
       }
-      consumedDocumentCursors.current.add(cursor);
+      consumedDocumentCursors.current.add(cursor);result.documents.forEach(row=>futureHost.remember(row,hostRead));
       setDocuments(previous => {
         const existing = new Set(previous.map(item => item.document_id));
         return [...previous, ...result.documents.filter(item => !existing.has(item.document_id))];
@@ -1546,6 +1551,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     <strong>资料工具</strong>
     <div className="aaos-rail-list">{libraryToolEntries}</div>
   </section> : null;
+  const libraryDirectoryRow=purpose==="library"?(visibleOriginals.find(row=>sourceKey(row)===selectedRow)??filteredDocuments.find(row=>row.document_id===selectedRow)):undefined;
   if(purpose === "library") return <section className="stitch-library-page" aria-label="知识库文档视图" data-stitch-library="library">
     <div className="stitch-library-browser">
       <SecondaryRail className="tide-section-rail" title="资料库" label="内容与视图">
@@ -1561,6 +1567,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         </SecondaryRail>
       <div className="library-content">
     <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
+    <FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
+      scope={futureHost.scope} object={libraryDirectoryObject(libraryDirectoryRow)} objectScope={futureHost.scopeOf(libraryDirectoryRow)}/>
     <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="资料与知识" actions={
       <Toolbar label="资料库操作" className="stitch-library-actions">
         {refreshListButton}

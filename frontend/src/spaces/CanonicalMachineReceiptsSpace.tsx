@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, receiptHostObject } from "../components/FutureHostBoundary";
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { Button, EmptyState, Toolbar } from "../design-system/shell";
@@ -31,7 +32,8 @@ function unverifiedQuestionPreview(row: MachineTaskRowDto) {
 /** Durable Core history, separate from human mastery and general agent execution. */
 type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
 type ReceiptTarget = {kind:"listed";row:TaskIdentity} | {kind:"pinned";id:string};
-export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenFolderBatch}:{initialTaskId?:string;active?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenFolderBatch,futureHostActive=false}:{initialTaskId?:string;active?:boolean;futureHostActive?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+  const futureHost=useFutureHostReadBasis();
   const [rows, setRows] = useState<MachineTaskRowDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -65,7 +67,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
   // Recover only the exact read target. A failed historical read never
   // repeats a model task or falls back to a different list row.
   async function readTarget(target:ReceiptTarget) {
-    const epoch = ++detailEpoch.current;
+    const epoch = ++detailEpoch.current, hostRead=futureHost.capture();
     const id=target.kind==="listed"?target.row.task_id:target.id;
     setDetailTarget(target);
     setSelected(target.kind==="listed"?target.row:null);
@@ -79,7 +81,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
         if(!verifiedReceiptIdentity(proof)||proof.task_id!==id)throw new Error("pinned task identity mismatch");
         setSelected(proof as TaskIdentity);
       }
-      setReceipt(proof);
+      setReceipt(futureHost.remember(proof,hostRead));
     } catch(reason){if(epoch===detailEpoch.current)setDetailError(reason);}
     finally{if(epoch===detailEpoch.current)setReading(false);}
   }
@@ -148,6 +150,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,active=true,onOpenF
         {receipt && receiptSlot?.state==="historical" ? <>
           <p className="machine-receipt-observation">已确认的历史记录；当前授权未读取。</p>
           <ExistingReceiptReadSlot slot={receiptSlot}/>
+          <FutureHostBoundary page="P22" anchor="ai.taskInspector" active={futureHostActive&&active&&pane==="history"&&!reading}
+            scope={futureHost.scope} object={receiptHostObject(receiptSlot)} objectScope={futureHost.scopeOf(receipt)}/>
           {selected.recorded_at&&<p>记录时间 · {machineTime(selected.recorded_at)}</p>}
           {machineSummary(selected)?.question ? <><h4>原问题</h4><p>{machineSummary(selected)?.question}</p></> : null}
           {typeof answer === "string" ? <><h4>原机器回答</h4><pre aria-label="历史机器回答">{answer}</pre></> : null}

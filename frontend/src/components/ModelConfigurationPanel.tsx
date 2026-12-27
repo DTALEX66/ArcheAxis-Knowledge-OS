@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, settingsHostObject, responseWorkspace } from "./FutureHostBoundary";
 import { failureMessage } from "../presentation/labels";
 import {RawReceiptButton} from "./DiagnosticConsole";
 import {AaosButton,AaosField,useAaosConfirm} from "../design-system/AaosPrimitives";
@@ -48,7 +49,8 @@ async function saveConfiguration(configuration:ModelConfiguration, previous:Mode
  window.dispatchEvent(new Event("archeaxis-model-configuration-saved"));
  return saved;
 }
-export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane?:ModelLane}={}){
+export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=false}:{materialBudgetLane?:ModelLane;futureHostActive?:boolean}={}){
+ const futureHost=useFutureHostReadBasis();
  const budgetScopeId=useId();
  const replace=useAaosConfirm(),draftOwner=useDraftOwner("model-configuration");
  const [secret,setSecret]=useState("");
@@ -260,6 +262,8 @@ export function ModelConfigurationPanel({materialBudgetLane}:{materialBudgetLane
  const otherScope=otherShared.length?budgetScopeId+"-remaining":undefined;
  const saveScope=[sharedScope,otherScope].filter(Boolean).join(" ")||undefined;
  return <section className="model-settings-view" aria-label="产品模型与用途绑定">{replace.dialog}
+  <FutureHostBoundary page="P19" anchor="settings.models" active={futureHostActive&&!busy&&!quickBusy&&!failure}
+    scope={futureHost.scope} object={settingsHostObject(responseWorkspace(snapshot),snapshot?.revision)} objectScope={responseWorkspace(snapshot)}/>
   <header className="model-settings-heading"><h2>产品模型与用途绑定</h2>{draftNotice}</header>
   <section className="model-quick-start" aria-label="快速连接本机模型">
     <div className="mdl-start">

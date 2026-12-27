@@ -1420,3 +1420,16 @@ describe("canonical content sample", () => {
     expect(screen.queryByLabelText("原件正文")).not.toBeInTheDocument();
   });
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future library seam observes actual directory focus without claiming fixed-body read or changing navigation",async()=>{
+ const h=await futureHostFixture(),read=vi.fn(()=>true);
+ bridge.call.mockReset().mockImplementation(async(op)=>op==="sources_list"?{sources:[source]}:op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:Promise.reject(new Error(op)));
+ render(h.wrap(<MaterialVisit><CanonicalLibrarySpace purpose="library" futureHostActive onReadSource={read}/></MaterialVisit>));
+ const original=await screen.findByRole("button",{name:/^打开原件 样板.txt/});
+ h.spy.mockClear();fireEvent.focus(original);
+ const c=h.spy.mock.calls.at(-1)![1];expect(c).toMatchObject({page:"P02",anchor:"library.originalInspector",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"source",id:source.source_id,version:{state:"not-read"},readFacts:{declaredRevision:source.source_revision}}});
+ expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
+ expect(read).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);expect(bridge.call.mock.calls.map(([op])=>op).sort()).toEqual(["documents_list","sources_list"]);
+ h.spy.mockRestore();
+});

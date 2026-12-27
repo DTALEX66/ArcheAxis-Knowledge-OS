@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, settingsHostObject } from "../components/FutureHostBoundary";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { WORKBENCH_ENTRIES } from "./OrbitReading";
 import { useAaosTheme } from "../design-system/ThemeProvider";
@@ -27,7 +28,8 @@ export const ORBIT_SETTINGS_SECTIONS = [
 export type SettingsSection = typeof ORBIT_SETTINGS_SECTIONS[number]["id"];
 
 export type SettingsEntry = { section: SettingsSection };
-export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPage }: { hasUnsavedDrafts?: boolean; entry?: SettingsEntry; onOpenPage?: (page:string)=>boolean|void|"pending" }) {
+export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPage, futureHostActive=false }: { futureHostActive?:boolean; hasUnsavedDrafts?: boolean; entry?: SettingsEntry; onOpenPage?: (page:string)=>boolean|void|"pending" }) {
+  const futureHost=useFutureHostReadBasis();
   const [active, setActive] = useState<SettingsSection>(entry?.section ?? "general");
   useEffect(() => { setActive(entry?.section ?? "general"); }, [entry]);
   const [sampleRail,setSampleRail]=useState(false);
@@ -84,7 +86,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
       </GlassSurface>
     </div>}</section></>,
     models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p>
-      {active === "models" && <ProviderPreview />}<ModelConfigurationPanel />
+      {active === "models" && <ProviderPreview />}<ModelConfigurationPanel futureHostActive={futureHostActive&&active==="models"}/>
       <details className="settings-local-service-plan"><summary>本机服务与下载计划</summary><ConfigurationPlanPanel /></details></>,
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="资料业务入口">{shortcut("16","导入导出与互通")}{shortcut("20","版本、来源与历史")}{shortcut("05","研究空间与检索")}</div>}
@@ -93,7 +95,9 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="扩展与能力入口">{shortcut("15","资源与扩展")}{shortcut("17","全部能力与未来蓝图")}</div>}
       <p>尚未接入的扩展可在能力目录查看计划位置，不会在此提供虚假安装或启停操作。</p></>,
     workspace: <BackupPanel hasUnsavedDrafts={hasUnsavedDrafts} />,
-    privacy: <><p>全局联网、外发与日志策略的编辑入口尚未接入此分区。</p><p>可在 AI 库的「授权上下文」管理可用知识、用途、操作与时限。查看诊断不会修改授权。</p>
+    privacy: <><FutureHostBoundary page="P19" anchor="settings.privacy" active={futureHostActive&&active==="privacy"}
+      scope={futureHost.scope} object={settingsHostObject(futureHost.scope)} objectScope={futureHost.scope}/>
+      <p>全局联网、外发与日志策略的编辑入口尚未接入此分区。</p><p>可在 AI 库的「授权上下文」管理可用知识、用途、操作与时限。查看诊断不会修改授权。</p>
       <div className="stitch-settings-shortcuts" role="group" aria-label="权限与诊断入口">{shortcut("13","打开项目记忆与上下文")}<DiagnosticCenterTrigger showLabel /></div></>,
     diagnostics: <><p>查看现有服务和工作区诊断，状态以实际回执为准。</p><DiagnosticCenterTrigger showLabel /></>,
   };

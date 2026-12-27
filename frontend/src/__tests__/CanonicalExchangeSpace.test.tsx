@@ -463,3 +463,14 @@ it("keeps current same-name ordinals stable through query and reordered refresh,
  expect(screen.getByRole("button",{name:"原件.txt · 同名原件 1/2"})).toBeVisible();
  expect(screen.getByRole("button",{name:"原件.txt · 同名原件 2/2"})).toBeVisible();
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future exchange seam binds prior reviewed original identity at actual qualification tab, without inferring a direction result",async()=>{
+ const h=await futureHostFixture();render(h.wrap(<CanonicalExchangeSpace/>));
+ fireEvent.click(await screen.findByRole("button",{name:/原件.txt/}));await screen.findByRole("heading",{name:"原件.txt"});
+ const before=vi.mocked(coreCommand).mock.calls.length;h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"互通资格"}));await screen.findByText("尚未执行");
+ const c=h.spy.mock.calls.at(-1)![1];expect(c).toMatchObject({page:"P16",anchor:"exchange.directionInspector",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"exchange-source",id:"source-1",version:{state:"fixed",revision:sha,sha256:sha}}});
+ expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
+ expect(vi.mocked(coreCommand).mock.calls.length).toBe(before);
+ h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"返回原件与转换"}));expect(h.spy).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
+});

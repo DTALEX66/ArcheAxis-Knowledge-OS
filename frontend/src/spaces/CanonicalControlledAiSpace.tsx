@@ -17,7 +17,7 @@ import "./stitch-ai.css";
 import "./tide-ai.css";
 
 /** The three formal pages retain one journey; grants are still explicit Core documents. */
-export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpenReference,initialLearningItemKey,onOpenFolderBatch}:{parentReturn?:import("react").ReactNode;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;pageId:string;onOpenPage?:(id:string)=>void;onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
+export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpenReference,initialLearningItemKey,onOpenFolderBatch,futureHostActive=false}:{futureHostActive?:boolean;parentReturn?:import("react").ReactNode;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;pageId:string;onOpenPage?:(id:string)=>void;onOpenReference?:(reference:ObjectReference)=>void;initialLearningItemKey?:string}){
  const [visited,setVisited]=useState(()=>new Set([pageId]));
  const [original,setOriginal]=useState<ContextConsumptionDto>();
  const [corrected,setCorrected]=useState<ContextConsumptionDto>();
@@ -57,7 +57,7 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
   {(visited.has("13")||pageId==="13")?<div className="stitch-ai-context-layout" hidden={pageId!=="13"}>
 
    <div hidden={contextPane!=="assets"} className="stitch-ai-object-pane stitch-ai-asset-workspace" aria-label="资产候选工作区">
-   <CanonicalAiAssetsSpace workspaceHeader={assetsActive?<PageHeader className="tide-ai-assets-header" sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{parentReturn}</>} title="可复用知识资产"/>:undefined} onUseAsset={value=>{setAsset(structuredClone(value));onOpenPage?.("14");}} parseAsset={parseAiAsset} parseGrant={parseAssetGrant} packetCommand={prepareAssetPacket} onOpenReference={onOpenReference}/>
+   <CanonicalAiAssetsSpace futureHostActive={futureHostActive&&assetsActive} workspaceHeader={assetsActive?<PageHeader className="tide-ai-assets-header" sideglassStage sideglassCompact="toolbar" actions={<>{contextActions}{parentReturn}</>} title="可复用知识资产"/>:undefined} onUseAsset={value=>{setAsset(structuredClone(value));onOpenPage?.("14");}} parseAsset={parseAiAsset} parseGrant={parseAssetGrant} packetCommand={prepareAssetPacket} onOpenReference={onOpenReference}/>
    </div><GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card stitch-ai-object-pane" hidden={contextPane!=="context"} aria-label="授权上下文工作区">
    {pageId==="13"&&contextPane==="context"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="知识使用授权" actions={<>{contextActions}{parentReturn}</>}/>}
    <div className="tide-context-scroll" data-business-scroll-owner="ai-context-pane" role="region" aria-label="上下文滚动区域" tabIndex={0}>
@@ -69,6 +69,6 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
   </div>:null}
   {(visited.has("14")||pageId==="14")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-stage" hidden={pageId!=="14"}>
     <div className="stitch-ai-card"><CanonicalAiJourneySpace returnAction={parentReturn} supplementalContent={<details className="journey-option"><summary>人物档案与获准记忆</summary><CharacterMemoryPanel/></details>} active={pageId==="14"} grantWrite={grantWrite} initialConsumption={original} initialRetestConsumption={corrected} initialAssetConsumption={asset} onOpenContext={openContext} onTask={setTaskId} onOpenReceipts={id=>{setTaskId(id);onOpenPage?.("22");}}/></div></GlassSurface>:null}
-  {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}>{pageId==="22"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史" actions={onOpenPage?<Button variant="secondary" onClick={()=>onOpenPage("14")}>返回纠正与复测</Button>:parentReturn}/>}<p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/></GlassSurface>:null}
+  {(visited.has("22")||pageId==="22")?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body stitch-ai-card" hidden={pageId!=="22"}>{pageId==="22"&&<PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史" actions={onOpenPage?<Button variant="secondary" onClick={()=>onOpenPage("14")}>返回纠正与复测</Button>:parentReturn}/>}<p className="sideglass-object-guidance">查看 AI 调用、资料处理与文件夹导入记录。</p><CanonicalMachineReceiptsSpace futureHostActive={futureHostActive&&pageId==="22"} initialTaskId={taskId} active={pageId==="22"} onOpenFolderBatch={onOpenFolderBatch}/></GlassSurface>:null}
  </section>;
 }

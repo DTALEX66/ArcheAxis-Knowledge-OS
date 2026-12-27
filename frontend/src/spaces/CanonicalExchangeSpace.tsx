@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject, fixedSourceObject } from "../components/FutureHostBoundary";
 import { OpticalLayer } from "../design-system/OpticalLayer";
 import { Button, Field, PageHeader, SecondaryRail, Select } from "../design-system/shell";
 import { Files, FileOutput, ArrowLeftRight, ShieldCheck } from "lucide-react";
@@ -40,6 +41,7 @@ import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { verifiedSource, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 
 export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch,navigation,active=true}:{navigation?:{section:string;sequence:number};active?:boolean;parentReturn?:import("react").ReactNode;resultTarget?:{source_id:string;sha256:string;jobId:string};importRequest?:number;requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+  const futureHost=useFutureHostReadBasis();
   const [tab,setTab]=useState<Tab>(initialDocumentId?"documents":"originals"),tabRef=useRef(tab);tabRef.current=tab;
   // The existing four modes remain mounted. Returning from read-only qualification restores the last working tab.
   const priorQualificationTab=useRef<Exclude<Tab,"qualification">>(initialDocumentId?"documents":"originals");
@@ -100,7 +102,7 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
     finally{if(epoch===docListEpoch.current){docListLock.current=false;if(mounted.current)setDocsBusy(false);}}
   }
   async function openSource(id:string,jobId?:string,pin?:Pick<SourceDto,"source_id"|"sha256">,activate=true) {
-    const epoch=++sourceEpoch.current;pendingSourceEpoch.current=epoch;if(activate)setTab("originals");sourceTarget.current={id,jobId,pin};setSourceId(id);setOriginal(null);setSourceError(null);setSourceMessage("");setSourceBusy(true);setSourceStage("metadata");
+    const hostRead=futureHost.capture(),epoch=++sourceEpoch.current;pendingSourceEpoch.current=epoch;if(activate)setTab("originals");sourceTarget.current={id,jobId,pin};setSourceId(id);setOriginal(null);setSourceError(null);setSourceMessage("");setSourceBusy(true);setSourceStage("metadata");
     try{
       // The directory is only a recent slice. Keep any identity the user actually selected.
       const metadata=await coreCommand<SourceDto>("source_get",{source_id:id});
@@ -117,14 +119,14 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
       if(!currentSource(epoch))return;setSourceStage("hash");
       const bytes=await verifiedOriginal(source,value);
       if(!currentSource(epoch))return;
-      setOriginal({source,original:value,bytes,jobId});setSourceMessage("原件已保存，身份与字节指纹一致；内容真伪由你判断。转换结果会单独显示。");
+      setOriginal(futureHost.remember({source,original:value,bytes,jobId},hostRead));setSourceMessage("原件已保存，身份与字节指纹一致；内容真伪由你判断。转换结果会单独显示。");
     }catch(error){if(currentSource(epoch))setSourceError(reason(error));}
     finally{if(currentSource(epoch)){pendingSourceEpoch.current=null;setSourceBusy(false);}}
   }
   function retrySource(){const target=sourceTarget.current;if(target&&pendingSourceEpoch.current===null)void openSource(target.id,target.jobId,target.pin);}
   async function openDocument(id:string) {
-    if(exportLock.current)return;const epoch=++documentEpoch.current;setDocumentId(id);setSaved(null);setProof(null);setDocumentError(null);setDocumentMessage("");setDocumentBusy(true);
-    try{const value=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:id}),id);if(currentDocument(epoch)){setSaved(value);setDocumentMessage("已读取当前保存的版本；未保存草稿和历史版本不会从此处导出。");}}
+    if(exportLock.current)return;const hostRead=futureHost.capture(),epoch=++documentEpoch.current;setDocumentId(id);setSaved(null);setProof(null);setDocumentError(null);setDocumentMessage("");setDocumentBusy(true);
+    try{const value=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:id}),id);if(currentDocument(epoch)){setSaved(futureHost.remember(value,hostRead));setDocumentMessage("已读取当前保存的版本；未保存草稿和历史版本不会从此处导出。");}}
     catch(error){if(currentDocument(epoch))setDocumentError(reason(error));}finally{if(currentDocument(epoch))setDocumentBusy(false);}
   }
   async function prepareExport() {
@@ -231,6 +233,10 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
       {docsError||documentError||saved||proof?<details className="exchange-advanced"><summary>系统与诊断</summary><div className="exchange-diagnostic-actions">{docsError?<RawReceiptButton label="文档目录读取错误详情" payload={docsError.origin}/>:null}{documentError?<RawReceiptButton label="文档读取与导出错误详情" payload={documentError.origin}/>:null}{saved?<RawReceiptButton label="文档与来源详细信息" category="data" payload={{document_id:saved.document_id,version:saved.version,content_sha256:saved.content_sha256,source_id:saved.source_id,source_revision:saved.source_revision}}/>:null}{proof?<RawReceiptButton label="导出核对详细信息" category="data" payload={proof}/>:null}</div></details>:null}</section></div></section>
     <div hidden={tab!=="documents"}><PortableDocumentExchange saved={saved} onImported={id=>{void loadDocuments();void openDocument(id);}}/></div>
     <section hidden={tab!=="teaching"} aria-label="人工教学交换" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="teaching"&&contextHeader("人工教学交换")}<p>检查选中的交换文件，或从已有记录中选择已授权的导出对象。</p><CanonicalTeachingSpace pageId="16" embeddedExchange onOpenPage={onOpenPage} onTrail={teachingTrail}/></section>
-    <section hidden={tab!=="qualification"} aria-label="四类互通资格" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="qualification"&&contextHeader("分别核验四类互通目标",<><Button variant="secondary" onClick={returnFromQualification}>返回{tabs.find(([id])=>id===priorQualificationTab.current)?.[1]}</Button>{parentReturn}</>)}<div className="exchange-qualification">{interoperability.map(([name,status,detail])=><article className="exchange-qualification-item" key={name}><h4>{name}</h4><strong>{qualificationLabel[status]}</strong><p>{detail}</p></article>)}</div><p>原始格式矩阵、当前配置、适配器许可、实际安装、正式旧库迁移及回滚证据须分别提供。本页不读取正式旧库或私人来源，也不根据扩展名或模拟截图宣称资格达成。</p><CompatibilityDirectionDirectory/></section>
+    <section hidden={tab!=="qualification"} aria-label="四类互通资格" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="qualification"&&contextHeader("分别核验四类互通目标",<><Button variant="secondary" onClick={returnFromQualification}>返回{tabs.find(([id])=>id===priorQualificationTab.current)?.[1]}</Button>{parentReturn}</>)}<div className="exchange-qualification">{interoperability.map(([name,status,detail])=><article className="exchange-qualification-item" key={name}><h4>{name}</h4><strong>{qualificationLabel[status]}</strong><p>{detail}</p></article>)}</div><p>原始格式矩阵、当前配置、适配器许可、实际安装、正式旧库迁移及回滚证据须分别提供。本页不读取正式旧库或私人来源，也不根据扩展名或模拟截图宣称资格达成。</p>{tab==="qualification"&&<FutureHostBoundary page="P16" anchor="exchange.directionInspector"
+      active={active&&!sourceBusy&&!documentBusy} scope={futureHost.scope}
+      object={priorQualificationTab.current==="originals"&&!sourceError?fixedSourceObject("exchange-source",original?.source):priorQualificationTab.current==="documents"&&!documentError?fixedDocumentObject("document",saved):null}
+      objectScope={priorQualificationTab.current==="originals"&&!sourceError?futureHost.scopeOf(original):priorQualificationTab.current==="documents"&&!documentError?futureHost.scopeOf(saved):null}/>}
+      <CompatibilityDirectionDirectory/></section>
   </section>;
 }

@@ -1446,3 +1446,17 @@ it("late failure from an abandoned original never steals a newer verified previe
  expect(orbit.getByRole("checkbox")).not.toBeChecked();
  expect(requests).toHaveLength(0);
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future host seam follows actual saved research selection and four existing panes, never an unsaved draft",async()=>{
+ const h=await futureHostFixture();render(h.wrap(<CanonicalResearchSpace futureHostActive/>));await openA();
+ const assert=(n:number,anchor:string)=>{
+  const recent=h.spy.mock.calls.slice(-n);expect(recent.every(([,c])=>c.anchor===anchor&&c.object?.id==="doc_a"&&c.object.version.state==="fixed"&&c.objectScope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId)).toBe(true);
+  expect(h.spy.mock.results.slice(-n).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ };
+ selectPane("overview");assert(1,"research.publicLookup");
+ h.spy.mockClear();selectPane("evidence");assert(2,"research.evidence");
+ h.spy.mockClear();selectPane("notes");assert(2,"research.notes");
+ h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"研究工具"}));assert(4,"research.tools");
+ selectPane("overview");h.spy.mockClear();editQuestion("仅本地草稿");expect(h.spy).not.toHaveBeenCalled();expect(requests).toHaveLength(0);expect(h.call).toHaveBeenCalledTimes(1);
+});

@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, resourceHostObject } from "../components/FutureHostBoundary";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Cable, GraduationCap, Puzzle, Cpu, PanelsTopLeft, FileCode, Package, Clock3, CircleSlash } from "lucide-react";
@@ -84,12 +85,14 @@ function Evidence({ title, evidence }: { title: string; evidence: ResourceEviden
   </section>;
 }
 
-export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCapability, onDirtyChange }: {
+export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCapability, onDirtyChange, futureHostActive=false }: {
+  futureHostActive?:boolean;
   parentReturn?:import("react").ReactNode;
   onOpenDocument?: (id: string) => void;
   onOpenCapability?: (id: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const futureHost=useFutureHostReadBasis();
   const [tab, setTab] = useState("resources");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ResourceClass | "all">("all");
@@ -130,12 +133,12 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   async function refresh(changed?: string) {
     if(restoringRef.current)return;
     setWorkspaceNotice("");
-    const epoch = ++generation.current;
+    const epoch = ++generation.current, hostRead=futureHost.capture();
     setRead({ state: "reading" });
     try {
       const rows = readResourceHandshake(await coreCommand("capabilities_list"));
       if (mounted.current && epoch === generation.current) {
-        setRead({ state: "read", rows });
+        futureHost.remember(rows,hostRead);setRead({ state: "read", rows });
         return rows;
       }
     } catch (reason) {
@@ -246,6 +249,9 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         </section>
         <section aria-label="使用提醒"><p>{conflicts.length?"既有来源记录有分歧，使用前须核对。":"未发现已登记分歧；仍需确认当前使用条件。"}</p></section>
         {connection?<ExistingResourceReadSlot slot={connection} healthLabel={capabilityHealthLabel}/>:null}
+        <FutureHostBoundary page="P15" anchor="settings.resourceInspector" active={futureHostActive&&tab==="resources"&&!restoring}
+          scope={futureHost.scope} object={resourceHostObject(connection)} objectScope={read.state==="read"?futureHost.scopeOf(read.rows):null}
+          workspaceSetting={connection?.setting}/>
         {canLocate?<Button onClick={()=>{const button=actionButtons.current.get(connection!.route!);button?.scrollIntoView?.({block:"nearest"});button?.focus({preventScroll:true});}}>定位此来源的工作区开关</Button>:null}
         <details key={selected.stable_key} className="resources-technical">
           <summary>版本、许可、权限与运行依据</summary>

@@ -103,17 +103,17 @@
       },
       {
         "id": "P08",
-        "label": "教学需求",
+        "label": "学习目标与资料",
         "space": "learning"
       },
       {
         "id": "P09",
-        "label": "表达方案",
+        "label": "讲解方案与预览",
         "space": "learning"
       },
       {
         "id": "P10",
-        "label": "交付与版本",
+        "label": "学习内容与版本",
         "space": "learning"
       },
       {

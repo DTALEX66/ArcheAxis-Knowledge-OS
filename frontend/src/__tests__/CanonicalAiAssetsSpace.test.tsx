@@ -454,3 +454,15 @@ it("mounts the shared command row inside the real left glass peer before its ind
  await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资产"})).toBeEnabled());
  expect(writes).toHaveLength(0);
 });
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future asset seam binds only the exact saved selected asset, never editing draft or authorization",async()=>{
+ const h=await futureHostFixture();render(h.wrap(<CanonicalAiAssetsSpace {...props} futureHostActive/>));
+ await open();
+ const recent=h.spy.mock.calls.slice(-2);
+ expect(recent.map(([id])=>id)).toEqual(["ai.memoryAdapter","ai.scopeConflictInspector"]);
+ expect(recent.every(([,c])=>c.object?.id==="asset_saved"&&c.object.version.state==="fixed"&&c.objectScope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.permission.state==="not-read")).toBe(true);
+ expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ h.spy.mockClear();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"没有保存的用途"}});
+ expect(h.spy).not.toHaveBeenCalled();expect(writes).toHaveLength(0);expect(props.packetCommand).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);
+});

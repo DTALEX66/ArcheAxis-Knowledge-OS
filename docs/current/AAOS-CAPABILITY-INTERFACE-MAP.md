@@ -228,13 +228,13 @@
 | `UI-06` | 学习路径 | 页面职责 | P06 学习路径 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
 | `NEW-04` | 辅助阅读 | 调研补充 | P06 学习路径 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（调研补充）；设计/调研参考；未验 |
 | `CAP-0060#1` | 学习内容编排与教学生成 | 原始能力 | P07 课程与视觉教学 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
-| `CAP-0060#2` | 课程目标与先修 | 原始能力 | P08 教学需求 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
+| `CAP-0060#2` | 课程目标与先修 | 原始能力 | P08 学习目标与资料 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
 | `CAP-0060#3` | 固定知识与来源引用 | 原始能力 | P07 课程与视觉教学 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
-| `CAP-0060#5` | 教学需求 | 原始能力 | P08 教学需求 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
-| `CAP-0060#6` | 表达方案 | 原始能力 | P09 表达方案 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
-| `BLUE-3` | 05 · 新课增强提示词 | 蓝图交叉项 | P09 表达方案 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（蓝图交叉项）；设计/调研参考；未验 |
-| `UI-08` | 教学需求 | 页面职责 | P08 教学需求 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
-| `UI-09` | 表达方案审阅 | 页面职责 | P09 表达方案 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
+| `CAP-0060#5` | 教学需求 | 原始能力 | P08 学习目标与资料 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
+| `CAP-0060#6` | 表达方案 | 原始能力 | P09 讲解方案与预览 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
+| `BLUE-3` | 05 · 新课增强提示词 | 蓝图交叉项 | P09 讲解方案与预览 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（蓝图交叉项）；设计/调研参考；未验 |
+| `UI-08` | 教学需求 | 页面职责 | P08 学习目标与资料 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
+| `UI-09` | 表达方案审阅 | 页面职责 | P09 讲解方案与预览 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
 | `CAP-0040#8` | 主动训练 | 原始能力 | P11 复述练习 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0040 core_native（atlas/map）；叶级未验 |
 | `CAP-0040#10` | Teach-back | 原始能力 | P11 复述练习 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0040 core_native（atlas/map）；叶级未验 |
 | `CAP-0040#12` | 错误反馈 | 原始能力 | P12 反馈与修订 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0040 core_native（atlas/map）；叶级未验 |
@@ -294,12 +294,12 @@
 | `CAP-0160#6` | 空间投影 | 原始能力 | P21 画布与视觉表达 | 专业画布 | 尚未实现 | `NOT_IMPLEMENTED` | placement PLANNED_NO_EXECUTION；族 CAP-0160 not_implemented（atlas/map）；未实现 |
 | `DEMO-3D` | 三维热点 | 教学情境 | P21 画布与视觉表达 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（教学情境）；设计/调研参考；未验 |
 | `DEMO-XR` | 3D / XR 记忆路线 | 教学情境 | P21 画布与视觉表达 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（教学情境）；设计/调研参考；未验 |
-| `CAP-0060#7` | 交付登记与用途采用 | 原始能力 | P10 交付与版本 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
-| `CAP-0060#12` | 保存与迁出 | 原始能力 | P10 交付与版本 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
+| `CAP-0060#7` | 交付登记与用途采用 | 原始能力 | P10 学习内容与版本 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
+| `CAP-0060#12` | 保存与迁出 | 原始能力 | P10 学习内容与版本 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0060 worker_backed（atlas/map）；叶级未验 |
 | `CAP-0100#8` | 人工课程包交换 | 原始能力 | P16 导入导出与互通 | 主业务面 | 尚未实现 | `NOT_IMPLEMENTED` | placement PLANNED_NO_EXECUTION；族 CAP-0100 not_implemented（atlas/map）；未实现 |
 | `CAP-0100#9` | 五类内容交换方式 | 原始能力 | P16 导入导出与互通 | 主业务面 | 尚未实现 | `NOT_IMPLEMENTED` | placement PLANNED_NO_EXECUTION；族 CAP-0100 not_implemented（atlas/map）；未实现 |
-| `BLUE-12` | 05、10 学习与互通 | 蓝图交叉项 | P10 交付与版本 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（蓝图交叉项）；设计/调研参考；未验 |
-| `UI-10` | 交付登记与版本 | 页面职责 | P10 交付与版本 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
+| `BLUE-12` | 05、10 学习与互通 | 蓝图交叉项 | P10 学习内容与版本 | 扩展槽（设计意图；未接入） | 尚未实现（仅设计意图） | `DESIGN_INTENT_ONLY` | placement DESIGN_INTENT_ONLY（蓝图交叉项）；设计/调研参考；未验 |
+| `UI-10` | 交付登记与版本 | 页面职责 | P10 学习内容与版本 | 主业务面（正式路由） | 已真实实现（限声明范围） | `RUNTIME_VERIFIED` | 截至基线 88593db3：收据 2026-12-27 原生限定 264/264（页面级路由/布局/可达性）；placement FORMAL_ROUTE_ONLY；非叶级、非视觉签收 |
 | `CAP-0030#1` | 来源锚点 | 原始能力 | P05 研究空间 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0030 worker_backed（atlas/map）；叶级未验 |
 | `CAP-0030#4` | 支持与反证 | 原始能力 | P05 研究空间 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0030 worker_backed（atlas/map）；叶级未验 |
 | `CAP-0030#5` | 争议与不确定 | 原始能力 | P05 研究空间 | 主业务面（对象上下文操作） | 部分实现（仅入口/族声明） | `UI_ENTRY_ONLY` | placement FAMILY_DECLARATION_ONLY；族 CAP-0030 worker_backed（atlas/map）；叶级未验 |
@@ -625,14 +625,14 @@
 
 | 输入 | SHA-256 |
 | --- | --- |
-| `docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json` | `aa00f1ec2bde95f9f6209a696307069e366b381bc2316ab9f9154107fa8f01e2` |
+| `docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json` | `6f79d31e4c4486f8ed01233139aec19783f7ad32ec2e0b74d0c013a47a07ae6e` |
 | `reports/history/aaos-research-20261225/03-原535能力与证据边界.json` | `ac739fcde696f685fcf1d8dfc45f0444c1934fef126dbcbed3ae2859929d3f32` |
 | `docs/truth/CAPABILITY_ATLAS_V2.yaml` | `b6c23494c5b7b60f35c2992654bda23ee64ca7d049699ec58ef803b32cb67a9f` |
 | `config/capability-map.v1.json` | `b2c4ea6002460dcc8ff769ecd4a753a3df770df8a8b011c8ebf2c3b5137a903b` |
 | `docs/truth/SUPPLY_CHAIN_LEDGER.json` | `80be81bd9f3d7e99b4eda5a70df3b57bf0dff1fa3e46efd086c06a00d20d0541` |
 | `docs/current/AAOS-LEARNING-ABSORPTION.json` | `53e70241d8b973fa8b7f8fe497100fa900a8344e0a2814612af14fcd6a599c91` |
 | `docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json` | `d581b8d22362200dfdffbd65b6364b2084ad805eda679345a401826dc480e21f` |
-| `frontend/src/presentation/uiPages.ts` | `4e70b6f7d3195380a812d2c0700e2c0bf92a498b68c9f71ec30634cfc7be81aa` |
-| `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `651fcd1e97ad0be98e9fc53c961542114f211413c81d944b0071ac789e4bac63` |
+| `frontend/src/presentation/uiPages.ts` | `d6014c8c229b710b49b55ef89f34315c0168fa62a2986656dae0ca0ee8b2b0af` |
+| `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `85517e649c3e09182daca5ff942cad1d9b921799d01a2dff82e888164928a352` |
 
 复生成/校验：`python -B scripts/maintenance/generate_capability_interface_docs.py --check`。生成物变化意味着输入或代码注册表变化，需重跑测试并更新唯一执行记录中的真实进度。后续新同版回执（如本轮重建宿主/新矩阵）由 Lead 在生成器的 `RECEIPT` 常量与 `RUNTIME_VERIFIED` 依据中更新后重生成；不要手改本文件，否则 `--check` 会失败。

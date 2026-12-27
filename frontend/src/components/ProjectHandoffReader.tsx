@@ -1,3 +1,4 @@
+import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject } from "./FutureHostBoundary";
 import { UsersRound } from 'lucide-react';
 import { Component, useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
@@ -20,6 +21,7 @@ class SnapshotProjection extends Component<{value: JSONContent}, {failed:boolean
 
 /** Local human reads only: the proposal never grants navigation, execution or acceptance. */
 export function ProjectHandoffReader({ navigation = false }: { navigation?: boolean }) {
+  const futureHost=useFutureHostReadBasis();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -83,7 +85,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
   async function read(body: boolean) {
     if (locked.current || restoring.current || !opened.current || !visible()) return;
     locked.current = true; setBusy(true); setError("");
-    const request = ++generation.current;
+    const request = ++generation.current,hostRead=futureHost.capture();
     try {
       if (body) {
         if (!preview || !approved.current) throw new Error("请先明确预览当前提案。");
@@ -92,7 +94,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
         if (preview.reference_state === "NOT_FOUND") throw new Error("此本机工作区未找到引用，未读取其他对象。");
         const value = await coreCommand<unknown>("project_handoff_snapshot", {body:proposal});
         const bound = assertSnapshot(value, proposal, preview.proposal_sha256);
-        if (current(request)) { setSnapshot(bound); setProposalOpen(false); }
+        if (current(request)) { setSnapshot(futureHost.remember(bound,hostRead)); setProposalOpen(false); }
       } else {
         setPreview(null); setSnapshot(null); approved.current = null;
         const proposal = parseContextProposal(text);
@@ -132,6 +134,9 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
       </section> : null}
       {snapshot ? <section aria-label="本机固定版本只读正文"><h3 tabIndex={-1} ref={snapshotHeading}>本机固定版本 · 第 {snapshot.reference.version} 版 · 只读</h3>
         <p>{snapshot.reference_state === "STALE" ? "读取时当前保存版本已变化；这里保留并显示引用的旧版全文。" : "读取时此固定版本仍与当前保存版本一致。"}</p>
+        <FutureHostBoundary page="GLOBAL-COLLAB" anchor="handoff.fixedReference" active={navigation&&open&&!busy&&!paused}
+          scope={futureHost.scope} object={fixedDocumentObject("handoff-reference",snapshot.reference)}
+          objectScope={futureHost.scopeOf(snapshot)}/>
         <SnapshotProjection key={`${snapshot.proposal_sha256}:${snapshot.reference.document_id}:${snapshot.reference.version}`} value={snapshot.editor_json as JSONContent} />
         <RawReceiptButton label="跨项目固定正文身份" visibleLabel="核对正文身份" payload={Object.fromEntries(Object.entries(snapshot).filter(([key]) => key !== "editor_json"))} category="data" />
       </section> : null}
