@@ -75,38 +75,45 @@ function markState(m){
 }
 function home(){
   const m=state.mark,o=m&&opBy(m.id),i=o?.items[m.k]
-  const issue=m&&markState(m)
-  const valid=m&&!issue
-  const has=rows().length
-  const recent=rows().filter(x=>x.o.seen?.[x.k])
-  const t=valid?title(i):has?'打开资料':'收下第一份资料'
-  const subtitle=valid?location(m):has?'手机已留存 '+has+' 份资料':'文件、链接、笔记或经验'
-  return `<div class="between"><h1>工作台</h1>${device()}</div>
-    ${btn('search',icon('search')+'<span>搜索本机资料</span>'+arrow,'home-search','aria-label="搜索本机资料"')}
-    <section class="hero">
-      <div class="kicker">${icon('mark')}${valid?'上次读到':'本机留存'}</div>
-      <h2>${esc(t)}</h2><p>${esc(subtitle)}</p>
-      ${btn(valid?'resume':has?'learn':'collect',(valid?'继续阅读':has?'选一份':'收资料')+icon('arrow'),'primary')}
+  const issue=m&&markState(m),valid=m&&!issue
+  const all=rows(),has=all.length,recent=all.filter(x=>x.o.seen?.[x.k])
+  const now=new Date(),hour=now.getHours(),greeting=hour<6?'凌晨好':hour<12?'上午好':hour<18?'下午好':'晚上好'
+  const today=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(now)
+  const recentCards=has?'<div class="cards">'+(recent.length?recent:all).sort((a,b)=>(b.o.seen?.[b.k]||0)-(a.o.seen?.[a.k]||0)).slice(0,2).map(({i,o,k})=>btn(readAction(o,k,o.last?.[k]),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${ver(o.last?.[k]??versions(o,k)[0]?.version)}</small>`,'card','style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0;align-items:start"')).join('')+'</div>':''
+  const continuation=valid?`<div class="home-continuation"><div class="home-resume-text"><div class="kicker">${icon('mark')}上次读到</div><strong>${esc(title(i))}</strong><small>${esc(location(m))}</small></div>${btn('resume','继续阅读'+icon('arrow'),'primary')}</div>`:
+    issue?`<div class="home-continuation"><div class="home-resume-text"><strong>阅读位置待核对</strong><small>${esc(issue)}</small></div>${btn(has?'learn':'collect',has?'打开资料库':'收资料','link')}</div>`:
+    has?`<div class="home-continuation"><div class="home-resume-text"><strong>尚未保存阅读位置</strong><small>本机已留存 ${has} 份资料。</small></div>${btn('learn','打开资料库','link')}</div>`:
+    '<div class="home-continuation home-empty-recent">'+icon('book')+'<div><strong>收下第一份资料</strong><small>尚无阅读记录，文件、链接、笔记或经验均可在本机保留。</small></div></div>'
+  return `<section class="home-orbit-intro" aria-label="工作台搜索与导入">
+      <p class="home-greeting">${esc(greeting)} · ${esc(today)}</p>
+      <h1>今天想探索什么？</h1>
+      <div class="home-command" role="group" aria-label="搜索或导入资料">
+        ${btn('search',icon('search')+'<span>搜索本机知识与资料</span>','home-search','aria-label="搜索本机资料"')}
+        ${btn('collect',icon('add')+'<span>导入资料</span>','home-import')}
+      </div>
     </section>
-    ${issue?'<p>'+esc(issue)+'</p>':''}
-    ${heading(recent.length||!has?'最近打开':'本机资料',has&&valid?btn('learn','查看全部'+arrow,'link'):'')}
-    ${has?'<div class="cards">'+(recent.length?recent:rows()).sort((a,b)=>(b.o.seen?.[b.k]||0)-(a.o.seen?.[a.k]||0)).slice(0,2).map(({i,o,k})=>btn(readAction(o,k,o.last?.[k]),`<img alt="" src="${asset(art(i)+'.webp')}"><span class="chip">${label(i)}</span><strong>${esc(title(i))}</strong><small>${ver(o.last?.[k]??versions(o,k)[0]?.version)}</small>`,'card','style="display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:0;align-items:start"')).join('')+'</div>':
-    '<div class="empty">'+icon('book')+'<div><b>还没有阅读记录</b><small>收下的原件可以离线打开。</small></div></div>'}
-    ${heading('桌面交接')}
-    <div class="panel">${btn('queue',icon('tray')+'<span>收件队列<small>'+(waiting()?waiting()+' 项待发':'暂无待发内容')+'</small></span>'+arrow,'row')}
-    ${btn('import',icon('file')+'<span>导入交接文件<small>工作区、回执或阅读副本</small></span>'+arrow,'row')}</div>`
+    <section class="panel home-peer" aria-label="最近资料">
+      <div class="between home-peer-heading"><h2>最近资料</h2>${has&&valid?btn('learn','查看全部'+arrow,'link'):''}</div>
+      ${continuation}
+      ${has&&!recent.length?'<small class="home-recent-caption">本机收集的资料 · 尚未打开</small>':''}
+      ${recentCards}
+    </section>
+    <section class="panel home-peer" aria-label="桌面交接">
+      <div class="between home-peer-heading"><h2>桌面交接</h2>${device()}</div>
+      ${btn('queue',icon('tray')+'<span>收件队列<small>'+(waiting()?waiting()+' 项待发':'暂无待发内容')+'</small></span>'+arrow,'row')}
+      ${btn('import',icon('file')+'<span>导入交接文件<small>工作区、回执或阅读副本</small></span>'+arrow,'row')}
+    </section>`
 }
 function learn(search=false){
   const notes=state.ops.filter(o=>o.progress?.note)
-  return '<h1>'+(search?'搜索':'学习')+'</h1>'+
+  return '<section class="panel mobile-library-peer"><h1>'+(search?'搜索资料':'资料库')+'</h1>'+
     (search?'<input id="query" type="search" placeholder="搜索本机文件名、链接和笔记" aria-label="搜索本机资料">':
-     (state.mark?(markState(state.mark)?'<p>'+esc(markState(state.mark))+'</p>':btn('resume',icon('mark')+'<span>继续阅读<small>'+esc(location(state.mark))+'</small></span>'+arrow,'row panel')):'')+heading('本机资料'))+
-    '<div id="results" class="panel">'+(rows().map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+'</div>'+
-    (!search&&notes.length?heading('批注与作答')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')
+     (state.mark?(markState(state.mark)?'<p>'+esc(markState(state.mark))+'</p>':btn('resume',icon('mark')+'<span>继续阅读<small>'+esc(location(state.mark))+'</small></span>'+arrow,'row library-resume')):'')+heading('本机资料'))+
+    '<div id="results" class="mobile-library-results">'+(rows().map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+'</div>'+
+    (!search&&notes.length?heading('批注与作答')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')+'</section>'
 }
 function collectPage(){
-  return `<div class="between"><h1>收集</h1>${btn('queue','队列 · '+waiting()+arrow,'pill')}</div>
-  <form id="capture">
+  return `<form id="capture"><div class="between capture-heading"><h1>收集</h1>${btn('queue','队列 · '+waiting()+arrow,'pill')}</div>
     <label class="picker">${icon('add')}<b>选择本地文件</b><small>文本 PDF 或 SRT 字幕 · 共 8 MiB 以内</small><input type="file" multiple accept=".pdf,.srt" id="files"></label>
     <div id="chosen"></div>
     <label>网页链接<input type="url" id="url" placeholder="https://" autocomplete="off"></label>
@@ -248,6 +255,7 @@ async function bookmark(){
 }
 function applyTheme(){
   document.documentElement.dataset.theme=state.theme
+  $('meta[name="theme-color"]').content=state.theme==='dark'?'#0b1728':'#dcebf8'
   $('header .aaos-brand-mark').style.filter=state.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'
 }
 function show(route,returning=false){
@@ -266,7 +274,7 @@ function show(route,returning=false){
     btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
     '<div class="tools">'+(['home','search'].includes(route)?'':ib('search','search','搜索'))+ib('theme','sun','切换主题')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'
   applyTheme()
-  $('nav').innerHTML=[['home','继续','home'],['learn','学习','book'],['collect','收集','tray']].map(([k,t,s])=>
+  $('nav').innerHTML=[['home','工作台','home'],['learn','资料库','book'],['collect','收集','tray']].map(([k,t,s])=>
     btn(k,icon(s)+t,'',k===({reader:'learn',queue:'collect'}[page]||page)?'aria-current="page"':'')).join('')
   main.innerHTML=({home,collect:collectPage,learn,queue,search:()=>learn(true),reader:reading,device:devicePage})[page]()
   if(route==='reader'){
@@ -384,4 +392,4 @@ document.addEventListener('change',e=>{
   })
 })
 if(!assets&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>toast('应用离线缓存失败。请在本机安全环境重试。'))
-try{state=await open();show('home')}catch{main.textContent='无法打开本机存储。请检查浏览器权限与可用空间，再重新打开。'}
+try{state=await open();if(state.seq===0)state={...state,theme:'light'};show('home')}catch{main.textContent='无法打开本机存储。请检查浏览器权限与可用空间，再重新打开。'}

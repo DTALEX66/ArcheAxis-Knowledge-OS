@@ -175,3 +175,56 @@ body[data-page=reader] label{margin-top:10px}
  :focus-visible{outline:2px solid Highlight}
  small,p,ol,.kicker,.flag,.link,.subtitle small,.original small{color:CanvasText}
 }
+
+/* Desktop P01: one search/import command rim, two independent content
+   peers, and heading on wallpaper. P02/P16 keep the true local workflows. */
+.home-orbit-intro{padding:clamp(17px,5.3vh,44px) 0 20px;text-align:center}
+.home-greeting{font-size:13px;font-weight:600;line-height:1.45;margin:0 0 9px;color:var(--ink)}
+.home-orbit-intro h1{font-size:clamp(25px,7.2vw,36px);line-height:1.28;letter-spacing:-.035em;margin:0 0 18px;font-weight:750}
+.home-command{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:54px;padding:3px;border:1px solid var(--line);border-radius:29px;background:var(--rail);box-shadow:var(--depth),var(--rim)}
+.home-command>button{min-height:46px;margin:0;padding:8px 11px;border:0;background:transparent;box-shadow:none;border-radius:24px;font-size:14px;white-space:nowrap}
+.home-command>.home-search{gap:8px;width:100%;font-weight:500;text-align:left;justify-content:flex-start}
+.home-command>.home-search span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-command>.home-import{border-inline-start:1px solid var(--inside-line);border-radius:0 22px 22px 0;padding-inline:11px;color:var(--ink);font-weight:650}
+.home-command .home-import svg{color:var(--accent)}
+.home-peer{padding:11px 13px 13px;margin:0 0 12px;overflow:hidden}
+.home-peer .home-peer-heading{gap:8px;margin:0 0 8px;min-height:44px;border-bottom:1px solid var(--inside-line)}
+.home-peer .home-peer-heading>.link{margin-inline-start:auto}
+.home-peer .home-peer-heading>.pill{font-size:12px;box-shadow:none}
+.home-peer-heading>h2{font-size:19px}
+.home-continuation{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:5px 0 10px;min-width:0}
+.home-resume-text{min-width:0;flex:1;display:grid;gap:3px}
+.home-resume-text strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.45}
+.home-resume-text .kicker{white-space:nowrap}
+.home-continuation>.primary{font-size:13px;padding-inline:12px;white-space:nowrap;flex:none}
+.home-empty-recent{justify-content:flex-start;min-height:72px}
+.home-empty-recent>svg{flex:none;width:38px;height:38px;padding:8px;background:var(--contained);border:1px solid var(--line);border-radius:10px;color:var(--accent)}
+.home-recent-caption{margin:2px 0 8px}
+.home-peer .row{padding:9px 0}
+.home-peer .cards{gap:9px}
+.home-peer .card{box-shadow:none}
+.home-peer .card img{height:78px}
+.mobile-library-peer{padding:14px}
+.mobile-library-peer h1{padding-bottom:12px;border-bottom:1px solid var(--inside-line)}
+.mobile-library-peer .library-resume{border-bottom:1px solid var(--inside-line);padding:10px 0}
+.mobile-library-peer .mobile-library-results .row{padding-inline:0}
+.mobile-library-peer article{background:var(--contained);box-shadow:none;border-radius:14px}
+.mobile-library-peer .pad{padding-inline:0}
+#capture .capture-heading{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--inside-line)}
+@media(max-width:380px){
+ .home-orbit-intro{padding-block:19px 16px}
+ .home-orbit-intro h1{margin-bottom:15px}
+ .home-command>button{padding-inline:8px;font-size:13px}
+ .home-command>.home-search{gap:5px}
+ .home-command>.home-import{gap:5px;padding-inline:8px}
+ .home-command svg{width:18px;height:18px}
+ .home-peer{padding:9px 11px 11px}
+ .home-peer-heading>h2{font-size:18px}
+ .home-peer .card img{height:68px}
+}
+/* Match the existing mobile nav frost on real independent peers only:
+   no extra lens/canvas, no blur on rows or actual document paper. */
+.home-command,.home-peer,.mobile-library-peer,#capture{-webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%)}
+@media(prefers-reduced-transparency:reduce){.home-command{background:var(--solid-rail)}.home-command,.home-peer,.mobile-library-peer,#capture{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(forced-colors:active){.home-command,.home-peer,.mobile-library-peer,#capture{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(forced-colors:active){.home-command{background:Canvas;border-color:CanvasText;box-shadow:none}.home-command>button{background:Canvas;color:CanvasText;border-color:CanvasText}.home-command>.home-import{border-inline-start:1px solid CanvasText}.home-peer .card{box-shadow:none}}
