@@ -28,7 +28,10 @@ vi.mock("../spaces/CanonicalLearningJourneySpace", () => ({ CanonicalLearningJou
 const noop = () => {};
 const props = { onInspect: noop, onNavigate: noop };
 const recovery=vi.hoisted(()=>({value:null as null|{state:{pending_reviews:Record<string,{item_key:string}>};server?:{workspace_id:string;restore_epoch:string}}}));
-vi.mock("../presentation/useCoreWorkingState",()=>({useOptionalCoreWorkingState:()=>recovery.value}));
+vi.mock("../presentation/useCoreWorkingState",async importOriginal=>({
+  ...await importOriginal<typeof import("../presentation/useCoreWorkingState")>(),
+  useOptionalCoreWorkingState:()=>recovery.value,
+}));
 vi.mock("../spaces/CanonicalTeachingSpace",()=>({CanonicalTeachingSpace:({initialItemKey}:{initialItemKey?:string})=><div>TEACHING {initialItemKey??"unselected"}</div>}));
 vi.mock("../spaces/CanonicalControlledAiSpace",()=>({CanonicalControlledAiSpace:({initialLearningItemKey}:{initialLearningItemKey?:string})=><div>CONTROLLED-AI {initialLearningItemKey??"unselected"}</div>}));
 it("restores the unique frozen review identity through the actual page 12 route",()=>{
@@ -181,11 +184,13 @@ describe("current settings plan route",()=>{
   await user.click(models);
   expect(models).toHaveAttribute("aria-selected","true");
   expect(screen.getByRole("button",{name:"读取模型配置"})).toBeInTheDocument();
+  await user.click(screen.getByText("本机服务与下载计划",{selector:"summary"}));
+  expect(screen.getByRole("button",{name:"读取配置与部署计划"})).toBeVisible();
   const extensions=screen.getByRole("tab",{name:"扩展与插件"});
   await user.click(extensions);
   expect(extensions).toHaveAttribute("aria-selected","true");
   expect(models).toHaveAttribute("aria-selected","false");
-  expect(screen.getByRole("button",{name:"读取配置与部署计划"})).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"读取配置与部署计划"})).not.toBeInTheDocument();
  });
  it("keeps capability detail and catalogs free of settings configuration forms",()=>{
   render(<SpaceView spaceId="settings" uiPageId="17" {...props}/>);

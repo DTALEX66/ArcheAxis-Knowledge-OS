@@ -5,9 +5,10 @@ import {fileURLToPath} from 'node:url'
 import {closeSync,fstatSync,mkdirSync,openSync,readSync,writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
+import {qaRoot} from './check-env.mjs'
 const base=fileURLToPath(new URL('../',import.meta.url))
 const lab=process.argv[2]||'manual'
-const folder=join(base,'.project-local','handoff-out')
+const folder=join(qaRoot,'handoff-out')
 mkdirSync(folder,{recursive:true})
 const terminal=createInterface({input:process.stdin,output:process.stdout})
 const ask=async s=>(await terminal.question(s+'  ')).trim()
@@ -37,7 +38,9 @@ async function select(rows,describe){
 }
 // This read-only request has identifiers only. Bound reading independently of file size changes.
 function reconciliationRequest(path){
-  if(!path.toLowerCase().endsWith('.aaoshandoff'))throw Error('请选择核查请求文件。')
+  // Only the old phone export name is supported here, never on the import path.
+  if(!path.toLowerCase().endsWith('.aaoshandoff')&&!/(?:^|[/\\])[0-9a-f]{32}-reconcile\.json$/i.test(path))
+    throw Error('请选择核查请求文件。')
   const file=openSync(path,'r')
   try{
     const limit=4096, buffer=Buffer.alloc(limit+1)

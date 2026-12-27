@@ -1,13 +1,13 @@
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
-import {root,python,coreBin,browserOptions} from './check-env.mjs'
+import {root,python,coreBin,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
 import {join} from 'node:path'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const lab='qa-'+Date.now()
-const out=join(root,'.project-local',lab)
+const out=join(qaRoot,lab)
 mkdirSync(out,{recursive:true})
 execFileSync(python,[join(root,'mobile/fixture.py'),out])
 const report={lab,platform:process.platform,node:process.version,events:[],shots:[]}
@@ -25,7 +25,7 @@ const origin='http://127.0.0.1:'+port+'/'
 const errors=[],external=[]
 let ctx,p
 async function launch(offline=false,limited=false){
-  ctx=await chromium.launchPersistentContext(join(out,'chrome'),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN'})
+  ctx=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN'})
   report.chrome=ctx.browser().version()
   ctx.setDefaultTimeout(6000)
   p=ctx.pages()[0]||await ctx.newPage()
@@ -88,7 +88,7 @@ async function clearToast(){await p.locator('#toast:empty').waitFor({state:'atta
 try{
   console.log(out)
   await launch()
-  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
   await shot('empty')
   await shot('empty-narrow',320)
   await act('theme')
@@ -183,9 +183,14 @@ try{
   await visible('正在读 V1')
   await act('next')
   await visible('第 2 条字幕')
+  assert.ok(await p.evaluate(()=>document.activeElement.matches('.controls button:enabled')))
+  const guardsUnload=()=>p.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  assert.equal(await guardsUnload(),false)
   await p.fill('#annotation','两次涨潮之间相隔多久？')
+  assert.equal(await guardsUnload(),true)
   await act('bookmark')
   await visible('上次读到')
+  assert.equal(await guardsUnload(),false)
   await clearToast()
   await shot('return')
   await ctx.close()

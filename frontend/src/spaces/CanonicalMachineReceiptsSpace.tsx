@@ -123,7 +123,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,
 
       <div className="aaos-read-recovery" data-read-failed={error!=null||undefined} role="group" aria-label="读取与恢复任务记录">
         {error!=null?<p role="alert">任务读取失败，请刷新记录。</p>:null}
-        <Button ref={refreshTrigger} variant={error!=null?"primary":"secondary"} disabled={loading} onClick={()=>void load()}>刷新任务记录</Button>
+        <Button ref={refreshTrigger} variant={error!=null?"primary":"secondary"} aria-disabled={loading}
+          onClick={()=>{if(!loading) void load();}}>刷新任务记录</Button>
         {error!=null?<RawReceiptButton label="任务读取失败" payload={error}/>:null}
       </div>
       {historyEmpty ? <EmptyState compact icon={History} title="还没有 AI 任务记录"

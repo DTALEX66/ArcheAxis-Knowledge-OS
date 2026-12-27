@@ -18,7 +18,7 @@ export function bundle(routes){
     '<meta http-equiv="Content-Security-Policy" content="default-src '+ "'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' data: blob:; worker-src blob: data:; connect-src data: blob:; base-uri 'none'; form-action 'none'"+'">'+
     '<style>'+css+'</style><script type="module">globalThis.AAOS_BUNDLE='+JSON.stringify(files)+';\n'+script+'</script>')+
     '\n<!-- PDF.js (Mozilla), Apache-2.0\n'+license+'\n-->'
-  const dir=fileURLToPath(new URL('../.project-local/portable/',import.meta.url))
+  const dir=fileURLToPath(new URL('../.project-local/task-runtime/mobile/portable/',import.meta.url))
   mkdirSync(dir,{recursive:true})
   const hash=createHash('sha256').update(content).digest('hex')
   const file=join(dir,'AAOS-mobile-'+hash.slice(0,12)+'.html')

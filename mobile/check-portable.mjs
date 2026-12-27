@@ -1,19 +1,19 @@
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
-import {root,python,browserOptions} from './check-env.mjs'
+import {root,python,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
 import {join} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const file=execFileSync('node',['mobile/server.mjs','--portable'],{cwd:root,encoding:'utf8'}).trim()
-const dir=join(root,'.project-local','portable-'+Date.now())
-mkdirSync(dir)
+const dir=join(qaRoot,'portable-'+Date.now())
+mkdirSync(dir,{recursive:true})
 console.log(file,dir)
 const errors=[],urls=[]
 let b,p
 async function reopen(){
-  b=await chromium.launchPersistentContext(join(dir,'profile'),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,offline:true})
+  b=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,offline:true})
   p=b.pages()[0]||await b.newPage()
   p.setDefaultTimeout(5000)
   p.on('pageerror',e=>errors.push(e.message.slice(0,120)))

@@ -87,9 +87,10 @@ it("SIMULATED lost relation ACK retains the actual reader and blocks replacing i
  const original=bridge.call.getMockImplementation()!;
  bridge.call.mockImplementation(async(op:string,...args:unknown[])=>{if(op==="ingest_member_relations_apply")throw new Error("SIMULATED ACK lost");return original(op,...args);});
  render(<Journey/>);fireEvent.click(await restore());
- const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
- fireEvent.click(within(panel).getByRole("button",{name:/Fixed note · 第 1 版/}));
+ const chooser=await screen.findByRole("region",{name:"文件夹原件链接接入"});
+ fireEvent.click(within(chooser).getByRole("button",{name:/Fixed note · 第 1 版/}));
  await screen.findByRole("heading",{name:"Fixed note"});
+ const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  fireEvent.change(await within(panel).findByLabelText("链接目标 image.svg"),{target:{value:"source"}});
  const apply=within(panel).getByRole("button",{name:"确认映射并保存原件关系"});
@@ -112,9 +113,10 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
  render(<App/>);fireEvent.click(await restore());
  await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
- const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
- fireEvent.click(within(panel).getByRole("button",{name:/Fixed note · 第 1 版/}));
+ const chooser=await screen.findByRole("region",{name:"文件夹原件链接接入"});
+ fireEvent.click(within(chooser).getByRole("button",{name:/Fixed note · 第 1 版/}));
  await screen.findByRole("heading",{name:"Fixed note"});
+ const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  await within(panel).findByLabelText("链接目标 image.svg");
  fireEvent.click(within(panel).getByRole("button",{name:"确认映射并保存原件关系"}));

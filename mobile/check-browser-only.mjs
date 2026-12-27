@@ -2,14 +2,14 @@
 // No Core executable, no desktop receipt or source admission claim.
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
-import {root,python,browserOptions} from './check-env.mjs'
+import {root,python,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
 import {prepare,receive,state0,sha,raw,cues} from './exchange.js'
 import {join} from 'node:path'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {buildRoutes} from './authority.mjs'
 import assert from 'node:assert/strict'
-const out=process.env.AAOS_MOBILE_QA_OUT||join(root,'.project-local','mobile-browser-only-'+Date.now())
+const out=process.env.AAOS_MOBILE_QA_OUT||join(qaRoot,'mobile-browser-only-'+Date.now())
 assert.ok(!existsSync(out));mkdirSync(out,{recursive:true})
 execFileSync(python,[join(root,'mobile/fixture.py'),out])
 const digest=b=>createHash('sha256').update(b).digest('hex')
@@ -29,7 +29,7 @@ await new Promise((resolve,reject)=>server.listening?resolve():server.once('list
 let ctx,p,closed=false
 const allowed=new Set(['home','learn','collect','queue','search','device','theme','back','read','capture','clear-capture-files','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
 async function launch(offline=false){
- ctx=await chromium.launchPersistentContext(join(out,'chrome'),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
+ ctx=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
  args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
  report.chrome=ctx.browser().version();ctx.setDefaultTimeout(10000);p=ctx.pages()[0]||await ctx.newPage()
  // Observe all requests including service worker and block non-loopback routes.
@@ -84,8 +84,7 @@ const srtText=()=>p.locator('blockquote').first().textContent()
 const packetTarget={ticket:'2'.repeat(32),workspace_id:'1'.repeat(32),restore_epoch:'initial'}
 try{
  await launch()
- const sw=await p.evaluate(async()=>{await navigator.serviceWorker.ready;return true})
- assert.ok(sw);await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+ await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
  record('actual service worker active',await p.evaluate(async()=>({controlled:!!navigator.serviceWorker.controller,caches:await caches.keys()})))
  for(const mode of ['dark','light']){
   if(await p.locator('html').getAttribute('data-theme')!==mode)await act('theme')

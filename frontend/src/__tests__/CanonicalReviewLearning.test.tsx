@@ -19,7 +19,7 @@ beforeEach(resetDiagnostics);
 describe("finite knowledge and learning commands",()=>{
  beforeEach(()=>{bridge.call.mockReset();});
  it("guards both closing and replacing an unsaved search document",async()=>{
-  const doc={document_id:"original",title:"原创内容",source_id:null,source_revision:null,version:1,content_sha256:"hash",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"随手记录"}]}]},text_projection:"随手记录",blocks:[]};
+  const doc={document_id:"original",title:"原创内容",source_id:null,source_revision:null,version:1,content_sha256:"a".repeat(64),editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"随手记录"}]}]},text_projection:"随手记录",blocks:[]};
   const second={...doc,document_id:"second",title:"第二文档"};
   bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
    if(op==="search")return {items:[],transforms:[],documents:[{...doc,head:"note"},{...second,head:"second"}]};
@@ -40,13 +40,13 @@ describe("finite knowledge and learning commands",()=>{
   expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("Unsaved searched document");
  });
  it("searches an original unverified document and opens the existing editor without knowledge acceptance",async()=>{
-  const doc={document_id:"original",title:"原创内容",source_id:null,source_revision:null,version:1,content_sha256:"hash",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"随手记录"}]}]},text_projection:"随手记录",blocks:[]};
+  const doc={document_id:"original",title:"原创内容",source_id:null,source_revision:null,version:1,content_sha256:"a".repeat(64),editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"随手记录"}]}]},text_projection:"随手记录",blocks:[]};
   bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
    if(op==="search")return {items:[],transforms:[],documents:[{...doc,head:"随手记录"}],document_count:1};
    if(op==="sources_list")return {sources:[]};if(op==="documents_list")return {documents:[doc]};
    if(op==="document_get")return doc;
    if(op==="document_draft")return {...doc,version:2,editor_json:(payload.body as Record<string,unknown>).editor_json};
-   if(op==="document_checks")return {document_id:"original",version:1,content_sha256:"hash",historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[]};
+   if(op==="document_checks")return {document_id:"original",version:1,content_sha256:"a".repeat(64),historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[]};
    throw new Error(op);
   });
   render(<CanonicalKnowledgeSpace/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"搜索"}));

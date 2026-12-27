@@ -1,4 +1,5 @@
 .stitch-resources { display:grid; gap:12px; min-width:0; font-size:var(--ax-text-ui); }
+.resources-intro { margin:0; line-height:1.55; overflow-wrap:anywhere; color:var(--ax-fg-secondary); }
 .stitch-resource-topic { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-raised); }
 .stitch-resource-topic h2 { margin:4px 0 0; font-size:var(--ax-text-body); }
 .stitch-resource-topic p,.stitch-resource-topic > span { margin:0; color:var(--ax-accent); font-size:var(--ax-text-caption); }

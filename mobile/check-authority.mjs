@@ -16,6 +16,7 @@ import {copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync,
 import {dirname, join, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {isDeepStrictEqual} from 'node:util'
+import {qaRoot} from './check-env.mjs'
 import {AssetContractError, EXPECTED, REQUIRED_VISUALS, VISUAL_SLOTS, buildRoutes, verifyAuthority, verifyManifest} from './authority.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -24,7 +25,7 @@ const argValue = name => { const i = argv.indexOf(name); return i >= 0 ? argv[i 
 const outFile = argValue('--out')
 const fixturesArg = argValue('--fixtures')
 const keepFixtures = argv.includes('--keep-fixtures')
-const fixturesDir = fixturesArg ? resolve(process.cwd(), fixturesArg) : join(root, '.project-local', 'mobile-authority-' + process.pid)
+const fixturesDir = fixturesArg ? resolve(process.cwd(), fixturesArg) : join(qaRoot, 'mobile-authority-' + process.pid)
 const ephemeralFixtures = !fixturesArg && !keepFixtures
 
 // Tiny valid WebP images used ONLY as isolated contract fixtures. They are not
@@ -316,7 +317,7 @@ async function main() {
   assert.equal(portable.status, 0, 'portable should exit 0 for a complete verified manifest: ' + portable.stderr)
   const portableFile = portable.stdout.trim()
   assert.ok(portableFile && existsSync(portableFile), 'portable output file missing: ' + JSON.stringify(portable.stdout))
-  assert.ok(portableFile.startsWith(join(complete.dir, '.project-local', 'portable') + sep), 'portable output must stay inside the fixture run dir')
+  assert.ok(portableFile.startsWith(join(complete.dir, '.project-local', 'task-runtime', 'mobile', 'portable') + sep), 'portable output must stay inside the fixture run dir')
   const portableHtml = readFileSync(portableFile, 'utf8')
   assert.ok(portableHtml.includes('globalThis.AAOS_BUNDLE='), 'portable must inline the verified bundle')
   for (const key of REQUIRED_VISUALS) assert.ok(portableHtml.includes('data:image/webp;base64,' + FIXTURE_WEBP[key]), 'portable must inline verified ' + key)

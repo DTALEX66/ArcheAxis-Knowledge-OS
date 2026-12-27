@@ -1462,7 +1462,13 @@ def open_library_page(
     page.goto(URL, wait_until="networkidle")
     pause_first_use_guide(page)
     navigate_ui_page(page, "15")
+    trigger = page.get_by_role("button", name="呼出左侧导航", exact=True)
+    trigger.click()
+    tabs = page.get_by_role("tablist", name="资源与模板工作区", exact=True)
+    assert tabs.get_by_role("tab", name="接入来源与运行设置", exact=True).get_attribute("aria-selected") == "true"
+    tabs.get_by_role("tab", name="学科模板", exact=True).click()
     page.locator(TEMPLATE_SECTION_SELECTOR).wait_for()
+    trigger.wait_for(state="visible")
     return context, page
 
 

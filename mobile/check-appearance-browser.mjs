@@ -6,10 +6,9 @@ import {join,resolve} from 'node:path'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {root,python,browserOptions} from './check-env.mjs'
-const out=resolve(process.env.AAOS_MOBILE_QA_OUT||join(root,'.project-local','appearance-browser-'+Date.now()))
+import {root,python as py,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
+const out=resolve(process.env.AAOS_MOBILE_QA_OUT||join(qaRoot,'appearance-browser-'+Date.now()))
 assert.ok(!existsSync(out));mkdirSync(out,{recursive:true})
-const py=process.env.AAOS_MOBILE_PYTHON||python
 execFileSync(py,[join(root,'mobile/fixture.py'),out])
 execFileSync(py,['-c','from PIL import Image;import sys;im=Image.new("RGB",(96,64),(178,116,81));im.paste((40,100,120),(48,0,96,64));im.save(sys.argv[1])',join(out,'synthetic-background.png')])
 execFileSync(py,['-c','from PIL import Image;import sys;im=Image.new("RGB",(96,64),"white");im.paste("black",(48,0,96,64));im.save(sys.argv[1])',join(out,'contrast-background.png')])
@@ -29,7 +28,7 @@ async function startServer(repo,port){
  await new Promise((ok,no)=>s.listening?ok():s.once('listening',ok).once('error',no))
 }
 async function launch(profile,offline=false,fileUrl=null){
- ctx=await chromium.launchPersistentContext(join(out,profile),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
+ ctx=await chromium.launchPersistentContext(qaProfile(profile),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
  p=ctx.pages()[0]||await ctx.newPage();p.setDefaultTimeout(10000)
  // Timing-only adversarial probe: actual native image decode still occurs and
  // returns the actual bitmap, but test can hold the result until user cancels.

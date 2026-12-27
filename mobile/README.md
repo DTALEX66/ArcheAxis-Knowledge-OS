@@ -86,7 +86,7 @@ node mobile/desk.mjs manual
 ```
 
 1. 手机打开「收集」，选合成 PDF、SRT，或输入链接、说明。无需工作区即可保存和阅读。示例在本机 `.project-local/qa-1797823649955/`，也可用 `mobile/fixture.py` 生成。
-2. 桌面菜单 1 导出工作区文件。手机在「桌面交接」导入该文件，从队列导出选中批次，再用手动复制或系统分享搬运。输出保存在桌面工作树 `.project-local/handoff-out/`，手机导出位置由浏览器选择。
+2. 桌面菜单 1 导出工作区文件。手机在「桌面交接」导入该文件，从队列导出选中批次，再用手动复制或系统分享搬运。命令行直接运行时输出到 `.project-local/task-runtime/mobile/handoff-out/`，经开发启动器运行则保存在该次 `artifacts/mobile/handoff-out/` 中。手机导出位置由浏览器选择。核查请求文件使用 `<操作ID>-reconcile.aaoshandoff`，菜单 8 也能只读核查旧版的 `<操作ID>-reconcile.json`。
 3. 桌面菜单 2 接收手机包，先把回执带回手机。若丢失，重送原包或用菜单 7 补发。菜单 3 单独确认入库。菜单 4 按附件解析或选择已有版号，将入库记录与阅读副本带回手机。原件仍取自手机原有批次，副本文件不含另一份原件。
 4. 手机选择固定版的页行或字幕，保存「读到这里」和批注。该候选另行导出。桌面菜单 2 接收，菜单 5 比较并明确选择工作台续点，直接回车保留桌面原选择。菜单 6 撤销当前交接标识，撤销文件可手动带回，手机已存副本不会远程擦除。
 5. 在没有直连的状态下，手机无法得知桌面开关机、处理实时进度或即时撤销。手动文件包含明文原件或批注，摘要仅校验内容，未签名、未加密。只用自己控制的合成包。不得外发真实资料。
@@ -103,7 +103,9 @@ node mobile/desk.mjs manual
 
 ## Core 文件契约
 
-浏览器用 IndexedDB 保存草稿、阅读副本及本机续点，Service Worker 缓存静态资源。桌面用 `node mobile/core.mjs <lab> <action> [参数] [--out 新文件]` 按字节转交 Rust。lab 只接受 1–32 位 ASCII 字母、数字和连字符，根固定在 `.project-local/mobile-labs/lab-<lab>/`。程序引用编译时仓库位置，移动工作树后应重新编译。
+浏览器用 IndexedDB 保存草稿、阅读副本及本机续点，Service Worker 缓存静态资源。桌面用 `node mobile/core.mjs <lab> <action> [参数] [--out 新文件]` 按字节转交 Rust。lab 只接受 1–32 位 ASCII 字母、数字和连字符，新库保存在 `.project-local/task-runtime/mobile/labs/lab-<lab>/`，同名旧库仍从 `.project-local/mobile-labs/lab-<lab>/` 打开。程序引用编译时仓库位置，移动工作树后应重新编译。
+
+示例和验收脚本共用项目锁定的 Python 环境，依次读取 `AAOS_MOBILE_PYTHON` 和 `ARCHEAXIS_PYTHON` 的绝对路径。未指定时仍兼容原 `.project-local/py`。已装好项目环境时直接指定现有解释器即可。
 
 | 操作 | 行为 |
 | --- | --- |
@@ -128,8 +130,9 @@ $env:PYTHONDONTWRITEBYTECODE = '1'
 $env:TEMP = "$PWD\.project-local\tmp"
 $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Force $env:TEMP | Out-Null
-python -m venv .project-local/py
-.project-local/py/Scripts/python.exe -m pip install "pymupdf==2.3"
+$env:UV_PROJECT_ENVIRONMENT = "$PWD\.project-local\build\venv"
+uv sync --frozen --no-install-project --group ci
+$env:AAOS_MOBILE_PYTHON = "$env:UV_PROJECT_ENVIRONMENT\Scripts\python.exe"
 npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
 scripts/ci/cargo_test.bat build --offline --locked -p archeaxis-api --example mobile
 scripts/ci/cargo_test.bat test --offline --locked -p archeaxis-api --example mobile
@@ -169,8 +172,9 @@ export CARGO_TARGET_DIR="$PWD/.project-local/build/cargo"
 export TMPDIR="$PWD/.project-local/tmp" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$TMPDIR"
-python3 -m venv .project-local/py
-.project-local/py/bin/python -m pip install "pymupdf==2.3"
+export UV_PROJECT_ENVIRONMENT="$PWD/.project-local/build/venv"
+uv sync --frozen --no-install-project --group ci
+export AAOS_MOBILE_PYTHON="$UV_PROJECT_ENVIRONMENT/bin/python"
 npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
 cargo test --locked --offline -p archeaxis-api --example mobile
 cargo build --locked --offline -p archeaxis-api --example mobile

@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
-import {join,dirname} from 'node:path'
+import {join,dirname,basename} from 'node:path'
 const here=dirname(fileURLToPath(import.meta.url))
 const design=join(here,'../frontend/src/design-system'), styles=join(here,'../frontend/src/styles'),components=join(here,'../frontend/src/components')
 const require=createRequire(join(here,'../frontend/package.json'))
@@ -13,7 +13,7 @@ const {build}=require('esbuild')
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const read=(p)=>readFileSync(p,'utf8')
 const files=['appearance.ts','material.ts','surfaceAppearance.ts','advancedAppearance.ts','wallReadability.ts','materialReadability.ts','theme.ts','themes.css','OpticalLayer.tsx'].map(k=>join(design,k)).concat(['sideglass-authority.css','business-glass.css'].map(k=>join(styles,k)),['AppearanceEditor.tsx','MaterialControls.tsx'].map(k=>join(components,k)))
-const sourceId=files.map(p=>p.split('/').at(-1)+':'+sha(readFileSync(p))).join(' ')
+const sourceId=files.map(p=>basename(p)+':'+sha(readFileSync(p))).join(' ')
 const optical=read(join(design,'OpticalLayer.tsx'))
 function slice(source,start,end){const a=source.indexOf(start),b=source.indexOf(end,a+start.length);if(a<0||b<0)throw Error('Desktop appearance source changed: '+start);return source.slice(a,b)}
 // Desktop's private paint and material derivation, with only mobile canvas

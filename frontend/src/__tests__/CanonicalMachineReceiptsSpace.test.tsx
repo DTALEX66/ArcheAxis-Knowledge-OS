@@ -8,6 +8,33 @@ vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
 const row = (id = "answer_a") => ({ task_id: id, principal: "machine", conditions: JSON.stringify({ question: "SYNTHETIC question", answer: { answer: "SYNTHETIC answer" } }), model_version: "fixture/model", scope: "runtime.answer", outcome: "unmeasured", knowledge_version: "knowledge_a@v1", method_version: null, tool_version: null, failure: null, retest_of: null, recorded_at: "2026-10-10" });
 beforeEach(() => { bridge.call.mockReset(); resetDiagnostics(); });
 
+it("SIMULATED: refreshing an empty history keeps focus, suppresses duplicate reads and respects a focus change", async () => {
+  const empty = { items: [], next_cursor: null };
+  let finish!: () => void;
+  const list = vi.fn().mockResolvedValueOnce(empty).mockImplementation(() => new Promise(resolve => {
+    finish = () => resolve(empty);
+  }));
+  bridge.call.mockImplementation((op:string) => op === "machine_tasks_list" ? list() : Promise.resolve({sources:[]}));
+  render(<CanonicalMachineReceiptsSpace />);
+  await screen.findByText("还没有 AI 任务记录");
+  const refresh = screen.getByRole("button", { name: "刷新任务记录" });
+  refresh.focus();
+  fireEvent.click(refresh);
+  expect(refresh).toHaveFocus();
+  expect(refresh).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(refresh);
+  expect(list).toHaveBeenCalledTimes(2);
+  await act(async () => finish());
+  expect(refresh).toHaveFocus();
+  expect(refresh).toHaveAttribute("aria-disabled", "false");
+  fireEvent.click(refresh);
+  const history = screen.getByRole("button", { name: "AI 任务记录" });
+  history.focus();
+  await act(async () => finish());
+  expect(history).toHaveFocus();
+  expect(list).toHaveBeenCalledTimes(3);
+});
+
 it("SIMULATED: reads persisted conditions and keeps machine measurement separate", async () => {
   bridge.call.mockImplementation(async (op: string) => op === "machine_tasks_list" ? { items: [row()], next_cursor: null } : row());
   render(<CanonicalMachineReceiptsSpace />);

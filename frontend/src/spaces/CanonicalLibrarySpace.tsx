@@ -819,6 +819,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
       if(focus)setLoadedForFocus({request:focus,generation:epoch,document:active});
       working?.session.rememberScene("03",active.document_id);
       if (!active.source_id) setShowSource(false);
+      currentDocument.current = active;
       setSourceReadAux(null);setDocument(active); setSource(null); setOriginal(null); setBytes(null); setAnchors([]);
       setDocumentSource(null); setDocumentOriginal(null); setDocumentBytes(null);
       setOpenedDocuments(previous => previous.some(item => item.document_id === active.document_id) ? previous.map(item => item.document_id === active.document_id ? active : item) : [...previous, active]);
@@ -834,7 +835,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
               return;
             }
             const metadata=await coreCommand<SourceDto>("source_get",{source_id:active.source_id});
-            if (!libraryMounted.current || epoch!==generation.current || editingEpoch!==editGeneration.current) return;
+            if (!libraryMounted.current || epoch!==generation.current) return;
             linked=verifiedSource(metadata,active.source_id,active.source_revision);
           }
           const [asset, evidence] = await Promise.all([
@@ -846,7 +847,15 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
           assertCanvasOriginalSize(linked,asset,decoded);
           const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", decoded))).map(value => value.toString(16).padStart(2,"0")).join("");
           if (asset.source_id !== linked.source_id || asset.sha256 !== linked.sha256 || active.source_revision !== linked.source_revision || active.source_id !== linked.source_id || digest !== linked.sha256) throw new Error("source mismatch");
-          if (epoch === generation.current && editingEpoch === editGeneration.current) { setSource(linked); setOriginal(asset); setBytes(decoded); setAnchors(evidence.anchors); setPage(1); setDocumentSource(linked); setDocumentOriginal(asset); setDocumentBytes(decoded); }
+          // An edit changes the draft, not the pinned bytes. A different tab or binding invalidates both.
+          const current = currentDocument.current;
+          if (!libraryMounted.current || epoch !== generation.current ||
+              current?.document_id !== active.document_id || current.source_id !== linked.source_id ||
+              current.source_revision !== linked.source_revision) return;
+          setDocumentSource(linked); setDocumentOriginal(asset); setDocumentBytes(decoded);
+          if (editingEpoch === editGeneration.current) {
+            setSource(linked); setOriginal(asset); setBytes(decoded); setAnchors(evidence.anchors); setPage(1);
+          }
         } catch { if (epoch === generation.current && editingEpoch === editGeneration.current) setMessage("文档已读取；关联原件未完成核验，仍可编辑保存文档。"); }
       }
     } catch { if (epoch === generation.current && editingEpoch === editGeneration.current) { focus?.cancel(); setMessage("文档读取未完成；当前内容仍保留。"); setFailure(true); } }
@@ -1309,6 +1318,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     setOpenedDocuments(remaining);
     working?.session.change(state=>{state.opened_documents=state.opened_documents.filter(value=>value!==id);if(state.active_document===id)state.active_document=remaining[0]?.document_id??null;});
     if (currentDocument.current?.document_id === id) {
+      generation.current++;
+      currentDocument.current = null;
       setDocument(null); setHistoricalDocument(null); setSource(null); setOriginal(null); setBytes(null); setAnchors([]); setDocumentSource(null); setDocumentOriginal(null); setDocumentBytes(null);
       publishDirtyState();
       if (remaining[0]) void openDocument(remaining[0].document_id);

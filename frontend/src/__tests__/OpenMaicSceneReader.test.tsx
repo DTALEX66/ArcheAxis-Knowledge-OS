@@ -24,7 +24,10 @@ vi.mock("../api/core", () => ({
     catch (e) { if (e instanceof ApiError && e.status === 404 && e.message === "missing") return null; throw e; }
   },
 }));
-vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: working.status, server: working.server, state: working.pendingMaterial ? {pending_openmaic:{material:working.pendingMaterial}} : {} }) }));
+vi.mock("../presentation/useCoreWorkingState", async importOriginal => ({
+  ...await importOriginal<typeof import("../presentation/useCoreWorkingState")>(),
+  useOptionalCoreWorkingState: () => ({ status: working.status, server: working.server, state: working.pendingMaterial ? {pending_openmaic:{material:working.pendingMaterial}} : {} }),
+}));
 const source = { document_id: "material_1", version: 1, content_sha256: "c".repeat(64) };
 const makeDoc = (id: string, version: number, editor: unknown): DocumentDto => ({ document_id: id, version, content_sha256: String(version).repeat(64),
   title: "候选课件", editor_json: editor, text_projection: "候选课件", blocks: [], source_id: null, source_revision: null });

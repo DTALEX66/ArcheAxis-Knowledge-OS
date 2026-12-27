@@ -385,6 +385,36 @@ it("SIMULATED: the formal reader creates, edits, exports and reopens a mapped Ca
   expect(await screen.findByRole("textbox", { name: "文档草稿" })).toHaveTextContent("编辑后中文🙂");
   expect(f.raw.nodes[0].text).toBe("中文🙂\n第二行");
 });
+it("SIMULATED: delayed pinned Canvas bytes verify after editing without replacing the draft or exporting it as saved", async () => {
+  const f = productFixture(), session = f.session();
+  await session.load();
+  const saved = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
+  f.records.set(saved.document_id, saved);
+  const original = bridge.call.getMockImplementation()!;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  bridge.call.mockImplementation(async (op: string, ...args: unknown[]) => {
+    if (op === "source_original") await held;
+    return original(op, ...args);
+  });
+  render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="reader" initialDocumentId={saved.document_id}/></CoreWorkingStateProvider>);
+  const box = await screen.findByRole("textbox", {name:"文档草稿"}) as HTMLElement & {editor?:Editor};
+  await waitFor(() => expect(box.editor?.isDestroyed).toBe(false));
+  const changed = structuredClone(saved.editor_json) as JSONContent;
+  changed.content![0].content = [{ type:"text", text:"等待原件期间输入" }];
+  act(() => { box.editor!.commands.setContent(decodeEditorContent(changed), {emitUpdate:true}); });
+  fireEvent.click(screen.getByRole("button", {name:"属性与引用"}));
+  expect(screen.getByText("已绑定；原件读取尚未核对")).toBeInTheDocument();
+  await act(async () => release());
+  await screen.findByText("原件身份、版本与字节已核对");
+  expect(screen.getByRole("textbox", {name:"文档草稿"})).toHaveTextContent("等待原件期间输入");
+  fireEvent.click(screen.getByText("导出已保存文档", {selector:"summary"}));
+  fireEvent.click(screen.getByRole("button", {name:"Canvas 已保存版导出到产品资料目录"}));
+  await waitFor(() => expect(bridge.call).toHaveBeenCalledWith("document_export_save", {
+    document_id:saved.document_id, format:"canvas", expected_version:saved.version, expected_content_sha256:saved.content_sha256,
+  }));
+  expect(f.records.get(saved.document_id)).toEqual(saved);
+});
 it("SIMULATED: a node move saves a new document version, survives text editing, and reopens and exports", async () => {
   const f = productFixture(), session = f.session();
   const original = structuredClone(f.raw);
