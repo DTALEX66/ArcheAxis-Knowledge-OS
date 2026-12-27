@@ -1,4 +1,5 @@
 import { coreCommand } from "../api/core";
+import { PPTX_VISUAL_MAX_SLIDES } from "./pptxLimits";
 import { assertCoreDto, type DocumentDto, type OriginalDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "./documentRequestIdentity";
 import { downloadBytes, object, pinnedDocument, sameValue, sha256, verifiedOriginal } from "./exchangeProof";
@@ -111,7 +112,7 @@ function decode(value: unknown, source: Pin, requestId: string, count: unknown, 
   if (frame.schema !== RESULT_SCHEMA || frame.status !== "CANDIDATE" || frame.request_id !== requestId
     || frame.profile !== profile || frame.images !== undefined || frame.media !== undefined
     || frame.source_sha256 !== source.sha256 || frame.importer_version !== IMPORTER.version || frame.importer_sha256 !== IMPORTER.sha256
-    || !Array.isArray(frame.slides) || frame.slides.length !== count || !frame.slides.length || frame.slides.length > 64
+    || !Array.isArray(frame.slides) || frame.slides.length !== count || !frame.slides.length || frame.slides.length > PPTX_VISUAL_MAX_SLIDES
     || !Array.isArray(frame.losses) || frame.losses.length > 1000) invalid();
   const slides = frame.slides.map((value, index): VisualPptxPage => {
     const { order, viewport_width, viewport_height, elements } = object(value);

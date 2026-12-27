@@ -20,6 +20,7 @@ import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, 
   OPENMAIC_MULTI_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_NARRATION_ARCHIVE_ADAPTER, OPENMAIC_POSTER_ARCHIVE_ADAPTER, OPENMAIC_SLIDER_ARCHIVE_ADAPTER, prepareCourseArchive,
   type CourseArchivePick } from "../presentation/importedCourseArchive";
 import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepareCoursePptx } from "../presentation/importedCoursePptx";
+import { pptxCourseGuide, pptxCoursePageNotice, pptxCourseSizeNotice } from "../presentation/pptxLimits";
 import { createEditablePptxCourse, EDITABLE_PPTX_COURSE_TITLE_PREFIX, reopenEditablePptxCourse,
   type StoredEditablePptxCourse } from "../presentation/editablePptxCourse";
 import { reopenVisualPptxCourse, saveVisualPptxCourse, VISUAL_PPTX_COURSE_TITLE_PREFIX,
@@ -55,6 +56,9 @@ function answerFailureMessage(error: unknown) {
 }
 
 function courseFailureMessage(failure: string, pendingSave: boolean) {
+  if (failure === pptxCourseSizeNotice) return failure;
+  if (failure === "PPTX 原件已保全；课程尚未保存。" + pptxCoursePageNotice)
+    return "PPTX 原件已保全，课程尚未保存。" + pptxCoursePageNotice;
   if (failure === "文档列表读取失败，请重新浏览已保存文档。" || failure === "课程格式、原件或版本无法核对，已保存内容未替换。") return failure;
   if (failure.startsWith("PPTX 原件已保全；课程尚未保存。")) return "PPTX 原件已保全，课程尚未保存。";
   if (failure.startsWith("原件已保全；课程尚未保存。")) return "原件已保全，课程尚未保存。";
@@ -752,6 +756,7 @@ export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { work
       const zipped = isOpenMaicArchive(file.name);
       const pptx = isCoursePptx(file.name);
       const limit = zipped ? COURSE_ARCHIVE_MAX_BYTES : pptx ? PPTX_COURSE_MAX_BYTES : COURSE_IMPORT_MAX_BYTES;
+      if (pptx && file.size > limit) throw new Error(pptxCourseSizeNotice);
       if (file.size > limit)
         throw new Error(`文件超过 ${limit >= 1024 ** 2 ? limit / 1024 ** 2 + " MiB" : limit / 1024 + " KiB"}，未读取或截断。`);
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -760,7 +765,7 @@ export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { work
         if (current()) {
           setBinary({ kind: zipped ? "archive" : "pptx", pick });
           setMessage(zipped ? "已选择本地课包，确认后在本机读取。"
-            : "已选择 PowerPoint，可生成文本课件或保留位置和表格的视觉课件。");
+            : "已选择 PowerPoint，可生成文本课件或保留位置和表格的视觉课件。" + pptxCourseGuide);
         }
         return;
       }

@@ -83,6 +83,39 @@ describe("optional external course import and reference practice", () => {
     expect(storage.save).toHaveBeenCalledTimes(1);
   });
 
+  it("explains the classroom caps without reading a large deck or claiming it has been saved", async () => {
+    render(<ImportedCoursePanel />);
+    const file = new File(["unread"], "大课件.PPTX");
+    const read = vi.fn();
+    Object.defineProperties(file, {size:{value:8*1024**2+1}, arrayBuffer:{value:read}});
+    fireEvent.change(screen.getByLabelText("选择课程文件"), {target:{files:[file]}});
+    const refusal = await screen.findByRole("alert");
+    expect(refusal).toHaveTextContent("未读取或保存");
+    expect(refusal).toHaveTextContent("8 MiB");
+    expect(refusal).toHaveTextContent("文本课件最多 80 页");
+    expect(refusal).toHaveTextContent("视觉课件最多 64 页");
+    expect(refusal).toHaveTextContent("按页另存副本");
+    expect(read).not.toHaveBeenCalled();
+    expect(storage.savePptx).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", {name:"保全原件并保存课程候选"})).toBeNull();
+  });
+
+  it("offers the correct split advice only after a verified original and a known slide-count refusal", async () => {
+    render(<ImportedCoursePanel />);
+    const data=new Uint8Array([0x50,0x4b,3,4,5]);
+    const file=new File([data],"材料.pptx");
+    Object.defineProperty(file,"arrayBuffer",{value:async()=>data.slice().buffer});
+    fireEvent.change(screen.getByLabelText("选择课程文件"), {target:{files:[file]}});
+    const confirm=await screen.findByRole("button",{name:"保全原件并保存课程候选"});
+    const {pptxCoursePageNotice}=await import("../presentation/pptxLimits");
+    storage.savePptx.mockRejectedValueOnce(new Error("PPTX 原件已保全；课程尚未保存。"+pptxCoursePageNotice));
+    fireEvent.click(confirm);
+    expect(await screen.findByRole("alert")).toHaveTextContent("PPTX 原件已保全，课程尚未保存。文本课件超过 80 页");
+    storage.savePptx.mockRejectedValueOnce(new Error("PPTX 原件已保全；课程尚未保存。OTHER"));
+    fireEvent.click(screen.getByRole("button",{name:"同请求重试保存"}));
+    await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent(/^PPTX 原件已保全，课程尚未保存。$/));
+  });
+
   it("confirms PowerPoint before passing fixed bytes to the local course import", async () => {
     render(<ImportedCoursePanel />);
     const data = new Uint8Array([0x50, 0x4b, 3, 4, 5]);

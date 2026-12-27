@@ -87,7 +87,7 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
   const source = receipt && sources?.find(row => row.source_id === receipt.source_id && row.sha256 === receipt.sha256);
   return <section className="exchange-single-import" aria-label="导入一份原件" aria-busy={busy}>
     {practiceBank?<h4>选择 JSON、CSV 或 TSV 题库文件</h4>:<><h4>先导入一份文件</h4>
-    <p>支持 TXT、Markdown 或已有文档，单文件上限 64 MiB；原件与之后提取的内容分别保留。</p></>}
+    <p>支持 TXT、Markdown 或已有文档。原件上限 64 MiB，文字提取另有限制。原件和提取内容分别保留。</p></>}
     <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
     {busy ? <div className="exchange-import-progress" role="status"><strong>{phase === "reading" ? "正在读取文件" : phase === "checking" ? "正在计算文件指纹" : "正在等待本地保存确认"}…</strong><span>{selected?.name} · {selected?.bytes.toLocaleString()} 字节</span><small>请等待当前阶段结束；尚未确认保存，不会启动转换或要求重复导入。</small></div> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}

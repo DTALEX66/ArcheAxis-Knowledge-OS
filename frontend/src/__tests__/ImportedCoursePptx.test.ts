@@ -11,7 +11,7 @@ vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
 const originalMime = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 const textEncoder = new TextEncoder();
 
-async function fixture(state: "missing" | "failed" | "succeeded" = "succeeded") {
+async function fixture(state: "missing" | "failed" | "succeeded" = "succeeded", slides = 4) {
   const bytes = new Uint8Array([0x50, 0x4b, 3, 4, 1]), file_name = "课程.PPTX";
   const original = { file_name, source_id: "src_pptx", sha256: await sha256(bytes), byte_length: bytes.length };
   const savedOriginal = { ...original, name: "previously-imported.pptx", media_type: originalMime,
@@ -27,7 +27,7 @@ async function fixture(state: "missing" | "failed" | "succeeded" = "succeeded") 
     return { kind: kinds[index], path: [...places[index], kinds[index]], char_start: start, char_end: end,
       ...(kinds[index] === "slide" ? { shape_id: 5 } : {}) };
   });
-  const receipt = { engine: "python-worker-office", params: { engine: "python-pptx", slides: 4,
+  const receipt = { engine: "python-worker-office", params: { engine: "python-pptx", slides,
     worker_output: { format: "pptx" }, worker_structure: rows } };
   const rawOutputs = { text: parts.join("\n"), document_structure: JSON.stringify([]), loss_report: JSON.stringify(receipt) };
   const outputs = await Promise.all(Object.entries(rawOutputs).map(async ([kind, content]) => {
@@ -74,6 +74,16 @@ beforeEach(() => {
 });
 
 describe("source-bound PPTX course projection", () => {
+  it("distinguishes a large deck from a malformed receipt and does not truncate either", async () => {
+    const full = await fixture("succeeded", 80);
+    expect((await readCoursePptx(full.original, false)).draft.scenes).toHaveLength(80);
+    const over = await fixture("succeeded", 81);
+    await expect(readCoursePptx(over.original, false)).rejects.toThrow(/超过 80 页.*按页另存副本/);
+    const bad = await fixture("succeeded", 0);
+    await expect(readCoursePptx(bad.original, false)).rejects.toThrow("PPTX 转换回执无效");
+    expect(bridge.call.mock.calls.map(([op]) => op)).not.toContain("document_create");
+  });
+
   it("freezes the selected bytes and rejects renamed or malformed input", async () => {
     const { bytes, original } = await fixture();
     const selected = await prepareCoursePptx(bytes, original.file_name);
