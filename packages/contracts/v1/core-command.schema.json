@@ -13,6 +13,7 @@
         "system_version",
         "project_handoff_preview",
         "project_handoff_snapshot",
+        "mobile_materials",
         "source_import",
         "sources_list",
         "source_get",

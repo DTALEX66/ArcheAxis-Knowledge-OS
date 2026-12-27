@@ -101,12 +101,17 @@ export function cues(item){
 
 async function item(name,kind,b){
   ensure(b.length>0&&b.length<=limit,'原件为空或超过 8 MiB。请在桌面处理。')
-  ensure(bytes(name).length<=240&&!/^[.]|[\\/:<>"|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(name)&&name.trim()===name,'文件名过长或有路径字符。请改名后再选。')
+  ensure(bytes(name).length<=240&&!/^[.]|[\\/:<>"|?*\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(name)&&name.trim()===name,'文件名过长或含路径、控制字符。请改名后再选。')
   let data=''
   for(let i=0;i<b.length;i+=16384)data+=String.fromCharCode(...b.subarray(i,i+16384))
   const value={name,kind,size:b.length,sha256:await sha(b),content_base64:btoa(data)}
   if(kind==='pdf')ensure(data.startsWith('%PDF-'),'文件头无法识别，请核对 PDF。')
-  if(kind==='srt')ensure(text(value).includes('-->'),'请核对字幕时间轴。')
+  if(kind==='srt'){
+    let subtitle
+    try{subtitle=text(value)}catch{throw Error('请用 UTF-8 编码保存字幕后再选。')}
+    ensure(!subtitle.includes('\0'),'字幕含无效字符。请用 UTF-8 编码保存后再选。')
+    ensure(subtitle.includes('-->'),'请核对字幕时间轴。')
+  }
   return value
 }
 export async function collect(files,url,note){
@@ -121,7 +126,7 @@ export async function collect(files,url,note){
     total+=f.size
     ensure(total<=limit,'选中的文件超过 8 MiB，请分开收集或在桌面处理。')
     const kind=f.name.split('.').pop().toLowerCase()
-    ensure(['srt','pdf'].includes(kind),'照片、扫描件和音视频请在桌面处理。')
+    ensure(/\.(srt|pdf)$/i.test(f.name),'请选择扩展名为 .pdf 或 .srt 的原件。照片、扫描件和音视频请在桌面处理。')
     items.push(await item(f.name,kind,new Uint8Array(await f.arrayBuffer())))
   }
   if(url){
@@ -130,7 +135,7 @@ export async function collect(files,url,note){
     items.push(await item('网页链接.txt','link',bytes(u.href)))
   }
   if(note){
-    ensure(bytes(note).length<=65536&&!note.includes('\0'),'说明过长或含无效字符。')
+    ensure(note.trim()&&bytes(note).length<=65536&&!note.includes('\0'),'说明为空、过长或含无效字符。')
     items.push(await item('收集说明.txt','note',bytes(note)))
   }
   ensure(items.length&&items.reduce((s,i)=>s+i.size,0)<=limit,'请选择原件、粘贴链接或填写说明，合计最多 8 MiB。')

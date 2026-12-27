@@ -38,6 +38,7 @@ const teachingResponses: Partial<Record<CoreOperation,string>> = {
   teaching_import_preview:"ImportPreview",teaching_import:"ImportReceipt",
 };
 const responseSchemas: Partial<Record<CoreOperation, string>> = {
+  mobile_materials: "MobileMaterialResponse",
   learning_deeptutor_question_turn: "DeepTutorQuestionTurnReceiptDto",
   learning_deeptutor_question_turn_status: "DeepTutorQuestionTurnStatusDto",
   learning_deeptutor_question_turn_cancel: "DeepTutorQuestionTurnCancelDto",
@@ -148,6 +149,14 @@ export async function coreCommand<T>(operation: CoreOperation, payload: Record<s
 }
 
 async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<string, unknown>): Promise<T> {
+  if (operation === "mobile_materials") {
+    try {
+      if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid wrapper");
+      assertCoreDto("MobileMaterialRequest", payload.body);
+    } catch {
+      throw new ApiError(422, "交接请求不完整，已保留手机文件。", "incompatible");
+    }
+  }
   const teachingInput: Partial<Record<CoreOperation,string>> = {
     learning_deeptutor_question_turn:"DeepTutorQuestionTurnRequestDto",
     learning_deeptutor_question_turn_status:"DeepTutorQuestionTurnRequestDto",
@@ -187,6 +196,21 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   const response = result as { status?: unknown; body?: unknown };
   if (typeof response.status !== "number" || !Number.isInteger(response.status)) throw new ApiError(502, "本地核心状态无效。", "incompatible");
   if (response.status < 200 || response.status >= 300) {
+    if (operation === "mobile_materials") {
+      const code = (response.body as {error?: unknown} | null)?.error;
+      const hints = new Map([
+        ["expired", "交接目标已变更或不属于这个资料库。请刷新，再从这里导出交接目标。"],
+        ["identity", "资料包和已有收件记录不一致。请找回第一次导出的原包再核对。"],
+        ["damaged", "这条记录没有通过完整性核对。请保留原包，先检查本地备份。"],
+        ["progress", "这里只接收资料。手机上的阅读进度会保留，桌面读位未改变。"],
+        ["capacity", "待处理的收件过多，请先核对已有资料。"],
+        ["package", "资料包未通过核对。请使用手机导出的完整文件，最多 8 个附件，合计不超过 8 MiB。"],
+      ]);
+      const hint = typeof code === "string" && hints.get(code);
+      throw new ApiError(response.status, hint || (response.status === 403 ? "手机收件需要由你在本机操作。" :
+        response.status === 413 ? "交接文件过大，请在手机上分批导出。" :
+        "本次交接结果尚未确认。请保留文件，刷新收件箱后再试。"));
+    }
     if (operation === "model_provider_resolve" || operation === "model_providers_list") throw providerRefusal(response.status, response.body);
     if (operation.startsWith("public_research_")) {
       const reason=(response.body as {reason_code?:unknown}|null)?.reason_code;

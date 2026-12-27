@@ -28,6 +28,29 @@ x-freeze:
   date: 2026-09-05
   status: reference-not-implementation
 paths:
+  /api/v1/mobile/materials:
+    post:
+      summary: Manually exchange offline material files with the current workspace
+      description: Human session only. A transfer target is a local file identifier, never an actor credential. The initial receipt quarantines a package. Only explicit admit writes sources. A restored or revoked target cannot be used to admit, receive or replay. No position changes, model grants, execution or device connection.
+      x-core-operation: mobile_materials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/MobileMaterialRequest'}
+      responses:
+        "200":
+          description: Local inbox snapshot and optional private file for deliberate export
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/MobileMaterialResponse'}
+        "401": {description: Invalid launch credential}
+        "403": {description: Human launch required}
+        "409": {description: Stale workspace or conflicting or damaged record}
+        "413": {description: Transport body exceeds 16781312 bytes}
+        "422": {description: Invalid request or unsupported material package}
+        "503": {description: Local store unavailable}
+        "507": {description: Pending inbox budget reached}
   /api/v1/search/semantic:
     post:
       summary: Explicit bounded query-time ranking of current Core-owned accepted knowledge

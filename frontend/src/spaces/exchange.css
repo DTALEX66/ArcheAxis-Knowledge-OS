@@ -44,6 +44,18 @@
 .exchange-import-result .exchange-read-now { background:var(--ax-accent); color:var(--ax-on-accent); }
 .exchange-folder-import { padding-top: 16px; border-top: 1px solid var(--ax-border); }
 .exchange-folder-import > summary { cursor:pointer; min-height:44px; padding:10px 0; }
+.mobile-materials > summary { cursor:pointer; min-height:44px; padding:10px 0; }
+.mobile-inbox-body { display:grid; gap:12px; min-width:0; overflow-wrap:anywhere; padding-block:4px; }
+.mobile-inbox-body :is(p,h4) { margin:0; }
+.mobile-inbox-body :is(p,span) { line-height:1.55; }
+.mobile-inbox-body .exchange-choose-file { margin:0; max-inline-size:100%; white-space:normal; }
+.mobile-inbox-actions,.mobile-inbox-reply { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-inline-size:0; }
+.mobile-inbox-actions > strong,.mobile-inbox-actions > span,.mobile-inbox-reply > div { flex:1 1 230px; min-inline-size:0; }
+.mobile-inbox-reply,.mobile-inbox-actions[role="group"] { padding:12px; border:1px solid var(--ax-border); border-radius:12px; background:var(--ax-raised); }
+.mobile-inbox-entries { display:grid; gap:12px; padding:0; margin:0; list-style:none; }
+.mobile-inbox-entries > li { display:grid; gap:6px; min-width:0; border-block-start:1px solid var(--ax-border); padding-block-start:12px; }
+.mobile-inbox-entries p { overflow-wrap:anywhere; }
+.mobile-inbox-body:focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 .exchange-card .exchange-choose-file { display:inline-flex; position:relative; align-items:center; justify-content:center; min-height:44px; padding:10px 20px; background:var(--ax-accent); color:var(--ax-on-accent); border:1px solid transparent; border-radius:8px; cursor:pointer; }
 /* The shell styles generic labels as muted text; the visible CTA caption is a semantic on-accent action. */
 .exchange-card .exchange-choose-file > span { color:var(--ax-on-accent); }

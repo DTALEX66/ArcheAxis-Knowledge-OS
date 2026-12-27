@@ -203,7 +203,7 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (190 pairs in a `text_worker` launch)
+## 3. Route inventory (191 pairs in a `text_worker` launch)
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -217,6 +217,7 @@ All paths are relative to the loopback base URL.
 | --- | --- | --- | --- |
 | 1 | `GET /api/v1/system/version` | any token | Session/identity readback. See §2. |
 | 26 | `GET /api/v1/workspaces/info` | any token | Workspace projection. |
+| 275 | `POST /api/v1/mobile/materials` | **human only** | P16 offline transfer of materials. `status` reads six entries per page. `issue` and `revoke` manage a local file target. `receive` accepts up to 12 MiB of original wire bytes and 8 MiB of decoded attachments in quarantine. `receipt`, `admit` and `reconcile` are explicitly scoped. Only `admit` registers sources. Local snapshots retain the journal, but a restored epoch invalidates its tickets. The JSONL export excludes the private journal. No device connection, model grant or reading-position write. See `MobileMaterialRequest` and `MobileMaterialResponse`. |
 | 257 | `GET /api/v1/reading-place` | **human only** | Returns the current workspace and restore epoch, revision and saved place. Without a current record the status is `empty` or `no_place`. Core verifies the pinned source or document version on every read. Only `resumable` includes a verified locator. A fixed object without an anchor or block is `fixed_only`. Unavailable objects and invalid locators retain their failure status. |
 | 258 | `PUT /api/v1/reading-place` | **human only** | Explicit save, at most 4,096 bytes. Supply `workspace_id`, `restore_epoch`, `expected_revision` and `place`. A source place pins `source_id`, `source_revision` and optional `anchor_id`. A document place pins `document_id`, `version`, `content_sha256` and optional `block_id`. Use `kind` of `source` or `document`. A stale scope or revision returns 409. An invalid place returns 422. Neither refusal moves the bookmark. Success returns the saved place with its new revision. |
 
@@ -875,8 +876,8 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 
 | Launch | Routes served | Consequence for the UI |
 | --- | --- | --- |
-| **no** `text_worker` | 110 addresses: 109 projection method/path pairs (93 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
-| **with** `text_worker` | 190 addresses (108 base projection method/path pairs + 81 runtime method/path pairs on 76 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
+| **no** `text_worker` | 111 addresses: 110 projection method/path pairs (94 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
+| **with** `text_worker` | 191 addresses (109 base projection method/path pairs + 81 runtime method/path pairs on 76 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
 
 The runtime router holds the executor and can inspect its registered capabilities.
 It supplies the document-check execution handler at the same method and path used by

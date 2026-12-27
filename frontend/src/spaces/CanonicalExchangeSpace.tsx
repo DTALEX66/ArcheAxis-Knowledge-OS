@@ -10,6 +10,7 @@ import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentExportDto, DocumentsListDto, OriginalDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import { FolderIngest } from "../components/FolderIngest";
 import { SingleOriginalImport } from "../components/SingleOriginalImport";
+import { MobileMaterials } from "../components/MobileMaterials";
 import { PortableDocumentExchange } from "../components/PortableDocumentExchange";
 import { JobContent } from "../components/JobContent";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
@@ -71,6 +72,13 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   const currentDocument=(epoch:number)=>mounted.current&&documentEpoch.current===epoch;
   const teachingTrail=useCallback((levels:readonly ObjectTrailLevel[])=>{if(tabRef.current==="teaching")onTrail?.(levels);},[onTrail]);
   const folderSection = useRef<HTMLDetailsElement>(null);
+  const mobileSection = useRef<HTMLDetailsElement>(null);
+  function showMobile() {
+    const panel = mobileSection.current;
+    if (!panel) return;
+    panel.open = true;
+    panel.querySelector("summary")?.focus();
+  }
   function showFolder() {
     const panel = folderSection.current;
     if (!panel) return;
@@ -215,8 +223,11 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
           // leaving an empty whole-column placeholder; the receipt pins the bytes.
           void openSource(receipt.source_id,undefined,receipt,false);}}
           onOpenSource={id=>{if(sourceTarget.current?.id===id&&sourceTarget.current?.pin?.sha256===imported.current?.sha256){if(pendingSourceEpoch.current!==null){sourceDetail.current?.scrollIntoView?.({block:"nearest"});return;}if(original){resultHeading.current?.focus();resultHeading.current?.scrollIntoView?.({block:"nearest"});return;}}void openSource(id,undefined,imported.current);}}
-          sources={sourcesLoaded ? sources : undefined} onShowFolder={showFolder}/>
+          sources={sourcesLoaded ? sources : undefined} onShowFolder={showFolder} onShowMobile={showMobile}/>
         <details ref={folderSection} className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。点“开始处理本批文件”完成转换。再从 Markdown 或 JSON Canvas 所在行点“映射此原件中的链接”，在阅读页选择本批笔记和附件。</p><FolderIngest onOpenSource={(id,job,revision)=>void openSource(id,job,revision===undefined?undefined:{source_id:id,sha256:revision})} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
+        <MobileMaterials panel={mobileSection} visible={tab === "originals"}
+          onAdmitted={() => void refreshSources()}
+          onOpen={(id, sha) => void openSource(id, undefined, {source_id:id, sha256:sha})}/>
       </section>
       <div className="exchange-columns" data-catalog-empty={catalogEmpty||undefined}><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>原件目录</h3><Button disabled={sourceListBusy} onClick={()=>void refreshSources()}>刷新原件目录</Button></div>{sourceListError?<p role="alert">目录读取失败，{sourceListError.message}{sourcesLoaded?"；保留上次已读取的目录，最新状态待核对。":""}</p>:null}{sourceListBusy?<p role="status">{sourcesLoaded?"正在刷新原件目录，保留上次已读取内容…":"正在读取原件目录…"}</p>:null}
         {!catalogEmpty?<Field label="筛选已读原件" value={sourceFilter} onChange={e=>{setSourceFilter(e.target.value);setSourcePage(0);}} />:null}<ul className="exchange-object-list">{matchedSources.slice(currentSourcePage*24,(currentSourcePage+1)*24).map(s=><li key={s.source_id}><button aria-label={duplicateCaption(s)?`${s.original_name} · ${duplicateCaption(s)}`:undefined} aria-description={duplicateCaption(s)?importedDate(s):undefined} aria-pressed={sourceTarget.current?.id===s.source_id} onClick={()=>void openSource(s.source_id,undefined,s)}><span>{s.original_name}</span>{duplicateCaption(s)&&<small aria-hidden="true">{duplicateCaption(s)}{importedDate(s)?` · ${importedDate(s)}`:""}</small>}</button></li>)}</ul>

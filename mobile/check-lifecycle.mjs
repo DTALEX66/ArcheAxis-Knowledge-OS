@@ -5,6 +5,16 @@ const first={workspace_id:'1'.repeat(32), restore_epoch:'initial',ticket:'2'.rep
 const restored={...first,restore_epoch:'3'.repeat(32),ticket:'4'.repeat(32)}
 const elsewhere={...first,workspace_id:'5'.repeat(32),ticket:'6'.repeat(32)}
 const envelope=target=>({format:'aaos.target/1',target})
+test('catch unsupported desktop packet names and subtitle bytes before saving the mobile draft',async()=>{
+  for(const [name,contents,reason] of [
+    ['pdf','%PDF-1.7',/扩展名/],['srt','1 --> 2',/扩展名/],
+    ['a\u0081.pdf','%PDF-1.7',/控制字符/],['a.srt','1 --> 2\0',/无效字符/],
+    ['b.srt',new Uint8Array([255,255]),/UTF-8/],
+  ])await assert.rejects(collect([new File([contents],name)],'',''),reason)
+  await assert.rejects(collect([],'',' \n'),/说明为空/)
+  const valid=await collect([new File(['%PDF-1.7'],'文件.PDF'),new File(['1 --> 2'],'字幕.SRT')],'','')
+  assert.deepEqual(valid.items.map(i=>i.kind),['pdf','srt'])
+})
 const open=async(target=first)=>{
   const state=structuredClone(state0); await receive(state,envelope(target))
   const data='1\r\n00:00:02,000 --> 00:00:03,000\r\n汉字🙂e\u0301\r\n\r\n2\r\n00:00:26,500 --> 00:00:29,900\r\n汉字🙂e\u0301\r\n'

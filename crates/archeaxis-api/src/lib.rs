@@ -20,6 +20,8 @@ pub mod launch;
 mod layout;
 mod machine_governance;
 mod material_reviews;
+mod mobile_material;
+pub mod mobile_packet;
 mod ocr_locator;
 mod pdf_locator;
 pub mod project_handoff;
@@ -106,6 +108,11 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         )
         .layer(axum::extract::DefaultBodyLimit::max(65536));
     let ui_routes = Router::new()
+        .route(
+            "/api/v1/mobile/materials",
+            post(mobile_material::handle)
+                .layer(axum::extract::DefaultBodyLimit::max(mobile_material::MAX_BODY)),
+        )
         .route(
             "/api/v1/reading-place",
             get(reading_place::read)

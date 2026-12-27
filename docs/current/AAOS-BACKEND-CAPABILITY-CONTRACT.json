@@ -3848,11 +3848,11 @@
           "capability_settings"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:303",
+          "crates/archeaxis-api/src/lib.rs:310",
           "crates/archeaxis-api/src/session_shutdown.rs:36",
-          "crates/archeaxis-api/src/lib.rs:151",
-          "crates/archeaxis-api/src/lib.rs:156",
-          "crates/archeaxis-api/src/lib.rs:109"
+          "crates/archeaxis-api/src/lib.rs:158",
+          "crates/archeaxis-api/src/lib.rs:163",
+          "crates/archeaxis-api/src/lib.rs:116"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -3939,9 +3939,9 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:109",
-          "crates/archeaxis-api/src/lib.rs:151",
-          "crates/archeaxis-api/src/lib.rs:156"
+          "crates/archeaxis-api/src/lib.rs:116",
+          "crates/archeaxis-api/src/lib.rs:158",
+          "crates/archeaxis-api/src/lib.rs:163"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -4051,11 +4051,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -4166,11 +4166,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -4209,9 +4209,9 @@
           "crates/archeaxis-api/tests/document_pagination.rs",
           "crates/archeaxis-api/tests/state_identity_restart.rs"
         ],
-        "caveat": "证据范围=LEAF：E1/E2/E4 POST /imports→jobs；真实文件/Synthetic 夹具文本、ODS、SRT、Markdown 路径。 测试引用为族级/相关测试文件，不代表逐叶独立验收。"
+        "caveat": "证据范围=LEAF：E1/E2/E4 POST /imports→jobs；真实文件/Synthetic 夹具文本、ODS、SRT、Markdown 路径。P16 手机材料交接单独核验，不能从这里推定已验。 测试引用为族级/相关测试文件，不代表逐叶独立验收。"
       },
-      "notes": "E1/E2/E4 POST /imports→jobs；真实文件/Synthetic 夹具文本、ODS、SRT、Markdown 路径。"
+      "notes": "E1/E2/E4 POST /imports→jobs；真实文件/Synthetic 夹具文本、ODS、SRT、Markdown 路径。P16 手机材料交接单独核验，不能从这里推定已验。"
     },
     {
       "id": "CAP-0010#8",
@@ -4281,11 +4281,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -4527,10 +4527,10 @@
           "knowledge_v3_metadata"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:402"
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:409"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -5154,11 +5154,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -5278,11 +5278,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -5400,11 +5400,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -5522,11 +5522,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -5644,11 +5644,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -5766,11 +5766,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -5888,11 +5888,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -6010,11 +6010,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -6132,11 +6132,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -6254,11 +6254,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -6376,11 +6376,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -6498,11 +6498,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -6620,11 +6620,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -6742,11 +6742,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -6865,11 +6865,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -6979,11 +6979,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -7212,11 +7212,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -7326,11 +7326,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -7440,11 +7440,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -7546,11 +7546,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -7657,11 +7657,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -7780,11 +7780,11 @@
           "knowledge"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:182",
-          "crates/archeaxis-api/src/lib.rs:192",
-          "crates/archeaxis-api/src/lib.rs:219",
-          "crates/archeaxis-api/src/lib.rs:290",
-          "crates/archeaxis-api/src/lib.rs:640"
+          "crates/archeaxis-api/src/lib.rs:189",
+          "crates/archeaxis-api/src/lib.rs:199",
+          "crates/archeaxis-api/src/lib.rs:226",
+          "crates/archeaxis-api/src/lib.rs:297",
+          "crates/archeaxis-api/src/runtime/mod.rs:640"
         ],
         "notProven": []
       },
@@ -11149,11 +11149,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -11264,11 +11264,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -11370,10 +11370,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -11470,10 +11470,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -11570,10 +11570,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -11784,10 +11784,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": []
       },
@@ -12175,10 +12175,10 @@
           "review_events"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:295",
-          "crates/archeaxis-api/src/lib.rs:341",
-          "crates/archeaxis-api/src/lib.rs:346"
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:302",
+          "crates/archeaxis-api/src/lib.rs:348",
+          "crates/archeaxis-api/src/lib.rs:353"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -12261,8 +12261,8 @@
           "source_origins"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328"
         ],
         "notProven": []
       },
@@ -12372,11 +12372,11 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:312",
-          "crates/archeaxis-api/src/lib.rs:253",
-          "crates/archeaxis-api/src/lib.rs:263",
-          "crates/archeaxis-api/src/lib.rs:267",
-          "crates/archeaxis-api/src/lib.rs:294"
+          "crates/archeaxis-api/src/lib.rs:319",
+          "crates/archeaxis-api/src/lib.rs:260",
+          "crates/archeaxis-api/src/lib.rs:270",
+          "crates/archeaxis-api/src/lib.rs:274",
+          "crates/archeaxis-api/src/lib.rs:301"
         ],
         "notProven": []
       },
@@ -12471,10 +12471,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -12571,10 +12571,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": []
       },
@@ -12682,10 +12682,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:278",
-          "crates/archeaxis-api/src/lib.rs:294",
-          "crates/archeaxis-api/src/lib.rs:295",
-          "crates/archeaxis-api/src/lib.rs:299"
+          "crates/archeaxis-api/src/lib.rs:285",
+          "crates/archeaxis-api/src/lib.rs:301",
+          "crates/archeaxis-api/src/lib.rs:302",
+          "crates/archeaxis-api/src/lib.rs:306"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -12773,7 +12773,7 @@
         "sourceRefs": [
           "crates/archeaxis-api/src/runtime/mod.rs:640",
           "crates/archeaxis-api/src/runtime/mod.rs:643",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -13448,10 +13448,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -13551,10 +13551,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-api/src/runtime/mod.rs:608",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:151"
+          "crates/archeaxis-api/src/lib.rs:158"
         ],
         "notProven": []
       },
@@ -13653,10 +13653,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-api/src/runtime/mod.rs:608",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:151"
+          "crates/archeaxis-api/src/lib.rs:158"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -13755,10 +13755,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-api/src/runtime/mod.rs:608",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:151"
+          "crates/archeaxis-api/src/lib.rs:158"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -13856,9 +13856,9 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-api/src/runtime/mod.rs:608",
-          "crates/archeaxis-api/src/lib.rs:151"
+          "crates/archeaxis-api/src/lib.rs:158"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -14679,11 +14679,11 @@
           "knowledge"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:182",
-          "crates/archeaxis-api/src/lib.rs:192",
-          "crates/archeaxis-api/src/lib.rs:219",
-          "crates/archeaxis-api/src/lib.rs:290",
-          "crates/archeaxis-api/src/lib.rs:640"
+          "crates/archeaxis-api/src/lib.rs:189",
+          "crates/archeaxis-api/src/lib.rs:199",
+          "crates/archeaxis-api/src/lib.rs:226",
+          "crates/archeaxis-api/src/lib.rs:297",
+          "crates/archeaxis-api/src/runtime/mod.rs:640"
         ],
         "notProven": []
       },
@@ -14850,10 +14850,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": []
       },
@@ -15029,7 +15029,7 @@
       "statusMeaning": "页面职责项（UI-xx）；只列该页实际承载的页级后端接口与页级证据，不等于该页每条叶能力已独立验收。",
       "evidenceScope": "PAGE_LEVEL",
       "independentlyAccepted": false,
-      "actualBackendSurface": "页级后端面（非该页所有叶能力独立验收）：HTTP: POST /api/v1/imports; POST /api/v1/jobs; POST /api/v1/jobs/:job_id/executions; GET /api/v1/sources/:source_id/jobs/:job_id/transform; GET /api/v1/documents/:document_id/export; GET /api/v1/documents/:document_id/package; POST /api/v1/document-packages/import; GET/POST /api/v1/ingest-batches; GET /api/v1/ingest-batches/:batch_id; POST /api/v1/ingest-batches/:batch_id/imports; POST /api/v1/ingest-batches/:batch_id/jobs; PUT /api/v1/ingest-batches/:batch_id/members/:ordinal/relations; PUT /api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations; POST /api/v1/vault/members; POST /api/v1/vault/links; POST /api/v1/vault/links/record | Core命令: source_import, job_enqueue, job_execute, source_job_transform, document_export, document_package_export, document_package_import, ingest_batch_register, ingest_batches_list, ingest_batch_get, ingest_member_import, ingest_member_enqueue, ingest_member_relations_apply | worker/脚本: text.extract, document.detect, archive.inventory, canvas.structure | 表: sources, source_origins, transforms, documents, document_versions, ingest_batches, ingest_batch_members, vault_links, jobs",
+      "actualBackendSurface": "页级后端面（非该页所有叶能力独立验收）：HTTP: POST /api/v1/imports; POST /api/v1/jobs; POST /api/v1/jobs/:job_id/executions; GET /api/v1/sources/:source_id/jobs/:job_id/transform; GET /api/v1/documents/:document_id/export; GET /api/v1/documents/:document_id/package; POST /api/v1/document-packages/import; GET/POST /api/v1/ingest-batches; GET /api/v1/ingest-batches/:batch_id; POST /api/v1/ingest-batches/:batch_id/imports; POST /api/v1/ingest-batches/:batch_id/jobs; PUT /api/v1/ingest-batches/:batch_id/members/:ordinal/relations; PUT /api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations; POST /api/v1/vault/members; POST /api/v1/vault/links; POST /api/v1/vault/links/record; POST /api/v1/mobile/materials | Core命令: source_import, job_enqueue, job_execute, source_job_transform, document_export, document_package_export, document_package_import, ingest_batch_register, ingest_batches_list, ingest_batch_get, ingest_member_import, ingest_member_enqueue, ingest_member_relations_apply, mobile_materials | worker/脚本: text.extract, document.detect, archive.inventory, canvas.structure | 表: sources, source_origins, transforms, documents, document_versions, ingest_batches, ingest_batch_members, vault_links, jobs, p0_material_channel_v1, p0_material_inbox_v1",
       "backendSurface": {
         "surfaceStatus": "CURRENT_E2E_VERIFIED",
         "httpRoutes": [
@@ -15048,7 +15048,8 @@
           "PUT /api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations",
           "POST /api/v1/vault/members",
           "POST /api/v1/vault/links",
-          "POST /api/v1/vault/links/record"
+          "POST /api/v1/vault/links/record",
+          "POST /api/v1/mobile/materials"
         ],
         "coreCommands": [
           "source_import",
@@ -15063,7 +15064,8 @@
           "ingest_batch_get",
           "ingest_member_import",
           "ingest_member_enqueue",
-          "ingest_member_relations_apply"
+          "ingest_member_relations_apply",
+          "mobile_materials"
         ],
         "workers": [
           "text.extract",
@@ -15081,29 +15083,35 @@
           "ingest_batches",
           "ingest_batch_members",
           "vault_links",
-          "jobs"
+          "jobs",
+          "p0_material_channel_v1",
+          "p0_material_inbox_v1"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:182",
-          "crates/archeaxis-api/src/lib.rs:192",
-          "crates/archeaxis-api/src/lib.rs:219",
-          "crates/archeaxis-api/src/runtime/mod.rs:640"
+          "crates/archeaxis-api/src/lib.rs:189",
+          "crates/archeaxis-api/src/lib.rs:199",
+          "crates/archeaxis-api/src/lib.rs:226",
+          "crates/archeaxis-api/src/runtime/mod.rs:640",
+          "crates/archeaxis-api/src/lib.rs:112",
+          "crates/archeaxis-api/src/mobile_material.rs:425",
+          "crates/archeaxis-store-sqlite/src/mobile_material.rs:64"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
         ]
       },
       "dataContract": {
-        "request": "格式适配 CLI + Core 通用导入/转换/文档/导出/批量路由；batch register 严格 {workspace_id,restore_epoch,batch_id,folder_label,expected_members,members}；vault 路径必须相对、无绝对/驱动器/UNC/.. 控制字符。",
-        "response": "source/job/transform/loss；archeaxis.vault-exchange/v1、archeaxis.vault-sync-export/v1、archeaxis.ingest-batch/v1、document package；明确 omitted/loss/unresolved，不静默丢字段。",
+        "request": "格式适配 CLI + Core 通用导入/转换/文档/导出/批量路由；batch register 严格 {workspace_id,restore_epoch,batch_id,folder_label,expected_members,members}；vault 路径必须相对、无绝对/驱动器/UNC/.. 控制字符。手机仅手动传资料。status 查询，issue 与 revoke 管理目标，receive 与 reconcile 收原字节，receipt 与 admit 绑定操作 ID 和原包摘要。",
+        "response": "source/job/transform/loss；archeaxis.vault-exchange/v1、archeaxis.vault-sync-export/v1、archeaxis.ingest-batch/v1、document package；明确 omitted/loss/unresolved，不静默丢字段。手机收件返回分页记录和指定回件。收件不入库，明确批准后返回原件与固定摘要。",
         "schemaRefs": [
           "packages/contracts/v1/loss-receipt.schema.json",
-          "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#3"
+          "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#3",
+          "packages/contracts/v1/core-document.schema.json"
         ]
       },
       "authorization": {
         "authentication": "每个请求（除 /api/v1/system/version 外）必须带恰好一个 x-archeaxis-launch-token；匹配 launch_token 时服务端派生 human，匹配 machine_token 时派生 machine；客户端 x-archeaxis-actor 被 Core 覆盖；任何 Origin 头 403；生产绑定仅 127.0.0.1 loopback。",
-        "actor": "导入/批量/读取 any token；vault relations 与文档写入 human-only；所有请求需 launch token；无浏览器 origin",
+        "actor": "导入/批量/读取 any token；vault relations 与文档写入 human-only；所有请求需 launch token；无浏览器 origin。手机交接全链限本人，未开放直连、阅读进度或 AI 授权。",
         "rejections": [
           "401 AAK-AUTH-001（JSON {\"code\",\"message\",\"retryable\":false}）：缺/重复/不匹配 launch 凭据",
           "403 AAK-AUTH-002（JSON）：携带任何 Origin 头",
@@ -15116,7 +15124,7 @@
           "docs/current/AAOS-PRODUCTION-HTTP-CONTRACT-20261021.md#5"
         ]
       },
-      "persistence": "sources/source_origins/transforms/ingest_batches/ingest_batch_members/vault_links/documents/document_versions；原件 CAS 与历史版本保留；方向/平台/版本随 receipt 固定。",
+      "persistence": "sources/source_origins/transforms/ingest_batches/ingest_batch_members/vault_links/documents/document_versions；原件 CAS 与历史版本保留；方向/平台/版本随 receipt 固定。手机私有队列随整库备份保留，恢复或撤销后旧条目只读。通用导出排除待收原包和交接目标。",
       "acceptance": {
         "evidenceRuns": [
           "E1",
@@ -15128,11 +15136,13 @@
           "crates/archeaxis-api/tests/ingest_relations.rs",
           "crates/archeaxis-api/tests/document_package_api.rs",
           "tests/test_obsidian_vault_exchange.py",
-          "tests/test_b05_obsidian_real_roundtrip.py"
+          "tests/test_b05_obsidian_real_roundtrip.py",
+          "crates/archeaxis-api/tests/mobile_material.rs",
+          "frontend/src/__tests__/MobileMaterials.test.tsx"
         ],
-        "caveat": "页级证据/测试；不是叶能力独立验收。页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。"
+        "caveat": "页级证据/测试；不是叶能力独立验收。页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。手机材料入口沿用 CAP-0010#2，E1/E2/E4 不涵盖该补充入口，须单独核验。"
       },
-      "notes": "页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。"
+      "notes": "页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。手机材料入口沿用 CAP-0010#2，E1/E2/E4 不涵盖该补充入口，须单独核验。"
     },
     {
       "id": "H13",
@@ -15769,7 +15779,7 @@
           "public_research_runs"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:237",
+          "crates/archeaxis-api/src/lib.rs:244",
           "crates/archeaxis-api/src/runtime/mod.rs:368"
         ],
         "notProven": []
@@ -16181,10 +16191,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -16320,10 +16330,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -16459,10 +16469,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -16629,8 +16639,8 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:386",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:393",
           "crates/archeaxis-api/src/runtime/mod.rs:550"
         ],
         "notProven": [
@@ -16835,7 +16845,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -16960,7 +16970,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -17085,7 +17095,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -17210,7 +17220,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -17335,7 +17345,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -17701,10 +17711,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -17897,10 +17907,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -18028,7 +18038,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -18153,7 +18163,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -18278,7 +18288,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -18403,7 +18413,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -18497,7 +18507,7 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/research_experiment.rs:30",
-          "crates/archeaxis-api/src/lib.rs:354",
+          "crates/archeaxis-api/src/lib.rs:361",
           "crates/archeaxis-api/src/runtime/mod.rs:608"
         ],
         "notProven": []
@@ -18596,10 +18606,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-api/src/runtime/mod.rs:608",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:151"
+          "crates/archeaxis-api/src/lib.rs:158"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -18814,7 +18824,7 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:355",
+          "crates/archeaxis-api/src/lib.rs:362",
           "crates/archeaxis-api/src/runtime/mod.rs:524",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -18911,8 +18921,8 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/runtime/mod.rs:550",
-          "crates/archeaxis-api/src/lib.rs:342",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:349",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -19228,10 +19238,10 @@
           "（备份覆盖全部 37 表 + CAS；恢复 pre-restore 副本）"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168",
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-domain/src/backup.rs:1"
         ],
         "notProven": []
@@ -19335,10 +19345,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-api/src/runtime/mod.rs:608",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:151"
+          "crates/archeaxis-api/src/lib.rs:158"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -20037,10 +20047,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -20177,10 +20187,10 @@
           "machine_tasks"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:354",
-          "crates/archeaxis-api/src/lib.rs:355",
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:388",
+          "crates/archeaxis-api/src/lib.rs:361",
+          "crates/archeaxis-api/src/lib.rs:362",
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:395",
           "crates/archeaxis-api/src/runtime/mod.rs:532",
           "crates/archeaxis-api/src/runtime/mod.rs:566"
         ],
@@ -20364,7 +20374,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": []
       },
@@ -21133,8 +21143,8 @@
           "learning_events"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:386",
-          "crates/archeaxis-api/src/lib.rs:355"
+          "crates/archeaxis-api/src/lib.rs:393",
+          "crates/archeaxis-api/src/lib.rs:362"
         ],
         "notProven": [
           "代码登记；本轮 e2e 未覆盖该补充项。"
@@ -22220,7 +22230,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -22345,7 +22355,7 @@
           "crates/archeaxis-api/src/runtime/mod.rs:523",
           "crates/archeaxis-api/src/runtime/mod.rs:577",
           "crates/archeaxis-api/src/runtime/mod.rs:615",
-          "crates/archeaxis-api/src/lib.rs:170"
+          "crates/archeaxis-api/src/lib.rs:177"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -22465,11 +22475,11 @@
           "knowledge"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:182",
-          "crates/archeaxis-api/src/lib.rs:192",
-          "crates/archeaxis-api/src/lib.rs:219",
-          "crates/archeaxis-api/src/lib.rs:290",
-          "crates/archeaxis-api/src/lib.rs:640"
+          "crates/archeaxis-api/src/lib.rs:189",
+          "crates/archeaxis-api/src/lib.rs:199",
+          "crates/archeaxis-api/src/lib.rs:226",
+          "crates/archeaxis-api/src/lib.rs:297",
+          "crates/archeaxis-api/src/runtime/mod.rs:640"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -22588,11 +22598,11 @@
           "knowledge"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:182",
-          "crates/archeaxis-api/src/lib.rs:192",
-          "crates/archeaxis-api/src/lib.rs:219",
-          "crates/archeaxis-api/src/lib.rs:290",
-          "crates/archeaxis-api/src/lib.rs:640"
+          "crates/archeaxis-api/src/lib.rs:189",
+          "crates/archeaxis-api/src/lib.rs:199",
+          "crates/archeaxis-api/src/lib.rs:226",
+          "crates/archeaxis-api/src/lib.rs:297",
+          "crates/archeaxis-api/src/runtime/mod.rs:640"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -22749,7 +22759,7 @@
         "sourceRefs": [
           "crates/archeaxis-api/src/runtime/mod.rs:628",
           "crates/archeaxis-api/src/runtime/mod.rs:174",
-          "crates/archeaxis-api/src/lib.rs:290"
+          "crates/archeaxis-api/src/lib.rs:297"
         ],
         "notProven": [
           "页面职责不等于叶能力验收；具体叶能力状态见同页其他条目。"
@@ -22850,11 +22860,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": []
       },
@@ -22962,11 +22972,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": []
       },
@@ -23073,11 +23083,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -23241,11 +23251,11 @@
           "transforms"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:317",
-          "crates/archeaxis-api/src/lib.rs:321",
-          "crates/archeaxis-api/src/lib.rs:189",
-          "crates/archeaxis-api/src/lib.rs:286",
-          "crates/archeaxis-api/src/lib.rs:350"
+          "crates/archeaxis-api/src/lib.rs:324",
+          "crates/archeaxis-api/src/lib.rs:328",
+          "crates/archeaxis-api/src/lib.rs:196",
+          "crates/archeaxis-api/src/lib.rs:293",
+          "crates/archeaxis-api/src/lib.rs:357"
         ],
         "notProven": []
       },
@@ -23338,7 +23348,7 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/research_experiment.rs:30",
-          "crates/archeaxis-api/src/lib.rs:354",
+          "crates/archeaxis-api/src/lib.rs:361",
           "crates/archeaxis-api/src/runtime/mod.rs:608"
         ],
         "notProven": [
@@ -23447,8 +23457,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -23562,8 +23572,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -23676,7 +23686,7 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/runtime/mod.rs:364",
-          "crates/archeaxis-api/src/lib.rs:333",
+          "crates/archeaxis-api/src/lib.rs:340",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
         "notProven": [
@@ -23790,8 +23800,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -24611,8 +24621,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -24726,8 +24736,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -24841,8 +24851,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -25182,7 +25192,7 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/research_experiment.rs:30",
-          "crates/archeaxis-api/src/lib.rs:354",
+          "crates/archeaxis-api/src/lib.rs:361",
           "crates/archeaxis-api/src/runtime/mod.rs:608"
         ],
         "notProven": [
@@ -25271,7 +25281,7 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/research_experiment.rs:30",
-          "crates/archeaxis-api/src/lib.rs:354",
+          "crates/archeaxis-api/src/lib.rs:361",
           "crates/archeaxis-api/src/runtime/mod.rs:608"
         ],
         "notProven": [
@@ -25360,7 +25370,7 @@
         ],
         "sourceRefs": [
           "crates/archeaxis-api/src/research_experiment.rs:30",
-          "crates/archeaxis-api/src/lib.rs:354",
+          "crates/archeaxis-api/src/lib.rs:361",
           "crates/archeaxis-api/src/runtime/mod.rs:608"
         ],
         "notProven": [
@@ -25743,10 +25753,10 @@
           "documents"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:402",
+          "crates/archeaxis-api/src/lib.rs:409",
           "crates/archeaxis-api/src/runtime/mod.rs:496",
           "crates/archeaxis-api/src/runtime/mod.rs:640",
-          "crates/archeaxis-api/src/lib.rs:278"
+          "crates/archeaxis-api/src/lib.rs:285"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"
@@ -26149,8 +26159,8 @@
           "research_experiment* (lazy)"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:333",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:340",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:364",
           "crates/archeaxis-api/src/research_experiment.rs:30"
         ],
@@ -26242,10 +26252,10 @@
           "（备份覆盖全部 37 表 + CAS；恢复 pre-restore 副本）"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168",
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-domain/src/backup.rs:1"
         ],
         "notProven": []
@@ -26412,10 +26422,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -26526,10 +26536,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -26640,10 +26650,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": [
@@ -26811,10 +26821,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -27100,8 +27110,8 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
           "crates/archeaxis-api/src/runtime/mod.rs:386"
         ],
         "notProven": [
@@ -27461,10 +27471,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -27575,10 +27585,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -27689,10 +27699,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -27803,10 +27813,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -28115,10 +28125,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -28229,10 +28239,10 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:236",
-          "crates/archeaxis-api/src/lib.rs:237",
-          "crates/archeaxis-api/src/lib.rs:345",
-          "crates/archeaxis-api/src/lib.rs:350",
+          "crates/archeaxis-api/src/lib.rs:243",
+          "crates/archeaxis-api/src/lib.rs:244",
+          "crates/archeaxis-api/src/lib.rs:352",
+          "crates/archeaxis-api/src/lib.rs:357",
           "crates/archeaxis-api/src/runtime/mod.rs:442"
         ],
         "notProven": []
@@ -30618,11 +30628,11 @@
           "anchors"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:316",
+          "crates/archeaxis-api/src/lib.rs:323",
           "crates/archeaxis-api/src/runtime/mod.rs:407",
-          "crates/archeaxis-api/src/lib.rs:325",
+          "crates/archeaxis-api/src/lib.rs:332",
           "services/python-workers/routes.json:1",
-          "crates/archeaxis-api/src/lib.rs:255"
+          "crates/archeaxis-api/src/lib.rs:262"
         ],
         "notProven": []
       },
@@ -32129,11 +32139,11 @@
           "knowledge"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:182",
-          "crates/archeaxis-api/src/lib.rs:192",
-          "crates/archeaxis-api/src/lib.rs:219",
-          "crates/archeaxis-api/src/lib.rs:290",
-          "crates/archeaxis-api/src/lib.rs:640"
+          "crates/archeaxis-api/src/lib.rs:189",
+          "crates/archeaxis-api/src/lib.rs:199",
+          "crates/archeaxis-api/src/lib.rs:226",
+          "crates/archeaxis-api/src/lib.rs:297",
+          "crates/archeaxis-api/src/runtime/mod.rs:640"
         ],
         "notProven": []
       },
@@ -45258,10 +45268,10 @@
           "（备份覆盖全部 37 表 + CAS；恢复 pre-restore 副本）"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168",
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-domain/src/backup.rs:1"
         ],
         "notProven": [
@@ -45569,10 +45579,10 @@
           "（备份覆盖全部 37 表 + CAS；恢复 pre-restore 副本）"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168",
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-domain/src/backup.rs:1"
         ],
         "notProven": []
@@ -45661,10 +45671,10 @@
           "（备份覆盖全部 37 表 + CAS；恢复 pre-restore 副本）"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168",
-          "crates/archeaxis-api/src/lib.rs:290",
+          "crates/archeaxis-api/src/lib.rs:297",
           "crates/archeaxis-domain/src/backup.rs:1"
         ],
         "notProven": []
@@ -45871,8 +45881,8 @@
           "workspace_meta"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168"
         ],
         "notProven": [
@@ -45952,8 +45962,8 @@
           "（备份覆盖全部 37 表 + CAS）"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:304",
-          "crates/archeaxis-api/src/lib.rs:308",
+          "crates/archeaxis-api/src/lib.rs:311",
+          "crates/archeaxis-api/src/lib.rs:315",
           "crates/archeaxis-api/src/workspace_backup.rs:168"
         ],
         "notProven": []
@@ -46046,11 +46056,11 @@
           "capability_settings"
         ],
         "sourceRefs": [
-          "crates/archeaxis-api/src/lib.rs:303",
+          "crates/archeaxis-api/src/lib.rs:310",
           "crates/archeaxis-api/src/session_shutdown.rs:36",
-          "crates/archeaxis-api/src/lib.rs:151",
-          "crates/archeaxis-api/src/lib.rs:156",
-          "crates/archeaxis-api/src/lib.rs:109"
+          "crates/archeaxis-api/src/lib.rs:158",
+          "crates/archeaxis-api/src/lib.rs:163",
+          "crates/archeaxis-api/src/lib.rs:116"
         ],
         "notProven": [
           "route/handler/worker/表在源码注册，但本轮 e2e 未覆盖该叶；运行未验证。"

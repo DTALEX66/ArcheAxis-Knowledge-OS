@@ -1906,7 +1906,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & > [data-sideglass-managed-rail] {margin-block-end:calc(0px - var(--sideglass-rail-available,calc(100dvh - 114px)))}
   & #exchange-original > .exchange-card:first-child {
     display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.36fr);
-    grid-template-areas:"title title" "intake help" "intake folder";
+    grid-template-areas:"title title" "intake help" "intake folder" "intake mobile";
     gap:7px 18px;align-items:start;align-content:start;padding:14px 18px;
     margin-block-end:12px;
     & > * {margin:0;min-width:0}
@@ -1920,10 +1920,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > .exchange-single-import > .knowledge-file-help > summary {padding:6px 0;min-block-size:34px;box-sizing:border-box}
     & > .exchange-first-steps {grid-area:help}
     & > .exchange-folder-import {grid-area:folder}
-    & > :is(.exchange-first-steps,.exchange-folder-import) {padding:0 12px;border:1px solid var(--sideglass-edge);border-radius:14px;background:var(--sideglass-business-control,var(--commercial-panel));color:var(--commercial-fg)}
-    & > :is(.exchange-first-steps,.exchange-folder-import) > summary {box-sizing:border-box;min-block-size:44px;padding:11px 0;cursor:pointer;color:var(--commercial-fg)}
-    & > :is(.exchange-first-steps,.exchange-folder-import)[open] {padding-block-end:10px}
-    &:has(> .exchange-folder-import[open]) {grid-template-areas:"title title" "intake help" "folder folder"}
+    & > .mobile-materials {grid-area:mobile}
+    & > :is(.exchange-first-steps,.exchange-folder-import,.mobile-materials) {padding:0 12px;border:1px solid var(--sideglass-edge);border-radius:14px;background:var(--sideglass-business-control,var(--commercial-panel));color:var(--commercial-fg)}
+    & > :is(.exchange-first-steps,.exchange-folder-import,.mobile-materials) > summary {box-sizing:border-box;min-block-size:44px;padding:11px 0;cursor:pointer;color:var(--commercial-fg)}
+    & > :is(.exchange-first-steps,.exchange-folder-import,.mobile-materials)[open] {padding-block-end:10px}
+    &:has(> .exchange-folder-import[open]) {grid-template-areas:"title title" "intake help" "folder folder" "mobile mobile"}
+    &:has(> .mobile-materials[open]) {grid-template-areas:"title title" "intake help" "intake folder" "mobile mobile"}
+    &:has(> .exchange-folder-import[open]):has(> .mobile-materials[open]) {grid-template-areas:"title title" "intake help" "folder folder" "mobile mobile"}
   }
   & :is(#exchange-original,#exchange-export) > .exchange-columns {align-items:stretch;gap:14px}
   & :is(#exchange-original,#exchange-export) > .exchange-columns > .exchange-card {align-self:stretch;margin-block-end:0;padding:14px 16px}
@@ -1935,8 +1938,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 @media(max-width:960px) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="16"] #exchange-original > .exchange-card:first-child {
-    grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "intake" "help" "folder";
-    &:has(> .exchange-folder-import[open]) {grid-template-areas:"title" "intake" "help" "folder"}
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "intake" "help" "folder" "mobile";
+    &:has(> .exchange-folder-import[open]), &:has(> .mobile-materials[open]), &:has(> .exchange-folder-import[open]):has(> .mobile-materials[open]) {grid-template-areas:"title" "intake" "help" "folder" "mobile"}
     & > .exchange-single-import {grid-template-columns:minmax(0,1fr)}
     & > .exchange-single-import > .exchange-choose-file {grid-column:1;grid-row:auto;justify-self:start}
   }

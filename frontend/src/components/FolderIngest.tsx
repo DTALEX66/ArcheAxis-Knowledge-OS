@@ -1,3 +1,4 @@
+import { isMobileTransfer } from "../presentation/mobileTransfer";
 import { relationSourcePath, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
 import { useEffect, useId, useRef, useState } from "react";
@@ -440,6 +441,10 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       const files = Array.from(event.target.files ?? []); event.target.value = "";
       if (!files.length) { setMessage("没有收到任何文件；浏览器可能拒绝了此选择。"); return; }
       const root = folderOf(files); if (!root) { setMessage("所选内容不像是同一个文件夹，未开始导入。"); return; }
+      if (files.some(file => isMobileTransfer(file.name))) {
+        setMessage("文件夹含有手机交接文件，未登记或上传。请将交接文件单独放好，再用“手机收件”核对。");
+        return;
+      }
       const privates = files.map(privateVisibleSegment).filter((p): p is string => p !== null);
       if (privates.length) { setMessage(`整个文件夹被拒绝：${privates.length} 条路径落在私有状态目录里（如 ${privates[0]}），未导入任何文件。请重新选择或明确缩小范围。`); return; }
       if(root.startsWith(".")||EXCLUDED_DIRS.has(root.toLowerCase())){setMessage("选中的根目录属于排除目录；未登记或导入，原批次保留。");return;}
@@ -458,6 +463,10 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
     {needsFiles?<label>继续未上传成员<input type="file" aria-label="重新选择此批次文件夹" disabled={busy} multiple {...({webkitdirectory:"",directory:""} as Record<string,string>)} onChange={event=>{
       const files=Array.from(event.target.files??[]);event.target.value="";const saved=durable.current;
       if(!saved||running.current)return;
+      if (files.some(file => isMobileTransfer(file.name))) {
+        setMessage("文件夹中有手机交接文件，未上传。请使用“手机收件”。");
+        return;
+      }
       if(saved.folder_label.startsWith(".")||EXCLUDED_DIRS.has(saved.folder_label.toLowerCase())){setMessage("选中的根目录属于排除目录；历史批次仍可读取，未继续登记或导入。");return;}
       const sorted=files.sort((a,b)=>relativeOf(a)<relativeOf(b)?-1:relativeOf(a)>relativeOf(b)?1:0);
       if(folderOf(files)!==saved.folder_label||files.length!==saved.expected_members||new Set(files.map(relativeOf)).size!==files.length

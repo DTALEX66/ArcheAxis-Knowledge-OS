@@ -62,8 +62,8 @@ function validate(node: any, value: unknown): boolean {
   if (Array.isArray(node.type)) return node.type.some((type: string) => validate({...node, type}, value));
   switch (node.type) {
     case "string": return typeof value === "string"
-      && (node.minLength === undefined || [...value].length >= node.minLength)
-      && (node.maxLength === undefined || [...value].length <= node.maxLength)
+      && (node.minLength === undefined || value.length >= node.minLength * 2 || [...value].length >= node.minLength)
+      && (node.maxLength === undefined || value.length <= node.maxLength || [...value].length <= node.maxLength)
       && (node.pattern === undefined || new RegExp(node.pattern).test(value));
     case "integer": return typeof value === "number" && Number.isInteger(value)
       && (node.minimum === undefined || value >= node.minimum) && (node.maximum === undefined || value <= node.maximum);

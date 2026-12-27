@@ -1,6 +1,7 @@
 import type { SourceDto } from "../api/generated/core-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { KnowledgeFileHelp } from "./KnowledgeFileHelp";
+import { isMobileTransfer } from "../presentation/mobileTransfer";
 import { AaosButton } from "../design-system/AaosPrimitives";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -18,10 +19,11 @@ type ImportActions = {
   onReadSource?: (target: SourceJourneyTarget) => void;
   sources?: readonly SourceDto[];
   onShowFolder?: () => void;
+  onShowMobile?: () => void;
 };
 
 /** Preserve the selected bytes until canonical custody has been acknowledged. No conversion is started here. */
-export function SingleOriginalImport({ importRequest, practiceBank, onImported, onOpenSource, onReadSource, sources, onShowFolder }: ImportActions) {
+export function SingleOriginalImport({ importRequest, practiceBank, onImported, onOpenSource, onReadSource, sources, onShowFolder, onShowMobile }: ImportActions) {
   const owner = useId();
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<"reading"|"checking"|"saving">("reading");
@@ -49,6 +51,11 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
   async function choose(file: File | undefined) {
     if (!file || flight.current || request.current) return;
     setConfirmed(null);
+    if (isMobileTransfer(file.name)) {
+      setMessage("这是手机交接文件。请在“导入与互通”的“手机收件”中选择文件，未存为普通原件。");
+      if (!practiceBank) onShowMobile?.();
+      return;
+    }
     if(practiceBank&&!/\.(json|csv|tsv)$/i.test(file.name)){setMessage("请选择 JSON、CSV 或 TSV 题库。");return;}
     if (file.size > MAX_BYTES) { setMessage("文件超过 64 MiB 上限，未发起导入。请先选一份较小的资料。"); return; }
     flight.current = true; publish(); setBusy(true); setPhase("reading"); setSelected({name:file.name,bytes:file.size}); setMessage("");

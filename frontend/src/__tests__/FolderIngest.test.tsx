@@ -257,6 +257,14 @@ describe("folder ingest", () => {
     expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
   });
 
+  it("leaves a folder containing a mobile control file unregistered", async () => {
+    for (const name of ["交接目标.AAOSHANDOFF", "a".repeat(32) + "-reconcile.json"]) {
+      upload([picked("资料/笔记.md"), picked("资料/回件/" + name)]);
+      expect(await screen.findByRole("status")).toHaveTextContent("手机收件");
+      expect(bridge.call).not.toHaveBeenCalled();
+    }
+  });
+
   it("refuses the whole submission on private state, including the root name and any case (A02)", async () => {
     upload([picked("项目/正常.md"), picked("项目/.codex/token.json")]);
     expect(await screen.findByRole("status")).toHaveTextContent("整个文件夹被拒绝");

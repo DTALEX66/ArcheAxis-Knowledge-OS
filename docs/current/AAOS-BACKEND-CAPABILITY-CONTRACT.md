@@ -210,7 +210,7 @@
 | ID | 能力 | 落点 | 状态 | 证据范围 | 说明 |
 | --- | --- | --- | --- | --- | --- |
 | CAP-0010#1 | 原件与指纹存储 | P16 | `REAL_CORE_FLOW_VERIFIED` | LEAF | E1/E2/E4 import→source original/SHA 读回；原件与指纹存储在本证据集有真实 Core 流程。 |
-| CAP-0010#2 | 捕获与导入 | P16 | `REAL_CORE_FLOW_VERIFIED` | LEAF | E1/E2/E4 POST /imports→jobs；真实文件/Synthetic 夹具文本、ODS、SRT、Markdown 路径。 |
+| CAP-0010#2 | 捕获与导入 | P16 | `REAL_CORE_FLOW_VERIFIED` | LEAF | E1/E2/E4 POST /imports→jobs；真实文件/Synthetic 夹具文本、ODS、SRT、Markdown 路径。P16 手机材料交接单独核验，不能从这里推定已验。 |
 | CAP-0010#8 | 来源谱系 | P20 | `ROUTE_REGISTERED_BACKEND_UNVERIFIED` | FAMILY_AGGREGATE | 来源谱系没有独立 lineage API；由 source/document/job 链路与 GET 读回承载。本轮 e2e 未对谱系图作专门断言。 |
 | CAP-0010#5 | 不可变版本 | P20 | `REAL_CORE_FLOW_VERIFIED` | LEAF | E1/E2 验证 document v1/v2 不可变、stale 409、未知版本 404、restore 造新版本。 |
 | CAP-0010#6 | 原件与解释分开 | P03 | `REAL_CORE_FLOW_VERIFIED` | LEAF | E1/E2 原件（source original）与解释/文本（transform/document）分别读取，互不覆盖。 |
@@ -822,14 +822,14 @@
 
 ### P16 导入、导出与互通（231 条）
 
-- 页级 HTTP：POST /api/v1/imports；POST /api/v1/jobs；POST /api/v1/jobs/:job_id/executions；GET /api/v1/sources/:source_id/jobs/:job_id/transform；GET /api/v1/documents/:document_id/export；GET /api/v1/documents/:document_id/package；POST /api/v1/document-packages/import；GET/POST /api/v1/ingest-batches；GET /api/v1/ingest-batches/:batch_id；POST /api/v1/ingest-batches/:batch_id/imports；POST /api/v1/ingest-batches/:batch_id/jobs；PUT /api/v1/ingest-batches/:batch_id/members/:ordinal/relations；PUT /api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations；POST /api/v1/vault/members；POST /api/v1/vault/links；POST /api/v1/vault/links/record
-- 页级 Core 命令：source_import；job_enqueue；job_execute；source_job_transform；document_export；document_package_export；document_package_import；ingest_batch_register；ingest_batches_list；ingest_batch_get；ingest_member_import；ingest_member_enqueue；ingest_member_relations_apply
-- 页级 e2e/测试：E1、E2、E4；crates/archeaxis-api/tests/ingest_batches_api.rs；crates/archeaxis-api/tests/ingest_relations.rs；crates/archeaxis-api/tests/document_package_api.rs；tests/test_obsidian_vault_exchange.py；tests/test_b05_obsidian_real_roundtrip.py
-- 页级边界：页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。
+- 页级 HTTP：POST /api/v1/imports；POST /api/v1/jobs；POST /api/v1/jobs/:job_id/executions；GET /api/v1/sources/:source_id/jobs/:job_id/transform；GET /api/v1/documents/:document_id/export；GET /api/v1/documents/:document_id/package；POST /api/v1/document-packages/import；GET/POST /api/v1/ingest-batches；GET /api/v1/ingest-batches/:batch_id；POST /api/v1/ingest-batches/:batch_id/imports；POST /api/v1/ingest-batches/:batch_id/jobs；PUT /api/v1/ingest-batches/:batch_id/members/:ordinal/relations；PUT /api/v1/ingest-batches/:batch_id/documents/:document_id/vault-relations；POST /api/v1/vault/members；POST /api/v1/vault/links；POST /api/v1/vault/links/record；POST /api/v1/mobile/materials
+- 页级 Core 命令：source_import；job_enqueue；job_execute；source_job_transform；document_export；document_package_export；document_package_import；ingest_batch_register；ingest_batches_list；ingest_batch_get；ingest_member_import；ingest_member_enqueue；ingest_member_relations_apply；mobile_materials
+- 页级 e2e/测试：E1、E2、E4；crates/archeaxis-api/tests/ingest_batches_api.rs；crates/archeaxis-api/tests/ingest_relations.rs；crates/archeaxis-api/tests/document_package_api.rs；tests/test_obsidian_vault_exchange.py；tests/test_b05_obsidian_real_roundtrip.py；crates/archeaxis-api/tests/mobile_material.rs；frontend/src/__tests__/MobileMaterials.test.tsx
+- 页级边界：页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。手机材料入口沿用 CAP-0010#2，E1/E2/E4 不涵盖该补充入口，须单独核验。
 
 | ID | 职责 | 状态 | 说明 |
 | --- | --- | --- | --- |
-| UI-16 | 导入、导出与互通 | `PAGE_ROUTE_ONLY` | 页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。 |
+| UI-16 | 导入、导出与互通 | `PAGE_ROUTE_ONLY` | 页级：E4 真实验证 Obsidian 往返/增量/import/export；E1/E2 验证通用导入、文本/ODS/SRT 转换与 canvas 导出；37 平台 × 5 方向逐项状态见兼容表。手机材料入口沿用 CAP-0010#2，E1/E2/E4 不涵盖该补充入口，须单独核验。 |
 
 ### P17 全部能力与未来蓝图（2 条）
 

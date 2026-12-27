@@ -775,6 +775,8 @@ fn table_names(conn: &Connection) -> rusqlite::Result<Vec<String>> {
 }
 
 fn validate_workspace(conn: &Connection) -> rusqlite::Result<()> {
+    // The private P0 inbox is optional. An incomplete pair is never an empty inbox.
+    archeaxis_store_sqlite::mobile_material::installed(conn)?;
     let version: String = conn.query_row(
         "SELECT value FROM workspace_meta WHERE key='schema_version'",
         [],

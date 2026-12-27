@@ -39,6 +39,7 @@ pub enum Operation {
     SystemVersion,
     ProjectHandoffPreview,
     ProjectHandoffSnapshot,
+    MobileMaterials,
     SourceImport,
     IngestBatchRegister,
     IngestBatchesList,
@@ -627,6 +628,62 @@ fn model_provider_resolve_body(payload: &Value) -> Result<Value, String> {
     Ok(Value::Object(body.clone()))
 }
 
+// P0 is file transport only. No device addresses, paths or actor overrides.
+fn mobile_material_request(body: &Value) -> bool {
+    let Some(input) = body.as_object() else {
+        return false;
+    };
+    let Some(action) = body["action"].as_str() else {
+        return false;
+    };
+    if action == "status" {
+        return input.len() == 1
+            || (input.len() == 2
+                && body["before"]
+                    .as_u64()
+                    .is_some_and(|n| (1..=9_007_199_254_740_991).contains(&n)));
+    }
+    let hex = |v: &Value, n| {
+        v.as_str().is_some_and(|s| {
+            s.len() == n
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+    };
+    let scope = &body["scope"];
+    if !scope
+        .as_object()
+        .is_some_and(|s| s.len() == 3 && s.contains_key("generation"))
+        || !hex(&scope["workspace_id"], 32)
+        || !(scope["restore_epoch"] == "initial" || hex(&scope["restore_epoch"], 32))
+        || !(scope["generation"].is_null() || hex(&scope["generation"], 32))
+    {
+        return false;
+    }
+    match action {
+        "issue" | "revoke" => input.len() == 2,
+        "receive" | "reconcile" => {
+            input.len() == 3
+                && body["wire_base64"].as_str().is_some_and(|s| {
+                    let max = if action == "reconcile" {
+                        5464
+                    } else {
+                        16 * 1024 * 1024
+                    };
+                    !s.is_empty()
+                        && s.len() <= max
+                        && s.len() % 4 == 0
+                        && s.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+                })
+        }
+        "receipt" | "admit" => {
+            input.len() == 4 && hex(&body["operation_id"], 32) && hex(&body["request_sha256"], 64)
+        }
+        _ => false,
+    }
+}
+
 fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), String> {
     use Operation::*;
     let p = &request.payload;
@@ -637,6 +694,13 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
     };
     Ok(match request.operation {
         SystemVersion => ("GET", "/api/v1/system/version".into(), None),
+        MobileMaterials => {
+            if !p.as_object().is_some_and(|v| v.len() == 1) || !mobile_material_request(&p["body"])
+            {
+                return Err("CORE_COMMAND_MOBILE_REQUEST_INVALID".into());
+            }
+            ("POST", "/api/v1/mobile/materials".into(), Some(body()?))
+        }
         SemanticSearch => {
             let fields = p
                 .as_object()
@@ -3800,6 +3864,9 @@ fn request_byte_limit(operation: &Operation) -> usize {
         provider.request_bytes
     } else if matches!(operation, Operation::LearningProviderAnswerDraftWrite) {
         24_576
+    } else if matches!(operation, Operation::MobileMaterials) {
+        // The 12 MiB wire must survive its own base64 transport byte-for-byte.
+        16 * 1024 * 1024 + 4096
     } else if matches!(
         operation,
         Operation::ProjectHandoffPreview | Operation::ProjectHandoffSnapshot
@@ -3922,6 +3989,54 @@ pub fn execute(port: u16, token: &str, request: Request) -> Result<Reply, String
             .unwrap_or_else(|_| serde_json::json!({"message":String::from_utf8_lossy(&bytes)}))
     };
     Ok(Reply { status, body })
+}
+
+#[cfg(test)]
+mod mobile_material_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn no_unscoped_admission_or_caller_transport_choices() {
+        let req = |payload| Request {
+            operation: Operation::MobileMaterials,
+            payload,
+        };
+        let scope = json!({"workspace_id":"a".repeat(32),"restore_epoch":"initial","generation":"b".repeat(32)});
+        let issue = json!({"action":"issue","scope":scope});
+        for body in [
+            json!({"action":"status"}),
+            json!({"action":"status","before":12}),
+            issue.clone(),
+            json!({"action":"receive","scope":scope,"wire_base64":"e30="}),
+            json!({"action":"admit","scope":scope,"operation_id":"f".repeat(32),"request_sha256":"0".repeat(64)}),
+        ] {
+            assert_eq!(
+                route(&req(json!({"body":body}))).unwrap(),
+                ("POST", "/api/v1/mobile/materials".into(), Some(body))
+            );
+        }
+        for value in [
+            json!({}),
+            json!({"body":issue,"port":1}),
+            json!({"body":{"action":"status","before":0}}),
+            json!({"body":{"action":"issue","scope":null}}),
+            json!({"body":{"action":"admit","scope":scope}}),
+            json!({"body":{"action":"revoke","scope":scope,"actor":"human"}}),
+            json!({"body":{"action":"receive","scope":scope,"wire_base64":"file:///x"}}),
+            json!({"body":{"action":"execute","scope":scope}}),
+        ] {
+            assert!(route(&req(value)).is_err());
+        }
+        assert_eq!(
+            request_byte_limit(&Operation::MobileMaterials),
+            16 * 1024 * 1024 + 4096
+        );
+        assert_eq!(
+            request_byte_limit(&Operation::ReadingPlaceWrite),
+            8 * 1024 * 1024
+        );
+    }
 }
 
 #[cfg(test)]

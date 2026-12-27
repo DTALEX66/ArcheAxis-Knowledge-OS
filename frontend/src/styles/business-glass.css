@@ -103,7 +103,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
       .stitch-reader-spread *, .expression-viewport *, .relation-graph *)):hover:not(:disabled) {
     border-color:var(--aaos-focus);
   }
-  & .space-view[data-space-page="16"] #exchange-original > .exchange-card:first-child > :is(.exchange-first-steps,.exchange-folder-import) {
+  & .space-view[data-space-page="16"] #exchange-original > .exchange-card:first-child > :is(.exchange-first-steps,.exchange-folder-import,.mobile-materials) {
     background:var(--business-control-plane);border-color:var(--business-control-edge);
     box-shadow:var(--business-control-glint);
   }

@@ -2,6 +2,466 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "archeaxis/core-document/v1",
   "$defs": {
+    "MobileScopeDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "restore_epoch",
+        "generation"
+      ],
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "restore_epoch": {
+          "type": "string",
+          "pattern": "^(initial|[0-9a-f]{32})$"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "MobileMaterialRequest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "const": "status"
+            },
+            "before": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "scope"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "issue",
+                "revoke"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/MobileScopeDto"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "scope",
+            "wire_base64"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "receive",
+                "reconcile"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/MobileScopeDto"
+            },
+            "wire_base64": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16777216,
+              "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "scope",
+            "operation_id",
+            "request_sha256"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "receipt",
+                "admit"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/MobileScopeDto"
+            },
+            "operation_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "MobileFileTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "restore_epoch",
+        "ticket"
+      ],
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "restore_epoch": {
+          "type": "string",
+          "pattern": "^(initial|[0-9a-f]{32})$"
+        },
+        "ticket": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      }
+    },
+    "MobileFileIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "target"
+      ],
+      "properties": {
+        "format": {
+          "enum": [
+            "aaos.target/1",
+            "aaos.revoked/1"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/MobileFileTarget"
+        }
+      }
+    },
+    "MobileItemDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "sha256",
+        "size"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "kind": {
+          "enum": [
+            "pdf",
+            "srt",
+            "link",
+            "note"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608
+        }
+      }
+    },
+    "MobileEntryDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation_id",
+        "request_sha256",
+        "received_at",
+        "active",
+        "admitted",
+        "items"
+      ],
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "received_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "admitted": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MobileItemDto"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      }
+    },
+    "MobileSnapshotDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "active",
+        "revoked",
+        "entries",
+        "next_before",
+        "unreadable"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/MobileScopeDto"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MobileEntryDto"
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "next_before": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      }
+    },
+    "MobileFileReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "operation_id",
+        "target",
+        "receipt_id",
+        "request_sha256",
+        "state",
+        "desktop",
+        "received_at"
+      ],
+      "properties": {
+        "format": {
+          "const": "aaos.receipt/1"
+        },
+        "operation_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "target": {
+          "$ref": "#/$defs/MobileFileTarget"
+        },
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "state": {
+          "const": "inbox"
+        },
+        "desktop": {
+          "type": "null"
+        },
+        "received_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    },
+    "MobileFileAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "receipt",
+        "sources"
+      ],
+      "properties": {
+        "format": {
+          "const": "aaos.admitted/1"
+        },
+        "receipt": {
+          "$ref": "#/$defs/MobileFileReceipt"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_id",
+              "source_revision",
+              "kind"
+            ],
+            "properties": {
+              "source_id": {
+                "type": "string",
+                "pattern": "^src_[a-f0-9]{24}$"
+              },
+              "source_revision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "kind": {
+                "enum": [
+                  "pdf",
+                  "srt",
+                  "link",
+                  "note"
+                ]
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      }
+    },
+    "MobileFileReconciliation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "target",
+        "operation_id",
+        "request_sha256",
+        "state",
+        "receipt"
+      ],
+      "properties": {
+        "format": {
+          "const": "aaos.reconciliation/1"
+        },
+        "target": {
+          "$ref": "#/$defs/MobileFileTarget"
+        },
+        "operation_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "state": {
+          "enum": [
+            "present",
+            "absent"
+          ]
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/MobileFileReceipt"
+            }
+          ]
+        }
+      }
+    },
+    "MobileMaterialResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot",
+        "file"
+      ],
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/MobileSnapshotDto"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/MobileFileIssue"
+            },
+            {
+              "$ref": "#/$defs/MobileFileReceipt"
+            },
+            {
+              "$ref": "#/$defs/MobileFileAdmission"
+            },
+            {
+              "$ref": "#/$defs/MobileFileReconciliation"
+            }
+          ]
+        }
+      }
+    },
     "DeepTutorMaterialSnapshotDto": {
       "type": "object",
       "additionalProperties": false,
