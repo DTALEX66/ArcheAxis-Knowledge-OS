@@ -328,6 +328,17 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & > .capability-health {flex:0 1 auto;min-block-size:0;max-block-size:25%;overflow:auto;overscroll-behavior:contain}
  }
+ /* Only the explicit no-selection detail landing relinquishes the full
+    height of its physical glass. The invisible dock grid and managed
+    rail retain their available height, width and focus contract. Put the
+    exception here in the same authority as the fixed content owner;
+    a lower-specificity local rule cannot cancel block-size:100%. */
+ &.capability-detail-awaiting-selection:where(.space-view[data-space-page="18"] *) > .aaos-page-content > .sideglass-stage-body {
+  --sideglass-paper-min:0px;block-size:auto;min-block-size:clamp(200px,26dvh,272px);align-self:start;
+  & > .stitch-capability-space,
+  & > .stitch-capability-space > [role="tabpanel"]:not([hidden]),
+  & > .stitch-capability-space > [role="tabpanel"]:not([hidden]) > [data-section="details"] {flex:0 1 auto;}
+ }
 }
 }
 @media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {

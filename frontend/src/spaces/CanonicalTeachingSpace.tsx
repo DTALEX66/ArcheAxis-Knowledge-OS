@@ -584,6 +584,19 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     setReturnedCourse(undefined);
   }
   const overviewStage = pageId==="08" || pageId==="09" || pageId==="10";
+  const historyRefreshRef=useRef<HTMLButtonElement>(null);
+  const restoreHistoryRefreshFocus=useRef(false);
+  // Native disabled controls can lose focus on a read. Restore only the
+  // initiating refresh, only in the same visible stage, and never take focus
+  // from another control while the readback is pending.
+  useLayoutEffect(()=>{
+    if(listLoading||!restoreHistoryRefreshFocus.current)return;
+    restoreHistoryRefreshFocus.current=false;
+    const button=historyRefreshRef.current;
+    if(overviewStage&&document.activeElement===document.body&&button?.isConnected&&!button.disabled&&
+      !button.closest("[hidden],[inert],[aria-hidden=true],[data-sideglass-active-view=false],details:not([open])"))
+      button.focus({preventScroll:true});
+  },[listLoading,overviewStage]);
   const [stageEditorRequested, setStageEditorRequested] = useState(false);
   const stageEditorLocked = preparationChanged || metadataProtected || pending || Boolean(fixedPreparation || preparationAttempt.current);
   const showStageEditor = !overviewStage || stageEditorRequested || stageEditorLocked;
@@ -671,6 +684,14 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   </div>;
   const failureNotice=failure?<><p className="stitch-teaching-failure" role="alert">{failure.text}{coreFailureReason(failure.error)}</p><RawReceiptButton label="教学操作失败" payload={failure.error}/></>:null;
   const recordRules=<details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>查看说明</summary><p>{exchangePage?"先检查所选文件，再确认导入。仅本地人工交换，不执行材料或外发；只有有效且已授权导出的记录可以导出。":"保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。"}</p></details>;
+  const historyRefresh=<AaosButton ref={overviewStage?historyRefreshRef:undefined} disabled={busy||listLoading} onClick={event=>{
+    if(overviewStage)restoreHistoryRefreshFocus.current=document.activeElement===event.currentTarget;
+    void load();
+  }}>刷新教学记录</AaosButton>;
+  const historyLoading=listLoading?<p role="status">正在读取教学记录…</p>:null;
+  const historyFailureAlert=listFailure?<p role="alert">{listFailure.kind==="incompatible"?"暂时无法读取教学记录；原记录保留。请核对应用版本后刷新。":"教学记录读取失败，请刷新教学记录。"}</p>:null;
+  const historyFailureReason=listFailure?.kind==="unavailable"?coreFailureReason(listFailure.error):null;
+  const historyFailureDiagnostic=listFailure?<RawReceiptButton label="教学记录读取失败" payload={listFailure.error}/>:null;
   const teachingBody=<>
     {!embedded&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>}
 
@@ -748,9 +769,11 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       </>:null}
         </div>
     </section>: null}
-        <details className="stitch-teaching-card stitch-teaching-history" open><summary>{exchangePage?"已有教学记录 · 导出":"教学历史与记录"}</summary><div aria-busy={listLoading}><AaosButton disabled={busy||listLoading} onClick={()=>void load()}>刷新教学记录</AaosButton>
-      {listLoading?<p role="status">正在读取教学记录…</p>:null}
-      {listFailure?<div><p role="alert">{listFailure.kind==="incompatible"?"暂时无法读取教学记录；原记录保留。请核对应用版本后刷新。":"教学记录读取失败，请刷新教学记录。"}</p>{listFailure.kind!=="incompatible"&&coreFailureReason(listFailure.error)?<p>{coreFailureReason(listFailure.error)}</p>:null}<RawReceiptButton label="教学记录读取失败" payload={listFailure.error}/></div>:null}
+        <details className="stitch-teaching-card stitch-teaching-history" open><summary>{exchangePage?"已有教学记录 · 导出":"教学历史与记录"}</summary><div aria-busy={listLoading}>
+      {overviewStage?<div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复教学记录">
+        {historyFailureAlert}{historyRefresh}{historyFailureDiagnostic}{historyLoading}
+        {historyFailureReason?<p className="teaching-recovery-reason">{historyFailureReason}</p>:null}
+      </div>:<>{historyRefresh}{historyLoading}{listFailure?<div>{historyFailureAlert}{historyFailureReason?<p>{historyFailureReason}</p>:null}{historyFailureDiagnostic}</div>:null}</>}
       {(listFailure||listLoading)&&visible.length>0?<p>以下为上次核对的记录，不代表本次读取成功；打开时将重新核对。</p>:null}
       {loaded&&!listLoading&&!visible.length?<p>{cursor?"本批没有本阶段记录，可继续读取更多。":exchangePage?"尚无已保存教学记录；可从选中的交换文件导入。":"本页尚无已保存记录，请先选择来源。"}</p>:null}
       <ul>{visible.map(row=><li key={row.record.record_id}><button disabled={busy||pending} onClick={()=>void open(row)}>{names[row.record.kind]} · {row.record.purpose}</button><small>{row.withdrawn?"已撤回 · 历史只读":"已保存 · 不计分"}{exchangePage&&!row.withdrawn?(row.record.scope==="manual_exchange"&&row.record.privacy==="authorized_export"?" · 可人工导出":" · 未获导出授权"):""}</small></li>)}</ul>

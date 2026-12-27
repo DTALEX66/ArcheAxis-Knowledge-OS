@@ -105,7 +105,7 @@
 /* One genuine recovery affordance: keep exactly one retry and the original
  * diagnostic adjacent to their own alert, preserving the theme's semantic
  * alert color instead of painting an unrelated full-width warning strip. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-ai-space {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.stitch-ai-space,.stitch-teaching-history:where(.space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching-history)) {
   & .aaos-read-recovery {
     display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
     gap:8px;min-inline-size:0;max-inline-size:100%;

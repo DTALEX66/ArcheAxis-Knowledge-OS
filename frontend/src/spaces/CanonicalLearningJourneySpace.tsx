@@ -205,6 +205,16 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     else {
       sourceEpoch.current++; setSearching(false);setSourceFailure(null);
       setKnowledgeId(undefined);setKnowledgeTitle("");setCourseId(undefined);setReturnItemKey(undefined);
+      // Import and authored classroom tools persist their own fixed candidates.
+      // Returning to the directory must invalidate the previously read catalog,
+      // not show its old empty state or automatically choose a substitute.
+      // Keep this a read-only refresh of the same acknowledged workspace.
+      const observed=working?.session?.getSnapshot()??working;
+      if(libraryTabs&&pageId==="07"&&(learningPane==="external"||learningPane==="imports"&&importsSceneState==="ready")
+        &&working?.server&&observed?.server&&!observed.server.recovery_requires_confirmation
+        &&observed.status!=="blocked"&&observed.status!=="recovery"
+        &&observed.server.workspace_id===working.server.workspace_id
+        &&observed.server.restore_epoch===working.server.restore_epoch) start.reload();
       setLearningPane("courses");
     }
   }

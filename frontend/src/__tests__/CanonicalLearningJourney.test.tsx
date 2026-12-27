@@ -1,3 +1,7 @@
+import { createHash, webcrypto } from "node:crypto";
+import { ApiError } from "../api/client";
+import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+import officialCourse from "../test/fixtures/openmaicV17.json?raw";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -169,4 +173,107 @@ it("T2 only an actual single saved position can offer continue; exact read failu
  expect(bridge.call.mock.calls.filter(([op])=>op==="document_get")).toEqual([["document_get",{document_id:"position-exact"}]]);
  expect(screen.queryByText("课程读回 c1")).not.toBeInTheDocument();
  expect(bridge.call.mock.calls.some(([op])=>op==="learning_review"||op==="document_create")).toBe(false);
+});
+
+
+// The real v1.7.1 fixture and real ImportedCoursePanel save path are used:
+// a document listed only after the confirmed write must replace the stale
+// directory on the first guarded return. No real Core/model is invoked.
+it("refreshes the originally empty classroom directory after saving and returning from the actual external importer",async()=>{
+ readyCourseScope();vi.stubGlobal("crypto",webcrypto);
+ // Compile the real lazy importer before timing the business assertions.
+ // The production browser gate still exercises the actual lazy entry.
+ await import("../components/ImportedCoursePanel");
+ const bytes=new TextEncoder().encode(officialCourse);
+ const sha=createHash("sha256").update(bytes).digest("hex");
+ expect(sha).toBe("4b2509d8c908bcd477c570d0f6d6817e279f71c5a95568138878bc959d6f1673");
+ let saved:Record<string,unknown>|undefined;
+ const original={source_id:"source_fixed_external",sha256:sha,content_base64:Buffer.from(bytes).toString("base64")};
+ bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
+  if(op==="course_list")return {items:[],next_cursor:null};
+  if(op==="documents_list")return {documents:saved?[saved]:[],next_cursor:null};
+  if(op==="source_import"){
+   const body=payload.body as {content_base64:string};
+   expect(body.content_base64).toBe(original.content_base64);
+   return {source_id:original.source_id,sha256:sha,duplicate:false};
+  }
+  if(op==="source_original")return structuredClone(original);
+  if(op==="document_create"){
+   const body=payload.body as {create_request_id:string;editor_json:object;title:string;source_id:string;source_revision:string};
+   expect(body.source_id).toBe(original.source_id);expect(body.source_revision).toBe(sha);
+   saved={...body,document_id:await documentRequestIdentity(body.create_request_id),version:1,
+     content_sha256:createHash("sha256").update(JSON.stringify(body.editor_json)).digest("hex"),text_projection:"材料核对",blocks:[]};
+   return structuredClone(saved);
+  }
+  if(op==="document_get"){
+   if(saved&&payload.document_id===saved.document_id)return structuredClone(saved);
+   throw new ApiError(404,"missing fixed position");
+  }
+  throw Error(op);
+ });
+ const user=userEvent.setup();render(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
+ await screen.findByText("尚无已保存课程。");
+ await user.click(screen.getByText("课程工具"));
+ await user.click(screen.getByRole("button",{name:"导入或打开外部课程"}));
+ const importer=await screen.findByRole("region",{name:"外部课程候选"});
+ const file=new File([bytes],"manifest.json",{type:"application/json"});
+ Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.slice().buffer});
+ await user.upload(within(importer).getByLabelText("选择课程文件",{selector:"input"}),file);
+ await user.click(await within(importer).findByRole("button",{name:"保全原件并保存课程候选"}));
+ await within(importer).findByText(/候选已保存并读回核对/);
+ const listReads=bridge.call.mock.calls.filter(([op])=>op==="documents_list").length;
+ await user.click(within(importer).getByRole("button",{name:"下一节"}));
+ const question=await within(importer).findByRole("group",{name:"哪个是原件？"});
+ await user.click(within(question).getByRole("radio",{name:"原件"}));
+ const back=screen.getByRole("button",{name:"返回课程目录"});
+ await waitFor(()=>expect(back).toBeDisabled());
+ expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(listReads);
+ await user.click(within(question).getByRole("button",{name:"清空本次输入"}));
+ await waitFor(()=>expect(back).toBeEnabled());
+ await user.click(back);
+ const directory=screen.getByRole("region",{name:"已保存课程"});
+ expect(within(directory).queryByText("尚无已保存课程。")).toBeNull();
+ expect(await within(directory).findByRole("button",{name:"材料核对"})).toBeVisible();
+ expect(within(directory).getByRole("button",{name:"打开课件"})).toBeVisible();
+ expect(within(directory).queryByRole("button",{name:"继续听课"})).toBeNull();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(listReads+1);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+ expect(bridge.call.mock.calls.some(([op])=>op.startsWith("learning_provider_")||op==="learning_review")).toBe(false);
+});
+
+it("does not refresh the external directory against an unconfirmed restored workspace",async()=>{
+ readyCourseScope();
+ bridge.call.mockImplementation(async(op:string)=>{
+  if(op==="course_list")return {items:[],next_cursor:null};
+  if(op==="documents_list")return {documents:[],next_cursor:null};
+  throw Error(op);
+ });
+ const user=userEvent.setup();const page=<CanonicalLearningJourneySpace pageId="07" libraryTabs/>;
+ const view=render(page);await screen.findByText("尚无已保存课程。");
+ await user.click(screen.getByText("课程工具"));
+ await user.click(screen.getByRole("button",{name:"导入或打开外部课程"}));
+ await screen.findByRole("region",{name:"外部课程候选"});
+ const reads=bridge.call.mock.calls.filter(([op])=>op==="documents_list").length;
+ journal.value={...journal.value!,server:{workspace_id:"b".repeat(32),restore_epoch:"new",recovery_requires_confirmation:true}};
+ view.rerender(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
+ await user.click(screen.getByRole("button",{name:"返回课程目录"}));
+ expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(reads);
+ expect(bridge.call.mock.calls.some(([op])=>op==="document_create"||op==="document_draft")).toBe(false);
+});
+
+it("ordinary course source back navigation does not re-read the existing directory",async()=>{
+ readyCourseScope();
+ bridge.call.mockImplementation(async(op:string)=>{
+  if(op==="course_list")return {items:[],next_cursor:null};
+  if(op==="documents_list")return {documents:[],next_cursor:null};
+  throw Error(op);
+ });
+ const user=userEvent.setup();render(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
+ await screen.findByText("尚无已保存课程。");
+ const reads=bridge.call.mock.calls.filter(([op])=>op==="documents_list").length;
+ await user.click(screen.getByText("课程工具"));
+ await user.click(screen.getByRole("button",{name:"课程来源"}));
+ expect(screen.getByRole("region",{name:"课程来源选择"})).toBeVisible();
+ await user.click(screen.getByRole("button",{name:"返回课程目录"}));
+ expect(bridge.call.mock.calls.filter(([op])=>op==="documents_list")).toHaveLength(reads);
 });

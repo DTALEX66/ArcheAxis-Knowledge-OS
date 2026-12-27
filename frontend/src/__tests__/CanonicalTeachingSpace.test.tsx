@@ -458,3 +458,37 @@ it.each([
  expect(within(intro).queryByRole("heading",{name:title})).toBeNull();
  expect(creates).toHaveLength(0);
 });
+
+it.each(["08","09","10"])("P%s keeps one actual retry, alert and diagnostic with the busy teaching list",async(pageId)=>{
+ const user=userEvent.setup();
+ const original=bridge.call.getMockImplementation()!;
+ let finish:(value:unknown)=>void=()=>{};
+ bridge.call.mockImplementation(async(op:string,p:Json)=>{
+  if(op==="teaching_list")throw Error("read unavailable");
+  return original(op,p);
+ });
+ const {container}=renderUi(<CanonicalTeachingSpace pageId={pageId}/>);
+ const recovery=await screen.findByRole("group",{name:"读取与恢复教学记录"});
+ await within(recovery).findByRole("alert");
+ const retry=within(recovery).getByRole("button",{name:"刷新教学记录"});
+ expect(screen.getAllByRole("button",{name:"刷新教学记录"})).toHaveLength(1);
+ expect(within(recovery).getByRole("button",{name:"查看诊断：教学记录读取失败"})).toBeVisible();
+ const owner=recovery.closest("[aria-busy]")!;
+ expect(owner).toHaveAttribute("aria-busy","false");
+ expect(container.querySelector(".stitch-teaching-history [role=alert]")).toBe(within(recovery).getByRole("alert"));
+ expect(screen.queryByText(/本页尚无已保存记录/)).not.toBeInTheDocument();
+ bridge.call.mockImplementation((op:string,p:Json)=>op==="teaching_list"?new Promise(resolve=>{finish=resolve;}):original(op,p));
+ await user.click(retry);
+ expect(owner).toHaveAttribute("aria-busy","true");
+ expect(retry).toBeDisabled();
+ expect(within(recovery).getByRole("status")).toHaveTextContent("正在读取教学记录");
+ finish({items:[],next_cursor:null});
+ await screen.findByText(/本页尚无已保存记录/);
+ expect(owner).toHaveAttribute("aria-busy","false");
+ expect(within(recovery).getByRole("button",{name:"刷新教学记录"})).toBe(retry);
+ expect(retry).toBeEnabled();
+ expect(retry).toHaveFocus();
+ expect(within(recovery).queryByRole("alert")).toBeNull();
+ expect(within(recovery).queryByRole("button",{name:"查看诊断：教学记录读取失败"})).toBeNull();
+ expect(bridge.call.mock.calls.every(([op])=>op==="teaching_list")).toBe(true);
+});

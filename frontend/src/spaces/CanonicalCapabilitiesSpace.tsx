@@ -296,7 +296,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     action={<Button variant="primary" onClick={returnToCatalog}>返回能力目录</Button>}/>}</div>;
 
   return <TabsPrimitive.Root orientation="vertical" value={activeTab} onValueChange={changeTab} activationMode="manual">
-    <PageShell sideglassStage label="能力中心" rail={<SecondaryRail className="tide-section-rail">
+    <PageShell sideglassStage className={activeTab==="details"&&!selected?"capability-detail-awaiting-selection":undefined} label="能力中心" rail={<SecondaryRail className="tide-section-rail">
       <TabsPrimitive.List className="aaos-rail-list" aria-label="能力目录视图" aria-orientation="vertical">
         <TabsPrimitive.Trigger className="aaos-tab" value="catalog"><Search size={18} aria-hidden/>目录与搜索</TabsPrimitive.Trigger>
         <TabsPrimitive.Trigger className="aaos-tab" value="details"><Layers size={18} aria-hidden/>能力详情</TabsPrimitive.Trigger>

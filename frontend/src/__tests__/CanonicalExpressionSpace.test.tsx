@@ -2,9 +2,17 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { CanonicalExpressionSpace } from "../spaces/CanonicalExpressionSpace";
 import { createHash, webcrypto } from "node:crypto";
-const bridge = vi.hoisted(() => ({ call: vi.fn() }));
+import userEvent from "@testing-library/user-event";
+const bridge = vi.hoisted(() => ({ call: vi.fn(), realDialog: false }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../design-system/AaosPrimitives", async importOriginal => ({ ...await importOriginal<typeof import("../design-system/AaosPrimitives")>(), AaosDialog: ({ open, children }: any) => open ? <div role="dialog">{children}</div> : null }));
+vi.mock("../design-system/AaosPrimitives", async importOriginal => {
+    const real=await importOriginal<typeof import("../design-system/AaosPrimitives")>();
+    // Keep existing lifecycle fixtures, but expose any supplied trigger and
+    // exercise the actual Radix dialog for the focused keyboard regression.
+    return {...real,AaosDialog:(props:Parameters<typeof real.AaosDialog>[0])=>bridge.realDialog
+      ? <real.AaosDialog {...props}/>
+      : <>{props.trigger}{props.open?<div role="dialog">{props.children}</div>:null}</>};
+});
 type J = Record<string, any>;
 let docs: Map<string, J>, requests: J[];
 function dto(id: string, text: string, version = 1) { return { document_id: id, title: id, version, source_id: null, source_revision: null, content_sha256: "a".repeat(64), text_projection: text, blocks: [], editor_json: { type: "doc", attrs: { retained: "inert", archeaxis_expression: { schema: "archeaxis.expression/v1", nodes: [{ id: "n1", type: "text", x: 0, y: 0, width: 240, height: 160, text }], edges: [], capability_metadata: { qualification: "NOT_EXECUTED" } } }, content: [{ type: "paragraph", attrs: { block_id: `block_${id}`, preserved_body_field: "original" } }] } }; }
@@ -14,6 +22,7 @@ beforeEach(() => {
     docs = new Map([['doc_a', dto('doc_a', 'A')], ['doc_b', dto('doc_b', 'B')]]);
     requests = [];
     bridge.call.mockReset();
+    bridge.realDialog=false;
     bridge.call.mockImplementation(async (op: string, p: J = {}) => {
         if (op === 'documents_list')
             return { documents: [...docs.values()], snapshot_count: docs.size, next_cursor: null };
@@ -59,6 +68,7 @@ it("separates unverified ordinary documents from exact verified expression objec
  expect(within(verified).queryByRole("button",{name:/ordinary/})).toBeNull();
  expect(within(pending).getByRole("button",{name:/ordinary ·/})).toBeVisible();
  expect(screen.queryByText("保存核对与历史")).toBeNull();
+ expect(screen.queryByRole("button",{name:"审阅对象切换"})).not.toBeInTheDocument();
  expect(screen.queryByText("上下文与来源")).toBeNull();
  expect(screen.queryByText("动画、仿真与空间说明")).toBeNull();
  fireEvent.click(within(pending).getByRole("button",{name:/ordinary ·/}));
@@ -88,6 +98,34 @@ it("checks at most twelve loaded fixed identities without opening a board or mis
  expect(requests).toHaveLength(0);
 });
 it('keeps object drafts through cancelled and confirmed switching and theme rerender', async () => { const v = render(<CanonicalExpressionSpace />); await open('doc_a'); edit('UNSAVED A'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); fireEvent.click(screen.getByRole('button', { name: '取消切换' })); expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED A'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); fireEvent.click(screen.getByRole('button', { name: '保留草稿并切换' })); await waitFor(() => expect(screen.getByLabelText('节点文字 1')).toHaveValue('B')); fireEvent.click(screen.getByRole('button', { name: /^doc_a ·/ })); expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED A'); document.documentElement.dataset.aaosTheme = 'white'; v.rerender(<CanonicalExpressionSpace />); expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED A'); });
+it("uses the real controlled dialog with no phantom trigger; Escape and Cancel return keyboard focus, confirmation retains both fixed drafts",async()=>{
+    bridge.realDialog=true;
+    const user=userEvent.setup();
+    render(<CanonicalExpressionSpace/>);await open("doc_a");edit("UNSAVED A");
+    const opener=screen.getByRole("button",{name:"doc_b · v1"});
+    const region=screen.getByRole("region",{name:"表达工作区"});
+    expect(screen.queryByRole("button",{name:"审阅对象切换"})).not.toBeInTheDocument();
+    opener.focus();await user.keyboard("{Enter}");
+    const dialog=await screen.findByRole("dialog",{name:"切换表达对象？"});
+    expect(dialog).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(()=>expect(screen.queryByRole("dialog",{name:"切换表达对象？"})).toBeNull());
+    await waitFor(()=>expect(opener).toHaveFocus());
+    expect(screen.getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
+    await user.keyboard("{Enter}");
+    await user.click(within(await screen.findByRole("dialog",{name:"切换表达对象？"})).getByRole("button",{name:"取消切换"}));
+    await waitFor(()=>expect(opener).toHaveFocus());
+    expect(screen.getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
+    await user.keyboard("{Enter}");
+    await user.click(within(await screen.findByRole("dialog",{name:"切换表达对象？"})).getByRole("button",{name:"保留草稿并切换"}));
+    await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("B"));
+    await waitFor(()=>expect(region).toHaveFocus());
+    expect(screen.queryByRole("dialog",{name:"切换表达对象？"})).toBeNull();
+    await user.click(screen.getByRole("button",{name:"doc_a · v1"}));
+    await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("UNSAVED A"));
+    expect(screen.queryByRole("button",{name:"审阅对象切换"})).not.toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+});
 it('initial create acknowledgement loss retries identical client key and frozen payload while retaining later editing', async () => {
     const original = bridge.call.getMockImplementation()!;
     let first = true;

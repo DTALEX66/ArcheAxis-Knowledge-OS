@@ -2,6 +2,7 @@ import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
+import { focusVisibleTarget } from "../presentation/focus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, DocumentExportDto, SourcesListDto, SourceDto, OriginalDto, SearchDto, KnowledgeDto } from "../api/generated/core-contract";
@@ -108,7 +109,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
     onOpenCapability?: (id: string) => void;
 }) {
-    const section = useRef<HTMLElement>(null), pendingBoard = useRef(false);
+    const section = useRef<HTMLElement>(null), pendingBoard = useRef(false), switchOpener=useRef<HTMLElement|null>(null);
     const historyEpoch = useRef(0);
     // Separate intent clocks: multiple reads can target the same canvas and draft serial.
     const searchIntent=useRef(0), choiceIntent=useRef(0), bindingIntent=useRef(0);
@@ -279,7 +280,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             }
         }
     }
-    function requestOpen(key: string) {
+    function requestOpen(key: string, opener?:HTMLElement) {
         if (pendingBoard.current) {
             note("先完成或取消位置／连线编辑；当前输入保留。", true);
             return;
@@ -287,8 +288,10 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         if (lock.current)
             return;
         const row = key === "__new" ? undefined : rows.find(item => item.document_id === key);
-        if (b.dirty || b.attempt)
+        if (b.dirty || b.attempt) {
+            switchOpener.current=opener ?? (document.activeElement instanceof HTMLElement?document.activeElement:null);
             setPending({ key, row });
+        }
         else
             void open(key, row);
     }
@@ -612,9 +615,9 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     useEffect(()=>setFocusedBoard(false),[active.current,history?.version]);
     const verifiedRows=rows.filter(row=>checkState(row)==="verified");
     const uncheckedRows=rows.filter(row=>checkState(row)!=="verified");
-    function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={()=>requestOpen(row.document_id)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
+    function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={event=>requestOpen(row.document_id,event.currentTarget)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
     return <section ref={section} tabIndex={-1} className="stitch-expression-page" aria-label="表达工作区">
-      <PageHeader title="表达工作区" actions={<Toolbar label="表达操作" className="stitch-expression-primary-actions"><button disabled={busy} onClick={() => requestOpen("__new")}>新表达草稿</button><button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>} />
+      <PageHeader title="表达工作区" actions={<Toolbar label="表达操作" className="stitch-expression-primary-actions"><button disabled={busy} onClick={event => requestOpen("__new",event.currentTarget)}>新表达草稿</button><button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>} />
       <div className="stitch-expression-status-strip">
       {!documentLease.canWrite?<p role="status">此文档已有写入视图；画布只读，草稿保留。</p>:null}
       <p role={failed ? "alert" : "status"} className="stitch-expression-feedback">{message}</p>
@@ -635,12 +638,17 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         </>}
       </div>
       </div>
-      <AaosDialog trigger={<button disabled={pending === null}>审阅对象切换</button>} onCloseAutoFocus={event => { event.preventDefault(); section.current?.focus(); }} open={pending !== null} onOpenChange={v => {
+      <AaosDialog onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(switchOpener.current,section.current); switchOpener.current=null; }} open={pending !== null} onOpenChange={v => {
             if (!v)
                 setPending(null);
         }} title="切换表达对象？" description="草稿只在本页保留，离开工作区前请保存。"><button onClick={() => setPending(null)}>取消切换</button><button disabled={boardPending} onClick={() => {
-            if (pending && !pendingBoard.current)
+            if (pending && !pendingBoard.current) {
+                // On confirmation the old list row can move from unchecked to
+                // verified. Use the retained workspace rather than a row about
+                // to unmount. Cancel/Escape restores the actual original opener.
+                switchOpener.current=null;
                 void open(pending.key, pending.row);
+            }
         }}>保留草稿并切换</button></AaosDialog>
     </section>;
 }

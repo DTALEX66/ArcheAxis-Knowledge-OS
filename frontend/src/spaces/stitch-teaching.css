@@ -177,3 +177,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .stitch-teaching-stage-goal p { color:var(--ax-fg-secondary); margin:0; line-height:1.55; overflow-wrap:anywhere; }
 .stitch-teaching-stage-intro > .stitch-teaching-rules { padding:0; border:0; background:transparent; }
 .stitch-teaching-stage-intro > .stitch-teaching-entry-actions { justify-content:flex-start; }
+
+/* P08–P10 use the same read-recovery group as the AI workspace. A typed
+   failure explanation, when present, may wrap below the compact action row. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching-history {
+  & .aaos-read-recovery > .teaching-recovery-reason {flex:1 1 100%;margin:0;overflow-wrap:anywhere}
+  & .aaos-read-recovery > [role=status] {margin:0}
+}
