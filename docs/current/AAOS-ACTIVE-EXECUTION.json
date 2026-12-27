@@ -1987,11 +1987,11 @@
         "owner_confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收"
       },
       "operator_storage_checkpoint": {
-        "path": ".project-local/runs/be268a2d33/l6-native/artifacts/checkpoint-package.json",
-        "bytes": 18706,
-        "sha256": "f3ed3f3a2efdb1401b9ce967b36aade71632594b69fab4833aca3f368645308d",
-        "measurement_scope": "44159014073 readable bytes, 549235 files. PARTIAL. Preserved excluded private paths, linked checkout and existing runs debt. No measurement errors. The 2 GiB pre-copy, projection and post-copy checks remain in effect.",
-        "recorded_by": "Owner authorized one L6 package registration after review of 783 retained runs on 2026-12-20. .project-local/runs/be268a2d33/l6-native/artifacts/package-retention.json (bbd645435a9bf5e2f84022cdd5dcbf894242c1a2427344912bb772109737433a).",
+        "path": ".project-local/runs/be268a2d33/recovery28/artifacts/operator.json",
+        "bytes": 16354,
+        "sha256": "a31d8b3d0909b22d38a7dcda38b0428f7c092fb934c6f9f69cfc758a5b937b65",
+        "measurement_scope": "49320905990 readable bytes, 115854 files. PASS measurement. REVIEW_REQUIRED for build/ at 45576496091 bytes, retained for incremental reuse. No out-of-layout entries. Keep the 2 GiB cumulative pre-copy, projection and post-copy checks.",
+        "recorded_by": "Codex, 2026-12-28 fresh checkout recovery and directory governance. Local evidence review28/artifacts/plan.json preserved 51 entries and 4 unknown run directories, zero reclaim candidates. Prior L6 checkpoint remains historical at af74e8c0.",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1"
       },
