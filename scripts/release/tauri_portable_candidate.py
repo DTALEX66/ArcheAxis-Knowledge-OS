@@ -235,6 +235,8 @@ def _verify_run_source(canonical: dict):
     if (value.get("source_commit") != head or value.get("source_patch_sha256") != patch
             or ("source_tree" in value and value.get("source_tree") != tree)):
         raise ValueError("run metadata source identity differs from the current worktree")
+    if "ci_runtime_job" in value:
+        dev.validate_active_ci_runtime(canonical, value)
     if source != owner:
         if value.get("source_tree") != tree or value.get("source_dirty") != dirty:
             raise ValueError("linked run metadata lacks a complete source fingerprint")
