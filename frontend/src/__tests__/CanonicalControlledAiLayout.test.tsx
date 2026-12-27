@@ -43,3 +43,27 @@ it("keeps the one real receipt return action and the retained review destination
  expect(back).toBeVisible();fireEvent.click(back);
  expect(open).toHaveBeenLastCalledWith("14");expect(generic).not.toHaveBeenCalled();
 });
+
+
+it("keeps context commands inside its stationary peer and returns focus across the retained two modes",()=>{
+ const back=vi.fn();
+ render(<CanonicalControlledAiSpace pageId="13" onOpenPage={vi.fn()} parentReturn={<button onClick={back}>返回AI库</button>}/>);
+ const context=screen.getByLabelText("上下文保留草稿"),asset=screen.getByLabelText("资产保留草稿");
+ fireEvent.change(asset,{target:{value:"资产未保存"}});
+ fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));
+ const peer=screen.getByLabelText("授权上下文工作区");
+ expect(peer).toHaveAttribute("data-glass-surface","pane");
+ expect(screen.getByRole("heading",{name:"知识使用授权"}).closest(".aaos-page-header")?.parentElement).toBe(peer);
+ expect(within(peer).getByRole("region",{name:"上下文滚动区域"})).toContainElement(context);
+ expect(within(peer).getByRole("button",{name:"授权上下文"})).toHaveFocus();
+ expect(screen.getAllByRole("button",{name:"返回AI库"})).toHaveLength(1);
+ fireEvent.change(context,{target:{value:"上下文未保存"}});
+ fireEvent.click(within(peer).getByRole("button",{name:"AI 资产候选"}));
+ expect(screen.getByRole("button",{name:"AI 资产候选"})).toHaveFocus();
+ expect(asset).toHaveValue("资产未保存");
+ expect(screen.getAllByRole("button",{name:"返回AI库"})).toHaveLength(1);
+ fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));
+ expect(context).toHaveValue("上下文未保存");
+ expect(within(peer).getByRole("button",{name:"授权上下文"})).toHaveFocus();
+ fireEvent.click(within(peer).getByRole("button",{name:"返回AI库"}));expect(back).toHaveBeenCalledTimes(1);
+});

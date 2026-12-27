@@ -143,12 +143,12 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   return <>
     <section className="orbit-next sideglass-intent" tabIndex={-1} data-home-state={state}
       data-empty={empty || undefined} aria-label={heading}>
-      <h3>{heading}</h3>
+      <h3><span data-aaos-wall-readable="">{heading}</span></h3>
       <LocalDocumentSearch onImport={()=>onNavigate("intake")} onOpenDocument={onOpenDocument}
         onOpenResult={onReference && (row=>onReference(
           {kind:"document",document_id:row.document_id,version:row.version},row.content_sha256
         ))}/>
-      {empty && <div className="home-context">从本机导入第一份资料，开始阅读与整理。</div>}
+      {empty && <div className="home-context"><span data-aaos-wall-readable="">从本机导入第一份资料，开始阅读与整理。</span></div>}
     </section>
     <GlassSurface as="section" material="pane" lens={false} className="orbit-recent" data-workbench-pane="recent" data-view={cards?"cards":"list"} aria-label="最近资料" tabIndex={0} data-full-names={fullNames || undefined}>
       <header role="group" aria-label="最近资料操作"><h3>最近资料</h3>

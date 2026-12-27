@@ -124,7 +124,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         ...WORKBENCH_ENTRIES.map(([label,id,Icon])=>({key:id,label,icon:Icon,onSelect:()=>onNavigate(id)})),
       ]}/>}
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
-      {onReadSource?<div className="sideglass-home-greeting"><span>{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
+      {onReadSource?<div className="sideglass-home-greeting"><span data-aaos-wall-readable="">{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}
     </header>
     {!onReadSource && findPanel}
     {!onReadSource && (docsState.state === "error" || studyState.state === "error") &&

@@ -10,6 +10,7 @@ import { FUTURE_SLOT_SOURCE, FUTURE_SLOTS, futureSlotFor } from "../api/generate
 import { canNavigateToCapability } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
 import { CapabilityTaskIndex, capabilityTasks } from "../spaces/CapabilityTaskIndex";
+import { futureTitles, futurePlanningScope } from "../spaces/futurePlanningPresentation";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 
 const bridge=vi.hoisted(()=>vi.fn());
@@ -139,6 +140,8 @@ it("binds all 26 planned positions to their authority without enabling future ex
       id:item.id, landing_page:item.landing_page, display_context:item.display_context,
       container:item.container, object_context:item.object_context, slot:item.slot,
     });
+    expect(futurePlanningScope(item.id)).toBe(item.label);
+    expect(capabilityTasks.flatMap(group=>group.rows).find(row=>row.id===item.id)?.label).toBe(futureTitles[item.id as keyof typeof futureTitles]);
     expect(item.current_state).toBe("PLANNED_NOT_INTEGRATED");
     expect(item.ui_action_allowed).toBe(false);
   }
@@ -155,6 +158,8 @@ it("finds a future item directly in the existing future tab and reveals its plan
   expect(row).toBeVisible();
   await user.click(within(row).getByText("位置与使用条件"));
   expect(within(row).getByText("计划承载位置")).toBeVisible();
+  expect(within(row).getByText("规划范围")).toBeVisible();
+  expect(within(row).getByText(futurePlanningScope("F14"))).toBeVisible();
   expect(row).toHaveTextContent(futureSlotFor("F14")!.container);
   expect(row).toHaveTextContent("计划位置已确定，接入、授权和运行验收完成后才提供操作入口");
   expect(within(row).queryByRole("button",{name:/执行|启用|安装|授权/})).toBeNull();

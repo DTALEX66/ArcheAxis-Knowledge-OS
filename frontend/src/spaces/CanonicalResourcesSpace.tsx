@@ -17,6 +17,7 @@ import { readResourceHandshake, readCapabilityDecision, hasConfirmedCapabilitySe
 import { projectResourceReadSlot, workspaceSettingObservation, type ResourceReadSlot } from "../presentation/existingExtensionReadSlot";
 import { ExistingResourceReadSlot, WORKSPACE_SETTING_LABEL } from "../components/ExistingExtensionReadSlot";
 import { FUTURE_SLOTS } from "../api/generated/future-slot-projection";
+import { futureTitles, futurePlanningScope } from "./futurePlanningPresentation";
 import "./resources.css";
 
 export { readResourceHandshake, readCapabilityDecision } from "../api/capabilitySettings";
@@ -28,7 +29,6 @@ const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理�
 // Concise, real upstream aliases from the existing source register. Raw repo paths,
 // package variants and exact historical names remain in the one diagnostic record.
 const conciseNames:Readonly<Record<string,string>>={antiword:"antiword",apachetika:"Apache Tika",apscheduler:"APScheduler",azulzulucommunityjre21:"Azul Zulu Community JRE 21",chromium:"Chromium",crawl4ai:"Crawl4AI",fasterwhisper:"faster-whisper",ffmpeg:"FFmpeg",fsrs:"py-fsrs",jiwer:"JiWER",jsonschemaspec:"JSON Schema",kuzu:"Kùzu",langfuse:"Langfuse",litellm:"LiteLLM",loguru:"Loguru",magika:"Magika",markitdown:"MarkItDown",networkx:"NetworkX",openapispecification:"OpenAPI Specification",pdfjs:"PDF.js",prosemirror:"ProseMirror",pymupdf:"PyMuPDF",pytesseracttesseractocr:"Tesseract-OCR",rapidfuzz:"RapidFuzz",rapidocr:"RapidOCR",sherpaonnx:"sherpa-onnx",silerovad:"Silero VAD",sqlitevec:"sqlite-vec",structlog:"structlog",syft:"Syft",tiptap:"Tiptap",trafilatura:"Trafilatura"};
-const resourceFutureTitles:Readonly<Record<string,string>>={F18:"扩展身份、版本与资格",F20:"API 专用适配",F21:"CLI 专用适配",F22:"SDK 专用适配",F23:"MCP 专用适配",F26:"许可、安装与维护"};
 const RESOURCE_PAGE_SIZE=8;
 const resourceFutureSlots=FUTURE_SLOTS.filter(slot=>slot.landing_page==="P15");
 const resourceCategoryOptions:readonly {value:ResourceClass|"all";label:string}[]=[{value:"all",label:"全部来源"},...Object.entries(SURFACE_CLASS_LABEL).map(([value,label])=>({value:value as ResourceClass,label}))];
@@ -273,7 +273,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     </section>
     <details className="resources-technical resources-future"><summary>尚未接入的扩展计划（{resourceFutureSlots.length} 项）</summary>
       <p>这些只读规划属于既有能力目录；没有可运行的扩展对象。未接入、未确认安装、未启用、未授权，不提供执行操作。</p>
-      <ul>{resourceFutureSlots.map(slot=><li key={slot.id} data-planned-slot={slot.id}><h4>{resourceFutureTitles[slot.id]}</h4><p>规划承载位置：{slot.container}</p><p>适用对象：{slot.object_context}</p><small>接入后仍须确认版本、许可、权限、实际结果和停用方式；当前不可运行。</small></li>)}</ul>
+      <ul>{resourceFutureSlots.map(slot=><li key={slot.id} data-planned-slot={slot.id}><h4>{futureTitles[slot.id]}</h4><p>规划范围：{futurePlanningScope(slot.id)}</p><p>规划承载位置：{slot.container}</p><p>适用对象：{slot.object_context}</p><small>接入后仍须确认版本、许可、权限、实际结果和停用方式；当前不可运行。</small></li>)}</ul>
     </details>
     <details className="resources-technical"><summary>资源目录登记与启用规则</summary>
       <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源，原始登记冲突 {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条。查看原始登记以核对记录版本与冲突依据。</p>

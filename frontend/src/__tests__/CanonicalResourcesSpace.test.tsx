@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
 import { CanonicalResourcesSpace, readCapabilityDecision, readResourceHandshake } from "../spaces/CanonicalResourcesSpace";
 import { RESOURCE_CATALOG } from "../api/generated/resource-catalog";
+import { FUTURE_SLOTS } from "../api/generated/future-slot-projection";
+import { futureTitles, futurePlanningScope } from "../spaces/futurePlanningPresentation";
 import { CAPABILITY_ENABLED_BASIS } from "../api/capabilitySettings";
 import { chooseRadix } from "../test/chooseRadix";
 import { safeDiagnosticDetails } from "../presentation/diagnosticDetails";
@@ -427,6 +429,11 @@ describe("resource source catalog", () => {
     await user.click(locateSource(/互动课件与讲解/));expect(screen.queryByRole("button",{name:"定位此来源的工作区开关"})).toBeNull();
     const planned=screen.getByText("尚未接入的扩展计划（6 项）",{selector:"summary"});await user.click(planned);
     const container=planned.closest("details")!;expect([...container.querySelectorAll('[data-planned-slot]')].map(node=>node.getAttribute("data-planned-slot"))).toEqual(["F18","F20","F21","F22","F23","F26"]);
+    for(const slot of FUTURE_SLOTS.filter(slot=>slot.landing_page==="P15")){
+      const item=container.querySelector<HTMLElement>(`[data-planned-slot="${slot.id}"]`)!;
+      expect(within(item).getByRole("heading",{name:futureTitles[slot.id]})).toBeVisible();
+      expect(within(item).getByText("规划范围："+futurePlanningScope(slot.id))).toBeVisible();
+    }
     expect(container).toHaveTextContent("未接入、未确认安装、未启用、未授权");expect(within(container).queryByRole("button")).toBeNull();
     expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
   });

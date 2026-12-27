@@ -1964,3 +1964,70 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
     background:linear-gradient(148deg,#0c1e33 8%,#37526c 34%,#12283f 50%,#385673 55%,#101c2b 86%);
   }
 }
+
+/* Only exposed text on an actual custom wallpaper receives a local, soft
+   readability backing. No additional panel, layout shift or palette change. */
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  html[data-finish]:is([data-finish=gradient],[data-finish=image]) [data-aaos-wall-readable][data-aaos-backdrop-guard=true] {
+    background-color:var(--aaos-wall-readable-fill);
+    border-radius:6px;
+    box-shadow:0 0 4px 4px var(--aaos-wall-readable-fill),0 0 15px 8px color-mix(in srgb,var(--aaos-wall-readable-fill) 70%,transparent);
+    box-decoration-break:clone;
+  }
+}
+
+
+/* P13's selected context is one physical peer, unlike the two independent
+   asset panes. Keep its one real title and stationary glass film above the
+   explicit content scroll; the retained asset/context components are unchanged. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-context-header="true"] {
+  position:relative;grid-template-rows:auto;align-content:start;
+  & > [data-sideglass-managed-rail] {grid-row:1}
+  & > .stitch-ai-context-layout:not([hidden]) {
+    grid-row:1;grid-column:2;min-inline-size:0;min-block-size:0;
+    & > .stitch-ai-object-pane.sideglass-stage-body[aria-label="授权上下文工作区"]:not([hidden]) {
+      --context-pad:clamp(16px,1.6vw,26px);
+      --sideglass-paper-min:0px;
+      display:flex;flex-direction:column;min-block-size:0;padding:0;
+      box-sizing:border-box;
+      & > [data-sideglass-compact-header] {
+        flex:0 0 auto;min-inline-size:0;margin:0;
+        padding:var(--context-pad) var(--context-pad) 10px;
+      }
+      & > .tide-context-scroll {
+        min-inline-size:0;min-block-size:0;box-sizing:border-box;
+        padding:0 var(--context-pad) var(--context-pad);
+      }
+    }
+  }
+}
+@media(min-width:1240px) and (min-height:640px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-context-header="true"] {
+    block-size:var(--sideglass-work-min,calc(100dvh - 119px));max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));min-block-size:0;
+    box-sizing:border-box;grid-template-rows:minmax(0,1fr);
+    & > [data-sideglass-managed-rail] {position:absolute;inset-block-start:0;inset-inline-start:0;grid-row:auto}
+    & > .stitch-ai-context-layout:not([hidden]) {
+      align-self:stretch;align-items:stretch;min-block-size:0;max-block-size:100%;grid-template-rows:minmax(0,1fr);
+      & > .stitch-ai-object-pane.sideglass-stage-body[aria-label="授权上下文工作区"]:not([hidden]) {
+        align-self:stretch;max-block-size:100%;overflow:clip;scrollbar-gutter:auto;
+        & > .tide-context-scroll {flex:1 1 auto;min-block-size:0;max-block-size:100%;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:12px;}
+        /* A short genuinely unselected directory keeps natural height. A
+           selected grant, unsupported retained object, or long queue never
+           borrows this compact state. */
+        &:has(> .tide-context-scroll > .ui-content-main-side > .tide-context-detail > .tide-ai-empty):not(:has(> .tide-context-scroll > .ui-content-main-side .action-list > li:nth-child(6))) {
+          block-size:auto;align-self:start;
+          & > .tide-context-scroll {flex:0 1 auto}
+        }
+      }
+    }
+  }
+}
+@media(max-width:1239px),(max-height:639px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-context-header="true"] > .stitch-ai-context-layout:not([hidden]) > .stitch-ai-object-pane.sideglass-stage-body[aria-label="授权上下文工作区"]:not([hidden]) {
+    display:block;overflow:visible;max-block-size:none;
+    & > .tide-context-scroll {overflow:visible;max-block-size:none}
+  }
+}

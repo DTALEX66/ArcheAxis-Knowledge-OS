@@ -30,7 +30,7 @@
 }
 .context-grant-options input[type="checkbox"] { flex:none; width:auto; margin:0; }
 .context-grant-actions { margin-block:8px; }
-.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(190px,.65fr) minmax(0,2fr); }
+.stitch-ai-object-pane > .ui-content-main-side,.tide-context-scroll > .ui-content-main-side { grid-template-columns:minmax(190px,.65fr) minmax(0,2fr); }
 .stitch-ai-card,.stitch-ai-context-layout > section { min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); overflow-wrap:anywhere; }
 .stitch-ai-card > section { margin:0; padding:0; border:0; background:transparent; }
 .stitch-ai-card :is(h2,h3),.stitch-ai-context-layout > section h2 { margin:0 0 10px; font-size:var(--ax-text-body); }
@@ -38,8 +38,8 @@
 .stitch-ai-space summary { cursor:pointer; min-height:32px; color:var(--ax-accent); }
 .stitch-ai-space :is(input,select,textarea) { max-width:100%; box-sizing:border-box; }
 .stitch-ai-space :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
-@container content (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
-@media (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
+@container content (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side,.tide-context-scroll > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:760px) { .stitch-ai-context-layout,.stitch-ai-object-pane > .ui-content-main-side,.tide-context-scroll > .ui-content-main-side { grid-template-columns:minmax(0,1fr); } }
 @media (forced-colors:active) { .stitch-ai-card,.stitch-ai-context-layout > section { background:Canvas; color:CanvasText; border-color:CanvasText; } .stitch-ai-space .stitch-ai-nav button[aria-current] { color:Highlight; border-color:Highlight; } }
 
 .stitch-ai-space [data-section=ai-journey] {

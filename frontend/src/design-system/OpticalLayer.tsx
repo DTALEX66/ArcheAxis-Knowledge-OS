@@ -10,6 +10,7 @@ import type { AaosThemeId } from './theme';
 
 import { neutralTone, toneColor, type AmbientTone, type SurfaceStyle } from './surfaceAppearance';
 import { ADVANCED_GEOMETRY_EVENT } from './advancedAppearance';
+import { mountWallpaperReadability } from './wallReadability';
 
 type Scene = { colors:Palette; dark:boolean; source:HTMLCanvasElement; surfaceStyle:SurfaceStyle; ambientTone:AmbientTone };
 const SceneContext=createContext<Scene|null>(null);
@@ -139,6 +140,7 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
     const f=scene.colors.finish??baseFinish;
     const root=document.documentElement;
     let disposed=false,frame=0,image:HTMLImageElement|undefined;
+    const readability=mountWallpaperReadability(scene.source,scene.colors,f.kind==='gradient'||f.kind==='image');
     const refresh=()=>{
       if(disposed)return;
       paint(scene,image);
@@ -158,12 +160,13 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
         root.style.setProperty('--sideglass-'+key,Math.min(100,Math.max(22,base+shift))+'%');
       root.style.setProperty('--sideglass-pane-blur',(f.blur<=2?31*f.blur/2:31+(f.blur-2)*1.4)+'px');
       root.style.setProperty('--sideglass-control-blur',(f.blur<=2?19*f.blur/2:19+(f.blur-2)*1.2)+'px');
+      readability.refresh();
     };
     const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(refresh);};
     const imageSource=f.kind==='image'&&f.image ? f.image : usesApprovedSideglass(scene.colors,scene.dark)?(scene.surfaceStyle==='classic-flat'?(scene.dark?classicNight:classicSea):approvedLakeOrbit):undefined;
     if(imageSource){const img=new Image();img.onload=()=>{if(disposed)return;image=img;resize();};img.onerror=()=>{if(!disposed){root.dataset.imageError='true';setFailedScene(scene);resize();}};img.src=imageSource;}
     refresh(); window.addEventListener('resize',resize);
-    return ()=>{disposed=true;window.removeEventListener('resize',resize);cancelAnimationFrame(frame);scene.source.remove();delete root.dataset.finish;delete root.dataset.pearlStock;delete root.dataset.opticalMotion;delete root.dataset.imageError;delete root.dataset.sideglassBackdrop;delete root.dataset.sideglassSolid;root.style.removeProperty('--sideglass-plane-density');root.style.removeProperty('--sideglass-control-density');for(const key of ['pane-a','pane-b','pane-c','pane-d','control-a','control-b','control-c','control-d','pane-blur','control-blur'])root.style.removeProperty('--sideglass-'+key);root.style.removeProperty('--lens-shadow');};
+    return ()=>{disposed=true;readability.dispose();window.removeEventListener('resize',resize);cancelAnimationFrame(frame);scene.source.remove();delete root.dataset.finish;delete root.dataset.pearlStock;delete root.dataset.opticalMotion;delete root.dataset.imageError;delete root.dataset.sideglassBackdrop;delete root.dataset.sideglassSolid;root.style.removeProperty('--sideglass-plane-density');root.style.removeProperty('--sideglass-control-density');for(const key of ['pane-a','pane-b','pane-c','pane-d','control-a','control-b','control-c','control-d','pane-blur','control-blur'])root.style.removeProperty('--sideglass-'+key);root.style.removeProperty('--lens-shadow');};
   },[scene]);
   return <SceneContext.Provider value={scene}><ImageFailureContext.Provider value={failedScene===scene}>{children}</ImageFailureContext.Provider></SceneContext.Provider>;
 }
