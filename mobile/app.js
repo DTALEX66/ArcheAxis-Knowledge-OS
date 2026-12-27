@@ -214,7 +214,7 @@ function devicePage(){
   const t=state.target
   return '<h1>桌面交接</h1><article><b>'+icon('pc')+' 当前未直连</b><p>桌面开关机状态未知。可阅读手机副本、收资料、保留待发内容。</p><small>'+
    (t?'已记住工作区':'尚未指定工作区')+'</small>'+(t?'<details><summary>工作区详情</summary><small>工作区标识 · '+esc(t.workspace_id)+'<br>恢复代次 · '+esc(t.restore_epoch)+'</small></details>':'')+'</article>'+
-   heading('通过文件交接')+'<ol><li>在桌面导出工作区文件，带到手机。</li><li>从队列导出交接包，手动复制到桌面。</li><li>桌面确认后，导入回执或指定版本。</li></ol>'+
+   heading('通过文件交接')+'<ol><li>在桌面“手机收件”点“导出交接目标”，下载工作区文件并带到手机。</li><li>从队列导出交接包，手动复制到桌面。</li><li>先导入收件回执，桌面批准后再导入入库回执。也可单独导入指定版本的阅读副本。</li></ol>'+
    btn('import','导入交接文件','primary wide')+btn('queue','打开交接队列'+arrow,'wide')+
    '<p>只导入来自自己桌面的文件。没有加密或签名，请妥善保管。撤销后不会远程删除已有副本。</p><p>手机资料、笔记与续读保存在此浏览器的本机副本。清除站点数据会丢失，需要保留的原件请另存、需送桌面的内容请从队列交接。应用离线缓存不等于资料。</p><small id="offline"></small>'
 }

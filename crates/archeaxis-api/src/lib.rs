@@ -107,11 +107,11 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             post(external_context::receive),
         )
         .layer(axum::extract::DefaultBodyLimit::max(65536));
+    let mobile_body_limit = axum::extract::DefaultBodyLimit::max(mobile_material::MAX_BODY);
     let ui_routes = Router::new()
         .route(
             "/api/v1/mobile/materials",
-            post(mobile_material::handle)
-                .layer(axum::extract::DefaultBodyLimit::max(mobile_material::MAX_BODY)),
+            post(mobile_material::handle).layer(mobile_body_limit),
         )
         .route(
             "/api/v1/reading-place",

@@ -803,6 +803,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
       </div>
       <div className="journey-current">
         <strong>请人工比较两次回答。</strong>
+        <p>复测可以使用获准的纠正内容。同题答对后，还要用新问题检验能否独立运用。</p>
         <div className="ai-grant-actions">
           <details><summary>核对复测知识</summary><code aria-label="复测使用的知识" title={String(retest.knowledge_id)}>{compactIdentity(String(retest.knowledge_id))}</code></details>
           <RawReceiptButton label="独立复测请求与结果" visibleLabel="查看本次复测记录" payload={{requestRecord:retestTask,answerResult:retest}} />
@@ -855,9 +856,9 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
 
 
       <RawReceiptButton label="任务、模型与用量详细信息" payload={{task,answer:answer.answer}} />
-      {!correction && <p>发现错误时，可提交纠正候选。</p>}
-      <label>正确答案 <textarea value={corrected} disabled={busy || !!correction} onChange={event => setCorrected(event.target.value)} /></label>
-      <label>具体错误依据 <textarea value={note} disabled={busy || !!correction} onChange={event => setNote(event.target.value)} /></label>
+      {!correction && <p id={dirtyOwner + "-correction-guide"}>把正确做法写进“正确答案”。审核通过并授权后，模型可在复测时使用它。“具体错误依据”只用于审核记录。</p>}
+      <label>正确答案 <textarea aria-describedby={correction ? undefined : dirtyOwner + "-correction-guide"} value={corrected} disabled={busy || !!correction} onChange={event => setCorrected(event.target.value)} /></label>
+      <label>具体错误依据 <textarea aria-describedby={correction ? undefined : dirtyOwner + "-correction-guide"} value={note} disabled={busy || !!correction} onChange={event => setNote(event.target.value)} /></label>
       <label>纠正提交者 <input value={correctionAuthor} disabled={busy || !!correction} onChange={event => setCorrectionAuthor(event.target.value)} /></label>
       <button disabled={busy || !!correction || !corrected.trim() || !note.trim() || !correctionAuthor.trim()} onClick={() => void correct()}>记录使用者纠正候选</button>
       {correction ? <>

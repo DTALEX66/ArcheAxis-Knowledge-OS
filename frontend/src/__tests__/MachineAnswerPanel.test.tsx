@@ -73,6 +73,8 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   });
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"实际问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
   expect(await screen.findByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");expect(screen.getByRole("button",{name:"记录使用者纠正候选"})).toBeDisabled();
+  expect(screen.getByLabelText("正确答案")).toHaveAccessibleDescription(/审核通过并授权后.*复测/);
+  expect(screen.getByLabelText("具体错误依据")).toHaveAccessibleDescription(/审核记录/);
   await user.type(screen.getByLabelText("正确答案"),"使用者纠正");await user.type(screen.getByLabelText("具体错误依据"),"具体错误依据");await user.type(screen.getByLabelText("纠正提交者"),"实际使用者");await user.click(screen.getByRole("button",{name:"记录使用者纠正候选"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_correction",{body:{answer_id:liveAnswer.answer_id,knowledge_id:"k1",question:"实际问题",machine_answer:"实际机器回答",corrected_answer:"使用者纠正",error_note:"具体错误依据",reviewer:"实际使用者"}}));
   expect(await screen.findByText("待审核")).toBeInTheDocument();expect(screen.getByRole("region",{name:"纠正候选审核"})).toBeInTheDocument();
@@ -85,6 +87,7 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_retest",{body:{retest_of:"evaluation_"+liveAnswer.answer_id,knowledge_id:"correction1",question:"实际问题",max_tokens:2048,timeout_s:120}}));
   expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("纠正后复测回答");
+  expect(screen.getByText(/同题答对.*新问题/)).toBeInTheDocument();
   expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("请人工比较两次回答。");
   await user.click(screen.getByRole("button",{name:"撤回已接受纠正（标记为弃用）"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_review",{id:"correction1",body:{action:"deprecated",reviewer:"实际使用者",note:"已对照专业来源",expected_version:"correction-v2"}}));

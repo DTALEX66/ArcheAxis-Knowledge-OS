@@ -59,6 +59,7 @@ describe("P16 manual materials via the real desktop DTO boundary", () => {
     expect(screen.queryByLabelText("选择手机资料包")).toBeNull();
     fireEvent.click(screen.getByText("导出交接目标"));
     await screen.findByText("交接目标已准备好");
+    expect(screen.getByText(/工作区文件.*导入交接文件.*交接队列/)).toBeVisible();
     expect(document.body.textContent).not.toContain(target.ticket);
     receive();
     await screen.findByText("收件回执已准备好");
