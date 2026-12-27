@@ -17,15 +17,15 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   --business-edge-groove:inset 0 1px 1px #ffffffd9,inset 1px 2px 2px #526f9b80,inset 2px 4px 5px #ffffff67,inset -1px -2px 2px #7795c04d,inset 0 -1px 1px #ffffff62;
   --business-control-plane:linear-gradient(131deg,color-mix(in srgb,var(--commercial-panel) 66%,transparent),color-mix(in srgb,var(--sideglass-cool) 34%,transparent) 54%,color-mix(in srgb,var(--commercial-panel) 51%,transparent));
   --business-control-edge:color-mix(in srgb,var(--sideglass-edge) 76%,var(--commercial-edge));
-  --business-control-glint:inset 0 1px 1px #ffffffbd,inset 0 -1px 1px #ffffff66,0 1px 4px #29456b13;
+  --business-control-glint:inset 0 1px 1px #ffffffbd,inset 0 -1px 1px #ffffff66,0 1px 4px rgb(41 69 107 / calc(19 / 255 * var(--sideglass-shadow-base) + .07 * var(--sideglass-shadow-boost)));
   --sideglass-business-control:var(--business-control-plane);
-  --business-glass-shadow:0 6px 18px #183f731b,0 2px 5px #0d285e15,inset 0 0 0 1px #ffffffb0;
+  --business-glass-shadow:0 6px 18px rgb(24 63 115 / calc(27 / 255 * var(--sideglass-shadow-base) + .12 * var(--sideglass-shadow-boost))),0 2px 5px rgb(13 40 94 / calc(21 / 255 * var(--sideglass-shadow-base) + .08 * var(--sideglass-shadow-boost))),inset 0 0 0 1px #ffffffb0;
 }
 html[data-aaos-theme=black][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
   --business-edge-shine:linear-gradient(132deg,#e5f2ffd9 1%,#9cb6d59c 12%,#abc9ee35 28%,#c3daf096 42%,#d4e7ff80 54%,#81a0c22b 70%,#a3c4e854 83%,#dfedff96 98%);
   --business-edge-groove:inset 0 1px 1px #d7e8f6b5,inset 2px 2px 3px #071422df,inset 0 4px 4px #b1d5f950,inset -2px -2px 2px #192e4bb5,inset 0 -1px 2px #a7d6ff66;
-  --business-control-glint:inset 0 1px 1px #b8d8fa57,inset 0 -1px 1px #07192b9c,0 1px 4px #0003;
-  --business-glass-shadow:0 7px 22px -9px #0009,inset 0 0 0 1px #a4c4e663;
+  --business-control-glint:inset 0 1px 1px #b8d8fa57,inset 0 -1px 1px #07192b9c,0 1px 4px rgb(0 0 0 / calc(.2 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost)));
+  --business-glass-shadow:0 7px 22px -9px rgb(0 0 0 / calc(.6 * var(--sideglass-shadow-base) + .24 * var(--sideglass-shadow-boost))),inset 0 0 0 1px #a4c4e663;
 }
 html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   /* Marked primary React pane, independent existing business peer, or the

@@ -21,8 +21,13 @@ html[data-aaos-theme] {
     color-mix(in srgb,var(--commercial-panel) var(--sideglass-control-b,47%),transparent) 38%,
     color-mix(in srgb,var(--sideglass-cool) var(--sideglass-control-c,38%),transparent) 63%,
     color-mix(in srgb,var(--commercial-panel) var(--sideglass-control-d,70%),transparent) 100%);
-  --sideglass-directional-shadow:0 15px 34px #183f7326,0 3px 7px #0d285e17,inset 0 1px 3px #fffd,inset 0 -2px 5px #fff6;
-  --sideglass-small-shadow:0 1px 3px #223c6238,0 6px 14px #34548312,0 14px 29px #25497218,inset 0 1px 2px #fff,inset 0 0 8px #fff8,inset 0 -1px 6px #bdd2ed88;
+  /* The appearance shadow slider controls external elevation everywhere,
+     not the glass boundary itself. Preserve the exact 24% approved baseline;
+     taper to no exterior shadow at zero, then increase gently toward 100%. */
+  --sideglass-shadow-base:min(1,calc(var(--lens-shadow,.24) / .24));
+  --sideglass-shadow-boost:max(0,calc((var(--lens-shadow,.24) - .24) / .76));
+  --sideglass-directional-shadow:0 15px 34px rgb(24 63 115 / calc(38 / 255 * var(--sideglass-shadow-base) + .15 * var(--sideglass-shadow-boost))),0 3px 7px rgb(13 40 94 / calc(23 / 255 * var(--sideglass-shadow-base) + .09 * var(--sideglass-shadow-boost))),inset 0 1px 3px #fffd,inset 0 -2px 5px #fff6;
+  --sideglass-small-shadow:0 1px 3px rgb(34 60 98 / calc(56 / 255 * var(--sideglass-shadow-base) + .15 * var(--sideglass-shadow-boost))),0 6px 14px rgb(52 84 131 / calc(18 / 255 * var(--sideglass-shadow-base) + .07 * var(--sideglass-shadow-boost))),0 14px 29px rgb(37 73 114 / calc(24 / 255 * var(--sideglass-shadow-base) + .09 * var(--sideglass-shadow-boost))),inset 0 1px 2px #fff,inset 0 0 8px #fff8,inset 0 -1px 6px #bdd2ed88;
   --sideglass-rim-light:linear-gradient(131deg,#fffe 5%,#ffffffbd 16%,#fff0 24%,#fff 33%,#fffa 45%,#ffffff4d 64%,#ffffffd9 76%,#fff3 90%,#fff 97%);
   --sideglass-paper-min:max(0px,calc(100dvh - 229px));
 }
@@ -504,8 +509,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 html[data-aaos-theme=black] {
   --sideglass-cool:color-mix(in srgb,var(--commercial-panel) 87%,var(--aaos-primary));
   --sideglass-edge-base:color-mix(in srgb,var(--commercial-edge) 70%,transparent);
-  --sideglass-directional-shadow:0 12px 32px -17px #000c,inset 0 1px 2px #91b0cf66,inset 0 -1px 5px #07192977;
-  --sideglass-small-shadow:0 3px 15px #0008,inset 0 1px 1px #c8d9e338;
+  --sideglass-directional-shadow:0 12px 32px -17px rgb(0 0 0 / calc(.8 * var(--sideglass-shadow-base) + .13 * var(--sideglass-shadow-boost))),inset 0 1px 2px #91b0cf66,inset 0 -1px 5px #07192977;
+  --sideglass-small-shadow:0 3px 15px rgb(0 0 0 / calc(136 / 255 * var(--sideglass-shadow-base) + .23 * var(--sideglass-shadow-boost))),inset 0 1px 1px #c8d9e338;
   --sideglass-rim-light:linear-gradient(131deg,#a8bcda99 5%,#b9cae133 16%,transparent 24%,#ffffff8a 33%,#a1bce14a 45%,#7993b222 64%,#a4c9f36b 76%,transparent 90%,#d8edff8a 97%);
 }
 html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
