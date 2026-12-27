@@ -692,9 +692,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const historyFailureAlert=listFailure?<p role="alert">{listFailure.kind==="incompatible"?"暂时无法读取教学记录；原记录保留。请核对应用版本后刷新。":"教学记录读取失败，请刷新教学记录。"}</p>:null;
   const historyFailureReason=listFailure?.kind==="unavailable"?coreFailureReason(listFailure.error):null;
   const historyFailureDiagnostic=listFailure?<RawReceiptButton label="教学记录读取失败" payload={listFailure.error}/>:null;
+  const teachingHeader=!embedded&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>;
   const teachingBody=<>
-    {!embedded&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>}
-
     {message&&(!noticeForm||noticeForm===draft)?<p className="stitch-teaching-message" role="status">{message}</p>:null}{!withdrawDialog&&!exchangeDialog?failureNotice:null}
     {!overviewStage&&recordRules}
     {embedded&&onOpenPage?<div><AaosButton variant="ghost" disabled={busy||pending} onClick={()=>onOpenPage("08")}>打开教学与实践</AaosButton></div>:null}
@@ -792,6 +791,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       <strong>教学与实践</strong>
       <nav className="stitch-teaching-stages" aria-label="教学阶段">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>onOpenPage?.(id)}><Icon size={18} aria-hidden/>{label}</button>)}</nav>
     </GlassSurface>}
-    {overviewStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-teaching-body">{teachingBody}</GlassSurface>:teachingBody}
+    {overviewStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-teaching-body">
+      {teachingHeader}<div className="sideglass-teaching-overview-scroll" role="region" aria-label="教学任务与记录" tabIndex={0}>{teachingBody}</div>
+    </GlassSurface>:<>{teachingHeader}{teachingBody}</>}
   </section></>;
 }

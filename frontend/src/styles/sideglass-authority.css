@@ -213,8 +213,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .space-view[data-space-page]:has([data-sideglass-dock-frame]):not([data-space-page="01"],[data-space-page="05"]) {
     padding:4px 24px var(--sideglass-content-end);
   }
-  & .space-view[data-space-page="05"]:has([data-sideglass-dock-frame]) {padding:0}
+  & .space-view[data-space-page="05"]:has([data-sideglass-dock-frame],.research-editor.tide-study-wrap) {padding:0}
   & .stitch-research-space[data-sideglass-dock-frame],& .research-editor[data-sideglass-dock-frame] {padding:4px 24px var(--sideglass-content-end)}
+  /* Current and historical deep research use the same insets and peers.
+     History intentionally has no managed rail. */
+  & .space-view[data-space-page="05"] .research-editor.tide-study-wrap[data-history-view="true"] {
+    box-sizing:border-box;width:100%;margin:0;padding:4px 24px var(--sideglass-content-end);
+    & > .research-workspace-grid {margin-block-start:0}
+  }
   & .space-view[data-space-page] .aaos-page-shell[data-sideglass-dock-frame] {padding-block:0}
   & :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) {
     border-radius:calc(32px + var(--aaos-advanced-rail-radius-delta,0px));padding:25px 13px 21px;
@@ -275,8 +281,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .sideglass-research-library {display:grid;gap:19px;align-content:start}
   & .sideglass-research-library :is(.tide-study-hero,.aaos-empty-state,.tide-outcomes) {background:transparent;box-shadow:none;border-color:var(--sideglass-edge)}
-  & .research-editor > .tide-study-nav {padding:0;border:none;background:transparent}
-  & .research-editor > .tide-study-nav > .tide-back {min-height:40px;margin:0 0 10px;justify-self:start;width:max-content}
+  & .research-main-column > .tide-study-nav {padding:0;border:none;background:transparent;flex:none;min-width:0}
+  & .research-main-column > .tide-study-nav .aaos-page-actions > .tide-back {min-height:40px;margin:0;width:max-content;max-width:100%}
   & .research-editor > .research-workspace-grid:not([data-related-external]) {grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);gap:20px}
   & .research-editor:is([data-active-pane=overview],[data-active-pane=evidence]) > .research-workspace-grid:not([data-related-external]) {grid-template-columns:repeat(2,minmax(0,1fr))}
   & .research-editor .research-workspace-grid > :is(.research-main-column,.research-related-materials) {
@@ -741,9 +747,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
   }
   & [data-sideglass-redundant-navigation] :is(h1,h2):focus-visible {outline:2px solid var(--aaos-focus);outline-offset:3px}
-  & .research-editor > .tide-study-nav {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
-  & .research-editor > .tide-study-nav > .tide-back {margin:0;flex:none}
-  & .research-editor > .tide-study-nav > [data-sideglass-compact-header] {flex:1 1 260px;width:auto;margin:0}
+  & .research-main-column > .tide-study-nav > [data-sideglass-compact-header] {
+    width:100%;margin:0;padding:0;min-inline-size:0;max-inline-size:100%;
+    & .aaos-page-heading,& .aaos-page-actions {min-inline-size:0;max-inline-size:100%;flex-wrap:wrap}
+    & .aaos-page-actions {justify-content:flex-start;gap:6px}
+  }
   /* Keep existing return access at the top of long capability/interop
      lists. An opaque local strip protects text when content scrolls beneath it;
      it is not an additional independent glass surface. */
@@ -1007,18 +1015,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     @container content (min-width:1131px) {
       & .space-view[data-space-page="05"] .research-editor.tide-study-wrap:not([data-history-view="true"])[data-sideglass-dock-frame] {
         box-sizing:border-box;height:100%;min-height:0;
-        display:grid;grid-template-rows:max-content max-content max-content minmax(0,1fr);
+        display:grid;grid-template-rows:minmax(0,1fr);
         row-gap:0;align-content:stretch;
-        & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1 / -1;}
-        & > .tide-study-nav {grid-column:2;grid-row:1;min-width:0;}
-        & > .research-save-recovery {grid-column:2;grid-row:2;min-width:0;margin-block:4px;}
-        & > .research-reference-actions {grid-column:2;grid-row:3;min-width:0;margin-block:4px;}
-        & > .research-workspace-grid {grid-column:2;grid-row:4;align-self:stretch;}
+        & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1}
+        & > .research-workspace-grid {grid-column:2;grid-row:1;align-self:stretch}
       }
       & .space-view[data-space-page="05"] .research-editor.tide-study-wrap {
         min-height:0;height:100%;
         & > .research-workspace-grid {flex:1 1 0;min-height:0;height:auto;max-height:none;
-          grid-template-rows:minmax(0,1fr);align-items:stretch;margin-block-start:10px;}
+          grid-template-rows:minmax(0,1fr);align-items:stretch;margin-block-start:0;}
         & > .research-workspace-grid > :is(.research-main-column,.research-related-materials) {
           position:relative;top:auto;align-self:stretch;min-height:0;height:100%;max-height:none;
           box-sizing:border-box;min-width:0;
@@ -2084,4 +2089,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --commercial-link:var(--aaos-readable-link-ink,var(--aaos-primary));
   --commercial-muted:var(--sideglass-readable-muted,var(--aaos-muted));
  }
+}
+
+/* Custom glass mast safety layers must settle atomically with their sampled
+   wallpaper. Preserve the approved elevation, press and icon transitions;
+   never interpolate a prior scene's background into the current base. */
+@media (prefers-reduced-motion:no-preference) and (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html:is([data-finish=image],[data-finish=gradient])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
+    transition:box-shadow .22s,scale .25s cubic-bezier(.25,1.55,.4,1);
+  }
 }

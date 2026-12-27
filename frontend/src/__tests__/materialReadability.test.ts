@@ -1,5 +1,5 @@
 import {describe,it,expect,vi} from 'vitest';
-import {materialUnderlay,readableLinkInk,computedMaterialStops,saturatedBounds,composeMaterial,buildWallTiles,wallTileBounds,materialInteractionOwner,mountMaterialReadability} from '../design-system/materialReadability';
+import {materialUnderlay,readableLinkInk,computedMaterialStops,saturatedBounds,composeMaterial,buildWallTiles,wallTileBounds,materialInteractionOwner,independentMaterialMast,mountMaterialReadability} from '../design-system/materialReadability';
 const black=[0,0,0] as const,white=[255,255,255] as const;
 const body=[29,29,31] as const,muted=[80,80,86] as const,blue=[0,102,204] as const;
 const night=[20,20,20] as const,light=[247,247,247] as const,dim=[189,189,189] as const,brightBlue=[76,155,255] as const;
@@ -87,5 +87,42 @@ describe('material owner lifecycle and hover/focus boundary',()=>{
    live.refresh();flush();expect(read).toHaveBeenCalledTimes(2);live.dispose();
    expect(owner.style.backgroundColor).toBe('rgba(255, 255, 255, 0.22)');
   }finally{shell.remove();vi.unstubAllGlobals();vi.restoreAllMocks();}
+ });
+});
+
+describe('independent glass mast owners',()=>{
+ it('recognizes actual separate chrome buttons but not closed disclosure or paper',()=>{
+  const host=document.createElement('header');host.className='fusion-header';
+  host.innerHTML='<button class="sideglass-dock-toggle"></button><div class="sideglass-mast-tools"><button class="tide-companion-trigger"></button><button class="command-trigger"></button><details><summary>Tools</summary><button class="stitch-window-icon"></button></details></div><div class="stitch-reader-document"><button class="command-trigger"></button></div>';
+  const [dock,companion,command,closed,paper]=host.querySelectorAll('button');
+  expect([dock,companion,command,closed,paper].map(independentMaterialMast)).toEqual([true,true,true,false,false]);
+  host.querySelector('details')!.open=true;expect(independentMaterialMast(closed)).toBe(true);
+ });
+ it('keeps a distinct actual mast material on a safe ancestor while leaving paper untouched',()=>{
+  const q:FrameRequestCallback[]=[];const query={matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()};
+  vi.stubGlobal('matchMedia',()=>query);
+  vi.stubGlobal('requestAnimationFrame',(fn:FrameRequestCallback)=>{q.push(fn);return q.length});vi.stubGlobal('cancelAnimationFrame',()=>{});
+  const source=document.createElement('canvas');source.width=128;source.height=128;
+  const data=new Uint8ClampedArray(128*128*4).fill(255);
+  const read=vi.fn(()=>({data,width:128,height:128}) as ImageData);vi.spyOn(source,'getContext').mockReturnValue({getImageData:read} as unknown as CanvasRenderingContext2D);
+  const palette={name:'night',canvas:'#141414',panel:'#141414',text:'#f7f7f7',muted:'#bdbdbd',accent:'#4c9bff',outline:'#85858a'};
+  const host=document.createElement('div');host.className='app-shell fusion-workspace';host.dataset.sideglassAuthority='owner';
+  host.innerHTML='<header class="fusion-header"><div class="tide-areas" style="background-color:#141414"><div class="sideglass-mast-tools"><button class="command-trigger" style="background-color:rgba(20,20,20,.22);color:#eeeeee">Icon</button></div></div></header><div class="stitch-reader-document" style="background-color:#141414">Paper</div>';
+  document.body.append(host);
+  const outer=host.querySelector<HTMLElement>('.tide-areas')!,button=host.querySelector<HTMLElement>('button')!,paper=host.querySelector<HTMLElement>('.stitch-reader-document')!;
+  for(const el of [outer,button,paper])vi.spyOn(el,'getBoundingClientRect').mockReturnValue({left:0,right:70,top:0,bottom:90,width:70,height:90,x:0,y:0,toJSON:()=>({})} as DOMRect);
+  try{
+   const m=mountMaterialReadability(source,palette,true,true);m.refresh();while(q.length)q.shift()!(0);
+   expect(button.dataset.aaosMaterialGuard).toBe('underlay');
+   expect(button.style.getPropertyValue('--aaos-material-underlay')).toContain('rgb(');expect(paper.dataset.aaosMaterialGuard).toBeUndefined();
+   expect(read).toHaveBeenCalledTimes(1);m.dispose();expect(button.style.backgroundColor).toBe('rgba(20, 20, 20, 0.22)');expect(paper.style.backgroundColor).toBe('rgb(20, 20, 20)');
+  }finally{host.remove();vi.unstubAllGlobals();vi.restoreAllMocks();}
+ });
+ it('protects standalone mast ink even when its grouping parent was measured',()=>{
+  const panel=[20,20,20] as const;
+  const material=[{rgb:panel,alpha:.22}];
+  const plan=materialUnderlay({low:white,high:white},material,panel,[light,dim,[238,238,238]],4.6);
+  expect(plan.alpha).toBeGreaterThan(.6);expect(plan.solid).toBe(false);
+  expect(contrast([238,238,238],mix(mix(white,panel,plan.alpha),panel,.22))).toBeGreaterThanOrEqual(3);
  });
 });

@@ -30,28 +30,51 @@ export function rasterizeSideglassRim(source:RimSource,geometry:RimGeometry):Rim
   const bits=new Uint8ClampedArray(ww*hh*4);
   const lensScale=clamp(geometry.refraction/28,0,1.85),lightScale=clamp(geometry.light/65,0,1.54);
   const sourceScaleX=source.width/vw,sourceScaleY=source.height/vh;
+  // Float64 caches only arithmetic already evaluated in the reference
+  // implementation. No approximated distance, quantized coordinate or
+  // retained scene/pixel cache: every RGB/alpha still samples this source.
+  type Profile = {len:number;u:number;k:number;opacity:number;highlightD:number;highlightU:number;shadeU:number};
+  const profile=(dx:number,dy:number):Profile|null=>{
+    const len=Math.hypot(dx,dy),d=r-len;
+    if(d<=0||d>t||!len)return null;
+    const u=d/t;
+    return {len,u,k:(1-u)**2.2*(42+3.85*t)*lensScale,
+      opacity:clamp(.92*(1-u)**1.14+.22*gauss(u,.42,.19),0,1),
+      highlightD:gauss(d,1.4,.96),highlightU:gauss(u,.48,.23),shadeU:gauss(u,.255,.137)};
+  };
+  const xs=new Float64Array(ww),dxs=new Float64Array(ww),signs=new Float64Array(ww);
+  const xProfiles:(Profile|null)[]=new Array(ww);
+  for(let px=0;px<ww;px++){
+    const X=xs[px]=(px+.5)*w/ww-w/2;
+    const dx=dxs[px]=Math.max(0,Math.abs(X)-w/2+r);
+    signs[px]=Math.sign(X);
+    xProfiles[px]=dx===0?null:profile(dx,0);
+  }
+  const topCut=Math.ceil(t*hh/h),leftCut=r*ww/w,rightCut=ww-r*ww/w;
+  const rightSkip=Math.floor(rightCut),shadeByChannel=[75,57,32];
   for(let py=0;py<hh;py++){
-    const Y=(py+.5)*h/hh-h/2,dy=Math.max(0,Math.abs(Y)-h/2+r);
-    // The center stays transparent. Do not allocate a second whole-screen
-    // filtered image or move the interior behind the reading text.
-    const central=py>Math.ceil(t*hh/h)&&py<hh-Math.ceil(t*hh/h);
+    const Y=(py+.5)*h/hh-h/2,dy=Math.max(0,Math.abs(Y)-h/2+r),signY=Math.sign(Y);
+    const yProfile=dy===0?null:profile(0,dy);
+    // Identical central skip including the original integral right boundary.
+    const central=py>topCut&&py<hh-topCut;
     for(let px=0;px<ww;px++){
-      if(central&&px>r*ww/w&&px<ww-r*ww/w){px=Math.floor(ww-r*ww/w);continue;}
-      const X=(px+.5)*w/ww-w/2,dx=Math.max(0,Math.abs(X)-w/2+r);
-      const len=Math.hypot(dx,dy),d=r-len;if(d<=0||d>t||!len)continue;
-      const nx=dx/len*Math.sign(X),ny=dy/len*Math.sign(Y),u=d/t;
-      const k=(1-u)**2.2*(42+3.85*t)*lensScale,sx=x+w/2+X-k*nx,sy=y+h/2+Y-k*ny;
+      if(central&&px>leftCut&&px<rightCut){px=rightSkip;continue;}
+      const X=xs[px],dx=dxs[px];
+      // Straight edge distances depend on only one axis; keep the original
+      // hypot/powers/Gaussians and cache those exact values for this call.
+      const radial=dy===0?xProfiles[px]:dx===0?yProfile:profile(dx,dy);
+      if(!radial)continue;
+      const {len,u,k,opacity,highlightD,highlightU,shadeU}=radial;
+      const nx=dx/len*signs[px],ny=dy/len*signY;
+      const sx=x+w/2+X-k*nx,sy=y+h/2+Y-k*ny;
       const lit=nx*(-.6)+ny*(-.8),spec=Math.abs(lit)**4,facet=.5+.5*Math.sin(.015*X+.027*Y+nx*2);
-      const opacity=clamp(.92*(1-u)**1.14+.22*gauss(u,.42,.19),0,1);
-      // Same directional highlight and chromatic split; dark keeps the edge
-      // physically readable without turning the entire rim into a white outline.
-      const glint=(gauss(d,1.4,.96)*(.49+.46*spec)+gauss(u,.48,.23)*(.2+.35*facet+.4*spec)+.15*u)*lightScale*(dark?.52:1);
-      const shade=gauss(u,.255,.137)*(.28+.72*(1-spec))*(1-.6*facet);
+      const glint=(highlightD*(.49+.46*spec)+highlightU*(.2+.35*facet+.4*spec)+.15*u)*lightScale*(dark?.52:1);
+      const shade=shadeU*(.28+.72*(1-spec))*(1-.6*facet);
       const at=(py*ww+px)*4;
       for(let m=0;m<3;m++){
         const shift=(m-1)*1.85*(1-u)*lensScale;
         const col=sample(source,(sx+shift*nx)*sourceScaleX,(sy+shift*ny)*sourceScaleY,m);
-        bits[at+m]=col+(255-col)*glint-shade*[75,57,32][m];
+        bits[at+m]=col+(255-col)*glint-shade*shadeByChannel[m];
       }
       bits[at+3]=255*opacity;
     }

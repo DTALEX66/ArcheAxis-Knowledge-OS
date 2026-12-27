@@ -40,7 +40,9 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
   const shortcut=(page:string,label:string)=>onOpenPage?<button type="button" onClick={()=>onOpenPage(page)}>{label}</button>:null;
   const panels: Record<SettingsSection, ReactNode> = {
     general: <><section className="sideglass-appearance-region" aria-labelledby={id + "-appearance"}><h3 id={id + "-appearance"}>外观</h3>{(active === "general" || appearanceVisited) && <div className="aaos-appearance-layout sideglass-full-appearance">
-      <GlassSurface as="aside" material="pane" lens={false} className="aaos-appearance-preview sideglass-appearance-pane" aria-label="当前外观实时预览"><div className="appearance-sample-heading">
+      <GlassSurface as="aside" material="pane" lens={false} className="aaos-appearance-preview sideglass-appearance-pane" aria-label="当前外观实时预览">
+        <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="设置" title={ORBIT_SETTINGS_SECTIONS[0].label}/>
+        <div className="appearance-sample-heading">
           <h3 className="appearance-preview-heading" tabIndex={-1}>工作台预览</h3>
           <button type="button" aria-pressed={sampleRail} onClick={()=>setSampleRail(value=>!value)}>预览左侧导航</button>
         </div>
@@ -114,7 +116,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
           hidden={active!==section.id} tabIndex={0}>
           <GlassSurface as="section" material="pane" lens={false}
             className={"sideglass-stage-body stitch-settings-pane stitch-settings-" + section.id + (section.id === "extensions" ? " stitch-settings-plans" : "")}>
-            <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="设置" title={section.label} />
+            {section.id!=="general" && <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="设置" title={section.label} />}
             {panels[section.id]}
           </GlassSurface>
         </TabsPrimitive.Content>)}

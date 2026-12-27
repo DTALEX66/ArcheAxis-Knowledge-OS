@@ -241,7 +241,7 @@ function ResearchVersionComparison({doc,decode,history}:{
              <button type="button" className="study-link" aria-label={`查看 ${i?"B":"A"} 版记录`} onClick={()=>history(record.version,record.content_sha256)}>查看记录<ChevronRight size={14}/></button>
            </div>
            <details>
-             <summary>内容指纹 · {record.content_sha256.slice(0,10)}</summary>
+             <summary>查看完整内容指纹</summary>
              <code tabIndex={0} aria-label={`${i?"B":"A"} 版完整内容指纹`}>{record.content_sha256}</code>
            </details>
          </div>)}
@@ -280,7 +280,7 @@ export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
       void coreCommand<SourceDto>("source_get",{source_id:ref.source_id}).then(source=>{
         if(live&&source.source_id===ref.source_id&&source.sha256===ref.sha256)
           setNames(prior=>new Map(prior).set(key(ref),source.original_name));
-      }).catch(()=>{ /* The pinned hash remains visible without a display name. */ });
+      }).catch(()=>{ /* The source stays fixed by id and hash; never guess its name. */ });
     }
     return ()=>{live=false;};
   },[document_id,version,decode]);
@@ -292,7 +292,7 @@ export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
     setSeen(old=>old.includes(key)?old:[...old,key]);
   },[opened]);
   const key=(ref:Original)=>ref.source_id+":"+ref.sha256;
-  const name=(ref:Original)=>names.get(key(ref))??"固定原件";
+  const name=(ref:Original)=>names.get(key(ref))??"原件名称待核";
   const allChecked=!!claim&&sources.length===2 && [claim,...sources].every(m=>checked.includes(key(m.reference)));
   function status(ref:Original) {
     const id=key(ref);
@@ -311,7 +311,7 @@ export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
     {claim?<><div className="orbit-claim">
       <div><small>{claim.publicInfo?.lead?"固定来源":boundQuote(claim)?"原文引文":"原件说明"}</small>{status(claim.reference)}</div>
       <h3>{excerpt(claim)}</h3>
-      <button onClick={()=>open(claim)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 {claim.reference.sha256.slice(0,10)} · 打开原文</button>
+      <button onClick={()=>open(claim)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · 打开原文</button>
     </div>
     <header><h3>对照来源</h3><small>{allChecked&&"本次已核对当前展示的 3 项 · "}来源独立性待人工确认</small></header>
     {groups.length>3&&<p>共 {groups.length} 组，当前展示前 3 组。其余请在「证据对比」中查看。</p>}
@@ -319,7 +319,7 @@ export function OrbitResearch({doc,value,decode,open,opened,history,children}:{
       <article key={m.id}>
         <button onClick={()=>open(m)} aria-label={"打开来源 "+(i+1)+" 原文"}>
           <i><FileText size={16}/></i><span><b title={name(m.reference)}>{i===0?"A · ":"B · "}{m.publicInfo?.title||name(m.reference)}</b>
-          <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"} {m.reference.sha256.slice(0,10)}</small></span>打开原文<ChevronRight size={14}/>
+          <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>打开原文<ChevronRight size={14}/>
         </button>
         {status(m.reference)}
         <p tabIndex={0}>{excerpt(m)}</p>

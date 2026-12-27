@@ -957,27 +957,26 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
           </button>
         </div>
     </GlassSurface>}
-    <header className="tide-study-nav" role={shown?"navigation":undefined} aria-label={shown?"历史研究导航":undefined}>
-      <button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
-      epoch.current++;historyGeneration.current++;
-      clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
-    }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>
-      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow={<>研究库　/　{documentDisplayTitle(shown?.title??b.title)}</>}
-        title={shown ? shownValue?.question||shown.title : b.value.question.trim()||"新研究问题"}
-        actions={shown?<button type="button" className="tide-history-current" onClick={returnFromHistory}>返回当前研究草稿</button>:undefined}
-        headingRef={researchHeading} headingProps={{tabIndex:-1}} />
-    </header>
+    <div className="research-workspace-grid" data-related-external={relatedOutlet ? true : undefined}><div className="research-main-column" data-business-glass-frame="peer"
+      role={shown?"complementary":undefined} aria-label={shown?"只读文档":undefined}><OpticalLayer role="pane"/>
+      <header className="tide-study-nav" role={shown?"navigation":undefined} aria-label={shown?"历史研究导航":undefined}>
+        <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究库"
+          title={shown?"历史研究":documentDisplayTitle(b.title)||"研究草稿"}
+          actions={<><button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
+            epoch.current++;historyGeneration.current++;
+            clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
+          }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>
+          {shown?<button type="button" className="tide-history-current" onClick={returnFromHistory}>返回当前研究草稿</button>:null}</>}
+          headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      </header>
+      {shown && <h3 className="tide-pane-heading" tabIndex={-1}>{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
+      {!shown && <h3 className="tide-pane-heading">{({overview:"主张与证据",evidence:"主张与证据",notes:"假设与方法",conclusions:"判断与修订",log:"修订与成果",tools:"研究工具",export:"导出研究摘录",conversation:"研究对话"} as Record<string,string>)[researchPane]}</h3>}
+    <div className="research-stage-content" tabIndex={0} role="region" aria-label="当前研究内容">
     {error&&b.attempt?<div className="research-save-recovery"><p>保存结果待确认，草稿已保留，请重试原请求以免重复创建。</p><button type="button" disabled={busy||readonly} onClick={()=>void save()}>重试原保存请求</button></div>:null}
     {!documentLease.canWrite?<div className="research-reference-actions">
       <p role="status">此文档已有写入视图；研究记录只读，草稿保留。</p>
       {documentLease.canRevealOwner?<button type="button" onClick={documentLease.revealOwner}>打开文档写入视图</button>:null}
     </div>:null}
-
-    <div className="research-workspace-grid" data-related-external={relatedOutlet ? true : undefined}><div className="research-main-column" data-business-glass-frame="peer"
-      role={shown?"complementary":undefined} aria-label={shown?"只读文档":undefined}><OpticalLayer role="pane"/>
-      {shown && <h3 className="tide-pane-heading" tabIndex={-1}>{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
-      {!shown && <h3 className="tide-pane-heading">{({overview:"主张与证据",evidence:"主张与证据",notes:"假设与方法",conclusions:"判断与修订",log:"修订与成果",tools:"研究工具",export:"导出研究摘录",conversation:"研究对话"} as Record<string,string>)[researchPane]}</h3>}
-    <div className="research-stage-content" tabIndex={0} role="region" aria-label="当前研究内容">
       {!shown && researchPane==="log" && <section tabIndex={-1} data-research-pane="log">
         <p>{b.base?"当前研究版本 V"+b.base.version:"尚未保存研究版本。"}</p>
         {b.value.conclusions.map((c,i)=><p key={c.id}>判断 {i+1}　{c.text}</p>)}

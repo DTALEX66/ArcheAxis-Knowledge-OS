@@ -363,6 +363,8 @@ it("keeps the Wikipedia lead separate from full replay, manual review and both s
  const fingerprint=within(identities).getByLabelText("A 版完整内容指纹");
  expect(fingerprint).toHaveTextContent("a".repeat(64));
  expect(fingerprint.closest("details")).not.toHaveAttribute("open");
+ expect(fingerprint.closest("details")?.querySelector("summary")).toHaveTextContent("查看完整内容指纹");
+ expect(fingerprint.closest("details")?.querySelector("summary")).not.toHaveTextContent("a".repeat(10));
  expect(pane.querySelector("[data-research-lead]")?.textContent).toBe(sentence);
  expect(pane).not.toHaveTextContent(/Infobox|附注|后文|待核对/);
  expect(area.getByText("来源独立性待人工确认")).toBeVisible();
@@ -1205,6 +1207,10 @@ it("historical research exposes an explicit top-level return to the current draf
  expect(stage.scrollTop).toBe(0);expect(heading).toHaveFocus();
  expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("历史只读，当前草稿未替换。");
  const nav=screen.getByRole("navigation",{name:"历史研究导航"});
+ const historicalPeer=screen.getByRole("complementary",{name:"只读文档"});
+ expect(nav.parentElement).toBe(historicalPeer);
+ expect(stage.parentElement).toBe(historicalPeer);
+ expect(heading.parentElement).toBe(historicalPeer);
  expect(within(nav).getByRole("button",{name:"返回研究库"})).toBeVisible();
  expect(screen.getAllByRole("button",{name:"返回当前研究草稿"})).toHaveLength(1);
  expect(screen.queryByRole("button",{name:"回到当前研究草稿"})).not.toBeInTheDocument();

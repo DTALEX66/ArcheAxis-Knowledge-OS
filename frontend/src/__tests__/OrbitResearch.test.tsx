@@ -29,7 +29,12 @@ it("keeps all pins and the unknown judgment while moving a different work into B
   const view=render(<OrbitResearch {...props} opened={ref("d")}/>);
   expect(screen.getByText("来源独立性待人工确认")).toBeVisible();
   expect(screen.queryByRole("checkbox")).toBeNull();
+  const first=screen.getByRole("button",{name:"打开来源 1 原文"});
   const button=screen.getByRole("button",{name:"打开来源 2 原文"});
+  expect(first).toHaveTextContent("A · 同名 41 克");
+  expect(button).toHaveTextContent("B · 同名 41 克");
+  for(const item of [first,button])expect(item).not.toHaveTextContent(/b{10}|f{10}/);
+  expect(screen.getByRole("button",{name:/固定原件 .*打开原文/})).not.toHaveTextContent("a".repeat(10));
   button.focus();
   fireEvent.click(button);
   expect(open.mock.calls[0][0].reference).toEqual(ref("f"));

@@ -153,8 +153,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 
-/* P08-P10 use the same real business pane as P11/P12. Preserve the
-   existing single teaching scroll owner; don't introduce a nested scroller. */
+/* P08-P10 share the outer work surface and keep one teaching scroll
+   owner inside its fixed glass. The dock grid itself must not reserve
+   native scrollbar width against the business frame. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])
 .stitch-teaching:not([hidden]) {
@@ -164,8 +165,24 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:16px;align-self:start;
     min-width:0;max-width:100%;height:auto;overflow:visible;
   }
+  & > .sideglass-teaching-body > .sideglass-teaching-overview-scroll {
+    display:flex;flex-direction:column;gap:16px;min-width:0;min-block-size:0;
+  }
   &[data-sideglass-dock-frame] > .sideglass-teaching-body {
     min-block-size:var(--sideglass-work-min,var(--sideglass-paper-min));
+  }
+  @media (min-width:1240px) and (min-height:640px) {
+    &[data-sideglass-dock-frame] {
+      grid-template-rows:minmax(0,1fr);overflow:visible;scrollbar-gutter:auto;
+      & > .sideglass-teaching-body {
+        block-size:100%;max-block-size:100%;min-block-size:0;align-self:stretch;overflow:clip;
+        & > .stitch-teaching-topic {flex:0 0 auto}
+        & > .sideglass-teaching-overview-scroll {
+          flex:1 1 0;min-block-size:0;overflow:auto;overscroll-behavior:contain;
+          scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-block:8px;padding:2px 8px 10px 2px;
+        }
+      }
+    }
   }
 }
 

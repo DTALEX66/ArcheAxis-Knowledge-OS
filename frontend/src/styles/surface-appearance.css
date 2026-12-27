@@ -304,9 +304,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .appearance-sample[data-sample-dock=split] .appearance-sample-search {width:100%}
 }
 
-/* P19 desktop: the visible collapsed-rail section heading spends space from
-   the same fixed work budget as the existing preview/controls. Never add its
-   height on top of two independently full-height appearance peers. */
+/* P19 desktop: both existing peers share the allocated work height from
+   the same top edge. The navigation-only title belongs to the existing
+   preview peer; it does not spend a separate dock row. */
 @media(min-width:1240px) and (min-height:640px) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
   .space-view[data-space-page="19"] .stitch-settings-layout[data-sideglass-dock-frame] {
@@ -322,10 +322,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
           overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:12px;
         }
         & > .stitch-settings-general.sideglass-stage-body {
-          display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;
+          display:grid;grid-template-rows:minmax(0,1fr);gap:0;
           overflow:visible;scrollbar-gutter:auto;
-          & > [data-sideglass-compact-header] {grid-row:1}
-          & > .sideglass-appearance-region {grid-row:2;min-block-size:0;min-inline-size:0}
+          & > .sideglass-appearance-region {grid-row:1;min-block-size:0;min-inline-size:0}
           & .sideglass-full-appearance {
             block-size:100%;min-block-size:0;grid-template-rows:minmax(0,1fr);
             & > .sideglass-appearance-pane {max-block-size:100%;min-block-size:0}

@@ -99,12 +99,16 @@ export function wallTileBounds(tiles:WallTiles,left:number,top:number,right:numb
  return {low,high};
 }
 const HOST='.app-shell.fusion-workspace[data-sideglass-authority]';
+const MAST_OWNER='.fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon))';
+export function independentMaterialMast(element:Element):boolean{
+ return element.matches(MAST_OWNER)&&!element.closest('details:not([open])');
+}
 const OWNER=[
  '[data-business-glass-frame="peer"]:not(.stitch-settings-general)',
  '.tide-areas','.aaos-secondary-rail','.aaos-page-rail','.tide-section-rail','.aaos-tabs-rail',
  '[data-glass-surface="track"]','[data-glass-surface="sidebar"]','[data-glass-surface="segments"]',
  '[data-glass-surface="hero"]','[data-glass-surface="floating"]',
- '.fusion-header .sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)',
+ MAST_OWNER,
  '.sideglass-intent > .home-search-bar','.sideglass-dock-toggle','.tide-companion-trigger',
  '.stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"]',
  // The authority renders this particular idle P13 outer peer only if its
@@ -163,15 +167,16 @@ export function mountMaterialReadability(source:HTMLCanvasElement,palette:Palett
    const outer=e.parentElement?.closest<HTMLElement>(OWNER);
    // Nested segments and ordinary controls already sit on the outer safe
    // material. Independent marked panes retain their own actual material.
-   if(outer&&measured.has(outer)&&e.dataset.businessGlassFrame!=='peer'&&!e.matches('.tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail')){clear(e);last.delete(e);continue;}
+   const mast=independentMaterialMast(e);
+   if(outer&&measured.has(outer)&&!mast&&e.dataset.businessGlassFrame!=='peer'&&!e.matches('.tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail')){clear(e);last.delete(e);continue;}
    const interactive=e.matches('button,.home-search-bar');
-   const key=[revision,x,y,right,bottom,interactive&&e.matches(':hover'),interactive&&e.matches(':focus-within')].join(':');if(last.get(e)===key){if(known.has(e))measured.add(e);continue;}last.set(e,key);
+   const key=[revision,x,y,right,bottom,interactive&&e.matches(':hover'),interactive&&e.matches(':focus-within'),mast?cs.backgroundImage:'',mast?cs.color:''].join(':');if(last.get(e)===key){if(known.has(e))measured.add(e);continue;}last.set(e,key);
    // No new frame on deliberately transparent grouping/structural containers.
    // Existing true material gradients and opaque controls own actual glass.
    if(e.dataset.aaosMaterialGuard==='solid'){clear(e);}
    const actual=getComputedStyle(e),image=actual.backgroundImage;
    const base=saved.get(e)?.base??computedColour(actual.backgroundColor,panel);
-   if(image==='none'&&base.alpha===0){clear(e);continue;}
+   if(image==='none'&&base.alpha===0&&!mast){clear(e);continue;}
    measured.add(e);known.add(e);
    const stops=computedMaterialStops(image,panel).map(stop=>composeMaterial(stop,base));
    let plan:{alpha:number;solid:boolean}={alpha:1,solid:false};
@@ -183,7 +188,12 @@ export function mountMaterialReadability(source:HTMLCanvasElement,palette:Palett
      const ctx=source.getContext('2d',{willReadFrequently:true});
      if(ctx)tiles=buildWallTiles(ctx.getImageData(0,0,source.width,source.height).data,source.width,source.height);
     }
-    if(tiles)plan=materialUnderlay(saturatedBounds(wallTileBounds(tiles,x,y,right,bottom)),stops,panel,inks);
+    if(tiles){
+     // Mast controls have independently rendered ink. Do not rely on an
+     // unrelated ancestor's safe material; check the actual button ink too.
+     const required=mast?[...inks,computedColour(actual.color,panel).rgb]:inks;
+     plan=materialUnderlay(saturatedBounds(wallTileBounds(tiles,x,y,right,bottom)),stops,panel,required);
+    }
    }catch{/* genuine local solid underlay if wallpaper read fails */}
    if(plan.alpha>0){
     if(!saved.has(e))saved.set(e,{color:e.style.getPropertyValue('background-color'),colorPriority:e.style.getPropertyPriority('background-color'),image:e.style.getPropertyValue('background-image'),imagePriority:e.style.getPropertyPriority('background-image'),base});
@@ -208,7 +218,10 @@ export function mountMaterialReadability(source:HTMLCanvasElement,palette:Palett
  };
  const ownerEvents=['pointerover','pointerout','focusin','focusout'] as const;
  const observer=enabled?new MutationObserver(schedule):null;
- observer?.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-sideglass-active-view','aria-hidden']});
+ observer?.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-sideglass-active-view','aria-hidden','open']});
+ // The actual wall/theme CSS variables can change after the layout-effect
+ // paint. Revalidate independent mast gradient/ink fingerprints at that point.
+ observer?.observe(root,{attributes:true,attributeFilter:['style','data-aaos-theme','data-finish','data-aaos-surface-style']});
  if(enabled){for(const name of ownerEvents)document.addEventListener(name,ownerState,true);window.addEventListener('resize',schedule);window.addEventListener('hashchange',schedule);document.addEventListener('aaos-sideglass-dock-geometry',schedule,true);document.addEventListener(ADVANCED_GEOMETRY_EVENT,schedule);document.addEventListener('scroll',schedule,true);forced.addEventListener('change',schedule);reduced.addEventListener('change',schedule);}
  const link=readableLinkInk(rgb(palette.accent),text,muted,dark);
  root.style.setProperty('--aaos-readable-link-ink',`rgb(${link.join(' ')})`);

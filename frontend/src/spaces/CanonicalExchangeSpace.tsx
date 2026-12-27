@@ -2,6 +2,8 @@ import { OpticalLayer } from "../design-system/OpticalLayer";
 import { Button, Field, PageHeader, SecondaryRail, Select } from "../design-system/shell";
 import { Files, FileOutput, ArrowLeftRight, ShieldCheck } from "lucide-react";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
+import { sourceKey } from "../presentation/materialVisit";
+import { localDateTime } from "../presentation/display";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentExportDto, DocumentsListDto, OriginalDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
@@ -157,8 +159,27 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   const catalogEmpty=sourcesLoaded&&!sourceListBusy&&!sources.length&&!sourceListError&&!original&&!sourceBusy&&!sourceError&&!sourceMessage;
   const matchedSources=sources.filter(s=>`${s.original_name} ${s.source_id}`.toLocaleLowerCase().includes(sourceFilter.trim().toLocaleLowerCase()));
   const sourcePageCount=Math.max(1,Math.ceil(matchedSources.length/24)),currentSourcePage=Math.min(sourcePage,sourcePageCount-1);
-  const nameCounts = new Map<string,number>();
-  for (const source of sources) nameCounts.set(source.original_name, (nameCounts.get(source.original_name) ?? 0) + 1);
+  // Use the same full identity ordering as the library; the ordinal is only
+  // a caption within the currently read directory, not a read/write key.
+  const nameGroups=new Map<string,SourceDto[]>();
+  for(const source of sources){const key=source.original_name.toLocaleLowerCase(),group=nameGroups.get(key)??[];group.push(source);nameGroups.set(key,group);}
+  const duplicateCaptions=new Map<string,{number:number;total:number}>();
+  for(const group of nameGroups.values()){
+    if(group.length<2)continue;
+    group.sort((a,b)=>sourceKey(a).localeCompare(sourceKey(b)));
+    group.forEach((item,index)=>duplicateCaptions.set(sourceKey(item),{number:index+1,total:group.length}));
+  }
+  const duplicateCaption=(source:SourceDto)=>{
+    const slot=duplicateCaptions.get(sourceKey(source));
+    return slot? `同名原件 ${slot.number}/${slot.total}` : undefined;
+  };
+  const importedDate=(source:SourceDto)=>{
+    const value=localDateTime(typeof source.imported_at==="string"?source.imported_at:undefined);
+    return value==="时间未记录"||value==="时间待核对"?undefined:`导入 ${value}`;
+  };
+  const duplicateReceipts=sources.filter(item=>duplicateCaptions.has(sourceKey(item))).map(item=>({
+    name:item.original_name,caption:duplicateCaption(item),imported_at:item.imported_at,source_id:item.source_id,source_revision:item.source_revision,sha256:item.sha256,
+  }));
   // The active task owns the one shared context row, inside its existing
   // business surface. Hidden tab content remains mounted and unchanged.
   const contextHeader=(title:string,actions=parentReturn)=><PageHeader sideglassStage sideglassCompact="toolbar" className="exchange-context-heading" eyebrow="资料库 · 导入与互通" title={title} actions={actions}/>;
@@ -186,11 +207,11 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
         <details ref={folderSection} className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。点“开始处理本批文件”完成转换。再从 Markdown 或 JSON Canvas 所在行点“映射此原件中的链接”，在阅读页选择本批笔记和附件。</p><FolderIngest onOpenSource={(id,job,revision)=>void openSource(id,job,revision===undefined?undefined:{source_id:id,sha256:revision})} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
       </section>
       <div className="exchange-columns" data-catalog-empty={catalogEmpty||undefined}><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>原件目录</h3><Button disabled={sourceListBusy} onClick={()=>void refreshSources()}>刷新原件目录</Button></div>{sourceListError?<p role="alert">目录读取失败，{sourceListError.message}{sourcesLoaded?"；保留上次已读取的目录，最新状态待核对。":""}</p>:null}{sourceListBusy?<p role="status">{sourcesLoaded?"正在刷新原件目录，保留上次已读取内容…":"正在读取原件目录…"}</p>:null}
-        {!catalogEmpty?<Field label="筛选已读原件" value={sourceFilter} onChange={e=>{setSourceFilter(e.target.value);setSourcePage(0);}} />:null}<ul className="exchange-object-list">{matchedSources.slice(currentSourcePage*24,(currentSourcePage+1)*24).map(s=><li key={s.source_id}><button aria-description={(nameCounts.get(s.original_name) ?? 0)>1?s.source_revision:undefined} aria-pressed={sourceTarget.current?.id===s.source_id} onClick={()=>void openSource(s.source_id,undefined,s)}><span>{s.original_name}</span>{(nameCounts.get(s.original_name) ?? 0)>1 && <small aria-hidden="true"> · {s.source_revision.slice(0,12)}</small>}</button></li>)}</ul>
+        {!catalogEmpty?<Field label="筛选已读原件" value={sourceFilter} onChange={e=>{setSourceFilter(e.target.value);setSourcePage(0);}} />:null}<ul className="exchange-object-list">{matchedSources.slice(currentSourcePage*24,(currentSourcePage+1)*24).map(s=><li key={s.source_id}><button aria-label={duplicateCaption(s)?`${s.original_name} · ${duplicateCaption(s)}`:undefined} aria-description={duplicateCaption(s)?importedDate(s):undefined} aria-pressed={sourceTarget.current?.id===s.source_id} onClick={()=>void openSource(s.source_id,undefined,s)}><span>{s.original_name}</span>{duplicateCaption(s)&&<small aria-hidden="true">{duplicateCaption(s)}{importedDate(s)?` · ${importedDate(s)}`:""}</small>}</button></li>)}</ul>
         {sourcePageCount>1?<div className="exchange-result-actions" aria-label="原件目录分页"><Button disabled={currentSourcePage===0} onClick={()=>setSourcePage(currentSourcePage-1)}>上一页</Button><span>第 {currentSourcePage+1} / {sourcePageCount} 页 · 已读取匹配 {matchedSources.length} 份</span><Button disabled={currentSourcePage+1>=sourcePageCount} onClick={()=>setSourcePage(currentSourcePage+1)}>下一页</Button></div>:null}{catalogEmpty?<p>还没有原件，请先导入资料。</p>:null}{sources.length>0&&matchedSources.length===0?<p>已读取的目录中没有匹配原件。<Button onClick={()=>{setSourceFilter("");setSourcePage(0);}}>清空筛选</Button></p>:null}{sources.length >= 500 && <p>仅列出最近 500 份原件，较早的请按编号打开。</p>}
-        <details className="exchange-advanced"><summary>按编号定位原件（高级）</summary><form onSubmit={e=>{e.preventDefault();if(sourceId.trim())void openSource(sourceId.trim());}}><Field label="按原件编号定位" help="输入已知的精确编号，不按同名文件猜测。" value={sourceId} onChange={e=>setSourceId(e.target.value)} /><Button type="submit" disabled={!sourceId.trim()}>读取所选原件</Button></form></details>
+        <details className="exchange-advanced"><summary>按编号定位原件（高级）</summary><form onSubmit={e=>{e.preventDefault();if(sourceId.trim())void openSource(sourceId.trim());}}><Field label="按原件编号定位" help="输入已知的精确编号，不按同名文件猜测。" value={sourceId} onChange={e=>setSourceId(e.target.value)} /><Button type="submit" disabled={!sourceId.trim()}>读取所选原件</Button></form>{duplicateReceipts.length>0?<RawReceiptButton label="同名原件目录身份" visibleLabel="核对同名原件身份" category="data" payload={{scope:"当前已读取目录",rows:duplicateReceipts}}/>:null}</details>
       </section><section ref={sourceDetail} className="exchange-card" data-business-glass-frame="peer" aria-label="原件及转换详情" hidden={catalogEmpty} aria-busy={sourceBusy}><OpticalLayer role="pane"/>{sourceBusy?<div className="exchange-import-progress" role="status"><strong>{sourceStage==="metadata"?"正在确认原件身份与版本":sourceStage==="bytes"?"正在读取原件字节":"正在核对原件指纹"}…</strong><small>原件保存回执与详情读取分别确认；当前尚未核验原件内容。</small></div>:null}{sourceError?<><p role="alert">原件未核验：{sourceError.message}</p>{!original&&sourceTarget.current?<Button onClick={retrySource}>重试读取同一原件</Button>:null}</>:null}{sourceMessage?<p role="status">{sourceMessage}</p>:null}
-        {original?<><h3 ref={resultHeading} tabIndex={-1}>{original.original.name}</h3><p>原文件校验通过 · {original.bytes.byteLength} 字节 · 已按核对时的版本固定保存</p><p className="exchange-action-reason">原件按所选版本读取、手动下载，不以转换结果替代，不自动外发。</p><div className="exchange-result-actions"><Button onClick={downloadOriginal}>下载已核对的原文件</Button>{onReadSource?<Button onClick={()=>onReadSource({source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId})}>阅读此原件与整理知识候选</Button>:null}</div><h3>派生正文、结构、定位与损失</h3><JobContent sourceId={original.source.source_id} sourceRevision={original.source.source_revision} name={original.original.name} pinnedJobId={original.jobId} readOnly/></>:sources.length > 0 && !sourceMessage && !sourceError && !sourceBusy ? <p>从左侧选择一份原件，查看校验、下载与派生内容；原始版本信息在“系统与诊断”中可查。</p> : null}
+        {original?<><h3 ref={resultHeading} tabIndex={-1}>{original.original.name}</h3>{duplicateCaption(original.source)?<p>{duplicateCaption(original.source)}{importedDate(original.source)?` · ${importedDate(original.source)}`:""}</p>:null}<p>原文件校验通过 · {original.bytes.byteLength} 字节 · 已按核对时的版本固定保存</p><p className="exchange-action-reason">原件按所选版本读取、手动下载，不以转换结果替代，不自动外发。</p><div className="exchange-result-actions"><Button onClick={downloadOriginal}>下载已核对的原文件</Button>{onReadSource?<Button onClick={()=>onReadSource({source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId})}>阅读此原件与整理知识候选</Button>:null}</div><h3>派生正文、结构、定位与损失</h3><JobContent sourceId={original.source.source_id} sourceRevision={original.source.source_revision} name={original.original.name} pinnedJobId={original.jobId} readOnly/></>:sources.length > 0 && !sourceMessage && !sourceError && !sourceBusy ? <p>从左侧选择一份原件，查看校验、下载与派生内容；原始版本信息在“系统与诊断”中可查。</p> : null}
         {sourceListError||sourceError||original?<details className="exchange-advanced"><summary>系统与诊断</summary><div className="exchange-diagnostic-actions">{sourceListError?<RawReceiptButton label="原件目录读取错误详情" payload={sourceListError.origin}/>:null}{sourceError?<RawReceiptButton label="原件读取错误详情" payload={sourceError.origin}/>:null}{original?<RawReceiptButton label="原件与处理任务详细信息" category="data" payload={{source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId}}/>:null}</div></details>:null}
       </section></div>
     </section>
