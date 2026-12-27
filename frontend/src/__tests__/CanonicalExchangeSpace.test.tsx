@@ -410,7 +410,7 @@ it("puts exactly one current context row and parent return inside the existing a
  await screen.findByRole("button",{name:/原件.txt/});
  const modes=[["原件与转换","导入资料"],["文档导出","审阅导出范围"],["人工教学交换","人工教学交换"],["互通资格","分别核验四类互通目标"]] as const;
  for(const [mode,title] of modes){
-  fireEvent.click(screen.getByRole("button",{name:mode,exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:new RegExp(`^${mode}$`)}));
   const h=screen.getByRole("heading",{name:title,level:2});
   const row=h.closest(".exchange-context-heading")!;
   expect(row.closest('[data-business-glass-frame="peer"]')).toBeTruthy();
