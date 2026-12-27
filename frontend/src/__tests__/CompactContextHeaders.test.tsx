@@ -45,7 +45,7 @@ it("routes focus to visible work when open, keeps the business heading after clo
  expect(findPageFocusHeading(container)).toBe(body);
  expect(heading).not.toHaveAttribute("aria-hidden");
  frame.setAttribute("data-sideglass-dock-frame","closed");
- expect(findPageFocusHeading(container)).toBe(body);
+ expect(findPageFocusHeading(container)).toBe(heading);
  frame.setAttribute("data-sideglass-dock-frame","open");
  body.setAttribute("hidden","");
  expect(findPageFocusHeading(container)).toBe(heading); heading.focus();expect(heading).toHaveFocus();

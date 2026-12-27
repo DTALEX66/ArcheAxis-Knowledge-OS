@@ -735,7 +735,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & [data-sideglass-compact-header] .aaos-page-description {flex-basis:100%}
   & [data-sideglass-compact-header] .aaos-page-actions {gap:6px}
-  & [data-sideglass-dock-frame] [data-sideglass-redundant-navigation] {
+  & [data-sideglass-dock-frame=open] [data-sideglass-redundant-navigation] {
     position:absolute;inline-size:1px;block-size:1px;
     min-width:0;width:1px;min-height:0;height:1px;
     padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
