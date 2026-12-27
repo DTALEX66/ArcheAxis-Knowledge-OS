@@ -74,3 +74,17 @@
 .stitch-relations-first-use { display:grid; gap:8px; padding-block:12px; }
 .stitch-relations-first-use>div { display:flex; gap:8px; flex-wrap:wrap; }
 .stitch-relation-evidence-state { display:inline-block; padding:2px 6px; border:1px solid var(--ax-border); border-radius:4px; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
+
+/* Keep compared version and draft basis visible above the same graph/list. */
+.stitch-relations-session {display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;}
+.stitch-relations-session > p {flex:1 1 18rem;}
+.stitch-relations-session > button {flex:none;}
+/* A saved document is the primary chooser task, not a toolbar chip. */
+.stitch-relations-chooser {gap:16px;align-content:start;}
+.stitch-relations-chooser ul {grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;}
+.stitch-relations-chooser li button,.stitch-relations-card>ul[aria-label="已保存文档"] button {
+  display:grid;gap:3px;justify-items:start;align-content:center;padding:10px 14px;
+}
+.stitch-relations-chooser li button {min-block-size:68px;}
+.stitch-relations-chooser li button > strong,.stitch-relations-card>ul[aria-label="已保存文档"] button > strong {font-weight:600;color:var(--ax-fg);text-align:left;}
+.stitch-relations-chooser li button > span,.stitch-relations-card>ul[aria-label="已保存文档"] button > span {font-size:var(--ax-text-caption);}

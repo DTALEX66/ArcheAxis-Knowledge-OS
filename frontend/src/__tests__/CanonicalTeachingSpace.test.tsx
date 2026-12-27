@@ -441,3 +441,20 @@ it("P16 embedded workspace shows a single exchange surface and preserves authori
  expect(navigate).toHaveBeenCalledTimes(1);expect(navigate).toHaveBeenCalledWith("08");
  expect(bridge.call.mock.calls.every(([op])=>["teaching_list","teaching_get"].includes(op))).toBe(true);
 });
+
+it.each([
+ ["08","先明确学习对象与问题",null],
+ ["09","把已有需求整理成讲解方案","查看教学需求"],
+ ["10","核对方案并记录本次交付","查看表达方案"],
+] as const)("the %s overview distinguishes the real next stage before the editor is opened",async(page,title,previous)=>{
+ const route=vi.fn();renderUi(<CanonicalTeachingSpace pageId={page} onOpenPage={route}/>);
+ const intro=screen.getByRole("region",{name:"本阶段任务"});
+ expect(within(intro).getByRole("heading",{name:title})).toBeVisible();
+ expect(within(intro).getByRole("button",{name:"新建记录或编辑草稿"})).toHaveAttribute("aria-expanded","false");
+ expect(screen.queryByRole("textbox",{name:"内容"})).toBeNull();
+ if(previous){fireEvent.click(within(intro).getByRole("button",{name:previous}));expect(route).toHaveBeenCalledWith(page==="09"?"08":"09");}
+ fireEvent.click(within(intro).getByRole("button",{name:"新建记录或编辑草稿"}));
+ expect(await screen.findByRole("textbox",{name:"内容"})).toBeVisible();
+ expect(within(intro).queryByRole("heading",{name:title})).toBeNull();
+ expect(creates).toHaveLength(0);
+});

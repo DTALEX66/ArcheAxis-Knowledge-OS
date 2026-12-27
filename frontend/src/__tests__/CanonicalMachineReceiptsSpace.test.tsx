@@ -147,3 +147,42 @@ it("SIMULATED: wrong fixed version in the detail never reveals either list or re
   expect(screen.queryByLabelText("历史机器回答")).toBeNull();
   expect(screen.queryByText("已确认的历史记录；当前授权未读取。")).toBeNull();
 });
+
+it("retries only the pinned historical task outside the list, rejecting a wrong identity and never executing it",async()=>{
+  let reads=0;
+  bridge.call.mockImplementation(async(op:string,p:{task_id?:string})=>{
+    if(op==="machine_tasks_list")return {items:[],next_cursor:null};
+    if(op!=="machine_task_get"||p.task_id!=="pinned_task")throw new Error("unexpected operation");
+    if(++reads===1)throw new Error("failed read");
+    return reads===2?{...row("another_task"),conditions:JSON.stringify({answer:{answer:"WRONG ID ANSWER"}})}:row("pinned_task");
+  });
+  render(<CanonicalMachineReceiptsSpace initialTaskId="pinned_task"/>);
+  const retry=await screen.findByRole("button",{name:"重新读取该任务"});
+  fireEvent.click(retry);
+  expect(await screen.findByRole("button",{name:"重新读取该任务"})).toBeVisible();
+  expect(screen.queryByText("WRONG ID ANSWER")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"重新读取该任务"}));
+  expect(await screen.findByLabelText("历史机器回答")).toHaveTextContent("SYNTHETIC answer");
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_task_get")).toEqual(Array.from({length:3},()=>["machine_task_get",{task_id:"pinned_task"}]));
+  expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get","sources_list"].includes(op))).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
+  expect(screen.getByRole("button",{name:"刷新任务记录"})).toHaveFocus();
+  expect(screen.queryByLabelText("历史机器回答")).toBeNull();
+});
+
+it("ignores a late pinned ACK after a new explicit target is opened",async()=>{
+  let finish!:(value:unknown)=>void;
+  const newer={...row("newer"),conditions:JSON.stringify({answer:{answer:"NEWER ANSWER"}})};
+  bridge.call.mockImplementation((op:string,p:{task_id?:string})=>{
+    if(op==="machine_tasks_list")return Promise.resolve({items:[],next_cursor:null});
+    if(op==="machine_task_get"&&p.task_id==="older")return new Promise(resolve=>{finish=resolve;});
+    if(op==="machine_task_get"&&p.task_id==="newer")return Promise.resolve(newer);
+    return Promise.reject(Error(op));
+  });
+  const {rerender}=render(<CanonicalMachineReceiptsSpace initialTaskId="older"/>);
+  rerender(<CanonicalMachineReceiptsSpace initialTaskId="newer"/>);
+  expect(await screen.findByLabelText("历史机器回答")).toHaveTextContent("NEWER ANSWER");
+  await act(async()=>finish(row("older")));
+  expect(screen.getByLabelText("历史机器回答")).toHaveTextContent("NEWER ANSWER");
+  expect(screen.queryByText("SYNTHETIC answer")).toBeNull();
+});

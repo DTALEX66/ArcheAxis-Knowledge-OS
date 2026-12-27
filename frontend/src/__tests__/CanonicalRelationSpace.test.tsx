@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor, act, within } from "@testing-librar
 import { CanonicalRelationSpace } from "../spaces/CanonicalRelationSpace";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../design-system/AaosPrimitives", () => ({ AaosDialog: ({ open, children, title }: any) => open ? <div role="dialog" aria-label={title}>{children}</div> : null }));
+vi.mock("../design-system/AaosPrimitives", () => ({ AaosDialog: ({ open, children, title, trigger }: any) => <>{trigger}{open ? <div role="dialog" aria-label={title}>{children}</div> : null}</> }));
 type J = Record<string, any>;
 let docs: Map<string, J>, writes: J[], incomplete: boolean;
 function doc(id: string, version = 1): J { return { document_id: id, title: id, version, source_id: null, source_revision: null, content_sha256: "a".repeat(64), blocks: [], text_projection: "body", editor_json: { type: "doc", attrs: { unknown: { retained: [1, 2] }, archeaxis_relations: { schema: "archeaxis.relations/v1", relations: [] } }, content: [{ type: "future_node", attrs: { block_id: "stable_body", unknown: true }, opaque: "retain" }] } }; }
@@ -28,7 +28,10 @@ it('starts with the graph and exact object actions while advanced filters and re
  expect(screen.queryByRole("button",{name:"只看列表"})).toBeNull();
  expect(screen.queryByText(/图形不可用/)).toBeNull();
  expect(screen.getByText("从已保存知识查看双链")).toBeVisible();
- fireEvent.click(await screen.findByRole('button',{name:'doc_a · v1'}));
+ expect(screen.queryByRole("button",{name:"审阅关系对象切换"})).toBeNull();
+ const savedDocument=await screen.findByRole('button',{name:'doc_a · v1'});
+ expect(savedDocument).toHaveAccessibleName('doc_a · v1');
+ fireEvent.click(savedDocument);
  await screen.findByText(/关系已读取/);
  expect(screen.getByRole("button",{name:"只看列表"})).toBeEnabled();
  expect(screen.getByLabelText('同版本关系图')).toBeVisible();
@@ -41,6 +44,26 @@ it('starts with the graph and exact object actions while advanced filters and re
  expect(writes).toHaveLength(0);
 });
 function add(label = 'NEW') { const manual = screen.getByText('手动指定对象', {selector:'summary'}); if (!manual.parentElement!.hasAttribute('open')) fireEvent.click(manual); fireEvent.change(screen.getByLabelText('关系说明'), { target: { value: label } }); fireEvent.change(screen.getByLabelText('目标对象ID'), { target: { value: 'doc_b' } }); fireEvent.change(screen.getByLabelText('固定目标版本'), { target: { value: '3' } }); fireEvent.click(screen.getByRole('button', { name: '加入关系草稿' })); }
+it.each(['version','fingerprint'] as const)('refuses a directory choice whose fixed %s changes before its first read, then reloads only the refreshed choice',async mismatch=>{
+  render(<CanonicalRelationSpace/>);
+  const listed=await screen.findByRole('button',{name:'doc_a · v1'});
+  const next=doc('doc_a',mismatch==='version'?2:1);
+  next.content_sha256='c'.repeat(64);docs.set('doc_a',next);
+  const call=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation((op:string,p:J)=>op==='document_graph'&&p.document_id==='doc_a'?Promise.resolve(projection(next)):call(op,p));
+  fireEvent.click(listed);
+  expect(await screen.findByRole('alert')).toHaveTextContent('未打开其他版本，当前草稿保留。请刷新文档后重新选择。');
+  expect(bridge.call.mock.calls.some(args=>args[0]==='document_graph')).toBe(false);
+  expect(screen.queryByLabelText('同版本关系列表')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'刷新文档'}));
+  const refreshed=await screen.findByRole('button',{name:`doc_a · v${next.version}`});
+  await screen.findByText(/文档列表已读取/);
+  fireEvent.click(refreshed);
+  await screen.findByText(/关系已读取/);
+  expect(bridge.call).toHaveBeenCalledWith('document_graph',{document_id:'doc_a',version:next.version,provenance:true});
+  expect(screen.getByLabelText('同版本关系图')).toBeVisible();
+  expect(writes).toHaveLength(0);
+});
 it('selects an actual saved document by title and preserves pinned version, block and supports protocol value', async () => {
   const call = bridge.call.getMockImplementation()!;
   docs.get('doc_b')!.title = '目标笔记';
@@ -109,9 +132,13 @@ it('keeps unregistered edges distinct and declares only the manually added edge 
   add('人工新加');
   fireEvent.click(screen.getByRole('button', {name: '保存关系草稿'}));
   await screen.findByText('关系已保存并读回核对。');
-  await waitFor(() => expect(within(relations).getAllByText('关系来源与对象详情')).toHaveLength(2));
-  fireEvent.click(within(relations).getAllByText('关系来源与对象详情')[1]);
-  expect(within(relations).getByText('关系由来：人工声明')).toBeVisible();
+  // Saving changes the fixed snapshot. The old list is deliberately
+  // unmounted until the new graph returns and must not remain actionable.
+  await waitFor(() => expect(within(screen.getByRole('list',{name:'同版本关系列表'})).getAllByText('关系来源与对象详情')).toHaveLength(2));
+  const savedRelations=screen.getByRole('list',{name:'同版本关系列表'});
+  expect(relations).not.toBeInTheDocument();
+  fireEvent.click(within(savedRelations).getAllByText('关系来源与对象详情')[1]);
+  expect(within(savedRelations).getByText('关系由来：人工声明')).toBeVisible();
   const body = writes[0].body;
   const saved = body.editor_json.attrs.archeaxis_relations.relations;
   expect(body.relation_intent).toEqual({request_id: expect.any(String), declare: [saved[1].id]});
@@ -243,6 +270,11 @@ it('SIMULATED: filters the recorded provenance of this fixed page only, preserve
   expect(within(list).getAllByRole('listitem')).toHaveLength(5);
   const nodes=openNodeIndex();
   expect(within(nodes).getByRole('button',{name:/打开节点 3：来源原件/})).toBeDisabled();
+  const unavailableEdge=within(list).getByRole('button',{name:/打开关联内容：来源原件/});
+  expect(unavailableEdge).toBeDisabled();
+  expect(unavailableEdge.closest('li')).toHaveTextContent('固定目标不可用');
+  fireEvent.click(unavailableEdge);
+  expect(jump).not.toHaveBeenCalled();
   expect(nodes).toHaveTextContent('目标不可用，未替换最新对象');
   fireEvent.click(screen.getByRole('button',{name:'只看列表'}));
   expect(screen.queryByLabelText('同版本关系图')).toBeNull();
@@ -259,6 +291,66 @@ it('incomplete scans cannot become a claim that the whole library has no relatio
 it('preserves unknown envelope, body and stable block IDs on relation-only save', async () => { const prior = structuredClone(docs.get('doc_a')!.editor_json); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add(); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByText('关系已保存并读回核对。'); expect(writes[0].body.expected_version).toBe(1); expect(writes[0].body.editor_json.content).toEqual(prior.content); expect(writes[0].body.editor_json.attrs.unknown).toEqual(prior.attrs.unknown); expect(writes[0].body.editor_json.attrs.archeaxis_relations.relations[0].target).toEqual({ kind: 'document', document_id: 'doc_b', version: 3 }); });
 it('first-create lost acknowledgement retries frozen key/payload and preserves later editing', async () => { const call = bridge.call.getMockImplementation()!; let lost = true; bridge.call.mockImplementation(async (op: string, p: J) => { const r = await call(op, p); if (op === 'document_create' && lost) { lost = false; throw new Error('response lost'); } return r; }); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); fireEvent.click(screen.getByRole('button',{name:'新关系草稿'})); add('FIRST'); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); add('LATER'); fireEvent.click(screen.getByRole('button', { name: '重试本次保存' })); await screen.findByText('已保存发送时的版本；随后编辑仍是未保存草稿。'); expect(writes).toHaveLength(2); expect(writes[0]).toEqual(writes[1]); expect(docs.size).toBe(3); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('LATER'); });
 it('409 preserves draft and fixed expected version while showing latest read-only comparison', async () => { render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add('UNSAVED'); docs.set('doc_a', doc('doc_a', 2)); fireEvent.click(screen.getByRole('button', { name: '保存关系草稿' })); await screen.findByRole('alert'); fireEvent.click(screen.getByRole('button', { name: '核对最新版本（保留草稿）' })); await screen.findByText(/最新版本不同，仅只读比较/); fireEvent.click(screen.getByRole('button', { name: '返回当前草稿' })); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('UNSAVED'); expect(writes[0].body.expected_version).toBe(1); });
+it('reconciles to the exact latest projection without exposing the draft base graph while the new version loads',async()=>{
+  const call=bridge.call.getMockImplementation()!,latest=doc('doc_a',2),jump=vi.fn();
+  latest.content_sha256='c'.repeat(64);
+  const graph2=projection(latest);graph2.edges[0].relation.label='新版证据关系';
+  let release!:(value:J)=>void;
+  bridge.call.mockImplementation((op:string,p:J)=>op==='document_graph'&&p.version===2?new Promise(resolve=>{release=resolve;}):call(op,p));
+  render(<CanonicalRelationSpace onOpenReference={jump}/>);await open();
+  add('固定第一版草稿');
+  expect(screen.getByLabelText('同版本关系列表')).toHaveTextContent('证据支持');
+  docs.set('doc_a',latest);
+  fireEvent.click(screen.getByRole('button',{name:'核对最新版本（保留草稿）'}));
+  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith('document_graph',{document_id:'doc_a',version:2,provenance:true}));
+  expect(screen.getByText(/只读比较 v2；未覆盖草稿 · 草稿基准第 1 版/)).toBeVisible();
+  expect(screen.getByRole('button',{name:'返回当前草稿'})).toBeVisible();
+  expect(screen.queryByLabelText('同版本关系图')).toBeNull();
+  expect(screen.queryByLabelText('同版本关系列表')).toBeNull();
+  expect(screen.getByText('正在读取固定版本关系…')).toBeVisible();
+  await act(async()=>release(graph2));
+  expect(screen.getByLabelText('同版本关系列表')).toHaveTextContent('新版证据关系');
+  expect(screen.getByLabelText('同版本关系列表')).not.toHaveTextContent('证据支持');
+  expect(screen.getByLabelText('关系说明')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'返回当前草稿'}));
+  await waitFor(()=>expect(screen.getByLabelText('同版本关系列表')).toHaveTextContent('证据支持'));
+  expect(screen.getByLabelText('关系草稿')).toHaveTextContent('固定第一版草稿');
+  expect(screen.getByLabelText('关系说明')).toBeEnabled();
+  expect(bridge.call.mock.calls.filter(args=>args[0]==='document_graph').map(args=>args[1].version)).toEqual([1,2,1]);
+  expect(writes).toHaveLength(0);expect(jump).not.toHaveBeenCalled();
+});
+it('late historical graph and a wrong snapshot fingerprint never replace the current fixed graph', async()=>{
+  const call=bridge.call.getMockImplementation()!,latest=doc('doc_a',2);
+  let release!:(value:J)=>void;
+  bridge.call.mockImplementation((op:string,p:J)=>op==='document_graph'&&p.version===2?new Promise(resolve=>{release=resolve;}):call(op,p));
+  render(<CanonicalRelationSpace/>);await open();add('保留草稿');
+  docs.set('doc_a',latest);
+  fireEvent.click(screen.getByRole('button',{name:'核对最新版本（保留草稿）'}));
+  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith('document_graph',{document_id:'doc_a',version:2,provenance:true}));
+  fireEvent.click(screen.getByRole('button',{name:'返回当前草稿'}));
+  await screen.findByText(/关系已读取/);
+  const wrong=projection(latest);wrong.center.content_sha256='c'.repeat(64);wrong.edges[0].relation.label='错版关系';
+  await act(async()=>release(wrong));
+  expect(screen.getByLabelText('同版本关系列表')).toHaveTextContent('证据支持');
+  expect(screen.queryByText('错版关系')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('关系草稿')).toHaveTextContent('保留草稿');
+  expect(writes).toHaveLength(0);
+});
+it('refuses even a matching document id and version graph when the fixed content fingerprint differs',async()=>{
+ const call=bridge.call.getMockImplementation()!,latest=doc('doc_a',2);
+ bridge.call.mockImplementation(async(op:string,p:J)=>{
+   const result=await call(op,p);
+   if(op==='document_graph'&&p.version===2)result.center.content_sha256='c'.repeat(64);
+   return result;
+ });
+ render(<CanonicalRelationSpace/>);await open();docs.set('doc_a',latest);
+ fireEvent.click(screen.getByRole('button',{name:'核对最新版本（保留草稿）'}));
+ await screen.findByText(/关系读取失败；未报告无关系/);
+ expect(screen.queryByLabelText('同版本关系列表')).toBeNull();
+ expect(screen.queryByLabelText('同版本关系图')).toBeNull();
+ expect(screen.getByRole('button',{name:'返回当前草稿'})).toBeVisible();
+ expect(writes).toHaveLength(0);
+});
 it('cancelling switch and rerendering a theme retains relation draft', async () => { const v = render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); add('DRAFT'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); fireEvent.click(screen.getByRole('button', { name: '取消切换' })); document.documentElement.dataset.aaosTheme = 'white'; v.rerender(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); expect(screen.getByLabelText('关系草稿')).toHaveTextContent('DRAFT'); });
 it('unknown relation schema is preserved read-only without write conversion', async () => { docs.get('doc_a')!.editor_json.attrs.archeaxis_relations = { schema: 'archeaxis.relations/v99', opaque: [1, 2] }; render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); await open(); expect(screen.getByRole('button', { name: '保存关系草稿' })).toBeDisabled(); expect(screen.getByText(/保留的原始文档/)).toBeVisible(); expect(writes).toHaveLength(0); });
 it('graph failure is an error and not an empty-data success', async () => { const call = bridge.call.getMockImplementation()!; bridge.call.mockImplementation((op: string, p: J) => op === 'document_graph' ? Promise.reject(new Error('503')) : call(op, p)); render(<CanonicalRelationSpace onOpenDocument={vi.fn()}/>); fireEvent.click(await screen.findByRole('button', { name: /^doc_a ·/ })); expect(await screen.findByRole('alert')).toHaveTextContent('未报告无关系'); expect(screen.queryByText('此页没有关系记录；仅限上述扫描范围。')).toBeNull(); });

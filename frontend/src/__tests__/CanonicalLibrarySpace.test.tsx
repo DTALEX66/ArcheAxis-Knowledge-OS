@@ -450,6 +450,114 @@ describe("canonical content sample", () => {
     await screen.findByRole("alert");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
   });
+  it.each(["wrong-id","bad-version","bad-hash"] as const)("retains selected content when document_get returns %s",async(kind)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const other={...doc,document_id:"other",title:"第二份"};
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="documents_list")return {documents:[doc,other]};
+      if(op==="document_get"&&p.document_id===other.document_id)return {...other,document_id:kind==="wrong-id"?"not-requested":other.document_id,version:kind==="bad-version"?0:other.version,content_sha256:kind==="bad-hash"?"broken":other.content_sha256};
+      return previous(op,p);
+    });
+    render(<CanonicalLibrarySpace/>);
+    const user=userEvent.setup();
+    await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
+    await screen.findByRole("textbox",{name:"文档草稿"});
+    await user.click(screen.getByRole("button",{name:"第二份 · 文档"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("当前内容仍保留");
+    expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    expect(screen.queryByText("文档已读取；保存不要求来源引用或审核。")).toBeNull();
+  });
+  it("does not switch a fixed document to a same-ID different original revision",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const different={...source,sha256:"b".repeat(64),source_revision:"b".repeat(64)};
+    bridge.call.mockImplementation(async(op,p)=>op==="sources_list"?{sources:[different]}:previous(op,p));
+    render(<CanonicalLibrarySpace/>);
+    await userEvent.setup().click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
+    expect(await screen.findByText(/关联的固定原件尚未核对/)).toBeVisible();
+    expect(screen.getByRole("textbox",{name:"文档草稿"})).toBeVisible();
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+  });
+  it.each(["id","version","hash","source","projection","body","network"] as const)("retains current version and never repeats an unverified restore ACK: %s",async(kind)=>{
+    const prior=bridge.call.getMockImplementation()!;
+    const current={...doc,document_id:"ack_test",title:"恢复核验样本",version:2,text_projection:"当前正文"};
+    const historical={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史正文"};
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="documents_list")return {documents:[current]};
+      if(op==="document_get")return current;
+      if(op==="document_version")return historical;
+      if(op==="document_restore"){
+        if(kind==="network")throw new Error("transport");
+        return {...historical,version:kind==="version"?2:3,document_id:kind==="id"?"other":current.document_id,content_sha256:kind==="hash"?"b".repeat(64):historical.content_sha256,source_revision:kind==="source"?"c".repeat(64):historical.source_revision,text_projection:kind==="projection"?"wrong":historical.text_projection,editor_json:kind==="body"?{type:"doc",content:[]}:historical.editor_json};
+      }
+      return prior(op,p);
+    });
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    await userEvent.setup().click(screen.getByText("高级版本定位与恢复"));
+    fireEvent.click(screen.getByRole("button",{name:"读取并恢复版本"}));
+    expect(await screen.findByText(/恢复结果尚未核对/)).toBeVisible();
+    expect(screen.getByRole("article",{name:"文档正文与编辑"})).toHaveTextContent("当前正文");
+    expect(screen.queryByText(/已从版本.*恢复为新版本/)).toBeNull();
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_restore")).toHaveLength(1);
+  });
+  it.each(["before-write","after-write"] as const)("never applies old-workspace restore requests or ACKs after invalidation: %s",async(phase)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const current={...doc,document_id:"restore_scope",title:"工作区恢复样本",source_id:null,source_revision:null,version:2,text_projection:"当前正文"};
+    const historical={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史正文"};
+    let complete!:(value:unknown)=>void;
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="documents_list")return {documents:[current]};
+      if(op==="document_get")return current;
+      if(op==="document_version")return phase==="before-write"?new Promise(resolve=>{complete=resolve;}):historical;
+      if(op==="document_restore")return new Promise(resolve=>{complete=resolve;});
+      return previous(op,p);
+    });
+    let server:WorkingRead={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:1,
+      state:{drafts:{},opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{},
+      pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+    const session=new CoreWorkingStateSession({read:async()=>structuredClone(server),write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+    await session.load();
+    vi.stubGlobal("__TAURI__",{core:{invoke:vi.fn()}});
+    try{
+      render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/></CoreWorkingStateProvider>);
+      await screen.findByRole("heading",{name:"当前保存正文"});
+      await userEvent.setup().click(screen.getByText("高级版本定位与恢复"));
+      fireEvent.click(screen.getByRole("button",{name:"读取并恢复版本"}));
+      await waitFor(()=>expect(complete).toBeTypeOf("function"));
+      server={...server,workspace_id:"b".repeat(32),restore_epoch:"c".repeat(32),state_revision:2};
+      await act(async()=>{await session.load();});
+      await act(async()=>{complete(phase==="before-write"?historical:{...historical,version:3});});
+      expect(screen.getByRole("article",{name:"文档正文与编辑"})).toHaveTextContent("当前正文");
+      expect(screen.queryByText(/已从版本.*恢复为新版本/)).toBeNull();
+      expect(bridge.call.mock.calls.filter(([op])=>op==="document_restore")).toHaveLength(phase==="before-write"?0:1);
+    }finally{vi.stubGlobal("__TAURI__",undefined);}
+  });
+  it("P20 navigation focuses real content areas without fake toggle states or writes",async()=>{
+    const current={...doc,document_id:"history_target",source_id:null,source_revision:null,version:2};
+    const prior=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[current]}:op==="document_get"?current:prior(op,p));
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    const user=userEvent.setup(),toolbar=within(screen.getByRole("group",{name:"阅读辅助视图"}));
+    await user.click(toolbar.getByRole("button",{name:"版本"}));expect(screen.getByLabelText("文档版本导航")).toHaveFocus();
+    await user.click(toolbar.getByRole("button",{name:"属性与引用"}));expect(screen.getByRole("heading",{name:"内容详情"})).toHaveFocus();
+    await user.click(toolbar.getByRole("button",{name:"正文"}));expect(screen.getByRole("article",{name:"文档正文与编辑"})).toHaveFocus();
+    expect(toolbar.getByRole("button",{name:"版本"})).not.toHaveAttribute("aria-pressed");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_restore"||op==="document_draft")).toBe(false);
+  });
+  it("P02 distinguishes same-name same-hash originals and same-title notes without changing their real keys",async()=>{
+    const prior=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    const other={...source,source_id:"second_same_hash"};
+    const secondDoc={...doc,document_id:"second_doc"};
+    bridge.call.mockImplementation(async(op,p)=>op==="sources_list"?{sources:[source,other]}:op==="documents_list"?{documents:[doc,secondDoc]}:prior(op,p));
+    render(<MaterialVisit><CanonicalLibrarySpace purpose="library" onReadSource={read}/></MaterialVisit>);
+    const buttons=await screen.findAllByRole("button",{name:/^打开原件 样板.txt.*同名/});
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute("aria-label")).not.toBe(buttons[1].getAttribute("aria-label"));
+    await userEvent.setup().click(buttons[1]);
+    expect(read).toHaveBeenLastCalledWith({source_id:other.source_id,source_revision:hash,sha256:hash});
+    expect(screen.getAllByRole("button",{name:/^打开文档 样板.txt · 同名/})).toHaveLength(2);
+  });
   it("keeps a normal note editable even if the title looks like an AI asset",async()=>{
     const previous=bridge.call.getMockImplementation()!;
     const note={...doc,document_id:"normal_note",title:"AI 资产普通学习笔记",source_id:null,source_revision:null};
@@ -489,7 +597,7 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace/>);
     const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt"}));
-    await user.click(await screen.findByRole("button",{name:"来源引用"}));
+    await user.click(await screen.findByRole("button",{name:/正文 · 字节/}));
     await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("anchor_resolve",{source_id:source.source_id,anchor_id:"anchor_recheck"}));
     if(status==="CURRENT") await waitFor(()=>expect(screen.getByLabelText("原件正文")).toHaveFocus());
     else {await screen.findByText(/引用定位未通过当前核验/);expect(screen.getByLabelText("原件正文")).not.toHaveFocus();}
@@ -508,7 +616,7 @@ describe("canonical content sample", () => {
         case "anchors_list": return { anchors: [] };
         case "document_get": return doc;
         case "document_version": return createdNotes.get(payload.document_id as string)??{ ...doc, version: payload.version };
-        case "document_restore": return { ...doc, version: doc.version + 1 };
+        case "document_restore": return { ...doc, version: ((payload.body as {expected_version:number}).expected_version)+1 };
         case "anchor_create": return { anchor_id: "anchor_test", source_id: source.source_id, source_revision: hash, position: (payload.body as Record<string, unknown>).position, location_status: "bound_revision" };
         case "document_draft": return { ...doc, editor_json: (payload.body as Record<string, unknown>).editor_json, version: doc.version + 1 };
         case "document_export": return {document_id:doc.document_id,version:doc.version,format:payload.format,source_revision:hash,projection_sha256:hash,files:[{path:"document.md",media_type:"text/markdown",content:"已保存笔记"}]};
@@ -928,10 +1036,13 @@ describe("canonical content sample", () => {
   it("SIMULATED: a failed superseded document read cannot stamp the newly opened document", async () => {
     const previous = bridge.call.getMockImplementation()!;
     const slow = { ...doc, document_id: "slow_doc", source_id: null, source_revision: null, title: "慢读取文档" };
+    // This race test isolates document_get from another test's changed source revision.
+    const selected={...doc,source_id:null,source_revision:null};
     let reject!: (error: unknown) => void;
     bridge.call.mockImplementation((op: string, payload: Record<string, unknown>) => {
-      if (op === "documents_list") return Promise.resolve({ documents: [slow, doc] });
+      if (op === "documents_list") return Promise.resolve({ documents: [slow, selected] });
       if (op === "document_get" && payload.document_id === slow.document_id) return new Promise((_, fail) => { reject = fail; });
+      if (op === "document_get" && payload.document_id === selected.document_id) return Promise.resolve(selected);
       return previous(op, payload);
     });
     render(<CanonicalLibrarySpace />);
@@ -1100,14 +1211,14 @@ describe("canonical content sample", () => {
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="anchors_list"?{anchors:[{anchor_id:"anchor_unverified",source_id:source.source_id,source_revision:hash,position:JSON.stringify({type:"text",start:0,end:12}),location_status:"unverified"}]}:previous(op,payload));
     render(<CanonicalLibrarySpace/>);
     await userEvent.setup().click(await screen.findByRole("button",{name:"样板.txt"}));
-    expect(await screen.findByRole("button",{name:"来源引用 · 定位未核实"})).toBeInTheDocument();
+    expect(await screen.findByRole("button",{name:"正文 · 字节 0–12 · 定位未核实"})).toBeInTheDocument();
     const evidence=screen.getByRole("complementary",{name:"来源版本证据"});
     expect(evidence).toHaveTextContent("原件内容与保存记录一致");
     expect(evidence).not.toHaveTextContent(hash);
     const diagnostics=renderHook(useDiagnostics);
     await userEvent.setup().click(within(evidence).getByRole("button",{name:"查看诊断：原件与来源详细信息"}));
     expect(diagnostics.result.current[0].payload).toEqual({source_id:source.source_id,source_revision:source.source_revision,sha256:hash});
-    expect(screen.getByRole("button",{name:"来源引用 · 定位未核实"})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"正文 · 字节 0–12 · 定位未核实"})).toBeEnabled();
   });
   it.each([6,26])("SIMULATED: imports a %i MiB original without invoking conversion",async(size)=>{
     const previous=bridge.call.getMockImplementation()!;

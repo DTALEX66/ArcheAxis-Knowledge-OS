@@ -7,6 +7,8 @@ import { learningTitle } from "../presentation/learningTitle";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { useLearningQueue } from "./useLearningQueue";
 
+const emptyRows:LearningItemsDto["items"] = [];
+
 export function LearningPracticeList({ current, open, courses, tools, review }: {
   review?:boolean;
   current?: string;
@@ -15,24 +17,32 @@ export function LearningPracticeList({ current, open, courses, tools, review }: 
   tools: ReactNode;
 }) {
   const working = useOptionalCoreWorkingState();
-  const scope = JSON.stringify([working?.server?.workspace_id, working?.server?.restore_epoch]);
-  const [rows, setRows] = useState<LearningItemsDto["items"]>([]);
-  const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
+  const scope = JSON.stringify([working?.server?.workspace_id, working?.server?.restore_epoch,
+    working?.server?.recovery_requires_confirmation]);
+  const allowed = !working || !!(working.server && !working.server.recovery_requires_confirmation
+    && working.status !== "blocked" && working.status !== "recovery");
+  // A successful list belongs to the exact workspace and read attempt. Never
+  // preview old IDs against a restored/new workspace while the next list loads.
+  const [receipt, setReceipt] = useState<{scope:string;revision:number;items?:LearningItemsDto["items"];failed?:true}>();
   const [revision, refresh] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
   const selection = useRef<HTMLButtonElement>(null);
+  const currentReceipt = allowed && receipt?.scope===scope && receipt.revision===revision ? receipt : undefined;
+  const rows = currentReceipt?.items ?? emptyRows;
+  const phase = !allowed ? "waiting" : currentReceipt?.items ? "ready" : currentReceipt?.failed ? "failed" : "loading";
   const queue = useLearningQueue(rows, phase === "ready", scope);
 
   useEffect(() => {
     let live = true;
-    setPhase("loading");
+    setReceipt(undefined);
+    if(!allowed)return;
     void coreCommand<LearningItemsDto>("learning_items").then(({ items }) => {
       if (!Array.isArray(items) || items.some(i => !i.item_key || typeof i.item_key !== "string")
         || new Set(items.map(i => i.item_key)).size !== items.length) throw Error();
-      if (live) { setRows(items); setPhase("ready"); }
-    }).catch(() => { if (live) setPhase("failed"); });
+      if (live) setReceipt({scope,revision,items});
+    }).catch(() => { if (live) setReceipt({scope,revision,failed:true}); });
     return () => { live = false; };
-  }, [revision, scope]);
+  }, [revision, scope, allowed]);
   useEffect(() => {
     if (current) title.current?.focus();
   }, [current]);
@@ -41,7 +51,9 @@ export function LearningPracticeList({ current, open, courses, tools, review }: 
   }, [current, queue.access]);
 
   return <section className="practice-start" aria-label="选择练习">
-    <h3 tabIndex={-1} ref={title}>{review?"复盘记录":"练习列表"}</h3>
+    <h3 tabIndex={-1} ref={title}>{review?"复盘学习项目":"练习列表"}</h3>
+    {review&&<p className="practice-list-hint">选择学习项目，查看已保存的作答或核对尚未确认的结果。</p>}
+    {phase==="waiting"&&<p role="status">当前工作区待核对，学习记录已保留。请先恢复工作区。</p>}
     {phase === "loading" || queue.checking ? <p role="status">正在核对练习…</p> : null}
     {phase === "failed" && <StatusBanner tone="danger" title="练习列表暂时无法读取，原记录已保留。"
       action={<Button variant="primary" onClick={() => refresh(n => n + 1)}>重新核对</Button>} />}
@@ -52,16 +64,17 @@ export function LearningPracticeList({ current, open, courses, tools, review }: 
         const pending = Object.values(working?.state.pending_reviews ?? {}).some(row => row.item_key === key);
         const drafting = Object.values(working?.state.learning_drafts ?? {}).some(row => row.item_key === key && row.answer.trim());
         return <li key={key}><button type="button" data-learning-item-key={key} ref={current === key ? selection : undefined}
-          onClick={() => open(key, history || pending ? "12" : "11")}>
+          onClick={() => open(key, review || history || pending ? "12" : "11")}>
           <span>{usable || history ? learningTitle(item.display_title, "复习题") : "学习记录暂不可用"}</span>
-          <small>{history ? "历史答卷 · 只读" : !usable ? "重新核对" : pending ? "提交待核对" : drafting ? "继续作答" : "开始练习"}</small>
+          <small>{history ? "历史答卷 · 只读" : !usable ? "重新核对" : pending ? "提交待核对" :
+            review ? drafting ? "核对未提交作答" : "查看反馈与修订" : drafting ? "继续作答" : "开始练习"}</small>
         </button></li>;
       })}</ul>
-      {queue.more && <button type="button" disabled={queue.checking} onClick={queue.showMore}>查看更多练习</button>}
+      {queue.more && <button type="button" disabled={queue.checking} onClick={queue.showMore}>{review?"查看更多复盘项目":"查看更多练习"}</button>}
     </div> : <EmptyState icon={ListChecks}
-      title={review?"暂无可以复盘的答卷":"还没有练习"}
+      title={review?"暂无学习项目可复盘":"还没有练习"}
       description={review?"完成课程练习后，可在这里查看反馈。":"打开课程，选择一个课时出题。"}
       action={<Button variant="primary" onClick={courses}>查看课程</Button>} />)}
-    <details className="practice-tools"><summary>更多练习方式</summary>{tools}</details>
+    {allowed&&<details className="practice-tools"><summary>{review?"手工反馈与修订":"更多练习方式"}</summary>{tools}</details>}
   </section>;
 }

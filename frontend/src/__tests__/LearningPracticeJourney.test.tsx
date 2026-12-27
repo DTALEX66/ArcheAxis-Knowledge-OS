@@ -622,3 +622,22 @@ it("keeps grading, history, diagnostics and teaching out of the initial answer s
   expect(screen.getByRole("button",{name:"保存复习结果"})).toBeEnabled();
   expect(events).toHaveLength(0);
 });
+
+it("returning to a now historical version from P11 honors the same-item P12 destination",async()=>{
+  setup();let historical=false;
+  const original=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="learning_items")return {items:[{item_key:key,display_title:"固定练习",next_review:null}]};
+    if(op==="assessment_get"&&historical)return {...assessment(),knowledge_state:{knowledge_id:knowledgeId,status:"accepted",active:false,currentness:"superseded"}};
+    return original(op,payload);
+  });
+  const route=vi.fn();
+  render(<CanonicalTeachingSpace pageId="11" initialItemKey={key} onPracticeItem={route}/>);
+  expect(await screen.findByRole("textbox",{name:"本次答案"})).toBeVisible();
+  historical=true;
+  fireEvent.click(screen.getByRole("button",{name:"返回练习列表"}));
+  const button=await screen.findByRole("button",{name:/固定练习 历史答卷 · 只读/});
+  fireEvent.click(button);
+  expect(route).toHaveBeenCalledTimes(1);expect(route).toHaveBeenCalledWith(key,"12");
+  expect(events).toHaveLength(0);
+});

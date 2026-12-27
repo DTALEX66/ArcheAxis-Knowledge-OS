@@ -184,10 +184,12 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
         {chooseOriginal?<><p role="status">改选其他原知识会切换当前旅程并解除此纠正复测绑定；已保存记录仍可从历史读取。</p><button disabled={reading} onClick={()=>setChooseOriginal(false)}>取消更换原知识授权</button></>:<button disabled={reading} onClick={()=>{if(!blocked())setChooseOriginal(true);}}>更换原知识授权</button>}
       </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
-      <div className="ai-grant-actions">
+      <div className="ai-grant-actions" role="group" aria-label="授权与任务操作">
     {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>管理本次知识授权</AaosButton>:null}
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
+      </div>
+      <div className="ai-grant-actions" role="group" aria-label="读取与恢复授权列表">
       {listFailure?<span className="journey-load-error" role="alert">授权列表读取失败，请刷新。</span>:null}
       <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
       {listFailure?<RawReceiptButton iconOnly label="授权列表读取失败" payload={listFailure.reason}/>:null}
@@ -211,14 +213,14 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
         <RawReceiptButton label={index===0?"原知识授权详细信息":"纠正候选授权详细信息"} payload={selection}/>
     </section>:null)}</div>:null}
     {!corrected&&retestKnowledgeId?<p>请选择对应的复测授权。</p>:null}
+    <details className="journey-option" open={!!initialAssetConsumption||!!assetAnswer||!!assetRetest}>
+      <summary>附加 AI 资产授权{assetAnswer||assetRetest?" · 已选择":"（可选）"}</summary>
+      <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
+    </details>
     {knowledgeId?<MachineAnswerPanel answerHold={!!answerHold} retestHold={!!retestHold} knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:null}
     <details className="journey-option" open={!!latestTask}>
       <summary>{latestTask?"评阅本次回答":"找回历史回答与人工评测"}</summary>
       <MachineEvaluationPanel taskId={latestTask}/>
-    </details>
-    <details className="journey-option" open={!!initialAssetConsumption||!!assetAnswer||!!assetRetest}>
-      <summary>附加 AI 资产授权{assetAnswer||assetRetest?" · 已选择":"（可选）"}</summary>
-      <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
     </details>
     {supplementalContent}
     </div>

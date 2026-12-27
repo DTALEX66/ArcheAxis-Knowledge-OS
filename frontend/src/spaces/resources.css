@@ -32,3 +32,7 @@
 .resources-technical > summary { min-block-size:40px; box-sizing:border-box; padding-block:10px; cursor:pointer; color:var(--ax-fg); }
 .resources-diagnostic-actions { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
 .resources-diagnostic-actions > button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.resources-future ul { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:var(--ax-space-3); padding:0; }
+.resources-future li { border-inline-start:1px solid var(--ax-border); padding-inline:var(--ax-space-3); min-width:0; overflow-wrap:anywhere; }
+.resources-future h4 { margin-block:0 var(--ax-space-2); }
+.resources-future small { color:var(--ax-fg-secondary); }

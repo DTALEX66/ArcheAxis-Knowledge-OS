@@ -82,13 +82,14 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
       </GlassSurface>
     </div>}</section></>,
     models: <><p>本地和云端分别配置。云端请求须经过对应授权。</p>
-      {active === "models" && <ProviderPreview />}<ModelConfigurationPanel /></>,
+      {active === "models" && <ProviderPreview />}<ModelConfigurationPanel />
+      <details className="settings-local-service-plan"><summary>本机服务与下载计划</summary><ConfigurationPlanPanel /></details></>,
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="资料业务入口">{shortcut("16","导入导出与互通")}{shortcut("20","版本、来源与历史")}{shortcut("05","研究空间与检索")}</div>}
       <p>此处尚不能编辑解析规则、检索来源或外部资料库连接。</p></>,
-    extensions: <><p>这里可查看配置计划。计划不代表已安装或已启用，此分区当前不执行插件启停。</p>
+    extensions: <><p>在「资源与扩展」管理已登记资源、连接状态与工作区开关。具体任务是否可用仍需在对应业务页核对。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="扩展与能力入口">{shortcut("15","资源与扩展")}{shortcut("17","全部能力与未来蓝图")}</div>}
-      <ConfigurationPlanPanel /></>,
+      <p>尚未接入的扩展可在能力目录查看计划位置，不会在此提供虚假安装或启停操作。</p></>,
     workspace: <BackupPanel hasUnsavedDrafts={hasUnsavedDrafts} />,
     privacy: <><p>全局联网、外发与日志策略的编辑入口尚未接入此分区。</p><p>可在 AI 库的「授权上下文」管理可用知识、用途、操作与时限。查看诊断不会修改授权。</p>
       <div className="stitch-settings-shortcuts" role="group" aria-label="权限与诊断入口">{shortcut("13","打开项目记忆与上下文")}<DiagnosticCenterTrigger showLabel /></div></>,

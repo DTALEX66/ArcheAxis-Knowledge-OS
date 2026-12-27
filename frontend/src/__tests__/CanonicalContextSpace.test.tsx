@@ -354,3 +354,18 @@ it("keeps other views blocked across unknown saves, rechecking the exact grant o
  expect(writes).toHaveLength(0);
  } finally {channel.close();}
 });
+
+it("places knowledge, purpose, basis and expiry before the single explicit grant action group",async()=>{
+ render(<CanonicalContextSpace/>);
+ fireEvent.click(await screen.findByRole("button",{name:"context_saved · v1"}));
+ await screen.findByText("上下文版本 1");
+ const actions=screen.getByRole("group",{name:"保存与使用授权"});
+ for(const name of ["用途","查找已保存知识","授权依据","到期时间（本地时间）"]){
+  const field=screen.getByLabelText(name);
+  expect(field.compareDocumentPosition(actions)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ }
+ const confirm=screen.getByRole("button",{name:"明确授权并保存"});
+ expect(actions.contains(confirm)).toBe(true);
+ expect(confirm).toBeEnabled();
+ expect(writes).toEqual([]);
+});

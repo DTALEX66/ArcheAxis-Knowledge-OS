@@ -180,7 +180,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
           ] as const).map(([id,label])=><Button key={id} variant="secondary" aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</Button>)}</div>
         </Toolbar>
         <div className="capability-directory-context">
-          <p>{category === "future" ? "计划位置已确定，尚未接入执行。" : "点能力可查本机条件。未来规划暂不可用。"}</p>
+          <p>{category === "future" ? "计划位置已确定，完整扩展尚未接入执行。" : "点能力可查本机条件。未来规划暂不可用。"}</p>
           {(category === "future" ? visible.length > 0 : ((query.trim() && visible.length > 0) || (category !== "all" && category !== "design"))) ? <span className="capability-result-count">显示 {visible.length} / {CAPABILITY_CATALOG.entries.length} 个能力族</span> : null}
           <details><summary>查看说明</summary>
             <p>设计细项包含后续规划，实际可用范围请看各项入口。</p>

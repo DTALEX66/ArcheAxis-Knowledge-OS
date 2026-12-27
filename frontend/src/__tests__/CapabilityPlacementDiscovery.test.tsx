@@ -149,7 +149,7 @@ it("finds a future item directly in the existing future tab and reveals its plan
   const user=userEvent.setup(), open=vi.fn();
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open}/>);
   await user.click(screen.getByRole("button",{name:"未来规划"}));
-  expect(screen.getByText("26 条未来扩展 · 暂未接入")).toBeVisible();
+  expect(screen.getByText("26 条未来扩展 · 完整接入待实现")).toBeVisible();
   await user.type(screen.getByLabelText("查找能力"),"F14");
   const row=document.querySelector<HTMLElement>('[data-task-id="F14"]')!;
   expect(row).toBeVisible();
@@ -159,4 +159,17 @@ it("finds a future item directly in the existing future tab and reveals its plan
   expect(row).toHaveTextContent("计划位置已确定，接入、授权和运行验收完成后才提供操作入口");
   expect(within(row).queryByRole("button",{name:/执行|启用|安装|授权/})).toBeNull();
   expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});
+
+
+it("distinguishes F09's historically verified limited calculation from the still planned complete simulator",async()=>{
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={vi.fn()}/>);
+  await user.click(screen.getByRole("button",{name:"未来规划"}));
+  await user.type(screen.getByLabelText("查找能力"),"F09");
+  const row=document.querySelector<HTMLElement>('[data-task-id="F09"]')!;
+  expect(row).toHaveTextContent("历史合成单摆计算已有限验证");
+  expect(row).toHaveTextContent("研究页中的同版操作闭环尚未验证");
+  expect(within(row).queryByRole("button",{name:/运行实验|执行仿真|安装/})).toBeNull();
+  expect(bridge).not.toHaveBeenCalled();
 });

@@ -335,3 +335,14 @@ beforeEach(()=>{bridge.call.mockReset();});
   });
 
 });
+
+it("places the one optional asset authorization before answer controls, not after evaluation",async()=>{
+ fixture([document("one")]);
+ render(<CanonicalAiJourneySpace initialConsumption={snap("one")}/>);
+ const answer=await screen.findByRole("region",{name:"scoped panel"});
+ expect(answer).toHaveTextContent("回答授权 one");
+ const options=screen.getByText("附加 AI 资产授权（可选）");
+ expect(options.compareDocumentPosition(answer)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(screen.getAllByText("附加 AI 资产授权（可选）")).toHaveLength(1);
+ expect(screen.getByText("找回历史回答与人工评测").closest("details")).not.toHaveAttribute("open");
+});

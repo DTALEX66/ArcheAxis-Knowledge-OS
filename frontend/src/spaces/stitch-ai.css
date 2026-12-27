@@ -98,3 +98,6 @@
   & .ui-machine-answer li[data-task-id] {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:8px;border-block-end:1px solid var(--commercial-edge)}
   & .ui-machine-answer li[data-task-id] p {flex:1 1 16em;margin:0}
 }
+
+/* Explicit authorization actions follow the knowledge, terms and expiry fields. */
+.stitch-ai-object-pane .context-grant-actions {margin-block:16px 0;padding-block-start:14px;border-block-start:1px solid var(--commercial-edge)}

@@ -122,3 +122,19 @@ it("drops a palette preview when leaving General without changing other settings
  expect(document.documentElement.style.getPropertyValue("--appearance-accent")).toBe("");
  first.unmount();
 });
+
+
+it("keeps local model deployment plans in the model settings and leaves resource operations in the existing resource page",async()=>{
+ const user=userEvent.setup(),open=vi.fn();
+ render(<StitchSettingsSpace onOpenPage={open}/>);
+ await user.click(screen.getByRole("tab",{name:"模型与匹配"}));
+ const models=within(screen.getByRole("tabpanel",{name:"模型与匹配"}));
+ await user.click(models.getByText("本机服务与下载计划"));
+ expect(models.getByText("已有配置计划")).toBeVisible();
+ await user.click(screen.getByRole("tab",{name:"扩展与插件"}));
+ const extensions=within(screen.getByRole("tabpanel",{name:"扩展与插件"}));
+ expect(extensions.queryByText("已有配置计划")).toBeNull();
+ expect(extensions.queryByRole("button",{name:/启用|停用|安装/})).toBeNull();
+ await user.click(extensions.getByRole("button",{name:"资源与扩展"}));
+ expect(open).toHaveBeenCalledWith("15");
+});

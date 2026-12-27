@@ -454,3 +454,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     }
   }
 }
+
+/* Existing review and plan surfaces, not course playback. */
+.learning-path-overview .learning-queue-hint,.practice-start .practice-list-hint { color:var(--ax-fg-secondary); line-height:1.55; margin:0; overflow-wrap:anywhere; }
+.learning-path-overview .learning-queue-retry { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:flex-start; min-width:0; }
+.learning-path-overview .learning-queue-retry p { flex:1 1 12rem; min-width:0; overflow-wrap:anywhere; }

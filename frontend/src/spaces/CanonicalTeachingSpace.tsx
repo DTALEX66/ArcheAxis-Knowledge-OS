@@ -587,6 +587,11 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const [stageEditorRequested, setStageEditorRequested] = useState(false);
   const stageEditorLocked = preparationChanged || metadataProtected || pending || Boolean(fixedPreparation || preparationAttempt.current);
   const showStageEditor = !overviewStage || stageEditorRequested || stageEditorLocked;
+  const stageIntro=pageId==="08"
+    ? {order:"1 / 3 · 教学需求",title:"先明确学习对象与问题",description:"记录学习对象、遇到的困难和目标，并核对所用知识。已有需求可以从下方记录继续。"}
+    : pageId==="09"
+      ? {order:"2 / 3 · 表达方案",title:"把已有需求整理成讲解方案",description:"选择已保存的教学需求作为依据，再安排解释顺序、示例与表达形式。",previous:"08",previousLabel:"查看教学需求"}
+      : {order:"3 / 3 · 交付与版本",title:"核对方案并记录本次交付",description:"选择已保存的表达方案或修订，记录交付内容、差异及仍待解决的问题。",previous:"09",previousLabel:"查看表达方案"};
   function showEditor(next:boolean){
     focusNext.current=next?"manual":"exercise";
     setEditing(next);
@@ -607,7 +612,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     {onOpenPage&&initialItemKey&&pageId==="11"&&<button type="button" disabled={busy||pending} onClick={()=>onOpenPage("12")}>反馈与修订</button>}
   </>;
   function selectPractice(key:string,page:"11"|"12"){
-    if(key===initialItemKey){
+    if(key===initialItemKey&&(page===pageId||!onPracticeItem)){
       focusNext.current="exercise";
       setCheckingPractice(true);
       setListing(false);
@@ -665,21 +670,28 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     </section>}
   </div>;
   const failureNotice=failure?<><p className="stitch-teaching-failure" role="alert">{failure.text}{coreFailureReason(failure.error)}</p><RawReceiptButton label="教学操作失败" payload={failure.error}/></>:null;
+  const recordRules=<details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>查看说明</summary><p>{exchangePage?"先检查所选文件，再确认导入。仅本地人工交换，不执行材料或外发；只有有效且已授权导出的记录可以导出。":"保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。"}</p></details>;
   const teachingBody=<>
     {!embedded&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>}
 
     {message&&(!noticeForm||noticeForm===draft)?<p className="stitch-teaching-message" role="status">{message}</p>:null}{!withdrawDialog&&!exchangeDialog?failureNotice:null}
-    <details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>查看说明</summary><p>{exchangePage?"先检查所选文件，再确认导入。仅本地人工交换，不执行材料或外发；只有有效且已授权导出的记录可以导出。":"保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。"}</p></details>
+    {!overviewStage&&recordRules}
     {embedded&&onOpenPage?<div><AaosButton variant="ghost" disabled={busy||pending} onClick={()=>onOpenPage("08")}>打开教学与实践</AaosButton></div>:null}
     {!initialItemKey&&practice&&itemKey?<CanonicalLearningSpace initialItemKey={itemKey} onTrail={onTrail}/>:null}
 
-    {overviewStage ? <div className="stitch-teaching-entry-actions">
-      <button type="button" aria-expanded={showStageEditor} disabled={busy || stageEditorLocked}
+    {overviewStage ? <section className="stitch-teaching-stage-intro" aria-label="本阶段任务">
+      {!showStageEditor&&<div className="stitch-teaching-stage-goal">
+        <span className="teaching-stage-kicker">阶段 {stageIntro.order}</span>
+        <h3>{stageIntro.title}</h3><p>{stageIntro.description}</p>
+      </div>}
+      <div className="stitch-teaching-entry-actions"><AaosButton variant={showStageEditor?"secondary":"primary"} aria-expanded={showStageEditor} disabled={busy || stageEditorLocked}
         onClick={()=>setStageEditorRequested(!showStageEditor)}>
         {showStageEditor ? "收起编辑工具" : "新建记录或编辑草稿"}
-      </button>
-      {!showStageEditor ? <p>从已保存记录或准备文档继续；只在需要时打开编辑工具。</p> : null}
-    </div> : null}
+      </AaosButton>
+        {!showStageEditor&&stageIntro.previous&&onOpenPage&&<AaosButton variant="ghost" onClick={()=>onOpenPage(stageIntro.previous!)}>{stageIntro.previousLabel}</AaosButton>}
+      </div>
+      {recordRules}
+    </section> : null}
     {showStageEditor&&!exchangePage ? (!draft.purpose.startsWith("外部实践 · ")?<TeachingStageWorkspace pageId={pageId} parent={parent?.record??null} purpose={draft.purpose} content={draft.content} disabled={busy||pending} onOutline={content=>setDraft(previous=>({...previous,content}))}/>:<p>实践草稿将按所选父记录保存为{names[draft.kind]}。</p>) : null}
 
     <div className="stitch-teaching-layout" style={!showStageEditor && !selected ? {gridTemplateColumns:"minmax(0,1fr)"} : undefined}>

@@ -99,7 +99,7 @@ export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items 
     const search = [id, original, label, source, area, step, aliases, capability?.atlas.canonical_name,
       future?.container, future?.object_context, future?.display_context,
       page?.label, page && "PAGE-" + page.id, source === "兼容方向" ? state + " " + compatibilityHistoryLabel(state) + " " + compatibilityDirectionAliases(id) : ""].join(" ").toLowerCase();
-    const note = source !== "兼容方向" ? notes[source] : compatibilityHistoryNote(state);
+    const note = id === "F09" ? "历史合成单摆计算已有限验证；研究页中的同版操作闭环尚未验证。完整仿真扩展仍为规划。" : source !== "兼容方向" ? notes[source] : compatibilityHistoryNote(state);
     return { id, label, source, search, capability, page, note, state };
   });
   return { area, step, relatedPage, rows };
@@ -154,7 +154,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   return <section ref={root} className="task-index" aria-label="按区域与环节查找">
     <div className="org-toolbar">
       <strong>{fixedSource ? "按业务区域查看计划位置" : "按区域与环节查找"}</strong>
-      {fixedSource ? <small role="status">{groups.reduce((total, group) => total + group.rows.length, 0)} 条未来扩展 · 暂未接入</small> : <AaosSelect label="按来源筛选" showLabel={false} value={source}
+      {fixedSource ? <small role="status">{groups.reduce((total, group) => total + group.rows.length, 0)} 条未来扩展 · 完整接入待实现</small> : <AaosSelect label="按来源筛选" showLabel={false} value={source}
         options={[{value:"",label:"全部来源"},...sources.map(name=>({value:name,label:name}))]}
         onValueChange={next=>{setSource(next);setSelection({area:"",query});}}/>}
     </div>

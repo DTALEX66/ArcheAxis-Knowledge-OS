@@ -42,3 +42,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 @media (max-width:760px) { .machine-history-workspace { grid-template-columns:minmax(0,1fr); } .machine-task-list { border-inline-end:0; padding-inline-end:0; } }
+
+/* Recovery remains close to the failed record, not in the global toolbar. */
+.machine-receipt-recovery {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px 16px;min-width:0}

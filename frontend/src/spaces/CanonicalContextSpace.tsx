@@ -305,18 +305,6 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
           saved?.state==="granted"&&current.base?<p>第 {current.base.version} 版授权用于“{saved.purpose}”，范围为{saved.operations.map(op=>op==="answer"?"本地回答":"本地复测").join("、")}。{current.dirty?"撤回只针对已保存的授权，未保存的修改将保留为新草稿。":""}撤回将保存第 {nextVersion} 版，停止用这份授权发起新任务。历史回答和其他授权保留。</p>:
           saved?.state==="revoked"&&current.base?<p>第 {current.base.version} 版已撤回。既有回答仍可查阅，继续使用请另行授权。</p>:
           <p>保存草稿不会授权。明确授权后将保存第 {nextVersion} 版，只允许所选知识在指定用途和期限内执行勾选的操作。</p>)}
-        <div className="context-grant-actions">
-          {!written.current && <button disabled={busy || stale || !!readHold || !documentLease.canWrite || expiry !== null || (!attempt.current && (grant.state === "revoked" || (grant.state === "granted" && (!current.dirty || !grantReady))))} onClick={() => void save()}>
-            {attempt.current ? "重试原上下文保存" : grant.state === "granted" ? "更新授权并保存" : "保存上下文草稿"}
-          </button>}
-          {attempt.current ? <button disabled={busy} onClick={() => void reconcile()}>核对原保存结果</button> : null}
-          <button className="tide-primary" disabled={locked || !!attempt.current || expiry !== null || grant.state !== "candidate" || !grantReady} onClick={() => void save("granted")}>明确授权并保存</button>
-          {current.base&&saved?.state!=="revoked"&&!readHold?.revoked&&!readHold?.fenced&&<button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted" || missingPurpose} onClick={() => void save("revoked")}>撤回上下文授权</button>}
-          <button disabled={busy || stale || expired || !!readHold || (!!refusal && !checked) || current.dirty || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted"} onClick={() => {
-            if (stale || readHold || !current.base || !grant.knowledge_id || (savedExpiry != null && savedExpiry * 1000 <= Date.now())) return;
-            onUse?.({ document_id: current.base.document_id, version: current.base.version, content_sha256: current.base.content_sha256, purpose: grant.purpose }, grant);
-          }}>使用已保存上下文进入纠正与评测</button>
-        </div>
         <label>用途 <textarea disabled={locked} aria-required="true" placeholder="请填写用途" value={grant.purpose} onChange={e => edit({ purpose: e.target.value })} /></label>
         <label>查找已保存知识 <input disabled={locked} value={search} onChange={e => setSearch(e.target.value)} /></label>
         <button disabled={locked || !search.trim()} onClick={() => void searchKnowledge()}>查找上下文知识</button>
@@ -331,6 +319,18 @@ export function CanonicalContextSpace({ active=true, onGrantWrite, onUse, onOpen
         <p>当前到期：{expiryDescription(grant.expires_at)}{expiry !== null && !expiry ? " · 应用后不限时" : ""}</p>
         {localExpiryValue(grant.expires_at) === null ? <><p role="status">日期选择器无法显示原到期时间，已保留原值。</p><button disabled={locked} onClick={() => { expiryRef.current = ""; setExpiry(""); publish(); }}>修改为不限时</button></> : null}
         {expiry !== null ? <><button disabled={locked} onClick={() => { try { const value = parseLocalExpiry(expiry, grant.expires_at); edit({ expires_at: value }); expiryRef.current = null; setExpiry(null); publish(); } catch (e) { setError(e instanceof Error ? e.message : "到期时间无效，原时间保留。"); } }}>应用到期时间</button><button onClick={() => { expiryRef.current = null; setExpiry(null); publish(); }}>取消到期时间修改</button></> : null}
+        <div className="context-grant-actions" role="group" aria-label="保存与使用授权">
+          {!written.current && <button disabled={busy || stale || !!readHold || !documentLease.canWrite || expiry !== null || (!attempt.current && (grant.state === "revoked" || (grant.state === "granted" && (!current.dirty || !grantReady))))} onClick={() => void save()}>
+            {attempt.current ? "重试原上下文保存" : grant.state === "granted" ? "更新授权并保存" : "保存上下文草稿"}
+          </button>}
+          {attempt.current ? <button disabled={busy} onClick={() => void reconcile()}>核对原保存结果</button> : null}
+          <button className="tide-primary" disabled={locked || !!attempt.current || expiry !== null || grant.state !== "candidate" || !grantReady} onClick={() => void save("granted")}>明确授权并保存</button>
+          {current.base&&saved?.state!=="revoked"&&!readHold?.revoked&&!readHold?.fenced&&<button disabled={locked || !!readHold || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted" || missingPurpose} onClick={() => void save("revoked")}>撤回上下文授权</button>}
+          <button disabled={busy || stale || expired || !!readHold || (!!refusal && !checked) || current.dirty || !!attempt.current || expiry !== null || !current.base || grant.state !== "granted"} onClick={() => {
+            if (stale || readHold || !current.base || !grant.knowledge_id || (savedExpiry != null && savedExpiry * 1000 <= Date.now())) return;
+            onUse?.({ document_id: current.base.document_id, version: current.base.version, content_sha256: current.base.content_sha256, purpose: grant.purpose }, grant);
+          }}>使用已保存上下文进入纠正与评测</button>
+        </div>
         </div>
       </>}
       {error != null ? <>{error instanceof ContextSnapshotMismatch ? <p role="alert">{error.message}</p> : !refusal && <p role="alert">{attempt.current || message === "未保存，已保留输入。" ? message || "请核对原保存结果。" : failureMessage(error)}</p>}<RawReceiptButton label="上下文操作失败" payload={error}/></> : message && !(readHold && ["已保存并核对授权。","已读取授权版本。","原保存结果已核对。"].includes(message)) ? <p role="status">{message}</p> : null}

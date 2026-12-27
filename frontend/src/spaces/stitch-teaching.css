@@ -168,3 +168,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     min-block-size:var(--sideglass-work-min,var(--sideglass-paper-min));
   }
 }
+
+/* P08–P10: the first real next action explains the current teaching stage,
+   while the existing editor, source and history keep their shared scroll. */
+.stitch-teaching-stage-intro { display:grid; gap:12px; min-width:0; }
+.stitch-teaching-stage-goal { display:grid; gap:5px; min-width:0; }
+.stitch-teaching-stage-goal h3 { font-size:clamp(18px,1.45vw,24px); line-height:1.35; color:var(--ax-fg); margin:0; }
+.stitch-teaching-stage-goal p { color:var(--ax-fg-secondary); margin:0; line-height:1.55; overflow-wrap:anywhere; }
+.stitch-teaching-stage-intro > .stitch-teaching-rules { padding:0; border:0; background:transparent; }
+.stitch-teaching-stage-intro > .stitch-teaching-entry-actions { justify-content:flex-start; }

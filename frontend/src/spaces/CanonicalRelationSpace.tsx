@@ -4,6 +4,7 @@ import { documentWriteFailure, useDocumentWriteLease } from "../workspace/docume
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+import { focusVisibleTarget } from "../presentation/focus";
 import { coreCommand, type ProvenanceRelationProjection, type RelationProvenanceKind } from "../api/core";
 import { ApiError } from "../api/client";
 import type { DocumentDto, DocumentSummaryDto, DocumentsListDto, RelationDto, ObjectReferenceDto, OriginalDto, RelationNodeDto, RelationEdgeDto } from "../api/generated/core-contract";
@@ -36,6 +37,8 @@ function referenceTitle(reference:ObjectReferenceDto,title?:string){
   return reference.kind==="document"?`${name} · 第 ${reference.version} 版${reference.block_id?" · 段落":""}`:name;
 }
 type Attempt = { operation: "document_create" | "document_draft"; payload: J; editor: J; serial: number; version:number; expectedDocumentId?:string; submitted: string[] };
+type DocumentChoice = Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;
+type PendingSwitch = { key:string; expected?:DocumentChoice };
 type Buffer = { base: DocumentDto | null; envelope: J; relations: RelationDto[]; dirty: boolean; serial: number; attempt?: Attempt; unsupported: boolean; declared?: Set<string>; adopted?: Map<string,string> };
 function object(v: unknown): J { if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("无效文档结构"); return v as J; }
 function canonical(v: unknown): unknown { return Array.isArray(v) ? v.map(canonical) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, canonical(x)])) : v; }
@@ -60,13 +63,13 @@ function relationGraphEdge(edge: RelationEdgeDto): ConstellationEdge {
     from: edge.from, to: edge.to, label: edge.relation.label, kind: edge.relation.kind, direction: edge.direction };
 }
 export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpenLibrary, onOpenImport, renderCollection }: { onOpenLibrary?: () => void; onOpenImport?: () => void; onOpenReference?: (reference: ObjectReferenceDto) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; renderCollection?: (document: DocumentDto | null, envelope: J, onChange:(envelope:J)=>void, onPendingChange:(pending:boolean)=>void, readOnly:boolean) => ReactNode }) {
-  const section = useRef<HTMLElement>(null);
+  const section = useRef<HTMLElement>(null), switchOpener = useRef<HTMLElement|null>(null);
   const relationStage=useRef<HTMLElement>(null),relationTools=useRef<HTMLElement>(null);
   function jumpToPanel(panel:HTMLElement|null){if(!panel)return;panel.focus({preventScroll:true});panel.scrollIntoView?.({block:"start",inline:"nearest"});}
   const buffers = useRef(new Map<string, Buffer>()), active = useRef("new"), mounted = useRef(true), epoch = useRef(0), graphEpoch = useRef(0), locked = useRef(false), listLocked = useRef(false);
   if (!buffers.current.size) buffers.current.set("new", { base: null, envelope: { type: "doc", content: [] }, relations: [], dirty: false, serial: 0, unsupported: false });
-  const [, redraw] = useState(0), [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState("读取文档列表…"), [failed, setFailed] = useState(false), [pending, setPending] = useState<string | null>(null);
-  const [projection, setProjection] = useState<ProvenanceRelationProjection | null>(null), [graphBusy, setGraphBusy] = useState(false), [listOnly, setListOnly] = useState(false), [history, setHistory] = useState<DocumentDto | null>(null), [version, setVersion] = useState("1"), [original, setOriginal] = useState<OriginalDto | null>(null);
+  const [, redraw] = useState(0), [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState("读取文档列表…"), [failed, setFailed] = useState(false), [pending, setPending] = useState<PendingSwitch | null>(null);
+  const [loadedProjection, setProjection] = useState<ProvenanceRelationProjection | null>(null), [graphBusy, setGraphBusy] = useState(false), [listOnly, setListOnly] = useState(false), [history, setHistory] = useState<DocumentDto | null>(null), [version, setVersion] = useState("1"), [original, setOriginal] = useState<OriginalDto | null>(null);
   const [kind, setKind] = useState<RelationDto["kind"]>("related"), [relationLabel, setRelationLabel] = useState(""), [targetKind, setTargetKind] = useState<ObjectReferenceDto["kind"]>("document"), [targetId, setTargetId] = useState(""), [targetVersion, setTargetVersion] = useState("1"), [block, setBlock] = useState(""), [sha, setSha] = useState("");
   const [collectionPending,setCollectionPending]=useState(false);
   const [documentListState,setDocumentListState]=useState<"loading"|"ready"|"error">("loading");
@@ -76,6 +79,14 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   const [filterOptionsOpen,setFilterOptionsOpen]=useState(false),[relationEditorOpen,setRelationEditorOpen]=useState(false),[nodeIndexOpen,setNodeIndexOpen]=useState(false);
   useEffect(()=>{if(directionFilter!=="all"||relationFilter!=="all"||objectFilter!=="all"||provenanceFilter!=="all")setFilterOptionsOpen(true);},[directionFilter,relationFilter,objectFilter,provenanceFilter]);
   const b = buffers.current.get(active.current)!, formDirty = !!(targetId || relationLabel || block || sha) || collectionPending;
+  // Retain only a projection of the exact visible saved snapshot. A pending
+  // read of history must never render or activate the previous version's edges.
+  const shownDocument = history ?? b.base;
+  const projection = loadedProjection && shownDocument &&
+    loadedProjection.center.document_id === shownDocument.document_id &&
+    loadedProjection.center.version === shownDocument.version &&
+    loadedProjection.center.content_sha256 === shownDocument.content_sha256
+      ? loadedProjection : null;
   useEffect(()=>{if(formDirty)setRelationEditorOpen(true);},[formDirty]);
   const documentLease=useDocumentWriteLease(b.base?.document_id);
   const dirtyOwner=useDraftOwner("relations");
@@ -89,12 +100,43 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   useEffect(() => { mounted.current = true; void list(false); return () => { mounted.current = false; epoch.current++; graphEpoch.current++; window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: {owner:dirtyOwner,dirty:false} })); }; }, []);
   useEffect(() => { publish(); }, [targetId, relationLabel, block, sha, collectionPending]);
   async function list(more: boolean) { if (listLocked.current) return; listLocked.current = true; setDocumentListState("loading"); try { const r = await coreCommand<DocumentsListDto>("documents_list", more && cursor ? { cursor } : {}); if (!mounted.current) return; setRows(old => more ? [...old, ...r.documents.filter(x => !old.some(y => y.document_id === x.document_id))] : r.documents); setCursor(r.next_cursor); setDocumentListState("ready"); note("文档列表已读取；关系绑定实际对象版本。"); } catch { if(mounted.current)setDocumentListState("error"); note("文档列表读取失败；未当成空列表。", true); } finally { listLocked.current = false; } }
-  async function graph(d: DocumentDto, next?: string) { const token = ++graphEpoch.current; setGraphBusy(true); try { const r = await coreCommand<ProvenanceRelationProjection>("document_graph", { document_id: d.document_id, version: d.version, provenance: true, ...(next ? { cursor: next } : {}) }); if (!mounted.current || token !== graphEpoch.current) return; if (r.center.document_id !== d.document_id || r.center.version !== d.version || r.center.content_sha256 !== d.content_sha256) throw new Error("图投影身份不符"); setProjection(r); note("关系已读取；图与列表共用这一页固定版本。"); } catch { if (mounted.current && token === graphEpoch.current) { setProjection(null); note("关系读取失败；未报告无关系。", true); } } finally { if (mounted.current && token === graphEpoch.current) setGraphBusy(false); } }
-  async function open(key: string) { if (locked.current) return; const token = ++epoch.current, prior = active.current, serial = b.serial; graphEpoch.current++; setPending(null); setHistory(null); setOriginal(null); setProjection(null); setGraphBusy(false); setPickingTarget(false);
-    if (key === "__new") { const k = `local_${crypto.randomUUID()}`; buffers.current.set(k, { base: null, envelope: { type: "doc", content: [] }, relations: [], dirty: false, serial: 0, unsupported: false }); active.current = k; setRelationEditorOpen(true); note("已开始新关系草稿；尚未保存。"); publish(); return; }
-    try { let current = buffers.current.get(key); if (!current) current = fromDoc(await coreCommand<DocumentDto>("document_get", { document_id: key })); if (current.base?.document_id !== key) throw new Error("文档身份不符"); if (!mounted.current || token !== epoch.current) return; if (active.current !== prior || buffers.current.get(prior)?.serial !== serial || pendingInput.current) { note("读取期间新增编辑仍保留；请重新选择对象。"); return; } buffers.current.set(key, current); active.current = key; setRelationEditorOpen(false); publish(); if (current.unsupported) note("未知关系结构保留；仅只读，未转换。", true); if (current.base) void graph(current.base); } catch { if (mounted.current && token === epoch.current) note("读取失败；当前草稿保留。", true); }
+  async function graph(d: DocumentDto, next?: string, readonlyNotice?: string) { const token = ++graphEpoch.current; setGraphBusy(true); try { const r = await coreCommand<ProvenanceRelationProjection>("document_graph", { document_id: d.document_id, version: d.version, provenance: true, ...(next ? { cursor: next } : {}) }); if (!mounted.current || token !== graphEpoch.current) return; if (r.center.document_id !== d.document_id || r.center.version !== d.version || r.center.content_sha256 !== d.content_sha256) throw new Error("图投影身份不符"); setProjection(r); note(readonlyNotice ?? "关系已读取；图与列表共用这一页固定版本。"); } catch { if (mounted.current && token === graphEpoch.current) { setProjection(null); note("关系读取失败；未报告无关系。", true); } } finally { if (mounted.current && token === graphEpoch.current) setGraphBusy(false); } }
+  async function open(key: string, expected?:DocumentChoice) {
+    if (locked.current) return;
+    const token = ++epoch.current, prior = active.current, serial = b.serial;
+    graphEpoch.current++; setPending(null); setGraphBusy(false); setPickingTarget(false);
+    const clearPrevious=()=>{setHistory(null);setOriginal(null);setProjection(null);};
+    if (key === "__new") { clearPrevious(); const k = `local_${crypto.randomUUID()}`; buffers.current.set(k, { base: null, envelope: { type: "doc", content: [] }, relations: [], dirty: false, serial: 0, unsupported: false }); active.current = k; setRelationEditorOpen(true); note("已开始新关系草稿；尚未保存。"); publish(); return; }
+    const matchesChoice=(d:DocumentDto|null|undefined)=>!!d && (!expected || (d.document_id===expected.document_id&&d.version===expected.version&&d.content_sha256===expected.content_sha256));
+    try {
+      let current = buffers.current.get(key);
+      // A clean cached view may reload the selected fixed version. A dirty
+      // buffer or unconfirmed save always retains its own original basis.
+      if (!current || (!current.dirty && !current.attempt && !matchesChoice(current.base))) {
+        const d=await coreCommand<DocumentDto>("document_get", { document_id: key });
+        if (!mounted.current || token !== epoch.current) return;
+        if (d.document_id !== key || !matchesChoice(d)) {
+          note("目录所选文档身份或版本已变化；未打开其他版本，当前草稿保留。请刷新文档后重新选择。",true); return;
+        }
+        current=fromDoc(d);
+      }
+      if (current.base?.document_id !== key) throw new Error("文档身份不符");
+      if (!mounted.current || token !== epoch.current) return;
+      if (active.current !== prior || buffers.current.get(prior)?.serial !== serial || pendingInput.current) { note("读取期间新增编辑仍保留；请重新选择对象。"); return; }
+      clearPrevious(); buffers.current.set(key, current); active.current = key; setRelationEditorOpen(false); publish();
+      if (current.unsupported) note("未知关系结构保留；仅只读，未转换。", true);
+      if (current.base) void graph(current.base,undefined,!matchesChoice(current.base)?"已恢复原有草稿的固定版本；目录已有不同版本，可按需核对最新版本。":undefined);
+    } catch { if (mounted.current && token === epoch.current) note("读取失败；当前草稿保留。", true); }
   }
-  function requestOpen(key: string) { if (locked.current) return; if (formDirty) { note("请先添加或取消未提交关系；输入保留。", true); return; } if (b.dirty || b.attempt) setPending(key); else void open(key); }
+  function requestOpen(key: string, opener?: HTMLElement, expected?:DocumentChoice) {
+    if (locked.current) return;
+    if (formDirty) { note("请先添加或取消未提交关系；输入保留。", true); return; }
+    const choice=expected?{document_id:expected.document_id,version:expected.version,content_sha256:expected.content_sha256}:undefined;
+    if (b.dirty || b.attempt) {
+      switchOpener.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      setPending({key,expected:choice});
+    } else void open(key,choice);
+  }
   function clearForm() { setTargetId(""); setRelationLabel(""); setBlock(""); setSha(""); setPickingTarget(false); }
   function chooseTarget(target: ObjectReferenceDto) {
     if (busy || !documentLease.canWrite || b.unsupported || history) return;
@@ -156,10 +198,17 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
     } catch (error) { if (!writeAcknowledged && error instanceof ApiError && error.status === 400) { current.attempt = undefined; current.dirty = true; note("本地知识库已明确拒绝此请求，未保存；全部草稿保留，可修改后重新保存。", true); } else note("保存未确认；草稿与本次保存请求保留。冲突需核对，未报告成功。", true); } finally { locked.current = false; if (mounted.current) { setBusy(false); publish(); } }
   }
   function accept(current: Buffer, d: DocumentDto, attempt: Attempt) { current.base = d; current.attempt = undefined; for (const id of attempt.submitted) { current.declared?.delete(id); current.adopted?.delete(id); } current.dirty = current.serial !== attempt.serial; if (!current.dirty) { current.envelope = structuredClone(object(d.editor_json)); current.relations = fromDoc(d).relations; } buffers.current.set(d.document_id, current); if (mounted.current) setRows(old => [d, ...old.filter(x => x.document_id !== d.document_id)]); }
-  async function reconcile() { if (!b.base || locked.current) return; if (pendingInput.current) { note("请先完成或取消未提交关系／集合输入；当前输入保留。", true); return; } locked.current = true; setBusy(true); const current = b, serial = b.serial, key = active.current, token = epoch.current; try { const d = await coreCommand<DocumentDto>("document_get", { document_id: current.base!.document_id }); if (!mounted.current || active.current !== key || epoch.current !== token) return; if (pendingInput.current || current.serial !== serial) { note("核对期间新增输入保留；未切换版本，请完成输入后重新核对。"); return; } if (d.document_id !== current.base!.document_id) throw new Error(); const a = current.attempt; if (a?.operation === "document_draft" && d.version === current.base!.version + 1 && same(d.editor_json, a.editor)) { accept(current, d, a); note("最新保存版本与本次保存内容匹配；随后编辑保留。"); void graph(d); } else if (d.version === current.base!.version) note("保存版本未变化；草稿与本次保存请求保留。"); else { setHistory(d); note("最新版本不同，仅只读比较；原草稿和原保存版本保留。", true); } } catch { note("核对失败；草稿保留。", true); } finally { locked.current = false; setBusy(false); publish(); } }
+  async function reconcile() { if (!b.base || locked.current) return; if (pendingInput.current) { note("请先完成或取消未提交关系／集合输入；当前输入保留。", true); return; } locked.current = true; setBusy(true); const current = b, serial = b.serial, key = active.current, token = epoch.current; try { const d = await coreCommand<DocumentDto>("document_get", { document_id: current.base!.document_id }); if (!mounted.current || active.current !== key || epoch.current !== token) return; if (pendingInput.current || current.serial !== serial) { note("核对期间新增输入保留；未切换版本，请完成输入后重新核对。"); return; } if (d.document_id !== current.base!.document_id) throw new Error(); const a = current.attempt; if (a?.operation === "document_draft" && d.version === current.base!.version + 1 && same(d.editor_json, a.editor)) { epoch.current++; setHistory(null); setOriginal(null); accept(current, d, a); note("最新保存版本与本次保存内容匹配；随后编辑保留。"); void graph(d); } else if (d.version === current.base!.version) {
+        if (d.content_sha256 !== current.base!.content_sha256) throw new Error("固定版本内容身份不符");
+        note("保存版本未变化；草稿与本次保存请求保留。");
+      } else {
+        epoch.current++; setHistory(d); setOriginal(null);
+        const notice="最新版本不同，仅只读比较；原草稿和原保存版本保留。";
+        note(notice, true); void graph(d, undefined, notice);
+      } } catch { note("核对失败；草稿保留。", true); } finally { locked.current = false; setBusy(false); publish(); } }
   async function readHistory() { if (!b.base || locked.current) return; if (pendingInput.current) { note("请先完成或取消未提交关系／集合输入；未进入历史，当前输入保留。", true); return; } const v = Number(version); if (!Number.isSafeInteger(v) || v < 1) { note("历史版本必须是正整数。", true); return; }
     const token = ++epoch.current, key = active.current, current = b, serial = b.serial, id = b.base.document_id, baseVersion = b.base.version;
-    try { const d = await coreCommand<DocumentDto>("document_version", { document_id: id, version: v }); if (!mounted.current || token !== epoch.current || active.current !== key) return; if (current.serial !== serial || current.base?.version !== baseVersion || pendingInput.current || locked.current) { note("历史读取期间新增编辑仍保留；未切换为只读历史，请重新审阅。"); return; } if (d.document_id !== id || d.version !== v) throw new Error(); setHistory(d); void graph(d); note("历史版本只读；当前关系草稿保留。"); }
+    try { const d = await coreCommand<DocumentDto>("document_version", { document_id: id, version: v }); if (!mounted.current || token !== epoch.current || active.current !== key) return; if (current.serial !== serial || current.base?.version !== baseVersion || pendingInput.current || locked.current) { note("历史读取期间新增编辑仍保留；未切换为只读历史，请重新审阅。"); return; } if (d.document_id !== id || d.version !== v) throw new Error(); epoch.current++; setHistory(d); setOriginal(null); void graph(d, undefined, "历史版本只读；当前关系草稿保留。"); note("历史版本只读；当前关系草稿保留。"); }
     catch { if (mounted.current && token === epoch.current && active.current === key && current.serial === serial && current.base?.version === baseVersion) note("历史版本不可用；未替换为最新版本。", true); }
   }
   async function follow(r: ObjectReferenceDto) { if (onOpenReference) { onOpenReference(r); return; } if (r.kind === "document") { if (b.dirty || b.attempt || formDirty) { note("请先保存或留在此页；未跳转，草稿保留。", true); return; } if (onOpenDocument) onOpenDocument(r.document_id, r.version, r.block_id ?? undefined); else note("固定文档详情入口尚未接通；未跳转到最新版本。", true); }
@@ -193,9 +242,9 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   const visibleUnavailableCount=visibleNodes.filter(node=>node.status==="unavailable").length;
   const nodeIndex=<ul aria-label="关系节点">{visibleNodes.map(n=><li key={n.key}>{displayReference(n.reference)} · {n.status==="resolved"?"可读取":"目标不可用，未替换最新对象"}<button disabled={n.status!=="resolved"} onClick={()=>void follow(n.reference)}>打开节点 {nodeOrdinals.get(n.key)}：{displayReference(n.reference)}</button>{identityDetails(n.reference)}</li>)}</ul>;
   const objectChosen = !!b.base || active.current !== "new" || b.dirty || !!b.attempt || formDirty;
-  const documentChoices = <ul aria-label="已保存文档">{rows.map(d => <li key={d.document_id}><button disabled={busy} onClick={() => requestOpen(d.document_id)}>{documentDisplayTitle(d.title)} · v{d.version}</button></li>)}</ul>;
+  const documentChoices = <ul aria-label="已保存文档">{rows.map(d => <li key={d.document_id}><button disabled={busy} onClick={event => requestOpen(d.document_id,event.currentTarget,d)}><strong>{documentDisplayTitle(d.title)}</strong><span>· v{d.version}</span></button></li>)}</ul>;
   return <>
-    <PageHeader eyebrow="固定版本关系" title="双链与关系工作区" actions={<Toolbar label="关系操作" className="stitch-relations-actions"><button onClick={() => requestOpen("__new")} disabled={busy}>新关系草稿</button><button onClick={() => void list(false)} disabled={busy}>刷新文档</button>{objectChosen&&<><button disabled={busy || !documentLease.canWrite || b.unsupported || !!history || formDirty || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试本次保存" : "保存关系草稿"}</button><button onClick={() => void reconcile()} disabled={!b.base || busy}>核对最新版本（保留草稿）</button></>}</Toolbar>} />
+    <PageHeader eyebrow="固定版本关系" title="双链与关系工作区" actions={<Toolbar label="关系操作" className="stitch-relations-actions"><button onClick={event => requestOpen("__new",event.currentTarget)} disabled={busy}>新关系草稿</button><button onClick={() => void list(false)} disabled={busy}>刷新文档</button>{objectChosen&&<><button disabled={busy || !documentLease.canWrite || b.unsupported || !!history || formDirty || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试本次保存" : "保存关系草稿"}</button><button onClick={() => void reconcile()} disabled={!b.base || busy}>核对最新版本（保留草稿）</button></>}</Toolbar>} />
     <section ref={section} tabIndex={-1} aria-label="关系工作区" className="stitch-relations-page">
     <p role={failed ? "alert" : "status"} className="stitch-relations-feedback">{message}</p>
     {!objectChosen ? <section className="stitch-relations-chooser" aria-label="选择文档核对双链">
@@ -204,7 +253,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
       {documentListState==="error"&&<p>文档列表未能核对；可刷新文档重试，不能判定为空。</p>}
       {rows.length>0 ? <>{documentChoices}{cursor&&<button onClick={()=>void list(true)}>加载更多文档</button>}</> : documentListState==="ready" ? <div className="stitch-relations-first-use"><p>当前资料库还没有可供核对关系的文档。</p><p>先导入资料或在资料库创建、保存一份知识笔记，再回来核对双链。</p><div>{onOpenImport&&<button onClick={onOpenImport}>导入资料</button>}{onOpenLibrary&&<button onClick={onOpenLibrary}>打开资料库</button>}</div></div> : null}
     </section> : <>
-    <div className="stitch-relations-session"><p data-business-session-key={documentLease.sessionKey}>{!documentLease.canWrite?"此文档正在其他视图编辑；当前只读。 ":""}{b.base ? `${documentDisplayTitle(b.base.title)} · 第 ${b.base.version} 版 · ${b.dirty ? "未保存编辑" : "无未保存编辑"}` : b.dirty ? "草稿未保存" : "尚未编辑"}</p>{b.base?identityDetails({kind:"document",document_id:b.base.document_id,version:b.base.version}):null}</div>
+    <div className="stitch-relations-session"><p data-business-session-key={documentLease.sessionKey}>{!documentLease.canWrite?"此文档正在其他视图编辑；当前只读。 ":""}{history&&b.base ? `${documentDisplayTitle(history.title)} · 只读比较 v${history.version}；未覆盖草稿 · 草稿基准第 ${b.base.version} 版${b.dirty?"（含未保存编辑）":""}` : b.base ? `${documentDisplayTitle(b.base.title)} · 第 ${b.base.version} 版 · ${b.dirty ? "未保存编辑" : "无未保存编辑"}` : b.dirty ? "草稿未保存" : "尚未编辑"}</p>{shownDocument?identityDetails({kind:"document",document_id:shownDocument.document_id,version:shownDocument.version}):null}{history&&<button type="button" onClick={() => { epoch.current++; setHistory(null); setOriginal(null); if (b.base) void graph(b.base); }}>返回当前草稿</button>}</div>
     <div className="stitch-relations-workspace">
       <section ref={relationStage} tabIndex={-1} className="stitch-relations-stage" aria-label="固定版本关系图与列表"><header><h3>关系图与列表</h3><div className="stitch-relations-view-tools"><button disabled={!b.base || graphBusy} onClick={() => b.base && void graph(history ?? b.base)}>刷新关系</button><button disabled={!projection || graphBusy} onClick={() => setListOnly(x => !x)}>{listOnly ? "显示关系图" : "只看列表"}</button><button type="button" className="stitch-relations-dock-jump" onClick={()=>jumpToPanel(relationTools.current)}>文档与编辑工具</button></div></header>
         {!projection ? <p className="stitch-relations-empty">{graphBusy ? "正在读取固定版本关系…" : b.base ? "关系尚未就绪；可刷新关系重试，当前草稿保留。" : "新关系草稿尚未保存；保存并读回后才能核对图谱。"}</p> : null}
@@ -222,7 +271,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
         nodes={visibleNodes.map(graphNode)} layoutNodes={projection.nodes.map(graphNode)} edges={visibleEdges.map(relationGraphEdge)}
         centerId={projection.nodes.find(node => node.reference.kind === "document" && node.reference.document_id === projection.center.document_id && node.reference.version === projection.center.version && !node.reference.block_id)?.key ?? null}
         onOpen={id => { const node = visibleNodes.find(item => item.key === id); if (node?.status === "resolved") void follow(node.reference); }}/>}
-      <ul aria-label="同版本关系列表">{visibleEdges.map((e, i) => {const from={kind:"document" as const,document_id:e.source_snapshot.document_id,version:e.source_snapshot.version};const target=e.direction==="backlink"?(projection.nodes.find(n=>n.key===e.from)?.reference??from):e.relation.target;const resolved=projection.nodes.find(n=>sameReference(n.reference,target))?.status;return <li key={e.id+i}>{e.direction==="backlink"?"反链":"出链"} · {relationKindLabels[e.relation.kind]} · {e.relation.label}{e.origin==="collection_property"?" · 集合中的关系":""} <span className="stitch-relation-evidence-state">{provenanceLabels[e.provenance?.kind??"unknown"]} · {resolved==="resolved"?"固定目标可读取":resolved==="unavailable"?"固定目标不可用":"固定目标尚未核对"}</span> · 来源 <button onClick={()=>void follow(from)}>{displayReference(from)}</button><button onClick={()=>void follow(target)}>打开关联内容：{displayReference(target)}</button><details><summary>关系来源与对象详情</summary><p>关系由来：{provenanceLabels[e.provenance?.kind ?? "unknown"]}</p><p>来源：{label(from)}</p><p>目标：{label(target)}</p>{e.origin==="collection_property"?<p>来自集合记录</p>:null}</details></li>;})}</ul>{!projection.edges.length && <p>此页没有关系记录；仅限上述扫描范围。</p>}{projection.edges.length > 0 && !visibleEdges.length && <p>当前筛选没有匹配关系；已加载关系仍保留，可重置筛选。</p>}{listOnly?nodeIndex:<details className="stitch-relations-node-index" open={nodeIndexOpen} onToggle={event=>setNodeIndexOpen(event.currentTarget.open)}><summary>关系节点与固定对象 · {visibleNodes.length} 个{visibleUnavailableCount>0?` · ${visibleUnavailableCount} 个不可用`:""}</summary>{nodeIndex}</details>}</>}
+      <ul aria-label="同版本关系列表">{visibleEdges.map((e, i) => {const from={kind:"document" as const,document_id:e.source_snapshot.document_id,version:e.source_snapshot.version};const target=e.direction==="backlink"?(projection.nodes.find(n=>n.key===e.from)?.reference??from):e.relation.target;const resolved=projection.nodes.find(n=>sameReference(n.reference,target))?.status;const sourceUnavailable=projection.nodes.some(n=>sameReference(n.reference,from)&&n.status==="unavailable");return <li key={e.id+i}>{e.direction==="backlink"?"反链":"出链"} · {relationKindLabels[e.relation.kind]} · {e.relation.label}{e.origin==="collection_property"?" · 集合中的关系":""} <span className="stitch-relation-evidence-state">{provenanceLabels[e.provenance?.kind??"unknown"]} · {resolved==="resolved"?"固定目标可读取":resolved==="unavailable"?"固定目标不可用":"固定目标尚未核对"}</span> · 来源 <button disabled={sourceUnavailable} onClick={()=>void follow(from)}>{displayReference(from)}</button><button disabled={resolved==="unavailable"} title={resolved==="unavailable"?"固定目标不可用；刷新关系后重试":undefined} onClick={()=>void follow(target)}>打开关联内容：{displayReference(target)}</button><details><summary>关系来源与对象详情</summary><p>关系由来：{provenanceLabels[e.provenance?.kind ?? "unknown"]}</p><p>来源：{label(from)}</p><p>目标：{label(target)}</p>{e.origin==="collection_property"?<p>来自集合记录</p>:null}</details></li>;})}</ul>{!projection.edges.length && <p>此页没有关系记录；仅限上述扫描范围。</p>}{projection.edges.length > 0 && !visibleEdges.length && <p>当前筛选没有匹配关系；已加载关系仍保留，可重置筛选。</p>}{listOnly?nodeIndex:<details className="stitch-relations-node-index" open={nodeIndexOpen} onToggle={event=>setNodeIndexOpen(event.currentTarget.open)}><summary>关系节点与固定对象 · {visibleNodes.length} 个{visibleUnavailableCount>0?` · ${visibleUnavailableCount} 个不可用`:""}</summary>{nodeIndex}</details>}</>}
       </section>
       <aside ref={relationTools} tabIndex={-1} className="stitch-relations-tools" aria-label="关系对象与编辑工具">
         <button type="button" className="stitch-relations-dock-jump" onClick={()=>jumpToPanel(relationStage.current)}>返回关系图与列表</button>
@@ -236,7 +285,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
         {b.base && !history && !b.unsupported && <RelationProposalPanel
           key={`${b.base.document_id}:${b.base.version}:${b.base.content_sha256}`} source={b.base}
           enabled={!busy && !formDirty && !b.attempt && documentLease.canWrite} onAdopt={adopt}/>}
-        <details className="stitch-relations-card"><summary>历史与只读比较</summary><div className="stitch-relations-history"><label>历史版本<input value={version} onChange={e => setVersion(e.target.value)}/></label><button disabled={!b.base || busy} title={!b.base?"需要先打开或保存一份文档":undefined} onClick={() => void readHistory()}>读取历史关系（只读）</button>{history && <><p>只读比较 v{history.version}；未覆盖草稿</p><button onClick={() => { epoch.current++; setHistory(null); if (b.base) void graph(b.base); }}>返回当前草稿</button></>}</div></details>
+        <details className="stitch-relations-card"><summary>历史与只读比较</summary><div className="stitch-relations-history"><label>历史版本<input value={version} onChange={e => setVersion(e.target.value)}/></label><button disabled={!b.base || busy} title={!b.base?"需要先打开或保存一份文档":undefined} onClick={() => void readHistory()}>读取历史关系（只读）</button></div></details>
         <details className="stitch-relations-card"><summary>关系保存与能力范围</summary><p>文档关系由本地知识库保存；图形和列表展示同一份已保存内容。学术检索与图谱增强尚未接入。</p></details>
         {b.unsupported && <details><summary>保留的原始文档（只读）</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(b.envelope, null, 2)}</pre></details>}
         {original && <details open><summary>已核对本地原件</summary><p>{original.name} · {original.media_type} · {original.sha256}；原件字节已读取，不执行附件。</p></details>}
@@ -244,7 +293,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
     </div>
     {renderCollection ? <details className="stitch-relations-collection" aria-label="保存版集合与关系属性"><summary>集合属性与视图</summary>{renderCollection?.(history ?? b.base, history ? object(history.editor_json) : b.envelope, next=>{if(b.unsupported || history || !documentLease.canWrite)return;b.envelope=structuredClone(next);b.serial++;b.dirty=true;publish();},setCollectionPending,busy || !documentLease.canWrite || b.unsupported || !!history)}</details> : null}
     </>}
-    <AaosDialog onCloseAutoFocus={event => { event.preventDefault(); section.current?.focus(); }} trigger={<button disabled={!pending}>审阅关系对象切换</button>} open={!!pending} title="保留关系草稿后切换" description="草稿只在本页保留，关闭前请保存。" onOpenChange={v => { if (!v) setPending(null); }}><button onClick={() => setPending(null)}>取消切换</button><button onClick={() => pending && void open(pending)}>保留草稿并切换</button></AaosDialog>
+    <AaosDialog onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(switchOpener.current,section.current); switchOpener.current=null; }} open={!!pending} title="保留关系草稿后切换" description="草稿只在本页保留，关闭前请保存。" onOpenChange={v => { if (!v) setPending(null); }}><button onClick={() => setPending(null)}>取消切换</button><button onClick={() => pending && void open(pending.key,pending.expected)}>保留草稿并切换</button></AaosDialog>
   </section>
   </>;
 }

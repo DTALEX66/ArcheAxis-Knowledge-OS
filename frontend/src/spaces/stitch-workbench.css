@@ -69,3 +69,31 @@ html[data-aaos-theme] .stitch-workbench-objects li > button {
 .workbench-resume-help { margin-block-start: 10px; color: var(--workspace-muted); font-size: var(--ax-text-caption); }
 .workbench-resume-help summary { width: fit-content; }
 .workbench-resume-help > p { margin-block-start: 6px; }
+
+/* Search results use the same real search field and shared floating material.
+   They are a temporary result surface, not an additional business navigation
+   or nested search mode. Keep the recent/agenda panes at their normal size. */
+@media(min-width:1240px) and (min-height:640px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .orbit-workbench[data-tide-desk][data-sideglass-dock-frame]:has(.home-search-results ul) {
+    --home-pane-limit:clamp(224px,calc(100dvh - 424px),440px);
+  }
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] .sideglass-intent:has(> .home-search-results) {
+    position:relative;z-index:24;
+  }
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .tide-reading-column > .orbit-next.sideglass-intent > .home-search-results[data-glass-surface="floating"] {
+    position:absolute;z-index:24;inset-block-start:calc(100% + 6px);inset-inline:0;
+    width:100%;max-width:100%;max-height:clamp(220px,calc(100dvh - 418px),340px);
+    gap:6px;padding:12px 18px;align-items:start;
+    border-radius:20px;border:1px solid var(--sideglass-edge);box-shadow:var(--sideglass-directional-shadow);
+    & > ul {
+      max-height:clamp(180px,calc(100dvh - 510px),280px);overflow:auto;overscroll-behavior:contain;
+      scrollbar-gutter:stable;scroll-padding:6px;padding-inline-end:6px;
+    }
+    & li {padding-block:8px;}
+    & li > button {min-block-size:32px;line-height:1.4;font-weight:600;}
+    & li > small {white-space:nowrap;}
+  }
+}

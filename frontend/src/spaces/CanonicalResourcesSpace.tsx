@@ -10,12 +10,13 @@ import { Button, PageHeader, PageShell, SecondaryRail } from "../design-system/s
 import { SURFACE_CLASS_LABEL } from "../templates/capabilityRequirements";
 import { TemplateWorkspace } from "../templates/TemplateWorkspace";
 import { T3LifecycleControls } from "../templates/T3LifecycleControls";
-import { changeTemplate, type Definition, type TemplateAction, type TemplateState } from "../templates/templateLifecycle";
+import { changeTemplate, readTemplateState, type Definition, type TemplateAction, type TemplateState } from "../templates/templateLifecycle";
 import { capabilityHealthLabel, coreFailureReason, jobKindLabel } from "../presentation/labels";
 import { capabilityOperationName } from "../presentation/capabilityCenter";
 import { readResourceHandshake, readCapabilityDecision, hasConfirmedCapabilitySetting, type CapabilityHandshake as Handshake } from "../api/capabilitySettings";
 import { projectResourceReadSlot, workspaceSettingObservation, type ResourceReadSlot } from "../presentation/existingExtensionReadSlot";
 import { ExistingResourceReadSlot, WORKSPACE_SETTING_LABEL } from "../components/ExistingExtensionReadSlot";
+import { FUTURE_SLOTS } from "../api/generated/future-slot-projection";
 import "./resources.css";
 
 export { readResourceHandshake, readCapabilityDecision } from "../api/capabilitySettings";
@@ -24,6 +25,9 @@ type Read = { state: "not_read" } | { state: "reading" } | { state: "failed"; re
 const evidenceStateLabel: Record<string,string> = { FORMAT_REFERENCE:"格式说明", HISTORICAL_SOURCE_NOT_CURRENT:"仅有历史记录", LOCK_PINNED:"版本已记录", SOURCE_CONTRACT:"来源要求已记录", UNVERIFIED:"尚未核实", DECLARED_NOT_REQUALIFIED:"已有声明，尚未重新核实", LOCAL_DECLARATION_WITH_OFFICIAL_READBACK:"本机声明已核对", OFFICIAL_READBACK_NOT_EXACT_SNAPSHOT:"已查到公开资料，版本仍待核对", DECLARED_INHERITED:"沿用已有声明", NOT_RUN:"尚未运行核对", INHERITED_ONLY:"仅有历史依据" };
 const dispositionLabel: Record<string,string> = { CURRENT_PAGE_SELECTED:"当时选用", FROZEN_NOT_SELECTED:"当时未选用", "REJECT-CORE":"当时不适用", "REVIEW-BLOCK":"当时等待审核" };
 const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理方法", CONTRACT_ADAPTER:"通过适配器接入", DIRECT_DEPENDENCY:"作为基础组件", PYTHON_WORKER:"通过文件处理服务接入", REFERENCE_ONLY:"仅供参考", SELF_BUILD_GAP:"功能仍待实现", SIDECAR:"通过独立服务接入", UX_DONOR:"参考交互设计" };
+const resourceFutureTitles:Readonly<Record<string,string>>={F18:"扩展身份、版本与资格",F20:"API 专用适配",F21:"CLI 专用适配",F22:"SDK 专用适配",F23:"MCP 专用适配",F26:"许可、安装与维护"};
+const resourceFutureSlots=FUTURE_SLOTS.filter(slot=>slot.landing_page==="P15");
+const resourceCategoryOptions:readonly {value:ResourceClass|"all";label:string}[]=[{value:"all",label:"全部来源"},...Object.entries(SURFACE_CLASS_LABEL).map(([value,label])=>({value:value as ResourceClass,label}))];
 const capabilityName = (capability: string) => capability === "text.extract" ? jobKindLabel(capability) : capabilityOperationName(capability);
 
 const directoryStatusOptions = [
@@ -76,7 +80,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   onOpenCapability?: (id: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [tab, setTab] = useState("templates");
+  const [tab, setTab] = useState("resources");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<ResourceClass | "all">("all");
   const [statusFilter,setStatusFilter]=useState<DirectoryStatusFilter>("all");
@@ -85,18 +89,35 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const [message, setMessage] = useState("");
   const [changing, setChanging] = useState<string | null>(null);
   const [decisionNotice, setDecisionNotice] = useState<{ failed: false; text: string } | { failed: true; text: string; cause: unknown } | null>(null);
-  const writePending = useRef(false);
-  const generation = useRef(0), mounted = useRef(true), templateDirty = useRef(false);
+  const writePending = useRef<symbol|null>(null);
+  const generation = useRef(0), workspaceEpoch=useRef(0), mounted = useRef(true), templateDirty = useRef(false);
+  const restoringRef=useRef(false);
+  const [restoring,setRestoring]=useState(false);
+  const [workspaceNotice,setWorkspaceNotice]=useState("");
+  const actionButtons=useRef(new Map<string,HTMLButtonElement>());
   const owner = useId();
   const callbacks = useRef({ onDirtyChange, onOpenDocument });
   callbacks.current = { onDirtyChange, onOpenDocument };
 
-  const onTemplateDirty = useCallback((dirty: boolean) => {
-    templateDirty.current = dirty;
+  const publishDirty=useCallback(()=>{
+    const dirty=templateDirty.current||writePending.current!==null;
     callbacks.current.onDirtyChange?.(dirty);
     window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty } }));
-  }, [owner]);
+  },[owner]);
+  const onTemplateDirty = useCallback((dirty: boolean) => {
+    templateDirty.current = dirty;publishDirty();
+  }, [publishDirty]);
+  const writeCurrent=(token:symbol,scope:number)=>mounted.current&&writePending.current===token&&workspaceEpoch.current===scope&&!restoringRef.current;
+  function beginWrite(name:string) {
+    const token=Symbol(name);writePending.current=token;setChanging(name);publishDirty();return token;
+  }
+  function endWrite(token:symbol) {
+    if(writePending.current!==token)return;
+    writePending.current=null; if(mounted.current){setChanging(null);publishDirty();}
+  }
   async function refresh(changed?: string) {
+    if(restoringRef.current)return;
+    setWorkspaceNotice("");
     const epoch = ++generation.current;
     setRead({ state: "reading" });
     try {
@@ -110,54 +131,61 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     }
   }
   async function changeEnabled(row: Handshake) {
-    if (writePending.current || !hasConfirmedCapabilitySetting(row) || templateDirty.current) return;
-    writePending.current = true;
+    if (writePending.current || restoringRef.current || !hasConfirmedCapabilitySetting(row) || templateDirty.current) return;
+    const token=beginWrite(row.capability),scope=workspaceEpoch.current;
     const enabled = !row.enabled;
-    const epoch = ++generation.current;
-    setChanging(row.capability);
+    ++generation.current;
     setDecisionNotice(null);
     setRead({ state: "reading" });
     let readbackRequested = false;
     try {
       readCapabilityDecision(await coreCommand("capability_set_enabled", { capability: row.capability, enabled }), row.capability, enabled);
-      if (!mounted.current || epoch !== generation.current) return;
+      if (!writeCurrent(token,scope)) return;
       readbackRequested = true;
       const rows = await refresh(capabilityName(row.capability));
-      if (!mounted.current || !rows) return;
+      if (!writeCurrent(token,scope)||!rows) return;
       const actual = rows.find(item => item.capability === row.capability);
       if (!hasConfirmedCapabilitySetting(actual) || actual.enabled !== enabled) throw new Error("decision readback unavailable");
       setDecisionNotice({ failed: false, text: `${capabilityName(row.capability)}已${enabled ? "启用" : "禁用"}，工作区设置已确认。实际运行与结果质量仍须单独验证。` });
     } catch (cause) {
-      if (!mounted.current) return;
+      if (!writeCurrent(token,scope)) return;
       setDecisionNotice({ failed: true, cause, text: `${capabilityName(row.capability)}的变更未获确认，可能已保存，请先核对当前设置。` });
       if (!readbackRequested) await refresh();
-    } finally {
-      writePending.current = false;
-      if (mounted.current) setChanging(null);
-    }
+    } finally {endWrite(token);}
   }
   async function changeT3(state:TemplateState,action:TemplateAction,target=state.definition) {
-    if(writePending.current||templateDirty.current)return;
-    writePending.current=true;setChanging("template.T3");setDecisionNotice(null);
+    if(writePending.current||restoringRef.current||templateDirty.current)return;
+    const token=beginWrite("template.T3"),scope=workspaceEpoch.current;
+    ++generation.current;setDecisionNotice(null);setRead({state:"reading"});let readbackRequested=false;
     try {
       const next=await changeTemplate(state,action,target);
-      if(!mounted.current)return;
-      setRead(old=>old.state==="read"?{state:"read",rows:old.rows.map(row=>row.capability==="template.T3"?next:row)}:old);
-      setDecisionNotice({failed:false,text:`学习与实践模板变更已保存并读回：v${next.definition.version}，${next.installed?(next.enabled?"已启用":"已停用"):"已卸载"}；已有对象保留。`});
+      if(!writeCurrent(token,scope))return;
+      readbackRequested=true;const rows=await refresh("学习与实践模板");
+      if(!writeCurrent(token,scope)||!rows)return;
+      const actual=readTemplateState(rows.find(row=>row.capability==="template.T3"));
+      if(actual.state_epoch!==next.state_epoch||actual.definition.version!==next.definition.version||actual.definition.sha256!==next.definition.sha256||actual.installed!==next.installed||actual.enabled!==next.enabled)throw new Error("模板变更读回不一致");
+      setDecisionNotice({failed:false,text:`学习与实践模板变更已保存并读回：v${actual.definition.version}，${actual.installed?(actual.enabled?"已启用":"已停用"):"已卸载"}；已有对象保留。`});
     } catch (cause) {
-      if(!mounted.current)return;
+      if(!writeCurrent(token,scope))return;
       setDecisionNotice({failed:true,cause,text:"模板变更未确认或状态已变化；不自动重发，请核对当前读回。"});
-      await refresh();
-    } finally {writePending.current=false;if(mounted.current)setChanging(null);}
+      if(!readbackRequested)await refresh();
+    } finally {endWrite(token);}
   }
   useEffect(() => {
-    mounted.current = true;
-    void refresh();
-    return () => { mounted.current = false; generation.current++; onTemplateDirty(false); };
-  }, [onTemplateDirty]);
+    mounted.current=true;void refresh();
+    // Restore may replace the entire workspace. Its old acknowledgements and
+    // readbacks cannot enable controls in the newly active workspace.
+    const invalidate=()=>{++workspaceEpoch.current;++generation.current;writePending.current=null;setChanging(null);setDecisionNotice(null);setRead({state:"not_read"});setWorkspaceNotice("工作区已变化，请重新读取当前设置；先前操作不代表当前结果。");publishDirty();};
+    const pause=()=>{restoringRef.current=true;setRestoring(true);invalidate();};
+    const resume=()=>{restoringRef.current=false;setRestoring(false);};
+    window.addEventListener("workspace-invalidated",invalidate);
+    window.addEventListener("workspace-restore-start",pause);
+    window.addEventListener("workspace-restore-finish",resume);
+    return()=>{mounted.current=false;++workspaceEpoch.current;++generation.current;writePending.current=null;onTemplateDirty(false);window.removeEventListener("workspace-invalidated",invalidate);window.removeEventListener("workspace-restore-start",pause);window.removeEventListener("workspace-restore-finish",resume);};
+  },[onTemplateDirty,publishDirty]);
 
   function changeTab(next: string) {
-    if (templateDirty.current) { setMessage("模板有未保存修改或待确认操作；请先保存或检查结果，再切换目录。"); return; }
+    if (templateDirty.current||writePending.current) { setMessage("有未保存修改或待确认操作；请先保存或检查结果，再切换目录。"); return; }
     setMessage(""); setTab(next);
   }
   const term = query.trim().toLocaleLowerCase();
@@ -166,16 +194,18 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     && matchesDirectoryStatus(slot,statusFilter)
     && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term)));
   const connection = selected ? projectResourceReadSlot(selected, read) : null;
+  const canLocate=connection?.state==="observed"&&connection.setting!=="unknown"&&!!connection.route&&!restoring&&changing===null;
   const originalConflicts = selected?.original_surface.conflicts;
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
 
   const directory = <section aria-label="资源目录">
     <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源 · {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条原冲突。开关与连接仅依据本轮读回；具体任务的执行与当前授权未核实。</p>
     <div className="resources-controls"><AaosField label="查找资源与原冲突" value={query} onChange={event => setQuery(event.currentTarget.value)}/>
-      <div><label htmlFor={`${owner}-resource-class`}>来源类别</label><select id={`${owner}-resource-class`} value={category} onChange={event => setCategory(event.currentTarget.value as ResourceClass | "all")}><option value="all">全部来源</option>{Object.entries(SURFACE_CLASS_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></div>
+      <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={setCategory}/>
       <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={setStatusFilter}/>
     </div>
     <p>筛选结果 {visible.length} 项。浏览不会安装、升级、授权或启动组件。</p>
+    {!visible.length?<p>没有匹配的来源。<Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");}}>清空来源筛选</Button></p>:null}
     <div className="stitch-resource-browser resources-directory">
       <ul className="resources-list" aria-label="来源列表">{visible.map(({entry,slot}) => <li key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => setSelected(entry)}>
         <strong>{resourceTitle(entry)}</strong><span>{SURFACE_CLASS_LABEL[entry.surface_class]} · {absorptionLabel[entry.absorption_mode] ?? "待确认"}</span>
@@ -193,6 +223,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
           {conflicts.length ? <><p>来源有分歧，需逐项核对。</p></> : <p>未登记冲突，资格仍需核实。</p>}
         </section>
         {connection?<ExistingResourceReadSlot slot={connection} healthLabel={capabilityHealthLabel}/>:null}
+        {canLocate?<Button onClick={()=>{const button=actionButtons.current.get(connection!.route!);button?.scrollIntoView?.({block:"nearest"});button?.focus({preventScroll:true});}}>定位此来源的工作区开关</Button>:null}
         <details key={selected.stable_key} className="resources-technical">
           <summary>版本、许可、权限与运行依据</summary>
           <p>从下列入口在统一的系统与诊断中核对所选来源登记，浏览不会安装、运行或授权组件。</p>
@@ -211,7 +242,8 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
       </> : <p>选择来源，查看接入条件和冲突。</p>}</aside>
     </div>
     <section aria-label="工作区能力设置与连接"><h3>工作区能力设置与连接</h3>
-      <Button variant="secondary" disabled={changing !== null} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
+      <Button variant="secondary" disabled={changing !== null||restoring} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
+      {restoring?<p role="status">工作区正在恢复，暂停读取和变更设备设置。</p>:workspaceNotice?<p role="status">{workspaceNotice}</p>:null}
       <p>开关只影响当前工作区，不安装组件或更改模型、服务设置。禁用后，已启动的任务仍会继续。</p>
       {changing ? <p role="status">正在更新 {changing === "template.T3" ? "学习与实践模板" : capabilityName(changing)}，等待保存结果…</p> : null}
       {decisionNotice ? <>
@@ -220,12 +252,16 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
       </> : null}
       {read.state === "reading" ? <p role="status">正在读取宿主能力…</p> : read.state === "failed" ? <p role="alert">{read.changed ? `${read.changed}的变更未获确认，可能已保存，请刷新工作区能力设置。` : "无法确认工作区能力设置与连接，请刷新工作区能力设置。"}</p> : read.state === "not_read" ? <p>本次尚未检查。</p> : <>
         {read.rows.length ? <p>已读取 {read.rows.length} 项能力状态；不代表 {RESOURCE_CATALOG.entries.length} 项来源均已接入。</p> : null}
-        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · {WORKSPACE_SETTING_LABEL[workspaceSettingObservation(row)]} · 连接状态 {capabilityHealthLabel(row.health)} {hasConfirmedCapabilitySetting(row) ? <Button variant="secondary" disabled={changing !== null} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新工作区能力设置。</p>}
+        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current||restoring} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · {WORKSPACE_SETTING_LABEL[workspaceSettingObservation(row)]} · 连接状态 {capabilityHealthLabel(row.health)} {hasConfirmedCapabilitySetting(row) ? <Button ref={node=>{if(node)actionButtons.current.set(row.capability,node);else actionButtons.current.delete(row.capability);}} variant="secondary" disabled={changing !== null||restoring} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新工作区能力设置。</p>}
       </>}
       <RawReceiptButton visibleLabel="查看运行详情" label="能力运行详细信息"
         failure={read.state === "failed" ? read.cause : undefined}
         payload={read.state === "failed" ? { state: read.state, reason: read.reason } : read}/>
     </section>
+    <details className="resources-technical resources-future"><summary>尚未接入的扩展计划（{resourceFutureSlots.length} 项）</summary>
+      <p>这些只读规划属于既有能力目录；没有可运行的扩展对象。未接入、未确认安装、未启用、未授权，不提供执行操作。</p>
+      <ul>{resourceFutureSlots.map(slot=><li key={slot.id} data-planned-slot={slot.id}><h4>{resourceFutureTitles[slot.id]}</h4><p>规划承载位置：{slot.container}</p><p>适用对象：{slot.object_context}</p><small>待确认身份、版本、许可、权限、真实读回及撤回；当前不可运行。</small></li>)}</ul>
+    </details>
     <details className="resources-technical"><summary>资源目录登记与启用规则</summary>
       <RawReceiptButton visibleLabel="查看目录原始登记" label="资源来源与启用规则详情" payload={{ sources: RESOURCE_CATALOG.sources, original: RESOURCE_CATALOG.crosswalk_metadata, overlay: RESOURCE_CATALOG.qualification_metadata, freeze: RESOURCE_CATALOG.freeze_register }}/>
     </details>

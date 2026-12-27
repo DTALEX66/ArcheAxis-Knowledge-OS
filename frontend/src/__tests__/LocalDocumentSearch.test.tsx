@@ -85,3 +85,23 @@ it("uses one persistent home field for retry, pinned results and clear, separate
   expect(field).toHaveFocus();
   expect(screen.queryByRole("list")).toBeNull();
 });
+
+it("keeps all real results reachable from the single search and returns focus on Escape",async()=>{
+  const rows=Array.from({length:20},(_,index)=>({...row,document_id:"doc_"+index,title:"研究资料 "+index,version:index+1}));
+  bridge.call.mockResolvedValue(response(rows));
+  const open=vi.fn(),intake=vi.fn();
+  render(<LocalDocumentSearch onImport={intake} onOpenResult={open}/>);
+  const input=screen.getByRole("searchbox");
+  fireEvent.change(input,{target:{value:"研究"}});
+  fireEvent.submit(screen.getByRole("search"));
+  const region=await screen.findByRole("region",{name:"本地搜索结果"});
+  const list=within(region).getByRole("list",{name:"本地文档搜索结果"});
+  expect(list).toHaveAttribute("tabindex","0");
+  expect(input).toHaveAttribute("aria-controls",region.id);
+  expect(within(list).getAllByRole("listitem")).toHaveLength(20);
+  const last=within(list).getByRole("button",{name:"研究资料 19 · 第 20 版"});
+  fireEvent.click(last);expect(open).toHaveBeenCalledWith(rows[19]);
+  fireEvent.keyDown(last,{key:"Escape"});
+  expect(screen.queryByRole("region",{name:"本地搜索结果"})).toBeNull();
+  expect(input).toHaveFocus();expect(input).toHaveValue("");expect(intake).not.toHaveBeenCalled();
+});

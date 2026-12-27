@@ -457,6 +457,34 @@ it("does not let an old citation replay overwrite a newer research save outcome"
  expect(requests).toHaveLength(1);
 });
 
+it.each(["CURRENT","STALE"] as const)("retire a previous material's late citation response even without opening a file (%s)",async status=>{
+ const fixture=await replayFixture(status),research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials.push({id:"m_two",note:"材料乙",reference:{kind:"document",document_id:"doc_b",version:1}});
+ const saved=structuredClone(research);let finish!:(value:unknown)=>void;
+ bridge.call.mockImplementation((op:string,p:J)=>op==="anchor_resolve"?new Promise(resolve=>{finish=resolve;}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"});
+ expect(within(sidebar).getByRole("heading",{name:"固定原件"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"重新核验引文定位"}));
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("正在核验所选引文的位置");
+ fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));
+ expect(within(sidebar).getByRole("heading",{name:"固定文档"})).toBeVisible();
+ expect(screen.getByRole("button",{name:"材料 2 · 当前选中"})).toHaveAttribute("aria-pressed","true");
+ await act(async()=>finish(fixture.result));
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("已选择新的材料，请按需重新核验引文。");
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"查看诊断：引文定位核验记录"})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"材料 1 · 选择对照"}));
+ expect(within(sidebar).getByRole("heading",{name:"固定原件"})).toBeVisible();
+ const quote=screen.getByRole("complementary",{name:"已保存版本的引文快照"});
+ expect(quote).toHaveTextContent(fixture.citation.quote);
+ expect(quote).toHaveTextContent("当前定位有效性需重新核验");
+ expect(within(quote).getByRole("button",{name:"重新核验引文定位"})).toBeEnabled();
+ expect(within(quote).queryByRole("button",{name:"查看诊断：引文定位核验记录"})).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.some(args=>args[0]==="source_original")).toBe(false);
+ expect(research).toEqual(saved);expect(requests).toHaveLength(0);
+});
+
 it("keeps identically titled local knowledge results distinct without exposing their raw identifiers",async()=>{
  const items=[{knowledge_id:"knowledge_private_1",head:"同名材料",status:"candidate",active:false},{knowledge_id:"knowledge_private_2",head:"同名材料",status:"candidate",active:false}];
  bridge.call.mockImplementation((op:string,p:J)=>op==="search"?Promise.resolve({items,transforms:[],count:2,transform_count:0}):original(op,p));
@@ -856,7 +884,8 @@ it.each(["sheet","bytes","late"])("keeps a pinned ODS citation on a mismatched o
  expect(cell).toHaveTextContent("观测样本");expect(cell).not.toHaveTextContent("错表样本");
  const proof=screen.getByRole("region",{name:"已读取并核对指纹的原件"}).querySelector(".research-original-proof")!;
  expect(proof.querySelector("strong")).toHaveTextContent("同名.ods");
- expect(proof).toHaveTextContent("内容指纹已核对");
+ expect(proof).toHaveTextContent("原件已读取，内容指纹已核对；仍需人工核对内容。");
+ expect(within(proof as HTMLElement).getByRole("button",{name:"查看诊断：研究原件读取记录"})).toBeVisible();
  fireEvent.click(await screen.findByRole("button",{name:"对比研究 V2"}));
  if(problem==="late"){
    await waitFor(()=>expect(release).toBeTypeOf("function"));
@@ -1120,6 +1149,22 @@ it("discards obsolete version responses and refuses changed or invalid fixed ide
  fireEvent.change(panel.getByLabelText("A 版"),{target:{value:"1"}});
  await act(async()=>settle(before));
  expect(panel.queryByText("A · V1 研究记录")).toBeNull();expect(panel.queryByRole("alert")).toBeNull();
+});
+
+it("shows a single visible task heading and the two real entry actions in a confirmed empty research library",async()=>{
+ docs.clear();
+ const view=render(<CanonicalResearchSpace startAtTopics/>);
+ const entry=await screen.findByText(/当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。/);
+ const frame=view.container.querySelector(".sideglass-research-library")!;
+ expect(frame).toHaveAttribute("data-empty-topics","true");
+ expect(screen.getByRole("heading",{name:"研究库"})).toBeVisible();
+ expect(frame.querySelectorAll(":scope > .aaos-empty")).toHaveLength(1);
+ expect(entry).toBeVisible();
+ expect(screen.getByRole("button",{name:"新建研究问题"})).toBeEnabled();
+ expect(screen.getByRole("button",{name:"打开研究文档与版本"})).toBeEnabled();
+ fireEvent.click(screen.getByRole("button",{name:"新建研究问题"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toBeEnabled();
+ expect(requests).toHaveLength(0);
 });
 
 it.each([false,true])("opens Tide topics from summaries only and rejects a changed document version (%s)",async changed=>{

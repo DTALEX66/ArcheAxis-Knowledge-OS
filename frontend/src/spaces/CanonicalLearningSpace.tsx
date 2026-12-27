@@ -51,6 +51,7 @@ import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentatio
 
 export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
+const emptyLearningItems: LearningItemsDto["items"] = [];
 export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, expectedJourney, onItemSelected, onReturnCourse, onAccessDenied, overview,tools,reviewHistory=false}:{onAccessDenied?:()=>void;tools?:ReactNode;reviewHistory?:boolean;overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
   const working=useOptionalCoreWorkingState();
   const discardConfirm=useAaosConfirm();
@@ -60,9 +61,13 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   const draftAtReview=useRef<LearningDraft|undefined>(undefined);
   const [focusMode, setFocusMode] = useState(false);
   useEffect(()=>{if(!active&&focusMode){setFocusMode(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}},[active,focusMode]);
-  const [items, setItems] = useState<LearningItemsDto["items"]>([]);
-  const [queueStatus,setQueueStatus]=useState<"loading"|"ready"|"error">("loading");
-  const [queueError,setQueueError]=useState<{cause:unknown}>();
+  const queueScope=JSON.stringify([working?.server?.workspace_id,working?.server?.restore_epoch,working?.server?.recovery_requires_confirmation]);
+  const queueAllowed=!working||!!(working.server&&!working.server.recovery_requires_confirmation&&working.status!=="blocked"&&working.status!=="recovery");
+  const [queueReceipt,setQueueReceipt]=useState<{scope:string;items?:LearningItemsDto["items"];error?:{cause:unknown}}>();
+  const scopedQueue=queueAllowed&&queueReceipt?.scope===queueScope?queueReceipt:undefined;
+  const items=scopedQueue?.items??emptyLearningItems;
+  const queueError=scopedQueue?.error;
+  const queueStatus=queueError?"error":scopedQueue?.items?"ready":"loading";
   const queueGeneration=useRef(0);
   const [today,setToday]=useState(Date.now);
   useEffect(()=>{
@@ -117,23 +122,28 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     practiceDraftOnly:!!working && !reviewPending && !busy && !frozenReview.current}}));},[reviewPending,busy,learningDrafts,answer,rating,dirtyOwner,working?.session]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}}));},[dirtyOwner]);
   async function refresh(savedMessage="") {
+    if(!queueAllowed)return;
     const start=epoch.current, request=++queueGeneration.current;
-    setQueueError(undefined);setQueueStatus("loading");
+    setQueueReceipt(undefined);
     try {
       const list = await coreCommand<LearningItemsDto>("learning_items");
       if (!Array.isArray(list.items)) throw new Error("invalid items");
-      if (list.items.some(row=>typeof row.item_key !== "string") ||
+      if (list.items.some(row=>typeof row.item_key !== "string" || !row.item_key) ||
         new Set(list.items.map(row=>row.item_key)).size!==list.items.length) throw new Error("invalid item key");
       if(request!==queueGeneration.current)return;
-      setItems(list.items);setQueueStatus("ready");
+      setQueueReceipt({scope:queueScope,items:list.items});
     } catch (error) {
       if(request!==queueGeneration.current)return;
-      setQueueStatus("error");setQueueError({cause:error});
+      setQueueReceipt({scope:queueScope,error:{cause:error}});
       if (overview || start!==epoch.current) return;
       setMessage(savedMessage+"学习队列读取失败，请重试。");captureFailure(error);setFailureReason(coreFailureReason(error));
     }
   }
-  useEffect(()=>{void refresh();return()=>{epoch.current+=1;queueGeneration.current++;};},[]);
+  useEffect(()=>{
+    if(queueAllowed)void refresh();else setQueueReceipt(undefined);
+    return()=>{queueGeneration.current++;};
+  },[queueScope,queueAllowed]);
+  useEffect(()=>()=>{epoch.current+=1;},[]);
   useEffect(()=>{
     const context={workspaceId:working?.server?.workspace_id,restoreEpoch:working?.server?.restore_epoch,recovery:working?.server?.recovery_requires_confirmation};
     const previous=initialSelectionContext.current;
@@ -331,7 +341,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
   const verifyOverview=useRef<()=>void>(()=>{});
   useLayoutEffect(()=>{
     verifyOverview.current=()=>{
-      if(!overviewVisible||busy||document.visibilityState==="hidden")return;
+      if(!overviewVisible||!queueAllowed||busy||document.visibilityState==="hidden")return;
       void refresh();
       // A retained overview may still have the old title and "continue"
       // action after access was revoked in the exercise. Only read here.
@@ -352,8 +362,15 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       document.removeEventListener("visibilitychange",verify);
     };
   },[overviewVisible]);
-  const projected=useLearningQueue(items,overviewVisible&&queueStatus==="ready",
-    JSON.stringify([working?.server?.workspace_id,working?.server?.restore_epoch,working?.server?.recovery_requires_confirmation]));
+  const projected=useLearningQueue(items,overviewVisible&&queueAllowed&&queueStatus==="ready",queueScope);
+  if(overview&&!queueAllowed) {
+    return <section className="learning-path-overview" aria-label="学习路径总览">
+      <header className="learning-path-lead"><div><p className="learning-path-eyebrow">下一步</p>
+        <h2>学习位置待确认</h2><p>当前工作区待核对，原学习位置和作答记录已保留。</p></div>
+        <button type="button" className="learning-path-primary" disabled={!overview.saved||overview.checking} onClick={overview.onStart}>重新核对</button>
+      </header>
+    </section>;
+  }
   if(overview) {
     const assessment=state?.learner && typeof state.learner==="object"
       ? (state.learner as {assessment?:Record<string,unknown>}).assessment : undefined;
@@ -386,14 +403,17 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     // the queue or treat it as an overdue exercise based on an old date.
     // A verified saved study position and the exercise queue are independent read paths.
     // A retry action is not a verified position; the player still rechecks its original pin.
-    const hasIndependentPosition=!itemKey&&overview.verifiedPosition===true&&!overview.checking;
+    const hasSavedAction=!itemKey&&overview.saved&&!overview.checking;
+    const hasIndependentPosition=hasSavedAction&&overview.verifiedPosition===true;
     const queueUnavailable=queueStatus==="error";
-    const onlyBlocked=!hasIndependentPosition&&!itemKey && rows.length===1 && blocked.length+unchecked.length===1 && !projected.more;
+    const retryQueueSeparately=hasSavedAction&&queueUnavailable;
+    const independentQueueLoading=hasSavedAction&&queueStatus==="loading";
+    const onlyBlocked=!hasSavedAction&&!itemKey && rows.length===1 && blocked.length+unchecked.length===1 && !projected.more;
     const needsCheck=unavailable||onlyBlocked||!!readIssue;
     const picking=!!itemKey&&!state&&!readIssue&&!restricted;
-    const loading=!itemKey&&(!hasIndependentPosition&&(queueStatus==="loading"||projected.checking&&!rows.length)||!!overview.checking&&!rows.length);
+    const loading=!itemKey&&(!hasSavedAction&&(queueStatus==="loading"||projected.checking&&!rows.length)||!!overview.checking&&!rows.length);
     const waiting=picking||loading||busy;
-    const retryList=!hasIndependentPosition&&!itemKey&&queueUnavailable;
+    const retryList=!hasSavedAction&&!itemKey&&queueUnavailable;
     const moreItems=[...other,...archived,...(onlyBlocked?[]:[...unchecked,...blocked])];
     const candidates=[...due,...moreItems];
     const resume=!itemKey&&overview.saved&&!needsCheck&&!retryList;
@@ -418,7 +438,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       const timing=check==="history"?"历史版 · 只读":check==="restricted"?"重新核对":check==="unchecked"?"待核对"
         :due.includes(item)?"今日复习":item.next_review===null?"未安排":reviewDeadline(item.next_review)===null?"日期待核对":"已安排";
       const sameTitle=items.some(row=>row!==item&&row.display_title===item.display_title);
-      const heading=check==="restricted"?"暂不可用的学习项目":learningTitle(item.display_title,"学习项目（标题待核对）");
+      const heading=check==="restricted"?"暂不可用的学习项目":check==="unchecked"?"待核对的学习项目":learningTitle(item.display_title,"学习项目（标题待核对）");
       return <li key={item.item_key}>
         <button type="button"
           aria-pressed={state?.item_key===item.item_key} data-learning-item-key={item.item_key}
@@ -449,10 +469,13 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
           {picking||loading?"正在核对…":primary}
         </button>
       </header>
-      {(candidates.length>0||projected.more||ready&&!unavailable||hasIndependentPosition&&queueUnavailable)&&
+      {(candidates.length>0||projected.more||ready&&!unavailable||retryQueueSeparately||independentQueueLoading)&&
         <section className="learning-path-queue" aria-label="今日与其它学习项目">
-          {hasIndependentPosition&&queueUnavailable&&<p role="status">复习队列未能读取。可在下方「学习工具与诊断」中刷新队列。</p>}
-          {due.length>0&&<><h3>今日复习</h3><ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
+          {(retryQueueSeparately||independentQueueLoading)&&<div className="learning-queue-retry"><p role="status">{independentQueueLoading?"正在核对复习队列…":"复习队列未能读取，原记录已保留。"}</p>
+            <button type="button" disabled={independentQueueLoading} onClick={()=>void refresh()}>刷新学习队列</button></div>}
+          {due.length>0&&<><h3>今日复习</h3>
+            {hasSavedAction&&!hasIndependentPosition&&<p className="learning-queue-hint">也可以先选择已核对的复习项目，保存的学习位置不会因此更换。</p>}
+            <ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
           {moreItems.length>0&&<details className="learning-more">
             <summary>{archived.length?"其他练习与历史项目":"更多练习"} · {moreItems.length}</summary>
             <ul>{moreItems.map(itemRow)}</ul>
@@ -469,7 +492,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
         <ol className="learning-path-steps" aria-label="学习流程">
           <li>选材料或课程</li><li>学习课时</li><li>独立练习</li><li>复习回源</li>
         </ol>
-        <button type="button" disabled={queueStatus==="loading"} onClick={()=>void refresh()}>刷新学习队列</button>
+        {!retryQueueSeparately&&!independentQueueLoading&&<button type="button" disabled={!queueAllowed||queueStatus==="loading"} onClick={()=>void refresh()}>刷新学习队列</button>}
         {queueError&&<RawReceiptButton label="学习队列读取失败" payload={queueError.cause}/>}
         {failureDetails&&<RawReceiptButton label="学习操作错误详情" payload={failureDetails.origin}/>}
         {currentItem?.next_review&&reviewDeadline(currentItem.next_review)!==null&&<p>所选项目安排：{nextReviewTime(currentItem.next_review)}</p>}

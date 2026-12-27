@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -34,7 +34,8 @@ describe("resource source catalog", () => {
     await screen.findByText(/宿主返回空能力列表/);
     const directory = screen.getByRole("region", { name: "资源目录" });
     expect(within(directory).getAllByRole("button", { name: / · / })).toHaveLength(68);
-    expect(screen.getByLabelText("来源类别").querySelectorAll("option")).toHaveLength(8);
+    const category=screen.getByRole("combobox",{name:"来源类别"});
+    category.focus();fireEvent.keyDown(category,{key:"ArrowDown"});expect(await screen.findAllByRole("option")).toHaveLength(8);const all=screen.getByRole("option",{name:"全部来源"});all.focus();fireEvent.keyDown(all,{key:"Escape"});await waitFor(()=>expect(category).toHaveFocus());
     expect(within(directory).queryByRole("button", { name: /^(安装|升级|启用)(?:\s|$)/ })).not.toBeInTheDocument();
     expect(bridge.call).toHaveBeenCalledTimes(1);
     expect(bridge.call).toHaveBeenCalledWith("capabilities_list");
@@ -412,6 +413,40 @@ describe("resource source catalog", () => {
     view.unmount(); expect(seen.at(-1)?.dirty).toBe(false);
     expect(new Set(seen.map(event => event.owner)).size).toBe(1);
     window.removeEventListener("archeaxis-draft-dirty", listener);
+  });
+
+
+  it("opens real extension sources by default, focuses one existing switch, and lists only the six unintegrated resource futures",async()=>{
+    const basis=CAPABILITY_ENABLED_BASIS;
+    bridge.call.mockResolvedValue({capabilities:[{capability:"media.transcribe",enabled:true,enabled_basis:basis,health:"healthy"}]});
+    const user=userEvent.setup();render(<CanonicalResourcesSpace/>);
+    expect(screen.getByRole("tab",{name:"接入来源与运行设置"})).toHaveAttribute("aria-selected","true");
+    const source=await screen.findByRole("button",{name:/faster-whisper/i});await user.click(source);
+    const focus=screen.getByRole("button",{name:"禁用音频转写"});await user.click(screen.getByRole("button",{name:"定位此来源的工作区开关"}));expect(focus).toHaveFocus();
+    expect(screen.getAllByRole("button",{name:"禁用音频转写"})).toHaveLength(1);
+    await user.click(screen.getByRole("button",{name:/互动课件与讲解/}));expect(screen.queryByRole("button",{name:"定位此来源的工作区开关"})).toBeNull();
+    const planned=screen.getByText("尚未接入的扩展计划（6 项）",{selector:"summary"});await user.click(planned);
+    const container=planned.closest("details")!;expect([...container.querySelectorAll('[data-planned-slot]')].map(node=>node.getAttribute("data-planned-slot"))).toEqual(["F18","F20","F21","F22","F23","F26"]);
+    expect(container).toHaveTextContent("未接入、未确认安装、未启用、未授权");expect(within(container).queryByRole("button")).toBeNull();
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+  it("invalidates a pending old-workspace toggle, suppresses stale ACK, and never reads or writes while restoring",async()=>{
+    const known={capability:"text.extract",enabled:true,enabled_basis:CAPABILITY_ENABLED_BASIS};let finish!:(value:unknown)=>void;
+    bridge.call.mockResolvedValueOnce({capabilities:[known]}).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve)).mockResolvedValueOnce({capabilities:[{...known,enabled:false}]});
+    const dirty=vi.fn(),user=userEvent.setup(),seen:boolean[]=[];const listen=(e:Event)=>seen.push((e as CustomEvent).detail.dirty);window.addEventListener("archeaxis-draft-dirty",listen);
+    try{render(<CanonicalResourcesSpace onDirtyChange={dirty}/>);await user.click(await screen.findByRole("button",{name:"禁用文字解析"}));expect(seen.at(-1)).toBe(true);expect(dirty).toHaveBeenLastCalledWith(true);
+      act(()=>window.dispatchEvent(new Event("workspace-restore-start")));expect(screen.getByText(/工作区正在恢复，暂停读取/)).toBeVisible();const refresh=screen.getByRole("button",{name:"刷新工作区能力设置"});expect(refresh).toBeDisabled();expect(screen.queryByRole("button",{name:"禁用文字解析"})).toBeNull();expect(seen.at(-1)).toBe(false);
+      act(()=>{window.dispatchEvent(new Event("workspace-invalidated"));window.dispatchEvent(new Event("workspace-restore-finish"));});expect(refresh).toBeEnabled();expect(screen.getByText(/工作区已变化，请重新读取/)).toBeVisible();
+      await user.click(refresh);const next=await screen.findByRole("button",{name:"启用文字解析"});expect(next).toBeEnabled();
+      await act(async()=>finish({capability:{...known,enabled:false}}));expect(next).toBeEnabled();expect(screen.queryByText(/文字解析已禁用，工作区设置已确认/)).toBeNull();expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["capabilities_list","capability_set_enabled","capabilities_list"]);
+    }finally{window.removeEventListener("archeaxis-draft-dirty",listen);}
+  });
+  it("publishes global dirty until a normal toggle has its new exact readback",async()=>{
+    const known={capability:"text.extract",enabled:true,enabled_basis:CAPABILITY_ENABLED_BASIS};let finish!:(value:unknown)=>void;
+    bridge.call.mockResolvedValueOnce({capabilities:[known]}).mockResolvedValueOnce({capability:{...known,enabled:false}}).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve));
+    const dirty=vi.fn(),user=userEvent.setup();render(<CanonicalResourcesSpace onDirtyChange={dirty}/>);await user.click(await screen.findByRole("button",{name:"禁用文字解析"}));await waitFor(()=>expect(finish).toBeTypeOf("function"));expect(dirty).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole("tab",{name:"学科模板"}));expect(screen.getByRole("tab",{name:"接入来源与运行设置"})).toHaveAttribute("aria-selected","true");expect(screen.queryByText(/已禁用，工作区设置已确认/)).toBeNull();
+    await act(async()=>finish({capabilities:[{...known,enabled:false}]}));await screen.findByText(/已禁用，工作区设置已确认/);expect(dirty).toHaveBeenLastCalledWith(false);
   });
 
   it.each([null, {}, { capabilities: null }, { capabilities: [null] }, { capabilities: [{ capability: "x", enabled: "yes" }] }, { capabilities: [{ capability: "x", health: 4 }] }])("rejects partial handshake %j", value => {

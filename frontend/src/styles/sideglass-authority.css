@@ -1622,9 +1622,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .orbit-workbench[data-tide-desk] .orbit-recent[data-view=cards] .orbit-file i[data-format]::before {display:none}
 }
 
-/* The actual P20 unselected history/list state is a business selector,
+/* The actual P03/P20 unselected reader/history list state is a business selector,
    not the fixed document itself. Its whole surface must follow the material. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="20"] {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="20"],.space-view[data-space-page="03"] .stitch-reader-empty) {
   & .stitch-document-card:not([data-selected=true]) {
     background:var(--sideglass-contained-panel,var(--commercial-panel));border-color:var(--sideglass-edge);box-shadow:none;
   }

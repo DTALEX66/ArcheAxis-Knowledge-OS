@@ -282,7 +282,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   },[topics]);
   const [citationRead,setCitationRead]=useState<CitationRead|null>(null);
   const [knowledgeRead,setKnowledgeRead]=useState<KnowledgeRead>({state:"not_read"});
-  const citationRequest=useRef(0),messageRevision=useRef(0);
+  const citationRequest=useRef(0),messageRevision=useRef(0),citationNoticeRevision=useRef<number|null>(null);
   const researchRegion=useRef<HTMLDivElement>(null),pickerOpener=useRef<HTMLElement|null>(null),switchOpener=useRef<HTMLElement|null>(null);
   useLayoutEffect(()=>{
     if (!sourceRead) return;
@@ -553,7 +553,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       setReplaceFor(null);
       edit({...current.value,materials:current.value.materials.map(m=>m.id===item.id?{...m,citation:captured}:m)});
       note("原件引文快照已放入草稿；保存后随研究版本保留，不代表内容已证实。");
-    }catch{if(request===epoch.current)note("引文快照未确认；材料说明和原输入保留。",true);}
+    }catch{if(request===epoch.current&&sourceSerial===sourceRequest.current&&read.owner===active.current&&mounted.current)note("引文快照未确认；材料说明和原输入保留。",true);}
   }
   async function replayCitation(captured:ResearchCitation,ref:ResearchReference,openOriginal=false){
     if(ref.kind!=="source")return;
@@ -562,7 +562,10 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     if(openOriginal)setSourceRead(null);
     const request=epoch.current,generation=historyGeneration.current,serial=++citationRequest.current,key=JSON.stringify([ref,captured]);
     const current=()=>request===epoch.current&&generation===historyGeneration.current&&serial===citationRequest.current&&mounted.current;
-    note("正在核验所选引文的位置…");const notice=messageRevision.current;
+    // Only a notice still owned by this citation may be cleared on selection.
+    // A later save/read failure is a different operation and must remain visible.
+    const citationNote=(text:string,failed=false)=>{note(text,failed);citationNoticeRevision.current=messageRevision.current;};
+    citationNote("正在核验所选引文的位置…");const notice=messageRevision.current;
     setCitationRead({key,epoch:request,generation,state:"reading",observed_at:new Date().toISOString()});
     let result:AnchorResolutionDto|undefined;
     try{
@@ -579,7 +582,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
           onDisplay(shown){
             if (!current() || sourceSerial+1!==sourceRequest.current) return;
             if (!shown) setCitationRead(old=>old?.key===key?{...old,state:"failed"}:old);
-            if (messageRevision.current===notice) note(shown
+            if (messageRevision.current===notice) citationNote(shown
               ? "已核对原件指纹。请在预览中核对引文。" : "原件已打开，但未能显示指定位置。",!shown);
           }};
         if(!textLocation&&!odsCell&&pdfPage===undefined)throw new Error("unsupported location");
@@ -589,11 +592,11 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       if(openOriginal&&result.status==="CURRENT"){
         if(sourceSerial!==sourceRequest.current)return;
         await readSource(ref,undefined,pdfPage,odsCell,textLocation,focusOrigin);
-        if(!textLocation&&current()&&messageRevision.current===notice&&sourceSerial+1===sourceRequest.current)note("已核对原件指纹。请在预览中核对引文。");
-      }else if(messageRevision.current===notice)note(citationStatusText[result.status],result.status!=="CURRENT");
+        if(!textLocation&&current()&&messageRevision.current===notice&&sourceSerial+1===sourceRequest.current)citationNote("已核对原件指纹。请在预览中核对引文。");
+      }else if(messageRevision.current===notice)citationNote(citationStatusText[result.status],result.status!=="CURRENT");
     }catch{if(current()){
       setCitationRead({key,epoch:request,generation,state:"failed",result,observed_at:new Date().toISOString()});
-      if(messageRevision.current===notice)note("引文当前定位未确认；历史快照仍保留。",true);
+      if(messageRevision.current===notice)citationNote("引文当前定位未确认；历史快照仍保留。",true);
     }}
   }
   function showCitation(captured:ResearchCitation|undefined,ref:ResearchReference,materialId?:string){
@@ -689,8 +692,12 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
   }
   function changeSelection(id:string){
     if(id!==selectedMaterialId){
-      // Retire in-flight previews and captures as well as the rendered controls.
-      sourceRequest.current++;
+      // Retire both preview/capture and citation replay, even when the user
+      // merely checked a location without opening the source file.
+      sourceRequest.current++;citationRequest.current++;
+      setCitationRead(null);setDrawnPdf(undefined);
+      if(citationNoticeRevision.current===messageRevision.current)note("已选择新的材料，请按需重新核验引文。");
+      citationNoticeRevision.current=null;
       setReplaceFor(null);
       setSourceRead(null);
       setPinnedRead(null);
@@ -763,7 +770,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         {previewIdentity}</h4><button type="button" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button></header>}
       {matchedPreview && !canCite && <button type="button" disabled={busy} onClick={()=>setReplaceFor(sourceRead)}>替换材料 {b.value.materials.findIndex(m=>m.id===selectedMaterialId)+1} 的摘录</button>}
       {canCite && previewTarget?.citation && <p>引用新选区后将替换这条摘录。<button type="button" onClick={()=>{sourceRequest.current++;setReplaceFor(null);}}>取消替换</button></p>}
-      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}{sourceRead.length} 字节 · 内容指纹已核对</p>
+      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}原件已读取，内容指纹已核对；仍需人工核对内容。</p>
       <RawReceiptButton iconOnly label="研究原件读取记录" payload={{reference:sourceRead.ref,name:sourceRead.name,sha256:sourceRead.sha256,byte_length:sourceRead.length}} category="data"/>
       {sourceRead.odsCell&&<button type="button" className="study-link" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button>}</div>
       {sourceRead.mediaType==="application/pdf" ? <>
@@ -784,6 +791,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     </section>
   ) : null;
   const currentMaterial = b.value.materials.find(item => item.id === selectedMaterialId);
+  const presentedMaterialKind = pinnedRead?.kind ?? (sourceRead ? "source" : !shown ? currentMaterial?.reference.kind : undefined);
+  const materialHeading = presentedMaterialKind==="source"?"固定原件":presentedMaterialKind==="document"?"固定文档":presentedMaterialKind==="knowledge"?"固定知识":"固定材料";
   const relatedMaterials = <aside className="research-related-materials" data-business-glass-frame={relatedOutlet?undefined:"peer"} aria-label="相关资料"
     onKeyDown={event=>{
       // A React portal bubbles to the editor, bypassing the shell drawer's key handler.
@@ -798,7 +807,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     }}>
       {!relatedOutlet&&<OpticalLayer role="pane"/>}
       <div className="tide-pane-title">
-        <h3 className="tide-pane-heading">固定原件</h3>
+        <h3 className="tide-pane-heading">{materialHeading}</h3>
         {sourceRead?.odsCell&&<span title={sourceRead.name+" · "+sourceRead.sha256}>{sourceRead.name}</span>}
       </div>
       {!shown&&currentMaterial?<div className="tide-pinned-toolbar" aria-label="固定资料入口">
@@ -886,8 +895,8 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
         {key:"documents", label:"研究文档与版本", icon:History, onSelect:openResearchDocuments},
       ]}/>
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
-      <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library">
-      <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="研究空间" title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library" data-empty-topics={topicsEmpty||undefined}>
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究空间" title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
       {first||hasDraft ? <div className="tide-study-hero">
         <div>
           <p>{hasDraft?"本次草稿":"已保存的研究"}</p>

@@ -1,7 +1,8 @@
 import { OpticalLayer } from "../design-system/OpticalLayer";
+import { GlassSurface } from "../design-system/GlassSurface";
 import { AaosIcon } from "./AaosIcon";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentSearchDto, SearchDto } from "../api/generated/core-contract";
 import { coreFailureReason } from "../presentation/labels";
@@ -12,6 +13,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
   onOpenDocument?: (id: string) => void;
   onOpenResult?: (result: DocumentSearchDto) => void;
 }) {
+  const resultsId=useId();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<DocumentSearchDto[]>([]);
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
@@ -55,8 +57,11 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
     epoch.current++;
     setQuery(value); setBusy(false); setResults([]); setSearchedQuery(null); setFailure("");
   }
+  const resultsOpen=busy || Boolean(failure) || searchedQuery !== null;
+  function clearHomeSearch(){changeQuery("");field.current?.focus();}
   const input = <input ref={field} type="search" value={query}
     aria-label={onImport ? "搜索本地知识与资料" : undefined}
+    aria-controls={onImport && resultsOpen ? resultsId : undefined}
     placeholder={onImport ? "搜索本地知识与资料" : undefined}
     onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
     onKeyDown={event => {
@@ -65,7 +70,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
         return;
       }
       if (onImport && event.key==="Escape" && query) {
-        event.preventDefault(); event.stopPropagation(); changeQuery("");
+        event.preventDefault(); event.stopPropagation(); clearHomeSearch();
       }
     }}
     onChange={event => changeQuery(event.target.value)} />;
@@ -73,7 +78,7 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
     {busy ? <p role="status">正在搜索本地文档…</p> : null}
     {failure ? <p role="alert">{failure}{onImport && canRetry && <button type="button" onClick={()=>void search()}>重试</button>}</p> : null}
     {searchedQuery !== null ? <p role="status">“{searchedQuery}” · {results.length} 个文档结果{results.length === 20 ? "（达到本次上限，可缩小搜索范围）" : ""}</p> : null}
-    {results.length > 0 && <ul aria-label="本地文档搜索结果">{results.map(row => <li key={row.document_id}>
+    {results.length > 0 && <ul aria-label="本地文档搜索结果" tabIndex={onImport ? 0 : undefined}>{results.map(row => <li key={row.document_id}>
       <button disabled={!onOpenResult && !onOpenDocument} onClick={() => onOpenResult ? onOpenResult(row) : onOpenDocument?.(row.document_id)}>{documentDisplayTitle(row.title)} · 第 {row.version} 版</button>
       <p>{row.head}</p><small>{row.source_id ? "关联原件" : "原创文档"}</small>
     </li>)}</ul>}
@@ -91,10 +96,15 @@ export function LocalDocumentSearch({ onOpenDocument, onOpenResult, onImport }: 
         <AaosIcon name="ImportDocument" size={20}/>导入资料
       </button>
     </form>
-    {(busy || failure || searchedQuery !== null) && <div className="home-search-results">
-      <button type="button" onClick={()=>{changeQuery("");field.current?.focus();}}>清除搜索</button>
+    {resultsOpen && <GlassSurface as="section" id={resultsId} material="floating" lens={false}
+      className="home-search-results" aria-label="本地搜索结果" onKeyDown={event=>{
+        if(event.key==="Escape"&&!event.nativeEvent.isComposing && event.nativeEvent.keyCode!==229){
+          event.preventDefault();event.stopPropagation();clearHomeSearch();
+        }
+      }}>
+      <button type="button" onClick={clearHomeSearch}>清除搜索</button>
       {matches}
-    </div>}
+    </GlassSurface>}
   </>;
   return <section className="ui-local-search" aria-label="本地文档搜索">
     <h2>查找已保存文档</h2>
