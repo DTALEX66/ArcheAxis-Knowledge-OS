@@ -35,12 +35,13 @@ export function isLearningLibraryPage(page?: string): boolean {
   return page === "21" || page === "04" || page === "06" || page === "07" || page === "11" || page === "12";
 }
 
-export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, parentReturn, contentOwnsHeader=false, children }: {
+export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, onPractice, parentReturn, contentOwnsHeader=false, children }: {
   page: string;
   active: boolean;
   activationRevision?: number;
   openPage?: (id: string, keepRailFocus?: boolean, onAccepted?: () => void, stillCurrent?: () => boolean) => boolean | void | "pending";
   onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
+  onPractice?: (key:string)=>void;
   parentReturn?: ReactNode;
   /** Content supplies the real header; local learning tabs still own the wrapper header. */
   contentOwnsHeader?: boolean;
@@ -138,7 +139,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         <div hidden={!!localTab}>{children}</div>
       </LearningContentVisible.Provider>
       {localTab === "knowledge" && active && <Suspense fallback={<p role="status">正在打开知识…</p>}>
-        <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined}/>
+        <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined} onPractice={onPractice}/>
       </Suspense>}
       {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开互动课件目录…</p>}><InteractiveCatalog onOpen={onOpenInteractiveScene ? (target,scopeCurrent)=>{
         const ticket=++transition.current;

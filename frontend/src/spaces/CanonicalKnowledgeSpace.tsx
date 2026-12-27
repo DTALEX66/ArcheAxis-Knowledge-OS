@@ -16,6 +16,7 @@ import type { ObjectReference, ResearchConclusion, ResearchDocument } from "../a
 import { coreFailureReason, failureMessage, stateLabel } from "../presentation/labels";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { matchesResearchOrigin, parseResearchOrigin, type CandidateJourneyTarget, type ResearchOrigin } from "../presentation/sourceJourney";
+import {createFixedKnowledgeAssessment} from "../presentation/knowledgeAssessment";
 import "./canonical-knowledge.css";
 
 function record(value: unknown): Record<string, unknown> {
@@ -335,14 +336,7 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
     setBusy(true); setFailureReason(null); setMessage("");
     const item_key = `assessment_${crypto.randomUUID()}`;
     try {
-      await coreCommand("learning_reference", {item_key,body:{knowledge_id:knowledgeId}});
-      if(request!==epoch.current)return;
-      const assessment = record(await coreCommand("assessment_create", {item_key,body:{knowledge_id:knowledgeId}}));
-      if(request!==epoch.current)return;
-      if (assessment.item_key!==item_key || assessment.knowledge_id!==knowledgeId || assessment.knowledge_version!==knowledgeId ||
-        assessment.source_id!==sourceId || assessment.anchor_id!==anchorId ||
-        typeof assessment.assessment_id!=="string" || !assessment.assessment_id.trim() ||
-        typeof assessment.question!=="string" || !assessment.question.trim()) throw new Error("invalid assessment binding");
+      if(!await createFixedKnowledgeAssessment(item_key,knowledgeId,sourceId,anchorId,()=>request===epoch.current))return;
       setMessage("已创建绑定此知识版本的问题，请在学习队列打开。");
       onLearning?.(item_key);
     } catch (error) {if(request===epoch.current){setMessage("学习问题创建未完成，请先核对学习队列。");setFailureReason(failureMessage(error));}}

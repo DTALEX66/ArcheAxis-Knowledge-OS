@@ -1,5 +1,5 @@
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, KnowledgeDto, OriginalDto, SourceDto, AnchorResolutionDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -10,7 +10,7 @@ import { transformSelection } from "../presentation/fixedTransformExcerpt";
 import { MediaReader } from "./MediaReader";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { failureMessage, stateLabel } from "../presentation/labels";
-import { KnowledgeCurrentnessNotice } from "./KnowledgeCurrentnessNotice";
+import { KnowledgeCurrentnessNotice, type Currentness } from "./KnowledgeCurrentnessNotice";
 import { DocumentBacklinks } from "./DocumentBacklinks";
 const PdfReader = lazy(() => import("./PdfReader").then(m => ({ default: m.PdfReader })));
 type Original = { dto: OriginalDto; bytes: Uint8Array; text: string | null };
@@ -43,7 +43,7 @@ function fixedHeadingSection(blocks: DocumentBlock[], blockId: string): Document
   return blocks.slice(start, end < 0 ? blocks.length : end);
 }
 
-type PinnedReferenceProps = { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean;learningBack?:string };
+type PinnedReferenceProps = { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean;learningBack?:string; learningKnowledgeActions?:(knowledge:KnowledgeDto,view:Currentness)=>ReactNode };
 
 function fixedReferenceIdentity(reference: ObjectReference, expectedDocumentSha?: string, headingSection = false, embedded = false) {
   const pin=reference.kind==="document" ? [reference.kind,reference.document_id,reference.version,reference.block_id??null] :
@@ -58,7 +58,7 @@ export function PinnedReferencePanel(props: PinnedReferenceProps) {
   const identity=fixedReferenceIdentity(props.reference,props.expectedDocumentSha,props.headingSection,props.embedded);
   return <PinnedReferenceContent key={identity} {...props}/>;
 }
-function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false, learningBack }: PinnedReferenceProps) {
+function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false, learningBack, learningKnowledgeActions }: PinnedReferenceProps) {
   const region=useRef<HTMLElement>(null);
   const [excerpt, setExcerpt] = useState<SourceJourneyTarget>();
   const excerptButton = useRef<HTMLButtonElement>(null);
@@ -174,7 +174,7 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
     {knowledge?<><h3>知识条目</h3>
       <p>固定版本 · {stateLabel(knowledge.status)}</p>
       <details><summary>知识对象身份</summary><p>对象身份：<code>{knowledge.knowledge_id}</code></p>
-        <p>版本指纹：<code>{knowledge.version}</code></p></details><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
+        <p>版本指纹：<code>{knowledge.version}</code></p></details><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference} actions={learningBack&&!embedded&&learningKnowledgeActions ? view=>learningKnowledgeActions(knowledge,view) : undefined}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
       {knowledge.source_id && <button type="button" disabled={sourceBusy || !onOpenReference} onClick={()=>void openKnowledgeSource()}>读取知识绑定的来源原件</button>}
       {learningBack && knowledge.source_id && knowledge.anchor_id && <button type="button" ref={excerptButton}
         disabled={sourceBusy || !onOpenReference} aria-expanded={!!excerpt}

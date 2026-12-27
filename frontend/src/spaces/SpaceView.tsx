@@ -282,6 +282,6 @@ export function SpaceView({
   return <div ref={view} className="space-view" data-space-page={uiPageId} data-sideglass-active-view={sourceVisitActive?"true":"false"} data-motion="enter">
     {!contentOwnsParentReturn && parentReturn}
     {learningLibrary
-    ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} parentReturn={parentReturn} contentOwnsHeader={uiPageId==="04"}>{content}</LearningLibraryTabs>
+    ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} onPractice={onReviewItem?key=>onReviewItem(key,"11"):undefined} parentReturn={parentReturn} contentOwnsHeader={uiPageId==="04"}>{content}</LearningLibraryTabs>
     : content}{candidateTarget?<section ref={reviewRegion} tabIndex={-1} aria-label="同源候选审核"><button onClick={()=>setCandidateTarget(undefined)}>关闭候选审核</button><CanonicalKnowledgeSpace key={candidateTarget.knowledge_id} initialCandidate={candidateTarget} showMachine={false} onLearning={key=>{if(key)onReviewItem?.(key);else onOpenPage?.("06");}}/></section>:null}{!onOpenPinnedReference && pinned && <PinnedReferencePanel reference={pinned.reference} expectedDocumentSha={pinned.expectedDocumentSha} onClose={()=>setPinnedReference(null)} onOpenReference={setPinnedReference}/>}</div>;
 }
