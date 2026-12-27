@@ -22,6 +22,8 @@
 
 ## 2026-12-27 复核
 
+> **22:19 最新 Owner 收仓目标（待完成）**：最终只保留 `main`、最新权威候选分支与 `archive/aaos-history`。22:23 已完成历史对象保护：`archive/aaos-history@50ad00c086de378f3325b3baf8ca57190758a194`（tree `3855006eaf7e37c702f09f8fc774b2c72ba079a2`）正常追加[12分支原 tip/tree 索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/50ad00c086de378f3325b3baf8ca57190758a194/docs/history/retired-refs/BRANCH-RETIREMENT-20261227.md)，12/12 当时 tip 已由归档祖先保全；旧226原件子树 `15ec1b069f2f4e177a651540db391319edd54c75` 不变，现仍未删除旧分支/标签/草稿发布，且本机未提交工作未冒已归档。 22:30 历史分支再追加 `9920811620a238b025c5cdd0a0feaad847402ea5`（tree `4b707e178067029dde987d68adda62779b77722f`，父 `50ad00c086de378f3325b3baf8ca57190758a194`），在[历史保全索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/9920811620a238b025c5cdd0a0feaad847402ea5/docs/history/local-retirement-20261227-dsh/README.md)保全已核10个本机DSH原件及5项后端测试postimage，原ZIP SHA256 `e2ecda81ee41d9898848afc6d94cfb26d9e9dbd2ec4ca6fd567645be3e03c9df`；历史内容非自动接入、非发布证据。当前独立集成候选 `integration/aaos-current@755ed6c09f5bf00356cace97f0e82984149cb063`（tree `7239035a267a336ee2b667207d6c18a2a858671e`，双父52da4856与31defbdf，五项后端测试文件合流；frontend/mobile精确不变），完整CI、原生、双端和实际业务联合资格尚待。main未移动，原分支尚未退役。 目前仍需联合验收与确认其它独有成果；下表和旧归档均保留原时点，不能作为完成证明。核对本轮之后新增或其它独有的本机变更，复核已保全远端对象及恢复索引，完成同版前后端与双端验收，独立从云端重新检出并验证恢复；随后经明确授权正常晋升最新集成至 main、归档旧引用并退役多余分支。最后仅按核定白名单清理已可恢复的本地项目源及可重建产物；不删真实用户库、凭据、个人记录或未保全工作。实际候选及阻断仅记[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。
+
 `fix/aaos-recovery-20261227` 是 0.6.14 修复候选。基线和同版门禁见[执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)。2026-12-26 的权威标签在复查时缺失，已按冻结身份补建非发布附注标签。恢复历史原件请指定[修复后的归档目录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/838f683e43c1e601d8c9c3ed3692b95c7df627d7/docs/history/local-retirement-20261226)，原归档标签保留初始快照。
 
 ## 分支时间与内容

@@ -6,7 +6,7 @@
 
 **0.6.14 恢复与修复**｜从[当前主线、冻结身份及未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)核对证据。候选的运行资格按同一提交单独验证。
 
-**2026-12-27 DOT 独立前端接续**｜[当前候选、真实证据与未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。此候选未替换 main；DSH 已由 Owner 暂停。 [移动端桌面派生当前范围](docs/current/AAOS-MOBILE-ASSET-CONTRACT.md#最新-owner-决定2026-12-27-1525-北京时间)。
+**2026-12-27 DOT 独立前端接续**｜[当前候选、真实证据与未过门禁](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。此候选未替换 main；DSH 已由 Owner 暂停。最新完整交付与三分支收仓目标（待完成）见 [12-27 后继决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-dot-frontend-isolation-20261227)，不可把局部前端候选当发布或删除许可。 [移动端桌面派生当前范围](docs/current/AAOS-MOBILE-ASSET-CONTRACT.md#最新-owner-决定2026-12-27-1525-北京时间)。
 
 **用户自主工作流**｜[产品身份最新 Owner 决定](docs/truth/PRODUCT_IDENTITY_V2.md#owner-user-directed-workflow-20261227)；[完整闭环是产品验收、不是用户必经流程](docs/truth/CLOSED_LOOP_DEFINITION.md#owner-optional-workflow-20261227)。
 
