@@ -146,6 +146,10 @@ describe("OpenMAIC 1.7.1 review policy on saved AAOS course evidence",()=>{
     fireEvent.click(trigger);
     const continueButton=await screen.findByRole("button",{name:"继续未提交练习"});
     expect(screen.getByRole("heading",{name:"本课复盘 · 固定版本 V2"})).toHaveFocus();
+    // Plain lesson language on the review surface; no readback/ledger jargon.
+    expect(screen.getByText(/仅统计本课最近一次已提交的作答/)).toBeVisible();
+    expect(screen.getByText(/不标记课程完成、成绩或掌握/)).toBeVisible();
+    expect(screen.queryByText(/逐题读回/)).toBeNull();
     fireEvent.click(screen.getByRole("button",{name:"关闭本课复盘"}));
     expect(trigger).toHaveFocus();
     expect(screen.queryByRole("button",{name:"继续未提交练习"})).toBeNull();
@@ -189,7 +193,9 @@ describe("OpenMAIC 1.7.1 review policy on saved AAOS course evidence",()=>{
       expect(screen.getByText("第 3 / 3 节")).toBeVisible();
       fireEvent.click(screen.getByRole("button",{name:"回顾本课"}));
       const next=await screen.findByRole("button",{name:"继续未提交练习"});
-      if(workbench)expect(screen.getByRole("complementary",{name:"课时目录与复盘"})).toContainElement(next);
+      if(workbench){expect(screen.getByRole("complementary",{name:"课时目录与复盘"})).toContainElement(next);
+        // The lower conversion notes stay in the same independently scrolling side owner.
+        expect(screen.getByRole("complementary",{name:"课时目录与复盘"})).toContainElement(screen.getByText("转换与呈现说明"));}
       expect(screen.getByRole("button",{name:"复核首处与参考答案不同的练习"})).toBeVisible();
       fireEvent.click(action === "doQuiz" ? next : screen.getByRole("button",{name:"复核首处与参考答案不同的练习"}));
       expect(screen.getByText(action === "doQuiz" ? "第 2 / 3 节" : "第 1 / 3 节")).toBeVisible();

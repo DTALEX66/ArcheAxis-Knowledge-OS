@@ -51,7 +51,7 @@ export function OpenMaicCourseReview({ document, course, disabled, current, onJu
       onClick={() => void read()}>回顾本课</AaosButton>
     <section id={sectionId} hidden={!opened} className="course-review-panel" aria-labelledby={`${sectionId}-title`} aria-busy={busy}>
       <h5 id={`${sectionId}-title`} ref={heading} tabIndex={-1}>本课复盘 · 固定版本 V{document.version}</h5>
-      <p>仅统计本次逐题读回的最近已提交作答。不包含草稿，不标记课程完成、成绩或掌握；参考答案待核验。</p>
+      <p>仅统计本课最近一次已提交的作答，不含草稿；不标记课程完成、成绩或掌握，参考答案待核验。</p>
       {busy && <p role="status">正在核对本版课件与作答…</p>}
       {failed && <p role="alert">课程固定版本或记录无法核对，未显示替代结果。</p>}
       {result && <>
@@ -67,7 +67,7 @@ export function OpenMaicCourseReview({ document, course, disabled, current, onJu
           {result.actions.map((action, index) => <AaosButton key={action.kind} variant={index === 0 ? "primary" : "secondary"}
             disabled={disabled} onClick={() => { if (current()) { close(false); onJump(action.order); } }}>{labels[action.kind]}</AaosButton>)}
         </div>
-        <p>这是本次读取结果；修改或重新提交作答后请刷新。</p>
+        <p>修改或重新提交作答后，请重新打开本课复盘以更新统计。</p>
       </>}
       <div role="group" aria-label="复盘窗口操作">
         <AaosButton variant="secondary" disabled={busy || disabled} onClick={() => void read()}>重新核对作答</AaosButton>

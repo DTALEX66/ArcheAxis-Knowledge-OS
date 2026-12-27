@@ -27,7 +27,9 @@ describe("OpenMAIC 1.7.1 explicit format-1 JSON subset",()=>{
     expect(p.draft.title).toBe("材料核对");expect(p.draft.scenes.map(s=>s.kind)).toEqual(["slide","quiz"]);
     expect(slideText(p.draft.scenes[0].slide!.elements[0].content)).toBe("核对原件 & 来源");
     expect(p.draft.scenes[1].questions[0].answer).toEqual(["source"]);
-    expect(p.draft.report.join(" ")).toContain("受控 JSON 子集");
+    // The boundary is stated in plain language (not JSON/adapter jargon) for the lesson surface.
+    expect(p.draft.report.join(" ")).toContain("不是完整课包");
+    expect(p.draft.report.join(" ")).not.toMatch(/appVersion|适配器版本|受控 JSON/);
     expect(() => parseOpenMaicCourseV2(selected)).toThrow("appVersion");
     expect(bridge.call).not.toHaveBeenCalled();
   });

@@ -260,9 +260,14 @@ describe("reading a single import from the exchange page", () => {
   const item={...source(),original_name:"观测.srt"};
   const read=await importSrt([{...item,source_id:"other",source_revision:"later"},item]);
   expect(read).not.toHaveBeenCalled();
+  // The confirmed import fills the real detail pane with the exact source instead of
+  // leaving an empty column or repeating the "直接阅读 / 查看" instructions.
+  await screen.findByRole("heading",{name:"原件.txt"});
+  expect(screen.getByText(/已按核对时的版本固定保存/)).toBeVisible();
+  expect(screen.queryByText(/原件保存成功。点「直接阅读」/)).toBeNull();
+  expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>!["sources_list","documents_list"].includes(op)).map(([op])=>op)).toEqual(["source_import","source_get","source_original"]);
   fireEvent.click(await screen.findByRole("button",{name:"直接阅读"}));
   expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:sha,sha256:sha});
-  expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>!["sources_list","documents_list"].includes(op)).map(([op])=>op)).toEqual(["source_import"]);
  });
  it("keeps the receipt but offers no shortcut for a mismatched version or digest",async()=>{
   await importSrt([{...source(),sha256:"9".repeat(64)}]);

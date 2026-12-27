@@ -1,5 +1,9 @@
 .expression-board { min-width: 0; width: 100%; max-width: 100%; display: grid; gap: 12px; color: var(--ax-fg); }
+/* One toolbar, two named groups (node edits, view controls) and the live
+   counts. The view percentage is read once; "重置缩放" is the reset action. */
 .expression-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.expression-action-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.expression-toolbar-summary { margin-inline-start:auto; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); white-space:nowrap; }
 .expression-workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(230px,280px); gap:16px; align-items:start; min-width:0; }
 .expression-canvas-column { min-width:0; }
 .expression-inspector { display:grid; gap:16px; min-width:0; max-height:clamp(400px,60dvh,680px); overflow:auto; overscroll-behavior:contain; padding:12px; border:1px solid var(--ax-border); border-radius:10px; background:var(--ax-raised); }

@@ -74,8 +74,8 @@ function localResult(question: ImportedQuestion, values: string[]) {
     : feedbackLabels[referenceFeedback(question, values)];
 }
 const materialLabels: Record<MaterialStatus, string> = {
-  current: "课件绑定的版本仍是当前版本。", historical: "课件绑定的是历史版本，记录不会转移到新版本。",
-  unavailable: "课件当前版本暂无法核对；记录仍绑定原版本。",
+  current: "课件仍是导入时的版本。", historical: "课件是较早的版本，记录不会转到新版本。",
+  unavailable: "暂时无法核对课件版本；记录仍按原版本保留。",
 };
 export function Question({ question, group, stored, order, onDirtyChange, onReview }: { onReview?: () => void; question: ImportedQuestion; group: string; stored?: Pick<StoredCourseImport, "document">; order?: number; onDirtyChange?: (dirty: boolean) => void }) {
   const working = useOptionalCoreWorkingState();
@@ -242,7 +242,7 @@ export function Question({ question, group, stored, order, onDirtyChange, onRevi
       if (next) seenCursors.current.add(next);
       setHistory(previous => more ? [...(previous ?? []), ...page.rows] : page.rows);
       setCursor(page.nextCursor);
-      setSaveMessage(!more && !page.rows.length ? materialLabels[page.materialStatus] : `已读回本版作答，参考答案待核验。${materialLabels[page.materialStatus]}`);
+      setSaveMessage(!more && !page.rows.length ? materialLabels[page.materialStatus] : `已读取本课保存的作答，参考答案待核验。${materialLabels[page.materialStatus]}`);
     });
   }
   function changed() {
@@ -317,7 +317,7 @@ function SceneNarration({ segments, current, resumeAtMs, playerRef, disabled, on
 
 export function CoursePreview({ course, identity, stored, onDirtyChange, resume, workbench = false }: { resume?:CourseDocumentPin; course: CourseImportDraft; identity: string; stored?: StoredCourseImport; onDirtyChange: (dirty:boolean)=>void; workbench?: boolean }) {
   if (course.scenes.length > 1 || course.scenes.some(scene => scene.kind)) return <CoursePlayer resume={resume} course={course} identity={identity} stored={stored} onDirtyChange={onDirtyChange} workbench={workbench} />;
-  const title=<><h4>{course.title}</h4><p>外部课程候选 · 来源与参考答案未核验 · 不记录掌握或复习成绩</p></>;
+  const title=<><h4>{course.title}</h4><p>外部课程 · 来源与参考答案未核验 · 不记录掌握或复习成绩</p></>;
   const notes=<details className="course-original-info"><summary>转换与呈现说明</summary><ul>{course.report.map(item => <li key={item}>{item}</li>)}</ul></details>;
   const content=[...course.scenes].sort((a, b) => a.order - b.order).map(scene => <section key={scene.order}><h5>{scene.title}</h5>
       {scene.questions.map(q => <Question key={`${identity}:${scene.order}:${q.id}`} group={`${identity}:${scene.order}:${q.id}`} question={q} />)}</section>);
@@ -548,7 +548,7 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume, workben
       }}>重新核对</button></div>
     : <p role="status">正在核对上次保存的课时…</p>;
   const title=<><h4>{course.title}</h4>
-    <p>外部课程候选 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p></>;
+    <p>外部课程 · 来源与参考答案未核验 · {stored ? "可记录作答，不记录掌握" : "预览作答暂不保存，也不记录掌握"}</p></>;
   // Only bounded static text/image slides are fitted. Interactive questions,
   // video/narration and the original non-workbench views remain unchanged.
   const staticFit = workbench && scenes[current]?.kind === "slide" && !!scenes[current].slide && !sceneNarrations.length

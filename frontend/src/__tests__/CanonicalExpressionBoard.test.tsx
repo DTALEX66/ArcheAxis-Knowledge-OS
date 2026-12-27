@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CanonicalExpressionBoard, layoutExpressionEdgeLabels } from "../components/CanonicalExpressionBoard";
 import { parseExpressionDocument, type ExpressionDocument, type ExpressionMedia } from "../presentation/expression";
 const initial: ExpressionDocument = { schema: "archeaxis.expression/v1", nodes: [{ id: "one", type: "text", x: -80, y: -50, width: 240, height: 180, text: "起点\n中文" }, { id: "two", type: "text", x: 120, y: 100, width: 240, height: 180, text: "终点" }], edges: [{ id: "edge", fromNode: "one", toNode: "two", label: "引用关系" }], context: { knowledge_id: "actual-kid" }, capability_metadata: { future: { owner: "未知载荷", supported: false } } };
@@ -258,7 +258,19 @@ it("fit all measures the actual viewport, scales both extents and retains read-o
  expect(parseFloat(extent.style.height)).toBeLessThanOrEqual(180);
  expect(screen.getByRole("button",{name:"适应全部"})).toHaveAttribute("aria-pressed","true");
  expect(screen.getByLabelText("节点文字 1")).toHaveValue(initial.nodes[0].text);expect(change).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole("button",{name:"100%"}));expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ // The live percentage is read once and the reset action has its own name.
+ const toolbar=screen.getByRole("group",{name:"画布工具栏"});
+ expect(within(toolbar).getAllByText(/^\d+%$/)).toHaveLength(1);
+ const reset=screen.getByRole("button",{name:"重置缩放"});
+ expect(reset).toBeEnabled(); // "适应全部" is active, so resetting to 100% is meaningful
+ fireEvent.click(reset);
+ expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ expect(within(toolbar).getAllByText("100%")).toHaveLength(1);
+ expect(within(toolbar).queryByRole("button",{name:"100%"})).toBeNull();
+ expect(reset).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"放大画布"}));expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("125%");
+ expect(reset).toBeEnabled();fireEvent.click(reset);expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ expect(reset).toBeDisabled();
  expect(change).not.toHaveBeenCalled();
 });
 it("focus and return keep the same canvas and inspector DOM, preserve all node/edge data and do not mark a draft",()=>{

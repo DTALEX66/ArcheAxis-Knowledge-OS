@@ -38,7 +38,7 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
     const receipt = confirmedImport(await coreCommand("source_import", { body: attempt.body }), attempt.expectedHash);
     if (!alive.current) return;
     request.current = null; setPending(null); setConfirmed({ name: attempt.name, bytes: attempt.bytes, receipt });
-    setMessage(practiceBank?"已保存题库文件，请从题库列表选择文件和题目位置。":receipt.duplicate ? "这份原件已在本地，已确认对应记录；可查看当前解析结果。" : "原件已保存在本地。可直接阅读，或查看解析结果。");
+    setMessage(practiceBank?"已保存题库文件，请从题库列表选择文件和题目位置。":receipt.duplicate ? "这份原件已在本地，已确认对应记录。" : "原件已保存在本地。");
     try { onImported?.(receipt); }
     catch { setMessage("原件已确认保存；目录刷新未完成。可打开刚导入的原件，或稍后刷新原件目录。"); }
   }
@@ -74,7 +74,7 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
   const source = receipt && sources?.find(row => row.source_id === receipt.source_id && row.sha256 === receipt.sha256);
   return <section className="exchange-single-import" aria-label="导入一份原件" aria-busy={busy}>
     {practiceBank?<h4>选择 JSON、CSV 或 TSV 题库文件</h4>:<><h4>先导入一份文件</h4>
-    <p>可先选一份 TXT、Markdown 或已有文档，单文件上限 64 MiB。原文件与之后提取的内容分别保留。</p></>}
+    <p>支持 TXT、Markdown 或已有文档，单文件上限 64 MiB；原件与之后提取的内容分别保留。</p></>}
     <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
     {busy ? <p role="status">正在核对并保存这份原件，请稍候…</p> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}

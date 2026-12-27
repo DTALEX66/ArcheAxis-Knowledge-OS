@@ -183,7 +183,7 @@ def test_current_ui_roadmap_and_contract_follow_fusion_theme_and_brand_authority
     selected = pointer["owner_scope_current"]["latest_execution_overlay"].split(".")[-1]
     assert projection["themePolicySource"] == f"{pointer_path}#/theme_policy"
     assert projection["layoutDecision"] == "SUP-037"
-    assert projection["defaultTheme"] == theme["default"] == "black"
+    assert projection["defaultTheme"] == theme["default"] == "white"
     assert projection["themes"] == theme["available"] == ["black", "white"]
     assert projection["brandAuthority"] == pointer["execution_control"][selected]["brand_source"]
     brand_doc, brand_anchor = projection["brandAuthority"].split("#")

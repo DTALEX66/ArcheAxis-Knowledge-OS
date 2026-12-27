@@ -221,3 +221,18 @@ html[data-sideglass-solid="true"] .imported-course-player[data-course-workbench]
 @media(max-width:1239px),(max-height:639px) {
   .imported-course-player[data-course-workbench] [data-course-fit-toggle] {display:none}
 }
+
+/* P07 review density: keep the actual fixed-version review, its two action
+   rows and the conversion notes summary fully visible in the existing side
+   scroller at desktop heights. Longer histories still scroll in the same
+   owner (overflow:auto is unchanged); the bottom keeps its normal padding. */
+@media(min-width:1240px) and (min-height:640px) {
+  .imported-course-player[data-course-workbench] .course-player-side {gap:8px;scroll-padding-block:10px}
+  .imported-course-player[data-course-workbench] .course-player-side .course-review-panel:not([hidden]) {gap:7px;padding-block-start:8px}
+  .imported-course-player[data-course-workbench] .course-player-side .course-review-panel h5 {font-size:clamp(16px,1.15vw,19px)}
+  .imported-course-player[data-course-workbench] .course-review-counts {gap:5px}
+  .imported-course-player[data-course-workbench] .course-review-counts > li {gap:1px;padding:6px 9px}
+  .imported-course-player[data-course-workbench] .course-review-counts strong {font-size:19px;line-height:1.2}
+  .imported-course-player[data-course-workbench] .course-player-side > .course-original-info > summary {min-height:0;padding-block:5px}
+  .imported-course-player[data-course-workbench] .course-review-panel > p {line-height:1.45}
+}

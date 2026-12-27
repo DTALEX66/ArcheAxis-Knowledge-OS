@@ -37,7 +37,9 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
     <div className="finish-options aaos-background-kind"><GlassSegmentedControl ariaLabel="背景类型" options={[{value:'pearl',label:'默认背景'},{value:'solid',label:'纯色'},{value:'gradient',label:'渐变'}] as const} value={value.kind==='image'||(value.kind==='pearl'&&canvas.toLowerCase()!==defaultCanvas.toLowerCase())?undefined:value.kind} onValueChange={selectKind}/></div>
     <div className="aaos-background-file">
       <button type="button" className="aaos-background-file-button" onClick={()=>input.current?.click()}>{value.kind==='image'?'更换本机背景图':'选择本机背景图'}</button>
-      <input ref={input} aria-label="本机背景图文件" tabIndex={-1} type="file" className="sr-only" accept="image/png,image/jpeg" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>
+      {/* The real button above opens this chooser; keeping the file input hidden
+          leaves one keyboard/pointer target and no clipped sr-only rect in the scroll band. */}
+      <input ref={input} aria-label="本机背景图文件" tabIndex={-1} type="file" hidden accept="image/png,image/jpeg" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>
       <small>{value.kind==='image'?'已选本机图片 · 不上传':'自定义图片 · PNG/JPEG · 本机离线'}</small>
     </div>
     {loading&&<div className="aaos-background-loading"><span role="status">正在读取本机图片…</span><button type="button" onClick={()=>{invalidate();setError('');}}>取消读取</button></div>}

@@ -320,23 +320,26 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
         (event.target as HTMLElement).closest("input,textarea,select,[contenteditable]"))return;
       event.stopPropagation();event.preventDefault();onFocusViewChange?.(false);
     }}>
-    <div className="expression-toolbar">
-      <button type="button" disabled={locked} onClick={() => addNode("text")}>添加文本节点</button>
-      <button type="button" disabled={locked || !onAddMedia || addingMedia} onClick={() => void addMedia()}>{addingMedia ? "读取媒体来源…" : "添加媒体节点"}</button>
-      {addingMedia ? <button type="button" onClick={cancelMedia}>取消媒体添加</button> : null}
-      {crowdedLabels > 0 ? <button type="button" disabled={focused&&pending} onClick={() => {
-        if(focused){onFocusViewChange?.(false);requestAnimationFrame(()=>edgeListElement.current?.focus());}
-        else edgeListElement.current?.focus();
-      }}>查看 {crowdedLabels} 条重叠标签（连线列表）</button> : null}
+    <div className="expression-toolbar" role="group" aria-label="画布工具栏">
+      <div className="expression-action-group" role="group" aria-label="节点与连线操作">
+        <AaosButton disabled={locked} onClick={() => addNode("text")}>添加文本节点</AaosButton>
+        <AaosButton disabled={locked || !onAddMedia || addingMedia} onClick={() => void addMedia()}>{addingMedia ? "读取媒体来源…" : "添加媒体节点"}</AaosButton>
+        {addingMedia ? <AaosButton onClick={cancelMedia}>取消媒体添加</AaosButton> : null}
+        {crowdedLabels > 0 ? <AaosButton disabled={focused&&pending} onClick={() => {
+          if(focused){onFocusViewChange?.(false);requestAnimationFrame(()=>edgeListElement.current?.focus());}
+          else edgeListElement.current?.focus();
+        }}>查看 {crowdedLabels} 条重叠标签（连线列表）</AaosButton> : null}
+      </div>
       <div className="expression-view-controls" role="group" aria-label="画布视图">
         <AaosButton aria-label="缩小画布" disabled={pending||scale<=.5} onClick={()=>changeScale(scale-.25)}>−</AaosButton>
         <output aria-label="画布缩放比例">{percent}</output>
         <AaosButton aria-label="放大画布" disabled={pending||scale>=2} onClick={()=>changeScale(scale+.25)}>＋</AaosButton>
         <AaosButton disabled={pending} onClick={fitAll} aria-pressed={fitView}>适应全部</AaosButton>
-        <AaosButton disabled={pending} onClick={()=>changeScale(1)}>100%</AaosButton>
+        {/* The live readout above already shows the current percentage; this is the reset action, not a second "100%". */}
+        <AaosButton disabled={pending || (!fitView && Math.abs(scale-1)<.001)} title="恢复为 100%" onClick={()=>changeScale(1)}>重置缩放</AaosButton>
         {onFocusViewChange?<AaosButton disabled={pending} aria-pressed={focused} onClick={()=>onFocusViewChange(!focused)}>{focused?"返回工具":"专注画布"}</AaosButton>:null}
       </div>
-      <span>节点 {value.nodes.length} · 连线 {value.edges.length}</span>
+      <span className="expression-toolbar-summary">节点 {value.nodes.length} · 连线 {value.edges.length}</span>
     </div>
     <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。拖动时先预览，松开才更新草稿；Esc 可取消拖动。负坐标原样保留，媒体来自已校验的来源。缩放与专注仅改变视图，不保存任何对象位置；小比例总览可放大后编辑。</p></details>
     {error ? <p role="alert">{error}</p> : null}

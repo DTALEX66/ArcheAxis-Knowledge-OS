@@ -22,6 +22,19 @@ describe("Orbit27 formal settings assembly",()=>{
    for(const name of labels){await user.click(screen.getByRole("tab",{name}));expect(screen.getAllByRole("tabpanel")).toHaveLength(1);expect(screen.getByRole("tabpanel",{name})).toBeTruthy();}
    expect(screen.getByRole("button",{name:"真实诊断入口"})).toBeTruthy();
  });
+ it("keeps the first-screen appearance controls in the one labelled scroll region",()=>{
+   render(<ThemeProvider><StitchSettingsSpace/></ThemeProvider>);
+   const region=screen.getByRole("region",{name:"可滚动外观选项"});
+   expect(region).toHaveClass("appearance-preference-scroll");
+   expect(within(region).getByRole("combobox",{name:"界面主题"})).toBeVisible();
+   expect(within(region).getByRole("group",{name:"外观风格"})).toBeVisible();
+   // The default background group that was cut below the inner scroll bottom stays
+   // a real, named control set inside the same single scroll owner.
+   for(const name of ["默认背景","纯色","渐变"])expect(within(region).getByRole("button",{name})).toBeVisible();
+   expect(within(region).getByRole("button",{name:"编辑配色"})).toBeVisible();
+   expect(region.querySelectorAll(".appearance-preference-scroll")).toHaveLength(0);
+   expect(region.querySelector(".appearance-background-destination")).not.toBeNull();
+ });
  it("keeps model editing state, retains backup guard and has no fake policy or plugin toggles",async()=>{
    const user=userEvent.setup();
    render(<StitchSettingsSpace hasUnsavedDrafts/>);

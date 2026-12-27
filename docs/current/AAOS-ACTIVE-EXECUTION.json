@@ -84,15 +84,15 @@
   ],
   "formal_stack": "Tauri 2 + React/TypeScript/Vite + Rust Core sole SQLite/CAS writer + isolated Python workers",
   "theme_policy": {
-    "default": "black",
+    "default": "white",
     "available": [
       "black",
       "white"
     ],
     "layout": "SUP-044 selects one layout for both themes. SUP-037 retains host and preference migration.",
     "colors": "Shared semantic palette and contrast across the selected theme, with owner-approved independently editable colors/background/appearance; white visual review priority, preserve saved preferences.",
-    "preference": "Keep black and white saved preferences. Migrate known legacy light preferences to white and all other legacy values to black. New or invalid preferences default to black.",
-    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128"
+    "preference": "Keep explicit black, white and system saved preferences on restart. New, invalid or legacy values default to white; no automatic migration to black is performed by the current reader.",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-p01-20261226"
   },
   "native_window_policy": {
     "acceptance_decision": "SUP-043",
