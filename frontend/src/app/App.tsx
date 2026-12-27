@@ -1257,6 +1257,32 @@ function AppBody() {
     }
     setCompanionOpen(!companionOpen);
   };
+  // Radix restores focus on a deferred unmount callback. Immediately after
+  // the settings portal closes, a real Escape can briefly target body rather
+  // than the still-open companion. The regular panel handler remains primary.
+  useEffect(() => {
+    if (!companionVisible) return;
+    const closeCompanionWhenFocusIsLost = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229
+          || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+          || restoringRef.current || recoveryBarrier.current || commandPaletteOpen) return;
+      const active = document.activeElement;
+      if (active !== document.body && active !== document.documentElement) return;
+      const panel = companionPanel.current;
+      if (!panel?.isConnected || panel.hidden || panel.closest("[inert]") || workspaceDialogOpen()) return;
+      // Never dismiss the companion underneath an open menu, Select or a
+      // more-tools/status disclosure. They retain their own Escape behavior.
+      const higherLayer = [...document.querySelectorAll<HTMLElement>(
+        '[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper],details.orbit-utilities[open],details[data-workspace-status-center][open]'
+      )].some(layer => !layer.closest('[hidden],[inert],[aria-hidden="true"]')
+        && layer.getClientRects().length > 0 && getComputedStyle(layer).visibility !== "hidden");
+      if (higherLayer) return;
+      event.preventDefault();
+      toggleCompanion();
+    };
+    window.addEventListener("keydown", closeCompanionWhenFocusIsLost);
+    return () => window.removeEventListener("keydown", closeCompanionWhenFocusIsLost);
+  }, [companionVisible, commandPaletteOpen, toggleCompanion]);
   const viewTools = desktop && <div className="fusion-view-tools" ref={setDockToolsHost} />;
   const statusSummary=[workingNoticeVisible?recovering?"草稿恢复待确认":working.error?"工作草稿状态异常":unsavedDrafts?"有未提交内容":"工作草稿待核对":unsavedDrafts?"有待核对内容":"",layoutSummary?.text,nativeClosePending?"正在确认退出":nativeCloseError?"退出未确认":null,restoreNotice?restoreNotice.confirmed?"工作区恢复已确认":"工作区恢复待核对":null,!learningFocus&&activitySummary?.text].filter(Boolean).join("；");
   const workspaceStatus={summary:statusSummary,alert:Boolean(working.error||working.status==="blocked"||layoutSummary?.alert||nativeCloseError||(restoreNotice&&!restoreNotice.confirmed)||(!learningFocus&&activitySummary?.alert)),urgent:Boolean(forceWorkingDetails||layoutSummary?.urgent),autoOpen:Boolean(layoutSummary?.urgent&&!forceWorkingDetails),hasDraft:unsavedDrafts,content:<>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
 import { resetRuntimeClient } from "../api/workspace";
@@ -55,6 +55,38 @@ describe("App shell", () => {
     if(focused)start.focus();
     await act(async()=>{for (const [i,callback] of [...frames]) {frames.delete(i); callback(16);}});
     expect(focused?start:title).toHaveFocus();
+  });
+  it("only closes a visible companion on an unclaimed Escape when focus is temporarily lost", async () => {
+    const user = userEvent.setup();
+    render(<App/>);
+    const trigger = screen.getByRole("button", { name: "打开知知" });
+    await user.click(trigger);
+    const panel = screen.getByRole("complementary", { name: "伴学会话" });
+    const outside = document.createElement("textarea");
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    // jsdom has no layout; this fixture explicitly represents a visible menu.
+    Object.defineProperty(menu, "getClientRects", {value: () => [{}]});
+    document.body.append(outside);
+    try {
+      outside.focus();
+      fireEvent.keyDown(outside, {key:"Escape"});
+      expect(panel).toBeVisible();
+      expect(outside).toHaveFocus();
+      outside.blur();
+      expect(document.body).toHaveFocus();
+      document.body.append(menu);
+      fireEvent.keyDown(document.body, {key:"Escape"});
+      expect(panel).toBeVisible();
+      menu.remove();
+      fireEvent.keyDown(document.body, {key:"Escape", isComposing:true, keyCode:229});
+      expect(panel).toBeVisible();
+      fireEvent.keyDown(document.body, {key:"Escape"});
+      expect(panel).not.toBeVisible();
+      expect(trigger).toHaveFocus();
+      await user.click(trigger);
+      expect(screen.getByRole("complementary", {name:"伴学会话"})).toBe(panel);
+    } finally {outside.remove();menu.remove();}
   });
   it("switches the two auxiliary panels in place and returns focus when they close", async () => {
     const user = userEvent.setup();
