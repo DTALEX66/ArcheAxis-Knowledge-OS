@@ -275,26 +275,31 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .appearance-sample .appearance-sample-file-grid > [data-sample-format] {background:Canvas;color:CanvasText;border:1px solid CanvasText}
 }
 
-/* P19 default appearance controls: at desktop heights the theme/style cluster
-   and the first background group must stay inside the real preferences
-   scroller instead of being cut at its lower edge. Only the vertical rhythm
-   tightens; the same controls, order, scroll owner and bottom reach stay.
-   Shorter desktop windows tighten one step further so "编辑配色" is not sliced. */
-@media (min-height: 851px) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
-    & .appearance-preference-scroll {gap:11px}
-    & .appearance-preference-controls :is(.appearance-editor,.surface-appearance-editor) {padding-top:10px}
-    & .appearance-preference-scroll .surface-appearance-editor {gap:6px}
-    & .appearance-preference-scroll .surface-tone-controls {gap:5px 10px}
-    & .surface-advanced-appearance {padding-block:10px}
-    & .surface-advanced-appearance > summary {min-height:38px}
+/* P19 keeps one real controls scroll owner at every height. Recover space
+   from decorative gaps and peer padding, never by shrinking input hit areas,
+   text, or hiding functional controls. Smaller viewports retain inner scroll. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
+  & .sideglass-full-appearance > .appearance-preference-controls {
+    padding-block:clamp(16px,2.05vh,22px);
+    gap:10px;
   }
-}
-@media (min-height: 851px) and (max-height: 1000px) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
-    & .appearance-preference-scroll .surface-appearance-editor {gap:4px}
-    & .appearance-preference-scroll .surface-tone-controls {gap:4px 10px}
-    & .surface-advanced-appearance {padding-block:8px}
-    & .surface-advanced-appearance > summary {min-height:36px}
+  & .appearance-preference-scroll {gap:8px;scroll-padding-block:12px}
+  & .appearance-preference-controls :is(.appearance-editor,.surface-appearance-editor) {padding-top:8px}
+  & .appearance-preference-scroll .surface-appearance-editor {gap:5px;padding-block-end:6px}
+  & .appearance-preference-scroll .surface-tone-controls {gap:4px 10px}
+  & .appearance-preference-controls .surface-style-descriptions {gap:1px}
+  & .appearance-preference-controls .surface-style-descriptions li {padding-block:0}
+  & .surface-advanced-appearance {padding-block:8px}
+  & .surface-advanced-appearance > summary {min-height:36px}
+  & .appearance-editor .finish-controls {gap:10px;padding-block:8px}
+  & .appearance-editor .appearance-actions button {min-block-size:38px}
+  & .appearance-editor :is(.appearance-import,.aaos-background-file-button):focus-visible {
+    outline:2px solid var(--aaos-focus);outline-offset:2px
   }
+  /* The same preview layout depicts the elected wide-window split; peek
+     continues to cover the business region without shrinking it. */
+  & .appearance-sample[data-sample-dock=split] .appearance-sample-hero {grid-area:2/2/3/4}
+  & .appearance-sample[data-sample-dock=split] .appearance-sample-recent {grid-area:3/2/4/3}
+  & .appearance-sample[data-sample-dock=split] .appearance-sample-hero > strong {white-space:normal;text-align:center}
+  & .appearance-sample[data-sample-dock=split] .appearance-sample-search {width:100%}
 }

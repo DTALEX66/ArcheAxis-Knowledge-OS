@@ -41,6 +41,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
   const pickerTrigger = useRef<HTMLButtonElement | null>(null);
   const pickerSerial = useRef(0);
   const importRevision = useRef(0);
+  const importInput = useRef<HTMLInputElement>(null);
   const edited = draft?.palette ?? saved ?? base;
   const error = draft ? paletteError(edited, theme) : null;
   useEffect(() => () => { importRevision.current++; setPreview(theme); }, [setPreview, theme]);
@@ -156,10 +157,11 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
           <button type="button" disabled={!draft} onClick={() => close("已取消，恢复上次保存的外观配置。")}>取消</button>
           <button type="button" onClick={() => preview(base, true)}>复位到默认</button>
           <button type="button" onClick={exportFile}>导出已保存配色</button>
-          <label className="appearance-import">导入配色 JSON<input className="sr-only" type="file" accept=".json,application/json" onChange={event => {
+          <button type="button" className="appearance-import" onClick={()=>importInput.current?.click()}>导入配色 JSON</button>
+          <input ref={importInput} aria-label="配色 JSON 文件" tabIndex={-1} type="file" hidden accept=".json,application/json" onChange={event => {
             void importFile(event.target.files?.[0]);
             event.target.value = "";
-          }} /></label>
+          }} />
         </div>
         <small className="appearance-save-scope">保存配色会同时保存当前背景、六项颜色和玻璃材质；未保存预览可取消。</small>
     </div>

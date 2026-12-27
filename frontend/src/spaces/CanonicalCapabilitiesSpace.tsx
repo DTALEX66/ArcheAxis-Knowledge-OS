@@ -190,13 +190,13 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
           <span>按任务打开</span>{([["16","上传资料"],["02","查资料与记录"],["05","研究与比较"],["06","作答与复习"],["07","制作课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const)
             .map(([id,label])=><Button key={id} variant="ghost" onClick={()=>onOpenPage(id)}>{label}</Button>)}
         </nav>}
-        {category === "future" ? <div className="capability-design-note"><p>目前仅列未接入的能力族。</p><Button variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</Button></div> : null}
+        {category === "future" ? <div className="capability-design-note"><p>26项未来扩展已设置业务位置，尚未接入。下方可按区域查阅具体位置，再了解相关能力族。</p><Button variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</Button></div> : null}
         {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
       </section>
       <section className="stitch-capability-results" aria-label="能力列表">
-    {category === "all" && <CapabilityTaskIndex key={catalogLink?.sequence} linkedId={catalogLink?.id} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
-      onDetails={openDetails}/>}
-    {!visible.length && category !== "all" ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
+    {(category === "all" || category === "future") && <CapabilityTaskIndex key={category + ":" + (catalogLink?.sequence ?? 0)} linkedId={category === "all" ? catalogLink?.id : undefined} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
+      fixedSource={category === "future" ? "未来扩展" : undefined} onDetails={openDetails}/>}
+    {!visible.length && category !== "all" && category !== "future" ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
     <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
       <button data-entry-id={navigationEntry.entry_id} data-context-command="details" data-context-label="查看能力详情" onClick={event => openDetails(navigationEntry.capability,event.currentTarget)}>
         <b>{navigationEntry.label}</b><span>{view.purpose}</span><small>{view.group === "extension" && "可选适配器 · "}{details.length} 条设计细项</small><span className="capability-card-action">{view.group === "future" ? "查看规划" : "查看详情"} →</span>

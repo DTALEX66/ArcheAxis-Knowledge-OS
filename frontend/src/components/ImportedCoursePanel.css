@@ -48,6 +48,19 @@
 .course-attempt-history li p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .course-attempt-history li > p { margin-top: 6px; }
 .course-attempt-history li > button { margin-top: 8px; }
+.course-list-filter { display:grid;gap:4px;min-inline-size:0;max-inline-size:100%;font-size:.9rem;font-weight:600; }
+.course-list-filter select { box-sizing:border-box;width:100%;min-inline-size:0;max-inline-size:100%;min-block-size:36px; }
+.course-list-count { margin-block:4px;min-inline-size:0;overflow-wrap:anywhere;font-size:.9rem;font-variant-numeric:tabular-nums; }
+.course-list-actions { display:flex;flex-wrap:wrap;gap:8px;min-inline-size:0; }
+.course-list-actions > button { min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere; }
+.course-history-answer { margin-block:6px;min-inline-size:0; }
+.course-history-answer > summary { cursor:pointer;padding-block:5px; }
+.course-history-answer > p { overflow-wrap:anywhere;white-space:pre-wrap; }
+.course-question:focus-visible {
+  outline:2px solid var(--aaos-focus,var(--ax-focus-ring));outline-offset:2px;scroll-margin-block:10px;
+}
+.course-question-number { font-size:.85rem;margin:0 0 8px;color:var(--commercial-muted,var(--ax-fg-secondary)); }
+.course-question-directory { max-inline-size:54rem; }
 
 /* Keep conversion notes readable without introducing a nested scroll region. */
 .course-original-info { min-width: 0; overflow-wrap: anywhere; }
@@ -66,6 +79,18 @@
 .course-review-counts > li { display: inline-flex; align-items: baseline; gap: 8px; }
 .course-review-panel > [role="group"] { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
 .course-review-panel > [role="group"] > button { max-inline-size: 100%; white-space: normal; }
+.course-review-heading { display:grid;gap:8px;min-inline-size:0; }
+.course-review-heading > h5 { margin:0; }
+.course-review-heading > [role="group"] { display:flex;flex-wrap:wrap;gap:7px;min-inline-size:0; }
+.course-review-heading > [role="group"] > button { min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere; }
+.course-review-questions { min-inline-size:0;border-block-start:1px solid var(--commercial-edge,var(--ax-border));padding-block-start:6px; }
+.course-review-questions > summary { padding-block:7px;cursor:pointer; }
+.course-review-question-list { list-style:none;display:grid;gap:6px;margin:8px 0;padding:0; }
+.course-review-question-list > li { display:grid;gap:4px;min-inline-size:0;padding-block:9px;border-block-start:1px solid var(--commercial-edge,var(--ax-border)); }
+.course-review-question-list > li > p { margin:0;white-space:pre-wrap;overflow-wrap:anywhere; }
+.course-review-question-location { font-size:.85rem;color:var(--commercial-muted,var(--ax-fg-secondary)); }
+.course-review-status { width:fit-content;max-width:100%;font-size:.9rem;font-weight:600;overflow-wrap:anywhere; }
+.course-review-question-list > li > button { width:fit-content;max-inline-size:100%;white-space:normal; }
 
 .course-review-panel[hidden] { display: none; }
 
@@ -155,6 +180,7 @@ html[data-aaos-theme] .app-shell .imported-course-player[data-course-workbench] 
 .imported-course-player[data-course-workbench] .learning-scene-directory > ol {
   display:grid;gap:7px;padding-inline-start:20px;margin:6px 0 0;
 }
+.imported-course-player[data-course-workbench] .course-directory-actions { display:grid;gap:5px;margin-block:5px 9px; }
 .imported-course-player[data-course-workbench] .learning-scene-directory li > button {
   width:100%;text-align:start;white-space:normal;
 }
@@ -187,6 +213,8 @@ html[data-aaos-theme] .app-shell .imported-course-player[data-course-workbench] 
 }
 @media(max-width:1239px) {
   .imported-course-player[data-course-workbench] .course-player-body {grid-template-columns:minmax(0,1fr)}
+  .imported-course-player[data-course-workbench] .course-player-head nav {width:100%;justify-content:flex-start}
+  .imported-course-player[data-course-workbench] .course-player-main > section:not([hidden]) {min-width:0}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active) {
   .imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side,.course-question,.course-review-counts > li) {

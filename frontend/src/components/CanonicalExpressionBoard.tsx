@@ -14,6 +14,15 @@ const NODE_WIDTH = 260, NODE_HEIGHT = 180, NODE_GAP = 24;
 type LabelRect = { left: number; top: number; right: number; bottom: number };
 type EdgeLabelPlacement = { x: number; y: number; width: number; rect: LabelRect; anchorX: number; anchorY: number; displaced: boolean };
 const LABEL_HEIGHT = 36, LABEL_GAP = 6;
+const NORMAL_MIN_SCALE = .5, MAX_SCALE = 2;
+/** Preserve normal quarter increments, but make a tiny fitted canvas navigable
+ * rather than jumping from a few percent directly to 50%. All values are view-only. */
+export function stepExpressionScale(scale: number, direction: -1 | 1, floor: number) {
+  const step = scale < NORMAL_MIN_SCALE || (direction < 0 && scale <= NORMAL_MIN_SCALE)
+    ? (direction > 0 ? Math.min(NORMAL_MIN_SCALE, scale * Math.SQRT2) : scale / Math.SQRT2)
+    : scale + direction * .25;
+  return Math.max(floor, Math.min(MAX_SCALE, step));
+}
 /** Pure presentation layout. A label never writes or normalizes expression coordinates. */
 export function layoutExpressionEdgeLabels(nodes: readonly ExpressionNode[], edges: ReadonlyArray<ExpressionDocument["edges"][number]>, originX: number, originY: number, width: number, height: number) {
   const rects = new Map(nodes.map(n => [n.id, { left: n.x - originX, top: n.y - originY, right: n.x + n.width - originX, bottom: n.y + n.height - originY }]));
@@ -122,6 +131,8 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   },[]);
   useEffect(()=>{setManualScale(1);setFitView(false);pendingViewCenter.current=null;},[documentKey]);
   const edgeListElement=useRef<HTMLUListElement>(null);
+  const edgeInputs=useRef(new Map<string,HTMLTextAreaElement>());
+  const pendingEdgeFocus=useRef<{id?:string}|null>(null);
   const locked = readOnly || disabled;
   const [geometryDrafts, setGeometryDrafts] = useState<Record<string, string>>({});
   const requestSerial = useRef(0);
@@ -131,7 +142,7 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   useDraftRecoverySource(recoveryOwner, "表达未提交输入", () => pending ? [{ label: `表达未提交输入 · ${documentKey}`, text: JSON.stringify({ geometry: geometryDrafts, connection: { from, to, label }, ...(dragPreview ? { uncommitted_drag: dragPreview } : {}) }, null, 2) }] : []);
   useEffect(() => { onPendingEditChange?.(pending); }, [pending, onPendingEditChange]);
   useEffect(() => {
-    requestSerial.current++; setGeometryDrafts({}); setFrom(""); setTo(""); setLabel(""); setAddingMedia(false); setError(null); setSelectedId(null); cancelDrag();
+    requestSerial.current++; pendingEdgeFocus.current=null; setGeometryDrafts({}); setFrom(""); setTo(""); setLabel(""); setAddingMedia(false); setError(null); setSelectedId(null); cancelDrag();
   }, [documentKey, locked]);
   useEffect(() => () => { requestSerial.current++; pendingCallback.current?.(false); }, []);
   function clearGeometry(key: string) { setGeometryDrafts(drafts => { const next = { ...drafts }; delete next[key]; return next; }); }
@@ -161,13 +172,14 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
   // Only the rendered plane scales; the persisted coordinates, edges and
   // dimensions never change. Fit is based on the *actual* scrolling viewport.
   const fitted=viewSize.width>2&&viewSize.height>2?Math.min(1,(viewSize.width-2)/width,(viewSize.height-2)/height):1;
+  const minimumScale=Math.min(NORMAL_MIN_SCALE,fitted,manualScale);
   const scale=drag.current?.scale??(fitView?fitted:manualScale);
   const percent=scale<.01?"<1%":`${Math.round(scale*100)}%`;
   function changeScale(next:number){
     if(pending||drag.current)return;
     const viewport=viewportElement.current;
     if(viewport)pendingViewCenter.current={x:(viewport.scrollLeft+viewport.clientWidth/2)/scale,y:(viewport.scrollTop+viewport.clientHeight/2)/scale};
-    setFitView(false);setManualScale(Math.max(.5,Math.min(2,next)));
+    setFitView(false);setManualScale(Math.max(minimumScale,Math.min(MAX_SCALE,next)));
   }
   function fitAll(){
     if(pending||drag.current)return;
@@ -195,7 +207,25 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     else if(right>viewport.scrollLeft+viewport.clientWidth)viewport.scrollLeft=right-viewport.clientWidth;
     if(top<viewport.scrollTop)viewport.scrollTop=top;
     else if(bottom>viewport.scrollTop+viewport.clientHeight)viewport.scrollTop=bottom-viewport.clientHeight;
-  },[selected?.id,selected?.x,selected?.y,selected?.width,selected?.height,originX,originY,dragPreview,scale]);
+  // Explicit zoom is centered by pendingViewCenter above. Only a changed
+  // selection/geometry should reveal a node, not every display-scale change.
+  },[selected?.id,selected?.x,selected?.y,selected?.width,selected?.height,originX,originY,dragPreview]);
+  function focusEdgeList(id?:string) {
+    const target=id ? edgeInputs.current.get(id) : edgeListElement.current;
+    target?.focus();
+    target?.scrollIntoView?.({block:"nearest",inline:"nearest"});
+  }
+  function openEdgeList(id?:string) {
+    if(focused) {
+      if(pending||!onFocusViewChange)return;
+      pendingEdgeFocus.current={id};onFocusViewChange(false);
+    } else focusEdgeList(id);
+  }
+  useLayoutEffect(()=>{
+    if(!focused&&pendingEdgeFocus.current){
+      const intent=pendingEdgeFocus.current;pendingEdgeFocus.current=null;focusEdgeList(intent.id);
+    }
+  },[focused]);
   function emit(next: ExpressionDocument) { if (!locked) { setError(null); onChange(next); } }
   function updateNode(id: string, patch: Partial<ExpressionNode>) {
     emit({ ...value, nodes: value.nodes.map(n => n.id === id ? { ...n, ...patch } : n) });
@@ -325,15 +355,12 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
         <AaosButton disabled={locked} onClick={() => addNode("text")}>添加文本节点</AaosButton>
         <AaosButton disabled={locked || !onAddMedia || addingMedia} onClick={() => void addMedia()}>{addingMedia ? "读取媒体来源…" : "添加媒体节点"}</AaosButton>
         {addingMedia ? <AaosButton onClick={cancelMedia}>取消媒体添加</AaosButton> : null}
-        {crowdedLabels > 0 ? <AaosButton disabled={focused&&pending} onClick={() => {
-          if(focused){onFocusViewChange?.(false);requestAnimationFrame(()=>edgeListElement.current?.focus());}
-          else edgeListElement.current?.focus();
-        }}>查看 {crowdedLabels} 条重叠标签（连线列表）</AaosButton> : null}
+        {crowdedLabels > 0 ? <AaosButton disabled={focused&&(pending||!onFocusViewChange)} onClick={()=>openEdgeList()}>查看 {crowdedLabels} 条重叠标签（连线列表）</AaosButton> : null}
       </div>
       <div className="expression-view-controls" role="group" aria-label="画布视图">
-        <AaosButton aria-label="缩小画布" disabled={pending||scale<=.5} onClick={()=>changeScale(scale-.25)}>−</AaosButton>
+        <AaosButton aria-label="缩小画布" disabled={pending||scale<=minimumScale} onClick={()=>changeScale(stepExpressionScale(scale,-1,minimumScale))}>−</AaosButton>
         <output aria-label="画布缩放比例">{percent}</output>
-        <AaosButton aria-label="放大画布" disabled={pending||scale>=2} onClick={()=>changeScale(scale+.25)}>＋</AaosButton>
+        <AaosButton aria-label="放大画布" disabled={pending||scale>=MAX_SCALE} onClick={()=>changeScale(stepExpressionScale(scale,1,minimumScale))}>＋</AaosButton>
         <AaosButton disabled={pending} onClick={fitAll} aria-pressed={fitView}>适应全部</AaosButton>
         {/* The live readout above already shows the current percentage; this is the reset action, not a second "100%". */}
         <AaosButton disabled={pending || (!fitView && Math.abs(scale-1)<.001)} title="恢复为 100%" onClick={()=>changeScale(1)}>重置缩放</AaosButton>
@@ -341,7 +368,7 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
       </div>
       <span className="expression-toolbar-summary">节点 {value.nodes.length} · 连线 {value.edges.length}</span>
     </div>
-    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。拖动时先预览，松开才更新草稿；Esc 可取消拖动。负坐标原样保留，媒体来自已校验的来源。缩放与专注仅改变视图，不保存任何对象位置；小比例总览可放大后编辑。</p></details>
+    <details aria-label="画布操作"><summary>查看说明</summary><p className="muted">选中节点后用方向键移动，按住 Shift 每次移动 10 个单位。拖动时先预览，松开才更新草稿；Esc 可取消拖动。负坐标原样保留，媒体来自已校验的来源。缩放与专注仅改变视图，不保存任何对象位置；小比例总览可逐级放大后编辑。选中画布上的连线标签可在属性栏阅读全文；拥挤时从连线列表查看。</p></details>
     {error ? <p role="alert">{error}</p> : null}
     <div className="expression-workspace"><div className="expression-canvas-column">
     <div ref={viewportElement} className="expression-viewport" role="region" aria-label="画布滚动区域" tabIndex={0}>
@@ -356,20 +383,20 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
         {value.edges.map((edge, i) => {
           const label = labelPlacements.get(edge.id);
           if (!label) return null;
-          return <span key={edge.id} className="expression-edge-label" title={edge.label} aria-label={`连线 ${i + 1}: ${edge.label}`} style={{ left: label.x, top: label.y, maxWidth: label.width, boxSizing: "border-box" }}>{edge.label}</span>;
+          return <button type="button" key={edge.id} className="expression-edge-label" title={edge.label} aria-label={`连线 ${i + 1}: ${edge.label}`} disabled={focused&&(pending||!onFocusViewChange)} onClick={()=>openEdgeList(edge.id)} style={{ left: label.x, top: label.y, width: label.width, boxSizing: "border-box" }}>{edge.label}</button>;
         })}
-        {visualNodes.map((node, i) => <article key={node.id} className="expression-node" data-selected={selectedId===node.id} data-drag-preview={dragPreview?.id===node.id && drag.current?.base===value && !locked || undefined} aria-label={`节点 ${i + 1}`} tabIndex={0} onFocus={() => setSelectedId(node.id)} onKeyDown={event => keyboard(event, node)} style={{ left: node.x - originX, top: node.y - originY, width: node.width, height: node.height, zIndex: 4 }}>
+        {visualNodes.map((node, i) => <article key={node.id} className="expression-node" data-node-type={node.type} data-selected={selectedId===node.id} data-drag-preview={dragPreview?.id===node.id && drag.current?.base===value && !locked || undefined} aria-label={`节点 ${i + 1}`} tabIndex={0} onFocus={() => setSelectedId(node.id)} onKeyDown={event => keyboard(event, node)} style={{ left: node.x - originX, top: node.y - originY, width: node.width, height: node.height, zIndex: 4 }}>
           <header><button type="button" aria-label={`拖动节点 ${i + 1}`} disabled={locked} onPointerDown={event => pointerDown(event, node)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel} onKeyDown={dragKey}>节点 {i + 1}</button><button type="button" aria-label={`删除节点 ${i + 1}`} disabled={locked} onClick={() => removeNode(node.id)}>删除</button></header>
-          {node.type === "media" ? <div className="expression-media">{node.media && validExpressionMedia(node.media) && renderMedia ? renderMedia(node.media, node) : <p>媒体预览未接通或来源无效。</p>}</div> : null}
+          {node.type === "media" ? <div className="expression-media" data-media-kind={node.media?.media_type.split("/")[0]}>{node.media && validExpressionMedia(node.media) && renderMedia ? renderMedia(node.media, node) : <p>媒体预览未接通或来源无效。</p>}</div> : null}
           <textarea aria-label={`${node.type === "media" ? "媒体说明" : "节点文字"} ${i + 1}`} value={node.text} readOnly={locked} onChange={event => changeText(node, event.target.value)} />
         </article>)}
       </div></div>
     </div>
-    </div><aside hidden={focused} className="expression-inspector" aria-label="当前节点属性与连线">
+    </div><aside hidden={focused} tabIndex={0} className="expression-inspector" aria-label="当前节点属性与连线">
     <label className="expression-picker">当前节点<select aria-label="当前节点" disabled={noNodes} value={selected?.id ?? ""} onChange={e => setSelectedId(e.target.value || null)}><option value="">选择节点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1} · {n.type === "text" ? "文字" : "媒体"}</option>)}</select></label>
     {selected ? <fieldset className="expression-properties" disabled={locked}><legend>节点位置与尺寸</legend>{(["x", "y", "width", "height"] as const).map((key, i) => <label key={key}>{["X 坐标", "Y 坐标", "宽度", "高度"][i]}<GeometryInput key={`${documentKey}-${selected.id}-${key}`} label={["X 坐标", "Y 坐标", "宽度", "高度"][i]} value={geometryDrafts[`${selected.id}:${key}`] ?? String(selected[key])} pending={geometryDrafts[`${selected.id}:${key}`] !== undefined} onDraft={raw => draftGeometry(`${selected.id}:${key}`, raw, selected[key])} onCommit={() => { const raw = geometryDrafts[`${selected.id}:${key}`]; if (raw !== undefined && changeNumber(selected, key, raw)) clearGeometry(`${selected.id}:${key}`); }} onCancel={() => { clearGeometry(`${selected.id}:${key}`); setError(null); }} /></label>)}</fieldset> : <p className="muted">{noNodes ? (locked ? "当前画布为空。" : "先添加节点，再选择连线起点和终点。") : "选中节点后可调整位置和尺寸。"}</p>}
     <fieldset className="expression-connect" disabled={locked}><legend>添加连线</legend><label>起点<select aria-label="连线起点" disabled={noNodes} value={from} onChange={e => setFrom(e.target.value)}><option value="">选择起点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>终点<select aria-label="连线终点" disabled={noNodes} value={to} onChange={e => setTo(e.target.value)}><option value="">选择终点</option>{value.nodes.map((n, i) => <option key={n.id} value={n.id}>节点 {i + 1}</option>)}</select></label><label>文字<textarea aria-label="新连线文字" value={label} onChange={e => setLabel(e.target.value)} /></label><button type="button" disabled={noNodes} onClick={addEdge}>添加连线</button><button type="button" onClick={cancelConnection} disabled={!from && !to && !label} title={!from && !to && !label?"当前没有未提交的连线":undefined}>取消未提交连线</button></fieldset>
-    <ul ref={edgeListElement} tabIndex={-1} className="expression-edge-list" aria-label="连线列表">{value.edges.map((edge, i) => <li key={edge.id}><label>连线 {i + 1}<textarea aria-label={`连线文字 ${i + 1}`} value={edge.label} readOnly={locked} onChange={e => { if (expressionTextBytes(e.target.value) > EXPRESSION_LIMITS.labelBytes) { setError("连线文字超出 1024 字节上限。"); return; } emit({ ...value, edges: value.edges.map(item => item.id === edge.id ? { ...item, label: e.target.value } : item) }); }} /></label><button type="button" disabled={locked} aria-label={`删除连线 ${i + 1}`} onClick={() => emit({ ...value, edges: value.edges.filter(item => item.id !== edge.id) })}>删除连线</button></li>)}</ul>
+    <ul ref={edgeListElement} tabIndex={-1} className="expression-edge-list" aria-label="连线列表">{value.edges.map((edge, i) => <li key={edge.id}><label>连线 {i + 1}<textarea ref={element=>{if(element)edgeInputs.current.set(edge.id,element);else edgeInputs.current.delete(edge.id);}} aria-label={`连线文字 ${i + 1}`} value={edge.label} readOnly={locked} onChange={e => { if (expressionTextBytes(e.target.value) > EXPRESSION_LIMITS.labelBytes) { setError("连线文字超出 1024 字节上限。"); return; } emit({ ...value, edges: value.edges.map(item => item.id === edge.id ? { ...item, label: e.target.value } : item) }); }} /></label><button type="button" disabled={locked} aria-label={`删除连线 ${i + 1}`} onClick={() => emit({ ...value, edges: value.edges.filter(item => item.id !== edge.id) })}>删除连线</button></li>)}</ul>
     </aside></div>
   </section>;
 }

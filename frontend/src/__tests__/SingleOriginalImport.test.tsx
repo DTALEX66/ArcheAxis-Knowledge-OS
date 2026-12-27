@@ -74,3 +74,12 @@ describe("single original import — SIMULATED canonical custody", () => {
     } finally { window.removeEventListener("archeaxis-draft-dirty", listener); }
   });
 });
+
+
+it("reports slow file reading and then confirmation without guessing completion or allowing another file",async()=>{
+ let releaseRead!:(value:ArrayBuffer)=>void,releaseSave!:(value:unknown)=>void;const slow=new File([bytes],"慢盘原件.md");Object.defineProperty(slow,"arrayBuffer",{value:()=>new Promise(resolve=>releaseRead=resolve)});
+ vi.mocked(coreCommand).mockImplementationOnce(()=>new Promise(resolve=>releaseSave=resolve) as never);render(<SingleOriginalImport/>);pick(slow);
+ expect(screen.getByRole("status")).toHaveTextContent("正在读取文件");expect(coreCommand).not.toHaveBeenCalled();expect(screen.getByLabelText("导入原件",{exact:true})).toBeDisabled();
+ await act(async()=>releaseRead(bytes.slice().buffer));await waitFor(()=>expect(releaseSave).toBeTypeOf("function"));expect(screen.getByRole("status")).toHaveTextContent("正在等待本地保存确认");expect(screen.queryByText(/已确认原件：/)).toBeNull();
+ await act(async()=>releaseSave({source_id:"source-exact",sha256:hash,duplicate:false}));await screen.findByText(/已确认原件：/);expect(screen.getByLabelText("导入原件",{exact:true})).toBeEnabled();
+});

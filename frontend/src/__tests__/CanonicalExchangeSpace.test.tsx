@@ -266,8 +266,9 @@ describe("reading a single import from the exchange page", () => {
   expect(screen.getByText(/已按核对时的版本固定保存/)).toBeVisible();
   expect(screen.queryByText(/原件保存成功。点「直接阅读」/)).toBeNull();
   expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>!["sources_list","documents_list"].includes(op)).map(([op])=>op)).toEqual(["source_import","source_get","source_original"]);
-  fireEvent.click(await screen.findByRole("button",{name:"直接阅读"}));
-  expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:sha,sha256:sha});
+  expect(screen.getAllByRole("button",{name:"阅读此原件与整理知识候选"})).toHaveLength(1);
+  fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
+  expect(read).toHaveBeenCalledWith({source_id:"source-1",source_revision:sha,sha256:sha,job_id:undefined});
  });
  it("keeps the receipt but offers no shortcut for a mismatched version or digest",async()=>{
   await importSrt([{...source(),sha256:"9".repeat(64)}]);
@@ -371,4 +372,35 @@ it("matches software plus natural incremental/roundtrip terms without adding dir
     expect(directory).toHaveTextContent("命中 "+ids.length+" / 185 条方向");
   }
   expect(vi.mocked(coreCommand).mock.calls).toHaveLength(before);
+});
+
+
+it("P16 preserves a stale directory, distinguishes no filter match, and clears without a new request",async()=>{
+ const normal=implementation;let reads=0;implementation=async(op,p)=>op==="sources_list"&&++reads>1?Promise.reject(new Error("offline")):normal(op,p);
+ render(<CanonicalExchangeSpace/>);await screen.findByRole("button",{name:"原件.txt"});
+ fireEvent.click(screen.getByRole("button",{name:"刷新原件目录"}));expect(await screen.findByRole("alert")).toHaveTextContent("保留上次已读取的目录");
+ expect(screen.getByRole("button",{name:"原件.txt"})).toBeVisible();expect(screen.queryByText("还没有原件，请先导入资料。")).toBeNull();
+ fireEvent.change(screen.getByLabelText("筛选已读原件"),{target:{value:"不存在"}});expect(screen.getByText(/已读取的目录中没有匹配原件/)).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"清空筛选"}));expect(screen.getByRole("button",{name:"原件.txt"})).toBeVisible();expect(reads).toBe(2);
+});
+it("P16 slow automatic detail retains the fixed receipt, does not read again on its shortcut, and retries only that original",async()=>{
+ let release!:(value:unknown)=>void;let reads=0;const normal=implementation;
+ implementation=async(op,p)=>{if(op==="source_import")return {source_id:"source-1",sha256:sha,duplicate:false};if(op==="source_original"&&++reads===1)return new Promise(resolve=>release=resolve);return normal(op,p);};
+ render(<CanonicalExchangeSpace onReadSource={vi.fn()}/>);const file=new File([bytes],"原件.txt");Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.slice().buffer});
+ fireEvent.change(screen.getByLabelText("导入原件",{exact:true}),{target:{files:[file]}});await screen.findByText(/正在读取原件字节/);
+ fireEvent.click(screen.getByRole("button",{name:"查看文件与解析结果"}));expect(coreCommand).toHaveBeenCalledWith("source_get",{source_id:"source-1"});expect(reads).toBe(1);
+ expect(screen.queryByRole("button",{name:"阅读此原件与整理知识候选"})).toBeNull();
+ await act(async()=>release({...source(),name:"原件.txt",media_type:"text/plain",content_base64:Buffer.from("wrong").toString("base64")}));
+ expect(await screen.findByRole("alert")).toHaveTextContent("字节核验失败");expect(screen.queryByRole("button",{name:"下载已核对的原文件"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"重试读取同一原件"}));await screen.findByRole("heading",{name:"原件.txt"});
+ expect(reads).toBe(2);expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>op==="source_import")).toHaveLength(1);expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>op==="source_original")).toEqual([["source_original",{source_id:"source-1"}],["source_original",{source_id:"source-1"}]]);
+ expect(screen.getAllByRole("button",{name:"阅读此原件与整理知识候选"})).toHaveLength(1);
+});
+it("P16 does not switch the user's working tab when a slow import confirmation arrives",async()=>{
+ let release!:(value:unknown)=>void;const normal=implementation;
+ implementation=async(op,p)=>op==="source_import"?new Promise(resolve=>release=resolve):normal(op,p);
+ render(<CanonicalExchangeSpace/>);const file=new File([bytes],"原件.txt");Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.slice().buffer});fireEvent.change(screen.getByLabelText("导入原件",{exact:true}),{target:{files:[file]}});
+ await waitFor(()=>expect(release).toBeTypeOf("function"));fireEvent.click(screen.getByRole("button",{name:"人工教学交换"}));
+ await act(async()=>release({source_id:"source-1",sha256:sha,duplicate:false}));await waitFor(()=>expect(coreCommand).toHaveBeenCalledWith("source_original",{source_id:"source-1"}));
+ expect(screen.getByRole("button",{name:"人工教学交换"})).toHaveAttribute("aria-pressed","true");fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));await screen.findByRole("heading",{name:"原件.txt"});
 });

@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CAPABILITY_CATALOG } from "../api/generated/capability-catalog";
 import { CAPABILITY_PLACEMENT_SOURCE, capabilityPlacementFor } from "../api/generated/capability-placement";
+import { FUTURE_SLOT_SOURCE, FUTURE_SLOTS, futureSlotFor } from "../api/generated/future-slot-projection";
 import { canNavigateToCapability } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
 import { CapabilityTaskIndex, capabilityTasks } from "../spaces/CapabilityTaskIndex";
@@ -122,5 +123,40 @@ it("does not invent a memory-palace destination and keeps the existing explicitl
   expect(within(article).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
   await user.click(within(article).getByRole("button",{name:"查看现有模型配置"}));
   expect(settings.mock.calls).toEqual([["models"]]);
+  expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+});
+
+
+it("binds all 26 planned positions to their authority without enabling future execution",()=>{
+  const raw=readFileSync(resolve(root,FUTURE_SLOT_SOURCE.path));
+  expect(createHash("sha256").update(raw).digest("hex")).toBe(FUTURE_SLOT_SOURCE.sha256);
+  const declared=JSON.parse(raw.toString("utf8")).items;
+  expect(FUTURE_SLOTS).toHaveLength(26);
+  const ids=capabilityTasks.flatMap(group=>group.rows).filter(row=>row.source==="未来扩展").map(row=>row.id).sort();
+  expect(FUTURE_SLOTS.map(row=>row.id).sort()).toEqual(ids);
+  for (const item of declared){
+    expect(futureSlotFor(item.id)).toEqual({
+      id:item.id, landing_page:item.landing_page, display_context:item.display_context,
+      container:item.container, object_context:item.object_context, slot:item.slot,
+    });
+    expect(item.current_state).toBe("PLANNED_NOT_INTEGRATED");
+    expect(item.ui_action_allowed).toBe(false);
+  }
+  expect(futureSlotFor("__proto__")).toBeUndefined();
+});
+
+it("finds a future item directly in the existing future tab and reveals its planned location without executing",async()=>{
+  const user=userEvent.setup(), open=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open}/>);
+  await user.click(screen.getByRole("button",{name:"未来规划"}));
+  expect(screen.getByText("26 条未来扩展 · 暂未接入")).toBeVisible();
+  await user.type(screen.getByLabelText("查找能力"),"F14");
+  const row=document.querySelector<HTMLElement>('[data-task-id="F14"]')!;
+  expect(row).toBeVisible();
+  await user.click(within(row).getByText("位置与使用条件"));
+  expect(within(row).getByText("计划承载位置")).toBeVisible();
+  expect(row).toHaveTextContent(futureSlotFor("F14")!.container);
+  expect(row).toHaveTextContent("计划位置已确定，接入、授权和运行验收完成后才提供操作入口");
+  expect(within(row).queryByRole("button",{name:/执行|启用|安装|授权/})).toBeNull();
   expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
 });

@@ -1,6 +1,9 @@
 import { OpticalLayer } from "../design-system/OpticalLayer";
 import {AaosSelect} from "../design-system/AaosSelect";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { DirectionHistory, VersionHistory } from "../api/generated/compatibility-history";
+import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { Field } from "../design-system/shell";
 import { directionTasks, platformHistory } from "./capabilityTaskGroups";
 import "./capability-discovery.css";
@@ -26,6 +29,42 @@ export function compatibilityDirectionAliases(id:string) {
   const match=/^[^/]+\/([^/]+)$/.exec(id);
   return match&&Object.hasOwn(directionSearchAliases,match[1])?directionSearchAliases[match[1]]:"";
 }
+type HistoricalDetail = {direction:DirectionHistory;versions:VersionHistory};
+function DirectionEvidence({id,state}:{id:string;state:string}) {
+  const [open,setOpen]=useState(false),[data,setData]=useState<HistoricalDetail>(),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
+  useEffect(()=>{
+    if(!open||data)return;
+    let alive=true;setFailed(false);
+    // The packaged read-only projection is lazy loaded only on explicit expansion.
+    void import("../api/generated/compatibility-history").then(module=>{
+      if(!alive)return;
+      const value=module.compatibilityHistoryFor(id);
+      if(!value||value.direction.state!==state){setFailed(true);return;}
+      setData(value);
+    },()=>{if(alive)setFailed(true);});
+    return()=>{alive=false;};
+  },[id,state,open,data,retry]);
+  return <details className="exchange-direction-evidence" onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>查看历史依据与限制</summary>
+    {open&&!data&&!failed?<p role="status">正在读取随应用保留的历史登记…</p>:null}
+    {open&&failed?<><p role="alert">历史依据暂不可核对；不会将此方向标记为可运行。</p><AaosButton onClick={()=>setRetry(value=>value+1)}>重读历史依据</AaosButton></>:null}
+    {open&&data?<div className="exchange-direction-content">
+      <p>以下是随应用保留的历史记录原文，不是当前软件或设备实测。</p>
+      <dl><div><dt>来源实际应用版本</dt><dd>{data.versions.source.application_version??"未观察到应用版本"}</dd></div>
+      <div><dt>格式或接口版本</dt><dd>{data.versions.source.format_or_api_version??"未登记"}</dd></div>
+      <div><dt>来源版本依据（原文）</dt><dd>{data.versions.source.application_observation}</dd><dd>{data.versions.source.version_basis}</dd></div>
+      <div><dt>AAOS 历史目标</dt><dd>{data.versions.target.application} {data.versions.target.release_label}</dd><dd>{data.versions.target.qualification}</dd></div>
+      <div><dt>此方向损失与限制（原文）</dt><dd>{data.direction.losses==="UNKNOWN"?"未知，尚无运行验证。":data.direction.losses}</dd></div>
+      <div><dt>历史证据样本</dt><dd>{data.direction.samples.length} 个；当前运行资格仍须另验。</dd></div></dl>
+      {data.direction.samples.map((sample,index)=><details key={`${sample.id??"sample"}-${index}`}><summary>历史样本 {index+1}</summary>
+        <dl><div><dt>来源版本</dt><dd>{sample.sourceVersion}</dd></div><div><dt>实际消费者与观察范围</dt><dd>{sample.consumer}</dd></div>
+        <div><dt>重启与读回</dt><dd>{sample.restart}</dd></div><div><dt>导出记录</dt><dd>{sample.export}</dd></div><div><dt>样本损失</dt><dd>{sample.loss}</dd></div></dl>
+        <RawReceiptButton label="历史兼容样本登记" visibleLabel="查看样本登记" category="data" payload={{direction:id,observation_id:sample.id,candidate_manifest_sha256:sample.manifestSha,target_source_patch_sha256:sample.patchSha}}/>
+      </details>)}
+      <p>尚未取得当前方向资格时，请保留源文件与版本。这里不会安装、同步、执行或向其他软件发送资料。</p>
+    </div>:null}
+  </details>;
+}
 const historicalPartial=directionTasks.filter(row=>row.state==="PARTIAL").length;
 const historicalUnexecuted=directionTasks.filter(row=>row.state==="NOT_EXECUTED").length;
 export function CompatibilityDirectionDirectory() {
@@ -50,7 +89,7 @@ export function CompatibilityDirectionDirectory() {
     <p role="status">命中 {results.length} / {directionTasks.length} 条方向</p>
     {!results.length&&<p>没有匹配的兼容方向；清空筛选或尝试其他软件名称。</p>}
     {results.slice(page*6,(page+1)*6).map(row=><div className="org-entry" key={row.id} data-direction-id={row.id} data-direction-state={row.state}>
-      <div><strong>{row.title}</strong><small className="org-direction-state">{compatibilityHistoryLabel(row.state)} · {row.state}</small><small className="org-direction-id">{row.id}</small><p className="org-direction-note">{compatibilityHistoryNote(row.state)}</p></div>
+      <div><strong>{row.title}</strong><small className="org-direction-state">{compatibilityHistoryLabel(row.state)} · {row.state}</small><small className="org-direction-id">{row.id}</small><p className="org-direction-note">{compatibilityHistoryNote(row.state)}</p><DirectionEvidence id={row.id} state={row.state}/></div>
     </div>)}
     {results.length>6&&<div className="org-pages">
       <button type="button" disabled={page===0} onClick={()=>setPage(n=>n-1)}>上一页</button>

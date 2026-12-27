@@ -69,3 +69,14 @@
    as P16's surrounding business sections. Breakpoint remains the shared shell. */
 .exchange-portable-card .exchange-portable-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .exchange-portable-card .exchange-portable-actions > :is(button,label) { min-block-size:44px; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+/* Honest indeterminate stages and fixed-result actions. No percentages guessed for native disk reads. */
+.exchange-import-progress { display:grid; gap:var(--ax-space-1); padding:var(--ax-space-3); border-inline-start:2px solid var(--ax-accent); min-width:0; }
+.exchange-import-progress > small { color:var(--ax-fg-secondary); }
+.exchange-result-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ax-space-2); }
+.exchange-result-actions > button { max-width:100%; white-space:normal; }
+.exchange-direction-evidence { margin-block-start:var(--ax-space-2); min-width:0; }
+.exchange-direction-evidence > summary,.exchange-direction-content > details > summary { cursor:pointer; color:var(--ax-accent); padding-block:var(--ax-space-2); }
+.exchange-direction-content { display:grid; gap:var(--ax-space-2); margin-block:var(--ax-space-2); padding:var(--ax-space-3); border-inline-start:1px solid var(--ax-border); }
+.exchange-direction-content dl { display:grid; gap:var(--ax-space-3); margin:0; }
+.exchange-direction-content dt { font-weight:600; }
+.exchange-direction-content dd { margin:var(--ax-space-1) 0 0; overflow-wrap:anywhere; }

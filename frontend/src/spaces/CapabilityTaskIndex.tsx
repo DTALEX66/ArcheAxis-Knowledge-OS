@@ -2,6 +2,7 @@ import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useRef, useState } from "react";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { capabilityPlacementFor } from "../api/generated/capability-placement";
+import { futureSlotFor } from "../api/generated/future-slot-projection";
 import { capabilityDetailText } from "../presentation/capabilityCenter";
 import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { findUiPage } from "../presentation/uiPages";
@@ -26,6 +27,7 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
   onOpenPage?: (id:string) => void;
 }) {
   const placement = capabilityPlacementFor(id);
+  const future = futureSlotFor(id);
   if (!placement) return <details className="org-entry-placement"><summary>位置与使用条件</summary>
     <p>未登记具体位置；本项运行资格仍未知。</p></details>;
   const target = /^P\d{2}$/.test(placement.landingPage) ? findUiPage(placement.landingPage.slice(1)) : undefined;
@@ -42,10 +44,13 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
       <div><dt>对应位置</dt><dd>{placement.navigationPrimary} / {placement.navigationSecondary}{target ? ` · ${target.label}` : ""}</dd></div>
       <div><dt>对应操作情境</dt><dd>{placement.displayContext}</dd></div>
       <div><dt>登记状态</dt><dd>{state}</dd></div>
+      {future && <><div><dt>计划承载位置</dt><dd>{future.container}</dd></div>
+        <div><dt>对应对象</dt><dd>{future.object_context}</dd></div></>}
       <div><dt>使用前提</dt><dd>{placement.prerequisites}</dd></div>
       <div><dt>未取得资格时</dt><dd>{placement.ifUnavailable}</dd></div>
     </dl>
     <p>上述为目录位置与条件声明，不代表本项已接入、已授权或已独立通过运行验收。</p>
+    {future && <p className="org-future-status">计划位置已确定，接入、授权和运行验收完成后才提供操作入口。</p>}
     {settingsAction
       ? <button type="button" onClick={()=>section && onSettingsSection?.(section)}>前往关联设置 · {placement.navigationSecondary}</button>
       : pageAction && target && <button type="button" onClick={()=>onOpenPage?.(target.id)}>前往关联页面 · {target.label}</button>}
@@ -72,7 +77,9 @@ export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items 
     const original = title || UI_CAPABILITY_INTENT[family]?.[Number(position) - 1] || id;
     const label = capability ? capabilityDetailText(original) : original;
     const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
+    const future = futureSlotFor(id);
     const search = [id, original, label, source, area, step, aliases, capability?.atlas.canonical_name,
+      future?.container, future?.object_context, future?.display_context,
       page?.label, page && "PAGE-" + page.id, source === "兼容方向" ? state + " " + compatibilityHistoryLabel(state) + " " + compatibilityDirectionAliases(id) : ""].join(" ").toLowerCase();
     const note = source !== "兼容方向" ? notes[source] : compatibilityHistoryNote(state);
     return { id, label, source, search, capability, page, note, state };
@@ -84,11 +91,13 @@ const sources = [...new Set(capabilityTasks.flatMap(group => group.rows.map(row 
 
 const ids = new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.id.toLowerCase())));
 
-export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection }: SettingsLink & {
+export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection, fixedSource }: SettingsLink & {
+  fixedSource?: "未来扩展";
   linkedId?: string;
   query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void;
 }) {
-  const [source, setSource] = useState("");
+  const [selectedSource, setSource] = useState("");
+  const source = fixedSource ?? selectedSource;
   const [selection,setSelection] = useState({area:"",query:""});
   const root = useRef<HTMLElement>(null);
   const focused = useRef(false);
@@ -116,13 +125,13 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   const directionCount = groups.reduce((n,group)=>n+group.rows.filter(row=>row.source==="兼容方向").length,0);
   const directionArea = term && directionCount ? groups.find(group=>group.rows.some(row=>row.source==="兼容方向"))?.area : undefined;
   const area = selection.query===query ? selection.area : "";
-  const current = matched.includes(area) ? area : directionArea ?? (matched.length === 1 ? matched[0] : "");
+  const current = matched.includes(area) ? area : directionArea ?? (matched.length === 1 || (fixedSource && !term) ? matched[0] ?? "" : "");
   return <section ref={root} className="task-index" aria-label="按区域与环节查找">
     <div className="org-toolbar">
-      <strong>按区域与环节查找</strong>
-      <AaosSelect label="按来源筛选" showLabel={false} value={source}
+      <strong>{fixedSource ? "按业务区域查看计划位置" : "按区域与环节查找"}</strong>
+      {fixedSource ? <small role="status">{groups.reduce((total, group) => total + group.rows.length, 0)} 条未来扩展 · 暂未接入</small> : <AaosSelect label="按来源筛选" showLabel={false} value={source}
         options={[{value:"",label:"全部来源"},...sources.map(name=>({value:name,label:name}))]}
-        onValueChange={next=>{setSource(next);setSelection({area:"",query});}}/>
+        onValueChange={next=>{setSource(next);setSelection({area:"",query});}}/>}
     </div>
     {term && directionCount>0 && <p role="status">命中 {directionCount} 条兼容方向 · 历史记录，不等于当前运行资格。</p>}
     {term && directionCount>0 && <p className="org-area-context">下列区域计数含所有匹配来源；上方单独统计兼容方向。</p>}
@@ -130,7 +139,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
       {matched.map(zone => <button key={zone} type="button" aria-pressed={zone === current}
         onClick={() => setSelection({area:zone,query})}>{zone} · {count(zone)}</button>)}
     </div>
-    {!matched.length && <p>此来源下没有匹配项，可切换来源或清空搜索。</p>}
+    {!matched.length && <p>{fixedSource ? "没有匹配的计划位置，可清空搜索查看全部。" : "此来源下没有匹配项，可切换来源或清空搜索。"}</p>}
     {current && groups.filter(group => group.area === current && group.rows.length).map(group =>
       <TaskStep key={[current,group.step,source,query].join("/")} group={group} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
         expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}

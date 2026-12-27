@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ThemeProvider } from "../design-system/ThemeProvider";
+import { WORKBENCH_ENTRIES } from "../spaces/OrbitReading";
 import { StitchSettingsSpace } from "../spaces/StitchSettingsSpace";
 
 // Isolate the real Radix lifecycle from Core and model access. The fixtures
@@ -27,7 +29,7 @@ vi.mock("../components/AppearanceEditor", () => ({ AppearanceEditor: () => null 
 vi.mock("../components/SurfaceAppearanceEditor", () => ({ SurfaceAppearanceEditor: () => null }));
 vi.mock("../components/UsageGuide", () => ({ UsageGuidePanel: () => null }));
 vi.mock("../components/DiagnosticConsole", () => ({ DiagnosticCenterTrigger: () => null }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
 it("keeps the home preview's search and import together without duplicate shortcuts", () => {
   render(<StitchSettingsSpace />);
@@ -38,6 +40,23 @@ it("keeps the home preview's search and import together without duplicate shortc
   expect(search).toHaveTextContent("导入资料");
   expect(hero).not.toHaveTextContent(/知识笔记|继续学习|学习课堂/);
   expect(hero?.querySelector("input,button,a")).toBeNull();
+});
+
+it("shows the same rail labels and puts the reading-resume sample in recent materials",async()=>{
+  localStorage.setItem("aaos.ui.sideglass-layout.v1","fixed");
+  const user=userEvent.setup();
+  render(<ThemeProvider><StitchSettingsSpace/></ThemeProvider>);
+  const sample=screen.getByRole("img",{name:/工作台布局样板/});
+  const rail=sample.querySelector(".appearance-sample-rail");
+  expect(rail).not.toBeVisible();
+  expect(sample).toHaveAttribute("data-sample-dock","overlay");
+  await user.click(screen.getByRole("button",{name:"预览左侧导航"}));
+  expect(rail).toBeVisible();
+  expect(sample).toHaveAttribute("data-sample-dock","split");
+  for(const [label] of WORKBENCH_ENTRIES) expect(rail).toHaveTextContent(label);
+  expect(sample.querySelector(".appearance-sample-recent")).toHaveTextContent("继续阅读");
+  expect(sample.querySelector(".appearance-sample-plan")).not.toHaveTextContent("继续阅读");
+  expect(sample.querySelector("input,button,a")).toBeNull();
 });
 
 it("uses the actual controlled vertical Radix tablist, with automatic keyboard activation matching the existing settings contract and matching labelled panels", async () => {

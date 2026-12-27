@@ -105,6 +105,38 @@ describe("saved OpenMAIC pending attempts", () => {
     client_cancel_id: null, created_at: "2026-12-03T08:00:00Z", completed_at: null,
   });
   const remembered = [pendingRow("attempt_a"), pendingRow("attempt_b"), pendingRow("attempt_orphan", "initial")];
+  it("keeps a long read-only answer history bounded, filters loaded rows, and requests the real next page only explicitly",async()=>{
+    const { activity, user }=await reopenedQuestion();
+    const initial=Array.from({length:100},(_,index)=>pendingRow(`attempt_${String(index).padStart(3,"0")}`));
+    const cancelled={...pendingRow("attempt_100"),state:"cancelled",completed_at:"2026-12-03T08:05:00Z"};
+    storage.call.mockImplementation(async(operation,request)=>{
+      expect(operation).toBe("learning_provider_activity_get");
+      expect(request.activity_id).toBe(activity.activity_id);
+      expect(request.after_attempt_id===undefined||request.after_attempt_id==="attempt_099").toBe(true);
+      return {schema:"archeaxis.provider-learning-history/v1",activity,question_binding:"client_declared_unverified",
+        provider_identity:"adapter_declared_unverified",provider_result_verification:"unverified_client_report",
+        independent_mastery:"not_established",material_status:"current",
+        next_cursor:request.after_attempt_id?null:"attempt_099",attempts:request.after_attempt_id?[cancelled]:initial};
+    });
+    await user.click(screen.getByRole("button",{name:"读取已保存作答"}));
+    const list=await screen.findByRole("list",{name:"已读取的作答记录"});
+    expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+    await user.click(screen.getByRole("button",{name:"显示更多已读取作答"}));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(24);
+    expect(storage.call).toHaveBeenCalledTimes(1);
+    await user.selectOptions(screen.getByLabelText("筛选已读取作答"),"cancelled");
+    expect(screen.getByText("已读取的记录中没有此状态的作答。")).toBeVisible();
+    expect(storage.call).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button",{name:"读取更多作答"}));
+    const later=await screen.findByRole("list",{name:"已读取的作答记录"});
+    expect(within(later).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(later).getByText("已取消").closest("li")).toHaveAttribute("data-course-attempt-id","attempt_100");
+    expect(screen.getByText("此题已读取 101 条作答。")).toBeVisible();
+    expect(screen.queryByRole("button",{name:"读取更多作答"})).not.toBeInTheDocument();
+    expect(storage.call.mock.calls.map(([operation,request])=>[operation,request.after_attempt_id])).toEqual([
+      ["learning_provider_activity_get",undefined],["learning_provider_activity_get","attempt_099"],
+    ]);
+  });
 
   it.each(["submit", "cancel"] as const)("only uses the explicitly selected original ID to %s", async action => {
     const { activity, onDirtyChange, user } = await reopenedQuestion();
