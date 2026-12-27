@@ -42,3 +42,15 @@
 .task-index .org-entry-placement dt { font-size:.8125rem; font-weight:600; }
 .task-index .org-entry-placement dd { margin:2px 0 0; color:var(--ax-fg-secondary); font-size:.8125rem; line-height:1.55; overflow-wrap:anywhere; }
 .stitch-capability-space .capability-existing-surface > summary { padding:8px 0; cursor:pointer; }
+
+/* Planned locations are a disclosure within the existing directory, not a
+   second panel or execution surface. Keep details above the fold where the
+   business frame is wide enough; narrow windows keep the same reading order. */
+.task-index .org-entry-placement[data-planned-slot] dl {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));
+  gap:10px 18px;
+}
+.task-index .org-entry[data-future-slot] .org-entry-placement[data-planned-slot] {
+  border-top:1px solid var(--ax-border);padding-block:3px 0;
+}
+.task-index .org-future-status {color:var(--ax-fg-secondary);}

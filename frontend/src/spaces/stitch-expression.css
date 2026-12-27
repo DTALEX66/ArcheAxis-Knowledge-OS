@@ -124,9 +124,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & > details[aria-label="画布操作"] > summary {min-height:36px;box-sizing:border-box;padding-block:7px;cursor:pointer;}
     }
   }
+  /* Reserve the actual business-frame header, toolbar and bottom inset.
+     Keep the independently scrollable canvas inside the glass frame at
+     short desktop heights, without fixing its height for larger windows. */
   @media(min-height:700px) {
     @container expression-stage (min-width:560px) {
-      & .stitch-expression-stage .expression-viewport {height:clamp(360px,calc(100dvh - 330px),640px);}
+      & .stitch-expression-stage .expression-viewport {height:clamp(280px,calc(100dvh - 390px),100dvh);}
     }
   }
 }
@@ -139,9 +142,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .stitch-expression-page .stitch-expression-workspace[data-board-focused="true"] {grid-template-columns:minmax(0,1fr);}
 .stitch-expression-toolkit[hidden] {display:none!important;}
 .stitch-expression-page .stitch-expression-stage > .expression-board[data-focused="true"] .expression-viewport {
-  height:max(280px,calc(var(--sideglass-work-min,100dvh) - 180px));
+  height:max(280px,calc(var(--sideglass-work-min,100dvh) - 244px));
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="21"]
 .stitch-expression-page .stitch-expression-stage > .expression-board[data-focused="true"] .expression-viewport {
-  height:max(280px,calc(var(--sideglass-work-min,100dvh) - 180px));
+  height:max(280px,calc(var(--sideglass-work-min,100dvh) - 244px));
 }

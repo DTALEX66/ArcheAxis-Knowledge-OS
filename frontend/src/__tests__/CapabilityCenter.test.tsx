@@ -69,7 +69,8 @@ describe("capability center uses existing identities without inventing runtime a
     expect(matching).toHaveTextContent("VR"); expect(matching).toHaveTextContent("独立证据未核验");
     await user.clear(screen.getByLabelText("查找能力"));
     await user.click(screen.getByRole("button", { name: "未来规划" }));
-    await user.click(screen.getByRole("button", { name: "查看全部设计蓝图" }));
+    expect(screen.queryByRole("button", { name: "查看全部设计蓝图" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "全部设计细项" }));
     const cards = within(screen.getByRole("region", { name: "能力列表" })).getAllByRole("button", { name: /条设计细项/ });
     expect(cards).toHaveLength(16); expect(bridge.call).not.toHaveBeenCalled();
   });

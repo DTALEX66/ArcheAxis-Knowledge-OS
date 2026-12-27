@@ -2,7 +2,7 @@ import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useRef, useState } from "react";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { capabilityPlacementFor } from "../api/generated/capability-placement";
-import { futureSlotFor } from "../api/generated/future-slot-projection";
+import { futureSlotFor, type FutureSlot } from "../api/generated/future-slot-projection";
 import { capabilityDetailText } from "../presentation/capabilityCenter";
 import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { findUiPage } from "../presentation/uiPages";
@@ -38,7 +38,7 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
   const state = placement.recommendedDisplayState
     .replace("能力族声明 core_native", "所属能力声明：核心实现")
     .replace("能力族声明 worker_backed", "所属能力声明：工作器接入");
-  return <details className="org-entry-placement">
+  return <details className="org-entry-placement" data-planned-slot={future ? future.id : undefined}>
     <summary>位置与使用条件</summary>
     <dl>
       <div><dt>对应位置</dt><dd>{placement.navigationPrimary} / {placement.navigationSecondary}{target ? ` · ${target.label}` : ""}</dd></div>
@@ -56,6 +56,24 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
       : pageAction && target && <button type="button" onClick={()=>onOpenPage?.(target.id)}>前往关联页面 · {target.label}</button>}
   </details>;
 }
+// Present planned outcomes in ordinary language while keeping the exact
+// original scope and identifier searchable and in the authority projection.
+const futureTitles: Record<FutureSlot["id"],string> = {
+  F01:"学术文献检索与全文获取", F02:"实验方法、结果与研发版本",
+  F03:"科研文献与问答工作流（Zotero / PaperQA2）", F04:"科研助手与专业研究工具",
+  F05:"研究线索与来源核验", F06:"文献综述与专业依据核验",
+  F07:"多步知识关系检索", F08:"大型知识图谱与增量更新",
+  F09:"参数实验与可复现仿真", F10:"离线知识与网页快照",
+  F11:"提炼和复用 AI 经验知识", F12:"跨项目知识变化与冲突检查",
+  F13:"参数训练实验与资源管理", F14:"更多模型服务与调用条件",
+  F15:"联网、外发及隐私策略", F16:"跨设备同步与协作",
+  F17:"任务进度、预算与中断恢复", F18:"扩展与工具的版本及资格",
+  F19:"外部成果预览与人工审阅", F20:"应用接口适配",
+  F21:"命令行工具适配", F22:"软件开发工具包适配",
+  F23:"MCP 工具接入与授权", F24:"复杂任务交接与协作",
+  F25:"跨平台完整交换与冲突处理", F26:"扩展下载、校验与升级",
+};
+
 const notes: Record<string,string> = {
   "原始能力": "查看所属能力的使用条件，具体操作需单独核对。",
   "页面职责": "保留原页面入口，具体功能以打开的页面为准。",
@@ -75,9 +93,9 @@ export const capabilityTasks = taskGroups.map(({ area, step, relatedPage, items 
     const capability = CAPABILITY_CATALOG.entries.find(item => item.atlas.capability_id === family);
     const page = source === "页面职责" ? findUiPage(id.slice(3)) : undefined;
     const original = title || UI_CAPABILITY_INTENT[family]?.[Number(position) - 1] || id;
-    const label = capability ? capabilityDetailText(original) : original;
-    const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
     const future = futureSlotFor(id);
+    const label = future ? futureTitles[future.id] : capability ? capabilityDetailText(original) : original;
+    const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
     const search = [id, original, label, source, area, step, aliases, capability?.atlas.canonical_name,
       future?.container, future?.object_context, future?.display_context,
       page?.label, page && "PAGE-" + page.id, source === "兼容方向" ? state + " " + compatibilityHistoryLabel(state) + " " + compatibilityDirectionAliases(id) : ""].join(" ").toLowerCase();
@@ -90,6 +108,13 @@ const areas = [...new Set(capabilityTasks.map(group => group.area))];
 const sources = [...new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.source)))];
 
 const ids = new Set(capabilityTasks.flatMap(group => group.rows.map(row => row.id.toLowerCase())));
+export function countFutureMatches(query: string) {
+  const term=query.toLowerCase().trim();
+  const exact=ids.has(term);
+  const words=term.split(/\s+/).filter(Boolean);
+  return capabilityTasks.reduce((n,group)=>n+group.rows.filter(row=>row.source==="未来扩展" &&
+    (exact ? row.id.toLowerCase()===term : words.every(word=>row.search.includes(word)))).length,0);
+}
 
 export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, onSettingsSection, fixedSource }: SettingsLink & {
   fixedSource?: "未来扩展";
@@ -162,7 +187,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, onSettingsSection }: S
       : onOpenPage && page?.implemented && page.id !== "17" &&
       <button type="button" onClick={() => onOpenPage(page.id)}>相关页面 · {page.label}</button>}
     {group.rows.slice(size*pageIndex,size*(pageIndex+1)).map(({ id, label, source, note, capability, page: rowPage, state }) =>
-      <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-direction-state={source === "兼容方向" ? state : undefined}>
+      <div key={id} tabIndex={-1} className="org-entry" data-task-id={id} data-future-slot={source === "未来扩展" ? id : undefined} data-direction-state={source === "兼容方向" ? state : undefined}>
         <div><strong>{label}</strong><small className={source === "兼容方向" ? "org-direction-id" : undefined}>{source} · {id}</small>{source === "兼容方向" && <small className="org-direction-state">{compatibilityHistoryLabel(state)} · {state}</small>}<p className={source === "兼容方向" ? "org-direction-note" : undefined}>{note}</p>
           <PlacementDisclosure id={id} rowPageId={rowPage?.id} groupPageId={page?.id} groupSection={setting && onSettingsSection ? setting[0] : undefined}
             onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
