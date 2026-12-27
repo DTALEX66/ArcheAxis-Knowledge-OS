@@ -65,4 +65,24 @@ describe("single fixed-reference outlet",()=>{
    expect(document.activeElement).toBe(opener);
   }finally{opener.remove();host.remove();}
  });
+ it.each([false,true])("retains a real SVG opener across fixed reference hops; disabled=%s",disabled=>{
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),node=document.createElementNS("http://www.w3.org/2000/svg","g");
+  node.setAttribute("role","button");node.setAttribute("tabindex","0");svg.append(node);
+  const fallback=document.createElement("button"),host=document.createElement("div"),close=document.createElement("button");
+  fallback.className="command-trigger";host.dataset.pinnedReferenceHost="true";host.append(close);
+  document.body.append(svg,fallback,host);
+  try{
+   const {result}=renderHook(()=>usePinnedReferenceOutlet("view-a",true));
+   node.focus();expect(document.activeElement).toBe(node);
+   act(()=>{result.current.open(a,documentSha);});
+   expect(result.current.visible?.opener).toBe(node);
+   const version=result.current.visible!.sequence;close.focus();
+   act(()=>result.current.follow(version,b));
+   expect(result.current.visible?.opener).toBe(node);expect(result.current.visible?.reference).toEqual(b);
+   if(disabled)node.setAttribute("aria-disabled","true");
+   act(()=>result.current.dismiss(true));
+   expect(document.activeElement).toBe(disabled?fallback:node);
+  }finally{svg.remove();fallback.remove();host.remove();}
+ });
+
 });
