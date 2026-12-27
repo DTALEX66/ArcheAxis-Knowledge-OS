@@ -37,7 +37,7 @@ describe("resource source catalog", () => {
   it("shows allseven classes and donor modes without installation or qualification claims", async () => {
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    await screen.findByText(/宿主返回空能力列表/);
+    await screen.findByText(/当前没有返回可确认的能力设置/);
     const directory = screen.getByRole("region", { name: "资源目录" });
     expect([...allSourceRows().keys()]).toEqual(RESOURCE_CATALOG.entries.map(entry=>entry.stable_key));
     const category=screen.getByRole("combobox",{name:"来源类别"});
@@ -63,7 +63,7 @@ describe("resource source catalog", () => {
     expect(rows.get("ffmpeg")).toContain("开关已确认禁用 · 连接有响应");
     expect(rows.get("jsoncanvas")).toContain("开关状态未知 · 连接有响应");
     expect(rows.get("jsoncanvas")).not.toContain("开关已确认启用");
-    expect(rows.get("openmaic")).toContain("未登记运行路径");
+    expect(rows.get("openmaic")).toContain("无独立操作入口");
     expect(rows.get("openmaic")).not.toContain("连接有响应");
     expect(within(list).queryByRole("button",{name:/^(启用|禁用|安装|授权)\s/})).not.toBeInTheDocument();
     await user.click(locateSource(/FFmpeg/i));
@@ -77,10 +77,10 @@ describe("resource source catalog", () => {
     await chooseRadix(filter,"开关已确认禁用");
     expect(within(list).getAllByRole("button")).toHaveLength(1);
     expect(within(list).getByRole("button",{name:/FFmpeg/i})).toHaveAttribute("aria-pressed","true");
-    await chooseRadix(filter,"登记路径状态待核");
+    await chooseRadix(filter,"状态待确认");
     expect(within(list).getAllByRole("button")).toHaveLength(5);
     expect(within(list).getByRole("button",{name:/JSON Canvas/})).toBeInTheDocument();
-    await chooseRadix(filter,"未登记运行路径");
+    await chooseRadix(filter,"无独立操作入口");
     expect([...allSourceRows().keys()]).toEqual(RESOURCE_CATALOG.entries.filter(entry=>!entry.declared_runtime_route).map(entry=>entry.stable_key));
     await chooseRadix(filter,"全部状态");
     expect([...allSourceRows().keys()]).toEqual(RESOURCE_CATALOG.entries.map(entry=>entry.stable_key));
@@ -104,14 +104,14 @@ describe("resource source catalog", () => {
     const refresh=screen.getByRole("button",{name:"刷新工作区能力设置"});
     await user.click(refresh);
     expect(within(list).queryAllByRole("button")).toHaveLength(0);
-    expect(screen.getByRole("complementary",{name:"资源来源详情"})).toHaveTextContent("正在读取运行状态");
+    expect(screen.getByRole("complementary",{name:"资源来源详情"})).toHaveTextContent("正在核对当前状态");
     await user.click(refresh);
     await screen.findByRole("alert");
     await act(async()=>finishOld(rows));
     expect(within(list).queryAllByRole("button")).toHaveLength(0);
-    await chooseRadix(filter,"登记路径状态待核");
+    await chooseRadix(filter,"状态待确认");
     expect(within(list).getAllByRole("button")).toHaveLength(7);
-    expect(speech()).toHaveTextContent("读取失败 · 当前状态待核");
+    expect(speech()).toHaveTextContent("读取失败 · 状态待确认");
     expect(speech()).not.toHaveTextContent("开关已确认启用");
     expect(speech()).toHaveAttribute("aria-pressed","true");
     expect(bridge.call.mock.calls).toEqual([["capabilities_list"],["capabilities_list"],["capabilities_list"]]);
@@ -121,7 +121,7 @@ describe("resource source catalog", () => {
     const entry = RESOURCE_CATALOG.entries.find(item => item.qualification.evidence.version.source_refs.length > 0)!;
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    await screen.findByText(/宿主返回空能力列表/);
+    await screen.findByText(/当前没有返回可确认的能力设置/);
     const button = locateSourceKey(entry.stable_key);
     await userEvent.setup().click(button);
     const summary = screen.getByText("版本、许可、权限与运行依据");
@@ -140,12 +140,12 @@ describe("resource source catalog", () => {
   it("keeps business observations visible while the selected source's uniquely named evidence opens the existing diagnostic context only on demand", async()=>{
     const user=userEvent.setup();render(<CanonicalResourcesSpace/>);
     await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    await screen.findByText(/宿主返回空能力列表/);
+    await screen.findByText(/当前没有返回可确认的能力设置/);
     const entry=RESOURCE_CATALOG.entries.find(item=>item.stable_key==="deeptutor")!;
     const dir=screen.getByRole("region",{name:"资源目录"});await user.click(locateSource(/练习与教学反馈/));
     const detail=within(dir).getByRole("complementary",{name:"资源来源详情"});
-    expect(within(detail).getByRole("region",{name:"启用条件"})).toBeVisible();
-    expect(within(detail).getByRole("region",{name:"原始登记冲突"})).toBeVisible();
+    expect(within(detail).getByRole("region",{name:"使用条件"})).toBeVisible();
+    expect(within(detail).getByRole("region",{name:"使用提醒"})).toBeVisible();
     expect(within(detail).getByRole("region",{name:"资源连接状态"})).toBeVisible();
     const disclosure=within(detail).getByText("版本、许可、权限与运行依据").closest("details")!;
     expect(disclosure).not.toHaveAttribute("open");
@@ -164,13 +164,13 @@ describe("resource source catalog", () => {
   it("searches the lastentry and原冲突, retains declared reasons and frozen activation", async () => {
     const user = userEvent.setup(); render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
-    await user.type(screen.getByRole("textbox", { name: "查找资源与原冲突" }), "xyflow");
+    await user.type(screen.getByRole("textbox", { name: "查找资源" }), "xyflow");
     await user.click(screen.getByRole("button", { name: /xyflow|XYFlow|xyFlow|React Flow/i }));
     const details = screen.getByRole("complementary", { name: "资源来源详情" });
     expect(details).toHaveTextContent("未来候选");
-    expect(within(details).getByRole("region", { name: "启用条件" })).toBeInTheDocument();
-    await user.clear(screen.getByRole("textbox", { name: "查找资源与原冲突" }));
-    await user.type(screen.getByRole("textbox", { name: "查找资源与原冲突" }), "capability-id-is-not-a-declared-route");
+    expect(within(details).getByRole("region", { name: "使用条件" })).toBeInTheDocument();
+    await user.clear(screen.getByRole("textbox", { name: "查找资源" }));
+    await user.type(screen.getByRole("textbox", { name: "查找资源" }), "capability-id-is-not-a-declared-route");
     expect(screen.getByText(/筛选结果/)).not.toHaveTextContent("筛选结果 0 项");
   });
 
@@ -178,7 +178,7 @@ describe("resource source catalog", () => {
     const user = userEvent.setup();
     render(<CanonicalResourcesSpace/>);
     await user.click(screen.getByRole("tab", { name: "接入来源与运行设置" }));
-    await screen.findByText(/宿主返回空能力列表/);
+    await screen.findByText(/当前没有返回可确认的能力设置/);
     const detail = screen.getByRole("complementary", { name: "资源来源详情" });
     const findSource = locateSourceKey;
 
@@ -186,14 +186,17 @@ describe("resource source catalog", () => {
     await user.click(locateSource(/互动课件与讲解/));
     expect(within(detail).getByRole("heading", { name: "互动课件与讲解" })).toBeVisible();
     await user.click(locateSource(/练习与教学反馈/));
-    expect(detail).toHaveTextContent("登记时选择：当时未选用");
-    expect(within(detail).getByRole("region", { name: "启用条件" })).toHaveTextContent("登记时启用条件 · 当时冻结");
-    expect(within(detail).getByRole("region", { name: "资源连接状态" })).toHaveTextContent("未登记唯一运行路径，不能按相似名称判断");
+    const historical=within(detail).getByText("版本、许可、权限与运行依据",{selector:"summary"});
+    expect(historical.closest("details")).not.toHaveAttribute("open");
+    expect(within(detail).getByRole("region", { name: "使用条件" })).toHaveTextContent("本次任务授权仍需另行确认；历史记录不代表当前可用");
+    expect(within(detail).getByText(/登记时选择：当时未选用/)).not.toBeVisible();
+    await user.click(historical);expect(within(detail).getByText(/登记时选择：当时未选用/)).toBeVisible();expect(within(detail).getByText(/登记时启用条件：当时冻结/)).toBeVisible();
+    expect(within(detail).getByRole("region", { name: "资源连接状态" })).toHaveTextContent("没有独立操作入口；此来源可能仅用于内部组件或参考，不表示可直接使用");
     expect(within(detail).getByRole("region", { name: "资源连接状态" })).not.toHaveTextContent("工作区开关已确认");
     expect(detail).not.toHaveTextContent("当前选择：暂未选用");
 
     await user.click(findSource("tiptap"));
-    expect(detail).toHaveTextContent("登记时选择：当时选用");
+    const selectedHistory=within(detail).getByText("版本、许可、权限与运行依据",{selector:"summary"});expect(selectedHistory.closest("details")).not.toHaveAttribute("open");await user.click(selectedHistory);expect(within(detail).getByText(/登记时选择：当时选用/)).toBeVisible();
     expect(detail).not.toHaveTextContent("当前选择：当前选用");
   });
 
@@ -447,15 +450,24 @@ describe("resource source catalog", () => {
   });
 
   it("keeps the selected real source and all connection/future actions across local pages, searches all 68, and focuses its existing details",async()=>{
-    const user=userEvent.setup();render(<CanonicalResourcesSpace/>);await screen.findByText(/宿主返回空能力列表/);
+    const user=userEvent.setup();render(<CanonicalResourcesSpace/>);await screen.findByText(/当前没有返回可确认的能力设置/);
     expect(sourceButtons()).toHaveLength(8);expect(screen.getByRole("button",{name:"上一页来源"})).toBeDisabled();expect(screen.getByText("第 1 / 9 页 · 68 项")).toBeVisible();
     const last=locateSourceKey(RESOURCE_CATALOG.entries.at(-1)!.stable_key);await user.click(last);
     const detail=screen.getByRole("complementary",{name:"资源来源详情"});expect(within(detail).getByRole("heading",{level:3})).toHaveFocus();expect(screen.getByText("第 9 / 9 页 · 68 项")).toBeVisible();expect(screen.getByRole("button",{name:"下一页来源"})).toBeDisabled();
     fireEvent.click(screen.getByRole("button",{name:"上一页来源"}));expect(detail).toHaveTextContent("已选来源位于第 9 页，详情仍保留");await user.click(screen.getByRole("button",{name:"返回所选来源页"}));expect(screen.getByText("第 9 / 9 页 · 68 项")).toBeVisible();
     expect(sourceButtons().find(button=>button.closest("li")?.getAttribute("data-resource-key")===RESOURCE_CATALOG.entries.at(-1)!.stable_key)).toHaveAttribute("aria-pressed","true");
-    fireEvent.change(screen.getByRole("textbox",{name:"查找资源与原冲突"}),{target:{value:"xyflow"}});expect(within(screen.getByRole("list",{name:"来源列表"})).getByRole("button",{name:/xyflow|React Flow/i})).toBeVisible();
-    fireEvent.change(screen.getByRole("textbox",{name:"查找资源与原冲突"}),{target:{value:""}});expect(screen.getByText("第 1 / 9 页 · 68 项")).toBeVisible();expect([...allSourceRows().keys()]).toEqual(RESOURCE_CATALOG.entries.map(entry=>entry.stable_key));
+    fireEvent.change(screen.getByRole("textbox",{name:"查找资源"}),{target:{value:"xyflow"}});expect(within(screen.getByRole("list",{name:"来源列表"})).getByRole("button",{name:/xyflow|React Flow/i})).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox",{name:"查找资源"}),{target:{value:""}});expect(screen.getByText("第 1 / 9 页 · 68 项")).toBeVisible();expect([...allSourceRows().keys()]).toEqual(RESOURCE_CATALOG.entries.map(entry=>entry.stable_key));
     expect(screen.getByRole("region",{name:"工作区能力设置与连接"})).toBeVisible();expect(screen.getByText("尚未接入的扩展计划（6 项）",{selector:"summary"})).toBeVisible();expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+
+  it("keeps raw conflict totals and historical names behind their existing disclosures while usage limits stay visible",async()=>{
+    const user=userEvent.setup();render(<CanonicalResourcesSpace/>);await screen.findByText(/当前没有返回可确认的能力设置/);
+    const dir=screen.getByRole("region",{name:"资源目录"});expect(within(dir).getByText(/历史登记 68 项来源，原始登记冲突 115 条/)).not.toBeVisible();
+    const source=locateSourceKey("apachetika");expect(source).toHaveTextContent("Apache Tika");expect(source).not.toHaveTextContent("apache/tika");await user.click(source);
+    const detail=screen.getByRole("complementary",{name:"资源来源详情"});expect(within(detail).getByRole("region",{name:"使用条件"})).toHaveTextContent("本次任务授权仍需另行确认");expect(within(detail).getByText(/登记时选择/)).not.toBeVisible();
+    await user.click(within(detail).getByText("版本、许可、权限与运行依据",{selector:"summary"}));expect(within(detail).getByText(/登记时选择/)).toBeVisible();
+    await user.click(within(dir).getByText("资源目录登记与启用规则",{selector:"summary"}));expect(within(dir).getByText(/历史登记 68 项来源，原始登记冲突 115 条/)).toBeVisible();expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
   });
 
   it.each([null, {}, { capabilities: null }, { capabilities: [null] }, { capabilities: [{ capability: "x", enabled: "yes" }] }, { capabilities: [{ capability: "x", health: 4 }] }])("rejects partial handshake %j", value => {

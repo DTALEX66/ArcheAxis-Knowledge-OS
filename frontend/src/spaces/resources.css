@@ -88,3 +88,10 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 .resources-pagination > span {font-size:var(--ax-text-caption);color:var(--ax-fg-secondary);}
 .resources-pagination button {min-block-size:36px;white-space:normal;}
 .resource-directory-pane .stitch-resource-details h3[tabindex]:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:4px;}
+
+/* Resource rows show actual name and actionable availability, not an engineering ledger. */
+.resources-row-meta {display:flex;gap:var(--ax-space-2);flex-wrap:wrap;align-items:center;justify-content:space-between;inline-size:100%;}
+.resource-directory-pane .resources-list > li > button {min-block-size:54px;}
+.resource-directory-pane .stitch-resource-details :is(h4,p) {margin-block:0 var(--ax-space-1);}
+.resource-directory-pane .stitch-resource-details > section {margin-block:var(--ax-space-2);}
+.resource-directory-pane .stitch-resource-details .resources-technical {margin-block-start:var(--ax-space-2);}

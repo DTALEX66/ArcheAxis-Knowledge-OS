@@ -25,6 +25,9 @@ type Read = { state: "not_read" } | { state: "reading" } | { state: "failed"; re
 const evidenceStateLabel: Record<string,string> = { FORMAT_REFERENCE:"格式说明", HISTORICAL_SOURCE_NOT_CURRENT:"仅有历史记录", LOCK_PINNED:"版本已记录", SOURCE_CONTRACT:"来源要求已记录", UNVERIFIED:"尚未核实", DECLARED_NOT_REQUALIFIED:"已有声明，尚未重新核实", LOCAL_DECLARATION_WITH_OFFICIAL_READBACK:"本机声明已核对", OFFICIAL_READBACK_NOT_EXACT_SNAPSHOT:"已查到公开资料，版本仍待核对", DECLARED_INHERITED:"沿用已有声明", NOT_RUN:"尚未运行核对", INHERITED_ONLY:"仅有历史依据" };
 const dispositionLabel: Record<string,string> = { CURRENT_PAGE_SELECTED:"当时选用", FROZEN_NOT_SELECTED:"当时未选用", "REJECT-CORE":"当时不适用", "REVIEW-BLOCK":"当时等待审核" };
 const absorptionLabel: Record<string,string> = { ALGORITHM_DONOR:"参考处理方法", CONTRACT_ADAPTER:"通过适配器接入", DIRECT_DEPENDENCY:"作为基础组件", PYTHON_WORKER:"通过文件处理服务接入", REFERENCE_ONLY:"仅供参考", SELF_BUILD_GAP:"功能仍待实现", SIDECAR:"通过独立服务接入", UX_DONOR:"参考交互设计" };
+// Concise, real upstream aliases from the existing source register. Raw repo paths,
+// package variants and exact historical names remain in the one diagnostic record.
+const conciseNames:Readonly<Record<string,string>>={antiword:"antiword",apachetika:"Apache Tika",apscheduler:"APScheduler",azulzulucommunityjre21:"Azul Zulu Community JRE 21",chromium:"Chromium",crawl4ai:"Crawl4AI",fasterwhisper:"faster-whisper",ffmpeg:"FFmpeg",fsrs:"py-fsrs",jiwer:"JiWER",jsonschemaspec:"JSON Schema",kuzu:"Kùzu",langfuse:"Langfuse",litellm:"LiteLLM",loguru:"Loguru",magika:"Magika",markitdown:"MarkItDown",networkx:"NetworkX",openapispecification:"OpenAPI Specification",pdfjs:"PDF.js",prosemirror:"ProseMirror",pymupdf:"PyMuPDF",pytesseracttesseractocr:"Tesseract-OCR",rapidfuzz:"RapidFuzz",rapidocr:"RapidOCR",sherpaonnx:"sherpa-onnx",silerovad:"Silero VAD",sqlitevec:"sqlite-vec",structlog:"structlog",syft:"Syft",tiptap:"Tiptap",trafilatura:"Trafilatura"};
 const resourceFutureTitles:Readonly<Record<string,string>>={F18:"扩展身份、版本与资格",F20:"API 专用适配",F21:"CLI 专用适配",F22:"SDK 专用适配",F23:"MCP 专用适配",F26:"许可、安装与维护"};
 const RESOURCE_PAGE_SIZE=8;
 const resourceFutureSlots=FUTURE_SLOTS.filter(slot=>slot.landing_page==="P15");
@@ -36,8 +39,8 @@ const directoryStatusOptions = [
   {value:"enabled",label:"开关已确认启用"},
   {value:"disabled",label:"开关已确认禁用"},
   {value:"responsive",label:"开关启用且连接有响应"},
-  {value:"unknown",label:"登记路径状态待核"},
-  {value:"unregistered",label:"未登记运行路径"},
+  {value:"unknown",label:"状态待确认"},
+  {value:"unregistered",label:"无独立操作入口"},
 ] as const;
 type DirectoryStatusFilter = typeof directoryStatusOptions[number]["value"];
 const connectionResponded = (slot:ResourceReadSlot) => slot.state==="observed" && (slot.health==="healthy" || slot.health==="handshake_ready");
@@ -51,19 +54,19 @@ function matchesDirectoryStatus(slot:ResourceReadSlot,filter:DirectoryStatusFilt
   return slot.setting==="confirmed-enabled" && connectionResponded(slot);
 }
 function directoryStatusLabel(slot:ResourceReadSlot):string {
-  if(slot.state==="unregistered")return "未登记运行路径";
-  if(slot.state==="reading")return "正在读取 · 当前状态待核";
-  if(slot.state==="read-failed")return "读取失败 · 当前状态待核";
-  if(slot.state!=="observed")return "当前状态待核";
+  if(slot.state==="unregistered")return "无独立操作入口";
+  if(slot.state==="reading")return "正在核对状态";
+  if(slot.state==="read-failed")return "读取失败 · 状态待确认";
+  if(slot.state!=="observed")return "状态待确认";
   const setting=slot.setting==="confirmed-enabled"?"开关已确认启用":slot.setting==="confirmed-disabled"?"开关已确认禁用":"开关状态未知";
-  return setting+" · "+(connectionResponded(slot)?"连接有响应":"连接状态待核");
+  return setting+" · "+(connectionResponded(slot)?"连接有响应":"连接尚未确认");
 }
 
 function resourceTitle(entry: ResourceEntry) {
   switch (entry.stable_key) {
     case "deeptutor": return "练习与教学反馈";
     case "openmaic": return "互动课件与讲解";
-    default: return entry.display_names[0] || entry.stable_key;
+    default: return conciseNames[entry.stable_key] || entry.display_names[0] || entry.stable_key;
   }
 }
 
@@ -208,8 +211,8 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
 
   const directory = <section className="resource-directory-pane" data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
-    <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源 · {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条原冲突。开关与连接仅依据本轮读回；具体任务的执行与当前授权未核实。</p>
-    <div className="resources-controls"><AaosField label="查找资源与原冲突" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
+    <p className="resources-intro">查看 {RESOURCE_CATALOG.entries.length} 项资源来源。工作区开关、连接与具体任务授权分别确认。</p>
+    <div className="resources-controls"><AaosField label="查找资源" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
       <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={value=>{setCategory(value);setSourcePage(0);}}/>
       <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={value=>{setStatusFilter(value);setSourcePage(0);}}/>
     </div>
@@ -217,8 +220,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     {!visible.length?<p>没有匹配的来源。<Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");setSourcePage(0);}}>清空来源筛选</Button></p>:null}
     <div className="stitch-resource-browser resources-directory">
       <div className="resources-list-pane"><ul className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => <li key={entry.stable_key} data-resource-key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
-        <strong>{resourceTitle(entry)}</strong><span>{SURFACE_CLASS_LABEL[entry.surface_class]} · {absorptionLabel[entry.absorption_mode] ?? "待确认"}</span>
-        <span className="resource-directory-observation">{directoryStatusLabel(slot)}</span>
+        <strong>{resourceTitle(entry)}</strong><span className="resources-row-meta"><span>{SURFACE_CLASS_LABEL[entry.surface_class]}</span><span className="resource-directory-observation">{directoryStatusLabel(slot)}</span></span>
       </button></li>)}</ul>
       {visible.length>RESOURCE_PAGE_SIZE?<div className="resources-pagination" role="group" aria-label="来源分页">
         <Button disabled={currentPage===0} onClick={()=>setSourcePage(currentPage-1)}>上一页来源</Button>
@@ -228,18 +230,16 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
       <div className="resources-inspector-stack"><aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
         <h3 ref={selectedHeading} tabIndex={-1}>{resourceTitle(selected)}</h3>
         {selectedIndex<0?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)!==currentPage?<p>已选来源位于第 {Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)+1} 页，详情仍保留。 <Button onClick={()=>setSourcePage(Math.floor(selectedIndex/RESOURCE_PAGE_SIZE))}>返回所选来源页</Button></p>:null}
-        <p>来源类别：{SURFACE_CLASS_LABEL[selected.surface_class]}；接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
-        <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"}</p>
-        <section aria-label="启用条件"><h4>登记时启用条件 · {selected.qualification.activation.state === "FROZEN" ? "当时冻结" : "仅供参考"}</h4>
-          <p>历史登记不授予执行权限，实际启用条件可能已变。</p>
+        <p>类别：{SURFACE_CLASS_LABEL[selected.surface_class]} · 历史接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
+        <section aria-label="使用条件"><h4>使用条件</h4>
+          <p>许可历史依据：{evidenceStateLabel[selected.qualification.evidence.license.state]??"尚未核实"}。本次任务授权仍需另行确认；历史记录不代表当前可用。</p>
         </section>
-        <section aria-label="原始登记冲突"><h4>原始登记冲突 · {conflicts.length}</h4>
-          {conflicts.length ? <><p>来源有分歧，需逐项核对。</p></> : <p>未登记冲突，资格仍需核实。</p>}
-        </section>
+        <section aria-label="使用提醒"><p>{conflicts.length?"既有来源记录有分歧，使用前须核对。":"未发现已登记分歧；仍需确认当前使用条件。"}</p></section>
         {connection?<ExistingResourceReadSlot slot={connection} healthLabel={capabilityHealthLabel}/>:null}
         {canLocate?<Button onClick={()=>{const button=actionButtons.current.get(connection!.route!);button?.scrollIntoView?.({block:"nearest"});button?.focus({preventScroll:true});}}>定位此来源的工作区开关</Button>:null}
         <details key={selected.stable_key} className="resources-technical">
           <summary>版本、许可、权限与运行依据</summary>
+          <p>登记时选择：{dispositionLabel[selected.qualification.disposition] ?? "当时尚未核实"} · 登记时启用条件：{selected.qualification.activation.state === "FROZEN" ? "当时冻结" : "仅供参考"} · 原始登记冲突 {conflicts.length} 条。</p>
           <p>从下列入口在统一的系统与诊断中核对所选来源登记，浏览不会安装、运行或授权组件。</p>
           <div className="resources-diagnostic-actions">
             <RawReceiptButton visibleLabel="查看来源分类依据" label="资源分类与选择依据详细信息" category="data" payload={{stable_key:selected.stable_key,absorption_mode:selected.absorption_mode,classification_reason:selected.classification_reason,qualification:selected.qualification}}/>
@@ -253,19 +253,19 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
           <Evidence title="运行证据" evidence={selected.qualification.evidence.runtime}/>
           <Evidence title="实测资格" evidence={selected.qualification.evidence.qualification}/>
         </details>
-      </> : <><h3>资源来源详情</h3><p>从来源列表选择一项，查看版本、接入条件与历史冲突。此处不会启动或安装组件。</p></>}</aside>
+      </> : <><h3>资源来源详情</h3><p>从来源列表选择一项，查看接入条件、连接状态与使用限制。</p></>}</aside>
     <section aria-label="工作区能力设置与连接"><h3>工作区能力设置与连接</h3>
       <Button variant="secondary" disabled={changing !== null||restoring} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
-      {restoring?<p role="status">工作区正在恢复，暂停读取和变更设备设置。</p>:workspaceNotice?<p role="status">{workspaceNotice}</p>:null}
+      {restoring?<p role="status">工作区正在恢复，暂停读取和变更设置。</p>:workspaceNotice?<p role="status">{workspaceNotice}</p>:null}
       <p>开关只影响当前工作区，不安装组件或更改模型、服务设置。禁用后，已启动的任务仍会继续。</p>
       {changing ? <p role="status">正在更新 {changing === "template.T3" ? "学习与实践模板" : capabilityName(changing)}，等待保存结果…</p> : null}
       {decisionNotice ? <>
         <p role={decisionNotice.failed ? "alert" : "status"}>{decisionNotice.text}</p>
         {decisionNotice.failed ? <RawReceiptButton visibleLabel="查看变更未确认详情" label="能力变更未确认" payload={decisionNotice.cause}/> : null}
       </> : null}
-      {read.state === "reading" ? <p role="status">正在读取宿主能力…</p> : read.state === "failed" ? <p role="alert">{read.changed ? `${read.changed}的变更未获确认，可能已保存，请刷新工作区能力设置。` : "无法确认工作区能力设置与连接，请刷新工作区能力设置。"}</p> : read.state === "not_read" ? <p>本次尚未检查。</p> : <>
-        {read.rows.length ? <p>已读取 {read.rows.length} 项能力状态；不代表 {RESOURCE_CATALOG.entries.length} 项来源均已接入。</p> : null}
-        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current||restoring} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · {WORKSPACE_SETTING_LABEL[workspaceSettingObservation(row)]} · 连接状态 {capabilityHealthLabel(row.health)} {hasConfirmedCapabilitySetting(row) ? <Button ref={node=>{if(node)actionButtons.current.set(row.capability,node);else actionButtons.current.delete(row.capability);}} variant="secondary" disabled={changing !== null||restoring} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>宿主返回空能力列表，可刷新工作区能力设置。</p>}
+      {read.state === "reading" ? <p role="status">正在核对工作区能力…</p> : read.state === "failed" ? <p role="alert">{read.changed ? `${read.changed}的变更未获确认，可能已保存，请刷新工作区能力设置。` : "无法确认工作区能力设置与连接，请刷新工作区能力设置。"}</p> : read.state === "not_read" ? <p>本次尚未检查。</p> : <>
+        {read.rows.length ? <p>已读取 {read.rows.length} 项能力状态；具体任务权限与运行结果仍需确认。</p> : null}
+        {read.rows.length ? <ul>{read.rows.map(row => <li key={row.capability}>{row.capability==="template.T3"?<T3LifecycleControls row={row} disabled={changing!==null||templateDirty.current||restoring} onChange={(state:TemplateState,action:TemplateAction,target?:Definition)=>void changeT3(state,action,target)}/>:<>{capabilityName(row.capability)} · {WORKSPACE_SETTING_LABEL[workspaceSettingObservation(row)]} · 连接状态 {capabilityHealthLabel(row.health)} {hasConfirmedCapabilitySetting(row) ? <Button ref={node=>{if(node)actionButtons.current.set(row.capability,node);else actionButtons.current.delete(row.capability);}} variant="secondary" disabled={changing !== null||restoring} aria-label={`${row.enabled === false ? "启用" : "禁用"}${capabilityName(row.capability)}`} onClick={() => void changeEnabled(row)}>{row.enabled === false ? "启用" : "禁用"}</Button> : <span> · 执行设置未确认，无法变更</span>}</>}</li>)}</ul> : <p>当前没有返回可确认的能力设置，可刷新重新核对。</p>}
       </>}
       <RawReceiptButton visibleLabel="查看运行详情" label="能力运行详细信息"
         failure={read.state === "failed" ? read.cause : undefined}
@@ -273,9 +273,10 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     </section>
     <details className="resources-technical resources-future"><summary>尚未接入的扩展计划（{resourceFutureSlots.length} 项）</summary>
       <p>这些只读规划属于既有能力目录；没有可运行的扩展对象。未接入、未确认安装、未启用、未授权，不提供执行操作。</p>
-      <ul>{resourceFutureSlots.map(slot=><li key={slot.id} data-planned-slot={slot.id}><h4>{resourceFutureTitles[slot.id]}</h4><p>规划承载位置：{slot.container}</p><p>适用对象：{slot.object_context}</p><small>待确认身份、版本、许可、权限、真实读回及撤回；当前不可运行。</small></li>)}</ul>
+      <ul>{resourceFutureSlots.map(slot=><li key={slot.id} data-planned-slot={slot.id}><h4>{resourceFutureTitles[slot.id]}</h4><p>规划承载位置：{slot.container}</p><p>适用对象：{slot.object_context}</p><small>接入后仍须确认版本、许可、权限、实际结果和停用方式；当前不可运行。</small></li>)}</ul>
     </details>
     <details className="resources-technical"><summary>资源目录登记与启用规则</summary>
+      <p>历史登记 {RESOURCE_CATALOG.entries.length} 项来源，原始登记冲突 {String(RESOURCE_CATALOG.crosswalk_metadata.conflict_count)} 条。查看原始登记以核对记录版本与冲突依据。</p>
       <RawReceiptButton visibleLabel="查看目录原始登记" label="资源来源与启用规则详情" payload={{ sources: RESOURCE_CATALOG.sources, original: RESOURCE_CATALOG.crosswalk_metadata, overlay: RESOURCE_CATALOG.qualification_metadata, freeze: RESOURCE_CATALOG.freeze_register }}/>
     </details>
     </div></div>
