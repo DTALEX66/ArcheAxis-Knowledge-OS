@@ -155,7 +155,49 @@ def _mask_learning_releases(text: str) -> str:
     return json.dumps(document, ensure_ascii=False)
 
 
+_COMPONENT_SOURCES = {
+    "C059": ("omgovich/react-colorful", "d914e7647c40a8bbdb286985176e769d76061732"),
+    "C060": ("aggarwal-h/liquikit", "78ade0b99c46001f568cd1e4870c07d7d43bdafc"),
+}
+_RESEARCH_REVISION = "ed5a530750b6e96e86ea725ef3990c9209fc0028"
+
+
+def _mask_reviewed_row(relative: str, row: str) -> str:
+    """Distinguish individual verified upstream citations from AAOS claims on the same line."""
+    if relative == "docs/current/AAOS-UPSTREAM-FUSION-GAPS.md":
+        for repo, (tag, sha) in _LEARNING_RELEASES.items():
+            if (row.startswith(f"| {repo.split('/')[-1]} | {repo} | ")
+                    and f"](https://github.com/{repo}/releases/tag/{tag})" in row):
+                return row.replace(f"| `{sha}` |", "| upstream |", 1)
+    elif relative == "docs/current/AAOS-RESEARCH-132-MAPPING.csv":
+        link = f"https://github.com/andymatuschak/orbit/commit/{_RESEARCH_REVISION}"
+        if row.startswith("MUSE-01,") and link + "," in row:
+            row = row.replace(link + ",", "upstream,", 1)
+            return row.replace("官方commit " + _RESEARCH_REVISION + "可查", "upstream", 1)
+    else:
+        csv_file = relative == "docs/current/AAOS-COMPONENT-ADOPTION.csv"
+        for key, (repo, sha) in _COMPONENT_SOURCES.items():
+            prefix = f"{key}," if csv_file else f"| `{key}` |"
+            source = f"https://github.com/{repo}"
+            citation = f",{source}," if csv_file else f"[source]({source})"
+            if row.startswith(prefix) and citation in row:
+                label = "upstream commit " if key == "C059" else "pinned source commit "
+                row = row.replace(label + sha, "upstream", 1)
+                quote = '""' if csv_file else '"'
+                field = f"{quote}upstream_commit{quote}: {quote}{sha}{quote}"
+                row = row.replace(field, "upstream", 2 if csv_file else 1)
+                if csv_file:
+                    row = row.replace(f"{quote}{source}/tree/{sha}{quote}", "upstream", 1)
+                return row
+    return row
+
+
 def _mask_reviewed_sources(relative: str, text: str) -> str:
+    if relative in {
+        "docs/current/AAOS-UPSTREAM-FUSION-GAPS.md", "docs/current/AAOS-RESEARCH-132-MAPPING.csv",
+        "docs/current/AAOS-COMPONENT-ADOPTION.md", "docs/current/AAOS-COMPONENT-ADOPTION.csv",
+    }:
+        return "".join(_mask_reviewed_row(relative, row) for row in text.splitlines(keepends=True))
     if relative == _LEARNING:
         return _mask_learning_releases(text)
     if relative == _BLUEPRINT:
@@ -343,6 +385,29 @@ def _mask_ci_observation_values(relative: str, text: str) -> str:
     return "".join(masked)
 
 
+def _checked_promisor_locator(root: Path, relative: str, text: str) -> str:
+    """In a blob-filtered checkout verify the retired tree without fetching its payload.
+
+    Only fields of the immutable 217-entry locator have a separate proof. Local
+    full checkouts still resolve every object with cat-file. Commit references
+    and any other appearance of the same IDs still go through the normal gate.
+    """
+    from scripts.maintenance import check_repository_governance as governance
+
+    if (root != governance.ROOT or relative != governance.LOCATOR.relative_to(root).as_posix()
+            or governance.git("config", "--bool", "--get", "remote.origin.promisor").stdout.strip() != b"true"):
+        return text
+    if hashlib.sha256(text.encode()).hexdigest() != "9d130acbe52b2f5060b69c118ff31403c7892078993a8822993000e18d1e1a81":
+        raise AssertionError("unreviewed archive locator")
+    # Require the local pinned archive commit, exact recursive tree and full
+    # path/OID/length match against Git Trees metadata, including missing blobs.
+    assert governance.main(require_archive=True) == 0, "archive object proof failed"
+    locator = json.loads(text)
+    for entry in locator["entries"]:
+        del entry["git_blob"]
+    return json.dumps(locator, ensure_ascii=False)
+
+
 def _surface_shas(root: Path) -> set[str]:
     """40-hex identifiers the SHA-existence scan must check under ``root``."""
     surfaces = [root / _LOCKED_SURFACES[0]]
@@ -356,7 +421,8 @@ def _surface_shas(root: Path) -> set[str]:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         relative = path.relative_to(root).as_posix()
-        scan_text = _mask_ci_observation_values(relative, text)
+        scan_text = _checked_promisor_locator(root, relative, text)
+        scan_text = _mask_ci_observation_values(relative, scan_text)
         scan_text = _mask_reviewed_sources(relative, scan_text)
         scan_text = _mask_upstream_pins(relative, scan_text)
         scan_text = _mask_interop_provenance(relative, scan_text)
@@ -671,6 +737,40 @@ def test_tracked_current_surfaces_only_reference_declared_release_delta_or_sourc
 # and they must not be satisfiable by a body marker alone.
 
 _FAKE_FULL_ID = "0123456789abcdef0123456789abcdef01234567"
+
+
+@pytest.mark.parametrize("relative, prefix, repo, sha", [
+    ("docs/current/AAOS-COMPONENT-ADOPTION.md", "| `C059` |", *_COMPONENT_SOURCES["C059"]),
+    ("docs/current/AAOS-COMPONENT-ADOPTION.csv", "C060,", *_COMPONENT_SOURCES["C060"]),
+    ("docs/current/AAOS-RESEARCH-132-MAPPING.csv", "MUSE-01,", "andymatuschak/orbit", _RESEARCH_REVISION),
+    ("docs/current/AAOS-UPSTREAM-FUSION-GAPS.md", "| DeepTutor |", "HKUDS/DeepTutor", _LEARNING_RELEASES["HKUDS/DeepTutor"][1]),
+])
+def test_upstream_ledger_revisions_have_no_release_authority(relative, prefix, repo, sha):
+    row, = [line for line in (ROOT / relative).read_text(encoding="utf-8").splitlines() if line.startswith(prefix)]
+    assert sha in row
+    assert sha not in _mask_reviewed_sources(relative, row)
+    assert sha in _mask_reviewed_sources(relative, row.replace(repo, "wrong/repo"))
+    assert _FAKE_FULL_ID in _mask_reviewed_sources(relative, row.replace(sha, _FAKE_FULL_ID))
+    assert sha in _mask_reviewed_sources(relative, row + f" release={sha}")
+    for locked in _LOCKED_SURFACES:
+        assert sha in _mask_reviewed_sources(locked, row)
+
+
+def test_filtered_locator_requires_exact_record_and_successful_snapshot_proof(monkeypatch):
+    from scripts.maintenance import check_repository_governance as governance
+
+    relative = governance.LOCATOR.relative_to(ROOT).as_posix()
+    raw = governance.LOCATOR.read_text(encoding="utf-8")
+    result = subprocess.CompletedProcess([], 0, stdout=b"true")
+    monkeypatch.setattr(governance, "git", lambda *_: result)
+    monkeypatch.setattr(governance, "main", lambda *, require_archive: 1 if require_archive else 0)
+    with pytest.raises(AssertionError, match="unreviewed archive locator"):
+        _checked_promisor_locator(ROOT, relative, raw.replace('"git_blob": "', '"git_blob": "0', 1))
+    with pytest.raises(AssertionError, match="archive object proof failed"):
+        _checked_promisor_locator(ROOT, relative, raw)
+    assert _checked_promisor_locator(ROOT, _LOCKED_SURFACES[0], raw) == raw
+    result.stdout = b"false"
+    assert _checked_promisor_locator(ROOT, relative, raw) == raw
 
 
 def _fixture_root(tmp_path: Path, *, boundary: str = "", reports: bool = True) -> Path:

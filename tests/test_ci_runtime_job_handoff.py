@@ -121,7 +121,12 @@ class CiRuntimeJobHandoff(unittest.TestCase):
     assert second.returncode == 2
     print("ACTUAL_ACTIVE_CHECKPOINT_AND_PORTABLE_GATE")
     """)
-        result = invoke(job, "--claim-ci-runtime", "--", sys.executable, "-B", "-c", script)
+        # The Windows venv redirector inserts a waiting process. Run this stdlib
+        # probe with the underlying interpreter so the direct parent is the real
+        # launcher. Keep both PID equality and the live lease checks mandatory.
+        child = (sys._base_executable if os.name == "nt" and sys.prefix != sys.base_prefix
+                 else sys.executable)
+        result = invoke(job, "--claim-ci-runtime", "--", child, "-B", "-c", script)
         assert result.returncode == 0, result.stdout + result.stderr
         assert "ACTUAL_ACTIVE_CHECKPOINT_AND_PORTABLE_GATE" in result.stdout
         meta, _ = state(paths)

@@ -76,7 +76,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def main() -> int:
+def main(*, require_archive: bool = False) -> int:
     failures: list[str] = []
     notes: list[str] = []
     try:
@@ -199,6 +199,8 @@ def main() -> int:
                 if blob != entry["git_blob"] or size != entry["bytes"]:
                     failures.append(f"archived blob/size mismatch: {relative}")
             notes.append(f"archive tree proof: {len(entries)} blob IDs and sizes checked against {archive_commit}")
+    elif require_archive:
+        failures.append("archive commit required for the snapshot object proof")
     else:
         notes.append("archive commit not fetched locally; archive-content proof skipped (current tree + locator still verified)")
 
