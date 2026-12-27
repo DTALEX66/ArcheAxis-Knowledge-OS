@@ -486,3 +486,39 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .space-view[data-space-page="05"] .research-editor .orbit-research > .orbit-pair > article > button > span > :is(b,small) {
   white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
 }
+
+
+/* V14: the selected authored teaching record is a contained business
+   card, not fixed source paper. Keep neutral status semantics and preserve
+   alert/error/diagnostic text, layout, and controls. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+    & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])
+      .sideglass-teaching-body .stitch-teaching-selected > article[aria-label="已保存教学记录"],
+    & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])
+      .sideglass-teaching-body .stitch-teaching-message[role="status"] {
+      background:var(--sideglass-contained-panel,var(--commercial-panel));
+      border-color:var(--sideglass-edge);box-shadow:none;backdrop-filter:none;
+      border-radius:max(12px,var(--aaos-radius-control,12px));
+    }
+    /* Same existing control family as ordinary buttons, with a persistent
+       selected ring and weight. Keep aria-pressed, keyboard focus and
+       original disabled semantics; no new segmented-control wrapper. */
+    & .space-view[data-space-page="22"] .machine-receipts-heading [role="group"] > button:not(:disabled) {
+      border-radius:999px;
+      &[aria-pressed="true"] {
+        background:var(--sideglass-control);border-color:var(--aaos-primary);
+        box-shadow:var(--business-control-glint);color:var(--commercial-fg);font-weight:650;
+      }
+    }
+  }
+}
+
+/* A real practice list already ends with the shared queue rule. The
+   following collapsed disclosure is intrinsically sized; its own extra
+   border appeared as an isolated short line. Keep the queue rule and
+   disclosure touch target exactly as-is. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="11"],[data-space-page="12"]) .practice-start > .learning-path-queue + .practice-tools {
+  border-block-start:0;
+}

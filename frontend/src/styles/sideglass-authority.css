@@ -1014,7 +1014,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   @media (min-height:640px) {
     @container content (min-width:1131px) {
       & .space-view[data-space-page="05"] .research-editor.tide-study-wrap:not([data-history-view="true"])[data-sideglass-dock-frame] {
-        box-sizing:border-box;height:100%;min-height:0;
+        box-sizing:border-box;height:100%;min-height:0;padding-block:4px var(--sideglass-content-end);
         display:grid;grid-template-rows:minmax(0,1fr);
         row-gap:0;align-content:stretch;
         & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1}
@@ -2097,5 +2097,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media (prefers-reduced-motion:no-preference) and (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
   html:is([data-finish=image],[data-finish=gradient])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
     transition:box-shadow .22s,scale .25s cubic-bezier(.25,1.55,.4,1);
+  }
+}
+
+/* Zero-duration shorthand still creates a browser transition at style-read
+   time. Reduced motion requires no transition on these independently owned
+   mast surfaces, including the temporary removal of their safety underlay
+   before measuring the authored hover/focus background. */
+@media (prefers-reduced-motion:reduce) and (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html:is([data-finish=image],[data-finish=gradient])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
+    transition-property:none!important;
   }
 }

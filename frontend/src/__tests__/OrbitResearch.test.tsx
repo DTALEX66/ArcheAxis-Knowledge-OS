@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { DocumentDto, PublicResearchSelectionDto } from "../api/generated/core-contract";
 import type { ResearchDocument, ResearchMaterial } from "../api/generated/research-contract";
 import { appendEvidenceComparisons, appendPublicResearchSelection } from "../presentation/publicEvidenceComparison";
-import { comparisonCaption, OrbitResearch } from "../spaces/OrbitResearch";
+import { comparisonCaption, OrbitResearch, publicMaterialDisplayNote } from "../spaces/OrbitResearch";
 
 vi.mock("../api/core",()=>({coreCommand:vi.fn(async()=>{throw Error("name unavailable");})}));
 
@@ -44,6 +44,33 @@ it("keeps all pins and the unknown judgment while moving a different work into B
   expect(comparisonCaption(value,ref("b"),"one")).toBe("A · one");
   expect(comparisonCaption(value,ref("d"),"two")).toBe("two");
   expect(comparisonCaption(value,ref("f"),"three")).toBe("B · three");
+  expect(value).toEqual(original);
+});
+
+it("projects only the exact metadata envelope; preserves author notes and fixed identities",()=>{
+  const value=appendPublicResearchSelection(record(),selection("b","c","wikipedia:en:31:2","encyclopedia"),"b".repeat(64));
+  const original=structuredClone(value);
+  const snapshot=value.materials.find(m=>m.id.startsWith("public_snapshot_"))!;
+  const raw=value.materials.find(m=>m.id.startsWith("public_raw_"))!;
+  const byId=new Map(value.materials.map(m=>[m.id,m]));
+  const display=publicMaterialDisplayNote(snapshot,byId);
+  expect(display).toContain("同名 41 克");
+  expect(display).toContain("仅元数据；未取得摘要或全文");
+  expect(display).toContain("相同摘录");
+  expect(display).not.toMatch(/请求 |source_c|c{64}/);
+  expect(publicMaterialDisplayNote(raw,byId)).toContain("不是文章全文");
+  expect(publicMaterialDisplayNote(raw,byId)).not.toMatch(/请求 |source_b|b{64}/);
+  expect(publicMaterialDisplayNote(snapshot,new Map())).toBe(snapshot.note);
+  const edited={...snapshot,note:snapshot.note+"\n作者补充：原件身份待核"};
+  expect(publicMaterialDisplayNote(edited,byId)).toBe(edited.note);
+  const mismatch={...raw,note:raw.note.replace("b".repeat(64),"d".repeat(64))};
+  expect(publicMaterialDisplayNote(snapshot,new Map([[snapshot.id,snapshot],[raw.id,mismatch]]))).toBe(snapshot.note);
+  const author={...root,note:"作者自由笔记：请求 记号 / "+"c".repeat(64)};
+  expect(publicMaterialDisplayNote(author,byId)).toBe(author.note);
+  const view=render(<OrbitResearch value={value} doc={{document_id:"doc_a",version:1,content_sha256:"a".repeat(64)} as DocumentDto} decode={()=>null} open={vi.fn()} history={vi.fn()}/>);
+  const card=view.container.querySelector(".orbit-pair > article")!;
+  expect(card).toHaveTextContent("仅元数据；未取得摘要或全文");
+  expect(card).not.toHaveTextContent(/请求 |source_c|c{64}/);
   expect(value).toEqual(original);
 });
 
