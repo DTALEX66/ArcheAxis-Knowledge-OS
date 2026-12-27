@@ -107,3 +107,17 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     white-space:normal;overflow-wrap:anywhere;
   }
 }
+
+/* The original relationship owner still scrolls the full fixed work surface.
+ * In the selected graph, give the actual SVG first access to available height. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="04"] {
+  & .stitch-relations-context {display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;margin:0;}
+  & .stitch-relations-context > .stitch-relations-feedback {margin:0;flex:0 1 auto;}
+  & .stitch-relations-context > .stitch-relations-session {display:flex;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:8px;margin:0;min-width:0;}
+  & .stitch-relations-context > .stitch-relations-session > p {margin:0;flex:1 1 auto;}
+  & .stitch-relations-stage:has(> .constellation-graph[data-fit-available-height]) {padding:8px 12px;}
+  & .stitch-relations-stage > .constellation-graph[data-fit-available-height] {margin-block:0;}
+  & .stitch-relations-stage .constellation-graph[data-fit-available-height] .cg-toolbar {padding:4px 6px;gap:6px;}
+  & .stitch-relations-stage .constellation-graph[data-fit-available-height] .cg-toolbar > h3 {font-size:var(--ax-text-ui);margin:0;}
+  & .stitch-relations-stage .constellation-graph[data-fit-available-height] .cg-toolbar .stitch-relations-view-tools {margin:0;}
+}

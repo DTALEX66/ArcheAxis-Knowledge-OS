@@ -1704,16 +1704,18 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & [data-business-scroll-owner] {min-inline-size:0}
     &.stitch-ai-space[data-ai-receipts-header="true"] {
       position:relative;block-size:var(--sideglass-work-min);min-block-size:0;
+      max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));box-sizing:border-box;
       grid-template-rows:minmax(0,1fr);align-content:start;row-gap:0;
       & > [data-sideglass-managed-rail] {position:absolute;inset-block-start:0;inset-inline-start:0;grid-row:auto}
       & > .sideglass-stage-body:not([hidden]) {
         grid-row:1;grid-column:2;display:grid;min-block-size:0;
+        align-self:stretch;max-block-size:100%;box-sizing:border-box;align-items:stretch;
         grid-template-rows:max-content max-content minmax(0,1fr);overflow:clip;
       }
     }
-    & .ui-machine-receipts {display:grid;min-height:0;grid-template-rows:auto minmax(0,1fr);overflow:clip;gap:14px}
+    & .ui-machine-receipts {display:grid;align-self:stretch;min-height:0;min-block-size:0;grid-template-rows:max-content minmax(0,1fr);overflow:clip;gap:14px}
     & .ui-machine-receipts > :not(.machine-receipts-heading,[hidden]) {
-      min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding:8px;
+      align-self:stretch;min-height:0;max-block-size:100%;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding:8px;
     }
     & .machine-history-workspace > :is(.machine-task-list,.machine-task-detail) {min-block-size:0;max-block-size:none;overflow:visible}
   }
@@ -1850,6 +1852,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       }
       & > .stitch-relations-page .stitch-relations-stage .cg-viewport {
         height:clamp(450px,min(65dvh,calc(100cqh - 26px)),620px);
+      }
+      & > .stitch-relations-page .stitch-relations-stage [data-fit-available-height] .cg-viewport {
+        height:min(620px,var(--relation-viewport-budget,450px));
       }
     }
   }

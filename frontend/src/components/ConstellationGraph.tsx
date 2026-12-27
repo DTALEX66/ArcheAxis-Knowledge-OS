@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import noticeUrl from "./neural-creator-NOTICE.txt?url";
 import { qualityProfiles, useVisibilityState, type QualityProfile } from "../runtime/performance";
 import {
@@ -12,10 +12,11 @@ import "./ConstellationGraph.css";
 
 // The semantic SVG nodes and fixed-version callback remain the existing renderer.
 // Upstream visual geometry attribution: ./neural-creator-NOTICE.txt.
-export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId, onOpen }: {
+export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId, onOpen, fitAvailableHeight=false, toolbarActions }: {
   nodes: readonly ConstellationNode[]; edges: readonly ConstellationEdge[];
   layoutNodes?: readonly ConstellationNode[];
   centerId: string | null; onOpen: (id: string) => void;
+  fitAvailableHeight?: boolean; toolbarActions?: ReactNode;
 }) {
   const prefix = "constellation-" + useId().replace(/:/g, "");
   const host = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
@@ -65,6 +66,25 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
   const reverse = useMemo(() => new Set(drawableEdges.map(edge => JSON.stringify([edge.from, edge.to]))), [drawableEdges]);
   const particles = useMemo(() => effectiveQuality === "low" ? new Set<string>() : new Set(drawableEdges.slice().sort((a, b) => stableSeed(a.id) - stableSeed(b.id)).slice(0, effectiveQuality === "high" ? 32 : 16).map(edge => edge.id)), [drawableEdges, effectiveQuality]);
   const stars = useMemo(() => seededStars("aaos-neural-sky-v1", effectiveQuality === "low" ? 35 : effectiveQuality === "high" ? 150 : 90), [effectiveQuality]);
+
+  // Preserve the existing business scroll owner, and only budget the real SVG
+  // from the remaining visible space. The normal renderer and camera are shared.
+  useLayoutEffect(()=>{
+    if(!fitAvailableHeight||typeof window.matchMedia!=="function")return;
+    const el=svg.current,root=host.current,owner=el?.closest<HTMLElement>(".stitch-relations-page");if(!el||!root||!owner)return;
+    const desktop=window.matchMedia("(min-width:1240px) and (min-height:640px)");let frame=0,last=-1;
+    const measure=()=>{frame=0;if(!desktop.matches||owner.clientHeight===0){el.style.removeProperty("--relation-viewport-budget");last=-1;return;}
+      const before=el.getBoundingClientRect().top-owner.getBoundingClientRect().top-owner.clientTop+owner.scrollTop;
+      const legend=root.querySelector<HTMLElement>(".cg-legend");const after=(legend?.getBoundingClientRect().height??0)+8;
+      const next=Math.max(160,Math.min(620,Math.floor(owner.clientHeight-before-after)));
+      if(Math.abs(next-last)>1){el.style.setProperty("--relation-viewport-budget",`${next}px`);last=next;}
+    };
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
+    for(const candidate of [owner,owner.querySelector(".stitch-relations-context"),root.querySelector(".cg-toolbar"),...root.querySelectorAll(".cg-budget"),root.querySelector(".cg-legend")])if(candidate)observer?.observe(candidate);
+    measure();window.addEventListener("resize",schedule);desktop.addEventListener?.("change",schedule);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",schedule);desktop.removeEventListener?.("change",schedule);if(frame)cancelAnimationFrame(frame);el.style.removeProperty("--relation-viewport-budget");};
+  },[fitAvailableHeight,large,edges.length,drawableEdges.length,overviewNames]);
 
   // The real SVG may be letterboxed in a narrow business pane. At 100% keep
   // a reading-size camera; explicit Fit remains the complete overview.
@@ -196,8 +216,9 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
       y: (event.clientY-(rect?.top??0)-((rect?.height||GRAPH_SIZE.y)-GRAPH_SIZE.y*ratio)/2)/ratio };
   }
   const groupCounts = new Map(GRAPH_GROUPS.map(group => [group.id, nodes.filter(node => node.id !== centerId && node.group === group.id).length]));
-  return <div ref={host} className="constellation-graph" data-reading-layout={readable} aria-label="同版本关系图" data-license-notice={noticeUrl} data-animated={animated} data-quality={effectiveQuality} data-focus-group={focusedGroup ?? "all"}>
+  return <div ref={host} className="constellation-graph" data-fit-available-height={fitAvailableHeight||undefined} data-reading-layout={readable} aria-label="同版本关系图" data-license-notice={noticeUrl} data-animated={animated} data-quality={effectiveQuality} data-focus-group={focusedGroup ?? "all"}>
     <div className="cg-toolbar" role="toolbar" aria-label="关系星图控制">
+      {toolbarActions}
       <button type="button" aria-label="缩小关系图" disabled={viewport.scale <= .15} onClick={() => changeViewport(zoomViewport(viewport, viewport.scale / 1.2))}>−</button>
       <span aria-label="关系图缩放">{Math.round(viewport.scale / readingScale * 100)}%</span>
       <button type="button" aria-label="放大关系图" disabled={viewport.scale >= 2.5} onClick={() => changeViewport(zoomViewport(viewport, viewport.scale * 1.2))}>＋</button>
