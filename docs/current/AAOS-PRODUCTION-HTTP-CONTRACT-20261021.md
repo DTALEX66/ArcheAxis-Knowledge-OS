@@ -879,8 +879,8 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 
 | Launch | Routes served | Consequence for the UI |
 | --- | --- | --- |
-| **no** `text_worker` | 111 addresses: 110 projection method/path pairs (94 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
-| **with** `text_worker` | 191 addresses (109 base projection method/path pairs + 81 runtime method/path pairs on 76 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
+| **no** `text_worker` | 114 addresses: 113 projection method/path pairs (97 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
+| **with** `text_worker` | 194 addresses (112 base projection method/path pairs + 81 runtime method/path pairs on 76 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
 
 The runtime router holds the executor and can inspect its registered capabilities.
 It supplies the document-check execution handler at the same method and path used by
