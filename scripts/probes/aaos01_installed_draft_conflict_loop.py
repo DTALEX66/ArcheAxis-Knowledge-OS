@@ -31,7 +31,7 @@ return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null
  editor_count:editors.length,text:editors.length===1?editors[0].textContent:null};"""
 
 
-def wait_for_document_draft(js, document, expected_text, evidence, *, timeout=30):
+def wait_for_document_draft(js, document, expected_text, evidence, *, timeout=30, confirm_pending=None):
     """Observe exact authored identity/content twice; never change the document."""
     record = {"action": "reader_document_hydration", "document_id": document["document_id"],
               "expected_title": document["title"], "expected_text": expected_text,
@@ -40,6 +40,7 @@ def wait_for_document_draft(js, document, expected_text, evidence, *, timeout=30
     evidence.append(record)
     deadline = time.monotonic() + timeout
     previous = None
+    confirmed = False
     while time.monotonic() < deadline:
         sample = js(READER_DRAFT_OBSERVATION)
         record["samples"] += 1
@@ -53,6 +54,9 @@ def wait_for_document_draft(js, document, expected_text, evidence, *, timeout=30
             record.update(status="PASS", final_stable_sample=copy.deepcopy(sample))
             return sample
         previous = copy.deepcopy(sample) if matches else None
+        if (confirm_pending is not None and not confirmed and not matches
+                and isinstance(sample, dict) and sample.get("reader_count") == 0):
+            confirmed = confirm_pending()
         time.sleep(0.15)
     record["status"] = "FAIL"
     raise TimeoutError("Visible target document and exact draft did not hydrate stably: " + document["document_id"])
@@ -168,14 +172,39 @@ def assert_restart(receipt):
     assert receipt["old_portable_root"] == receipt["new_portable_root"]
 
 
-def open_backup_tab(ui):
-    """Reuse the current P19 tab/rail ownership gate from the grouped probe."""
+def grouped_navigation():
     path = Path(__file__).with_name("aaos01_grouped_owner_loop.py")
     spec = importlib.util.spec_from_file_location("conflict_backup_navigation", path)
     assert spec is not None and spec.loader is not None
     grouped = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(grouped)
-    grouped.open_backup_settings(ui)
+    return grouped
+
+
+def open_backup_tab(ui):
+    """Reuse the current P19 tab/rail ownership gate from the grouped probe."""
+    grouped_navigation().open_backup_settings(ui)
+
+
+def confirm_document_leave_guard(ui, js, read, fixture, expected_drafts, epoch, document_id):
+    """Only resolve the known leave dialog for this already requested document."""
+    grouped = grouped_navigation()
+    guard = js(grouped.DRAFT_NAVIGATION_CONFIRM_OBSERVATION)
+    if not guard.get("ready"):
+        return False
+    assert guard["count"] == 1, "Document leave guard is ambiguous"
+    # The actual restored workspace must still hold the exact expected drafts.
+    assert_journal(read("ui_state_read"), expected_drafts, fixture["workspace_id"], epoch)
+    count_line = "阅读与编辑 · 有 " + str(len(expected_drafts)) + " 份文档草稿"
+    count_matches = js(grouped.VISIBLE_NAVIGATION_JS + r"""
+const dialogs=[...document.querySelectorAll('[role="alertdialog"].aaos-confirm-dialog')].filter(visible);
+const lines=dialogs.length===1?[...dialogs[0].querySelectorAll('.draft-origins > p')].filter(visible):[];
+return lines.map(n=>n.innerText.trim()).filter(x=>x.startsWith('阅读与编辑 · 有 '));""")
+    assert count_matches == [count_line], "Visible leave guard does not match the restored document drafts"
+    ui.click_revealed_selector(grouped.DRAFT_NAVIGATION_CONFIRM_SELECTOR)
+    ui.evidence.append({"action": "trusted_dom_document_navigation_confirm", "document_id": document_id,
+                        "draft_count": len(expected_drafts), "title": "草稿尚未保存", "decision": "仍然离开"})
+    return True
 
 
 def selected_diagnostic_payload(js, wait, label):
@@ -331,17 +360,25 @@ def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, 
     observation_evidence.append({"action":"restore_success_diagnostic_readback", "receipt":copy.deepcopy(result),
         "retained_journal_confirmed":True})
     reader_observations = []
-    def open_doc(doc):
+    def open_doc(doc, expected_drafts):
         navigate("02")
         ui.click_selector('[aria-label="打开文档 ' + doc["title"] + '"]', "css selector")
+        before_alert = len(observation_evidence)
         accept_navigation_alert()
-        expected_text = fixture["drafts"][doc["document_id"]]["editor_json"]["content"][0]["content"][0]["text"]
+        native_absent = (len(observation_evidence) > before_alert
+                         and observation_evidence[-1].get("action") == "native_alert_absent"
+                         and observation_evidence[-1].get("error") == "no such alert")
+        expected_text = expected_drafts[doc["document_id"]]["editor_json"]["content"][0]["content"][0]["text"]
+        confirm_pending = (lambda: confirm_document_leave_guard(
+            ui, js, read, fixture, expected_drafts, recovered["restore_epoch"], doc["document_id"])
+            if native_absent else False)
         # The route changes before document_get resolves. The old editor may still
         # exist; bind both title and exact draft to the same visible reader.
-        observed = wait_for_document_draft(js, doc, expected_text, observation_evidence)
+        observed = wait_for_document_draft(js, doc, expected_text, observation_evidence,
+                                           confirm_pending=confirm_pending if native_absent else None)
         reader_observations.append(copy.deepcopy(observation_evidence[-1]))
         return observed
-    open_doc(a)
+    open_doc(a, fixture["drafts"])
     # The restored draft and its reader banner settle after hydration. Require the
     # real save control to be enabled and its box stable before pointer input, so
     # a click cannot land beside it or on a temporarily disabled button.
@@ -375,7 +412,7 @@ def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, 
     assert_journal(read("ui_state_read"), remaining, fixture["workspace_id"], recovered["restore_epoch"])
     assert read("document_get", {"document_id": a["document_id"]}) == saved_a
     assert read("document_get", {"document_id": b["document_id"]}) == b
-    stable_b = open_doc(b)
+    stable_b = open_doc(b, remaining)
     text = stable_b["text"]
     assert text == remaining[b["document_id"]]["editor_json"]["content"][0]["content"][0]["text"]
     assert_journal(read("ui_state_read"), remaining, fixture["workspace_id"], recovered["restore_epoch"])

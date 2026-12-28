@@ -260,6 +260,74 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
     assert all(item['status'] == 'PASS' and item['samples'] == 2 for item in report['reader_observations'])
 
 
+def test_document_hydration_confirms_one_known_pending_leave_without_resetting_deadline(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(probe.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(probe.time, 'sleep', lambda duration: clock.__setitem__(0, clock[0] + duration))
+    hidden = {'page': None, 'reader_count': 0, 'heading_count': 0, 'editor_count': 0,
+              'title': None, 'text': None}
+    exact = {'page': '03', 'reader_count': 1, 'heading_count': 1, 'editor_count': 1,
+             'title': 'Document A', 'text': 'A exact'}
+    doc = {'document_id': 'A', 'title': 'Document A'}
+    # Reproduce the native failure: without confirmation every observation is hidden.
+    with pytest.raises(TimeoutError, match='exact draft'):
+        probe.wait_for_document_draft(lambda _: hidden, doc, 'A exact', [], timeout=0.5)
+    clock[0] = 0.0
+    calls, evidence = [], []
+    samples = iter([hidden, hidden, exact, exact])
+    assert probe.wait_for_document_draft(lambda _: next(samples), doc, 'A exact', evidence,
+        timeout=0.6, confirm_pending=lambda: calls.append('confirmed') or True) == exact
+    assert calls == ['confirmed'] and evidence[0]['samples'] == 4
+    assert evidence[0]['final_stable_sample'] == exact
+    # A second guard or missing document cannot be accepted as success.
+    clock[0] = 0.0
+    calls.clear()
+    with pytest.raises(TimeoutError, match='exact draft'):
+        probe.wait_for_document_draft(lambda _: hidden, doc, 'A exact', [], timeout=0.5,
+            confirm_pending=lambda: calls.append('confirmed') or True)
+    assert calls == ['confirmed']
+
+
+@pytest.mark.parametrize('fault', [None, 'foreign', 'ambiguous', 'wrong_count', 'wrong_drafts', 'wrong_epoch'])
+def test_document_leave_guard_confirms_only_exact_restored_scope(monkeypatch, fault):
+    from types import SimpleNamespace
+    _, fixture = initialized()
+    expected = fixture['drafts']
+    journal = {'schema': 'archeaxis.ui-working-state/v1', 'workspace_id': fixture['workspace_id'],
+               'restore_epoch': 'restored', 'recovery_requires_confirmation': False,
+               'recovery_candidates': None, 'state': copy.deepcopy(fixture['journal_backup_state']),
+               'draft_digests': {key:'f'*64 for key in expected}}
+    if fault == 'wrong_drafts':
+        journal['state']['drafts'].pop(next(iter(expected)))
+    if fault == 'wrong_epoch':
+        journal['restore_epoch'] = 'other'
+    grouped = SimpleNamespace(DRAFT_NAVIGATION_CONFIRM_OBSERVATION='exact guard',
+                             DRAFT_NAVIGATION_CONFIRM_SELECTOR='exact button',VISIBLE_NAVIGATION_JS='')
+    monkeypatch.setattr(probe, 'grouped_navigation', lambda: grouped)
+    actions, evidence = [], []
+    ui = SimpleNamespace(click_revealed_selector=lambda selector: actions.append(selector), evidence=evidence)
+    def js(script):
+        if script == 'exact guard':
+            return {'ready': fault != 'foreign', 'count': 2 if fault == 'ambiguous' else 1}
+        return ['阅读与编辑 · 有 1 份文档草稿' if fault == 'wrong_count' else
+                '阅读与编辑 · 有 2 份文档草稿']
+    def read(operation):
+        assert operation == 'ui_state_read'
+        return journal
+    call = lambda: probe.confirm_document_leave_guard(ui, js, read, fixture, expected, 'restored',
+                                                     fixture['documents']['A']['document_id'])
+    if fault is None:
+        assert call() is True
+        assert actions == ['exact button'] and evidence[0]['draft_count'] == 2
+    elif fault == 'foreign':
+        assert call() is False
+        assert not actions and not evidence
+    else:
+        with pytest.raises(AssertionError):
+            call()
+        assert not actions and not evidence
+
+
 def test_reader_hydration_observation_uses_current_visible_page_and_reader():
     # Actual observer JS against the current App marker, not a parallel page ID.
     import json
