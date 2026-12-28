@@ -287,7 +287,7 @@ html[data-aaos-theme]:is([data-aaos-surface-style=classic-flat],[data-sideglass-
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   & .space-view[data-space-page] [data-business-glass-frame="peer"]:not([hidden]):has(> [data-business-scroll-owner]),
   & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"]:not([hidden]) {
-    display:flex;flex-direction:column;min-block-size:0;padding:0;overflow:clip;scrollbar-gutter:auto;
+    display:flex;flex-direction:column;min-block-size:0;padding:var(--business-frame-padding,0px);overflow:clip;scrollbar-gutter:auto;
     & > [data-business-scroll-owner]:not([hidden]) {
       box-sizing:border-box;flex:1 1 auto;min-block-size:0;min-inline-size:0;max-block-size:100%;
       padding:var(--business-scroll-padding,clamp(12px,1.25vw,20px));overflow:auto;overscroll-behavior:contain;
@@ -295,8 +295,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & :is(h3,h4,summary,button,input,textarea,select) {scroll-margin-block:12px}
     }
   }
+  /* P03's physical inset belongs to the same shared frame owner in both
+     materials. The inner scroll only adds a small safe tail; no second
+     stylesheet races the frame padding or consumes the inset. */
+  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
+    --business-frame-padding:clamp(12px,1.25vw,20px);
+    --business-scroll-padding:0 4px 8px 0;
+  }
   & .space-view[data-space-page="03"] .stitch-reader-spread[data-business-glass-frame="peer"] {
-    --business-scroll-padding:0px;flex-wrap:nowrap;
+    flex-wrap:nowrap;
     & > .stitch-reader-body {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;grid-auto-rows:max-content}
     & > .stitch-reader-body[data-original-open="true"] {display:flex;flex-wrap:wrap}
     & > .stitch-reader-body[data-original-open="true"] > :is(article,section) {flex:1 1 340px}

@@ -1922,26 +1922,21 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
         {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
   </>:null;
-  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
-    {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
-        {backToLibrary}
-        {libraryToolGroup}
-      </SecondaryRail>}
-    {!readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>}
-    {noteRecovery}
+  const readerUsesBusinessContext=purpose==="reader"&&!!document;
+  const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null;
+  const readerStatusAndPosition=<>
     {!readerChooser && !subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}
       <SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>
     </div>:!readerChooser && !subtitleDesk && (source || document || readerSourceTools || !onLibraryView) && backToLibrary}
     {!readerChooser&&returnCourseAction}
-    {!document&&!readerSourceTools&&!readerChooser?listControls:null}
-    {!document&&(readerSourceTools||source)?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}{purpose==="reader"?readerBatchTools:null}</GlassSurface></>:null}
-    {document ? <>
+  </>;
+  const readerDocumentControls=document?<>
       {(purpose==="history"||(purpose==="reader"&&initialSourceTarget))&&<header className="stitch-reader-heading">
         <h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>
         <div className="tide-reader-meta">
-          <span>{document.source_id ? "关联原件文档" : "独立文档"} · V{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span>
+          <span><span>{document.source_id ? "关联原件文档" : "独立文档"}</span> · V{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span>
           {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
         </div>
       </header>}
@@ -1956,6 +1951,23 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         }}>围绕此材料学习与练习</button> : null}
         {purpose === "reader" && classroom.trigger(document,busy || Boolean(canvasEditBlocked))}
       </div>{listControls}</div>
+  </>:null;
+  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
+    {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
+        {backToLibrary}
+        {libraryToolGroup}
+      </SecondaryRail>}
+    {!readerUsesBusinessContext&&readerPageHeading}
+    {noteRecovery}
+    {readerUsesBusinessContext?<section className="reader-business-context" aria-label="阅读与编辑工具">
+      {readerPageHeading}
+      <div className="reader-context-status-position">{readerStatusAndPosition}</div>
+      {readerDocumentControls}
+    </section>:readerStatusAndPosition}
+    {!document&&!readerSourceTools&&!readerChooser?listControls:null}
+    {!document&&(readerSourceTools||source)?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}{purpose==="reader"?readerBatchTools:null}</GlassSurface></>:null}
+    {document ? <>
+      {!readerUsesBusinessContext&&readerDocumentControls}
       <div className="stitch-reader-workspace" data-study-open={learningPanelOpen}><div className="stitch-reader-spread" data-business-glass-frame={purpose==="reader"?"peer":undefined} data-original-open={showSource && !!document.source_id}>
         {purpose==="reader"&&<OpticalLayer role="pane"/>}
         <div className="stitch-reader-body" data-business-scroll-owner={purpose==="history"?"history-body":"reader-body"} role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource && !!document.source_id}>{readerBody}</div>

@@ -1628,3 +1628,34 @@ it("keeps pending fixed-source names explicit and distinct in the same related r
  expect(entry).toHaveTextContent("名称待核 · 固定原件 2");
  expect(requests).toHaveLength(0);expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
 });
+
+it("puts the single editable research question before saved evidence without changing its ownership, focus or fixed reads",async()=>{
+ const {envelope,setup,research}=await fixedEvidenceRetryFixture();
+ const stored=structuredClone(research);
+ setup(async id=>envelope(id));
+ render(<CanonicalResearchSpace/>);await openA();
+ const stage=screen.getByRole("region",{name:"当前研究内容"});
+ const question=within(stage).getByRole("textbox",{name:"研究问题"});
+ const fixed=within(stage).getByRole("region",{name:"固定原件与来源对照"});
+ expect(within(stage).getAllByRole("textbox",{name:"研究问题"})).toHaveLength(1);
+ expect(question).toBeVisible();expect(question).toHaveValue("A");
+ expect(question.compareDocumentPosition(fixed)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+ fireEvent.click(within(fixed).getByRole("button",{name:"修订记录"}));
+ expect(question).toHaveFocus();
+ fireEvent.change(question,{target:{value:"核对两份固定证据的真实问题。"}});
+ selectPane("evidence");expect(question).not.toBeVisible();
+ const context=screen.getByRole("region",{name:"当前研究问题"});
+ expect(context).toHaveTextContent("核对两份固定证据的真实问题。");
+ fireEvent.click(within(context).getByRole("button",{name:"查看完整问题"}));
+ expect(within(stage).getByRole("textbox",{name:"研究问题"})).toBe(question);
+ expect(question).toHaveValue("核对两份固定证据的真实问题。");
+ await waitFor(()=>expect(question.closest("[data-research-pane=overview]")).toHaveFocus());
+ const fixedAgain=within(stage).getByRole("region",{name:"固定原件与来源对照"});
+ expect(question.compareDocumentPosition(fixedAgain)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ fireEvent.click(within(fixedAgain).getByRole("button",{name:"打开来源 1 原文"}));
+ await screen.findByText("verified a");
+ expect(question).toHaveValue("核对两份固定证据的真实问题。");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(1);
+ expect(research).toEqual(stored);expect(requests).toHaveLength(0);
+});

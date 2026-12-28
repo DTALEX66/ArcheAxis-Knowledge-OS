@@ -4,7 +4,7 @@ import {CanonicalControlledAiSpace} from "../spaces/CanonicalControlledAiSpace";
 vi.mock("../spaces/CanonicalAiAssetsSpace",()=>({CanonicalAiAssetsSpace:({workspaceHeader}:{workspaceHeader?:import("react").ReactNode})=><section><div className="tide-ai-asset-main" data-glass-surface="pane">{workspaceHeader}<div role="region" aria-label="资产与评审滚动区域"><label>资产保留草稿<input defaultValue=""/></label></div></div><div className="tide-ai-asset-inspector" data-glass-surface="pane"/></section>}));
 vi.mock("../spaces/CanonicalContextSpace",()=>({CanonicalContextSpace:()=> <label>上下文保留草稿<input defaultValue=""/></label>}));
 vi.mock("../spaces/CanonicalAiJourneySpace",()=>({CanonicalAiJourneySpace:({onOpenReceipts}:{onOpenReceipts?:(id:string)=>void})=> <><p>纠正与复测</p><button onClick={()=>onOpenReceipts?.("fixture-receipt")}>模拟打开指定回执</button></>}));
-vi.mock("../spaces/CanonicalMachineReceiptsSpace",()=>({CanonicalMachineReceiptsSpace:({initialTaskRequest,initialTaskId}:{initialTaskRequest?:number;initialTaskId?:string})=> <p aria-label="模拟回执请求">{initialTaskRequest}:{initialTaskId??"none"}</p>}));
+vi.mock("../spaces/CanonicalMachineReceiptsSpace",()=>({CanonicalMachineReceiptsSpace:({initialTaskRequest,initialTaskId,headerInParent}:{initialTaskRequest?:number;initialTaskId?:string;headerInParent?:boolean})=> <p aria-label="模拟回执请求" data-header-in-parent={headerInParent}>{initialTaskRequest}:{initialTaskId??"none"}</p>}));
 vi.mock("../components/CharacterMemoryPanel",()=>({CharacterMemoryPanel:()=>null}));
 it("keeps a single visible current workflow label when moving between AI pages",()=>{
  const open=vi.fn();
@@ -37,6 +37,7 @@ it.each(["13","14"] as const)("keeps one real receipt return action matching its
  const peer=title.closest(".sideglass-stage-body")!;
  expect(peer).toHaveAttribute("data-glass-surface","pane");
  expect(title.closest(".aaos-page-header")?.parentElement).toBe(peer);
+ expect(within(peer as HTMLElement).getByLabelText("模拟回执请求")).toHaveAttribute("data-header-in-parent","true");
  const label=origin==="14"?"返回纠正与复测":"返回AI库";
  expect(screen.getAllByRole("button",{name:label})).toHaveLength(1);
  expect(screen.queryByRole("button",{name:origin==="14"?"返回AI库":"返回纠正与复测"})).toBeNull();

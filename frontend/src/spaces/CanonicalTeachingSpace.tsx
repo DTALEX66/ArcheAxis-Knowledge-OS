@@ -717,10 +717,12 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
         :journeyFailure?<div className="practice-problem"><p role="alert" ref={journeyAlert} tabIndex={-1}>暂时无法打开这份学习记录，不能提交结果。{coreFailureReason(journeyFailure.error)}</p>
           <button type="button" className="learning-primary" onClick={()=>{revealFailure.current=true;retryJourney(n=>n+1);}}>重新核对学习记录</button>
         </div>:<p role="status">正在核对学习记录…</p>}
-      {(archive||journeyFailure)&&<details className="practice-tools"><summary>练习工具与诊断</summary>
-        {manualAction}
-        {journeyFailure?<RawReceiptButton label="学习项目核对失败" payload={journeyFailure.error}/>:null}
-      </details>}
+      {(archive||journeyFailure)&&<>
+        <details className="practice-tools"><summary>{pageId==="12"?"手工反馈与修订":"更多练习方式"}</summary>{manualAction}</details>
+        {journeyFailure&&<details className="practice-tools"><summary>技术信息与诊断</summary>
+          <RawReceiptButton label="学习项目核对失败" payload={journeyFailure.error}/>
+        </details>}
+      </>}
     </section>}
     {readingCourse&&returnedCourse?.course&&<section className="practice-original" hidden={checkingPractice} aria-label="原课程与绑定版本"
       onKeyDown={event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing){

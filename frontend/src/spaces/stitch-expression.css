@@ -99,6 +99,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > :is([role="status"],[role="alert"]) {max-width:100%;min-width:0;margin:0;overflow-wrap:anywhere;}
     & > [role="status"]:not(.stitch-expression-feedback),& > [role="alert"] {flex:1 1 100%;}
     & > .stitch-expression-feedback {flex:0 1 auto;}
+    & > .stitch-expression-primary-actions {flex:0 0 auto;min-inline-size:0;max-inline-size:100%;margin-inline-start:auto;}
   }
   & .stitch-expression-state {
     flex:1 1 24rem;align-items:baseline;justify-content:flex-start;gap:4px 12px;min-width:0;

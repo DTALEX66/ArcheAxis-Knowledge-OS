@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { AaosIcon, type AaosIconName } from "./AaosIcon";
 import { FIRST_USE_STEPS, requestFirstUseGuide } from "./FirstUseGuide";
+import { revealDisclosureStart } from "../presentation/revealDisclosureStart";
 import "./UsageGuide.css";
 
 export type GuideStep = { label: string; description: string; icon: AaosIconName };
@@ -8,24 +9,10 @@ export type GuideStep = { label: string; description: string; icon: AaosIconName
 const icons: readonly AaosIconName[] = ["Import", "Source", "Research", "Knowledge", "Review", "Settings", "HumanAi", "Review", "Source", "Apps"];
 export const USAGE_GUIDE_STEPS: readonly GuideStep[] = FIRST_USE_STEPS.map((step, index) => ({ label: step.label, description: step.description, icon: icons[index] }));
 
-/** Reveal the first complete guide row within its own appearance scroller.
- * Keep the disclosure summary/focus, the surrounding pane and unrelated
- * settings untouched. An exceptionally tall row still scrolls normally. */
+/** Reveal the first complete guide row within its own appearance scroller. */
 export function revealUsageGuideStart(owner: HTMLElement, details: HTMLDetailsElement): void {
-  if (!details.open || !owner.contains(details) || owner.clientHeight === 0 || owner.scrollHeight <= owner.clientHeight) return;
-  const summary = details.querySelector<HTMLElement>(":scope > summary");
   const first = details.querySelector<HTMLElement>(":scope > .usage-guide-steps > li:first-child");
-  if (!summary || !first) return;
-  const start = owner.getBoundingClientRect().top + owner.clientTop;
-  const end = start + owner.clientHeight;
-  const style = getComputedStyle(owner);
-  const paddingStart = Number.parseFloat(style.scrollPaddingBlockStart) || 0;
-  const paddingEnd = Number.parseFloat(style.scrollPaddingBlockEnd) || 0;
-  const needed = Math.ceil(first.getBoundingClientRect().bottom - end + paddingEnd);
-  const keepSummary = Math.floor(summary.getBoundingClientRect().top - start - paddingStart);
-  const available = owner.scrollHeight - owner.clientHeight - owner.scrollTop;
-  const step = Math.min(needed, keepSummary, available);
-  if (step > 0) owner.scrollTop += step;
+  if (first) revealDisclosureStart(owner, details, first);
 }
 
 /** Settings → 使用引导: the finite product loop without adding home-page chrome. */

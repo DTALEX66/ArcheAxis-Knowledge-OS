@@ -789,7 +789,7 @@ describe("canonical content sample", () => {
     const heading=title.closest("header")!;
     expect(title.parentElement).toBe(heading);
     expect(within(heading).queryByText("历史与版本")).toBeNull();
-    expect(within(heading).getByText("独立文档 · V2").parentElement).toHaveClass("tide-reader-meta");
+    expect(within(heading).getByText("独立文档").closest(".tide-reader-meta")).toHaveTextContent("独立文档 · V2");
     await user.click(toolbar.getByRole("button",{name:"版本"}));expect(screen.getByLabelText("文档版本导航")).toHaveFocus();
     expect(detailBody).toContainElement(screen.getByLabelText("文档版本导航"));
     detailBody.scrollTop=35;

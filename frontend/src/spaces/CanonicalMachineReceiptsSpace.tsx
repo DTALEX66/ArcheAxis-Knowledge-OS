@@ -32,7 +32,7 @@ function unverifiedQuestionPreview(row: MachineTaskRowDto) {
 /** Durable Core history, separate from human mastery and general agent execution. */
 type TaskIdentity=Omit<MachineTaskRowDto,"principal"|"recorded_at">&Partial<Pick<MachineTaskRowDto,"principal"|"recorded_at">>;
 type ReceiptTarget = {kind:"listed";row:TaskIdentity} | {kind:"pinned";id:string};
-export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,active=true,onOpenFolderBatch,futureHostActive=false}:{initialTaskId?:string;initialTaskRequest?:number;active?:boolean;futureHostActive?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
+export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,active=true,onOpenFolderBatch,futureHostActive=false,headerInParent=false}:{headerInParent?:boolean;initialTaskId?:string;initialTaskRequest?:number;active?:boolean;futureHostActive?:boolean;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void}={}) {
   const futureHost=useFutureHostReadBasis();
   const [rows, setRows] = useState<MachineTaskRowDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -116,7 +116,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,
   // A failed list without any known/pinned task is not an empty history. Only remove its unused detail column.
   const historyUnavailable=error!=null&&rows.length===0&&!cursor&&!detailTarget&&!selected&&!reading&&receipt==null&&detailError==null;
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
-    <header className="machine-receipts-heading"><div><h2>任务与记录</h2></div><Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></Toolbar></header>
+    <header className="machine-receipts-heading">{!headerInParent&&<div><h2>任务与记录</h2></div>}<Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></Toolbar></header>
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
     <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
     <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">

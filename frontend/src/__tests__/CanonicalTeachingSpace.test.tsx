@@ -9,6 +9,7 @@ import { URL as NodeURL } from "node:url";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 
 const businessGlassMaterial=readFileSync(new NodeURL("../styles/business-glass.css",import.meta.url),"utf8");
+const containedMaterialAuthority=readFileSync(new NodeURL("../styles/sideglass-authority.css",import.meta.url),"utf8");
 
 // Legacy business-flow cases exercise the editing tools after the user explicitly opens them.
 // The production overview remains closed by default; TeachingContentFirst tests that entry.
@@ -596,6 +597,15 @@ it.each([
  expect(article.matches(materialSelector!)).toBe(true);
  article.setAttribute("aria-label","已保存内容记录");
  expect(article.querySelector("p")?.matches(materialSelector!)).toBe(false);
+ // The selected record shares the actual history card's contained-material
+ // declarations in both appearances, not the legacy 16px base blur.
+ const containedRule=containedMaterialAuthority.match(/:is\(\.stitch-teaching-history,\.stitch-teaching-preparations,\.stitch-practice-disclosure\),\s*& [^\r\n]+ (\.sideglass-teaching-body \.stitch-teaching-selected > article)\s*\{([^{}]+)\}/);
+ expect(containedRule).toBeDefined();
+ expect(article.matches(containedRule![1])).toBe(true);
+ expect(containedRule![2]).toContain("background:var(--sideglass-contained-panel,var(--commercial-panel))");
+ expect(containedRule![2]).toContain("box-shadow:none");
+ expect(containedRule![2]).toContain("backdrop-filter:none");
+ expect(article.querySelector("p")?.matches(containedRule![1])).toBe(false);
  expect(bridge.call).toHaveBeenCalledWith("teaching_get",{record_id:id});
  expect(bridge.call.mock.calls.some(([operation])=>["teaching_create","teaching_withdraw","teaching_import","document_create","document_draft"].includes(operation))).toBe(false);
 });

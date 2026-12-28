@@ -1606,7 +1606,8 @@ html[data-aaos-theme][data-aaos-surface-style=classic-flat],html[data-aaos-theme
 /* Normal learning-history and preparation panels are controls, not the
    document source paper. Actual full source preview remains isolated. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
-  & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) :is(.stitch-teaching-history,.stitch-teaching-preparations,.stitch-practice-disclosure) {
+  & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) :is(.stitch-teaching-history,.stitch-teaching-preparations,.stitch-practice-disclosure),
+  & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .sideglass-teaching-body .stitch-teaching-selected > article {
     background:var(--sideglass-contained-panel,var(--commercial-panel));border-color:var(--sideglass-edge);box-shadow:none;backdrop-filter:none;
   }
 }

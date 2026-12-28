@@ -383,3 +383,56 @@ def test_visible_control_box_counts_paint_containment_even_with_visible_overflow
             assert box['reachable'] is True, box  # Center hit alone must not qualify a 24px target.
         finally:
             browser.close()
+
+def test_split_dock_geometry_rejects_erased_inset_clipping_and_lost_stacked_track():
+    import copy
+    smoke = _load_smoke_module()
+    def metric(width, *, x=24, y=120, bottom=500, padding=0, scrollbar=0):
+        content_width=width-2*padding-scrollbar
+        return dict(width=width,x=x,right=x+width,y=y,bottom=bottom,height=bottom-y,
+                    paddingLeft=padding,paddingRight=padding,contentLeft=x+padding,
+                    contentRight=x+padding+content_width,contentWidth=content_width,
+                    clientWidth=width-scrollbar,scrollWidth=width-scrollbar,clientHeight=bottom-y,
+                    scrollHeight=bottom-y,scrollTop=0,overflowY="auto")
+    proof=dict(windowWidth=1280,peerCount=2,track="592px",reader=metric(592),
+        workspace=metric(592),spread=metric(592,padding=16),
+        body=metric(560,x=40,scrollbar=8),document=metric(552,x=40),
+        details=metric(592,y=520,bottom=800,padding=16),
+        inspector=metric(560,x=40,y=540,bottom=780,scrollbar=8),host=metric(640))
+    smoke.assert_split_dock_reader_geometry(proof,1280)
+    for path, key, value in [
+        ("spread","paddingLeft",0),("details","paddingRight",0),
+        ("document","right",550),("document","width",500),("body","scrollWidth",700),
+        ("details","y",430),("workspace","contentWidth",570),
+        (None,"track","280px 280px"),(None,"body",None),(None,"peerCount",1),
+    ]:
+        wrong=copy.deepcopy(proof)
+        if path is None: wrong[key]=value
+        else:wrong[path][key]=value
+        try:smoke.assert_split_dock_reader_geometry(wrong,1280)
+        except AssertionError:pass
+        else:raise AssertionError((path,key,value))
+
+
+def test_split_dock_fixture_keeps_original_identity_and_adds_long_exact_content_only_for_target():
+    smoke = _load_smoke_module()
+    node = shutil.which("node")
+    assert node is not None
+    script = "import {webcrypto} from 'node:crypto'; import assert from 'node:assert/strict'; globalThis.window={}; if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});\n"
+    script += smoke.split_dock_reader_stub()
+    script += """
+const read=(id)=>window.__TAURI__.core.invoke('core_command',{request:{operation:'document_get',payload:{document_id:id}}});
+const first=await read('a0_target_1'), second=await read('a0_target_2');
+assert.equal(first.status,200);assert.equal(first.body.document_id,'a0_target_1');assert.equal(first.body.version,1);
+assert.equal(first.body.source_id,null);assert.equal(first.body.editor_json.content[0].content[0].text,'绑定历史正文 1 v1');
+assert.equal(first.body.editor_json.content.at(-1).content[0].text,'分屏固定正文末尾 · V1');
+assert.equal(first.body.editor_json.content.length,16);assert.match(first.body.content_sha256,/^[a-f0-9]{64}$/);
+const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(first.body.editor_json)));
+assert.equal([...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join(''),first.body.content_sha256);
+assert.equal(second.body.editor_json.content.length,1);assert.equal(second.body.text_projection,'绑定历史正文 2 v1');
+assert.equal(window.__A0_DOCUMENT_FIXTURE__.calls.filter(c=>c.operation==='document_draft').length,0);
+assert.deepEqual(await read('a0_target_1'),first);console.log('SIMULATED_SPLIT_DOCK_FIXED_V1_PASS');
+"""
+    result=subprocess.run([node,"--input-type=module"],input=script,text=True,capture_output=True,timeout=20,encoding="utf-8")
+    assert result.returncode==0,result.stderr
+    assert result.stdout.strip()=="SIMULATED_SPLIT_DOCK_FIXED_V1_PASS"

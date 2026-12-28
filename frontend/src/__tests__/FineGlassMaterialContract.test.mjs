@@ -6,6 +6,7 @@ const file=(name)=>readFileSync(new URL(name,import.meta.url),"utf8");
 const material=file("../styles/business-glass.css");
 const shell=file("../styles/sideglass-authority.css");
 const appearance=file("../styles/surface-appearance.css");
+const reader=file("../spaces/tide-reader.css");
 const optical=file("../design-system/OpticalLayer.tsx");
 
 describe("fine glass material authority",()=>{
@@ -55,6 +56,15 @@ describe("fine glass material authority",()=>{
   expect(optical).toContain("w*h>1300000");
   expect(optical).toContain("if(scene.surfaceStyle==='classic-flat')");
   expect(optical).toContain("if(solid.matches||f.solidControls)return fallback(true)");
+ });
+ it("uses the shared physical peer inset for P03 rather than another zero-padding cascade",()=>{
+  expect(material).toContain("padding:var(--business-frame-padding,0px);overflow:clip;scrollbar-gutter:auto;");
+  expect(material).toContain("--business-frame-padding:clamp(12px,1.25vw,20px);");
+  expect(material).toContain("--business-scroll-padding:0 4px 8px 0;");
+  expect(material).not.toContain("--business-scroll-padding:0px;flex-wrap:nowrap;");
+  expect(reader).not.toContain("--reader-pane-inset:");
+  expect(reader).not.toContain("--business-scroll-padding:0px;");
+  expect(reader).toContain("reader-business-context");
  });
  it("retains the user-controlled translucent fill and reading-paper exclusions",()=>{
   for(const token of ["pane-a,79%","pane-b,53%","pane-c,53%","pane-d,69%"])expect(material).toContain(token);

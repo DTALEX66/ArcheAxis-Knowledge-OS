@@ -31,6 +31,7 @@ import type { InspectionHandler } from "../components/Inspector";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import type { CanonicalSurface } from "../presentation/spaceSections";
 import { usePerformanceMonitor } from "../runtime/performance";
+import { revealDisclosureStart } from "../presentation/revealDisclosureStart";
 
 // The desktop shell routes spaces onto canonical surfaces; the secondary level and
 // the object trail must describe the surface that is really rendered, not the space name.
@@ -60,6 +61,12 @@ import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 
 export type SpaceNavigation = { spaceId: SpaceId; section: string; sequence: number };
+
+function revealExchangeHandoffStart(details: HTMLDetailsElement): void {
+  const owner = details.closest<HTMLElement>(".dock-business-host");
+  const first = details.querySelector<HTMLElement>(":scope > section > button[aria-haspopup=dialog]");
+  if (owner && first) revealDisclosureStart(owner, details, first);
+}
 
 function navigationFor(spaceId: SpaceId, navigation?: SpaceNavigation) {
   return navigation && navigation.spaceId === spaceId
@@ -310,7 +317,7 @@ export function SpaceView({
     panel: knowledgeLedger !== "new" && <CanonicalKnowledgeSpace resourceRequest={knowledgeRequest} embeddedLedgerOpen={knowledgeLedger === "open"} onOpenDocument={onOpenDocument && openJourneyDocument}
       onLearning={key => { if (key) onReviewItem?.(key); else onOpenPage?.("06"); }} />,
   } : undefined}/>;
-  if (uiPageId === "21") return <CanonicalExpressionSpace onTrail={onTrail} onOpenCapability={onOpenCapability}/>;
+  if (uiPageId === "21") return <CanonicalExpressionSpace headerInParent={learningLibrary} onTrail={onTrail} onOpenCapability={onOpenCapability}/>;
   if (uiPageId === "04") return <CanonicalRelationSpace parentReturn={learningLibrary?parentReturn:undefined} onOpenReference={setPinnedReference} onOpenLibrary={()=>onOpenPage?onOpenPage("02"):onNavigate("vault")} onOpenImport={()=>onOpenPage?onOpenPage("16"):onNavigate("intake")} renderCollection={(document,envelope,change,pending,readOnly)=>{
     const attrs=envelope.attrs && typeof envelope.attrs==="object" && !Array.isArray(envelope.attrs) ? envelope.attrs as Record<string,unknown> : {};
     return <CollectionPanel document={document} value={attrs.archeaxis_collection} readOnly={readOnly} onPendingEditChange={pending} onOpenReference={setPinnedReference} onChange={value=>change({...envelope,attrs:{...attrs,archeaxis_collection:value}})}/>;
@@ -322,7 +329,7 @@ export function SpaceView({
     consumeCourseReturn={receipt=>{if(courseReturn===receipt)focusedCourseReturn.current=receipt;}} activationRevision={activationRevision} interactiveRequest={pageRequest?.id==="07"&&pageRequest.interactiveScene?{target:pageRequest.interactiveScene,sequence:pageRequest.sequence}:undefined}/>;
   if (uiPageId && ["08","09","10","11","12"].includes(uiPageId)) return <CanonicalTeachingSpace parentReturn={!learningLibrary?parentReturn:undefined} pageId={uiPageId} libraryTabs={learningLibrary} onPracticeItem={onReviewItem} initialItemKey={fromAssets?undefined:initialLearningItemKey ?? pendingReviewItemKey} onOpenPage={onOpenPage} onTrail={onTrail}
     initialPracticePreparation={uiPageId === "08" && !fromAssets ? initialPracticePreparation : undefined} onOpenReference={setPinnedReference}/>;
-  if (uiPageId === "16") return <section className="stitch-exchange-workspace" aria-label="互通工作区"><CanonicalExchangeSpace navigation={navigationFor(spaceId,navigation)} active={sourceVisitActive} parentReturn={parentReturn} resultTarget={pageRequest?.id==="16"?pageRequest.result:undefined} importRequest={!exportRequested&&pageRequest?.id==="16"?pageRequest.sequence:undefined} requestedBatch={requestedBatch} onReadSource={readSourceJourney} onSelectRelations={selection=>readSourceJourney({source_id:selection.source_id,source_revision:selection.source_revision,sha256:selection.source_revision,folder_member:selection})} initialDocumentId={exportRequested?initialDocumentId:undefined} onOpenDocument={onOpenDocument} onOpenPage={onOpenPage} onTrail={onTrail}/><details className="exchange-handoff-disclosure"><summary>项目交接资料</summary><ProjectHandoffReader /></details></section>;
+  if (uiPageId === "16") return <section className="stitch-exchange-workspace" aria-label="互通工作区"><CanonicalExchangeSpace navigation={navigationFor(spaceId,navigation)} active={sourceVisitActive} parentReturn={parentReturn} resultTarget={pageRequest?.id==="16"?pageRequest.result:undefined} importRequest={!exportRequested&&pageRequest?.id==="16"?pageRequest.sequence:undefined} requestedBatch={requestedBatch} onReadSource={readSourceJourney} onSelectRelations={selection=>readSourceJourney({source_id:selection.source_id,source_revision:selection.source_revision,sha256:selection.source_revision,folder_member:selection})} initialDocumentId={exportRequested?initialDocumentId:undefined} onOpenDocument={onOpenDocument} onOpenPage={onOpenPage} onTrail={onTrail}/><details className="exchange-handoff-disclosure" onToggle={event=>revealExchangeHandoffStart(event.currentTarget)}><summary>项目交接资料</summary><ProjectHandoffReader /></details></section>;
   const semanticPage = uiPageId ? findUiPage(uiPageId) : undefined;
   if (semanticPage && !semanticPage.implemented) return <section className="ui-pending-page" aria-label={semanticPage.label}><h2>{semanticPage.label}尚未提供界面</h2><p>该能力的入口已保留，但当前版本还没有完整的用户路径。</p><button onClick={()=>onNavigate("settings")}>查看能力、依赖与系统状态</button></section>;
   if (uiPageId === "01") return <CanonicalWorkspaceSpace onOpenClassroom={onOpenPage?()=>onOpenPage("07"):undefined} activationRevision={activationRevision} onReadSource={readSourceJourney} onNavigate={id=>{

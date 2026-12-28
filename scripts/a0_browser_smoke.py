@@ -2057,11 +2057,67 @@ def read_semantic_reading(browser, viewport, problems, theme):
         context.close()
 
 
+def split_dock_reader_stub() -> str:
+    """Long immutable synthetic V1, only for the existing internal split case."""
+    stub = host_bridge_stub(stateful_documents=True)
+    seed = '{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:`绑定历史正文 ${n} v1`}]}]}'
+    extension = ('{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:`绑定历史正文 ${n} v1`}]},'
+                 '...(n===1?Array.from({length:14},(_,i)=>({type:"paragraph",'
+                 'content:[{type:"text",text:`分屏长文实测 ${i+1}：`+"原固定版本的连续正文。".repeat(5)}]}))'
+                 '.concat([{type:"paragraph",content:[{type:"text",text:"分屏固定正文末尾 · V1"}]}]):[])]}')
+    assert stub.count(seed) == 1, "Independent split-reader V1 fixture changed"
+    return stub.replace(seed, extension, 1)
+
+
+SPLIT_DOCK_READER_GEOMETRY = """node => {
+  const metric = el => {
+    if(!el)return null;
+    const r=el.getBoundingClientRect(), s=getComputedStyle(el);
+    const left=parseFloat(s.paddingLeft), right=parseFloat(s.paddingRight);
+    const contentLeft=r.left+el.clientLeft+left;
+    const contentWidth=el.clientWidth-left-right;
+    return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
+      paddingLeft:left,paddingRight:right,contentLeft,contentRight:contentLeft+contentWidth,contentWidth,
+      clientWidth:el.clientWidth,clientHeight:el.clientHeight,scrollWidth:el.scrollWidth,
+      scrollHeight:el.scrollHeight,scrollTop:el.scrollTop,overflowY:s.overflowY};
+  };
+  const workspace=node.querySelector('.stitch-reader-workspace'),spread=workspace?.querySelector(':scope > .stitch-reader-spread');
+  const body=spread?.querySelector(':scope > [data-business-scroll-owner="reader-body"]');
+  const document=body?.querySelector(':scope > .stitch-reader-document');
+  const details=workspace?.querySelector(':scope > .stitch-reader-details');
+  const inspector=details?.querySelector(':scope > [data-business-scroll-owner="reader-inspector"]:not([hidden])');
+  const host=node.closest('.dock-business-host');
+  return {windowWidth:innerWidth,reader:metric(node),workspace:metric(workspace),spread:metric(spread),
+    body:metric(body),document:metric(document),details:metric(details),inspector:metric(inspector),
+    host:metric(host),peerCount:workspace?.querySelectorAll(':scope > [data-business-glass-frame="peer"]').length??0,
+    track:workspace?getComputedStyle(workspace).gridTemplateColumns:null};
+}"""
+
+
+def assert_split_dock_reader_geometry(g, window_width):
+    """Preserve full-track reading inside actual frames, not a naked outer-width comparison."""
+    assert all(g.get(name) for name in ("reader","workspace","spread","body","document","details","inspector","host","track")), g
+    assert g["windowWidth"] == window_width and 220 <= g["reader"]["width"] < window_width, g
+    assert g["peerCount"] == 2 and len(g["track"].split()) == 1, g
+    assert abs(g["reader"]["contentWidth"] - g["workspace"]["width"]) <= 2, g
+    for frame, owner in (("spread", "body"), ("details", "inspector")):
+        peer, inner = g[frame], g[owner]
+        expected_inset = max(12, min(20, window_width * .0125))
+        assert abs(peer["paddingLeft"] - expected_inset) <= 1 and abs(peer["paddingRight"] - expected_inset) <= 1, g
+        assert abs(g["workspace"]["contentWidth"] - peer["width"]) <= 2, g
+        assert abs(peer["contentWidth"] - inner["width"]) <= 2, g
+        assert inner["contentWidth"] >= 220 and inner["scrollWidth"] <= inner["clientWidth"] + 2, g
+    assert abs(g["document"]["width"] - g["body"]["contentWidth"]) <= 2, g
+    assert abs(g["document"]["x"] - g["body"]["contentLeft"]) <= 2 and abs(g["document"]["right"] - g["body"]["contentRight"]) <= 2, g
+    assert g["details"]["y"] >= g["spread"]["bottom"] - 1, g
+    assert g["details"]["y"] >= g["document"]["bottom"] - 1, g
+
+
 def read_split_dock_library(browser, problems, theme):
     """Exercise the user's split panels without changing the application window."""
     viewport = DESKTOP_MATRIX[0]
     context, page = open_library_page(browser, problems,
-        stub=host_bridge_stub(stateful_documents=True), viewport=viewport)
+        stub=split_dock_reader_stub(), viewport=viewport)
     try:
         select_ui_theme(page, theme)
         navigate_ui_page(page, "02")
@@ -2125,6 +2181,13 @@ def read_split_dock_library(browser, problems, theme):
             return !!e && e.innerText.includes("绑定历史正文 1 v1");
         }""", timeout=15000)
         assert "绑定历史正文 1 v1" in editor.inner_text()
+        assert "分屏固定正文末尾 · V1" in editor.inner_text()
+        saved_documents = page.evaluate("() => window.__A0_DOCUMENT_FIXTURE__.snapshot()")
+        pinned = [doc for doc in saved_documents if doc["document_id"] == "a0_target_1"]
+        assert len(pinned) == 1 and pinned[0]["version"] == 1 and pinned[0]["source_id"] is None
+        assert len(pinned[0]["content_sha256"]) == 64
+        editor_owner = editor.element_handle()
+        assert editor_owner is not None
         properties = reader.get_by_role('button', name='属性与引用', exact=True)
         details_owner = reader.locator('.stitch-reader-details').element_handle()
         assert details_owner is not None and not reader.locator('.stitch-reader-details').is_visible()
@@ -2133,23 +2196,57 @@ def read_split_dock_library(browser, problems, theme):
         reader.locator('.stitch-reader-details').wait_for(state='visible')
         assert properties.get_attribute('aria-expanded') == 'true'
         assert details_owner.evaluate("node => node === document.querySelector('.stitch-reader-details')")
-        reader_geometry = reader.evaluate("""node => {
-          const box = el => { const r=el.getBoundingClientRect();
-            return {width:r.width,bottom:r.bottom,y:r.y}; };
-          return {reader:box(node),document:box(node.querySelector('.stitch-reader-document')),
-            details:box(node.querySelector('.stitch-reader-details'))};
-        }""")
-        assert reader_geometry["document"]["width"] >= reader_geometry["reader"]["width"] - 2, reader_geometry
-        assert reader_geometry["details"]["y"] >= reader_geometry["document"]["bottom"], reader_geometry
-        calls = page.evaluate("() => window.__A0_DOCUMENT_FIXTURE__.calls")
-        assert not any(call["operation"] == "document_draft" for call in calls), calls
         reader_shot = ARTIFACTS / f"split-dock-reader-{theme}-{viewport[0]}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
+        reader_geometry = reader.evaluate(SPLIT_DOCK_READER_GEOMETRY)
+        proof_path = ARTIFACTS / f"split-dock-reader-{theme}-{viewport[0]}-geometry.json"
+        reach = {}
+        def preserve_geometry():
+            proof_path.write_text(json.dumps({"initial":reader_geometry,"reach":reach,
+                "scroll_actions":scroll_actions},ensure_ascii=False,indent=2),encoding="utf-8")
+        # Always keep the actual failed state before checking any new geometry.
+        preserve_geometry()
+        assert_split_dock_reader_geometry(reader_geometry, viewport[1])
+        scope = "//section[@aria-label='阅读与编辑文档视图' and not(ancestor-or-self::*[@hidden])]"
+        text_scope = scope+"//*[@role='textbox' and @aria-label='文档草稿']"
+        head = text_scope+"//p[normalize-space(.)='绑定历史正文 1 v1']"
+        tail = text_scope+"//p[normalize-space(.)='分屏固定正文末尾 · V1']"
+        detail_head = scope+"//aside[@aria-label='内容详情']/h3[normalize-space(.)='内容详情']"
+        detail_tail = scope+"//aside[@aria-label='内容详情']//summary[normalize-space(.)='围绕此文档提问']"
+        for label, selector in (("document_first",head),("document_last",tail),
+            ("properties_first",detail_head),("properties_last",detail_tail),("return_document",head)):
+            before = len(scroll_actions)
+            try:
+                result = control.reveal_selector(selector)
+                measured = visible_control_box(page.locator("xpath="+selector))
+                state = reader.evaluate(SPLIT_DOCK_READER_GEOMETRY)
+                reach[label] = {"hit":result,"target":measured,"geometry":state,
+                    "trusted_wheels":sum(action["action"]=="trusted_wheel" for action in scroll_actions[before:])}
+                assert result["ready"] and measured["reachable"], reach[label]
+                assert measured["height"] >= min(24, measured["rawHeight"]) - 1, reach[label]
+            finally:
+                page.screenshot(path=str(ARTIFACTS / f"split-dock-reader-{theme}-{viewport[0]}-{label}.png"),full_page=True)
+                preserve_geometry()
+        assert reach["document_last"]["trusted_wheels"] > 0 and reach["return_document"]["trusted_wheels"] > 0, reach
+        control.click_revealed_selector(scope+"//button[@aria-label='属性与引用']")
+        reader.locator('.stitch-reader-details').wait_for(state='hidden')
+        assert properties.get_attribute('aria-expanded') == 'false'
+        assert details_owner.evaluate("node => node === document.querySelector('.stitch-reader-details')")
+        assert editor.evaluate("(node,old)=>node===old&&node.isConnected",editor_owner)
+        assert "绑定历史正文 1 v1" in editor.inner_text() and "分屏固定正文末尾 · V1" in editor.inner_text()
+        assert page.evaluate("() => window.__A0_DOCUMENT_FIXTURE__.snapshot()") == saved_documents
+        calls = page.evaluate("() => window.__A0_DOCUMENT_FIXTURE__.calls")
+        assert any(call["operation"]=="document_get" and call["payload"].get("document_id")=="a0_target_1" for call in calls),calls
+        assert not any(call["operation"] in {"document_draft","document_create","document_export",
+            "source_import","ingest_batch_register","ingest_member_import","ingest_member_enqueue",
+            "ingest_member_relations_apply","job_execute","material_question_create","material_question_answer",
+            "conversation_send"} for call in calls), calls
         return {"evidence":"SIMULATED_HOST_CORE_FIXTURE", "theme":theme, "viewport":viewport[0],
             "library_geometry":geometry, "reader_geometry":reader_geometry,
             "properties":{"hidden_by_default":True,"explicit_toggle_tested":True,"same_owner_retained":True},
             "real_split_and_document_click":True, "document_id":"a0_target_1",
-            "scroll_actions":scroll_actions,
+            "scroll_actions":scroll_actions,"reach":reach,"document_version":pinned[0]["version"],
+            "document_sha256":pinned[0]["content_sha256"],"geometry_file":_recorded(proof_path),
             "library_screenshot":_recorded(library_shot), "reader_screenshot":_recorded(reader_shot)}
     finally:
         context.close()

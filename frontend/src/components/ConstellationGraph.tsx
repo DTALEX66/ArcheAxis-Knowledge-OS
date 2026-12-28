@@ -224,13 +224,13 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
       <span aria-label="关系图缩放">{Math.round(viewport.scale / readingScale * 100)}%</span>
       <button type="button" aria-label="放大关系图" disabled={viewport.scale >= 2.5} onClick={() => changeViewport(zoomViewport(viewport, viewport.scale * 1.2))}>＋</button>
       <button type="button" onClick={fitAll}>适应全部节点</button>
-      <button type="button" aria-label="重置关系图视角" title="返回阅读尺度" onClick={readingHome}>100%</button>
+      <button type="button" aria-label="重置关系图视角" title="返回阅读尺度" onClick={readingHome}>重置关系图视角</button>
       <details className="cg-options"><summary>显示与分类</summary><div>
       <button type="button" aria-pressed={!focusedGroup} onClick={() => focusGroup(null)}>全部星团</button>
       {GRAPH_GROUPS.map(group => <button type="button" key={group.id} disabled={!groupCounts.get(group.id)} aria-pressed={focusedGroup === group.id} onClick={() => focusGroup(group.id)}>{group.label}星团 · {groupCounts.get(group.id) ?? 0}</button>)}
       <label>星图显示质量<select value={quality} onChange={event => setQuality(event.target.value as QualityProfile)}><option value="high">完整装饰</option><option value="medium">均衡装饰</option><option value="low">静态装饰</option></select></label>
       <button type="button" disabled={reduced || effectiveQuality === "low"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? "继续星图动画" : "暂停星图动画"}</button>
-      <p className="cg-help">聚焦星团展开列队；悬停或键盘聚焦查看一跳连接，选择节点打开固定对象。100% 返回阅读尺度，适应全部为总览；对象较多时名称可能缩小。拖动空白平移，聚焦图面后方向键平移、＋/−缩放、Home适应全部。</p>
+      <p className="cg-help">聚焦星团展开列队；悬停或键盘聚焦查看一跳连接，选择节点打开固定对象。“重置关系图视角”返回阅读尺度，适应全部为总览；对象较多时名称可能缩小。拖动空白平移，聚焦图面后方向键平移、＋/−缩放、Home适应全部。</p>
       {fitAvailableHeight&&legend}
       </div></details>
     </div>

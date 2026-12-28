@@ -200,3 +200,42 @@ describe("current settings plan route",()=>{
   expect(screen.queryByRole("button",{name:"读取配置与部署计划"})).not.toBeInTheDocument();
  });
 });
+
+it("reveals the first real handoff action inside the existing exchange scroll owner, keeping summary focus", () => {
+  render(<div data-testid="outer"><div className="dock-business-host" data-testid="business-host" style={{scrollPaddingBlockEnd:"12px"}}>
+    <SpaceView {...props} spaceId="exchange" uiPageId="16"/>
+  </div></div>);
+  const outer = screen.getByTestId("outer");
+  const owner = screen.getByTestId("business-host");
+  const summary = screen.getByText("项目交接资料");
+  const details = summary.closest("details")!;
+  const first = details.querySelector<HTMLElement>(":scope > section > button[aria-haspopup=dialog]")!;
+  expect(first.textContent).toBe("预览跨项目引用");
+  Object.defineProperties(owner, {
+    clientHeight:{value:710, configurable:true},
+    scrollHeight:{value:757, configurable:true},
+    clientTop:{value:0, configurable:true},
+  });
+  outer.scrollTop=31;
+  owner.scrollTop=2;
+  const ro=vi.spyOn(owner,"getBoundingClientRect").mockReturnValue(new DOMRect(0,90,1280,710));
+  const rs=vi.spyOn(summary,"getBoundingClientRect").mockImplementation(()=>new DOMRect(39,741.4-(owner.scrollTop-2),1202,34));
+  const rf=vi.spyOn(first,"getBoundingClientRect").mockImplementation(()=>new DOMRect(39,775.4-(owner.scrollTop-2),129,36));
+  try {
+    summary.focus();
+    details.open=true;
+    fireEvent(details,new Event("toggle"));
+    expect(owner.scrollTop).toBe(26);
+    expect(first.getBoundingClientRect().bottom).toBeLessThanOrEqual(788);
+    expect(summary.getBoundingClientRect().top).toBeGreaterThanOrEqual(90);
+    expect(document.activeElement).toBe(summary);
+    expect(outer.scrollTop).toBe(31);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent(details,new Event("toggle"));
+    expect(owner.scrollTop).toBe(26);
+    details.open=false;
+    fireEvent(details,new Event("toggle"));
+    expect(owner.scrollTop).toBe(26);
+    expect(outer.scrollTop).toBe(31);
+  } finally {ro.mockRestore();rs.mockRestore();rf.mockRestore();}
+});

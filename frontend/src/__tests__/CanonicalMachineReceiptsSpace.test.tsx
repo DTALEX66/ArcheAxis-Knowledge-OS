@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CanonicalMachineReceiptsSpace } from "../spaces/CanonicalMachineReceiptsSpace";
+import { PageHeader } from "../design-system/shell";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -260,4 +261,25 @@ it("restores the exact listed task trigger after refresh removes and pagination 
   fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
   expect(screen.getByRole("button",{name:"刷新任务记录"})).toHaveFocus();
   expect(bridge.call.mock.calls.every(([op])=>["machine_tasks_list","machine_task_get","sources_list"].includes(op))).toBe(true);
+});
+
+it("SIMULATED: an embedded receipt surface keeps one page title and every real read/retry control", async () => {
+  const saved=row("exact_task");
+  bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:[saved],next_cursor:null}:saved);
+  render(<><PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史"/><CanonicalMachineReceiptsSpace headerInParent/></>);
+  expect(screen.getAllByRole("heading",{name:"调用与处理历史",exact:true})).toHaveLength(1);
+  expect(screen.queryByRole("heading",{name:"任务与记录",exact:true})).toBeNull();
+  const region=screen.getByRole("region",{name:"资料处理与 AI 任务记录"});
+  const tabs=within(region).getByRole("group",{name:"任务内容类型"});
+  expect(within(tabs).getByRole("button",{name:"AI 任务记录"})).toHaveAttribute("aria-pressed","true");
+  expect(within(tabs).getByRole("button",{name:"资料处理任务"})).toBeVisible();
+  expect(within(region).getByRole("button",{name:"刷新任务记录"})).toBeVisible();
+  const selected=await within(region).findByRole("button",{name:"AI 回答 1 · 未测评"});
+  selected.focus(); fireEvent.click(selected);
+  expect(await within(region).findByText("SYNTHETIC answer")).toBeVisible();
+  expect(bridge.call).toHaveBeenCalledWith("machine_task_get",{task_id:"exact_task"});
+  fireEvent.click(within(region).getByRole("button",{name:"关闭任务详情"}));
+  expect(selected).toHaveFocus();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_task_get")).toHaveLength(1);
+  expect(bridge.call.mock.calls.every(([op])=>!["machine_answer","machine_correction","machine_retest"].includes(op))).toBe(true);
 });

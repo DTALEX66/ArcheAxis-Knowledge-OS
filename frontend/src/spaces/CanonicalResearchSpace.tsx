@@ -1072,6 +1072,14 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         });}}>公开检索</button>
         <button type="button" disabled={busy||readonly||!!b.attempt} onClick={()=>void beginPick({kind:"material"})}>添加资料与证据</button>
       </section>}
+    <fieldset className="research-authoring" hidden={!!shown} aria-label={b.base ? undefined : "新研究"} disabled={readonly}>{b.base ? <legend className="research-editor-legend">{`${documentDisplayTitle(b.base.title)} · 当前基准版本 ${b.base.version}`}</legend> : null}
+    <section hidden={researchPane!=="overview"} className="research-question-card research-composer" data-research-pane="overview" tabIndex={-1} aria-label="核心研究问题">
+      <label>研究问题<textarea disabled={readonly} aria-label="研究问题" placeholder="例如：这两份资料对同一问题有哪些相同和不同？" value={b.value.question} onChange={event=>changeText(()=>({...b.value,question:event.target.value}),event.target.value)}/></label></section>
+    <div className="research-overview-disclosures" hidden={researchPane!=="overview"}>
+      {!b.base?<details key={active.current} onKeyDown={closeResearchDisclosure}><summary>编辑标题</summary><label>研究标题<input aria-label="研究标题" value={b.title} disabled={busy||!!b.attempt} onChange={event=>{b.title=event.target.value;b.serial++;b.dirty=true;publish();}}/></label></details>:null}
+      <details className="research-first-steps" aria-label="研究步骤" onKeyDown={closeResearchDisclosure}><summary>查看说明</summary><ol><li>写下一个具体问题。</li><li>在“文献与批注”添加材料并查看出处。</li><li>在“假设与方法”记录支持、反对和未决问题，再写结论。</li><li>保存后可从“研究文档与版本”重开。</li></ol><p>保存在本地研究文档</p><p>保存后仍需人工核实结论。</p><p>公开检索需手动填写关键词，暂不支持多步自动研究。</p></details>
+    </div>
+    </fieldset>
       {b.base && saved && researchPane==="overview" &&
         <OrbitResearch key={b.base.document_id+":"+b.base.version+":"+b.base.content_sha256} doc={b.base} value={saved} decode={decode}
           opened={previewed} failed={sourcePreviewFailures.filter(f=>f.owner===active.current&&f.epoch===epoch.current).map(f=>f.ref)} open={({id,reference:ref,citation})=>{
@@ -1097,14 +1105,6 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       {shown?<div className="tide-history-body">{shownValue?<><p style={{whiteSpace:"pre-wrap"}}>问题：{shownValue.question}</p><h4>材料</h4>{shownValue.materials.map(m=><article key={m.id}><p style={{whiteSpace:"pre-wrap"}}>{publicMaterialDisplayNote(m,historyMaterialsById)}</p>{showRefs([m.reference])}{showCitation(m.citation,m.reference,m.id)}</article>)}{sections.filter(([key])=>shownValue[key].length).map(([key,label])=><section key={key} aria-label={`历史${label}`}><h4>{label}</h4>{shownValue[key].map(e=><article key={e.id}><p style={{whiteSpace:"pre-wrap"}}>{e.text}</p>{showRefs(e.references)}</article>)}</section>)}{shownValue.conclusions.length>0&&<h4>结论（作者记录）</h4>}{shownValue.conclusions.map(c=><div key={c.id}><p style={{whiteSpace:"pre-wrap"}}>{c.text}</p><h4>来源</h4>{showRefs(c.sources)}<h4>依据</h4>{showRefs(c.basis)}</div>)}</>:<p>不支持的研究属性保持完整原文，只读不转换。</p>}</div>:null}
 
 
-    <fieldset className="research-authoring" hidden={!!shown} aria-label={b.base ? undefined : "新研究"} disabled={readonly}>{b.base ? <legend className="research-editor-legend">{`${documentDisplayTitle(b.base.title)} · 当前基准版本 ${b.base.version}`}</legend> : null}
-    <section hidden={researchPane!=="overview"} className="research-question-card research-composer" data-research-pane="overview" tabIndex={-1} aria-label="核心研究问题">
-      <label>研究问题<textarea disabled={readonly} aria-label="研究问题" placeholder="例如：这两份资料对同一问题有哪些相同和不同？" value={b.value.question} onChange={event=>changeText(()=>({...b.value,question:event.target.value}),event.target.value)}/></label></section>
-    <div className="research-overview-disclosures" hidden={researchPane!=="overview"}>
-      {!b.base?<details key={active.current} onKeyDown={closeResearchDisclosure}><summary>编辑标题</summary><label>研究标题<input aria-label="研究标题" value={b.title} disabled={busy||!!b.attempt} onChange={event=>{b.title=event.target.value;b.serial++;b.dirty=true;publish();}}/></label></details>:null}
-      <details className="research-first-steps" aria-label="研究步骤" onKeyDown={closeResearchDisclosure}><summary>查看说明</summary><ol><li>写下一个具体问题。</li><li>在“文献与批注”添加材料并查看出处。</li><li>在“假设与方法”记录支持、反对和未决问题，再写结论。</li><li>保存后可从“研究文档与版本”重开。</li></ol><p>保存在本地研究文档</p><p>保存后仍需人工核实结论。</p><p>公开检索需手动填写关键词，暂不支持多步自动研究。</p></details>
-    </div>
-    </fieldset>
     {/* A second view can verify saved evidence without acquiring the document's write lease. */}
     <fieldset className="research-authoring" disabled={!!shown} hidden={!!shown||researchPane!=="evidence"}>
     <section hidden={researchPane!=="evidence"} className="research-evidence-section" data-research-pane="evidence" tabIndex={-1} aria-label="材料与原文"><h3>材料与原文</h3><FutureHostBoundary page="P05" anchor="research.evidence" active={futureHostActive&&researchPane==="evidence"&&!shown&&!busy&&!b.dirty&&!b.attempt&&!unsupported} scope={futureHost.scope} object={fixedDocumentObject("research-topic",b.base)} objectScope={futureHost.scopeOf(b.base)}/>

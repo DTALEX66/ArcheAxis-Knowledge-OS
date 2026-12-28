@@ -521,13 +521,12 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           </div>}
         </section>}
       <details className="learning-path-tools">
-        <summary>学习工具与诊断</summary>
+        <summary>学习工具</summary>
+        <p>以下方式均可按需使用，无需按顺序完成课程或练习。</p>
         <ol className="learning-path-steps" aria-label="学习流程">
           <li>选材料或课程</li><li>学习课时</li><li>独立练习</li><li>复习回源</li>
         </ol>
         {!retryQueueSeparately&&!independentQueueLoading&&<button type="button" disabled={!queueAllowed||queueStatus==="loading"} onClick={()=>void refresh()}>刷新学习队列</button>}
-        {queueError&&<RawReceiptButton label="学习队列读取失败" payload={queueError.cause}/>}
-        {failureDetails&&<RawReceiptButton label="学习操作错误详情" payload={failureDetails.origin}/>}
         {currentItem?.next_review&&reviewDeadline(currentItem.next_review)!==null&&<p>所选项目安排：{nextReviewTime(currentItem.next_review)}</p>}
         <form onSubmit={event=>{event.preventDefault();const key=new FormData(event.currentTarget).get("itemKey");if(typeof key==="string"&&key.trim())void open(key.trim());}}>
           <label>学习项目键 <input name="itemKey" disabled={busy||reviewPending}/></label>
@@ -538,6 +537,11 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         {pendingReviews.filter(entry=>entry.item_key!==itemKey).map(entry=><button type="button" key={entry.client_event_id} disabled={busy}
           onClick={()=>void open(entry.item_key)}>读取未确认复习请求</button>)}
       </details>
+      {(queueError||failureDetails)&&<details className="learning-path-tools">
+        <summary>技术信息与诊断</summary>
+        {queueError&&<RawReceiptButton label="学习队列读取失败" payload={queueError.cause}/>}
+        {failureDetails&&<RawReceiptButton label="学习操作错误详情" payload={failureDetails.origin}/>}
+      </details>}
     </section>;
   }
   const queue = <>{!focusMode?<button type="button" className="learning-refresh-queue" onClick={()=>void refresh()}>刷新学习队列</button>:null}
@@ -688,19 +692,24 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
       <button type="button" disabled={busy} onClick={()=>void open(itemKey,undefined,readIssue.submission)}>重新读取复习记录</button>
     </>}
     {failureReason?<p className="state-reason">{failureReason}</p>:null}
-    {expectedJourney?<details className="practice-tools">
-      <summary>练习工具与诊断</summary>
-      <div className="practice-tool-actions">{tools}{focusAction}
-        {reviewPending&&state&&frozenReview.current&&<button type="button" disabled={busy||restricted}
-          onClick={()=>void review()}>重试同一次提交</button>}
+    {expectedJourney?<>
+      <details className="practice-tools" open={Boolean(state&&!restricted&&(answerRevealed||recap||reviewPending))}>
+        <summary>练习方式与草稿</summary>
+        <div className="practice-tool-actions" role="group" aria-label="练习操作">{tools}{focusAction}
+          {reviewPending&&state&&frozenReview.current&&<button type="button" disabled={busy||restricted}
+            onClick={()=>void review()}>重试同一次提交</button>}
+        </div>
+        {resources}
+      </details>
+      <details className="practice-tools">
+        <summary>技术信息与诊断</summary>
         <RawReceiptButton label="同对象学习身份" category="data" payload={{
           ...ids, course:expectedJourney.course&&{id:expectedJourney.course.id,artifactId:expectedJourney.course.artifactId,
             sourceRevision:expectedJourney.course.sourceRevision},machine:state?.machine,
           history:answerRevealed||recap?history:undefined,issue:failureDetails?.origin
         }}/>
-      </div>
-      {resources}
-    </details>:failureDetails?<RawReceiptButton label="学习操作错误详情" failure={readIssue?.submission?failureDetails.origin:undefined} payload={readIssue?.submission?.receipt??failureDetails.origin}/>:null}
+      </details>
+    </>:failureDetails?<RawReceiptButton label="学习操作错误详情" failure={readIssue?.submission?failureDetails.origin:undefined} payload={readIssue?.submission?.receipt??failureDetails.origin}/>:null}
     {discardConfirm.dialog}
   </section>;
 }

@@ -97,10 +97,16 @@ it("SIMULATED a linked document uses one compact title and its fixed metadata an
  expect(heading).toHaveClass("stitch-reader-heading");
  expect(within(heading).queryByText("阅读与编辑")).toBeNull();
  expect(within(reader).getAllByRole("heading",{name:"Fixed note",level:2})).toHaveLength(1);
- const meta=within(heading).getByText("关联原件文档 · V1");
- expect(meta.parentElement).toHaveClass("tide-reader-meta");
- const detail=within(meta.parentElement!).getByRole("button",{name:"详情"});
- expect(meta.parentElement?.parentElement).toBe(heading);
+ const identity=within(heading).getByText("关联原件文档");
+ const meta=identity.closest(".tide-reader-meta")!;
+ expect(meta).toHaveTextContent("关联原件文档 · V1");
+ const detail=within(meta).getByRole("button",{name:"详情"});
+ expect(meta.parentElement).toBe(heading);
+ const context=within(reader).getByRole("region",{name:"阅读与编辑工具"});
+ expect(context).toContainElement(heading);
+ expect(context).toContainElement(within(reader).getByRole("group",{name:"阅读辅助视图"}));
+ expect(context).toContainElement(within(reader).getByRole("heading",{name:"阅读与编辑",level:2}));
+ expect(context.querySelector("[data-business-glass-frame],.optical-film")).toBeNull();
  inspect.mockClear();
  fireEvent.click(detail);
  expect(inspect).toHaveBeenCalledWith(expect.objectContaining({

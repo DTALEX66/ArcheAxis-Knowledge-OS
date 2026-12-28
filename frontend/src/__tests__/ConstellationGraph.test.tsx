@@ -71,6 +71,15 @@ it("SIMULATED zoom/pan/fit update view state without opening or changing graph d
   fireEvent.click(screen.getByRole("button", { name: "适应全部节点" }));
   expect(JSON.stringify({ nodes, edges })).toBe(before); expect(open).not.toHaveBeenCalled();
 });
+it("SIMULATED keeps the actual scale readout distinct from the reset action", () => {
+   const open=vi.fn();render(<ConstellationGraph nodes={nodes} edges={edges} centerId="a" onOpen={open}/>);
+   const readout=screen.getByLabelText("关系图缩放");
+   const reset=screen.getByRole("button",{name:"重置关系图视角"});
+   expect(readout).toHaveTextContent("100%");expect(reset).toHaveTextContent("重置关系图视角");
+   expect(reset).not.toHaveTextContent("%");
+   fireEvent.click(screen.getByRole("button",{name:"放大关系图"}));expect(readout).toHaveTextContent("120%");
+   fireEvent.click(reset);expect(readout).toHaveTextContent("100%");expect(open).not.toHaveBeenCalled();
+});
 it("SIMULATED brings keyboard-focused offscreen nodes back into the viewport", () => {
   const view = render(<ConstellationGraph nodes={nodes} edges={edges} centerId="a" onOpen={() => {}}/>);
   const graph = screen.getByLabelText("关系星图视口"), world = view.container.querySelector("[data-graph-viewport]")!;

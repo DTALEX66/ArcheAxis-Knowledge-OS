@@ -93,17 +93,27 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & :is(.stitch-reader-spread,.stitch-reader-details,button) {border:1px solid ButtonText}
   }
 }
-/* The P03 peer owns a fixed visual inset; its scroll owner moves *inside*
-   the inset, so a scrolled row never kisses the material frame. No new
-   surface, mask or detached footer; P20 and the standalone original retain
-   their separate existing paths. Reuse the shared business inset scale. */
+/* Shared peer insets/scrolling are declared only in business-glass.css.
+   The existing selected-reader actions are one contained, compact context
+   strip, not another optical frame around the body or inspector. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
-  & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
-    --reader-pane-inset:clamp(12px,1.25vw,20px);
-    --business-scroll-padding:0px;
-    padding:var(--reader-pane-inset);
-    & > [data-business-scroll-owner]:not([hidden]) {padding:0 4px 8px 0;scroll-padding-block:12px;}
+  & > .reader-business-context {
+    display:flex;flex-direction:column;gap:6px;flex:0 0 auto;box-sizing:border-box;min-inline-size:0;
+    padding:8px clamp(12px,1.25vw,20px);
+    border:1px solid var(--commercial-edge);
+    border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
+    background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);box-shadow:none;
+    & > [data-sideglass-compact-header] {margin:0;padding-block:0;}
+    & > .reader-context-status-position {
+      display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-inline-size:0;
+      &:empty {display:none;}
+      & > [role="status"] {box-sizing:border-box;max-width:100%;margin:0;padding:3px 8px;border-radius:8px;background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;}
+      & > :is([role="alert"],.state-reason,.reader-original-read-state) {flex:1 1 100%;min-inline-size:0;max-width:100%;margin:0;overflow-wrap:anywhere;}
+      & > .tide-reader-top {justify-content:flex-start;gap:6px 12px;}
+    }
+    & > .stitch-reader-heading {margin:0;padding:0;border:0;min-inline-size:0;}
+    & > .stitch-reader-toolbar {margin:0;padding:0;border:0;gap:6px 10px;}
   }
   & .stitch-reader-details > .reader-inspector-title {flex:0 0 auto;margin:0;padding-block-end:8px;}
   & .stitch-reader-spread > .stitch-reader-body > .stitch-reader-document {padding:0;}

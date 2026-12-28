@@ -106,7 +106,9 @@ function CasMedia({ media }: {
     return failure ? <span role="status">{failure}</span> : url ? <img src={url} alt="本地保存的原件" style={{ maxWidth: "100%", maxHeight: "100%" }}/> : bytes ? <MediaReader bytes={bytes} mediaType={media.media_type}/> : <span>读取本地原件…</span>;
 }
 /** Canonical Document persistence; editing a board never grants an engine capability. */
-export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
+export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInParent=false }: {
+    /** The retained learning page supplies the single fixed page heading. */
+    headerInParent?: boolean;
     onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
     onOpenCapability?: (id: string) => void;
 }) {
@@ -630,13 +632,15 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     const verifiedRows=rows.filter(row=>checkState(row)==="verified");
     const uncheckedRows=rows.filter(row=>checkState(row)!=="verified");
     function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={event=>requestOpen(row.document_id,event.currentTarget)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
+    const expressionActions=<Toolbar label="表达操作" className="stitch-expression-primary-actions"><button disabled={busy} onClick={event => requestOpen("__new",event.currentTarget)}>新表达草稿</button><button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>;
     return <section ref={section} tabIndex={-1} className="stitch-expression-page" aria-label="表达工作区">
-      <PageHeader title="表达工作区" actions={<Toolbar label="表达操作" className="stitch-expression-primary-actions"><button disabled={busy} onClick={event => requestOpen("__new",event.currentTarget)}>新表达草稿</button><button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>} />
+      {!headerInParent&&<PageHeader title="表达工作区" actions={expressionActions} />}
       <div className="stitch-expression-status-strip">
       {!documentLease.canWrite?<p role="status">此文档已有写入视图；画布只读，草稿保留。</p>:null}
       <p role={failed ? "alert" : "status"} className="stitch-expression-feedback">{message}</p>
       {fault ? <RawReceiptButton label="表达操作失败" payload={fault.cause}/> : null}
       <div className="stitch-expression-state">{boardPending ? <p className="stitch-expression-pending">位置或连线未提交，请完成或取消编辑。</p> : null}<p>{b.base ? `${documentDisplayTitle(b.base.title)} · 第 ${b.base.version} 版` : "本地草稿"} · {history?`正在查看第 ${history.version} 版历史，原草稿保留`:b.dirty ? "未保存" : "无未保存编辑"}</p>{b.base?<details><summary>对象编号与保存版本</summary><p>{b.base.document_id} · 第 {b.base.version} 版</p></details>:null}</div>
+      {headerInParent&&expressionActions}
       </div>
       <>{unsupported ? <details aria-label="原始文档／核对版本（只读）"><summary>只读原文 {documentDisplayTitle(unsupported.title)} · v{unsupported.version}</summary><p>文档编号 {unsupported.document_id}</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(unsupported.editor_json, null, 2)}</pre></details> : null}</>
       <div className="stitch-expression-workspace" data-board-focused={focusedBoard&&showBoard||undefined} style={showBoard ? undefined : {gridTemplateColumns:"minmax(0,1fr)"}}>{showBoard ? <section className="stitch-expression-stage" aria-label="表达画布与节点工具"><CanonicalExpressionBoard key={active.current + (history ? `:history:${history.version}` : "")} onPendingEditChange={pendingChanged} value={shown} onChange={change} onAddMedia={addMedia} renderMedia={(media: ExpressionMedia, _node: ExpressionNode) => <CasMedia media={media}/>} readOnly={!!history||!documentLease.canWrite} focused={focusedBoard} onFocusViewChange={setFocusedBoard}/></section> : <p>打开已核对的表达对象，核对其他文档格式，或新建一份表达草稿。</p>}

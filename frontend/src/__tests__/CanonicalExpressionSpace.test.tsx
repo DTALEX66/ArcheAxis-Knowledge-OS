@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { CanonicalExpressionSpace } from "../spaces/CanonicalExpressionSpace";
+import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
 import { createHash, webcrypto } from "node:crypto";
 import userEvent from "@testing-library/user-event";
 const bridge = vi.hoisted(() => ({ call: vi.fn(), realDialog: false }));
@@ -385,4 +386,29 @@ it("focus canvas keeps the actual outer workspace toolkit and source binding mou
  expect(toolkit).toBeVisible();expect(screen.getByRole("region",{name:"画布滚动区域"})).toBe(viewport);
  expect(screen.getByLabelText("节点文字 1")).toBe(node);
  expect(requests).toHaveLength(0);
+});
+
+it("SIMULATED: the retained canvas keeps one page title, its real actions, fixed object and return", async () => {
+    const back=vi.fn();
+    render(<LearningLibraryTabs page="21" active openPage={vi.fn()} parentReturn={<button onClick={back}>返回学习库</button>}>
+        <CanonicalExpressionSpace headerInParent/>
+    </LearningLibraryTabs>);
+    expect(screen.getAllByRole("heading",{name:"画布与视觉表达",exact:true})).toHaveLength(1);
+    expect(screen.queryByRole("heading",{name:"表达工作区",exact:true})).toBeNull();
+    const region=screen.getByRole("region",{name:"表达工作区"});
+    const actions=within(region).getByRole("group",{name:"表达操作"});
+    expect(actions.parentElement).toHaveClass("stitch-expression-status-strip");
+    expect(within(actions).getByRole("button",{name:"新表达草稿"})).toBeVisible();
+    await open("doc_a");
+    const node=screen.getByLabelText("节点文字 1");
+    node.focus();
+    edit("RETAINED CANVAS CHANGE");
+    expect(node).toHaveFocus();
+    expect(within(actions).getByRole("button",{name:"保存表达草稿"})).toBeEnabled();
+    fireEvent.click(within(actions).getByRole("button",{name:"保存表达草稿"}));
+    await screen.findByText("表达草稿已保存并读回核对。");
+    expect(docs.get("doc_a")!.editor_json.attrs.archeaxis_expression.nodes[0].text).toBe("RETAINED CANVAS CHANGE");
+    expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button",{name:"返回学习库"}));
+    expect(back).toHaveBeenCalledOnce();
 });

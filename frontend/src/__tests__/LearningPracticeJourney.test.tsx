@@ -80,7 +80,7 @@ it("SIMULATED mounted accepted knowledge→actual course/assessment→page11 pra
  fireEvent.click(await screen.findByRole("button",{name:"继续练习"}));
  await waitFor(()=>expect(within(screen.getByLabelText("同对象练习与复习")).getByText("同源课程")).toBeInTheDocument());
  const answer=await screen.findByRole("textbox",{name:"本次答案"});fireEvent.change(answer,{target:{value:"独立作答同一来源"}});
- fireEvent.click(screen.getByText("练习工具与诊断"));
+ fireEvent.click(screen.getByText("练习方式与草稿"));
  fireEvent.click(screen.getByRole("button",{name:"反馈与修订"}));
  await waitFor(()=>expect(screen.getByRole("textbox",{name:"本次答案"})).toHaveValue("独立作答同一来源"));
  fireEvent.click(screen.getByRole("button",{name:"查看答案与核对内容"}));fireEvent.click(screen.getByLabelText("回答正确"));fireEvent.change(screen.getByLabelText("学习者自评"),{target:{value:"3"}});fireEvent.click(screen.getByRole("button",{name:"保存复习结果"}));
@@ -272,7 +272,11 @@ it("keeps the selected learning path compact while opening the same bound task t
  expect(within(overview).getByRole("list",{name:"学习流程"})).not.toBeVisible();
  expect(within(overview).queryByRole("textbox",{name:"本次答案"})).toBeNull();
  expect(within(overview).getByRole("textbox",{name:"学习项目键"})).not.toBeVisible();
- fireEvent.click(within(overview).getByText("学习工具与诊断"));
+ const tools=within(overview).getByText("学习工具");
+ expect(tools.closest("details")).not.toHaveAttribute("open");
+ expect(within(overview).queryByText("技术信息与诊断")).toBeNull();
+ fireEvent.click(tools);
+ expect(within(overview).getByText("以下方式均可按需使用，无需按顺序完成课程或练习。")).toBeVisible();
  expect(within(overview).getByRole("list",{name:"学习流程"})).toBeVisible();
  expect(within(overview).getByRole("textbox",{name:"学习项目键"})).toBeVisible();
  expect(within(overview).getByRole("button",{name:"查看复习"})).toBeVisible();
@@ -281,6 +285,38 @@ it("keeps the selected learning path compact while opening the same bound task t
  expect(screen.getByRole("button",{name:"返回原课程与绑定版本"})).toBeEnabled();
  expect(bridge.call.mock.calls.some(([op])=>["learning_review","assessment_create","course_from_knowledge"].includes(op))).toBe(false);
 });
+it("keeps P06 business tools separate from queue failure diagnostics and permits read-only retry",async()=>{
+ setup();
+ const served=bridge.call.getMockImplementation()!;
+ let retries=0;
+ bridge.call.mockImplementation(async(op,payload)=>{
+   if(op==="learning_items"&&++retries===1)throw new Error("synthetic queue unavailable");
+   return served(op,payload);
+ });
+ const start=vi.fn(),practice=vi.fn(),review=vi.fn();
+ render(<CanonicalLearningSpace overview={{startLabel:"选择资料",onStart:start,onPractice:practice,onReview:review}}/>);
+ const overview=within(await screen.findByRole("region",{name:"学习路径总览"}));
+ expect(await overview.findByText("学习列表未能读取")).toBeVisible();
+ expect(overview.getByText("原记录和未提交的内容已保留。")).toBeVisible();
+ const business=overview.getByText("学习工具").closest("details")!;
+ const technical=overview.getByText("技术信息与诊断").closest("details")!;
+ expect(business).not.toHaveAttribute("open");
+ expect(technical).not.toHaveAttribute("open");
+ fireEvent.click(within(business).getByText("学习工具"));
+ expect(within(business).getByRole("textbox",{name:"学习项目键"})).toBeVisible();
+ expect(technical).not.toHaveAttribute("open");
+ expect(business.querySelector("[data-diagnostic-label=\"学习队列读取失败\"]")).toBeNull();
+ fireEvent.click(within(technical).getByText("技术信息与诊断"));
+ expect(technical.querySelector("[data-diagnostic-label=\"学习队列读取失败\"]")).toBeVisible();
+ expect(within(technical).queryByRole("button",{name:"读取项目"})).toBeNull();
+ fireEvent.click(overview.getByRole("button",{name:"重新核对"}));
+ await waitFor(()=>expect(overview.queryByText("技术信息与诊断")).toBeNull());
+ expect(retries).toBe(2);
+ expect(start).not.toHaveBeenCalled();
+ expect(practice).not.toHaveBeenCalled();
+ expect(review).not.toHaveBeenCalled();
+ expect(bridge.call.mock.calls.some(([op])=>["learning_review","assessment_create","course_from_knowledge","teaching_create"].includes(op))).toBe(false);
+});
 it("moves focus back to the already open exercise without replacing either draft or requesting another item",async()=>{
  setup();render(<CanonicalTeachingSpace pageId="11" initialItemKey={key}/>);
  const answer=await screen.findByRole("textbox",{name:"本次答案"});
@@ -288,7 +324,7 @@ it("moves focus back to the already open exercise without replacing either draft
  const section=screen.getByLabelText("同对象练习与复习");
  const heading=within(section).getByRole("heading",{name:"同源课程"});
  expect(screen.queryByRole("textbox",{name:"内容"})).toBeNull();
- fireEvent.click(screen.getByText("练习工具与诊断"));
+ fireEvent.click(screen.getByText("练习方式与草稿"));
  fireEvent.click(screen.getByRole("button",{name:"记录我的讲解"}));
  expect(answer).not.toBeVisible();
  const teaching=screen.getByRole("textbox",{name:"内容"});
@@ -306,8 +342,14 @@ it("moves focus back to the already open exercise without replacing either draft
 it.each(["course","assessment"] as const)("SIMULATED page11 refuses %s identity substitution without creating another object",async failure=>{
  setup(failure);render(<CanonicalTeachingSpace pageId="11" initialItemKey={key}/>);await screen.findByRole("alert");expect(screen.queryByRole("textbox",{name:"本次答案"})).toBeNull();expect(bridge.call.mock.calls.some(([op])=>["assessment_create","learning_review","course_from_knowledge"].includes(op))).toBe(false);
  expect(screen.getByRole("button",{name:"重新核对学习记录"})).toBeEnabled();
- fireEvent.click(screen.getByText("练习工具与诊断"));
- fireEvent.click(screen.getByRole("button",{name:"记录我的讲解"}));
+ const more=screen.getByText("更多练习方式").closest("details")!;
+ const technical=screen.getByText("技术信息与诊断").closest("details")!;
+ expect(more).not.toHaveAttribute("open");expect(technical).not.toHaveAttribute("open");
+ fireEvent.click(within(more).getByText("更多练习方式"));
+ expect(within(more).getByRole("button",{name:"记录我的讲解"})).toBeVisible();
+ expect(more.querySelector(".raw-receipt")).toBeNull();
+ expect(technical).not.toHaveAttribute("open");
+ fireEvent.click(within(more).getByRole("button",{name:"记录我的讲解"}));
  expect(screen.getByRole("button",{name:"定位当前练习"})).toBeDisabled();
 });
 it("SIMULATED page12 rejects learning_state bound to a different immutable knowledge version",async()=>{
@@ -425,7 +467,7 @@ it.each(["11","12"])("SYNTHETIC page%s presents the verified course title and pu
  await screen.findByLabelText("本次答案");const section=screen.getByLabelText("同对象练习与复习");
  expect(within(section).getByRole("heading",{name:"同源课程"})).toBeInTheDocument();
  expect(section.textContent).not.toContain("知识 knowledge-exact · 问题 assessment-exact");
- fireEvent.click(within(section).getByText("练习工具与诊断"));
+ fireEvent.click(within(section).getByText("技术信息与诊断"));
  const identity=within(section).getByRole("button",{name:"查看诊断：同对象学习身份"});
  fireEvent.click(identity);
  expect(getDiagnosticEntries().at(0)?.payload).toMatchObject({item_key:key,knowledge_id:knowledgeId,knowledge_version:knowledgeId,assessment_id:"assessment-exact",source_id:"source-exact",anchor_id:"anchor-exact",course:{id:"course-exact",artifactId:"lesson-exact"}});
@@ -645,7 +687,10 @@ it("keeps grading, history, diagnostics and teaching out of the initial answer s
   expect(screen.queryByRole("radio")).toBeNull();
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.queryByText("历史与回执")).toBeNull();
-  expect(screen.getByText("练习工具与诊断").closest("details")).not.toHaveAttribute("open");
+  expect(screen.getByText("练习方式与草稿").closest("details")).not.toHaveAttribute("open");
+  expect(screen.getByText("技术信息与诊断").closest("details")).not.toHaveAttribute("open");
+  expect(screen.queryByRole("button",{name:"记录我的讲解"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"查看诊断：同对象学习身份"})).toBeNull();
   const reveal=screen.getByRole("button",{name:"查看答案与核对内容"});
   expect(reveal).toBeDisabled();
   fireEvent.change(answer,{target:{value:"先写自己的判断"}});
@@ -657,6 +702,33 @@ it("keeps grading, history, diagnostics and teaching out of the initial answer s
   expect(screen.getByLabelText("学习者自评")).toHaveValue("1");
   expect(screen.getByRole("button",{name:"保存复习结果"})).toBeEnabled();
   expect(events).toHaveLength(0);
+});
+
+
+it.each(["11","12"])("SYNTHETIC P%s keeps ordinary practice actions separate from technical diagnosis and preserves initial answer focus",async page=>{
+   setup();render(<CanonicalTeachingSpace pageId={page} initialItemKey={key}/>);
+   const answer=await screen.findByLabelText("本次答案");
+   const mode=screen.getByText("练习方式与草稿").closest("details")!;
+   const technical=screen.getByText("技术信息与诊断").closest("details")!;
+   const manual=page==="11"?"记录我的讲解":"编写反馈或修订";
+   expect(mode).not.toHaveAttribute("open");expect(technical).not.toHaveAttribute("open");
+   expect(mode.querySelector(".raw-receipt")).toBeNull();
+   expect(technical.querySelector(".learning-note-action")).toBeNull();
+   expect(screen.queryByRole("button",{name:manual})).toBeNull();
+   expect(screen.queryByRole("radio")).toBeNull();
+   fireEvent.change(answer,{target:{value:"本次本人作答"}});
+   fireEvent.click(screen.getByRole("button",{name:"查看答案与核对内容"}));
+   expect(screen.getByRole("heading",{name:"答案与核对内容"})).toHaveFocus();
+   expect(mode).toHaveAttribute("open");
+   expect(within(mode).getByRole("button",{name:manual})).toBeVisible();
+   expect(within(mode).getByRole("button",{name:"进入聚焦模式"})).toBeVisible();
+   expect(technical).not.toHaveAttribute("open");
+   expect(screen.queryByRole("button",{name:"查看诊断：同对象学习身份"})).toBeNull();
+   fireEvent.click(within(technical).getByText("技术信息与诊断"));
+   expect(within(technical).getByRole("button",{name:"查看诊断：同对象学习身份"})).toBeVisible();
+   expect(answer).toHaveValue("本次本人作答");
+   expect(events).toHaveLength(0);
+   expect(bridge.call.mock.calls.some(([op])=>["learning_review","teaching_create","machine_answer","assessment_create"].includes(op))).toBe(false);
 });
 
 it("returning to a now historical version from P11 honors the same-item P12 destination",async()=>{
