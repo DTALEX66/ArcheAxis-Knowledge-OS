@@ -194,3 +194,11 @@ html[data-aaos-theme] .aaos-dialog-content.resource-fullscreen {
 @media (prefers-reduced-motion:no-preference) {
   html:not([data-reduced-motion=true]) .resource-card {transition:background-color .15s ease,border-color .15s ease}
 }
+.personal-assets .resource-tools .resource-icon {
+  display:inline-grid;place-items:center;min-inline-size:36px;min-block-size:36px;
+  padding:0;flex:none;
+}
+.asset-location-status {
+  display:inline-block;max-inline-size:100%;color:var(--commercial-fg);
+  line-height:1.5;overflow-wrap:anywhere;
+}

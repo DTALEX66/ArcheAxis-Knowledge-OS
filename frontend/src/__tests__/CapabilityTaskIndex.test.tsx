@@ -37,7 +37,12 @@ it("covers every authored identity, page and directional result without translat
   const ids = (source:string) => rows.filter(row => row.source === source).map(row => row.id).sort();
   expect(ids("原始能力")).toEqual(Object.entries(UI_CAPABILITY_INTENT).flatMap(([family, items]) =>
     items.map((_, i) => family + "#" + (i+1))).sort());
-  expect(ids("页面职责")).toEqual(UI_PAGES.map(page => "UI-" + page.id));
+  // SUP-048 adds a personal view, while the original 535 destinations
+  // and their 22 page responsibilities must remain intact.
+  const frozen=Array.from({length:22},(_,i)=>String(i+1).padStart(2,"0"));
+  expect(ids("页面职责")).toEqual(frozen.map(id=>"UI-"+id));
+  expect(UI_PAGES.map(page=>page.id)).toEqual([...frozen,"23"]);
+  expect(resolveNavigationHash("#space=my-assets")).toMatchObject({pageId:"23"});
   expect(ids("未来扩展")).toEqual(Array.from({length:26},(_, i) => "F"+String(i+1).padStart(2,"0")));
   expect(ids("兼容方向")).toHaveLength(185);
   const root = basename(process.cwd()) === "frontend" ? resolve("..") : process.cwd();

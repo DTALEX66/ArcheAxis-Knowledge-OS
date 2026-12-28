@@ -15,11 +15,13 @@ describe("formal glass components", () => {
     const button = within(group).getByRole("button", { name: "列表", pressed: true });
     button.focus(); expect(button).toHaveFocus(); fireEvent.click(button); expect(select).toHaveBeenCalledOnce();
   });
-  it("uses a single glass capsule around the real six primary destinations", () => {
+  it("uses a single glass capsule around the real seven primary destinations", () => {
     const go = vi.fn();
     render(<FusionWorkspaceRail pageId="01" onPage={go} onNavigation={() => {}} />);
     const work = screen.getByRole("button", { name: "工作台" });
-    expect(work.closest('[data-glass-surface="track"]')?.querySelectorAll("button")).toHaveLength(6);
+    expect(work.closest('[data-glass-surface="track"]')?.querySelectorAll("button")).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button",{name:"我的资源"}));
+    expect(go).toHaveBeenCalledWith("23");
     expect(work).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "资料库" }));
     expect(go).toHaveBeenCalledWith("02");

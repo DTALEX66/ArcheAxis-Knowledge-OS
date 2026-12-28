@@ -1,4 +1,4 @@
-import {useLayoutEffect,type ReactNode} from "react";
+import {useLayoutEffect,useState,type ReactNode} from "react";
 import {CoreReadingPlaceProvider,useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
 import {ApiError} from "../api/client";
 import type {ReadingSnapshot,ReadingWrite} from "../presentation/coreReadingPlace";
@@ -360,15 +360,25 @@ it.each(["missing","conflict"])("rejects an ordinary target with %s metadata ins
   expect(bridge.call.mock.calls.some(([op])=>op==="source_original"||op==="document_get")).toBe(false);
 });
 it("rereads the retained real library when a Dockview panel becomes visible after an outside import",async()=>{
-  const view=render(<DockWorkspace {...dockProps}/>);
+  const open=vi.fn();
+  function Journey({home=false}:{home?:boolean}){
+    const [page,setPage]=useState<string>();
+    return <DockWorkspace {...dockProps} spaceId={home?"workspace":"library"} uiPageId={page}
+      onOpenPage={(id,keep,accepted)=>{open(id,keep,accepted);setPage(id);accepted?.();return true;}}/>;
+  }
+  const view=render(<Journey/>);
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="sources_list")).toBe(true));
-  const input=screen.getByLabelText("导入原件");
-  view.rerender(<DockWorkspace {...dockProps} spaceId="workspace"/>);await screen.findByText("SIMULATED 工作台");
+  const input=screen.getByLabelText("筛选已加载文档标题与来源");
+  expect(input.closest(".space-view")).toHaveAttribute("data-space-page","02");
+  view.rerender(<Journey home/>);await screen.findByText("SIMULATED 工作台");
   imported=true;
-  view.rerender(<DockWorkspace {...dockProps}/>);
-  fireEvent.click(await screen.findByRole("button",{name:"WebDriver证据.txt"}));
+  view.rerender(<Journey/>);
+  const original=await screen.findByRole("button",{name:/打开原件 WebDriver证据.txt/});
+  expect(screen.getByLabelText("筛选已加载文档标题与来源")).toBe(input);
+  fireEvent.click(original);
+  expect(open).toHaveBeenCalledWith("03",false,expect.any(Function));
+  await screen.findByRole("region",{name:"阅读与编辑文档视图"});
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id}));
-  expect(screen.getByLabelText("导入原件")).toBe(input);
 });
 it("rereads list metadata when a different importer announces a completed batch",async()=>{
   render(<CanonicalLibrarySpace/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="sources_list")).toBe(true));
@@ -376,10 +386,12 @@ it("rereads list metadata when a different importer announces a completed batch"
   expect(await screen.findByRole("button",{name:"WebDriver证据.txt"})).toBeInTheDocument();
 });
 it("refreshes a closed and reopened retained panel without replacing its mounted content",async()=>{
-  const view=render(<DockWorkspace {...dockProps}/>);const input=await screen.findByLabelText("导入原件");
+  const view=render(<DockWorkspace {...dockProps}/>);const input=await screen.findByLabelText("筛选已加载文档标题与来源");
   fireEvent.click(screen.getByRole("button",{name:"关闭当前视图"}));imported=true;
   view.rerender(<DockWorkspace {...dockProps} spaceId="workspace"/>);await screen.findByText("SIMULATED 工作台");view.rerender(<DockWorkspace {...dockProps}/>);
-  await screen.findByRole("button",{name:"WebDriver证据.txt"});expect(screen.getByLabelText("导入原件")).toBe(input);
+  await screen.findByRole("button",{name:/打开原件 WebDriver证据.txt/});
+  expect(screen.getByLabelText("筛选已加载文档标题与来源")).toBe(input);
+  expect(input.closest(".space-view")).toHaveAttribute("data-space-page","02");
 });
 it("keeps the loaded lists on refresh failure and exposes an explicit retry",async()=>{
   imported=true;render(<CanonicalLibrarySpace/>);await screen.findByRole("button",{name:"WebDriver证据.txt"});

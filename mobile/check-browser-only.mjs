@@ -183,7 +183,8 @@ try{
    return {seq:s.seq,ops:s.ops.map(o=>[o.id,o.digest,o.progress,o.items.map(i=>i.sha256)]),
      mark:s.mark,notes:s.notes,sourceCount:s.ops.filter(o=>o.sources).length,target:s.target}
  })
- const beforeList=await business(),dialog=p.locator('#resource-dialog')
+ const beforeList=await business()
+ let dialog=p.locator('#resource-dialog')
  const closeDialog=()=>dialog.waitFor({state:'hidden'})
  const section=value=>p.locator('#resource-section').selectOption(value)
  const expectCount=async n=>p.waitForFunction(n=>document.querySelectorAll('.resource-tile').length===n,n)
@@ -252,6 +253,7 @@ try{
  assert.deepEqual(beforeRestart.mark,beforeList.mark)
  assert.equal(beforeRestart.sourceCount,0)
  await ctx.close();ctx=null;await launch(true)
+ dialog=p.locator('#resource-dialog')
  await act('resources');await expectCount(4)
  await section('stars');await expectCount(1)
  await section('group');await expectCount(1)
