@@ -406,6 +406,62 @@ def test_unknown_generation_cannot_use_zero_projection(tmp_path):
         pytest.fail("generation started")
 
 
+def test_ci_runtime_jobs_share_the_project_uv_cache_before_staging():
+    import yaml
+    root = Path(__file__).resolve().parents[1]
+    jobs = yaml.safe_load((root / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    producers = set()
+    for name, job in jobs.items():
+        steps = job.get("steps", [])
+        if not any("-m desktop.scripts.prepare_bundle --" in step.get("run", "") for step in steps):
+            continue
+        producers.add(name)
+        reserve = next(i for i, step in enumerate(steps) if "--github-env --reserve-ci-runtime" in step.get("run", ""))
+        setup, = [i for i, step in enumerate(steps) if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+        sync = next(i for i, step in enumerate(steps) if "uv sync --frozen --no-install-project" in step.get("run", ""))
+        assert reserve < setup < sync
+        assert steps[setup]["with"].get("cache-local-path") == "${{ env.UV_CACHE_DIR }}"
+    assert producers == {"desktop-fast", "desktop-build", "green-candidate-vnext"}
+
+
+@pytest.mark.parametrize("cause", ["growth", "layout", "class"])
+def test_post_review_explains_the_signal_without_exposing_local_names(tmp_path, monkeypatch, cause):
+    portable = growth.portable
+    limit = 2 * 1024 ** 3
+    private = "not-for-public-logs"
+    baseline = {"schema": "aaos.storage-footprint/v2", "repository": str(tmp_path), "measurement_status": "PASS",
+                "readable_bytes": 7, "out_of_layout": [], "dev_root": [{"name": "cache/", "bytes": 7, "over_budget": False}]}
+    post = copy.deepcopy(baseline)
+    post["dev_root"][0]["bytes"] += 3
+    post["dev_root"].append({"name": "rt/", "bytes": 4, "over_budget": False})
+    post["dev_root"].append({"name": private, "bytes": 0, "over_budget": cause == "class"})
+    post["readable_bytes"] += 7
+    if cause == "growth":
+        post["dev_root"][1]["bytes"] += limit
+        post["readable_bytes"] += limit
+    elif cause == "layout":
+        post["out_of_layout"] = [private]
+    sealed = []
+    monkeypatch.setattr(portable, "_measure", lambda *args: (post, {}))
+    monkeypatch.setattr(portable, "_evidence", lambda _dir, _file, data, _owner: sealed.append(data))
+    state = {"artifacts": tmp_path, "storage_owner": str(tmp_path), "baseline_report": baseline,
+             "pre_review": {"delta_readable_bytes": 1}, "projected_review": {"delta_readable_bytes": 6}}
+    with pytest.raises(portable.GrowthReviewRequiredError) as error:
+        portable._storage_post(state, None)
+    assert len(sealed) == 1 and sealed[0]["post_review"]["status"] == "REVIEW_REQUIRED"
+    message = str(error.value)
+    assert private not in message and str(tmp_path) not in message
+    assert "preserve candidate " in message
+    summary = json.loads(message.split("preserve candidate ", 1)[1])
+    assert summary["limit_bytes"] == limit
+    assert summary["pre_delta_bytes"] == 1 and summary["projected_delta_bytes"] == 6
+    assert summary["post_delta_bytes"] == (limit + 7 if cause == "growth" else 7)
+    assert summary["post_class_delta_bytes"]["cache/"] == 3
+    assert summary["post_class_delta_bytes"]["rt/"] == (limit + 4 if cause == "growth" else 4)
+    assert summary["new_over_budget_count"] == int(cause == "class")
+    assert summary["new_layout_exception_count"] == int(cause == "layout")
+
+
 def test_live_workflow_runtime_consumers_initialize_fixed_job_forecasts():
     import yaml
     root = Path(__file__).resolve().parents[1]

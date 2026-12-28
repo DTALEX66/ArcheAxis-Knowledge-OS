@@ -951,6 +951,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          # Use the same project cache for the initial sync and the isolated runtime install.
+          cache-local-path: ${{ env.UV_CACHE_DIR }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Publish self-contained Avalonia desktop
         shell: pwsh
@@ -1130,6 +1132,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          # Use the same project cache for the initial sync and the isolated runtime install.
+          cache-local-path: ${{ env.UV_CACHE_DIR }}
       - name: Resolve effective Cargo cache inputs
         id: cargo_cache
         run: python -B -m scripts.runtime.cargo_cache --profile fast --github-output
@@ -1450,6 +1454,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
+          # Use the same project cache for the initial sync and the isolated runtime install.
+          cache-local-path: ${{ env.UV_CACHE_DIR }}
       - uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
         with:
           node-version: "22"
