@@ -43,12 +43,38 @@ def no_link(path):
             raise ValueError("Linked path refused")
 
 
+def _project_local_roots(project):
+    roots = [project / ".project-local"]
+    dotgit = project / ".git"
+    try:
+        if dotgit.is_file():
+            text = dotgit.read_text(encoding="utf-8").strip()
+            if text.startswith("gitdir:"):
+                gitdir = Path(text.split(":", 1)[1].strip())
+                if not gitdir.is_absolute():
+                    gitdir = project / gitdir
+                # Linked worktree gitdir: <storage-owner>/.git/worktrees/<name>.
+                if (gitdir.parent.name == "worktrees" and len(gitdir.parents) >= 3
+                        and gitdir.parents[1].name == ".git"):
+                    owner = gitdir.parents[2]
+                    shared = lexical_path(owner) / ".project-local"
+                    if shared not in roots:
+                        roots.append(shared)
+    except (OSError, ValueError, IndexError):
+        pass
+    return roots
+
+
 def owned_path(value, project):
     path = lexical_path(value)
     project = lexical_path(project)
-    if not path.is_relative_to(project / ".project-local") or path == project / ".project-local":
+    roots = _project_local_roots(project)
+    if not any(path.is_relative_to(root) and path != root for root in roots):
         raise ValueError("Dedicated project-local child required")
     no_link(project)
+    for root in roots:
+        if path.is_relative_to(root):
+            no_link(root)
     no_link(path)
     return path
 
