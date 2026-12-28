@@ -2246,6 +2246,51 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         self.assertGreater(retry_index, enable_index)
         self.assertFalse(any(action[0] == "page" for action in actions[enable_index:retry_index]))
 
+    def test_simulated_p15_radix_panel_state_and_error_attribution(self):
+        # Correct panel already selected with collapsed rail: never force the rail open.
+        _, actions, _ = self.exercise_capability_probe(state_overrides={"rail_expanded": False, "resource_settings": True})
+        self.assertFalse(any(".sideglass-dock-toggle" in str(action) for action in actions))
+        self.assertFalse(any("@role='tab'" in str(action) for action in actions))
+        self.assertIn(("click", "刷新工作区能力设置", ""), actions)
+
+        # Unselected tab with collapsed rail: use the real rail toggle and tab, restore rail.
+        _, actions, _ = self.exercise_capability_probe(state_overrides={"rail_expanded": False, "resource_settings": False})
+        self.assertIn(('selector', '.sideglass-dock-toggle[aria-expanded="false"]'), actions)
+        self.assertIn(('selector', '.sideglass-dock-toggle[aria-expanded="true"]'), actions)
+        self.assertTrue(any("@role='tab'" in str(action) and "接入来源与运行设置" in str(action) for action in actions))
+        toggle_indices = [i for i, action in enumerate(actions) if ".sideglass-dock-toggle" in str(action)]
+        tab_indices = [i for i, action in enumerate(actions) if "@role='tab'" in str(action)]
+        self.assertEqual(len(toggle_indices), 2)
+        self.assertLess(toggle_indices[0], tab_indices[0])
+        self.assertLess(tab_indices[0], toggle_indices[1])
+
+        # Correct panel selected with expanded rail: no toggle required.
+        _, actions, _ = self.exercise_capability_probe(state_overrides={"rail_expanded": True, "resource_settings": True})
+        self.assertFalse(any(".sideglass-dock-toggle" in str(action) for action in actions))
+
+        # Negative cases: panel identity, collapsed-hidden panel and duplicate targets.
+        for overrides in (
+            {"dom_panel_id": "other-panel"},
+            {"wrong_panel": True},
+            {"panel_hidden": True},
+            {"duplicate_tab": True},
+            {"duplicate_panel": True},
+            {"duplicate_settings": True},
+            {"duplicate_refresh": True},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(AssertionError):
+                    self.exercise_capability_probe(state_overrides=overrides)
+
+        # Errors and duplicate buttons outside the bound panel must not be mistaken for the panel.
+        _, actions, _ = self.exercise_capability_probe(
+            state_overrides={"foreign_disable": True, "foreign_refresh": True, "alert_text": "能力变更未确认"}
+        )
+        disable_actions = [action for action in actions if "禁用文字解析" in str(action)]
+        self.assertEqual(len(disable_actions), 1)
+        self.assertIn("@id='probe-resources-panel'", disable_actions[0][1])
+        self.assertIn(("click", "刷新工作区能力设置", ""), actions)
+
     def test_simulated_enable_must_not_autoexecute_and_retry_cannot_change_identity(self):
         with self.assertRaisesRegex(AssertionError, "automatically"):
             self.exercise_capability_probe(autoexecute=True)
@@ -2258,7 +2303,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         with self.assertRaises(AssertionError):
             self.exercise_capability_probe(changed_journal=True)
 
-    def exercise_capability_probe(self, autoexecute=False, wrong_retry=False, wrong_budget=False, restart_execute=False, changed_journal=False):
+    def exercise_capability_probe(self, autoexecute=False, wrong_retry=False, wrong_budget=False, restart_execute=False, changed_journal=False, state_overrides=None):
         frozen, refused, succeeded = self.capability_fixture()
         # Match the native UUID-shaped request text; pure tests never execute a host or model.
         frozen["request_id"] = "read_run_1234-abcd"
@@ -2273,7 +2318,11 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             "hydrated": False,
             "journal": None,
             "request_details_open": False,
+            "resource_settings": True,
+            "rail_expanded": False,
+            "panel_id": "probe-resources-panel",
         }
+        state.update(state_overrides or {})
         actions, restarts = [], []
         text = "Authored source text\n"
         output = {
@@ -2314,13 +2363,24 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 state["page"] = "#page=" + page
                 actions.append(("page", page))
 
-            def click_selector(self, selector):
+            def click_selector(self, selector, reason=None):
                 actions.append(("selector", selector))
-                if "@role='tab'" in selector and "接入来源与运行设置" in selector:
+                if selector == '.diagnostic-center button[aria-label="关闭系统与诊断"]':
+                    state["diagnostic"] = False
+                elif selector == '.sideglass-dock-toggle[aria-expanded="false"]':
+                    assert state["rail_expanded"] is False, "side rail toggle state mismatch"
+                    state["rail_expanded"] = True
+                elif selector == '.sideglass-dock-toggle[aria-expanded="true"]':
+                    assert state["rail_expanded"] is True, "side rail toggle state mismatch"
+                    state["rail_expanded"] = False
+                elif "@role='tab'" in selector and "接入来源与运行设置" in selector:
                     assert state["page"] == "#page=15"
+                    assert state["rail_expanded"] is True, "tab requires the real expanded side rail"
                     state["resource_settings"] = True
-                elif "文档与来源详细信息：文档与来源详细信息" in selector:
+                elif "data-diagnostic-label='文档与来源详细信息'" in selector or "文档与来源详细信息：文档与来源详细信息" in selector:
                     state["diagnostic"] = True
+                elif "summary[normalize-space(.)='系统与诊断']" in selector and selector.endswith("/summary"):
+                    pass
                 elif "禁用文字解析" in selector:
                     state["enabled"] = False
                 elif selector == "//*[@data-recovery-request=" + self_test.probe.xpath_literal(frozen["request_id"]) + "]//button[@data-recovery-action='restore']":
@@ -2347,8 +2407,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
 
             def click(self, label, scope=""):
                 actions.append(("click", label, scope))
-                if label == "刷新本机可用功能":
-                    assert state.get("resource_settings"), "Capability refresh requires the real resource settings tab"
+                if label == "刷新工作区能力设置":
+                    assert state.get("resource_settings"), "Capability refresh requires the real resource settings panel"
                 elif label == "执行真实内容转换":
                     state["new_job"] = True
                     state["journal"] = {**copy.deepcopy(frozen), "source_id": "source-exact",
@@ -2372,7 +2432,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                     state["finished"] = True
                 elif label == "关闭运行诊断":
                     state["diagnostic"] = False
-                elif label not in {"刷新本机可用功能", "整理此来源为知识候选"}:
+                elif label not in {"刷新工作区能力设置", "整理此来源为知识候选"}:
                     raise AssertionError("unexpected click " + label)
 
         self_test = self
@@ -2413,12 +2473,43 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 return copy.deepcopy(document)
             raise AssertionError("unexpected operation")
 
+        def resource_dom():
+            selected = state.get("resource_settings", False)
+            expanded = state.get("rail_expanded", False)
+            panel_id = state.get("panel_id", "probe-resources-panel")
+            rail = '<aside class="sideglass-rail"' + ("" if expanded else " hidden") + '><button role="tab" aria-controls="' + panel_id + '" aria-selected="' + str(selected).lower() + '">接入来源与运行设置</button>'
+            if state.get("duplicate_tab"):
+                rail += '<button role="tab" aria-controls="' + panel_id + '" aria-selected="false">接入来源与运行设置</button>'
+            rail += '</aside>'
+            toggle = '<button class="sideglass-dock-toggle" aria-expanded="' + str(expanded).lower() + '"></button>'
+            settings = ('<section aria-label="工作区能力设置与连接">'
+                        '<button>刷新工作区能力设置</button>'
+                        '<button aria-label="禁用文字解析">禁用文字解析</button>')
+            if state.get("alert_text"):
+                settings += '<p role="alert">' + state["alert_text"] + '</p>'
+            settings += '</section>'
+            if state.get("duplicate_settings"):
+                settings += '<section aria-label="工作区能力设置与连接"><button>刷新工作区能力设置</button></section>'
+            if state.get("duplicate_refresh"):
+                settings = settings.replace('<button>刷新工作区能力设置</button>',
+                                            '<button>刷新工作区能力设置</button><button>刷新工作区能力设置</button>', 1)
+            dom_panel_id = state.get("dom_panel_id", panel_id)
+            panel = '<div id="' + dom_panel_id + '" role="tabpanel"' + (" hidden" if state.get("panel_hidden") else "") + '>'
+            panel += "" if state.get("wrong_panel") else settings
+            panel += '</div>'
+            if state.get("duplicate_panel"):
+                panel += '<div id="' + dom_panel_id + '" role="tabpanel">' + settings + '</div>'
+            foreign = ''
+            if state.get("foreign_refresh"):
+                foreign += '<section aria-label="工作区能力设置与连接"><button>刷新工作区能力设置</button></section>'
+            if state.get("foreign_disable"):
+                foreign += '<button aria-label="禁用文字解析">禁用文字解析</button>'
+            return ('<main data-current-page-id="' + state["page"].removeprefix("#page=") + '"></main>'
+                    '<section aria-label="资源与扩展内容">' + toggle + rail + panel + foreign + '</section>')
+
         def js(script):
             if "资源与扩展内容" in script:
-                selected = state.get("resource_settings", False)
-                markup = '<main data-current-page-id="' + state["page"].removeprefix("#page=") + '"></main><section aria-label="资源与扩展内容"><button role="tab" aria-selected="' + str(selected).lower() + '">接入来源与运行设置</button>'
-                markup += '<button>刷新本机可用功能</button>' if selected else ''
-                return evaluate(script, markup + '</section>')
+                return evaluate(script, resource_dom())
             if script.startswith("const visible=n") or script.startswith("const rows="):
                 return evaluate(script, reader_dom(document, diagnostic=state.get("diagnostic", False)))
             if "const root=" in script:

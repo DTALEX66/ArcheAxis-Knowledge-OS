@@ -113,27 +113,64 @@ const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hi
 const pages=[...document.querySelectorAll('[data-current-page-id]')];
 const resources=[...document.querySelectorAll('section[aria-label="资源与扩展内容"]')].filter(visible);
 const root=resources.length===1?resources[0]:null;
-const tabs=[...(root?.querySelectorAll('button[role="tab"]')??[])].filter(n=>visible(n)&&n.textContent==='接入来源与运行设置');
-const refresh=[...(root?.querySelectorAll('button')??[])].filter(n=>visible(n)&&n.textContent==='刷新本机可用功能');
+const tabs=[...(root?.querySelectorAll('button[role="tab"]')??[])].filter(n=>n.textContent.trim()==='接入来源与运行设置');
+const tab=tabs.length===1?tabs[0]:null;
+const controls=tab?.getAttribute('aria-controls')||'';
+const panel=controls?document.getElementById(controls):null;
+const panel_unique=!!panel&&panel.getAttribute('role')==='tabpanel'&&[...document.querySelectorAll('[role="tabpanel"]')].filter(n=>n.id===controls).length===1;
+const panel_visible=panel_unique&&visible(panel)&&!!root?.contains(panel);
+const settings=panel_visible?[...panel.querySelectorAll('section[aria-label="工作区能力设置与连接"]')].filter(visible):[];
+const refresh=settings.length===1?[...settings[0].querySelectorAll('button')].filter(n=>visible(n)&&n.textContent.trim()==='刷新工作区能力设置'):[];
+const alerts=settings.length===1?[...settings[0].querySelectorAll('[role="alert"]')].filter(visible).map(n=>n.textContent.trim()):[];
+const toggle=document.querySelector('.sideglass-dock-toggle');
 return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
- resource_count:resources.length,tab_count:tabs.length,tab_enabled:tabs.length===1&&!tabs[0].matches(':disabled'),
- selected:tabs.length===1&&tabs[0].getAttribute('aria-selected')==='true',
- refresh_count:refresh.length,refresh_enabled:refresh.length===1&&!refresh[0].matches(':disabled')};
+ resource_count:resources.length,tab_count:tabs.length,tab_visible:visible(tab),
+ tab_enabled:!!tab&&!tab.matches(':disabled'),
+ selected:tab?.getAttribute('aria-selected')==='true',
+ panel_id:controls,panel_unique:panel_unique,panel_visible:panel_visible,
+ settings_count:settings.length,refresh_count:refresh.length,
+ refresh_enabled:refresh.length===1&&!refresh[0].matches(':disabled'),
+ alerts:alerts,toggle_expanded:toggle?.getAttribute('aria-expanded')??null};
 """.strip()
+
+RESOURCE_SETTINGS_READY = (
+    "const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();"
+    "return view.page==='15'&&view.resource_count===1&&view.tab_count===1&&view.tab_enabled&&"
+    "view.selected&&view.panel_unique&&view.panel_visible&&view.settings_count===1&&"
+    "view.refresh_count===1&&view.refresh_enabled;"
+)
 
 
 def open_resource_settings(ui, js, wait):
-    """Use the current resource tab before changing a workspace capability."""
+    """Verify the unique Radix tab/panel for workspace capability settings.
+
+    The collapsed side rail can hide the tab trigger while the correct panel is
+    already selected and visible; in that state do not force the rail open.
+    Only an unselected/hidden panel triggers the real side-rail toggle and tab.
+    """
     wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.page==='15'&&view.resource_count===1&&view.tab_count===1&&view.tab_enabled;")
     observed = js(RESOURCE_SETTINGS_OBSERVATION)
     assert observed["page"] == "15" and observed["resource_count"] == 1
     assert observed["tab_count"] == 1 and observed["tab_enabled"], "Missing, ambiguous or disabled resource settings tab"
-    if not observed["selected"]:
+    if not (observed["selected"] and observed["panel_visible"]):
+        expanded_by_probe = False
+        if observed["toggle_expanded"] == "false":
+            ui.click_selector('.sideglass-dock-toggle[aria-expanded="false"]', "css selector")
+            expanded_by_probe = True
+            wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.toggle_expanded==='true'&&view.tab_visible;")
         ui.click_revealed_selector("//section[@aria-label='资源与扩展内容' and not(ancestor-or-self::*[@hidden])]//button[@role='tab' and normalize-space(.)='接入来源与运行设置']")
-    wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.page==='15'&&view.resource_count===1&&view.tab_count===1&&view.tab_enabled&&view.selected&&view.refresh_count===1&&view.refresh_enabled;")
+        wait(RESOURCE_SETTINGS_READY)
+        if expanded_by_probe:
+            ui.click_selector('.sideglass-dock-toggle[aria-expanded="true"]', "css selector")
+            wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.toggle_expanded==='false';")
+    wait(RESOURCE_SETTINGS_READY)
     current = js(RESOURCE_SETTINGS_OBSERVATION)
     assert current["page"] == "15" and current["resource_count"] == 1 and current["tab_count"] == 1
-    assert current["tab_enabled"] and current["selected"] and current["refresh_count"] == 1 and current["refresh_enabled"], "Resource settings did not become uniquely visible and enabled"
+    assert current["tab_enabled"] and current["selected"] and current["panel_unique"] and current["panel_visible"]
+    assert current["settings_count"] == 1 and current["refresh_count"] == 1 and current["refresh_enabled"], (
+        "Workspace capability settings panel did not become uniquely visible and enabled"
+    )
+    return current
 
 
 def open_reader_attributes(ui, js):
@@ -3039,10 +3076,14 @@ def capability_refusal_recovery(
         execution_surface="CURRENT_GROUPED_NATIVE_UI",
     )
     ui.page("15")
-    open_resource_settings(ui, js, wait)
-    ui.click("刷新本机可用功能")
+    panel = open_resource_settings(ui, js, wait)
+    ui.click("刷新工作区能力设置")
     capability_permission(read, True)
-    ui.click_selector("//button[@aria-label='禁用文字解析']")
+    settings_scope = (
+        "//*[@id=" + xpath_literal(panel["panel_id"]) + " and @role='tabpanel']"
+        "//section[@aria-label='工作区能力设置与连接']"
+    )
+    ui.click_revealed_selector(settings_scope + "//button[@aria-label='禁用文字解析']")
     result["disabled"] = poll(
         read,
         "capabilities_list",
