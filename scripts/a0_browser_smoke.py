@@ -658,6 +658,9 @@ HOST_BRIDGE_STUB_TEMPLATE = """
       pending_document_id:state.pending_original?"doc_req_"+await journalHash(state.pending_original.create_request_id):null};
     return {status:200,body:copyJournal(journal)};
   }
+  // Explicit empty synthetic batch history for the real P16 read-only control.
+  // No folder bytes, registered batch, upload, conversion or real Core here.
+  window.__A0_FOLDER_HISTORY_READS__=[];
   window.__TAURI__ = {
     core: {
       invoke: async (command, request) => {
@@ -672,6 +675,13 @@ HOST_BRIDGE_STUB_TEMPLATE = """
           }
           const journalAnswer=await journalFixture(operation,request?.request?.payload??{});
           if(journalAnswer)return journalAnswer;
+          if(operation==="ingest_batches_list") {
+            const payload=request?.request?.payload??{};
+            if(payload.cursor)return {status:409,body:{error:"NO_SIMULATED_HISTORY_NEXT_PAGE"}};
+            window.__A0_FOLDER_HISTORY_READS__.push(structuredClone(payload));
+            return {status:200,body:{schema:"archeaxis.ingest-batches/v1",workspace_id:journal.workspace_id,
+              restore_epoch:journal.restore_epoch,batches:[],next_cursor:null}};
+          }
           if(operation==="source_jobs") {
             const sourceId=request?.request?.payload?.source_id;
             return bodies.sources_list.sources.some(source=>source.source_id===sourceId)
@@ -1858,27 +1868,61 @@ def wait_reader_fit(page) -> None:
 
 
 
-def check_reader_batch_tools(reader, editor):
-    """Reach folder tools through Properties without changing or hiding the reader."""
+def check_reader_batch_tools(page, reader, editor):
+    """P03 fixed reading is retained; the one global folder owner is P16."""
     props=reader.get_by_role("button",name="属性与引用",exact=True)
     assert props.get_attribute("aria-expanded")=="false"
-    folder=reader.locator("input[aria-label='选择文件夹']")
-    assert not folder.is_visible()
+    owner=editor.element_handle()
+    assert owner is not None and "绑定历史正文 1 v1" in editor.inner_text()
+    before=page.evaluate("window.__A0_DOCUMENT_FIXTURE__.calls.length")
+    # An ordinary document has no selected batch, even inside Properties.
+    assert reader.locator("input[aria-label='选择文件夹']").count()==0
+    assert reader.locator("details.reader-batch-tools").count()==0
     props.click()
-    batch=reader.locator("details.reader-batch-tools")
+    reader.locator(".stitch-reader-details").wait_for(state="visible")
+    assert reader.locator("input[aria-label='选择文件夹']").count()==0
+    assert reader.locator("details.reader-batch-tools").count()==0
+    assert reader.get_by_role("button",name="读取历史批次",include_hidden=True).count()==0
+    assert editor.evaluate("(node,old)=>node.isConnected && node===old",owner)
+    props.click()
+    assert props.get_attribute("aria-expanded")=="false"
+    assert "绑定历史正文 1 v1" in editor.inner_text()
+    # The original file-picker contract is tested at its real P16 owner;
+    # no directory is chosen and no upload or conversion is sent.
+    navigate_ui_page(page,"16")
+    intake=page.get_by_role("region",name="导入、导出与互通",exact=True)
+    batch=intake.locator("details.exchange-folder-import")
     batch.wait_for(state="visible")
+    folder=batch.locator("input[aria-label='选择文件夹']")
     assert batch.count()==folder.count()==1
     assert folder.evaluate("(el,owner)=>el.closest('details')===owner",batch.element_handle())
     assert batch.get_attribute("open") is None and not folder.is_visible()
     batch.locator(":scope > summary").click()
     folder.wait_for(state="visible")
     assert folder.evaluate("el=>el.webkitdirectory && el.multiple")
+    history=batch.get_by_role("button",name="读取历史批次",exact=True)
+    history.wait_for(state="visible");history.scroll_into_view_if_needed()
+    history_box=visible_control_box(history)
+    assert history_box["reachable"] and history_box["height"]>=24,history_box
+    history_before=page.evaluate("window.__A0_FOLDER_HISTORY_READS__.length")
+    history.click()
+    page.wait_for_function("count=>window.__A0_FOLDER_HISTORY_READS__.length===count+1",arg=history_before)
+    page.wait_for_function("()=>[...document.querySelectorAll('.exchange-folder-import button')].some(n=>n.innerText==='读取历史批次'&&!n.disabled)")
+    assert page.evaluate("window.__A0_FOLDER_HISTORY_READS__.at(-1)")=={}
     batch.locator(":scope > summary").click()
     folder.wait_for(state="hidden")
     assert batch.get_attribute("open") is None
-    props.click()
-    assert props.get_attribute("aria-expanded")=="false"
+    # Actual return to the same fixed reading scene; no arbitrary substitute,
+    # and no claim the empty fixture restored a persisted real batch.
+    navigate_ui_page(page,"03")
+    reader.wait_for();editor.wait_for()
     assert "绑定历史正文 1 v1" in editor.inner_text()
+    assert reader.locator("details.reader-batch-tools").count()==0
+    no_writes=page.evaluate("start=>window.__A0_DOCUMENT_FIXTURE__.calls.slice(start).filter(c=>['source_import','ingest_batch_register','ingest_member_import','ingest_member_enqueue','ingest_member_relations_apply','job_execute','document_draft','document_create'].includes(c.operation))",arg=before)
+    assert not no_writes,no_writes
+    return {"hidden_by_default":True,"explicit_toggle_tested":True,"document_retained":True,
+        "ordinary_reader_has_no_global_batch":True,"global_owner":"P16","history_control":history_box,
+        "history_read":"EXPLICIT_EMPTY_SYNTHETIC_HISTORY","authored_writes":no_writes}
 
 
 def read_semantic_reading(browser, viewport, problems, theme):
@@ -1908,9 +1952,9 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert "绑定历史正文 1 v1" in editor.inner_text()
         assert reader.locator("details.template-launcher").count() == 0
         assert reader.locator("input[aria-label='导入原件']").count() == 0
-        # Batch link/attachment work is an explicit, normally collapsed reader
-        # tool. Its retained file input must not leak into the default reading UI.
-        check_reader_batch_tools(reader, editor)
+        # P16 owns file selection/history; ordinary P03 must not repeat it.
+        # The actual return verifies the same fixed document.
+        batch_proof=check_reader_batch_tools(page,reader,editor)
         properties = reader.get_by_role('button', name='属性与引用', exact=True)
         details_owner = reader.locator('.stitch-reader-details').element_handle()
         assert details_owner is not None and not reader.locator('.stitch-reader-details').is_visible()
@@ -2005,7 +2049,7 @@ def read_semantic_reading(browser, viewport, problems, theme):
 
         return {"evidence":"SIMULATED_HOST_CORE_FIXTURE", "theme":theme,"viewport":label,
             "document_id":"a0_target_1","new_library":True,"new_reader":True,
-            "batch_tools":{"hidden_by_default":True,"explicit_toggle_tested":True,"document_retained":True},
+            "batch_tools":batch_proof,
             "properties":{"hidden_by_default":True,"explicit_toggle_tested":True,"same_owner_retained":True},
             "geometry":geometry,"library_screenshot":_recorded(library_shot),
             "reader_screenshot":_recorded(reader_shot)}
@@ -2188,8 +2232,8 @@ def canonical_host_surface(browser, problems):
         editor = reader.get_by_role("textbox", name="文档草稿")
         editor.wait_for()
         assert "绑定历史正文 1 v1" in editor.inner_text()
+        batch_proof=check_reader_batch_tools(page,reader,editor)
         owner = editor.element_handle()
-        check_reader_batch_tools(reader, editor)
         for theme in AAOS_THEME_IDS:
             select_ui_theme(page, theme)
             assert owner.evaluate("el => el.isConnected") and "绑定历史正文 1 v1" in editor.inner_text()
@@ -2218,7 +2262,7 @@ def canonical_host_surface(browser, problems):
         page.get_by_role("button", name="退出聚焦模式", exact=True).click()
         page.locator(".fusion-rail").wait_for()
         assert enter_focus.evaluate("el => el === document.activeElement")
-        return {"navigation": navigation, "reader": "a0_target_1", "folder_affordance": True,
+        return {"navigation": navigation, "reader": "a0_target_1", "folder_affordance": True, "batch_tools":batch_proof,
                 "diagnostics_focus_restored": True, "learning_focus_restored": True,
                 "source_navigation": source_navigation,
                 "semantic_reading": [read_semantic_reading(browser, viewport, problems, theme)

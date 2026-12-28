@@ -39,6 +39,33 @@ assert.equal(unsupported.status,409);console.log('SIMULATED_JOURNAL_FIXTURE_PASS
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "SIMULATED_JOURNAL_FIXTURE_PASS"
 
+
+def test_declared_p16_empty_history_preserves_scope_and_fixed_document():
+    """Execute real host-stub JS; never confuse an empty fixture with Core history."""
+    smoke = _load_smoke_module()
+    node = shutil.which("node")
+    assert node is not None
+    script = "import {webcrypto} from 'node:crypto'; import assert from 'node:assert/strict'; globalThis.window={}; if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});\n"
+    script += smoke.host_bridge_stub(stateful_documents=True)
+    script += """
+const call=(operation,payload={})=>window.__TAURI__.core.invoke('core_command',{request:{operation,payload}});
+const scope=await call('ui_state_read');
+const before=await call('document_get',{document_id:'a0_target_1'});
+const result=await call('ingest_batches_list');
+assert.equal(result.status,200);
+assert.deepEqual(result.body,{schema:'archeaxis.ingest-batches/v1',workspace_id:scope.body.workspace_id,restore_epoch:scope.body.restore_epoch,batches:[],next_cursor:null});
+assert.deepEqual(window.__A0_FOLDER_HISTORY_READS__,[{}]);
+assert.equal((await call('ingest_batches_list',{cursor:'not-modeled'})).status,409);
+assert.equal(window.__A0_FOLDER_HISTORY_READS__.length,1);
+assert.deepEqual(await call('document_get',{document_id:'a0_target_1'}),before);
+assert.equal(window.__A0_DOCUMENT_FIXTURE__.calls.filter(c=>['document_create','document_draft','source_import','ingest_member_relations_apply'].includes(c.operation)).length,0);
+console.log('SIMULATED_P16_HISTORY_SCOPE_PASS');
+"""
+    result = subprocess.run([node, "--input-type=module"], input=script, text=True,
+                            capture_output=True, timeout=20, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "SIMULATED_P16_HISTORY_SCOPE_PASS"
+
 def _load_smoke_module():
     path = Path(__file__).resolve().parents[1] / "scripts" / "a0_browser_smoke.py"
     spec = importlib.util.spec_from_file_location("a0_browser_smoke_under_test", path)
