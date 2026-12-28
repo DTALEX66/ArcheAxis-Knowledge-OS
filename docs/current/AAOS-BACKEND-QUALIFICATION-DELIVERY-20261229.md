@@ -60,6 +60,24 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 | `tests/test_grouped_native_owner_probe.py` | mock 改为真实 Radix tab/aria-controls/panel 结构；新增 `test_simulated_p15_radix_panel_state_and_error_attribution`：折叠侧轨且正确 panel 已选中（0 次 toggle）、未选中时真实 toggle+tab+恢复、展开态、7 组反面（缺失/错配 panel、隐藏 panel、重复 tab/panel/settings/refresh）、面板外错误与重复按钮不误认；并修复旧 mock 对 `restored_reader` 诊断控件与 `click_selector` 签名的漂移 |
 | `tests/test_grouped_import_disclosures.py` | 同步更新 21 组 P15 观察正反例（含折叠侧轨选中 tab 不可见的正例） |
 
+**全量 pytest 红项修复（第 2 批，提交 `4f526114`）**：
+
+| 文件 | 改动与根因 |
+| --- | --- |
+| `scripts/runtime/dev.py` | `file_lock` 在 Windows 上多个进程首次同时创建共享锁文件时会瞬时 `PermissionError`/`FileExistsError`；改为有界重试（最长 30s）后，`test_cas_same_key_concurrent_registration_keeps_one_atomic_index` 连续 20/20 PASS，并发 `cas-put` 不再崩溃 |
+| `scripts/release/stage_backend_runtime.py` | `main()` 在 `args.out.exists()` 前先 `reject_reparse(args.out)`，避免链接/不受信任装入点输出路径抛出原始 `OSError`，改为结构化 `linked` 拒绝 |
+| `tests/dom_harness.py`、`tests/test_native_probe_focus_and_dom.py` | HTML 评估环境补 `location`；探针 mock 按当前状态回填 `location.hash`，使真实探针确认流程断言可执行 |
+| `tests/test_probe_identity_regression.py` | 学习诊断/阅读器诊断 mock 同步当前探针的 `.diagnostic-center`、`data-diagnostic-label`、`click_selector(reason)` 与关闭控件；保留原身份/负例断言 |
+| `tests/test_axr060_completion_audit.py` | 将 `docs/current/AAOS-P23-COMPONENT-REVIEW.csv` 与组件采用 CSV 同列，掩码已核对外部上游 commit pin；非上游 SHA 仍全部要求真实对象 |
+| `tests/test_handshake_contract_probe.py` | linked worktree 下工作区位于 `storage_owner/.project-local/runs`，按 `dev.owners(REPO)[0]` 解析；保留 6 段路径断言 |
+| `README.md`、`docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv` | 恢复历史发布不构成完成声明的必需语句；按当前前端源码重新生成能力接口 CSV（新增 `personal_resources_*` 与组件发现） |
+
+**真实 Core 本地联调（使用既有预编译 release Core，非当前源码重建）**：
+- Core 二进制副本 SHA-256 `5d977363f4f6766c2125a2a8072552e129a7b30d60638012c74db69487edbb57`（取自共享 `.project-local/build/cargo/release/archeaxis-api.exe`，构建时间 2026-12-28 10:03，早于 `348edf5f`，`build_binding` 未核；仅作本地真实协议/持久化补充证据，不冒充当前源码云端资格）。
+- `core_release_lifecycle_probe.py`：**PASS_SYNTHETIC_LIFECYCLE**（冷启动、`/system/version` 200、错误 session 409、machine token 403、正常关机 202/exit0、重启读回一致）。
+- 真实 ODS/SRT 固定定位 + 研究 V1/V2/V3 + 冲突/非法引文拒绝 + 两次重启读回：**ok=true，44 HTTP 步**；ODS 双表等值定位 `西区/r2c2`，SRT 重复字幕按 cue-index 与时间绑定，错误 cue 配对 400；证据 `.project-local/qa/format-journey.json`。
+- 真实 P23 高规模：**800 份混合原件（TXT/CSV/MD/HTML/SRT/JSON）+ 2200 份派生文档 = 3000 项**；30 页游标分页无重复无遗漏（`unique_pins=3000`），类别/标题搜索、预览、404/409/403、收藏与集合保存、重启后分页与固定字节读回全部通过；证据 `.project-local/qa/scale-journey-full.json`。
+
 定向验证（SIMULATED DOM，真实探针 JS + jsdom，非浏览器/原生）：
 - `tests/test_grouped_native_owner_probe.py` → **89 passed, 244 subtests passed**；
 - `tests/test_grouped_import_disclosures.py` → **5 passed, 34 subtests passed**；
@@ -71,8 +89,8 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 ### 5.1 最新完整 CI（实读 GH API，非转述）
 
-`52330162705`（`integration/aaos-current@348edf5f`，已终态 FAIL）：
-- PASS 14：`gateplan`、`lint`、`format-targeted`、`wheel-smoke`、`workers-vnext`、`rust-vnext`、`desktop-build`、`desktop-fast`、`browser-smoke`、`contracts-vnext`、`green-candidate-vnext`、`desktop-vnext` 等。
+`52330162705`（`integration/aaos-current@348edf5f`，已终态 FAIL；**12 项独立成功、2 项独立失败、4 项跳过，另聚合门失败**）：
+- PASS 12：`gateplan`、`lint`、`format-targeted`、`wheel-smoke`、`workers-vnext`、`rust-vnext`、`desktop-build`、`desktop-fast`、`browser-smoke`、`contracts-vnext`、`green-candidate-vnext`、`desktop-vnext`。
 - FAIL 2：
   1. `test (3.12)`：唯一失败为 `pillow 13.0.0 / CVE-2026-137940` 的 `pip-audit 2.10.1 --strict`。按 Owner 决定保留正式 FAIL 记录，不关闭/降格扫描、不降级到受影响旧版本、不假称发行通过；官方修复待 13.1.0 验证。
   2. `installer-lifecycle`：实际安装版 WebDriver 分组旅程第 3 组在 `capability_refusal_recovery` → `open_resource_settings` 超时；原始失败回执在 artifact `18067701470` 的 `runs/fd2a08c715/webdriver-de0a5b5dbd4c/tmp/journey/receipt.json`（`ok=false`，`source_consistent=true`，前两组 `ok=true`；`traceback` 指向 `aaos01_grouped_owner_loop.py:3042`）。根因：P15 真实可见区域已由 `接入来源与运行设置` 改为「工作区能力设置与连接」，刷新按钮为「刷新工作区能力设置」，且折叠左轨隐藏了 Radix tab 触发器，旧探针只按 `visible(tab)` 与旧文案定位。本轮已按真实契约修复探针与对应 mock（详见第 4 节），不修改前端与默认侧栏，不启动重复云 CI；保留原失败回执。
@@ -82,13 +100,14 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 ### 5.2 本机验证边界
 
 - Python 3.12.13 venv（`pytest 9.1.1`）：定向 49 passed、修复后 OCR/媒体 32 passed、P15 两组 mock 共 94 passed（278 subtests）、治理定向 59 passed / 1 skipped。全量 `pytest tests/` 本机运行至 71% 时因中途修复探针而中止，未以部分运行冒充全量 PASS；其中 `test_approved_paths.py::test_rejects_windows_junction_escape_when_supported` 在本机不受信任装入点环境触发 `WinError 448`（既有环境限制，非本轮改动），`test_final_governance_invariants.py` 在复用主根已验证的 `.project-local/cache/archive-trees` 元数据后 PASS。
-- Rust 本机 `cargo test -p archeaxis-domain` 受阻：环境无 MSVC `cl.exe`（`vswhere` 无已安装 VS），`libsqlite3-sys` bundled sqlite3 构建失败；**不视作 Rust 测试失败**，以云端 `rust-vnext` PASS 为当前 Rust 证据，本机未验项如实保留。
+- Rust 本机 `cargo test -p archeaxis-domain` 受阻：外部工具链 `D:/All projects/OS External Configuration/10-toolchains/msvc` 中存在 `cl.exe`/`vcvars64.bat`，但沙箱安全策略禁止 `reg.exe`，导致 `libsqlite3-sys` bundled sqlite3 编译无法完成；未绕过该限制，以云端 `rust-vnext` PASS 为当前 Rust 证据，本机未验项如实保留。
+- 外部工具链限制：`OS External Configuration/.../scoop/apps/.../current` 为不可遍历装入点（`WinError 448`）；本地测试通过 `PATH`/`TESSERACT_CMD`/`TESSDATA_PREFIX` 指向非 junction 版本目录（ffmpeg 8.1.2、tesseract 5.5.0.20241111、tessdata 4.1.0）运行通过，未修改系统安装。
 - 边界区分：云端 `rust-vnext`/`workers-vnext`/`contracts-vnext`/`desktop-fast` 是真实 CI；`browser-smoke` 与视觉矩阵为合成 Core/浏览器，不是原生或真机；安装版仅完成构建与部分旅程，未通过完整安装/升级/卸载/冷启动/数据恢复门。
 
 ### 5.3 模型纠错真实结果
 
 - 27B 早期纠错 0/6 的原证据保留，未改假分、未伪造模型响应。后续在显式 worker 配置（独立 27B 实例、96 思考 tokens、256 生成 tokens、2 分钟限）下，原题 6/6、全新五成员 ZIP 独立样本 10/10 正常回读；此前另有 `qwen3.8-27b` 在 120 s 预算下 119 s 请求超时（503）的真实容量事实。结论仅限对应冻结样本与配置，不宣称泛化、学习增益或正式模型绑定。
-- 本机无授权真实模型调用执行；保留正确故障语义与可测试离线模拟。
+- 本轮实际本地模型验证（LM Studio 127.0.0.1:1234，Core `/api/v1/machine/answers`，`--structured` JSON Schema）：`qwen3.5-4b` 在冻结 rubric 的 original / abstention / transfer 三问全部正确（`finish_reason=stop`，`format_validation=VALID`，含 `endpoint`、`elapsed_s`、`model` 元数据），质量判定 `NO_FAILURE_OBSERVED`，未制造纠错；原件、知识接纳、授权与机器不可自审边界均经真实 Core 执行。原始回执位于共享 `.project-local/runs/1335d7f72e/2ebd2baa8343/artifacts/colearning-real-model/aa891c7225b743a3ae4de60e5c295db1/receipt.json`。27B 本轮加载后另行实测结果在下一轮记录补充。
 
 ## 6. 依赖、兼容与未来接入真实范围
 

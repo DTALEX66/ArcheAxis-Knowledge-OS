@@ -374,7 +374,12 @@ class DevelopmentPaths(unittest.TestCase):
             result = subprocess.run(['cmd', '/c', 'mklink', '/J', str(link), str(target)],
                                     capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.addCleanup(lambda: link.rmdir() if link.exists() else None)
+            def cleanup_junction():
+                try:
+                    os.rmdir(link)
+                except OSError:
+                    pass
+            self.addCleanup(cleanup_junction)
         else:
             link.symlink_to(target, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, 'linked development path'):
