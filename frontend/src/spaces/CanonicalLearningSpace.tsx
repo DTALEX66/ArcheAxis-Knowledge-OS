@@ -1,6 +1,7 @@
 import {ReviewConsolidation,sameReviewVersion} from "../components/ReviewConsolidation";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {hasRestrictedReview, reviewAnswers, validateSubmission, type ReviewSubmission} from "../presentation/learningReviewReadback";
+import { useDraftRecoverySource } from "../workspace/draftRecovery";
 import { AaosButton, useAaosConfirm } from "../design-system/AaosPrimitives";
 import {useOptionalCoreWorkingState} from "../presentation/useCoreWorkingState";
 import type {LearningDraft, PendingReview} from "../presentation/coreWorkingState";
@@ -117,9 +118,25 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   const [reviewPending,setReviewPending] = useState(false);
   const initialSelectionContext=useRef<{workspaceId?:string;restoreEpoch?:string;recovery?:boolean}|null>(null);
   const dirtyOwner = useRef(`learning-review:${crypto.randomUUID()}`).current;
+  // A locally refused answer is neither an accepted draft nor a persisted review.
+  // Preserve only the current input, in this component and original workspace.
+  const [refusedAnswer,setRefusedAnswer]=useState<{text:string;key:string;scope:string;session:NonNullable<typeof working>["session"]} | null>(null);
+  const refusedInput=useRef<HTMLTextAreaElement>(null);
+  function currentRefusal(){
+    if(!refusedAnswer||!working||refusedAnswer.session!==working.session||refusedAnswer.key!==itemKey)return null;
+    const live=working.session.getSnapshot().server;
+    if(!live||live.recovery_requires_confirmation)return null;
+    return refusedAnswer.scope===JSON.stringify([live.workspace_id,live.restore_epoch,live.recovery_requires_confirmation])?refusedAnswer:null;
+  }
+  const refused=currentRefusal();
+  useLayoutEffect(()=>{if(refusedAnswer&&!refused)setRefusedAnswer(null);},[refusedAnswer,refused]);
+  useDraftRecoverySource(dirtyOwner,"未应用的学习输入",()=>{
+    const value=currentRefusal();
+    return value?[{label:"未应用的学习输入（仅本次会话）",text:value.text}]:[];
+  });
   const learningDrafts=working?.state.learning_drafts??localDrafts.current;
-  useEffect(()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:reviewPending||busy||Object.keys(learningDrafts).length>0,
-    practiceDraftOnly:!!working && !reviewPending && !busy && !frozenReview.current}}));},[reviewPending,busy,learningDrafts,answer,rating,dirtyOwner,working?.session]);
+  useEffect(()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:reviewPending||busy||Boolean(refused)||Object.keys(learningDrafts).length>0,
+    practiceDraftOnly:!!working && !refused && !reviewPending && !busy && !frozenReview.current}}));},[reviewPending,busy,learningDrafts,answer,rating,dirtyOwner,working?.session,refused]);
   useEffect(()=>()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty:false}}));},[dirtyOwner]);
   async function refresh(savedMessage="") {
     if(!queueAllowed)return;
@@ -200,7 +217,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     }catch(error){captureFailure(error);setMessage(`${failureMessage(error)} 丢弃未确认，原答案保留。`);}finally{setBusy(false);}
   }
   function edit(patch:Partial<Pick<LearningDraft,"answer"|"rating"|"checked_correct"|"answer_revealed">>) {
-    if(!state||busy||reviewPending||frozenReview.current)return;
+    if(!state||busy||reviewPending||frozenReview.current||currentRefusal())return;
     const assessment=record(record(state.learner).assessment);
     if(typeof assessment.assessment_id!=="string"||typeof assessment.knowledge_version!=="string")return;
     const draft:LearningDraft={item_key:itemKey,assessment_id:assessment.assessment_id,knowledge_version:assessment.knowledge_version,
@@ -209,16 +226,25 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     try {
       if(working)working.session.rememberLearningDraft(draft);else localDrafts.current={...localDrafts.current,[draft.assessment_id]:draft};
       setAnswer(draft.answer);setRating(draft.rating===null?"":String(draft.rating));setCheckedCorrect(draft.checked_correct);setAnswerRevealed(draft.answer_revealed);eventId.current=null;
-    }catch(error){captureFailure(error);setMessage(`${failureMessage(error)} 学习草稿保存未确认，原答案保留。`);}
+    }catch(error){
+      captureFailure(error);
+      const live=working?.session.getSnapshot().server;
+      if(working&&live&&!live.recovery_requires_confirmation&&typeof patch.answer==="string"&&patch.answer!==answer&&
+        queueScope===JSON.stringify([live.workspace_id,live.restore_epoch,live.recovery_requires_confirmation])){
+        setRefusedAnswer({text:patch.answer,key:itemKey,scope:queueScope,session:working.session});
+        setMessage(`${failureMessage(error)} 学习草稿保存未确认，原答案保留。新输入仅暂存在本页，请复制或明确丢弃。`);
+      }else setMessage(`${failureMessage(error)} 学习草稿保存未确认，原答案保留。`);
+    }
   }
   function conceal(key: string) {
-    setRestricted(true);setState(null);setHistory(null);setPastAnswers([]);
+    setRefusedAnswer(null);setRestricted(true);setState(null);setHistory(null);setPastAnswers([]);
     setAnswer("");setAnswerRevealed(false);setCheckedCorrect(null);setRating("");
     setReadIssue({key});setFailureDetails(null);setFailureReason(null);
     setMessage("这版知识暂不可用，原记录已保留。请重新核对学习项目。");
     onAccessDenied?.();
   }
   async function open(key: string, restored?:PendingReview, submission?:ReviewSubmission) {
+    if(currentRefusal()){setMessage("请先复制或明确丢弃未应用的输入，原答案仍保留。");return;}
     if(busy&&frozenReview.current)return;
     restored??=Object.values(working?.session.getSnapshot().state.pending_reviews??{}).find(row=>row.item_key===key);
     const retained=journalReview.current&&working?.session.getSnapshot().state.pending_reviews?.[journalReview.current.client_event_id];
@@ -286,7 +312,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     }
   }
   async function review() {
-    if (!state || busy) return;
+    if (!state || busy || currentRefusal()) return;
     const current = epoch.current;setBusy(true);setFailureDetails(null);
     // Keep the same event key for retries of the same answer, preventing duplicates.
     eventId.current ??= crypto.randomUUID();
@@ -551,7 +577,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     {pendingReviews.length>1?<section className="stitch-learning-glass" aria-label="未确认复习请求"><p>有多个未确认的复习请求，请明确选择；其他请求仍保留。</p>{pendingReviews.map(entry=><button key={entry.client_event_id} disabled={busy} onClick={()=>void open(entry.item_key)}>恢复复习请求 {entry.item_key}</button>)}</section>:null}
     <section className="stitch-learning-glass" aria-label="学习项目目录"><header className="stitch-learning-card-heading"><h3>学习队列</h3><span>当前已读 {items.length} 项</span></header>{queue}</section>
     </>}
-    <details className="stitch-learning-locator" aria-label="按键定位学习项目"><summary>按学习项目键定位</summary><form onSubmit={event=>{event.preventDefault();void open(itemKey);}}><label>学习项目键 <input value={itemKey} readOnly={!!expectedJourney} disabled={busy||reviewPending} onChange={event=>{epoch.current+=1;setItemKey(event.target.value);setState(null);setReadIssue(null);setMessage("");setFailureDetails(null);setFailureReason(null);}} /></label><button disabled={!itemKey.trim()||busy} title={!itemKey.trim()?"需要先输入学习项目键":undefined}>读取项目</button></form></details>
+    <details className="stitch-learning-locator" aria-label="按键定位学习项目"><summary>按学习项目键定位</summary><form onSubmit={event=>{event.preventDefault();void open(itemKey);}}><label>学习项目键 <input value={itemKey} readOnly={!!expectedJourney} disabled={busy||reviewPending||!!refused} onChange={event=>{epoch.current+=1;setItemKey(event.target.value);setState(null);setReadIssue(null);setMessage("");setFailureDetails(null);setFailureReason(null);}} /></label><button disabled={!itemKey.trim()||busy} title={!itemKey.trim()?"需要先输入学习项目键":undefined}>读取项目</button></form></details>
   </>;
   const versionAnswers=sameReviewVersion(pastAnswers, assessment);
   const savedAnswer=pastAnswers.find(row=>row.eventId===resultId);
@@ -570,7 +596,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         <h3>复习题</h3>
         {onReturnCourse && courseLearningTarget(itemKey) && assessment && typeof assessment.knowledge_id==="string" &&
           assessment.knowledge_id.length>0 && assessment.knowledge_version===assessment.knowledge_id ?
-          <button type="button" disabled={busy||reviewPending} onClick={()=>onReturnCourse(itemKey,assessment.knowledge_id as string,assessment.knowledge_version as string)}>返回原课程与绑定版本</button>:null}
+          <button type="button" disabled={busy||reviewPending||!!refused} onClick={()=>onReturnCourse(itemKey,assessment.knowledge_id as string,assessment.knowledge_version as string)}>返回原课程与绑定版本</button>:null}
         <RawReceiptButton label="学习项目与题目版本" category="data" payload={ids}/>
       </>}
       {assessment&&typeof assessment.question==="string"?<p className="learning-question">{assessment.question}</p>:<p>暂无题目，请先从知识页创建学习题。</p>}
@@ -589,10 +615,16 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         <section className={answerRevealed?"practice-comparison":"stitch-learning-answer"}>
           <label>本次答案
             <textarea ref={answerInput} rows={answerRevealed?3:6} value={answer}
-              placeholder="用自己的话写下答案…" disabled={busy||reviewPending||!assessment||!!working&&!working.server}
+              placeholder="用自己的话写下答案…" disabled={busy||reviewPending||!!refused||!assessment||!!working&&!working.server}
               onChange={event=>{setAnswerEdited(true);edit({answer:event.target.value,checked_correct:null,rating:null});}}/>
           </label>
-          {!answerRevealed?<button type="button" className="learning-primary" disabled={busy||!assessment||!answer.trim()}
+          {refused&&<section aria-label="未应用的输入">
+            <p role="alert">新输入未保存，仅保留在当前页面。复制后可明确丢弃这段输入，再继续编辑原答案。</p>
+            <label>未应用的输入（只读）<textarea ref={refusedInput} rows={4} readOnly value={refused.text}/></label>
+            <button type="button" onClick={()=>{refusedInput.current?.focus();refusedInput.current?.select();}}>全选未应用的输入，按 Ctrl+C 复制</button>
+            <button type="button" onClick={()=>{setRefusedAnswer(null);setMessage("已丢弃未应用的输入，原答案保留。");}}>丢弃未应用的输入</button>
+          </section>}
+          {!answerRevealed?<button type="button" className="learning-primary" disabled={busy||!!refused||!assessment||!answer.trim()}
             aria-label="查看答案与核对内容"
             onClick={()=>{focusCompare.current=true;edit({answer_revealed:true});}}>{expectedJourney?"查看答案":"查看答案与核对内容"}</button>
           :<section className="stitch-learning-revealed" aria-label="答案与核对内容">
@@ -604,14 +636,14 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           结果待核对，原答案已保留。重新核对只读取记录。
         </p>}
         {answerRevealed&&<div className="stitch-learning-review-controls">
-          <fieldset disabled={busy||reviewPending}><legend>按答案核对</legend>
+          <fieldset disabled={busy||reviewPending||!!refused}><legend>按答案核对</legend>
             <label><input type="radio" aria-label="回答正确" name={radioName} checked={checkedCorrect===true}
               onChange={()=>edit({checked_correct:true,rating:rating==="1"?null:rating?Number(rating):null})}/>{expectedJourney?"正确":"回答正确"}</label>
             <label><input type="radio" aria-label="回答不正确" name={radioName} checked={checkedCorrect===false}
               onChange={()=>edit({checked_correct:false,rating:1})}/>{expectedJourney?"不正确":"回答不正确"}</label>
           </fieldset>
           <label>{expectedJourney?"自评难度":"学习者自评"}
-            <select aria-label="学习者自评" value={rating} disabled={busy||reviewPending} onChange={event=>edit({rating:event.target.value?Number(event.target.value):null})}>
+            <select aria-label="学习者自评" value={rating} disabled={busy||reviewPending||!!refused} onChange={event=>edit({rating:event.target.value?Number(event.target.value):null})}>
               <option value="">选择本次难度</option><option value="1">忘记</option>
               <option value="2">困难</option><option value="3">一般</option><option value="4">轻松</option>
             </select>
@@ -622,7 +654,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
               returnToReview.current=document.activeElement===event.currentTarget?itemKey:null;
               void open(itemKey,journalReview.current??undefined);
             }}>重新核对</button>:
-            <button type="button" className="learning-primary" disabled={busy||!assessment||!answer.trim()||!ratingConsistent}
+            <button type="button" className="learning-primary" disabled={busy||!!refused||!assessment||!answer.trim()||!ratingConsistent}
               onClick={event=>{
                 returnToReview.current=expectedJourney&&document.activeElement===event.currentTarget?itemKey:null;
                 void review();

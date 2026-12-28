@@ -81,7 +81,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
         <SurfaceAppearanceEditor active={active === "general"}/>
         <div id={id+"-background-settings"} ref={backgroundSettings} tabIndex={-1} className="appearance-background-destination"><AppearanceEditor active={active === "general"}/></div>
         <p className="appearance-motion-note">动效跟随系统的减少动态效果设置。</p>
-        <UsageGuidePanel />
+        <UsageGuidePanel scrollOwner={appearanceScroll}/>
         </div>
       </GlassSurface>
     </div>}</section></>,

@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { CoreWorkingStateSession, isSavedPracticeReturn, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
+import { DraftRecoveryScope, useDraftRecoveryRegistry } from "../workspace/draftRecovery";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 
 const call = vi.hoisted(() => vi.fn());
@@ -161,4 +162,84 @@ it("refuses an oversized review journal before freezing input and permits freein
   expect(f.session.getSnapshot().state.learning_drafts?.assessment_1).toBeUndefined();
   expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1).toEqual(drafts.assessment_a_v1);
   expect(Object.keys(f.session.getSnapshot().state.learning_drafts??{})).toHaveLength(14);expect(f.session.getSnapshot().status).toBe("ready");
+});
+
+it("preserves the first refused paste as copyable, nonpersistent input and protects navigation",async()=>{
+  const f=fixture();await f.session.load();
+  const flags:{dirty:boolean;practiceDraftOnly:boolean}[]=[];
+  const observe=(event:Event)=>{const d=(event as CustomEvent<{owner?:string;dirty:boolean;practiceDraftOnly:boolean}>).detail;if(d?.owner?.startsWith("learning-review:"))flags.push(d);};
+  window.addEventListener("archeaxis-draft-dirty",observe);
+  let registry:ReturnType<typeof useDraftRecoveryRegistry>;
+  function Capture(){registry=useDraftRecoveryRegistry();return null;}
+  try{
+    const user=userEvent.setup();
+    render(<DraftRecoveryScope><Capture/><CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace initialItemKey="a"/></CoreWorkingStateProvider></DraftRecoveryScope>);
+    const textarea=await screen.findByLabelText("本次答案");
+    const attempted="中".repeat(21_846);
+    fireEvent.change(textarea,{target:{value:attempted}});
+    await screen.findByText(/学习草稿保存未确认，原答案保留/);
+    expect(textarea).toHaveValue("");expect(textarea).toBeDisabled();
+    const copyable=screen.getByLabelText("未应用的输入（只读）") as HTMLTextAreaElement;
+    expect(copyable).toHaveValue(attempted);expect(copyable.readOnly).toBe(true);
+    await user.click(screen.getByRole("button",{name:"全选未应用的输入，按 Ctrl+C 复制"}));
+    expect(copyable).toHaveFocus();expect(copyable.selectionEnd).toBe(attempted.length);
+    expect(registry!.read()).toEqual([{label:"未应用的学习输入（仅本次会话）",text:attempted}]);
+    expect(flags.at(-1)).toMatchObject({dirty:true,practiceDraftOnly:false});
+    await user.click(getLearningItemButton("b"));
+    expect(screen.getByText("question a")).toBeInTheDocument();expect(copyable).toHaveValue(attempted);
+    expect(f.session.getSnapshot().state.learning_drafts).toBeUndefined();
+    expect(f.transport.write).not.toHaveBeenCalled();expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
+    await user.click(screen.getByRole("button",{name:"丢弃未应用的输入"}));
+    expect(screen.queryByLabelText("未应用的输入（只读）")).not.toBeInTheDocument();
+    expect(registry!.read()).toEqual([]);expect(flags.at(-1)).toMatchObject({dirty:false});
+    expect(textarea).toBeEnabled();await user.click(getLearningItemButton("b"));await screen.findByText("question b");
+    expect(f.transport.write).not.toHaveBeenCalled();
+  }finally{window.removeEventListener("archeaxis-draft-dirty",observe);}
+});
+it("keeps the accepted answer unchanged after a refused edit and never persists the attempted paste",async()=>{
+  const f=fixture();await f.session.load();
+  const view=render(<CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace initialItemKey="a"/></CoreWorkingStateProvider>);
+  const textarea=await screen.findByLabelText("本次答案");
+  fireEvent.change(textarea,{target:{value:"保留原来的合法答案"}});
+  await waitFor(()=>expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1.answer).toBe("保留原来的合法答案"));
+  await act(async()=>{await f.session.flush();});
+  const original=structuredClone(f.server());vi.mocked(f.transport.write).mockClear();
+  const attempted="中".repeat(21_846);fireEvent.change(textarea,{target:{value:attempted}});
+  await screen.findByText(/学习草稿保存未确认，原答案保留/);
+  expect(textarea).toHaveValue("保留原来的合法答案");
+  expect(screen.getByLabelText("未应用的输入（只读）")).toHaveValue(attempted);
+  expect(f.session.getSnapshot().state.learning_drafts?.assessment_a_v1.answer).toBe("保留原来的合法答案");
+  expect(f.server()).toEqual(original);expect(f.transport.write).not.toHaveBeenCalled();
+  expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
+  view.unmount();
+  const reopened=new CoreWorkingStateSession(f.transport);await reopened.load();
+  render(<CoreWorkingStateProvider session={reopened}><CanonicalLearningSpace initialItemKey="a"/></CoreWorkingStateProvider>);
+  await waitFor(()=>expect(screen.getByLabelText("本次答案")).toHaveValue("保留原来的合法答案"));
+  expect(screen.queryByLabelText("未应用的输入（只读）")).not.toBeInTheDocument();
+});
+it("drops refused input on workspace session replacement and never exposes it through recovery",async()=>{
+  const a=fixture(),b=fixture();await a.session.load();Object.assign(b.server(),{workspace_id:"b".repeat(32)});await b.session.load();
+  let registry:ReturnType<typeof useDraftRecoveryRegistry>;
+  function Capture(){registry=useDraftRecoveryRegistry();return null;}
+  const app=(session:CoreWorkingStateSession)=><DraftRecoveryScope><Capture/><CoreWorkingStateProvider session={session}><CanonicalLearningSpace initialItemKey="a"/></CoreWorkingStateProvider></DraftRecoveryScope>;
+  const view=render(app(a.session));
+  fireEvent.change(await screen.findByLabelText("本次答案"),{target:{value:"中".repeat(21_846)}});
+  await screen.findByLabelText("未应用的输入（只读）");expect(registry!.read()).toHaveLength(1);
+  view.rerender(app(b.session));
+  await waitFor(()=>expect(screen.queryByLabelText("未应用的输入（只读）")).not.toBeInTheDocument());
+  expect(registry!.read()).toEqual([]);expect(a.transport.write).not.toHaveBeenCalled();expect(b.transport.write).not.toHaveBeenCalled();
+});
+
+it("recovers refused input in the exact pinned practice surface without recording or changing its binding",async()=>{
+  const f=fixture();await f.session.load();
+  const target={item_key:"a",knowledge_id:"v1",knowledge_version:"v1",assessment_id:"assessment_a_v1",source_id:null,anchor_id:null};
+  const original=call.getMockImplementation()!;
+  call.mockImplementation(async(op,payload)=>op==="learning_state"?{item_key:"a",learner:{assessment:{...assessment("a"),...target}},machine:{status:"not_recorded"}}:original(op,payload));
+  render(<CoreWorkingStateProvider session={f.session}><CanonicalLearningSpace initialItemKey="a" expectedJourney={target}/></CoreWorkingStateProvider>);
+  const answer=await screen.findByLabelText("本次答案");
+  fireEvent.change(answer,{target:{value:"中".repeat(21_846)}});
+  expect(await screen.findByLabelText("未应用的输入（只读）")).toHaveValue("中".repeat(21_846));
+  expect(screen.getByRole("button",{name:"查看答案与核对内容"})).toBeDisabled();
+  expect(f.session.getSnapshot().state.learning_drafts).toBeUndefined();
+  expect(f.transport.write).not.toHaveBeenCalled();expect(call.mock.calls.some(([op])=>op==="learning_review")).toBe(false);
 });

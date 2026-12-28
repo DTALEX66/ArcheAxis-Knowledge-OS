@@ -1573,3 +1573,58 @@ it("keeps the real draft and operation status in the independent research action
  selectPane("evidence");expect(screen.getByRole("textbox",{name:"材料说明 2"})).toHaveValue("未保存第二材料");
  expect(requests).toHaveLength(0);
 });
+
+
+it("shows a literal complete question lead before repeated evidence, and explicitly labels a clipped very-long unpunctuated lead",async()=>{
+ render(<CanonicalResearchSpace/>);await openA();
+ const question=screen.getByRole("textbox",{name:"研究问题"});
+ const long="两份独立原始证据的结论为什么不同？\n"+"完整证据需要人工核对。".repeat(36)+"不可丢失的结论尾部🙂";
+ editQuestion(long);selectPane("evidence");
+ let summary=screen.getByRole("region",{name:"当前研究问题"});
+ expect(summary).not.toHaveTextContent("完整证据需要人工核对");
+ expect(within(summary).getByText("原文开头")).toBeVisible();
+ expect(within(summary).getByText("两份独立原始证据的结论为什么不同？",{exact:true})).toBeVisible();
+ expect(summary).toHaveTextContent("未保存问题草稿");
+ fireEvent.click(within(summary).getByRole("button",{name:"查看完整问题"}));
+ expect(question).toHaveValue(long);
+ const withoutPunctuation="长问题".repeat(50)+"独立尾部🙂";
+ editQuestion(withoutPunctuation);selectPane("evidence");
+ summary=screen.getByRole("region",{name:"当前研究问题"});
+ expect(within(summary).getByText("原文开头")).toBeVisible();
+ expect(summary.querySelector(".research-question-context-text")).toHaveTextContent("…");
+ fireEvent.click(within(summary).getByRole("button",{name:"查看完整问题"}));expect(question).toHaveValue(withoutPunctuation);
+ expect(requests).toHaveLength(0);
+});
+
+it("keeps pending fixed-source names explicit and distinct in the same related rows, resolving only from exact read name identities",async()=>{
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[
+  {id:"pending_a",note:"第一材料",reference:{kind:"source",source_id:"source_pending_a",sha256:"a".repeat(64)}},
+  {id:"pending_b",note:"第二材料",reference:{kind:"source",source_id:"source_pending_b",sha256:"b".repeat(64)}}
+ ];
+ const list=[
+  {source_id:"source_pending_a",source_revision:"a".repeat(64),sha256:"a".repeat(64),original_name:"已读固定A.txt",imported_at:"fixture"},
+  {source_id:"source_pending_b",source_revision:"c".repeat(64),sha256:"c".repeat(64),original_name:"不同版本不可借名.txt",imported_at:"fixture"}
+ ];
+ bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?Promise.resolve({sources:list}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"}),entry=within(sidebar).getByLabelText("固定资料入口");
+ const first=within(sidebar).getByRole("button",{name:"定位相关材料 1"}),second=within(sidebar).getByRole("button",{name:"定位相关材料 2"});
+ const firstName=first.children[2],secondName=second.children[2];
+ expect(firstName).toHaveAttribute("data-source-name-pending","true");expect(firstName).toHaveTextContent("名称待核 · 固定原件 1");
+ expect(secondName).toHaveAttribute("data-source-name-pending","true");expect(secondName).toHaveTextContent("名称待核 · 固定原件 2");
+ expect(entry.querySelector(".research-fixed-source-name")).toHaveAttribute("data-source-name-pending","true");
+ for(const row of [first,second])expect(Array.from(row.children).map(node=>node.className)).toEqual(["research-related-label","research-related-note","research-related-source","research-related-location"]);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ await within(dialog).findByRole("option",{name:"已读固定A.txt"});
+ fireEvent.click(within(dialog).getByRole("button",{name:"取消引用选择"}));
+ expect(firstName).not.toHaveAttribute("data-source-name-pending");expect(firstName).toHaveTextContent("已读固定A.txt");
+ expect(secondName).toHaveAttribute("data-source-name-pending","true");expect(secondName).not.toHaveTextContent("不同版本不可借名.txt");
+ expect(entry.querySelector(".research-fixed-source-name")).not.toHaveAttribute("data-source-name-pending");
+ fireEvent.click(second);expect(second).toHaveAttribute("aria-pressed","true");
+ expect(entry.querySelector(".research-fixed-source-name")).toHaveAttribute("data-source-name-pending","true");
+ expect(entry).toHaveTextContent("名称待核 · 固定原件 2");
+ expect(requests).toHaveLength(0);expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+});

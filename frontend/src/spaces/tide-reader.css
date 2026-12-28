@@ -148,10 +148,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & > :is([role="alert"],.state-reason) {max-width:100%;margin:0;overflow-wrap:anywhere;}
   & > .stitch-reader-heading {
     gap:6px 12px;padding-block:4px;border:0;min-width:0;
-    & > div {display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;flex:1 1 24rem;min-width:0;}
-    & > div > h2 {font:650 clamp(18px,1.3vw,24px)/1.4 var(--commercial-text);min-width:0;overflow-wrap:anywhere;}
-    & > p {gap:6px 10px;min-width:0;flex-wrap:wrap;}
-    & .stitch-library-eyebrow {color:var(--commercial-muted);}
+    & > h2 {min-width:0;overflow-wrap:anywhere;}
+    & > .tide-reader-meta {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0;color:var(--commercial-muted);font-size:var(--ax-text-ui);}
+    & > .tide-reader-meta button {box-shadow:none;border:0;background:none;padding:6px 0;margin:0;color:var(--commercial-muted);min-height:38px;}
   }
   & > .stitch-reader-toolbar {gap:6px 10px;padding-block:2px 6px;}
   & > .stitch-reader-workspace {align-items:stretch;gap:clamp(12px,1vw,20px);min-width:0;}
@@ -162,14 +161,35 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);
     scroll-padding:12px;box-shadow:none;
   }
-  & .stitch-reader-spread {align-content:start;}
-  & .stitch-reader-spread > .stitch-reader-document {padding:18px clamp(16px,1.6vw,28px);min-width:0;}
+  /* Same fixed visual inset as P03. History already owns one outer glass
+     stage; these are contained reading areas, not additional optical panes.
+     Only the inner owners scroll, leaving a real 12–20px frame clearance. */
+  & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details) {
+    display:flex;flex-direction:column;align-content:start;flex-wrap:nowrap;
+    padding:clamp(12px,1.25vw,20px);
+    & > [data-business-scroll-owner] {
+      box-sizing:border-box;flex:1 1 auto;min-block-size:0;min-inline-size:0;
+      padding:0 4px 8px 0;scroll-padding-block:12px;
+      & :is(h3,h4,summary,button,input,textarea,select) {scroll-margin-block:12px;}
+    }
+  }
+  & .stitch-reader-details > .reader-inspector-title {flex:0 0 auto;margin:0;padding-block-end:8px;}
+  & .stitch-reader-spread > .stitch-reader-body {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;
+    & > .stitch-reader-document {padding:0;min-width:0;}
+    &[data-original-open="true"] {display:flex;flex-wrap:wrap;align-items:flex-start;}
+    &[data-original-open="true"] > :is(article,section) {flex:1 1 340px;}
+    & > .reader-source-tools {flex-basis:100%;min-width:0;}
+  }
   & .stitch-reader-document .stitch-history-text {font-size:calc(1rem * var(--aaos-advanced-reading-scale,1));line-height:1.75;}
-  & .stitch-reader-workspace > .stitch-reader-details {padding:clamp(12px,1.25vw,20px);background:var(--sideglass-contained-panel,var(--commercial-panel));}
   /* Actual content track, not the outer window. A selected history sits
      beside the current saved document as a peer, not a 260px utility tray. */
   @container content (min-width:961px) {
     &[data-details-open="true"] > .stitch-reader-workspace {grid-template-columns:repeat(2,minmax(0,1fr));}
+    & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details) {
+      overflow:clip;scrollbar-gutter:auto;
+      & > [data-business-scroll-owner] {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;}
+    }
   }
   @container content (max-width:960px) {
     & > .stitch-reader-workspace {grid-template-columns:minmax(0,1fr);}

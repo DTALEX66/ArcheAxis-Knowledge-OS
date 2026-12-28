@@ -2397,3 +2397,84 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             },
             astral,
         )
+
+
+class NativeDraftNavigationDialogTests(unittest.TestCase):
+    """Actual grouped probe JS against the observed DOM shape; only transport is simulated."""
+
+    DIALOG = '''<section role="alertdialog" class="aaos-dialog aaos-confirm-dialog">
+      <h2>草稿尚未保存</h2><p>离开前请先保存或复制内容。</p>
+      <div class="draft-origins"><p>阅读与编辑 · 有 2 份文档草稿</p></div>
+      <div class="aaos-dialog-actions"><button>留在本页</button><button>仍然离开</button></div>
+    </section>'''
+
+    @staticmethod
+    def workspace(page):
+        return f'''<div class="app-shell" data-fusion-workspace="true" data-cabin-page="{page}">
+        <nav class="fusion-rail" aria-label="工作区入口"><button data-page-id="02">资料库</button>
+        <button aria-label="全部页面，打开产品导航">全部页面</button></nav>
+        <main aria-label="当前空间内容"><div data-current-page-id="{page}"><h1>当前空间</h1></div>
+        <section class="dock-workspace" aria-label="自由布局工作区"></section></main></div>'''
+
+    def exercise(self, dialog, allow, *, late=False, expect_success=False):
+        probe = load_probe()
+        page = "19"
+        markup = self.workspace(page)
+        pending = False
+        actions = []
+        evidence = []
+        def js(script):
+            return evaluate(script.replace("location.hash", json.dumps("#page="+page)), markup)
+        def wait(script, seconds=30):
+            nonlocal markup, pending
+            self.assertLessEqual(seconds,30)
+            if not js(script) and pending:
+                markup = '<div aria-hidden="true">'+self.workspace("19")+'</div>'+dialog
+                pending = False
+            if not js(script): raise TimeoutError("target route remains blocked")
+        ui = probe.GroupedUI(js, wait, lambda *_: "node", lambda *_: self.fail("unexpected low-level replay"), evidence, lambda:actions.append("native callback: no such alert"))
+        def click(selector, using="xpath"):
+            nonlocal page, markup, pending
+            if using == "css selector":
+                self.assertEqual(selector, '[data-fusion-workspace] nav.fusion-rail[aria-label="工作区入口"] button[data-page-id="02"]')
+                actions.append("target navigation")
+                if late: pending = True
+                else: markup='<div aria-hidden="true">'+self.workspace("19")+'</div>'+dialog
+            else:
+                count = evaluate('return document.evaluate('+json.dumps(selector)+',document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null).snapshotLength;',markup)
+                self.assertEqual(count,1)
+                label = evaluate('return document.evaluate('+json.dumps(selector)+',document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue.textContent.trim()',markup)
+                self.assertEqual(label,"仍然离开")
+                actions.append("scoped trusted click")
+                page="02";markup=self.workspace(page)
+        ui.click_selector = click
+        ui.click_revealed_selector = lambda selector:click(selector,"xpath")
+        if expect_success:
+            ui.page("02",confirm_navigation=allow)
+            self.assertEqual(page,"02")
+            self.assertEqual(actions,["target navigation","native callback: no such alert","scoped trusted click"])
+            self.assertEqual(sum(row["action"]=="trusted_dom_navigation_confirm" for row in evidence),1)
+        else:
+            with self.assertRaises(TimeoutError):ui.page("02",confirm_navigation=allow)
+            self.assertEqual(page,"19")
+            self.assertNotIn("scoped trusted click",actions)
+            self.assertEqual(actions.count("target navigation"),1)
+            self.assertEqual(actions.count("native callback: no such alert"),int(allow))
+
+    def test_exact_dom_draft_guard_with_explicit_navigation_confirmation(self):
+        self.exercise(self.DIALOG, True, expect_success=True)
+        self.exercise(self.DIALOG, True, late=True, expect_success=True)
+
+    def test_dom_draft_guard_not_confirmed_without_explicit_opt_in(self):
+        self.exercise(self.DIALOG,False)
+
+    def test_foreign_ambiguous_hidden_or_disabled_dialog_never_accepted(self):
+        for dialog in [
+            self.DIALOG.replace("草稿尚未保存","其他操作"),
+            self.DIALOG.replace("仍然离开","仍然删除"),
+            self.DIALOG+self.DIALOG,
+            self.DIALOG+'<section role="dialog">另一弹窗</section>',
+            self.DIALOG.replace('<button>仍然离开','<button disabled>仍然离开'),
+            self.DIALOG.replace('<button>留在本页','<button hidden>留在本页'),
+        ]:
+            with self.subTest(dialog=dialog):self.exercise(dialog,True)

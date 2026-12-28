@@ -4,7 +4,11 @@ import { render as renderUi, renderHook, screen, waitFor, within, fireEvent } fr
 import { useDiagnosticState } from "../presentation/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { CanonicalTeachingSpace } from "../spaces/CanonicalTeachingSpace";
+import { readFileSync } from "node:fs";
+import { URL as NodeURL } from "node:url";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+
+const businessGlassMaterial=readFileSync(new NodeURL("../styles/business-glass.css",import.meta.url),"utf8");
 
 // Legacy business-flow cases exercise the editing tools after the user explicitly opens them.
 // The production overview remains closed by default; TeachingContentFirst tests that entry.
@@ -571,4 +575,27 @@ it("SIMULATED P08 free learning saves a topic without a source or body, and reop
  expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("");
  expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
  expect(creates).toHaveLength(0);
+});
+
+// A selected real record is a contained business card, not reading paper.
+// Its presentation role must not depend on localized accessible copy.
+it.each([
+ ["08","material-goal","需求"],["09","material-plan","表达方案"],["10","material-delivery","交付"],
+])("SIMULATED P%s selected content retains the stable business material selector",async(pageId,id,kindLabel)=>{
+ records=[record("material-goal"),record("material-plan","proposal","material-goal"),record("material-delivery","delivery","material-plan")];
+ const user=userEvent.setup();
+ renderUi(<Harness initial={pageId}/>);
+ await user.click(await screen.findByRole("button",{name:`${kindLabel} · 目的 ${id}`}));
+ const article=await screen.findByRole("article",{name:"已保存内容记录"});
+ expect(article).toHaveTextContent(`正文 ${id}`);
+ expect(article.closest(".sideglass-teaching-body")).toHaveAttribute("data-glass-surface","pane");
+ const materialSelector=businessGlassMaterial.match(/\.sideglass-teaching-body \.stitch-teaching-selected > article[^,\r\n]*/)?.[0];
+ expect(materialSelector).toBeDefined();
+ expect(article.matches(materialSelector!)).toBe(true);
+ article.setAttribute("aria-label","Saved content record");
+ expect(article.matches(materialSelector!)).toBe(true);
+ article.setAttribute("aria-label","已保存内容记录");
+ expect(article.querySelector("p")?.matches(materialSelector!)).toBe(false);
+ expect(bridge.call).toHaveBeenCalledWith("teaching_get",{record_id:id});
+ expect(bridge.call.mock.calls.some(([operation])=>["teaching_create","teaching_withdraw","teaching_import","document_create","document_draft"].includes(operation))).toBe(false);
 });

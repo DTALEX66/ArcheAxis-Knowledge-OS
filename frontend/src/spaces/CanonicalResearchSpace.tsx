@@ -364,14 +364,19 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     // equal display names in a read list need the existing same-name ordinal.
     return readableSourceName(ref,name);
   }
+  function fixedSourceDisplayName(ref:FixedSource) {
+    return sourceRead&&same(sourceRead.ref,ref)?sourceRead.name:sources.find(source=>source.source_id===ref.source_id&&source.sha256===ref.sha256)?.original_name;
+  }
+  function sourceNamePending(ref:ResearchReference) {
+    return ref.kind==="source"&&!fixedSourceDisplayName(ref);
+  }
   function refName(ref: ResearchReference) {
     if(ref.kind==="document") {
       const doc=pickedDoc?.document_id===ref.document_id&&pickedDoc.version===ref.version?pickedDoc:rows.find(row=>row.document_id===ref.document_id&&row.version===ref.version);
       return `${doc?.title ? documentDisplayTitle(doc.title) : "文档名称尚未读取"} · 版本 ${ref.version}${ref.block_id?" · 已固定片段":""}`;
     }
     if(ref.kind==="source") {
-      const name=sourceRead&&same(sourceRead.ref,ref)?sourceRead.name:sources.find(source=>source.source_id===ref.source_id&&source.sha256===ref.sha256)?.original_name;
-      return referenceSourceName(ref,name);
+      return referenceSourceName(ref,fixedSourceDisplayName(ref));
     }
     return `${knowledgeRows.find(item=>item.knowledge_id===ref.knowledge_id)?.head??"知识名称尚未读取"} · 固定知识版本`;
   }
@@ -879,7 +884,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       {!shown&&currentMaterial?<div className="tide-pinned-toolbar" aria-label="固定资料入口">
         <div>
           <span className="study-chip" data-fixed="true">{currentMaterial.reference.kind==="document"?`固定材料 V${currentMaterial.reference.version}`:currentMaterial.citation?"固定引文":"固定来源"}</span>
-          <p title={refName(currentMaterial.reference)}>{refName(currentMaterial.reference)}</p>
+          <p className="research-fixed-source-name" data-source-name-pending={sourceNamePending(currentMaterial.reference)||undefined} title={refName(currentMaterial.reference)}>{refName(currentMaterial.reference)}</p>
         </div>
         <button type="button" onClick={event=>openPinned(currentMaterial.reference,event.currentTarget)}>
           {currentMaterial.reference.kind==="source"?"在此预览固定原件":"打开固定引用"}
@@ -897,7 +902,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         <button type="button" className="study-link" onClick={()=>void replayCitation(currentMaterial.citation!,currentMaterial.reference,true)}>展开原引文</button>
       </div>}
       {!sourceRead&&!pinnedRead&&currentMaterial?.reference.kind==="source"&&!currentMaterial.citation&&<p className="sideglass-object-guidance">尚未固定原文摘录；可预览原件，按需明确选择摘录位置。</p>}
-      <header><h3>相关资料 ({b.value.materials.length})</h3><span>当前研究草稿 · {draftState}</span></header>
+      <header><h3>相关资料 ({b.value.materials.length})</h3><span>{draftState}</span></header>
       {currentMaterial?<section className="research-pinned-material" aria-label="选中的固定资料">
                 {currentMaterial.reference.kind==="source" && !matchedPreview && researchPane!=="evidence" && <button type="button"
           disabled={readonly||busy||!!b.attempt}
@@ -907,7 +912,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         {currentMaterial.citation && researchPane!=="evidence" && (sourceRead||pinnedRead||currentMaterial.reference.kind!=="source") &&
           <EvidenceExcerpt key={currentMaterial.id} number={b.value.materials.indexOf(currentMaterial)+1} text={currentMaterial.citation.quote} quoted/>}
       </section>:null}
-      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong>{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span>{refName(m.reference)}</span><span>{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">尚无已绑定资料；未推测关联度。</p>}
+      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">尚无已绑定资料；未推测关联度。</p>}
       </>}
       </div>
       {history && newerSheet && b.base && sourceRead && <div className="research-related-context">
@@ -928,8 +933,16 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   // original in its existing editor and identify whether the value is saved.
   const questionBasis=saved&&b.value.question===saved.question&&b.base
     ? `固定版本 V${b.base.version}` : b.attempt?"待核对的草稿":"未保存问题草稿";
-  const questionWords=Array.from(b.value.question.replace(/\s+/gu," ").trim());
-  const questionPreview=questionWords.slice(0,92).join("")+(questionWords.length>92?"…":"");
+  const questionText=b.value.question.trim();
+  const questionWords=Array.from(questionText.replace(/\s+/gu," "));
+  const questionExcerpt=questionWords.length>92;
+  // This is a literal lead, not an AI or inferred summary. Prefer a complete
+  // opening sentence (or line) over an arbitrary cut through later evidence.
+  const questionLine=(questionText.split(/[\r\n]+/u)[0]??"").replace(/\s+/gu," ").trim();
+  const questionLead=questionLine.match(/^.*?(?:[。！？!?；;]|\.(?=\s|$))/u)?.[0]??questionLine;
+  const questionPreview=questionExcerpt
+    ? questionLead&&Array.from(questionLead).length<=92?questionLead:questionWords.slice(0,92).join("")+"…"
+    : questionWords.join("");
   function undoQuestionEdit(){
     if(!saved || readonly || busy || b.attempt || pending.current)return;
     const question=questionChanged?saved.question:b.undoQuestion;
@@ -1028,8 +1041,10 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       {shown && <h3 className="tide-pane-heading" tabIndex={-1}>{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
       {!shown && <h3 className="tide-pane-heading">{({overview:"主张与证据",evidence:"主张与证据",notes:"假设与方法",conclusions:"判断与修订",log:"修订与成果",tools:"研究工具",export:"导出研究摘录",conversation:"研究对话"} as Record<string,string>)[researchPane]}</h3>}
       {!shown&&researchPane!=="overview"&&<section className="tide-pinned-toolbar research-question-context" aria-label="当前研究问题">
-        <div><strong>当前研究问题</strong>{" "}<span className="study-chip">{questionBasis}</span>
-          <p>{questionPreview||"尚未填写研究问题"}</p></div>
+        <div className="research-question-context-copy">
+          <div className="research-question-context-heading"><strong>当前研究问题</strong><span className="study-chip">{questionBasis}</span>{questionExcerpt?<span className="research-question-excerpt-label">原文开头</span>:null}</div>
+          <p className="research-question-context-text">{questionPreview||"尚未填写研究问题"}</p>
+        </div>
         <button className="study-link" type="button" onClick={()=>focusResearchPane("overview")}>查看完整问题</button>
       </section>}
     <div className="research-stage-content" tabIndex={0} role="region" aria-label="当前研究内容">

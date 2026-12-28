@@ -158,3 +158,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & > h3 {margin:0;}
   & > p {margin-block:8px 0;}
 }
+
+/* Keep the real directory search beside its submit action when the column can
+   fit both, instead of letting the full-width Field manufacture a separate
+   button row at 1280. The existing wrapping form still stacks if necessary. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card:first-child > form.exchange-result-actions {
+  & > .aaos-field {flex:1 1 12rem;min-inline-size:0}
+  & > button {flex:0 0 auto}
+}

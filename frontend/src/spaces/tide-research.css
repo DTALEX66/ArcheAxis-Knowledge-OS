@@ -296,7 +296,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .research-save-bar > .research-stage-status {
     align-items:center;min-inline-size:0;gap:4px 8px;margin:0;padding:0;
     & > p {flex:1 1 12rem;min-inline-size:0;line-height:1.5;overflow-wrap:anywhere}
-    & > p:empty {display:none}
   }
   & .research-save-bar > .research-footer-actions {min-inline-size:0;justify-content:flex-end;flex-wrap:wrap}
   & .research-evidence-section > button {justify-self:start}
@@ -313,11 +312,32 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > pre, & > section[aria-label] pre {
       box-sizing:border-box;min-inline-size:0;margin:0;padding:12px 16px;
       border:1px solid var(--commercial-edge);border-radius:10px;
-      background:var(--commercial-panel);color:var(--commercial-fg);font:inherit;
+      background:var(--commercial-panel);color:var(--commercial-fg);line-height:1.6;
       white-space:pre-wrap;overflow-wrap:anywhere;
     }
   }
   @container tide-study (width <= 1130px) {
     & .research-save-bar {grid-template-columns:minmax(0,1fr)}
+  }
+}
+
+/* The pinned question is a literal, labelled lead from the same authoring
+   object. A stable two-column list uses the same tracks in each row, including
+   its existing portal, even when the current selection label wraps. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="05"] .stitch-research-space.tide-study,.fusion-reference .research-related-materials) {
+  & .research-question-context-copy {min-inline-size:0;flex:1 1 12rem}
+  & .research-question-context-heading {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-inline-size:0}
+  & .research-question-excerpt-label {font-size:var(--ax-text-caption);font-weight:400;color:var(--commercial-muted)}
+  & .research-question-context-text {white-space:normal;overflow-wrap:anywhere;line-height:1.55;margin-block:6px 0}
+  & .research-question-context > button {flex:0 0 auto;align-self:start}
+  & .tide-pinned-toolbar .research-fixed-source-name[data-source-name-pending="true"],
+  & .tide-original-scroll .research-related-source[data-source-name-pending="true"] {
+    color:var(--commercial-muted);font-size:var(--ax-text-caption);font-weight:400;overflow-wrap:anywhere
+  }
+  & .tide-original-scroll > ul > li > button {
+    grid-template-columns:minmax(0,min(38%,12rem)) minmax(0,1fr);
+    column-gap:12px;row-gap:4px;align-items:start;
+    & > :is(.research-related-label,.research-related-note,.research-related-source,.research-related-location) {min-inline-size:0;overflow-wrap:anywhere}
+    & > .research-related-label {color:var(--commercial-fg);font-weight:550}
   }
 }

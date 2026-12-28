@@ -463,6 +463,32 @@ const visible=n=>!!n&&n.getClientRects().length>0&&
 """
 
 
+# The product's React/Radix leave guard is not the WebDriver browser alert.
+# Read only the exact visible confirmation surface; never accept arbitrary modal UI.
+DRAFT_NAVIGATION_CONFIRM_OBSERVATION = VISIBLE_NAVIGATION_JS + r"""
+const blockers=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].filter(visible);
+const dialog=blockers.length===1?blockers[0]:null;
+const headings=dialog?[...dialog.querySelectorAll('h2')].filter(visible):[];
+const groups=dialog?[...dialog.querySelectorAll('.aaos-dialog-actions')].filter(visible):[];
+const actions=groups.length===1?[...groups[0].querySelectorAll(':scope > button')]:[];
+const labels=actions.map(n=>n.innerText.trim());
+const ready=!!dialog&&dialog.getAttribute('role')==='alertdialog'&&dialog.classList.contains('aaos-confirm-dialog')
+ &&headings.length===1&&headings[0].innerText.trim()==='草稿尚未保存'
+ &&actions.length===2&&labels[0]==='留在本页'&&labels[1]==='仍然离开'
+ &&actions.every(n=>visible(n)&&!n.matches(':disabled')&&!n.closest('[aria-disabled="true" i]'));
+return {ready,count:blockers.length};
+"""
+
+DRAFT_NAVIGATION_CONFIRM_SELECTOR = (
+    "//*[@role='alertdialog' and contains(concat(' ',normalize-space(@class),' '),' aaos-confirm-dialog ')"
+    " and count(.//h2[normalize-space(.)='草稿尚未保存'])=1]"
+    "//*[contains(concat(' ',normalize-space(@class),' '),' aaos-dialog-actions ')"
+    " and count(./button)=2 and count(./button[normalize-space(.)='留在本页' and not(@disabled)])=1]"
+    "/button[normalize-space(.)='仍然离开' and not(@disabled)"
+    " and not(ancestor-or-self::*[@hidden or @aria-hidden='true' or @inert or @aria-disabled='true'])]"
+)
+
+
 def product_navigation_observation(page_id=None):
     if page_id is not None:
         assert re.fullmatch(r"\d{2}", page_id), "Invalid page identity"
@@ -1025,9 +1051,26 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
         self.evidence.append({"action": action, "selector": selector})
         try:
             observation = "return location.hash===" + json.dumps("#page=" + page_id) + "&&(()=>{" + product_navigation_observation(page_id) + "})().page===" + json.dumps(page_id)
+            dom_confirmed = False
             for attempt in range(3):
                 try:
-                    self.wait(observation, seconds=max(0, deadline - time.monotonic()))
+                    if confirm_navigation and not dom_confirmed:
+                        # Race the intended route against the exact DOM-only leave
+                        # guard; the existing native-alert callback still owns
+                        # real WebDriver alerts. Confirm at most once through the
+                        # trusted pointer path, then require the original route.
+                        self.wait(observation + "||(()=>{" + DRAFT_NAVIGATION_CONFIRM_OBSERVATION + "})().ready",
+                                  seconds=max(0, deadline - time.monotonic()))
+                        if not self.js(observation):
+                            guard = self.js(DRAFT_NAVIGATION_CONFIRM_OBSERVATION)
+                            assert guard["ready"] and guard["count"] == 1, "Exact visible draft navigation confirmation changed"
+                            dom_confirmed = True
+                            self.click_revealed_selector(DRAFT_NAVIGATION_CONFIRM_SELECTOR)
+                            self.evidence.append({"action": "trusted_dom_navigation_confirm", "page_id": page_id,
+                                                  "title": "草稿尚未保存", "decision": "仍然离开"})
+                            self.wait(observation, seconds=max(0, deadline - time.monotonic()))
+                    else:
+                        self.wait(observation, seconds=max(0, deadline - time.monotonic()))
                     break
                 except Exception as error:
                     if not confirm_navigation or getattr(error, "value", {}).get("error") != "unexpected alert open" or attempt == 2:
