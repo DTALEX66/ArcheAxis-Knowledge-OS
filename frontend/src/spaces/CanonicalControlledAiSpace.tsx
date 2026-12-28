@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { Button, PageHeader, SecondaryRail, Toolbar } from "../design-system/shell";
 import {GlassSurface} from "../design-system/GlassSurface";
 import { KeyRound, ClipboardCheck, History } from "lucide-react";
@@ -46,6 +47,8 @@ export function CanonicalControlledAiSpace({parentReturn,pageId,onOpenPage,onOpe
  },[pageId,contextPane]);
  useEffect(()=>{setVisited(previous=>new Set([...previous,pageId]));},[pageId]);
  useEffect(()=>{if(initialLearningItemKey)setContextPane("context");},[initialLearningItemKey]);
+ const assetRequest=useResourceLanding(pageId);
+ useEffect(()=>{if(assetRequest?.kind==="document" && pageId==="13")setContextPane("assets");},[assetRequest,pageId]);
  function openContext(next:"original"|"corrected"="original",id?:string){setContextPane("context");setSlot(next);setProposedKnowledge(id);setBoundKnowledge(id);setError(null);onOpenPage?.("13");}
  const contextActions=pageId==="13"?<Toolbar label="AI 资产与授权工具" className="stitch-ai-object-switcher"><div role="group" aria-label="上下文对象类型"><Button variant="secondary" aria-pressed={contextPane==="context"} onClick={()=>switchContextPane("context")}>授权上下文</Button><Button variant="secondary" aria-pressed={contextPane==="assets"} onClick={()=>switchContextPane("assets")}>AI 资产候选</Button></div><details><summary>查看说明</summary><p>上下文限定 AI 可用的知识、用途、操作和时限，使用时会再次核对。</p><p>保存或采用资产不会自动授权。</p></details></Toolbar>:null;
  const assetsActive=pageId==="13"&&contextPane==="assets";

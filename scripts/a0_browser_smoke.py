@@ -356,11 +356,11 @@ def check_navigation_drawer(page) -> dict[str, object]:
     trigger.click()
     drawer = page.get_by_role("dialog", name="产品导航")
     drawer.wait_for()
-    # Daily navigation exposes six entry groups and two fixed entries;
-    # child pages belong to their active group, rather than a flat 22-item rail.
+    # Fusion exposes six daily destinations and separate settings. The full
+    # drawer retains the original 22 identities and adds personal assets.
     expected = {"01", "02", "06", "05", "13", "15", "17", "19"}
     if page.locator('[data-fusion-workspace]').count():
-        expected = {"01", "02", "06", "05", "13", "19"}
+        expected = {"01", "23", "02", "06", "05", "13", "19"}
         assert drawer.get_by_role("button", name="全部能力与规划", exact=True).is_visible()
         rails = drawer.get_by_role('navigation', name='主空间导航', exact=True)
         daily = rails.locator('ul[aria-label="日常工作流"] button[data-page-id], ul[aria-label="固定入口"] button[data-page-id]')
@@ -369,7 +369,8 @@ def check_navigation_drawer(page) -> dict[str, object]:
         pages.locator(':scope > summary').click()
         all_ids = pages.locator('button[data-page-id]:visible').evaluate_all(
             '(nodes) => nodes.map(node => node.dataset.pageId)')
-        assert len(all_ids) == 22 and set(all_ids) == {f"{number:02}" for number in range(1, 23)}, all_ids
+        assert len(all_ids) == 23 and set(all_ids) == {f"{number:02}" for number in range(1, 24)}, all_ids
+        assert pages.get_by_role("button", name="我的资源", exact=True).get_attribute("data-page-id") == "23"
     else:
         daily = drawer.locator('[data-page-id]')
     actual = daily.evaluate_all('(nodes) => nodes.map(node => node.dataset.pageId)')
@@ -852,7 +853,7 @@ def read_navigation_levels(page) -> dict[str, object]:
           width: node.getBoundingClientRect().width }))""")
     assert labels and all(entry["width"] > 8 for entry in labels), labels
     assert [entry["text"] for entry in labels] == [
-        "工作台","资料库","学习库","研究库","AI 库","阅读与编辑",
+        "工作台","我的资源","资料库","学习库","研究库","AI 库","阅读与编辑",
         "导入导出与互通","版本、来源与历史","设置"
     ],labels
     assert drawer.get_by_role("button",name="全部能力与规划",exact=True).is_visible()
@@ -1805,7 +1806,7 @@ def check_product_navigation_targets(page) -> dict[str, object]:
     if not trigger.is_visible():
         return {'presentation':'sidebar', 'tested':False}
     entries=[]
-    for target in ('01','02','06','05','13','15','17','19'):
+    for target in ('01','23','02','06','05','13','15','17','19'):
         if not trigger.is_visible():
             show_status_tools(page)
         trigger.click()

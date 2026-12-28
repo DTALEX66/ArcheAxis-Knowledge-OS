@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
@@ -101,7 +102,18 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   useEffect(() => { publish(); }, [targetId, relationLabel, block, sha, collectionPending]);
   async function list(more: boolean) { if (listLocked.current) return; listLocked.current = true; setDocumentListState("loading"); try { const r = await coreCommand<DocumentsListDto>("documents_list", more && cursor ? { cursor } : {}); if (!mounted.current) return; setRows(old => more ? [...old, ...r.documents.filter(x => !old.some(y => y.document_id === x.document_id))] : r.documents); setCursor(r.next_cursor); setDocumentListState("ready"); note("文档列表已读取；关系绑定实际对象版本。"); } catch { if(mounted.current)setDocumentListState("error"); note("文档列表读取失败；未当成空列表。", true); } finally { listLocked.current = false; } }
   async function graph(d: DocumentDto, next?: string, readonlyNotice?: string) { const token = ++graphEpoch.current; setGraphBusy(true); try { const r = await coreCommand<ProvenanceRelationProjection>("document_graph", { document_id: d.document_id, version: d.version, provenance: true, ...(next ? { cursor: next } : {}) }); if (!mounted.current || token !== graphEpoch.current) return; if (r.center.document_id !== d.document_id || r.center.version !== d.version || r.center.content_sha256 !== d.content_sha256) throw new Error("图投影身份不符"); setProjection(r); note(readonlyNotice ?? "关系已读取；图与列表共用这一页固定版本。"); } catch { if (mounted.current && token === graphEpoch.current) { setProjection(null); note("关系读取失败；未报告无关系。", true); } } finally { if (mounted.current && token === graphEpoch.current) setGraphBusy(false); } }
-  async function open(key: string, expected?:DocumentChoice) {
+  const assetRequest=useResourceLanding("04");
+  useEffect(()=>{
+    if(assetRequest?.kind!=="document") return;
+    const {row}=assetRequest, retained=buffers.current.get(row.document_id);
+    if (b.dirty || b.attempt || locked.current || pendingInput.current || retained?.dirty || retained?.attempt) {
+      note("当前关系或集合输入待处理，已保留原草稿。",true);return;
+    }
+    let live=true;
+    void open(row.document_id,row,()=>live);
+    return ()=>{live=false;};
+  },[assetRequest]);
+  async function open(key: string, expected?:DocumentChoice, live?:()=>boolean) {
     if (locked.current) return;
     const token = ++epoch.current, prior = active.current, serial = b.serial;
     graphEpoch.current++; setPending(null); setGraphBusy(false); setPickingTarget(false);
@@ -112,8 +124,9 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
       let current = buffers.current.get(key);
       // A clean cached view may reload the selected fixed version. A dirty
       // buffer or unconfirmed save always retains its own original basis.
-      if (!current || (!current.dirty && !current.attempt && !matchesChoice(current.base))) {
+      if (live || !current || (!current.dirty && !current.attempt && !matchesChoice(current.base))) {
         const d=await coreCommand<DocumentDto>("document_get", { document_id: key });
+        if (live && !live()) return;
         if (!mounted.current || token !== epoch.current) return;
         if (d.document_id !== key || !matchesChoice(d)) {
           note("目录所选文档身份或版本已变化；未打开其他版本，当前草稿保留。请刷新文档后重新选择。",true); return;

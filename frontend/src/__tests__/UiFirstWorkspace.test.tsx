@@ -261,8 +261,8 @@ describe("UI-first real object entry",()=>{
     expect(onNavigate).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });  it("keeps old hash identities while resolving every new semantic page",()=>{
-    expect(resolveNavigationHash("#space=library")).toEqual({spaceId:"library",capabilityId:null});
-    expect(resolveNavigationHash("#home")).toEqual({spaceId:"workspace",capabilityId:null});
+    expect(resolveNavigationHash("#space=library")).toEqual({spaceId:"library",pageId:"02",capabilityId:null});
+    expect(resolveNavigationHash("#home")).toEqual({spaceId:"workspace",pageId:"01",capabilityId:null});
     for(const page of UI_PAGES)expect(resolveNavigationHash(`#page=${page.id}`)).toEqual({spaceId:page.space,capabilityId:null,pageId:page.id});
     expect(resolveNavigationHash("#page=99")).toBeNull();
   });

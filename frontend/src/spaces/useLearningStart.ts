@@ -110,7 +110,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
         if (epoch !== request.current) return;
         stored = await api.reopenCourseImport(row.document_id);
       }
-      if (!isPosition && (stored.document.version !== row.version || stored.document.content_sha256 !== row.content_sha256)) throw Error();
+      if (!isPosition && (stored.document.document_id !== row.document_id || stored.document.version !== row.version || stored.document.content_sha256 !== row.content_sha256)) throw Error();
       if (epoch === request.current) select({ scope, page, stored, pin:isPosition ? row : undefined });
     } catch {
       if (epoch === request.current) setOpenError("原课或课时位置已变化，请重新核对。");

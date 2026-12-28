@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
@@ -225,7 +226,19 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         setSearching(false);setLoadingChoices(false);
         setKnowledgeRows([]);setCourses([]);setProposals([]);
     }
-    async function open(key: string, row?: DocumentSummaryDto) {
+    const assetRequest=useResourceLanding("21");
+    useEffect(()=>{
+        if (assetRequest?.kind!=="document") return;
+        const {row}=assetRequest, retained=buffers.current.get(row.document_id);
+        if (b.dirty || b.attempt || pendingBoard.current || lock.current || retained?.dirty || retained?.attempt) {
+            note("画布仍有未处理的输入，已保留原草稿。",true); return;
+        }
+        let current=true;
+        setFocusedBoard(false);
+        void open(row.document_id,row,()=>current);
+        return ()=>{current=false;};
+    },[assetRequest]);
+    async function open(key: string, row?: DocumentSummaryDto, current?:()=>boolean) {
         const request = ++epoch.current, priorKey = active.current, priorSerial = buffers.current.get(priorKey)!.serial;
         resetContextReads();
         setPending(null);
@@ -241,7 +254,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         }
         const cached = buffers.current.get(key);
         const matches = (doc: DocumentDto | null) => sameListPin(row,doc);
-        if (cached && (cached.dirty || cached.attempt || matches(cached.base))) {
+        if (!current && cached && (cached.dirty || cached.attempt || matches(cached.base))) {
             active.current = key;
             publish();
             if (!matches(cached.base)) note("列表版本已变化，已保留原版本的本地草稿，请先核对。", true);
@@ -251,6 +264,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         let received: DocumentDto | null = null;
         try {
             const doc = await coreCommand<DocumentDto>("document_get", { document_id: key });
+            if (current && !current()) return;
             if (!matches(doc)) {
                 if (request === epoch.current) markCheck(row,"changed");
                 if (request === epoch.current) note("列表版本或内容已变化，请刷新文档后再打开。", true, new Error("expression list binding mismatch"));

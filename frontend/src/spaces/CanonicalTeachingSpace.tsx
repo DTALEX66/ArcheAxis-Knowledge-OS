@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { GlassSurface } from '../design-system/GlassSurface';
 import { PageHeader } from '../design-system/shell';
 import { ArrowLeftRight, MessageSquare, NotebookPen, PackageCheck, PencilLine, Presentation } from 'lucide-react';
@@ -283,6 +284,30 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     if(lock.current||pending)return;changeSelection();const request=epoch.current;currentSelection.current=row.record.record_id;
     await run(async()=>{const saved=view(await coreCommand<RecordView>("teaching_get",{record_id:row.record.record_id}));if(saved.record.record_id!==row.record.record_id)throw new Error("teaching identity changed");if(request===epoch.current){setSelected(saved);merge(saved);note("已读取实际教学记录；此记录不计分。");}});
   }
+  const assetRequest=useResourceLanding(pageId);
+  useEffect(()=>{
+    if(assetRequest?.kind!=="teaching")return;
+    if(lock.current||pending||preparationChanged||metadataProtected||withdrawDialog){
+      note("请先核对当前编辑与待确认的操作，再从我的资源打开。");return;
+    }
+    let live=true;
+    const {recordId,hash}=assetRequest;
+    const request=epoch.current;
+    void (async()=>{
+      try {
+        const saved=view(await coreCommand<RecordView>("teaching_get",{record_id:recordId}));
+        if(!live||request!==epoch.current||lock.current)return;
+        if(saved.record.record_id!==recordId||saved.content_sha256!==hash||saved.withdrawn||
+            !(kinds[pageId]??[]).includes(saved.record.kind))throw new Error("teaching identity changed");
+        currentSelection.current=recordId;
+        setSelected(saved);merge(saved);setPractice(false);
+        note("已读取实际教学记录；此记录不计分。");
+      } catch {
+        if(live&&request===epoch.current)note("未能核对指定的教学记录，请返回我的资源刷新。");
+      }
+    })();
+    return ()=>{live=false;};
+  },[assetRequest,pageId]);
   function beginChild(row:RecordView) {
     if(lock.current||pending)return;
     const allowed=parents[draft.kind];if(row.withdrawn || !allowed?.includes(row.record.kind)){note("请选择类型匹配且未撤回的父记录。");return;}

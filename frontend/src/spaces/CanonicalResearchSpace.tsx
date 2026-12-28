@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject } from "../components/FutureHostBoundary";
 import { OpticalLayer } from "../design-system/OpticalLayer";
 import { GlassSurface } from '../design-system/GlassSurface';
@@ -228,7 +229,7 @@ function ConclusionCandidate({index,options,disabled,refName,onOrganize}:{index:
   </div>;
 }
 
-export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, onOpenDocument, onReadSource, onTrail, futureHostActive=false }: { futureHostActive?:boolean; startAtTopics?:boolean; onOpenReference?: (reference: ObjectReference) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; onReadSource?: (target:SourceJourneyTarget)=>boolean|void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
+export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOpenReference, onOpenDocument, onReadSource, onTrail, futureHostActive=false }: { parentReturn?:import("react").ReactNode; futureHostActive?:boolean; startAtTopics?:boolean; onOpenReference?: (reference: ObjectReference) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; onReadSource?: (target:SourceJourneyTarget)=>boolean|void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const futureHost=useFutureHostReadBasis();
   const buffers = useRef(new Map<string,Buffer>()); if (!buffers.current.size) buffers.current.set("new",{value:blank(),envelope:{type:"doc",content:[]},title:"研究草稿",base:null,serial:0,dirty:false});
   const active=useRef("new"), epoch=useRef(0), mounted=useRef(true), saving=useRef(false), listLock=useRef(false);
@@ -411,20 +412,38 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
     paneFocus.current='[data-research-pane="notes"] textarea[aria-label="未决 '+(index+1)+'"]';
     setResearchPane("notes");
   }
-  async function open(key:string){const hostRead=futureHost.capture();historyGeneration.current++;sourceRequest.current++;const request=++epoch.current;const old=active.current,serial=buffers.current.get(old)!.serial;setSwitchTo(null);setHistory(null);setUnsupported(null);setSourceRead(null);setPinnedRead(null);pinnedOpener.current=null;clearSourceFailures();
+  const assetRequest=useResourceLanding("05");
+  useEffect(()=>{
+    if (assetRequest?.kind!=="document") return;
+    const {row}=assetRequest;
+    const retained=buffers.current.get(row.document_id);
+    if (pending.current||saving.current||b.dirty||b.attempt||retained?.dirty||retained?.attempt) {
+      note("已有研究输入待处理，未切换专题。请先保留或处理草稿。",true);return;
+    }
+    let current=true;
+    setTopics(false);setResearchPane("overview");
+    void open(row.document_id,row,()=>current);
+    return ()=>{current=false;};
+  },[assetRequest]);
+  async function open(key:string,asset?:DocumentSummaryDto,current?:()=>boolean){const hostRead=futureHost.capture();historyGeneration.current++;sourceRequest.current++;const request=++epoch.current;const old=active.current,serial=buffers.current.get(old)!.serial;setSwitchTo(null);setHistory(null);setUnsupported(null);setSourceRead(null);setPinnedRead(null);pinnedOpener.current=null;clearSourceFailures();
     conversationRequest.current++;setConversationBinding(null);setConversationMaterial("");
     if(key==="__new"){const id=`local_${crypto.randomUUID()}`;buffers.current.set(id,{value:blank(),envelope:{type:"doc",content:[]},title:"研究草稿",base:null,serial:0,dirty:false});active.current=id;publish();return;}
     const cached=buffers.current.get(key);
     const summary=rows.find(item=>item.document_id===key);
     const different=summary?.research_summary && (cached?.base?.version!==summary.version || cached.base.content_sha256!==summary.content_sha256);
-    if(cached && (!different || cached.dirty || cached.attempt)){
+    if(!asset && cached && (!different || cached.dirty || cached.attempt)){
       active.current=key;publish();
       if(different)note("保存版本已有变化。正在显示原草稿，未覆盖新版本。",true);
       if(documentTools.current)documentTools.current.open=false;
       return;
     }
     let received:DocumentDto|null=null;
-    try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:key});const selected=rows.find(item=>item.document_id===key);
+    try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:key});
+      if (current && !current()) return;
+      if (asset && (doc.document_id!==asset.document_id || doc.version!==asset.version || doc.content_sha256!==asset.content_sha256)) {
+        note("研究文档已变化，未替换为其他版本，请返回我的资源重新核对。",true);return;
+      }
+      const selected=asset ?? rows.find(item=>item.document_id===key);
       if(doc.document_id!==key || (selected?.research_summary && (doc.version!==selected.version || doc.content_sha256!==selected.content_sha256)))throw new Error("identity");
       received=doc;const value=decode(doc);if(!value)throw new Error("unsupported");if(request!==epoch.current||!mounted.current)return;if(active.current!==old||buffers.current.get(old)?.serial!==serial||saving.current){note("读取期间新增编辑保留；请重新选择文档。",true);return;}buffers.current.set(key,{value:structuredClone(value),envelope:structuredClone(doc.editor_json as Record<string,unknown>),title:doc.title,base:futureHost.remember(doc,hostRead),serial:0,dirty:false});active.current=key;publish();if(documentTools.current)documentTools.current.open=false;note("作者记录，未采纳为已核验知识。");}
     catch{if(request===epoch.current&&mounted.current){if(received&&active.current===old&&buffers.current.get(old)?.serial===serial)setUnsupported(received);note("研究读取失败或格式不支持；当前草稿与原始完整文档保留，不转换或覆盖。",true);}}
@@ -945,7 +964,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       ]}/>
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library" data-empty-topics={topicsEmpty||undefined}>
-      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究空间" title="研究库" headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究空间" title="研究库" actions={parentReturn} headingRef={researchHeading} headingProps={{tabIndex:-1}} />
       {first||hasDraft ? <div className="tide-study-hero">
         <div>
           <p>{hasDraft?"本次草稿":"已保存的研究"}</p>
@@ -993,7 +1012,7 @@ export function CanonicalResearchSpace({ startAtTopics=false, onOpenReference, o
       <header className="tide-study-nav" role={shown?"navigation":undefined} aria-label={shown?"历史研究导航":undefined}>
         <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究库"
           title={shown?"历史研究":documentDisplayTitle(b.title)||"研究草稿"}
-          actions={<><button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
+          actions={<>{parentReturn}<button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
             epoch.current++;historyGeneration.current++;
             clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
           }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>

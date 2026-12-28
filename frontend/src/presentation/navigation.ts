@@ -1,6 +1,6 @@
 import { resolveTaskLink } from "../spaces/capabilityTaskGroups";
 import { UI_CAPABILITY_INTENT } from "./uiCapabilityIntent";
-import { findUiPage, uiEntryForPage, UI_PAGES, type UiPage } from "./uiPages";
+import { findUiPage, pageForSpace, uiEntryForPage, UI_PAGES, type UiPage } from "./uiPages";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { SPACES, spaceDescription, type SpaceDef, type SpaceId } from "../spaces/spaces";
 
@@ -57,6 +57,7 @@ const PAGE_PURPOSES: Readonly<Record<string, string>> = {
   "20": "追溯内容版本、来源与修改历史",
   "21": "用画布组织材料与视觉表达",
   "22": "查看受限任务的状态、结果与回执",
+  "23": "跨库浏览、筛选和收藏资源，回到原位置处理",
 };
 
 export const EFFECTIVE_NAVIGATION_ENTRIES: readonly EffectiveNavigationEntry[] = [
@@ -107,6 +108,7 @@ export function navigationEntryMatches(entry: EffectiveNavigationEntry, query: s
     "06":"练习 做题 复习 作答",
     "17":"全部功能 全部能力与规划 未来规划 路线图",
     "22":"任务历史 失败记录 AI 问答记录",
+    "23":"我的资源 全部资源 最近使用 我的收藏 我的集合 智能视图",
   } as Record<string,string>)[entry.page?.id??CAPABILITY_PAGES[entry.entry_id]??""]??"";
   return [entry.entry_id, entry.label, entry.description, entry.group_id, everyday, ...entry.aliases, ...entry.keywords]
     .some((value) => value.toLocaleLowerCase("zh-CN").includes(needle));
@@ -139,7 +141,7 @@ const LEGACY_SPACE_ALIASES: Readonly<Record<string, SpaceId>> = {
 export function resolveLegacySpaceAlias(value: string): SpaceId | undefined {
   const normalized = value.trim().replace(/^#\/?/, "").replace(/^\//, "").toLocaleLowerCase("en-US");
   if (SPACES.some((space) => space.id === normalized)) return normalized as SpaceId;
-  return LEGACY_SPACE_ALIASES[normalized];
+  return Object.hasOwn(LEGACY_SPACE_ALIASES,normalized) ? LEGACY_SPACE_ALIASES[normalized] : undefined;
 }
 
 export function resolveCapabilityEntry(value: string): CapabilityCatalogEntry | undefined {
@@ -196,7 +198,9 @@ export function resolveNavigationHash(hash: string): ResolvedNavigationHash | nu
   const spaceValue = value.startsWith("space=") ? value.slice("space=".length)
     : value.startsWith("route=") ? value.slice("route=".length) : value;
   const spaceId = resolveLegacySpaceAlias(spaceValue);
-  return spaceId ? { spaceId, capabilityId: null } : null;
+  if (!spaceId) return null;
+  const owner=pageForSpace(spaceId);
+  return { spaceId:owner.space, pageId:owner.id, capabilityId:null };
 }
 
 export const navigationSpaceDescription = spaceDescription;

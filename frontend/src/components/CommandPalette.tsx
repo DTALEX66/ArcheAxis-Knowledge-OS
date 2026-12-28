@@ -186,7 +186,7 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
           }}
           onClick={() => select(entry)}
         >
-          <span className="command-icon" aria-hidden="true">{entry.space ? <AaosIcon name={entry.space.icon} /> : <AaosIcon name="Marker" />}</span>
+          <span className="command-icon" aria-hidden="true">{entry.space ? <AaosIcon name={entry.space.icon} /> : <AaosIcon name={entry.page?.id === "23" ? "LayoutGrid" : "Marker"} />}</span>
           <span><b>{entry.label}</b><small>{entry.capability ? `${canNavigateToCapability(entry.capability) ? "能力说明" : "查看详情 · 尚未实现"} · ${entry.description}` : `${entry.group_id} · ${entry.description}`}</small></span>
         </button> : null)}</div> : null)}
         {matches.length === 0 && !onOpenObject ? <p className="command-empty">没有匹配的页面、空间或能力说明。<button type="button" onClick={() => { setQuery(""); setActiveIndex(-1); inputRef.current?.focus(); }}>清空查询</button></p> : null}

@@ -247,7 +247,7 @@ export function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (
   </div>;
 }
 
-export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen}:{initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean}) {
+export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen}:{resourceRequest?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"knowledge"}>;initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean}) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [ledgerMode, setLedgerMode] = useState<"new" | "visible" | "hidden">("new");
@@ -305,6 +305,8 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       const detail = await coreCommand("knowledge_get",{id});
       const data = record(detail);
       if (data.knowledge_id !== id || typeof data.body !== "string" || typeof data.version !== "string" || !data.version) throw new Error("invalid knowledge fields");
+      if(resourceRequest?.id===id && (resourceRequest.source!==null&&data.source_id!==resourceRequest.source ||
+          resourceRequest.anchor&&data.anchor_id!==resourceRequest.anchor))throw new Error("knowledge provenance mismatch");
       if(initialCandidate){if(data.knowledge_id!==initialCandidate.knowledge_id||data.source_id!==initialCandidate.source_id||data.anchor_id!==initialCandidate.anchor_id)throw new Error("candidate identity mismatch");const anchor=record(await coreCommand("anchor_resolve",{source_id:initialCandidate.source_id,anchor_id:initialCandidate.anchor_id}));if(anchor.source_id!==initialCandidate.source_id||anchor.anchor_id!==initialCandidate.anchor_id||anchor.source_revision!==initialCandidate.source_revision||anchor.current_source_revision!==initialCandidate.source_revision||anchor.status!=="CURRENT"||anchor.scope!=="locator_provenance_only")throw new Error("candidate source version mismatch");}
       if (current !== epoch.current) return;
       const expected=initialCandidate?.research_origin;
@@ -318,6 +320,13 @@ export function CanonicalKnowledgeSpace({initialCandidate,showMachine=true,onLea
       }
     } catch (error) {if(current===epoch.current){setMessage("候选或来源绑定读取失败，审核按钮不可用。");setFailureReason(coreFailureReason(error));}}
   }
+  useEffect(()=>{
+    if(!resourceRequest)return;
+    if(draftDirty.current||note.trim()||busy){setMessage("请先处理当前文档或审核意见，再从我的资源打开。");return;}
+    setDocumentId(null);
+    void open(resourceRequest.id);
+    return ()=>{epoch.current++;};
+  },[resourceRequest]);
   useEffect(()=>{if(initialCandidate)void open(initialCandidate.knowledge_id);return()=>{epoch.current++;};},[initialCandidate]);
   async function review(action: "accepted"|"rejected"|"deprecated") {
     if (!selected || !reviewer.trim() || busy) return;

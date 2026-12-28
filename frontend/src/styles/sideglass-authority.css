@@ -86,8 +86,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-header .stitch-window-tools {gap:6px;flex:0 0 auto}
   & .fusion-header .orbit-utilities {margin-inline-start:6px}
   & .sideglass-mast-tools {display:contents}
-  /* The final static source centers 672px at x464 on 1600px. Two equal
-     independently allocated side slots cannot pull the navigation off-center. */
+  & .personal-asset-host:not([hidden]) {display:contents}
+  & .personal-asset-host[hidden] {display:none}
+  /* Keep the 672px center at x464 on a 1600px window. Personal assets
+     gets one extra character, and collaboration remains in the same row. */
   @media(min-width:1240px) {
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) {
       display:grid;grid-template-columns:minmax(0,1fr) 672px minmax(0,1fr);
@@ -103,7 +105,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       gap:0;min-width:0;width:100%;
     }
     & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) > .tide-areas {
-      grid-column:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.12fr) minmax(0,1.14fr);
+      grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) repeat(4,minmax(0,1fr)) minmax(0,.9fr);
       margin:0;width:672px;gap:0;padding:5px 6px;align-items:center;box-sizing:border-box;
     }
     & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) .tide-areas button {padding-inline:6px;min-width:0}
@@ -116,7 +118,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .fusion-header .sideglass-mast-tools .orbit-utilities > summary::before {display:none}
   }
   /* Keep each mast cluster in its own grid track at the compact desktop
-     width. The brand and tools are intrinsic, the six existing entry buttons
+     width. The brand and tools are intrinsic, the seven entry buttons
      have the same labels/type size/height, and only the inter-item padding
      and command presentation contract. This also accounts for the optional
      native fullscreen action without squeezing the wordmark underneath it. */
@@ -532,12 +534,15 @@ html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][d
     --sideglass-paper-min:0px;
     & .fusion-header {padding-inline:12px;gap:5px}
     & .fusion-header > .fusion-brand {width:clamp(90px,12vw,156px)}
-    & .fusion-header .tide-areas button {font-size:14px;padding-inline:8px}
+    & .fusion-header .tide-areas {gap:2px}
+    & .fusion-header .tide-areas button {font-size:14px;padding-inline:6px;gap:5px}
+    & .fusion-header .sideglass-mast-tools .command-trigger :is(span,kbd) {display:none}
+    & .fusion-header .sideglass-mast-tools .command-trigger {width:36px;justify-content:center;padding-inline:0}
     & :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) {padding:15px 10px;border-radius:calc(24px + var(--aaos-advanced-rail-radius-delta,0px))}
     & :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) :is(.aaos-rail-item,button[role=tab],button) {font-size:14px;min-height:42px;padding:5px 10px}
   }
 }
-@media(max-width:840px) {
+@media(max-width:1099px) {
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     & .fusion-header {flex-wrap:wrap;min-height:60px;padding:6px 12px;gap:6px}
     & .fusion-header > .fusion-rail {display:contents}
@@ -545,6 +550,38 @@ html[data-aaos-theme=black] .app-shell.fusion-workspace[data-fusion-workspace][d
     & .fusion-header .tide-areas button {flex:1 1 0;min-width:0;min-height:36px;height:36px;padding-inline:4px}
     & .fusion-header .tide-companion-trigger {margin-left:auto}
     & .fusion-header .stitch-window-tools {flex:0 1 auto;min-width:0}
+  }
+}
+/* Compact desktop keeps the original logo, real controls and all seven
+   titles. Reserve a full second track instead of letting a shrinking rail
+   cover the brand. The first track is identical for both materials. */
+@media (min-width:721px) and (max-width:1239px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .fusion-header:has(> nav.fusion-rail > .sideglass-mast-tools) {
+    display:grid;grid-template-columns:44px max-content minmax(0,1fr);
+    grid-template-rows:auto auto;gap:5px 9px;align-items:center;
+    box-sizing:border-box;min-height:0;height:auto;padding:7px 16px 8px;flex:none;
+    &:not(:has(> .sideglass-dock-toggle:not([hidden]))) {grid-template-columns:0 max-content minmax(0,1fr)}
+    & > .sideglass-dock-toggle {grid-area:1/1;align-self:center}
+    & > .fusion-brand {grid-area:1/2;min-width:max-content;width:max-content;margin:0;justify-self:start}
+    & > nav.fusion-rail {display:contents}
+    & > nav.fusion-rail > .sideglass-mast-tools {
+      grid-area:1/3;display:flex;align-items:center;justify-content:flex-end;min-width:0;gap:6px;
+    }
+    & > nav.fusion-rail > .tide-areas {
+      grid-area:2/1/3/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+      width:100%;box-sizing:border-box;margin:0;min-width:0;min-height:46px;padding:4px;gap:2px;
+    }
+    & > nav.fusion-rail > .tide-areas button {
+      display:flex;align-items:center;justify-content:center;font-size:14px;
+      min-width:0;min-height:36px;height:36px;padding-inline:3px;gap:5px;white-space:nowrap;
+    }
+    & .sideglass-mast-tools .tide-companion-trigger {margin-left:0}
+    & .sideglass-mast-tools .stitch-window-tools {flex:0 0 auto;gap:5px}
+  }
+}
+@media(max-width:840px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     & [data-sideglass-stage-header] {flex-wrap:wrap;min-height:0;padding:16px}
   }
 }

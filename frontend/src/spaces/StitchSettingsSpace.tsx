@@ -52,7 +52,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
           {active === "general" && <OpticalBackdropPreview/>}
           <div className="appearance-sample-shell" aria-hidden="true">
             <div className="appearance-sample-brand">星环知识系统</div>
-            <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
+            <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>我的资源</span><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
             <div className="appearance-sample-rail" hidden={!sampleRail}><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b>{WORKBENCH_ENTRIES.map(([label])=><span key={label}>{label}</span>)}</div>
             <div className="appearance-sample-hero"><strong>今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/><span>搜索本地知识与资料</span>
               <span className="appearance-sample-import"><AaosIcon name="ImportDocument" size={13}/>导入资料</span>

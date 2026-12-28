@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { GraduationCap } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CourseSourceOrigin, SourceJourneyTarget } from "../presentation/sourceJourney";
@@ -177,6 +178,33 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     if(cannotLeave||importsSceneState!=="ready"){handledInteractive.current=interactiveRequest.sequence;setInteractiveError("请先保存或核对当前作答与课件进度；若原场景在课程工具中，请返回浏览已存课件。之后从互动课件目录重新选择。");return;}
     if(start.openInteractiveScene(interactiveRequest.target)){handledInteractive.current=interactiveRequest.sequence;setInteractiveError("");}
   },[sourceVisitActive,pageId,interactiveRequest,cannotLeave,importsSceneState,start]);
+  const resourceRequest=useResourceLanding(pageId);
+  const handledResource=useRef<typeof resourceRequest>(undefined);
+  useEffect(()=>{
+    if(!resourceRequest||handledResource.current===resourceRequest||resourceRequest.kind==="section")return;
+    if(cannotLeave||importsSceneState!=="ready"){
+      handledResource.current=resourceRequest;
+      setInteractiveError("请先保存或核对当前作答与课件进度，再从我的资源打开。");
+      return;
+    }
+    if(resourceRequest.kind==="document"&&(!start.catalog||start.opening))return;
+    handledResource.current=resourceRequest;
+    setInteractiveError("");
+    if(resourceRequest.kind==="course"){
+      if(start.visible)start.close();
+      sourceEpoch.current++;
+      setSearching(false);setKnowledgeId(undefined);setKnowledgeTitle("");setSourceFailure(null);
+      setCourseId(resourceRequest.courseId);
+      setReturnItemKey(`course:${resourceRequest.courseId}:artifact:${resourceRequest.artifactId}`);
+      setCourseRead(value=>value+1);
+      setLearningPane("courses");setAdoption(undefined);
+    }else if(resourceRequest.kind==="review"){
+      if(start.visible)start.close();
+      setLearningPane("review");setItemKey(resourceRequest.itemKey);
+    }else if(resourceRequest.kind==="document"){
+      void start.open(resourceRequest.row,resourceRequest.category==="progress");
+    }
+  },[resourceRequest,cannotLeave,importsSceneState,start]);
   const dirtyOwner=useId();
   useEffect(()=>{
     const notify=(dirty:boolean)=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty}}));
@@ -371,7 +399,9 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
               onLearningItem?.(key);onOpenPage("11");
             },
             onReview:key=>{onLearningItem?.(key);onOpenPage("12");},
-          }:undefined} onReturnCourse={returnCourse} onTrail={onTrail} initialItemKey={itemKey} onItemSelected={key=>{setItemKey(key);onLearningItem?.(key);}} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>选择本次学习项目</h3><p>先从课时建立练习题。</p><button type="button" onClick={() => showLearningPane("courses")}>查看已保存课程</button></section>}
+          }:undefined} onReturnCourse={returnCourse} onTrail={onTrail}
+          resourceReview={resourceRequest?.kind==="review"?resourceRequest:undefined}
+          initialItemKey={resourceRequest?.kind==="review"&&handledResource.current!==resourceRequest?resourceRequest.itemKey:itemKey} onItemSelected={key=>{setItemKey(key);onLearningItem?.(key);}} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>选择本次学习项目</h3><p>先从课时建立练习题。</p><button type="button" onClick={() => showLearningPane("courses")}>查看已保存课程</button></section>}
       </section>
       <section tabIndex={-1} hidden={learningPane !== "sources"} className="stitch-learning-stage stitch-learning-glass" aria-label="课程来源选择"><h3>选择课程来源</h3>
         <p>这里查找已接纳的知识。要从原件、笔记或学习记录继续，请打开资料库。</p>

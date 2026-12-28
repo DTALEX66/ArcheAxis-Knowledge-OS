@@ -26,14 +26,25 @@ export const UI_PAGES: readonly UiPage[] = [
   page("20", "版本、来源与历史", "系统与可靠性", "library", true, "UF04"),
   page("21", "画布与视觉表达", "人类学习", "learning", true, "UF12"),
   page("22", "任务与记录", "AI 知识与学习", "ai-assets", true, "UF09"),
+  page("23", "我的资源", "日常知识", "my-assets", true, "UF03"),
 ];
 export const findUiPage = (id: string): UiPage | undefined => UI_PAGES.find(page => page.id === id);
-export const defaultUiPage = (space: SpaceId): string => ({workspace:"01",library:"03",intake:"16",vault:"02",evidence:"20",learning:"06","ai-assets":"13",exchange:"16",settings:"19"})[space];
+export const defaultUiPage = (space: SpaceId): string => ({workspace:"01","my-assets":"23",library:"02",intake:"16",vault:"02",evidence:"20",learning:"06","ai-assets":"13",exchange:"16",settings:"19"})[space];
+
+// Space-only shortcuts and historical hashes share the same canonical owner
+// as explicit pages. A document selection still enters the reader explicitly.
+export function pageForSpace(space: SpaceId): UiPage {
+  return findUiPage(defaultUiPage(space))!;
+}
+export function resolveViewPage(space: SpaceId, requested?: string, capability?: string | null): UiPage {
+  return findUiPage(capability ? "18" : requested ?? "") ?? pageForSpace(space);
+}
 
 // Current presentation projection; original page identities and deep links stay above.
 export type UiEntryPoint = { label: string; pageId: string; pageIds: readonly string[] };
 export const UI_DAILY_ENTRY_POINTS: readonly UiEntryPoint[] = [
   { label: "工作台", pageId: "01", pageIds: ["01"] },
+  { label: "我的资源", pageId: "23", pageIds: ["23"] },
   { label: "资料库", pageId: "02", pageIds: ["02", "03", "16", "20"] },
   { label: "学习库", pageId: "06", pageIds: ["06", "07", "08", "09", "10", "11", "12", "04", "21"] },
   { label: "研究库", pageId: "05", pageIds: ["05"] },

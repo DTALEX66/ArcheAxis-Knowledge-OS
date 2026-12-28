@@ -17,6 +17,7 @@ vi.mock("../spaces/AiAssetsSpace", () => ({ AiAssetsSpace: () => <div>WEB-ai-ass
 vi.mock("../spaces/ExchangeSpace", () => ({ ExchangeSpace: () => <div>WEB-exchange</div> }));
 vi.mock("../spaces/SettingsSpace", () => ({ SettingsSpace: () => <div>WEB-settings</div> }));
 vi.mock("../spaces/CanonicalLibrarySpace", () => ({ CanonicalLibrarySpace: () => <div>CANON-library</div> }));
+vi.mock("../spaces/CanonicalExchangeSpace",()=>({CanonicalExchangeSpace:()=><div>CANON-exchange</div>}));
 vi.mock("../spaces/CanonicalKnowledgeSpace", () => ({ CanonicalKnowledgeSpace: () => <div>CANON-knowledge</div> }));
 vi.mock("../spaces/CanonicalResearchSpace",()=>({CanonicalResearchSpace:({onReadSource}:{onReadSource?:(target:{source_id:string;source_revision:string;sha256:string})=>void})=><button onClick={()=>onReadSource?.({source_id:"derived-public",source_revision:"a".repeat(64),sha256:"a".repeat(64)})}>在阅读页整理此来源</button>}));
 vi.mock("../spaces/CanonicalLearningSpace", () => ({ CanonicalLearningSpace: () => <div>CANON-learning</div> }));
@@ -139,7 +140,7 @@ describe("SpaceView routing", () => {
     webMode();
     render(<SpaceView spaceId="settings" {...props} />);
     expect(screen.queryByText("WEB-settings")).not.toBeInTheDocument();
-    expect(screen.getByText("CANON-capabilities")).toBeInTheDocument();
+    expect(screen.getByRole("tab",{name:"模型与匹配"})).toBeInTheDocument();
   });
 
   it("routes library to the canonical library surface inside the Tauri shell", () => {
@@ -149,21 +150,23 @@ describe("SpaceView routing", () => {
     expect(screen.queryByText("WEB-library")).not.toBeInTheDocument();
   });
 
-  it("routes intake and exchange to the canonical library surface and vault/evidence/ai-assets to canonical knowledge in Tauri", () => {
+  it("normalizes every old space to its formal page in Tauri", () => {
     desktopMode();
     for (const id of ["intake", "exchange"] as const) {
       const { unmount } = render(<SpaceView spaceId={id} {...props} />);
-      expect(screen.getByText("CANON-library")).toBeInTheDocument();
+      expect(screen.getByText("CANON-exchange")).toBeInTheDocument();
+      expect(document.querySelector(".space-view")).toHaveAttribute("data-space-page","16");
       unmount();
     }
-    for (const id of ["vault", "evidence", "ai-assets"] as const) {
+    for (const [id,page] of [["vault","02"],["evidence","20"],["ai-assets","13"]] as const) {
       const { unmount } = render(<SpaceView spaceId={id} {...props} />);
-      expect(screen.getByText("CANON-knowledge")).toBeInTheDocument();
+      expect(document.querySelector(".space-view")).toHaveAttribute("data-space-page",page);
+      expect(screen.queryByText("CANON-knowledge")).not.toBeInTheDocument();
       unmount();
     }
   });
 
-  it("routes workspace to the actual workspace and settings to capability status", () => {
+  it("routes workspace to the actual workspace and settings to formal preferences", () => {
     desktopMode();
     const workspace = render(<SpaceView spaceId="workspace" {...props} />);
     expect(screen.getByText("CANON-workspace")).toBeInTheDocument();
@@ -171,7 +174,7 @@ describe("SpaceView routing", () => {
     workspace.unmount();
 
     render(<SpaceView spaceId="settings" {...props} />);
-    expect(screen.getByText("CANON-capabilities")).toBeInTheDocument();
+    expect(screen.getByRole("tab",{name:"模型与匹配"})).toBeInTheDocument();
     expect(screen.queryByText("CANON-learning")).not.toBeInTheDocument();
   });
 });

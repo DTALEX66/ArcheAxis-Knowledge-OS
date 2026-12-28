@@ -206,6 +206,8 @@ it("native menu disclosures support keyboard traversal without changing guarded 
   expect(knowledge.parentElement).toHaveAttribute("open");
   expect(within(knowledge.parentElement!).getByRole("button", { name: "知识库" })).toHaveFocus();
   await user.keyboard("{End}");
+  expect(within(knowledge.parentElement!).getByRole("button", { name: "我的资源" })).toHaveFocus();
+  await user.keyboard("{ArrowUp}");
   expect(within(knowledge.parentElement!).getByRole("button", { name: "版本、来源与历史" })).toHaveFocus();
   await user.keyboard("{Home}{ArrowDown}{Enter}");
   expect(onPage).toHaveBeenLastCalledWith("03");
@@ -221,7 +223,7 @@ it("native menu disclosures support keyboard traversal without changing guarded 
 
 it("dock marks only a genuine page group and delegates genuine navigation", async () => {
   const user = userEvent.setup(), onPage = vi.fn(), onCompanion = vi.fn();
-  const groups: Record<string, string> = {"01":"工作台","02":"资料库","03":"资料库","04":"学习库","20":"资料库","05":"研究库","06":"学习库","07":"学习库","08":"学习库","09":"学习库","10":"学习库","11":"学习库","12":"学习库","21":"学习库","13":"AI 库","14":"AI 库","22":"AI 库","16":"资料库"};
+  const groups: Record<string, string> = {"01":"工作台","23":"我的资源","02":"资料库","03":"资料库","04":"学习库","20":"资料库","05":"研究库","06":"学习库","07":"学习库","08":"学习库","09":"学习库","10":"学习库","11":"学习库","12":"学习库","21":"学习库","13":"AI 库","14":"AI 库","22":"AI 库","16":"资料库"};
   const view = render(<StitchWorkspaceDock pageId="01" onPage={onPage} companionOpen={false} onCompanion={onCompanion}/>);
   for (const page of UI_PAGES) {
     view.rerender(<StitchWorkspaceDock pageId={page.id} onPage={onPage} companionOpen={false} onCompanion={onCompanion}/>);

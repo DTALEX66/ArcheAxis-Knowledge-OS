@@ -64,7 +64,7 @@ it("SYNTHETIC reactivation preserves the same document's unsaved draft and base 
   expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
 });
 describe("semantic 02 and 03 layouts",()=>{
-  it("SIMULATED: new workspace shortcut opens semantic 02 while the old hash retains its compatibility surface",async()=>{
+  it("SIMULATED: workspace shortcut and old hash both reach P02 and only P16 hosts import",async()=>{
     window.history.replaceState(null,"","#page=01");
     const user=userEvent.setup();const view=render(<App/>);
     await user.click(within(screen.getByRole("navigation",{name:"工作台常用入口"})).getByRole("button",{name:"知识笔记"}));
@@ -72,9 +72,13 @@ describe("semantic 02 and 03 layouts",()=>{
     expect(window.location.hash).toBe("#page=02");
     view.unmount();window.history.replaceState(null,"","#space=library");
     render(<App/>);
-    expect(within(document.querySelector(".space-view")!).getByRole("heading",{name:"资料库",level:2})).toBeInTheDocument();
-    expect(screen.getByLabelText("导入原件")).toBeInTheDocument();
-    expect(screen.queryByRole("region",{name:"知识库文档视图"})).toBeNull();
+    const restored=screen.getByRole("region",{name:"知识库文档视图"});
+    expect(restored.closest(".space-view")).toHaveAttribute("data-space-page","02");
+    expect(restored.querySelector('input[type="file"]')).toBeNull();
+    await user.click(within(restored).getByRole("button",{name:"导入原件"}));
+    expect(window.location.hash).toBe("#page=16");
+    expect(await screen.findByRole("region",{name:"导入、导出与互通"})).toBeInTheDocument();
+    expect(document.querySelector(".space-view")).toHaveAttribute("data-space-page","16");
   });
   it("SIMULATED: 02 opens the actual Core document ID in 03 and keeps tools on their intended surfaces",async()=>{
     const user=userEvent.setup();render(<App/>);

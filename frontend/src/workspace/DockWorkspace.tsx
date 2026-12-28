@@ -8,7 +8,7 @@ import { AaosIcon } from "../components/AaosIcon";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { useAaosConfirm } from "../design-system/AaosPrimitives";
 import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
-import { findUiPage,defaultUiPage } from "../presentation/uiPages";
+import { findUiPage,resolveViewPage } from "../presentation/uiPages";
 import { failureMessage, userErrorMessage } from "../presentation/labels";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import type {CourseSourceOrigin,SourceJourneyTarget} from "../presentation/sourceJourney";
@@ -50,8 +50,10 @@ export function DockWorkspace(props:Props){
 }
 function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const researchOutlet=useContext(StitchResearchOutlet);
- const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,onInitialLayoutSettled,onLayoutStatus,...view}=props;
- const page=view.uiPageId??defaultUiPage(view.spaceId),id=activePanelId??businessPanelId(view.selectedCapabilityId?"17":page);
+ const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,onInitialLayoutSettled,onLayoutStatus,...incoming}=props;
+ const owner=resolveViewPage(incoming.spaceId,incoming.uiPageId,incoming.selectedCapabilityId);
+ const view={...incoming,spaceId:owner.space,uiPageId:owner.id};
+ const page=owner.id,id=activePanelId??businessPanelId(view.selectedCapabilityId?"17":page);
  const registry=useMemo(()=>new PanelRegistry(workspaceId,epoch),[workspaceId,epoch]);
  const documentSessions=useMemo(()=>new DocumentBusinessSessions(workspaceId,epoch),[workspaceId,epoch]);
  useSyncExternalStore(documentSessions.subscribe,documentSessions.snapshot,documentSessions.snapshot);
@@ -199,7 +201,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  };
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.invalidate();};},[controller]);
  useEffect(()=>{if(ready)open(id,undefined,false);},[id,ready,page,navigationRevision]);
- useEffect(()=>{if(!ready||workspaceId==="unverified")return;let alive=true;const started=interaction.current;void controller.read().then(result=>{if(!alive)return;if(result.workspace_id!==workspaceId||result.restore_epoch!==epoch)throw new Error("布局属于其他工作区；保留当前视图");if([...Object.values(result.layout.floating_bounds),...(result.layout.schema_version===2?result.layout.floating_groups??[]:[]).map(g=>g.bounds)].some(b=>b.x+b.width>window.innerWidth||b.y+b.height>window.innerHeight))throw new Error("屏幕范围已变化；请确认布局恢复以调整浮动面板");if(!result.recovery_reason){if(started!==interaction.current){setNotice("已读取已保存的布局；保留当前视图。需要时可选择“应用已保存布局”。");return;}apply(result.layout,false);const latest=current.current;open(businessPanelId(latest.selectedCapabilityId?"17":latest.uiPageId??defaultUiPage(latest.spaceId)),undefined,false);}}).catch(error=>{if(alive)reportLayoutError(error);}).finally(()=>{
+ useEffect(()=>{if(!ready||workspaceId==="unverified")return;let alive=true;const started=interaction.current;void controller.read().then(result=>{if(!alive)return;if(result.workspace_id!==workspaceId||result.restore_epoch!==epoch)throw new Error("布局属于其他工作区；保留当前视图");if([...Object.values(result.layout.floating_bounds),...(result.layout.schema_version===2?result.layout.floating_groups??[]:[]).map(g=>g.bounds)].some(b=>b.x+b.width>window.innerWidth||b.y+b.height>window.innerHeight))throw new Error("屏幕范围已变化；请确认布局恢复以调整浮动面板");if(!result.recovery_reason){if(started!==interaction.current){setNotice("已读取已保存的布局；保留当前视图。需要时可选择“应用已保存布局”。");return;}apply(result.layout,false);const latest=current.current;open(businessPanelId(latest.selectedCapabilityId?"17":resolveViewPage(latest.spaceId,latest.uiPageId).id),undefined,false);}}).catch(error=>{if(alive)reportLayoutError(error);}).finally(()=>{
     // Dockview can detach and remount the focused title when restoring a layout.
     if(alive)onInitialLayoutSettled?.();
   });return()=>{alive=false;};},[ready,workspaceId,epoch,onInitialLayoutSettled]);

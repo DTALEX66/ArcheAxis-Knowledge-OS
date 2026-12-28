@@ -52,7 +52,7 @@ import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentatio
 export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 const emptyLearningItems: LearningItemsDto["items"] = [];
-export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, expectedJourney, onItemSelected, onReturnCourse, onAccessDenied, overview,tools,reviewHistory=false}:{onAccessDenied?:()=>void;tools?:ReactNode;reviewHistory?:boolean;overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
+export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, resourceReview, expectedJourney, onItemSelected, onReturnCourse, onAccessDenied, overview,tools,reviewHistory=false}:{resourceReview?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"review"}>;onAccessDenied?:()=>void;tools?:ReactNode;reviewHistory?:boolean;overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
   const working=useOptionalCoreWorkingState();
   const discardConfirm=useAaosConfirm();
   const journalReview=useRef<PendingReview|null>(null);
@@ -152,8 +152,8 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
     // A shell callback echoes our successful selection through initialItemKey.
     // Skip only that already-loaded identity; a new workspace/restore must reread.
     if(initialItemKey&&(!working||working.server&&!working.server.recovery_requires_confirmation)
-      &&!(sameContext&&itemKey===initialItemKey&&state?.item_key===initialItemKey))void open(initialItemKey);
-  },[initialItemKey,working?.server?.workspace_id,working?.server?.restore_epoch,working?.server?.recovery_requires_confirmation]);
+      &&!(sameContext&&!resourceReview&&itemKey===initialItemKey&&state?.item_key===initialItemKey))void open(initialItemKey);
+  },[initialItemKey,resourceReview,working?.server?.workspace_id,working?.server?.restore_epoch,working?.server?.recovery_requires_confirmation]);
   const pendingReviews=Object.values(working?.state.pending_reviews??{});
   useEffect(()=>{const entries=Object.values(working?.state.pending_reviews??{});const entry=initialItemKey?entries.find(row=>row.item_key===initialItemKey):entries.length===1?entries[0]:undefined;if(entry&&!frozenReview.current)void open(entry.item_key,entry);},[working?.state.pending_reviews,initialItemKey]);
   useEffect(()=>{
@@ -243,6 +243,12 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, exp
       const assessment=record(data.learner).assessment;
       if (assessment && record(assessment).restricted===true) {
         if (current===epoch.current) conceal(key);
+        return;
+      }
+      if(resourceReview?.itemKey===key&&resourceReview.assessment&&(!assessment||
+          record(assessment).assessment_id!==resourceReview.assessment||
+          resourceReview.knowledge&&record(assessment).knowledge_version!==resourceReview.knowledge)){
+        if(current===epoch.current)setMessage("题目版本已变化，请返回我的资源核对。");
         return;
       }
       if (historyRead.status === "rejected") throw historyRead.reason;

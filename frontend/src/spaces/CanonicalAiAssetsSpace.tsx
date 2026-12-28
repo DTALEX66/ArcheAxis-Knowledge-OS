@@ -1,3 +1,4 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject } from "../components/FutureHostBoundary";
 import {GlassSurface} from "../design-system/GlassSurface";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
@@ -179,7 +180,14 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     finally{if(seq===listEpoch.current&&mounted.current)setListing(false);}
   }
   useEffect(()=>{mounted.current=true;void list();return()=>{mounted.current=false;epoch.current++;listEpoch.current++;historyEpoch.current++;window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner,dirty:false}}));};},[]);
-  async function open(row:MachineDocumentSummaryDto){if(blocked())return;const hostRead=futureHost.capture(),id=row.document_id;const seq=++epoch.current,serial=draft.current.serial;setBusy(true);setError(null);try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:id});if(seq!==epoch.current||!mounted.current)return;if(!matchesAssetRow(row,doc))throw new Error("资产版本或内容已变化，请刷新列表后重新选择。");if(serial!==draft.current.serial||draft.current.dirty){setMessage("读取期间编辑已保留。");return;}let value:AiAsset;try{value=readAsset(doc);}catch{setUnsupported(doc);setEditorOpen(false);return;}draft.current={value:structuredClone(value),envelope:structuredClone(object(doc.editor_json)),base:futureHost.remember(doc,hostRead),serial:0,dirty:false};setUnsupported(null);setEditorOpen(false);setHistory(null);setReview(null);setRubric(null);publish();}catch(e){if(seq===epoch.current&&mounted.current){setError(e);setMessage("未打开该资产。请刷新列表后重试。");}}finally{if(seq===epoch.current&&mounted.current)setBusy(false);}}
+  const assetRequest=useResourceLanding("13");
+  useEffect(()=>{
+    if(assetRequest?.kind!=="document")return;
+    let live=true;
+    void open(assetRequest.row,()=>live);
+    return ()=>{live=false;};
+  },[assetRequest]);
+  async function open(row:MachineDocumentSummaryDto,live?:()=>boolean){if(blocked())return;const hostRead=futureHost.capture(),id=row.document_id;const seq=++epoch.current,serial=draft.current.serial;setBusy(true);setError(null);try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:id});if(seq!==epoch.current||!mounted.current||live&&!live())return;if(!matchesAssetRow(row,doc))throw new Error("资产版本或内容已变化，请刷新列表后重新选择。");if(serial!==draft.current.serial||draft.current.dirty){setMessage("读取期间编辑已保留。");return;}let value:AiAsset;try{value=readAsset(doc);}catch{setUnsupported(doc);setEditorOpen(false);return;}draft.current={value:structuredClone(value),envelope:structuredClone(object(doc.editor_json)),base:futureHost.remember(doc,hostRead),serial:0,dirty:false};setUnsupported(null);setEditorOpen(false);setHistory(null);setReview(null);setRubric(null);publish();}catch(e){if(seq===epoch.current&&mounted.current){setError(e);setMessage("未打开该资产。请刷新列表后重试。");}}finally{if(seq===epoch.current&&mounted.current)setBusy(false);}}
   function verify(d:DocumentDto,f:Attempt){return d.document_id===f.id&&d.version===f.version&&d.title===f.title&&d.source_id===f.source_id&&d.source_revision===f.source_revision&&equal(d.editor_json,object(f.payload.body).editor_json)&&equal(readAsset(d),f.value);}
   async function save(state?:SaveAction){if(grantBlocked())return;try{await documentLease.write(()=>saveAsset(state));}catch(error){setError(error);}}
   async function saveAsset(state?:SaveAction){const hostRead=futureHost.capture();if(saving.current||unsupported)return;if(pickerRef.current||rawRef.current!==null||expiryRef.current!==null){setMessage("先提交或取消临时输入。");return;}const current=draft.current;

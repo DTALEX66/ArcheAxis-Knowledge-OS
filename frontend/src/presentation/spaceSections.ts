@@ -6,6 +6,7 @@ import { findUiPage } from "./uiPages";
 // the shell routes that space to, so no entry can lead to a silent no-op.
 export type CanonicalSurface =
   | "canonical_workspace"
+  | "canonical_personal_assets"
   | "canonical_library"
   | "canonical_knowledge"
   | "canonical_learning"
@@ -33,7 +34,10 @@ export const SPACE_SECTIONS: Readonly<Record<SpaceId, readonly SpaceSectionDef[]
     { id: "documents", label: "继续阅读", description: "本地已保存文档", state: "ready", surface: "canonical_workspace", region: "documents" },
     { id: "review", label: "学习继续", description: "当前本地学习条目", state: "ready", surface: "canonical_workspace", region: "review" },
     { id: "quick_capture", label: "快速捕获", description: "导入本地原件", state: "ready", goto: {space:"intake",section:"import"} },
-  ],  library: [
+  ],  "my-assets": [
+    { id: "assets", label: "全部资源", description: "浏览、筛选和定位自己的资源", state: "ready", surface: "canonical_personal_assets", region: "assets" },
+  ],
+  library: [
     { id: "sources", label: "来源原件", description: "不可变原件列表", state: "ready", surface: "canonical_library", region: "sources" },
     { id: "documents", label: "已保存文档", description: "版本化草稿与原创笔记", state: "ready", surface: "canonical_library", region: "documents" },
     { id: "anchors", label: "来源锚点", description: "绑定原件版本的引用记录", state: "ready", surface: "canonical_library", region: "anchors" },

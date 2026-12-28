@@ -1,0 +1,69 @@
+import { createContext, useContext } from "react";
+import type { ResourceItem } from "../api/personalResources";
+import type { DocumentSummaryDto } from "../api/generated/core-contract";
+
+// One accepted departure in this workspace. Never put a referring object in
+// browser history, a persisted scene, the layout registry or a document draft.
+export type ResourceLanding =
+  | { kind:"document"; page:string; row:DocumentSummaryDto; category:string }
+  | { kind:"course"; page:"07"; courseId:string; artifactId:string }
+  | { kind:"review"; page:"06"; itemKey:string; assessment?:string; knowledge?:string }
+  | { kind:"teaching"; page:string; recordId:string; hash:string }
+  | { kind:"knowledge"; page:"02"; id:string; source:string|null; anchor?:string }
+  | { kind:"section"; page:string };
+export type AssetVisit = { destination:string; trigger:HTMLElement|null; landing?:ResourceLanding };
+export const PersonalAssetVisit = createContext<{
+  visit?: AssetVisit;
+  record: (visit: AssetVisit) => void;
+} | null>(null);
+
+export function useResourceLanding(page?:string) {
+  const visit=useContext(PersonalAssetVisit)?.visit;
+  return page && visit?.destination===page ? visit.landing : undefined;
+}
+const hash=(value:string)=>/^[a-f0-9]{64}$/.test(value);
+const id=(value:unknown):value is string=>typeof value==="string" && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,255}$/.test(value);
+const validKey=(value:unknown):value is string=>typeof value==="string" && !!value.trim() && value.length<=1024 && !/[\x00-\x1f\x7f]/.test(value);
+
+// Core rechecks the pin before this user action. Only supply locators to an
+// existing owner that can verify the same immutable identity on its own read.
+export function resourceLanding(item:ResourceItem):ResourceLanding | undefined {
+  const {pin,page,category,version,status}=item;
+  if (!item.current || status==="historical" || !validKey(pin.id) || !validKey(pin.revision) ||
+      !["02","03","04","05","06","07","08","09","10","11","12","13","14","21"].includes(page)) return;
+  const loc=item.locator && typeof item.locator==="object" && !Array.isArray(item.locator) ? item.locator as Record<string,unknown> : {};
+  if (pin.kind==="document") {
+    if (version===null || !Number.isSafeInteger(version) || version<1) return;
+    const digest=pin.revision.slice(String(version).length+1);
+    if (!hash(digest) || pin.revision!==String(version)+":"+digest) return;
+    if ((page==="04" && category==="graph") || (page==="05" && category==="research") ||
+        (page==="21" && category==="canvas") ||
+        (page==="13" && ["rule","knowledge_package","context_package","memory","skill","experience"].includes(category) &&
+          !["expired","withdrawn","revoked"].includes(status)) ||
+        (page==="07" && category==="course") || (page==="06" && category==="progress")) {
+      return {kind:"document",page,category,row:{document_id:pin.id,version,content_sha256:digest,
+        title:item.title,source_id:item.source_id,source_revision:item.source_revision}};
+    }
+  }
+  if (page==="07" && (pin.kind==="course" || pin.kind==="artifact") && hash(pin.revision) &&
+      status!=="stale" && loc.renderer==="native-lesson") {
+    const courseId=pin.kind==="course"?pin.id:loc.course_id;
+    const artifactId=pin.kind==="course"?loc.artifact_id:pin.id;
+    const linked=item.relations.some(p=>hash(p.revision) && (pin.kind==="course"
+      ? p.kind==="artifact" && p.id===artifactId : p.kind==="course" && p.id===courseId));
+    if(linked && id(courseId) && id(artifactId)) return {kind:"course",page,courseId,artifactId};
+  }
+  if (page==="06" && pin.kind==="assessment" && validKey(loc.item_key) && hash(pin.revision)) {
+    const anchors=item.relations.filter(p=>p.kind==="knowledge" && p.id===p.revision);
+    if (anchors.length===1) return {kind:"review",page,itemKey:loc.item_key,assessment:pin.id,knowledge:anchors[0].id};
+  }
+  if (page==="06" && pin.kind==="card" && hash(pin.revision)) {
+    const tests=item.relations.filter(p=>p.kind==="assessment");
+    if (tests.length<=1) return {kind:"review",page,itemKey:pin.id,assessment:tests[0]?.id};
+  }
+  if (pin.kind==="teaching" && ["08","09","10","11","12"].includes(page) && hash(pin.revision))
+    return {kind:"teaching",page,recordId:pin.id,hash:pin.revision};
+  if (pin.kind==="knowledge" && page==="02" && pin.id===pin.revision)
+    return {kind:"knowledge",page,id:pin.id,source:item.source_id,anchor:validKey(loc.anchor_id)?loc.anchor_id:undefined};
+  return {kind:"section",page};
+}

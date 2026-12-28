@@ -266,7 +266,7 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
-it("retains one Tide masthead and usable Dock controls across the five workspaces and the blueprint", async () => {
+it("retains one Tide masthead and usable Dock controls across the six workspaces and the blueprint", async () => {
   await start();
   const location = screen.getByLabelText("当前工作位置");
   const header = within(location.closest("header")!);
@@ -277,7 +277,7 @@ it("retains one Tide masthead and usable Dock controls across the five workspace
   const layout = header.getByTitle("布局与面板");
   const list = within(views.closest("details")!);
   const routes = [
-    ["01", "工作台", "今日工作台"], ["02", "资料库", "知识库"],
+    ["01", "工作台", "今日工作台"], ["23", "我的资源", "我的资源"], ["02", "资料库", "知识库"],
     ["05", "研究库", "研究空间"], ["06", "学习库", "学习路径"],
     ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI 库", "项目记忆与上下文"],
     ["17", "全部能力与未来蓝图", "全部能力与未来蓝图"],

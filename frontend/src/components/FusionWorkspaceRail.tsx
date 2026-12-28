@@ -5,7 +5,7 @@ import { AaosIcon, type AaosIconName } from "./AaosIcon";
 import { UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS, uiEntryForPage } from "../presentation/uiPages";
 
 const railIcons: Readonly<Record<string, AaosIconName>> = {
-  "01": "Home", "02": "Folder", "06": "Knowledge", "05": "Research", "13": "Sparkles", "19": "Settings",
+  "01": "Home", "23": "LayoutGrid", "02": "Folder", "06": "Knowledge", "05": "Research", "13": "Sparkles", "19": "Settings",
 };
 const entries = [...UI_DAILY_ENTRY_POINTS, ...UI_FIXED_ENTRY_POINTS].map(entry => ({
   page: entry.pageId, label: entry.label, icon: railIcons[entry.pageId] ?? "Home",
