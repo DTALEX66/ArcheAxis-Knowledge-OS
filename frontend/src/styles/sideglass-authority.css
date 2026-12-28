@@ -893,9 +893,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] {
   position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
-html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] {
-  --aaos-reference-width:clamp(320px,31vw,480px);
-}
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] > .fusion-reference[data-workspace-reference-layout="overlay"] {
   position:absolute;inset-block:4px var(--sideglass-content-end,25px);inset-inline-start:auto;inset-inline-end:24px;
   width:var(--aaos-reference-width);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;

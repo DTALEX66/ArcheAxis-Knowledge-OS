@@ -277,6 +277,16 @@ html[data-aaos-theme] .aaos-dialog-content.resource-fullscreen {
 
 /* Selection belongs to the current list. Its review uses the existing
    modal surface so the footer stays reachable at every desktop height. */
+/* Keep the toolbar still while the label switches from 多选 to 退出多选. */
+.personal-assets .resource-tools .resource-batch-toggle {
+  min-inline-size:calc(4em + 50px);justify-content:center;gap:6px;
+}
+.personal-assets .resource-tools .resource-batch-toggle[aria-pressed="true"] {
+  border-color:var(--ax-accent);background:var(--res-choice);color:var(--commercial-fg);
+}
+.personal-assets .resource-tools .resource-batch-toggle:focus-visible {
+  outline:2px solid var(--ax-focus-ring);outline-offset:2px;
+}
 .resource-batch-strip,.resource-batch-status,.resource-batch-actions,.resource-batch-fields {
   display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;
 }

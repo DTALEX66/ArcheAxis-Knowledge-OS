@@ -9,7 +9,7 @@
 /* Driver positions its arrow from the very next layout read. Even the
    global reduced-motion duration must not tween those coordinates. */
 .aaos-first-use-tour.driver-popover,
-.aaos-first-use-tour .driver-popover-arrow { transition-property:none !important; }
+.aaos-first-use-tour .driver-popover-arrow { transition-property:none; }
 .aaos-first-use-tour.driver-popover { border-radius:16px; padding:16px 18px; }
 .aaos-first-use-tour .driver-popover-title { color: inherit; font-size: 18px; margin-inline-end:25px; }
 .aaos-first-use-tour .driver-popover-arrow-side-bottom { border-bottom-color:var(--ax-fg); }

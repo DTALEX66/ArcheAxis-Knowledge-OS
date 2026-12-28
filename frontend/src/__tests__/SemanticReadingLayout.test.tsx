@@ -80,10 +80,12 @@ it("SYNTHETIC reactivation preserves the same document's unsaved draft and base 
   expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
 });
 describe("semantic 02 and 03 layouts",()=>{
-  it("SIMULATED: workspace shortcut and old hash both reach P02 and only P16 hosts import",async()=>{
+  it("SIMULATED: primary library navigation and the old hash both reach P02 without duplicate workspace shortcuts",async()=>{
     window.history.replaceState(null,"","#page=01");
     const user=userEvent.setup();const view=render(<App/>);
-    await user.click(within(screen.getByRole("navigation",{name:"工作台常用入口"})).getByRole("button",{name:"知识笔记"}));
+    const shortcuts=within(screen.getByRole("navigation",{name:"工作台常用入口"}));
+    expect(shortcuts.queryByRole("button",{name:/知识笔记|课堂/})).not.toBeInTheDocument();
+    await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料库"}));
     expect(screen.getByRole("region",{name:"知识库文档视图"})).toBeInTheDocument();
     expect(window.location.hash).toBe("#page=02");
     view.unmount();window.history.replaceState(null,"","#space=library");
