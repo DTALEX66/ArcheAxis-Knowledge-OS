@@ -71,6 +71,8 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 | `tests/test_axr060_completion_audit.py` | 将 `docs/current/AAOS-P23-COMPONENT-REVIEW.csv` 与组件采用 CSV 同列，掩码已核对外部上游 commit pin；非上游 SHA 仍全部要求真实对象 |
 | `tests/test_handshake_contract_probe.py` | linked worktree 下工作区位于 `storage_owner/.project-local/runs`，按 `dev.owners(REPO)[0]` 解析；保留 6 段路径断言 |
 | `README.md`、`docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv` | 恢复历史发布不构成完成声明的必需语句；按当前前端源码重新生成能力接口 CSV（新增 `personal_resources_*` 与组件发现） |
+| `shared/approved_paths.py` | `ApprovedRoots` 对无法解析的 reparse/untrusted mount point 返回结构化 `ApprovedRootsError`（fail-closed），不再泄漏原始 `OSError`；`test_rejects_windows_junction_escape_when_supported` 通过 |
+| `scripts/release/runtime_growth.py` | Windows 448 下隐式解释器根 junction 通过 `os.readlink` 取单一目标并仍经 `safe()` 校验；`test_implicit_interpreter_alias_is_bound_once_and_recorded` 与 `test_implicit_alias_does_not_approve_a_redirected_child` 通过，其他链接路径仍拒绝 |
 
 **真实 Core 本地联调（使用既有预编译 release Core，非当前源码重建）**：
 - Core 二进制副本 SHA-256 `5d977363f4f6766c2125a2a8072552e129a7b30d60638012c74db69487edbb57`（取自共享 `.project-local/build/cargo/release/archeaxis-api.exe`，构建时间 2026-12-28 10:03，早于 `348edf5f`，`build_binding` 未核；仅作本地真实协议/持久化补充证据，不冒充当前源码云端资格）。
@@ -114,6 +116,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 ## 6. 依赖、兼容与未来接入真实范围
 
+- 候选模型/OCR（本轮只登记，不下载、不切换）：PaddleOCR-VL-1.8（0.9B）列为专业 OCR 独立适配候选；Qwen4-35B-A3B 列为深入模型新候选，当前 8GB 显存需混合运行，未下载大文件、未替换现有 27B；现有向量检索继续固定 `text-embedding-qwen3-embedding-0.6b` 1024 维身份，未授权不重建/切换维数。本机环境实测：RTX 5060 8151 MiB、RAM 64GB、D 盘约 177GB 可用。
 - `Pillow 13.0.0` 安全问题仅内部可信开发/测试风险许可；正式扫描 FAIL 保留。
 - OpenMAIC v1.3.0（对官方 v1.7.1）、DeepTutor v1.7.1（对官方 v1.7.7）仅局部模块/适配器复用，未整包复制、未完整融合；83 项组件采用登记中完整融合 0；132 条研究记录含重复来源；185 互通方向 104 PARTIAL / 81 NOT_EXECUTED；26 未来槽全 `PLANNED_NOT_INTEGRATED`。
 

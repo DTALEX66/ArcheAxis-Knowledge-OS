@@ -7,6 +7,7 @@ import importlib.util
 import json
 from pathlib import Path, PureWindowsPath
 import stat
+import time
 import urllib.parse
 
 # Both direct invocation and importlib-based probes load this exact sibling.
@@ -100,8 +101,13 @@ def check_asset(path, expected):
     return actual
 
 
+DOWNLOAD_BODY_DEADLINE_SECONDS = 300.0
+BODY_READ_CHUNK = 256 * 1024
+
+
 def download(url, path, expected):
     no_link(path)
+    deadline = time.monotonic() + DOWNLOAD_BODY_DEADLINE_SECONDS
     with _http.open_pinned(url, "ArcheAxis-CI-ASR/1") as response:
         final = urllib.parse.urlparse(response.geturl())
         host = final.hostname or ""
@@ -112,7 +118,14 @@ def download(url, path, expected):
             raise ValueError("Unexpected public asset download host")
         total = 0
         with path.open("xb") as output:
-            while block := response.read(1024 * 1024):
+            while True:
+                # Bound total body wall time even when a peer trickles bytes so
+                # each individual socket recv stays below the socket timeout.
+                if time.monotonic() > deadline:
+                    raise TimeoutError("Asset download body deadline exceeded")
+                block = response.read(BODY_READ_CHUNK)
+                if not block:
+                    break
                 total += len(block)
                 if total > expected["bytes"]:
                     raise ValueError("Asset download budget exceeded")

@@ -284,7 +284,7 @@ def main() -> None:
     writer = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows_out)
-    CSV_OUT.write_text(buf.getvalue(), encoding="utf-8")
+    CSV_OUT.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
 
     md = [
         "# AAOS 后端能力对账（535 权威登记 + 26 未来槽）",
@@ -379,7 +379,7 @@ def main() -> None:
         "",
         "完整 535 行见 [CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。",
     ]
-    MD_OUT.write_text("\n".join(md) + "\n", encoding="utf-8")
+    MD_OUT.write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
 
     # Interface contract document.
     contract = [
@@ -445,7 +445,7 @@ def main() -> None:
         "- 27B 模型纠错、真实 Windows 安装生命周期、实体手机与最新上游完整融合不在本接口合同内宣称通过。",
         "- Pillow 13.0.0 / CVE-2026-137940 的正式安全扫描仍为 FAIL，保留原始失败记录，不关闭或降格扫描。",
     ]
-    CONTRACT_OUT.write_text("\n".join(contract) + "\n", encoding="utf-8")
+    CONTRACT_OUT.write_text("\n".join(contract) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -146,6 +146,39 @@ def test_stream_download_refuses_bytes_above_exact_pin(module, tmp_path, monkeyp
         module.download("https://huggingface.co/fixed/asset", tmp_path / "download", {"bytes": 2, "sha256": "0" * 64})
 
 
+def test_stream_download_enforces_wall_clock_body_deadline(module, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    class TrickleResponse(io.BytesIO):
+        def geturl(self):
+            return "https://huggingface.co/fixed/asset"
+
+        def read(self, size=-1):
+            assert size == module.BODY_READ_CHUNK
+            return super().read(1)
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", lambda *args, **kwargs: TrickleResponse(b"abcdef"))
+    ticks = iter([0.0, 0.0, module.DOWNLOAD_BODY_DEADLINE_SECONDS + 1.0])
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+    target = tmp_path / "partial"
+    with pytest.raises(TimeoutError, match="body deadline exceeded"):
+        module.download("https://huggingface.co/fixed/asset", target, {"bytes": 6, "sha256": hashlib.sha256(b"abcdef").hexdigest()})
+    # Interrupted/partial bodies stay un-overwritten and unqualified; receipt ok=False gates use.
+    assert target.read_bytes() == b"a"
+
+
+def test_stream_download_completes_exact_pinned_bytes(module, tmp_path, monkeypatch):
+    class Response(io.BytesIO):
+        def geturl(self):
+            return "https://huggingface.co/fixed/asset"
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", lambda *args, **kwargs: Response(b"exact"))
+    target = tmp_path / "complete"
+    result = module.download("https://huggingface.co/fixed/asset", target, {"bytes": 5, "sha256": hashlib.sha256(b"exact").hexdigest()})
+    assert result == {"bytes": 5, "sha256": hashlib.sha256(b"exact").hexdigest()}
+    assert target.read_bytes() == b"exact"
+
+
 def test_prepared_probe_branch_retains_the_original_shared_identity_check(module, tmp_path, monkeypatch):
     synthetic_assets(module, monkeypatch, tmp_path)
     root = tmp_path / ".project-local" / "assets"

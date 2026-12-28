@@ -140,7 +140,7 @@ def test_the_check_marks_whether_the_name_is_implemented_named_or_merely_mention
     # worse than a failing one, because they look verified.
     readability = rows["A011"]
     assert readability["evidence_state"] == "DECLARED", readability
-    assert "shared/adapter_fixtures.py:153" in readability["source"]["readabilipy"], readability
+    assert "shared/adapter_fixtures.py:162" in readability["source"]["readabilipy"], readability
 
     # A vendored model copy is credited as one, and a donor that exists nowhere is not credited
     # from a licence word: `apache` used to make the Tika sidecar look declared.

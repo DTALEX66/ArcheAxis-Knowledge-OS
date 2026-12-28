@@ -63,8 +63,14 @@ class RestoredReaderReferenceTests(unittest.TestCase):
 
         class UI:
             def click_revealed_selector(self, selector):
-                assert "文档与来源详细信息" in selector
+                if "summary[normalize-space(.)='系统与诊断']" in selector and selector.endswith("/summary"):
+                    return
+                assert "data-diagnostic-label='文档与来源详细信息'" in selector
                 state["diagnostic"] = True
+
+            def click_selector(self, selector, reason=None):
+                assert selector == '.diagnostic-center button[aria-label="关闭系统与诊断"]'
+                state.update(diagnostic=False, closed=True)
 
             def click_revealed(self, label, scope):
                 assert label == "关闭运行诊断"

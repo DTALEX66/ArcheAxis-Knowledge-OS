@@ -2846,10 +2846,31 @@ def capability_permission(read, enabled):
 def frozen_conversion_view(js):
     return js("""const root=document.querySelector('[aria-label="真实转换产物"]');
       if(!root)return null;
+      const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden="true"],[inert]');
+      const retained=[...root.querySelectorAll('p')].filter(visible).map(p=>p.textContent||'').filter(t=>t.startsWith('已保留本次处理请求；'));
+      const retries=[...root.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent==='重试上次处理');
       return {page:location.hash,
-        frozen:[...root.querySelectorAll('p')].find(p=>p.textContent.startsWith('执行请求已冻结：'))?.textContent??null,
-        latest:[...root.querySelectorAll('p')].find(p=>p.textContent.startsWith('最新任务 '))?.textContent??null,
-        recovery:root.querySelector('[aria-label="处理能力恢复"]')?.textContent??null};""")
+        retained,
+        recovery:root.querySelector('[aria-label="处理能力恢复"]')?.textContent??null,
+        receipt_buttons:[...root.querySelectorAll('button[data-diagnostic-label]')].filter(b=>visible(b)&&['未受理请求与能力记录','上次处理请求详情'].includes(b.getAttribute('data-diagnostic-label'))).map(b=>b.getAttribute('data-diagnostic-label')),
+        retry_count:retries.length,retry_enabled:retries.length===1&&!retries[0].disabled};""")
+
+
+def open_conversion_receipt(ui, js, wait, label):
+    """Open a visible conversion receipt button and read its selected diagnostic entry."""
+    scope = "//section[@aria-label='真实转换产物' and not(ancestor-or-self::*[@hidden])]"
+    buttons = scope + "//button[@data-diagnostic-label=" + xpath_literal(label) + "]"
+    count_script = "return document.evaluate(" + json.dumps("count(" + buttons + ")") + ",document,null,XPathResult.NUMBER_TYPE,null).numberValue"
+    assert js(count_script) == 1, "Frozen conversion receipt button missing or ambiguous: " + label
+    ui.click_revealed_selector(buttons)
+    restore = _read_module(
+        "grouped_conversion_diagnostic",
+        Path(__file__).with_name("aaos01_installed_draft_conflict_loop.py"),
+    )
+    try:
+        return restore.selected_diagnostic_payload(js, wait, label)
+    finally:
+        restore.close_diagnostic(ui, wait)
 
 
 def assert_unadmitted(status, job_id, source_id):
@@ -3113,21 +3134,50 @@ def capability_refusal_recovery(
     )
     ui.click_revealed("执行真实内容转换", "//section[@aria-label='真实转换产物']")
     wait("return !!document.querySelector('[aria-label=\"处理能力恢复\"]')")
-    ui.click_revealed_selector("//section[@aria-label='真实转换产物']//details[summary[normalize-space(.)='上次处理请求详情']]/summary")
+    wait("return document.querySelectorAll('[aria-label=\"真实转换产物\"] button[data-diagnostic-label=\"未受理请求与能力记录\"]').length===1")
+    refusal_payload = open_conversion_receipt(ui, js, wait, "未受理请求与能力记录")
     view = frozen_conversion_view(js)
-    assert view["page"] == "#page=03" and "本地服务已确认本次处理请求未受理" in view["recovery"]
-    match = re.fullmatch(
-        r"执行请求已冻结：(read_run_[A-Za-z0-9-]+)；单次预算 60s。未知结果不会产生新作业。",
-        view["frozen"],
+    assert (
+        view
+        and view["page"] == "#page=03"
+        and view["recovery"]
+        and "本地服务已确认本次处理请求未受理" in view["recovery"]
     )
-    assert match, "Native frozen request/budget not observed"
-    assert view["latest"].startswith("最新任务 read_")
-    job_id = view["latest"].removeprefix("最新任务 ")
-    frozen = {
-        "job_id": job_id,
-        "request_id": match.group(1),
-        "body": {"deadline_ms": 60000, "split": False, "words": False},
-    }
+    assert (
+        len(view["retained"]) == 1
+        and view["retained"][0].startswith("已保留本次处理请求；")
+        and view["receipt_buttons"] == ["未受理请求与能力记录"]
+    ), "Frozen retained-request notice or receipt entry mismatch"
+    assert view["retry_count"] == 1 and view["retry_enabled"], "Explicit retry control missing or disabled"
+    proof = refusal_payload.get("proof") if isinstance(refusal_payload, dict) else None
+    attempt = refusal_payload.get("attempt") if isinstance(refusal_payload, dict) else None
+    assert isinstance(proof, dict) and isinstance(attempt, dict), "Refusal receipt missing proof/attempt"
+    assert (
+        proof.get("schema") == "archeaxis.job-admission-refusal/v1"
+        and proof.get("code") == "AAK-CAP-001"
+        and proof.get("admission_state") == "NOT_ADMITTED"
+        and proof.get("request_consumed") is False
+        and proof.get("active_execution") is False
+        and proof.get("enabled") is False
+        and proof.get("same_request_retry_allowed") is True
+        and proof.get("capability") == "text.extract"
+        and proof.get("input_ref") == pin["source_id"]
+        and proof.get("kind") == "text"
+    ), "UI refusal receipt is not a bound NOT_ADMITTED text.extract proof"
+    request_id, job_id, budget = proof.get("request_id"), proof.get("job_id"), proof.get("budget")
+    assert isinstance(request_id, str) and re.fullmatch(r"read_run_[A-Za-z0-9-]+", request_id)
+    assert isinstance(job_id, str) and job_id.startswith("read_")
+    assert budget == {"deadline_ms": 60000, "split": False, "words": False}, (
+        "Refusal budget differs from single-text 60s contract"
+    )
+    assert (
+        attempt.get("request_id") == request_id
+        and attempt.get("job_id") == job_id
+        and attempt.get("source_id") == pin["source_id"]
+        and attempt.get("source_revision") == document["source_revision"]
+        and attempt.get("kind") == "text"
+    ), "Refusal attempt identity differs from Core source/document"
+    frozen = {"job_id": job_id, "request_id": request_id, "body": dict(budget)}
     listing = read("source_jobs", {"source_id": pin["source_id"]})
     assert listing["source_id"] == pin["source_id"] and listing["jobs_capped"] is False
     new_jobs = {row["job_id"] for row in listing["jobs"]} - previous_jobs
@@ -3147,9 +3197,20 @@ def capability_refusal_recovery(
     wait("return location.hash==='#page=03'")
     ui.open_reader_source_tools()
     ui.click_revealed_selector("//*[@data-recovery-request=" + xpath_literal(frozen["request_id"]) + "]//button[@data-recovery-action='restore']")
-    ui.click_revealed_selector("//section[@aria-label='真实转换产物']//details[summary[normalize-space(.)='上次处理请求详情']]/summary")
+    wait("return document.querySelectorAll('[aria-label=\"真实转换产物\"] button[data-diagnostic-label=\"上次处理请求详情\"]').length===1")
+    restored_receipt = open_conversion_receipt(ui, js, wait, "上次处理请求详情")
+    assert restored_receipt == {
+        "request_id": frozen["request_id"],
+        "job_id": job_id,
+        "deadline_ms": 60000,
+    }, "Restored receipt changed frozen request/job/deadline"
     recovered_view = frozen_conversion_view(js)
-    assert recovered_view["frozen"] == view["frozen"] and recovered_view["latest"] == view["latest"]
+    assert (
+        recovered_view["page"] == view["page"]
+        and recovered_view["retained"] == view["retained"]
+        and recovered_view["receipt_buttons"] == ["上次处理请求详情"]
+        and recovered_view["retry_count"] == 1
+    )
     assert read("job_execution_status", {"job_id": job_id}) == refused, "Restart silently executed frozen intent"
     assert read("source_jobs", {"source_id": pin["source_id"]}) == listing, "Restart created a replacement job"
     # Explicitly retry the original identity while still disabled to obtain a fresh admission proof.
@@ -3174,8 +3235,9 @@ def capability_refusal_recovery(
     after_enable = frozen_conversion_view(js)
     assert (
         after_enable["page"] == view["page"]
-        and after_enable["frozen"] == view["frozen"]
-        and after_enable["latest"] == view["latest"]
+        and after_enable["retained"] == view["retained"]
+        and after_enable["receipt_buttons"] == ["上次处理请求详情"]
+        and after_enable["retry_count"] == 1
     )
     assert read("job_execution_status", {"job_id": job_id}) == refused, (
         "Capability enable automatically admitted/executed the frozen request"
@@ -3213,7 +3275,7 @@ def capability_refusal_recovery(
         and transform["content"] == expected_text
     )
     wait(
-        "return ![...document.querySelectorAll('[aria-label=\"真实转换产物\"] p')].some(p=>p.textContent.startsWith('执行请求已冻结：')) && !!document.querySelector('[aria-label=\"Core 提取正文\"]')"
+        "return ![...document.querySelectorAll('[aria-label=\"真实转换产物\"] p')].some(p=>p.textContent.startsWith('已保留本次处理请求；')) && !!document.querySelector('[aria-label=\"Core 提取正文\"]')"
     )
     assert (
         js("return document.querySelector('[aria-label=\"Core 提取正文\"]')?.textContent")

@@ -2,6 +2,7 @@
 
 import ast
 import copy
+import html
 import os
 from tests.dom_harness import evaluate, reader_dom
 import hashlib
@@ -2303,7 +2304,22 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         with self.assertRaises(AssertionError):
             self.exercise_capability_probe(changed_journal=True)
 
-    def exercise_capability_probe(self, autoexecute=False, wrong_retry=False, wrong_budget=False, restart_execute=False, changed_journal=False, state_overrides=None):
+    def test_refusal_and_restored_receipts_must_bind_same_request_and_budget(self):
+        result, _, _ = self.exercise_capability_probe()
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["frozen"]["body"], {"deadline_ms": 60000, "split": False, "words": False})
+        with self.assertRaisesRegex(AssertionError, "NOT_ADMITTED text.extract proof"):
+            self.exercise_capability_probe(bad_refusal_proof=True)
+        with self.assertRaises(AssertionError):
+            self.exercise_capability_probe(refusal_budget_ms=1000)
+        with self.assertRaisesRegex(AssertionError, "Refusal attempt identity differs"):
+            self.exercise_capability_probe(refusal_attempt_mismatch=True)
+        with self.assertRaisesRegex(AssertionError, "Restored receipt changed"):
+            self.exercise_capability_probe(restored_receipt_tamper=True)
+        with self.assertRaises(AssertionError):
+            self.exercise_capability_probe(duplicate_refusal_button=True)
+
+    def exercise_capability_probe(self, autoexecute=False, wrong_retry=False, wrong_budget=False, restart_execute=False, changed_journal=False, bad_refusal_proof=False, refusal_budget_ms=None, refusal_attempt_mismatch=False, restored_receipt_tamper=False, duplicate_refusal_button=False, state_overrides=None):
         frozen, refused, succeeded = self.capability_fixture()
         # Match the native UUID-shaped request text; pure tests never execute a host or model.
         frozen["request_id"] = "read_run_1234-abcd"
@@ -2317,7 +2333,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             "finished": False,
             "hydrated": False,
             "journal": None,
-            "request_details_open": False,
+            "diagnostic": False,
+            "diagnostic_label": None,
             "resource_settings": True,
             "rail_expanded": False,
             "panel_id": "probe-resources-panel",
@@ -2367,6 +2384,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 actions.append(("selector", selector))
                 if selector == '.diagnostic-center button[aria-label="关闭系统与诊断"]':
                     state["diagnostic"] = False
+                    state["diagnostic_label"] = None
                 elif selector == '.sideglass-dock-toggle[aria-expanded="false"]':
                     assert state["rail_expanded"] is False, "side rail toggle state mismatch"
                     state["rail_expanded"] = True
@@ -2379,6 +2397,17 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                     state["resource_settings"] = True
                 elif "data-diagnostic-label='文档与来源详细信息'" in selector or "文档与来源详细信息：文档与来源详细信息" in selector:
                     state["diagnostic"] = True
+                    state["diagnostic_label"] = "文档与来源详细信息"
+                elif "data-diagnostic-label='未受理请求与能力记录'" in selector:
+                    self_test.assertIsNotNone(state["journal"])
+                    self_test.assertFalse(state["enabled"], "Refusal recovery panel requires disabled capability")
+                    state["diagnostic"] = True
+                    state["diagnostic_label"] = "未受理请求与能力记录"
+                elif "data-diagnostic-label='上次处理请求详情'" in selector:
+                    self_test.assertIsNotNone(state["journal"])
+                    self_test.assertTrue(state["hydrated"], "Last-request receipt button requires restored attempt")
+                    state["diagnostic"] = True
+                    state["diagnostic_label"] = "上次处理请求详情"
                 elif "summary[normalize-space(.)='系统与诊断']" in selector and selector.endswith("/summary"):
                     pass
                 elif "禁用文字解析" in selector:
@@ -2390,9 +2419,6 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 elif "打开文档" in selector:
                     assert state["page"] == "#page=02", "document selection requires library page"
                     state["page"] = "#page=03"
-                elif selector == "//section[@aria-label='真实转换产物']//details[summary[normalize-space(.)='上次处理请求详情']]/summary":
-                    self_test.assertIsNotNone(state["journal"])
-                    state["request_details_open"] = True
                 else:
                     raise AssertionError("unexpected selector")
 
@@ -2507,27 +2533,78 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             return ('<main data-current-page-id="' + state["page"].removeprefix("#page=") + '"></main>'
                     '<section aria-label="资源与扩展内容">' + toggle + rail + panel + foreign + '</section>')
 
+        def conversion_dom():
+            markup = '<section aria-label="真实转换产物"><section aria-label="引文与知识候选"><details><summary>查看提取正文</summary><pre aria-label="Core 提取正文">' + html.escape(text) + '</pre></details></section>'
+            if state["journal"] is not None and not state["finished"]:
+                markup += '<p>已保留本次处理请求；单次处理上限 约 1 分 0 秒。检查或重试时沿用已保存的请求信息。</p>'
+                markup += '<button>重试上次处理</button>'
+                if not state["hydrated"]:
+                    refusal_button = '<button data-diagnostic-label="未受理请求与能力记录" aria-label="查看诊断：未受理请求与能力记录">查看诊断</button>'
+                    if duplicate_refusal_button:
+                        refusal_button += refusal_button
+                    markup += ('<section aria-label="处理能力恢复"><p>本地服务已确认本次处理请求未受理，当时“文字解析”未启用。'
+                               '如需继续，请先启用，再手动重试原任务；启用仅改变当前工作区设置，不会自动执行。</p>'
+                               '<button>启用文字解析</button>' + refusal_button + '</section>')
+                else:
+                    markup += '<button data-diagnostic-label="上次处理请求详情" aria-label="查看诊断：上次处理请求详情">查看诊断</button>'
+            markup += '</section>'
+            if state["diagnostic"] and state["diagnostic_label"] != "文档与来源详细信息":
+                label = state["diagnostic_label"]
+                if label == "未受理请求与能力记录":
+                    budget = {"deadline_ms": refusal_budget_ms if refusal_budget_ms is not None else 60000, "split": False, "words": False}
+                    proof = {
+                        "schema": "archeaxis.job-admission-refusal/v1",
+                        "code": "AAK-CAP-001",
+                        "job_id": frozen["job_id"],
+                        "request_id": frozen["request_id"],
+                        "budget": budget,
+                        "admission_state": "ADMITTED" if bad_refusal_proof else "NOT_ADMITTED",
+                        "request_consumed": False,
+                        "active_execution": False,
+                        "enabled": False,
+                        "same_request_retry_allowed": True,
+                        "input_ref": "source-exact",
+                        "kind": "text",
+                        "capability": "text.extract",
+                    }
+                    attempt = {
+                        "job_id": frozen["job_id"],
+                        "request_id": "read_run_wrong" if refusal_attempt_mismatch else frozen["request_id"],
+                        "source_id": "source-exact",
+                        "source_revision": document["source_revision"],
+                        "kind": "text",
+                        "mode": "single",
+                    }
+                    payload = {"proof": proof, "attempt": attempt}
+                else:
+                    payload = {
+                        "request_id": frozen["request_id"],
+                        "job_id": frozen["job_id"],
+                        "deadline_ms": 1000 if restored_receipt_tamper else 60000,
+                    }
+                markup += ('<div role="dialog" class="diagnostic-center"><section class="diagnostic-console" aria-label="诊断控制台"><ul>'
+                           '<li data-diagnostic-selected="true"><details open><summary>' + html.escape(label) + ' · 运行操作 · synthetic</summary><pre>'
+                           + html.escape(json.dumps(payload)) + '</pre></details></li></ul></section></div>')
+            return markup
+
+        def is_conversion_script(script):
+            has_root = "真实转换产物" in script or json.dumps("真实转换产物")[1:-1] in script
+            return (has_root and "资源与扩展内容" not in script) or "li[data-diagnostic-selected=true]" in script or ".diagnostic-center" in script
+
         def js(script):
             if "资源与扩展内容" in script:
                 return evaluate(script, resource_dom())
+            if is_conversion_script(script):
+                return evaluate(script.replace("page:location.hash", "page:" + json.dumps(state["page"])), conversion_dom())
             if script.startswith("const visible=n") or script.startswith("const rows="):
                 return evaluate(script, reader_dom(document, diagnostic=state.get("diagnostic", False)))
-            if "const root=" in script:
-                self_test.assertTrue(state["request_details_open"], "Request identity must be revealed by its actual UI entry")
-                return {
-                    "page": state["page"],
-                    "frozen": "执行请求已冻结："
-                    + frozen["request_id"]
-                    + "；单次预算 60s。未知结果不会产生新作业。",
-                    "latest": "最新任务 " + frozen["job_id"],
-                    "recovery": "本地服务已确认本次处理请求未受理",
-                }
             return text
 
         def restart():
             restarts.append(state["enabled"])
             state["hydrated"] = False
-            state["request_details_open"] = False
+            state["diagnostic"] = False
+            state["diagnostic_label"] = None
             state["page"] = ""
             if state["journal"] is not None and not state["finished"]:
                 if restart_execute:
@@ -2538,6 +2615,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         def wait(script, *args, **kwargs):
             if "资源与扩展内容" in script:
                 assert js(script), "Rendered resource settings predicate failed"
+            elif is_conversion_script(script):
+                assert evaluate(script, conversion_dom()), "Rendered conversion predicate failed"
             elif "data-current-page-id" in script or "诊断控制台" in script:
                 assert evaluate(script, reader_dom(document, diagnostic=state.get("diagnostic", False))), "Rendered reader predicate failed; business page does not expose raw ID"
             if script == "return location.hash==='#page=03'":
