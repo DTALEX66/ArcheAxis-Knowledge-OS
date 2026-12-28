@@ -868,7 +868,10 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       if(proof)proof.consumed=true;
       if(focus)setLoadedForFocus({request:focus,generation:epoch,document:active});
       working?.session.rememberScene("03",active.document_id);
-      if (!active.source_id) setShowSource(false);
+      if (!active.source_id || (purpose==="reader" &&
+        (currentDocument.current?.document_id!==active.document_id ||
+         currentDocument.current?.source_id!==active.source_id ||
+         currentDocument.current?.source_revision!==active.source_revision))) setShowSource(false);
       currentDocument.current = active;
       setSourceReadAux(null);setDocument(active); setSource(null); setOriginal(null); setBytes(null); setAnchors([]);
       setDocumentSource(null); setDocumentOriginal(null); setDocumentBytes(null);
@@ -1388,10 +1391,16 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   // page read announce several times. The text stays where the editor appears.
   const documentEditor = document ? documentLease.canWrite?<Suspense fallback={<p>正在载入文档编辑器…</p>}><DocumentEditor key={`${document.document_id}:${editorEpoch}`} content={sharedDraft?.editor_json??documentDrafts[document.document_id]?.content ?? document.editor_json as JSONContent} documentTitle={documentDisplayTitle(document.title)} version={sharedDraft?.base_version??documentDrafts[document.document_id]?.baseVersion ?? document.version} writePaused={savingCanvasEdit} onSave={save} onReadConflict={readDocumentConflict} onRetryWorkingState={()=>retrySavedJournal(document.document_id)} onDirtyChange={value=>reportEditorDirty(document.document_id,value)} onDraftChange={(content,baseVersion)=>rememberDraft(document.document_id,content,baseVersion)} onCreateReference={source && original && bytes && !auxiliary?.anchorsUnavailable ? cite : undefined} onReferenceActivate={jump} /></Suspense>:<section aria-label="共享文档只读视图" data-business-session-key={documentLease.sessionKey}><p>此文档已在另一处编辑，当前只读显示共享草稿。</p><button disabled={!documentLease.canRevealOwner} onClick={documentLease.revealOwner}>打开文档写入视图</button><DocumentSnapshot label="共享文档当前内容" value={sharedDraft?.editor_json??document.editor_json as JSONContent}/></section> : null;
 
-  const originalPane = document ? <article className="original-derived-pane" aria-label="不可变原件">
-              <header><h4>不可变原件</h4><p>{linkedOriginal ? "原件身份、版本与字节指纹已核对。" : "关联原件尚未核对或当前未提供，不以其他原件替代。"}</p></header>
+  const originalIdentity=linkedOriginal&&documentOriginal&&documentSource?<RawReceiptButton iconOnly label="关联原件身份" category="data" payload={{source_id:documentSource.source_id,source_revision:documentSource.source_revision,sha256:documentOriginal.sha256}}/>:null;
+  const originalPane = document ? <article className="original-derived-pane" aria-label={purpose==="reader"?"原件预览":"不可变原件"}>
+              {purpose==="reader"?<header>
+                <div className="reader-original-preview-heading"><h4>原件预览</h4>{linkedOriginal?<small>只读 · 原件身份已核对</small>:null}{originalIdentity}</div>
+                {linkedOriginal&&documentBytes&&documentOriginal&&documentSource?
+                  <p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p>:
+                  <p>关联原件尚未核对或当前未提供，不以其他原件替代。</p>}
+              </header>:<header><h4>不可变原件</h4><p>{linkedOriginal ? "原件身份、版本与字节指纹已核对。" : "关联原件尚未核对或当前未提供，不以其他原件替代。"}</p></header>}
               {linkedOriginal && documentBytes && documentOriginal && documentSource ? <>
-                <p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p><RawReceiptButton iconOnly label="关联原件身份" category="data" payload={{source_id:documentSource.source_id,source_revision:documentSource.source_revision,sha256:documentOriginal.sha256}}/>
+                {purpose!=="reader"&&<><p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p>{originalIdentity}</>}
                 {isSiyuanCliArchiveEditor(document.editor_json) && /\.sy\.zip$/i.test(documentOriginal.name)
                   ? <button type="button" onClick={() => downloadBytes(documentBytes, documentOriginal.name, "application/zip")}>下载原始思源导出包</button>
                   : null}
@@ -1924,7 +1933,14 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     {!document&&!readerSourceTools&&!readerChooser?listControls:null}
     {!document&&(readerSourceTools||source)?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}{purpose==="reader"?readerBatchTools:null}</GlassSurface></>:null}
     {document ? <>
-      {(purpose!=="reader"||initialSourceTarget)&&<header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">{purpose === "history" ? "历史与版本" : "阅读与编辑"}</span><h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>{onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}</div><p><span>{document.source_id ? "关联原件文档" : "独立文档"}</span><span className="stitch-document-version">v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span></p></header>}
+      {purpose==="history"&&<header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">历史与版本</span><h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>{onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}</div><p><span>{document.source_id ? "关联原件文档" : "独立文档"}</span><span className="stitch-document-version">v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span></p></header>}
+      {purpose==="reader"&&initialSourceTarget&&<header className="stitch-reader-heading">
+        <h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>
+        <div className="tide-reader-meta">
+          <span>{document.source_id ? "关联原件文档" : "独立文档"} · V{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span>
+          {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
+        </div>
+      </header>}
       <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}>原件</button><button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button ref={citationButton}
           data-section={purpose==="reader"&&linkedOriginal&&source?.source_id===document.source_id&&source?.source_revision===document.source_revision?"anchor-tools":undefined}
           type="button" aria-expanded={purpose==="history"?undefined:showReaderDetails} aria-controls={readerDetailsId} aria-label="属性与引用" aria-describedby={purpose==="reader"&&relationPending.current?`${readerDetailsId}-batch-status`:undefined} onClick={event=>{if(purpose==="history"){focusHistory(historyProperties.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用{purpose==="reader"&&relationPending.current?<span id={`${readerDetailsId}-batch-status`}> · 批次待核对</span>:null}</button>
@@ -1963,7 +1979,8 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
               publishDirtyState();
             }}/>
         </div> : null}
-        <div data-business-scroll-owner={purpose==="reader"?"reader-inspector":undefined} role={purpose==="reader"?"region":undefined} aria-label={purpose==="reader"?"内容详情滚动区域":undefined} tabIndex={purpose==="reader"?0:undefined} hidden={learningPanelOpen}>{showVersions&&<button type="button" onClick={()=>versionNavigation.current?.scrollIntoView?.({block:"center"})}>跳到版本对比</button>}<h3 ref={historyProperties} tabIndex={purpose==="history"?-1:undefined}>内容详情</h3><dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "独立文档"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
+        {purpose==="reader"&&!learningPanelOpen&&<h3 className="reader-inspector-title" ref={historyProperties}>内容详情</h3>}
+        <div data-business-scroll-owner={purpose==="reader"?"reader-inspector":undefined} role={purpose==="reader"?"region":undefined} aria-label={purpose==="reader"?"内容详情滚动区域":undefined} tabIndex={purpose==="reader"?0:undefined} hidden={learningPanelOpen}>{showVersions&&<button type="button" onClick={()=>versionNavigation.current?.scrollIntoView?.({block:"center"})}>跳到版本对比</button>}{purpose==="history"&&<h3 ref={historyProperties} tabIndex={-1}>内容详情</h3>}<dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "独立文档"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
         <SavedDocumentMetadata document={document} onTag={setSelectedTag}/>
         {purpose==="reader"?readerBatchTools:null}
         <details className="reader-backlinks"><summary>反向链接（谁引用了本页）</summary><DocumentBacklinks key={`backlinks:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onOpenReference={onOpenReference}/></details>

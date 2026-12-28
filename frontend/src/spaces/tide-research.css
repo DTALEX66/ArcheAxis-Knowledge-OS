@@ -265,3 +265,59 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .research-editor[data-active-pane="evidence"]:not([data-fixed-preview-open]):not([data-history-view="true"]) > .research-workspace-grid:not([data-related-external]) {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
   }
 }
+
+/* P05 fixed chrome and two genuine reading owners. Status belongs to the
+   action bar, not to the first line of a moving body; reserve real block
+   space at the end of both readers and keep their scrollbar distinguishable.
+   One original paper surface, no second opaque container around its chrome. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study {
+  & .research-workspace-grid > :is(.research-main-column,.research-related-materials) {
+    padding:clamp(22px,1.7vw,32px);gap:12px;
+  }
+  & :is(.research-stage-content,.tide-original-scroll) {
+    box-sizing:border-box;min-inline-size:0;min-block-size:0;
+    padding-block:4px 16px;padding-inline:0 8px;
+    scrollbar-gutter:stable;scroll-padding-block:12px 16px;
+  }
+  @media(forced-colors:none) {
+    & :is(.research-stage-content,.tide-original-scroll) {
+      scrollbar-width:thin;
+      scrollbar-color:color-mix(in srgb,var(--commercial-fg) 55%,transparent) color-mix(in srgb,var(--commercial-fg) 10%,transparent);
+    }
+  }
+  & :is(.research-save-bar,.research-related-context) {
+    position:static;flex:0 0 auto;min-inline-size:0;margin-block-start:0;
+    padding-block:10px 0;border:0;border-block-start:1px solid var(--commercial-edge);border-radius:0;
+    background:transparent;
+  }
+  & .research-save-bar {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;
+  }
+  & .research-save-bar > .research-stage-status {
+    align-items:center;min-inline-size:0;gap:4px 8px;margin:0;padding:0;
+    & > p {flex:1 1 12rem;min-inline-size:0;line-height:1.5;overflow-wrap:anywhere}
+    & > p:empty {display:none}
+  }
+  & .research-save-bar > .research-footer-actions {min-inline-size:0;justify-content:flex-end;flex-wrap:wrap}
+  & .research-evidence-section > button {justify-self:start}
+  & .research-evidence-detail > button:last-child {justify-self:end}
+  & .research-evidence-detail > .research-reference-list {
+    margin:0;
+    & > li {padding:6px 0;border:0;border-block-start:1px solid var(--commercial-edge);border-radius:0;background:transparent}
+  }
+  & .tide-original-scroll > .ui-pinned-reference {
+    display:grid;gap:8px;min-inline-size:0;margin:0;padding:4px 0 14px;
+    border:0;border-block-end:1px solid var(--commercial-edge);border-radius:0;background:transparent;box-shadow:none;
+    & > header {align-items:center}
+    & > :is(h3,p) {margin:0;min-inline-size:0;overflow-wrap:anywhere}
+    & > pre, & > section[aria-label] pre {
+      box-sizing:border-box;min-inline-size:0;margin:0;padding:12px 16px;
+      border:1px solid var(--commercial-edge);border-radius:10px;
+      background:var(--commercial-panel);color:var(--commercial-fg);font:inherit;
+      white-space:pre-wrap;overflow-wrap:anywhere;
+    }
+  }
+  @container tide-study (width <= 1130px) {
+    & .research-save-bar {grid-template-columns:minmax(0,1fr)}
+  }
+}

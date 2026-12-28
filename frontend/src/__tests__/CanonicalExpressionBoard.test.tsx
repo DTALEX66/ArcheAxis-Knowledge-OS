@@ -367,3 +367,59 @@ describe("DSH handoff P21 dense canvas view and source media",()=>{
     const next=change.mock.calls[0][0];expect(next.nodes[2]).toEqual({...value.nodes[2],text:"修订说明"});expect(next.nodes.slice(0,2)).toEqual(value.nodes.slice(0,2));expect(next.edges).toEqual(value.edges);
   });
 });
+
+describe("P21 current-node semantics and deletion focus",()=>{
+  it("exposes the actual selected overlapping node and read-only summary through focus view without moving data",()=>{
+    const value={...initial,nodes:initial.nodes.map(n=>({...n,x:-80,y:-50}))};
+    const change=vi.fn(),pending=vi.fn();
+    function Owner(){const [focused,setFocused]=useState(false);return <Harness value={value} onChange={change} onPendingEditChange={pending} focused={focused} onFocusViewChange={setFocused}/>;}
+    render(<Owner/>);
+    const first=screen.getByRole("article",{name:"节点 1"}),second=screen.getByRole("article",{name:"节点 2"}),picker=screen.getByLabelText("当前节点");
+    fireEvent.change(picker,{target:{value:"one"}});
+    expect(first).toHaveAttribute("aria-current","true");expect(second).not.toHaveAttribute("aria-current");
+    expect(Number(first.style.zIndex)).toBeGreaterThan(Number(second.style.zIndex));
+    expect(screen.getByRole("status",{name:"当前画布状态"})).toHaveTextContent("已选节点 1");
+    fireEvent.click(screen.getByRole("button",{name:"专注画布"}));
+    expect(picker).not.toBeVisible();expect(screen.getByRole("status",{name:"当前画布状态"})).toHaveTextContent("已选节点 1 · 文字 · 240 × 180");
+    fireEvent.click(screen.getByRole("button",{name:"返回工具"}));
+    expect(picker).toBeVisible();expect(picker).toHaveValue("one");
+    fireEvent.change(picker,{target:{value:"two"}});
+    expect(second).toHaveAttribute("aria-current","true");expect(first).not.toHaveAttribute("aria-current");
+    expect(Number(second.style.zIndex)).toBeGreaterThan(Number(first.style.zIndex));
+    expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+    expect(value.nodes.map(n=>[n.x,n.y])).toEqual([[-80,-50],[-80,-50]]);
+  });
+  it("returns focus to the adjacent surviving node and then the normal add action after deleting the last focused node",()=>{
+    const change=vi.fn();render(<Harness onChange={change}/>);
+    const firstDelete=screen.getByRole("button",{name:"删除节点 1"}),survivor=screen.getByRole("article",{name:"节点 2"});
+    act(()=>firstDelete.focus());expect(firstDelete).toHaveFocus();
+    fireEvent.click(firstDelete);
+    expect(firstDelete).not.toBeInTheDocument();expect(survivor).toHaveFocus();expect(survivor).toHaveAttribute("aria-current","true");
+    expect(screen.getByLabelText("当前节点")).toHaveValue("two");
+    expect(change.mock.calls.at(-1)![0].nodes).toEqual([initial.nodes[1]]);
+    expect(change.mock.calls.at(-1)![0].edges).toEqual([]);
+    const lastDelete=screen.getByRole("button",{name:"删除节点 1"});
+    act(()=>lastDelete.focus());fireEvent.click(lastDelete);
+    expect(lastDelete).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"添加文本节点"})).toHaveFocus();
+    expect(change.mock.calls.at(-1)![0].nodes).toEqual([]);expect(change).toHaveBeenCalledTimes(2);
+  });
+  it("does not steal an existing external focus when a different node is removed",()=>{
+    const change=vi.fn();render(<><button>其他业务动作</button><Harness onChange={change}/></>);
+    const external=screen.getByRole("button",{name:"其他业务动作"});
+    act(()=>external.focus());
+    fireEvent.click(screen.getByRole("button",{name:"删除节点 1"}));
+    expect(external).toHaveFocus();expect(change).toHaveBeenCalledOnce();
+  });
+  it("returns a deleted edge's focus to the surviving edge, then its normal add action",()=>{
+    const value={...initial,edges:[...initial.edges,{id:"edge2",fromNode:"two",toNode:"one",label:"另一引用"}]};
+    const change=vi.fn();render(<Harness value={value} onChange={change}/>);
+    const firstDelete=screen.getByRole("button",{name:"删除连线 1"}),survivor=screen.getByLabelText("连线文字 2");
+    act(()=>firstDelete.focus());fireEvent.click(firstDelete);
+    expect(firstDelete).not.toBeInTheDocument();expect(survivor).toHaveFocus();
+    expect(survivor).toHaveValue("另一引用");expect(change.mock.calls.at(-1)![0].edges).toEqual([value.edges[1]]);
+    const lastDelete=screen.getByRole("button",{name:"删除连线 1"});
+    act(()=>lastDelete.focus());fireEvent.click(lastDelete);
+    expect(screen.getByRole("button",{name:/^添加连线$/})).toHaveFocus();
+    expect(change.mock.calls.at(-1)![0].edges).toEqual([]);expect(change).toHaveBeenCalledTimes(2);
+  });
+});

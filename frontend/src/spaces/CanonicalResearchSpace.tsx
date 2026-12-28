@@ -1079,7 +1079,6 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
             </button>
           </div></>:null}
         </OrbitResearch>}
-      <div className="research-stage-status"><span hidden={!!shown} className="research-state" role="status" aria-label="研究草稿状态">{draftState}</span><p role={error?"alert":"status"} aria-label="研究操作状态">{message}</p></div>
       {shown?<div className="tide-history-body">{shownValue?<><p style={{whiteSpace:"pre-wrap"}}>问题：{shownValue.question}</p><h4>材料</h4>{shownValue.materials.map(m=><article key={m.id}><p style={{whiteSpace:"pre-wrap"}}>{publicMaterialDisplayNote(m,historyMaterialsById)}</p>{showRefs([m.reference])}{showCitation(m.citation,m.reference,m.id)}</article>)}{sections.filter(([key])=>shownValue[key].length).map(([key,label])=><section key={key} aria-label={`历史${label}`}><h4>{label}</h4>{shownValue[key].map(e=><article key={e.id}><p style={{whiteSpace:"pre-wrap"}}>{e.text}</p>{showRefs(e.references)}</article>)}</section>)}{shownValue.conclusions.length>0&&<h4>结论（作者记录）</h4>}{shownValue.conclusions.map(c=><div key={c.id}><p style={{whiteSpace:"pre-wrap"}}>{c.text}</p><h4>来源</h4>{showRefs(c.sources)}<h4>依据</h4>{showRefs(c.basis)}</div>)}</>:<p>不支持的研究属性保持完整原文，只读不转换。</p>}</div>:null}
 
 
@@ -1145,10 +1144,11 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
 </details>
     {relatedOutlet && !relatedOutlet.host && !relatedOutlet.onPreview ? sourcePreview : null}
     </div>
-    {shown&&<footer className="research-save-bar">
-      <RawReceiptButton label="完整原文与未知载荷" payload={shown.editor_json}/>
-    </footer>}
-    <footer hidden={!!shown} className="research-save-bar"><div>{!freshOverview?<button type="button" onClick={()=>focusResearchPane("conclusions")}>草稿预览</button>:null}<button className="research-save-primary" type="button" disabled={busy||readonly} onClick={()=>void save()}>{b.attempt?"重试本次保存":"保存研究草稿"}</button></div></footer>
+    <footer className="research-save-bar" aria-label="研究状态与操作">
+      <div className="research-stage-status"><span hidden={!!shown} className="research-state" role="status" aria-label="研究草稿状态">{draftState}</span><p role={error?"alert":"status"} aria-label="研究操作状态">{message}</p></div>
+      {shown&&<div className="research-footer-actions"><RawReceiptButton label="完整原文与未知载荷" payload={shown.editor_json}/></div>}
+      <div className="research-footer-actions" hidden={!!shown}>{!freshOverview?<button type="button" onClick={()=>focusResearchPane("conclusions")}>草稿预览</button>:null}<button className="research-save-primary" type="button" disabled={busy||readonly} onClick={()=>void save()}>{b.attempt?"重试本次保存":"保存研究草稿"}</button></div>
+    </footer>
     </div>{relatedOutlet ? relatedOutlet.host ? createPortal(relatedMaterials, relatedOutlet.host) : null : relatedMaterials}</div>
 
     <AaosDialog title="选择研究引用" description="选取本地资料，引用时固定版本。" open={target!==null} onOpenChange={open=>{if(!open)cancelPick();}} onCloseAutoFocus={event=>restoreDialogFocus(event,pickerOpener)}>

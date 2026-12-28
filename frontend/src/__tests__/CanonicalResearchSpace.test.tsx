@@ -1544,3 +1544,32 @@ it("future host seam follows actual saved research selection and four existing p
  h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"研究工具"}));assert(4,"research.tools");
  selectPane("overview");h.spy.mockClear();editQuestion("仅本地草稿");expect(h.spy).not.toHaveBeenCalled();expect(requests).toHaveLength(0);expect(h.call).toHaveBeenCalledTimes(1);
 });
+
+
+it("keeps the real draft and operation status in the independent research action bar across material focus, never in moving content",async()=>{
+ const saved=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ saved.materials=[
+   {id:"p05_first",note:"原材料说明",reference:{kind:"document",document_id:"doc_b",version:1}},
+   {id:"p05_second",note:"第二材料说明",reference:{kind:"document",document_id:"doc_b",version:2}}
+ ];
+ render(<CanonicalResearchSpace/>);await openA();
+ const stage=screen.getByRole("region",{name:"当前研究内容"});
+ const current=screen.getByRole("status",{name:"研究草稿状态"}),notice=screen.getByRole("status",{name:"研究操作状态"});
+ expect(stage).not.toContainElement(current);expect(stage).not.toContainElement(notice);
+ const bar=screen.getByLabelText("研究状态与操作");
+ expect(bar).toContainElement(current);expect(bar).toContainElement(notice);
+ const saveButton=screen.getByRole("button",{name:"保存研究草稿"});
+ expect(bar).toContainElement(saveButton);
+ editQuestion("完整长问题"+"核对两份证据。".repeat(40)+"问题末尾");
+ selectPane("evidence");
+ expect(screen.getByRole("region",{name:"当前研究问题"})).toBeVisible();
+ const second=screen.getByRole("button",{name:"材料 2 · 选择对照"});
+ fireEvent.click(second);fireEvent.change(screen.getByRole("textbox",{name:"材料说明 2"}),{target:{value:"未保存第二材料"}});
+ stage.scrollTop=300;
+ expect(screen.getByRole("status",{name:"研究草稿状态"})).toBe(current);
+ expect(current).toHaveTextContent("草稿有未保存修改");expect(bar).toBeVisible();
+ expect(saveButton).toBeEnabled();expect(screen.getByRole("button",{name:"删除材料 2"})).toBeEnabled();
+ selectPane("overview");expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("完整长问题"+"核对两份证据。".repeat(40)+"问题末尾");
+ selectPane("evidence");expect(screen.getByRole("textbox",{name:"材料说明 2"})).toHaveValue("未保存第二材料");
+ expect(requests).toHaveLength(0);
+});

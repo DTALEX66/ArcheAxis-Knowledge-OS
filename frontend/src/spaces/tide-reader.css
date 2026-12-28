@@ -93,6 +93,37 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & :is(.stitch-reader-spread,.stitch-reader-details,button) {border:1px solid ButtonText}
   }
 }
+/* The P03 peer owns a fixed visual inset; its scroll owner moves *inside*
+   the inset, so a scrolled row never kisses the material frame. No new
+   surface, mask or detached footer; P20 and the standalone original retain
+   their separate existing paths. Reuse the shared business inset scale. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
+  & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
+    --reader-pane-inset:clamp(12px,1.25vw,20px);
+    --business-scroll-padding:0px;
+    padding:var(--reader-pane-inset);
+    & > [data-business-scroll-owner]:not([hidden]) {padding:0 4px 8px 0;scroll-padding-block:12px;}
+  }
+  & .stitch-reader-details > .reader-inspector-title {flex:0 0 auto;margin:0;padding-block-end:8px;}
+  & .stitch-reader-spread > .stitch-reader-body > .stitch-reader-document {padding:0;}
+  & .stitch-reader-body[data-original-open="true"] {align-items:flex-start;}
+  & .stitch-reader-body > .reader-source-tools {padding-inline:0;}
+  & .stitch-reader-body > .stitch-reader-original {
+    align-self:start;min-inline-size:0;padding:0;border:0;background:transparent;box-shadow:none;
+    & > .original-derived-pane {
+      display:grid;gap:8px;min-inline-size:0;padding:0;border:0;background:transparent;box-shadow:none;
+      & > header {position:static;padding:0 0 6px;background:transparent;border:0;}
+      & > header :is(h4,p,small) {margin:0;overflow-wrap:anywhere;}
+      & .reader-original-preview-heading {
+        display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-inline-size:0;
+        & > h4 {font-weight:650;font-size:var(--ax-text-ui);}
+        & > small {font-size:var(--ax-text-caption);color:var(--commercial-muted);}
+      }
+      & > pre {margin:0;padding:12px;border:0;border-radius:var(--ax-radius-sm);box-shadow:none;background:var(--commercial-panel);}
+    }
+  }
+}
 .stitch-reader-page[hidden] {display:none!important}
 
 /* P20: keep the existing version reader and its two real scroll owners.

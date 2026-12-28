@@ -1,5 +1,5 @@
 import { stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ComponentProps} from "react";
 import {createHash,webcrypto} from "node:crypto";
 import {fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
@@ -24,7 +24,7 @@ const batch:IngestBatchDto={schema:"archeaxis.ingest-batch/v1",workspace_id:"wor
  {ordinal:1,relative_path:"image.svg",byte_length:10,disposition:"pending",source_id:"src_b",source_revision:b,job_id:null,kind:null,job_state:null},
 ]};
 const changed=vi.fn(),guard=vi.fn();
-function Journey({start="16",reject=false}:{start?:string;reject?:boolean}) {
+function Journey({start="16",reject=false,inspect}:{start?:string;reject?:boolean;inspect?:ComponentProps<typeof SpaceView>["onInspect"]}) {
  const [page,setPage]=useState(start),[target,setTarget]=useState<SourceJourneyTarget>(),[requestedBatch,setRequestedBatch]=useState<FolderBatchSelection>();
  const owners=useRef(new Set<string>());
  useEffect(()=>{const listen=(event:Event)=>{const value=(event as CustomEvent<boolean|{owner?:string;dirty?:boolean}>).detail;
@@ -32,7 +32,7 @@ function Journey({start="16",reject=false}:{start?:string;reject?:boolean}) {
   if(dirty)owners.current.add(owner);else owners.current.delete(owner);
  };window.addEventListener("archeaxis-draft-dirty",listen);return()=>window.removeEventListener("archeaxis-draft-dirty",listen);},[]);
  const open=(id:string)=>{guard(id);if(reject||owners.current.size)return false;setPage(id);return true;};
- return <><output aria-label="actual page">{page}</output><button onClick={()=>open("16")}>离开阅读</button><SpaceView spaceId="library" uiPageId={page} onInspect={()=>{}} onNavigate={()=>{}} onOpenPage={open} requestedBatch={page==="16"?requestedBatch:undefined} onOpenFolderBatch={value=>{if(open("16"))setRequestedBatch(value);}} sourceJourney={{target,onChange:value=>{changed(value);setTarget(value);}}}/></>;
+ return <><output aria-label="actual page">{page}</output><button onClick={()=>open("16")}>离开阅读</button><SpaceView spaceId="library" uiPageId={page} onInspect={inspect??(()=>{})} onNavigate={()=>{}} onOpenPage={open} requestedBatch={page==="16"?requestedBatch:undefined} onOpenFolderBatch={value=>{if(open("16"))setRequestedBatch(value);}} sourceJourney={{target,onChange:value=>{changed(value);setTarget(value);}}}/></>;
 }
 beforeEach(()=>{
  vi.stubGlobal("crypto",webcrypto);changed.mockReset();guard.mockReset();bridge.call.mockReset();
@@ -84,6 +84,50 @@ it("SIMULATED actual page16 history hands the exact member to the actual page03 
  await within(panel).findByLabelText("链接目标 image.svg");
  expect(bridge.call).toHaveBeenCalledWith("ingest_batch_get",{batch_id:"batch-exact"});
  expect(bridge.call.mock.calls.some(([op])=>op==="ingest_member_relations_apply"||op==="document_create")).toBe(false);
+});
+it("SIMULATED a linked document uses one compact title and its fixed metadata and detail action remain co-located",async()=>{
+ const inspect=vi.fn();
+ render(<Journey inspect={inspect}/>);fireEvent.click(await restore());
+ const chooser=await screen.findByRole("region",{name:"文件夹原件链接接入"});
+ fireEvent.click(within(chooser).getByRole("button",{name:/Fixed note · 第 1 版/}));
+ const title=await screen.findByRole("heading",{name:"Fixed note",level:2});
+ const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+ const heading=title.closest("header")!;
+ expect(title.parentElement).toBe(heading);
+ expect(heading).toHaveClass("stitch-reader-heading");
+ expect(within(heading).queryByText("阅读与编辑")).toBeNull();
+ expect(within(reader).getAllByRole("heading",{name:"Fixed note",level:2})).toHaveLength(1);
+ const meta=within(heading).getByText("关联原件文档 · V1");
+ expect(meta.parentElement).toHaveClass("tide-reader-meta");
+ const detail=within(meta.parentElement!).getByRole("button",{name:"详情"});
+ expect(meta.parentElement?.parentElement).toBe(heading);
+ inspect.mockClear();
+ fireEvent.click(detail);
+ expect(inspect).toHaveBeenCalledWith(expect.objectContaining({
+   material:{documentId:"doc_a",version:1,digest:c,sourceId:"src_a",revision:a},
+   title:"Fixed note",
+ }),{reveal:true});
+ expect(reader).toHaveAttribute("data-reader-layout","split");
+ const panel=within(reader).getByRole("region",{name:"文件夹原件链接接入"});
+ expect(panel.closest(".stitch-reader-details [data-business-scroll-owner=reader-inspector]")).not.toBeNull();
+ const inspector=within(reader).getByRole("complementary",{name:"内容详情"});
+ const owner=within(inspector).getByRole("region",{name:"内容详情滚动区域"});
+ expect(within(inspector).getByRole("heading",{name:"内容详情"}).parentElement).toBe(inspector);
+ expect(within(owner).queryByRole("heading",{name:"内容详情"})).toBeNull();
+ const original=within(reader).getByRole("button",{name:"原件"});
+ expect(original).toHaveAttribute("aria-pressed","false");
+ expect(within(reader).queryByRole("region",{name:"关联原件阅读"})).toBeNull();
+ fireEvent.click(original);
+ const preview=await within(reader).findByRole("article",{name:"原件预览"});
+ expect(within(preview).getByRole("heading",{name:"原件预览"})).toBeInTheDocument();
+ expect(await within(preview).findByText("来源：notes/note.md · 文档第 1 版")).toBeInTheDocument();
+ expect(within(preview).getByRole("button",{name:"查看诊断：关联原件身份"})).toBeInTheDocument();
+ expect(within(preview).getByLabelText("并排原件正文")).toHaveTextContent(raw);
+ fireEvent.click(original);
+ expect(within(reader).queryByRole("article",{name:"原件预览"})).toBeNull();
+ expect(within(reader).getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
+ expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
+ expect(bridge.call.mock.calls.some(([op])=>["source_import","document_create","ingest_member_relations_apply"].includes(op))).toBe(false);
 });
 it("SIMULATED a refused page16 navigation cannot seed a later unrelated reader",async()=>{
  const view=render(<Journey reject/>);fireEvent.click(await restore());

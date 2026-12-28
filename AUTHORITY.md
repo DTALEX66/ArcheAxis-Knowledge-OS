@@ -10,6 +10,7 @@
 
 | 要确认什么 | 现行内容与唯一落点 |
 | --- | --- |
+| 2026-12-28 18:51 版本与发布边界 | [Owner 决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-version-and-no-release-20261228)；未来 V0.1 规划；本轮不发布、不建发布标签、不改实际版本号，内部验证轮次不等于产品版。 |
 | 最新 Owner 分工、视觉及扩展规划、目录治理与条件性晋升 | [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)；通过活动指针选中，保 SUP-044、原 V3 与旧证据，不新增第二任务队列。 |
 | 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，沿 SUP-045 执行，资格仍按既有登记与验收。 |
 | 项目是什么 | **本地优先的个人知识、研究与 Human–AI 双向学习工作台**。同一知识底座上，人和 AI 两条学习闭环同等验收；正式定位读[产品身份V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)，名称读[命名合同](docs/truth/NAMING_CONTRACT_V2.md)。 |

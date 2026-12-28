@@ -50,11 +50,13 @@ deferred ≠ deleted；binding_long_term ≠ 当前 Release required；explorati
 
 Release Spine覆盖新包X1—X8与原CL/J的本期required；不会以PDF代表全部格式，也不会把远期空间/设备/扩展全部变成本期前置。
 
-## 4. 五个稳定入口与共享辅助入口
+## 4. 四库业务与七项一级导航
 
-`工作台｜资料库｜学习库｜研究库｜AI 库`
+`工作台｜我的资源｜资料库｜学习库｜研究库｜AI 库｜协作`
 
 UI 设计与变更由 [唯一 UI 设计入口](../current/AAOS-UI-AUTHORITY.json)（SUP-044）选定。工作台与四库之后显示「协作」，用于同步、审阅与交接。设置保持辅助入口。
+
+2026-12-28 SUP-048 后，当前七项一级导航为「工作台｜我的资源｜资料库｜学习库｜研究库｜AI 库｜协作」，以 [唯一 UI 登记](../current/AAOS-UI-AUTHORITY.json) 中 navigation_increment 及 SUP-049 单行规则为准。我的资源（P23）为四库共性索引、聚合展示、收藏／集合与精确业务回返，不增第五个物理或专业库。原「工作台与四库」为稳定专业业务定位，旧五项导航只作历史映射。
 
 按 [SUP-041 对应决定](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)，工作台只读聚合。资料库含检索与校对。同一固定版可以独立进入人的学习、专题研究或 AI 知识治理。设置独立常驻，模型与匹配归设置。新能力进入所属库。此前的“工作台、资料与知识、研究与比较、学习与表达、AI 复用”只作历史映射。
 
