@@ -21,7 +21,8 @@ const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hi
  const s=getComputedStyle(x);return s.display!=='none'&&s.visibility!=='hidden'&&s.visibility!=='collapse';});
 const pages=[...document.querySelectorAll('[data-current-page-id]')].filter(visible);
 const readers=[...document.querySelectorAll('section[aria-label="阅读与编辑文档视图"]')].filter(visible);
-const headings=readers.length===1?[...readers[0].querySelectorAll('.stitch-reader-heading h2')].filter(visible):[];
+const headings=readers.length===1?[...readers[0].querySelectorAll(
+ '.stitch-reader-heading h2, article[aria-label="文档正文与编辑"] .tide-reader-title > h2')].filter(visible):[];
 const editors=readers.length===1?[...readers[0].querySelectorAll('[aria-label="文档草稿编辑器"] [role="textbox"][aria-label="文档草稿"]')].filter(visible):[];
 return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,reader_count:readers.length,
  heading_count:headings.length,title:headings.length===1?headings[0].textContent:null,

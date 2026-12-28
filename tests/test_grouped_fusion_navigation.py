@@ -29,6 +29,24 @@ def test_fresh_fusion_does_not_wait_for_absent_guide():
     ui.click_selector.assert_not_called()
     assert evidence[-1]['mode']=='fusion' and evidence[-1]['page']=='01'
 
+def test_fresh_fusion_waits_for_restore_without_requiring_a_guide():
+    busy=shell().replace('<main ', '<main class="app-body" aria-busy="true" ')
+    ready=busy.replace('aria-busy="true"', 'aria-busy="false"')
+    ui=Mock()
+    def wait(script, seconds):
+        if 'observed.guide' in script:
+            assert not evaluate(script, busy)
+            assert evaluate(script, ready)
+        else:
+            assert evaluate(script, busy)
+    ui.wait.side_effect=wait
+    ui.js.side_effect=lambda script:evaluate(script, ready)
+    evidence=[]
+    probe.prepare_rendered_navigation(ui,evidence,fresh_profile=True)
+    assert evidence[-1]['mode']=='fusion' and evidence[-1]['page']=='01'
+    assert evidence[0]['decision']=='NOT_PRESENT'
+    ui.click_selector.assert_not_called()
+
 def assert_observation(value):
     assert value
 

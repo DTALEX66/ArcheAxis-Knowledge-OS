@@ -547,16 +547,17 @@ const guides=[...document.querySelectorAll('[role="dialog"].first-use-guide')].f
 const guide={count:guides.length,title:guides[0]?.querySelector('h2')?.textContent.trim(),
  buttons:guides.length===1?[...guides[0].querySelectorAll('button')].filter(b=>visible(b)&&!b.disabled&&b.textContent.trim()==='暂时跳过').length:0};
 const navigation=(()=>{""" + product_navigation_observation() + r"""})();
-const shell=document.querySelector('.app-shell[data-stitch-workspace]');
+const shell=document.querySelector('.app-shell[data-fusion-workspace],.app-shell[data-stitch-workspace]');
 const hydrated=!!shell?.querySelector('.dock-workspace[aria-label="自由布局工作区"]');
-const page=shell?.querySelector('.stitch-page-identity[data-current-page-id]')?.dataset.currentPageId;
+const page=shell?.querySelector('main > [data-current-page-id],.stitch-page-identity[data-current-page-id]')?.dataset.currentPageId;
+const busy=!!shell?.querySelector('.app-body[aria-busy="true"]');
 const blockers=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].filter(visible).length;
-return {guide,navigation,hydrated,page,blockers};"""
-    readiness = ("(observed.navigation.mode!=='menu'||observed.hydrated)&&!observed.blockers&&"
+return {guide,navigation,hydrated,page,blockers,busy};"""
+    readiness = ("(observed.navigation.mode!=='menu'||observed.hydrated)&&!observed.blockers&&!observed.busy&&"
                  "!!observed.navigation.page&&['fusion','menu','drawer','sidebar'].includes(observed.navigation.mode)")
     ready = "const observed=(()=>{" + observation + "})();return observed.guide.count>0||(" + readiness + ");"
     fresh_ready = ("const observed=(()=>{" + observation + "})();return observed.guide.count>0||(" + readiness
-                   + "&&!(observed.hydrated&&observed.page==='01')); ")
+                   + "&&!(observed.navigation.mode!=='fusion'&&observed.hydrated&&observed.page==='01')); ")
     # The shell mounts before working-state hydration enables the guide. Observe
     # both possible visible states during the existing deadline; a one-off
     # absent-guide snapshot must not strand us waiting behind its later modal.
@@ -574,7 +575,10 @@ return {guide,navigation,hydrated,page,blockers};"""
             paused = True
             evidence.append({"action": "first_use_guide_pause", "decision": "PAUSED_BY_RENDERED_UI", "business_completion": False, "guide_steps_marked_complete": False})
             ui.wait(VISIBLE_NAVIGATION_JS + "return ![...document.querySelectorAll('[role=\"dialog\"].first-use-guide')].some(visible);", seconds=max(0, deadline - time.monotonic()))
-        elif (not (fresh_profile and not paused and observed["hydrated"] and observed["page"] == "01")
+        # The current Fusion workspace mounts a manually opened guide. Its
+        # rendered Dock, page identity and reachable controls determine readiness.
+        elif (not (fresh_profile and not paused and navigation["mode"] != "fusion"
+                   and observed["hydrated"] and observed["page"] == "01") and not observed.get("busy")
               and navigation["page"] and navigation["mode"] in {"fusion", "menu", "drawer", "sidebar"}
               and (navigation["mode"] != "menu" or observed["hydrated"])
               and not observed["blockers"]):

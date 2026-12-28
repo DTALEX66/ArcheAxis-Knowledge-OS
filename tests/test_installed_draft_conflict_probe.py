@@ -242,12 +242,25 @@ def test_reader_hydration_observation_uses_current_visible_page_and_reader():
     assert marker, 'Current App page identity contract changed; update this DOM fixture explicitly'
     opening = marker.group(0).replace('className=', 'class=')
     editor = '<section aria-label="文档草稿编辑器"><div role="textbox" aria-label="文档草稿">B exact\n draft </div></section>'
-    reader = '<section aria-label="阅读与编辑文档视图"><header class="stitch-reader-heading"><h2>Document B</h2></header>' + editor + '</section>'
-    for page, body, count in [('03', reader, 1), ('02', reader, 1), ('03', '', 0), ('03', '<aside hidden>' + reader + '</aside>', 0), ('03', reader + reader, 2)]:
+    old_heading = '<header class="stitch-reader-heading"><h2>Document B</h2></header>'
+    title = '<header class="tide-reader-title"><div>独立文档 · V1</div><h2>Document B</h2></header>'
+    opening_reader = '<section aria-label="阅读与编辑文档视图">'
+    reader = opening_reader + old_heading + editor + '</section>'
+    current = opening_reader + '<article aria-label="文档正文与编辑">' + title + editor + '</article></section>'
+    for page, body, count in [('03', reader, 1), ('03', current, 1), ('02', reader, 1), ('03', '', 0),
+                              ('03', '<aside hidden>' + reader + '</aside>', 0), ('03', reader + reader, 2),
+                              ('03', '<aside hidden>' + reader + '</aside>' + current, 1)]:
         markup = opening.replace('{uiPageId ?? ""}', json.dumps(page)) + '</div>' + body
         observed = evaluate(probe.READER_DRAFT_OBSERVATION, markup)
         assert observed['page'] == page and observed['reader_count'] == count
         assert observed['text'] == ('B exact\n draft ' if count == 1 else None)
+        assert observed['heading_count'] == (1 if count == 1 else 0)
+        assert observed['title'] == ('Document B' if count == 1 else None)
+    for extra, expected in [(old_heading, 2), ('<aside hidden>' + old_heading + '</aside>', 1)]:
+        markup = opening.replace('{uiPageId ?? ""}', '"03"') + '</div>' + current.replace('<article', extra + '<article')
+        observed = evaluate(probe.READER_DRAFT_OBSERVATION, markup)
+        assert observed['heading_count'] == expected
+        assert observed['title'] == ('Document B' if expected == 1 else None)
 
 
 def test_reader_hydration_wait_preserves_old_A_and_delayed_exact_B_samples(monkeypatch):
