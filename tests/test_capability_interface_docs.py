@@ -43,6 +43,16 @@ def _load_generator():
     return module
 
 
+def test_live_pages_preserve_frozen_evidence_and_p23_identity():
+    generator = _load_generator()
+    pages = generator.read_ui_pages()
+    assert set(pages) == {f"P{i:02d}" for i in range(1, 24)}
+    assert set(pages) - set(generator.read_visual_pages()) == {"P23"}
+    assert pages["P23"]["label"] == "我的资源"
+    assert pages["P23"]["space"] == "my-assets"
+    assert all(row["landingPage"] != "P23" for row in _read_json(PLACEMENT)["entries"])
+
+
 def _read_csv(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))

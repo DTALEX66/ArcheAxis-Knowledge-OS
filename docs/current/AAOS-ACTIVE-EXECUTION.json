@@ -42,10 +42,12 @@
   "inherited_contract_package": "docs/authority/taskpack-1004-aaos01",
   "selection_role": "OWNER_SELECTED_EXECUTION_OVERLAY; immutable planning package is a dated source, not a live implementation receipt",
   "window_review_override": {
-    "supersession": "SUP-043",
+    "supersession": "SUP-049",
     "targets": "#/native_window_policy/acceptance_viewports",
     "applies_to": "All selected tasks including UF01, UI-P06, group 19, handoffs, regressions and audit indexes.",
-    "rule": "Replace earlier size-specific criteria with these two targets. Do not enqueue or replay other sizes from an old plan, a failure, a screenshot or a breakpoint."
+    "rule": "Use the two registered viewports only. Single row, seven visible primary controls. Historical failures, breakpoints and recovery exceptions cannot create work.",
+    "restores": "SUP-043",
+    "overrides": "SUP-048_WINDOW_CLAUSE_ONLY"
   },
   "selected_tasks": [
     "UF00",
@@ -98,25 +100,35 @@
     "acceptance_decision": "SUP-043",
     "acceptance_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221",
     "acceptance_viewports": [
-      {"mode": "default", "width": 1280, "height": 800},
-      {"mode": "fullscreen", "width": 1920, "height": 1080}
+      {
+        "mode": "default",
+        "width": 1280,
+        "height": 800
+      },
+      {
+        "mode": "fullscreen",
+        "width": 1920,
+        "height": 1080
+      }
     ],
     "measurement": "Logical client area. Record the actual native outer bounds, client area and DPI separately. Use one layout. Keep window constraints separate from review targets.",
-    "other_size_acceptance": "RETIRED except for the additional recovery review below. Historical evidence is read-only.",
-    "recovery_review_20261227": {"mode": "resized", "width": 1600, "height": 900, "scope": "Additional native verification for this recovery, same responsive layout and existing two reference targets."},
-    "owner_date": "2026-10-28",
-    "owner_instruction": "默认界面打开不要最大化，并按照小窗口重新优化，适配缩放",
+    "other_size_acceptance": "RETIRED",
+    "owner_date": "2026-12-28",
+    "owner_instruction": "恢复 SUP-043。一级导航固定单行，只调整导航字号、图标与间距。保留完整品牌、七个入口和工具。",
     "startup": "Normal centered non-maximized window; existing host minimum retained, actual screen/work-area and DPI fit. 1280x800 is the reference default review size, not a hard size ceiling. One fluid layout, freely enlarge/restore; fullscreen review remains SUP-043.",
-    "layout": "The 2026-10-29 clarification records the single fluid layout and review sizes. For the current fusion implementation follow owner_scope_current.latest_execution_overlay.",
+    "layout": "One layout for both materials. Do not wrap, hide primary entries or scale the document, canvas or workspace.",
     "latest_owner_clarification": {
-      "recorded_at": "2026-10-29",
-      "owner_instruction": "能适配窗口缩放就好，太小的话就直接缩放；常规一个小一些的窗口，加一个满屏（1920X1080）的窗口就好了",
-      "design_target": "One fluid component/layout system; ordinary smaller non-maximized window and 1920x1080 full-screen are the only review baselines; intermediate sizes adapt naturally, very small windows may use unified zoom",
+      "recorded_at": "2026-12-28",
+      "decision": "SUP-049",
       "no_separate_size_designs": true,
-      "implementation": "Dated design clarification. Read the progress reference for observed behavior and zoom qualification."
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228"
     },
-    "first_release_scope_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130",
-    "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
+    "first_release_scope_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
+    "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228",
+    "correction": "SUP-049",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
+    "primary_navigation_rows": 1,
+    "maximize_restore": "TRANSITION_ONLY"
   },
   "handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
   "drift_readback": "docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md",
@@ -145,10 +157,29 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_desktop_correction_20261228": {
+      "decision_id": "OWNER-DESKTOP-CORRECTION-20261228",
+      "date": "2026-12-28",
+      "state": "RUNNING_BY_OWNER",
+      "supersession": "SUP-044",
+      "execution_supersession": "SUP-049",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "navigation_increment": "SUP-048",
+      "navigation_ref": "docs/current/AAOS-UI-AUTHORITY.json#/navigation_increment",
+      "window_acceptance": "#/native_window_policy/acceptance_viewports",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228",
+      "matrix": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md#desktop-review-sup049",
+      "source": "integration/aaos-current",
+      "limits": "Keep P01–P23 and the original 535 placements including F01–F26. Registered routes only. No legacy form fallback. No release, promotion, deletion or reactive use of historical task lists.",
+      "whole_scope": "PARTIAL",
+      "previous": "#/execution_control/owner_dot_frontend_isolation_20261227"
+    },
     "owner_dot_frontend_isolation_20261227": {
+      "role": "HISTORY_ONLY",
       "decision_id": "OWNER-DOT-FRONTEND-ISOLATION-20261227",
       "date": "2026-12-27",
-      "state": "RUNNING_BY_OWNER",
+      "state": "SUPERSEDED_BY_SUP_049",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-045",
       "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
@@ -3471,8 +3502,8 @@
   },
   "owner_scope_current": {
     "window_acceptance_ref": "#/native_window_policy",
-    "latest_execution_overlay": "execution_control.owner_dot_frontend_isolation_20261227",
-    "execution_state_ref": "#/execution_control/owner_dot_frontend_isolation_20261227",
+    "latest_execution_overlay": "execution_control.owner_desktop_correction_20261228",
+    "execution_state_ref": "#/execution_control/owner_desktop_correction_20261228",
     "date": "2026-10-23",
     "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
     "owner_statements": [

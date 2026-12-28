@@ -33,8 +33,8 @@
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-personal-assets-20261228",
     "intake": {
       "path": "workspace/intake/20261228-personal-resources/README.md",
-      "bytes": 654,
-      "sha256": "bac65e32af3685b19eea6daeee3b5cbda88a971195ab8bc90cc00ad69577de71"
+      "bytes": 799,
+      "sha256": "3b08e8d4a0fb5fabb5c1f76b750b06be984e2dbab1184f1ee3fd70fa75657b41"
     },
     "page": {
       "id": "P23",
@@ -79,8 +79,8 @@
     },
     "mapping": {
       "path": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md",
-      "bytes": 12713,
-      "sha256": "49e78908930dbf722e3cf29ee7348d1b7c475aa6f47756b6853f8c37b2008d18"
+      "bytes": 13974,
+      "sha256": "7f9232b4d7ae7d7954d5af99e4df1253d01eb6bd1a12b933148ca6ffadce3a04"
     },
     "future": {
       "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
@@ -88,6 +88,13 @@
       "sha256": "6ce9a93e30c9303d9ac8cb5088ffde0f43044b51343edbfd05dda7b4f8dfd27a"
     },
     "placement_policy": "KEEP_ALL_535_AND_F01_F26_IN_ORIGINAL_WINDOWS",
-    "qualification": "PENDING_WINDOWS_AND_OWNER_REVIEW"
+    "qualification": "PENDING_WINDOWS_AND_OWNER_REVIEW",
+    "desktop_policy": {
+      "decision": "SUP-049",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
+      "window_scope": "SUP-043",
+      "primary_rows": 1,
+      "retired_forms": "ARCHIVE_ONLY"
+    }
   }
 }

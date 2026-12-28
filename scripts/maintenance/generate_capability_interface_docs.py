@@ -821,10 +821,20 @@ def read_ui_pages() -> dict[str, dict[str, str]]:
     for match in re.finditer(
             r'page\("(\d\d)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(true|false),\s*"([^"]+)"\)', text):
         number, label, group, space, implemented, task = match.groups()
+        if "P" + number in pages:
+            raise ValueError(f"Duplicate formal UI page P{number}")
         pages["P" + number] = {"label": label, "group": group, "space": space,
                                "implemented": implemented, "task": task}
-    if len(pages) != 22:
-        raise ValueError(f"Expected 22 formal UI pages, found {len(pages)}")
+    # The frozen references and their dated receipts cover the original 22.
+    # P23 is a registered destination, without an extra placement or qualification.
+    frozen = {f"P{index:02d}" for index in range(1, 23)}
+    increment = load_json("docs/current/AAOS-UI-AUTHORITY.json")["navigation_increment"]
+    extra = increment["page"]
+    if set(read_visual_pages()) != frozen or set(pages) != frozen | {"P23"}:
+        raise ValueError("Expected frozen P01–P22 and the single P23 increment")
+    if (increment["decision"] != "SUP-048" or extra["id"] != "P23"
+            or any(pages["P23"][key] != extra[key] for key in ("label", "space"))):
+        raise ValueError("P23 identity does not match the live UI register")
     return pages
 
 
