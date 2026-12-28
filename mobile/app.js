@@ -381,7 +381,7 @@ function applyTheme(){
   root.dataset.theme=dark?'dark':'light'
   pcAppearance.applyPalette(current.palettes[theme]);pcAppearance.applySurfaceAppearance(current.surface,theme)
   $('meta[name="theme-color"]').content=colors.canvas
-  const mark=$('header .aaos-brand-mark');if(mark)mark.style.filter=dark?'brightness(0) invert(1)':'brightness(0)'
+  const mark=$('header .aaos-brand-mark');if(mark)mark.style.filter=dark?'invert(1) contrast(1.16)':'contrast(1.16)'
   const signature=JSON.stringify([theme,colors,current.surface])
   if(wallSignature===signature){markWallText();return}
   wallSignature=signature;wallImage=undefined
@@ -900,7 +900,7 @@ function show(route,returning=false,focusAction=null){
   if(page==='reader'&&route!=='reader'){dispose();readerOrigin=null}
   document.body.dataset.page=route
   page=route
-  const mark='<img class="aaos-brand-mark" src="'+asset('brand.svg')+'" alt="星环知识系统" width="592" height="354">'
+  const mark='<img class="aaos-brand-mark" src="'+asset('brand-glass.png')+'" alt="星环知识系统" width="592" height="354">'
   $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
     btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
     '<div class="tools">'+(['home','search','resources'].includes(route)?'':ib('search','search','搜索'))+btn('theme',icon('palette'),'ib','aria-label="外观设置" aria-haspopup="dialog" aria-controls="appearance-dialog"')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'

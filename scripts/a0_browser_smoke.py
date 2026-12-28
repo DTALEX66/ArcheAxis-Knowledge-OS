@@ -196,7 +196,10 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
         return {sha256:Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,"0")).join(""),
           box:[rect.width,rect.height], decoded:[img.naturalWidth,img.naturalHeight]};
     }""")
-    assert mark['sha256'] == sha256(svg.read_bytes()).hexdigest(), mark
+    high_density = page.evaluate("matchMedia('(min-resolution: 3dppx)').matches")
+    png = svg.with_name("AAOS-glass-4K.png" if high_density else "AAOS-glass.png")
+    assert mark['sha256'] == sha256(png.read_bytes()).hexdigest(), mark
+    assert mark['decoded'] == ([3840, 2160] if high_density else [592, 354]), mark
     size = (page.viewport_size["width"], page.viewport_size["height"])
     expected_width = max(236, min(272, size[0] * .17))
     assert abs(mark['box'][0] - expected_width) <= 1, mark
@@ -204,15 +207,19 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     # Render the same uncropped source in the intended 592×158 painted frame.
     # The SVG is 592×354. Only transparent artboard margins may be cropped.
     assert viewbox == [0, 0, 592, 354], viewbox
-    raster = node.evaluate("""img => {
+    # Compare the served glass PNG against an independent raster of the SVG.
+    raster = node.evaluate("""async (img, source) => {
+      const vector = new Image();
+      vector.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source);
+      await vector.decode();
       const r=img.getBoundingClientRect(), canvas=document.createElement('canvas');
       const clip={x:Math.floor(r.x),y:Math.floor(r.y),
         width:Math.ceil(r.right)-Math.floor(r.x),height:Math.ceil(r.bottom)-Math.floor(r.y)};
       canvas.width=clip.width;canvas.height=clip.height;
       const ctx=canvas.getContext('2d'), height=r.width*354/592;
-      ctx.drawImage(img,r.x-clip.x,r.y-clip.y+(r.height-height)*.46,r.width,height);
+      ctx.drawImage(vector,r.x-clip.x,r.y-clip.y+(r.height-height)*.46,r.width,height);
       return {clip,alpha:[...ctx.getImageData(0,0,canvas.width,canvas.height).data].filter((_,i)=>i%4===3)};
-    }""")
+    }""", svg.read_text(encoding="utf-8"))
     alpha = raster['alpha']
     painted = Image.open(BytesIO(page.screenshot(clip=raster['clip'], scale='css'))).convert('RGB')
     pixel_at = painted.load()

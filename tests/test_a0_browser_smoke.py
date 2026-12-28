@@ -84,12 +84,12 @@ def _load_smoke_module():
     (False, '#fff', True, 'paint_contrast'),
     (True, '#111318', False, 'sha256'),
 ])
-def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
+def test_real_brand_paint_gate_rejects_wrong_or_invisible_glass_png(
     empty, background, filtered, rejected,
 ):
     """A decoded file is insufficient. Verify actual paint with fractional CSS bounds."""
     smoke = _load_smoke_module()
-    asset = smoke.BRAND_ASSET_DIR / 'brand' / 'AAOS-2.svg'
+    asset = smoke.BRAND_ASSET_DIR / 'brand' / 'AAOS-glass.png'
     viewport = smoke.DESKTOP_MATRIX[0 if filtered or empty else 1]
     width, height = (236, 72) if viewport[1] == 1280 else (272, 84)
     # Negative controls clip each region separately, without replacing the file.
@@ -98,7 +98,7 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
         'clipped English wordmark': 'clip-path:polygon(0 0,40% 0,40% 55%,100% 55%,100% 100%,0 100%);',
         'clipped Emblem wordmark': 'clip-path:inset(0 0 0 40%);',
     }.get(rejected, '')
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 354"/>'
+    content = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 354"/>'
            if empty else asset.read_bytes())
     html = f'''<style>
       :root {{--ax-brand-glow:#fff}}
@@ -109,7 +109,7 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
         filter:{'brightness(0) invert(1)' if filtered else 'brightness(0)'}}}
       .status-bar-brand {{display:none}}
       </style><button class="fusion-brand" aria-label="ArcheAxis Knowledge 今日工作台">
-      <img class="aaos-brand-mark" src="/brand/AAOS-2.svg" alt=""></button>
+      <img class="aaos-brand-mark" src="/brand/AAOS-glass.png" alt=""></button>
 '''
     with smoke.sync_playwright() as playwright:
         options = {'headless': True}
@@ -121,8 +121,8 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
         try:
             page = browser.new_page(**smoke.viewport_options(viewport))
             def fixture(route):
-                if route.request.url.endswith('/brand/AAOS-2.svg'):
-                    route.fulfill(content_type='image/svg+xml', body=svg)
+                if route.request.url.endswith('/brand/AAOS-glass.png'):
+                    route.fulfill(content_type='image/svg+xml' if empty else 'image/png', body=content)
                 else:
                     route.fulfill(content_type='text/html', body=html)
             page.route('**/*', fixture)

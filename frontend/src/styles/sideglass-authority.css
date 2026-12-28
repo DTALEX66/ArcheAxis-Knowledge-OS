@@ -55,8 +55,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     padding:0;border:0;min-width:0;align-self:center;
     color:var(--commercial-fg);
   }
-  /* Keep the entire vector lockup. The original paths span y=103…236
-     inside the 592×354 artboard. Only transparent margins leave the frame. */
+  /* Render the glass mark at navigation scale. Only the 4K source above
+     2× density omits the outer transparent 10.5 units of the SVG. */
   & .fusion-brand .fusion-brand-art {
     position:relative;display:block;flex:none;width:clamp(236px,17vw,272px);
     aspect-ratio:592/158;
@@ -64,7 +64,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-brand .aaos-brand-mark {
     width:100%;height:100%;max-height:none;max-width:none;object-fit:cover;object-position:50% 46%;
   }
-  & .fusion-brand-art::after {background:currentColor}
   /* Keep the open status menu above the reader reference overlay (level 5). */
   & .fusion-header:has(.orbit-utilities[open]) {z-index:6}
   & .fusion-header > .fusion-rail {gap:10px;justify-content:flex-end;min-width:0}
@@ -2044,9 +2043,8 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
   html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     & [data-aaos-wall-readable][data-aaos-wall-ink] {color:var(--aaos-wall-readable-ink);text-shadow:none}
-    & .fusion-brand[data-aaos-wall-ink=light] .aaos-brand-mark {filter:brightness(0) invert(1)}
-    & .fusion-brand[data-aaos-wall-ink=light] .fusion-brand-glass::after {background:currentColor}
-    & .fusion-brand[data-aaos-wall-ink=dark] .aaos-brand-mark {filter:brightness(0)}
+    & .fusion-brand[data-aaos-wall-ink=light] .aaos-brand-mark {filter:invert(1) contrast(1.24)}
+    & .fusion-brand[data-aaos-wall-ink=dark] .aaos-brand-mark {filter:contrast(1.24)}
     & :is([data-aaos-wall-readable]:not([data-aaos-wall-readable=large])[data-aaos-backdrop-guard=true],
           [data-aaos-wall-readable=large][data-aaos-backdrop-guard=true] > span) {
       background-color:var(--aaos-wall-readable-fill);

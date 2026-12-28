@@ -133,6 +133,7 @@ function buildManifest(base, authority, visuals) {
       bytes: authority.brand.bytes,
       sha256: authority.brand.sha256,
       media_type: EXPECTED.brandMediaType,
+      render: EXPECTED.brandRender,
     },
     visuals,
   }

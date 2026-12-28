@@ -61,9 +61,9 @@ async function shot(name,width=390){
       fits:rect.left>=(back?.right??head.left)&&rect.right<=tools.left&&rect.top>=head.top&&rect.bottom<=head.bottom,
       filter:getComputedStyle(img).filter}
   })
-  assert.equal(logo.hash,'71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327')
+  assert.equal(logo.hash,'8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176')
   assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1)
-  assert.equal(logo.filter,logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)')
+  assert.equal(logo.filter,logo.theme==='dark'?'invert(1) contrast(1.16)':'contrast(1.16)')
   const cards=await p.locator('.cards .card').evaluateAll(buttons=>buttons.map(button=>{
     const rect=tag=>button.querySelector(tag).getBoundingClientRect()
     return [button.getBoundingClientRect().bottom,rect('img').top,rect('strong').top,rect('small').bottom]

@@ -132,7 +132,7 @@ describe("OSUI v3 production contract", () => {
     await user.click(workbench);
     expect(workbench).toHaveAttribute("aria-current", "page");
     expect(within(screen.getByRole("button", {name:"星环知识系统 · 返回工作台"})).getByRole("img", { name: "星环知识系统" }))
-      .toHaveAttribute("src", expect.stringMatching(/AAOS-2\.svg$/));
+      .toHaveAttribute("src", expect.stringMatching(/AAOS-glass\.png$/));
     expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();
   });

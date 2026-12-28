@@ -21,7 +21,7 @@ import type {JSONContent} from "@tiptap/core";
 import { coreCommand } from "../api/core";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
 import { useAaosTheme } from "../design-system/ThemeProvider";
-import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT } from "../design-system/theme";
+import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, brand4K } from "../design-system/theme";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { usePinnedReferenceOutlet } from "../components/usePinnedReferenceOutlet";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -1513,29 +1513,10 @@ function AppBody() {
           {rail}
         </AaosDialog>}
         <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
-          <span className="fusion-brand-art">
+          <picture className="fusion-brand-art">
+            <source media="(min-resolution: 3dppx)" srcSet={brand4K} />
             <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
-            <span className="fusion-brand-glass" aria-hidden="true" />
-            <svg className="fusion-brand-optics" width="0" height="0" aria-hidden="true" focusable="false">
-              <filter id="aaos-mast-glass-bevel" x="-10%" y="-14%" width="125%" height="132%" colorInterpolationFilters="sRGB">
-                <feOffset in="SourceAlpha" dx="0.36" dy="1.05" result="footprint" />
-                <feGaussianBlur in="footprint" stdDeviation="0.9" result="diffused" />
-                <feFlood floodColor="#374861" floodOpacity="0.32" result="shade" />
-                <feComposite in="shade" in2="diffused" operator="in" result="shadow" />
-                <feFlood floodColor="#566982" floodOpacity="0.52" result="depth" />
-                <feComposite in="depth" in2="footprint" operator="in" result="sidewall" />
-                <feOffset in="SourceAlpha" dx="0.22" dy="0.52" result="lightShift" />
-                <feComposite in="SourceAlpha" in2="lightShift" operator="out" result="lightEdge" />
-                <feFlood floodColor="#ffffff" floodOpacity="0.92" result="light" />
-                <feComposite in="light" in2="lightEdge" operator="in" result="glint" />
-                <feOffset in="SourceAlpha" dx="-0.23" dy="-0.42" result="darkShift" />
-                <feComposite in="SourceAlpha" in2="darkShift" operator="out" result="darkEdge" />
-                <feFlood floodColor="#455771" floodOpacity="0.62" result="edge" />
-                <feComposite in="edge" in2="darkEdge" operator="in" result="rim" />
-                <feMerge><feMergeNode in="shadow" /><feMergeNode in="sidewall" /><feMergeNode in="SourceGraphic" /><feMergeNode in="glint" /><feMergeNode in="rim" /></feMerge>
-              </filter>
-            </svg>
-          </span>
+          </picture>
         </button>
         <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
         {!learningFocus && !compactRail ? rail : mast()}
