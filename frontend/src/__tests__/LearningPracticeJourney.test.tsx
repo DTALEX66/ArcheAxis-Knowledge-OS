@@ -257,14 +257,23 @@ it.each(["exact","changed attempt","changed transform"] as const)("SIMULATED fix
  fireEvent.click(await screen.findByRole("button",{name:"同源课程"}));
  fireEvent.click(await screen.findByRole("button",{name:"定位课时原文"}));
  const reader=within(await screen.findByRole("region",{name:"固定提取正文"}));
- expect(reader.getByText("这是已保存的转换产物，不是原文件的位置。")).toBeVisible();
+ expect(reader.getByText("引文来自已保存的提取正文。标记位置仅对应这一版正文。")).toBeVisible();
  if(fault==="exact") {
    const marker=await reader.findByLabelText("固定引文");
    expect(marker).toHaveTextContent(quote);
    expect(marker.previousSibling?.textContent).toBe(extracted.slice(0,start));
    expect(marker.nextSibling?.textContent).toBe(extracted.slice(start+quote.length));
+   const before=calls.length;
+   fireEvent.click(reader.getByRole("button",{name:"回到引文"}));
+   expect(calls).toHaveLength(before);
+   expect(reader.getByText("版本详情").parentElement).not.toHaveAttribute("open");
  } else {
    expect(await reader.findByRole("alert")).toHaveTextContent("不会改读原文件或最新产物");
+   expect(reader.queryByLabelText("固定引文")).toBeNull();
+   expect(reader.queryByRole("button",{name:"回到引文"})).toBeNull();
+   fireEvent.click(reader.getByRole("button",{name:"重试此版本"}));
+   await reader.findByRole("alert");
+   expect(calls.filter(op=>op==="source_job_transform")).toHaveLength(2);
    expect(reader.queryByLabelText("固定引文")).toBeNull();
  }
  expect(calls).not.toContain("source_original");
