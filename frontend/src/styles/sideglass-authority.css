@@ -945,6 +945,69 @@ html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[dat
  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-workspace-reference-layout="overlay"] {box-shadow:none;backdrop-filter:none;}
 }
 
+/* Keep the comparison beside the live question. Size the study container
+   so its own layout queries see the space left for citation editing. */
+@container content (min-width:1040px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .fusion-desk[data-reference-layout="overlay"]:has(> .fusion-reference:not([data-pinned-reference-host]) > section[aria-label="研究原件预览"]:not([hidden]))
+  .space-view[data-space-page="05"] .stitch-research-space.tide-study {
+    box-sizing:border-box;max-inline-size:calc(100% - var(--aaos-reference-width) - 16px);
+    margin-inline:0 auto;
+  }
+}
+
+/* The non-pinned inspector and research portal use the same measured host.
+   The paper inside a selected original retains its own reading background. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
+  box-sizing:border-box;color:var(--commercial-fg);overscroll-behavior:contain;
+  border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
+  &[data-workspace-reference-layout="split"] {margin:4px 24px var(--sideglass-content-end,25px) 0;}
+  & > .inspector, & .fusion-panel-bar, & .research-related-materials {
+    box-sizing:border-box;background:transparent;box-shadow:none;border:0;min-inline-size:0;color:inherit;
+  }
+  & > .inspector {padding:0;overflow:visible;min-block-size:0;block-size:auto;}
+  & > .inspector > :not(.inspector-heading) {margin-inline:16px;}
+  & .inspector-heading, & .fusion-panel-bar {
+    display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;
+    margin:0;padding:10px 14px 10px 18px;border-block-end:1px solid var(--sideglass-edge);
+    & > :is(strong,.inspector-title) {margin:0;font-weight:600;color:inherit;font-size:16px;line-height:1.5;}
+    & button {border-radius:999px;min-inline-size:38px;min-block-size:38px;background:var(--sideglass-business-control);border:1px solid var(--sideglass-edge);color:inherit;}
+  }
+  & .reference-start {
+    display:flex;gap:12px;align-items:flex-start;line-height:1.65;font-size:15px;
+    padding:20px 0;color:var(--aaos-text);text-align:start;
+    & > svg {flex:none;margin-block-start:2px;color:var(--ax-accent);}
+    & p {margin:6px 0 0;color:var(--aaos-muted);font-size:14px;}
+  }
+  & [aria-label="研究原件预览"] .reference-start {margin-inline:18px;}
+  & .research-related-materials {padding:14px;gap:12px;}
+  & .research-related-materials button {min-block-size:36px;border-radius:12px;}
+  & .research-related-materials :is(.research-related-context,.tide-pinned-toolbar,.research-pinned-material) > button {
+    padding:7px 12px;background:var(--sideglass-business-control);border:1px solid var(--sideglass-edge);color:inherit;
+    &:hover {background:var(--commercial-panel);}
+  }
+  & .tide-original-scroll .ui-pinned-reference {
+    border-radius:14px;padding:14px 16px;overflow-wrap:anywhere;
+    & > header {align-items:center;margin-block-end:8px;}
+    & > header > h5 {font-size:15px;line-height:1.45;margin:0;}
+    & > header button {background:var(--commercial-subtle);border:1px solid var(--commercial-edge);color:inherit;}
+    & > pre {font:16px/1.8 var(--commercial-text);margin-block:14px 4px;white-space:pre-wrap;overflow-wrap:anywhere;}
+  }
+  &:has(.reference-start) {
+    align-self:start;
+    &[data-workspace-reference-layout="overlay"] {inset-block-end:auto;max-block-size:calc(100% - 32px);}
+    & > section[aria-label="研究原件预览"]:not([hidden]) {height:auto;display:block;}
+    & > section[aria-label="研究原件预览"] > div:last-child {flex:none;display:block;}
+  }
+}
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout] > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
+    background:color-mix(in srgb,var(--sideglass-plane) 68%,var(--commercial-panel));
+    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(138%);
+    box-shadow:var(--sideglass-directional-shadow);
+  }
+}
+
 /* R459.5: preserve the real controls and the one shared stage. SUP044
    K07/K10/R01/R02/L03/A01/A07/S16/S17: a bounded reading surface,
    compact real empty/failure entry and local source/proof—not a large

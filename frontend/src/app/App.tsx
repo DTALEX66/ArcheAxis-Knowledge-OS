@@ -434,7 +434,7 @@ function AppBody() {
     inspectorOrigin.current=null;
     if (document.activeElement?.closest(".fusion-reference")) {
       const currentView=document.querySelector(".space-view[data-sideglass-active-view=true]");
-      const preferred=!showResearchPreview&&origin?.element.isConnected&&origin.view===currentView&&origin.route===window.location.hash?origin.element:null;
+      const preferred=origin?.element.isConnected&&origin.view===currentView&&origin.route===window.location.hash?origin.element:null;
       focusVisibleTarget(preferred,document.querySelector<HTMLElement>(".orbit-utilities:not([open]) > summary, button.inspector-trigger"));
     }
     if (showResearchPreview) setResearchPreviewOpen(false);
@@ -898,15 +898,30 @@ function AppBody() {
     if (restoringRef.current || recoveryBarrier.current) return;
     if (referenceVisible) closeReference();
     else {
-      focusNextAuxiliary.current = Boolean(document.activeElement?.closest(".fusion-companion"));
+      const writing=document.activeElement?.closest('textarea,input,select,[contenteditable=true]');
+      focusNextAuxiliary.current = Boolean(document.activeElement?.closest(".fusion-companion") || (researchReference&&!writing));
+      rememberInspectorOrigin();
       if (researchReference) openResearchPreview();
       else {
-        rememberInspectorOrigin();
         setCompanionOpen(false);
         setInspectorOpen(true);
       }
     }
   }, [referenceVisible, researchReference, closeReference, openResearchPreview,rememberInspectorOrigin]);
+  // A shortcut invoked from an editor leaves the caret in place. A research
+  // preview may also be open on the topic list, without an editor portal.
+  useEffect(()=>{
+    if(!showResearchPreview||!referenceVisible||pinnedReference)return;
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=="Escape"||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229||workspaceDialogOpen())return;
+      if(event.target instanceof Element&&event.target.closest(
+        '.fusion-reference,[role=menu],[role=listbox],[role=combobox],[data-radix-popper-content-wrapper],details.orbit-utilities[open]'))return;
+      event.preventDefault();
+      closeReference();
+    };
+    window.addEventListener("keydown",escape);
+    return ()=>window.removeEventListener("keydown",escape);
+  },[showResearchPreview,referenceVisible,pinnedReference,closeReference]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || restoringRef.current || recoveryBarrier.current || commandPaletteOpen || event.repeat || event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")) return;

@@ -252,6 +252,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   function changePdfPage(page:number){setDrawnPdf(undefined);setPdfPreviewPage(page);}
   const [pinnedRead,setPinnedRead]=useState<ResearchReference|null>(null);
   const pinnedOpener=useRef<HTMLElement|null>(null);
+  const originalScroll=useRef<HTMLDivElement|null>(null);
   const [replaceFor,setReplaceFor]=useState<SourceRead|null>(null);
   const [undoExcerpt,setUndoExcerpt]=useState<{owner:string;id:string;previous:ResearchCitation;next:string}|null>(null);
   const [materialSelection,setMaterialSelection]=useState<{owner:string;id:string}|null>(null);
@@ -548,6 +549,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   function openPinned(ref:ResearchReference, opener?:HTMLElement) {
     sourceRequest.current++;
     setSourceRead(null);
+    // Reopening the same pin keeps its loaded reader. The command still
+    // needs to bring the preview back into view above the material list.
+    if (originalScroll.current) originalScroll.current.scrollTop=0;
     if (opener) pinnedOpener.current = opener;
     relatedOutlet?.onPreview?.();
     setPinnedRead(structuredClone(ref));
@@ -890,7 +894,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
           {currentMaterial.reference.kind==="source"?"在此预览固定原件":"打开固定引用"}
         </button>
       </div>:null}
-      <div className="tide-original-scroll" role="region" aria-label="固定原件内容" tabIndex={0}>
+      <div ref={originalScroll} className="tide-original-scroll" role="region" aria-label="固定原件内容" tabIndex={0}>
       {pinnedRead?<PinnedReferencePanel reference={pinnedRead} onClose={closePinned} onOpenReference={openPinned} embedded/>:sourcePreview}
       {shown?(sourceRead?.odsCell?null:<>
         <p>只读 · 版本 {shown.version}</p>
@@ -976,6 +980,13 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   };
   const topicsEmpty = !first && !hasDraft && !error && !loading && summaries.length===0 && !cursor;
   if (topics) return <section className="stitch-research-space tide-study" aria-label="研究专题内容">
+    {relatedOutlet?.host&&createPortal(
+      <div className="reference-start" role="status">
+        <BookMarked size={22} aria-hidden/>
+        <div><strong>先打开一个研究问题</strong>
+          <p>在研究库新建问题或打开已有研究，再从“资料与证据”选择材料。这里会显示对应的原件和引用。</p>
+        </div>
+      </div>,relatedOutlet.host)}
     <SecondaryRail className="tide-section-rail" title="研究导航" label="研究库导航"
       items={[
         {key:"topics", label:"专题研究", icon:Files, current:true, onSelect:()=>researchHeading.current?.focus()},

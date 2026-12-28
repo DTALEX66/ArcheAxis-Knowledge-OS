@@ -165,6 +165,17 @@ describe("UI-first real object entry",()=>{
     fireEvent.click(within(tasks[7]).getByRole("button"));
     expect(review).toHaveBeenCalledWith("due_7");
   });
+  it("separates the saved snapshot total from the filter's loaded document count",async()=>{
+    bridge.call.mockImplementation(async(op:string)=>({
+      documents_list:{documents:[{document_id:"first_doc",title:"首篇文档",version:1}],snapshot_count:508,next_cursor:"more"},
+      learning_items:{items:[]},sources_list:{sources:[]}
+    }[op]));
+    render(<CanonicalWorkspaceSpace onNavigate={vi.fn()} onReadSource={()=>true} onOpenDocument={vi.fn()}/>);
+    const plan=within(screen.getByLabelText("今天接着做"));
+    fireEvent.click(await plan.findByText("已保存文档 · 508 篇"));
+    expect(plan.getByText("已加载 1 篇 · 匹配 1 篇")).toBeVisible();
+    expect(plan.getByRole("button",{name:"全部资料 →"})).toBeEnabled();
+  });
   it("keeps the real desktop review visible and discloses the saved documents without a duplicate route", async()=>{
     bridge.call.mockImplementation(async(op:string)=>({
       documents_list:{documents:[{document_id:"kept_doc",title:"保留文档",version:2,source_id:null,source_revision:null,content_sha256:"hash"}]},
