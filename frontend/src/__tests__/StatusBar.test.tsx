@@ -163,6 +163,19 @@ describe("R459 shared status center keeps one nonblocking owner",()=>{
     expect(center.open).toBe(false);
     expect(business).toHaveFocus();
   });
+  it("keeps editing focus when toggling the task center from the Tiptap draft",()=>{
+    const status={summary:"处理记录：1 条",alert:false,urgent:false,hasDraft:true,content:<button>任务与记录</button>};
+    render(<><div aria-label="文档草稿编辑器"><div contentEditable className="tiptap" tabIndex={0}/></div>
+      <StatusBar activeSpace="library" backendState="available" workspaceStatus={status}/></>);
+    const editor=document.querySelector<HTMLElement>(".tiptap")!;
+    editor.focus();
+    const center=document.querySelector<HTMLDetailsElement>("[data-workspace-status-center]")!;
+    for(const open of [true,false]){
+      fireEvent.keyDown(editor,{key:"j",ctrlKey:true,altKey:true});
+      expect(center.open).toBe(open);
+      expect(editor).toHaveFocus();
+    }
+  });
   it("uses the existing task shortcut only for the one status center and respects the command palette",async()=>{
     const status={summary:"处理记录：1 条",alert:false,urgent:false,hasDraft:false,content:<button>任务与记录</button>};
     const {rerender}=render(<StatusBar activeSpace="ai-assets" backendState="available" workspaceStatus={status}/>);

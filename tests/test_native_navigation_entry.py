@@ -627,6 +627,74 @@ def test_library_object_navigation_recognizes_exact_current_all_pages_label():
     assert scope.endswith("//ul[@aria-label='资料库对象导航']")
 
 
+def status_mast(*, opened=False):
+    return ('<div class="app-shell" data-fusion-workspace><nav class="fusion-rail" aria-label="工作区入口">'
+            '<details class="orbit-utilities" data-workspace-status-center' + (' open' if opened else '') + '>'
+            '<summary aria-keyshortcuts="Control+Alt+J">本机空间</summary><div>'
+            '<section class="workspace-activity-summary" aria-label="资料处理状态"><p role="status">就绪</p></section>'
+            '<button aria-label="全部页面，打开产品导航">全部页面</button></div></details></nav></div>')
+
+
+@pytest.mark.parametrize("opened", [False, True])
+def test_library_object_navigation_opens_the_mast_once_before_the_exact_drawer_trigger(opened):
+    open_scope = harness_helper('library_object_navigation_scope')
+    markup = status_mast(opened=opened) + '<button hidden>全部页面</button>'
+    clicks = []
+
+    def click(selector):
+        nonlocal markup
+        assert evaluate("const n=document.evaluate(" + json.dumps(selector) +
+                        ",document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);"
+                        "return n.snapshotLength===1 && !!n.snapshotItem(0).getClientRects().length;", markup)
+        clicks.append(selector)
+        if '/summary[' in selector:
+            assert not opened
+            markup = status_mast(opened=True)
+        else:
+            assert "[@open]//button[@aria-label='全部页面，打开产品导航']" in selector
+            markup += ('<section role="dialog" class="ui-navigation-drawer"><ul aria-label="资料库对象导航">' +
+                       '<li><button>对象</button></li>' * 4 + '</ul></section>')
+
+    def wait(script):
+        assert evaluate(script, markup)
+
+    scope = open_scope(lambda script: evaluate(script, markup), wait, pytest.fail, click_xpath=click)
+    assert len(clicks) == (1 if opened else 2)
+    assert scope.endswith("//ul[@aria-label='资料库对象导航']")
+
+
+def test_library_object_navigation_never_replays_a_refused_mast_click():
+    open_scope = harness_helper('library_object_navigation_scope')
+    clicks = []
+
+    def denied(selector):
+        clicks.append(selector)
+        raise RuntimeError("element not interactable")
+
+    with pytest.raises(RuntimeError, match="element not interactable"):
+        open_scope(lambda script: evaluate(script, status_mast()), lambda script: None, pytest.fail,
+                   click_xpath=denied)
+    assert len(clicks) == 1 and '/summary[' in clicks[0]
+
+
+def test_activity_shortcut_checks_the_unique_visible_center_and_real_embedded_owner():
+    observe = harness_helper('activity_center_state')
+    assert evaluate(observe(False), status_mast())
+    assert not evaluate(observe(True), status_mast())
+    assert evaluate(observe(True), status_mast(opened=True))
+    assert not evaluate(observe(True), status_mast(opened=True).replace("资料处理状态", "副本"))
+    assert not evaluate(observe(False), status_mast() * 2)
+
+
+def test_unconfigured_check_waits_for_current_dimension_and_enabled_action():
+    observe = harness_helper('unconfigured_check_report')
+    body = ('<section aria-label="内容核验"><section aria-label="专业依据"><button>明确执行核验</button></section>'
+            '<p role="status">执行回执未确认，请先读回版本记录。正文仍可保存。</p></section>')
+    assert evaluate(observe("专业依据"), body)
+    assert not evaluate(observe("识别忠实度"), body)
+    assert not evaluate(observe("专业依据"), body.replace("<button>", "<button disabled>"))
+
+
 def binding_fixture():
     build = dict(status='PASS', source_consistent=True, source_commit='a'*40, source_tree='b'*40,
                  source_patch_sha256='f'*64, source_patch_sha256_after='f'*64,

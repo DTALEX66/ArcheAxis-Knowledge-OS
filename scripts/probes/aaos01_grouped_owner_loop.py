@@ -474,11 +474,23 @@ if(fusion){
  const main=fusion.querySelector('main[aria-label="当前空间内容"]');
  const identities=main?.querySelectorAll(':scope > [data-current-page-id]');
  const page=identities?.length===1?identities[0].dataset.currentPageId:null;
- const ready=visible(fusion)&&visible(main)&&visible(document.querySelector(rail))&&visible(document.querySelector(trigger))
+ const buttons=document.querySelectorAll(trigger);
+ const button=buttons.length===1?buttons[0]:null;
+ const center=rail+' details.orbit-utilities[data-workspace-status-center]';
+ const centers=document.querySelectorAll(center);
+ const disclosure=centers.length===1?centers[0]:null;
+ const summary=center+' > summary[aria-keyshortcuts="Control+Alt+J"]';
+ const direct=button&&!button.closest('details')&&!centers.length;
+ const disclosed=!!button&&!!disclosure&&button.closest('details')===disclosure&&
+  document.querySelectorAll(summary).length===1&&visible(document.querySelector(summary));
+ const triggerReady=!!button&&!button.disabled&&!button.closest('details:not([open])')&&visible(button);
+ const reachable=direct?triggerReady:disclosed&&(!disclosure.open||triggerReady);
+ const ready=visible(fusion)&&visible(main)&&visible(document.querySelector(rail))&&reachable
   &&visible(main.querySelector('.dock-workspace[aria-label="自由布局工作区"]'))
   &&![...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].some(visible);
  const identified=ready&&/^\d{2}$/.test(page??'')&&fusion.dataset.cabinPage===page;
- return {page:identified?page:null,mode:identified?'fusion':null,scope:rail,opened:false,trigger,
+ return {page:identified?page:null,mode:identified?'fusion':null,scope:rail,trigger,
+  opened:!!disclosure?.open,disclosure:disclosed?summary:null,triggerReady,
   shortcut:!!requested&&visible(document.querySelector(rail+' button[data-page-id="'+requested+'"]'))};
 }
 const current=[...document.querySelectorAll('.stitch-page-identity[data-current-page-id],[aria-label="当前页面"][data-current-page-id]')].filter(visible);
@@ -940,6 +952,14 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
         if navigation["mode"] == "fusion":
             scope = navigation["scope"]
             if not navigation["shortcut"]:
+                if navigation.get("disclosure") and not navigation["opened"]:
+                    self.click_selector(navigation["disclosure"], "css selector")
+                    after = product_navigation_observation(page_id)
+                    self.wait("const nav=(()=>{" + after + "})();return nav.mode==='fusion'&&nav.opened"
+                              "&&nav.triggerReady&&nav.page===" + json.dumps(navigation["page"]) + ";",
+                              seconds=max(0, deadline - time.monotonic()))
+                else:
+                    assert navigation["triggerReady"], "Product navigation trigger is not interactable"
                 self.click_selector(navigation["trigger"], "css selector")
                 drawer = '[role="dialog"].ui-navigation-drawer'
                 scope = drawer + ' .fusion-all-pages'
@@ -1305,6 +1325,32 @@ if(window.__TAURI__.core.invoke!==observed)throw new Error('Observer installatio
     return learning,history
 
 
+def open_backup_settings(ui):
+    """Use the actual P19 secondary rail. Keep the current workspace and backup owner."""
+    toggle = ".sideglass-dock-toggle"
+    selected = '.space-view[data-sideglass-active-view="true"] .stitch-settings'
+    ready = VISIBLE_NAVIGATION_JS + "const root=document.querySelector(" + json.dumps(selected) + ");"
+    ui.wait(ready + "return visible(root)&&visible(document.querySelector('.sideglass-dock-toggle'));")
+    if ui.js("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='false'"):
+        ui.click_selector(toggle + '[aria-expanded="false"]', "css selector")
+    ui.wait(ready + r"""
+const tabs=[...root.querySelectorAll('[role="tab"]')].filter(n=>visible(n)&&n.textContent.trim()==='数据与备份');
+return document.querySelector('.sideglass-dock-toggle')?.getAttribute('aria-expanded')==='true'&&
+ tabs.length===1&&!tabs[0].disabled;""")
+    ui.click_selector("//*[@data-sideglass-active-view='true']//section[@aria-label='系统与可靠性']"
+                      "//button[@role='tab' and normalize-space(.)='数据与备份']")
+    owner = ready + r"""
+const tabs=[...root.querySelectorAll('[role="tab"][aria-selected="true"]')];
+const panels=[...root.querySelectorAll('[role="tabpanel"]')].filter(visible);
+return tabs.length===1&&tabs[0].textContent.trim()==='数据与备份'&&panels.length===1&&
+ panels[0].id===tabs[0].getAttribute('aria-controls')&&visible(panels[0].querySelector('section[aria-label="一致备份"]'));"""
+    ui.wait(owner)
+    if ui.js("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='true'"):
+        ui.click_selector(toggle + '[aria-expanded="true"]', "css selector")
+    ui.wait("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='false'")
+    ui.wait(owner)
+
+
 def run_grouped_loop(
     *,
     bridge,
@@ -1656,7 +1702,7 @@ def run_grouped_loop(
     # The AI page retains the actual question as an unsaved draft; leaving it
     # must take the product's native confirmation instead of a raw navigation.
     ui.page("19", confirm_navigation=True)
-    ui.click("工作区与恢复")
+    open_backup_settings(ui)
     backup_ids={row['backup_id'] for row in read('workspace_backups')['backups']}
     ui.click("创建备份")
     backups = poll(read, "workspace_backups", {}, lambda value: len(value["backups"]) == len(backup_ids)+1)["backups"]

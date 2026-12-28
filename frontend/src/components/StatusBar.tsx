@@ -50,7 +50,11 @@ export function StatusBar({ auxiliaryActions, mastActions, workspaceStatus, comm
       if(commandPaletteOpen||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229||event.getModifierState("AltGraph")||workspaceDialogOpen())return;
       if(!event.ctrlKey||!event.altKey||event.shiftKey||event.metaKey||event.key.toLowerCase()!=="j")return;
       const center=statusCenter.current;if(!center)return;
-      event.preventDefault();center.open=!center.open;center.querySelector("summary")?.focus();
+      event.preventDefault();
+      // Inspect the status while editing without dropping a caret or an IME target.
+      const writing = document.activeElement?.matches('[aria-label="文档草稿编辑器"] .tiptap[contenteditable="true"]');
+      center.open=!center.open;
+      if (!writing) center.querySelector("summary")?.focus();
     };
     window.addEventListener("keydown",shortcut);return()=>window.removeEventListener("keydown",shortcut);
   },[hasStatus,commandPaletteOpen]);

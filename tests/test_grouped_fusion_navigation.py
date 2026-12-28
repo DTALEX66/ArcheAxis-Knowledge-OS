@@ -42,9 +42,14 @@ def test_fusion_rejects_mismatching_semantic_identity():
     assert view['page'] is None and view['mode'] is None
 
 @pytest.mark.parametrize('target',['02','11'])
-def test_fusion_navigates_by_trusted_click_then_checks_route_and_identity(target):
+@pytest.mark.parametrize('mast', ['direct','closed','open'])
+def test_fusion_navigates_by_trusted_click_then_checks_route_and_identity(target, mast):
     drawer='<section role="dialog" class="ui-navigation-drawer"><h2>产品导航</h2><details class="fusion-all-pages"><summary>所有页面</summary><button data-page-id="11">回顾</button></details></section>'
     current=shell()
+    if mast!='direct':
+        all_pages='<button aria-label="全部页面，打开产品导航">全部页面</button>'
+        details='<details class="orbit-utilities" data-workspace-status-center' + (' open' if mast=='open' else '') + '>'
+        current=current.replace(all_pages, details+'<summary aria-keyshortcuts="Control+Alt+J">本机空间</summary>'+all_pages+'</details>')
     clicks=[]
     def js(script):
         if script=='return location.hash': return '#page=01'
@@ -59,7 +64,12 @@ def test_fusion_navigates_by_trusted_click_then_checks_route_and_identity(target
         nonlocal current
         assert using=='css selector'
         clicks.append(selector)
-        if selector.endswith('button[aria-label="全部页面，打开产品导航"]'): current+=drawer
+        if selector.endswith('summary[aria-keyshortcuts="Control+Alt+J"]'):
+            assert mast=='closed' and target=='11'
+            current=current.replace('<details class="orbit-utilities"','<details open class="orbit-utilities"')
+        elif selector.endswith('button[aria-label="全部页面，打开产品导航"]'):
+            assert evaluate('return document.querySelector('+json.dumps(selector)+').getClientRects().length===1', current)
+            current+=drawer
         elif selector.endswith(' > summary'): current=current.replace('<details ','<details open ')
         else:
             assert selector.endswith(f'button[data-page-id="{target}"]')
@@ -68,5 +78,5 @@ def test_fusion_navigates_by_trusted_click_then_checks_route_and_identity(target
     ui=probe.GroupedUI(js,wait,Mock(),Mock(),[])
     ui.click_selector=click
     ui.page(target)
-    assert len(clicks)==(1 if target=='02' else 3)
+    assert len(clicks)==(1 if target=='02' else 4 if mast=='closed' else 3)
     assert ui.evidence[-1]['action']=='trusted_fusion_navigation_click'
