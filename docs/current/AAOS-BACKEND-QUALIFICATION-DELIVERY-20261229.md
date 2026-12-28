@@ -76,7 +76,8 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 - Core 二进制副本 SHA-256 `5d977363f4f6766c2125a2a8072552e129a7b30d60638012c74db69487edbb57`（取自共享 `.project-local/build/cargo/release/archeaxis-api.exe`，构建时间 2026-12-28 10:03，早于 `348edf5f`，`build_binding` 未核；仅作本地真实协议/持久化补充证据，不冒充当前源码云端资格）。
 - `core_release_lifecycle_probe.py`：**PASS_SYNTHETIC_LIFECYCLE**（冷启动、`/system/version` 200、错误 session 409、machine token 403、正常关机 202/exit0、重启读回一致）。
 - 真实 ODS/SRT 固定定位 + 研究 V1/V2/V3 + 冲突/非法引文拒绝 + 两次重启读回：**ok=true，44 HTTP 步**；ODS 双表等值定位 `西区/r2c2`，SRT 重复字幕按 cue-index 与时间绑定，错误 cue 配对 400；证据 `.project-local/qa/format-journey.json`。
-- 真实 P23 高规模：**800 份混合原件（TXT/CSV/MD/HTML/SRT/JSON）+ 2200 份派生文档 = 3000 项**；30 页游标分页无重复无遗漏（`unique_pins=3000`），类别/标题搜索、预览、404/409/403、收藏与集合保存、重启后分页与固定字节读回全部通过；证据 `.project-local/qa/scale-journey-full.json`。
+- 真实 P23 高规模：首轮 **800 份混合原件 + 2200 份派生文档 = 3000 项**（30 页）通过；复测 **1000 份混合原件 + 3000 份派生文档 = 4000 项**（40 页）通过，`unique_pins` 与总数一致、无重复无遗漏，封面/分类/搜索、预览、404/409/403、收藏与集合保存、重启后分页与固定字节读回全部通过；证据 `.project-local/qa/scale-journey-full.json` 与 `.project-local/qa/scale-journey-1000-3000.json`。
+- 真实七角色 Core HTTP 旅程（`scripts/ci/seven_role_backend_journey.py`，脚本内置合成 fixture，非真实工人/真人验收）：**PASS_BACKEND_SYNTHETIC_WITH_GAPS**，student/industry/expert/scholar/engineer/designer 六角色 PASS_BACKEND_SYNTHETIC，scientist 为 PASS_BACKEND_SYNTHETIC_WITH_GAPS，**28 个重启探针**通过；首轮因未提供 `ARCHEAXIS_PYTHON` 导致 FSRS scheduler fail-closed（正确记录 `schedule_authority=unavailable`、不伪造间隔），设置 `ARCHEAXIS_PYTHON` 与 `ARCHEAXIS_SCHEDULER_WORKER` 后通过。证据 `.project-local/qa/seven-role-receipt.json`。
 
 定向验证（SIMULATED DOM，真实探针 JS + jsdom，非浏览器/原生）：
 - `tests/test_grouped_native_owner_probe.py` → **89 passed, 244 subtests passed**；
@@ -107,7 +108,9 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 ### 5.3 模型纠错真实结果
 
 - 27B 早期纠错 0/6 的原证据保留，未改假分、未伪造模型响应。后续在显式 worker 配置（独立 27B 实例、96 思考 tokens、256 生成 tokens、2 分钟限）下，原题 6/6、全新五成员 ZIP 独立样本 10/10 正常回读；此前另有 `qwen3.8-27b` 在 120 s 预算下 119 s 请求超时（503）的真实容量事实。结论仅限对应冻结样本与配置，不宣称泛化、学习增益或正式模型绑定。
-- 本轮实际本地模型验证（LM Studio 127.0.0.1:1234，Core `/api/v1/machine/answers`，`--structured` JSON Schema）：`qwen3.5-4b` 在冻结 rubric 的 original / abstention / transfer 三问全部正确（`finish_reason=stop`，`format_validation=VALID`，含 `endpoint`、`elapsed_s`、`model` 元数据），质量判定 `NO_FAILURE_OBSERVED`，未制造纠错；原件、知识接纳、授权与机器不可自审边界均经真实 Core 执行。原始回执位于共享 `.project-local/runs/1335d7f72e/2ebd2baa8343/artifacts/colearning-real-model/aa891c7225b743a3ae4de60e5c295db1/receipt.json`。27B 本轮加载后另行实测结果在下一轮记录补充。
+- 本轮实际本地模型验证（LM Studio 127.0.0.1:1234，Core `/api/v1/machine/answers`，`--structured` JSON Schema）：`qwen3.5-4b` 在冻结 rubric 的 original / abstention / transfer 三问全部正确（`finish_reason=stop`，`format_validation=VALID`，实际约 0.61/0.17/0.34s），质量判定 `NO_FAILURE_OBSERVED`，未制造纠错；原件、知识接纳、授权与机器不可自审边界均经真实 Core 执行。原始回执位于共享 `.project-local/runs/1335d7f72e/2ebd2baa8343/artifacts/colearning-real-model/aa891c7225b743a3ae4de60e5c295db1/receipt.json`。
+- `qwen3.8-27b`（IQ4_XS 14.25GB，25% GPU 卸载、2048 context）同一冻结 rubric 实测：三问 JSON 全部正确（`finish_reason=stop`，`format_validation=VALID`，7.7 / 4.7 / 6.69s），质量判定 `NO_FAILURE_OBSERVED`，未触发纠错路径；原 0/6 历史记录保留，不互相覆盖。回执在共享 `.project-local/runs/1335d7f72e/a83b70aa15bd/artifacts/colearning-real-model/166c5d06326447469cfb101513622663/receipt.json`。
+- 真实拒绝/失败语义（同一预编译 Core，`.project-local/qa/refusal-run/refusal-receipt.json`）：机器 principal 调知识审核 403（`machine principal cannot perform human review actions`，不泄露原文）；无有效 context grant 调 `/machine/answers` 422，无授权不发起模型调用；缺授权字段的请求同样 422。本轮未新增外部调用、未改默认模型绑定。
 
 ## 6. 依赖、兼容与未来接入真实范围
 
