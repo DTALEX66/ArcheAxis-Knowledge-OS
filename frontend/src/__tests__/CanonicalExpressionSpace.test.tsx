@@ -393,8 +393,8 @@ it("SIMULATED: the retained canvas keeps one page title, its real actions, fixed
     render(<LearningLibraryTabs page="21" active openPage={vi.fn()} parentReturn={<button onClick={back}>返回学习库</button>}>
         <CanonicalExpressionSpace headerInParent/>
     </LearningLibraryTabs>);
-    expect(screen.getAllByRole("heading",{name:"画布与视觉表达",exact:true})).toHaveLength(1);
-    expect(screen.queryByRole("heading",{name:"表达工作区",exact:true})).toBeNull();
+    expect(screen.getAllByRole("heading",{name:/^画布与视觉表达$/})).toHaveLength(1);
+    expect(screen.queryByRole("heading",{name:/^表达工作区$/})).toBeNull();
     const region=screen.getByRole("region",{name:"表达工作区"});
     const actions=within(region).getByRole("group",{name:"表达操作"});
     expect(actions.parentElement).toHaveClass("stitch-expression-status-strip");

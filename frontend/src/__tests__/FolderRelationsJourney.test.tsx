@@ -98,7 +98,8 @@ it("SIMULATED a linked document uses one compact title and its fixed metadata an
  expect(within(heading).queryByText("阅读与编辑")).toBeNull();
  expect(within(reader).getAllByRole("heading",{name:"Fixed note",level:2})).toHaveLength(1);
  const identity=within(heading).getByText("关联原件文档");
- const meta=identity.closest(".tide-reader-meta")!;
+ const meta=identity.closest(".tide-reader-meta");
+ if(!(meta instanceof HTMLElement))throw new Error("Expected reader metadata HTMLElement");
  expect(meta).toHaveTextContent("关联原件文档 · V1");
  const detail=within(meta).getByRole("button",{name:"详情"});
  expect(meta.parentElement).toBe(heading);

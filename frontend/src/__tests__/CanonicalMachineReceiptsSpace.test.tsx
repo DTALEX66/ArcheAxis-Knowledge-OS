@@ -267,8 +267,8 @@ it("SIMULATED: an embedded receipt surface keeps one page title and every real r
   const saved=row("exact_task");
   bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:[saved],next_cursor:null}:saved);
   render(<><PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史"/><CanonicalMachineReceiptsSpace headerInParent/></>);
-  expect(screen.getAllByRole("heading",{name:"调用与处理历史",exact:true})).toHaveLength(1);
-  expect(screen.queryByRole("heading",{name:"任务与记录",exact:true})).toBeNull();
+  expect(screen.getAllByRole("heading",{name:/^调用与处理历史$/})).toHaveLength(1);
+  expect(screen.queryByRole("heading",{name:/^任务与记录$/})).toBeNull();
   const region=screen.getByRole("region",{name:"资料处理与 AI 任务记录"});
   const tabs=within(region).getByRole("group",{name:"任务内容类型"});
   expect(within(tabs).getByRole("button",{name:"AI 任务记录"})).toHaveAttribute("aria-pressed","true");
