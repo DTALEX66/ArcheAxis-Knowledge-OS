@@ -6,8 +6,9 @@
  * are preserved; device-pixel and arbitrary viewport bounds are explicit.
  */
 export type RimSource = {width:number;height:number;data:Uint8ClampedArray};
-export const MATERIAL_RIM_PROFILE="fine" as const;
-export type RimGeometry = {profile?:typeof MATERIAL_RIM_PROFILE;x:number;y:number;width:number;height:number;radius:number;viewportWidth:number;viewportHeight:number;dpr:number;refraction:number;light:number;dark:boolean};
+export const MATERIAL_RIM_PROFILE="precision" as const;
+// Retain the earlier fine profile as an explicit reproducible baseline.
+export type RimGeometry = {profile?:"fine"|typeof MATERIAL_RIM_PROFILE;x:number;y:number;width:number;height:number;radius:number;viewportWidth:number;viewportHeight:number;dpr:number;refraction:number;light:number;dark:boolean};
 export type RimRaster = {width:number;height:number;data:Uint8ClampedArray;edgeWidth:number};
 const clamp=(a:number,min:number,max:number)=>Math.min(Math.max(a,min),max);
 const gauss=(x:number,u:number,s:number)=>Math.exp(-(((x-u)/s)**2));
@@ -26,7 +27,7 @@ export function rasterizeSideglassRim(source:RimSource,geometry:RimGeometry):Rim
   const r=Math.min(geometry.radius,w/2,h/2);
   // The reference profile remains byte-identical when omitted; the actual
   // current glass uses a finer optical edge from the same SDF and RGB sampling.
-  const t=geometry.profile===MATERIAL_RIM_PROFILE?Math.min(8,h*.135,r*.30):Math.min(18,h*.175,r*.46);
+  const t=geometry.profile===MATERIAL_RIM_PROFILE?Math.min(4.5,h*.10,r*.22):geometry.profile==="fine"?Math.min(8,h*.135,r*.30):Math.min(18,h*.175,r*.46);
   if(t<=0)return null;
   const scale=Math.min(2,Math.max(1,geometry.dpr),Math.sqrt(1_800_000/(w*h)));
   const ww=Math.max(1,Math.round(w*scale)),hh=Math.max(1,Math.round(h*scale));

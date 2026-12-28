@@ -104,3 +104,14 @@ it("keeps the actual body-portaled Radix floating surface on the shared edge-onl
  expect(isSideglassPane(floating,"segments")).toBe(false);
  floating.remove();
 });
+
+it.each(["aaos-gc-selected-lens","aaos-gc-thumb","tide-lens aaos-nav-lens"])("keeps detached %s out of the legacy full-body SVG lens",className=>{
+ const selection=document.createElement("span");
+ selection.className=className;
+ expect(selection.closest("[data-sideglass-authority]")).toBeNull();
+ expect(isSideglassPane(selection,"selection")).toBe(true);
+ expect(isSideglassPane(selection,"pane")).toBe(false);
+ expect(isSideglassPane(document.createElement("input"),"selection")).toBe(false);
+ expect(opticalFallbackMode(true,false)).toBe("css");
+ expect(opticalFallbackMode(true,true)).toBe("solid");
+});

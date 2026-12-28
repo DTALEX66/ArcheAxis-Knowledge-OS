@@ -50,8 +50,27 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   & :is(.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane) > .optical-film {opacity:var(--sideglass-pane-film-opacity)}
   & .sideglass-stage-body::before,
   & [data-sideglass-managed-rail]:is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.desk-rail)::before {display:none}
-  & .aaos-nav-lens {box-shadow:var(--sideglass-selection-shadow)}
-  & :is(.aaos-gc-selected-lens,.aaos-gc-thumb) {box-shadow:var(--sideglass-selection-shadow)}
+  /* The actual aria-hidden selection is not a second glass card. Match the
+     legacy stock selector specificity, rather than leaving its bright
+     inner/outer shadows and outline stacked on our physical edge. Real
+     button focus and selected ink are owned by the interactive controls. */
+  & :is(.fusion-header .tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > .aaos-nav-lens[aria-hidden=true]:is([data-optic],[data-live-backdrop]) {
+    outline:none;box-shadow:var(--sideglass-selection-shadow);
+    border-color:var(--sideglass-physical-edge);
+    &::after {display:none}
+    &[data-live-backdrop=creativoma] > span {box-shadow:none}
+  }
+  & :is(.aaos-gc-selected-lens,.aaos-gc-thumb) {box-shadow:var(--sideglass-selection-shadow);border-color:var(--sideglass-physical-edge)}
+  & :is(.aaos-gc-selected-lens,.aaos-gc-thumb)[data-sideglass-rim]::after {display:none}
+  /* These real/preview search and navigation owners have a more specific
+     earlier white native border. Use the same subtle honest edge, without
+     changing the control fill, focus ring, geometry or any source-paper. */
+  & .orbit-workbench[data-tide-desk] .sideglass-intent > .home-search-bar:not(:focus-within) {
+    border-color:var(--sideglass-physical-edge);
+  }
+  & .appearance-sample :is(.appearance-sample-nav,.appearance-sample-search) {
+    border-color:var(--sideglass-physical-edge);
+  }
   & .appearance-sample-rim {opacity:var(--sideglass-film-opacity)}
   & :is(.appearance-sample-recent,.appearance-sample-plan) > .appearance-sample-rim {opacity:var(--sideglass-pane-film-opacity)}
   /* Marked primary React pane, independent existing business peer, or the
