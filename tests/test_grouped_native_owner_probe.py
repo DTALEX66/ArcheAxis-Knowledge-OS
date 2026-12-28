@@ -148,6 +148,53 @@ class GroupedNativeProbeTests(unittest.TestCase):
             with patch.object(probe, "pinned_practice_disclosure"), self.assertRaises(AssertionError):
                 probe.read_pinned_practice_key(ui, lambda _: invalid, lambda _: None)
 
+    def test_grouped_review_title_uses_real_p12_list_and_keeps_original_readback(self):
+        probe = load_probe()
+        from types import SimpleNamespace
+        key = "course:actual:artifact:fixed"
+        title = {"display_title": "grouped-owner.txt"}
+        assessment = {"item_key": key, "question": "Original question"}
+        history = {"item_key": key, "count": 1}
+        geometry = {"page": "12", "lists": 1, "count": 1, "label": title["display_title"],
+                    "width": 400, "scrollWidth": 398, "clientWidth": 398,
+                    "queueWidth": 400, "queueScrollWidth": 400}
+        def exercise(fault=None):
+            actions, reads = [], []
+            measured = dict(geometry)
+            if fault == "duplicate": measured["count"] = 2
+            if fault == "wrong_title": measured["label"] = key
+            if fault == "overflow": measured["scrollWidth"] = 399
+            if fault == "wrong_page": measured["page"] = "06"
+            ui = SimpleNamespace(click_revealed_selector=lambda selector: actions.append(("click", selector)),
+                                 reveal_selector=lambda selector: actions.append(("hit", selector)))
+            def read(operation, payload):
+                self.assertEqual(payload, {"item_key": key})
+                reads.append(operation)
+                if operation == "assessment_get": return assessment
+                if operation == "learning_history": return {**history, "count": 2} if fault == "changed_history" else history
+                self.fail(operation)
+            def js(script):
+                self.assertIn('section[aria-label="选择练习"]', script)
+                self.assertIn("dataset.learningItemKey===key", script)
+                return measured
+            call = lambda: probe.verify_current_review_list_title(ui, read, js, lambda script: None,
+                                                                   key, title, assessment, history)
+            if fault:
+                with self.assertRaises(AssertionError): call()
+                if fault != "changed_history":
+                    self.assertEqual([kind for kind, *_ in actions].count("click"), 1)
+                    self.assertEqual(reads, [])
+            else:
+                self.assertEqual(call(), geometry)
+                self.assertEqual([kind for kind, *_ in actions], ["click", "hit", "click"])
+                self.assertIn("返回练习列表", actions[0][1])
+                self.assertEqual(actions[1][1], actions[2][1])
+                self.assertIn("@data-learning-item-key=", actions[2][1])
+                self.assertNotIn("复习队列", actions[2][1])
+                self.assertEqual(reads, ["assessment_get", "learning_history"])
+        for fault in (None, "duplicate", "wrong_title", "overflow", "wrong_page", "changed_history"):
+            with self.subTest(fault=fault): exercise(fault)
+
     def test_saved_model_configuration_scope_matches_current_panel_and_rejects_ambiguity(self):
         probe = load_probe()
         panel = '<div class="card"><h2>产品模型与用途绑定</h2><button>读取模型配置</button><p role="status">已读取版本 1</p></div>'

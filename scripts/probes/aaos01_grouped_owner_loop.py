@@ -1465,6 +1465,41 @@ return roots.length===1&&inputs.length===1?inputs[0].value:null;"""
     return key
 
 
+REVIEW_LIST_SCOPE = "//section[@aria-label='选择练习' and not(ancestor-or-self::*[@hidden or @aria-hidden='true' or @inert])]"
+
+
+def verify_current_review_list_title(ui, read, js, wait, key, title_row, assessment, history):
+    """Use the real P12 return-to-list surface, not the retired unpinned queue."""
+    route = "//section[@aria-label='同对象练习与复习' and not(ancestor-or-self::*[@hidden])]"
+    ui.click_revealed_selector(route + "//button[contains(concat(' ',normalize-space(@class),' '),' learning-back ') and contains(normalize-space(.),'返回练习列表')]")
+    selector = REVIEW_LIST_SCOPE + "//ul//button[@data-learning-item-key=" + xpath_literal(key) + " and not(ancestor-or-self::*[@hidden])]"
+    observe = VISIBLE_NAVIGATION_JS + "const key=" + json.dumps(key) + r""";
+const pages=[...document.querySelectorAll('[data-current-page-id]')];
+const lists=[...document.querySelectorAll('section[aria-label="选择练习"]')].filter(visible);
+const buttons=lists.length===1?[...lists[0].querySelectorAll('ul button[data-learning-item-key]')].filter(n=>visible(n)&&n.dataset.learningItemKey===key):[];
+const b=buttons.length===1?buttons[0]:null, label=b?.querySelector(':scope>span'), queue=b?.closest('ul');
+return {page:pages.length===1?pages[0].dataset.currentPageId:null,lists:lists.length,count:buttons.length,
+ label:visible(label)?label.innerText:null,width:b?.getBoundingClientRect().width,
+ scrollWidth:b?.scrollWidth,clientWidth:b?.clientWidth,queueWidth:queue?.clientWidth,queueScrollWidth:queue?.scrollWidth};"""
+    wait("const v=(()=>{" + observe + "})();return v.page==='12'&&v.lists===1&&v.count===1&&v.label!==null;")
+    ui.reveal_selector(selector)
+    title_layout = js(observe)
+    assert title_layout["page"] == "12" and title_layout["lists"] == title_layout["count"] == 1
+    assert title_layout["label"] == title_row["display_title"] and title_layout["label"] != key
+    assert 0 < len(title_layout["label"]) <= 80
+    assert title_layout["width"] <= title_layout["queueWidth"] and title_layout["scrollWidth"] <= title_layout["clientWidth"]
+    assert title_layout["queueScrollWidth"] <= title_layout["queueWidth"]
+    # Return to the exact review object after measuring the real list. This is
+    # a navigation/readback, not a new answer or review action.
+    ui.click_revealed_selector(selector)
+    wait("return location.hash==='#page=12'&&(()=>{" + VISIBLE_NAVIGATION_JS +
+         "const rows=[...document.querySelectorAll('section[aria-label=\"同对象练习与复习\"] p.learning-question')].filter(visible);"
+         "return rows.length===1&&rows[0].innerText===" + json.dumps(assessment["question"]) + ";})()")
+    assert read("assessment_get", {"item_key": key}) == assessment
+    assert read("learning_history", {"item_key": key}) == history
+    return title_layout
+
+
 def run_grouped_loop(
     *,
     bridge,
@@ -1772,14 +1807,7 @@ def run_grouped_loop(
         {"id": "review", "status": "PASS", "state": learning, "history": history}
     )
     title_row = next(item for item in read("learning_items")["items"] if item["item_key"] == key)
-    pinned_practice_disclosure(ui, "练习方式与草稿", "12")
-    title_selector = button_selector(key, "//ul[@aria-label='复习队列']")
-    ui.reveal_selector(title_selector)
-    title_layout = js("const b=document.evaluate(" + json.dumps(title_selector) + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue;return {label:b.textContent,width:b.getBoundingClientRect().width,scrollWidth:b.scrollWidth,clientWidth:b.clientWidth,queueWidth:b.closest('ul').clientWidth,queueScrollWidth:b.closest('ul').scrollWidth}")
-    assert title_layout["label"] == title_row["display_title"] and title_layout["label"] != key
-    assert 0 < len(title_layout["label"]) <= 80
-    assert title_layout["width"] <= title_layout["queueWidth"] and title_layout["scrollWidth"] <= title_layout["clientWidth"]
-    assert title_layout["queueScrollWidth"] <= title_layout["queueWidth"]
+    title_layout = verify_current_review_list_title(ui, read, js, wait, key, title_row, assessment, history)
     result["review_title"] = {"status": "PASS", "item_key": key, "projection": title_row, "layout": title_layout}
     screenshot("grouped-learning-review.png")
     purposes = ("answer", "retest", "material", "companion") if material_companion_loop else ("answer", "retest")
