@@ -136,7 +136,14 @@ jobs:
         if: ${{ always() && steps.mobile_deps.outcome == 'success' }}
         env:
           ARCHEAXIS_DATA_DIR: ${{ runner.temp }}/aaos-mobile-fixture-only
+        shell: bash
         run: |
+          set -euo pipefail
+          mobile_tmp="$(mktemp -d /tmp/aaos-mobile.XXXXXXXX)"
+          [[ "$mobile_tmp" =~ ^/tmp/aaos-mobile\.[A-Za-z0-9]+$ && -d "$mobile_tmp" && -O "$mobile_tmp" && ! -L "$mobile_tmp" ]]
+          chmod 700 "$mobile_tmp"
+          trap 'rm -rf -- "$mobile_tmp"' EXIT
+          export TMPDIR="$mobile_tmp" TMP="$mobile_tmp" TEMP="$mobile_tmp"
           python -B scripts/probes/aaos_mobile_visual_evidence.py \
             --expected-head "$EXPECTED_SOURCE" \
             --out "$ARCHEAXIS_RUN_ROOT/artifacts/supplemental-mobile-visual"

@@ -289,6 +289,15 @@ def main():
         report["pages"] = pages
         stub = synthetic_matrix_fixture(a0, stitch)
         report["fixture_sha256"] = sha(stub.encode())
+        if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", a0.URL) or not 0 < int(a0.URL.rsplit(":",1)[1]) <= 65535:
+            raise ValueError("expected the actual supported A0 loopback origin")
+        # The existing fixture starts native WebCrypto hashing during init.
+        # about:blank and unrelated frames have no legitimate Core bridge.
+        guarded_stub = ("(() => {if (window.top !== window || location.origin !== "
+            + json.dumps(a0.URL) + " || !window.isSecureContext || typeof globalThis.crypto?.subtle?.digest !== 'function') return;\n"
+            + stub + "\n})();")
+        report["fixture_init_guard_sha256"] = sha(guarded_stub.encode())
+        report["native_digest_contexts"] = []
         if args.preflight_only:
             report["status"]="PREFLIGHT_ONLY_NO_IMAGES"; return 3
         with a0.serve_frontend(dist) as frontend, sync_playwright() as playwright:
@@ -303,15 +312,29 @@ def main():
                             context = browser.new_context(**a0.viewport_options(viewport), reduced_motion="reduce", service_workers="block")
                             failures = []
                             try:
-                                context.add_init_script(stub)
+                                context.add_init_script(guarded_stub)
                                 context.route("**/*", lambda route: a0.route_fixture_request(route, failures))
                                 context.route_web_socket("**/*", lambda _socket: None)
                                 def new_page():
                                     opened=context.new_page()
                                     opened.set_default_timeout(8000)
-                                    opened.on("pageerror", lambda error: failures.append("pageerror:"+str(error)))
+                                    opened.on("pageerror", lambda error: failures.append("pageerror:"+str(error)+(" | "+str(getattr(error,"stack") or "")[:900] if getattr(error,"stack",None) else "")))
                                     opened.on("console", lambda message: failures.append("console:"+message.text) if message.type=="error" else None)
                                     opened.goto(a0.URL,wait_until="networkidle")
+                                    context_check = opened.evaluate("""async value => {
+                                      const result={origin:location.origin,secure:window.isSecureContext,
+                                        subtleDigest:typeof globalThis.crypto?.subtle?.digest,sha256:null};
+                                      if(result.secure && result.subtleDigest==='function'){
+                                        const bytes=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+                                        result.sha256=[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
+                                      }
+                                      return result;
+                                    }""", "AAOS-visual-native-digest")
+                                    report["native_digest_contexts"].append({"viewport":[width,height],"theme":theme,"style":style,**context_check})
+                                    if (context_check["origin"] != a0.URL or context_check["secure"] is not True or
+                                        context_check["subtleDigest"] != "function" or
+                                        context_check["sha256"] != sha(b"AAOS-visual-native-digest")):
+                                        raise RuntimeError("actual supported loopback native WebCrypto did not pass")
                                     a0.pause_first_use_guide(opened)
                                     theme_and_style(opened,a0,theme,style)
                                     close_utility(opened)
