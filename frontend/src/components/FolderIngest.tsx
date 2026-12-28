@@ -436,7 +436,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
   }
   const capabilityBusy = rows.some(row=>row.capabilityBusy);
   return <section aria-label="文件夹导入"><h4>文件夹导入</h4><JobJournalRecovery entries={journal.entries} disabled={busy||cancelBusy||capabilityFlight.current||journal.blocked} onRestore={entry=>{const key=`recovered:${entry.request_id}`;replace({key,batch_id:"recovered",relative:entry.relative??entry.source_id,bytes:0,source_id:entry.source_id,sha256:entry.source_revision,job_id:entry.job_id,kind:entry.kind,attempt:{job_id:entry.job_id,request_id:entry.request_id,body:entry.body},state:"UNKNOWN",detail:"待确认任务已找回；本地待处理文件列表未恢复。请先检查状态，不会自动再次执行。"});}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");update(old=>old.filter(row=>row.attempt?.request_id!==entry.request_id));}}/>
-    <label className="content-import">选择一个文件夹<input type="file" aria-label="选择文件夹" disabled={busy || rows.some(row => !!row.attempt)} {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} multiple onChange={event => {
+    <label className="exchange-choose-file" data-disabled={busy || rows.some(row => !!row.attempt)}><span>选择一个文件夹</span><input type="file" aria-label="选择文件夹" disabled={busy || rows.some(row => !!row.attempt)} {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} multiple onChange={event => {
       if (capabilityFlight.current || running.current || rowsRef.current.some(row => !!row.attempt)) return;
       const files = Array.from(event.target.files ?? []); event.target.value = "";
       if (!files.length) { setMessage("没有收到任何文件；浏览器可能拒绝了此选择。"); return; }
@@ -460,7 +460,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
     <button disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void historyPage()}>读取历史批次</button>
     {history.map(item=><button key={item.batch_id} disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(item.batch_id)}>查看批次 {item.folder_label}</button>)}
     {historyCursor?<button disabled={busy} onClick={()=>void historyPage(historyCursor)}>更多历史批次</button>:null}
-    {needsFiles?<label>继续未上传成员<input type="file" aria-label="重新选择此批次文件夹" disabled={busy} multiple {...({webkitdirectory:"",directory:""} as Record<string,string>)} onChange={event=>{
+    {needsFiles?<label className="exchange-choose-file" data-disabled={busy}><span>继续未上传成员</span><input type="file" aria-label="重新选择此批次文件夹" disabled={busy} multiple {...({webkitdirectory:"",directory:""} as Record<string,string>)} onChange={event=>{
       const files=Array.from(event.target.files??[]);event.target.value="";const saved=durable.current;
       if(!saved||running.current)return;
       if (files.some(file => isMobileTransfer(file.name))) {

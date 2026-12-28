@@ -182,6 +182,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .space-view[data-space-page] :is(.aaos-page-shell,.stitch-library-browser,.aaos-learning-library-tabs,.stitch-settings-layout,.stitch-research-space)[data-sideglass-dock-frame] {
     grid-template-rows:auto;
     & > :is(.aaos-page-rail,.tide-section-rail,.aaos-secondary-rail,.aaos-tabs-rail)[data-sideglass-managed-rail] {grid-row:1}
+    /* A managed overlay keeps the first track for its rail even when that
+       track is zero. The narrow single-column fallback must not use it. */
+    & > :is(.aaos-page-content,.library-content,[role=tabpanel],.stitch-settings-content,.tide-study-wrap) {
+      grid-column:2;grid-row:1;min-inline-size:0;
+    }
   }
   & .space-view[data-space-page] .stitch-exchange-page[data-sideglass-dock-frame] {
     grid-template-rows:max-content minmax(0,1fr);

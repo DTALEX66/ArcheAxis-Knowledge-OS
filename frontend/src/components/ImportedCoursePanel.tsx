@@ -863,7 +863,7 @@ export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { work
     <input ref={fileInput} type="file" className="course-file-native" hidden aria-label="选择课程文件" tabIndex={-1} accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} />
-  </div> : <>{fileHelp}<label>选择课程文件<input ref={fileInput} type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
+  </div> : <>{fileHelp}<label className="exchange-choose-file" data-disabled={busy||answersDirty}><span>选择课程文件</span><input ref={fileInput} type="file" aria-description="支持 manifest.json、.maic.zip 和 .pptx" accept=".json,.maic.zip,.pptx,application/json,application/zip,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy||answersDirty} onChange={event => {
       const file = event.target.files?.[0]; event.target.value = ""; if (file) void select(file);
     }} /></label></>;
   return <section className="imported-course-panel" aria-label="外部课程候选" data-course-panel-workbench={workbench||undefined} data-course-loaded={workbench&&Boolean(stored||visual)||undefined}>

@@ -42,13 +42,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   .orbit-workbench[data-tide-desk] {grid-template-columns:var(--aaos-rail-width) minmax(0,1.85fr) minmax(272px,1fr);gap:18px var(--aaos-page-gap);}
 
 @container content (max-width:980px) {
-  .aaos-page-shell {grid-template-columns:minmax(0,1fr);}
-  .aaos-page-rail {grid-column:1;grid-row:auto;position:static;}
-  .aaos-page-content {grid-column:1;}
+  .aaos-page-shell:not([data-sideglass-dock-frame]) {grid-template-columns:minmax(0,1fr);}
+  .aaos-page-shell:not([data-sideglass-dock-frame]) > .aaos-page-rail {grid-column:1;grid-row:auto;position:static;}
+  .aaos-page-shell:not([data-sideglass-dock-frame]) > .aaos-page-content {grid-column:1;}
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) {grid-template-columns:minmax(0,1fr);}
+    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk],[data-sideglass-dock-frame]) {grid-template-columns:minmax(0,1fr);}
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) > :not(:is(.tide-section-rail,.aaos-secondary-rail)) {grid-column:1;}
+    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk],[data-sideglass-dock-frame]) > :not(:is(.tide-section-rail,.aaos-secondary-rail)) {grid-column:1;}
 }
 
 /* The workbench uses the same content grid as every other page: the same
