@@ -27,7 +27,8 @@ const port=process.env.PORT||'4187';process.env.PORT=port
 const {server}=await import('./server.mjs'),origin='http://127.0.0.1:'+port+'/'
 await new Promise((resolve,reject)=>server.listening?resolve():server.once('listening',resolve).once('error',reject))
 let ctx,p,closed=false
-const allowed=new Set(['home','learn','collect','queue','search','device','theme','back','read','capture','clear-capture-files','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
+const allowed=new Set(['home','resources','learn','collect','resource-filter','resource-layout','resource-open','resource-more',
+ 'resource-new-group','resource-remove','resource-clear','resource-close','resource-apply','resource-read','resource-star','resource-tags','resource-member','resource-create','queue','search','device','theme','back','read','capture','clear-capture-files','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
 async function launch(offline=false){
  ctx=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
  args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
@@ -62,14 +63,14 @@ async function shot(name,width=390){
   const actions=[...document.querySelectorAll('[data-a]')].filter(shown).map(e=>({a:e.dataset.a,tag:e.tagName,text:(e.getAttribute('aria-label')||e.innerText||'').slice(0,72),width:r(e).width,height:r(e).height,disabled:e.disabled===true}))
   const active=[...document.querySelectorAll('button:not(:disabled),input:not([type=hidden]):not([type=file]):not(:disabled),select:not(:disabled),textarea:not(:disabled),summary')].filter(shown).map(e=>({a:e.dataset.a||e.id||e.tagName,text:(e.getAttribute('aria-label')||e.innerText||'').slice(0,55),width:r(e).width,height:r(e).height}))
   const main=document.querySelector('main'),nav=document.querySelector('nav'),cards=[...document.querySelectorAll('.cards .card')].map(e=>{const q=t=>r(e.querySelector(t));return [r(e).bottom,q('img').top,q('strong').top,q('small').bottom]})
-  return {viewport:[innerWidth,innerHeight],scrollWidth:document.documentElement.scrollWidth,theme:document.documentElement.dataset.theme,page:document.body.dataset.page,header:r(document.querySelector('header')).toJSON(),nav:r(nav).toJSON(),navVisible:shown(nav),main:r(main).toJSON(),mainScroll:[main.scrollHeight,main.clientHeight],actions,active,cards}
+  return {viewport:[innerWidth,innerHeight],scrollWidth:document.documentElement.scrollWidth,theme:document.documentElement.dataset.theme,page:document.body.dataset.page,header:r(document.querySelector('header')).toJSON(),nav:r(nav).toJSON(),navVisible:shown(nav),tabs:[...nav.querySelectorAll('button')].map(e=>[e.dataset.a,e.textContent]),main:r(main).toJSON(),mainScroll:[main.scrollHeight,main.clientHeight],actions,active,cards}
  })
  const small=g.active.filter(x=>x.width<43.5||x.height<43.5)
  const unknown=g.actions.filter(x=>!allowed.has(x.a.split(':')[0]))
  const equalCards=g.cards.length!==2||g.cards[0].every((y,i)=>Math.abs(y-g.cards[1][i])<=.5)
  const nAction=a=>g.actions.filter(x=>x.a===a).length
  const uniqueEntrances=nAction('search')<=1&&nAction('device')<=1&&(g.page!=='home'||(nAction('search')===1&&nAction('device')===1))
- const checks={samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
+ const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
  const item={name,width,logo,geometry:g,small,unknown,checks}
  report.shots.push(item);for(const [key,value] of Object.entries(checks))if(!value)report.visualReds.push({name,width,key})
  assert.ok(checks.sameBrand,'authority logo hash changed')
@@ -175,6 +176,110 @@ try{
  await shot('exported-operation-details-open-390')
  record('actual export details reveal operation only on explicit disclosure, no desktop receipt')
  record('actual offline export and byte-identical retry, JS contract only, no Core receive',{operation:packet.operation_id,sha:digest(wire),items:packet.items.map(({name,sha256,size})=>({name,sha256,size})),progress:packet.progress,replayIdentical:true})
+ // Real PWA still offline, two originals and two saved annotations. Inspecting
+ // a list does not write business state, start reading or create a handoff.
+ const business=()=>p.evaluate(async()=>{
+   const s=await (await import('/exchange.js')).readState()
+   return {seq:s.seq,ops:s.ops.map(o=>[o.id,o.digest,o.progress,o.items.map(i=>i.sha256)]),
+     mark:s.mark,notes:s.notes,sourceCount:s.ops.filter(o=>o.sources).length,target:s.target}
+ })
+ const beforeList=await business(),dialog=p.locator('#resource-dialog')
+ const closeDialog=()=>dialog.waitFor({state:'hidden'})
+ const section=value=>p.locator('#resource-section').selectOption(value)
+ const expectCount=async n=>p.waitForFunction(n=>document.querySelectorAll('.resource-tile').length===n,n)
+ await act('resources');await expectCount(4)
+ assert.equal(await p.locator('nav [aria-current=page]').innerText(),'我的资源')
+ assert.equal(await p.locator('nav [aria-current=page] svg rect').count(),4)
+ for(const w of [320,390,430]){
+   await shot('resources-list-'+w,w)
+   const fits=await p.locator('#resource-search').evaluate(input=>{
+     const css=getComputedStyle(input),ctx=document.createElement('canvas').getContext('2d')
+     ctx.font=css.font||css.fontSize+' '+css.fontFamily
+     return ctx.measureText(input.placeholder).width<=input.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)-24
+   })
+   assert.ok(fits,'Resource search hint clipped at '+w)
+ }
+ await act('resource-layout')
+ for(const w of [430,390,320])await shot('resources-grid-'+w,w)
+ assert.equal(await p.locator('.resource-list').getAttribute('data-columns'),'2')
+ assert.equal(await p.locator('.resource-list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),2)
+ await p.fill('#resource-search','月球引力')
+ await expectCount(2)
+ assert.deepEqual(await business(),beforeList)
+ await act('resource-filter')
+ await dialog.waitFor()
+ await p.selectOption('#resource-kind','srt')
+ await p.selectOption('#resource-form','source')
+ await p.locator('#resource-grouped').check()
+ assert.ok(await p.locator('#resource-grouped').evaluate(e=>{
+   const rect=e.getBoundingClientRect()
+   return e.checked&&rect.width>=44&&rect.height>=44&&
+     (matchMedia('(forced-colors:active)').matches||parseFloat(getComputedStyle(e,'::before').width)<=24)
+ }))
+ await p.fill('#resource-view-name','月球字幕')
+ await hit(btn('resource-apply'))
+ await p.screenshot({path:join(out,'resources-filter.png'),animations:'disabled'})
+ await act('resource-apply');await closeDialog()
+ await expectCount(1)
+ assert.equal(await p.inputValue('#resource-section'),'views')
+ const firstTile=p.locator('.resource-tile').first()
+ await firstTile.press('Enter');await dialog.waitFor()
+ assert.ok(await dialog.getByText('资源详情',{exact:true}).isVisible())
+ assert.equal(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true)
+ await p.screenshot({path:join(out,'resources-detail.png'),animations:'disabled'})
+ await act('resource-star')
+ await p.locator('[data-a=resource-star][aria-pressed=true]').waitFor()
+ await p.fill('#resource-tags','月球，潮汐，月球')
+ await act('resource-tags')
+ await p.waitForFunction(()=>document.querySelector('#resource-tags').value==='月球，潮汐')
+ await p.fill('#resource-group-name','观察 <潮汐>')
+ await hit(btn('resource-create'));await act('resource-create')
+ await dialog.locator('[data-a^="resource-member:"][aria-pressed=true]').waitFor()
+ await act('resource-read')
+ await visible('第 1 条字幕');assert.equal(await p.locator('nav').isVisible(),false)
+ await act('back');await firstTile.waitFor()
+ assert.equal(await p.inputValue('#resource-search'),'月球引力')
+ assert.equal(await firstTile.evaluate(e=>e===document.activeElement),true)
+ await firstTile.press('Enter');await dialog.waitFor();await p.keyboard.press('Escape');await closeDialog()
+ assert.equal(await firstTile.evaluate(e=>e===document.activeElement),true)
+ await section('stars');await expectCount(1)
+ await section('group');await expectCount(1)
+ assert.equal(await p.locator('#resource-saved option:checked').innerText(),'观察 <潮汐>')
+ await section('views');await expectCount(1)
+ const beforeRestart=await business()
+ assert.deepEqual(beforeRestart.ops,beforeList.ops)
+ assert.deepEqual(beforeRestart.notes,beforeList.notes)
+ assert.deepEqual(beforeRestart.mark,beforeList.mark)
+ assert.equal(beforeRestart.sourceCount,0)
+ await ctx.close();ctx=null;await launch(true)
+ await act('resources');await expectCount(4)
+ await section('stars');await expectCount(1)
+ await section('group');await expectCount(1)
+ await section('views');await expectCount(1)
+ assert.equal(await p.inputValue('#resource-search'),'月球引力')
+ assert.deepEqual(await business(),beforeRestart)
+ await section('all')
+ await p.fill('#resource-search','潮汐 月球')
+ await act('resource-filter');await dialog.waitFor()
+ await p.selectOption('#resource-form','source')
+ await p.fill('#resource-tag','潮汐')
+ await act('resource-apply');await closeDialog()
+ await expectCount(1)
+ await act('resource-filter');await p.fill('#resource-view-name','月球字幕')
+ await act('resource-apply')
+ await dialog.locator('[role=alert]').filter({hasText:'名称已使用'}).waitFor()
+ await p.keyboard.press('Escape');await closeDialog()
+ assert.deepEqual(await business(),beforeRestart)
+ await act('collect')
+ await p.fill('#note','只在草稿里的说明')
+ await p.locator('#files').setInputFiles(join(out,SRT))
+ await act('resources');await p.locator('#resource-search').fill('只在草稿里的说明')
+ await expectCount(0)
+ await act('collect')
+ assert.equal(await p.inputValue('#note'),'只在草稿里的说明')
+ assert.equal(await p.locator('#files').evaluate(el=>el.files[0].name),SRT)
+ assert.deepEqual(await business(),beforeRestart)
+ record('Local resource scope, 4 tabs, 320/390/430 list and grid, explicit metadata, reader return and offline restart without business changes',{sources:2,annotations:2,views:1,groups:1})
  assert.deepEqual(report.external,[]);assert.deepEqual(report.errors,[]);assert.deepEqual(report.http,[])
  report.sourceBytesAfter=sourceSnapshot();assert.deepEqual(report.sourceBytesAfter,report.sourceBytes,'served route/source bytes changed during gate')
  report.businessPass=true;report.visualPass=report.visualReds.length===0

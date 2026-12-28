@@ -1,10 +1,18 @@
-import {open,readState,StateChanged,commit,collect,same,uuid,text,raw,cues,prepare,receive,sha,bytes,ensure,deliveryState,moveUnsentDraft,resendMissingCapture,reconciliationRequest} from './exchange.js'
+import {open,readState,StateChanged,commit,collect,same,uuid,text,raw,cues,prepare,receiveLocal,sha,bytes,ensure,deliveryState,moveUnsentDraft,resendMissingCapture,reconciliationRequest,
+  resourceDefaults,resourceIdentity,resourcePage,resourceShelf,resourceTime,localResources} from './exchange.js'
 const assets=globalThis.AAOS_BUNDLE
 const asset=key=>assets?.[key]||'/'+key
 const $=q=>document.querySelector(q)
 const main=$('main')
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icons={
+ list:'M3 5H5M9 5H21M3 12H5M9 12H21M3 19H5M9 19H21',
+ close:'M5 5L19 19M19 5L5 19',
+ filter:'M3 6H21M6 12H18M9 18H15',
+ star:'M12 3L15 9L22 10L17 15L18 22L12 19L6 22L7 15L2 10L9 9Z',
+ link:'M9 15L15 9M9 8L13 4A5 5 0 0 1 20 11L16 15M8 9L4 13A5 5 0 0 0 11 20L15 16',
+ note:'M4 3H20V16L15 21H4ZM14 21V15H20M8 8H16M8 12H14',
+ subtitle:'M2 5H22V19H2ZM6 10H9M13 10H18M6 14H12M16 14H18',
  home:'M3 10L12 3L21 10V20H15V14H9V20H3Z',
  book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',
  add:'M5 12H19M12 5V19',
@@ -18,7 +26,7 @@ const icons={
  send:'M12 16V3M6 9L12 3L18 9M4 15V21H20V15'
 }
 /*
- * Palette from lucide-react 1.61.0 (the desktop 通用与外观 icon).
+ * Palette and LayoutGrid from lucide-react 1.61.0 (desktop 通用与外观 and 我的资源).
  * ISC License, Copyright (c) 2026 Lucide Icons and Contributors.
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -32,7 +40,8 @@ const icons={
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 const appearanceGlyph='<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>'
-const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+(k==='palette'?appearanceGlyph:'<path d="'+icons[k]+'"/>')+'</svg>'
+const resourcesGlyph=[[3,3],[14,3],[14,14],[3,14]].map(([x,y])=>'<rect width="7" height="7" x="'+x+'" y="'+y+'" rx="1"/>').join('')
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+(k==='palette'?appearanceGlyph:k==='resources'?resourcesGlyph:'<path d="'+icons[k]+'"/>')+'</svg>'
 const btn=(a,t,cl='',attrs='')=>'<button type="button" data-a="'+a+'" class="'+cl+'" '+attrs+'>'+t+'</button>'
 const ib=(a,k,title)=>btn(a,icon(k),'ib','aria-label="'+title+'"')
 const arrow=icon('more')
@@ -229,7 +238,7 @@ function dispose(){
   loadingTask=null
   pdf=null
 }
-async function startRead(id,k,v,mark=null,action=null){
+async function startRead(id,k,v,mark=null,action=null,annotationCursor){
   const origin=page==='reader'?null:{action,scroll:main.scrollTop,y:window.scrollY}
   const o=opBy(id),i=o?.items[k]
   ensure(i?.content_base64,'原件未下载，请从手机重新选择。')
@@ -251,10 +260,15 @@ async function startRead(id,k,v,mark=null,action=null){
       if(!entries)entries=Array.from({length:Math.min(pdf.numPages,5000)},(_,n)=>({locator:{page:n+1}}))
     }catch{fallback='此设备不能显示这份 PDF。原件已保留，请在桌面打开。'}
   }
-  const cursor=mark?.cursor||0
+  const cursor=annotationCursor??mark?.cursor??0
   const entry=entries?.[cursor]
+  if(annotationCursor!==undefined)ensure(entry,'批注定位不可用，请在资料库核对原件。')
   if(mark)ensure(entry&&mark.anchor===entry.place?.anchor_id&&JSON.stringify(mark.locator)===JSON.stringify(entry.locator),'保存的页段已不可定位。请带回同一版。')
-  await save(s=>{const x=opBy(id,s);x.seen={...x.seen,[k]:Date.now()};x.last={...x.last,[k]:v}})
+  await save(s=>{
+    const x=opBy(id,s),now=Date.now()
+    x.seen={...x.seen,[k]:now};x.last={...x.last,[k]:v}
+    resourceShelf(s).opened[resourceIdentity(s,x,k,copy)]=now
+  })
   reader={id,k,v,cursor,entries,copy,fallback,note:mark?.note??state.notes?.[entry?.place?.anchor_id||[id,k,v,cursor].join('-')]??''}
   if(origin){back=page;readerOrigin=origin}
   show('reader',false,origin?null:'versions')
@@ -310,6 +324,12 @@ async function bookmark(){
     const o=opBy(id,s)
     s.mark={id,k,v,cursor,locator:pin.locator,anchor:pin.place?.anchor_id,note,sha:o.items[k].sha256}
     const key=pin.place?.anchor_id||[id,k,v,cursor].join('-')
+    const noted=resourceShelf(s).noted
+    if(note.trim()){
+      const ref=resourceIdentity(s,o,k,reader.copy),now=Date.now()
+      const old=noted[key]?.ref===ref?noted[key]:null
+      if(!old||s.notes?.[key]!==note)noted[key]={ref,added:old?.added??(s.notes?.[key]?.trim()?0:now),updated:now}
+    }else delete noted[key]
     s.notes={...s.notes,[key]:note}
     if(v&&!stale(o)){
       const progress={pin,note}
@@ -533,7 +553,342 @@ function openAppearance(){
   dialog.showModal()
 }
 
+
+// “我的资源” is a view of the same local records as the reader and queue.
+// Search, navigation and paging live only in this document. Persist references
+// and explicitly named views, never another original or a desktop grant.
+const resourceUI={query:{...resourceDefaults},view:'',columns:1,shown:[],next:null,
+  limit:24,scroll:0,selected:'',focus:'',detail:'',blocked:false}
+const resourceOptions=(items,selected)=>items.map(([value,name])=>'<option value="'+esc(value)+'"'+
+  (String(value)===String(selected)?' selected':'')+'>'+esc(name)+'</option>').join('')
+const resourceShort=(value,length=110)=>value.length>length?value.slice(0,length)+'…':value
+const resourceName=r=>resourceShort(r.name.trim().replace(/\s+/g,' '))
+const resourceForm=r=>r.form==='copy'?'阅读副本 V'+r.v:r.form==='annotation'?'批注 · '+ver(r.v):'手机原件'
+const resourceSource=r=>r.form==='copy'?'桌面带回':'手机保存'
+const resourceDate=time=>time?new Date(time).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'未记录'
+const resourceGlyph=r=>icon(({annotation:'mark',link:'link',note:'note',pdf:'file',srt:'subtitle'})[r.kind])
+const resourceSorts=[['added','最近添加'],['updated','最近更新'],['viewed','最近查看'],['title','名称排序']]
+const resourceSections=[['all','全部资源'],['recent','最近使用'],['stars','我的收藏'],['group','我的集合'],['views','智能视图']]
+const resourceStages=[['','全部状态'],['saved','手机已保存'],['received','桌面已收件'],['admitted','正式入库'],['historical','历史交接']]
+const resourceBtn=(a,t,cl='')=>btn('resource-'+a,t,cl)
+function resourceBrowser(){
+  const ui=resourceUI,q=ui.query,section=ui.view?'views':q.section
+  const groups=state.resources?.groups||[],views=state.resources?.views||[]
+  const extra=section==='group'||section==='views'
+  const saved=section==='group'?groups:views
+  const selected=section==='group'?q.group:ui.view
+  const filtered=q.form||q.kind||q.stage||q.days||q.tag||q.grouped
+  return '<section class="panel mobile-library-peer resource-browser" aria-label="我的资源">'+
+    '<div class="between resource-heading"><h1>我的资源</h1>'+
+    btn('resource-layout',icon(ui.columns===1?'resources':'list'),'ib','aria-label="'+(ui.columns===1?'切换到双列':'切换到单列')+'"')+'</div>'+
+    '<small>仅显示本机保存和已带回的内容。桌面其他资料不可见。</small>'+
+    '<div class="resource-search"><input id="resource-search" type="search" maxlength="240" autocomplete="off" aria-label="搜索我的资源" aria-description="按名称、笔记、批注或标签搜索" placeholder="搜索本机资源" value="'+esc(q.q)+'">'+
+    btn('resource-filter',icon('filter')+(filtered?'已筛选':'筛选'),'pill','aria-haspopup="dialog"')+'</div>'+
+    '<div class="resource-pair"><select id="resource-section" aria-label="资源范围">'+resourceOptions(resourceSections,section)+'</select>'+
+    '<select id="resource-sort" aria-label="排序方式">'+resourceOptions(q.section==='recent'?resourceSorts.slice(0,3):resourceSorts,q.sort)+'</select></div>'+
+    (extra?'<div class="resource-extra">'+
+      (saved.length?'<select id="resource-saved" aria-label="'+(section==='group'?'选择集合':'选择智能视图')+'">'+
+        resourceOptions(saved.map(g=>[g.id,g.name]),selected)+'</select>'+resourceBtn('remove',section==='group'?'移除集合':'移除视图','link'):'')+
+      (section==='group'?resourceBtn('new-group','新建集合','link'):'')+'</div>':'')+
+    '<p id="resource-problem" class="notice" role="alert" hidden></p>'+
+    '<small id="resource-count" role="status" aria-live="polite"></small><div id="resource-results"></div></section>'+
+    '<dialog id="resource-dialog" class="panel" aria-labelledby="resource-dialog-title"></dialog>'
+}
+function resourceResults(more=false){
+  const ui=resourceUI,q=ui.query
+  if(ui.blocked){resourceProblem('请先返回收集，处理未保存草稿。');return}
+  const page=resourcePage(state,q,{limit:more?24:ui.limit,after:more?ui.next:null})
+  const previous=more?ui.shown.length:0
+  ui.shown=more?[...ui.shown,...page.items]:page.items
+  ui.next=page.next;ui.limit=Math.max(24,ui.shown.length)
+  $('#resource-count').textContent=page.total+' 项'+(ui.next?' · 已显示 '+ui.shown.length+' 项':'')
+  let html='',source=''
+  for(const [n,r] of ui.shown.entries()){
+    if(q.grouped&&source!==resourceSource(r)){
+      source=resourceSource(r)
+      html+='<h2 class="resource-group">'+source+'</h2>'
+    }
+    const info=(r.form==='annotation'?resourceShort(r.parent,54):r.format)+' · '+resourceForm(r)
+    const recent=q.section==='recent'||q.sort==='viewed'||q.sort==='updated'
+    const meta=recent?resourceDate(resourceTime(r,q.sort)):r.old?'历史交接 · 保留在本机':r.form==='annotation'?'本机阅读批注':status(r.o)
+    html+=btn('resource-open:'+n,'<span class="resource-glyph">'+resourceGlyph(r)+'</span><span class="resource-copy"><strong>'+
+      esc(resourceName(r))+'</strong><small>'+esc(info)+'</small><small>'+esc(meta)+'</small></span>'+
+      (r.star?'<span class="resource-star" aria-label="已收藏">'+icon('star')+'</span>':''),
+      'resource-tile','aria-haspopup="dialog"'+(r.key===ui.selected?' data-selected="true"':''))
+  }
+  let empty=''
+  if(!ui.shown.length){
+    if(q.section==='group'&&!q.group)empty='<p>新建集合后，可从资源详情添加已有内容。</p>'
+    else if(q.section==='stars')empty='<p>没有符合条件的收藏。可从资源详情收藏。</p>'
+    else if(q.section==='recent')empty='<p>没有符合条件的时间记录。早期资料可能未记录时间。</p>'
+    else if(!q.q&&!q.kind&&!q.form&&!q.stage&&!q.days&&!q.tag&&q.section==='all')
+      empty='<p>这里还没有资料。可先保存文件、链接或笔记。</p>'+btn('collect','去收集','primary')
+    else empty='<p>没有匹配项。试试其他条件，或从详情将资源加入集合。</p>'
+    if(q.section!=='all'||q.q||q.form||q.kind||q.stage||q.days||q.tag)empty+=resourceBtn('clear','查看全部资源','link')
+  }
+  $('#resource-results').innerHTML='<div class="resource-list" data-columns="'+ui.columns+'">'+html+'</div>'+
+    (ui.next?resourceBtn('more','显示更多','wide'):'')+empty
+  if(more)$('#resource-results [data-a="resource-open:'+previous+'"]')?.focus()
+}
+function restoreResources(){
+  const ui=resourceUI
+  resourceResults()
+  main.scrollTop=ui.scroll
+  const n=ui.shown.findIndex(r=>r.key===ui.selected)
+  const choice=ui.focus==='item'&&n>=0?'resource-open:'+n:ui.focus
+  const opener=[...main.querySelectorAll('button[data-a],input,select')].find(e=>e.dataset.a===choice||e.id===choice)
+  if(opener){
+    opener.focus({preventScroll:true})
+    const rect=opener.getBoundingClientRect(),box=main.getBoundingClientRect()
+    if(rect.top<box.top||rect.bottom>box.bottom)opener.scrollIntoView({block:'nearest'})
+  }else if(ui.focus)$('#resource-search').focus({preventScroll:true})
+}
+function refreshResources(focus='',reset=false){
+  const ui=resourceUI
+  ui.focus=focus;ui.scroll=reset?0:main.scrollTop
+  if(reset){ui.selected='';ui.limit=24}
+  $('#resource-dialog')?.close()
+  main.innerHTML=resourceBrowser()
+  restoreResources()
+  markWallText()
+}
+function resourceProblem(message){
+  const el=$('#resource-dialog[open] [role="alert"]')||$('#resource-problem')
+  if(!el)return toast(message)
+  el.hidden=false;el.textContent=message
+  el.scrollIntoView({block:'nearest'})
+}
+function resourceDialog(name,html,focus='',keep=false){
+  const d=$('#resource-dialog'),scroll=keep?d.scrollTop:0
+  d.innerHTML='<div class="between resource-heading"><h2 id="resource-dialog-title" tabindex="-1">'+esc(name)+'</h2>'+
+    ib('resource-close','close','关闭')+'</div><p role="alert" class="notice" hidden></p>'+html
+  d.oncancel=e=>{e.preventDefault();closeResourceDialog()}
+  if(!d.open)d.showModal()
+  d.scrollTop=scroll
+  ;(focus&&d.querySelector(focus)||$('#resource-dialog-title')).focus({preventScroll:true})
+}
+function closeResourceDialog(){
+  const ui=resourceUI
+  ui.detail=''
+  refreshResources(ui.focus)
+}
+function resourceFilters(info=''){
+  const q=resourceUI.query
+  const select=(name,label,pairs)=>'<label>'+label+'<select id="resource-'+name+'">'+resourceOptions(pairs,q[name])+'</select></label>'
+  resourceDialog('筛选资源',(info?'<p>'+esc(info)+'</p>':'')+
+    '<div class="resource-pair">'+select('kind','类型',[['','全部类型'],['pdf','PDF'],['srt','字幕'],['link','链接'],['note','笔记'],['annotation','批注']])+
+    select('form','形态',[['','全部形态'],['source','手机原件'],['copy','阅读副本'],['annotation','阅读批注']])+'</div>'+
+    '<div class="resource-pair">'+select('stage','交接状态',resourceStages)+
+    select('days',q.sort==='viewed'?'查看时间':q.sort==='updated'?'更新时间':'添加时间',[[0,'不限时间'],[7,'近 7 天'],[30,'近 30 天'],[90,'近 90 天']])+'</div>'+
+    '<label>标签<input id="resource-tag" maxlength="32" placeholder="输入完整标签" value="'+esc(q.tag)+'"></label>'+
+    '<label class="resource-check"><input id="resource-grouped" type="checkbox"'+(q.grouped?' checked':'')+'>按来源归组</label>'+
+    '<label>保存为智能视图（可选）<input id="resource-view-name" maxlength="32" autocomplete="off" placeholder="填写名称，保存当前搜索和筛选"></label>'+
+    '<small>仅保存在本机，打开时重新匹配。不会复制资料或授予 AI 权限。</small>'+
+    '<div class="resource-actions">'+resourceBtn('clear','重置')+resourceBtn('apply','应用筛选','primary')+'</div>')
+}
+function resourceDetail(focus='',keep=false){
+  const r=localResources(state).find(x=>x.key===resourceUI.detail)
+  ensure(r,'资源已不可用，请重新打开。')
+  const groups=state.resources?.groups||[]
+  const snippet=r.note||r.copy?.pins[0]?.quote||(['note','link'].includes(r.kind)?r.name:'')
+  const showExcerpt=snippet&&snippet.trim().replace(/\s+/g,' ')!==resourceName(r)
+  const origin=r.form==='annotation'?resourceShort(r.parent,180)+' · '+ver(r.v):r.i.name
+  const where=r.form==='annotation'?' · '+(r.copy?at(r.copy.pins[r.cursor].locator):r.i.kind==='pdf'?'第 '+(r.cursor+1)+' 页':'第 '+(r.cursor+1)+' 条字幕'):''
+  const stateText=r.old?'交接目标已更换或撤销。已有副本仍留在手机，当前桌面状态不能由旧回执确认。':
+    r.form==='annotation'?'保留在手机。需要时请在交接队列核对可送出的批注。':status(r.o)
+  resourceDialog('资源详情',
+    '<div class="resource-identity"><span class="resource-glyph">'+resourceGlyph(r)+'</span><div><strong>'+esc(resourceName(r))+
+    '</strong><small>'+esc(resourceForm(r)+where)+'</small></div></div>'+
+    (showExcerpt?'<p class="resource-excerpt">'+esc(resourceShort(snippet,240))+'</p>':'')+
+    '<div class="resource-actions">'+btn('resource-star',icon('star')+(r.star?'已收藏':'收藏'),'','aria-pressed="'+r.star+'"')+
+    resourceBtn('read',r.form==='annotation'?'打开批注位置':'全屏阅读','primary')+'</div>'+
+    '<dl class="resource-facts"><dt>来源</dt><dd>'+esc(origin)+'</dd><dt>状态</dt><dd>'+esc(stateText)+'</dd>'+
+    (r.copy?'<dt>固定版</dt><dd>V'+r.v+' · 已带回 '+r.copy.pins.length+' / '+r.copy.total+' 处</dd>':'')+
+    '<dt>添加</dt><dd>'+resourceDate(r.added)+'</dd><dt>更新</dt><dd>'+resourceDate(r.updated)+'</dd>'+
+    '<dt>查看</dt><dd>'+resourceDate(r.viewed)+'</dd></dl>'+
+    '<small>阅读和整理不会授予 AI 权限。桌面授权信息未带回。</small>'+
+    '<label>标签<input id="resource-tags" maxlength="160" placeholder="多个标签用逗号分隔" value="'+esc(r.tags.join('，'))+'"></label>'+
+    resourceBtn('tags','保存标签','link')+'<h3>我的集合</h3>'+
+    groups.map(g=>btn('resource-member:'+g.id,esc(g.name)+' · '+(g.members.includes(r.key)?'已加入':'加入'),'wide',
+      'aria-pressed="'+g.members.includes(r.key)+'"')).join('')+
+    resourceGroupInput(),focus,keep)
+}
+function resourceGroupInput(){
+  return '<div class="resource-add"><input id="resource-group-name" aria-label="新集合名称" maxlength="32" autocomplete="off" placeholder="新集合名称">'+
+    resourceBtn('create',resourceUI.detail?'创建并加入':'创建','pill')+'</div>'
+}
+
+// Refresh from the same v1 store before opening a local object. Never silently
+// rebase a capture in another tab: its existing conflict/retry path owns that.
+async function checkResourceRevision(){
+  const next=await readState()
+  if(next.seq===state.seq){resourceUI.blocked=false;return false}
+  if(captureForm&&!captureForm.querySelector('#capture-draft-status').hidden){
+    if(page==='resources'){
+      $('#resource-dialog')?.close()
+      $('#resource-results').replaceChildren()
+      $('#resource-count').textContent=''
+      resourceUI.shown=[];resourceUI.next=null;resourceUI.detail='';resourceUI.blocked=true
+    }
+    throw Error('另一窗口已更新资料。请先返回收集，核对并保存本页草稿。')
+  }
+  state=next
+  const ui=resourceUI
+  ui.blocked=false
+  if(ui.query.group&&!state.resources?.groups.some(g=>g.id===ui.query.group)||
+     ui.view&&!state.resources?.views.some(v=>v.id===ui.view)){
+    ui.query={...resourceDefaults};ui.view=''
+  }
+  if(page==='resources'){
+    ui.detail=''
+    refreshResources(ui.focus)
+    resourceProblem('另一窗口已更新资料，已刷新。请核对后再操作。')
+  }
+  return true
+}
+const uniqueResourceName=(name,list)=>{
+  ensure(name&&!/[\u0000-\u001f\u007f-\u009f]/.test(name),'请输入有效名称。')
+  ensure(!list.some(x=>x.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()),'名称已使用，请换一个名称。')
+}
+function chooseResourceView(id){
+  const view=state.resources?.views.find(x=>x.id===id)
+  ensure(view,'尚未保存智能视图。')
+  resourceUI.query={...resourceDefaults,...view.query};resourceUI.view=id
+}
+function changeResourceFilter(field){
+  const ui=resourceUI,value=field.value
+  if(field.id==='resource-section'){
+    if(value==='views'){
+      ui.focus='resource-section'
+      if(!state.resources?.views.length){
+        field.value=ui.query.section
+        resourceFilters('还没有智能视图。选择条件并填写名称即可保存。')
+        return
+      }
+      chooseResourceView(state.resources.views[0].id)
+    }else{
+      ui.view=''
+      ui.query={...resourceDefaults,section:value,sort:value==='recent'?'viewed':'added',
+        group:value==='group'?state.resources?.groups[0]?.id||'':''}
+    }
+  }else if(field.id==='resource-saved'){
+    if(ui.view)chooseResourceView(value)
+    else ui.query.group=value
+  }else if(field.id==='resource-sort'){
+    ui.query.sort=value;ui.view=''
+  }else return
+  refreshResources(field.id,true)
+}
+async function resourceAction(action,id){
+  const ui=resourceUI,q=ui.query
+  if(action==='close')return closeResourceDialog()
+  if(action==='layout'){
+    ui.columns=ui.columns===1?2:1
+    return refreshResources('resource-layout')
+  }
+  if(action==='clear'){
+    ui.view='';ui.query={...resourceDefaults}
+    return refreshResources('resource-section',true)
+  }
+  if(action==='filter'){
+    ui.focus='resource-filter'
+    return resourceFilters()
+  }
+  if(action==='new-group'){
+    ui.focus='resource-new-group';ui.detail=''
+    return resourceDialog('新建集合',resourceGroupInput(),'#resource-group-name')
+  }
+  if(await checkResourceRevision())return
+  if(action==='more')return resourceResults(true)
+  if(action==='apply'){
+    const next={...q,kind:$('#resource-kind').value,form:$('#resource-form').value,
+      stage:$('#resource-stage').value,days:Number($('#resource-days').value),
+      tag:$('#resource-tag').value.trim(),grouped:$('#resource-grouped').checked}
+    const name=$('#resource-view-name').value.trim()
+    let view=''
+    if(name){
+      ensure(next.section!=='group'||next.group,'请先新建一个集合。')
+      view=uuid()
+      await save(s=>{
+        const {views}=resourceShelf(s)
+        uniqueResourceName(name,views)
+        views.push({id:view,name,query:{...next}})
+      })
+    }
+    ui.query=next;ui.view=view
+    return refreshResources('resource-filter',true)
+  }
+  if(action==='remove'){
+    const view=!!ui.view,ref=view?ui.view:q.group
+    ensure(view||!state.resources.views.some(x=>x.query.group===ref),'请先移除引用这个集合的智能视图。')
+    if(!confirm(view?'移除这条智能视图？不会删除资料。':'移除这个集合？不会删除资料。'))return
+    await save(s=>{
+      const shelf=resourceShelf(s)
+      if(view)shelf.views=shelf.views.filter(x=>x.id!==ref)
+      else shelf.groups=shelf.groups.filter(g=>g.id!==ref)
+    })
+    ui.query={...resourceDefaults};ui.view=''
+    return refreshResources('resource-section',true)
+  }
+  if(action==='open'){
+    const r=ui.shown[Number(id)]
+    ensure(r,'请重新选择资源。')
+    ensure(await sha(raw(r.i))===r.i.sha256,'原件校验失败，请重新取得原件。')
+    await save(s=>{resourceShelf(s).opened[r.key]=Date.now()})
+    ui.selected=ui.detail=r.key;ui.focus='item'
+    return resourceDetail()
+  }
+  const key=ui.detail
+  if(action==='create'){
+    const name=$('#resource-group-name').value.trim(),group=uuid()
+    await save(s=>{
+      const {groups}=resourceShelf(s)
+      uniqueResourceName(name,groups)
+      groups.push({id:group,name,members:key?[key]:[]})
+    })
+    if(key){
+      const draft=$('#resource-tags').value
+      resourceDetail('[data-a="resource-member:'+group+'"]',true)
+      $('#resource-tags').value=draft
+      return
+    }
+    ui.query={...resourceDefaults,section:'group',group};ui.view=''
+    return refreshResources('resource-saved',true)
+  }
+  const r=localResources(state).find(x=>x.key===key)
+  ensure(r,'这份资源已不可用。')
+  if(action==='read'){
+    const row=ui.shown.findIndex(item=>item.key===key)
+    return startRead(r.o.id,r.k,r.v,null,'resource-open:'+row,r.cursor)
+  }
+  const tags=$('#resource-tags').value,groupName=$('#resource-group-name').value
+  await save(s=>{
+    const shelf=resourceShelf(s)
+    if(action==='tags'){
+      const labels=[...new Set(tags.split(/[,，、]/).map(t=>t.trim()).filter(Boolean))]
+      ensure(labels.length<=8&&labels.every(t=>t.length<=32),'最多保存 8 个标签，每个不超过 32 字。')
+      if(labels.length)shelf.labels[key]=labels
+      else delete shelf.labels[key]
+    }else{
+      const refs=action==='star'?shelf.stars:action==='member'?shelf.groups.find(g=>g.id===id)?.members:null
+      ensure(refs,'这个集合已不可用。')
+      const n=refs.indexOf(key)
+      if(n<0)refs.push(key)
+      else refs.splice(n,1)
+    }
+  })
+  resourceDetail('[data-a="resource-'+action+(id?':'+id:'')+'"]',true)
+  if(action!=='tags')$('#resource-tags').value=tags
+  $('#resource-group-name').value=groupName
+}
+
 function show(route,returning=false,focusAction=null){
+  if(page==='resources'&&route!=='resources'){
+    resourceUI.scroll=main.scrollTop
+    if(resourceUI.detail)resourceUI.focus='item'
+    $('#resource-dialog')?.close()
+    resourceUI.shown=[];resourceUI.detail='';resourceUI.next=null
+  }
   const origin=returning&&page==='reader'&&route===back?readerOrigin:null
   if(!returning&&route!==page&&route!=='reader'){
     if(['search','device','queue'].includes(route)){
@@ -548,11 +903,11 @@ function show(route,returning=false,focusAction=null){
   const mark='<img class="aaos-brand-mark" src="'+asset('brand.svg')+'" alt="星环知识系统" width="592" height="174" style="display:block;width:100%;height:auto;object-fit:contain;background:none;border-radius:0;padding:0">'
   $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
     btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
-    '<div class="tools">'+(['home','search'].includes(route)?'':ib('search','search','搜索'))+btn('theme',icon('palette'),'ib','aria-label="外观设置" aria-haspopup="dialog" aria-controls="appearance-dialog"')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'
+    '<div class="tools">'+(['home','search','resources'].includes(route)?'':ib('search','search','搜索'))+btn('theme',icon('palette'),'ib','aria-label="外观设置" aria-haspopup="dialog" aria-controls="appearance-dialog"')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'
   applyTheme()
-  $('nav').innerHTML=[['home','工作台','home'],['learn','资料库','book'],['collect','收集','tray']].map(([k,t,s])=>
+  $('nav').innerHTML=[['home','工作台','home'],['resources','我的资源','resources'],['learn','资料库','book'],['collect','收集','tray']].map(([k,t,s])=>
     btn(k,icon(s)+t,'',k===({reader:'learn',queue:'collect'}[page]||page)?'aria-current="page"':'')).join('')
-  main.innerHTML=({home,collect:collectPage,learn,queue,search:()=>learn(true),reader:reading,device:devicePage})[page]()
+  main.innerHTML=({home,resources:resourceBrowser,collect:collectPage,learn,queue,search:()=>learn(true),reader:reading,device:devicePage})[page]()
   if(route==='collect')restoreCaptureForm()
   captureDraftChanged()
   markWallText()
@@ -569,6 +924,7 @@ function show(route,returning=false,focusAction=null){
   else if(route==='device'&&'caches' in window)caches.match('/').then(v=>{if($('#offline'))$('#offline').textContent=v?'已找到本机应用缓存。':'应用尚未缓存，请保持页面打开。'})
   main.scrollTo(0,origin?.scroll??0)
   window.scrollTo(0,origin?.y??0)
+  if(route==='resources'){restoreResources();return}
   if(route==='reader'){
     const control=focusAction==='versions'?$('#versions'):focusAction&&(
       $('.controls [data-a="'+focusAction+'"]:enabled')||$('.controls button:enabled'))
@@ -585,9 +941,18 @@ function download(data,name){
 }
 async function act(action){
   const [a,id,k,v]=action.split(':')
-  if(annotationDirty()&&['back','home','search','device','learn','collect'].includes(a)&&!confirm('这段批注还没保存。放弃修改并离开？'))return
-  if(a==='back')return show(page==='reader'?back:secondaryHistory.pop()||'home',true)
+  if(annotationDirty()&&['back','home','search','device','learn','resources','collect'].includes(a)&&!confirm('这段批注还没保存。放弃修改并离开？'))return
+  if(a==='back'){
+    const route=page==='reader'?back:secondaryHistory.pop()||'home'
+    if(route==='resources')await checkResourceRevision()
+    return show(route,true)
+  }
   if(a==='theme')return openAppearance()
+  if(a==='resources'){
+    await checkResourceRevision()
+    return show('resources')
+  }
+  if(a.startsWith('resource-')&&page==='resources')return resourceAction(a.slice(9),id)
   if(a==='clear-capture-files'){
     captureFiles=[];captureForm.querySelector('#files').value='';captureDraftChanged()
     captureForm.querySelector('#files').focus({preventScroll:true});return
@@ -606,6 +971,7 @@ async function act(action){
     controls.forEach(e=>e.disabled=true)
     try{
       const op=await collect(files,url,note)
+      op.savedAt=Date.now()
       await save(s=>s.ops.unshift(op))
       // Success is the persistent transaction, not merely opening another page.
       form.reset();captureForm=null;captureFiles=[];captureDraftChanged()
@@ -677,7 +1043,8 @@ async function run(fn){
   if(busy)return
   busy=true
   try{await fn()}catch(e){
-    toast(actionError(e))
+    if(page==='resources')resourceProblem(actionError(e))
+    else toast(actionError(e))
   }finally{busy=false}
 }
 document.addEventListener('click',e=>{
@@ -692,6 +1059,11 @@ function renderSearchResults(){
 document.addEventListener('input',e=>{
   if(e.target.id==='annotation')captureDraftChanged()
   if(e.target.id==='query'){searchQuery=e.target.value;renderSearchResults()}
+  if(e.target.id==='resource-search'){
+    resourceUI.query.q=e.target.value
+    resourceUI.limit=24;resourceUI.selected='';resourceUI.focus='resource-search'
+    resourceResults()
+  }
   if((e.target.id==='url'||e.target.id==='note')&&e.target.form===captureForm)captureDraftChanged()
 })
 document.addEventListener('cancel',e=>{
@@ -700,6 +1072,7 @@ document.addEventListener('cancel',e=>{
 document.addEventListener('submit',e=>e.preventDefault())
 document.addEventListener('change',e=>{
   const field=e.target
+  if(page==='resources'&&['resource-section','resource-sort','resource-saved'].includes(field.id))changeResourceFilter(field)
   if(field.id==='files'&&field.form===captureForm){
     // An empty chooser result must not silently discard existing selected File
     // objects. The actual clear button explicitly releases both the input and
@@ -719,9 +1092,12 @@ document.addEventListener('change',e=>{
     if(!file)return
     ensure(file.size<=2*1024*1024,'回传文件过大。请选择回执或阅读副本。')
     const data=JSON.parse(await file.text())
-    const msg=await save(s=>receive(s,data))
+    const msg=await save(s=>receiveLocal(s,data))
     show('queue');toast(msg)
   })
+})
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&page==='resources')run(checkResourceRevision)
 })
 if(!assets&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>toast('应用离线缓存失败。请在本机安全环境重试。'))
 try{state=await open();if(state.seq===0)state={...state,theme:'light'};show('home')}catch{main.textContent='无法打开本机存储。请检查浏览器权限与可用空间，再重新打开。'}

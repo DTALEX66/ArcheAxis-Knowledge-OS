@@ -314,3 +314,140 @@ export async function receive(state,data){
   op.sources??=admission.sources
   return '已留存 V'+version+'，可在手机继续。'
 }
+
+// Local references only. Never include these fields in wire(), receipts or
+// reading pins. Existing v1 databases need no upgrade or guessed timestamps.
+export function resourceShelf(s){
+  return s.resources??={stars:[],groups:[],views:[],labels:{},opened:{},noted:{}}
+}
+export function resourceIdentity(s,o,k,copy=null,byId=null){
+  const item=o.items[k]
+  if(copy)return ['copy',o.id,k,item.sha256,copy.version,copy.pins[0].locator.result_sha256].join('/')
+  // A confirmed-missing resend refers to an existing original. An independent
+  // capture with the same title or even the same bytes has its own identity.
+  const seen=new Set()
+  while(o.replayOf&&!seen.has(o.id)){
+    seen.add(o.id)
+    const prior=byId?byId.get(o.replayOf):s.ops.find(x=>x.id===o.replayOf)
+    const match=prior?.items[k]
+    if(!match||match.kind!==item.kind||match.sha256!==item.sha256)break
+    o=prior
+  }
+  return ['source',o.id,k,item.sha256].join('/')
+}
+const timeValue=t=>Number.isSafeInteger(t)&&t>0&&t<=8640000000000000?t:0
+const resourceKinds={pdf:'PDF',srt:'字幕',note:'笔记',link:'链接'}
+export const resourceTime=(r,sort)=>sort==='viewed'?r.viewed:sort==='updated'?r.updated:r.added
+export function localResources(s){
+  const shelf=s.resources,byId=new Map(s.ops.map(o=>[o.id,o])),rows=new Map(),positions=new Map(),anchors=new Map()
+  const starSet=new Set(shelf?.stars)
+  const decorate=r=>({...r,star:starSet.has(r.key),tags:shelf?.labels[r.key]||[],viewed:timeValue(shelf?.opened[r.key])||
+    (r.form!=='annotation'&&r.o.last?.[r.k]===r.v?timeValue(r.o.seen?.[r.k]):0)})
+  for(const o of s.ops){
+    if(o.progress||!validId(o.id))continue
+    const old=!!o.target&&!same(o.target,s.target)
+    const stage=old?'historical':o.sources?'admitted':o.ack?'received':'saved'
+    for(const [k,i] of o.items.entries()){
+      if(!i?.content_base64||!validHash(i.sha256)||!Object.hasOwn(resourceKinds,i.kind))continue
+      let content=''
+      if(i.kind==='link'||i.kind==='note'){
+        try{content=text(i)}catch{continue}
+      }
+      const name=content||i.name
+      const key=resourceIdentity(s,o,k,null,byId),base=byId.get(key.split('/')[1])||o
+      const original={o,k,i,key,name,kind:i.kind,format:resourceKinds[i.kind],form:'source',
+        v:0,stage,old,added:timeValue(base.savedAt),updated:timeValue(o.updatedAt)||timeValue(base.savedAt)}
+      positions.set(o.id+'-'+k,original)
+      // ops are newest first. Preserve the latest handoff status for replays.
+      if(!rows.has(key))rows.set(key,decorate(original))
+      for(const c of o.copies){
+        if(c.item!==k||!c.pins?.length||!Number.isSafeInteger(c.version)||c.version<1)continue
+        const fixed=o.sources?.[k],pin=c.pins[0]
+        if(!fixed||fixed.source_revision!==i.sha256||fixed.source_id!==pin.place?.source_id||
+           pin.place.source_revision!==i.sha256||pin.version!==c.version||!validHash(pin.locator?.result_sha256))continue
+        const ref=resourceIdentity(s,o,k,c),added=timeValue(c.savedAt)
+        const copy={...original,key:ref,form:'copy',copy:c,v:c.version,added,updated:timeValue(c.updatedAt)||added}
+        rows.set(ref,decorate(copy))
+        for(const [cursor,p] of c.pins.entries()){
+          const id=p.place?.anchor_id
+          if(!id||!s.notes?.[id]?.trim()||p.version!==c.version)continue
+          const binding=shelf?.noted[id]?.ref
+          if(binding&&binding!==ref)continue
+          // Do not infer an old annotation's version from the newest copy.
+          anchors.set(id,anchors.has(id)?null:{row:copy,cursor})
+        }
+      }
+    }
+  }
+  for(const [id,note] of Object.entries(s.notes||{})){
+    if(!note?.trim())continue
+    const match=/^([0-9a-f]{32})-(\d+)-0-(\d+)$/.exec(id)
+    const target=match?{row:positions.get(match[1]+'-'+match[2]),cursor:Number(match[3])}:anchors.get(id)
+    if(!target?.row||!Number.isSafeInteger(target.cursor))continue
+    const {row,cursor}=target,stamp=shelf?.noted[id]
+    if(stamp&&stamp.ref!==row.key)continue
+    const key='annotation/'+row.key+'/'+id
+    rows.set(key,decorate({...row,key,form:'annotation',kind:'annotation',format:'批注',stage:'saved',note,cursor,
+      name:note,parent:row.name,added:timeValue(stamp?.added),updated:timeValue(stamp?.updated)}))
+  }
+  return [...rows.values()]
+}
+
+export const resourceDefaults=Object.freeze({
+  section:'all',group:'',q:'',kind:'',form:'',stage:'',days:0,tag:'',sort:'added',grouped:false
+})
+const normalizeSearch=value=>String(value).normalize('NFKC').toLowerCase().trim()
+const compareText=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'})
+const bucket=r=>r.form==='copy'?1:0
+export function resourcePage(s,query={},options={}){
+  const q={...resourceDefaults,...query}
+  const signature=JSON.stringify([s.seq,s.target?.workspace_id,s.target?.restore_epoch,q])
+  const after=options.after
+  ensure(!after||after.signature===signature,'资源有变化，请刷新后继续。')
+  const now=after?.now??options.now??Date.now(),limit=options.limit??24
+  ensure(Number.isSafeInteger(limit)&&limit>0,'请重新打开我的资源。')
+  const terms=normalizeSearch(q.q).split(/\s+/).filter(Boolean)
+  const members=new Set(s.resources?.groups.find(g=>g.id===q.group)?.members)
+  const stamp=r=>resourceTime(r,q.sort)
+  const list=localResources(s).filter(r=>{
+    if(q.section==='stars'&&!r.star||q.section==='group'&&!members.has(r.key))return false
+    if(q.section==='recent'&&!stamp(r))return false
+    if(q.kind&&r.kind!==q.kind||q.form&&r.form!==q.form||q.stage&&r.stage!==q.stage)return false
+    if(q.tag&&!r.tags.some(t=>normalizeSearch(t)===normalizeSearch(q.tag)))return false
+    if(q.days&&(!stamp(r)||stamp(r)<now-q.days*86400000))return false
+    if(!terms.length)return true
+    const haystack=normalizeSearch([r.name,r.parent||'',r.i.name,...r.tags].join(' '))
+    return terms.every(t=>haystack.includes(t))
+  })
+  list.sort((a,b)=>(q.grouped&&bucket(a)-bucket(b))||
+    (q.sort==='title'?compareText.compare(a.name,b.name):stamp(b)-stamp(a))||
+    (a.key<b.key?-1:a.key>b.key?1:0))
+  let start=0
+  if(after){
+    start=1+list.findIndex(r=>r.key===after.key&&stamp(r)===after.time)
+    ensure(start>0,'资源有变化，请刷新后继续。')
+  }
+  const items=list.slice(start,start+limit),last=items.at(-1)
+  return {items,total:list.length,next:start+items.length<list.length?
+    {signature,now,time:stamp(last),key:last.key}:null}
+}
+
+// Browser timestamps belong to this installation. They are never inferred
+// from file modification dates, past clocks on the desktop or a fresh import
+// of an identical packet.
+export async function receiveLocal(s,data){
+  const ack=data?.admission?.receipt||data?.receipt||data
+  const o=ack?.operation_id&&s.ops.find(x=>x.id===ack.operation_id)
+  const copy=()=>o?.copies?.find(c=>c.item===data.item&&c.version===data.version)
+  const before=copy()?.pins.length||0,received=!!o?.ack,admitted=!!o?.sources
+  const result=await receive(s,data)
+  if(o&&!o.progress){
+    if(received!==!!o.ack||admitted!==!!o.sources)o.updatedAt=Date.now()
+    const current=copy()
+    if(current&&current.pins.length>before){
+      current.updatedAt=Date.now()
+      if(!before)current.savedAt=current.updatedAt
+    }
+  }
+  return result
+}
