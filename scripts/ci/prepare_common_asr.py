@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path, PureWindowsPath
 import stat
 import urllib.parse
-import urllib.request
+
+# Both direct invocation and importlib-based probes load this exact sibling.
+_http_spec = importlib.util.spec_from_file_location("pinned_http", Path(__file__).with_name("pinned_http.py"))
+_http = importlib.util.module_from_spec(_http_spec)
+_http_spec.loader.exec_module(_http)
 
 REPO = Path(__file__).absolute().parents[2]
 LOCK = Path(__file__).with_name("common_asr.lock.json")
@@ -71,8 +76,7 @@ def check_asset(path, expected):
 
 def download(url, path, expected):
     no_link(path)
-    request = urllib.request.Request(url, headers={"User-Agent": "ArcheAxis-CI-ASR/1"})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    with _http.open_pinned(url, "ArcheAxis-CI-ASR/1") as response:
         final = urllib.parse.urlparse(response.geturl())
         host = final.hostname or ""
         if final.scheme != "https" or not (
