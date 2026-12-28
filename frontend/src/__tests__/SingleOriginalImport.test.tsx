@@ -29,11 +29,15 @@ describe("single original import — SIMULATED canonical custody", () => {
     const imported = vi.fn(), open = vi.fn();
     vi.mocked(coreCommand).mockResolvedValueOnce({ source_id: "wrong", sha256: "f".repeat(64), duplicate: false });
     render(<SingleOriginalImport onImported={imported} onOpenSource={open} />); pick();
+    const cue=document.querySelector('.exchange-import-heading [data-cue="feedback"]');
+    expect(cue).toHaveAttribute("data-state","working");
     expect(await screen.findByRole("alert")).toHaveTextContent("导入结果尚未确认");
+    expect(cue).toHaveAttribute("data-state","attention");
     expect(imported).not.toHaveBeenCalled(); expect(screen.queryByRole("button", { name: "查看文件与解析结果" })).toBeNull();
     expect(screen.getByLabelText("导入原件", { exact: true })).toBeDisabled();
     const first = vi.mocked(coreCommand).mock.calls[0];
     fireEvent.click(screen.getByRole("button", { name: "重试这一次原件导入" })); await screen.findByRole("button", { name: "查看文件与解析结果" });
+    expect(cue).toHaveAttribute("data-state","confirmed");
     expect(vi.mocked(coreCommand).mock.calls).toEqual([first, first]);
     expect(imported).toHaveBeenCalledTimes(1); expect(open).not.toHaveBeenCalled();
   });

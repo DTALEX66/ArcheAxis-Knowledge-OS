@@ -893,9 +893,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] {
   position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] {
+  --aaos-reference-width:clamp(320px,31vw,480px);
+}
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] > .fusion-reference[data-workspace-reference-layout="overlay"] {
   position:absolute;inset-block:4px var(--sideglass-content-end,25px);inset-inline-start:auto;inset-inline-end:24px;
-  width:clamp(320px,31vw,480px);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;
+  width:var(--aaos-reference-width);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;
   overflow:auto;overscroll-behavior:contain;z-index:5;border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
   /* Keep underlying text from bleeding into the temporarily overlaid reader. */
   background:var(--commercial-panel);color:var(--commercial-fg);backdrop-filter:none;box-shadow:var(--sideglass-directional-shadow);
@@ -2097,15 +2100,27 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
   html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+    & .appearance-sample [data-aaos-wall-readable][data-aaos-backdrop-guard=true] {
+      --guard-feather-x:10px;--guard-feather-y:6px;
+    }
     & [data-aaos-wall-readable][data-aaos-wall-ink] {color:var(--aaos-wall-readable-ink);text-shadow:none}
-    & .fusion-brand[data-aaos-wall-ink=light] .aaos-brand-mark {filter:invert(1) contrast(1.24)}
-    & .fusion-brand[data-aaos-wall-ink=dark] .aaos-brand-mark {filter:contrast(1.24)}
+    & [data-aaos-wall-readable=brand][data-aaos-wall-ink=light] .aaos-brand-mark {filter:invert(1) contrast(1.24)}
+    & [data-aaos-wall-readable=brand][data-aaos-wall-ink=dark] .aaos-brand-mark {filter:contrast(1.24)}
     & :is([data-aaos-wall-readable]:not([data-aaos-wall-readable=large])[data-aaos-backdrop-guard=true],
           [data-aaos-wall-readable=large][data-aaos-backdrop-guard=true] > span) {
-      background-color:var(--aaos-wall-readable-fill);
-      border-radius:5px;
-      box-shadow:0 0 8px 3px color-mix(in srgb,var(--aaos-wall-readable-fill) 45%,transparent);
-      text-shadow:none;box-decoration-break:clone;
+      /* Preserve the measured contrast underneath the entire text box.
+         Fade only the outside of that footprint, without changing layout. */
+      position:relative;isolation:isolate;text-shadow:none;
+      --guard-feather-x:clamp(16px,1.8vw,32px);
+      --guard-feather-y:clamp(10px,1.65vh,18px);
+      &::before {
+        content:"";pointer-events:none;position:absolute;z-index:-1;
+        inset:calc(-1 * var(--guard-feather-y)) calc(-1 * var(--guard-feather-x));
+        background-color:var(--aaos-wall-readable-fill);
+        mask-image:linear-gradient(to right,transparent,#000 var(--guard-feather-x),#000 calc(100% - var(--guard-feather-x)),transparent),
+          linear-gradient(to bottom,transparent,#000 var(--guard-feather-y),#000 calc(100% - var(--guard-feather-y)),transparent);
+        mask-composite:intersect;
+      }
     }
   }
 }

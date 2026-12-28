@@ -152,6 +152,7 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
    expect(screen.getAllByRole("button",{name:/其他\d+\.pdf/})).toHaveLength(24);
    fireEvent.click(screen.getByRole("button",{name:"下一页"}));
    await screen.findByText("第 2 / 21 页 · 501 份原件");
+   expect(within(screen.getByRole("list",{name:"原件目录列表"})).getAllByRole("button")[0]).toHaveFocus();
    expect(coreCommand).toHaveBeenCalledWith("personal_resources_query",expect.objectContaining({body:expect.objectContaining({cursor:"fixture:24",filter:{kind:"source",library:"materials",q:""}})}));
    fireEvent.change(screen.getByLabelText("搜索全部原件"),{target:{value:"原件.txt"}});
    fireEvent.click(screen.getByRole("button",{name:"搜索"}));

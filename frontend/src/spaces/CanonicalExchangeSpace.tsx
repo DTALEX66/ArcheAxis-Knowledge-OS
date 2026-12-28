@@ -63,6 +63,28 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   const [sourceFilter,setSourceFilter]=useState(""),[sourceQuery,setSourceQuery]=useState(""),[sourceId,setSourceId]=useState("");
   const directory=useOriginalDirectory(active,sourceQuery);
   const sourceListError=directory.error,sourceListBusy=directory.busy,sources=directory.page?.items??[];
+  const sourceSearch=useRef<HTMLInputElement>(null);
+  const sourceRows=useRef<HTMLUListElement>(null);
+  const pagingFrom=useRef<number>();
+  function turnPage(action:()=>void) {
+    pagingFrom.current=directory.index;
+    action();
+  }
+  useLayoutEffect(()=>{
+    if (!active || tab!=="originals" || sourceListError) { pagingFrom.current=undefined; return; }
+    if (!directory.page || sourceListBusy || pagingFrom.current===undefined) return;
+    const previous=pagingFrom.current;
+    pagingFrom.current=undefined;
+    const list=sourceRows.current;
+    if (!list || previous===directory.index) return;
+    list.scrollTop=0;
+    // A slow page response must not interrupt a new search or an open dialog.
+    const focused=document.activeElement;
+    if (focused && focused!==document.body && !focused.closest('[aria-label="原件目录分页"]')) return;
+    const first=list.querySelector('button');
+    first?.focus({preventScroll:true});
+    first?.scrollIntoView?.({block:"nearest"});
+  },[active,tab,directory.page,directory.index,sourceListBusy,sourceListError]);
   const sourcesLoaded=!!directory.page;
   const refreshSources=directory.refresh;
   const imported=useRef<Pick<SourceDto,"source_id"|"sha256">>();
@@ -243,9 +265,12 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
           onOpen={(id, sha) => void openSource(id, undefined, {source_id:id, sha256:sha})}/>
       </section>
       <div className="exchange-columns" data-catalog-empty={catalogEmpty||undefined}><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>原件目录</h3><Button disabled={sourceListBusy} onClick={()=>void refreshSources()}>刷新原件目录</Button></div>{sourceListError?<p role="alert">目录读取失败，{sourceListError.message}{sourcesLoaded?"；保留上次已读取的目录，最新状态待核对。刷新后可继续选择。":""}</p>:null}{sourceListBusy?<p role="status">{sourcesLoaded?"正在刷新原件目录，保留上次已读取内容…":"正在读取原件目录…"}</p>:null}
-         <form className="exchange-result-actions" onSubmit={e=>{e.preventDefault();setSourceQuery(sourceFilter.trim());}}><Field label="搜索全部原件" value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)} help="按名称或文件格式查询整个资料库，编号可在高级定位中精确查找。"/><Button type="submit" disabled={sourceListBusy}>搜索</Button>{sourceQuery?<Button type="button" onClick={()=>{setSourceFilter("");setSourceQuery("");}}>清空筛选</Button>:null}</form>
-         <ul className="exchange-object-list">{sources.map(item=><li key={item.pin.id}><button aria-label={duplicateCaption(item.pin.id)?`${item.title} · ${duplicateCaption(item.pin.id)}`:undefined} aria-description={duplicateCaption(item.pin.id)?importedDate(item.created_at):undefined} aria-pressed={sourceTarget.current?.id===item.pin.id&&sourceTarget.current?.pin?.sha256===item.pin.revision} disabled={sourceListBusy||!!sourceListError} onClick={()=>openDirectorySource(item)}><span>{item.title}</span>{duplicateCaption(item.pin.id)&&<small aria-hidden="true">{duplicateCaption(item.pin.id)}{importedDate(item.created_at)?` · ${importedDate(item.created_at)}`:""}</small>}</button></li>)}</ul>
-         {directory.page?<div className="exchange-result-actions" aria-label="原件目录分页"><Button disabled={sourceListBusy||!!sourceListError||directory.index===0} onClick={directory.previous}>上一页</Button><span>第 {directory.index+1} / {sourcePageCount} 页 · {directory.page.total} 份{sourceQuery?"匹配原件":"原件"}{sourceListError?"（上次读取）":""}</span><Button disabled={sourceListBusy||!!sourceListError||!directory.page.next_cursor} onClick={directory.next}>下一页</Button></div>:null}{catalogEmpty?<p>还没有原件，请先导入资料。</p>:null}{directory.page?.total===0&&sourceQuery&&!sourceListBusy&&!sourceListError?<p>整个原件目录中没有匹配项。</p>:null}
+         <form className="exchange-result-actions" onSubmit={e=>{e.preventDefault();setSourceQuery(sourceFilter.trim());}}><Field ref={sourceSearch} label="搜索全部原件" value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)} help="按名称或文件格式查询整个资料库，编号可在高级定位中精确查找。"/><Button type="submit" disabled={sourceListBusy}>搜索</Button>{sourceQuery?<Button type="button" onClick={()=>{setSourceFilter("");setSourceQuery("");sourceSearch.current?.focus();}}>清空筛选</Button>:null}</form>
+         <ul className="exchange-object-list" ref={sourceRows} aria-label="原件目录列表">{sources.map(item=><li key={item.pin.id}><button aria-label={duplicateCaption(item.pin.id)?`${item.title} · ${duplicateCaption(item.pin.id)}`:undefined} aria-description={duplicateCaption(item.pin.id)?importedDate(item.created_at):undefined} aria-pressed={sourceTarget.current?.id===item.pin.id&&sourceTarget.current?.pin?.sha256===item.pin.revision} disabled={sourceListBusy||!!sourceListError} onClick={()=>openDirectorySource(item)}><span>{item.title}</span>{duplicateCaption(item.pin.id)&&<small aria-hidden="true">{duplicateCaption(item.pin.id)}{importedDate(item.created_at)?` · ${importedDate(item.created_at)}`:""}</small>}</button></li>)}</ul>
+         {directory.page?<div className="exchange-result-actions" aria-label="原件目录分页"><Button disabled={sourceListBusy||!!sourceListError||directory.index===0} onClick={()=>turnPage(directory.previous)}>上一页</Button><span aria-live="polite" aria-atomic="true">第 {directory.index+1} / {sourcePageCount} 页 · {directory.page.total} 份{sourceQuery?"匹配原件":"原件"}{sourceListError?"（上次读取）":""}</span><Button disabled={sourceListBusy||!!sourceListError||!directory.page.next_cursor} onClick={()=>turnPage(directory.next)}>下一页</Button></div>:null}{catalogEmpty?<p>还没有原件，请先导入资料。</p>:null}{directory.page?.total===0&&sourceQuery&&!sourceListBusy&&!sourceListError?<p>整个原件目录中没有匹配项。</p>:null}
+         {original && directory.page && !sourceListError && !sourceListBusy && !sources.some(item=>
+           item.pin.id===original.source.source_id && item.pin.revision===original.source.sha256) &&
+           <p className="exchange-retained-pin">正在查看的原件不在本页，仍保留所选版本的详情。</p>}
          <details className="exchange-advanced"><summary>按编号定位原件（高级）</summary><form onSubmit={e=>{e.preventDefault();if(sourceId.trim())void openSource(sourceId.trim());}}><Field label="按原件编号定位" help="输入已知的精确编号，不按同名文件猜测。" value={sourceId} onChange={e=>setSourceId(e.target.value)} /><Button type="submit" disabled={!sourceId.trim()}>读取所选原件</Button></form>{duplicateReceipts.length>0?<RawReceiptButton label="同名原件目录身份" visibleLabel="核对同名原件身份" category="data" payload={{scope:"当前已读取页面",rows:duplicateReceipts}}/>:null}</details>
       </section><section ref={sourceDetail} className="exchange-card" data-business-glass-frame="peer" aria-label="原件及转换详情" data-detail-state={waitingForSource?"waiting":undefined} hidden={catalogEmpty} aria-busy={sourceBusy}><OpticalLayer role="pane"/>{sourceBusy?<div className="exchange-import-progress" role="status"><strong>{sourceStage==="metadata"?"正在确认原件身份与版本":sourceStage==="bytes"?"正在读取原件字节":"正在核对原件指纹"}…</strong><small>原件保存回执与详情读取分别确认；此处核对身份、版本与字节，不判断内容真伪。</small></div>:null}{sourceError?<><p role="alert">原件未核验：{sourceError.message}</p>{!original&&sourceTarget.current?<Button onClick={retrySource}>重试读取同一原件</Button>:null}</>:null}{sourceMessage?<p role="status">{sourceMessage}</p>:null}
         {original?<><h3 ref={resultHeading} tabIndex={-1}>{original.original.name}</h3>{duplicateCaption(original.source.source_id)?<p>{duplicateCaption(original.source.source_id)}{importedDate(original.source.imported_at)?` · ${importedDate(original.source.imported_at)}`:""}</p>:null}<p>原文件校验通过 · {original.bytes.byteLength} 字节 · 已按核对时的版本固定保存</p><p className="exchange-action-reason">原件按所选版本读取、手动下载，不以转换结果替代，不自动外发。</p><div className="exchange-result-actions"><Button onClick={downloadOriginal}>下载已核对的原文件</Button>{onReadSource?<Button onClick={()=>onReadSource({source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId})}>阅读此原件与整理知识候选</Button>:null}</div><h3>派生正文、结构、定位与损失</h3>

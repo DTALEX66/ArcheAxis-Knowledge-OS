@@ -159,11 +159,25 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & > p {margin-block:8px 0;}
 }
 
-/* Keep the real directory search beside its submit action when the column can
-   fit both, instead of letting the full-width Field manufacture a separate
-   button row at 1280. The existing wrapping form still stacks if necessary. */
+/* Align actions with the field itself even when its hint wraps. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card:first-child > form.exchange-result-actions {
-  & > .aaos-field {flex:1 1 12rem;min-inline-size:0}
-  & > button {flex:0 0 auto}
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;
+  & > .aaos-field {display:contents;}
+  & > .aaos-field > :is(label,.aaos-help) {grid-column:1/-1;}
+  & > .aaos-field > input {grid-area:2/1;min-inline-size:0;}
+  & > button {grid-row:2;}
+  & > button:first-of-type {grid-column:2;}
+  & > button + button {grid-column:3;}
+  &:not(:has(button + button)) {grid-template-columns:minmax(0,1fr) auto;}
 }
+.exchange-import-heading {display:flex;align-items:center;gap:8px;}
+.space-view[data-space-page="16"] #exchange-original .exchange-object-list {
+  scroll-padding-block:5px;
+  & > li > button[aria-pressed="true"] {
+    color:var(--commercial-link,var(--ax-accent));font-weight:650;
+    box-shadow:inset 3px 0 currentColor;border-color:currentColor;
+  }
+  & > li > button:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:-2px;}
+}
+.exchange-retained-pin {font-size:.875rem;}

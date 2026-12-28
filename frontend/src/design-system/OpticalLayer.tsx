@@ -192,6 +192,10 @@ export function OpticalBackdropPreview() {
   useLayoutEffect(()=>{
     const canvas=target.current;if(!scene||!canvas)return;
     const sample=canvas.parentElement;
+    const finish=scene.colors.finish??baseFinish;
+    const readability=sample && (finish.kind==='gradient'||finish.kind==='image')
+      ? mountWallpaperReadability(canvas,scene.colors,true,scene.surfaceStyle==='classic-flat',sample)
+      : undefined;
     const rims=Array.from(sample?.querySelectorAll<HTMLCanvasElement>(".appearance-sample-rim")??[]);
     const solid=window.matchMedia?.('(prefers-reduced-transparency: reduce), (forced-colors: active)');
     const clearRims=()=>{for(const rim of rims){rim.width=0;rim.height=0;}};
@@ -202,7 +206,7 @@ export function OpticalBackdropPreview() {
       const ctx=canvas.getContext('2d');if(!ctx)return;
       const cover=coverImageRect(width,height,scene.source.width,scene.source.height);
       ctx.clearRect(0,0,width,height);ctx.drawImage(scene.source,cover.x,cover.y,cover.width,cover.height);
-      const finish=scene.colors.finish??baseFinish;
+      readability?.refresh();
       if(scene.surfaceStyle==='classic-flat'||finish.solidControls||solid?.matches){clearRims();return;}
       // Same bounded edge engine as real navigation; the sample source is
       // ONLY its own wallpaper canvas, and its miniature labels stay HTML.
@@ -236,7 +240,7 @@ export function OpticalBackdropPreview() {
     solid?.addEventListener?.('change',draw);
     scene.source.addEventListener('paint',draw);
     document.addEventListener(ADVANCED_GEOMETRY_EVENT,draw);draw();
-    return ()=>{window.clearTimeout(resizeTimer);resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
+    return ()=>{readability?.dispose();window.clearTimeout(resizeTimer);resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
   },[scene]);
   return <canvas ref={target} aria-hidden="true" className="appearance-sample-wall"/>;
 }
