@@ -791,8 +791,33 @@ for(const a of scroll){let b=a.getBoundingClientRect(),l=Math.max(0,b.left),t=Ma
  if((dy>0&&a.scrollTop+a.clientHeight>=a.scrollHeight-1)||(dy<0&&a.scrollTop<=0))dy=0;
  if((dx>0&&a.scrollLeft+a.clientWidth>=a.scrollWidth-1)||(dx<0&&a.scrollLeft<=0))dx=0;
  if((!dx&&!dy)||bb<=t||rr<=l)continue;
- const x=Math.floor((l+rr)/2),y=Math.floor((t+bb)/2),origin=document.elementFromPoint(x,y);
- if(origin&&a.contains(origin))return {ready:false,disabled:false,wheel:{x,y,deltaX:dx,deltaY:dy},scrollTop:a.scrollTop,scrollLeft:a.scrollLeft};
+ // The center of an outer scroll owner can hit an independent nested scroll
+ // owner (including one at its limit with overscroll-behavior:contain). A wheel
+ // at that point cannot reliably move the intended ancestor. Prefer the old
+ // center only when the actual hit-to-owner path cannot intercept the axis.
+ const clearWheelPath=origin=>{
+  if(!origin||!a.contains(origin))return false;
+  for(let hitNode=origin;hitNode&&hitNode!==a;hitNode=hitNode.parentElement){
+   const st=getComputedStyle(hitNode);
+   const intercept=(delta,overflow,overscroll,pos,size,client)=>{
+    if(!delta||!/auto|scroll|hidden/.test(overflow))return false;
+    if(overscroll==='contain'||overscroll==='none')return true;
+    return /auto|scroll/.test(overflow)&&size>client+1&&
+      (delta>0?pos+client<size-1:pos>0);
+   };
+   if(intercept(dy,st.overflowY,st.overscrollBehaviorY,hitNode.scrollTop,hitNode.scrollHeight,hitNode.clientHeight)||
+      intercept(dx,st.overflowX,st.overscrollBehaviorX,hitNode.scrollLeft,hitNode.scrollWidth,hitNode.clientWidth))return false;
+  }
+  return true;
+ };
+ // Probe only bounded interior coordinates; the events themselves remain real.
+ const xs=[(l+rr)/2,l+4,rr-4,l+(rr-l)/4,l+3*(rr-l)/4];
+ const ys=[(t+bb)/2,t+4,bb-4,t+(bb-t)/4,t+3*(bb-t)/4];
+ for(const yy of ys)for(const xx of xs){
+  const x=Math.floor(xx),y=Math.floor(yy);
+  if(x<=l||x>=rr||y<=t||y>=bb)continue;
+  if(clearWheelPath(document.elementFromPoint(x,y)))return {ready:false,disabled:false,wheel:{x,y,deltaX:dx,deltaY:dy},scrollTop:a.scrollTop,scrollLeft:a.scrollLeft};
+ }
 }
 return {ready:false,disabled:false,reason:'No reachable scroll container',target:{x:px,y:py},clip:{left,top,right,bottom},hit:hit?.tagName};
 """

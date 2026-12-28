@@ -490,6 +490,67 @@ console.log(JSON.stringify(result));
         self.assertTrue(proof["hit"]["before"]["ready"])
         self.assertNotIn("wheel", proof["hit"]["before"])
 
+    def test_reveal_outer_split_host_avoids_nested_wheel_interception(self):
+        probe = load_probe()
+        scripts = []
+        probe.GroupedUI(lambda script: scripts.append(script) or {"ready": True, "disabled": False},
+                        lambda _: None, lambda *_: "node", lambda *_: None, []).reveal_selector("//button")
+        # Same scroll/clip arrangement as the failed synthetic split Dock: outer host
+        # is at scrollTop=797, the document is above the viewport, its sibling
+        # inspector at its own top intercepts the host-center wheel.
+        harness = r"""
+const observe=new Function('document','XPathResult','innerWidth','innerHeight','getComputedStyle',SOURCE);
+const result={};
+for(const scene of ['contained-at-top','scrollable-sibling','autochain-at-top','fully-covered']){
+ const host={parentElement:null,clientLeft:0,clientTop:0,clientWidth:625,clientHeight:677,
+  scrollWidth:625,scrollHeight:1474,scrollLeft:0,scrollTop:797,
+  getBoundingClientRect:()=>({left:0,right:640,top:123,bottom:800})};
+ const body={parentElement:host,clientLeft:0,clientTop:0,clientWidth:548,clientHeight:526,
+  scrollWidth:548,scrollHeight:1997,scrollLeft:0,scrollTop:0,
+  getBoundingClientRect:()=>({left:41,right:599,top:-319+797-host.scrollTop,bottom:207+797-host.scrollTop})};
+ const target={parentElement:body,matches:()=>false,closest:()=>null,contains:n=>n===target,
+  getBoundingClientRect:()=>({left:41,right:585,top:-319+797-host.scrollTop,bottom:-279+797-host.scrollTop,width:544,height:40})};
+ const inspector={parentElement:host,clientLeft:0,clientTop:0,clientWidth:548,clientHeight:497,
+  scrollWidth:548,scrollHeight:625,scrollLeft:0,scrollTop:scene==='scrollable-sibling'?40:0};
+ host.contains=n=>[host,body,target,inspector].includes(n);body.contains=n=>[body,target].includes(n);
+ const getComputedStyle=n=>({overflowX:'visible',overflowY:'auto',
+  overscrollBehaviorY:n===inspector&&scene!=='scrollable-sibling'&&scene!=='autochain-at-top'?'contain':'auto'});
+ const document={evaluate:()=>({singleNodeValue:target}),elementFromPoint:(x,y)=>{
+  const b=target.getBoundingClientRect();
+  if(x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom&&y>=123)return target;
+  if(scene==='fully-covered'||(x>=41&&x<=599&&y>=286))return inspector;
+  return host;
+ }};
+ const read=()=>observe(document,{FIRST_ORDERED_NODE_TYPE:1},1280,800,getComputedStyle);
+ const first=read();
+ const actions=[];
+ for(let i=0;i<5;i++){
+  const v=read();if(!v.wheel)break;
+  const origin=document.elementFromPoint(v.wheel.x,v.wheel.y);
+  actions.push(origin===inspector?'inspector':'host');
+  if(origin===host||(origin===inspector&&scene==='autochain-at-top'))
+   host.scrollTop=Math.max(0,host.scrollTop+v.wheel.deltaY);
+ }
+ result[scene]={first,after:read(),actions,hostY:host.scrollTop,inspectorY:inspector.scrollTop};
+}
+console.log(JSON.stringify(result));
+""".replace("SOURCE", json.dumps(scripts[0]))
+        result = subprocess.run([shutil.which("node") or "node", "-e", harness], capture_output=True, text=True, check=True)
+        proof = json.loads(result.stdout)
+        for scene in ("contained-at-top", "scrollable-sibling", "autochain-at-top"):
+            self.assertEqual(proof[scene]["first"]["wheel"]["deltaY"], -240)
+            self.assertTrue(proof[scene]["after"]["ready"], proof[scene])
+            self.assertLess(proof[scene]["hostY"], 797)
+        for scene in ("contained-at-top", "scrollable-sibling"):
+            self.assertLess(proof[scene]["first"]["wheel"]["x"], 41)
+            self.assertEqual(set(proof[scene]["actions"]), {"host"})
+        self.assertEqual(proof["scrollable-sibling"]["inspectorY"], 40)
+        self.assertEqual(proof["autochain-at-top"]["first"]["wheel"]["x"], 320)
+        self.assertFalse(proof["fully-covered"]["first"]["ready"])
+        self.assertNotIn("wheel", proof["fully-covered"]["first"])
+        self.assertEqual(proof["fully-covered"]["actions"], [])
+        self.assertEqual(proof["fully-covered"]["hostY"], 797)
+
     def test_pointer_observer_reads_semantic_page_identity_instead_of_old_title(self):
         probe = load_probe()
         scripts = []
