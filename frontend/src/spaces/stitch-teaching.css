@@ -47,6 +47,7 @@
 .stitch-teaching ul { display: grid; gap: 8px; list-style: none; padding: 0; margin: 10px 0; }
 .stitch-teaching li { min-width: 0; }
 .stitch-teaching li > button { width: 100%; text-align: left; }
+.stitch-teaching-source .teaching-source-caption { overflow-wrap:anywhere; color:var(--ax-fg-secondary); }
 .stitch-teaching li > small { display: block; margin-top: 4px; color: var(--ax-fg-tertiary); font-size: var(--ax-text-caption); }
 .stitch-teaching-preparations p, .stitch-teaching-history p { font-size: var(--ax-text-caption); }
 .stitch-teaching-preparations section > h3 { margin-bottom: 8px; }

@@ -147,7 +147,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const [listLoading,setListLoading]=useState(true), [listFailure,setListFailure]=useState<{kind:"incompatible"|"unavailable";error:unknown}|null>(null);
   const exchangePage=pageId==="16", embedded=exchangePage&&embeddedExchange;
   const [selected,setSelected]=useState<RecordView|null>(null), [draft,setDraft]=useState(()=>retained?.form??blank(kinds[pageId]?.[0] ?? "observation"));
-  const [knowledge,setKnowledge]=useState<Knowledge|null>(()=>retained?.knowledge_id?{knowledge_id:retained.knowledge_id,head:`保留的来源 ${retained.knowledge_id}`}:null), [query,setQuery]=useState(""), [results,setResults]=useState<Knowledge[]>([]);
+  const [knowledge,setKnowledge]=useState<Knowledge|null>(()=>retained?.knowledge_id?{knowledge_id:retained.knowledge_id,head:"上次选择的知识 · 保存前请核对"}:null), [query,setQuery]=useState(""), [results,setResults]=useState<Knowledge[]>([]);
   const [courses,setCourses]=useState<Course[]>([]), [courseId,setCourseId]=useState<string|null>(retained?.course_id??null), [itemKey,setItemKey]=useState<string|null>(retained?.item_key??null), [assessmentId,setAssessmentId]=useState<string|null>(retained?.assessment_id??null);
   const [courseMessage,setCourseMessage]=useState("文字记录可不选课程。");
   const [courseCursor,setCourseCursor]=useState<string|null>(null), [courseFailure,setCourseFailure]=useState(false);
@@ -313,7 +313,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   function beginChild(row:RecordView) {
     if(lock.current||pending)return;
     const allowed=parents[draft.kind];if(row.withdrawn || !allowed?.includes(row.record.kind)){note("请选择类型匹配且未撤回的父记录。");return;}
-    changeSelection();clearCourseCatalog();setParent(row);setKnowledge({knowledge_id:row.record.knowledge_id,head:`父记录绑定知识 ${row.record.knowledge_id}`});setCourseId(row.record.course_id);setItemKey(null);setAssessmentId(null);note("已沿用父记录的知识和课程版本，新记录尚未保存。");
+    changeSelection();clearCourseCatalog();setParent(row);setKnowledge({knowledge_id:row.record.knowledge_id,head:`沿用“${row.record.purpose}”的知识`});setCourseId(row.record.course_id);setItemKey(null);setAssessmentId(null);note("已沿用父记录的知识和课程版本，新记录尚未保存。");
   }
   async function preparePractice(action:PracticeAction,basis:RecordView|null) {
     if(lock.current||pending||preparationAttempt.current)return;
@@ -326,7 +326,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
         if(confirmed.withdrawn||!sameValue(confirmed.record,basis.record)||confirmed.content_sha256!==basis.content_sha256)throw new Error("实践依据与所选固定记录不同；原输入保留。");}
       if(request!==epoch.current)return;
       const content=practiceDraft(action);setDraft({...blank(content.kind),...content,feedback_class:content.kind==="feedback"?"expression_fit":null});
-      setParent(confirmed);if(confirmed)setKnowledge({knowledge_id:confirmed.record.knowledge_id,head:`实践依据 ${confirmed.record.knowledge_id}`});
+      setParent(confirmed);if(confirmed)setKnowledge({knowledge_id:confirmed.record.knowledge_id,head:`沿用“${confirmed.record.purpose}”的知识`});
       clearCourseCatalog();setCourseId(confirmed?.record.course_id??null);setItemKey(null);setAssessmentId(null);setPreparation(null);setSavedPreparation("");
       setSelected(null);currentSelection.current=null;setPractice(false);
       note("已准备实践文字草稿，请补充实际过程或反馈后保存。");
@@ -340,7 +340,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       // A failed read or a recheck of the same immutable knowledge must not erase old course/question/assessment pins.
       if(knowledge?.knowledge_id===row.knowledge_id){setKnowledge(row);note("已核对当前来源知识；原课程和题目关联保留。");return;}
       changeSelection();setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);clearCourseCatalog();
-      note(saved.status==="candidate"?"已绑定未接纳的知识候选，内容未核验，不能正式交付。":"已核对不可变知识身份，保存不代表掌握。");}
+      note(saved.status==="candidate"?"已绑定未接纳的知识候选，内容未核验，不能正式交付。":"已核对来源知识的固定版本。保存记录不会改变掌握情况。");}
   });}
   function clearCourseCatalog() {
     setCourses([]);setCourseCursor(null);consumedCourseCursors.current.clear();setCourseFailure(false);
@@ -618,7 +618,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   }
   const source=practiceOrigin?.recordId===selected?.record.record_id?practiceOrigin?.source:undefined;
   const pageKinds=kinds[pageId]??[],formKinds=[...new Set([...pageKinds,draft.kind])], visible=pageId==="16"?items:items.filter(row=>pageKinds.includes(row.record.kind));
-  const eligible=items.filter(row=>!row.withdrawn&&parents[draft.kind]?.includes(row.record.kind));
+  const parentKinds:readonly Kind[]=practiceEntry?.parents.length?practiceEntry.parents:parents[draft.kind]??[];
+  const eligible=items.filter(row=>!row.withdrawn&&parentKinds.includes(row.record.kind));
   const archive=journey?.item_key===initialItemKey?journey?.archivedReview:undefined;
   const learningPage=pageId==="11"||pageId==="12";
   const inLibrary=learningPage && Boolean(initialItemKey || libraryTabs);
@@ -768,7 +769,9 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   // the same submission intent. Source/parent/actor validation stays in save().
   const associationHelpId=issueId+"-formal-association";
   const associationFields=<details className="stitch-teaching-properties"><summary>记录属性与关联</summary>{explain("kind","parent","scope","privacy","feedback","rubric")}<div><label>记录类型<select {...fieldProps("kind")} disabled={fixedPreparation} value={draft.kind} onChange={event=>{setIssue(null);setDraft(previous=>({...previous,kind:event.target.value as Kind}));setParent(null);}}>{formKinds.map(kind=><option key={kind} value={kind}>{names[kind]}</option>)}</select></label>
-          <label>父记录<select {...fieldProps("parent")} aria-required={parentRequired} value={parent?.record.record_id??""} onChange={event=>{const row=eligible.find(item=>item.record.record_id===event.target.value);if(row)beginChild(row);else setParent(null);}}><option value="">请选择父记录</option>{eligible.map(row=><option key={row.record.record_id} value={row.record.record_id}>{names[row.record.kind]} · {row.record.purpose}</option>)}</select></label>
+          <label>父记录<select {...fieldProps("parent")} aria-required={parentRequired} value={parent?.record.record_id??""} onChange={event=>{const row=eligible.find(item=>item.record.record_id===event.target.value);if(row)beginChild(row);else setParent(null);}}><option value="">{parentRequired && loaded && !listLoading && !eligible.length
+            ? (cursor ? "本批没有可选记录，请读取更多" : "还没有可用的"+parentKinds.map(kind=>names[kind]).join("或")+"记录")
+            : "请选择父记录"}</option>{eligible.map(row=><option key={row.record.record_id} value={row.record.record_id}>{names[row.record.kind]} · {row.record.purpose}</option>)}</select></label>
           <label>范围<select {...fieldProps("scope")} disabled={fixedPreparation} value={draft.scope} onChange={event=>setDraft(previous=>({...previous,scope:event.target.value as TeachingRecord["scope"]}))}><option value="personal">个人记录</option><option value="manual_exchange">人工交换</option></select></label><label>隐私<select {...fieldProps("privacy")} disabled={fixedPreparation} value={draft.privacy} onChange={event=>setDraft(previous=>({...previous,privacy:event.target.value as TeachingRecord["privacy"]}))}><option value="local_only">仅本地</option><option value="authorized_export">授权导出</option></select></label>
           <label className="stitch-teaching-checkbox"><input type="checkbox" checked={draft.assisted} onChange={event=>setDraft(previous=>({...previous,assisted:event.target.checked}))}/>使用了辅助（不自动判定行为者）</label><label>内容来源声明（不授予行为者权限）<select value={draft.producer_kind} onChange={event=>setDraft(previous=>({...previous,producer_kind:event.target.value as TeachingRecord["producer_kind"]}))}><option value="human_authored">人工撰写</option><option value="external_material">外部材料</option><option value="machine_generated">机器生成</option></select></label><label>评测准则版本<input {...fieldProps("rubric")} value={draft.rubric_version} onChange={event=>setDraft(previous=>({...previous,rubric_version:event.target.value}))}/></label>
           {draft.kind==="feedback"?<label>反馈分类<select {...fieldProps("feedback")} aria-required="true" value={draft.feedback_class??""} onChange={event=>setDraft(previous=>({...previous,feedback_class:(event.target.value||null) as TeachingRecord["feedback_class"]}))}><option value="">请选择</option>{feedbackClasses.map(value=><option key={value} value={value}>{feedbackLabels[value]}</option>)}</select></label>:null}
@@ -839,7 +842,12 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       <aside className="stitch-teaching-support" aria-label={exchangePage?"教学交换记录":"教学历史与来源"}>
         {showStageEditor&&!exchangePage ?<section className="stitch-teaching-card stitch-teaching-source" aria-label="真实教学来源"><h3>{overviewStage?"关联来源 · 仅正式记录需要":"选择来源"}</h3>
         <div className="tide-teaching-scroll" role="region" aria-label="教学来源选择" tabIndex={0}>
-        {explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>setQuery(event.target.value)}/></label><button disabled={busy||pending}>搜索来源知识</button></form><ul>{results.map(row=><li key={row.knowledge_id}><button disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
+        {explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>{setQuery(event.target.value);setResults([]);}}/></label><button disabled={busy||pending}>搜索来源知识</button></form>
+        <ul aria-label="可关联的知识">{results.map(row=><li key={row.knowledge_id}>
+          <button type="button" aria-pressed={knowledge?.knowledge_id===row.knowledge_id}
+            disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button>
+        </li>)}</ul>
+        {knowledge && <p className="teaching-source-caption">已选来源 · {knowledge.head}</p>}
       <button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses()}>读取可选课程</button><p role={courseFailure?"alert":"status"}>{courseMessage}</p>
       <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courseId&&!courses.some(row=>row.manifest_id===courseId)?<option value={courseId} disabled>保留的课程关联 · 未列入当前批次</option>:null}{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{documentDisplayTitle(row.title)}{row.stale?" · 来源失效":""}</option>)}</select></label>
       {courseCursor?<button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses(courseCursor)}>读取更多课程</button>:null}

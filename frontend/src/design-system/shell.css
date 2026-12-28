@@ -262,9 +262,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* An icon in a control keeps its size. A squeezed icon reads as a broken glyph. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page] :is(button,[role=button]) > svg {flex:none;}
-/* 列表项里的按钮是标题，不是居中标签。 */
+/* 用户内容可跨行，保持列表标题左对齐。工具组沿用自身布局。 */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-  .space-view[data-space-page] :is(ul,ol) li > button {text-align:start;}
+  .space-view[data-space-page] :is(ul,ol) li > button:only-of-type:not(:where(
+    [role], [aria-haspopup], [data-variant], [role=toolbar] *, nav *, .aaos-dialog-content *,
+    .fusion-classroom *, .tide-original-scroll *, .research-original-view *)) {
+  min-width:0;max-width:100%;text-align:start;justify-content:flex-start;
+  white-space:normal;overflow-wrap:anywhere;
+}
 /* 学习库的练习区：状态与空状态按内容宽度铺满。 */
 .practice-start > :is(.aaos-empty,.aaos-banner) {justify-self:stretch;}
 

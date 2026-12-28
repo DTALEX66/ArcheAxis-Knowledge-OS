@@ -83,7 +83,7 @@ export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, e
   const [lesson, setLesson] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
+  const [failure, setFailure] = useState<{ cause: unknown; specific?: boolean } | null>(null);
   const epoch = useRef(0);
   const sourceVisitSerial = useRef(0);
   const sourceTrigger=useRef<HTMLButtonElement>(null);
@@ -187,7 +187,16 @@ export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, e
       if (!current(request)) return;
       const rendered = await snapshot(saved, request, true);
       if (current(request) && rendered) {setCourse(saved);setLesson(rendered);setMessage("已打开新课时。");onCourseCreated?.(saved.id);}
-    } catch (error) {if (current(request)) {setMessage("课程未能读取，请先核对所选知识及保存结果。");setFailure({cause:error});}}
+    } catch (error) {
+      if (!current(request)) return;
+      const status = (error as {status?:unknown} | null)?.status;
+      // A conflict can also mean the source is no longer eligible.
+      const hint = status === 409 ? "课程来源或版本未能核对。请重新搜索并选择有来源位置的有效知识。"
+        : status === 503 ? "课程服务暂时不可用。请先查看课程目录，确认保存情况后再重试。"
+        : null;
+      setMessage(hint ?? "课程未能读取，请先核对所选知识及保存结果。");
+      setFailure({cause:error, specific:!!hint});
+    }
     finally {if (current(request)) setBusy(false);}
   }
   async function visitSource() {
@@ -255,7 +264,7 @@ export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, e
   const refresh=courseId?<button type="button" disabled={busy} onClick={refreshStored}>重新读取保存的课程</button>:null;
   return <section aria-label="课程与课时" className={compact?"learning-lesson":undefined}>
     {!compact&&<><h4>课程与课时</h4><p>课程取自已接受的知识，生成不计入掌握记录。</p></>}
-    {!readOnly && knowledgeId && !courseId ? <button disabled={busy} onClick={() => void generate()}>从当前知识生成课程与课时</button> : null}
+    {!readOnly && knowledgeId && !courseId ? <button disabled={busy} aria-busy={busy} onClick={() => void generate()}>{busy ? "正在生成并核对课时…" : "从当前知识生成课程与课时"}</button> : null}
     {(!compact || !course) && refresh}
     {course ? <article className="library-document" aria-label="课程候选课时">{compact?<h2>{course.title}</h2>:<h5>{course.title}</h5>}<p>{course.stale ? "历史课程 · 来源绑定失效 · 只读" : compact ? "固定版本 · 课程待复核" : "课程候选 · 需人工复核 · 来源版本已由本地服务核对"}</p>
       {body!==null?<section aria-label="已保存课时正文"><h6>课时正文</h6><div className="course-statement" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{body}</div></section>:
@@ -278,7 +287,7 @@ export function KnowledgeCoursePanel({ compact = false, knowledgeId, courseId, e
       {!compact && onReadSource && sourceVisitActive && lesson ? <button type="button" ref={sourceTrigger} disabled={busy || sourceChecking}
         onClick={() => void visitSource()}>{sourceChecking ? "正在核对课时来源…" : "定位课时原文"}</button> : null}
       {!compact && !readOnly && !course.stale && lesson ? <button disabled={busy} onClick={() => void study()}>由课程课时建立学习问题</button> : null}</article> : null}
-    {message && !(compact && course && !failure && (message==="已打开保存的课程。" || message==="已打开新课时。")) ? <p role={failure ? "alert" : "status"}>{message}{failure ? coreFailureReason(failure.cause) : null}</p> : null}
+    {message && !(compact && course && !failure && (message==="已打开保存的课程。" || message==="已打开新课时。")) ? <p role={failure ? "alert" : "status"}>{message}{failure && !failure.specific ? coreFailureReason(failure.cause) : null}</p> : null}
     {failure ? <RawReceiptButton label="课程与课时操作失败" payload={failure.cause}/> : null}
   </section>;
 }

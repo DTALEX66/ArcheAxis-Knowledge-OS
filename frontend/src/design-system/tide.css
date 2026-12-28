@@ -872,7 +872,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 
   & :is(.stitch-library-results,.stitch-reader-page .cue-desk,
       .stitch-settings-pane:not([hidden]),.learning-knowledge,
-      .learning-directory:not(.learning-knowledge),.practice-start,
+      .learning-directory:not(.learning-knowledge),.learning-source-picker,.practice-start,
       .aaos-learning-library-tabs [role=tabpanel] .stitch-relations-page) {
     box-sizing:border-box;
     min-width:0;
@@ -880,6 +880,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border:var(--tide-panel-edge);
     border-radius:var(--tide-panel-radius);
     background:var(--sideglass-contained-panel,var(--commercial-panel));
+  }
+  & :is(.learning-source-results,.stitch-teaching-card) li > button {
+    height:auto;min-height:40px;padding:8px 12px;
+    &:is([aria-pressed=true],[aria-expanded=true]) {
+      background:var(--ax-accent-soft);border-color:var(--aaos-focus);
+    }
   }
   & :is(.stitch-library-heading,.stitch-reader-heading,.stitch-settings-topic,
       .stitch-learning-card-heading,.commercial-ai-heading,.tide-study-title) {

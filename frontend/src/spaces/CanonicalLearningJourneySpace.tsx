@@ -6,6 +6,7 @@ import { courseLearningTarget } from "../presentation/courseLearningTarget";
 import { coreCommand } from "../api/core";
 import { coreFailureReason } from "../presentation/labels";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
+import { readCurrentness } from "../components/KnowledgeCurrentnessNotice";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { useLearningStart } from "./useLearningStart";
@@ -78,6 +79,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
+  const [sourceChoice, setSourceChoice] = useState<{ id:string; epoch:number; issue?:string }>();
   const [results, setResults] = useState<KnowledgeRow[]>([]);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -130,7 +132,16 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     } finally { if (epoch === catalogEpoch.current) setLoading(false); }
   }
   useEffect(() => { void load(); return () => { catalogEpoch.current++; sourceEpoch.current++; }; }, []);
+  // A later search or a return to the catalogue supersedes pending selection reads.
+  useLayoutEffect(() => {
+    if (learningPane !== "sources") {
+      sourceEpoch.current++;
+      setSourceChoice(undefined);
+      setSearching(false);
+    }
+  }, [learningPane]);
   async function search() {
+    setSourceChoice(undefined); setResults([]);
     const epoch = ++sourceEpoch.current; setSearching(true); setSourceFailure(null); setSearched(false);
     try {
       const value = record(await coreCommand("search", { q: query, active_only: true }));
@@ -142,14 +153,29 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     finally { if (epoch === sourceEpoch.current) setSearching(false); }
   }
   async function chooseKnowledge(row: KnowledgeRow) {
-    const epoch = ++sourceEpoch.current; setSearching(true); setSourceFailure(null);
+    const epoch = ++sourceEpoch.current; setSearching(true); setSourceFailure(null); setSourceChoice(undefined);
     try {
       const knowledge = record(await coreCommand("knowledge_get", { id: row.knowledge_id }));
       if (knowledge.knowledge_id !== row.knowledge_id || knowledge.status !== "accepted") throw new Error("course requires accepted knowledge");
-      if (epoch === sourceEpoch.current) {
-        setReturnItemKey(undefined); setKnowledgeId(row.knowledge_id); setKnowledgeTitle(row.head); setCourseId(undefined); setItemKey(undefined);
-        showLearningPane("courses");onOpenPage?.("07");
+      if (epoch !== sourceEpoch.current) return;
+      const id = row.knowledge_id;
+      if (typeof knowledge.source_id !== "string" || !knowledge.source_id.trim()
+        || typeof knowledge.anchor_id !== "string" || !knowledge.anchor_id.trim()) {
+        setSourceChoice({id, epoch, issue:"这条知识未关联来源位置。请选择能回查出处的知识。"});
+        return;
       }
+      const proof = readCurrentness(await coreCommand("knowledge_qualification", {id}), id);
+      if (epoch !== sourceEpoch.current) return;
+      if (!proof.active || proof.currentness !== "current" || proof.status !== "accepted") {
+        setSourceChoice({id, epoch, issue:"这条知识已不再适用，请重新搜索当前版本。"});
+        return;
+      }
+      if (libraryTabs && pageId === "07") {
+        setSourceChoice({id, epoch});
+        return;
+      }
+      setReturnItemKey(undefined); setKnowledgeId(id); setKnowledgeTitle(row.head); setCourseId(undefined); setItemKey(undefined);
+      showLearningPane("courses");onOpenPage?.("07");
     } catch (error) { if (epoch === sourceEpoch.current) { setSourceFailure({ label: "课程来源核对失败", message: "此知识暂不能用于生成课程，请核对来源。", cause: error }); } }
     finally { if (epoch === sourceEpoch.current) setSearching(false); }
   }
@@ -411,12 +437,38 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
           resourceReview={resourceRequest?.kind==="review"?resourceRequest:undefined}
           initialItemKey={resourceRequest?.kind==="review"&&handledResource.current!==resourceRequest?resourceRequest.itemKey:itemKey} onItemSelected={key=>{setItemKey(key);onLearningItem?.(key);}} /> : <section className="stitch-learning-glass stitch-learning-empty"><h3>选择本次学习项目</h3><p>先从课时建立练习题。</p><button type="button" onClick={() => showLearningPane("courses")}>查看已保存课程</button></section>}
       </section>
-      <section tabIndex={-1} hidden={learningPane !== "sources"} className="stitch-learning-stage stitch-learning-glass" aria-label="课程来源选择"><h3>选择课程来源</h3>
-        <p>这里查找已接纳的知识。要从原件、笔记或学习记录继续，请打开资料库。</p>
-        {onOpenPage&&<button type="button" onClick={()=>onOpenPage("02")}>从资料库继续学习</button>}
-        <form className="stitch-learning-source-search" onSubmit={event => { event.preventDefault(); void search(); }}><label>查找课程来源知识<input value={query} onChange={event => setQuery(event.target.value)} /></label><button disabled={searching}>搜索知识</button></form>
-        {searched && !results.length ? <p>未找到知识，请更换关键词。</p> : null}
-        <ul className="stitch-learning-course-list" aria-label="课程来源搜索结果">{results.map(row => <li key={row.knowledge_id}><button disabled={searching} onClick={() => void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
+      <section tabIndex={-1} hidden={learningPane !== "sources"} className="stitch-learning-stage stitch-learning-glass learning-source-picker" aria-label="课程来源选择">
+        <div className="learning-source-header">
+          <div><h3>选择课程来源</h3><p>查找已接纳的知识。生成课程需要有来源位置的有效版本。</p></div>
+          {onOpenPage&&<button type="button" onClick={()=>onOpenPage("02")}>从资料库继续学习</button>}
+        </div>
+        <form className="stitch-learning-source-search" onSubmit={event => { event.preventDefault(); void search(); }}>
+          <label>查找课程来源知识<input value={query} onChange={event => {
+            sourceEpoch.current++; setSearching(false); setSourceFailure(null); setSourceChoice(undefined);
+            setSearched(false); setResults([]); setQuery(event.target.value);
+          }} /></label>
+          <button className="learning-primary" disabled={searching}>搜索知识</button>
+        </form>
+        {searched && !results.length ? <p role="status">未找到知识，请更换关键词。</p> : null}
+        <ul className="learning-source-results" aria-label="课程来源搜索结果" aria-busy={searching}>
+          {results.map(row => {
+            const choice = sourceChoice?.id === row.knowledge_id ? sourceChoice : undefined;
+            return <li key={row.knowledge_id}>
+              <button type="button" aria-expanded={!!choice} onClick={() => {
+                if (choice) { sourceEpoch.current++; setSourceChoice(undefined); }
+                else void chooseKnowledge(row);
+              }}>{row.head}</button>
+              {choice && (choice.issue ? <p role="alert">{choice.issue}</p> : <div className="learning-source-confirm">
+                <p role="status">已关联来源位置。生成课程不会改写原知识，也不记录掌握。</p>
+                <KnowledgeCoursePanel compact knowledgeId={row.knowledge_id} onCourseCreated={id => {
+                  if (sourceEpoch.current !== choice.epoch) return;
+                  setReturnItemKey(undefined); setKnowledgeId(row.knowledge_id); setKnowledgeTitle(row.head);
+                  setItemKey(undefined); setCourseId(id); showLearningPane("courses"); void load();
+                }}/>
+              </div>)}
+            </li>;
+          })}
+        </ul>
       </section>
       <section tabIndex={-1} hidden={learningPane !== "imports"} className="stitch-learning-stage" aria-label="外部课程内容槽">
         {classroomVisited && <Suspense fallback={<p role="status">正在打开课堂…</p>}>

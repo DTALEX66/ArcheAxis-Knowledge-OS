@@ -18,7 +18,8 @@ beforeEach(() => {
   bridge.call.mockReset(); bridge.call.mockImplementation(async (operation: string) => {
     if (operation === "course_list") return { items: [row("c1")], next_cursor: null };
     if (operation === "search") return { items: [{ knowledge_id: "k1", head: "真实知识" }] };
-    if (operation === "knowledge_get") return { knowledge_id: "k1", status: "accepted" };
+    if (operation === "knowledge_get") return { knowledge_id: "k1", status: "accepted", source_id: "s1", anchor_id: "a1" };
+    if (operation === "knowledge_qualification") return {knowledge_id:"k1",exists:true,status:"accepted",currentness:"current",active:true,superseded_by:null,successor_count:0,valid_to:null};
     throw new Error(operation);
   });
 });
@@ -107,6 +108,53 @@ it("rechecks source knowledge before offering candidate creation", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "真实知识" }));
   await waitFor(() => expect(bridge.call).toHaveBeenCalledWith("knowledge_get", { id: "k1" }));
   expect(screen.getByText(/课程读回 k1/)).toBeInTheDocument();
+});
+it("keeps an unlocated source in search without dispatching generation", async () => {
+  const saved = bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation((op: string, p: unknown) => op === "knowledge_get"
+    ? Promise.resolve({knowledge_id:"k1",status:"accepted",source_id:null,anchor_id:null}) : saved(op,p));
+  render(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
+  const user=userEvent.setup();
+  await user.click(await screen.findByText("课程工具"));
+  await user.click(screen.getByRole("button",{name:"课程来源"}));
+  const field=screen.getByRole("textbox",{name:"查找课程来源知识"});
+  await user.type(field,"真实{Enter}");
+  const hit=await screen.findByRole("button",{name:"真实知识"});
+  hit.focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByText(/未关联来源位置/)).toBeVisible();
+  expect(field).toHaveValue("真实");
+  expect(hit).toHaveFocus();
+  expect(screen.queryByText(/课程读回 k1/)).toBeNull();
+  expect(bridge.call.mock.calls.map(([op])=>op)).not.toContain("course_from_knowledge");
+  await user.type(field,"记录");
+  expect(screen.queryByText(/未关联来源位置/)).toBeNull();
+  expect(screen.queryByRole("button",{name:"真实知识"})).toBeNull();
+});
+it("retains an eligible search result and ignores a late check from the previous query",async()=>{
+  const saved=bridge.call.getMockImplementation()!;
+  let release!:(v:unknown)=>void;
+  const pending=new Promise(resolve=>{release=resolve;});
+  bridge.call.mockImplementation((op:string,p:unknown)=>op==="knowledge_qualification"?pending:saved(op,p));
+  render(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
+  const user=userEvent.setup();
+  await user.click(await screen.findByText("课程工具"));
+  await user.click(screen.getByRole("button",{name:"课程来源"}));
+  const field=screen.getByRole("textbox",{name:"查找课程来源知识"});
+  await user.type(field,"真实{Enter}");
+  await user.click(await screen.findByRole("button",{name:"真实知识"}));
+  await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_qualification",{id:"k1"}));
+  await user.type(field,"记录");
+  release(await saved("knowledge_qualification"));
+  await user.keyboard("{Enter}");
+  const hit=await screen.findByRole("button",{name:"真实知识"});
+  expect(screen.queryByText(/课程读回 k1/)).toBeNull();
+  await user.click(hit);
+  expect(await screen.findByText(/课程读回 k1/)).toBeVisible();
+  expect(hit).toHaveAttribute("aria-expanded","true");
+  expect(field).toHaveValue("真实记录");
+  await user.click(hit);
+  expect(screen.queryByText(/课程读回 k1/)).toBeNull();
 });
 it("does not treat rejected knowledge as a usable course source", async () => {
   const original = bridge.call.getMockImplementation()!;
