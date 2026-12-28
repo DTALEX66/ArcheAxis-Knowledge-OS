@@ -1,5 +1,5 @@
 import { FutureHostBoundary, useFutureHostReadBasis, resourceHostObject } from "../components/FutureHostBoundary";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Cable, GraduationCap, Puzzle, Cpu, PanelsTopLeft, FileCode, Package, Clock3, CircleSlash } from "lucide-react";
 import { coreCommand } from "../api/core";
@@ -98,6 +98,9 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const [category, setCategory] = useState<ResourceClass | "all">("all");
   const [statusFilter,setStatusFilter]=useState<DirectoryStatusFilter>("all");
   const [sourcePage,setSourcePage]=useState(0);
+  const sourceSearch=useRef<HTMLInputElement>(null);
+  const sourceList=useRef<HTMLUListElement>(null);
+  const focusAfterPaging=useRef<"first"|"selected"|null>(null);
   const selectedHeading=useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<ResourceEntry | null>(null);
   const [read, setRead] = useState<Read>({ state: "not_read" });
@@ -210,6 +213,18 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     && (!term || JSON.stringify({ names: [resourceTitle(entry), ...entry.display_names], key: entry.stable_key, mode: entry.absorption_mode, reason: entry.classification_reason, qualification: entry.qualification.reason, conflicts: entry.original_surface.conflicts }).toLocaleLowerCase().includes(term))),[projected,category,statusFilter,term]);
   const pageCount=Math.max(1,Math.ceil(visible.length/RESOURCE_PAGE_SIZE));
   const currentPage=Math.min(sourcePage,pageCount-1);
+  function turnSourcePage(next:number, target:"first"|"selected"="first") {
+    focusAfterPaging.current=target;
+    setSourcePage(next);
+  }
+  useLayoutEffect(()=>{
+    const target=focusAfterPaging.current;
+    if (!target) return;
+    focusAfterPaging.current=null;
+    const button=sourceList.current?.querySelector<HTMLButtonElement>(target==="selected"?'button[aria-pressed="true"]':"button");
+    button?.focus({preventScroll:true});
+    button?.scrollIntoView?.({block:"nearest"});
+  },[currentPage]);
   const pageRows=visible.slice(currentPage*RESOURCE_PAGE_SIZE,(currentPage+1)*RESOURCE_PAGE_SIZE);
   const selectedIndex=selected?visible.findIndex(({entry})=>entry.stable_key===selected.stable_key):-1;
   function chooseSource(entry:ResourceEntry){if(selected===entry){selectedHeading.current?.scrollIntoView?.({block:"nearest"});selectedHeading.current?.focus({preventScroll:true});}else setSelected(entry);}
@@ -221,14 +236,17 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
 
   const directory = <section className="resource-directory-pane" data-source-selection={selected?"selected":"waiting"} data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
     <p className="resources-intro">查看 {RESOURCE_CATALOG.entries.length} 项资源来源（不是能力数量）。工作区开关、连接与具体任务授权分别确认。</p>
-    <div className="resources-controls"><AaosField label="查找资源" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
+    <div className="resources-controls"><AaosField ref={sourceSearch} label="查找资源" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
       <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={value=>{setCategory(value);setSourcePage(0);}}/>
       <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={value=>{setStatusFilter(value);setSourcePage(0);}}/>
     </div>
-    <p>筛选结果 {visible.length} 项。浏览不会安装、升级、授权或启动组件。</p>
-    {!visible.length?<p>没有匹配的来源。<Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");setSourcePage(0);}}>清空来源筛选</Button></p>:null}
-    <div className="stitch-resource-browser resources-directory">
-      <div className="resources-list-pane"><ul className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => {
+    <p><span role="status">筛选结果 {visible.length} 项。</span>浏览不会安装、升级、授权或启动组件。</p>
+    {!visible.length && <div className="resources-empty">
+      <span>没有匹配的来源。可更换关键词或清空筛选。</span>
+      <Button onClick={()=>{setQuery("");setCategory("all");setStatusFilter("all");setSourcePage(0);sourceSearch.current?.focus();}}>清空来源筛选</Button>
+    </div>}
+    <div className="stitch-resource-browser resources-directory" data-no-matches={!visible.length}>
+      <div className="resources-list-pane"><ul ref={sourceList} className="resources-list" aria-label="来源列表">{pageRows.map(({entry,slot}) => {
         const Glyph=resourceClassGlyph[entry.surface_class];
         return <li key={entry.stable_key} data-resource-key={entry.stable_key}><button aria-pressed={selected?.stable_key === entry.stable_key} onClick={() => chooseSource(entry)}>
           <Glyph size={22} className="resource-class-icon" aria-hidden="true" focusable="false"/>
@@ -236,13 +254,13 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
         </button></li>;
       })}</ul>
       {visible.length>RESOURCE_PAGE_SIZE?<div className="resources-pagination" role="group" aria-label="来源分页">
-        <Button disabled={currentPage===0} onClick={()=>setSourcePage(currentPage-1)}>上一页来源</Button>
+        <Button disabled={currentPage===0} onClick={()=>turnSourcePage(currentPage-1)}>上一页来源</Button>
         <span aria-live="polite">第 {currentPage+1} / {pageCount} 页 · {visible.length} 项</span>
-        <Button disabled={currentPage+1>=pageCount} onClick={()=>setSourcePage(currentPage+1)}>下一页来源</Button>
+        <Button disabled={currentPage+1>=pageCount} onClick={()=>turnSourcePage(currentPage+1)}>下一页来源</Button>
       </div>:null}</div>
       <div className="resources-inspector-stack"><aside aria-label="资源来源详情" className="stitch-resource-details">{selected ? <>
         <h3 ref={selectedHeading} tabIndex={-1}>{resourceTitle(selected)}</h3>
-        {selectedIndex<0?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)!==currentPage?<p>已选来源位于第 {Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)+1} 页，详情仍保留。 <Button onClick={()=>setSourcePage(Math.floor(selectedIndex/RESOURCE_PAGE_SIZE))}>返回所选来源页</Button></p>:null}
+        {selectedIndex<0?<p>已选来源不在当前筛选结果，仍保留其详情。</p>:Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)!==currentPage?<p>已选来源位于第 {Math.floor(selectedIndex/RESOURCE_PAGE_SIZE)+1} 页，详情仍保留。 <Button onClick={()=>turnSourcePage(Math.floor(selectedIndex/RESOURCE_PAGE_SIZE),"selected")}>返回所选来源页</Button></p>:null}
         <p>类别：{SURFACE_CLASS_LABEL[selected.surface_class]} · 历史接入方式：{absorptionLabel[selected.absorption_mode] ?? "待确认"}</p>
         <section aria-label="使用条件"><h4>使用条件</h4>
           <p>许可历史依据：{evidenceStateLabel[selected.qualification.evidence.license.state]??"尚未核实"}。本次任务授权仍需另行确认；历史记录不代表当前可用。</p>

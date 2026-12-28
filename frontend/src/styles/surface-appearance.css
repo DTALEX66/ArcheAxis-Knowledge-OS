@@ -59,7 +59,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:grid;position:absolute;inset:2.8%;grid-template-columns:16% minmax(0,1fr) 25%;
     grid-template-rows:11% minmax(0,1fr) 34%;gap:3% 2%;font-size:clamp(9px,.8vw,13px);color:var(--commercial-fg);
   }
-  & .appearance-sample-brand {grid-area:1/1;font-weight:720;white-space:nowrap;align-self:center}
+  & .appearance-sample-brand {grid-area:1/1;min-width:0;width:100%;height:100%;max-height:100%;object-fit:contain;object-position:left center;}
   & .appearance-sample-nav {
     grid-area:1/2/2/4;display:flex;align-items:center;justify-content:space-around;gap:1%;padding:3px 10px;border-radius:99px;
     justify-self:center;width:86%;background:var(--sideglass-control);border:1px solid var(--sideglass-edge);

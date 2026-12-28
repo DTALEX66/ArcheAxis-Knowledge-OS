@@ -1,6 +1,6 @@
 import {AaosSelect} from "../design-system/AaosSelect";
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, BookOpen, ClipboardList, Clock3, FileStack, FlaskConical, House, Layers, MapPin, Search, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeftRight, BookOpen, ChevronRight, ClipboardList, Clock3, GitBranch, FileStack, FlaskConical, House, Layers, MapPin, Search, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { capabilityPlacementFor } from "../api/generated/capability-placement";
 import { futureSlotFor } from "../api/generated/future-slot-projection";
@@ -159,6 +159,11 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   const directionArea = term && directionCount ? groups.find(group=>group.rows.some(row=>row.source==="兼容方向"))?.area : undefined;
   const area = selection.query===query ? selection.area : "";
   const current = matched.includes(area) ? area : directionArea ?? (matched.length === 1 || (fixedSource && !term) ? matched[0] ?? "" : "");
+  const branches = groups.filter(group => group.area === current && group.rows.length);
+  function collapseArea() {
+    root.current?.querySelector<HTMLButtonElement>('.org-area-card[aria-pressed="true"]')?.focus();
+    setSelection({area:"",query});
+  }
   return <section ref={root} className="task-index" aria-label="按区域与环节查找">
     <div className="org-toolbar">
       <strong>{fixedSource ? "按业务区域查看计划位置" : "按区域与环节查找"}</strong>
@@ -179,9 +184,19 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
       })}
     </div>
     {!matched.length && <p>{fixedSource ? "没有匹配的计划位置，可清空搜索查看全部。" : "此来源下没有匹配项，可切换来源或清空搜索。"}</p>}
-    {current && groups.filter(group => group.area === current && group.rows.length).map(group =>
-      <TaskStep key={[current,group.step,source,query].join("/")} group={group} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
-        showIdentity={exact} expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}
+    {current && <div className="org-branch">
+      <div className="org-branch-root">
+        <GitBranch size={18} aria-hidden="true"/>
+        <strong>{current} · {branches.length} 个环节</strong>
+        <span>{count(current)} 条{fixedSource ? "规划" : "登记"}</span>
+        {!directionArea && !fixedSource && matched.length > 1 &&
+          <button type="button" onClick={collapseArea}>收起环节</button>}
+      </div>
+      <div className="org-branches">{branches.map(group =>
+        <TaskStep key={[current,group.step,source,query].join("/")} group={group} onSettingsSection={onSettingsSection} onOpenPage={onOpenPage} onDetails={onDetails}
+          showIdentity={exact} expand={!!words.length && (count(current) <= 6 || group.rows.some(row=>row.source==="兼容方向"))}/>)}
+      </div>
+    </div>}
   </section>;
 }
 
@@ -190,11 +205,30 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
   onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void; expand:boolean;showIdentity:boolean;
 }) {
   const [pageIndex, setPageIndex] = useState(0);
+  const step=useRef<HTMLDetailsElement>(null);
+  const pageRequested=useRef(false);
+  function turnPage(next:number) {
+    pageRequested.current=true;
+    setPageIndex(next);
+  }
+  // Link navigation owns the initial focus. Only move it on explicit paging.
+  useLayoutEffect(()=>{
+    if (!pageRequested.current) return;
+    pageRequested.current=false;
+    const first=step.current?.querySelector<HTMLElement>("[data-task-id]");
+    first?.focus({preventScroll:true});
+    first?.scrollIntoView?.({block:"nearest"});
+  },[pageIndex]);
   const size = 6;
   const page = findUiPage(group.relatedPage);
   const setting = page?.id === "19" ? settingsDestinations[group.step] : undefined;
-  return <details className="org-step" open={expand}>
-    <summary>{group.displayStep} · {group.rows.length}</summary>
+  const location=setting?.[1] ?? page?.label;
+  return <details ref={step} className="org-step" open={expand}>
+    <summary>
+      <ChevronRight size={16} aria-hidden="true"/>
+      {group.displayStep} · {group.rows.length}
+      {location && location!==group.displayStep && <small className="org-step-link"><MapPin size={14} aria-hidden="true"/>{location}</small>}
+    </summary>
     {group.area === "协作" && <p>跨端同步和外部审阅尚未接入。可先到导入导出页查阅交接材料。</p>}
     {setting && onSettingsSection
       ? <button type="button" onClick={() => onSettingsSection(setting[0])}>相关页面 · {setting[1]}</button>
@@ -214,9 +248,9 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
       </div>;
     })}
     {group.rows.length > size && <div className="org-pages">
-      <button type="button" disabled={!pageIndex} onClick={() => setPageIndex(pageIndex-1)}>上一页</button>
-      <span>{pageIndex+1} / {Math.ceil(group.rows.length/size)}</span>
-      <button type="button" disabled={(pageIndex+1)*size >= group.rows.length} onClick={() => setPageIndex(pageIndex+1)}>下一页</button>
+      <button type="button" disabled={!pageIndex} onClick={() => turnPage(pageIndex-1)}>上一页</button>
+      <span aria-live="polite" aria-atomic="true">{pageIndex+1} / {Math.ceil(group.rows.length/size)}</span>
+      <button type="button" disabled={(pageIndex+1)*size >= group.rows.length} onClick={() => turnPage(pageIndex+1)}>下一页</button>
     </div>}
   </details>;
 }

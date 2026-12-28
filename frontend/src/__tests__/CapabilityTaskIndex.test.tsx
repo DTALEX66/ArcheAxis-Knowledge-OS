@@ -71,6 +71,7 @@ it("filters, pages and routes to the existing exchange surface without attemptin
   await user.click(view.getByText("知识库兼容性 · 185"));
   await user.click(view.getByText("下一页"));
   expect(view.getByText("2 / 31")).toBeVisible();
+  expect(view.getByText("2 / 31").closest(".org-step")!.querySelector("[data-task-id]")).toHaveFocus();
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"markdown/incremental_sync"}});
   expect(view.getByText(/尚无运行验证/)).toBeVisible();
   await user.click(view.getByRole("button",{name:/相关页面 · 导入导出/}));
@@ -159,6 +160,21 @@ it("matches software plus natural incremental/roundtrip terms against exactly th
     for(const row of actual)expect(row).toBeVisible();
     expect(within(view).getByText(new RegExp("命中 "+ids.length+" 条兼容方向"))).toBeVisible();
   }
+  expect(core).not.toHaveBeenCalled();
+});
+
+it("shows the selected area with its authored branches and returns focus on collapse",async()=>{
+  const user=userEvent.setup();render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const region=screen.getByRole("region",{name:"按区域与环节查找"});
+  const learning=within(region).getByRole("button",{name:/^学习库 · /});
+  await user.click(learning);
+  const groups=capabilityTasks.filter(group=>group.area==="学习库");
+  expect(region.querySelectorAll(".org-branch .org-step")).toHaveLength(groups.length);
+  expect(region.querySelector(".org-branch-root")).toHaveTextContent(groups.length+" 个环节");
+  await user.click(within(region).getByRole("button",{name:"收起环节"}));
+  expect(learning).toHaveFocus();
+  expect(learning).toHaveAttribute("aria-pressed","false");
+  expect(region.querySelector(".org-branch")).toBeNull();
   expect(core).not.toHaveBeenCalled();
 });
 

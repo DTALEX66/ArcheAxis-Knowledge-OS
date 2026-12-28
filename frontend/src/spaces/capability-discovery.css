@@ -122,3 +122,46 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   html[data-aaos-theme] .space-view[data-space-page="17"] .task-index .org-area-card[aria-pressed=true] {outline:2px solid Highlight;}
   html[data-aaos-theme] .space-view[data-space-page="17"] :is(.org-area-glyph,.org-placement-preview,.capability-family-glyph) {background:Canvas!important;color:CanvasText!important;}
 }
+
+/* Authored area → steps → entries. The page name is context, not a second button. */
+.space-view[data-space-page="17"] .task-index .org-branch {
+  --branch-line:color-mix(in srgb,currentColor 26%,transparent);
+  --branch-ink:var(--commercial-link,var(--ax-accent));
+  margin-block:6px 16px;
+  & .org-branch-root {
+    display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-height:40px;
+    & svg {color:var(--branch-ink);}
+    & span {font-size:.8125rem;}
+    & button {margin-inline-start:auto;}
+  }
+  & .org-branches {
+    padding:6px 0 3px 18px;margin-inline-start:8px;border-inline-start:1px solid var(--branch-line);
+    display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr));gap:8px 18px;
+  }
+  & details.org-step {
+    min-width:0;padding:0;border:0;
+    &[open] {grid-column:1/-1;}
+    & > summary {
+      display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;position:relative;
+      box-sizing:border-box;min-height:44px;padding:9px 12px;list-style:none;
+      border-radius:12px;background:var(--sideglass-contained-panel,var(--ax-panel));
+      border:1px solid var(--sideglass-edge,var(--ax-border));
+      &::-webkit-details-marker {display:none;}
+      &::before {content:"";position:absolute;inset-inline-start:-19px;width:18px;border-top:1px solid var(--branch-line);}
+      & > svg {flex:none;color:var(--branch-ink);}
+      & .org-step-link {display:flex;align-items:center;gap:5px;font-weight:400;color:inherit;margin:0 0 0 auto;}
+      &:hover {border-color:var(--branch-ink);}
+      &:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:1px;}
+    }
+    &[open] > summary {margin-block-end:8px;}
+    &[open] > summary > svg {transform:rotate(90deg);}
+  }
+  & .org-entry {scroll-margin-block:12px;}
+  & .org-entry:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:1px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .task-index .org-step > summary > svg {transition:transform 140ms ease-out;}
+}
+@media (forced-colors:active) {
+  .space-view[data-space-page="17"] .task-index .org-branch {--branch-line:CanvasText;}
+}

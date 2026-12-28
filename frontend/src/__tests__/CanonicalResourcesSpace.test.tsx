@@ -52,6 +52,24 @@ describe("resource source catalog", () => {
     expect(bridge.call).toHaveBeenCalledWith("capabilities_list");
   });
 
+  it("moves focus to the requested page, keeps a filtered selection and restores the search",async()=>{
+    const user=userEvent.setup();
+    render(<CanonicalResourcesSpace/>);
+    await user.click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
+    await user.click(sourceButtons()[1]);
+    await user.click(screen.getByRole("button",{name:"下一页来源"}));
+    expect(sourceButtons()[0]).toHaveFocus();
+    await user.click(screen.getByRole("button",{name:"返回所选来源页"}));
+    expect(sourceButtons()[1]).toHaveFocus();
+    const search=screen.getByRole("textbox",{name:"查找资源"});
+    fireEvent.change(search,{target:{value:"nomatch.aaos.000"}});
+    expect(screen.getByText(/已选来源不在当前/)).toBeVisible();
+    await user.click(screen.getByRole("button",{name:"清空来源筛选"}));
+    expect(search).toHaveFocus();
+    expect(sourceButtons()[1]).toHaveAttribute("aria-pressed","true");
+    expect(bridge.call.mock.calls).toEqual([["capabilities_list"]]);
+  });
+
   it("renders one accessible row action and a decorative category glyph across every resource entry",async()=>{
     render(<CanonicalResourcesSpace/>);
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));

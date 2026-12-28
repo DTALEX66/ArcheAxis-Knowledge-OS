@@ -147,3 +147,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     }
   }
 }
+
+.stitch-capability-space .capability-detail-main {
+  & .capability-detail-heading {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center;}
+  & .capability-detail-heading h3 {margin:0;}
+  & .capability-detail-heading svg {color:var(--commercial-link,var(--ax-accent));}
+  & .capability-detail-heading .capability-detail-purpose {grid-column:1/-1;}
+  & .capability-detail-cta {align-items:center;gap:8px 12px;}
+  & .capability-target {display:inline-flex;align-items:center;gap:6px;font-weight:600;overflow-wrap:anywhere;}
+}

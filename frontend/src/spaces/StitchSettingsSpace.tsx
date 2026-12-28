@@ -1,6 +1,7 @@
 import { FutureHostBoundary, useFutureHostReadBasis, settingsHostObject } from "../components/FutureHostBoundary";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { WORKBENCH_ENTRIES } from "./OrbitReading";
+import { AAOS_THEME_REGISTRY } from "../design-system/theme";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 import { GlassSurface } from "../design-system/GlassSurface";
 import { PageHeader, SecondaryRail } from "../design-system/shell";
@@ -34,7 +35,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
   const [active, setActive] = useState<SettingsSection>(entry?.section ?? "general");
   useEffect(() => { setActive(entry?.section ?? "general"); }, [entry]);
   const [sampleRail,setSampleRail]=useState(false);
-  const { sideglassLayout }=useAaosTheme();
+  const { sideglassLayout, theme }=useAaosTheme();
   const [appearanceVisited, setAppearanceVisited] = useState(active === "general");
   useEffect(() => { if (active === "general") setAppearanceVisited(true); }, [active]);
   const id = useId();
@@ -54,7 +55,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
         <div className="appearance-sample" data-sample-dock={sampleRail && sideglassLayout==="fixed" ? "split" : "overlay"} role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
           {active === "general" && <OpticalBackdropPreview/>}
           <div className="appearance-sample-shell" aria-hidden="true">
-            <div className="appearance-sample-brand">星环知识系统</div>
+            <img className="appearance-sample-brand aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} width={592} height={354} alt=""/>
             <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>我的资源</span><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
             <div className="appearance-sample-rail" hidden={!sampleRail}><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b>{WORKBENCH_ENTRIES.map(([label])=><span key={label}>{label}</span>)}</div>
             <div className="appearance-sample-hero"><strong>今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/><span>搜索本地知识与资料</span>

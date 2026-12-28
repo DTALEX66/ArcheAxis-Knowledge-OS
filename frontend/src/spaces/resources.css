@@ -119,3 +119,11 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
    align-self:start;
  }
 }
+
+.resource-directory-pane .resources-empty {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 0;
+}
+.resource-directory-pane[data-source-selection] .resources-directory[data-no-matches="true"] {
+  grid-template-columns:minmax(0,1fr);
+}
+.resources-directory[data-no-matches="true"] .resources-list-pane {display:none;}
