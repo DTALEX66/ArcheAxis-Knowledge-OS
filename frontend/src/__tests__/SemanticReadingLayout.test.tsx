@@ -41,7 +41,7 @@ it("keeps an unlinked note full-width instead of opening an empty original pane"
   const receipt=bridge.call.mock.results[readIndex];
   expect(receipt.type).toBe("return");
   expect(await receipt.value).toMatchObject({document_id:doc.document_id,version:doc.version,content_sha256:doc.content_sha256,source_id:null,source_revision:null,text_projection:doc.text_projection});
-  expect(await screen.findByText("文档已读取；保存不要求来源引用或审核。",{},{timeout:5000})).toBeVisible();
+  expect(await screen.findByText("文档已打开。",{},{timeout:5000})).toBeVisible();
   const editor=await screen.findByRole("textbox",{name:"文档草稿"},{timeout:5000});
   expect(editor).toBeVisible();
   expect(editor).toHaveAttribute("contenteditable","true");
@@ -256,7 +256,7 @@ describe("semantic 02 and 03 layouts",()=>{
     await userEvent.setup().click(screen.getByRole("button",{name:"原件"}));
     expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("中文来源原件");
     fireEvent.click(screen.getByRole("button",{name:"属性与引用"}));
-    expect(screen.getByRole("complementary",{name:"内容详情"})).toHaveTextContent("原件身份、版本与字节已核对");
+    expect(screen.getByRole("complementary",{name:"内容详情"})).toHaveTextContent("与关联时的原件版本一致");
     fireEvent.compositionStart(editor);
     act(()=>{(editor as HTMLElement & {editor:Editor}).editor.commands.insertContent("仍保留未保存中文");});
     expect(bridge.call.mock.calls.filter(([op])=>op==="document_get")).toHaveLength(1);
