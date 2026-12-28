@@ -700,7 +700,11 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
         (json!({"limit":100}), 0, 2 * 1024 * 1024),
         (json!({"limit":100}), 9, 2 * 1024 * 1024),
         (json!({"limit":100}), 2, 1),
-        (json!({"limit":100,"cursor":adaptive_cursor}), 2, 2 * 1024 * 1024),
+        (
+            json!({"limit":100,"cursor":adaptive_cursor}),
+            2,
+            2 * 1024 * 1024,
+        ),
     ] {
         let q = request(c, input);
         assert!(matches!(
