@@ -14,7 +14,9 @@ class SideglassAuthorityTest(unittest.TestCase):
         self.assertEqual(result["reference_integrity"], "PASS")
         self.assertEqual(result["formal_source_routing"], "PASS")
         self.assertEqual(result["unique_discovery_entries"], 535)
-        self.assertEqual(result["pages"], 22)
+        self.assertEqual(result["baseline_pages"], 22)
+        self.assertEqual(result["pages"], 23)
+        self.assertEqual(result["future_slots"], 26)
         self.assertEqual(result["runtime_or_visual_acceptance"], "NOT_ASSERTED")
 
     def test_predecessor_is_rejected(self):

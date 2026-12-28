@@ -277,3 +277,10 @@ decisions:
     old_claim: 'An isolated course adapter or practice importer suffices as the enduring product boundary.'
     replacement: 'Absorb both full effective capability sets into a single native workflow, prefer one mature implementation for overlaps, bind evidence to immutable revisions and allow vertical scrolling to the last action. SUP-044 and SUP-046 continue.'
     reason: 'Owner instructions on 2026-12-26 for native learning, consolidation of duplicates and access to the bottom of every business area. See section 40.9. No additional execution, cost or release privileges.'
+
+  - id: SUP-048
+    status: effective
+    supersedes: 'Only the prior entry count, implicit space fallback and exclusion of compact desktop review.'
+    old_claim: 'The frozen 22-page source is also the active page count and a space-only shortcut may mount an older form.'
+    replacement: 'Keep SUP-044, SUP-046, all 535 placements and F01 through F26. Add My Resources as P23, second on desktop and phone. Route library to P02 and intake to P16 across the shell, aliases, Dock and recovery. Verify both materials at 960x624 and larger.'
+    reason: 'Owner scope of 2026-12-28. See owner-personal-assets-20261228. No new release, data transfer or model grants.'

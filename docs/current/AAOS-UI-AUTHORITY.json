@@ -27,5 +27,67 @@
   "scope": "Only owner-selected Sideglass reference and formal React/Tauri source; project navigation/behavior and capability identities stay canonical. No parallel HTML current.",
   "missing": "UNVERIFIED until exact reference input, code path and implementation checks are present. No fallback to a rejected prototype.",
   "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
-  "implementation_status": "OWNER_FINAL_VISUAL_REFERENCE_SELECTED; FORMAL_IMPLEMENTATION_REVIEW_PENDING"
+  "implementation_status": "OWNER_FINAL_VISUAL_REFERENCE_SELECTED; FORMAL_IMPLEMENTATION_REVIEW_PENDING",
+  "navigation_increment": {
+    "decision": "SUP-048",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-personal-assets-20261228",
+    "intake": {
+      "path": "workspace/intake/20261228-personal-resources/README.md",
+      "bytes": 654,
+      "sha256": "bac65e32af3685b19eea6daeee3b5cbda88a971195ab8bc90cc00ad69577de71"
+    },
+    "page": {
+      "id": "P23",
+      "label": "我的资源",
+      "space": "my-assets"
+    },
+    "desktop": [
+      "工作台",
+      "我的资源",
+      "资料库",
+      "学习库",
+      "研究库",
+      "AI 库",
+      "协作"
+    ],
+    "desktop_page_ids": [
+      "01",
+      "23",
+      "02",
+      "06",
+      "05",
+      "13",
+      "GLOBAL-COLLAB"
+    ],
+    "secondary": [
+      "全部资源",
+      "最近使用",
+      "我的收藏",
+      "我的集合",
+      "智能视图"
+    ],
+    "mobile": [
+      "工作台",
+      "我的资源",
+      "资料库",
+      "收集"
+    ],
+    "space_routes": {
+      "library": "02",
+      "intake": "16",
+      "exchange": "16"
+    },
+    "mapping": {
+      "path": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md",
+      "bytes": 12713,
+      "sha256": "49e78908930dbf722e3cf29ee7348d1b7c475aa6f47756b6853f8c37b2008d18"
+    },
+    "future": {
+      "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
+      "bytes": 119399,
+      "sha256": "6ce9a93e30c9303d9ac8cb5088ffde0f43044b51343edbfd05dda7b4f8dfd27a"
+    },
+    "placement_policy": "KEEP_ALL_535_AND_F01_F26_IN_ORIGINAL_WINDOWS",
+    "qualification": "PENDING_WINDOWS_AND_OWNER_REVIEW"
+  }
 }

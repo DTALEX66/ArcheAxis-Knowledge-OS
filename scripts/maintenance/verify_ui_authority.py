@@ -314,6 +314,28 @@ def verify(root=ROOT, reference_only=False, history=False):
     require(placement["coverage"]["currentP18FamilyDetailLinks"] == 186
             and placement["coverage"]["currentP17OnlyNoPerRowDetails"] == 327
             and placement["coverage"]["currentRowPageLinks"] == 21, "directory action boundaries")
+    # SUP-048 extends the live router without mutating the selected reference
+    # or changing a single one of its original capability destinations.
+    base_pages = len(pages)
+    increment = info.get("navigation_increment", {})
+    require(increment.get("decision") == "SUP-048"
+            and increment.get("page") == {"id": "P23", "label": "我的资源", "space": "my-assets"},
+            "personal resource page identity")
+    primary = ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI 库", "协作"]
+    primary_ids = ["01", "23", "02", "06", "05", "13", "GLOBAL-COLLAB"]
+    require(increment.get("desktop") == primary and increment.get("desktop_page_ids") == primary_ids
+            and increment.get("secondary") == ["全部资源", "最近使用", "我的收藏", "我的集合", "智能视图"]
+            and increment.get("mobile") == ["工作台", "我的资源", "资料库", "收集"]
+            and increment.get("space_routes") == {"library": "02", "intake": "16", "exchange": "16"},
+            "personal resource entry ordering")
+    for key in ("mapping", "intake"):
+        exact(root, increment[key])
+    future = read(exact(root, increment["future"]))
+    require(future["status"] == "PLANNED_NOT_INTEGRATED" and future["summary"]["total"] == 26
+            and [item["id"] for item in future["items"]] == [f"F{i:02d}" for i in range(1, 27)]
+            and all(item["landing_page"] in {"GLOBAL-COLLAB", *(p["id"] for p in pages)} for item in future["items"]),
+            "future slots must retain their existing destinations")
+    pages = [*pages, increment["page"]]
     old = info["previous_authority"]
     require(old["commit"] == BASE and old["decision"] == "SUP-042" and digest(local(root, old["path"])) == old["sha256"], "previous authority")
     legacy = read(local(root, old["path"]))
@@ -324,7 +346,7 @@ def verify(root=ROOT, reference_only=False, history=False):
     retired = read(archive)
     require(retired["base_commit"] == BASE and retired["retire_before_switch"][0]["path"] == LEGACY_TAR, "retirement record")
     local(root, info["intake"])
-    result = {"version": info["version"], "reference_integrity":"PASS", "pages":len(pages),
+    result = {"version": info["version"], "reference_integrity":"PASS", "pages":len(pages), "baseline_pages":base_pages, "future_slots":26,
               "unique_discovery_entries":len(entries), "runtime_or_visual_acceptance":"NOT_ASSERTED",
               "final_visual_reference":final_delivery}
     if not reference_only:
@@ -340,6 +362,15 @@ def verify(root=ROOT, reference_only=False, history=False):
         nav = local(root, source["router"]).read_text(encoding="utf-8")
         actual = re.findall(r'^\s*page\("(\d\d)",\s*"([^"]+)",\s*"[^"]+",\s*"([^"]+)"',nav,re.M)
         require([{"id":"P"+n,"label":label,"space":space} for n,label,space in actual] == pages, "formal route identity changed")
+        daily = nav.split("export const UI_DAILY_ENTRY_POINTS:", 1)[-1].split("];", 1)[0]
+        require(re.findall(r'label:\s*"([^"]+)",\s*pageId:\s*"(\d\d)"', daily)
+                == list(zip(primary[:-1], primary_ids[:-1])), "live daily entry order")
+        personal = local(root, "frontend/src/spaces/PersonalAssetsSpace.tsx").read_text(encoding="utf-8")
+        require(re.findall(r'key:"\w+",label:"([^"]+)",icon:', personal) == increment["secondary"],
+                "live resource rail order")
+        phone = local(root, "mobile/app.js").read_text(encoding="utf-8")
+        require("['home','工作台','home'],['resources','我的资源','resources'],['learn','资料库','book'],['collect','收集','tray']" in phone,
+                "live local phone entry order")
         # The old transport is no longer current runnable material. Historical Git object remains restorable.
         require(not (root / LEGACY_TAR).exists(), "old visual transport still present in current tree; verify archived bytes before retiring")
         if (root / ".git").exists():

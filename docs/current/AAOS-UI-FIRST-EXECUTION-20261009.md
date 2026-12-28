@@ -10760,3 +10760,8 @@ R4 完成后合并已并入 cloud 的 `3064e70c`（能力聚焦与 AI 资产授�
 - **provenance**：`config/provenance/oss-reuse-crosswalk.json` 的私有 intake/本机运行路径改为公开验收索引锚点与哈希标记（不发布原报告），同步生成目录/台账。
 - **公开索引与 DOT 交接**：清理旧 R4“进行中/未计入”冲突并新增公开索引 §9；新建 [R4.1 P05/P19 公开交接](AAOS-DSH-R41-P05-P19-HANDOFF.md)，列明 9 个有限命令的 payload/response schema/DTO、真实错误例、grant→search 顺序、旧历史只读、撤销/过期/迟回、fail-closed 与禁止绕过。**DOT 负责 P05 授权 UI（R457）、P19 目录/计划预览、22 页与视觉**；不声明 UI 已联动或真实模型已执行。
 - **边界**：R4.1 不改变 R2/R3/R4 历史回执绑定与封存；未改 UI、未调用真实模型/SDK/公网、未启动真实 Tauri 窗口、无安装态/云 CI/Owner 验收；未 push、未合 main、未发布。
+
+<a id="owner-personal-assets-20261228"></a>
+### 2026-12-28 · 现行入口增量
+
+在 64d6051c 的现行双端源码上接入 [SUP-048](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-personal-assets-20261228)，保全冻结图源、全部 535 个原位置和 26 个扩展槽。实际登记由 [UI 权威](AAOS-UI-AUTHORITY.json) 定义。P23 和正式入口进入联调，旧版 960×624 实窗已复现链接走旧表单和顶栏遮挡。图源核对、功能、视觉、模型、安装与正式安全分别判定。内部隔离测试继续，主线与公开发布暂停。

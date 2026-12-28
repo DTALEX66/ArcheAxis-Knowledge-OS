@@ -1987,11 +1987,11 @@
         "owner_confirmation": "仅授权这一次第六版正式链路所需的复核登记、落盘、清单暂存恢复、独立装配和隔离实装验收"
       },
       "operator_storage_checkpoint": {
-        "path": ".project-local/runs/be268a2d33/store28d/artifacts/operator.json",
-        "bytes": 133338,
-        "sha256": "11ef85b384711539ecc06eaa5c94b904f0335049bac06a27e95b4b4e5e86d88c",
-        "measurement_scope": "PARTIAL lower bound 123443024717 readable bytes, 655465 files. 125 excluded fixture paths reconciled by name, 166 links not followed. No measurement errors or layout exceptions. REVIEW_REQUIRED for build/ and runs/ retained. No change to budgets or release qualification. Enforce cumulative 2 GiB growth before copy, in projection and after copy.",
-        "recorded_by": "Codex, 2026-12-28 historical handoff relocation and retention review at 7302907f. plan28d preserved 298 entries and 5 unknown run directories. No scratch reclaimed. See storemeta28e/artifacts/storage-review.json. The prior store28b checkpoint remains at 7302907f.",
+        "path": ".project-local/runs/be268a2d33/store23b/artifacts/operator.json",
+        "bytes": 166979,
+        "sha256": "c5fd93eb073b47931da2c2b256f6d0505c12c25813438997c5286d805240949e",
+        "measurement_scope": "PARTIAL readable lower bound 102118191866 bytes, 820990 files. 165 synthetic fixture names reconciled without reading excluded content. 213 links not followed. Zero measurement errors or out-of-layout paths. Absolute build/ and runs/ REVIEW_REQUIRED. Preserve the 22/2 GiB budgets and cumulative 2 GiB growth checks before, during and after assembly.",
+        "recorded_by": "Codex 2026-12-28, completed symbol archive and rollback retention review at 64d6051c. symcheck28b verified 547 generated PDBs. symcold28a retired 273 superseded cache copies only. pres23a preserved the host and 17865 runtime files. Runs growth 3167982461 bytes reviewed for evidence and rollback. Readable net change -21324832851 bytes from store28d. Previous checkpoint retained in 64d6051c. No automatic reset or release qualification.",
         "report_schema": "aaos.storage-footprint/v2",
         "schema": "aaos.operator-storage-checkpoint/v1"
       },
