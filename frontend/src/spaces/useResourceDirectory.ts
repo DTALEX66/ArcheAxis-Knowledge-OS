@@ -15,7 +15,7 @@ const issue=(error:unknown)=>{
   }
   return "暂时无法读取本机资源，请稍后重试。";
 };
-type Directory={key:string;page:ResourcePage};
+type Directory={key:string;page:ResourcePage;requestLimit:number};
 type Selection={pin:ResourcePin;visit:number;explicit:boolean};
 type VisibleDetail={visit:number;key:string;data:ResourceDetail};
 
@@ -70,9 +70,9 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
     const ticket=++listEpoch.current;
     const valid=()=>ticket===listEpoch.current && current.current.active && current.current.key===key;
     const criteria=queryRef.current;
-    const old=latest.current?.key===key ? latest.current.page : undefined;
+    const old=latest.current?.key===key ? latest.current : undefined;
     const saved=previousWindow.current?.key===key ? previousWindow.current : undefined;
-    if(more && !old?.next_cursor) return;
+    if(more && !old?.page.next_cursor) return;
     setLoading(true);
     setError("");
     try {
@@ -88,16 +88,23 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
         setNotice("工作区已恢复或切换，已按当前权限重新读取。");
       }
       scope.current=context;
-      const append=more && !changed && old;
-      let next=await queryResources(context,{...criteria,cursor:append?old.next_cursor:null});
+      const append=more && !changed ? old : undefined;
+      const count=!append && !changed ? old?.page.items.length??saved?.count??0 : 0;
+      const baseLimit=criteria.limit??40;
+      // A replay starts at cursor=null, and every page (including a later
+      // append) must use the same limit: Core binds the limit into the cursor.
+      // Re-read the whole prior visible window under current permissions,
+      // using at most Core's existing 100-row limit to reduce round trips.
+      const requestLimit=append?.requestLimit??(count>baseLimit
+        ? Math.max(baseLimit,Math.ceil(count/Math.ceil(count/100))) : baseLimit);
+      const request={...criteria,limit:requestLimit};
+      let next=await queryResources(context,{...request,cursor:append?.page.next_cursor??null});
       if(!valid())return;
       if(append){
-        next={...next,items:[...old.items,...next.items]};
+        next={...next,items:[...append.page.items,...next.items]};
       } else if(!changed) {
-        // Refresh every loaded window on return, so a revoked row cannot linger.
-        const count=old?.items.length??saved?.count??0;
         while(next.next_cursor && next.items.length<count) {
-          const moreRows=await queryResources(context,{...criteria,cursor:next.next_cursor});
+          const moreRows=await queryResources(context,{...request,cursor:next.next_cursor});
           if(!valid())return;
           if(!moreRows.items.length || moreRows.revision!==next.revision)throw new ApiError(409,"刷新","incompatible");
           next={...moreRows,items:[...next.items,...moreRows.items]};
@@ -107,7 +114,7 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
         throw new ApiError(409,"刷新","incompatible");
       if(next.revision<revision.current){ if(valid()) reload(); return; }
       revision.current=next.revision;
-      const found={key,page:next};
+      const found={key,page:next,requestLimit};
       latest.current=found;
       previousWindow.current=undefined;
       setResult(found);

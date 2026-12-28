@@ -171,11 +171,21 @@ def deep_case(page,p,shoot,case,a0):
   tools.wait_for(state='attached')
   if tools.get_attribute('open') is None:tools.locator(':scope > summary').click()
   page.get_by_role('button',name='SYNTHETIC · Stitch 研究导航样本 · 版本 1',exact=True).click()
-  nav=page.get_by_role('navigation',name='研究内容导航',exact=True);nav.wait_for()
+  # The actual retained desktop rail defaults to transient peek (aria-hidden
+  # and inert while parked). Use the same genuine top-left control the user
+  # uses, including reopening after the auto-close on section selection.
+  nav=page.get_by_role('navigation',name='研究内容导航',exact=True)
+  def open_research_rail():
+   if not nav.is_visible():
+    trigger=page.get_by_role('button',name='呼出左侧导航',exact=True)
+    trigger.wait_for(state='visible');trigger.click()
+   nav.wait_for(state='visible')
+  open_research_rail()
   nav.get_by_role('button',name='证据对照',exact=True).click()
   q=page.get_by_role('textbox',name='研究问题',exact=True)
   q.wait_for();assert 'SYNTHETIC' in q.input_value()
   shoot('opened-research-question',{'question':q.input_value()})
+  open_research_rail()
   nav.get_by_role('button',name=re.compile(r'^文献与批注')).click()
   page.locator('[data-research-material="probe_material_a"]').wait_for()
   page.locator('[data-research-material="probe_material_b"]').wait_for()

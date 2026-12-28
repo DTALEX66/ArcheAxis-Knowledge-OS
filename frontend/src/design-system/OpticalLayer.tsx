@@ -247,6 +247,10 @@ export function isSideglassPane(host:Element,role:Role){
   return (role==="pane" && host.matches("[data-business-glass-frame=peer],.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane,.stitch-reader-empty"))
     || (role==="sidebar" && host.matches(".aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.desk-rail"))
     || (role==="hero" && host.matches(".orbit-next"))
+    // Selected decorative controls may mount in a retained subtree before
+    // its shell exists. Their own fill remains authoritative: do not paint
+    // the legacy full-body SVG lens into this already-filled control.
+    || (role==="selection" && host.matches(".aaos-gc-selected-lens,.aaos-gc-thumb,.tide-lens.aaos-nav-lens"))
     || (role==="segments" && host.matches(".sideglass-intent > .home-search-bar"))
     || (role==="floating" && host.matches(".aaos-dialog-content[data-glass-surface=floating]"));
 }

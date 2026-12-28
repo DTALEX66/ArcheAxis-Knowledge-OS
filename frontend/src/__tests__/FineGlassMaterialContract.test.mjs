@@ -28,6 +28,15 @@ describe("fine glass material authority",()=>{
   expect(material).toContain("opacity:var(--sideglass-pane-film-opacity)");
   expect(material).toContain("opacity:var(--sideglass-film-opacity)");
  });
+ it("removes stacked decorative selection edges without touching real focus or reducing material film opacity",()=>{
+  expect(material).toContain("--sideglass-film-opacity:.56;");
+  expect(material).toContain("--sideglass-pane-film-opacity:.44;");
+  expect(material).toContain(".aaos-nav-lens[aria-hidden=true]:is([data-optic],[data-live-backdrop])");
+  expect(material).toContain("outline:none;box-shadow:var(--sideglass-selection-shadow)");
+  expect(material).toContain(".home-search-bar:not(:focus-within)");
+  expect(material).toContain(".appearance-sample :is(.appearance-sample-nav,.appearance-sample-search)");
+  expect(material).toContain(":is(.aaos-gc-selected-lens,.aaos-gc-thumb)[data-sideglass-rim]::after {display:none}");
+ });
  it("keeps fine tokens guarded from flat, explicit solid, forced colors and reduced transparency",()=>{
   const open=material.indexOf("@media (prefers-reduced-transparency:no-preference) and (forced-colors:none)");
   const scope=material.indexOf('html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true])',open);
