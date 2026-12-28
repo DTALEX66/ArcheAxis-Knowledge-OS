@@ -29,11 +29,27 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();window.history.replaceState(null,"","#page=01");delete window.__TAURI__;});
 it("keeps an unlinked note full-width instead of opening an empty original pane",async()=>{
   render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id}/>);
-  await screen.findByRole("textbox",{name:"文档草稿"});
+  // The cold first reader opens the actual document before the real lazy
+  // Tiptap editor mounts. Check the confirmed identity and reader's acceptance
+  // separately; a page/load delay cannot substitute a different document.
+  let readIndex=-1;
+  await waitFor(()=>{
+    readIndex=bridge.call.mock.calls.findIndex(([op])=>op==="document_get");
+    expect(readIndex).toBeGreaterThanOrEqual(0);
+  },{timeout:5000});
+  expect(bridge.call.mock.calls[readIndex]).toEqual(["document_get",{document_id:doc.document_id}]);
+  const receipt=bridge.call.mock.results[readIndex];
+  expect(receipt.type).toBe("return");
+  expect(await receipt.value).toMatchObject({document_id:doc.document_id,version:doc.version,content_sha256:doc.content_sha256,source_id:null,source_revision:null,text_projection:doc.text_projection});
+  expect(await screen.findByText("文档已读取；保存不要求来源引用或审核。",{},{timeout:5000})).toBeVisible();
+  const editor=await screen.findByRole("textbox",{name:"文档草稿"},{timeout:5000});
+  expect(editor).toBeVisible();
+  expect(editor).toHaveAttribute("contenteditable","true");
+  expect(editor).toHaveTextContent(doc.text_projection);
   expect(screen.getByRole("button",{name:"原件"})).toBeDisabled();
   expect(screen.getByRole("region",{name:"正文与原件滚动区"})).toHaveAttribute("data-original-open","false");
   expect(screen.queryByRole("region",{name:"关联原件阅读"})).toBeNull();
-});
+},15000);
 it.each(["activation","page"] as const)("SYNTHETIC %s reactivation of the same clean document reads its newly saved version",async mode=>{
   const previous=bridge.call.getMockImplementation()!;
   let current=doc;

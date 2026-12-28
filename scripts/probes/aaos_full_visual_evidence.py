@@ -205,6 +205,50 @@ def actual_scene(page, stitch):
       visibleTitles:[...document.querySelectorAll('h1,h2,h3')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'&&n.getBoundingClientRect().width>2).map(n=>n.innerText.trim().slice(0,130)).filter(Boolean).slice(0,20),
       fixture:(window.__AAOS_VISUAL_MATRIX_LOG__??[]).splice(0)
     })""")
+    # Supplemental read-only observation; this claims neither visual quality
+    # nor that a CSS band matches the physical appearance of the captured PNG.
+    try:
+        state["optical_observation"] = page.evaluate("""() => {
+          const visible = n => {
+            if (!n.getClientRects().length || n.closest('[hidden]')) return false;
+            const r=n.getBoundingClientRect(),s=getComputedStyle(n);
+            return r.width>1 && r.height>1 && r.bottom>0 && r.right>0 &&
+              r.x<innerWidth && r.y<innerHeight && s.visibility!=='hidden' && s.display!=='none';
+          };
+          const rounded=n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>+v.toFixed(1))};
+          const sprops=s=>({borderWidth:s.borderWidth,borderColor:s.borderColor,
+            radius:s.borderRadius,boxShadow:s.boxShadow,backgroundColor:s.backgroundColor,
+            backgroundImage:s.backgroundImage,opacity:s.opacity,backdropFilter:s.backdropFilter,
+            display:s.display,content:s.content,padding:s.padding,maskComposite:s.maskComposite,
+            maskImage:s.maskImage,pointerEvents:s.pointerEvents});
+          const nodes=new Set(document.querySelectorAll('[data-optic],[data-business-glass-frame],[data-sideglass-stage-header],[data-workbench-pane],.sideglass-stage-body,.aaos-appearance-preview,.stitch-reader-spread,.stitch-reader-details'));
+          for(const film of document.querySelectorAll('.optical-film,.appearance-sample-rim')){
+            if(film.parentElement)nodes.add(film.parentElement);
+          }
+          const surfaces=[...nodes].filter(visible).map(n=>{
+            const s=getComputedStyle(n),film=n.querySelector(':scope > .optical-film');
+            const sample=n.querySelector(':scope > .appearance-sample-rim');
+            const c=film?.querySelector(':scope > canvas');
+            return {tag:n.tagName,cls:typeof n.className==='string'?n.className:'',
+              aria:n.getAttribute('aria-label'),rect:rounded(n),optic:n.dataset.optic??null,
+              rim:n.dataset.sideglassRim??null,frame:n.dataset.businessGlassFrame??null,
+              hasOpticalFilm:!!film,canvas:c?{width:c.width,height:c.height,rect:rounded(c),
+                opacity:getComputedStyle(c).opacity,filter:getComputedStyle(c).filter}:null,
+              previewSample:sample?{width:sample.width,height:sample.height,rect:rounded(sample),
+                opacity:getComputedStyle(sample).opacity,display:getComputedStyle(sample).display}:null,
+              css:sprops(s),after:sprops(getComputedStyle(n,'::after')),
+              before:sprops(getComputedStyle(n,'::before')),
+              fineRimWidth:s.getPropertyValue('--sideglass-fine-rim-width').trim(),
+              fineRimInset:s.getPropertyValue('--sideglass-fine-rim-inset').trim(),
+              filmOpacity:film?getComputedStyle(film).opacity:null};
+          });
+          return {status:'OBSERVED',surfaces,
+            reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+            reducedTransparency:matchMedia('(prefers-reduced-transparency: reduce)').matches,
+            forcedColors:matchMedia('(forced-colors: active)').matches};
+        }""")
+    except Exception as error:
+        state["optical_observation"] = {"status":"UNKNOWN", "observation_error":str(error)[:500]}
     return state, layout
 
 

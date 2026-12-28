@@ -64,7 +64,7 @@ async function shot(name,w=390,candidate=true){
  await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));document.querySelector('main').scrollTo(0,0)})
  await p.waitForFunction(()=>!document.querySelector('#toast')?.textContent)
  await p.waitForTimeout(120)
- const g=await p.evaluate(()=>{const e=document.documentElement,nav=document.querySelector('nav'),peer=document.querySelector('main>.panel'),css=peer&&getComputedStyle(peer),r=e=>e.getBoundingClientRect();return {width:innerWidth,scrollWidth:e.scrollWidth,theme:e.dataset.theme,style:e.dataset.aaosSurfaceStyle,source:e.dataset.mobileBackdrop,frame:peer?{background:css.backgroundImage,backgroundColor:css.backgroundColor,boxShadow:css.boxShadow,blur:css.backdropFilter,edge:getComputedStyle(peer,'::after').backgroundImage}:null,nav:[r(nav).width,r(nav).height],title:document.querySelector('h1')?.textContent,cardNames:[...document.querySelectorAll('.card strong')].map(n=>n.textContent),resume:document.querySelector('.home-resume-text')?.textContent,brand:r(document.querySelector('.aaos-brand-mark')).width,overflow:[...document.querySelectorAll('header button,nav button')].filter(x=>r(x).width>0&&r(x).height>0&&getComputedStyle(x).visibility!=='hidden').filter(x=>r(x).width<43.5||r(x).height<43.5).length}})
+ const g=await p.evaluate(()=>{const e=document.documentElement,nav=document.querySelector('nav'),peer=document.querySelector('main>.panel'),css=peer&&getComputedStyle(peer),r=e=>e.getBoundingClientRect();return {width:innerWidth,scrollWidth:e.scrollWidth,theme:e.dataset.theme,style:e.dataset.aaosSurfaceStyle,source:e.dataset.mobileBackdrop,frame:peer?{background:css.backgroundImage,backgroundColor:css.backgroundColor,boxShadow:css.boxShadow,blur:css.backdropFilter,edge:getComputedStyle(peer,'::after').backgroundImage,edgeWidth:parseFloat(getComputedStyle(peer,'::after').paddingTop),edgeContent:getComputedStyle(peer,'::after').content,edgePointerEvents:getComputedStyle(peer,'::after').pointerEvents}:null,nav:[r(nav).width,r(nav).height],title:document.querySelector('h1')?.textContent,cardNames:[...document.querySelectorAll('.card strong')].map(n=>n.textContent),resume:document.querySelector('.home-resume-text')?.textContent,brand:r(document.querySelector('.aaos-brand-mark')).width,overflow:[...document.querySelectorAll('header button,nav button')].filter(x=>r(x).width>0&&r(x).height>0&&getComputedStyle(x).visibility!=='hidden').filter(x=>r(x).width<43.5||r(x).height<43.5).length}})
  assert.equal(g.width,w);assert.equal(g.scrollWidth,w);assert.ok(g.brand>=142);assert.equal(g.overflow,0)
  const file=join(out,name+'.png');await p.screenshot({path:file,animations:'disabled'})
  report.shots.push({name,...g,sha256:digest(readFileSync(file))});write();console.log('SHOT',name)
@@ -119,8 +119,15 @@ try{
     assert.equal(g.style,style);assert.equal(g.theme,mode==='black'?'dark':'light')
     assert.equal(g.source,style==='sideglass'?'lake':mode==='black'?'night':'sea')
     assert.deepEqual(g.cardNames,names);assert.match(g.resume,/第 2 页/)
-    if(style==='sideglass'){assert.match(g.frame.background,/linear-gradient/);assert.notEqual(g.frame.edge,'none')}
-    else {assert.equal(g.frame.background,'none');assert.equal(g.frame.boxShadow,'none');assert.equal(g.frame.blur,'none');assert.equal(g.frame.edge,'none')}
+    if(style==='sideglass'){
+      assert.match(g.frame.background,/linear-gradient/);assert.notEqual(g.frame.edge,'none')
+      // One thin desktop-derived highlight, one residual soft interior glint,
+      // and no pointer interception. Keep the true 44px, geometry and state gates.
+      assert.ok(Math.abs(g.frame.edgeWidth-.8)<=.05,JSON.stringify(g.frame))
+      assert.notEqual(g.frame.edgeContent,'none');assert.equal(g.frame.edgePointerEvents,'none')
+      assert.equal((g.frame.boxShadow.match(/\binset\b/g)||[]).length,1)
+    }
+    else {assert.equal(g.frame.background,'none');assert.equal(g.frame.boxShadow,'none');assert.equal(g.frame.blur,'none');assert.equal(g.frame.edge,'none');assert.ok(['none','normal'].includes(g.frame.edgeContent))}
     if(w===390)record('desktop exact stock wallpaper '+style+' '+mode,await stockPixels(style,mode))
   }
   assert.deepEqual(await snapshot(),noWrites)

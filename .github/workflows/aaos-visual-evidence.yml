@@ -86,9 +86,39 @@ jobs:
       - name: Install the existing locked UI dependencies
         run: npm ci --prefix frontend --ignore-scripts
       - name: Build only the exact production frontend
+        shell: bash
         run: |
+          set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
-          node scripts/runtime/frontend.mjs build
+          node scripts/runtime/frontend.mjs build 2>&1 | tee "$RUNNER_TEMP/aaos-visual-build.log"
+          python - "$RUNNER_TEMP/aaos-visual-build.log" <<'PYCODE'
+          import json, os, re, shutil, subprocess, sys
+          from pathlib import Path
+
+          lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+          bindings = [m for line in lines if (m := re.fullmatch(r"\[frontend\] receipt=(.+); dist=(.+)", line))]
+          assert len(bindings) == 1, "expected this build's unique canonical receipt"
+          receipt = Path(bindings[0].group(1)).resolve(strict=True)
+          dist = Path(bindings[0].group(2)).resolve(strict=True)
+          record = json.loads(receipt.read_text(encoding="utf-8"))
+          run = Path(record["run_root"]).resolve(strict=True)
+          evidence_run = Path(os.environ["ARCHEAXIS_RUN_ROOT"]).resolve(strict=True)
+          assert run.parent == evidence_run.parent and receipt == run/"artifacts/frontend-build.json"
+          assert dist == run/"artifacts/frontend-dist" and dist == Path(record["frontend_dist"]).resolve(strict=True)
+          assert (dist/"index.html").is_file()
+          assert record["schema"] == "archeaxis.frontend-build/v1" and record["mode"] == "build"
+          assert record["exit_code"] == 0 and record["source_consistent"] is True
+          assert record["source_commit"] == os.environ["EXPECTED_SOURCE"]
+          assert record["source_tree"] == subprocess.check_output(["git","rev-parse","HEAD^{tree}"], text=True).strip()
+          assert record["source_patch_sha256"] == record["source_patch_sha256_after"]
+          archive_receipt = evidence_run/"artifacts/frontend-build.json"
+          if archive_receipt != receipt:
+              assert not archive_receipt.exists()
+              shutil.copyfile(receipt, archive_receipt)
+              assert archive_receipt.read_bytes() == receipt.read_bytes()
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
+              output.write(f"AAOS_VISUAL_BUILD_RECEIPT={receipt}\n")
+          PYCODE
       - name: Capture 23 pages in 2 sizes × 2 themes × 2 materials
         id: desktop_capture
         env:
@@ -96,7 +126,7 @@ jobs:
         run: |
           python -B scripts/probes/aaos_full_visual_evidence.py \
             --expected-head "$EXPECTED_SOURCE" \
-            --build-receipt "$ARCHEAXIS_RUN_ROOT/artifacts/frontend-build.json" \
+            --build-receipt "$AAOS_VISUAL_BUILD_RECEIPT" \
             --out "$ARCHEAXIS_RUN_ROOT/artifacts/supplemental-visual-matrix"
       - name: Install existing locked mobile dependencies after desktop evidence
         id: mobile_deps

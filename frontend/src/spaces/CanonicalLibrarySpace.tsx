@@ -643,13 +643,20 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   }else if(initialDocumentProof.current&&initialDocumentProof.current.expected.document_id!==initialDocumentId){
     initialDocumentProof.current=undefined;
   }
+  // Navigation may clear the transient App request and asset-return context
+  // even when the reader is already on the same page. That is not a new
+  // document open. Depend on the accepted intent and its retained fixed proof,
+  // not disappearance of the incoming signals; real activation/explicit opens
+  // and document changes still perform the existing read/identity checks.
+  const acceptedOpenSequence=acceptedDocumentRequest.current;
+  const retainedInitialProof=initialDocumentProof.current;
   useEffect(()=>{
     if(readerActive&&initialDocumentId&&!initialSourceTarget&&libraryBootSettled&&purpose!=="library") {
       const focus=purpose==="reader"&&readerFocusRequest?.documentId===initialDocumentId?readerFocusRequest:undefined;
-      const proof=initialDocumentProof.current;
+      const proof=retainedInitialProof;
       void openDocument(initialDocumentId,focus,proof&&!proof.consumed&&proof.expected.document_id===initialDocumentId?proof:undefined);
     }
-  },[initialDocumentId,documentOpenRequest,readerActive,expectedInitialDocument,initialSourceTarget,libraryBootSettled,activationRevision,purpose,readerFocusRequest]);
+  },[initialDocumentId,acceptedOpenSequence,readerActive,retainedInitialProof,initialSourceTarget,libraryBootSettled,activationRevision,purpose,readerFocusRequest]);
   useEffect(()=>{
     if(!loadedForFocus||loadedForFocus.request!==readerFocusRequest||loadedForFocus.document!==document||purpose!=="reader")return;
     const frame=requestAnimationFrame(()=>{
