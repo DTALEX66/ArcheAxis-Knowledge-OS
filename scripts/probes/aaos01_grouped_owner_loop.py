@@ -1423,6 +1423,48 @@ return tabs.length===1&&tabs[0].textContent.trim()==='数据与备份'&&panels.l
     ui.wait(owner)
 
 
+PINNED_PRACTICE_SCOPE = "//section[@aria-label='同对象练习与复习' and not(ancestor-or-self::*[@hidden])]//section[@aria-label='练习与复习' and @data-pinned='true' and not(ancestor-or-self::*[@hidden])]"
+LEARNING_PATH_SCOPE = "//section[@aria-label='学习路径总览' and not(ancestor-or-self::*[@hidden])]"
+
+
+def pinned_practice_disclosure(ui, title, page_id):
+    """Open only the current same-object practice disclosure via trusted input."""
+    assert title in ("练习方式与草稿", "技术信息与诊断") and page_id in ("11", "12")
+    observe = VISIBLE_NAVIGATION_JS + "const title=" + json.dumps(title) + r""";
+const pages=[...document.querySelectorAll('[data-current-page-id]')];
+const roots=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"]')].filter(visible);
+const details=roots.length===1?[...roots[0].querySelectorAll(':scope > details.practice-tools')].filter(n=>visible(n)&&n.querySelector(':scope>summary')?.textContent.trim()===title):[];
+return {page:pages.length===1?pages[0].dataset.currentPageId:null, roots:roots.length,
+ count:details.length, open:details.length===1&&details[0].open,
+ summary:details.length===1&&visible(details[0].querySelector(':scope>summary'))};"""
+    ui.wait("const v=(()=>{" + observe + "})();return v.page===" + json.dumps(page_id) +
+            "&&v.roots===1&&v.count===1&&v.summary;")
+    before = ui.js(observe)
+    assert before["page"] == page_id and before["roots"] == before["count"] == 1 and before["summary"]
+    if not before["open"]:
+        ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//details[contains(concat(' ',normalize-space(@class),' '),' practice-tools ') and summary[normalize-space(.)=" + xpath_literal(title) + "]]/summary")
+    ui.wait("const v=(()=>{" + observe + "})();return v.page===" + json.dumps(page_id) +
+            "&&v.roots===1&&v.count===1&&v.summary&&v.open;")
+
+
+def read_pinned_practice_key(ui, js, wait):
+    """Actual P06 primary opens an immutable P11 item; never use the empty query input."""
+    ui.click_revealed_selector(LEARNING_PATH_SCOPE + "//button[contains(concat(' ',normalize-space(@class),' '),' learning-path-primary ') and normalize-space(.)='继续练习']")
+    wait("return location.hash==='#page=11'")
+    pinned_practice_disclosure(ui, "练习方式与草稿", "11")
+    ui.open_learning_disclosure("manual")
+    observe = VISIBLE_NAVIGATION_JS + r"""
+const roots=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"]')].filter(visible);
+const inputs=roots.length===1?[...roots[0].querySelectorAll('details[aria-label="按键定位学习项目"][open] input[readonly]')].filter(visible):[];
+return roots.length===1&&inputs.length===1?inputs[0].value:null;"""
+    wait("const key=(()=>{" + observe + "})();return typeof key==='string'&&key.startsWith('course:');")
+    key = js(observe)
+    assert isinstance(key, str) and re.fullmatch(r"course:[A-Za-z0-9_.-]+:artifact:[A-Za-z0-9_.-]+", key)
+    # Restore the original presentation before learner actions, not the diagnostic panel.
+    ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//details[contains(concat(' ',normalize-space(@class),' '),' practice-tools ') and summary[normalize-space(.)='练习方式与草稿']]/summary")
+    return key
+
+
 def run_grouped_loop(
     *,
     bridge,
@@ -1683,16 +1725,7 @@ def run_grouped_loop(
     ui.click("从当前知识生成课程与课时", review_scope)
     ui.click("由课程课时建立学习问题", review_scope)
     wait("return location.hash==='#page=06'")
-    item_input = (
-        "document.evaluate("
-        + json.dumps(label_selector("学习项目键"))
-        + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue"
-    )
-    wait("return !!" + item_input + "?.value?.startsWith('course:')")
-    key = js("return " + item_input + "?.value")
-    assert isinstance(key, str) and re.fullmatch(
-        r"course:[A-Za-z0-9_.-]+:artifact:[A-Za-z0-9_.-]+", key
-    )
+    key = read_pinned_practice_key(ui, js, wait)
     assessment = read("assessment_get", {"item_key": key})
     pin.update(
         item_key=key,
@@ -1708,12 +1741,11 @@ def run_grouped_loop(
     result["stages"].append(
         {"id": "learn", "status": "PASS", "course": course, "assessment": assessment}
     )
-    ui.click("练习此学习项目")
     wait("return location.hash==='#page=11'")
     assert assessment["question"] != assessment["content"] and candidate_body not in assessment["question"], "assessment question exposes bound answer"
     assert not js("return !!document.querySelector('section[aria-label=\"答案与核对内容\"]')"), "bound answer revealed before learner action"
     ui.type("本次答案", candidate_body, "textarea")
-    ui.click("查看答案与核对内容")
+    ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//button[@aria-label='查看答案与核对内容']")
     wait("return !!document.querySelector('section[aria-label=\"答案与核对内容\"] p')")
     assert js("return Array.from(document.querySelectorAll('label')).find(label=>label.textContent.startsWith('本次答案'))?.querySelector('textarea')?.value") == candidate_body
     assert js("return document.querySelector('section[aria-label=\"答案与核对内容\"] p')?.textContent") == assessment["content"]
@@ -1722,15 +1754,15 @@ def run_grouped_loop(
     )
     result["practice_to_review_navigation"] = navigate_retained_review(ui, read, pin, candidate_body)
     # Explicit authored learner fixture; no inference that this proves mastery.
-    ui.click_selector(label_selector("回答正确"))
-    ui.click_selector("(" + label_selector("学习者自评", "select") + ")/option[@value='3']")
+    ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//input[@type='radio' and @aria-label='回答正确']")
+    ui.click_selector(PINNED_PRACTICE_SCOPE + "//select[@aria-label='学习者自评']/option[@value='3']")
     history_before = read("learning_history", {"item_key": key})
     if multi_review_ack_loss:
         learning, history = multi_review_ack_recovery(ui,read,js,wait,restart,key,history_before,knowledge,nonce,candidate_body,result.setdefault('multi_review_recovery',{}))
     elif review_ack_loss:
         learning, history = review_ack_recovery(ui,read,js,wait,restart,key,history_before,result.setdefault('review_recovery',{}))
     else:
-        ui.click("记录复习结果")
+        ui.click("保存复习结果", PINNED_PRACTICE_SCOPE)
         wait("return document.body.innerText.includes('复习记录已保存')")
         learning = read("learning_state", {"item_key": key})
     assert_assessment(learning["learner"]["assessment"], pin)
@@ -1740,6 +1772,7 @@ def run_grouped_loop(
         {"id": "review", "status": "PASS", "state": learning, "history": history}
     )
     title_row = next(item for item in read("learning_items")["items"] if item["item_key"] == key)
+    pinned_practice_disclosure(ui, "练习方式与草稿", "12")
     title_selector = button_selector(key, "//ul[@aria-label='复习队列']")
     ui.reveal_selector(title_selector)
     title_layout = js("const b=document.evaluate(" + json.dumps(title_selector) + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue;return {label:b.textContent,width:b.getBoundingClientRect().width,scrollWidth:b.scrollWidth,clientWidth:b.clientWidth,queueWidth:b.closest('ul').clientWidth,queueScrollWidth:b.closest('ul').scrollWidth}")
@@ -1779,19 +1812,28 @@ def run_grouped_loop(
     ui.click("创建备份")
     backups = poll(read, "workspace_backups", {}, lambda value: len(value["backups"]) == len(backup_ids)+1)["backups"]
     backup = next(row for row in backups if row['backup_id'] not in backup_ids)
-    ui.click("检查此备份")
-    ui.click("确认恢复整个工作区")
-    wait("return document.body.innerText.includes('整个工作区已恢复，并已重新打开确认')")
-    wait("return [...document.querySelectorAll('button')].some(b=>b.textContent==='保留恢复候选')")
+    # The live P19 restore status is hidden in its own disclosure while the
+    # confirmation modal is open. Reuse the already-qualified native conflict
+    # journey's exact backup identity and post-confirmation diagnostic.
+    restore = _read_module("grouped_restore_contract", Path(__file__).with_name("aaos01_installed_draft_conflict_loop.py"))
+    row = restore.backup_row(ui, js, wait, backup, backups)
+    ui.click("检查此备份", row)
+    prior_restore = read("ui_state_read")
+    ui.click("确认恢复整个工作区", "//div[@aria-label='确认恢复整个工作区']")
+    wait(restore.RESTORE_CANDIDATE_OBSERVATION)
     before = read("ui_state_read")
-    ui.click("保留恢复候选")
+    assert before["workspace_id"] == prior_restore["workspace_id"] and before["restore_epoch"] != prior_restore["restore_epoch"]
+    assert before["recovery_requires_confirmation"] is True
+    ui.click("保留恢复候选", "//*[@role='dialog' and contains(@class,'workspace-working-dialog')]")
     after = poll(
         read, "ui_state_read", {}, lambda value: value["recovery_requires_confirmation"] is False
     )
     assert (
-        before["restore_epoch"] == after["restore_epoch"]
+        before["workspace_id"] == after["workspace_id"]
+        and before["restore_epoch"] == after["restore_epoch"]
         and after["state"] == before["recovery_candidates"]
     )
+    result["backup_restore_diagnostic"] = restore.assert_restore_result(ui, js, wait, backup)
     restart()
     if save_deep_binding:
         read_saved_model_configuration(ui, read, wait, ai_stage, restored=True)
@@ -1831,8 +1873,18 @@ def run_grouped_loop(
         result["pointer_navigation"]["status"]="PASS"
     else:
         ui.page("06")
-    ui.click(key, "//ul[@aria-label='复习队列']")
-    result["restored_learning"] = restored_learning_view(ui, read, js, wait, key, assessment)
+    # P06 no longer exposes the former raw review form. The explicit known-key
+    # lookup in 学习工具 selects only the already proven, exact original item.
+    manual_scope = LEARNING_PATH_SCOPE + "//details[summary[normalize-space(.)='学习工具']]"
+    if not js("return !!document.evaluate(" + json.dumps(manual_scope + "[@open]") + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue"):
+        ui.click_revealed_selector(manual_scope + "/summary")
+    manual_input = manual_scope + "[@open]//input[@name='itemKey']"
+    ui.keys(manual_input, "\ue009a\ue000" + key)
+    wait("return document.evaluate(" + json.dumps(manual_input) + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue?.value===" + json.dumps(key))
+    ui.click_revealed_selector(manual_scope + "[@open]//button[normalize-space(.)='读取项目']")
+    ui.click_revealed_selector(LEARNING_PATH_SCOPE + "//div[@aria-label='所选学习项目的相关操作']//button[normalize-space(.)='查看复习']")
+    wait("return location.hash==='#page=12'")
+    result["restored_learning"] = restored_learning_view(ui, read, js, wait, key, assessment, page_id="12", source_revision=pin["source_revision"])
     result["stages"].append(
         {
             "id": "recover",
@@ -2798,23 +2850,43 @@ return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null
  count:articles.length,paragraphs:articles.length===1?[...articles[0].children].filter(c=>c.tagName==='P'&&visible(c)).map(c=>c.innerText):[]};"""
 
 
-def restored_learning_view(ui, read, js, wait, key, assessment):
+def restored_learning_view(ui, read, js, wait, key, assessment, *, page_id="06", source_revision=None):
     """Recover business question + its current diagnostic identity and full Core snapshot."""
-    wait("const v=(function(){" + LEARNING_RESTORE_OBSERVATION + "})();return v.page==='06'&&v.count===1&&v.paragraphs.includes(" + json.dumps(assessment["question"]) + ")")
-    view = js(LEARNING_RESTORE_OBSERVATION)
-    assert view["page"] == "06" and view["count"] == 1 and assessment["question"] in view["paragraphs"], "Restored learning question mismatch"
-    ui.click_revealed_selector("//article[h3[.='复习题'] and not(ancestor-or-self::*[@hidden])]//button[@aria-label='状态与诊断：学习项目与题目版本']")
+    pinned = page_id == "12"
+    assert pinned or page_id == "06"
+    if pinned:
+        observation = VISIBLE_NAVIGATION_JS + r"""
+const pages=[...document.querySelectorAll('[data-current-page-id]')];
+const articles=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"] > article')].filter(visible);
+return {page:pages.length===1?pages[0].dataset.currentPageId:null,count:articles.length,
+ paragraphs:articles.length===1?[...articles[0].querySelectorAll(':scope > p.learning-question')].filter(visible).map(n=>n.innerText):[]};"""
+        label = "同对象学习身份"
+    else:
+        observation = LEARNING_RESTORE_OBSERVATION
+        label = "学习项目与题目版本"
+    wait("const v=(function(){" + observation + "})();return v.page===" + json.dumps(page_id) + "&&v.count===1&&v.paragraphs.includes(" + json.dumps(assessment["question"]) + ")")
+    view = js(observation)
+    assert view["page"] == page_id and view["count"] == 1 and assessment["question"] in view["paragraphs"], "Restored learning question mismatch"
+    if pinned:
+        pinned_practice_disclosure(ui, "技术信息与诊断", page_id)
+        ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//button[@data-diagnostic-label='同对象学习身份']")
+    else:
+        ui.click_revealed_selector("//article[h3[.='复习题'] and not(ancestor-or-self::*[@hidden])]//button[@aria-label='状态与诊断：学习项目与题目版本']")
     try:
-        wait("return [...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].some(n=>n.getClientRects().length>0&&n.querySelector('summary')?.textContent.startsWith('学习项目与题目版本 ·'))")
-        identity = js("const rows=[...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].filter(n=>n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&n.querySelector('summary')?.textContent.startsWith('学习项目与题目版本 ·'));return rows.length===1?JSON.parse(rows[0].querySelector('pre').textContent):null")
+        restore = _read_module("grouped_learning_diagnostic", Path(__file__).with_name("aaos01_installed_draft_conflict_loop.py"))
+        identity = restore.selected_diagnostic_payload(js, wait, label)
         expected = {"item_key":key, **{k:assessment[k] for k in ("assessment_id", "question_version", "knowledge_id", "knowledge_version", "source_id", "anchor_id") if k in assessment}}
-        assert identity == expected, "Rendered learning identity mismatch (including same-question items)"
+        assert isinstance(identity, dict) and {k:identity.get(k) for k in expected} == expected, "Rendered learning identity mismatch (including same-question items)"
+        if pinned:
+            parts = key.split(":")
+            assert identity["course"] == {"id":parts[1], "artifactId":parts[3], "sourceRevision":source_revision}, "Rendered pinned course identity mismatch"
+        else:
+            assert identity == expected
         assert read("assessment_get", {"item_key":key}) == assessment, "Restored Core assessment changed"
     finally:
-        ui.click_revealed("关闭运行诊断", "//*[@role='dialog']")
-    assert js(LEARNING_RESTORE_OBSERVATION) == view, "Learning view changed during identity verification"
+        ui.click_selector('.diagnostic-center button[aria-label="关闭系统与诊断"]', "css selector")
+    assert js(observation) == view, "Learning view changed during identity verification"
     return {"status":"PASS", "view":view, "identity":identity, "core_assessment_equal":True}
-
 
 def record_output_budget(stage, requested, purpose, request):
     """Report CLI intent separately from the purpose-bound persisted request."""
@@ -2844,16 +2916,16 @@ READER_RESTORE_OBSERVATION = """const visible=n=>!!n&&n.getClientRects().length>
 const pages=[...document.querySelectorAll('[data-current-page-id]')];
 const readers=[...document.querySelectorAll('[aria-label="阅读与编辑文档视图"]')].filter(visible);
 const reader=readers.length===1?readers[0]:null;
-const titles=reader?[...reader.querySelectorAll('.stitch-reader-heading h2')].filter(visible):[];
+const titles=reader?[...reader.querySelectorAll('.stitch-reader-heading h2,article[aria-label="文档正文与编辑"] .tide-reader-title > h2')].filter(visible):[];
 const bodies=reader?[...reader.querySelectorAll('[aria-label="文档草稿编辑器"] .ProseMirror,[aria-label="共享文档当前内容"]')].filter(visible):[];
-const metas=reader?[...reader.querySelectorAll('.stitch-document-version')].filter(visible):[];
+const metas=reader?[...reader.querySelectorAll('.stitch-reader-heading .tide-reader-meta>span,.tide-reader-title .tide-reader-meta>span,.stitch-document-version')].filter(visible):[];
 const meta=metas.length===1?metas[0]:null;
 const consoleNode=document.querySelector('.console-window');
 return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
  reader_count:readers.length,title:titles.length===1?titles[0].innerText:null,
  text:bodies.length===1?bodies[0].innerText:null,
  console_height:consoleNode?consoleNode.clientHeight:null,
- version:visible(meta)?Number(meta.textContent.match(/^v(\\d+)(?:$| ·)/)?.[1]??NaN):null};"""
+ version:visible(meta)?Number(meta.textContent.match(/(?:^v|· V)(\\d+)(?:$| ·)/i)?.[1]??NaN):null};"""
 
 
 def restored_reader_expected_text(document):
@@ -2911,7 +2983,10 @@ def restored_reader(ui, read, js, wait, document):
     normalize = lambda value: value.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
     assert isinstance(view["text"], str) and normalize(view["text"]) == normalize(restored_reader_expected_text(document)), "Restored reader content mismatch"
     scope = "//section[@aria-label='阅读与编辑文档视图' and not(ancestor-or-self::*[@hidden])]"
-    ui.click_revealed_selector(scope + "//button[@aria-label='文档与来源详细信息：文档与来源详细信息']")
+    disclosure = scope + "//aside[@aria-label='内容详情']//details[summary[normalize-space(.)='系统与诊断']]"
+    if not js("return !!document.evaluate(" + json.dumps(disclosure + "[@open]") + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue"):
+        ui.click_revealed_selector(disclosure + "/summary")
+    ui.click_revealed_selector(disclosure + "[@open]//button[@data-diagnostic-label='文档与来源详细信息']")
     try:
         wait("return [...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].some(n=>n.getClientRects().length>0&&n.querySelector('summary')?.textContent.startsWith('文档与来源详细信息 ·'))")
         identity = js("const rows=[...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].filter(n=>n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&n.querySelector('summary')?.textContent.startsWith('文档与来源详细信息 ·'));return rows.length===1?JSON.parse(rows[0].querySelector('pre').textContent):null")
@@ -2919,7 +2994,7 @@ def restored_reader(ui, read, js, wait, document):
         assert identity == expected, "Rendered reader identity mismatch (including same-title documents)"
         assert read("document_get", {"document_id": document["document_id"]}) == document, "Restored Core document changed"
     finally:
-        ui.click_revealed("关闭运行诊断", "//*[@role='dialog']")
+        ui.click_selector('.diagnostic-center button[aria-label="关闭系统与诊断"]', "css selector")
     # Closing the owned diagnostic must return to the same rendered document.
     assert js(READER_RESTORE_OBSERVATION) == view, "Reader changed during identity verification"
     return {"status": "PASS", "view": view, "identity": identity, "core_document_equal": True,

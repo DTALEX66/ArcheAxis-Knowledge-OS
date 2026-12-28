@@ -112,19 +112,41 @@ class GroupedNativeProbeTests(unittest.TestCase):
 
         def observe(script):
             options = '<option value="">选择本次难度</option><option value="1">忘记</option><option value="2">困难</option><option value="3"' + (' selected' if commands else '') + '>一般</option><option value="4">轻松</option>'
-            return evaluate(script, '<label>学习者自评 <select>' + options + '</select></label>')
+            return evaluate(script, '<section aria-label="同对象练习与复习"><section aria-label="练习与复习" data-pinned="true"><label>自评难度 <select aria-label="学习者自评">' + options + '</select></label></section></section>')
 
         ui = probe.GroupedUI(observe, lambda _: None, lambda *_: "rating-option",
                              lambda *args: commands.append(args), evidence)
         with patch.object(ui, "reveal_selector", lambda value: reveals.append(value)), \
              patch.object(ui, "click_revealed_selector", side_effect=AssertionError("Native rating must use option semantics")):
             exec(compile(selection, "<initial grouped review selection>", "exec"),
-                 {"ui": ui, "label_selector": probe.label_selector})
+                 {"ui": ui, "PINNED_PRACTICE_SCOPE": probe.PINNED_PRACTICE_SCOPE})
         self.assertEqual(commands, [("rating-option", "click", {})])
         self.assertEqual(evidence[-1]["action"], "trusted_native_option_click")
         self.assertEqual(evidence[-1]["selected_value"], "3")
         self.assertEqual(len(reveals), 1)
         self.assertIn("ancestor::select[1]", reveals[0])
+
+    def test_grouped_learning_reads_only_actual_pinned_p11_item_key(self):
+        probe = load_probe()
+        key = "course:created-course:artifact:actual-lesson"
+        actions = []
+        from types import SimpleNamespace
+        ui = SimpleNamespace(click_revealed_selector=lambda selector: actions.append(("trusted", selector)),
+                             open_learning_disclosure=lambda kind: actions.append(("disclosure", kind)))
+        def read(script):
+            self.assertIn('section[aria-label="同对象练习与复习"]', script)
+            self.assertIn('input[readonly]', script)
+            return key
+        with patch.object(probe, "pinned_practice_disclosure",
+                          side_effect=lambda _, title, page: actions.append(("pinned", title, page))):
+            self.assertEqual(probe.read_pinned_practice_key(ui, read, lambda script: actions.append(("wait", script))), key)
+        self.assertEqual(actions[0], ("trusted", probe.LEARNING_PATH_SCOPE + "//button[contains(concat(' ',normalize-space(@class),' '),' learning-path-primary ') and normalize-space(.)='继续练习']"))
+        self.assertIn(("pinned", "练习方式与草稿", "11"), actions)
+        self.assertIn(("disclosure", "manual"), actions)
+        self.assertEqual([kind for kind, *_ in actions].count("trusted"), 2)
+        for invalid in (None, "", "manual:item", "course:missing-artifact"):
+            with patch.object(probe, "pinned_practice_disclosure"), self.assertRaises(AssertionError):
+                probe.read_pinned_practice_key(ui, lambda _: invalid, lambda _: None)
 
     def test_saved_model_configuration_scope_matches_current_panel_and_rejects_ambiguity(self):
         probe = load_probe()
