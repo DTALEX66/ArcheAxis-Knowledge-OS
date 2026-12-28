@@ -124,7 +124,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   /* Same ordinary business-control family as shell.css; never recolor
      semantic primaries, destructive/ghost states, workspace navigation,
      document paper, actual inputs, chart/graph/lesson internal controls. */
-  & .space-view[data-space-page] :is(button,[role=button],.aaos-choice-trigger):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .tide-section-rail *, .aaos-tabs-rail *, .desk-rail *, .aaos-dialog-content *, .capability-directory.capability-center-list > li > button, .fusion-window-tools *,
+  & .space-view[data-space-page] :is(button,[role=button],.aaos-choice-trigger):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .tide-section-rail *, .aaos-tabs-rail *, .desk-rail *, .aaos-dialog-content *, .capability-directory.capability-center-list > li > button, .resource-card > button, .fusion-window-tools *,
       .fusion-classroom *, .aaos-gc-segments *, .aaos-gc-segment, .tide-switch *, .stitch-ai-object-switcher [role=group] *, .tide-original-scroll *, .research-original-view *, .stitch-reader-spread *,
       .expression-viewport *, .relation-graph *, .tide-primary,.orbit-primary,.stitch-library-primary,
       .stitch-workbench-primary,.learning-primary,.learning-path-primary,.course-check-answer,.course-submit-answer,
@@ -163,7 +163,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   /* Recessed readable fields are not optical buttons. Keep strong ink,
      existing exact geometry, required/native values and focus semantics. */
   & .space-view[data-space-page] :is(input:not([type]),input[type=text],input[type=search],input[type=number],input[type=email],input[type=url],input[type=password],select,textarea):not(:where(.aaos-dialog-content *, .fusion-classroom *, .tide-original-scroll *, .research-original-view *,
-       .stitch-reader-spread *, .expression-viewport *, .relation-graph *,[disabled],[aria-invalid=true])) {
+       .stitch-reader-spread *, .expression-viewport *, .relation-graph *, .resource-search > input,[disabled],[aria-invalid=true])) {
     background:color-mix(in srgb,var(--commercial-panel) 83%,transparent);
     border-color:color-mix(in srgb,var(--commercial-edge) 53%,var(--sideglass-edge));
     border-radius:max(12px,var(--aaos-radius-control,12px));
@@ -225,8 +225,30 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="02"] .stitch-library-browser[data-sideglass-dock-frame] {
  & .sideglass-library-body > .stitch-library-results {scroll-padding-block-start:60px;padding-block-start:0}
+ /* The original directory has a fixed page size. Keep its search and pager
+    outside the scrolling rows, including when the last page is short. */
+ & .sideglass-library-body > .stitch-library-results[data-section=sources] {
+   display:flex;flex-direction:column;align-items:stretch;gap:10px;
+   padding:12px 16px;scrollbar-gutter:auto;scroll-padding-block:8px;
+   & > :not(.stitch-document-cards,.original-directory-empty) {flex:none}
+   & > header {position:static;background:none;box-shadow:none;backdrop-filter:none;padding:2px 4px 8px;border-radius:0}
+   & > .stitch-library-filters {margin:0;padding-inline:4px;align-items:flex-end}
+   & > .stitch-document-cards {
+     flex:1 1 0;min-height:100px;overflow:auto;overscroll-behavior:contain;margin:0;
+     scrollbar-gutter:stable;scroll-padding-block:8px;align-content:start;scrollbar-width:thin;
+     &:empty {display:none}
+   }
+   & > .exchange-result-actions {border-top:1px solid var(--aaos-control-border);padding-top:10px;justify-content:flex-end}
+   & .original-directory-empty {
+     margin:auto;display:grid;justify-items:center;gap:8px;text-align:center;color:var(--aaos-muted);
+     & p {margin:0;font-size:var(--ax-text-ui);color:var(--aaos-text)}
+   }
+ }
  & .sideglass-library-body > .stitch-library-results > header {
-   position:sticky;inset-block-start:0;z-index:3;border-radius:10px;padding-block:8px;
+   position:sticky;inset-block-start:0;z-index:3;border-radius:10px;padding:8px 12px;
+   align-items:center;gap:10px;
+   & > h3 {margin:0}
+   & + p[role=status] {margin:8px 0 6px;padding-inline:12px;font-size:var(--ax-text-ui);line-height:1.6}
  }
 }
 }

@@ -1688,7 +1688,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
             {listError ? "读取未确认" : <>{visibleOriginals.length > 0||hasFilters&&sources.length>0 ? `已加载原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇</>}
           </span>
         </header>
-        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件；此筛选不代表全库。选择左侧「全部原件」可搜索与分页定位所有原件。</p>:null}
+        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件。要搜索所有原件，请展开左侧导航，选择「全部原件」。</p>:null}
         {formatFilter&&!listError&&!refreshingLists&&!visibleOriginals.length&&!filteredDocuments.length?<p role="status">已加载资料中未找到同时匹配所选格式及其它筛选条件的内容；尚未核对的来源不计为匹配。</p>:null}
         {navigation?.section==="anchors" && <section ref={anchorNavigation} data-section="anchors" tabIndex={-1} aria-label="来源锚点">
           <p>请先选择实际来源原件，再查看该版本的引文。未关联原件的文档可以没有来源锚点。</p>

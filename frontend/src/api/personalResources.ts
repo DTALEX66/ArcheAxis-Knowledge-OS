@@ -45,6 +45,7 @@ export async function organizeResource(scope:ResourceScope, revision:number, cha
   const receipt=await coreCommand<PersonalResourceReceipt>("personal_resources_organize",{
     body:{...change,...scopeOf(scope),expected_revision:revision},
   });
-  if(!sameScope(scope,receipt) || receipt.revision!==revision+1) throw mismatch();
+  if(!sameScope(scope,receipt) || receipt.revision!==revision+1)
+    throw new ApiError(502,"整理结果未能确认，请刷新后核对。","incompatible");
   return receipt;
 }

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { Files, SearchX } from "lucide-react";
 import { Button, Field } from "../design-system/shell";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { FutureHostBoundary, libraryDirectoryObject, responseWorkspace } from "../components/FutureHostBoundary";
@@ -41,7 +42,17 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
   const page=directory.page;
   const rows=page?.items??[];
   const selected=rows.find(row=>sourceKey(originalDirectoryPin(row))===selectedRow);
+  const results=useRef<HTMLUListElement>(null);
+  const focusNext=useRef(false);
+  useLayoutEffect(()=>{
+    if(!active || directory.error){focusNext.current=false;return;}
+    if(directory.busy || !page || !results.current)return;
+    results.current.scrollTop=0;
+    if(focusNext.current)results.current.querySelector<HTMLButtonElement>("[data-open-row]")?.focus({preventScroll:true});
+    focusNext.current=false;
+  },[active,page,directory.error,directory.busy]);
   const pageCount=Math.max(1,Math.ceil((page?.total??0)/ORIGINAL_PAGE_SIZE));
+  const pageIndicator=page?.total?`第 ${directory.index+1} / ${pageCount} 页 · `:"";
   const groups=new Map<string,ResourceItem[]>();
   for(const row of rows){
     const key=row.title.toLocaleLowerCase(),group=groups.get(key)??[];
@@ -77,20 +88,24 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
       scope={hostScope} object={libraryDirectoryObject(selected?originalDirectoryPin(selected):null)}
       objectScope={responseWorkspace(page??null)}/>
     <header><h3>全部原件</h3><span className="stitch-library-loaded-count" aria-live="polite">
-      {page?`第 ${directory.index+1} / ${pageCount} 页 · ${query?"匹配":"已保存"} ${page.total} 份原件${directory.error?"（上次读取）":""}`:"原件总数待核对"}
+      {page?`${pageIndicator}${query?"匹配":"已保存"} ${page.total} 份原件${directory.error?"（上次读取）":""}`:"原件总数待核对"}
     </span></header>
     <form className="stitch-library-filters" aria-label="全库原件搜索" onSubmit={event=>{event.preventDefault();setRouteError("");onQueryChange(draft.trim());}}>
       <Field label="搜索全部原件" type="search" placeholder="名称、文件格式…" value={draft} onChange={event=>setDraft(event.target.value)}/>
       <Button type="submit" variant="secondary" disabled={directory.busy||opening}>查询原件</Button>
       {query?<Button type="button" variant="secondary" onClick={()=>{setDraft("");setRouteError("");onQueryChange("");}}>清空原件搜索</Button>:null}
       <Button type="button" variant="secondary" disabled={directory.busy||opening} onClick={()=>{setRouteError("");directory.refresh();}}>刷新原件目录</Button>
-      <small className="stitch-library-filter-scope">检索整个资料库的原件；文档与标签仍在「全部内容」中按已加载记录浏览。</small>
+      <small className="stitch-library-filter-scope">搜索整个资料库的原件。要查看文档和标签，请回到「全部内容」。</small>
     </form>
     {routeError?<p role="alert">{routeError}</p>:null}
     {directory.error?<><p role="alert">原件目录未确认：{directory.error.message}{page?"；上次已读内容暂不可选择，请刷新后重试。":""}</p><RawReceiptButton label="原件目录读取错误" payload={directory.error.origin}/></>:null}
     {directory.busy?<p role="status">正在读取原件目录…</p>:null}
-    {page&&page.total===0&&!directory.busy&&!directory.error?<p>{query?"全库原件中没有匹配内容。":"资料库还没有保存原件。可先导入原件。"}</p>:null}
-    <ul className="stitch-document-cards">
+    {page&&page.total===0&&!directory.busy&&!directory.error?<div className="original-directory-empty" role="status">
+      {query?<SearchX size={30} aria-hidden/>:<Files size={30} aria-hidden/>}
+      <p>{query?"全库原件中没有匹配内容。":"资料库还没有保存原件。可先导入原件。"}</p>
+      {query && <small>换一个关键词，或清空原件搜索以查看全库。</small>}
+    </div>:null}
+    <ul ref={results} className="stitch-document-cards" aria-busy={directory.busy} aria-label="当前页原件">
       {rows.map(item=>{
         const pin=originalDirectoryPin(item),key=sourceKey(pin);
         const group=groups.get(item.title.toLocaleLowerCase())??[];
@@ -108,9 +123,9 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
         </article></li>;
       })}
     </ul>
-    {page?<div className="exchange-result-actions" aria-label="原件目录分页">
-      <Button type="button" variant="secondary" disabled={disabled||directory.index===0} onClick={directory.previous}>上一页</Button>
-      <Button type="button" variant="secondary" disabled={disabled||!page.next_cursor} onClick={directory.next}>下一页</Button>
+    {page && pageCount>1?<div className="exchange-result-actions" role="group" aria-label="原件目录分页">
+      <Button type="button" variant="secondary" disabled={disabled||directory.index===0} onClick={event=>{focusNext.current=event.detail===0;directory.previous();}}>上一页</Button>
+      <Button type="button" variant="secondary" disabled={disabled||!page.next_cursor} onClick={event=>{focusNext.current=event.detail===0;directory.next();}}>下一页</Button>
     </div>:null}
   </>;
 }
