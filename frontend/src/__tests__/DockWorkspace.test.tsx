@@ -31,7 +31,7 @@ describe("actual Dockview retained business consumer",()=>{
   Object.defineProperty(host,"clientWidth",{configurable:true,get:()=>clientWidth});
   const measured=[...observers].find(observer=>observer.targets.has(host))!;
   expect(measured).toBeDefined();
-  const update=()=>act(()=>measured.callback([{target:host} as ResizeObserverEntry],measured as unknown as ResizeObserver));
+  const update=()=>act(()=>measured.callback([{target:host,contentRect:host.getBoundingClientRect(),borderBoxSize:[],contentBoxSize:[],devicePixelContentBoxSize:[]}],measured as unknown as ResizeObserver));
   update();expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("15px");
   fireEvent.change(draft,{target:{value:"same retained draft"}});clientWidth=1280;update();
   expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("0px");
