@@ -645,8 +645,48 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .stitch-settings-topic {margin:0 0 22px;padding:0 0 14px;border-bottom:1px solid var(--commercial-edge)}
   & .exchange-object-list button {text-align:left;overflow-wrap:anywhere;white-space:normal}
 }
-.tide-handoff[role=dialog] {width:min(880px,90vw);overflow-wrap:anywhere}
-.tide-handoff :is(p,li) {font-size:15px;line-height:1.75;max-width:68ch}
+/* Keep the fixed reference and the exit in one dialog. Only the middle
+   section scrolls, including with large type or a very long quotation. */
+.tide-handoff[role=dialog] {
+  width:min(760px,90vw); overflow-wrap:anywhere; display:flex; flex-direction:column;
+  gap:6px; max-height:calc(100dvh - 64px); overscroll-behavior:contain;
+}
+.tide-handoff[role=dialog]:has(.handoff-reading) {width:min(920px,90vw)}
+.tide-handoff .aaos-dialog-title {font-size:23px}
+.tide-handoff .aaos-help {margin-bottom:0}
+.tide-handoff :is(p,li) {font-size:15px;line-height:1.65}
+.tide-handoff .handoff-content {
+  overflow:auto; overscroll-behavior:contain; min-height:0;
+  padding:8px 9px 8px 4px; margin-inline:-4px -9px; scroll-padding-block:12px;
+}
+.tide-handoff-proposal summary {min-height:36px;cursor:pointer;font-weight:600;line-height:36px}
+.tide-handoff-proposal label {display:grid;gap:6px}
+.tide-handoff-proposal textarea {
+  width:100%;min-height:100px;max-height:28dvh;resize:vertical;
+  padding:12px;line-height:1.55;font:inherit;border-radius:12px;box-sizing:border-box;
+}
+.tide-handoff .handoff-file,.tide-handoff .handoff-footer {
+  display:flex;align-items:center;gap:16px;justify-content:space-between
+}
+.tide-handoff .handoff-file {justify-content:flex-start;margin-block:6px 16px}
+.tide-handoff .handoff-footer {border-top:1px solid var(--ax-border);padding-block-start:12px}
+.tide-handoff :is(.handoff-footer,.handoff-file) span {font-size:13px;line-height:1.55;color:var(--ax-fg-secondary)}
+.tide-handoff :is(.handoff-footer,.handoff-file) button {flex:none;display:inline-flex;align-items:center;gap:7px}
+.tide-handoff[role=dialog] button {min-height:40px;border-radius:12px}
+.tide-handoff[role=dialog] .handoff-primary {margin-block:12px 2px;min-height:42px}
+.tide-handoff .handoff-preview:not(:has(+.handoff-reading)) {
+  border-block-start:1px solid var(--ax-border);padding-block:14px 6px;
+}
+.tide-handoff .handoff-preview p {margin-block:4px}
+.tide-handoff .handoff-preview button {margin-inline-end:10px}
+.tide-handoff :is(.handoff-preview,.handoff-reading) h3 {font-size:18px;margin-block:8px;scroll-margin-top:10px}
+.tide-handoff .handoff-reading .document-snapshot-text {
+  margin-block:14px;padding:clamp(22px,3vw,48px);
+  background:var(--aaos-review-paper,var(--aaos-surface));color:var(--aaos-review-ink,var(--ax-fg));
+  font-family:inherit;font-size:17px;font-weight:400;line-height:1.9;
+  white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;max-height:none;
+  border:1px solid var(--ax-border);border-radius:16px;
+}
 
 /* Reading, learning and tool pages share type sizes. Reserve illustration
    space only on short starts, never behind a form or long answer. */

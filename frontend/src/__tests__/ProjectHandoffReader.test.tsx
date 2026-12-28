@@ -168,3 +168,51 @@ it("future collaboration seam binds only the exact locally verified snapshot in 
  expect(h.spy.mock.results.slice(-3).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
  const before=bridge.call.mock.calls.length;h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"关闭并返回"}));expect(h.spy).not.toHaveBeenCalled();expect(bridge.call.mock.calls.length).toBe(before);expect(h.call).toHaveBeenCalledTimes(1);
 });
+
+function selectFile(size: number, read: () => Promise<ArrayBuffer>) {
+  fireEvent.change(screen.getByLabelText("本机交接提案文件"), {
+    target: { files: [{ name: "exhibit.json", size, arrayBuffer: read }] },
+  });
+}
+it("loads a local proposal as input only, with both read steps still explicit", async () => {
+  render(<ProjectHandoffReader navigation/>);
+  fireEvent.click(screen.getByRole("button", {name:"协作"}));
+  const text=JSON.stringify(data.proposal);
+  const bytes=new TextEncoder().encode(text);
+  selectFile(bytes.length,async()=>bytes.buffer);
+  await screen.findByText("exhibit.json");
+  expect(screen.getByRole("textbox")).toHaveValue(text);
+  expect(bridge.call).not.toHaveBeenCalled();
+  await preview();
+  expect(bridge.call).toHaveBeenCalledTimes(1);
+  expect(document.querySelector(".handoff-footer time")).toHaveAttribute("datetime",new Date(data.preview.expires_at_ms).toISOString());
+  await body();
+  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["project_handoff_preview","project_handoff_snapshot"]);
+});
+it("keeps pasted input on a size, encoding or empty-file error without a Core request",async()=>{
+  render(<ProjectHandoffReader/>);await openAndPaste();
+  const original=screen.getByRole("textbox");
+  const oversized=vi.fn();
+  selectFile(65_537,oversized);
+  expect(oversized).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("64 KiB");
+  selectFile(1,async()=>new Uint8Array([255]).buffer);
+  await screen.findByText(/无法读取这份提案/);
+  selectFile(0,async()=>new ArrayBuffer(0));
+  await screen.findByText(/文件没有内容/);
+  expect(original).toHaveValue(JSON.stringify(data.proposal));
+  expect(bridge.call).not.toHaveBeenCalled();
+});
+it.each(["edit","close","invalidate"])("ignores a late file read after %s",async action=>{
+  render(<ProjectHandoffReader/>);await openAndPaste();
+  let finish!:(value:ArrayBuffer)=>void;
+  selectFile(3,()=>new Promise(resolve=>{finish=resolve}));
+  if(action==="close"){
+    fireEvent.click(screen.getByRole("button",{name:"关闭并返回"}));
+    fireEvent.click(screen.getByRole("button",{name:"预览跨项目引用"}));
+  }else if(action==="invalidate") act(()=>window.dispatchEvent(new Event("workspace-invalidated")));
+  else fireEvent.change(screen.getByRole("textbox"),{target:{value:"新提案"}});
+  await act(async()=>finish(new TextEncoder().encode("old").buffer));
+  expect(screen.getByRole("textbox")).toHaveValue(action==="edit"?"新提案":"");
+  expect(bridge.call).not.toHaveBeenCalled();
+});
