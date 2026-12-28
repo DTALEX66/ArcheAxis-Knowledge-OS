@@ -23,7 +23,11 @@ def load_probe():
     spec.loader.exec_module(module)
     contract = module.ai_receipt_contract
     def configured_contract():
-        with patch.dict(os.environ, {"ARCHEAXIS_MACHINE_MODEL": "chosen-local"}):
+        # Restoring patch.dict(os.environ) clears and rewrites every variable.
+        # Windows drops empty values on rewrite, breaking inherited Git settings.
+        # Substitute the probe's Python view without mutating the process environment.
+        with patch.object(module, "os", wraps=os) as scoped_os:
+            scoped_os.environ = {**os.environ, "ARCHEAXIS_MACHINE_MODEL": "chosen-local"}
             return contract()
     module.ai_receipt_contract = configured_contract
     return module
@@ -41,6 +45,12 @@ def pointer_proof():
 
 
 class GroupedNativeProbeTests(unittest.TestCase):
+    def test_model_fixture_does_not_rewrite_the_process_environment(self):
+        probe = load_probe()
+        with patch.object(os.environ, "clear", side_effect=AssertionError("process environment reset")):
+            _, identities = probe.ai_receipt_contract()
+        self.assertEqual(identities[0]["model"], "chosen-local")
+
     def test_restored_original_diagnostic_rejects_wrong_knowledge_body_or_grant(self):
         probe = load_probe()
         grant = {"knowledge_id":"original-k", "purpose":"answer"}
