@@ -13,7 +13,9 @@ function eligibleRail(rail:HTMLElement) {
   const frame=slot.parentElement;
   // Radix hides the app outside its active portal. That is not a retired
   // Dockview frame: preserve the existing parked rail behind the modal.
-  const hiddenWithinCenter=frame?.closest<HTMLElement>("[aria-hidden=true]");
+  // Radix hideOthers may tag an intermediate Dockview grid when a live
+  // region remains outside its dialog. Keep the rail parked throughout.
+  const hiddenWithinCenter=frame?.closest<HTMLElement>('[aria-hidden=true]:not([data-aria-hidden="true"])');
   const center=frame?.closest(".app-center");
   if(!frame || frame.closest("[hidden]") || (hiddenWithinCenter && hiddenWithinCenter!==center && center?.contains(hiddenWithinCenter)) || !frame.matches(".aaos-page-shell,.orbit-workbench,.aaos-learning-library-tabs,.stitch-settings-layout,.stitch-library-browser,.stitch-ai-space,.stitch-teaching,.stitch-research-space,.research-editor,.stitch-reader-page,.stitch-exchange-page"))return null;
   // Only the actual top-level teaching rail (not the optional nested practice

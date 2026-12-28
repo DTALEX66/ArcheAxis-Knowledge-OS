@@ -6,18 +6,18 @@
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
   padding: 6px;
-  border: 1px solid rgb(225 232 240 / 24%);
+  border: 1px solid var(--glass-rim);
   border-radius: 12px;
-  background: rgb(29 31 36 / 94%);
-  backdrop-filter: blur(24px) saturate(70%);
-  box-shadow: 0 12px 36px #0008, inset 0 1px 0 #ffffff18;
-  color: #f0f2f5;
+  background: var(--glass-solid,var(--aaos-surface));
+  backdrop-filter: none;
+  box-shadow: 0 8px 28px var(--glass-contact), inset 0 1px 0 var(--glass-highlight);
+  color: var(--aaos-text);
   font: 14px/1.5 var(--font-ui, "Segoe UI", sans-serif);
 }
 .workspace-context-menu button {
   display: block;
   width: 100%;
-  min-height: 34px;
+  min-height: 38px;
   padding: 6px 12px;
   border: 0;
   border-radius: 6px;
@@ -28,15 +28,23 @@
   cursor: default;
 }
 .workspace-context-menu button:hover:not(:disabled), .workspace-context-menu button:focus-visible {
-  background: rgb(255 255 255 / 10%);
-  outline: 1px solid rgb(255 255 255 / 30%);
+  background: var(--aaos-selected);
+  outline: 1px solid var(--aaos-control-border);
   outline-offset: -1px;
 }
-.workspace-context-menu button:disabled { color: #8c919a; }
-.workspace-context-menu [role="separator"] { height: 1px; margin: 5px 7px; background: rgb(255 255 255 / 12%); }
-.workspace-context-feedback { position: fixed; z-index: 3001; left: 50%; bottom: 76px; transform: translateX(-50%); max-width: min(520px, 90vw); padding: 12px 16px; border: 1px solid #ffffff30; border-radius: 10px; color: #f0f2f5; background: #25272df5; }
+.workspace-context-menu button:disabled { color: var(--aaos-muted); }
+.workspace-context-menu [role="separator"] { height: 1px; margin: 5px 7px; background: var(--glass-rim); }
+.workspace-context-feedback { position: fixed; z-index: 3001; left: 50%; bottom: 76px; transform: translateX(-50%); max-width: min(520px, 90vw); padding: 12px 16px; border: 1px solid var(--glass-rim); border-radius: 10px; color: var(--aaos-text); background: var(--glass-solid,var(--aaos-surface)); }
 .workspace-context-feedback button { margin-left: 12px; border: 0; color: inherit; background: transparent; }
-@media (prefers-reduced-transparency: reduce) { .workspace-context-menu { background: #202226; backdrop-filter: none; } }
+@supports (backdrop-filter: blur(10px)) {
+  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    html[data-aaos-surface-style="sideglass"] .workspace-context-menu {
+      background: color-mix(in srgb,var(--glass-solid,var(--aaos-surface)) 90%,transparent);
+      backdrop-filter: blur(20px) saturate(125%);
+    }
+  }
+}
+.workspace-context-menu button:focus-visible { outline: 2px solid var(--aaos-focus); }
 @media (forced-colors: active) {
   .workspace-context-menu, .workspace-context-feedback { color: CanvasText; background: Canvas; border: 1px solid CanvasText; }
   .workspace-context-menu button:focus-visible { outline: 2px solid Highlight; }

@@ -3,6 +3,16 @@ import type { KnowledgeLedgerDto, KnowledgeLedgerItemDto, SearchDto } from "../a
 export type KnowledgeFilter = "all" | "current" | "accepted" | "candidate" | "rejected" | "history";
 export type KnowledgeHit = SearchDto["items"][number] & { currentness?: KnowledgeLedgerItemDto["currentness"] };
 
+const knowledgeStatus: Record<string, string> = { accepted: "已接受", candidate: "待审核", rejected: "已拒绝",
+  deprecated: "已弃用", superseded: "历史版本" };
+export function describeKnowledge(row: KnowledgeHit) {
+  const label = knowledgeStatus[row.status] ?? "状态待核对";
+  if (row.currentness === "unavailable") return label + " · 有效状态待核对";
+  if (row.currentness === "superseded") return label + " · 已被后继版本替代";
+  if (row.status === "accepted") return label + (row.active && (row.currentness === undefined || row.currentness === "current") ? " · 当前有效" : " · 非当前");
+  return label;
+}
+
 export const KNOWLEDGE_FILTERS: readonly { value: KnowledgeFilter; label: string }[] = [
   { value: "all", label: "全部状态" },
   { value: "current", label: "当前有效" },

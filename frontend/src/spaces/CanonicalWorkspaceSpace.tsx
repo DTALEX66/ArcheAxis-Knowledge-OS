@@ -27,9 +27,8 @@ function workbenchGreeting(clock:number) {
 }
 
 /** SUP-042. The local clock supplies the greeting. All tasks and materials come from Core. */
-export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem, onReadSource, activationRevision,onOpenClassroom }: {
+export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
   activationRevision?:number;
-  onOpenClassroom?:()=>void;
   onReadSource?: (target: SourceJourneyTarget) => boolean;
   onNavigate: (space: SpaceId) => void;
   onOpenDocument?: (id: string) => void;
@@ -122,7 +121,7 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
       items={[
         {key:"overview", label:"今日概览", icon:LayoutDashboard, current:true,
           onSelect:()=>desk.current?.querySelector<HTMLElement>('.orbit-next')?.focus()},
-        ...WORKBENCH_ENTRIES.map(([label,id,Icon])=>({key:id,label,icon:Icon,onSelect:()=>id==="learning"&&onOpenClassroom?onOpenClassroom():onNavigate(id)})),
+        ...WORKBENCH_ENTRIES.map(([label,id,Icon])=>({key:id,label,icon:Icon,onSelect:()=>onNavigate(id)})),
       ]}/>}
     <header className="stitch-workbench-summary" role="group" aria-label="工作台概览">
       {onReadSource?<div className="sideglass-home-greeting"><span data-aaos-wall-readable="muted">{workbenchGreeting(clock)}</span></div>:<PageHeader title="今日工作台" description={workbenchGreeting(clock)} actions={workbenchActions} />}

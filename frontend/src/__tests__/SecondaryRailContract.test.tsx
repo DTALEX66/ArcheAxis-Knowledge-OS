@@ -21,17 +21,18 @@ function expectFullRow(button: HTMLElement, label: string) {
 }
 
 describe("shared secondary navigation contract", () => {
-  it("uses the dedicated classroom destination once without redirecting the general learning shortcut",async()=>{
+  it("keeps the overview and processing routes without repeating notes or classroom links",async()=>{
     bridge.call.mockImplementation(async (op: string) => ({
       documents_list: {documents:[]}, learning_items:{items:[]},sources_list:{sources:[]},
     }[op]));
-    const classroom=vi.fn(),navigate=vi.fn();
-    render(<CanonicalWorkspaceSpace onNavigate={navigate} onOpenClassroom={classroom} onReadSource={()=>true}/>);
+    const navigate=vi.fn();
+    render(<CanonicalWorkspaceSpace onNavigate={navigate} onReadSource={()=>true}/>);
     const rail=await screen.findByRole("navigation",{name:"工作台常用入口"});
-    within(rail).getByRole("button",{name:/^学习课堂$/}).click();
-    expect(classroom).toHaveBeenCalledTimes(1);expect(navigate).not.toHaveBeenCalled();
-    within(rail).getByRole("button",{name:/^知识笔记$/}).click();
-    expect(navigate).toHaveBeenCalledWith("library");
+    expect(within(rail).queryByRole("button",{name:/知识笔记|学习课堂/})).toBeNull();
+    within(rail).getByRole("button",{name:"资料处理"}).click();
+    expect(navigate).toHaveBeenCalledWith("intake");
+    within(rail).getByRole("button",{name:"复用记录"}).click();
+    expect(navigate).toHaveBeenCalledWith("ai-assets");
   });
   it("keeps every workbench entry on one full row inside the shared glass rail", async () => {
     bridge.call.mockImplementation(async (op: string) => ({
@@ -45,7 +46,7 @@ describe("shared secondary navigation contract", () => {
     expect(rail.className).toContain("aaos-secondary-rail");
     // One shared lens follows the selected row of every rail.
     expect(rail.querySelector(".aaos-nav-lens")).not.toBeNull();
-    for (const label of ["今日概览", "资料处理", "知识笔记", "学习课堂", "复用记录"]) {
+    for (const label of ["今日概览", "资料处理", "复用记录"]) {
       const button = within(rail).getByRole("button", { name: label });
       expectFullRow(button, label);
     }

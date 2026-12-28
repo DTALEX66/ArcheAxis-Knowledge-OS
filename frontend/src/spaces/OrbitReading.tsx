@@ -3,7 +3,7 @@ import { GlassSegments, GlassSurface } from "../design-system/GlassSurface";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowRight, RefreshCw, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, NotebookText, BookOpen, Sparkles } from "lucide-react";
+import { ArrowRight, RefreshCw, LayoutGrid, List, Folder, ChevronRight, FileText, FileSpreadsheet, Captions, Layers, Sparkles } from "lucide-react";
 import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -20,8 +20,7 @@ import { SavedCitationResume } from "./SavedCitationResume";
 const longName = (row: SourceDto) => row.original_name.length > 22;
 
 export const WORKBENCH_ENTRIES = [
-  ["资料处理","intake",Layers], ["知识笔记","library",NotebookText],
-  ["学习课堂","learning",BookOpen], ["复用记录","ai-assets",Sparkles],
+  ["资料处理","intake",Layers], ["复用记录","ai-assets",Sparkles],
 ] as const;
 const tools = WORKBENCH_ENTRIES;
 
@@ -31,7 +30,7 @@ export function WorkbenchTools({onNavigate}:{onNavigate:(space:SpaceId)=>void}) 
     {tools.map(([name,id,Icon], index)=>
       <button key={id} type="button" aria-label={name} onClick={()=>onNavigate(id)}>
         <span className="orbit-tool-icon" aria-hidden="true"><Icon size={19}/></span>
-        <span className="orbit-tool-label">{name}<small>{["导入与整理", "浏览与编辑", "课程与练习", "查看 AI 资产"][index]}</small></span><ChevronRight size={15} aria-hidden="true"/>
+        <span className="orbit-tool-label">{name}<small>{["导入与整理", "查看 AI 资产"][index]}</small></span><ChevronRight size={15} aria-hidden="true"/>
       </button>)}
   </nav>;
 }

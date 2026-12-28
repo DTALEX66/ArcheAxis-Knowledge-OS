@@ -58,6 +58,39 @@ export function StatusBar({ auxiliaryActions, mastActions, workspaceStatus, comm
     };
     window.addEventListener("keydown",shortcut);return()=>window.removeEventListener("keydown",shortcut);
   },[hasStatus,commandPaletteOpen]);
+  const hasTools=hasStatus||Boolean(auxiliaryActions);
+  useEffect(()=>{
+    const center=statusCenter.current;
+    if(!hasTools||!center)return;
+    // ActivityDock uses a portal. Its DOM lives here but React's blur and
+    // key events bubble through the rendering owner, outside this menu.
+    const inOverlay=(node:EventTarget|null)=>node instanceof Element && node.closest(
+      '[role="dialog"],[role="alertdialog"],[role="listbox"],[role="option"],[data-radix-popper-content-wrapper]');
+    const outside=(event:Event)=>{
+      const next=event.target;
+      if(!center.open||!(next instanceof Node)||center.contains(next)||inOverlay(next)||workspaceDialogOpen())return;
+      center.open=false;
+    };
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=="Escape"||event.defaultPrevented||event.isComposing||event.keyCode===229||!center.open||
+        inOverlay(event.target)||workspaceDialogOpen())return;
+      event.preventDefault();
+      event.stopPropagation();
+      center.open=false;
+      center.querySelector("summary")?.focus();
+    };
+    center.addEventListener("keydown",escape);
+    document.addEventListener("pointerdown",outside,true);
+    document.addEventListener("focusin",outside,true);
+    return ()=>{
+      center.removeEventListener("keydown",escape);
+      document.removeEventListener("pointerdown",outside,true);
+      document.removeEventListener("focusin",outside,true);
+    };
+  },[hasTools]);
+  useEffect(()=>{
+    if(commandPaletteOpen&&statusCenter.current)statusCenter.current.open=false;
+  },[commandPaletteOpen]);
   const { theme } = useAaosTheme();
   const connection = <span className="stitch-connection-state" data-state={backendState} role="status" title={BACKEND_LABELS[backendState]}>{BACKEND_LABELS[backendState]}{externalDev ? " · 开发" : ""}</span>;
   const inspector = !selectedCapabilityId ? <button type="button" className="inspector-trigger stitch-window-icon" aria-keyshortcuts="Control+Alt+I" aria-label={inspectorOpen ? "收起相关资料" : "显示相关资料"} aria-expanded={inspectorOpen} onClick={onToggleInspector} title="相关资料（Ctrl+Alt+I）"><AaosIcon name="Panel" size={18} /><span className="research-inspector-caption">相关资料</span></button> : null;
@@ -72,19 +105,7 @@ export function StatusBar({ auxiliaryActions, mastActions, workspaceStatus, comm
     {!auxiliaryActions&&!workspaceStatus && <>{connection}{inspector}</>}
     {workspaceStatus?.summary?<span className="sr-only" role={workspaceStatus.alert||workspaceStatus.urgent?"alert":"status"}>{workspaceStatus.summary}</span>:null}
     {auxiliaryActions||workspaceStatus ? <details className="orbit-utilities" ref={statusCenter} data-workspace-status-center={workspaceStatus?true:undefined} data-state-attention={workspaceStatus?.urgent?"urgent":workspaceStatus?.alert?"alert":workspaceStatus?.hasDraft?"draft":undefined}
-      onBlur={event => {
-        // Dialogs and unsaved-draft guards restore focus to their originating control.
-        if (event.relatedTarget?.closest?.('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="option"],[data-radix-popper-content-wrapper]')) return;
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-      }}
-      onKeyDown={event => {
-        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !event.currentTarget.open ||
-            !(event.target instanceof Node) || !event.currentTarget.contains(event.target) || workspaceDialogOpen()) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.currentTarget.open = false;
-        event.currentTarget.querySelector("summary")?.focus();
-      }}>
+      >
       <summary title="更多" aria-label={centerLabel} aria-keyshortcuts={workspaceStatus?"Control+Alt+J":undefined}><i aria-hidden="true"/>{visibleLabel}{externalDev && " · 开发"}<ChevronDown size={14} aria-hidden="true"/></summary>
       <div>{workspaceStatus?<section className="workspace-status-overview" aria-label="工作状态与任务">{connection}{workspaceStatus.content}</section>:null}{auxiliaryActions}{inspector}{settings}<DiagnosticCenterTrigger showLabel/>{!workspaceStatus&&connection}</div>
     </details> : <><DiagnosticCenterTrigger/>{settings}</>}

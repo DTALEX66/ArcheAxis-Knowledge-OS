@@ -9,20 +9,10 @@ import { KnowledgeLedger } from "./CanonicalKnowledgeSpace";
 import { readCurrentness } from "../components/KnowledgeCurrentnessNotice";
 import { createFixedKnowledgeAssessment } from "../presentation/knowledgeAssessment";
 import { AaosButton } from "../design-system/AaosPrimitives";
-import { KNOWLEDGE_FILTERS, createKnowledgeReadGate, filterKnowledge, knowledgeBrowseOutcome, knowledgeRetryKind, mergeKnowledgeLedger, type KnowledgeFilter, type KnowledgeHit } from "./learningKnowledgeBrowse";
+import { KNOWLEDGE_FILTERS, createKnowledgeReadGate, filterKnowledge, knowledgeBrowseOutcome, knowledgeRetryKind, mergeKnowledgeLedger, type KnowledgeFilter, describeKnowledge } from "./learningKnowledgeBrowse";
 
 type Reading = { reference: ObjectReference; sha?: string };
 type BrowseRead = { key: string; pending: boolean; failed: boolean; retry?: "page" | "restart"; search?: SearchDto; ledger?: KnowledgeLedgerDto };
-
-const knowledgeStatus: Record<string, string> = { accepted: "已接受", candidate: "待审核", rejected: "已拒绝",
-  deprecated: "已弃用", superseded: "历史版本" };
-function describeKnowledge(row: KnowledgeHit) {
-  const label = knowledgeStatus[row.status] ?? "状态待核对";
-  if (row.currentness === "unavailable") return label + " · 有效状态待核对";
-  if (row.currentness === "superseded") return label + " · 已被后继版本替代";
-  if (row.status === "accepted") return label + (row.active && (row.currentness === undefined || row.currentness === "current") ? " · 当前有效" : " · 非当前");
-  return label;
-}
 
 /** The shelf contains identities only. Each visit, including Back, reads the
  * exact object again. A changed workspace must not retain the previous stack. */
