@@ -11,6 +11,7 @@
 | 旧冻结主线 | `main` / `release/aaos-authority-20261226` 同为 `d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0`（未移动） |
 | 历史归档 | `archive/aaos-history@2c5f671140bedc082eccd9690ee48155f0d61d60`（三父：`7087a94e`、`01f0418b`、`7dcae29f`） |
 | 任务 B 独立分支/工作树 | `work/aaos-backend-qualification`，目录 `D:/All projects/aaos-backend-qualification`；与任务 A 的 `.project-local/worktrees/ui-a`（`work/aaos-frontend-polish`）完全隔离 |
+| 任务 B 后端与 P15 探针修复提交 | `66c8a4dad7ba50aeae9c0e12a3078ba77251520f`，tree `971f8015656f86c8a9b286fb2edb4a3e1820e317`（已推送开发分支；未开 PR、未启动重复云 CI） |
 | 本地主检出 | `04a62f50`（落后远端 33 提交，无本地领先提交），未写入任何源文件 |
 
 ## 2. 业务对账结果（登记 ≠ 实现）
