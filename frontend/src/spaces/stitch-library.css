@@ -57,6 +57,30 @@
 .stitch-reader-document>header { border-bottom:1px solid var(--ax-border); margin-bottom:14px; padding-bottom:10px; }
 .stitch-reader-document>header small { display:block; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); margin-top:4px; }
 .stitch-reader-document>.document-editor { border:0; padding:0; min-width:0; }
+/* Keep the two native editors and the fixed-source projection on a readable surface. */
+.canvas-document-edit, .canvas-document-edit > legend, .canvas-document-preview {
+  color:var(--commercial-fg);
+  background-color:var(--commercial-panel);
+}
+fieldset.canvas-document-edit {min-inline-size:0;border-style:solid;border-color:transparent;}
+.canvas-document-edit > legend, .canvas-document-preview > h4 {font-weight:600;}
+.canvas-document-edit label :is(select,input) {
+  color:var(--commercial-fg);
+  background-color:var(--commercial-subtle);
+  border-color:var(--commercial-line);
+}
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) :is(.canvas-document-edit,.canvas-document-preview) {
+    background-color:color-mix(in srgb,var(--commercial-panel) 90%, transparent);
+  }
+  html[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .canvas-document-edit label :is(select,input) {
+    background:var(--sideglass-control),var(--commercial-subtle);
+  }
+}
+@media (forced-colors:active) {
+  .canvas-document-edit, .canvas-document-edit > legend, .canvas-document-preview {color:CanvasText;background:Canvas;}
+  .canvas-document-edit label :is(select,input) {color:ButtonText;background:ButtonFace;border-color:ButtonText;}
+}
 .stitch-reader-document .tiptap { min-height:280px; font-size:calc(1rem * var(--aaos-advanced-reading-scale,1)); line-height:1.85; overflow-wrap:anywhere; }
 .stitch-reader-original { min-width:0; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-bg-inset); }
 .stitch-reader-original .original-derived-pane { border:0; padding:0; min-width:0; }

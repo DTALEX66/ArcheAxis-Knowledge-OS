@@ -136,6 +136,33 @@ it("opens the fixed Canvas web URL only on activation without changing the decla
   expect(screen.getByText("链接声明：" + address)).toBeInTheDocument();
   expect(bridge.call).not.toHaveBeenCalled();
 });
+it("keeps both canvas edit groups separate from the read-only projection", async () => {
+  const f = fixture(), document = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
+  const saved = { source: f.source, original: f.original, bytes: f.bytes, document };
+  const geometry = vi.fn(), endpoints = vi.fn();
+  const editors = { onSaveGeometry: geometry, onSaveEdgeEndpoints: endpoints };
+  const view = render(<CanvasDocumentPanel {...saved} {...editors} />);
+  const movement = await screen.findByRole("group", { name: "移动画布节点" });
+  const connections = screen.getByRole("group", { name: "调整画布连线" });
+  const position = within(movement).getByRole("combobox", { name: "要移动的节点" });
+  const link = within(connections).getByRole("combobox", { name: "要调整的连线" });
+  expect(movement).toHaveClass("canvas-document-edit");
+  expect(connections).toHaveClass("canvas-document-edit");
+  const projection = screen.getByRole("region", { name: "只读画布" });
+  expect(projection).toHaveClass("canvas-document-preview");
+  expect(within(projection).queryByRole("combobox")).toBeNull();
+  await userEvent.selectOptions(position, "l");
+  expect(link).toHaveValue("");
+  view.rerender(<CanvasDocumentPanel {...saved} {...editors} positionBlocked="正在核对资料" />);
+  expect(position).toBeDisabled();
+  expect(link).toBeDisabled();
+  expect(geometry).not.toHaveBeenCalled();
+  expect(endpoints).not.toHaveBeenCalled();
+  view.rerender(<CanvasDocumentPanel {...saved} />);
+  expect(screen.queryByRole("group", { name: "移动画布节点" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "调整画布连线" })).toBeNull();
+  expect(screen.getByRole("img", { name: "画布位置与连线示意" })).toBeVisible();
+});
 it("accepts signed integer positions for every node kind and retains rejected input", async () => {
   const f = fixture(), document = ack(await prepareCanvasDocument(f.source, f.original, f.bytes));
   const save = vi.fn().mockRejectedValueOnce(new Error("保存需要重新核对当前版本。"));
