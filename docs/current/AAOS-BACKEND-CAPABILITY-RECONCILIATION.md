@@ -62,6 +62,142 @@
 | 组件采用登记 | 83 | 完整融合 0，不等同于已运行 |
 | 调研记录 | 132 | 含重复来源，不是 132 个已集成产品 |
 
-## 6. 逐条明细
+## 6. 未接入与未来槽清单（机器派生，逐条）
+
+### 6.1 未接入（能力族未实现）（69 项）
+
+| ID | 标签 | 落点 | 前端组件 |
+| --- | --- | --- | --- |
+| `CAP-0100#14` | AFFiNE / AppFlowy / Outline / Docmost / Wiki.js / BookStack | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#16` | Evernote / OneNote / 语雀 / 飞书 / Confluence | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#11` | Markdown / Obsidian / JSON Canvas | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#15` | Anytype / Trilium | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#18` | Apple Notes / Bear / Craft / Heptabase | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#12` | Notion / 思源 / Joplin / Logseq | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#19` | Tana / Capacities / RemNote / Roam持续发现 | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#17` | RAGFlow / FastGPT / MaxKB / Dify / WeKnora / Git研发资料 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#2` | 画布 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#3` | 关系图 / 分步 / 对照 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#7` | 布局与知识真值分开 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#1` | 功能等价 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#2` | 数据兼容 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#6` | 基准 / 三方差异 / tombstone | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#7` | 冲突与恢复 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#10` | 无损 / 等价 / 保全 / 有损 / 阻塞 / 未验证 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#7` | 学习事件 | P12 | `frontend/src/spaces/CanonicalTeachingSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#1` | 可视化 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#1` | 动态解释 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#7` | 外部内容静态可信呈现 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#4` | 教学表达 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#8` | 可信本地呈现 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#9` | 离线文本降级 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#1` | 场景、房间、位置与路线 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#2` | 知识宫殿 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#3` | 2D / 文本降级 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#4` | 2.5D / 3D布局 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#5` | 知识编号与位置 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#6` | 布局版本 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#7` | 资源许可 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#8` | 设备输入 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#9` | 学习事件与重启保存 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#10` | VR / AR / XR | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#11` | Three.js / R3F候选 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0080#12` | Godot / OpenXR候选 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#5` | 记忆地图 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0160#6` | 空间投影 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#8` | 人工课程包交换 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#9` | 五类内容交换方式 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#6` | 结果与实验记录 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#13` | Zotero / Anki | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#2` | 动画产物 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#3` | 参数仿真 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#4` | 单位与算法版本 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#5` | 初始条件 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#8` | Manim / 浏览器计算 / Python / WASM候选 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#5` | 用途范围权限 | P13 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#1` | 有限知识处理任务 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#2` | 主体与对象范围 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#3` | 步骤 / 预算 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#4` | 取消、恢复点与运行记录 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#5` | 受限任务执行 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#9` | 各形态独立安全验收 | P14 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#8` | API / CLI / SDK / MCP | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#9` | 外部生产者与human guard | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `CAP-0130#10` | 复杂编排交由外部工具处理 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `CAP-0150#1` | 模型与服务提供方 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#2` | FAST / DEEP逻辑档位 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#3` | 本地8GB按需排队 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#4` | 预算 / 额度未知态 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#8` | 调用资格 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#9` | 无额度照常保存 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#10` | 参数训练实验资源与回滚 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#6` | 数据出境 / 目的地 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0150#7` | 安全凭据引用 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#3` | 双向往返 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#4` | 持续增量互通 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#5` | 平台×版本×功能×方向×样本 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0130#6` | 执行引擎、插件、技能、服务与工具的身份 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+
+### 6.2 未接入（研究登记）（20 项）
+
+| ID | 标签 | 落点 | 前端组件 |
+| --- | --- | --- | --- |
+| `NEW-16` | 音画对读 | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-02` | 合并重复项 | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-01` | 我的视图 | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-03` | 批注重定位 | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-17` | 再利用条件 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-04` | 辅助阅读 | P06 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-18` | 无障碍课件 | P07 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-05` | 迁移挑战 | P11 | `frontend/src/spaces/CanonicalTeachingSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-06` | 复习负荷 | P06 | `frontend/src/spaces/CanonicalLearningJourneySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-07` | 文献筛选 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-08` | 更正与撤稿 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-09` | 复现实验 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-19` | 时空对比 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-12` | 单次工具许可 | P13 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-10` | 检索诊断 | P14 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-11` | 盲评与样本 | P14 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-20` | 用量与预算 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `NEW-13` | 过期审阅 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `NEW-15` | 交接前脱敏 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `NEW-14` | 恢复演练 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+
+### 6.3 未来扩展槽 F01–F26（无可用 Core 操作）（26 项）
+
+| ID | 标签 | 落点 | 前端组件 |
+| --- | --- | --- | --- |
+| `F10` | Kiwix 离线检索、Webrecorder / ReplayWeb.page 网页快照、SearXNG 候选、Wikidata 仅线索 | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F25` | 外部工具的双向/增量/三方语义等价、跨平台公式、时间单位、完整媒体交换包 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F01` | 学术数据库检索与专用连接器/全文资格 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F03` | Zotero / PaperQA2 科研工作流衔接 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F02` | 专业方法、实验、结果/Rubric 与研发项目版本线 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F09` | 参数仿真、单位算法版本、初始条件、结果/实验记录，Manim/浏览器计算/Python/WASM 候选 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F04` | Asta / 科研 Agent / Intern-S2 / 端砚候选 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F05` | AstaBench / OpenScholar 研究线索资格 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F07` | GraphRAG 多跳、别名消歧、自动实体关系推断 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F08` | 连续增量图索引与大型图布局 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F06` | 自动文献综述、专业依据核验、真人研究验收 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F11` | 外部模型/软件归纳经验知识、规则与技能、自动提炼候选及跨会话/客户端范围 | P13 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F12` | 跨项目范围、冲突/变化/失效线索、授权后真实采用影响 | P13 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F17` | 新增受限 Job 的主体与对象、预算、状态/检查点/回执和受限 runner | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F20` | API 专用适配，登记方向、版本、对象、权限、拒绝与读回 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F21` | CLI 专用适配范围与输入输出/错误/停止回执 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F22` | SDK 专用适配、版本与宿主匹配资格 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F23` | MCP 实际对象边界、用户授权、外发和失败回执 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F16` | 跨设备同步、协作、三方冲突、加密密钥恢复与移动适配 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `F19` | 外部内容静态受限呈现、外部生产者与审阅守门 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `F24` | 复杂自动编排走独立外部执行/协作路径 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
+| `F13` | 可选参数训练实验、资源及回滚 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F14` | 将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F15` | 全局联网/外发/日志策略、数据出境和目的地、受控凭据引用 | P19 | `frontend/src/spaces/StitchSettingsSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F18` | Worker / Plugin / Skill / Provider / Tool 的独立身份、版本与接入资格 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `F26` | 远端服务连通、许可来源下载、校验、安装、维护与升级 | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+
+### 6.4 历史互通方向（185）
+
+104 项 `PARTIAL_HISTORICAL`、81 项 `NOT_EXECUTED`，逐条见 [后端能力合同](AAOS-BACKEND-CAPABILITY-CONTRACT.md) 与 [互通状态](AAOS-INTEROP-STATUS-20261227.md)；本轮未新增实测，不能宣称全兼容。
+
+## 7. 逐条明细
 
 完整 535 行见 [CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。

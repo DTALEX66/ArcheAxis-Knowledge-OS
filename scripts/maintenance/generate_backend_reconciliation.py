@@ -227,7 +227,8 @@ def main() -> None:
     assert set(future_ids) == {r["id"] for r in placements if r["source"] == "未来扩展"}
 
     fields = [
-        "id", "label", "source", "landing_page", "business_owner", "family_id", "family_state",
+        "id", "label", "source", "landing_page", "landing_page_title", "business_owner",
+        "frontend_component", "placement_evidence_file", "family_id", "family_state",
         "worker_capabilities", "listed_core_commands", "wired_core_commands", "unwired_commands",
         "core_http_routes", "task_a_interface", "storage_business_library", "storage_authority",
         "permission_boundary", "test_evidence", "backend_state", "ui_registration_state",
@@ -256,7 +257,10 @@ def main() -> None:
         )
         rows_out.append({
             "id": row["id"], "label": row["label"], "source": row["source"],
-            "landing_page": row["landing_page"], "business_owner": row["business_owner"],
+            "landing_page": row["landing_page"], "landing_page_title": row["landing_page_title"],
+            "business_owner": row["business_owner"],
+            "frontend_component": row["frontend_component"],
+            "placement_evidence_file": row["placement_evidence_file"],
             "family_id": row["family_id"], "family_state": fstate,
             "worker_capabilities": ";".join(wcaps),
             "listed_core_commands": ";".join(listed),
@@ -350,7 +354,28 @@ def main() -> None:
         "| 组件采用登记 | 83 | 完整融合 0，不等同于已运行 |",
         "| 调研记录 | 132 | 含重复来源，不是 132 个已集成产品 |",
         "",
-        "## 6. 逐条明细",
+        "## 6. 未接入与未来槽清单（机器派生，逐条）",
+        "",
+    ]
+    for state_group, title in (
+        ("未接入（能力族未实现）", "6.1 未接入（能力族未实现）"),
+        ("未接入（研究登记）", "6.2 未接入（研究登记）"),
+        ("未来扩展（未接入）", "6.3 未来扩展槽 F01–F26（无可用 Core 操作）"),
+    ):
+        selected = [r for r in rows_out if r["backend_state"] == state_group]
+        md += [f"### {title}（{len(selected)} 项）", "", "| ID | 标签 | 落点 | 前端组件 |", "| --- | --- | --- | --- |"]
+        for r in selected:
+            label = r["label"].replace("|", "/")
+            md.append(f"| `{r['id']}` | {label} | {r['landing_page']} | `{r['frontend_component']}` |")
+        md.append("")
+    md += [
+        "### 6.4 历史互通方向（185）",
+        "",
+        "104 项 `PARTIAL_HISTORICAL`、81 项 `NOT_EXECUTED`，逐条见 "
+        "[后端能力合同](AAOS-BACKEND-CAPABILITY-CONTRACT.md) 与 [互通状态](AAOS-INTEROP-STATUS-20261227.md)；"
+        "本轮未新增实测，不能宣称全兼容。",
+        "",
+        "## 7. 逐条明细",
         "",
         "完整 535 行见 [CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。",
     ]
