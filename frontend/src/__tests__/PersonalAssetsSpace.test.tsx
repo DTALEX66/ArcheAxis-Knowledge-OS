@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PersonalAssetsSpace } from "../spaces/PersonalAssetsSpace";
 import { ApiError } from "../api/client";
+import { categoryHint,resourceCaption } from "../spaces/resourceLabels";
 import type { ResourceItem, ResourcePage } from "../api/personalResources";
 
 const core=vi.hoisted(()=>vi.fn());
@@ -15,6 +16,14 @@ const row:ResourceItem={
   ai_scope:null,relations:[],detail:null,locator:null,current:true,permissions:{read:true,organize:true},
   favorite:false,collections:[],viewed_at:null,
 };
+it("keeps same-name citations distinguishable without repeating translated resource types",()=>{
+  const citation={...row,category:"citation",format:"anchor",version:null,source_revision:"abcdef0123456789",
+    pin:{kind:"anchor",id:"anchor-000001",revision:"rev"},locator:{start:0,end:7}};
+  expect(categoryHint(citation)).toBe("引用");
+  expect(resourceCaption(citation)).toBe("选段 0–7 · 原件版本 abcdef01 · 标记 000001");
+  expect(resourceCaption({...citation,pin:{...citation.pin,id:"anchor-000002"}})).not.toBe(resourceCaption(citation));
+  expect(categoryHint({...row,version:null,category:"assessment",format:"question"})).toBe("测评题目");
+});
 const page:ResourcePage={schema:"archeaxis.personal-resources/v1",...scope,revision:0,total:1,items:[row],
   next_cursor:null,collections:[],views:[],facets:{categories:["note"],formats:["txt"],tags:[],statuses:["saved"],ai_statuses:["not_granted"]}};
 let revision=0;

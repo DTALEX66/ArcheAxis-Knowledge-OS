@@ -46,6 +46,28 @@ export const dateText=(date:string|null)=>date ? date.slice(0,10) : "日期未�
 export const itemTitle=(item:Pick<ResourceItem,"title"|"category">)=>item.title.trim() || ("未命名"+kindLabel(item.category));
 export const formatLabel=(code:string)=>({
   document:"文档",text:"文本",original:"原件",canvas:"画布",anchor:"引用",course:"课程",json:"JSON",
+  question:"题目",courseware:"课件",practice:"练习",card:"复习卡片",time:"时间",pdf_line:"PDF 行",
+  ocr_line:"识别行",format_location:"内容位置",worker_structure:"内容结构",
 } as Record<string,string>)[code]??code.toUpperCase();
-export const categoryHint=(item:ResourceItem)=>[kindLabel(item.category), item.version && "版本 "+item.version,
-  item.format && ![item.category,"document","original","text"].includes(item.format) && formatLabel(item.format)].filter(Boolean).join(" · ");
+export const categoryHint=(item:ResourceItem)=>{
+  const kind=kindLabel(item.category);
+  const format=item.format && ![item.category,"document","original","text"].includes(item.format)
+    ? formatLabel(item.format) : "";
+  return [kind,item.version && "版本 "+item.version,format && !kind.includes(format) && format].filter(Boolean).join(" · ");
+};
+
+// Keep the full pin for navigation. Only display coordinates that the Core returned.
+export function resourceCaption(item:ResourceItem) {
+  const category=categoryHint(item);
+  if(item.pin.kind!=="anchor")return [category,item.summary!==itemTitle(item) && item.summary].filter(Boolean).join(" · ");
+  const at=(item.locator??{}) as Record<string,unknown>;
+  const number=(v:unknown):v is number=>typeof v==="number" && Number.isSafeInteger(v) && v>=0;
+  const start=at.char_start??at.selection_start_utf16??at.start;
+  const end=at.char_end??at.selection_end_utf16??at.end;
+  const place=number(at.chapter)&&number(at.paragraph)?`第 ${at.chapter} 章 · 段落 ${at.paragraph}`:
+    number(at.start_ms)?`${at.start_ms/1000} 秒`:
+    number(at.page)&&number(at.line)?`第 ${at.page} 页 · 行 ${at.line}`:
+    number(start)&&number(end)&&end>=start?`选段 ${start}–${end}`:"引用";
+  return [place,item.source_revision && "原件版本 "+item.source_revision.slice(0,8),
+    "标记 "+item.pin.id.slice(-6)].filter(Boolean).join(" · ");
+}

@@ -8,7 +8,7 @@ import { pinKey, type ResourceItem, type ResourcePin, type ResourceQuery } from 
 import { useResourceDirectory } from "./useResourceDirectory";
 import { ResourceInspector } from "./ResourceInspector";
 import { ResourceTools, initialCriteria, type Criteria, type ResourceSection } from "./ResourceTools";
-import { categoryHint, dateText, itemTitle, kindIcon, libraries, stateLabel } from "./resourceLabels";
+import { resourceCaption, dateText, itemTitle, kindIcon, libraries, stateLabel } from "./resourceLabels";
 import "./personal-assets.css";
 
 type Props={
@@ -225,17 +225,18 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
             {rows.map((item,i)=>{
               const id=pinKey(item.pin);
               const Icon=kindIcon(item.category);
+              const caption=resourceCaption(item);
               const showGroup=criteria.group && (i===0 || groupKey(rows[i-1])!==groupKey(item));
               const date=criteria.sort==="viewed_desc"?item.viewed_at:criteria.sort==="created_desc"?item.created_at:item.updated_at;
               return <li key={id} className="resource-unit" data-selected={selectedKey===id}>
                 {showGroup && <div className="resource-group">{titles.get(groupKey(item))??
                   (item.source_id?"关联原件 · "+item.source_revision?.slice(0,8):"独立资源")}</div>}
                 <div className="resource-card">
-                  <button type="button" className="resource-open" aria-pressed={selectedKey===id} title={itemTitle(item)}
-                    aria-label={"预览 "+itemTitle(item)} onClick={e=>select(item.pin,e.currentTarget)}>
+                  <button type="button" className="resource-open" aria-pressed={selectedKey===id} title={itemTitle(item)+" · "+caption}
+                    aria-label={"预览 "+itemTitle(item)} aria-description={caption} onClick={e=>select(item.pin,e.currentTarget)}>
                     <span className="resource-glyph" data-library={item.library}><Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/></span>
                     <span className="resource-name"><strong>{itemTitle(item)}</strong>
-                      <small>{categoryHint(item)}{item.summary && " · "+item.summary}</small></span>
+                      <small>{caption}</small></span>
                     <span className="resource-library">{libraries[item.library]}</span>
                     <span className="resource-status">{stateLabel(item.status)}</span>
                     <span className="resource-date">{dateText(date)}</span>

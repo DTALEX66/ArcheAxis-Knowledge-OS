@@ -121,7 +121,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .resource-grid .resource-open {grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:8px;padding:12px}
 .resource-grid .resource-name,.resource-grid .resource-glyph,.resource-grid .resource-date {grid-column:1/-1}
 .resource-grid .resource-name :is(strong,small) {
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;text-wrap:pretty;
 }
 .resource-grid .resource-glyph {width:auto;height:calc(var(--resource-tile) * .48);border-radius:10px}
 .resource-grid .resource-star {position:absolute;inset-block-start:12px;inset-inline-end:6px}
