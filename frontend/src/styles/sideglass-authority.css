@@ -339,7 +339,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-lens {background:linear-gradient(149deg,#fff,#ffffffab);box-shadow:inset 0 1px 2px #fff,0 2px 7px #1c476521}
   & [data-sideglass-rim=edge] > .optical-film::after {display:none}
   & :is([data-sideglass-rim=edge],[data-sideglass-rim=css],.sideglass-stage-body,[data-sideglass-stage-header],.sideglass-intent > .home-search-bar,.sideglass-dock-toggle)::after {
-    content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.3px;pointer-events:none;
+    content:"";position:absolute;inset:var(--sideglass-fine-rim-inset,-1px);border-radius:inherit;padding:var(--sideglass-fine-rim-width,1.3px);pointer-events:none;
     background:var(--sideglass-rim-light);
     mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
   }
@@ -1493,10 +1493,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* One restrained optical edge. The renderer still samples the actual wallpaper,
    but a wide pane does not inherit the density of a small control's rim. */
 html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
-  & :is(.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane) > .optical-film {opacity:.60}
+  & :is(.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane) > .optical-film {opacity:var(--sideglass-pane-film-opacity,.60)}
   & .orbit-workbench[data-tide-desk] .sideglass-intent > .home-search-bar {
     background:linear-gradient(150deg,color-mix(in srgb,var(--commercial-panel) var(--sideglass-control-a,68%),transparent),color-mix(in srgb,var(--sideglass-cool) var(--sideglass-control-c,38%),transparent) 50%,color-mix(in srgb,var(--commercial-panel) var(--sideglass-control-d,57%),transparent));
-    box-shadow:0 7px 20px #173f6d24,inset 0 1px 2px #fffd,inset 0 -1px 5px #fff5;
+    box-shadow:var(--sideglass-directional-shadow);
     backdrop-filter:blur(var(--sideglass-control-blur,22px)) saturate(135%);
   }
 }

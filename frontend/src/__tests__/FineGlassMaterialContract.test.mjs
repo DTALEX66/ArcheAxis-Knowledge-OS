@@ -1,0 +1,59 @@
+// @vitest-environment node
+import {readFileSync} from "node:fs";
+import {describe,expect,it} from "vitest";
+
+const file=(name)=>readFileSync(new URL(name,import.meta.url),"utf8");
+const material=file("../styles/business-glass.css");
+const shell=file("../styles/sideglass-authority.css");
+const appearance=file("../styles/surface-appearance.css");
+const optical=file("../design-system/OpticalLayer.tsx");
+
+describe("fine glass material authority",()=>{
+ it("shares a sub-pixel decorative boundary and one directional glint across the actual frame roles",()=>{
+  const fine=material.match(/--sideglass-fine-rim-width:\s*([\d.]+)px/);
+  expect(fine).not.toBeNull();
+  expect(Number(fine[1])).toBeGreaterThan(0);
+  expect(Number(fine[1])).toBeLessThanOrEqual(1);
+  const glints=[...material.matchAll(/--sideglass-rim-light:linear-gradient\([^;]+\);/g)];
+  expect(glints).toHaveLength(2);
+  for(const [,g] of glints.map(entry=>[entry.index,entry[0]])){
+   for(const a of g.matchAll(/#[a-f0-9]{6}([a-f0-9]{2})\b/gi))expect(parseInt(a[1],16)/255).toBeLessThanOrEqual(.70);
+  }
+  expect(material).toContain("--business-edge-shine:var(--sideglass-rim-light)");
+  expect(material).toContain("--business-glass-shadow:var(--sideglass-directional-shadow)");
+  expect(material).not.toContain("--business-edge-groove:");
+  expect(material).not.toContain("padding:1.9px");
+  expect(shell).toContain("padding:var(--sideglass-fine-rim-width,1.3px)");
+  expect(material).toContain("padding:var(--sideglass-fine-rim-width)");
+  expect(material).toContain("opacity:var(--sideglass-pane-film-opacity)");
+  expect(material).toContain("opacity:var(--sideglass-film-opacity)");
+ });
+ it("keeps fine tokens guarded from flat, explicit solid, forced colors and reduced transparency",()=>{
+  const open=material.indexOf("@media (prefers-reduced-transparency:no-preference) and (forced-colors:none)");
+  const scope=material.indexOf('html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true])',open);
+  const token=material.indexOf("--sideglass-fine-rim-width:");
+  expect(open).toBeGreaterThanOrEqual(0);
+  expect(scope).toBeGreaterThan(open);
+  expect(token).toBeGreaterThan(scope);
+  expect(appearance).toContain('html[data-aaos-theme][data-aaos-surface-style=classic-flat]');
+  expect(appearance).toContain(".optical-film {visibility:hidden}");
+  expect(shell).toContain("(prefers-reduced-transparency:reduce),(forced-colors:active)");
+  expect(shell).toContain("backdrop-filter:none!important");
+  expect(material).toContain("data-aaos-edge-clear=true");
+ });
+ it("uses the same bounded profile on both actual wallpaper renderer and live settings miniature",()=>{
+  expect(optical.match(/rasterizeSideglassRim\(pixels,\{profile:MATERIAL_RIM_PROFILE,x:/g)).toHaveLength(2);
+  expect(optical).toContain("w*h>1300000");
+  expect(optical).toContain("if(scene.surfaceStyle==='classic-flat')");
+  expect(optical).toContain("if(solid.matches||f.solidControls)return fallback(true)");
+ });
+ it("retains the user-controlled translucent fill and reading-paper exclusions",()=>{
+  for(const token of ["pane-a,79%","pane-b,53%","pane-c,53%","pane-d,69%"])expect(material).toContain(token);
+  expect(material).toContain("var(--business-plane)");
+  expect(material).toContain("color-mix(in srgb,var(--commercial-panel) 83%,transparent)");
+  expect(material).toContain(".stitch-reader-spread *");
+  expect(material).toContain(".research-original-view *");
+  expect(material).toContain(".relation-graph *");
+  expect(material).toContain("[aria-invalid=true]");
+ });
+});

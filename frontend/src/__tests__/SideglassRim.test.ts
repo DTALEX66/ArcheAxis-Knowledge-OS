@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {describe,expect,it} from "vitest";
-import {rasterizeSideglassRim,type RimGeometry} from "../design-system/sideglassRim";
+import {MATERIAL_RIM_PROFILE,rasterizeSideglassRim,type RimGeometry} from "../design-system/sideglassRim";
 const w=160,h=100,source={width:w,height:h,data:new Uint8ClampedArray(w*h*4)};
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;source.data.set([x*1.5,y*2,(x+y)%255,255],i);}
 const g:RimGeometry={x:20,y:20,width:100,height:60,radius:20,viewportWidth:w,viewportHeight:h,dpr:1,refraction:28,light:65,dark:false};
@@ -36,5 +36,50 @@ describe("the owner-approved optical rim",()=>{
   expect(r.data.byteLength).toBe(size[0]*size[1]*4);
   expect(createHash("sha256").update(r.data).digest("hex")).toBe(sha);
   expect(source.data).toEqual(original);
+ });
+});
+
+describe("fine shared material profile",()=>{
+ const cases=[
+  {name:"primary navigation 1280",width:672,height:56,radius:28,dpr:1,viewportWidth:1280,viewportHeight:800},
+  {name:"business peer 1280 at125%",width:1232,height:681,radius:29,dpr:1.25,viewportWidth:1280,viewportHeight:800},
+  {name:"workbench peer 1920 at200%",width:940,height:388,radius:38,dpr:2,viewportWidth:1920,viewportHeight:1080},
+  {name:"small physical control",width:42,height:42,radius:21,dpr:1.5,viewportWidth:1280,viewportHeight:800},
+ ] as const;
+ const painted=(r:NonNullable<ReturnType<typeof rasterizeSideglassRim>>)=>{let n=0;for(let i=3;i<r.data.length;i+=4)if(r.data[i])n++;return n;};
+ it.each(cases)("$name narrows the actual optical pixels without resizing the surface",({width,height,radius,dpr,viewportWidth,viewportHeight})=>{
+  const bounds={width,height,radius,dpr,viewportWidth,viewportHeight};
+  const geometry={...g,...bounds,x:24,y:94};
+  const original=source.data.slice();
+  const reference=rasterizeSideglassRim(source,geometry)!;
+  const fine=rasterizeSideglassRim(source,{...geometry,profile:MATERIAL_RIM_PROFILE})!;
+  expect(reference).toBeTruthy();expect(fine).toBeTruthy();
+  expect([fine.width,fine.height]).toEqual([reference.width,reference.height]);
+  expect(fine.data.length).toBe(reference.data.length);
+  expect(fine.edgeWidth).toBeCloseTo(Math.min(8,bounds.height*.135,bounds.radius*.30));
+  expect(fine.edgeWidth).toBeLessThan(reference.edgeWidth);
+  expect(painted(fine)).toBeGreaterThan(0);
+  expect(painted(fine)).toBeLessThan(painted(reference));
+  expect(px(fine,Math.floor(fine.width/2),Math.floor(fine.height/2))).toEqual([0,0,0,0]);
+  expect(px(fine,Math.floor(fine.width/2),1)[3]).toBeGreaterThan(20);
+  expect(source.data).toEqual(original);
+ });
+ it("preserves real wallpaper dependence, black/white geometry and the user's light/refraction preferences",()=>{
+  const geometry={...g,profile:MATERIAL_RIM_PROFILE,dpr:2};
+  const original=source.data.slice();
+  const a=rasterizeSideglassRim(source,geometry)!;
+  const dark=rasterizeSideglassRim(source,{...geometry,dark:true})!;
+  const shifted=rasterizeSideglassRim(source,{...geometry,x:g.x+25})!;
+  const noRefraction=rasterizeSideglassRim(source,{...geometry,refraction:0})!;
+  const noLight=rasterizeSideglassRim(source,{...geometry,light:0})!;
+  expect(dark.edgeWidth).toBe(a.edgeWidth);
+  expect([shifted,noRefraction,noLight,dark].every(item=>item.width===a.width&&item.height===a.height)).toBe(true);
+  expect(dark.data.filter((_,i)=>i%4===3)).toEqual(a.data.filter((_,i)=>i%4===3));
+  for(const b of [dark,shifted,noRefraction,noLight]){
+   expect(createHash("sha256").update(b.data).digest("hex")).not.toBe(createHash("sha256").update(a.data).digest("hex"));
+   expect(px(b,Math.floor(b.width/2),Math.floor(b.height/2))).toEqual([0,0,0,0]);
+  }
+  expect(source.data).toEqual(original);
+  expect(rasterizeSideglassRim(source,{...geometry,width:1872,height:960})).toBeNull();
  });
 });

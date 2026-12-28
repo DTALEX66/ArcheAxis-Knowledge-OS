@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CanonicalExchangeSpace } from "../spaces/CanonicalExchangeSpace";
 import { coreCommand } from "../api/core";
+import { directoryFixture, ORIGINAL_TEST_SCOPE } from "../test/originalDirectoryFixture";
 vi.mock("../api/core",()=>({coreCommand:vi.fn()}));
 vi.mock("../components/FolderIngest",()=>({FolderIngest:()=>null}));
 vi.mock("../components/JobContent",()=>({JobContent:()=>null}));
@@ -16,10 +17,11 @@ const source=()=>({source_id:"synthetic-p16-original",source_revision:sha,sha256
 beforeEach(async()=>{
   vi.stubGlobal("crypto",webcrypto);sha=Buffer.from(await webcrypto.subtle.digest("SHA-256",bytes)).toString("hex");
   changed=false;imported=false;
-  vi.mocked(coreCommand).mockImplementation(async(operation)=>{
+  vi.mocked(coreCommand).mockImplementation(async(operation,payload)=>{
     switch(operation) {
       case "documents_list":return {documents:[],next_cursor:null,snapshot_count:0} as never;
-      case "sources_list":return {sources:imported?[source()]:[]} as never;
+      case "ui_state_read":return ORIGINAL_TEST_SCOPE as never;
+      case "personal_resources_query":return directoryFixture(imported?[source()]:[],payload) as never;
       case "source_import":imported=true;return {source_id:source().source_id,sha256:sha,duplicate:false} as never;
       case "source_get":return source() as never;
       case "source_original":return {...source(),name:source().original_name,media_type:"text/plain",content_base64:Buffer.from(changed?new Uint8Array([1,2,3]):bytes).toString("base64")} as never;
@@ -46,7 +48,10 @@ it("stores a disputed original and permits exact version reading without a fact 
   expect(open).toBeEnabled();fireEvent.click(open);
   expect(read).toHaveBeenCalledWith({source_id:source().source_id,source_revision:sha,sha256:sha,job_id:undefined});
   expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>op==="source_import")).toEqual([["source_import",{body:{name:source().original_name,content_base64:Buffer.from(bytes).toString("base64")}}]]);
-  expect(vi.mocked(coreCommand).mock.calls.every(([op])=>["documents_list","sources_list","source_import","source_get","source_original"].includes(op))).toBe(true);
+  expect(await screen.findByText("第 1 / 1 页 · 1 份原件")).toBeVisible();
+  expect(coreCommand).toHaveBeenCalledWith("personal_resources_query",expect.objectContaining({body:expect.objectContaining({...ORIGINAL_TEST_SCOPE,filter:{library:"materials",kind:"source",q:""},limit:24})}));
+  // Exact scope/catalogue reads are not fact review, model calls, conversion or outbound requests.
+  expect(vi.mocked(coreCommand).mock.calls.every(([op])=>["documents_list","ui_state_read","personal_resources_query","source_import","source_get","source_original"].includes(op))).toBe(true);
 });
 it("preserves a successful intake receipt but withholds an unsafe mismatching byte readback, never claims falsity",async()=>{
   changed=true;const read=vi.fn();render(<CanonicalExchangeSpace onReadSource={read}/>);
@@ -59,4 +64,6 @@ it("preserves a successful intake receipt but withholds an unsafe mismatching by
   expect(within(panel).getByRole("button",{name:"重试读取同一原件"})).toBeEnabled();
   expect(read).not.toHaveBeenCalled();
   expect(vi.mocked(coreCommand).mock.calls.filter(([op])=>op==="source_import")).toHaveLength(1);
+  expect(await screen.findByText("第 1 / 1 页 · 1 份原件")).toBeVisible();
+  expect(vi.mocked(coreCommand).mock.calls.every(([op])=>["documents_list","ui_state_read","personal_resources_query","source_import","source_get","source_original"].includes(op))).toBe(true);
 });

@@ -6,9 +6,10 @@ export type Review = "pending" | "comparing" | "checked";
 export const reviewLabels:Record<Review,string>={pending:"待核对",comparing:"对比中",checked:"已核对"};
 type LibraryVisit = {
   selected:string; query:string; tag:string;
-  content:"all"|"original"|"linked"|"collection";
+  content:"all"|"sources"|"original"|"linked"|"collection";
   review:"all"|Review;
   format?:string;
+  originalQuery?:string;
 };
 function useVisit(){
   const list=useRef<LibraryVisit>({selected:"",query:"",tag:"",content:"all",review:"all",format:""});
