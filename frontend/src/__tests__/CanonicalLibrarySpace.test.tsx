@@ -526,6 +526,41 @@ describe("canonical content sample", () => {
     expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
     expect(screen.queryByText("文档已读取；保存不要求来源引用或审核。")).toBeNull();
   });
+  it.each([
+    ["same","current"],["version","pinned"],["hash","pinned"],["version","current"],["hash","current"],
+  ] as const)("rechecks the exact resource document pin before opening the current reader (%s; catalog %s)",async (mode,catalog)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const pinned={...doc,document_id:"resource_exact_note",title:"资源固定笔记",source_id:null,source_revision:null};
+    const newerText="新版独有正文，不得读入";
+    const actual=mode==="same"?pinned:{...pinned,title:"禁止静默打开的新版",version:mode==="version"?pinned.version+1:pinned.version,content_sha256:mode==="hash"?"b".repeat(64):pinned.content_sha256,
+      editor_json:{...pinned.editor_json,content:[{...pinned.editor_json.content[0],content:[{type:"text",text:newerText}]}]},text_projection:newerText};
+    const listed=catalog==="pinned"?pinned:actual;
+    const summary={document_id:listed.document_id,title:listed.title,version:listed.version,content_sha256:listed.content_sha256,source_id:listed.source_id,source_revision:listed.source_revision};
+    bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[summary]}:op==="document_get"&&p.document_id===pinned.document_id?actual:previous(op,p));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={pinned.document_id}
+      expectedInitialDocument={{document_id:pinned.document_id,version:pinned.version,content_sha256:pinned.content_sha256}}/>);
+    if(mode==="same"){
+      expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    }else{
+      expect(await screen.findByText(/所选文档固定版本已变化；未打开新版/)).toBeVisible();
+      expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+      expect(screen.queryByText(newerText)).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading",{name:"内容详情"})).not.toBeInTheDocument();
+      if(catalog==="pinned"){
+        expect(screen.queryByText(actual.title)).not.toBeInTheDocument();
+        expect(screen.getByRole("button",{name:"打开文档 "+pinned.title})).toBeInTheDocument();
+      }else{
+        // A current directory summary is not a successful fixed document read.
+        // Its title/version may be visible only inside this actual directory card.
+        const card=screen.getByRole("button",{name:"打开文档 "+actual.title}).closest('[data-context-surface="document-card"]');
+        expect(card).not.toBeNull();
+        expect(card).toHaveTextContent(actual.title);
+        expect(card).toHaveTextContent("v"+actual.version);
+        expect(screen.getAllByText(actual.title).every(el=>card!.contains(el))).toBe(true);
+      }
+    }
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:pinned.document_id});
+  });
   it("does not switch a fixed document to a same-ID different original revision",async()=>{
     const previous=bridge.call.getMockImplementation()!;
     const different={...source,sha256:"b".repeat(64),source_revision:"b".repeat(64)};

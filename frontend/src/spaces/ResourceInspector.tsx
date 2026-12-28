@@ -5,7 +5,6 @@ import { AaosSelect } from "../design-system/AaosSelect";
 import { coreCommand } from "../api/core";
 import type { OriginalDto } from "../api/generated/core-contract";
 import { verifiedOriginal } from "../presentation/exchangeProof";
-import { findUiPage } from "../presentation/uiPages";
 import { pinKey, type ResourceDetail, type ResourceItem, type ResourcePin } from "../api/personalResources";
 import { categoryHint, dateText, grantLabel, itemTitle, kindIcon, kindLabel, libraries, scopeLabel, stateLabel } from "./resourceLabels";
 import type { Save } from "./ResourceTools";
@@ -61,11 +60,11 @@ export function Organization({item,collections,writing,save}:{
   </section>;
 }
 
-export function ResourceInspector({data,collections,save,writing,close,select,previous,goBack,open,readFixed,original,recheck}:{
+export function ResourceInspector({data,collections,save,writing,close,select,previous,goBack,open,readFixed,original,recheck,entryLabel}:{
   data:ResourceDetail;collections:string[];save:Save;writing:boolean;close:()=>void;select:(pin:ResourcePin)=>void;
   previous:boolean;goBack:()=>void;open:(item:ResourceItem,origin:HTMLButtonElement)=>void;
   readFixed?:(item:ResourceItem)=>void;original?:(item:ResourceItem)=>void;
-  recheck:(pin:ResourcePin)=>Promise<ResourceDetail|undefined>;
+  recheck:(pin:ResourcePin)=>Promise<ResourceDetail|undefined>;entryLabel?:string;
 }){
   const {item,related}=data;
   const [full,setFull]=useState(false);
@@ -75,7 +74,10 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
   const Icon=kindIcon(item.category);
   const key=pinKey(item.pin);
   const accurate=fullItem && pinKey(fullItem.pin)===key ? fullItem:item;
-  const canRead=readFixed && ["knowledge","document"].includes(item.pin.kind) && !["authorization","rubric"].includes(item.category)
+  const fixedDocument=item.pin.kind==="document" && item.version!==null && Number.isSafeInteger(item.version) && item.version>0
+    && new RegExp("^"+item.version+":[a-f0-9]{64}$").test(item.pin.revision);
+  const fixedKnowledge=item.pin.kind==="knowledge" && !!item.pin.id && item.pin.id===item.pin.revision;
+  const canRead=readFixed && (fixedKnowledge||fixedDocument) && !["authorization","rubric"].includes(item.category)
     && item.status!=="withdrawn";
   const content=(row:ResourceItem)=>{
     if(image.supported){
@@ -87,10 +89,9 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
     return <>
       {!row.detail && <Icon className="resource-placeholder-icon" size={44} aria-hidden/>}
       {text && <p className="resource-text">{text}</p>}
-      {!row.detail && <p className="resource-muted">{row.preview==="original"?"请打开原件阅读完整内容。":"详情请到原位置查看。"}</p>}
+      {!row.detail && <p className="resource-muted">{row.preview==="original"?"请查看固定原件阅读完整内容。":entryLabel?"可从上方入口查看所属业务。":"当前保留资源摘要，尚无直接定位入口。"}</p>}
     </>;
   };
-  const label=findUiPage(item.page)?.label;
   return <aside className="resource-inspector" aria-label="资源详情" key={key}>
     <div className="resource-side-title">
       {previous && <Button aria-label="返回上一份资源" title="返回上一份资源" onClick={goBack}><ChevronLeft size={16}/></Button>}
@@ -103,11 +104,11 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
     </div>
     <h3>{itemTitle(item)}</h3>
     <div className="resource-actions">
-      {item.current && label && <Button variant="primary" onClick={e=>open(item,e.currentTarget)}>
-        <ArrowUpRight size={16}/>{item.pin.kind==="source"?"阅读原件":item.pin.kind==="document"&&item.page==="03"?"打开编辑与导出":"进入"+label}
+      {entryLabel && <Button variant="primary" onClick={e=>open(item,e.currentTarget)}>
+        <ArrowUpRight size={16}/>{entryLabel}
       </Button>}
       {canRead && <Button onClick={()=>readFixed(item)}><BookOpen size={16}/>固定版本</Button>}
-      {item.source_id && item.pin.kind!=="source" && original && <Button onClick={()=>original(item)}>查看原件</Button>}
+      {item.source_id && item.source_revision && /^[a-f0-9]{64}$/.test(item.source_revision) && item.pin.kind!=="source" && original && <Button onClick={()=>original(item)}>查看原件</Button>}
       {item.permissions.organize && <>
         <Button aria-pressed={item.favorite} disabled={writing} onClick={()=>void save({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
           <Star size={16} fill={item.favorite?"currentColor":"none"}/>{item.favorite?"取消收藏":"收藏"}</Button>
@@ -115,6 +116,7 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
           <FolderPlus size={16}/>{item.collections.length?"管理集合":"加入集合"}</Button>
       </>}
     </div>
+    {!entryLabel && item.current && <p className="resource-muted">此资源当前可保留预览，尚无已核对的直接业务入口。若有关联原件或资源，可从其进入。</p>}
     {organize && <Organization item={item} collections={collections} writing={writing} save={save}/>}
     <div className="resource-preview-content">{content(item)}</div>
     {!item.current && <p>这是保留的历史版本，不会自动切换到新版。</p>}

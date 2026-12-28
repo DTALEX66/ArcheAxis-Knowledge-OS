@@ -1,3 +1,4 @@
+import { directoryFixture, ORIGINAL_TEST_SCOPE } from "../test/originalDirectoryFixture";
 import { outputReceipt } from "./fixtures/jobContentCoreFixture";
 import { webcrypto } from "node:crypto";
 import { cleanup,fireEvent,render,screen } from "@testing-library/react";
@@ -12,7 +13,8 @@ const status=()=>({job_id:"success-older-than-50",input_ref:"source-1",kind:"tex
 let override:Record<string,unknown>={};
 beforeEach(async()=>{vi.stubGlobal("crypto",webcrypto);sha=Buffer.from(await webcrypto.subtle.digest("SHA-256",raw)).toString("hex");override={};bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
  if(op==="source_get"&&p.source_id==="source-1")return {source_id:"source-1",source_revision:sha,sha256:sha,original_name:"report.txt",imported_at:"now"};
- if(op==="sources_list")return {sources:[{source_id:"source-1",source_revision:sha,sha256:sha,original_name:"report.txt",imported_at:"now"}]};
+ if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+ if(op==="personal_resources_query")return directoryFixture([{source_id:"source-1",source_revision:sha,sha256:sha,original_name:"report.txt",imported_at:"now"}],p);
  if(op==="documents_list")return {documents:[],snapshot_count:0,next_cursor:null};
  if(op==="source_original")return {source_id:"source-1",sha256:sha,name:"report.txt",media_type:"text/plain",content_base64:Buffer.from(raw).toString("base64")};
  if(op==="capabilities_list")return {};

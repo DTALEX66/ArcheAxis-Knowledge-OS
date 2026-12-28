@@ -55,17 +55,20 @@ fn real_index_crosses_500_and_keeps_equal_key_boundaries() {
     tx.commit().unwrap();
     let old = list(
         &mut c,
-        json!({"filter":{"q":"早期","format":"txt"},"limit":1}),
+        json!({"filter":{"kind":"source","q":"早期","format":"txt"},"limit":1}),
     )
     .unwrap();
     assert_eq!(old["total"], 1);
+    // Non-source resources must not inflate the complete source-only count.
+    document::create_optional(&mut c, None, None, "同名笔记", doc("衍生资料")).unwrap();
+    assert_eq!(list(&mut c, json!({})).unwrap()["total"], 1004);
     let mut all = BTreeSet::new();
     let mut cursor = Value::Null;
     let mut previous = String::new();
     loop {
         let page = list(
             &mut c,
-            json!({"cursor":cursor,"limit":67,"sort":"title_asc"}),
+            json!({"cursor":cursor,"filter":{"kind":"source"},"limit":67,"sort":"title_asc"}),
         )
         .unwrap();
         assert_eq!(page["total"], 1003);
@@ -95,10 +98,14 @@ fn cursor_binds_filter_order_source_scope_snapshot_and_restore() {
     }
     let cursor = list(&mut c, json!({"limit":1})).unwrap()["next_cursor"].clone();
     assert!(cursor.is_string());
+    // Omitting kind and explicitly selecting its default preserve the preexisting cursor fingerprint.
+    assert!(list(&mut c, json!({"limit":1,"cursor":cursor,"filter":{"kind":""}})).is_ok());
     for body in [
         json!({"limit":1,"cursor":cursor,"sort":"title_desc"}),
         json!({"limit":1,"cursor":cursor,"group_by_source":true}),
         json!({"limit":1,"cursor":cursor,"filter":{"format":"txt"}}),
+        // Same resulting rows do not authorize a cursor with a different kind filter.
+        json!({"limit":1,"cursor":cursor,"filter":{"kind":"source"}}),
         json!({"limit":2,"cursor":cursor}),
         json!({"limit":1,"cursor":"1.foreign"}),
     ] {
@@ -133,10 +140,93 @@ fn cursor_binds_filter_order_source_scope_snapshot_and_restore() {
         json!({"collection":"lab"}),
         json!({"view":"all","collection":"lab"}),
         json!({"filter":{"source_id":"source-a"}}),
+        json!({"filter":{"kind":"source\0"}}),
         json!({"filter":{"source_revision":"a".repeat(64)}}),
     ] {
         assert!(matches!(list(&mut c, invalid), Err(Error::Invalid(_))));
     }
+}
+
+#[test]
+fn source_kind_spans_presentation_categories_and_exact_same_name_pins() {
+    let (_dir, mut c) = database();
+    let tx = c.transaction().unwrap();
+    let mut expected = BTreeSet::new();
+    for (i, name) in [
+        "book.pdf",
+        "photo.png",
+        "voice.mp3",
+        "clip.mp4",
+        "article.html",
+        "book.pdf",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let origin = (i == 4).then_some(source::OriginInfo {
+            kind: "url",
+            origin_ref: "https://example.invalid/article",
+            original_name: Some(*name),
+            received_at: None,
+        });
+        let source::ImportOutcome::Imported { source_id, sha256 } =
+            source::import_source_tx(&tx, format!("original {i}").as_bytes(), *name, origin)
+                .unwrap()
+        else {
+            panic!("distinct bytes")
+        };
+        expected.insert((source_id, sha256));
+    }
+    tx.commit().unwrap();
+    document::create_optional(&mut c, None, None, "book.pdf", doc("独立笔记")).unwrap();
+    let page = list(
+        &mut c,
+        json!({"filter":{"kind":"source","library":"materials"},"limit":100}),
+    )
+    .unwrap();
+    assert_eq!(page["total"], 6);
+    let mut categories = BTreeSet::new();
+    let mut received = BTreeSet::new();
+    for row in page["items"].as_array().unwrap() {
+        assert_eq!(row["pin"]["kind"], "source");
+        assert_eq!(row["pin"]["id"], row["source_id"]);
+        assert_eq!(row["pin"]["revision"], row["source_revision"]);
+        categories.insert(row["category"].as_str().unwrap().to_owned());
+        received.insert((
+            row["source_id"].as_str().unwrap().to_owned(),
+            row["source_revision"].as_str().unwrap().to_owned(),
+        ));
+    }
+    assert_eq!(
+        categories,
+        ["original", "image", "audio", "video", "web"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
+    assert_eq!(received, expected);
+    let same_name = list(
+        &mut c,
+        json!({"filter":{"kind":"source","q":"book.pdf"},"limit":1}),
+    )
+    .unwrap();
+    assert_eq!(same_name["total"], 2);
+    let cursor = same_name["next_cursor"].clone();
+    let next = list(
+        &mut c,
+        json!({"filter":{"kind":"source","q":"book.pdf"},"limit":1,"cursor":cursor}),
+    )
+    .unwrap();
+    assert_ne!(same_name["items"][0]["pin"], next["items"][0]["pin"]);
+    assert!(matches!(
+        list(
+            &mut c,
+            json!({"filter":{"kind":"document","q":"book.pdf"},"limit":1,"cursor":cursor}),
+        ),
+        Err(Error::Conflict)
+    ));
+    let no_kind = list(&mut c, json!({"filter":{"q":"book.pdf"},"limit":100})).unwrap();
+    assert_eq!(no_kind["total"], 3);
 }
 
 #[test]

@@ -212,7 +212,7 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 }
 
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
-type LibraryProps = {futureHostActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
+type LibraryProps = {futureHostActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
 
 export function CanonicalLibrarySpace(props:LibraryProps) {
   const purpose = props.purpose==="reader" || props.purpose==="history" ? props.purpose : "library";
@@ -221,7 +221,7 @@ export function CanonicalLibrarySpace(props:LibraryProps) {
 }
 
 // Rendering belongs to a registered page. The shared controller contains no standalone form.
-export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false}:LibraryProps) {
+export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false}:LibraryProps) {
   const futureHost=useFutureHostReadBasis();
   const workingContext=useOptionalCoreWorkingState();
   const coreReading=useCoreReadingPlace();
@@ -616,12 +616,15 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     return ()=>cancelAnimationFrame(frame);
   },[purpose,document,source,original,sourceTargetKey]);
   const [loadedForFocus,setLoadedForFocus]=useState<{request:ReaderFocusRequest;generation:number;document:DocumentDto}>();
+  const initialDocumentProof=useRef<{expected:NonNullable<LibraryProps["expectedInitialDocument"]>;consumed:boolean}>();
+  if(initialDocumentProof.current?.expected!==expectedInitialDocument)initialDocumentProof.current=expectedInitialDocument?{expected:expectedInitialDocument,consumed:false}:undefined;
   useEffect(()=>{
     if(initialDocumentId&&!initialSourceTarget&&libraryBootSettled&&purpose!=="library") {
       const focus=purpose==="reader"&&readerFocusRequest?.documentId===initialDocumentId?readerFocusRequest:undefined;
-      void openDocument(initialDocumentId,focus);
+      const proof=initialDocumentProof.current;
+      void openDocument(initialDocumentId,focus,proof&&!proof.consumed&&proof.expected.document_id===initialDocumentId?proof:undefined);
     }
-  },[initialDocumentId,initialSourceTarget,libraryBootSettled,activationRevision,purpose,readerFocusRequest]);
+  },[initialDocumentId,expectedInitialDocument,initialSourceTarget,libraryBootSettled,activationRevision,purpose,readerFocusRequest]);
   useEffect(()=>{
     if(!loadedForFocus||loadedForFocus.request!==readerFocusRequest||loadedForFocus.document!==document||purpose!=="reader")return;
     const frame=requestAnimationFrame(()=>{
@@ -805,10 +808,18 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     if(currentDocument.current?.document_id!==saved.document_id||dirtyDocumentIds.current.has(saved.document_id)){setMessage("关系已保存；期间新增草稿保留，请读取冲突版本核对。");return;}
     setDocument(saved);setDocuments(old=>old.map(d=>d.document_id===saved.document_id?saved:d));setOpenedDocuments(old=>old.map(d=>d.document_id===saved.document_id?saved:d));setEditorEpoch(v=>v+1);
   }
-  async function openDocument(id:string,focus?:ReaderFocusRequest) {
+  async function openDocument(id:string,focus?:ReaderFocusRequest,proof?:NonNullable<typeof initialDocumentProof.current>) {
     // Retained readers must re-read a clean document on explicit reactivation.
     // Reopening never replaces an independent draft or interrupts an in-flight write.
-    if (currentDocument.current?.document_id === id && (dirty.current || writeInFlight.current || working?.state.drafts[id])) {focus?.cancel();return;}
+    const matches=(value:Pick<DocumentDto,"document_id"|"version"|"content_sha256">)=>!proof || value.document_id===proof.expected.document_id &&
+      value.version===proof.expected.version && value.content_sha256===proof.expected.content_sha256;
+    if (currentDocument.current?.document_id === id && (dirty.current || writeInFlight.current || working?.state.drafts[id])) {
+      focus?.cancel();
+      if(proof && (!matches(currentDocument.current)||initialDocumentProof.current!==proof)){
+        setMessage("当前草稿基于不同版本，未切换所选版本；原草稿保留。");setFailure(true);
+      }else if(proof)proof.consumed=true;
+      return;
+    }
     revisionBasis.current = null;
     const epoch = ++generation.current;
     const editingEpoch=editGeneration.current;
@@ -816,6 +827,10 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       const active = await coreCommand<DocumentDto>("document_get", { document_id: id });
       if (epoch !== generation.current || editingEpoch !== editGeneration.current) return;
       if(!validDocumentIdentity(active,id)) throw new Error("document identity mismatch");
+      if(proof && (initialDocumentProof.current!==proof||!matches(active))){
+        focus?.cancel();setMessage("所选文档固定版本已变化；未打开新版，当前内容仍保留。请返回我的资源核对。");setFailure(true);return;
+      }
+      if(proof)proof.consumed=true;
       if(focus)setLoadedForFocus({request:focus,generation:epoch,document:active});
       working?.session.rememberScene("03",active.document_id);
       if (!active.source_id) setShowSource(false);

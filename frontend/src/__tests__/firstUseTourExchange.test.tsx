@@ -1,3 +1,4 @@
+import { directoryFixture, ORIGINAL_TEST_SCOPE } from "../test/originalDirectoryFixture";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CanonicalExchangeSpace } from "../spaces/CanonicalExchangeSpace";
@@ -9,8 +10,9 @@ vi.mock("driver.js", () => ({ driver: vi.fn((config: { onDestroyed: () => void }
   highlight: vi.fn(({ element }: { element: HTMLElement }) => { mocks.highlights.push(element); }),
   destroy: vi.fn(() => config.onDestroyed()),
 })) }));
-vi.mock("../api/core", () => ({ coreCommand: vi.fn(async (operation: string) => {
-  if (operation === "sources_list") return { sources: [] };
+vi.mock("../api/core", () => ({ coreCommand: vi.fn(async (operation: string, payload?: Record<string,unknown>) => {
+  if (operation === "ui_state_read") return ORIGINAL_TEST_SCOPE;
+    if (operation === "personal_resources_query") return directoryFixture([],payload);
   if (operation === "documents_list") return { documents: [], next_cursor: null, snapshot_count: 0 };
   throw new Error("Unexpected business operation: " + operation);
 }) }));
@@ -40,7 +42,7 @@ it("actual exchange view reopens originals from a retained export tab without re
   expect(unavailable).not.toHaveBeenCalled();
   expect(draft.isConnected).toBe(true);
   expect(draft).toHaveValue("未提交材料必须保留");
-  expect(vi.mocked(coreCommand).mock.calls.every(([operation]) => ["sources_list", "documents_list"].includes(operation))).toBe(true);
+  expect(vi.mocked(coreCommand).mock.calls.every(([operation]) => ["ui_state_read", "personal_resources_query", "documents_list"].includes(operation))).toBe(true);
   stop();
   fireEvent.click(screen.getByRole("button", { name: "人工教学交换" }));
   expect(screen.getByRole("textbox", { name: "交换会话草稿" })).toBe(draft);

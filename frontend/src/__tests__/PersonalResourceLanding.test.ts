@@ -10,7 +10,7 @@ function item(patch:Partial<ResourceItem>={}):ResourceItem {
 }
 
 describe("我的资源专业页身份",()=>{
-  it.each([["04","graph"],["05","research"],["21","canvas"],["13","skill"],["07","course"],["06","progress"]])(
+  it.each([["03","note"],["04","graph"],["05","research"],["21","canvas"],["13","skill"],["07","course"],["06","progress"]])(
     "只传递 %s 的受核文档版本 %s",(page,category)=>{
       expect(resourceLanding(item({page,category}))).toMatchObject({
         page,kind:"document",row:{document_id:"doc1",version:7,content_sha256:digest},

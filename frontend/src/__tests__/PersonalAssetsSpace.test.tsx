@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { createHash, webcrypto } from "node:crypto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PersonalAssetsSpace } from "../spaces/PersonalAssetsSpace";
@@ -58,7 +59,7 @@ it("reads on entry, records only a displayed selection and rechecks before openi
   await waitFor(()=>expect(writes()).toHaveLength(1));
   expect(writes()[0][1].body).toMatchObject({...scope,action:"viewed",expected_revision:0,pin:row.pin});
   await user.click(screen.getByRole("button",{name:"打开编辑与导出"}));
-  expect(open).toHaveBeenCalledWith(row.pin.id,expect.any(HTMLButtonElement));
+  expect(open).toHaveBeenCalledWith(row.pin.id,expect.any(HTMLButtonElement),{kind:"document",page:"03",category:"note",row:{document_id:row.pin.id,version:1,content_sha256:"a".repeat(64),title:row.title,source_id:null,source_revision:null}});
   expect(core.mock.calls.filter(([op])=>op==="personal_resources_preview")).toHaveLength(2);
   await user.click(screen.getByRole("button",{name:"关闭预览"}));
   await waitFor(()=>expect(show).toHaveFocus());
@@ -166,4 +167,138 @@ it("withdraws the previous page and inspector while a manual refresh rechecks ac
   await screen.findByText("还没有可浏览的资源");
   expect(core.mock.calls.filter(([op])=>op==="personal_resources_preview")).toHaveLength(1);
   expect(writes()).toHaveLength(1);
+});
+
+it("labels actual list fields, preserves full descriptions, and keeps grid selection independent",async()=>{
+  const other:ResourceItem={...row,pin:{kind:"document",id:"second",revision:"1:"+"b".repeat(64)},title:"另一个很长的笔记标题用于核对原完整名称",category:"document",
+    current:false,permissions:{read:true,organize:false},updated_at:"2026-12-28T01:02:03Z"};
+  // The mock supplies two distinct real resource pins, not repeated copies.
+  core.mockImplementation(async(op)=>{
+    if(op==="ui_state_read")return scope;
+    if(op==="personal_resources_query")return {...page,revision,total:2,items:[row,other]};
+    throw new Error(op);
+  });
+  render(<PersonalAssetsSpace active/>);
+  const header=await screen.findByRole("group",{name:"资源列表列名"});
+  for(const label of ["名称","类型","归属库","状态","更新时间","收藏"])expect(header).toHaveTextContent(label);
+  const item=screen.getByRole("button",{name:"预览 "+other.title});
+  expect(item.getAttribute("aria-description")).toContain("类型：文档");
+  expect(item.getAttribute("aria-description")).toContain("归属库：资料库");
+  expect(item.getAttribute("aria-description")).toContain("更新时间：2026-12-28");
+  expect(screen.queryByRole("button",{name:"收藏 "+other.title})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"网格"}));
+  expect(screen.queryByRole("group",{name:"资源列表列名"})).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"预览 "+other.title})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"列表"}));
+  expect(screen.getByRole("group",{name:"资源列表列名"})).toBeInTheDocument();
+  expect(writes()).toHaveLength(0);
+});
+it("distinguishes a genuine empty directory from a loaded subset",async()=>{
+  core.mockImplementation(async(op)=>{
+    if(op==="ui_state_read")return scope;
+    if(op==="personal_resources_query")return {...page,revision,total:1200,next_cursor:"next"};
+    throw new Error(op);
+  });
+  render(<PersonalAssetsSpace active/>);
+  await screen.findByRole("button",{name:"预览 旧笔记"});
+  expect(screen.getByText(/1,200 项 · 已显示 1 项/)).toBeVisible();
+  expect(screen.queryByText("还没有可浏览的资源")).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"加载更多 · 1 / 1200"})).toBeInTheDocument();
+  expect(writes()).toHaveLength(0);
+});
+
+it("keeps exact source-revision grouping and one adjacent independent-resource heading",async()=>{
+  const source=(revision:string):ResourceItem=>({...row,pin:{kind:"source",id:"shared-original",revision},title:"同名原件",category:"original",version:null,source_id:"shared-original",source_revision:revision});
+  const independent={...row,pin:{kind:"document",id:"independent2",revision:"1:"+"b".repeat(64)},title:"另一独立笔记"};
+  const rows=[source("a".repeat(64)),source("b".repeat(64)),row,independent];
+  core.mockImplementation(async(op)=>{
+    if(op==="ui_state_read")return scope;
+    if(op==="personal_resources_query")return {...page,revision,total:4,items:rows};
+    throw new Error(op);
+  });
+  const view=render(<PersonalAssetsSpace active/>);
+  await screen.findByRole("button",{name:"预览 另一独立笔记"});
+  fireEvent.click(screen.getByRole("button",{name:"按来源"}));
+  await waitFor(()=>expect(queries().at(-1)?.[1].body.group_by_source).toBe(true));
+  await waitFor(()=>expect([...view.container.querySelectorAll(".resource-group")].map(node=>node.textContent)).toEqual(["同名原件 · 同名 1 · 固定版本 aaaaaaaa","同名原件 · 同名 2 · 固定版本 bbbbbbbb","独立资源"]));
+  expect(screen.getAllByRole("button",{name:"预览 同名原件"})).toHaveLength(2);
+  expect(writes()).toHaveLength(0);
+});
+
+it.each(["transform","check","unsupported-anchor"] as const)("does not advertise a P03 object entrance without a locator (%s)",async kind=>{
+  const item:ResourceItem={...row,pin:{kind:kind==="unsupported-anchor"?"anchor":kind,id:"derived-test",revision:"c".repeat(64)},title:"固定派生对象",category:kind==="unsupported-anchor"?"citation":"transform",source_id:"source_test",source_revision:"b".repeat(64),locator:kind==="unsupported-anchor"?{type:"epub",chapter:1}:null,version:null};
+  core.mockImplementation(async(op,request)=>{
+    if(op==="ui_state_read")return scope;
+    if(op==="personal_resources_query")return {...page,items:[item]};
+    if(op==="personal_resources_preview"){
+      if(request.body.pin.kind==="source")return {...scope,revision,item:{...item,pin:request.body.pin,category:"original"},related:[]};
+      return {...scope,revision,item,related:[]};
+    }
+    if(op==="personal_resources_organize")return {...scope,revision:++revision};
+    throw new Error(op);
+  });
+  const navigate=vi.fn(),read=vi.fn(()=>true);
+  render(<PersonalAssetsSpace active onOpenPage={navigate} onReadSource={read}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 固定派生对象"}));
+  expect(await screen.findByText(/尚无已核对的直接业务入口/)).toBeVisible();
+  expect(screen.queryByRole("button",{name:"进入阅读与编辑"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"核对并定位固定引文"})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"查看原件"}));
+  await waitFor(()=>expect(read).toHaveBeenCalledWith({source_id:"source_test",source_revision:"b".repeat(64),sha256:"b".repeat(64),originalOnly:true},expect.any(Function)));
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+function resourceAnchorFixture(pdf=false){
+  const source={source_id:"source_test",source_revision:"b".repeat(64),sha256:"b".repeat(64),
+    original_name:pdf?"真实书.pdf":"真实文本.txt",imported_at:"2026-12-28"};
+  const position=JSON.stringify(pdf?{location_status:"located",type:"pdf_line",kind:"line",path:["page-7","line-2"]}:
+    {location_status:"located",type:"text",start:0,end:6,checksum:"c".repeat(64)});
+  const digest=createHash("sha256");
+  for(const part of [source.source_id,source.source_revision,position]){
+    const bytes=Buffer.from(part,"utf8"),frame=Buffer.alloc(8);frame.writeBigUInt64BE(BigInt(bytes.length));
+    digest.update(frame).update(bytes);
+  }
+  const item:ResourceItem={...row,pin:{kind:"anchor",id:"anchor_test",revision:digest.digest("hex")},title:"固定引文",
+    category:"citation",version:null,source_id:source.source_id,source_revision:source.source_revision,
+    locator:pdf?{type:"pdf_line",path:["page-7","line-2"]}:{type:"text",start:0,end:6}};
+  const proof={source_id:source.source_id,anchor_id:item.pin.id,status:"CURRENT",scope:"locator_provenance_only",source_revision:source.source_revision,current_source_revision:source.source_revision,position,reason:"locator_revalidated"};
+  return {source,position,item,proof};
+}
+it.each(["text","pdf","changed","stale","late"] as const)("binds citation departure to the verified anchor and current selection (%s)",async mode=>{
+  vi.stubGlobal("crypto",webcrypto);
+  onTestFinished(()=>{vi.unstubAllGlobals();});
+  const {source,position,item,proof}=resourceAnchorFixture(mode==="pdf");
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  core.mockImplementation(async(op,request)=>{
+    if(op==="ui_state_read")return scope;
+    if(op==="personal_resources_query")return {...page,total:2,items:[item,row]};
+    if(op==="personal_resources_preview")return {...scope,revision,item:request.body.pin.kind==="anchor"?item:row,related:[]};
+    if(op==="personal_resources_organize")return {...scope,revision:++revision};
+    if(op==="source_get")return source;
+    if(op==="anchor_resolve"){
+      if(mode==="late")await gate;
+      return {...proof,position:mode==="changed"?position.replace('"end":6','"end":7'):position,status:mode==="stale"?"STALE":"CURRENT"};
+    }
+    throw new Error(op);
+  });
+  const read=vi.fn(()=>true);render(<PersonalAssetsSpace active onReadSource={read}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 固定引文"}));
+  const label=mode==="pdf"?"核对引用所在页":"核对并定位固定引文";
+  fireEvent.click(await screen.findByRole("button",{name:label}));
+  if(mode==="late"){
+    await waitFor(()=>expect(core.mock.calls.some(([op])=>op==="anchor_resolve")).toBe(true));
+    fireEvent.click(screen.getByRole("button",{name:"预览 旧笔记"}));release();
+    await screen.findByRole("heading",{name:"旧笔记"});
+    await new Promise(resolve=>setTimeout(resolve,0));
+    expect(read).not.toHaveBeenCalled();
+  } else if(mode==="changed"||mode==="stale"){
+    expect(await screen.findByText(/固定引文已变化或暂不可用/)).toBeVisible();
+    expect(read).not.toHaveBeenCalled();
+  } else {
+    const pin={source_id:source.source_id,source_revision:source.source_revision,sha256:source.sha256,originalOnly:true};
+    await waitFor(()=>expect(read).toHaveBeenCalledWith(
+      mode==="pdf"?{...pin,pdfPage:7}:{...pin,resume:{anchor_id:item.pin.id,position}},expect.any(Function)));
+  }
+  expect(core.mock.calls.filter(([op])=>op==="personal_resources_organize").every(([,request])=>request.body.action==="viewed")).toBe(true);
 });

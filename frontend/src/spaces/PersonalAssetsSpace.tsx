@@ -4,20 +4,27 @@ import { PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
 import { AaosButton as Button } from "../design-system/AaosPrimitives";
 import type { OpenPinnedReference } from "../components/usePinnedReferenceOutlet";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
+import { resourceLanding, type ResourceLanding } from "../presentation/personalAssetVisit";
+import { findUiPage } from "../presentation/uiPages";
+import { citationLabel, readPinnedSource } from "../presentation/readingPlace";
+import { pdfLinePage } from "../presentation/coreReadingPlace";
+import { sha256 } from "../presentation/exchangeProof";
+import { coreCommand } from "../api/core";
+import type { AnchorResolutionDto } from "../api/generated/core-contract";
 import { pinKey, type ResourceItem, type ResourcePin, type ResourceQuery } from "../api/personalResources";
 import { useResourceDirectory } from "./useResourceDirectory";
 import { ResourceInspector } from "./ResourceInspector";
 import { ResourceTools, initialCriteria, type Criteria, type ResourceSection } from "./ResourceTools";
-import { resourceCaption, dateText, itemTitle, kindIcon, libraries, stateLabel } from "./resourceLabels";
+import { resourceCaption, dateText, itemTitle, kindIcon, kindLabel, libraries, stateLabel } from "./resourceLabels";
 import "./personal-assets.css";
 
 type Props={
   active:boolean;activationRevision?:number;keepRailFocus?:boolean;
   onOpenPage?:(id:string,keepRailFocus?:boolean,onAccepted?:()=>void,stillCurrent?:()=>boolean)=>boolean|void|"pending";
-  onOpenDocument?:(id:string,keyboardTrigger?:HTMLButtonElement,onAccepted?:()=>void)=>void;
-  onReadSource?:(target:SourceJourneyTarget)=>boolean;
+  onOpenDocument?:(id:string,keyboardTrigger:HTMLButtonElement,landing:Extract<ResourceLanding,{kind:"document"}>)=>void;
+  onReadSource?:(target:SourceJourneyTarget,stillCurrent?:()=>boolean)=>boolean;
   onOpenReference?:OpenPinnedReference;
-  onOpenResource?:(item:ResourceItem)=>boolean|void|"pending";
+  onOpenResource?:(item:ResourceItem,stillCurrent?:()=>boolean)=>boolean|void|"pending";
 };
 const sections=[
   {key:"all",label:"全部资源",icon:LayoutGrid},{key:"recent",label:"最近使用",icon:Clock3},
@@ -32,6 +39,56 @@ function request(c:Criteria):ResourceQuery {
     c.section==="recent"&&c.sort==="viewed_desc"?"viewed":"all";
   return {view,filter:c.filter,sort:c.sort,group_by_source:c.group,limit:40,
     ...(view==="collection"?{collection:c.collection}:{})};
+}
+
+const validSourceId=(value:unknown):value is string=>typeof value==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const validHash=(value:unknown):value is string=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
+function sourcePin(item:ResourceItem):SourceJourneyTarget|undefined {
+  if(!validSourceId(item.source_id)||!validHash(item.source_revision))return;
+  if(item.pin.kind==="source"&&(item.pin.id!==item.source_id||item.pin.revision!==item.source_revision))return;
+  return {source_id:item.source_id,source_revision:item.source_revision,sha256:item.source_revision,originalOnly:true};
+}
+function anchorType(item:ResourceItem):string|undefined {
+  if(item.pin.kind!=="anchor"||!validSourceId(item.pin.id)||!validHash(item.pin.revision)||!sourcePin(item))return;
+  const loc=item.locator as Record<string,unknown>|null;
+  if(!loc||typeof loc!=="object")return;
+  return loc.type==="text"||loc.type==="time"||loc.type==="pdf_line"||
+    (loc.type==="format_location"&&loc.kind==="odf_table_cell") ? String(loc.type) : undefined;
+}
+// Core pins an anchor with SHA256 over its exact UTF-8 fields, each framed
+// by its u64 big-endian byte length (personal_resources/objects.rs::digest).
+async function anchorPinRevision(parts:string[]) {
+  const fields=parts.map(part=>new TextEncoder().encode(part));
+  const framed=new Uint8Array(fields.reduce((n,part)=>n+8+part.length,0));
+  const sizes=new DataView(framed.buffer);
+  let offset=0;
+  for(const part of fields){sizes.setBigUint64(offset,BigInt(part.length));offset+=8;framed.set(part,offset);offset+=part.length;}
+  return sha256(framed);
+}
+class CitationCheckError extends Error {}
+async function verifiedAnchorTarget(item:ResourceItem):Promise<SourceJourneyTarget> {
+  const pin=sourcePin(item),type=anchorType(item);
+  if(!pin||!type)throw new CitationCheckError("该引文当前没有可核对的直接定位入口。");
+  const [lookup,proof]=await Promise.all([
+    readPinnedSource(pin),
+    coreCommand<AnchorResolutionDto>("anchor_resolve",{source_id:pin.source_id,anchor_id:item.pin.id}),
+  ]);
+  if("error" in lookup)throw new CitationCheckError(lookup.error);
+  if(proof.source_id!==pin.source_id||proof.anchor_id!==item.pin.id||
+    proof.scope!=="locator_provenance_only"||proof.status!=="CURRENT"||
+    proof.source_revision!==pin.source_revision||proof.current_source_revision!==pin.source_revision||
+    typeof proof.position!=="string"||await anchorPinRevision([pin.source_id,pin.source_revision,proof.position])!==item.pin.revision)
+    throw new CitationCheckError("所选固定引文已变化或暂不可用，未跳转。");
+  const position=JSON.parse(proof.position);
+  if(!position||position.type!==type||position.location_status!=="located"||
+    !citationLabel(lookup.source,proof.position))throw new CitationCheckError("此引文当前无法精确定位，可查看固定原件。");
+  if(type==="pdf_line"){
+    const page=pdfLinePage(position.path);
+    if(page===undefined)throw new CitationCheckError("引用页码未能核对，未跳转。");
+    // The existing PDF reader supports a verified page, not exact line focus.
+    return {...pin,pdfPage:page};
+  }
+  return {...pin,resume:{anchor_id:item.pin.id,position:proof.position}};
 }
 
 export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocument,onReadSource,onOpenReference,onOpenResource}:Props){
@@ -67,6 +124,8 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   },[waitingCollection,page]);
 
   const selectedKey=selected && pinKey(selected);
+  const routeIntent=useRef(0);
+  useLayoutEffect(()=>{++routeIntent.current;return()=>{++routeIntent.current;};},[active,selectedKey,detail]);
   useLayoutEffect(()=>{
     if(!active && wasActive.current)restoring.current={top:scroll.current,pin:selectedKey};
     wasActive.current=active;
@@ -117,6 +176,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     // waits for the debounce, so an earlier query cannot clear a saved view.
     const direct=next.smart!=="" || next.section!==criteria.section || !nextText;
     setCriteria({...next,filter:{...next.filter,q:direct?nextText:text}});
+    ++routeIntent.current;
     setRouteError("");
     setTrail([]);
     close();
@@ -129,6 +189,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       sort:section==="recent"?"viewed_desc":"updated_desc"});
   }
   function dismiss(){
+    ++routeIntent.current;
     close();
     setTrail([]);
     setRouteError("");
@@ -138,6 +199,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     });
   }
   function select(pin:ResourcePin,button:HTMLButtonElement){
+    ++routeIntent.current;
     scroll.current=list.current?.scrollTop??scroll.current;
     origin.current=button;
     setTrail([]);
@@ -155,34 +217,61 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
         onOpenReference({kind:"document",document_id:item.pin.id,version:item.version},hash);
     }
   }
+  function entry(item:ResourceItem) {
+    if(!item.current||!item.permissions.read||item.status==="historical")return;
+    const label=findUiPage(item.page)?.label;
+    if(!label)return;
+    if(item.pin.kind==="source"){
+      if(onReadSource&&sourcePin(item))return {kind:"source" as const,label:"阅读原件"};
+      return;
+    }
+    if(item.page==="03"){
+      if(item.pin.kind==="document" && onOpenDocument){
+        const landing=resourceLanding(item);
+        if(landing?.kind==="document")return {kind:"document" as const,label:"打开编辑与导出",landing};
+      }
+      if(onReadSource&&anchorType(item))return {kind:"anchor" as const,label:anchorType(item)==="pdf_line"?"核对引用所在页":"核对并定位固定引文"};
+      return;
+    }
+    const landing=resourceLanding(item);
+    if(landing&&onOpenResource)return {kind:"business" as const,label:landing.kind==="section"?"查看"+label+"页面":"进入"+label};
+    if(landing&&onOpenPage)return {kind:"section" as const,label:"查看"+label+"页面"};
+  }
   async function readSource(item:ResourceItem){
-    if(!item.source_id || !item.source_revision || !onReadSource)return;
+    const target=sourcePin(item);
+    if(!target||!onReadSource)return;
+    const ticket=++routeIntent.current,current=()=>routeIntent.current===ticket;
     scroll.current=list.current?.scrollTop??scroll.current;
-    const pin={kind:"source",id:item.source_id,revision:item.source_revision};
+    const pin={kind:"source",id:target.source_id,revision:target.source_revision};
     const fresh=await recheck(pin);
-    if(!fresh)return;
-    if(!onReadSource({source_id:pin.id,source_revision:pin.revision,sha256:pin.revision,originalOnly:true}))
-      setRouteError("原件暂未打开，请保留本次预览。");
+    if(!fresh||!current())return;
+    if(!onReadSource(target,current)&&current())setRouteError("原件暂未打开，请保留本次预览。");
   }
   async function open(row:ResourceItem,trigger:HTMLButtonElement){
     scroll.current=list.current?.scrollTop??scroll.current;
     setRouteError("");
-    if(row.pin.kind==="source"){await readSource(row);return;}
+    const chosen=entry(row);
+    if(!chosen)return;
+    if(chosen.kind==="source"){await readSource(row);return;}
+    const ticket=++routeIntent.current,current=()=>routeIntent.current===ticket;
     const fresh=await recheck(row.pin);
-    if(!fresh)return;
-    const item=fresh.item;
-    if(!item.current || item.page!==row.page){
+    if(!fresh||!current())return;
+    const item=fresh.item, next=entry(item);
+    if(!next || item.page!==row.page || next.kind!==chosen.kind){
       setRouteError("原位置已更新，保留当前固定版本。");return;
     }
-    if(item.page==="03" && item.pin.kind==="document" && onOpenDocument){
-      onOpenDocument(item.pin.id,trigger);return;
+    if(next.kind==="document"&&onOpenDocument){
+      onOpenDocument(item.pin.id,trigger,next.landing);return;
     }
-    if(item.page==="03"){
-      // A section link alone cannot identify the original or its reader version.
-      setRouteError("无法定位这份资源的阅读位置。请保留当前版本，或从关联原件进入。");return;
+    if(next.kind==="anchor"&&onReadSource){
+      try{
+        const target=await verifiedAnchorTarget(item);
+        if(current()&&!onReadSource(target,current)&&current())setRouteError("引文暂未打开，请保留本次预览。");
+      }catch(error){if(current())setRouteError(error instanceof CitationCheckError?error.message:"引文核对未完成；未跳转。请查看固定原件或重试。");}
+      return;
     }
-    const outcome=onOpenResource?onOpenResource(item):onOpenPage?.(item.page);
-    if(outcome===false || (!onOpenResource && !onOpenPage))setRouteError("无法定位这份资源，仍可在这里查看固定版本。");
+    const outcome=next.kind==="business"?onOpenResource?.(item,current):onOpenPage?.(item.page);
+    if(outcome===false&&current())setRouteError("无法打开所属页面，仍可在这里查看固定资源。");
   }
 
   const filtered=Object.values(criteria.filter).some(Boolean);
@@ -197,21 +286,46 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   const showEmpty=!loading && !error && page && (!page.total || waitingCollection && !page.collections.length);
   const rows=visible?.items??[];
   const titles=new Map(rows.filter(r=>r.pin.kind==="source").map(r=>[groupKey(r),itemTitle(r)]));
+  const displayGroup=(item:ResourceItem)=>item.source_id===null && item.source_revision===null ? "independent" : groupKey(item);
+  const sourceTitleGroups=new Map<string,string[]>();
+  for(const [key,name] of titles) sourceTitleGroups.set(name,[...(sourceTitleGroups.get(name)??[]),key]);
+  for(const keys of sourceTitleGroups.values())keys.sort();
+  function groupTitle(item:ResourceItem){
+    const key=groupKey(item),name=titles.get(key);
+    if(name){
+      const same=sourceTitleGroups.get(name);
+      return same && same.length>1 ? `${name} · 同名 ${same.indexOf(key)+1} · 固定版本 ${item.source_revision?.slice(0,8)??"待核实"}` : name;
+    }
+    return item.source_id ? "关联原件 · "+(item.source_revision ? "固定版本 "+item.source_revision.slice(0,8) : "版本待核实") : "独立资源";
+  }
+  const dateColumn=criteria.sort==="viewed_desc"?"最近查看":criteria.sort==="created_desc"?"添加日期":"更新时间";
   return <PageShell label="个人资源中心" className="personal-assets" sideglassStage
     rail={<SecondaryRail title="我的资源" label="我的资源导航" className="tide-section-rail"
       items={sections.map(s=>({...s,current:criteria.section===s.key,onSelect:()=>navigate(s.key)}))}/>}>
     <PageHeader sideglassStage sideglassCompact="toolbar" headingRef={heading} headingProps={{tabIndex:-1}}
-      eyebrow="我的资源" title={title} meta={visible ? <span aria-live="polite">{visible.total.toLocaleString("zh-CN")} 项</span>:null}/>
+      eyebrow="我的资源" title={title} meta={visible ? <span aria-live="polite">{visible.total.toLocaleString("zh-CN")} 项{visible.next_cursor ? ` · 已显示 ${rows.length.toLocaleString("zh-CN")} 项` : ""}</span>:null}/>
     <div className="resource-work" onKeyDown={e=>{
       if(e.key==="Escape" && !e.nativeEvent.isComposing && !e.defaultPrevented && selected &&
         !document.querySelector('[aria-modal="true"],[role="listbox"]')){e.preventDefault();dismiss();}
     }}>
       <ResourceTools criteria={{...criteria,filter:{...criteria.filter,q:search}}} update={update} page={page}
         grid={grid} setGrid={setGrid} size={size} setSize={setSize} save={change} writing={writing}
-        loading={loading} reload={directory.reload}/>
+        loading={loading} reload={()=>{++routeIntent.current;directory.reload();}}/>
       {error?<div className="resource-feedback" role="alert">{error}<Button onClick={directory.reload}>重试</Button></div>:
         (routeError||notice) && <div className="resource-feedback" role="status">{routeError||notice}</div>}
       <div className="resource-stage" data-preview={selected?"open":"closed"}>
+        <div className="resource-browse-pane">
+        {!grid && rows.length>0 && <div className="resource-list-heading" role="group" aria-label="资源列表列名">
+          <div className="resource-list-fields">
+            <span aria-hidden="true"/>
+            <span>名称</span>
+            <span className="resource-type">类型</span>
+            <span className="resource-library">归属库</span>
+            <span className="resource-status">状态</span>
+            <span className="resource-date">{dateColumn}</span>
+          </div>
+          <span className="resource-star-spacer">收藏</span>
+        </div>}
         <div className="resource-scroll" ref={list} onScroll={e=>{if(active&&!restoring.current)scroll.current=e.currentTarget.scrollTop;}}
           role="region" aria-label="资源浏览区" aria-busy={loading} tabIndex={0}>
           {showEmpty && <div className="resource-empty">
@@ -226,26 +340,28 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
               const id=pinKey(item.pin);
               const Icon=kindIcon(item.category);
               const caption=resourceCaption(item);
-              const showGroup=criteria.group && (i===0 || groupKey(rows[i-1])!==groupKey(item));
+              const kind=kindLabel(item.category);
+              const secondary=!grid && caption===kind ? "" : !grid && caption.startsWith(kind+" · ") ? caption.slice(kind.length+3) : caption;
+              const showGroup=criteria.group && (i===0 || displayGroup(rows[i-1])!==displayGroup(item));
               const date=criteria.sort==="viewed_desc"?item.viewed_at:criteria.sort==="created_desc"?item.created_at:item.updated_at;
               return <li key={id} className="resource-unit" data-selected={selectedKey===id}>
-                {showGroup && <div className="resource-group">{titles.get(groupKey(item))??
-                  (item.source_id?"关联原件 · "+item.source_revision?.slice(0,8):"独立资源")}</div>}
+                {showGroup && <div className="resource-group">{groupTitle(item)}</div>}
                 <div className="resource-card">
                   <button type="button" className="resource-open" aria-pressed={selectedKey===id} title={itemTitle(item)+" · "+caption}
-                    aria-label={"预览 "+itemTitle(item)} aria-description={caption} onClick={e=>select(item.pin,e.currentTarget)}>
+                    aria-label={"预览 "+itemTitle(item)} aria-description={[caption, "类型："+kind, "归属库："+libraries[item.library], "状态："+stateLabel(item.status), dateColumn+"："+dateText(date)].filter(Boolean).join("；")} onClick={e=>select(item.pin,e.currentTarget)}>
                     <span className="resource-glyph" data-library={item.library}><Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/></span>
                     <span className="resource-name"><strong>{itemTitle(item)}</strong>
-                      <small>{caption}</small></span>
+                      {secondary && <small>{secondary}</small>}</span>
+                    {!grid && <span className="resource-type">{kind}</span>}
                     <span className="resource-library">{libraries[item.library]}</span>
                     <span className="resource-status">{stateLabel(item.status)}</span>
                     <span className="resource-date">{dateText(date)}</span>
                   </button>
-                  {item.permissions.organize && <button type="button" className="resource-star" aria-pressed={item.favorite}
+                  {item.permissions.organize ? <button type="button" className="resource-star" aria-pressed={item.favorite}
                     aria-label={(item.favorite?"取消收藏 ":"收藏 ")+itemTitle(item)} title={item.favorite?"取消收藏":"收藏"}
                     disabled={writing} onClick={()=>void change({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
                     <Star size={17} fill={item.favorite?"currentColor":"none"} aria-hidden/>
-                  </button>}
+                  </button> : !grid ? <span aria-hidden="true" className="resource-star-spacer"/> : null}
                 </div>
               </li>;
             })}
@@ -255,14 +371,15 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
             <Button onClick={directory.loadMore}>加载更多 · {rows.length} / {visible.total}</Button>
           </div>}
         </div>
+        </div>
         {selected && (detail ?
           <ResourceInspector key={pinKey(detail.item.pin)} data={detail} collections={page?.collections??[]} save={change}
-            writing={writing} close={dismiss} recheck={recheck} previous={trail.length>0}
-            select={pin=>{setTrail(current=>[...current,selected]);choose(pin);}}
-            goBack={()=>{const last=trail.at(-1);if(last){setTrail(t=>t.slice(0,-1));choose(last);}}}
+            writing={writing} close={dismiss} recheck={recheck} entryLabel={entry(detail.item)?.label} previous={trail.length>0}
+            select={pin=>{++routeIntent.current;setTrail(current=>[...current,selected]);choose(pin);}}
+            goBack={()=>{const last=trail.at(-1);if(last){++routeIntent.current;setTrail(t=>t.slice(0,-1));choose(last);}}}
             open={(item,trigger)=>void open(item,trigger)}
             readFixed={onOpenReference?async item=>{const fresh=await recheck(item.pin);if(fresh)fixed(fresh.item);}:undefined}
-            original={onReadSource?item=>void readSource(item):undefined}/>:
+            original={onReadSource&&sourcePin(detail.item)?item=>void readSource(item):undefined}/>:
           <aside className="resource-inspector" aria-label="读取资源详情"><div className="resource-side-title">
             <span role="status">正在读取固定版本…</span><Button onClick={dismiss} aria-label="关闭预览"><X size={18}/></Button>
           </div></aside>)}

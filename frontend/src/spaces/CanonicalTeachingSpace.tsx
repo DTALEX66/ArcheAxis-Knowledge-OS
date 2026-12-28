@@ -150,6 +150,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const [knowledge,setKnowledge]=useState<Knowledge|null>(()=>retained?.knowledge_id?{knowledge_id:retained.knowledge_id,head:`保留的来源 ${retained.knowledge_id}`}:null), [query,setQuery]=useState(""), [results,setResults]=useState<Knowledge[]>([]);
   const [courses,setCourses]=useState<Course[]>([]), [courseId,setCourseId]=useState<string|null>(retained?.course_id??null), [itemKey,setItemKey]=useState<string|null>(retained?.item_key??null), [assessmentId,setAssessmentId]=useState<string|null>(retained?.assessment_id??null);
   const [courseMessage,setCourseMessage]=useState("文字记录可不选课程。");
+  const [courseCursor,setCourseCursor]=useState<string|null>(null), [courseFailure,setCourseFailure]=useState(false);
+  const consumedCourseCursors=useRef(new Set<string>());
   const [preparation,setPreparation]=useState<{document_id:string;version:number;title:string}|null>(retained?.preparation??null), [savedPreparation,setSavedPreparation]=useState(retained?.saved_preparation??"");
   const [fixedPreparation,setFixedPreparation]=useState(false);
   // A completion notice belongs to the form that was actually acknowledged.
@@ -311,7 +313,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   function beginChild(row:RecordView) {
     if(lock.current||pending)return;
     const allowed=parents[draft.kind];if(row.withdrawn || !allowed?.includes(row.record.kind)){note("请选择类型匹配且未撤回的父记录。");return;}
-    changeSelection();setParent(row);setKnowledge({knowledge_id:row.record.knowledge_id,head:`父记录绑定知识 ${row.record.knowledge_id}`});setCourseId(row.record.course_id);setItemKey(null);setAssessmentId(null);note("已沿用父记录的知识和课程版本，新记录尚未保存。");
+    changeSelection();clearCourseCatalog();setParent(row);setKnowledge({knowledge_id:row.record.knowledge_id,head:`父记录绑定知识 ${row.record.knowledge_id}`});setCourseId(row.record.course_id);setItemKey(null);setAssessmentId(null);note("已沿用父记录的知识和课程版本，新记录尚未保存。");
   }
   async function preparePractice(action:PracticeAction,basis:RecordView|null) {
     if(lock.current||pending||preparationAttempt.current)return;
@@ -325,7 +327,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       if(request!==epoch.current)return;
       const content=practiceDraft(action);setDraft({...blank(content.kind),...content,feedback_class:content.kind==="feedback"?"expression_fit":null});
       setParent(confirmed);if(confirmed)setKnowledge({knowledge_id:confirmed.record.knowledge_id,head:`实践依据 ${confirmed.record.knowledge_id}`});
-      setCourseId(confirmed?.record.course_id??null);setItemKey(null);setAssessmentId(null);setPreparation(null);setSavedPreparation("");
+      clearCourseCatalog();setCourseId(confirmed?.record.course_id??null);setItemKey(null);setAssessmentId(null);setPreparation(null);setSavedPreparation("");
       setSelected(null);currentSelection.current=null;setPractice(false);
       note("已准备实践文字草稿，请补充实际过程或反馈后保存。");
     });
@@ -337,21 +339,45 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     if(request===epoch.current){
       // A failed read or a recheck of the same immutable knowledge must not erase old course/question/assessment pins.
       if(knowledge?.knowledge_id===row.knowledge_id){setKnowledge(row);note("已核对当前来源知识；原课程和题目关联保留。");return;}
-      changeSelection();setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);setCourses([]);setCourseMessage("课程可选，尚未读取；不影响文字记录。");
+      changeSelection();setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);clearCourseCatalog();
       note(saved.status==="candidate"?"已绑定未接纳的知识候选，内容未核验，不能正式交付。":"已核对不可变知识身份，保存不代表掌握。");}
   });}
-  async function loadCourses(){if(!knowledge||pending||lock.current)return;await run(async request=>{
-    try{const catalog=object(await coreCommand("course_list",{}));if(!Array.isArray(catalog.items))throw new Error("invalid course catalog");
-      const rows=catalog.items.map(object);if(rows.some(row=>typeof row.manifest_id!=="string"||typeof row.title!=="string"||typeof row.stale!=="boolean"))throw new Error("invalid course catalog identity");
-      if(request===epoch.current){setCourses(rows as Course[]);setCourseMessage("已读取可选课程；选择后仍核对固定知识绑定。");}}
-    catch {
-      if (request === epoch.current) {
-        const failureMessage = "可选课程暂时无法读取，知识和草稿仍保留，可不选课程保存。";
-        setCourses([]);
-        setCourseMessage(failureMessage);
+  function clearCourseCatalog() {
+    setCourses([]);setCourseCursor(null);consumedCourseCursors.current.clear();setCourseFailure(false);
+    setCourseMessage("课程可选，尚未读取；不影响文字记录。");
+  }
+  async function loadCourses(next?:string){
+    if(!knowledge||pending||lock.current||(next!==undefined&&next!==courseCursor))return;
+    await run(async request=>{
+      setCourseFailure(false);
+      try{
+        const catalog=object(await coreCommand("course_list",next?{cursor:next}:{}));
+        const cursor=catalog.next_cursor;
+        if(!Array.isArray(catalog.items)||catalog.items.length>20||
+          !(cursor===null||typeof cursor==="string"&&cursor.length>0)||
+          (cursor!==null&&(!catalog.items.length||next!==undefined&&(cursor===next||consumedCourseCursors.current.has(cursor)))))
+          throw new Error("invalid course catalog page");
+        const rows=catalog.items.map(object);
+        const ids=new Set(next?courses.map(row=>row.manifest_id):[]);
+        for(const row of rows){
+          if(typeof row.manifest_id!=="string"||!row.manifest_id||typeof row.title!=="string"||typeof row.stale!=="boolean"||ids.has(row.manifest_id))
+            throw new Error("invalid course catalog identity");
+          ids.add(row.manifest_id);
+        }
+        if(request!==epoch.current)return;
+        if(next)consumedCourseCursors.current.add(next);else consumedCourseCursors.current.clear();
+        const available=next?[...courses,...rows as Course[]]:rows as Course[];
+        setCourses(available);setCourseCursor(cursor);
+        setCourseMessage(`已读取 ${available.length} 门课程${cursor?"，尚有更多课程可读取":""}；选择后仍需核对固定知识绑定。`);
+      }catch{
+        if(request===epoch.current){
+          setCourseFailure(true);
+          setCourseMessage(next?"更多课程读取失败；已读取课程、原绑定和草稿保留，可重试。":
+            "可选课程暂时无法读取，已读取课程、知识和草稿仍保留，可不选课程保存。");
+        }
       }
-    }
-  });}
+    });
+  }
   async function chooseCourse(id:string) {if(pending||lock.current)return;if(!id){setCourseId(null);setItemKey(null);setAssessmentId(null);return;}await run(async request=>{const saved=object(await coreCommand("course_get",{course_id:id})),manifest=object(saved.manifest);if(saved.stale!==false||manifest.manifest_id!==id||!Array.isArray(saved.bindings)||!Array.isArray(manifest.artifacts))throw new Error("invalid course binding");const bindings=saved.bindings.map(object);if(!knowledge||!bindings.some(row=>row.knowledge_id===knowledge.knowledge_id&&row.knowledge_version===knowledge.knowledge_id))throw new Error("course is bound to different knowledge");const artifact=manifest.artifacts.map(object).find(row=>row.artifact_type==="lesson"&&row.renderer==="native-lesson");if(!artifact||typeof artifact.artifact_id!=="string")throw new Error("no native lesson");if(request===epoch.current){const nextItem=`course:${id}:artifact:${artifact.artifact_id}`;
       // Commit the new binding only after an exact non-stale course read. Preserve the assessment when the rechecked course and item are identical.
       if(courseId!==id||itemKey!==nextItem)setAssessmentId(null);setCourseId(id);setItemKey(nextItem);note("课程与知识版本已核对。尚未声明学习成绩。");}});}
@@ -384,7 +410,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       setFixedPreparation(fixed);
       if(fixed){
         setDraft({...blank("requirement"),purpose:doc.title,content});
-        setParent(null);setKnowledge(null);setCourses([]);setCourseId(null);setItemKey(null);setAssessmentId(null);
+        setParent(null);setKnowledge(null);clearCourseCatalog();setCourseId(null);setItemKey(null);setAssessmentId(null);
         note("已读回固定里程碑准备正文，请补充来源知识和需求。");
       }else{
         setDraft(previous=>({...previous,purpose:doc.title,content}));
@@ -658,7 +684,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   }
   const learningWorkspace=<div ref={practiceRoot} className="practice-surface" hidden={!practicing}>
     {checkingPractice&&!listVisible&&<p role="status">正在核对学习记录…</p>}
-    {listVisible&&practicing&&<LearningPracticeList review={pageId==="12"} current={initialItemKey} open={selectPractice} courses={()=>onOpenPage?.("07")} tools={manualAction}/>}
+    {listVisible&&practicing&&<LearningPracticeList review={pageId==="12"} current={initialItemKey} open={selectPractice} courses={()=>onOpenPage?.("07")} library={onOpenPage?()=>onOpenPage("06"):undefined} tools={manualAction}/>}
     {initialItemKey&&<section aria-label="同对象练习与复习" hidden={readingCourse||listing||checkingPractice}>
       <header className="practice-heading">
         {onPracticeItem&&<button type="button" className="learning-back" onClick={()=>setListing(true)}>
@@ -780,8 +806,9 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
         {showStageEditor&&!exchangePage ?<section className="stitch-teaching-card stitch-teaching-source" aria-label="真实教学来源"><h3>选择来源</h3>
         <div className="tide-teaching-scroll" role="region" aria-label="教学来源选择" tabIndex={0}>
         {explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>setQuery(event.target.value)}/></label><button disabled={busy||pending}>搜索来源知识</button></form><ul>{results.map(row=><li key={row.knowledge_id}><button disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
-      <button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses()}>读取可选课程</button><p>{courseMessage}</p>
-      <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{documentDisplayTitle(row.title)}{row.stale?" · 来源失效":""}</option>)}</select></label>
+      <button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses()}>读取可选课程</button><p role={courseFailure?"alert":"status"}>{courseMessage}</p>
+      <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courseId&&!courses.some(row=>row.manifest_id===courseId)?<option value={courseId} disabled>保留的课程关联 · 未列入当前批次</option>:null}{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{documentDisplayTitle(row.title)}{row.stale?" · 来源失效":""}</option>)}</select></label>
+      {courseCursor?<button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses(courseCursor)}>读取更多课程</button>:null}
       {parent&&courseId?<button disabled={busy} onClick={()=>void chooseCourse(courseId)}>核对父课程并读取练习入口</button>:null}
       {pageId==="11"?<>
         <button type="button" disabled={busy||!itemKey||pending} onClick={()=>void readAssessment()}>读取绑定的真实学习问题</button>

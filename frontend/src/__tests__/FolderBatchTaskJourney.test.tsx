@@ -1,3 +1,4 @@
+import { directoryFixture } from "../test/originalDirectoryFixture";
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -20,9 +21,12 @@ function Journey() {
 }
 
 function serve(restore_epoch = bound.restore_epoch) {
-  bridge.call.mockImplementation(async (op: string) => {
+  bridge.call.mockImplementation(async (op: string, payload?: Record<string,unknown>) => {
     if (op === "machine_tasks_list") return { items: [], next_cursor: null };
+    // P22 retains its mounted BoundedJobPanel; P16 uses the shared catalogue.
     if (op === "sources_list") return { sources: [] };
+    if (op === "ui_state_read") return bound;
+    if (op === "personal_resources_query") return directoryFixture([],payload);
     if (op === "documents_list") return { documents: [], next_cursor: null, snapshot_count: 0 };
     if (op === "teaching_list") return { items: [], next_cursor: null };
     if (op === "ingest_batches_list") return { ...bound, schema: "archeaxis.ingest-batches/v1", batches: [summary], next_cursor: null };
@@ -50,7 +54,9 @@ it("opens the exact registered batch in the existing exchange workflow without d
   expect(await screen.findByText("keep.md")).toBeInTheDocument();
   expect(screen.getByLabelText("重新选择此批次文件夹")).toBeInTheDocument();
   expect(bridge.call).toHaveBeenCalledWith("ingest_batch_get", { batch_id: summary.batch_id });
-  expect(bridge.call.mock.calls.every(([op]) => ["machine_tasks_list", "sources_list", "documents_list",
+  expect(bridge.call.mock.calls.filter(([op]) => op === "sources_list")).toEqual([["sources_list", {}]]);
+  expect(bridge.call).toHaveBeenCalledWith("personal_resources_query", expect.objectContaining({body:expect.objectContaining({...bound,filter:expect.objectContaining({kind:"source",library:"materials"})})}));
+  expect(bridge.call.mock.calls.every(([op]) => ["machine_tasks_list", "sources_list", "ui_state_read", "personal_resources_query", "documents_list",
     "teaching_list", "ingest_batches_list", "ingest_batch_get"].includes(op))).toBe(true);
 });
 

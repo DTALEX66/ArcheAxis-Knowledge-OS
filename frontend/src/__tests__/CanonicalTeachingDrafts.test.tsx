@@ -239,7 +239,7 @@ it("T1 failed course and wrong same-knowledge assessment never clear the old fix
  let assessmentRead:{assessment_id:string;knowledge_id:string;knowledge_version:string;item_key:string;restricted?:boolean}={assessment_id:"wrong_assessment",knowledge_id:"knowledge_fixed",knowledge_version:"knowledge_fixed",item_key:"course:other:artifact:wrong"};
  call.mockImplementation(async(op,p)=>{
   if(op==="teaching_list")return {items:[],next_cursor:null};
-  if(op==="course_list")return {items:[{manifest_id:"course_fixed",title:"固定课",stale:false},{manifest_id:"course_bad",title:"错误课",stale:false},{manifest_id:"course_new",title:"新课",stale:false}]};
+  if(op==="course_list")return {items:[{manifest_id:"course_fixed",title:"固定课",stale:false},{manifest_id:"course_bad",title:"错误课",stale:false},{manifest_id:"course_new",title:"新课",stale:false}],next_cursor:null};
   if(op==="course_get")return p.course_id==="course_bad"?courseFixture("course_bad","other_knowledge","lesson_wrong"):p.course_id==="course_fixed"?courseFixture("course_fixed","knowledge_fixed","lesson_fixed"):courseFixture("course_new","knowledge_fixed","lesson_new");
   if(op==="assessment_get")return assessmentRead;
   throw Error("unexpected "+op);
@@ -259,6 +259,51 @@ it("T1 failed course and wrong same-knowledge assessment never clear the old fix
  await waitFor(()=>expect(original()).toMatchObject({course_id:"course_new",item_key:"course:course_new:artifact:lesson_new",assessment_id:null,form:entry.form}));
  assessmentRead={assessment_id:"new_assessment",knowledge_id:"knowledge_fixed",knowledge_version:"knowledge_fixed",item_key:"course:course_new:artifact:lesson_new"};fireEvent.click(screen.getByRole("button",{name:"读取绑定的真实学习问题"}));await screen.findByText(/已核对关联题目/);expect(original()?.assessment_id).toBe("new_assessment");
  expect(call.mock.calls.some(([op])=>op==="teaching_create"||op==="learning_review")).toBe(false);
+});
+it.each(["unavailable","repeated-cursor","duplicate"] as const)("T1 paginates the optional course directory, preserves old binding after %s, then selects course 21",async mode=>{
+ const f=fixture(),entry=boundTeachingDraft();f.server().state.teaching_drafts={"11:":entry};await f.session.load();
+ const first=Array.from({length:20},(_,index)=>({manifest_id:"course_"+(index+1),title:"课程 "+(index+1),stale:false}));
+ let tailReads=0;
+ call.mockImplementation(async(op,p)=>{
+  if(op==="teaching_list")return {items:[],next_cursor:null};
+  if(op==="course_list"){
+   if(!p?.cursor)return {items:first,next_cursor:"course-page-2"};
+   expect(p.cursor).toBe("course-page-2");
+   if(++tailReads===1){
+    if(mode==="unavailable")throw Error("directory temporarily unavailable");
+    if(mode==="repeated-cursor")return {items:[{manifest_id:"course_21",title:"课程 21",stale:false}],next_cursor:"course-page-2"};
+    return {items:[first[19]],next_cursor:null};
+   }
+   return {items:[{manifest_id:"course_21",title:"课程 21",stale:false}],next_cursor:null};
+  }
+  if(op==="course_get"&&p.course_id==="course_21")return courseFixture("course_21","knowledge_fixed","lesson_21");
+  throw Error("unexpected "+op);
+ });
+ render(component(f.session,"11"));
+ const selection=screen.getByLabelText("绑定实际课程");
+ expect(selection).toHaveValue("course_fixed");
+ expect(screen.getByRole("option",{name:"保留的课程关联 · 未列入当前批次"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"读取可选课程"}));
+ await screen.findByRole("option",{name:"课程 20"});
+ expect(screen.getByText(/已读取 20 门课程，尚有更多/)).toBeVisible();
+ expect(screen.queryByRole("option",{name:"课程 21"})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"读取更多课程"}));
+ expect(await screen.findByText(/更多课程读取失败；已读取课程、原绑定和草稿保留/)).toHaveAttribute("role","alert");
+ expect(selection).toHaveValue("course_fixed");
+ expect(screen.getByLabelText("内容")).toHaveValue(entry.form.content);
+ expect(screen.getByRole("option",{name:"课程 20"})).toBeInTheDocument();
+ expect(screen.queryByRole("option",{name:"课程 21"})).not.toBeInTheDocument();
+ expect(f.session.getSnapshot().state.teaching_drafts?.["11:"]).toMatchObject({course_id:entry.course_id,item_key:entry.item_key,assessment_id:entry.assessment_id,form:entry.form});
+ fireEvent.click(screen.getByRole("button",{name:"读取更多课程"}));
+ await screen.findByRole("option",{name:"课程 21"});
+ expect(screen.getByText(/已读取 21 门课程；/)).toBeVisible();
+ expect(screen.queryByRole("button",{name:"读取更多课程"})).not.toBeInTheDocument();
+ expect(selection).toHaveValue("course_fixed");
+ fireEvent.change(selection,{target:{value:"course_21"}});
+ await screen.findByText(/课程与知识版本已核对/);
+ expect(call.mock.calls.filter(([op])=>op==="course_list").map(([,p])=>p)).toEqual([{}, {cursor:"course-page-2"}, {cursor:"course-page-2"}]);
+ expect(call.mock.calls.some(([op])=>op==="teaching_create"||op==="learning_review")).toBe(false);
+ expect(f.session.getSnapshot().state.teaching_drafts?.["11:"]).toMatchObject({course_id:"course_21",item_key:"course:course_21:artifact:lesson_21",assessment_id:null,form:entry.form});
 });
 it("T1 rejected knowledge and same fixed knowledge read preserve course assessment; only a new verified source clears old binding",async()=>{
  const f=fixture(),entry=boundTeachingDraft();f.server().state.teaching_drafts={"11:":entry};await f.session.load();

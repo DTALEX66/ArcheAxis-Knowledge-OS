@@ -9,11 +9,12 @@ import { useLearningQueue } from "./useLearningQueue";
 
 const emptyRows:LearningItemsDto["items"] = [];
 
-export function LearningPracticeList({ current, open, courses, tools, review }: {
+export function LearningPracticeList({ current, open, courses, library, tools, review }: {
   review?:boolean;
   current?: string;
   open: (key: string, page: "11" | "12") => void;
   courses: () => void;
+  library?: () => void;
   tools: ReactNode;
 }) {
   const working = useOptionalCoreWorkingState();
@@ -73,8 +74,8 @@ export function LearningPracticeList({ current, open, courses, tools, review }: 
       {queue.more && <button type="button" disabled={queue.checking} onClick={queue.showMore}>{review?"查看更多复盘项目":"查看更多练习"}</button>}
     </div> : <EmptyState icon={ListChecks}
       title={review?"暂无学习项目可复盘":"还没有练习"}
-      description={review?"完成课程练习后，可在这里查看反馈。":"打开课程，选择一个课时出题。"}
-      action={<Button variant="primary" onClick={courses}>查看课程</Button>} />)}
+      description={review?"完成一次实际作答后，可在这里查看反馈与修订。":"可从学习库「知识」选择有效知识直接练习，也可按需打开课程。"}
+      action={<>{library&&<Button variant="primary" onClick={library}>打开学习库</Button>}<Button variant={library?"secondary":"primary"} onClick={courses}>查看课程</Button></>} />)}
     {allowed&&<details className="practice-tools"><summary>{review?"手工反馈与修订":"更多练习方式"}</summary>{tools}</details>}
   </section>;
 }

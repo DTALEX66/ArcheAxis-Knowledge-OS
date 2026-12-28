@@ -79,7 +79,27 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
   scrollbar-width:thin;scroll-padding-block:6px;outline-offset:-2px;
 }
-.resource-scroll {padding:4px}
+.resource-browse-pane {
+  min-width:0;min-height:0;display:flex;flex-direction:column;
+  container:resource-browser / inline-size;
+  --resource-list-columns:40px minmax(0,1fr) 88px 76px 90px 92px;
+  --resource-list-gap:12px;
+}
+/* One header above the actual scroll owner, not another translucent card which
+   would let the scrolling row text show through the header. */
+.resource-list-heading {
+  flex:none;display:flex;align-items:stretch;overflow-y:hidden;
+  scrollbar-gutter:stable;scrollbar-width:thin;
+  padding:0 4px;border-bottom:1px solid var(--res-line);
+  font-size:13px;font-weight:600;color:var(--aaos-text);line-height:1.45;
+}
+.resource-list-fields {
+  flex:1;display:grid;min-width:0;grid-template-columns:var(--resource-list-columns);
+  column-gap:var(--resource-list-gap);align-items:center;
+  padding:7px 12px;border:1px solid transparent;text-align:start;
+}
+.resource-list-heading .resource-star-spacer {align-self:center;text-align:center}
+.resource-scroll {padding:4px;flex:1}
 .resource-scroll :is(.resource-grid,.resource-list) {padding:0;margin:0;list-style:none}
 .resource-scroll .resource-unit {display:contents}
 .resource-grid {
@@ -104,19 +124,37 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   line-height:1.45;margin:0;white-space:normal;
 }
 .resource-card .resource-open {
-  flex:1;display:grid;grid-template-columns:40px minmax(0,1fr) 76px 90px 92px;
+  flex:1;display:grid;
   column-gap:12px;row-gap:6px;align-items:center;padding:11px 12px;min-width:0;
+}
+.resource-list .resource-open {
+  grid-template-columns:var(--resource-list-columns);column-gap:var(--resource-list-gap);
+  min-block-size:48px;padding:7px 12px;box-sizing:border-box;
+}
+/* The shared ordinary-button material has a stronger cascade than the old
+   row styles. These are a list selection surface inside an existing pane,
+   not separate glass action buttons; keep one row separator and one focus. */
+html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="23"] .resource-browse-pane .resource-card > button.resource-open {
+  background:none;color:inherit;border:0;box-shadow:none;text-align:start;
+}
+.resource-card .resource-name,.resource-card .resource-name :is(strong,small) {
+  text-align:start;justify-self:stretch;align-self:stretch;
+
 }
 .resource-card .resource-glyph {
   display:grid;place-items:center;width:38px;height:40px;border-radius:11px;
   color:var(--commercial-link);background:var(--res-choice);
 }
-.resource-card .resource-name {display:flex;flex-direction:column;gap:4px;min-width:0}
+.resource-card .resource-name {display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;align-items:stretch}
 .resource-card .resource-name strong {font-size:15px;font-weight:600}
 .resource-card .resource-name :is(small,strong) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.resource-card :is(small,.resource-date,.resource-status,.resource-library) {font-size:13px;color:var(--res-muted)}
+.resource-card :is(small,.resource-date,.resource-status,.resource-library,.resource-type) {font-size:13px;color:var(--res-muted)}
+.resource-list :is(.resource-date,.resource-status,.resource-library,.resource-type),
+.resource-list-heading .resource-list-fields > span {min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:start;white-space:nowrap}
 .resource-card .resource-date {font-variant-numeric:tabular-nums}
 .resource-work .resource-card .resource-star {padding:8px;display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;margin-inline-end:6px}
+.resource-star-spacer {display:block;inline-size:36px;flex:0 0 36px;margin-inline-end:6px}
 .resource-grid .resource-card {align-items:stretch}
 .resource-grid .resource-open {grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:8px;padding:12px}
 .resource-grid .resource-name,.resource-grid .resource-glyph,.resource-grid .resource-date {grid-column:1/-1}
@@ -169,20 +207,32 @@ html[data-aaos-theme] .aaos-dialog-content.resource-fullscreen {
 }
 @container (max-width:860px) {
   .resource-stage[data-preview=open] {grid-template-columns:minmax(0,1fr) minmax(280px,44%)}
-  .resource-stage[data-preview=open] .resource-list .resource-open {grid-template-columns:36px minmax(0,1fr);padding-inline:6px}
-  .resource-stage[data-preview=open] .resource-list .resource-open :is(.resource-status,.resource-library,.resource-date) {display:none}
 }
 @container (max-width:710px) {
   .resource-stage[data-preview=open] {display:block}
-  .resource-stage[data-preview=open] .resource-scroll {position:absolute;visibility:hidden;pointer-events:none;inset:0}
+  .resource-stage[data-preview=open] .resource-browse-pane {position:absolute;visibility:hidden;pointer-events:none;inset:0}
   .resource-stage[data-preview=open] .resource-inspector {height:100%;padding-inline-start:4px;border:none}
-  .resource-list .resource-open {grid-template-columns:36px minmax(0,1fr) 82px;gap:8px}
-  .resource-list .resource-open :is(.resource-status,.resource-date) {display:none}
   .resource-search {flex:1 1 100%}
 }
-@container (max-width:480px) {
-  .resource-list .resource-open {grid-template-columns:36px minmax(0,1fr)}
-  .resource-list .resource-open .resource-library {display:none}
+/* A preview or pinned dock reduces the real browser pane, even on the two
+   supported window sizes. Keep header and rows on identical tracks. */
+@container resource-browser (max-width:760px) {
+  .resource-list-heading .resource-list-fields,.resource-list .resource-open {
+    grid-template-columns:36px minmax(0,1fr) 84px 76px;column-gap:8px;
+  }
+  :is(.resource-list-heading,.resource-list) :is(.resource-status,.resource-date) {display:none}
+}
+@container resource-browser (max-width:520px) {
+  .resource-list-heading .resource-list-fields,.resource-list .resource-open {
+    grid-template-columns:36px minmax(0,1fr) 76px;
+  }
+  :is(.resource-list-heading,.resource-list) .resource-type {display:none}
+}
+@container resource-browser (max-width:400px) {
+  .resource-list-heading .resource-list-fields,.resource-list .resource-open {
+    grid-template-columns:36px minmax(0,1fr);
+  }
+  :is(.resource-list-heading,.resource-list) .resource-library {display:none}
 }
 @media (max-height:650px) {
   .personal-assets .resource-work {overflow:auto}

@@ -43,6 +43,9 @@
         "category": {
           "type": "string"
         },
+        "kind": {
+          "type": "string"
+        },
         "format": {
           "type": "string"
         },

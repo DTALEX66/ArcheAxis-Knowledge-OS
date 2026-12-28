@@ -36,7 +36,7 @@ export function resourceLanding(item:ResourceItem):ResourceLanding | undefined {
     if (version===null || !Number.isSafeInteger(version) || version<1) return;
     const digest=pin.revision.slice(String(version).length+1);
     if (!hash(digest) || pin.revision!==String(version)+":"+digest) return;
-    if ((page==="04" && category==="graph") || (page==="05" && category==="research") ||
+    if (page==="03" || (page==="04" && category==="graph") || (page==="05" && category==="research") ||
         (page==="21" && category==="canvas") ||
         (page==="13" && ["rule","knowledge_package","context_package","memory","skill","experience"].includes(category) &&
           !["expired","withdrawn","revoked"].includes(status)) ||

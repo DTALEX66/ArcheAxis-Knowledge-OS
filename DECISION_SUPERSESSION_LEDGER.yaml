@@ -291,3 +291,10 @@ decisions:
     old_claim: 'A restoration exception or historical test could add desktop sizes, wrap primary navigation or reopen a retired form.'
     replacement: 'Restore SUP-043 only. Use the default non-maximized 1280x800 and fullscreen 1920x1080 reference clients. Maximize and restore are actions. Keep all seven primary entries in one row, the brand and tools visible. Preserve formal P01 through P23, four libraries, 535 placements including F01 through F26. Production may only open registered views. Retired forms and receipts are archive-only.'
     reason: 'Owner correction of 2026-12-28. See owner-desktop-correction-20261228. This does not approve publication, branch retirement, data deletion or acceptance.'
+
+  - id: SUP-050
+    status: effective
+    supersedes: 'Only the assumption that P23 is merely a new navigation item without a cross-library resource-placement review. Preserve SUP-044, SUP-048 and SUP-049.'
+    old_claim: 'The original capability placements require no review after introducing My Resources.'
+    replacement: 'Keep four business and local storage libraries, one shared P23 resource index, stable page and capability IDs, and the seven-entry single-row navigation. Review all 535 existing entries (including 26 future slots) for unique primary ownership, P23 representation, precise cross-library links, permissions, and evidence. Prefer P23 for common resource management; retain specialist workflows in their business libraries. Validate first use and large mixed-resource workflows without redesigning the shell.'
+    reason: 'Owner instructions on 2026-12-28 12:19–12:29 Beijing. See owner-resource-scale-20261228. Scope and verification requirements only; no implementation, release, new model/data grants or acceptance implied.'

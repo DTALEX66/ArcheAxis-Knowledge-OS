@@ -157,12 +157,24 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_resource_scale_20261228": {
+      "role": "SUPPLEMENTAL_CURRENT_SCOPE",
+      "decision_id": "OWNER-RESOURCE-SCALE-20261228",
+      "date": "2026-12-28",
+      "supersession": "SUP-050",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-resource-scale-20261228",
+      "matrix": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md#mixed-resource-scale-sup050",
+      "scope": "P23 shared resource index and cross-library placement re-audit; four storage libraries; 535 existing unique entries including 26 future slots; 185 compatibility directions and 83 component registrations; mixed-resource scale and onboarding",
+      "qualification": "REQUIREMENT_NOT_IMPLEMENTATION_OR_ACCEPTANCE",
+      "boundary": "Preserve SUP-049 window and navigation, SUP-044 visual authority; no fifth store, duplicate professional editor, runtime grant, release or unverified pass."
+    },
     "owner_desktop_correction_20261228": {
       "decision_id": "OWNER-DESKTOP-CORRECTION-20261228",
       "date": "2026-12-28",
       "state": "RUNNING_BY_OWNER",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-049",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
       "design": "docs/current/AAOS-UI-AUTHORITY.json",
       "navigation_increment": "SUP-048",
@@ -3501,6 +3513,7 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
+    "resource_scale_ref": "#/execution_control/owner_resource_scale_20261228",
     "window_acceptance_ref": "#/native_window_policy",
     "latest_execution_overlay": "execution_control.owner_desktop_correction_20261228",
     "execution_state_ref": "#/execution_control/owner_desktop_correction_20261228",

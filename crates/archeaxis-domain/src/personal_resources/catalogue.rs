@@ -11,6 +11,9 @@ pub(super) struct Filter {
     q: String,
     library: String,
     category: String,
+    // Query the authoritative object kind independently of its presentation category.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    kind: String,
     format: String,
     tag: String,
     status: String,
@@ -26,6 +29,7 @@ impl Filter {
         for text in [
             &self.q,
             &self.category,
+            &self.kind,
             &self.format,
             &self.status,
             &self.ai_status,
@@ -64,6 +68,7 @@ impl Filter {
         let equals = |filter: &str, actual: &str| filter.is_empty() || actual == filter;
         if !equals(&self.library, &r.library)
             || !equals(&self.category, &r.category)
+            || !equals(&self.kind, &r.pin.kind)
             || !equals(&self.format, &r.format)
             || !equals(&self.status, &r.status)
             || !equals(&self.ai_status, &r.ai_status)

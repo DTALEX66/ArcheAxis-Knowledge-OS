@@ -61,6 +61,17 @@ function Journey({initial="07",holdReturn}:{initial?:string;holdReturn?:(complet
    }} onReviewItem={key=>{setItem(key);setPage("06");}}/>;
 }
 beforeEach(()=>{bridge.call.mockReset();events.length=0;vi.stubGlobal("crypto",webcrypto);});
+it.each(["11","12"])("empty P%s permits independent knowledge learning without assuming a course",async page=>{
+ setup();render(<Journey initial={page}/>);
+ const empty=await screen.findByText(page==="11"?"还没有练习":"暂无学习项目可复盘");
+ const region=within(empty.closest("section")!);
+ expect(region.getByText(page==="11"?"可从学习库「知识」选择有效知识直接练习，也可按需打开课程。":"完成一次实际作答后，可在这里查看反馈与修订。")).toBeVisible();
+ expect(region.getByRole("button",{name:"查看课程"})).toBeEnabled();
+ fireEvent.click(region.getByRole("button",{name:"打开学习库"}));
+ await waitFor(()=>expect(screen.getByRole("tab",{name:"继续学习"})).toHaveAttribute("aria-selected","true"));
+ expect(screen.getByRole("tab",{name:"知识"})).toBeVisible();
+ expect(bridge.call.mock.calls.some(([op])=>["course_from_knowledge","assessment_create","learning_review","teaching_create"].includes(op))).toBe(false);
+});
 it("SIMULATED mounted accepted knowledge→actual course/assessment→page11 practice→page12 review keeps one immutable object",async()=>{
  setup();render(<Journey/>);
  fireEvent.click(screen.getByText("课程工具"));

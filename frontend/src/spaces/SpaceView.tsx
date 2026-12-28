@@ -249,27 +249,27 @@ export function SpaceView({
       accepted?.();
     },valid);
   };
-  const openResource = (item:ResourceItem) => {
+  const openResource = (item:ResourceItem,current?:()=>boolean) => {
     const route=resourceLanding(item);
-    return route ? openAssetPage(route.page,false,undefined,undefined,route) : false;
+    return route ? openAssetPage(route.page,false,undefined,current,route) : false;
   };
   const landing=fromAssets ? assets?.visit?.landing : undefined;
   const knowledgeRequest=landing?.kind==="knowledge" ? landing : undefined;
+  const assetDocument=assets?.visit?.destination==="03"&&assets.visit.landing?.kind==="document"&&assets.visit.landing.page==="03" ? assets.visit.landing.row : undefined;
   useEffect(()=>{if (knowledgeRequest) setKnowledgeLedger("open");},[knowledgeRequest]);
-  const openAssetDocument: NonNullable<typeof onOpenDocument> = (id,keyboardTrigger,accepted) => {
-    if(!sourceVisitActive || !ownsAssets || !onOpenDocument) return;
+  const openAssetDocument = (id:string,keyboardTrigger:HTMLButtonElement,expected:Extract<ResourceLanding,{kind:"document"}>) => {
+    if(!sourceVisitActive || !ownsAssets || !onOpenDocument || expected.page!=="03" || expected.row.document_id!==id) return;
     const token=routeVisit.current.token;
     const trigger=assetTrigger(keyboardTrigger);
     onOpenDocument(id,keyboardTrigger,()=>{
       if (routeVisit.current.token!==token || !routeVisit.current.active) return;
       setSourceTarget(undefined);
-      assets?.record({destination:"03",trigger});
-      accepted?.();
+      assets?.record({destination:"03",trigger,landing:expected});
     });
   };
-  const openAssetSource=(target:SourceJourneyTarget) => openAssetPage("03",false,()=>{
+  const openAssetSource=(target:SourceJourneyTarget,current?:()=>boolean) => openAssetPage("03",false,()=>{
     setSourceTarget(target);setCandidateTarget(undefined);
-  })!==false;
+  },current)!==false;
   const learningLibrary = Boolean(onOpenPage) && !selectedCapabilityId && isLearningLibraryPage(uiPageId);
   const contentOwnsParentReturn = learningLibrary || fromAssets && ["05","13"].includes(uiPageId??"") || !!uiPageId && ["03","08","09","10","14","15","16","17","18","20","22"].includes(uiPageId);
   const parentEntry = uiPageId ? uiEntryForPage(uiPageId) : undefined;
@@ -297,7 +297,7 @@ export function SpaceView({
   }
   if(uiPageId==="03" && sourceTarget?.courseOrigin && sourceTarget.extracted) return <FixedTransformReader
     target={sourceTarget} active={sourceVisitActive} onReturn={sourceVisitActive?returnToCourse:undefined} />;
-  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace futureHostActive={uiPageId==="02"&&sourceVisitActive} parentReturn={uiPageId==="03"?parentReturn:undefined} onReturnLibrary={onOpenPage?()=>onOpenPage("02"):undefined} onReadSource={readSourceJourney} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} onReturnToCourse={uiPageId==="03"&&returnCourseOrigin&&sourceVisitActive?returnToCourse:undefined} initialDocumentId={initialDocumentId} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openJourneyDocument} onLibraryView={onOpenPage} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : libraryGroup ?? {section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
+  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace futureHostActive={uiPageId==="02"&&sourceVisitActive} parentReturn={uiPageId==="03"?parentReturn:undefined} onReturnLibrary={onOpenPage?()=>onOpenPage("02"):undefined} onReadSource={readSourceJourney} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} onReturnToCourse={uiPageId==="03"&&returnCourseOrigin&&sourceVisitActive?returnToCourse:undefined} initialDocumentId={initialDocumentId} expectedInitialDocument={uiPageId==="03"&&assetDocument?.document_id===initialDocumentId?assetDocument:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openJourneyDocument} onLibraryView={onOpenPage} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : libraryGroup ?? {section:"documents",sequence:1}} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
     expanded: knowledgeLedger === "open",
     onToggle: () => setKnowledgeLedger(mode => mode === "open" ? "closed" : "open"),
     panel: knowledgeLedger !== "new" && <CanonicalKnowledgeSpace resourceRequest={knowledgeRequest} embeddedLedgerOpen={knowledgeLedger === "open"} onOpenDocument={onOpenDocument && openJourneyDocument}
