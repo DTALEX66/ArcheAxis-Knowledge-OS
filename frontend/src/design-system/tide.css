@@ -575,7 +575,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     }
   }
   & .stitch-reader-page:has(> .tide-section-rail) > .stitch-reader-heading {grid-column:2}
-  & .tide-study:has(> .tide-section-rail), & .tide-study .research-editor:has(.tide-study-tabs) {
+  /* Legacy layout alone; canonical dock frames use the shared physical gutter. */
+  & .tide-study:not([data-sideglass-dock-frame]):has(> .tide-section-rail), & .tide-study .research-editor:not([data-sideglass-dock-frame]):has(.tide-study-tabs) {
     padding:24px 24px 48px;
     box-sizing:border-box;
   }
@@ -625,7 +626,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .stitch-library-results {padding:0;background:none;border:0;max-height:none;overflow:visible}
   & .stitch-document-kind {font-size:13px;color:var(--sea);font-weight:650;letter-spacing:.04em}
   & .stitch-document-card {border-block-end:1px solid var(--commercial-edge);padding-block:14px}
-  & :is(.stitch-library-heading,.stitch-teaching-topic,.commercial-ai-heading,.stitch-settings-topic,.tide-study-title) h2 {
+  /* Canonical PageHeader owns its compact/full typography tokens. */
+  & :is(.stitch-library-heading,.stitch-teaching-topic,.commercial-ai-heading,.stitch-settings-topic,.tide-study-title) h2:not(.aaos-page-title) {
     margin:0;font-size:24px;line-height:1.4;letter-spacing:normal;font-weight:650;
   }
   & :is(.stitch-relations-page,.stitch-expression-page) > button,
