@@ -7,6 +7,7 @@ import {SpaceView} from "../spaces/SpaceView";
 import {App} from "../app/App";
 import type {DocumentDto,IngestBatchDto} from "../api/generated/core-contract";
 import type {SourceJourneyTarget} from "../presentation/sourceJourney";
+import type {FolderBatchSelection} from "../presentation/ingestRelations";
 
 // The page router, exchange, reader, durable-history control and relation panel
 // are real. Only Core transport and the unrelated rich text editor are simulated.
@@ -24,14 +25,14 @@ const batch:IngestBatchDto={schema:"archeaxis.ingest-batch/v1",workspace_id:"wor
 ]};
 const changed=vi.fn(),guard=vi.fn();
 function Journey({start="16",reject=false}:{start?:string;reject?:boolean}) {
- const [page,setPage]=useState(start),[target,setTarget]=useState<SourceJourneyTarget>();
+ const [page,setPage]=useState(start),[target,setTarget]=useState<SourceJourneyTarget>(),[requestedBatch,setRequestedBatch]=useState<FolderBatchSelection>();
  const owners=useRef(new Set<string>());
  useEffect(()=>{const listen=(event:Event)=>{const value=(event as CustomEvent<boolean|{owner?:string;dirty?:boolean}>).detail;
   const owner=typeof value==="object"?value.owner??"legacy":"legacy",dirty=typeof value==="object"?value.dirty:value;
   if(dirty)owners.current.add(owner);else owners.current.delete(owner);
  };window.addEventListener("archeaxis-draft-dirty",listen);return()=>window.removeEventListener("archeaxis-draft-dirty",listen);},[]);
  const open=(id:string)=>{guard(id);if(reject||owners.current.size)return false;setPage(id);return true;};
- return <><output aria-label="actual page">{page}</output><button onClick={()=>open("16")}>离开阅读</button><SpaceView spaceId="library" uiPageId={page} onInspect={()=>{}} onNavigate={()=>{}} onOpenPage={open} sourceJourney={{target,onChange:value=>{changed(value);setTarget(value);}}}/></>;
+ return <><output aria-label="actual page">{page}</output><button onClick={()=>open("16")}>离开阅读</button><SpaceView spaceId="library" uiPageId={page} onInspect={()=>{}} onNavigate={()=>{}} onOpenPage={open} requestedBatch={page==="16"?requestedBatch:undefined} onOpenFolderBatch={value=>{if(open("16"))setRequestedBatch(value);}} sourceJourney={{target,onChange:value=>{changed(value);setTarget(value);}}}/></>;
 }
 beforeEach(()=>{
  vi.stubGlobal("crypto",webcrypto);changed.mockReset();guard.mockReset();bridge.call.mockReset();
@@ -59,12 +60,21 @@ it("SIMULATED actual page16 history hands the exact member to the actual page03 
  render(<Journey/>);fireEvent.click(await restore());
  expect(screen.getByLabelText("actual page")).toHaveTextContent("03");
  expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
- await waitFor(()=>expect(screen.getByRole("region",{name:"文件夹原件链接接入"}).closest(".p03-reader-aux")).not.toBeNull());
+ // Exact P16 transfer may already have opened the saved note. Assert the
+ // correct actual object host after the reader resolves, not an assumed
+ // source-only fixture state or an intermediate loading chooser.
+ await waitFor(()=>{
+   const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+   const panel=within(reader).getByRole("region",{name:"文件夹原件链接接入"});
+   const docPane=within(reader).queryByRole("article",{name:"文档正文与编辑"});
+   if(docPane)expect(panel.closest(".stitch-reader-details [data-business-scroll-owner=reader-inspector]")).not.toBeNull();
+   else expect(panel.closest(".p03-reader-aux")).not.toBeNull();
+   expect(within(reader).queryByRole("region",{name:"目录批量导入",hidden:true})).toBeNull();
+ });
  const panel=screen.getByRole("region",{name:"文件夹原件链接接入"});
  expect(screen.getByText("批次链接与附件").closest("details")).toHaveAttribute("open");
  expect(screen.getByText("批次链接与附件").closest("details")).toHaveClass("reader-batch-tools");
  expect(screen.getByText("批次链接与附件").closest("details")).not.toHaveClass("reader-source-tools");
- expect(panel.closest(".p03-reader-aux")).not.toBeNull();
  expect(screen.getAllByText("批次链接与附件")).toHaveLength(1);
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  await within(panel).findByLabelText("链接目标 image.svg");
@@ -78,13 +88,31 @@ it("SIMULATED a refused page16 navigation cannot seed a later unrelated reader",
  view.unmount();render(<Journey start="03"/>);
  expect(screen.queryByRole("region",{name:"文件夹原件链接接入"})).toBeNull();
 });
-it("SIMULATED actual page03 resumes historical batches without uploading or converting them again",async()=>{
+it("SIMULATED ordinary page03 has no global batch controls; P02 import routes to P16 history and returns the explicit fixed member without converting or uploading",async()=>{
  render(<Journey start="03"/>);
- fireEvent.click(screen.getByText("批次链接与附件"));
+ const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+ expect(within(reader).queryByText("批次链接与附件")).toBeNull();
+ expect(within(reader).queryByRole("button",{name:"读取历史批次",hidden:true})).toBeNull();
+ expect(within(reader).queryByRole("button",{name:"前往资料处理 · 本批次",hidden:true})).toBeNull();
+ fireEvent.click(within(reader).getByRole("button",{name:/返回资料/}));
+ expect(screen.getByLabelText("actual page")).toHaveTextContent("02");
+ fireEvent.click(screen.getByRole("button",{name:"导入原件"}));
+ expect(screen.getByLabelText("actual page")).toHaveTextContent("16");
  fireEvent.click(await restore());
+ const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
+ expect(screen.getByLabelText("actual page")).toHaveTextContent("03");
+ expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
+ fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
+ await within(panel).findByLabelText("链接目标 image.svg");
+ expect(bridge.call.mock.calls.some(([op])=>["source_import","ingest_member_import","ingest_member_enqueue","job_execute","ingest_member_relations_apply"].includes(op))).toBe(false);
+ fireEvent.click(screen.getByRole("button",{name:"前往资料处理 · 本批次"}));
+ expect(screen.getByLabelText("actual page")).toHaveTextContent("16");
+ expect(screen.getByRole("button",{name:"读取当前原件所在批次"})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"读取当前原件所在批次"}));
+ fireEvent.click(await screen.findByRole("button",{name:"映射此原件中的链接"}));
  expect(await screen.findByRole("region",{name:"文件夹原件链接接入"})).toBeInTheDocument();
- expect(changed).not.toHaveBeenCalled();
- expect(bridge.call.mock.calls.some(([op])=>["source_import","ingest_member_import","ingest_member_enqueue","job_execute"].includes(op))).toBe(false);
+ expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
+ expect(bridge.call.mock.calls.some(([op])=>["source_import","ingest_member_import","ingest_member_enqueue","job_execute","ingest_member_relations_apply"].includes(op))).toBe(false);
 });
 it("SIMULATED lost relation ACK retains the actual reader and blocks replacing its member or leaving",async()=>{
  const original=bridge.call.getMockImplementation()!;
@@ -111,8 +139,10 @@ it("SIMULATED lost relation ACK retains the actual reader and blocks replacing i
  expect(within(panel).getByText(/处理结果待确认/)).toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"离开阅读"}));
  expect(screen.getByLabelText("actual page")).toHaveTextContent("03");
- fireEvent.click(await restore());
+ fireEvent.click(screen.getByRole("button",{name:"前往资料处理 · 本批次"}));
+ expect(screen.getByLabelText("actual page")).toHaveTextContent("03");
  expect(screen.getByText(/原关系请求、草稿或写入未确认/)).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"读取历史批次",hidden:true})).toBeNull();
  expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
  fireEvent.click(within(panel).getByRole("button",{name:"只读核对原关系请求"}));
  await within(panel).findByText(/缺少本次操作的确认记录，处理结果仍待确认/);

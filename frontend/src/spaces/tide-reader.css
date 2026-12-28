@@ -46,7 +46,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     scroll-padding:16px;scrollbar-width:thin;
   }
   & .stitch-reader-spread {align-content:start;grid-template-rows:max-content}
-  & .stitch-reader-spread>.stitch-reader-document {
+  & .stitch-reader-spread :is(.stitch-reader-document) {
     border:none;background:none;min-width:0;box-shadow:none;padding:26px clamp(24px,3.1vw,56px)
   }
   & .stitch-reader-document>.tide-reader-title {border:0;padding:0;margin:0 0 14px}
@@ -83,7 +83,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   @container content (max-width:960px) {
     & .stitch-reader-spread,& .stitch-reader-details {max-height:max(22rem,70dvh);overflow:auto}
-    & .stitch-reader-spread>.stitch-reader-document {padding:16px}
+    & .stitch-reader-spread :is(.stitch-reader-document) {padding:16px}
   }
   @container console (max-height:520px) {
     & .tide-reader-top,& .stitch-reader-toolbar {gap:6px}
@@ -128,8 +128,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     align-self:stretch;min-width:0;box-sizing:border-box;
     border:1px solid var(--commercial-edge);
     border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
-    background:var(--commercial-panel);color:var(--commercial-fg);
-    scroll-padding:12px;
+    background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);
+    scroll-padding:12px;box-shadow:none;
   }
   & .stitch-reader-spread {align-content:start;}
   & .stitch-reader-spread > .stitch-reader-document {padding:18px clamp(16px,1.6vw,28px);min-width:0;}
@@ -157,6 +157,26 @@ html[data-aaos-theme][data-sideglass-solid="true"] .app-shell.fusion-workspace[d
   html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="20"] .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"] {
     background:Canvas;color:CanvasText;border-color:ButtonText;
     & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details),& > [role="status"] {
+      background:Canvas;color:CanvasText;border-color:ButtonText;
+    }
+  }
+}
+
+/* Reading paper belongs only to the actual prose, not the document title,
+   controls, status, inspector or its shared optical business frame. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page[data-stitch-library] {
+  & .stitch-reader-document .document-editor .tiptap,
+  & .stitch-reader-document .stitch-history-text,
+  & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
+    background:var(--commercial-panel);color:var(--commercial-fg);
+    border:1px solid var(--commercial-edge);border-radius:8px;box-shadow:none;
+    padding:clamp(14px,1.5vw,24px);overflow-wrap:anywhere;box-sizing:border-box;
+  }
+  @media(forced-colors:active) {
+    & .stitch-reader-document .document-editor .tiptap,
+    & .stitch-reader-document .stitch-history-text,
+    & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
       background:Canvas;color:CanvasText;border-color:ButtonText;
     }
   }

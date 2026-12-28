@@ -980,6 +980,90 @@ it("shows exactly one authoring pane and preserves its DOM and unsaved inputs wh
  expect(requests).toHaveLength(0);
 });
 
+it("keeps the real current question visible across research views and opens only the explicitly selected fixed material",async()=>{
+ const raw=new TextEncoder().encode("Independent original evidence A");
+ const revision=Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",raw))).map(n=>n.toString(16).padStart(2,"0")).join("");
+ const fixedSource={kind:"source" as const,source_id:"source_actual",sha256:revision};
+ const fixedDocument={kind:"document" as const,document_id:"doc_b",version:1};
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[{id:"m_one",note:"独立原件说明",reference:fixedSource},{id:"m_two",note:"独立文档说明",reference:fixedDocument}];
+ docs.set("doc_b",dto("doc_b","新版不能冒充旧版",2));
+ const persisted=structuredClone(research);
+ bridge.call.mockImplementation((op:string,p:J)=>{
+   if(op==="source_original"){
+     expect(p).toEqual({source_id:fixedSource.source_id});
+     return Promise.resolve({source_id:fixedSource.source_id,name:"独立原件.txt",sha256:revision,media_type:"text/plain",content_base64:btoa(String.fromCharCode(...raw))});
+   }
+   if(op==="sources_list")return Promise.resolve({sources:[{source_id:fixedSource.source_id,source_revision:revision,sha256:revision,original_name:"独立原件.txt",imported_at:"fixture"}]});
+   return original(op,p);
+ });
+ render(<CanonicalResearchSpace/>);await openA();
+ const question=screen.getByRole("textbox",{name:"研究问题"});
+ selectPane("evidence");
+ const fixedContext=screen.getByRole("region",{name:"当前研究问题"});
+ expect(fixedContext).toHaveTextContent("固定版本 V1");
+ expect(within(fixedContext).getByText("A")).toBeVisible();
+ expect(question).not.toBeVisible();
+ const long="比较两份独立证据为什么存在差异？\n"+"对照研究条件与完整原文。".repeat(20)+"尾部不可丢失🙂";
+ editQuestion(long);
+ for(const pane of ["evidence","notes","conclusions"] as const){
+   selectPane(pane);
+   const summary=screen.getByRole("region",{name:"当前研究问题"});
+   expect(summary).toHaveTextContent("未保存问题草稿");
+   expect(summary).toHaveTextContent("比较两份独立证据为什么存在差异？");
+   expect(summary).not.toHaveTextContent("尾部不可丢失");
+   expect(screen.getAllByRole("region",{name:"当前研究问题"})).toHaveLength(1);
+ }
+ fireEvent.click(screen.getByRole("button",{name:"查看完整问题"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toBe(question);
+ expect(question).toHaveValue(long);
+ expect(screen.queryByRole("region",{name:"当前研究问题"})).not.toBeInTheDocument();
+ selectPane("evidence");
+ const editor=screen.getByRole("region",{name:"研究编辑区"});
+ const first=screen.getByRole("textbox",{name:"材料说明 1"});
+ const firstCard=first.closest("li[data-research-material]")!;
+ expect(firstCard.querySelector(".research-evidence-preview")).toBeNull();
+ expect(within(firstCard as HTMLElement).getByRole("button",{name:"读取校验原件"})).toBeVisible();
+ expect(within(firstCard as HTMLElement).queryByRole("button",{name:"查看出处原文"})).toBeNull();
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"});
+ const entry=within(sidebar).getByLabelText("固定资料入口");
+ expect(entry).not.toHaveTextContent("独立原件说明");
+ expect(sidebar.querySelector(".tide-fixed")).toBeNull();
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).toHaveTextContent("版本 1");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+ expect(editor).not.toHaveAttribute("data-fixed-preview-open");
+ fireEvent.change(first,{target:{value:"原件未保存补充"}});
+ const openOriginal=within(sidebar).getByRole("button",{name:"在此预览固定原件"});
+ openOriginal.focus();fireEvent.click(openOriginal);
+ expect(editor).toHaveAttribute("data-fixed-preview-open","true");
+ const originalPanel=await screen.findByRole("complementary",{name:"固定版本嵌入阅读"});
+ expect(await within(originalPanel).findByText("Independent original evidence A")).toBeVisible();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toEqual([["source_original",{source_id:"source_actual"}]]);
+ fireEvent.click(within(originalPanel).getByRole("button",{name:"收起嵌入"}));
+ expect(openOriginal).toHaveFocus();
+ expect(editor).not.toHaveAttribute("data-fixed-preview-open");
+ fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));
+ const second=screen.getByRole("textbox",{name:"材料说明 2"});
+ fireEvent.change(second,{target:{value:"独立文档未保存补充"}});
+ fireEvent.click(within(sidebar).getByRole("button",{name:"打开固定引用"}));
+ const fixedPanel=await screen.findByRole("complementary",{name:"固定版本嵌入阅读"});
+ expect(await within(fixedPanel).findByText("历史原文")).toBeVisible();
+ expect(fixedPanel).toHaveTextContent("第 1 版");
+ expect(fixedPanel).not.toHaveTextContent("新版不能冒充旧版");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_version").some(([,p])=>p.document_id==="doc_b"&&p.version===1)).toBe(true);
+ fireEvent.keyDown(fixedPanel,{key:"Escape"});
+ expect(screen.queryByRole("complementary",{name:"固定版本嵌入阅读"})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"材料 1 · 选择对照"}));
+ expect(screen.getByRole("textbox",{name:"材料说明 1"})).toBe(first);
+ expect(first).toHaveValue("原件未保存补充");
+ fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));
+ expect(screen.getByRole("textbox",{name:"材料说明 2"})).toBe(second);
+ expect(second).toHaveValue("独立文档未保存补充");
+ selectPane("overview");expect(question).toHaveValue(long);
+ expect(research).toEqual(persisted);expect(requests).toHaveLength(0);
+ expect(bridge.call.mock.calls.some(([op])=>/^(public_research|model_|document_create|document_draft)/.test(op))).toBe(false);
+});
+
 it("expands only the selected material while keeping other evidence summaries and draft inputs",async()=>{
  const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
  research.materials=[{id:"m_one",note:"第一项材料摘要",reference:{kind:"document",document_id:"doc_b",version:1}},{id:"m_two",note:"第二项材料摘要",reference:{kind:"document",document_id:"doc_b",version:2}}];

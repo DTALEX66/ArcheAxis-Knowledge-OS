@@ -254,3 +254,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   padding-block:4px var(--sideglass-content-end);
   & > .tide-study-wrap:not(.research-editor) {margin:0;padding:0;min-block-size:0;align-self:start;}
 }
+
+/* Research evidence authoring gets the space when no fixed original is open.
+ * Keep the established equal reading comparison once a verified preview is
+ * requested; retain the same DOM, scroll owners and material in both looks. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study {
+  & .research-question-context {padding-block:0 8px;min-inline-size:0;border-block-end:1px solid var(--commercial-edge)}
+  & .research-question-context p {margin-block:4px 0;overflow-wrap:anywhere;line-height:1.5}
+  @container tide-study (width > 1130px) {
+    & .research-editor[data-active-pane="evidence"]:not([data-fixed-preview-open]):not([data-history-view="true"]) > .research-workspace-grid:not([data-related-external]) {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+  }
+}

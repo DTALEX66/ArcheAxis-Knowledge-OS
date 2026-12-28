@@ -86,7 +86,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-ai-body :is(h3,h4) {font-size:17px;margin:8px 0}
   & :is(.tide-ai-pair,.tide-memory) :is(p,small,summary,legend,pre) {overflow-wrap:anywhere;color:inherit}
   & .tide-ai-body pre {white-space:pre-wrap}
-  & .tide-ai-body fieldset {padding:12px;border:var(--ai-edge);border-radius:12px;min-width:0;margin:10px 0}
+  & .tide-ai-body fieldset,& .tide-fixed-reading > fieldset {padding:12px;border:var(--ai-edge);border-radius:12px;min-width:0;margin:10px 0}
   & .tide-ai-body label {display:block;margin:0 0 12px;font-size:14px;font-weight:550}
   & .tide-ai-body :is(textarea,select,input:not([type=checkbox])) {
     display:block;min-width:0;width:100%;margin:6px 0 0;padding:10px 13px;

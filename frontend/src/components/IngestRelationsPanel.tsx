@@ -97,7 +97,7 @@ export function IngestRelationsPanel({selection,document,documents,dirty,canWrit
    <button disabled={busy||page===0} onClick={()=>setPage(p=>p-1)}>上一页成员</button><button disabled={busy||(page+1)*200>=batch.members.length} onClick={()=>setPage(p=>p+1)}>下一页成员</button>
    {blocked && <p role="status">
      {blocked.relative_path}　{blocked.job_state === "queued" || blocked.job_state === "pending"
-       ? "等待转换。先点“读取当前原件所在批次”，再点“开始处理本批文件”。"
+       ? "等待转换。前往本批次的资料处理，读取固定批次，再点“开始处理本批文件”。"
        : blocked.job_state === "failed" ? "转换失败。请在文件夹批次里查看原因，重新处理该文件。"
        : "转换尚未完成，请查看这份文件的处理状态。"}
      转换成功后，点“读取完整批次映射”更新状态。

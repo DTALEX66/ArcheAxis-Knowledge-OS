@@ -58,7 +58,7 @@ import {OcrImageReader,type OcrImageSeek} from "../components/OcrImageReader";
 import { CheckPanel } from "../components/CheckPanel";
 import { PdfPageRecognition } from "../components/PdfPageRecognition";
 import { IngestRelationsPanel } from "../components/IngestRelationsPanel";
-import {verifiedSource,type FolderMemberSelection} from "../presentation/ingestRelations";
+import {verifiedSource,type FolderBatchSelection,type FolderMemberSelection} from "../presentation/ingestRelations";
 import { FolderIngest } from "../components/FolderIngest";
 import "../components/content.css";
 import "./stitch-library.css";
@@ -213,7 +213,7 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 }
 
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
-type LibraryProps = {futureHostActive?:boolean;originalDirectoryActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;documentOpenRequest?:number;readerActive?:boolean;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number;explicit?:boolean};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
+type LibraryProps = {futureHostActive?:boolean;originalDirectoryActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;documentOpenRequest?:number;readerActive?:boolean;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number;explicit?:boolean};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
 
 export function CanonicalLibrarySpace(props:LibraryProps) {
   const purpose = props.purpose==="reader" || props.purpose==="history" ? props.purpose : "library";
@@ -222,7 +222,7 @@ export function CanonicalLibrarySpace(props:LibraryProps) {
 }
 
 // Rendering belongs to a registered page. The shared controller contains no standalone form.
-export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,documentOpenRequest,readerActive=true,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false,originalDirectoryActive=true}:LibraryProps) {
+export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onOpenFolderBatch,onLibraryView,onKnowledge,initialDocumentId,documentOpenRequest,readerActive=true,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false,originalDirectoryActive=true}:LibraryProps) {
   const futureHost=useFutureHostReadBasis();
   const workingContext=useOptionalCoreWorkingState();
   const coreReading=useCoreReadingPlace();
@@ -427,8 +427,8 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   function selectFolderRelations(selection:FolderMemberSelection) {
     if(relationPending.current||writeInFlight.current||dirty.current){setMessage("原关系请求、草稿或写入未确认，保留原映射；请先核对。");return;}
     setRelationSelection(selection);setRelationToolsOpen(true);
-    // A selected batch remains in the existing reader tool area, not a
-    // detached page footer. A later document selection reuses this inspector.
+    // This exact member can open its own relationship editor. Global
+    // batch registration, history and conversion stay in P16.
     if(purpose==="reader"){setShowReaderDetails(true);setShowVersions(false);setShowReaderLearning(false);}
   }
   useEffect(()=>{
@@ -1581,9 +1581,10 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     {nextDocumentCursor ? <button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>{loadingDocuments ? "正在加载文档…" : "加载更多文档"}</button> : null}
   </>;
   const originalTextCitation=source&&bytes&&!auxiliary?.anchorsUnavailable&&/\.(txt|md)$/i.test(source.original_name)?<OriginalTextCitation readingRegion={!document&&original?.media_type.startsWith("text/")?textRegion:undefined} sourceId={source.source_id} revision={source.source_revision} bytes={bytes} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(item=>item.anchor_id!==anchor.anchor_id),anchor])}/>:null;
+  const relationMapping=relationSelection?<IngestRelationsPanel key={JSON.stringify(relationSelection)} selection={relationSelection} document={document} documents={documents} dirty={dirtyDocumentIds.current.size>0||!!noteAttempt.current||!!sharedDraft} canWrite={documentLease.canWrite} write={relationWrite} onApplied={relationApplied} onPendingChange={pending=>{relationPending.current=pending;publishDirtyState();}} onOpenDocument={id=>{if(!dirty.current&&!writeInFlight.current)void openDocument(id);}} onMore={()=>void loadMoreDocuments()} hasMore={!!nextDocumentCursor}/>:null;
   const folderRelations=<>
     <div className="space-section-region" data-section="folder" tabIndex={-1} aria-label="目录批量导入"><FolderIngest requestedBatch={relationSelection??undefined} onOpenSource={(id,job,revision)=>void openFolderSource(id,job,revision)} onSelectRelations={selectFolderRelations}/></div>
-    {relationSelection?<IngestRelationsPanel key={JSON.stringify(relationSelection)} selection={relationSelection} document={document} documents={documents} dirty={dirtyDocumentIds.current.size>0||!!noteAttempt.current||!!sharedDraft} canWrite={documentLease.canWrite} write={relationWrite} onApplied={relationApplied} onPendingChange={pending=>{relationPending.current=pending;publishDirtyState();}} onOpenDocument={id=>{if(!dirty.current&&!writeInFlight.current)void openDocument(id);}} onMore={()=>void loadMoreDocuments()} hasMore={!!nextDocumentCursor}/>:null}
+    {relationMapping}
   </>;
   const learningDocument = purpose === "reader" && document && readerLearningSnapshot?.document_id === document.document_id
     ? readerLearningSnapshot : null;
@@ -1798,7 +1799,23 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   const returnCourseAction=onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
       initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
       <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null;
-  const readerBatchTools=<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>继续处理本批次，或点“读取历史批次”找回上次导入。链接只从固定原件解析；请明确选择已保存文档和目标，不会按同名猜测。</p>{folderRelations}</details>;
+  // Only an explicitly selected fixed member can own this contextual tool.
+  // An unrelated note, ordinary original or empty reader must not expose
+  // a second global folder-import journey. Pending requests stay reachable.
+  const relationMatchesCurrent=Boolean(relationSelection && (relationPending.current ||
+    (document ? document.source_id===relationSelection.source_id && document.source_revision===relationSelection.source_revision :
+     source ? source.source_id===relationSelection.source_id && source.source_revision===relationSelection.source_revision :
+     initialSourceTarget?.folder_member?.batch_id===relationSelection.batch_id &&
+       initialSourceTarget.folder_member.ordinal===relationSelection.ordinal &&
+       initialSourceTarget.source_id===relationSelection.source_id &&
+       initialSourceTarget.source_revision===relationSelection.source_revision)));
+  function manageSelectedBatch(){
+    if(!relationSelection)return;
+    if(relationPending.current||writeInFlight.current||dirty.current){setMessage("原关系请求、草稿或写入未确认，保留原映射；请先核对。");return;}
+    if(onOpenFolderBatch)onOpenFolderBatch(relationSelection);
+    else onOpenImport?.();
+  }
+  const readerBatchTools=relationMatchesCurrent?<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>只整理当前固定原件中的链接与附件，不会按同名猜测。</p>{relationMapping}{(onOpenFolderBatch||onOpenImport)&&<button type="button" onClick={manageSelectedBatch}>前往资料处理 · 本批次</button>}</details>:null;
   if(assetGrantRecord&&document&&purpose==="reader"){
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
     const pendingGrantDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
@@ -1870,6 +1887,27 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         publishDirtyState();
       }}/></>;
   }
+  const readerBody=document?<>
+        <article ref={historyBody} tabIndex={purpose==="history"?-1:undefined} className="stitch-reader-document" aria-label="文档正文与编辑">{purpose==="history"?<header><h3>当前保存正文</h3><small>只读显示；历史版本从版本工具单独读取。</small></header>:null}
+          {purpose==="reader"&&!initialSourceTarget?<header className="tide-reader-title">
+            <div className="tide-reader-meta">
+              <span>{document.source_id?"关联原件文档":"独立文档"} · V{document.version}{dirtyDocumentIds.current.has(document.document_id)?" · 未保存":""}</span>
+              {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
+            </div>
+            <h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>
+          </header>:null}
+          {sourceAuxiliaryStatus}
+          {purpose==="reader"&&initialSourceTarget&&<SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>}
+          {purpose==="reader" && document.source_id && <MaterialReview key={"review:"+document.document_id+":"+document.version} document={document} disabled={busy || !documentLease.canWrite || Boolean(canvasEditBlocked)}/>}
+          <ObsidianBasesReading document={document} editable={purpose!=="history" && documentLease.canWrite} onOpenReference={onOpenReference}>
+            {purpose!=="history" ? documentEditor : <pre className="stitch-history-text">{document.text_projection}</pre>}
+          </ObsidianBasesReading>
+          <DocumentEmbeds key={`${document.document_id}:${document.version}:${document.content_sha256}`} editor={document.editor_json} onOpenReference={onOpenReference}/>{savedCollection(document)}{savedCanvas}
+
+        </article>
+        {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
+        {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
+  </>:null;
   if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={readerPanelOpen}>
     {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
         {backToLibrary}
@@ -1898,26 +1936,8 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         }}>围绕此材料学习与练习</button> : null}
         {purpose === "reader" && classroom.trigger(document,busy || Boolean(canvasEditBlocked))}
       </div>{listControls}</div>
-      <div className="stitch-reader-workspace" data-study-open={learningPanelOpen}><div className="stitch-reader-spread" role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource && !!document.source_id}>
-        <article ref={historyBody} tabIndex={purpose==="history"?-1:undefined} className="stitch-reader-document" aria-label="文档正文与编辑">{purpose==="history"?<header><h3>当前保存正文</h3><small>只读显示；历史版本从版本工具单独读取。</small></header>:null}
-          {purpose==="reader"&&!initialSourceTarget?<header className="tide-reader-title">
-            <div className="tide-reader-meta">
-              <span>{document.source_id?"关联原件文档":"独立文档"} · V{document.version}{dirtyDocumentIds.current.has(document.document_id)?" · 未保存":""}</span>
-              {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
-            </div>
-            <h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>
-          </header>:null}
-          {sourceAuxiliaryStatus}
-          {purpose==="reader"&&initialSourceTarget&&<SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>}
-          {purpose==="reader" && document.source_id && <MaterialReview key={"review:"+document.document_id+":"+document.version} document={document} disabled={busy || !documentLease.canWrite || Boolean(canvasEditBlocked)}/>}
-          <ObsidianBasesReading document={document} editable={purpose!=="history" && documentLease.canWrite} onOpenReference={onOpenReference}>
-            {purpose!=="history" ? documentEditor : <pre className="stitch-history-text">{document.text_projection}</pre>}
-          </ObsidianBasesReading>
-          <DocumentEmbeds key={`${document.document_id}:${document.version}:${document.content_sha256}`} editor={document.editor_json} onOpenReference={onOpenReference}/>{savedCollection(document)}{savedCanvas}
-
-        </article>
-        {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
-        {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
+      <div className="stitch-reader-workspace" data-study-open={learningPanelOpen}><div className="stitch-reader-spread" data-business-glass-frame={purpose==="reader"?"peer":undefined} role={purpose==="history"?"region":undefined} aria-label={purpose==="history"?"正文与原件滚动区":undefined} tabIndex={purpose==="history"?0:undefined} data-original-open={showSource && !!document.source_id}>
+        {purpose==="reader"?<><OpticalLayer role="pane"/><div className="stitch-reader-body" data-business-scroll-owner="reader-body" role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource && !!document.source_id}>{readerBody}</div></>:readerBody}
       </div>
 <aside id={readerDetailsId} className="stitch-reader-details" data-business-glass-frame={purpose==="reader"?"peer":undefined} aria-label="内容详情" hidden={!readerPanelOpen} tabIndex={0} onKeyDown={event=>{
         if (purpose !== "reader" || event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;

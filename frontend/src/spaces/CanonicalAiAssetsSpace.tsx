@@ -447,7 +447,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   {selection?<section className="tide-ai-panel tide-fixed-reading" aria-label="资产历史版本">
     <h3 ref={historyHeading} tabIndex={-1}>资产历史版本</h3>
     <p className="tide-ai-muted">读取固定版只查看其保存的记录，不覆盖当前资产或草稿。</p>
-    <fieldset disabled={busy||raw!==null||expiry!==null||!!picker} className="tide-asset-history-controls">
+    <fieldset disabled={busy||raw!==null||expiry!==null||!!picker}>
       <legend>选择已保存版本</legend>
       <ReaderVersionTimeline key={JSON.stringify(snapshot(selection))} current={selection.version} viewed={inspected?.document.version} onRead={version=>void readHistory(version)}/>
       <label>历史版本<input type="number" min={1} max={selection.version} value={historyVersion} onChange={e=>{historyEpoch.current++;setHistoryVersion(e.target.value);}}/></label>

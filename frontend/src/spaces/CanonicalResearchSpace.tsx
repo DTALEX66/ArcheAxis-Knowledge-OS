@@ -66,10 +66,11 @@ function markedText(raw:Uint8Array,{start,end,quote}:TextLocation):[string,strin
 }
 const PdfReader = lazy(() => import("../components/PdfReader").then(module => ({ default: module.PdfReader })));
 
+function isLongEvidenceExcerpt(content:string){return content.length>220||content.split(/\r\n?|\n/,5).length>=5;}
 function EvidenceExcerpt({number,text,quoted}:{number:number;text:string;quoted:boolean}){
   const content = text || "尚未填写材料说明";
   const full = <p className="research-evidence-preview">{content}</p>;
-  if(content.length <= 220 && content.split(/\r\n?|\n/,5).length < 5)return full;
+  if(!isLongEvidenceExcerpt(content))return full;
   const words = Array.from(content.replace(/\s+/gu," ").trim().slice(0,180));
   const preview = words.slice(0,88).join("") + (words.length>88?"…":"");
   return <details className="research-long-excerpt">
@@ -878,7 +879,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       {!shown&&currentMaterial?<div className="tide-pinned-toolbar" aria-label="固定资料入口">
         <div>
           <span className="study-chip" data-fixed="true">{currentMaterial.reference.kind==="document"?`固定材料 V${currentMaterial.reference.version}`:currentMaterial.citation?"固定引文":"固定来源"}</span>
-          {currentMaterial.note?<p>{displayMaterialNote(currentMaterial)}</p>:null}
+          <p title={refName(currentMaterial.reference)}>{refName(currentMaterial.reference)}</p>
         </div>
         <button type="button" onClick={event=>openPinned(currentMaterial.reference,event.currentTarget)}>
           {currentMaterial.reference.kind==="source"?"在此预览固定原件":"打开固定引用"}
@@ -890,16 +891,15 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         <p>只读 · 版本 {shown.version}</p>
         {!sourceRead&&!pinnedRead&&!!shownValue?.materials.length&&<p className="sideglass-object-guidance">选择左侧材料的打开入口，查看对应的只读内容。</p>}
       </>):<>
-      {!sourceRead&&!pinnedRead&&currentMaterial?.reference.kind==="source" && <div className="tide-fixed">
-        <div><strong>{refName(currentMaterial.reference)}</strong><span className="study-chip" data-fixed="true">{currentMaterial.citation?"固定引文":"固定来源"}</span></div>
+      {!sourceRead&&!pinnedRead&&currentMaterial?.reference.kind==="source" && currentMaterial.citation && <div className="tide-fixed">
         <EvidenceExcerpt key={currentMaterial.id} number={b.value.materials.indexOf(currentMaterial)+1}
-          text={currentMaterial.citation?.quote||displayMaterialNote(currentMaterial)} quoted={!!currentMaterial.citation}/>
-        {currentMaterial.citation&&currentMaterial.note&&<p className="tide-material-note">{displayMaterialNote(currentMaterial)}</p>}
-        {currentMaterial.citation&&<button type="button" className="study-link" onClick={()=>void replayCitation(currentMaterial.citation!,currentMaterial.reference,true)}>展开原引文</button>}
+          text={currentMaterial.citation.quote} quoted/>
+        <button type="button" className="study-link" onClick={()=>void replayCitation(currentMaterial.citation!,currentMaterial.reference,true)}>展开原引文</button>
       </div>}
+      {!sourceRead&&!pinnedRead&&currentMaterial?.reference.kind==="source"&&!currentMaterial.citation&&<p className="sideglass-object-guidance">尚未固定原文摘录；可预览原件，按需明确选择摘录位置。</p>}
       <header><h3>相关资料 ({b.value.materials.length})</h3><span>当前研究草稿 · {draftState}</span></header>
       {currentMaterial?<section className="research-pinned-material" aria-label="选中的固定资料">
-                {currentMaterial.reference.kind==="source" && !matchedPreview && <button type="button"
+                {currentMaterial.reference.kind==="source" && !matchedPreview && researchPane!=="evidence" && <button type="button"
           disabled={readonly||busy||!!b.attempt}
           onClick={()=>{if(currentMaterial.reference.kind==="source")void readSource(currentMaterial.reference,currentMaterial.id);}}>
           {currentMaterial.citation?"查看或替换摘录":"从原件摘录"}
@@ -924,6 +924,12 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     </aside>;
   const comparing=researchPane==="overview" && !!saved?.materials.some(m=>m.reference.kind==="source");
   const questionChanged=b.dirty && b.value.question!==saved?.question;
+  // The active question is context, not another input. Preserve the exact
+  // original in its existing editor and identify whether the value is saved.
+  const questionBasis=saved&&b.value.question===saved.question&&b.base
+    ? `固定版本 V${b.base.version}` : b.attempt?"待核对的草稿":"未保存问题草稿";
+  const questionWords=Array.from(b.value.question.replace(/\s+/gu," ").trim());
+  const questionPreview=questionWords.slice(0,92).join("")+(questionWords.length>92?"…":"");
   function undoQuestionEdit(){
     if(!saved || readonly || busy || b.attempt || pending.current)return;
     const question=questionChanged?saved.question:b.undoQuestion;
@@ -991,7 +997,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       </GlassSurface>
     </div>
   </section>;
-  return <section className="stitch-research-space tide-study" aria-label="研究专题内容"><div className="research-editor tide-study-wrap" ref={researchRegion} tabIndex={-1} role="region" aria-label="研究编辑区" data-section="research" data-active-pane={researchPane} data-history-view={!!shown}>
+  return <section className="stitch-research-space tide-study" aria-label="研究专题内容"><div className="research-editor tide-study-wrap" ref={researchRegion} tabIndex={-1} role="region" aria-label="研究编辑区" data-section="research" data-active-pane={researchPane} data-history-view={!!shown} data-fixed-preview-open={!!(sourceRead||pinnedRead)||undefined}>
     {!shown&&<GlassSurface as="nav" material="sidebar" className="tide-section-rail" aria-label="研究内容导航">
       <div className="tide-study-tabs">
         {([["overview","证据对照",Scale],["notes","假设与方法",Notebook],["log","修订与成果",History],["export","导出",FileOutput]] as const).map(([id,label,Icon])=>
@@ -1021,6 +1027,11 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       </header>
       {shown && <h3 className="tide-pane-heading" tabIndex={-1}>{documentDisplayTitle(shown.title)} · 版本 {shown.version} · 只读</h3>}
       {!shown && <h3 className="tide-pane-heading">{({overview:"主张与证据",evidence:"主张与证据",notes:"假设与方法",conclusions:"判断与修订",log:"修订与成果",tools:"研究工具",export:"导出研究摘录",conversation:"研究对话"} as Record<string,string>)[researchPane]}</h3>}
+      {!shown&&researchPane!=="overview"&&<section className="tide-pinned-toolbar research-question-context" aria-label="当前研究问题">
+        <div><strong>当前研究问题</strong>{" "}<span className="study-chip">{questionBasis}</span>
+          <p>{questionPreview||"尚未填写研究问题"}</p></div>
+        <button className="study-link" type="button" onClick={()=>focusResearchPane("overview")}>查看完整问题</button>
+      </section>}
     <div className="research-stage-content" tabIndex={0} role="region" aria-label="当前研究内容">
     {error&&b.attempt?<div className="research-save-recovery"><p>保存结果待确认，草稿已保留，请重试原请求以免重复创建。</p><button type="button" disabled={busy||readonly} onClick={()=>void save()}>重试原保存请求</button></div>:null}
     {!documentLease.canWrite?<div className="research-reference-actions">
@@ -1091,8 +1102,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         }}>撤销替换材料 {b.value.materials.findIndex(m=>m.id===undoExcerpt.id)+1} 的摘录</button>}{onReadSource&&(b.dirty||!!b.attempt||!b.base)?<p>保存后可在阅读页整理知识候选，仍需人工接纳。</p>:null}<button type="button" disabled={readonly} onClick={()=>void beginPick({kind:"material"})}>添加材料或待整理说明</button><ul className="research-evidence-cards">{b.value.materials.map((m,i)=><li key={m.id} tabIndex={-1} data-research-material={m.id} data-selected={selectedMaterialId===m.id}><div className="research-evidence-heading"><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{changeSelection(m.id);relatedOutlet?.onPreview?.();}}>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":" · 选择对照"}</button><span>{m.citation?"已有固定引文快照":"尚无摘录定位"}</span>
               {selectedMaterialId===m.id && m.reference.kind==="source"?<button type="button" disabled={readonly||busy||!!b.attempt} onClick={()=>{if(m.reference.kind==="source")void readSource(m.reference,m.id);}}>摘录材料 {i+1}原文</button>:null}
             </div>
-            <EvidenceExcerpt number={i+1} text={m.citation?.quote||displayMaterialNote(m)} quoted={!!m.citation?.quote}/>
-            <div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea disabled={readonly} aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}<button type="button" disabled={readonly} onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div><div className="research-evidence-source"><span>{refName(m.reference)}</span><button type="button" onClick={()=>navigateRef(m.reference)}>查看出处原文</button>{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div></li>)}</ul>{b.value.materials.length===0?<p className="research-empty">请先添加文档、原件或知识引用。</p>:null}</section>
+            {(selectedMaterialId!==m.id||!m.citation&&(displayMaterialNote(m)!==m.note||isLongEvidenceExcerpt(m.note)))&&
+              <EvidenceExcerpt number={i+1} text={m.citation?.quote||displayMaterialNote(m)} quoted={!!m.citation?.quote}/>}
+            <div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea disabled={readonly} aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}<button type="button" disabled={readonly} onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div>{(selectedMaterialId!==m.id||onReadSource&&m.reference.kind==="source")&&<div className="research-evidence-source">{selectedMaterialId!==m.id&&<><span>{refName(m.reference)}</span><button type="button" onClick={()=>navigateRef(m.reference)}>查看出处原文</button></>}{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div>}</li>)}</ul>{b.value.materials.length===0?<p className="research-empty">请先添加文档、原件或知识引用。</p>:null}</section>
     </fieldset>
     <fieldset className="research-authoring" disabled={readonly} hidden={!!shown||(researchPane!=="notes"&&researchPane!=="conclusions")}>
     <div hidden={researchPane!=="notes"} className="research-notes" data-research-pane="notes" tabIndex={-1}><h3>研究笔记与论证</h3><FutureHostBoundary page="P05" anchor="research.notes" active={futureHostActive&&researchPane==="notes"&&!shown&&!busy&&!b.dirty&&!b.attempt&&!unsupported} scope={futureHost.scope} object={fixedDocumentObject("research-topic",b.base)} objectScope={futureHost.scopeOf(b.base)}/><p>先记下你的想法。还没定论可选「添加未决」，与原说法冲突可选「添加反证」。</p>{sections.map(([key,label])=><section className="research-note-section" key={key} aria-label={label}><h3>{label}</h3><button type="button" onClick={()=>addEntry(key)}>添加{label}</button>{b.value[key].map((entry,i)=><article key={entry.id}><label>{label} {i+1}<textarea aria-label={`${label} ${i+1}`} value={entry.text} style={{width:"100%",boxSizing:"border-box"}} onChange={e=>changeText(()=>({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,text:e.target.value}:v)}),e.target.value)}/></label>{showRefs(entry.references,index=>edit({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,references:v.references.filter((_,i)=>i!==index)}:v)}))}<button type="button" onClick={()=>void beginPick({kind:key,id:entry.id})}>为{label} {i+1}添加引用</button><button type="button" onClick={()=>edit({...b.value,[key]:b.value[key].filter(v=>v.id!==entry.id)},key==="unresolved"?entry:undefined)}>删除{label} {i+1}</button></article>)}</section>)}</div>

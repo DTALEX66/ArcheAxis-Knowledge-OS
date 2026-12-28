@@ -107,9 +107,15 @@ describe("semantic 02 and 03 layouts",()=>{
     await user.click(within(reader).getByRole("button",{name:"属性与引用"}));
     expect(within(reader).getByRole("complementary",{name:"内容详情"})).toBeVisible();
     expect(within(reader).queryByLabelText("导入原件")).toBeNull();
-    const batchTools=within(reader).getByText("批次链接与附件").closest("details")!;
-    expect(batchTools).not.toHaveAttribute("open");
-    expect(within(batchTools).getByRole("button",{name:"读取历史批次",hidden:true})).toBeInTheDocument();
+    // An ordinary reader has no explicitly selected batch. The global
+    // import and recovery controls belong to P16; never repeat them here.
+    expect(within(reader).queryByText("批次链接与附件")).toBeNull();
+    expect(within(reader).queryByRole("button",{name:"读取历史批次",hidden:true})).toBeNull();
+    expect(within(reader).queryByRole("button",{name:"前往资料处理 · 本批次",hidden:true})).toBeNull();
+    const body=within(reader).getByRole("region",{name:"正文与原件滚动区"});
+    expect(body).toHaveAttribute("data-business-scroll-owner","reader-body");
+    expect(body.parentElement).toHaveAttribute("data-business-glass-frame","peer");
+    expect(within(reader).getByLabelText("内容详情",{selector:"aside"})).toHaveAttribute("data-business-glass-frame","peer");
     expect(within(reader).queryByRole("button",{name:/创建备份/})).toBeNull();
     expect(bridge.call.mock.calls.some(([op])=>op==="source_import"||op==="document_draft")).toBe(false);
   });
