@@ -53,6 +53,16 @@ import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentatio
 export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 const emptyLearningItems: LearningItemsDto["items"] = [];
+// Keep the native disclosure and its keyboard activation. The controlled open
+// state also controls whether its actions exist, not just visual clipping.
+function PracticeDisclosure({title,autoOpen=false,children}:{title:string;autoOpen?:boolean;children:ReactNode}){
+  const [open,setOpen]=useState(autoOpen);
+  useLayoutEffect(()=>setOpen(autoOpen),[autoOpen]);
+  return <details className="practice-tools" open={open}>
+    <summary onClick={event=>{event.preventDefault();setOpen(value=>!value);}}>{title}</summary>
+    {open?children:null}
+  </details>;
+}
 export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, resourceReview, expectedJourney, onItemSelected, onReturnCourse, onAccessDenied, overview,tools,reviewHistory=false}:{resourceReview?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"review"}>;onAccessDenied?:()=>void;tools?:ReactNode;reviewHistory?:boolean;overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
   const working=useOptionalCoreWorkingState();
   const discardConfirm=useAaosConfirm();
@@ -693,22 +703,20 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     </>}
     {failureReason?<p className="state-reason">{failureReason}</p>:null}
     {expectedJourney?<>
-      <details className="practice-tools" open={Boolean(state&&!restricted&&(answerRevealed||recap||reviewPending))}>
-        <summary>练习方式与草稿</summary>
+      <PracticeDisclosure title="练习方式与草稿" autoOpen={Boolean(state&&!restricted&&(answerRevealed||recap||reviewPending))}>
         <div className="practice-tool-actions" role="group" aria-label="练习操作">{tools}{focusAction}
           {reviewPending&&state&&frozenReview.current&&<button type="button" disabled={busy||restricted}
             onClick={()=>void review()}>重试同一次提交</button>}
         </div>
         {resources}
-      </details>
-      <details className="practice-tools">
-        <summary>技术信息与诊断</summary>
+      </PracticeDisclosure>
+      <PracticeDisclosure title="技术信息与诊断">
         <RawReceiptButton label="同对象学习身份" category="data" payload={{
           ...ids, course:expectedJourney.course&&{id:expectedJourney.course.id,artifactId:expectedJourney.course.artifactId,
             sourceRevision:expectedJourney.course.sourceRevision},machine:state?.machine,
           history:answerRevealed||recap?history:undefined,issue:failureDetails?.origin
         }}/>
-      </details>
+      </PracticeDisclosure>
     </>:failureDetails?<RawReceiptButton label="学习操作错误详情" failure={readIssue?.submission?failureDetails.origin:undefined} payload={readIssue?.submission?.receipt??failureDetails.origin}/>:null}
     {discardConfirm.dialog}
   </section>;
