@@ -174,13 +174,70 @@ function home(){
       ${btn('import',icon('file')+'<span>导入交接文件<small>工作区、回执或阅读副本</small></span>'+arrow,'row')}
     </section>`
 }
+// Only the current page is mounted. Keep offsets in memory, separate from
+// the saved shelf, original operations, handoff cursors and reading positions.
+const localPages={learn:0,search:0,notes:0,queue:0,resources:0}
+const batchPageSize=6
+function localWindow(scope,items,size=24,anchor=-1){
+  const total=items.length,count=Math.ceil(total/size)
+  const index=anchor>=0?Math.floor(anchor/size):Math.max(0,Math.min(count-1,localPages[scope]))
+  localPages[scope]=index
+  const start=index*size,end=Math.min(total,start+size)
+  return {scope,total,count,index,items:items.slice(start,end),start,end}
+}
+function localRange(view){
+  const {scope,total,count,index,start,end}=view
+  const unit=scope==='queue'?'批':'项'
+  const status='<small '+(scope==='resources'?'id="resource-count" ':'')+'role="status" aria-live="polite">'+
+    total+' '+unit+(count>1?' · '+(start+1)+'–'+end:'')+'</small>'
+  if(count<=1)return scope==='resources'?status:''
+  const options=Array.from({length:count},(_,n)=>'<option value="'+n+'"'+(index===n?' selected':'')+'>'+
+    (n+1)+' / '+count+' 页</option>').join('')
+  const name={learn:'本机资料',notes:'阅读批注',search:'搜索结果',queue:'交接队列',resources:'我的资源'}[scope]
+  return '<div class="local-range">'+status+'<select data-range="'+scope+'" aria-label="'+name+'页码">'+options+'</select></div>'
+}
+function localFooter({scope,index,count}){
+  if(count<=1)return ''
+  const turn=(n,label)=>btn('local-page:'+scope+':'+n,label,'',n<0||n>=count?'disabled':'')
+  return '<div class="local-pages" role="group" aria-label="翻页">'+turn(index-1,'上一页')+
+    btn('local-top:'+scope,'本页顶部','link')+turn(index+1,'下一页')+'</div>'
+}
+function focusLocalPage(scope,top=false){
+  const picker=main.querySelector('[data-range="'+scope+'"]')
+  const list=scope==='resources'?$('.resource-list'):$('#results')
+  const target=top||scope==='notes'||scope==='queue'?picker:list?.querySelector('.resource-tile,.row')
+  if(!target)return
+  target.focus({preventScroll:true})
+  if(scope==='notes')picker.scrollIntoView({block:'start'})
+  else main.scrollTop=0
+  const rect=target.getBoundingClientRect(),bounds=main.getBoundingClientRect()
+  if(rect.top<bounds.top||rect.bottom>bounds.bottom)target.scrollIntoView({block:'nearest'})
+}
+async function turnLocalPage(scope,n){
+  if(!Object.hasOwn(localPages,scope)||!Number.isSafeInteger(n)||n<0)return
+  if(scope==='resources'){
+    if(await checkResourceRevision()||resourceUI.blocked)return
+    resourceUI.selected='';resourceUI.focus='';resourceUI.scroll=0
+    localPages.resources=n
+    resourceResults()
+  }else{
+    localPages[scope]=n
+    if(scope==='search')renderSearchResults()
+    else {main.innerHTML=scope==='queue'?queue():learn();markWallText()}
+  }
+  focusLocalPage(scope)
+}
+function libraryRows(items,search=false){
+  const view=localWindow(search?'search':'learn',items)
+  return localRange(view)+(view.items.map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+localFooter(view)
+}
 function learn(search=false){
-  const notes=state.ops.filter(o=>o.progress?.note)
+  const notes=search?null:localWindow('notes',state.ops.filter(o=>o.progress?.note))
   return '<section class="panel mobile-library-peer"><h1>'+(search?'搜索本机资料':'资料库')+'</h1>'+
     (search?'<input id="query" type="search" placeholder="搜索本机文件名、链接和笔记" aria-label="搜索本机资料">':
      (state.mark?(markState(state.mark)?'<p>'+esc(markState(state.mark))+'</p>':btn('resume',icon('mark')+'<span>继续阅读<small>'+esc(location(state.mark))+'</small></span>'+arrow,'row library-resume')):'')+heading('本机资料'))+
-    '<div id="results" class="mobile-library-results">'+(rows().map(row).join('')||'<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>')+'</div>'+
-    (!search&&notes.length?heading('阅读批注')+notes.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join(''):'')+'</section>'
+    '<div id="results" class="mobile-library-results">'+(search?'':libraryRows(rows()))+'</div>'+
+    (notes?.total?heading('阅读批注')+localRange(notes)+notes.items.map(o=>`<article><small>${esc(o.title)} · V${o.progress.pin.version}</small><p>${esc(o.progress.note)}</p><small>${esc(at(o.progress.pin.locator))} · ${status(o)}</small></article>`).join('')+localFooter(notes):'')+'</section>'
 }
 function collectPage(){
   return `<form id="capture"><div class="between capture-heading"><h1>收集</h1>${btn('queue','队列 · '+waiting()+arrow,'pill')}</div>
@@ -196,14 +253,15 @@ function collectPage(){
   ${btn('import','导入桌面交接文件'+arrow,'link')}`
 }
 function queue(){
+  const view=localWindow('queue',state.ops,batchPageSize)
   return `<div class="between"><h1>交接队列</h1>${device()}</div>
   <p>文件需手动送到桌面，带回回执后才算收到。</p>${btn('import',icon('file')+'导入交接文件','wide')}
-  ${state.ops.map(o=>{
+  ${localRange(view)}${view.items.map(o=>{
     const d=o.ack?.desktop
     const delivery=deliveryState(state.target,o)
     const already=state.ops.some(x=>x.replayOf===o.id)
     const conflict=!stale(o)&&!o.choice&&d&&d.status&&(d.status==='desktop_only'||d.place&&d.place.anchor_id!==o.progress?.pin.place.anchor_id)
-    return `<article><div class="between"><b class="flag">${status(o)}</b><small>${o.progress?'阅读续点与批注':o.items.length+' 项'}</small></div>
+    return `<article data-batch tabindex="-1"><div class="between"><b class="flag">${status(o)}</b><small>${o.progress?'阅读续点与批注':o.items.length+' 项'}</small></div>
       ${o.items.map((i,k)=>row({o,i,k})).join('')}
       ${o.progress?'<h3>'+esc(o.title)+'</h3><small>手机 · '+esc(at(o.progress.pin.locator))+' · V'+o.progress.pin.version+'</small><p>'+esc(o.progress.note)+'</p>':''}
       ${!stale(o)&&o.choice?'<small>来自桌面的选择回件。当前状态若有变化，请在桌面核对。</small>':''}
@@ -219,7 +277,7 @@ function queue(){
         delivery==='pending'?btn('export:'+o.id,icon('send')+(!state.target?'先导入工作区文件':o.digest?'再次导出同一包':'导出交接包'),'wide'):''}
       <details><summary>交接记录</summary><small>操作 ID · ${o.id}</small><small>回执 · ${esc(o.ack?.receipt_id||'尚未带回')}</small></details>
     </article>`
-  }).join('')||'<p>暂无交接内容。</p>'}${btn('collect','再收一份'+icon('add'),'link')}`
+  }).join('')||'<p>暂无交接内容。</p>'}${localFooter(view)}${btn('collect','再收一份'+icon('add'),'link')}`
 }
 function devicePage(){
   const t=state.target
@@ -559,8 +617,8 @@ function openAppearance(){
 // “我的资源” is a view of the same local records as the reader and queue.
 // Search, navigation and paging live only in this document. Persist references
 // and explicitly named views, never another original or a desktop grant.
-const resourceUI={query:{...resourceDefaults},view:'',columns:1,shown:[],next:null,
-  limit:24,scroll:0,selected:'',focus:'',detail:'',blocked:false}
+const resourceUI={query:{...resourceDefaults},view:'',columns:1,shown:[],
+  scroll:0,selected:'',focus:'',detail:'',blocked:false}
 const resourceOptions=(items,selected)=>items.map(([value,name])=>'<option value="'+esc(value)+'"'+
   (String(value)===String(selected)?' selected':'')+'>'+esc(name)+'</option>').join('')
 const resourceShort=(value,length=110)=>value.length>length?value.slice(0,length)+'…':value
@@ -593,17 +651,19 @@ function resourceBrowser(){
         resourceOptions(saved.map(g=>[g.id,g.name]),selected)+'</select>'+resourceBtn('remove',section==='group'?'移除集合':'移除视图','link'):'')+
       (section==='group'?resourceBtn('new-group','新建集合','link'):'')+'</div>':'')+
     '<p id="resource-problem" class="notice" role="alert" hidden></p>'+
-    '<small id="resource-count" role="status" aria-live="polite"></small><div id="resource-results"></div></section>'+
+    '<div id="resource-range"></div><div id="resource-results"></div></section>'+
     '<dialog id="resource-dialog" class="panel" aria-labelledby="resource-dialog-title"></dialog>'
 }
-function resourceResults(more=false){
+function resourceResults(){
   const ui=resourceUI,q=ui.query
   if(ui.blocked){resourceProblem('请先返回收集，处理未保存草稿。');return}
-  const page=resourcePage(state,q,{limit:more?24:ui.limit,after:more?ui.next:null})
-  const previous=more?ui.shown.length:0
-  ui.shown=more?[...ui.shown,...page.items]:page.items
-  ui.next=page.next;ui.limit=Math.max(24,ui.shown.length)
-  $('#resource-count').textContent=page.total+' 项'+(ui.next?' · 已显示 '+ui.shown.length+' 项':'')
+  // resourcePage already filters and sorts the same in-memory shelf. Slice
+  // that order once, so returning to a re-sorted item keeps its own identity.
+  const {items}=resourcePage(state,q,{limit:Number.MAX_SAFE_INTEGER})
+  const anchor=ui.focus==='item'?items.findIndex(r=>r.key===ui.selected):-1
+  const view=localWindow('resources',items,24,anchor)
+  ui.shown=view.items
+  $('#resource-range').innerHTML=localRange(view)
   let html='',source=''
   for(const [n,r] of ui.shown.entries()){
     if(q.grouped&&source!==resourceSource(r)){
@@ -629,8 +689,7 @@ function resourceResults(more=false){
     if(q.section!=='all'||q.q||q.form||q.kind||q.stage||q.days||q.tag)empty+=resourceBtn('clear','查看全部资源','link')
   }
   $('#resource-results').innerHTML='<div class="resource-list" data-columns="'+ui.columns+'">'+html+'</div>'+
-    (ui.next?resourceBtn('more','显示更多','wide'):'')+empty
-  if(more)$('#resource-results [data-a="resource-open:'+previous+'"]')?.focus()
+    localFooter(view)+empty
 }
 function restoreResources(){
   const ui=resourceUI
@@ -648,7 +707,7 @@ function restoreResources(){
 function refreshResources(focus='',reset=false){
   const ui=resourceUI
   ui.focus=focus;ui.scroll=reset?0:main.scrollTop
-  if(reset){ui.selected='';ui.limit=24}
+  if(reset){ui.selected='';localPages.resources=0}
   $('#resource-dialog')?.close()
   main.innerHTML=resourceBrowser()
   restoreResources()
@@ -729,8 +788,8 @@ async function checkResourceRevision(){
     if(page==='resources'){
       $('#resource-dialog')?.close()
       $('#resource-results').replaceChildren()
-      $('#resource-count').textContent=''
-      resourceUI.shown=[];resourceUI.next=null;resourceUI.detail='';resourceUI.blocked=true
+      $('#resource-range').replaceChildren()
+      resourceUI.shown=[];resourceUI.detail='';resourceUI.blocked=true
     }
     throw Error('另一窗口已更新资料。请先返回收集，核对并保存本页草稿。')
   }
@@ -739,7 +798,7 @@ async function checkResourceRevision(){
   ui.blocked=false
   if(ui.query.group&&!state.resources?.groups.some(g=>g.id===ui.query.group)||
      ui.view&&!state.resources?.views.some(v=>v.id===ui.view)){
-    ui.query={...resourceDefaults};ui.view=''
+    ui.query={...resourceDefaults};ui.view='';localPages.resources=0
   }
   if(page==='resources'){
     ui.detail=''
@@ -801,7 +860,6 @@ async function resourceAction(action,id){
     return resourceDialog('新建集合',resourceGroupInput(),'#resource-group-name')
   }
   if(await checkResourceRevision())return
-  if(action==='more')return resourceResults(true)
   if(action==='apply'){
     const next={...q,kind:$('#resource-kind').value,form:$('#resource-form').value,
       stage:$('#resource-stage').value,days:Number($('#resource-days').value),
@@ -889,7 +947,7 @@ function show(route,returning=false,focusAction=null){
     resourceUI.scroll=main.scrollTop
     if(resourceUI.detail)resourceUI.focus='item'
     $('#resource-dialog')?.close()
-    resourceUI.shown=[];resourceUI.detail='';resourceUI.next=null
+    resourceUI.shown=[];resourceUI.detail=''
   }
   const origin=returning&&page==='reader'&&route===back?readerOrigin:null
   if(!returning&&route!==page&&route!=='reader'){
@@ -921,7 +979,7 @@ function show(route,returning=false,focusAction=null){
     }
     paintPdf()
   }
-  if(route==='search'){ $('#query').value=searchQuery; renderSearchResults(); $('#query').focus() }
+  if(route==='search'){ $('#query').value=searchQuery; renderSearchResults(); if(!origin)$('#query').focus() }
   if(route==='device'&&assets)$('#offline').textContent='单文件离线版。请保留原文件及浏览器数据。'
   else if(route==='device'&&'caches' in window)caches.match('/').then(v=>{if($('#offline'))$('#offline').textContent=v?'已找到本机应用缓存。':'应用尚未缓存，请保持页面打开。'})
   main.scrollTo(0,origin?.scroll??0)
@@ -931,7 +989,7 @@ function show(route,returning=false,focusAction=null){
     const control=focusAction==='versions'?$('#versions'):focusAction&&(
       $('.controls [data-a="'+focusAction+'"]:enabled')||$('.controls button:enabled'))
     ;(control||$('.reader-title')).focus({preventScroll:true})
-  }else if(origin&&route!=='search'){
+  }else if(origin){
     const opener=[...main.querySelectorAll('[data-a]')].find(el=>el.dataset.a===origin.action)
     ;(opener||$('header [data-a="back"]')||$('header .brand')).focus({preventScroll:true})
   }
@@ -949,6 +1007,8 @@ async function act(action){
     if(route==='resources')await checkResourceRevision()
     return show(route,true)
   }
+  if(a==='local-page')return turnLocalPage(id,Number(k))
+  if(a==='local-top')return focusLocalPage(id,true)
   if(a==='theme')return openAppearance()
   if(a==='resources'){
     await checkResourceRevision()
@@ -977,7 +1037,7 @@ async function act(action){
       await save(s=>s.ops.unshift(op))
       // Success is the persistent transaction, not merely opening another page.
       form.reset();captureForm=null;captureFiles=[];captureDraftChanged()
-      show('queue');toast('手机已保存')
+      localPages.queue=0;show('queue');toast('手机已保存')
     }catch(error){
       if(!(error instanceof StateChanged))return explain(actionError(error))
       // Only a new capture can rebase. Keep the form and File objects in
@@ -1011,7 +1071,7 @@ async function act(action){
   if(a==='resend'){
     if(!confirm('为当前收件箱建立一份重送草稿？它仍留在手机，需另行导出并送到桌面。'))return
     await save(s=>resendMissingCapture(s,id))
-    show('queue');toast('已创建重送草稿，尚未送出。');return
+    localPages.queue=0;show('queue');toast('已创建重送草稿，尚未送出。');return
   }
   if(a==='redraft'){
     if(!confirm('只移动尚未导出的手机草稿，不会发送。继续？'))return
@@ -1055,15 +1115,15 @@ document.addEventListener('click',e=>{
 })
 function renderSearchResults(){
   const q=searchQuery.toLowerCase().trim()
-  if(!q&&!rows().length){$('#results').innerHTML='<div class="pad">还没有资料。'+btn('collect','收资料','link')+'</div>';return}
-  $('#results').innerHTML=rows().filter(({i})=>(i.name+' '+(['note','link'].includes(i.kind)?text(i):'')).toLowerCase().includes(q)).map(row).join('')||'<p class="pad">没有匹配的本机资料。</p>'
+  const found=rows().filter(({i})=>(i.name+' '+(['note','link'].includes(i.kind)?text(i):'')).toLowerCase().includes(q))
+  $('#results').innerHTML=q&&!found.length?'<p class="pad">没有匹配的本机资料。</p>':libraryRows(found,true)
 }
 document.addEventListener('input',e=>{
   if(e.target.id==='annotation')captureDraftChanged()
-  if(e.target.id==='query'){searchQuery=e.target.value;renderSearchResults()}
+  if(e.target.id==='query'){searchQuery=e.target.value;localPages.search=0;renderSearchResults()}
   if(e.target.id==='resource-search'){
     resourceUI.query.q=e.target.value
-    resourceUI.limit=24;resourceUI.selected='';resourceUI.focus='resource-search'
+    localPages.resources=0;resourceUI.selected='';resourceUI.focus='resource-search'
     resourceResults()
   }
   if((e.target.id==='url'||e.target.id==='note')&&e.target.form===captureForm)captureDraftChanged()
@@ -1075,6 +1135,7 @@ document.addEventListener('submit',e=>e.preventDefault())
 document.addEventListener('change',e=>{
   const field=e.target
   if(page==='resources'&&['resource-section','resource-sort','resource-saved'].includes(field.id))changeResourceFilter(field)
+  if(field.dataset.range)run(()=>turnLocalPage(field.dataset.range,Number(field.value)))
   if(field.id==='files'&&field.form===captureForm){
     // An empty chooser result must not silently discard existing selected File
     // objects. The actual clear button explicitly releases both the input and
@@ -1095,7 +1156,16 @@ document.addEventListener('change',e=>{
     ensure(file.size<=2*1024*1024,'回传文件过大。请选择回执或阅读副本。')
     const data=JSON.parse(await file.text())
     const msg=await save(s=>receiveLocal(s,data))
+    const source=data?.admission?.receipt||data?.receipt||data
+    const op=state.ops.findIndex(item=>item.id===source?.operation_id)
+    if(op>=0)localPages.queue=Math.floor(op/batchPageSize)
     show('queue');toast(msg)
+    if(op>=0){
+      const batch=main.querySelectorAll('[data-batch]')[op%batchPageSize]
+      batch?.focus({preventScroll:true})
+      const rect=batch?.getBoundingClientRect(),bounds=main.getBoundingClientRect()
+      if(rect&&(rect.top<bounds.top||rect.bottom>bounds.bottom))batch.scrollIntoView({block:'start'})
+    }
   })
 })
 document.addEventListener('visibilitychange',()=>{

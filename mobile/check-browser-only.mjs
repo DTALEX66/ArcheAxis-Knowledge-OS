@@ -1,4 +1,4 @@
-// Independent real non-device gate. Original check.mjs/check-portable untouched.
+// Independent browser gate using the served PWA.
 // No Core executable, no desktop receipt or source admission claim.
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
@@ -27,10 +27,10 @@ const port=process.env.PORT||'4187';process.env.PORT=port
 const {server}=await import('./server.mjs'),origin='http://127.0.0.1:'+port+'/'
 await new Promise((resolve,reject)=>server.listening?resolve():server.once('listening',resolve).once('error',reject))
 let ctx,p,closed=false
-const allowed=new Set(['home','resources','learn','collect','resource-filter','resource-layout','resource-open','resource-more',
+const allowed=new Set(['home','resources','learn','collect','resource-filter','resource-layout','resource-open','local-page','local-top',
  'resource-new-group','resource-remove','resource-clear','resource-close','resource-apply','resource-read','resource-star','resource-tags','resource-member','resource-create','queue','search','device','theme','back','read','capture','clear-capture-files','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
-async function launch(offline=false){
- ctx=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
+async function launch(offline=false,profile='default'){
+ ctx=await chromium.launchPersistentContext(qaProfile(profile),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
  args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
  report.chrome=ctx.browser().version();ctx.setDefaultTimeout(10000);p=ctx.pages()[0]||await ctx.newPage()
  // Observe all requests including service worker and block non-loopback routes.
@@ -171,7 +171,68 @@ async function download(action,name){
 const PDF='潮汐观测手册.pdf',SRT='月球引力与潮汐.srt',notePdf='合成PDF第2页的本机笔记。',noteSrt='合成字幕第二条的本机笔记。'
 const srtText=()=>p.locator('blockquote').first().textContent()
 const packetTarget={ticket:'2'.repeat(32),workspace_id:'1'.repeat(32),restore_epoch:'initial'}
+// A separate local profile exercises real file selection and IndexedDB writes.
+// Keep the routine check small. Set AAOS_MOBILE_1000=1 for the full 125 batches.
+async function verifyPagedLists(){
+ await launch(false,'paging')
+ await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+ await ctx.setOffline(true)
+ await p.setViewportSize({width:320,height:700})
+ const count=process.env.AAOS_MOBILE_1000==='1'?1000:56
+ for(let n=0;n<count;n+=8){
+  await act('collect')
+  const files=Array.from({length:8},(_,j)=>{
+   const id=String(n+j+1).padStart(4,'0')
+   return {name:'离线观测 '+id+'.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,000 --> 00:00:01,000\n记录 '+id+'\n')}
+  })
+  await p.locator('#files').setInputFiles(files)
+  await act('capture')
+  await p.locator('body[data-page=queue]').waitFor()
+ }
+ const pages={}
+ for(const [scope,rows,limit] of [['queue','article .row',48],['learn','#results .row',24],['search','#results .row',24],['resources','.resource-tile',24]]){
+  if(scope!=='queue')await act(scope)
+  const picker=p.locator('select[data-range="'+scope+'"]'),tiles=p.locator(rows)
+  await picker.waitFor()
+  const total=Math.ceil(count/limit)
+  assert.equal(await picker.locator('option').count(),total)
+  const seen=new Set()
+  for(let i=0;i<total;i++){
+   if(i){
+    await act('local-page:'+scope+':'+i)
+    await p.waitForFunction(([selector,index])=>document.querySelector(selector)?.value===String(index),
+      ['select[data-range="'+scope+'"]',i])
+   }
+   assert.equal(await tiles.count(),Math.min(count-i*limit,limit))
+   for(const title of await tiles.locator('strong').allTextContents())seen.add(title)
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320)
+  }
+  assert.equal(seen.size,count)
+  pages[scope]=total
+  const next=btn('local-page:'+scope+':'+total)
+  assert.ok(await next.isDisabled())
+  await act('local-top:'+scope)
+  assert.ok(await picker.evaluate(el=>el===document.activeElement))
+  if(scope==='resources'){
+   await act('resource-layout')
+   assert.equal(await picker.inputValue(),String(total-1))
+   await shot('offline-resources-last-page',320)
+   await tiles.last().click();await act('resource-read')
+  }else await tiles.last().click()
+  await p.locator('.reader-title').waitFor()
+  await act('back');await picker.waitFor()
+  assert.equal(await picker.inputValue(),String(total-1))
+  assert.ok(await tiles.last().evaluate(el=>el===document.activeElement))
+ }
+ await p.fill('#resource-search','观测 0005')
+ await p.waitForFunction(()=>document.querySelectorAll('.resource-tile').length===1)
+ assert.equal(await p.locator('[data-range]').count(),0)
+ assert.ok((await p.locator('.resource-tile').innerText()).includes('0005'))
+ record('Offline paging, each title once, fixed page size, grid, reading return and search reset',{count,pages})
+ await ctx.close();ctx=null
+}
 try{
+ await verifyPagedLists()
  await launch()
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
  record('actual service worker active',await p.evaluate(async()=>({controlled:!!navigator.serviceWorker.controller,caches:await caches.keys()})))
