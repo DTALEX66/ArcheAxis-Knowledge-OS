@@ -2,6 +2,8 @@ import {createHash,webcrypto} from "node:crypto";
 import {beforeEach,expect,it,vi} from "vitest";
 import {fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {CanonicalLibrarySpace} from "../spaces/CanonicalLibrarySpace";
+import {useState} from "react";
+import type {SourceJourneyTarget} from "../presentation/sourceJourney";
 
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
@@ -35,9 +37,22 @@ beforeEach(()=>{
   });
 });
 
-it.each(["reader",undefined] as const)("SYNTHETIC %s: shows the verified scan before creating a Document or executing OCR",async purpose=>{
-  render(<CanonicalLibrarySpace purpose={purpose} initialSourceTarget={purpose?target(0):undefined}/>);
-  if(!purpose)fireEvent.click(await screen.findByRole("button",{name:"scan.png"}));
+it.each(["direct reader","registered library to reader"] as const)("SYNTHETIC %s: shows the verified scan before creating a Document or executing OCR",async route=>{
+  const open=vi.fn<(value:SourceJourneyTarget)=>void>();
+  function RegisteredPageFlow(){
+    const [selected,setSelected]=useState<SourceJourneyTarget>();
+    return selected
+      ? <CanonicalLibrarySpace purpose="reader" initialSourceTarget={selected}/>
+      : <CanonicalLibrarySpace onReadSource={value=>{open(value);setSelected(value);return true;}}/>;
+  }
+  if(route==="direct reader")render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={target(0)}/>);
+  else {
+    render(<RegisteredPageFlow/>);
+    expect(await screen.findByRole("region",{name:"知识库文档视图"})).toBeVisible();
+    fireEvent.click(await screen.findByRole("button",{name:`打开原件 scan.png · ${fixtures[0].sha.slice(0,12)}`}));
+    expect(open).toHaveBeenCalledExactlyOnceWith(target(0));
+    expect(await screen.findByRole("region",{name:"阅读与编辑文档视图"})).toBeVisible();
+  }
   expect(await screen.findByRole("img",{name:"原件 scan.png"})).toHaveAttribute("src",`data:image/png;base64,${fixtures[0].bytes.toString("base64")}`);
   expect(bridge.call.mock.calls.every(([op])=>["sources_list","documents_list","source_original","anchors_list"].includes(op))).toBe(true);
 });
