@@ -283,3 +283,21 @@ it("SIMULATED: an embedded receipt surface keeps one page title and every real r
   expect(bridge.call.mock.calls.filter(([op])=>op==="machine_task_get")).toHaveLength(1);
   expect(bridge.call.mock.calls.every(([op])=>!["machine_answer","machine_correction","machine_retest"].includes(op))).toBe(true);
 });
+
+it("filters only already loaded previews, keeps numbering and never reads an answer for a search",async()=>{
+  const rows=[row(),{...row("answer_b"),model_version:"alternate",outcome:"failed"}];
+  bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:rows,next_cursor:null}:{sources:[]});
+  render(<CanonicalMachineReceiptsSpace/>);
+  const input=await screen.findByRole("searchbox",{name:"筛选已加载记录"});
+  const calls=bridge.call.mock.calls.length;
+  fireEvent.change(input,{target:{value:"alternate"}});
+  expect(screen.getByText("匹配 1 条已加载记录。")).toBeVisible();
+  expect(screen.getByRole("button",{name:/ 2 · /})).toBeVisible();
+  fireEvent.change(screen.getByRole("combobox",{name:"运行结果"}),{target:{value:"unmeasured"}});
+  expect(screen.getByText("已加载的记录中没有匹配项。")).toBeVisible();
+  fireEvent.change(input,{target:{value:"SYNTHETIC answer"}});
+  expect(screen.getByText("已加载的记录中没有匹配项。")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"清除筛选"}));
+  expect(screen.getByRole("button",{name:/ 1 · /})).toBeVisible();
+  expect(bridge.call.mock.calls).toHaveLength(calls);
+});

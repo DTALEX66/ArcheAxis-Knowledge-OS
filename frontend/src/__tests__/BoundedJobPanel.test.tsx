@@ -228,3 +228,23 @@ function jobStatusDetails() {
   expect(payloads).toHaveLength(1);
   return payloads[0];
 }
+
+it("distinguishes missing tasks from a failed list and retries only the read",async()=>{
+  let reads=0;
+  command.mockImplementation(async op=>{
+    if(op==="sources_list")return {sources:[source]};
+    if(op==="source_jobs"){
+      if(!reads++)throw new Error("offline");
+      return {source_id:"s1",jobs:[],jobs_capped:false};
+    }
+    throw new Error("Unexpected action "+op);
+  });
+  render(<BoundedJobPanel command={command}/>);
+  await screen.findByText("synthetic.txt");
+  fireEvent.change(screen.getByLabelText("已保存来源"),{target:{value:"s1"}});
+  fireEvent.click(await screen.findByRole("button",{name:"重新读取来源任务"}));
+  expect(await screen.findByText("这份资料还没有处理任务，可切换到其他来源。")).toBeVisible();
+  expect(screen.getByLabelText("来源任务")).toBeDisabled();
+  expect(screen.queryByRole("button",{name:"执行已保存任务"})).toBeNull();
+  expect(command.mock.calls.map(([name])=>name)).toEqual(["sources_list","source_jobs","source_jobs"]);
+});

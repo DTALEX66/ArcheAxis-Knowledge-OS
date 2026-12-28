@@ -41,6 +41,10 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
   const restoreEntry=useRef<PendingJob|null>(null);
   const owner = `bounded-job-${useId()}`;
   const [sources, setSources] = useState<SourcesListDto["sources"]>([]);
+  const [sourceRead,setSourceRead]=useState<"loading"|"ready"|"failed">("loading");
+  const [jobRead,setJobRead]=useState<"loading"|"ready"|"failed">("ready");
+  const [sourceRetry,reloadSources]=useState(0);
+  const [jobRetry,reloadJobs]=useState(0);
   const [sourceId, setSourceId] = useState("");
   const [jobs, setJobs] = useState<SourceJobsDto["jobs"]>([]);
   const [capped, setCapped] = useState(false);
@@ -69,22 +73,25 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } })); }, [owner]);
   useEffect(() => {
     alive.current = true;
+    let live=true;
+    setSourceRead("loading");
     command("sources_list", {}).then(value => {
       const row = object(value); if (!Array.isArray(row.sources)) throw new Error("来源列表无效");
-      if (alive.current) setSources(row.sources as SourcesListDto["sources"]);
-    }).catch(error => { if (alive.current) {setMessage("来源列表读取失败，请稍后重试。");setReadFailure(error);} });
-    return () => { alive.current = false; epoch.current++; };
-  }, [command]);
+      if (live) {setSources(row.sources as SourcesListDto["sources"]);setSourceRead("ready");}
+    }).catch(error => { if (live) {setSourceRead("failed");setMessage("来源列表读取失败，请稍后重试。");setReadFailure(error);} });
+    return () => { live=false; alive.current = false; epoch.current++; };
+  }, [command,sourceRetry]);
   useEffect(() => {
     const generation = ++epoch.current; ++readSerial.current;
     setJobs([]); setJobId(""); setStatus(null); setReadFailure(null); setCapped(false); setAttempt(null); setUncertain(false); setCancelPending(false); cancelRequest.current = null;
+    setJobRead(sourceId?"loading":"ready");
     if (!sourceId) return;
     command("source_jobs", { source_id: sourceId }).then(value => {
       const row = object(value);
       if (row.source_id !== sourceId || !Array.isArray(row.jobs) || row.jobs.length > 50 || row.jobs.some(raw => object(raw).input_ref !== sourceId)) throw new Error("来源任务不匹配");
-      if (alive.current && generation === epoch.current) { setJobs(row.jobs as SourceJobsDto["jobs"]); setCapped(row.jobs_capped === true);if(restoreEntry.current?.source_id===sourceId)setJobId(restoreEntry.current.job_id); }
-    }).catch(error => { if (alive.current && generation === epoch.current) {setMessage("来源任务读取失败，预算已保留。");setReadFailure(error);} });
-  }, [command, sourceId]);
+      if (alive.current && generation === epoch.current) { setJobRead("ready");setJobs(row.jobs as SourceJobsDto["jobs"]); setCapped(row.jobs_capped === true);if(restoreEntry.current?.source_id===sourceId)setJobId(restoreEntry.current.job_id); }
+    }).catch(error => { if (alive.current && generation === epoch.current) {setJobRead("failed");setMessage("来源任务读取失败，预算已保留。");setReadFailure(error);} });
+  }, [command, sourceId, jobRetry]);
   async function refresh(job = jobId, source = sourceId, generation = epoch.current, initial = false) {
     const serial = ++readSerial.current;
     try {
@@ -178,16 +185,24 @@ export function BoundedJobPanel({ command, pollMs = 1000 }: { command: BoundedJo
     {message ? <p role="status">{message}</p> : null}
       {error != null ? <RawReceiptButton label="任务状态读取错误详细信息" payload={error} /> : null}
 
-    <label>已保存来源 <select value={sourceId} disabled={locked} onChange={event => { setSourceId(event.target.value); setMessage(""); }}><option value="">选择来源</option>{sources.map(row => <option key={row.source_id} value={row.source_id}>{row.original_name}</option>)}</select></label>
-    <label>来源任务 <select value={jobId} disabled={locked} onChange={event => { setJobId(event.target.value); setMessage(""); }}><option value="">选择任务</option>{jobs.map(row => <option key={row.job_id} value={row.job_id}>{jobKindLabel(row.kind)} · {stateLabel(row.state)}</option>)}</select></label>
+    <div className="bounded-job-picker">
+    <label>已保存来源 <select value={sourceId} disabled={locked||sourceRead!=="ready"||!sources.length} onChange={event => { setSourceId(event.target.value); setMessage(""); }}><option value="">选择来源</option>{sources.map(row => <option key={row.source_id} value={row.source_id}>{row.original_name}</option>)}</select></label>
+    <label>来源任务 <select value={jobId} disabled={locked||!sourceId||!jobs.length} onChange={event => { setJobId(event.target.value); setMessage(""); }}><option value="">选择任务</option>{jobs.map(row => <option key={row.job_id} value={row.job_id}>{jobKindLabel(row.kind)} · {stateLabel(row.state)}</option>)}</select></label>
+    </div>
+    {sourceRead==="failed"&&!sourceId&&<button type="button" disabled={locked} onClick={()=>{setMessage("");setReadFailure(null);reloadSources(n=>n+1);}}>重新读取来源</button>}
+    {jobRead==="failed"&&sourceId&&!jobId&&<button type="button" disabled={locked} onClick={()=>{setMessage("");reloadJobs(n=>n+1);}}>重新读取来源任务</button>}
     {capped ? <p>只列最近 50 个任务。</p> : null}
     <details className="bounded-job-options"><summary>处理选项 · 默认等待 60 秒</summary><div>
     <label>最长等待时间（毫秒）<input type="number" min={1} max={300000} step={1} value={deadline} disabled={locked} onChange={event => setDeadline(event.target.value)} /></label>
     <label><input type="checkbox" checked={split} disabled={locked || selectedJob?.kind !== "transcribe"} onChange={event => setSplit(event.target.checked)} />分段处理媒体</label>
     <label><input type="checkbox" checked={words} disabled={locked || selectedJob?.kind !== "transcribe"} onChange={event => setWords(event.target.checked)} />词级时间</label>
     </div></details>
-    {!jobId?<p className="bounded-job-next">{sourceId?"请选择来源任务。":"请选择已保存来源。"}</p>:<header className="bounded-job-selection"><h3>{selectedJob?jobKindLabel(selectedJob.kind):"所选处理任务"}</h3>{!status && !error?<p>正在核对任务状态…</p>:null}</header>}
-    <div className="bounded-job-actions">
+    {!jobId?<p className="bounded-job-next" role="status">
+      {sourceId
+        ?jobRead==="loading"?"正在读取来源任务…":jobRead==="failed"?null:jobs.length?"请选择来源任务。":"这份资料还没有处理任务，可切换到其他来源。"
+        :sourceRead==="loading"?"正在读取来源…":sourceRead==="failed"?null:sources.length?"请选择已保存来源。":"还没有已保存来源。可先从工作台导入资料。"}
+    </p>:<header className="bounded-job-selection"><h3>{selectedJob?jobKindLabel(selectedJob.kind):"所选处理任务"}</h3>{!status && !error?<p>正在核对任务状态…</p>:null}</header>}
+    <div className="bounded-job-actions" hidden={!jobId&&!pending}>
     <button className={uncertain||cancelPending?"bounded-job-primary":undefined} disabled={!jobId || busy} title={!jobId?"需要先执行或选择一项任务":undefined} onClick={() => void refresh()}>刷新实际状态</button>
     <button disabled={!status || locked || journal.blocked || !!persistedOwner || !["queued", "pending"].includes(status.state)} title={!status || locked || journal.blocked || !!persistedOwner || !["queued", "pending"].includes(status.state)?"需要先选择已保存来源和任务，且没有正在运行的请求":undefined} onClick={() => void execute(false)}>执行已保存任务</button>
     <button disabled={!attempt || !uncertain || busy} title={!attempt || !uncertain?"当前没有需要同请求重试的任务":undefined} onClick={() => void execute(true)}>同请求重试</button>
