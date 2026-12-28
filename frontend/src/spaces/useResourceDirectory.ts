@@ -35,9 +35,10 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
   const writeLock=useRef(false);
   const selected=useRef<Selection>();
   const latest=useRef<Directory>();
+  const previousWindow=useRef<{key:string;count:number;pin?:string}>();
   const revision=useRef(0);
   const scope=useRef<ResourceScope>();
-  const page=result?.key===key?result.page:undefined;
+  const page=active && result?.key===key?result.page:undefined;
   const current=useRef({active,key});
   const failedKey=useRef("");
   const queryRef=useRef(query);
@@ -70,6 +71,7 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
     const valid=()=>ticket===listEpoch.current && current.current.active && current.current.key===key;
     const criteria=queryRef.current;
     const old=latest.current?.key===key ? latest.current.page : undefined;
+    const saved=previousWindow.current?.key===key ? previousWindow.current : undefined;
     if(more && !old?.next_cursor) return;
     setLoading(true);
     setError("");
@@ -80,6 +82,7 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       if(changed) {
         close();
         latest.current=undefined;
+        previousWindow.current=undefined;
         setResult(undefined);
         revision.current=0;
         setNotice("工作区已恢复或切换，已按当前权限重新读取。");
@@ -90,9 +93,10 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       if(!valid())return;
       if(append){
         next={...next,items:[...old.items,...next.items]};
-      } else if(old && !changed) {
+      } else if(!changed) {
         // Refresh every loaded window on return, so a revoked row cannot linger.
-        while(next.next_cursor && next.items.length<old.items.length) {
+        const count=old?.items.length??saved?.count??0;
+        while(next.next_cursor && next.items.length<count) {
           const moreRows=await queryResources(context,{...criteria,cursor:next.next_cursor});
           if(!valid())return;
           if(!moreRows.items.length || moreRows.revision!==next.revision)throw new ApiError(409,"刷新","incompatible");
@@ -105,9 +109,12 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       revision.current=next.revision;
       const found={key,page:next};
       latest.current=found;
+      previousWindow.current=undefined;
       setResult(found);
       const existing=selected.current;
-      if(existing && !more && !changed && !existing.explicit) {
+      if(existing && saved?.pin===pinKey(existing.pin) && !next.items.some(r=>pinKey(r.pin)===saved.pin)){
+        close();
+      } else if(existing && !more && !changed && !existing.explicit) {
         const resumed={...existing,visit:++visit.current};
         selected.current=resumed;
         setSelection(resumed);
@@ -117,6 +124,7 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       close();
       setResult(undefined);
       latest.current=undefined;
+      previousWindow.current=undefined;
       setError(issue(reason));
       if(reason instanceof ApiError && reason.status===409 && failedKey.current!==key) {
         failedKey.current=key;
@@ -125,17 +133,28 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
     } finally {if(valid())setLoading(false);}
   },[close,reload]);
 
-  useLayoutEffect(()=>{
-    if(!active) {
-      ++listEpoch.current;
-      ++visit.current;
-      if(selected.current)selected.current={...selected.current,explicit:false};
-      setDetail(undefined);
-      return;
+  const suspend=useCallback(()=>{
+    ++listEpoch.current;
+    ++visit.current;
+    if(selected.current)selected.current={...selected.current,explicit:false};
+    // A parked panel may outlive both this grant and this restore epoch.
+    // Keep only the window length and identity, never its rows or preview.
+    const last=latest.current;
+    if(last){
+      const pin=selected.current && pinKey(selected.current.pin);
+      previousWindow.current={key:last.key,count:last.page.items.length,
+        pin:pin && last.page.items.some(r=>pinKey(r.pin)===pin)?pin:undefined};
     }
+    latest.current=undefined;
+    setResult(undefined);
+    setDetail(undefined);
+  },[]);
+
+  useLayoutEffect(()=>{
+    if(!active) {suspend();return;}
     void load(false);
     return ()=>{++listEpoch.current;};
-  },[active,key,refresh,load]);
+  },[active,key,refresh,load,suspend]);
 
   const change=useCallback(async(action:ResourceChange)=>{
     if(writeLock.current || !current.current.active || !scope.current) return false;
@@ -220,5 +239,5 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
   const focusItem=(item:ResourceItem)=>choose(item.pin);
   const visible=active && selection && detail?.key===key && detail.visit===selection.visit ? detail.data:undefined;
   return {page,detail:visible,selected:selection?.pin,loading,error,notice,writing,
-    loadMore:()=>void load(true),reload,close,choose,focusItem,change,recheck};
+    loadMore:()=>void load(true),reload:()=>{suspend();reload();},close,choose,focusItem,change,recheck};
 }

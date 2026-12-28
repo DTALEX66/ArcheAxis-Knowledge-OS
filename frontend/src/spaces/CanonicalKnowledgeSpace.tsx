@@ -247,7 +247,7 @@ export function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (
   </div>;
 }
 
-export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen}:{resourceRequest?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"knowledge"}>;initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean}) {
+export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen,onOpenDocument}:{resourceRequest?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"knowledge"}>;initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean;onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void}) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [ledgerMode, setLedgerMode] = useState<"new" | "visible" | "hidden">("new");
@@ -267,6 +267,16 @@ export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMa
   const draftDirty = useRef(false);
   const noteOwner = useRef<string|null>(null);
   const unsavedDraft = useAaosConfirm();
+  function openSearchDocument(id:string, trigger?:HTMLButtonElement) {
+    if (!id.trim()) {setMessage("此结果缺少文档编号，请重新搜索。");return;}
+    if (embeddedLedgerOpen !== undefined) {
+      if (busy || note.trim()) {setMessage("请先处理当前审核或备注，再打开文档。");return;}
+      if (!onOpenDocument) {setMessage("暂不能打开这份文档，请保留当前搜索结果。");return;}
+      onOpenDocument(id,trigger);
+      return;
+    }
+    void selectDocument(id);
+  }
   async function selectDocument(id:string|null) {
     if(id===documentId)return;
     if(draftDirty.current){
@@ -362,7 +372,7 @@ export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMa
     onTrail?.(levels);
   }, [selected, onTrail]);
   const embedded = embeddedLedgerOpen !== undefined;
-  const content = <><p>候选、已接受知识和提取文本分别展示；审核由当前使用者作出。</p>
+  const content = <>{!initialCandidate && <><p>候选、已接受知识和提取文本分别展示；审核由当前使用者作出。</p>
     <form onSubmit={event=>{event.preventDefault();void search();}} tabIndex={-1} data-section="search"><label>搜索内容 <input value={query} onChange={event=>setQuery(event.target.value)} /></label><button>搜索</button></form>
     {!embedded && !initialCandidate && <button type="button" aria-expanded={ledgerMode === "visible"}
       onClick={() => setLedgerMode(mode => mode === "visible" ? "hidden" : "visible")}>
@@ -373,8 +383,8 @@ export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMa
       {(embedded || ledgerMode !== "new") && <KnowledgeLedger hidden={embedded ? !embeddedLedgerOpen : ledgerMode !== "visible"} onOpen={id => void open(id)} />}
     </div>
     <h4>来源提取文本</h4><ul tabIndex={-1} data-section="transforms" aria-label="来源提取文本列表">{transforms.map(item=><li key={String(item.transform_id)}>{String(item.head)} · 来源 {String(item.source_id)} · 引擎 {String(item.engine)}</li>)}</ul>
-    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button onClick={()=>void selectDocument(String(item.document_id))}>{documentDisplayTitle(String(item.title))} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
-    {documentId?<div><button onClick={()=>void selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}
+    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button type="button" onClick={event=>openSearchDocument(String(item.document_id),event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)}>{documentDisplayTitle(String(item.title))} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
+    {!embedded && documentId?<div><button onClick={()=>void selectDocument(null)}>关闭搜索文档</button><CanonicalLibrarySpace key={documentId} purpose="reader" initialDocumentId={documentId} onDirtyChange={value=>{draftDirty.current=value;}}/></div>:null}</>}
     {selected ? <article aria-label="候选对照" data-knowledge-id={String(selected.knowledge_id)}><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}
       {fixedResearch?<FixedResearchPreview key={String(selected.knowledge_id)} value={fixedResearch}/>:null}
       <label>审核者 <input value={reviewer} onChange={event=>setReviewer(event.target.value)} /></label><label>审核备注 <textarea value={note} onChange={event=>setNote(event.target.value)} /></label>
@@ -387,6 +397,8 @@ export function CanonicalKnowledgeSpace({resourceRequest,initialCandidate,showMa
     {message?<p role="status">{message}</p>:null}
     {failureReason?<p className="state-reason">{failureReason}</p>:null}
     {unsavedDraft.dialog}</>;
+  // The fixed candidate already has a review region with a close action.
+  if (initialCandidate) return content;
   return embedded
     ? <section className="space-card" aria-label="知识账本" hidden={!embeddedLedgerOpen}>{content}</section>
     : <Section title="知识库">{content}</Section>;

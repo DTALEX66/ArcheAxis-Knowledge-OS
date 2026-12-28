@@ -77,3 +77,84 @@ it("sends search and favorites to Core, keeps the query across a retained panel 
   await waitFor(()=>expect(queries().at(-1)?.[1].body).toMatchObject({view:"favorites",filter:{q:""},cursor:null}));
   expect(writes()).toHaveLength(0);
 });
+
+// A real Dock switch disconnects the original button and temporarily clamps
+// scrollTop to zero. Deliberately hold the fresh scope result across that gap.
+it.each(["return","gesture","revoked","rail","epoch"] as const)("restores only a fresh, untouched P23 visit (%s)",async mode=>{
+  const view=render(<PersonalAssetsSpace active/>);
+  const before=await screen.findByRole("button",{name:"预览 旧笔记"});
+  const list=screen.getByRole("region",{name:"资源浏览区"});
+  list.scrollTop=1400;
+  fireEvent.scroll(list);
+  fireEvent.click(before);
+  await screen.findByText("固定正文");
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  const previews=()=>core.mock.calls.filter(([op])=>op==="personal_resources_preview").length;
+  const count=previews();
+  view.rerender(<PersonalAssetsSpace active={false}/>);
+  expect(before).not.toBeInTheDocument();
+  expect(screen.queryByText("固定正文")).not.toBeInTheDocument();
+  list.scrollTop=0;
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const fresh=mode==="epoch"?{...scope,restore_epoch:"next"}:scope;
+  core.mockImplementationOnce(async(op)=>{
+    expect(op).toBe("ui_state_read");
+    await gate;
+    return fresh;
+  });
+  if(mode==="epoch")core.mockImplementationOnce(async(op)=>{
+    expect(op).toBe("personal_resources_query");
+    return {...page,...fresh,revision};
+  });
+  revoked=mode==="revoked";
+  view.rerender(<PersonalAssetsSpace active keepRailFocus={mode==="rail"}/>);
+  expect(screen.queryByText("旧笔记")).not.toBeInTheDocument();
+  expect(screen.queryByText("固定正文")).not.toBeInTheDocument();
+  const search=screen.getByRole("searchbox");
+  if(mode==="gesture"){fireEvent.pointerDown(search);search.focus();}
+  release();
+  if(mode==="revoked"){
+    await screen.findByText("还没有可浏览的资源");
+    expect(screen.queryByText("旧笔记")).not.toBeInTheDocument();
+    expect(previews()).toBe(count);
+  }else{
+    const row=await screen.findByRole("button",{name:"预览 旧笔记"});
+    expect(row).not.toBe(before);
+    if(mode==="epoch"){
+      await screen.findByText("工作区已恢复或切换，已按当前权限重新读取。");
+      expect(previews()).toBe(count);
+      expect(screen.queryByText("固定正文")).not.toBeInTheDocument();
+    }else{
+      await screen.findByText("固定正文");
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      expect(previews()).toBe(count+1);
+    }
+    if(mode==="return")await waitFor(()=>expect(row).toHaveFocus());
+    else expect(row).not.toHaveFocus();
+  }
+  if(mode==="gesture")expect(search).toHaveFocus();
+  expect(list.scrollTop).toBe(mode==="return"||mode==="rail"?1400:0);
+  expect(writes()).toHaveLength(1);
+});
+it("withdraws the previous page and inspector while a manual refresh rechecks access",async()=>{
+  render(<PersonalAssetsSpace active/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  await screen.findByText("固定正文");
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  core.mockImplementationOnce(async(op)=>{
+    expect(op).toBe("ui_state_read");
+    await gate;
+    return scope;
+  });
+  revoked=true;
+  fireEvent.click(screen.getByRole("button",{name:"刷新资源"}));
+  expect(screen.queryByText("固定正文")).not.toBeInTheDocument();
+  expect(screen.queryByText("旧笔记")).not.toBeInTheDocument();
+  release();
+  await screen.findByText("还没有可浏览的资源");
+  expect(core.mock.calls.filter(([op])=>op==="personal_resources_preview")).toHaveLength(1);
+  expect(writes()).toHaveLength(1);
+});

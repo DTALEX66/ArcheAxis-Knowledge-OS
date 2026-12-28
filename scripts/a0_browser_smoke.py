@@ -874,9 +874,16 @@ def read_navigation_levels(page) -> dict[str, object]:
     focused = page.evaluate("() => document.activeElement?.dataset?.section ?? null")
     assert focused == "anchors", focused
 
-    source_button = page.locator("nav[aria-label='保留原件']").get_by_role(
-        "button", name=A0_SOURCE["original_name"], exact=True)
+    source_name = A0_SOURCE["original_name"]
+    source_button = page.locator('.space-view[data-space-page="02"]').get_by_role(
+        "button", name=f"打开原件 {source_name} · {A0_SOURCE['source_revision'][:12]}", exact=True)
+    source_button.focus()
+    assert source_button.get_attribute("aria-current") == "true", "source focus did not select the original"
     source_button.click()
+    title = page.locator('.space-view[data-space-page="03"] .reader-original-title')
+    current = title.get_by_role("heading", name=f"来源 {source_name}", exact=True)
+    current.wait_for()
+    title.get_by_text("系统与诊断", exact=True).click()
     # The object path is the tertiary level of the product navigation, so it lives in
     # that drawer rather than in the page frame.
     def drawer_trail() -> str:
@@ -892,12 +899,12 @@ def read_navigation_levels(page) -> dict[str, object]:
 
     # The ordinary trail carries the source's display name and saved-version state.
     # Read the immutable identity through the actual diagnostics action instead.
-    receipt_button = page.get_by_role("button", name="查看诊断：原件与来源详细信息", exact=True)
+    receipt_button = title.get_by_role("button", name="查看诊断：原件编号与版本详细信息", exact=True)
     receipt_button.wait_for()
     trail = drawer_trail()
     assert A0_SOURCE["original_name"] in trail and "来源原件" in trail and "已保存原件" in trail, trail
     assert A0_SOURCE["source_id"] not in trail and A0_SOURCE["source_revision"] not in trail, trail
-    assert source_button.get_attribute("aria-current") == "true", "source selection was not retained"
+    assert current.get_attribute("aria-current") == "true", "source selection was not retained"
     receipt_button.click()
     diagnostic = page.get_by_role("dialog", name="系统与诊断", exact=True)
     diagnostic.wait_for()
@@ -2190,8 +2197,16 @@ def canonical_host_surface(browser, problems):
         # Source-oriented compatibility entry still exposes original-file imports and the
         # immutable identity behind the selected object's display trail.
         page.evaluate("location.hash = 'space=library'")
-        page.get_by_role("heading", name="资料库", exact=True).first.wait_for()
-        assert page.get_by_label("导入原件", exact=True).count() == 1
+        library = page.locator('.space-view[data-space-page="02"] .stitch-library-browser')
+        library.get_by_role("heading", name="资料与知识", exact=True).wait_for()
+        assert library.get_by_role("button", name="导入原件", exact=True).count() == 1
+        assert page.locator('label.content-import[data-section="import"]').count() == 0
+        library.get_by_role("button", name="导入原件", exact=True).click()
+        intake = page.locator('.space-view[data-space-page="16"] .stitch-exchange-workspace')
+        intake.get_by_role("heading", name="导入资料", exact=True).wait_for()
+        assert intake.locator('.exchange-choose-file input[type="file"]').count() >= 1
+        intake.get_by_role("button", name="返回资料库", exact=True).click()
+        library.get_by_role("heading", name="资料与知识", exact=True).wait_for()
         source_navigation = read_navigation_levels(page)
         navigate_ui_page(page,"01")
         page.get_by_role("button",name="AAOS 聚焦模式实测题",exact=True).click()
@@ -2351,7 +2366,11 @@ def main(dist: Path | None = None) -> None:
             page.keyboard.press("Escape")
             page.get_by_role("dialog", name="全局命令").wait_for(state="detached")
             page.evaluate("location.hash = 'space=learning'")
-            page.get_by_role("heading", name="学习", exact=True).first.wait_for()
+            journey = page.locator('.space-view[data-space-page="06"]')
+            journey.get_by_role("heading", name="学习路径", exact=True).first.wait_for()
+            journey.get_by_role("region", name="学习路径内容", exact=True).wait_for()
+            journey.get_by_role("tabpanel", name="继续学习", exact=True).wait_for()
+            assert journey.locator('[data-learning-library-tab="continue"][aria-selected="true"]').count() == 1
             assert page.get_by_role("button", name="视觉课件").count() == 0
             assert page.get_by_role("button", name="空间记忆").count() == 0
             activity = show_status_tools(page).get_by_role("region", name="活动与发送状态")

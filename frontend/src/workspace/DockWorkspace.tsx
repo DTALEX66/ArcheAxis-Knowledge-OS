@@ -120,12 +120,17 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   return()=>{window.removeEventListener("workspace-restore-start",clear);window.removeEventListener("workspace-invalidated",clear);};
  },[changeSource]);
  const components=useMemo(()=>({business:function BusinessSlot(panel:IDockviewPanelProps){const slot=useRef<HTMLDivElement>(null);const panelId=presentationPanelId(panel.api.id);useLayoutEffect(()=>{const container=slot.current;if(container)container.appendChild(registry.host(panelId));const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{visibility.dispose();if(parking.current&&registry.host(panelId).parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
- const viewFor=(panelId:string):ViewProps=>{
+ const viewPage=(host:string)=>retained.current.get(host)?.uiPageId;
+ const viewFor=(panelId:string,requested=panelId):ViewProps=>{
   const saved=retained.current.get(panelId);if(saved)return saved;
-  const objectId=documentObjectId(panelId),pageId=objectId?"03":panelId,definition=findUiPage(pageId);
+  const objectId=documentObjectId(panelId);
+  // Historical 03 is also the empty library host. Only a bound document or
+  // a retained reader establishes an actual object for the reading page.
+  const pageId=objectId?"03":requested==="03"?"02":requested;
+  const definition=findUiPage(pageId);
   return {...current.current,uiPageId:pageId,spaceId:definition?.space??"workspace",selectedCapabilityId:null,initialDocumentId:objectId,navigation:undefined,onTrail:undefined};
  };
- const ensure=(panelId:string)=>{if(!retained.current.has(panelId))retained.current.set(panelId,viewFor(panelId));registry.host(panelId);};
+ const ensure=(panelId:string,requested=panelId)=>{if(!retained.current.has(panelId))retained.current.set(panelId,viewFor(panelId,requested));registry.host(panelId);};
  // 宿主身份只决定保留的业务会话；标签使用该宿主最后获准展示的页面。
  const titleFor=(panelId:string)=>{const saved=retained.current.get(panelId),objectId=documentObjectId(panelId)??(saved?.uiPageId==="03"?saved.initialDocumentId:undefined);if(objectId){const title=documentTitles.current.get(objectId)??(documentObjectId(panelId)?`文档 · ${objectId.slice(-8)}`:findUiPage(saved?.uiPageId??"03")?.label??"文档"),owner=documentSessions.session(objectId).owner;return `${title}${working?.state.drafts?.[objectId]?" · 未保存":""}${owner&&owner!==registry.key(panelId)?" · 只读":""}`;}return findUiPage(saved?.uiPageId??(saved?.selectedCapabilityId?"18":panelId))?.label??panelId;};
  const updateTitles=()=>{if(!api.current)return;quiet(()=>{for(const panel of api.current!.panels){const title=titleFor(panel.id);if(panel.title!==title)panel.api.setTitle(title);}});};
@@ -151,11 +156,11 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const expandedPreference=()=>{
   const saved=responsiveLayout.current,dock=api.current;
   // Close/add events may still be coalesced when the next resize/save arrives.
-  if(saved&&dock&&(saved.registered_panels.length!==dock.panels.length||saved.registered_panels.some(id=>!dock.getPanel(id)))){responsiveLayout.current=null;setCompactFallback(false);}
+  if(saved&&dock&&(saved.registered_panels.length!==dock.panels.length||saved.registered_panels.some(id=>!dock.getPanel(presentationPanelId(id))))){responsiveLayout.current=null;setCompactFallback(false);}
   return responsiveLayout.current;
  };
  const apply=(layout:typeof layoutPresets.default,notify=true)=>{
-  if(!api.current)return;layout.registered_panels.map(presentationPanelId).forEach(ensure);
+  if(!api.current)return;layout.registered_panels.forEach(page=>ensure(presentationPanelId(page),page));
   const {width,height}=surfaceSize.current,active=api.current.activePanel?.id;
   const compact=width>0&&height>0&&!layoutFitsSurface(layout,width,height)&&tabbedLayout(layout)!==layout;
   hydrating.current=true;try{restoreLayout(api.current,compact?tabbedLayout(layout,active):layout,{workspaceId,epoch});responsiveLayout.current=compact?layout:null;setCompactFallback(compact);updateTitles();setPreset(layout.preset_id);setLocked(layout.schema_version===2?layout.locked??false:false);refresh(v=>v+1);}finally{hydrating.current=false;}if(notify)synchronize();
@@ -163,7 +168,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const fitWorkspace=()=>{
   const dock=api.current,{width,height}=surfaceSize.current;if(!dock||hydrating.current||width<=0||height<=0)return;
   const previous=expandedPreference(),active=dock.activePanel?.id;
-  const layout=previous??captureLayout(dock,presetRef.current,{workspaceId,epoch,locked:lockedRef.current});
+  const layout=previous??captureLayout(dock,presetRef.current,{workspaceId,epoch,locked:lockedRef.current,viewPage});
   if(!previous&&tabbedLayout(layout)===layout)return;
   if(previous?!layoutFitsSurface(previous,width,height):layoutFitsSurface(layout,width,height))return;
   apply(layout,false);if(active)open(active,undefined,false);
@@ -206,7 +211,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
     if(alive)onInitialLayoutSettled?.();
   });return()=>{alive=false;};},[ready,workspaceId,epoch,onInitialLayoutSettled]);
  const onReady=(event:DockviewReadyEvent)=>{api.current=event.api;open(id,undefined,false);event.api.onDidActivePanelChange(()=>synchronize());event.api.onDidRemovePanel(()=>{if(!hydrating.current&&!controlled.current)interaction.current++;refresh(v=>v+1);});event.api.onDidLayoutChange(()=>{if(hydrating.current||!mounted.current)return;try{
-  const layout=captureLayout(event.api,presetRef.current,{workspaceId,epoch,locked:lockedRef.current});
+  const layout=captureLayout(event.api,presetRef.current,{workspaceId,epoch,locked:lockedRef.current,viewPage});
   // Tab selection is presentation only. A deliberate panel addition/close replaces
   // the temporary projection, so growing the window cannot resurrect closed tabs.
   controller.stage(expandedPreference()??layout);setNotice("");
@@ -283,7 +288,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
    <button aria-pressed={locked} onClick={()=>{interaction.current++;const next=!locked;setLocked(next);const expanded=expandedPreference();if(expanded?.schema_version===2)responsiveLayout.current={...expanded,locked:next};api.current?.updateOptions({locked:next,disableDnd:next||compactFallback});}}>锁定布局</button>
    <select aria-label="布局预设" value={preset} disabled={locked} onChange={e=>action(()=>apply(layoutPresets[e.target.value as keyof typeof layoutPresets]))}>{Object.keys(layoutPresets).map(name=><option key={name} value={name}>{layoutPresetLabels[name as keyof typeof layoutPresets]}</option>)}</select>
    <button disabled={locked} onClick={()=>action(()=>apply(layoutPresets.default))}>重置视图布局</button>
-   <button onClick={()=>action(async()=>{if(api.current)controller.stage(expandedPreference()??captureLayout(api.current,preset,{workspaceId,epoch,locked}));await controller.save();})}>保存布局</button>
+   <button onClick={()=>action(async()=>{if(api.current)controller.stage(expandedPreference()??captureLayout(api.current,preset,{workspaceId,epoch,locked,viewPage}));await controller.save();})}>保存布局</button>
    <button onClick={()=>action(async()=>{await controller.read();setNotice("已读取已保存的布局；当前视图保留。请确认是否应用。");})}>读取已保存布局</button>
    <button disabled={locked} onClick={()=>action(()=>{if(controller.snapshot){apply(controller.snapshot.layout);setNotice("已应用保存的布局；草稿和任务保留。");}})}>应用已保存布局</button>
    <button disabled={locked} onClick={()=>action(async()=>{const recovered=await controller.recover(Math.max(320,window.innerWidth),Math.max(240,window.innerHeight));apply(recovered.layout);})}>确认布局恢复</button>

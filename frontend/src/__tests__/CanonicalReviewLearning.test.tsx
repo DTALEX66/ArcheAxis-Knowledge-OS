@@ -18,6 +18,24 @@ vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 beforeEach(resetDiagnostics);
 describe("finite knowledge and learning commands",()=>{
  beforeEach(()=>{bridge.call.mockReset();});
+ it.each([true,false])("SIMULATED P03 keeps candidate review scoped, matching source version %s",async(matching)=>{
+  const bound={source_id:"src",source_revision:"a".repeat(64),anchor_id:"anchor",knowledge_id:"k",transform_id:1,sha256:"a".repeat(64)};
+  bridge.call.mockImplementation(async(op:string)=>{
+   if(op==="knowledge_get")return {...bound,body:"候选正文",title:"资料",version:"v1",status:"candidate"};
+   if(op==="knowledge_qualification")return {};
+   if(op==="anchor_resolve")return {...bound,current_source_revision:matching?bound.source_revision:"b".repeat(64),status:"CURRENT",scope:"locator_provenance_only"};
+   throw new Error(op);
+  });
+  const view=render(<CanonicalKnowledgeSpace initialCandidate={bound} showMachine={false}/>);
+  if(matching)expect(await screen.findByRole("article",{name:"候选对照"})).toHaveTextContent("候选正文");
+  else {
+   await screen.findByText(/候选或来源绑定读取失败/);
+   expect(screen.queryByRole("button",{name:"接受当前候选"})).toBeNull();
+  }
+  expect(screen.queryByRole("button",{name:"搜索"})).toBeNull();
+  expect(view.container.querySelector("section.space-card, .canonical-sources, input[type=file]")).toBeNull();
+  expect(bridge.call.mock.calls.some(([name])=>name==="knowledge_review")).toBe(false);
+ });
  it("guards both closing and replacing an unsaved search document",async()=>{
   const doc={document_id:"original",title:"原创内容",source_id:null,source_revision:null,version:1,content_sha256:"a".repeat(64),editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"随手记录"}]}]},text_projection:"随手记录",blocks:[]};
   const second={...doc,document_id:"second",title:"第二文档"};

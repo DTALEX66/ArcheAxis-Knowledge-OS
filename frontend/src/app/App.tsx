@@ -206,7 +206,9 @@ function AppBody() {
   const [selectedCapabilityId, setSelectedCapabilityId] = useState<string | null>(initialNavigation?.capabilityId ?? null);
   const [sectionNavigation, setSectionNavigation] = useState<{ spaceId: SpaceId; section: string; sequence: number }>({ spaceId: "library", section: "sources", sequence: 0 });
   const [objectTrail, setObjectTrail] = useState<readonly ObjectTrailLevel[]>([]);
-  const [sectionNotice, setSectionNotice] = useState<string | null>(null);
+  const unresolvedLink = "无法定位此链接。已保留当前工作区，你可以从导航重新选择。";
+  const [sectionNotice, setSectionNotice] = useState<string | null>(() =>
+    window.location.hash && !initialNavigation ? unresolvedLink : null);
   const [inspectionTarget, setInspectionTarget] = useState<InspectionTarget | null>(null);
   // Empty inspection never claims a desktop column until explicitly requested.
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -327,10 +329,12 @@ function AppBody() {
     // A newer physical gesture wins while the retained panel is being attached.
     const gestures = new AbortController();
     const cancelAssetFocus = () => {assetFocus.current=null;pageFocus.current=null;};
-    if (uiPageId==="23" && assetFocus.current) {
+    if (uiPageId==="23") {
       const options={capture:true,signal:gestures.signal};
       window.addEventListener("pointerdown",cancelAssetFocus,options);
       window.addEventListener("keydown",cancelAssetFocus,options);
+      window.addEventListener("wheel",cancelAssetFocus,options);
+      window.addEventListener("blur",cancelAssetFocus,{signal:gestures.signal});
     }
     const focusTitle=()=>{
       if(pageFocus.current!==uiPageId||++tries>32)return;
@@ -356,6 +360,8 @@ function AppBody() {
           const startup=firstPageFocus.current;
           firstPageFocus.current=false;
           if(startup && document.activeElement && document.activeElement!==document.body)return;
+          if(uiPageId==="23" && host?.contains(document.activeElement) &&
+            document.activeElement?.closest('[data-sideglass-active-view="true"] [data-section="assets"]'))return;
           if(host?.contains(document.activeElement)&&document.activeElement?.matches("input,textarea,[contenteditable=true],[data-reader-position],[data-task-id]"))return;
           if(uiPageId==="17" && host?.contains(document.activeElement) &&
             document.activeElement?.closest("[data-entry-id],[data-task-id]"))return;
@@ -602,6 +608,7 @@ function AppBody() {
       if(window.location.hash!==hash) window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
       navigationHash.current=hash;
       if(id==="19") setSettingsEntry(undefined);
+      if(id==="02")setSectionNavigation({spaceId:"library",section:"sources",sequence:0});
       // A new explicit visit to Exchange must not replay an older object-tab request.
       if(id==="16")setSectionNavigation(previous=>({spaceId:"exchange",section:"",sequence:previous.sequence+1}));
       onAccepted?.();
@@ -719,7 +726,10 @@ function AppBody() {
       if(window.location.hash===navigationHash.current)return;
       if(restoringRef.current || recoveryBarrier.current || composing.current){window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${navigationHash.current}`);return;}
       const target = resolveNavigationHash(window.location.hash);
-      if (!target) return;
+      if (!target) {
+        setSectionNotice(window.location.hash ? unresolvedLink : null);
+        return;
+      }
       const retainedAiJourney = uiPageId !== undefined && ["13", "14", "22"].includes(uiPageId) &&
         target.pageId !== undefined && ["13", "14", "22"].includes(target.pageId) &&
         activeSpace === "ai-assets" && target.spaceId === "ai-assets" && !selectedCapabilityId && !target.capabilityId;
@@ -788,6 +798,40 @@ function AppBody() {
       if(section.route.settingsSection)requestSettingsSection(section.route.settingsSection);
       else requestPage(section.route.pageId);
       return;
+    }
+    if(activeSpace==="library"){
+      const selectGroup=()=>{
+        setSectionNotice(null);
+        setSectionNavigation(previous=>({spaceId:"library",section:section.id,sequence:previous.sequence+1}));
+      };
+      if(section.id==="documents"||section.id==="sources"||(section.id==="anchors"&&uiPageId==="02")){
+        // Keep the list filters and the same dirty-work guard as normal page visits.
+        if(uiPageId==="02"){setRailKeyboardPage(null);selectGroup();}
+        else requestPage("02",false,selectGroup);
+        return;
+      }
+      if(section.id==="versions"){
+        if(uiPageId!=="20")requestPage("20",false,selectGroup);
+        else {
+          selectGroup();
+          if(!focusSpaceSection("versions"))setSectionNotice("请先选择已保存文档，再查看文档版本。");
+        }
+        return;
+      }
+      if(section.id==="anchors"){
+        selectGroup();
+        const target=uiPageId==="03" ? focusSpaceSection("anchors") : null;
+        if(target instanceof HTMLDetailsElement)target.open=true;
+        if(target)return;
+        const tools=uiPageId==="03" ? focusSpaceSection("anchor-tools") : null;
+        if(tools instanceof HTMLButtonElement){
+          if(tools.getAttribute("aria-expanded")!=="true")tools.click();
+          requestAnimationFrame(()=>{
+            if(tools.isConnected && tools.closest('[data-sideglass-active-view="true"]') && tools.getAttribute("aria-expanded")==="true")focusSpaceSection("anchors");
+          });
+        } else setSectionNotice("请先打开实际来源原件或已核对原件版本的关联文档，再查看来源锚点。");
+        return;
+      }
     }
     if(uiPageId==="16"&&activeSpace==="exchange"&&(section.id==="sources"||section.id==="export")){
       // This is the existing retained Exchange tab switch, not a cross-page
@@ -1479,7 +1523,16 @@ function AppBody() {
           if(document.activeElement===origin.opener)return;
         }
         (menuTrigger.current??document.querySelector<HTMLElement>('.orbit-utilities:not([open]) > summary, button[aria-label="全部页面，打开产品导航"]'))?.focus();
-      }} contentClassName="ui-navigation-drawer"><button className="ui-navigation-close" onClick={()=>{navigationCancelled.current=true;setNavigationOpen(false);}}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{setNavigationOpen(false);globalThis.setTimeout(()=>focusRegion(region),120);}} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
+      }} contentClassName="ui-navigation-drawer"><button className="ui-navigation-close" onClick={()=>{navigationCancelled.current=true;setNavigationOpen(false);}}>关闭导航</button><NavTrail levels={trailLevels} onJump={region=>{
+        const group=activeSpace==="library"?sections.find(row=>row.state==="ready" && row.region===region):undefined;
+        if(group)pendingSection.current=group;
+        setNavigationOpen(false);
+        globalThis.setTimeout(()=>{
+          if(!group){focusRegion(region);return;}
+          if(pendingSection.current!==group)return;
+          pendingSection.current=null;activateSection(group);
+        },120);
+      }} /><SpaceRail active={activeSpace} onNavigate={navigate} onOpenCapability={openCapability} activeCapabilityId={selectedCapabilityId} spaces={SPACES} pageId={uiPageId} onPage={openPage}/>
         <button type="button" onClick={()=>openPage("17")}>全部能力与规划</button>
         <details className="fusion-all-pages">
           <summary>所有页面</summary>

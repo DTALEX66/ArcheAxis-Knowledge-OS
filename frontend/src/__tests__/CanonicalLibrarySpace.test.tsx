@@ -34,6 +34,64 @@ let doc = { document_id: "doc_test", source_id: source.source_id, source_revisio
 
 beforeEach(resetDiagnostics);
 describe("canonical content sample", () => {
+  it("SIMULATED P02 object navigation stays on the formal list and delegates a ledger search document to the reader",async()=>{
+    const original=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{
+      if(op==="search")return {items:[],transforms:[],documents:[{...doc,head:"来源中的文字"}]};
+      return original(op,p);
+    });
+    const open=vi.fn();
+    const props={spaceId:"library" as const,uiPageId:"02",onInspect:vi.fn(),onNavigate:vi.fn(),onOpenPage:vi.fn(),onOpenDocument:open};
+    const show=(section:string,sequence:number)=><SpaceView {...props} navigation={{spaceId:"library",section,sequence}}/>;
+    const view=render(show("anchors",1));
+    const focus=()=>document.activeElement;
+    await waitFor(()=>expect(focus()).toHaveAttribute("data-section","anchors"));
+    expect(focus()).toHaveTextContent("请先选择实际来源原件");
+    const sourceButton=await screen.findByRole("button",{name:/^打开原件 样板\.txt/});
+    view.rerender(show("sources",2));
+    expect(focus()).toHaveAttribute("data-section","sources");
+    expect(focus()).toContainElement(sourceButton);
+    act(()=>sourceButton.focus());
+    expect(sourceButton).toHaveAttribute("aria-current","true");
+    const user=userEvent.setup();
+    await user.click(screen.getByRole("button",{name:"浏览知识账本"}));
+    await user.click(screen.getByRole("button",{name:"搜索"}));
+    const results=await screen.findByRole("list",{name:"普通文档列表"});
+    view.rerender(show("documents",3));
+    expect(focus()).toHaveAttribute("aria-label","已保存文档");
+    await user.click(await within(results).findByRole("button",{name:/版本 1/}));
+    expect(open.mock.calls.map(([id])=>id)).toEqual([doc.document_id]);
+    expect(view.container.querySelector(".canonical-sources, .canonical-library, [data-section=import]")).toBeNull();
+  });
+  it("SIMULATED P03 pins the active source, its trail and the three-part diagnostic receipt",async()=>{
+    const original=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="source_get"?source:original(op,p));
+    const trail=vi.fn(), diagnostics=renderHook(useDiagnostics);
+    const view=render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}} onTrail={trail}/>);
+    const title=await screen.findByRole("heading",{name:"来源 "+source.original_name});
+    expect(title).toHaveAttribute("aria-current","true");
+    const reader=title.closest(".reader-original-title") as HTMLElement;
+    expect(reader.querySelector("details[data-section=anchors]")).toHaveAttribute("tabindex","-1");
+    const user=userEvent.setup();
+    await user.click(within(reader).getByText("系统与诊断"));
+    await user.click(within(reader).getByRole("button",{name:/原件编号与版本详细信息/}));
+    expect(diagnostics.result.current.find(row=>row.label==="原件编号与版本详细信息")?.payload)
+      .toEqual({source_id:source.source_id,source_revision:source.source_revision,sha256:hash});
+    expect(trail).toHaveBeenLastCalledWith([
+      expect.objectContaining({label:"来源原件"}),expect.objectContaining({label:source.original_name,detail:"已保存原件"}),
+    ]);
+    expect(view.container.querySelector(".canonical-sources")).toBeNull();
+  });
+  it("SIMULATED P16 opens import after a cold start with a remembered document and honors explicit export",async()=>{
+    const props={spaceId:"exchange" as const,uiPageId:"16",initialDocumentId:doc.document_id,onInspect:vi.fn(),onNavigate:vi.fn()};
+    const view=render(<SpaceView {...props}/>);
+    expect(await screen.findByRole("button",{name:"原件与转换"})).toHaveAttribute("aria-pressed","true");
+    expect(bridge.call.mock.calls.some(([name])=>name==="document_get")).toBe(false);
+    view.rerender(<SpaceView {...props} navigation={{spaceId:"exchange",section:"export",sequence:1}}/>);
+    await waitFor(()=>expect(screen.getByRole("button",{name:"文档导出"})).toHaveAttribute("aria-pressed","true"));
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:doc.document_id});
+    expect(bridge.call.mock.calls.some(([name])=>name==="document_export")).toBe(false);
+  });
   it("P20 offers saved-version targets before advanced restore, and keeps a prior fixed read on failure",async()=>{
     const current={...doc,document_id:"version_timeline_test",source_id:null,source_revision:null,title:"版本样本",version:3};
     const oldBody={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史固定正文"};

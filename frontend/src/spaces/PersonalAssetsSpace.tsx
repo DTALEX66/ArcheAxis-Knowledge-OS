@@ -45,7 +45,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   const origin=useRef<HTMLButtonElement|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const scroll=useRef(0);
-  const restoring=useRef(false);
+  const restoring=useRef<{top:number;pin?:string}>();
   const wasActive=useRef(active);
   const directory=useResourceDirectory(active,request(criteria));
   const {page,selected,detail,notice,error,loading,writing,change,close,choose,recheck}=directory;
@@ -66,26 +66,49 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     if(waitingCollection && first)setCriteria(c=>({...c,collection:first}));
   },[waitingCollection,page]);
 
+  const selectedKey=selected && pinKey(selected);
   useLayoutEffect(()=>{
-    if(!active && wasActive.current){
-      restoring.current=true;
-    }
+    if(!active && wasActive.current)restoring.current={top:scroll.current,pin:selectedKey};
     wasActive.current=active;
-    if(!active || !restoring.current || loading || !visible)return;
-    restoring.current=false;
-    const host=list.current;
-    if(!host)return;
-    host.scrollTop=scroll.current;
-    const frame=requestAnimationFrame(()=>{
-      if(keepRailFocus || document.querySelector('[aria-modal="true"]'))return;
+    if(!active || !restoring.current)return;
+    const watch=new AbortController();
+    const cancel=()=>{restoring.current=undefined;watch.abort();};
+    for(const event of ["pointerdown","keydown","wheel","blur"])
+      window.addEventListener(event,cancel,{capture:event!=="blur",signal:watch.signal});
+    return ()=>watch.abort();
+  },[active,selectedKey]);
+
+  // The returning Dock panel may still be parked. Wait for the new scope,
+  // rows and preview; never reuse the detached inspector button.
+  useLayoutEffect(()=>{
+    const pending=restoring.current;
+    if(!active || !pending)return;
+    if(error || pending.pin!==selectedKey){restoring.current=undefined;return;}
+    if(loading || !visible || (selectedKey && !detail))return;
+    let frame=0,tries=0;
+    const restore=()=>{
+      if(restoring.current!==pending)return;
+      const host=list.current;
+      if(!host?.isConnected || host.closest('[hidden],[inert],[aria-hidden="true"],[data-sideglass-active-view="false"]') ||
+          (host.closest(".dock-workspace") && !host.getClientRects().length)){
+        if(++tries<32)frame=requestAnimationFrame(restore);
+        else restoring.current=undefined;
+        return;
+      }
+      restoring.current=undefined;
+      if(document.querySelector('[aria-modal="true"]'))return;
+      const row=host.querySelector<HTMLButtonElement>('.resource-open[aria-pressed="true"]');
+      if(pending.pin && !row)return;
+      host.scrollTop=pending.top;
+      if(!row)return;
+      origin.current=row;
       const focused=document.activeElement;
-      if(focused && focused!==document.body && !focused.matches(".aaos-page-title"))return;
-      const trigger=origin.current;
-      if(trigger?.isConnected)trigger.focus({preventScroll:true});
-      else heading.current?.focus({preventScroll:true});
-    });
+      if(keepRailFocus || (focused && focused!==document.body && focused!==heading.current))return;
+      row.focus({preventScroll:true});
+    };
+    frame=requestAnimationFrame(restore);
     return ()=>cancelAnimationFrame(frame);
-  },[active,keepRailFocus,loading,visible]);
+  },[active,keepRailFocus,loading,visible,selectedKey,detail,error]);
 
   function update(next:Criteria){
     const nextText=next.filter.q??"";
@@ -115,6 +138,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     });
   }
   function select(pin:ResourcePin,button:HTMLButtonElement){
+    scroll.current=list.current?.scrollTop??scroll.current;
     origin.current=button;
     setTrail([]);
     setRouteError("");
@@ -133,6 +157,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   }
   async function readSource(item:ResourceItem){
     if(!item.source_id || !item.source_revision || !onReadSource)return;
+    scroll.current=list.current?.scrollTop??scroll.current;
     const pin={kind:"source",id:item.source_id,revision:item.source_revision};
     const fresh=await recheck(pin);
     if(!fresh)return;
@@ -140,6 +165,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       setRouteError("原件暂未打开，请保留本次预览。");
   }
   async function open(row:ResourceItem,trigger:HTMLButtonElement){
+    scroll.current=list.current?.scrollTop??scroll.current;
     setRouteError("");
     if(row.pin.kind==="source"){await readSource(row);return;}
     const fresh=await recheck(row.pin);
@@ -150,6 +176,10 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     }
     if(item.page==="03" && item.pin.kind==="document" && onOpenDocument){
       onOpenDocument(item.pin.id,trigger);return;
+    }
+    if(item.page==="03"){
+      // A section link alone cannot identify the original or its reader version.
+      setRouteError("无法定位这份资源的阅读位置。请保留当前版本，或从关联原件进入。");return;
     }
     const outcome=onOpenResource?onOpenResource(item):onOpenPage?.(item.page);
     if(outcome===false || (!onOpenResource && !onOpenPage))setRouteError("无法定位这份资源，仍可在这里查看固定版本。");
@@ -165,7 +195,6 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     criteria.section==="recent"&&criteria.sort==="viewed_desc"?"打开资源预览后，会在这里留下记录。":
     "在资料库添加原件或保存笔记后，回到这里就能浏览。";
   const showEmpty=!loading && !error && page && (!page.total || waitingCollection && !page.collections.length);
-  const selectedKey=selected && pinKey(selected);
   const rows=visible?.items??[];
   const titles=new Map(rows.filter(r=>r.pin.kind==="source").map(r=>[groupKey(r),itemTitle(r)]));
   return <PageShell label="个人资源中心" className="personal-assets" sideglassStage
