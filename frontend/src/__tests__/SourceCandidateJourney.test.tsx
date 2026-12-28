@@ -11,6 +11,7 @@ import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/Arc
 import {DocumentEditor} from "../components/DocumentEditor";
 import {DockWorkspace} from "../workspace/DockWorkspace";
 import {outputReceipt} from "./fixtures/jobContentCoreFixture";
+import {directoryFixture, ORIGINAL_TEST_SCOPE} from "../test/originalDirectoryFixture";
 import {resetDiagnostics,useDiagnosticState} from "../presentation/diagnostics";
 import {appendEvidenceComparisons,type EvidenceComparison} from "../presentation/publicEvidenceComparison";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
@@ -34,6 +35,8 @@ function mockCore(mismatch=false,candidateStatus="CURRENT"){let accepted=false,k
  switch(op){
  case "source_get":if(p.source_id!==source.source_id)throw new Error("unexpected original");return source;
  case "sources_list":return {sources:[source]};case "documents_list":return {documents:[doc]};
+ case "ui_state_read":return ORIGINAL_TEST_SCOPE;
+ case "personal_resources_query":return directoryFixture([source],p);
  case "source_original":return {source_id:source.source_id,name:source.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")};
  case "document_get":return doc;case "anchors_list":return {anchors:[anchor]};case "capabilities_list":return {};
  case "jobs_get":case "job_execution_status":return state;
@@ -86,7 +89,11 @@ it.each(["16","03"])("SIMULATED real Dockview transfers the exact source/job int
  mockCore();render(<DockJourney initialPage={initialPage}/>);
  fireEvent.click(screen.getByRole("button",{name:"手动进入导入页"}));
  const exchange=await screen.findByRole("region",{name:"导入、导出与互通"});
- fireEvent.change(within(exchange).getByLabelText("筛选已读原件"),{target:{value:"保留批量页筛选"}});
+ await within(exchange).findByText("第 1 / 1 页 · 1 份原件");
+ fireEvent.change(within(exchange).getByLabelText("搜索全部原件"),{target:{value:"保留批量页筛选"}});
+ fireEvent.click(within(exchange).getByRole("button",{name:"搜索"}));
+ expect(await within(exchange).findByText("整个原件目录中没有匹配项。")).toBeVisible();
+ expect(bridge.call).toHaveBeenCalledWith("personal_resources_query",expect.objectContaining({body:expect.objectContaining({...ORIGINAL_TEST_SCOPE,filter:{kind:"source",library:"materials",q:"保留批量页筛选"},limit:24})}));
  fireEvent.click(within(exchange).getByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await within(exchange).findByRole("button",{name:"阅读此原件与整理知识候选"}));
  const reader=await screen.findByRole("region",{name:"阅读与编辑文档视图"});
@@ -97,13 +104,15 @@ it.each(["16","03"])("SIMULATED real Dockview transfers the exact source/job int
  expect(await within(reader).findByRole("textbox",{name:"选择实际引文"})).toHaveValue(text);
  expect(bridge.call).toHaveBeenCalledWith("source_job_transform",expect.objectContaining({source_id:source.source_id,job_id:"job-exact"}));
  fireEvent.click(screen.getByRole("button",{name:"手动进入导入页"}));
- expect(within(screen.getByRole("region",{name:"导入、导出与互通"})).getByLabelText("筛选已读原件")).toHaveValue("保留批量页筛选");
+ const returned=screen.getByRole("region",{name:"导入、导出与互通"});
+ expect(within(returned).getByLabelText("搜索全部原件")).toHaveValue("保留批量页筛选");
+ expect(await within(returned).findByText("整个原件目录中没有匹配项。")).toBeVisible();
  expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute","document_draft"].includes(op))).toBe(false);
 });
 it("SIMULATED refused Dock navigation leaves the retained reader unchanged and discards the pending source",async()=>{
  mockCore();const previous=bridge.call.getMockImplementation()!;
  const other={...source,source_id:"source-other",original_name:"other.txt"};
- bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>op==="sources_list"?Promise.resolve({sources:[source,other]}):op==="source_get"&&p.source_id===other.source_id?Promise.resolve(other):op==="source_original"&&p.source_id===other.source_id?Promise.resolve({source_id:other.source_id,name:other.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")}):previous(op,p));
+ bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>op==="sources_list"?Promise.resolve({sources:[source,other]}):op==="personal_resources_query"?Promise.resolve(directoryFixture([source,other],p)):op==="source_get"&&p.source_id===other.source_id?Promise.resolve(other):op==="source_original"&&p.source_id===other.source_id?Promise.resolve({source_id:other.source_id,name:other.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")}):previous(op,p));
  const view=render(<DockJourney/>);
  fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));

@@ -5,7 +5,7 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, 
 import { DEFAULT_PALETTES, PALETTE_FIELDS, type Palette } from './appearance';
 import { baseFinish } from './material';
 import { makeLens } from './liquidGeometry';
-import { rasterizeSideglassRim } from './sideglassRim';
+import { MATERIAL_RIM_PROFILE, rasterizeSideglassRim } from './sideglassRim';
 import type { AaosThemeId } from './theme';
 
 import { neutralTone, toneColor, type AmbientTone, type SurfaceStyle } from './surfaceAppearance';
@@ -215,7 +215,7 @@ export function OpticalBackdropPreview() {
           const host=rim.parentElement, box=rim.getBoundingClientRect(), w=rim.clientWidth,h=rim.clientHeight;
           if(!host||!w||!h){rim.width=0;rim.height=0;continue;}
           const radius=Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius)||13,w/2,h/2);
-          const edge=rasterizeSideglassRim(pixels,{x:(box.left-bounds.left)*scaleX,y:(box.top-bounds.top)*scaleY,width:w,height:h,radius,viewportWidth:canvas.clientWidth,viewportHeight:canvas.clientHeight,dpr:Math.min(2,window.devicePixelRatio||1),refraction:finish.refraction,light:finish.light,dark:scene.dark});
+          const edge=rasterizeSideglassRim(pixels,{profile:MATERIAL_RIM_PROFILE,x:(box.left-bounds.left)*scaleX,y:(box.top-bounds.top)*scaleY,width:w,height:h,radius,viewportWidth:canvas.clientWidth,viewportHeight:canvas.clientHeight,dpr:Math.min(2,window.devicePixelRatio||1),refraction:finish.refraction,light:finish.light,dark:scene.dark});
           const output=rim.getContext('2d');
           if(!edge||!output){rim.width=0;rim.height=0;continue;}
           if(rim.width!==edge.width)rim.width=edge.width;if(rim.height!==edge.height)rim.height=edge.height;
@@ -335,7 +335,7 @@ export function OpticalLayer({role}:{role:Role}) {
         const rect=layer.getBoundingClientRect();
         const key=[w,h,radius,dpr,rect.left,rect.top,source.width,source.height].join('/');
         if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas)return;
-        const edge=rasterizeSideglassRim(pixels,{x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
+        const edge=rasterizeSideglassRim(pixels,{profile:MATERIAL_RIM_PROFILE,x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
         if(!edge)return fallback();
         if(canvas.width!==edge.width)canvas.width=edge.width;
         if(canvas.height!==edge.height)canvas.height=edge.height;

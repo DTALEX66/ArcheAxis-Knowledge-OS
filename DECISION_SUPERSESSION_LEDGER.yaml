@@ -298,3 +298,10 @@ decisions:
     old_claim: 'The original capability placements require no review after introducing My Resources.'
     replacement: 'Keep four business and local storage libraries, one shared P23 resource index, stable page and capability IDs, and the seven-entry single-row navigation. Review all 535 existing entries (including 26 future slots) for unique primary ownership, P23 representation, precise cross-library links, permissions, and evidence. Prefer P23 for common resource management; retain specialist workflows in their business libraries. Validate first use and large mixed-resource workflows without redesigning the shell.'
     reason: 'Owner instructions on 2026-12-28 12:19–12:29 Beijing. See owner-resource-scale-20261228. Scope and verification requirements only; no implementation, release, new model/data grants or acceptance implied.'
+
+  - id: SUP-051
+    status: effective
+    supersedes: 'Any acceptance interpretation that treats thick, opaque, white glass rims or business-only checks as sufficient for visual finish. Preserve SUP-044, SUP-048, SUP-049 and SUP-050.'
+    old_claim: 'Uniform layout or shared glass components alone qualify the material and optical finish.'
+    replacement: 'Polish the existing shared glass materials and component edges across all business pages: thin refined rims, calibrated translucent and frosted surfaces, subtle internal highlights and shadows, appropriate background diffusion, legibility and consistent optical hierarchy. Flat cards reuse the same layout and components. Keep two styles, user-defined colors and backgrounds, existing navigation and the reading-paper exception. Require same-version real visual and interaction evidence; no wholesale redesign or thicker decorative borders.'
+    reason: 'Owner explicit 2026-12-28 13:15 Beijing correction: glass/frosted-glass texture and current overly thick frames lack refinement. See owner-glass-polish-20261228. No additional permissions, release or acceptance implied.'

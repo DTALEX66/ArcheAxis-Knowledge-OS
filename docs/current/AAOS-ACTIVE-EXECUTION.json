@@ -157,6 +157,15 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_glass_polish_20261228": {
+      "role": "SUPPLEMENTAL_CURRENT_SCOPE",
+      "decision_id": "OWNER-GLASS-POLISH-20261228",
+      "date": "2026-12-28",
+      "supersession": "SUP-051",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-glass-polish-20261228",
+      "scope": "Shared liquid glass and frosted material optical finish, refined thin rims, internal highlights, legibility and existing flat-card switches across registered pages.",
+      "boundary": "Preserve SUP-044/049/050, same layout, user-customizable tones/backgrounds, reading paper, no new theme, no claim of runtime or visual acceptance."
+    },
     "owner_resource_scale_20261228": {
       "role": "SUPPLEMENTAL_CURRENT_SCOPE",
       "decision_id": "OWNER-RESOURCE-SCALE-20261228",
@@ -3513,6 +3522,7 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
+    "glass_polish_ref": "#/execution_control/owner_glass_polish_20261228",
     "resource_scale_ref": "#/execution_control/owner_resource_scale_20261228",
     "window_acceptance_ref": "#/native_window_policy",
     "latest_execution_overlay": "execution_control.owner_desktop_correction_20261228",

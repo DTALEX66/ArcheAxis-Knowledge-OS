@@ -67,7 +67,7 @@ export function fixedSourceObject(kind:"source"|"exchange-source",value:SourceDt
     {state:"fixed",revision:value.source_revision,sha256:value.sha256}:{state:"not-read"}};
 }
 /** A directory selection names a target, but not a newly verified fixed body. */
-export function libraryDirectoryObject(value:SourceDto|DocumentSummaryDto|null|undefined):FutureHostObject|null{
+export function libraryDirectoryObject(value:SourceDto|DocumentSummaryDto|Pick<SourceDto,"source_id"|"source_revision"|"sha256">|null|undefined):FutureHostObject|null{
   if(!value)return null;
   if("document_id" in value)return nonempty(value.document_id)?{kind:"document",id:value.document_id,version:{state:"not-read"},
     readFacts:{kind:"directory",declaredRevision:String(value.version),declaredSha256:value.content_sha256}}:null;

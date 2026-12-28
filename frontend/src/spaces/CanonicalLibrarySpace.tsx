@@ -32,8 +32,9 @@ import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJour
 import { assertCanvasBudget, assertCanvasOriginalSize, confirmCanvasDocument, isCanvasEditor, isCanvasSource, mappedCanvasTexts, prepareCanvasDocument, verifiedCanvas, verifyCanvasExport, withCanvasEdgeEndpoints, withCanvasNodeGeometry, withCanvasNodeInFront, type CanvasSource } from "../presentation/canvasDocument";
 import { preserveBlockIdentities } from "../presentation/blockIdentity";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
+import { FullOriginalDirectory } from "./FullOriginalDirectory";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Bookmark, Layers, PencilLine, Library, Link2, FileText, Table2, Network, History, PanelsTopLeft, BookOpen } from "lucide-react";
+import { ArrowLeft, Bookmark, Layers, PencilLine, Library, Link2, Files, FileText, Table2, Network, History, PanelsTopLeft, BookOpen } from "lucide-react";
 import { SubRipReader, subRipPreview } from "../components/subRipPreview";
 import type { JSONContent } from "@tiptap/core";
 import { coreCommand } from "../api/core";
@@ -212,7 +213,7 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 }
 
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
-type LibraryProps = {futureHostActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
+type LibraryProps = {futureHostActive?:boolean;originalDirectoryActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;documentOpenRequest?:number;readerActive?:boolean;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number;explicit?:boolean};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
 
 export function CanonicalLibrarySpace(props:LibraryProps) {
   const purpose = props.purpose==="reader" || props.purpose==="history" ? props.purpose : "library";
@@ -221,7 +222,7 @@ export function CanonicalLibrarySpace(props:LibraryProps) {
 }
 
 // Rendering belongs to a registered page. The shared controller contains no standalone form.
-export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false}:LibraryProps) {
+export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onLibraryView,onKnowledge,initialDocumentId,documentOpenRequest,readerActive=true,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false,originalDirectoryActive=true}:LibraryProps) {
   const futureHost=useFutureHostReadBasis();
   const workingContext=useOptionalCoreWorkingState();
   const coreReading=useCoreReadingPlace();
@@ -239,19 +240,21 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   const initialList=purpose==="library"?visit.list.current:undefined;
   const [documentSearch,setDocumentSearch]=useState(initialList?.query??"");
   const [selectedTag,setSelectedTag]=useState(initialList?.tag??"");
-  const [contentFilter,setContentFilter]=useState<"all"|"original"|"linked"|"collection">(initialList?.content??"all");
+  const [contentFilter,setContentFilter]=useState<"all"|"sources"|"original"|"linked"|"collection">(initialList?.content??"all");
+  const [originalQuery,setOriginalQuery]=useState(initialList?.originalQuery??"");
+  const fullOriginalView=purpose==="library"&&contentFilter==="sources";
   const [reviewFilter,setReviewFilter]=useState<"all"|Review>(initialList?.review??"all");
   const [formatFilter,setFormatFilter]=useState(initialList?.format??"");
   const [selectedRow,setSelectedRow]=useState(initialList?.selected??"");
   const results=useRef<HTMLElement>(null);
   useEffect(()=>{
-    if(purpose==="library")visit.list.current={selected:selectedRow,query:documentSearch,tag:selectedTag,content:contentFilter,review:reviewFilter,format:formatFilter};
-  },[purpose,selectedRow,documentSearch,selectedTag,contentFilter,reviewFilter,formatFilter,visit.list]);
+    if(purpose==="library")visit.list.current={selected:selectedRow,query:documentSearch,tag:selectedTag,content:contentFilter,review:reviewFilter,format:formatFilter,originalQuery};
+  },[purpose,selectedRow,documentSearch,selectedTag,contentFilter,reviewFilter,formatFilter,originalQuery,visit.list]);
   function moveInList(event:import("react").KeyboardEvent,fromSearch=false){
     if(event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||event.defaultPrevented||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
     if(fromSearch&&event.key==="Escape"){event.preventDefault();clearFilters();return;}
     if(event.key!=="ArrowDown"&&event.key!=="ArrowUp"&&!(fromSearch&&event.key==="Enter"))return;
-    const rows=Array.from(results.current?.querySelectorAll<HTMLButtonElement>("button[data-open-row]:not(:disabled)")??[])
+    const rows=Array.from((fullOriginalView?sourceNavigation.current:results.current)?.querySelectorAll<HTMLButtonElement>("button[data-open-row]:not(:disabled)")??[])
       .filter(row=>!row.closest("details:not([open]),[hidden],[inert]"));
     const current=rows.indexOf(event.target as HTMLButtonElement);
     if(!rows.length||(!fromSearch&&current<0))return;
@@ -465,15 +468,26 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     void Promise.all(working.state.opened_documents.map(id=>coreCommand<DocumentDto>("document_get",{document_id:id}))).then(items=>{if(alive)setOpenedDocuments(previous=>[...previous,...items.filter(item=>!previous.some(row=>row.document_id===item.document_id))]);}).catch(()=>{if(alive){setMessage("已打开文档暂时无法加载；你的草稿仍保留，请重试。");setFailure(true);}});
     return()=>{alive=false;};
   },[libraryBootSettled,working?.session]);
+  const handledLibrarySection=useRef<string>();
   useEffect(() => {
     if (!navigation?.sequence) return;
+    if(purpose==="library"){
+      const key=JSON.stringify([navigation.section,navigation.sequence,navigation.explicit]);
+      if(handledLibrarySection.current===key)return;
+      if(navigation.section==="sources"&&!fullOriginalView){setContentFilter("sources");return;}
+      // Only an explicit document/anchor navigation overrides the user's
+      // remembered full-originals view. The generic default is not a request.
+      if(navigation.explicit&&navigation.section!=="sources"&&fullOriginalView){setContentFilter("all");return;}
+      handledLibrarySection.current=key;
+      if(fullOriginalView&&navigation.section!=="sources")return;
+    }
     const regions: Record<string, { current: HTMLElement | null } | undefined> = {
       sources: sourceNavigation, documents: documentNavigation, anchors: anchorNavigation, versions: versionNavigation,
     };
     const target = regions[navigation.section]?.current;
     target?.scrollIntoView?.({ block: "nearest", behavior: "auto" });
     target?.focus();
-  }, [purpose, navigation?.section, navigation?.sequence, source?.source_id, document?.document_id]);
+  }, [purpose, navigation?.section, navigation?.sequence, navigation?.explicit, fullOriginalView, source?.source_id, document?.document_id]);
   useEffect(() => {
     const levels: ObjectTrailLevel[] = [];
     if (source) {
@@ -617,14 +631,25 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   },[purpose,document,source,original,sourceTargetKey]);
   const [loadedForFocus,setLoadedForFocus]=useState<{request:ReaderFocusRequest;generation:number;document:DocumentDto}>();
   const initialDocumentProof=useRef<{expected:NonNullable<LibraryProps["expectedInitialDocument"]>;consumed:boolean}>();
-  if(initialDocumentProof.current?.expected!==expectedInitialDocument)initialDocumentProof.current=expectedInitialDocument?{expected:expectedInitialDocument,consumed:false}:undefined;
+  const acceptedDocumentRequest=useRef<number>();
+  // The return link/asset visit is a navigation convenience, not the fixed
+  // read's lifetime. A parked reader must keep even a refused pin. Only a
+  // different document, or a new explicitly accepted document open, resets it.
+  if(documentOpenRequest!==undefined&&documentOpenRequest!==acceptedDocumentRequest.current){
+    acceptedDocumentRequest.current=documentOpenRequest;
+    initialDocumentProof.current=expectedInitialDocument?{expected:expectedInitialDocument,consumed:false}:undefined;
+  }else if(expectedInitialDocument&&initialDocumentProof.current?.expected!==expectedInitialDocument){
+    initialDocumentProof.current={expected:expectedInitialDocument,consumed:false};
+  }else if(initialDocumentProof.current&&initialDocumentProof.current.expected.document_id!==initialDocumentId){
+    initialDocumentProof.current=undefined;
+  }
   useEffect(()=>{
-    if(initialDocumentId&&!initialSourceTarget&&libraryBootSettled&&purpose!=="library") {
+    if(readerActive&&initialDocumentId&&!initialSourceTarget&&libraryBootSettled&&purpose!=="library") {
       const focus=purpose==="reader"&&readerFocusRequest?.documentId===initialDocumentId?readerFocusRequest:undefined;
       const proof=initialDocumentProof.current;
       void openDocument(initialDocumentId,focus,proof&&!proof.consumed&&proof.expected.document_id===initialDocumentId?proof:undefined);
     }
-  },[initialDocumentId,expectedInitialDocument,initialSourceTarget,libraryBootSettled,activationRevision,purpose,readerFocusRequest]);
+  },[initialDocumentId,documentOpenRequest,readerActive,expectedInitialDocument,initialSourceTarget,libraryBootSettled,activationRevision,purpose,readerFocusRequest]);
   useEffect(()=>{
     if(!loadedForFocus||loadedForFocus.request!==readerFocusRequest||loadedForFocus.document!==document||purpose!=="reader")return;
     const frame=requestAnimationFrame(()=>{
@@ -1454,7 +1479,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   const formatChoices=[...new Set([...sources.map(item=>sourceFormat(item.original_name)),...(formatFilter?[formatFilter]:[])])].sort();
   const sourceFormatMatches=(item:SourceDto)=>!formatFilter||sourceFormat(item.original_name)===formatFilter;
   const filteredDocuments = documents.filter(item => {
-    if(reviewFilter!=="all")return false;
+    if(fullOriginalView||reviewFilter!=="all")return false;
     if(contentFilter === "original" && item.source_id) return false;
     if(contentFilter === "linked" && !item.source_id) return false;
     if(contentFilter === "collection" && item.has_collection !== true) return false;
@@ -1585,29 +1610,34 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       <SecondaryRail className="tide-section-rail" title="资料库" label="内容与视图">
           <div className="aaos-rail-list" role="group" aria-label="内容筛选">
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="all"} onClick={()=>{setReviewFilter("all");setContentFilter("all");}}><Library size={18} aria-hidden/><span className="aaos-rail-label">全部内容</span></button>
+            <button className="aaos-rail-item" type="button" aria-pressed={fullOriginalView} onClick={()=>setContentFilter("sources")}><Files size={18} aria-hidden/><span className="aaos-rail-label">全部原件</span></button>
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="original"} onClick={()=>{setReviewFilter("all");setContentFilter("original");}}><FileText size={18} aria-hidden/><span className="aaos-rail-label">独立文档</span></button>
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="linked"} onClick={()=>{setReviewFilter("all");setContentFilter("linked");}}><Link2 size={18} aria-hidden/><span className="aaos-rail-label">关联原件</span></button>
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="collection"} onClick={()=>{setReviewFilter("all");setContentFilter("collection");}}><Table2 size={18} aria-hidden/><span className="aaos-rail-label">集合文档</span></button>
           </div>
           {libraryToolGroup}
-          {showTags ? <details open={Boolean(selectedTag || documents.some(item => item.tags?.length))} className="stitch-library-tags"><summary>保存版标签{selectedTag ? " · " + selectedTag : ""}</summary>{tagControls}</details> : null}
+          {!fullOriginalView&&showTags ? <details open={Boolean(selectedTag || documents.some(item => item.tags?.length))} className="stitch-library-tags"><summary>保存版标签{selectedTag ? " · " + selectedTag : ""}</summary>{tagControls}</details> : null}
           <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>{setReviewFilter("all");setContentFilter("collection");}}><Table2 size={16} aria-hidden/>查看集合文档</button><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}><BookOpen size={16} aria-hidden/>查看集合能力详情</button></details>
         </SecondaryRail>
       <div className="library-content">
     <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
-    <FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
-      scope={futureHost.scope} object={libraryDirectoryObject(libraryDirectoryRow)} objectScope={futureHost.scopeOf(libraryDirectoryRow)}/>
+    {!fullOriginalView&&<FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
+      scope={futureHost.scope} object={libraryDirectoryObject(libraryDirectoryRow)} objectScope={futureHost.scopeOf(libraryDirectoryRow)}/>}
     <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="资料与知识" actions={
       <Toolbar label="资料库操作" className="stitch-library-actions">
-        {refreshListButton}
+        {!fullOriginalView&&refreshListButton}
         {knowledgeLedger && <Button variant="secondary" aria-expanded={knowledgeLedger.expanded} onClick={knowledgeLedger.onToggle}>{knowledgeLedger.expanded ? "关闭知识账本" : "浏览知识账本"}</Button>}
         <Button variant="secondary" onClick={onOpenImport} disabled={!onOpenImport}>导入原件</Button>
         <Button variant="primary" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建笔记</Button>
       </Toolbar>
     } />
-    {(refreshingLists||listError||listFailure)?<section className="sideglass-library-read-state" aria-label="资料列表读取状态">{listStatus}</section>:null}
+    {!fullOriginalView&&(refreshingLists||listError||listFailure)?<section className="sideglass-library-read-state" aria-label="资料列表读取状态">{listStatus}</section>:null}
     {knowledgeLedger?.panel}
     {feedback}
+    {fullOriginalView?<section ref={sourceNavigation} data-section="sources" tabIndex={-1} aria-label="全部原件" className="stitch-library-results" onKeyDown={event=>moveInList(event)}>
+      <FullOriginalDirectory active={originalDirectoryActive} query={originalQuery} onQueryChange={setOriginalQuery} selectedRow={selectedRow} onSelectRow={setSelectedRow}
+        reviewStatus={visit.status} onReadSource={onReadSource} hostScope={futureHost.scope} futureHostActive={futureHostActive&&!knowledgeLedger?.expanded}/>
+    </section>:<>
       <Toolbar label="筛选已保存内容" className="stitch-library-filters">
         <Field label="筛选已加载文档标题与来源" ref={librarySearch} type="search"
           aria-label="筛选已加载文档标题与来源" placeholder="搜索标题、来源…" value={documentSearch}
@@ -1626,10 +1656,10 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
           <h3>已保存内容</h3>
           {hasFilters ? <button type="button" onClick={clearFilters}>清除全部筛选</button> : null}
           <span className="stitch-library-loaded-count" aria-live="polite">
-            {listError ? "读取未确认" : <>{visibleOriginals.length > 0||hasFilters&&sources.length>0 ? `原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇</>}
+            {listError ? "读取未确认" : <>{visibleOriginals.length > 0||hasFilters&&sources.length>0 ? `已加载原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇</>}
           </span>
         </header>
-        {sources.length>=500?<p role="status">原件列表仅含最近 500 份；此筛选不代表整个资料库。可在导入页按已知编号定位。</p>:null}
+        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件；此筛选不代表全库。选择左侧「全部原件」可搜索与分页定位所有原件。</p>:null}
         {formatFilter&&!listError&&!refreshingLists&&!visibleOriginals.length&&!filteredDocuments.length?<p role="status">已加载资料中未找到同时匹配所选格式及其它筛选条件的内容；尚未核对的来源不计为匹配。</p>:null}
         {navigation?.section==="anchors" && <section ref={anchorNavigation} data-section="anchors" tabIndex={-1} aria-label="来源锚点">
           <p>请先选择实际来源原件，再查看该版本的引文。未关联原件的文档可以没有来源锚点。</p>
@@ -1637,7 +1667,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {originalsList}
         {documentList}
         <p className="library-guide">灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程。{knowledgeLedger&&<>可在「浏览知识账本」查找已接纳知识，按需引用、研究或学习；AI 使用另需明确授权。</>}</p>
-      </section>
+      </section></>}
       </GlassSurface>
       </div>
     </div>
