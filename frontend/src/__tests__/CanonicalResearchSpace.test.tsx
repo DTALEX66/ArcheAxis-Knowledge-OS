@@ -886,7 +886,7 @@ it.each(["sheet","bytes","late"])("keeps a pinned ODS citation on a mismatched o
  expect(cell).toHaveTextContent("观测样本");expect(cell).not.toHaveTextContent("错表样本");
  const proof=screen.getByRole("region",{name:"已读取并核对指纹的原件"}).querySelector(".research-original-proof")!;
  expect(proof.querySelector("strong")).toHaveTextContent("同名.ods");
- expect(proof).toHaveTextContent("原件已读取，内容指纹已核对；仍需人工核对内容。");
+ expect(proof).toHaveTextContent("已打开原件，文件与固定版本一致。内容由你判断。");
  expect(within(proof as HTMLElement).getByRole("button",{name:"查看诊断：研究原件读取记录"})).toBeVisible();
  fireEvent.click(await screen.findByRole("button",{name:"对比研究 V2"}));
  if(problem==="late"){

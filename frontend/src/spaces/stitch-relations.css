@@ -120,4 +120,43 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .stitch-relations-stage .constellation-graph[data-fit-available-height] .cg-toolbar {padding:4px 6px;gap:6px;}
   & .stitch-relations-stage .constellation-graph[data-fit-available-height] .cg-toolbar > h3 {font-size:var(--ax-text-ui);margin:0;}
   & .stitch-relations-stage .constellation-graph[data-fit-available-height] .cg-toolbar .stitch-relations-view-tools {margin:0;}
+  & .stitch-relations-page:has(> .stitch-relations-workspace) {
+    overflow-anchor:none;
+    & .stitch-relations-stage {scroll-margin-block:6px}
+    & .stitch-relations-feedback[role=status] {color:var(--commercial-fg)}
+    & .stitch-relations-context {gap:6px 16px}
+    & .stitch-relations-session {gap:6px 10px}
+    & .stitch-relations-stage > .relation-summary {
+      display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;
+      margin-block:8px 0;
+      & > p {margin:0;color:var(--commercial-fg);font-weight:600}
+      & details {min-width:0;overflow-wrap:anywhere}
+      & details[open] {flex-basis:100%}
+      & summary {padding-block:6px}
+    }
+    & .stitch-relations-stage > ul[aria-label="同版本关系列表"] > li {
+      gap:8px;line-height:1.7;padding:14px 16px;border-radius:14px;
+      & > details {flex-basis:100%}
+    }
+    & .stitch-relations-stage .cg-options > div {
+      max-width:min(430px,68vw);max-height:min(40vh,400px);
+      overflow:auto;overscroll-behavior:contain;box-sizing:border-box;
+    }
+    @media(forced-colors:none) {
+      & .constellation-graph {
+        background:color-mix(in srgb,var(--commercial-panel) 78%,transparent);
+        border:1px solid var(--commercial-edge);border-radius:16px;
+        & .cg-toolbar {background:var(--sideglass-contained-panel,var(--commercial-panel))}
+        & .cg-star {opacity:.12}
+        & .cg-node:not(.cg-center-node,.cg-selected,:focus-visible) > rect {stroke:var(--aaos-control-border)}
+        & .cg-center-node > rect {fill:color-mix(in srgb,var(--ax-accent) 9%,var(--commercial-panel));stroke:var(--ax-accent)}
+        & .cg-node.cg-selected > rect,& .cg-node:focus-visible > rect {
+          stroke-width:2.5;stroke:var(--ax-accent);
+          fill:color-mix(in srgb,var(--commercial-panel) 87%,var(--ax-accent));
+        }
+        & .cg-edge:not(.cg-dim) > path {stroke-width:1.6;stroke-opacity:.76}
+        & .cg-edge-label {stroke:var(--commercial-panel);stroke-linejoin:round}
+      }
+    }
+  }
 }

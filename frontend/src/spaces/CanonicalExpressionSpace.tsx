@@ -135,6 +135,13 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
     const [searching,setSearching]=useState(false), [loadingChoices,setLoadingChoices]=useState(false), [bindingPending,setBindingPending]=useState(false);
     const b = buffers.current.get(active.current)!;
     const documentLease=useDocumentWriteLease(b.base?.document_id);
+    // Keep only the latest removal, scoped to the exact unsaved buffer.
+    const removal=useRef<{owner:Buffer; serial:number; after:ExpressionDocument; before:ExpressionDocument; dirty:boolean} | null>(null);
+    useEffect(()=>{
+        const last=removal.current;
+        if (last && (last.owner!==b || last.serial!==b.serial || b.value!==last.after ||
+            !documentLease.canWrite || history || b.attempt || !b.dirty)) removal.current=null;
+    },[b,b.serial,b.value,documentLease.canWrite,history,b.attempt,b.dirty]);
     const contextEditable=useRef(false);
     contextEditable.current=!history&&!busy&&documentLease.canWrite;
     const dirtyOwner=useDraftOwner("expression");
@@ -203,7 +210,34 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
             }
         } finally {checkLock.current=false;if(mounted.current)setChecking(false);}
     }
-    function change(v: ExpressionDocument) {if(!documentLease.canWrite)return; const current = buffers.current.get(active.current)!; current.value = structuredClone(v); current.dirty = true; current.serial++; historyEpoch.current++; setHistory(null); publish(); }
+    function change(v:ExpressionDocument) {
+        if (!documentLease.canWrite) return;
+        const current=buffers.current.get(active.current)!;
+        const before=current.value,dirty=current.dirty;
+        const removing=before.nodes.length>v.nodes.length || before.edges.length>v.edges.length;
+        current.value=structuredClone(v);
+        current.dirty=true;
+        current.serial++;
+        removal.current=removing && !current.attempt && !lock.current
+            ? {owner:current,serial:current.serial,before,after:current.value,dirty} : null;
+        historyEpoch.current++;
+        setHistory(null);
+        publish();
+    }
+    function undoRemoval() {
+        const last=removal.current;
+        if (!last || !documentLease.canWrite || busy || lock.current || history || pendingBoard.current ||
+            bindingPending || b.attempt || buffers.current.get(active.current)!==last.owner ||
+            last.owner!==b || b.value!==last.after || b.serial!==last.serial) return;
+        removal.current=null;
+        b.value=last.before;
+        b.dirty=last.dirty;
+        b.serial++;
+        historyEpoch.current++;
+        publish();
+        note("已撤销删除，画布已回到删除前的状态。");
+        section.current?.querySelector<HTMLElement>(".expression-viewport")?.focus({preventScroll:true});
+    }
     function capabilityNote(field: "animation_note" | "simulation_note" | "spatial_note", text: string) {
         if (new TextEncoder().encode(text).length > 4096) {
             note("能力说明超出 4096 UTF-8 字节；原说明与其他能力数据保留。", true);
@@ -632,7 +666,13 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
     const verifiedRows=rows.filter(row=>checkState(row)==="verified");
     const uncheckedRows=rows.filter(row=>checkState(row)!=="verified");
     function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={event=>requestOpen(row.document_id,event.currentTarget)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
-    const expressionActions=<Toolbar label="表达操作" className="stitch-expression-primary-actions"><button disabled={busy} onClick={event => requestOpen("__new",event.currentTarget)}>新表达草稿</button><button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>;
+    const expressionActions=<Toolbar label="表达操作" className="stitch-expression-primary-actions">
+      <button disabled={busy} onClick={event => requestOpen("__new",event.currentTarget)}>新表达草稿</button>
+      {removal.current?.owner===b && b.serial===removal.current.serial && b.value===removal.current.after &&
+        b.dirty && !b.attempt && !history && documentLease.canWrite &&
+        <button type="button" disabled={busy || bindingPending || boardPending}
+          title="恢复刚删除的节点和相关连线，继续编辑或保存后失效" onClick={undoRemoval}>撤销删除</button>}
+      <button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>;
     return <section ref={section} tabIndex={-1} className="stitch-expression-page" aria-label="表达工作区">
       {!headerInParent&&<PageHeader title="表达工作区" actions={expressionActions} />}
       <div className="stitch-expression-status-strip">

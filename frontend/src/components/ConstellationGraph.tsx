@@ -236,7 +236,7 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
     </div>
     {large && <p className="cg-budget" aria-live="polite">当前图包含 {nodes.length} 个节点、{edges.length} 条关系，已降低装饰并停止连续动画；全部节点和关系列表保留。</p>}
     {edges.length !== drawableEdges.length && <p className="cg-budget">{edges.length - drawableEdges.length} 条关系端点未出现在当前投影，未绘制连线；完整关系列表保留。</p>}
-    <svg ref={svg} className="cg-viewport" viewBox="0 0 1200 760" tabIndex={0} aria-label="关系星图视口"
+    <svg ref={svg} className="cg-viewport" viewBox="0 0 1200 760" tabIndex={0} role="group" aria-label="关系星图视口"
       onKeyDown={event => {
         if ((event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) return;
         if (event.key === "Escape" && focusedGroup) { event.preventDefault(); event.stopPropagation(); focusGroup(null); return; }
@@ -283,18 +283,19 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
           const midpoint = curvePoint(curve, .5), mutual = edge.from !== edge.to && reverse.has(JSON.stringify([edge.to, edge.from]));
           const lit = !highlighted || (highlighted.has(edge.from) && highlighted.has(edge.to));
           return <g key={edge.id} data-relation-edge={edge.sourceId ?? edge.id} className={`cg-edge ${mutual ? "cg-mutual" : ""} ${lit ? "cg-lit" : "cg-dim"}`}>
-            <title>{edge.direction} · {edge.kind} · {edge.label}</title>
+            <title>{edge.direction === "backlink" ? "反链" : "出链"} · {edge.label || edge.kind}</title>
             <path ref={element => { if (element) pathElements.current.set(edge.id, element); else pathElements.current.delete(edge.id); }} d={curve.path} fill="none" markerEnd={`url(#${prefix}-arrow)`}/>
             <text ref={element => { if (element) labelElements.current.set(edge.id, element); else labelElements.current.delete(edge.id); }} data-relation-label={edge.sourceId ?? edge.id} x={labelPoints?.get(edge.id)?.x??midpoint.x} y={labelPoints?.get(edge.id)?.y??midpoint.y-8} visibility={overviewNames?"hidden":smallLabels?(labelPoints?.has(edge.id)?"visible":"hidden"):undefined} textAnchor="middle" className="cg-edge-label"><title>{edge.label || edge.kind}</title>{readable?graphLabel(edge.label||edge.kind,10):(edge.label || edge.kind).slice(0, 20)}</text>
             {particles.has(edge.id) && <circle ref={element => { if (element) particleElements.current.set(edge.id, element); else particleElements.current.delete(edge.id); }} className="cg-particle" aria-hidden="true" pointerEvents="none" opacity="0" r="6" cx={midpoint.x} cy={midpoint.y} fill={`url(#${prefix}-spark)`}/>}</g>;
         })}
         {nodes.map(node => {
           const point = layout.positions.get(node.id)!;
+          const accessLabel=node.status==="resolved" ? "固定对象可读" : "目标不可用";
           const lit = !highlighted || highlighted.has(node.id), selected = node.id === activeId;
           return <g key={node.id} ref={element => { if (element) nodeElements.current.set(node.id, element); else nodeElements.current.delete(node.id); }}
             data-graph-node={node.id} data-highlighted={selected ? "selected" : lit ? "true" : "false"}
             className={`cg-node ${node.id === centerId ? "cg-center-node" : ""} ${lit ? "cg-lit" : "cg-dim"} ${selected ? "cg-selected" : ""}`}
-            transform={`translate(${point.x} ${point.y})`} role="button" aria-label={`图节点 ${node.referenceLabel} · ${node.status}`}
+            transform={`translate(${point.x} ${point.y})`} role="button" aria-label={`图节点 ${node.referenceLabel} · ${accessLabel}`}
             aria-disabled={node.status !== "resolved"} tabIndex={node.status === "resolved" ? 0 : -1}
             onMouseEnter={() => setHovered(node.id)} onMouseLeave={() => setHovered(null)} onFocus={() => {
               setFocusedNode(node.id);
@@ -305,11 +306,11 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
             }} onBlur={() => setFocusedNode(null)}
             onClick={() => node.status === "resolved" && onOpen(node.id)}
             onKeyDown={event => { if ((event.key === "Enter" || event.key === " ") && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) && node.status === "resolved") { event.preventDefault(); event.stopPropagation(); onOpen(node.id); } }}>
-            <title>{node.label} · {node.referenceLabel} · {node.status}</title>
+            <title>{node.label} · {node.referenceLabel} · {accessLabel}</title>
             <rect data-relation-node={node.id} x={readable?-READING_NODE.halfWidth:-86} y={readable?-READING_NODE.halfHeight:-27} width={readable?READING_NODE.halfWidth*2:172} height={readable?READING_NODE.halfHeight*2:54} rx="12"/>
             <circle className="cg-node-star" cx={readable?-108:-72} cy={readable?-24:-6} r={node.id === centerId ? 4 : 2.8}/>
             <text className="cg-node-name" clipPath={`url(#${prefix}-node-label)`} x={readable?-96:-61} y={readable?-17:-3}>{readable?readingGraphLabelLines(node.label).map((line,index)=><tspan key={index} x="-96" dy={index===0?0:24}>{line}</tspan>):graphLabel(node.label)}</text>
-            <text className="cg-node-meta" x={readable?-96:-61} y={readable?33:15}>{node.status === "resolved" ? "固定对象可读" : "目标不可用"}</text>
+            <text className="cg-node-meta" x={readable?-96:-61} y={readable?33:15}>{accessLabel}</text>
           </g>;
         })}
       </g>

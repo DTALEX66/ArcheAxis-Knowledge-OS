@@ -31,6 +31,13 @@ it("keeps all pins and the unknown judgment while moving a different work into B
   expect(screen.queryByRole("checkbox")).toBeNull();
   const first=screen.getByRole("button",{name:"打开来源 1 原文"});
   const button=screen.getByRole("button",{name:"打开来源 2 原文"});
+  const stack=screen.getByRole("button",{name:"上下对照"});
+  fireEvent.click(stack);
+  expect(stack).toHaveAttribute("aria-pressed","true");
+  expect(button.closest(".source-comparison")).toHaveAttribute("data-stacked","true");
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"并排对照"}));
+  expect(button.closest(".source-comparison")).toHaveAttribute("data-stacked","false");
   expect(first).toHaveTextContent("A · 同名 41 克");
   expect(button).toHaveTextContent("B · 同名 41 克");
   for(const item of [first,button])expect(item).not.toHaveTextContent(/b{10}|f{10}/);

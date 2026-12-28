@@ -841,7 +841,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         {previewIdentity}</h4><button type="button" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button></header>}
       {matchedPreview && !canCite && <button type="button" disabled={busy} onClick={()=>setReplaceFor(sourceRead)}>替换材料 {b.value.materials.findIndex(m=>m.id===selectedMaterialId)+1} 的摘录</button>}
       {canCite && previewTarget?.citation && <p>引用新选区后将替换这条摘录。<button type="button" onClick={()=>{sourceRequest.current++;setReplaceFor(null);}}>取消替换</button></p>}
-      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}原件已读取，内容指纹已核对；仍需人工核对内容。</p>
+      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}已打开原件，文件与固定版本一致。内容由你判断。</p>
       <RawReceiptButton iconOnly label="研究原件读取记录" payload={{reference:sourceRead.ref,name:sourceRead.name,sha256:sourceRead.sha256,byte_length:sourceRead.length}} category="data"/>
       {sourceRead.odsCell&&<button type="button" className="study-link" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button>}</div>
       {sourceRead.mediaType==="application/pdf" ? <>
@@ -912,7 +912,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         {currentMaterial.citation && researchPane!=="evidence" && (sourceRead||pinnedRead||currentMaterial.reference.kind!=="source") &&
           <EvidenceExcerpt key={currentMaterial.id} number={b.value.materials.indexOf(currentMaterial)+1} text={currentMaterial.citation.quote} quoted/>}
       </section>:null}
-      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">尚无已绑定资料；未推测关联度。</p>}
+      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">从「资料与证据」选择原件或文档，随时可以补充。</p>}
       </>}
       </div>
       {history && newerSheet && b.base && sourceRead && <div className="research-related-context">

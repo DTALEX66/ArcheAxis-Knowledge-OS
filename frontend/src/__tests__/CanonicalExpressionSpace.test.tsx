@@ -60,6 +60,41 @@ function edit(text: string) {
     fireEvent.change(screen.getByLabelText('节点文字 1'), { target: { value: text } });
 }
 async function open(name: string) { fireEvent.click(await screen.findByRole('button', { name: new RegExp('^' + name + ' ·') })); await waitFor(() => expect(screen.getByLabelText('节点文字 1')).toHaveValue(name === 'doc_a' ? 'A' : 'B')); }
+it("restores the latest deleted canvas node and its connectors without writing or reviving a stale draft",async()=>{
+    bridge.realDialog=true;
+    render(<CanonicalExpressionSpace/>);
+    await open("doc_a");
+    const click=(name:string)=>fireEvent.click(screen.getByRole("button",{name}));
+    click("添加文本节点");
+    fireEvent.change(screen.getByLabelText("节点文字 2"),{target:{value:"侧光"}});
+    const origin=screen.getByLabelText("连线起点") as HTMLSelectElement;
+    const target=screen.getByLabelText("连线终点") as HTMLSelectElement;
+    fireEvent.change(origin,{target:{value:origin.options[1].value}});
+    fireEvent.change(target,{target:{value:target.options[2].value}});
+    fireEvent.change(screen.getByLabelText("新连线文字"),{target:{value:"条件"}});
+    click("添加连线");
+    const initial=screen.getByRole("article",{name:"节点 1"}).style.left;
+    expect(screen.getByLabelText("连线 1")).toHaveValue("条件");
+    click("删除节点 1");
+    expect(screen.queryByLabelText("连线 1")).toBeNull();
+    click("撤销删除");
+    expect(screen.getByLabelText("节点文字 1")).toHaveValue("A");
+    expect(screen.getByLabelText("节点文字 2")).toHaveValue("侧光");
+    expect(screen.getByRole("article",{name:"节点 1"}).style.left).toBe(initial);
+    expect(screen.getByLabelText("连线 1")).toHaveValue("条件");
+    expect(screen.getByRole("region",{name:"画布滚动区域"})).toHaveFocus();
+    expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
+    click("删除节点 2");
+    edit("未提交的新文字");
+    expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
+    click("删除节点 1");
+    click("doc_b · v1");
+    await screen.findByRole("dialog",{name:"切换表达对象？"});
+    click("保留草稿并切换");
+    await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("B"));
+    expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
+    expect(requests).toHaveLength(0);
+});
 it("separates unverified ordinary documents from exact verified expression objects and defers tools until a selection",async()=>{
  const ordinary={...dto("ordinary","普通文档"),editor_json:{type:"doc",content:[]}};
  docs.set("ordinary",ordinary);

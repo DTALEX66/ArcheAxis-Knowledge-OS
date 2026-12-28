@@ -30,10 +30,10 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("SIMULATED preserves fixed-object click/Enter/Space callbacks and disables unavailable objects", () => {
   const open = vi.fn(); render(<ConstellationGraph nodes={nodes} edges={edges} centerId="a" onOpen={open}/>);
-  const fixed = screen.getByRole("button", { name: "图节点 doc-b · v3 · block-1 · resolved" });
+  const fixed = screen.getByRole("button", { name: "图节点 doc-b · v3 · block-1 · 固定对象可读" });
   fireEvent.click(fixed); fireEvent.keyDown(fixed, { key: "Enter" }); fireEvent.keyDown(fixed, { key: " " });
   expect(open.mock.calls).toEqual([["b"], ["b"], ["b"]]);
-  const missing = screen.getByRole("button", { name: "图节点 doc-d · v2 · unavailable" });
+  const missing = screen.getByRole("button", { name: "图节点 doc-d · v2 · 目标不可用" });
   expect(missing).toHaveAttribute("aria-disabled", "true"); expect(missing).toHaveAttribute("tabindex", "-1");
   fireEvent.click(missing); fireEvent.keyDown(missing, { key: "Enter" }); expect(open).toHaveBeenCalledTimes(3);
 });

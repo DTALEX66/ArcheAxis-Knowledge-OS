@@ -149,3 +149,75 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .spa
 .stitch-expression-page .stitch-expression-stage > .expression-board[data-focused="true"] .expression-viewport {
   height:max(280px,calc(var(--sideglass-work-min,100dvh) - 244px));
 }
+
+/* Canvas editing uses the stored coordinate system and one scrollable plane. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority]
+.space-view[data-space-page="21"] .stitch-expression-stage .expression-board {
+  & .expression-viewport {
+    position:relative;border-radius:14px;border-color:var(--commercial-edge);
+    background-color:var(--ax-bg-inset);
+    background-image:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--commercial-fg) 13%,transparent) 1px,transparent 1.2px);
+    background-size:22px 22px;background-attachment:local;
+  }
+  & .expression-empty-hint {
+    position:absolute;inset:0;display:grid;place-content:center;justify-items:center;
+    text-align:center;gap:8px;pointer-events:none;line-height:1.6;padding:20px;
+    & strong {font-size:var(--ax-text-body)}
+    & span {color:var(--ax-fg-secondary)}
+  }
+  & .expression-node {
+    border-radius:14px;border-color:var(--commercial-edge);
+    background:var(--commercial-panel);box-shadow:0 2px 5px rgb(0 0 0/.06);
+    & > header {
+      padding:4px 6px;gap:4px;
+      & button {
+        display:inline-flex;justify-content:center;align-items:center;gap:5px;min-height:32px;min-width:32px;
+        padding:2px 5px;background:transparent;box-shadow:none;border-color:transparent;
+        border-radius:8px;color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);line-height:1.4;
+        & svg {flex-shrink:0;pointer-events:none}
+        &:first-child {flex:1;justify-content:flex-start;min-width:48px;cursor:grab;font-weight:600}
+        &:first-child:active {cursor:grabbing}
+        &:hover:enabled {color:var(--commercial-link);background:var(--ax-accent-soft)}
+      }
+    }
+    & textarea {
+      font-family:inherit;font-size:16px;line-height:1.6;
+      padding:4px 14px 12px;border:none;background:transparent;box-shadow:none;scrollbar-width:thin;
+      &:focus-visible {outline:2px solid var(--ax-accent);outline-offset:-3px;border-radius:10px}
+    }
+    &[data-selected=true] {border-color:var(--ax-accent);box-shadow:0 0 0 1px var(--ax-accent)}
+    &[data-selected=true] header button:first-child {color:var(--commercial-link)}
+    &[data-drag-preview] {box-shadow:0 0 0 2px var(--ax-accent),0 8px 24px rgb(0 0 0/.12)}
+  }
+  & .expression-edges g > line {stroke-opacity:.72;vector-effect:non-scaling-stroke}
+  & .expression-edges g[data-connected=true] > line {stroke-width:3;stroke-opacity:1}
+  & button.expression-edge-label {
+    color:var(--commercial-link);border-radius:999px;background:var(--commercial-panel);
+    border-color:var(--commercial-edge);font-weight:600;
+    &[data-connected=true] {border-color:var(--ax-accent)}
+  }
+  & .expression-inspector {
+    box-sizing:border-box;align-content:start;gap:12px;padding:14px;
+    scroll-padding-block:12px;scrollbar-width:thin;scrollbar-gutter:stable;
+    & fieldset {border:0;margin:0;min-width:0}
+    & fieldset legend {font-weight:600;line-height:1.6;padding-inline:0}
+    & :is(.expression-connect,.expression-properties) {padding:8px 0;gap:10px;background:none;box-shadow:none}
+    & .expression-connect > button {padding-inline:6px}
+    & :is(.expression-edge-list,.expression-edge-list li) {min-width:0;margin:0}
+  }
+  @media (min-height:700px) {
+    @container expression-stage (min-width:921px) {
+      & .expression-inspector {max-height:clamp(280px,calc(100dvh - 390px),100dvh)}
+    }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    & .expression-node:not([data-drag-preview]) {transition:box-shadow 140ms ease-out,border-color 140ms ease-out}
+    & .expression-edges line {transition:stroke-opacity 120ms ease-out}
+  }
+  @media (forced-colors:active) {
+    & .expression-viewport {background-image:none}
+    & .expression-node {border-color:CanvasText}
+    & .expression-node[data-selected=true] {outline:2px solid Highlight}
+    & .expression-edges g > line {stroke:CanvasText}
+  }
+}

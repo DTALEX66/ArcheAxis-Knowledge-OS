@@ -95,8 +95,15 @@ it('selects an actual saved document by title and preserves pinned version, bloc
   fireEvent.change(screen.getByLabelText('关系说明'),{target:{value:'所选资料支持此文档'}});
   fireEvent.click(screen.getByRole('button',{name:'加入关系草稿'}));
   expect(writes).toHaveLength(0);
+  const owner=screen.getByRole('region',{name:'关系工作区'});
+  owner.scrollTop=321;
   fireEvent.click(screen.getByRole('button',{name:'保存关系草稿'}));
   await screen.findByText('关系已保存并读回核对。');
+  await waitFor(()=>expect(owner.scrollTop).toBe(0));
+  owner.scrollTop=86;
+  fireEvent.click(screen.getByRole('button',{name:'刷新关系'}));
+  await waitFor(()=>expect(screen.getByRole('button',{name:'刷新关系'})).toBeEnabled());
+  expect(owner.scrollTop).toBe(86);
   expect(writes[0].body.editor_json.attrs.archeaxis_relations.relations[0]).toMatchObject({kind:'supports',target:{kind:'document',document_id:'doc_b',version:5,block_id:'pinned_block'}});
 });
 it('reuses the original selector without asking the user to transcribe its identity or fingerprint', async () => {
@@ -258,7 +265,7 @@ it('SIMULATED: filters the recorded provenance of this fixed page only, preserve
   add('仍未保存的关系');
   const list=screen.getByRole('list',{name:'同版本关系列表'});
   expect(within(list).getAllByRole('listitem')).toHaveLength(5);
-  expect(screen.getByText(/关系由来说明记录来源，不代表结论已核对/)).toHaveTextContent('2 条来源未登记');
+  expect(screen.getByText(/关系来源仅供追溯，结论需单独核对/)).toHaveTextContent('2 条来源未登记');
   expect(screen.getByText(/已加载固定对象中/)).toHaveTextContent('1 个不可用');
   expect(screen.getByLabelText('关系节点')).not.toBeVisible();
   for(const [origin,content,count] of [['人工声明','人工关系',1],['导入','导入关系',1],['AI 推断','AI 建议关系',1],['来源未登记','显式未知关系',2]] as const){
@@ -452,17 +459,17 @@ it('distinguishes same-title pinned nodes with stable numbers and preserves each
   render(<CanonicalRelationSpace onOpenReference={jump}/>);await open();
   const name='同名历史材料 · 第 3 版 · 段落';
   expect(screen.getAllByRole('button',{name:/^图节点 同名历史材料/})).toHaveLength(2);
-  fireEvent.keyDown(screen.getByRole('button',{name:`图节点 ${name} · 节点 2 · resolved`}),{key:'Enter'});
+  fireEvent.keyDown(screen.getByRole('button',{name:`图节点 ${name} · 节点 2 · 固定对象可读`}),{key:'Enter'});
   expect(jump).toHaveBeenNthCalledWith(1,target);
-  fireEvent.keyDown(screen.getByRole('button',{name:`图节点 ${name} · 节点 3 · resolved`}),{key:' '});
+  fireEvent.keyDown(screen.getByRole('button',{name:`图节点 ${name} · 节点 3 · 固定对象可读`}),{key:' '});
   expect(jump).toHaveBeenNthCalledWith(2,otherTarget);
   await filterRelation('筛选关系类型','相关');
-  expect(screen.queryByRole('button',{name:`图节点 ${name} · 节点 2 · resolved`})).toBeNull();
-  expect(screen.getByRole('button',{name:`图节点 ${name} · 节点 3 · resolved`})).toBeVisible();
+  expect(screen.queryByRole('button',{name:`图节点 ${name} · 节点 2 · 固定对象可读`})).toBeNull();
+  expect(screen.getByRole('button',{name:`图节点 ${name} · 节点 3 · 固定对象可读`})).toBeVisible();
   fireEvent.click(within(openNodeIndex()).getByRole('button',{name:`打开节点 3：${name}`}));
   expect(jump).toHaveBeenNthCalledWith(3,otherTarget);
   fireEvent.click(screen.getByRole('button',{name:'重置关系筛选'}));
-  expect(screen.getByRole('button',{name:`图节点 ${name} · 节点 2 · resolved`})).toBeVisible();
+  expect(screen.getByRole('button',{name:`图节点 ${name} · 节点 2 · 固定对象可读`})).toBeVisible();
   expect(writes).toHaveLength(0);
   expect(bridge.call.mock.calls.filter(args=>args[0]==='document_graph')).toHaveLength(1);
 });
