@@ -87,6 +87,7 @@ function toast(msg){
   clearTimeout(toastTimer);$('#toast').textContent=msg
   toastTimer=setTimeout(()=>$('#toast').textContent='',4800)
 }
+const actionError=e=>e instanceof SyntaxError||e instanceof TypeError?'文件或内容无效，请核对格式。原有记录已保留。':e.message
 async function save(fn){
   const next=structuredClone(state)
   const value=await fn(next)
@@ -180,6 +181,7 @@ function collectPage(){
     <label>网页链接<input type="url" id="url" placeholder="https://" autocomplete="off"></label>
     <label>笔记、灵感与经验<textarea id="note" rows="3" placeholder="记录想法、心得或工作经验"></textarea></label>
     ${btn('capture','保存到手机','primary wide')}
+    <div class="notice" role="alert" hidden></div>
   </form><p>无需配对。链接只保存地址，资料不会自动交给 AI。</p>
   <details><summary>哪些内容要在桌面处理</summary><p>扫描件和照片需在桌面识别，无字幕媒体需转写。请先核对结果，再用于学习。</p></details>
   ${btn('import','导入桌面交接文件'+arrow,'link')}`
@@ -593,6 +595,14 @@ async function act(action){
   if(a==='capture'){
     const form=captureForm,files=[...captureFiles],url=form.querySelector('#url').value.trim(),note=form.querySelector('#note').value.trim()
     const controls=[...form.elements].filter(e=>!e.disabled),focused=document.activeElement
+    const problem=form.querySelector('[role="alert"]')
+    clearTimeout(toastTimer);$('#toast').textContent=''
+    problem.hidden=true;problem.textContent=''
+    const explain=message=>{
+      problem.hidden=false
+      problem.textContent=message
+      problem.scrollIntoView({block:'nearest'})
+    }
     controls.forEach(e=>e.disabled=true)
     try{
       const op=await collect(files,url,note)
@@ -601,17 +611,17 @@ async function act(action){
       form.reset();captureForm=null;captureFiles=[];captureDraftChanged()
       show('queue');toast('手机已保存')
     }catch(error){
-      if(!(error instanceof StateChanged))throw error
+      if(!(error instanceof StateChanged))return explain(actionError(error))
       // Only a new capture can rebase. Keep the form and File objects in
       // memory, never replay an approval, a target change or a stale edit.
       let latest
       try{latest=await readState()}catch{
-        toast('未能重新读取队列。草稿仍在本页，请稍后再保存。');return
+        explain('未能重新读取队列。草稿仍在本页，请稍后再保存。');return
       }
       const targetChanged=!!(state.target||latest.target)&&!same(state.target,latest.target)
       state=latest
       form.querySelector('[data-a="queue"]').innerHTML='队列 · '+waiting()+arrow
-      toast(targetChanged?'收件目标已变更。草稿仍在本页，请再次点“保存到手机”，导出前核对目标。'
+      explain(targetChanged?'收件目标已变更。草稿仍在本页，请再次点“保存到手机”，导出前核对目标。'
         :'另一个窗口已保存新内容。草稿仍在本页，请再次点“保存到手机”。')
     }finally{
       controls.forEach(e=>e.disabled=false)
@@ -667,7 +677,7 @@ async function run(fn){
   if(busy)return
   busy=true
   try{await fn()}catch(e){
-    toast(e instanceof SyntaxError||e instanceof TypeError?'文件或内容无效，请核对格式。原有记录已保留。':e.message)
+    toast(actionError(e))
   }finally{busy=false}
 }
 document.addEventListener('click',e=>{

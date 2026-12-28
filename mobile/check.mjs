@@ -85,6 +85,25 @@ async function download(action){
   return readFileSync(path)
 }
 async function clearToast(){await p.locator('#toast:empty').waitFor({state:'attached',timeout:7500})}
+async function assertCaptureProblem(message){
+  const outcome=await p.evaluate(()=>{
+    const main=document.querySelector('main').getBoundingClientRect()
+    const button=document.querySelector('#capture [data-a="capture"]')
+    const problem=document.querySelector('#capture [role="alert"]')
+    const visible=el=>{
+      if(!el)return false
+      const r=el.getBoundingClientRect()
+      return r.width>0&&r.height>0&&r.top>=main.top-1&&r.bottom<=main.bottom+1&&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }
+    return {width:innerWidth,action:visible(button)&&!button.disabled,alert:visible(problem),
+      separate:!!problem&&problem.getBoundingClientRect().top>=button.getBoundingClientRect().bottom-1,
+      message:problem?.textContent,toast:document.querySelector('#toast').textContent}
+  })
+  assert.equal(outcome.toast,'','a floating notice must not cover a failed save')
+  assert.ok(outcome.message?.includes(message)&&outcome.action&&outcome.alert&&outcome.separate,
+    'save and its inline explanation must both remain visible at '+outcome.width)
+}
 try{
   console.log(out)
   await launch()
@@ -264,8 +283,16 @@ try{
   await p.fill('#note','保留这条未保存的说明')
   await act('capture')
   await visible('存储空间不足')
+  await assertCaptureProblem('存储空间不足')
+  await p.screenshot({path:join(out,'quota-action-wide.png'),animations:'disabled'})
   assert.equal(await p.inputValue('#note'),'保留这条未保存的说明')
   await shot('quota',320)
+  await act('capture')
+  await visible('存储空间不足')
+  await assertCaptureProblem('存储空间不足')
+  assert.equal(await p.inputValue('#note'),'保留这条未保存的说明')
+  assert.equal(await p.locator('#files').evaluate(el=>el.files[0].name),'容量检查.pdf')
+  await p.screenshot({path:join(out,'quota-action.png'),animations:'disabled'})
   await act('home');await act('resume');await visible('第 2 条字幕')
   await ctx.close()
   await launch(true);await act('resume');await visible('第 2 条字幕')
@@ -288,6 +315,7 @@ try{
   const newer=await queueIds()
   await act('capture')
   await visible('草稿仍在本页')
+  await assertCaptureProblem('草稿仍在本页')
   assert.deepEqual(await queueIds(),newer)
   assert.equal(await p.inputValue('#note'),'保存我这一页的说明')
   assert.equal(await p.inputValue('#url'),'https://example.org/local-copy')
