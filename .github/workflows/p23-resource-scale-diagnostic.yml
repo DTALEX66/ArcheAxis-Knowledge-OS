@@ -155,41 +155,130 @@ jobs:
           fixture_limit=1024*1024*1024
           log_limit=8*1024*1024
           def disk_bytes(path):
-              size=subprocess.check_output(['du','-sk',str(path)],text=True).split()[0]
-              return int(size)*1024
+              # GNU du walks live temporary objects. Only ENOENT on a child
+              # of this exact fixture root is retryable; no unknown sample is zero.
+              sample=subprocess.run(['du','-sk',str(path)],capture_output=True,text=True,
+                                    env=dict(os.environ,LC_ALL='C'),timeout=5,check=False)
+              parts=sample.stdout.split(maxsplit=1)
+              measured=int(parts[0])*1024 if len(parts)==2 and parts[0].isdigit() else None
+              errors=[line for line in sample.stderr.splitlines() if line.strip()]
+              if sample.returncode==0 and measured is not None and not errors:
+                  return measured,None,0
+              def disappeared(line):
+                  prefix="du: cannot access "
+                  suffix=": No such file or directory"
+                  if not line.startswith(prefix) or not line.endswith(suffix):
+                      return False
+                  name=line[len(prefix):-len(suffix)]
+                  if name.startswith("'") and name.endswith("'"):
+                      name=name[1:-1]
+                  child=Path(name)
+                  return child.is_absolute() and child!=path and child.is_relative_to(path)
+              if sample.returncode==1 and path.is_dir() and errors and all(map(disappeared,errors)):
+                  # A partial count is not a complete sample, but an observed
+                  # partial count beyond the hard budget is still a stop.
+                  return None,measured,len(errors)
+              raise RuntimeError(f'fixture disk sampling failed (du exit {sample.returncode})')
+          def stop_group(pid):
+              # Scope: only the subprocess session created by this phase.
+              try:os.killpg(pid.pid,signal.SIGTERM)
+              except ProcessLookupError:pass
+              try:pid.wait(timeout=15)
+              except subprocess.TimeoutExpired:
+                  try:os.killpg(pid.pid,signal.SIGKILL)
+                  except ProcessLookupError:pass
+                  pid.wait()
+              # The session leader can have exited before descendants.
+              try:os.killpg(pid.pid,signal.SIGKILL)
+              except ProcessLookupError:pass
           def run(phase,args,seconds,measure_fixture=False):
               log=ev/(phase+'.log');start=time.monotonic()
-              reason=None;peak=0;pid=None
+              reason=None;peak=None if measure_fixture else 0;pid=None
+              complete=0;unknown=0;consecutive=0;partial_peak=None;unknown_events=[]
+              final_valid=not measure_fixture;monitor_error=None
+              def limit_reason():
+                  if time.monotonic()-start>seconds:return 'phase_timeout'
+                  if (peak is not None and peak>fixture_limit) or (partial_peak is not None and partial_peak>fixture_limit):
+                      return 'fixture_disk_limit'
+                  if shutil.disk_usage(target).free<floor:return 'runner_free_space_floor'
+                  if log.stat().st_size>log_limit:return 'diagnostic_log_limit'
+                  return None
+              def measure():
+                  nonlocal peak,complete,unknown,consecutive,partial_peak
+                  value,partial,missing=disk_bytes(tmp)
+                  if value is not None:
+                      peak=value if peak is None else max(peak,value)
+                      complete+=1;consecutive=0
+                      return True
+                  unknown+=1;consecutive+=1
+                  if partial is not None:
+                      partial_peak=partial if partial_peak is None else max(partial_peak,partial)
+                  event={'phase':phase,'fixture_sample':'unknown_transient_missing_child',
+                         'elapsed_seconds':round(time.monotonic()-start,3),
+                         'missing_count':missing,'partial_lower_bound_bytes':partial,
+                         'consecutive_unknown':consecutive,'total_unknown':unknown}
+                  unknown_events.append(event)
+                  print(json.dumps(event),flush=True)
+                  return False
+              def sample_limit():
+                  if consecutive>3 or unknown>8:return 'fixture_sampling_unknown_limit'
+                  return None
               with log.open('wb') as f:
-                  if shutil.disk_usage(target).free<floor:
-                      reason='runner_free_space_floor_before_phase'
-                      f.write((reason+'\n').encode())
-                      rc=125
-                  else:
-                      pid=subprocess.Popen(args,stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
-                      while pid.poll() is None:
-                          if measure_fixture:
-                              peak=max(peak,disk_bytes(tmp))
-                          if time.monotonic()-start>seconds:reason='phase_timeout'
-                          elif peak>fixture_limit:reason='fixture_disk_limit'
-                          elif shutil.disk_usage(target).free<floor:reason='runner_free_space_floor'
-                          elif log.stat().st_size>log_limit:reason='diagnostic_log_limit'
-                          if reason:
-                              try:os.killpg(pid.pid,signal.SIGTERM)
-                              except ProcessLookupError:pass
-                              try:pid.wait(timeout=15)
-                              except subprocess.TimeoutExpired:
-                                  try:os.killpg(pid.pid,signal.SIGKILL)
-                                  except ProcessLookupError:pass
-                                  pid.wait()
-                              break
-                          time.sleep(2)
-                      rc=124 if reason=='phase_timeout' else 125 if reason else pid.returncode
-                      if measure_fixture:peak=max(peak,disk_bytes(tmp))
-              result={'phase':phase,'argv':args,'exit_code':rc,'stop_reason':reason,
+                  try:
+                      reason=limit_reason()
+                      if reason:
+                          f.write((reason+'\n').encode())
+                      else:
+                          pid=subprocess.Popen(args,stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
+                          while pid.poll() is None:
+                              reason=limit_reason()
+                              if reason:break
+                              if measure_fixture:
+                                  measure()
+                              reason=limit_reason() or sample_limit()
+                              if reason:break
+                              time.sleep(2)
+                          if measure_fixture and reason is None:
+                              # Require a complete terminal sample. Bounded retries
+                              # also cover a transient disappearance at process exit.
+                              for _ in range(3):
+                                  reason=limit_reason() or sample_limit()
+                                  if reason:break
+                                  final_valid=measure()
+                                  reason=limit_reason() or sample_limit()
+                                  if final_valid or reason:break
+                                  time.sleep(.1)
+                              if not final_valid and reason is None:
+                                  reason='fixture_final_sample_unknown'
+                          if reason is None:reason=limit_reason()
+                  except Exception as error:
+                      monitor_error=f'{type(error).__name__}: {str(error)[:300]}'
+                      if reason is None:reason='phase_monitoring_exception'
+                  finally:
+                      if pid is not None and reason:
+                          try:stop_group(pid)
+                          except Exception as error:
+                              monitor_error=f'{monitor_error or reason}; stop_group: {type(error).__name__}: {str(error)[:200]}'
+              child_rc=None if pid is None else pid.poll()
+              if child_rc is None and reason is None:
+                  reason='phase_exit_unobserved'
+              free_after=None;log_size=None
+              try:
+                  free_after=shutil.disk_usage(target).free
+                  log_size=log.stat().st_size
+              except Exception as error:
+                  monitor_error=f'{monitor_error or ""}; final receipt: {type(error).__name__}: {str(error)[:200]}'
+                  if reason is None:reason='phase_monitoring_exception'
+              rc=124 if reason=='phase_timeout' else 125 if reason else child_rc
+              monitoring_complete=not reason and final_valid and (not measure_fixture or complete>0)
+              result={'phase':phase,'argv':args,'exit_code':rc,'child_exit_code':child_rc,
+                      'stop_reason':reason,'monitoring_complete':monitoring_complete,
                       'wall_seconds':round(time.monotonic()-start,3),
-                      'fixture_peak_bytes_sampled':peak,'log_bytes':log.stat().st_size,
-                      'free_disk_bytes_after':shutil.disk_usage(target).free}
+                      'fixture_peak_bytes_sampled':peak,'fixture_complete_samples':complete,
+                      'fixture_unknown_samples':unknown,'fixture_unknown_events':unknown_events,
+                      'fixture_peak_partial_lower_bound_bytes':partial_peak,
+                      'fixture_terminal_sample_valid':final_valid,'monitor_error':monitor_error,
+                      'log_bytes':log_size,'free_disk_bytes_after':free_after}
               (ev/(phase+'.json')).write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
               print(json.dumps(result),flush=True)
               return rc
@@ -267,14 +356,21 @@ jobs:
               clean=(subprocess.check_output(['git','rev-parse','HEAD']).decode().strip()==ident['head_commit'] and
                   subprocess.check_output(['git','rev-parse','HEAD^{tree}']).decode().strip()==ident['head_tree'] and
                   not subprocess.check_output(['git','status','--porcelain','--untracked-files=no']).strip())
-          approved=bool(passed and clean and execution.get('rustfmt_exit')==0)
+          test_receipt=load('test.json') or {}
+          monitor_pass=bool(test_receipt.get('monitoring_complete') is True and
+                            test_receipt.get('exit_code')==0 and test_receipt.get('child_exit_code')==0 and
+                            test_receipt.get('fixture_terminal_sample_valid') is True and
+                            test_receipt.get('fixture_complete_samples',0)>0 and
+                            test_receipt.get('fixture_unknown_samples',9)<=8)
+          approved=bool(passed and monitor_pass and clean and execution.get('rustfmt_exit')==0)
           result={'diagnostic_job_scope_pass':approved,'domain_assertions_pass':bool(passed),
-                  'tracked_source_identity_unchanged':clean,'execution':execution,'runtime':runtime,
+                  'tracked_source_identity_unchanged':clean,'monitoring_pass':monitor_pass,'test_receipt':test_receipt,
+                  'execution':execution,'runtime':runtime,
                   'population_records':verified,'complete_sweeps':sweeps,'correctness_boundaries':boundaries,
                   'completion':complete,'parse_errors':parse_errors,'metrics':metrics,
                   'qualification':'isolated synthetic domain only; not HTTP, physical, native, worker, model, full compatibility, visual or release approval',
                   'notes':['whole replay includes JSON serialization and logging; p95 from few repeats is maximum-like',
-                           'fixture disk peak sampled every two seconds, not a formal hard real-time guarantee']}
+                           'fixture disk peak uses complete samples only; unknown transient samples and partial lower bounds are reported; not a formal hard real-time guarantee']}
           (ev/'summary.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           print(json.dumps({'diagnostic_job_scope_pass':approved,'domain_assertions_pass':bool(passed),'execution':execution,'tracked_source_identity_unchanged':clean},indent=2))
           print(json.dumps({'population_records':verified,'metrics':metrics,
