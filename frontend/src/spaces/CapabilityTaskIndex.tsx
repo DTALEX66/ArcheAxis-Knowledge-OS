@@ -31,6 +31,19 @@ const placementSettings: Readonly<Partial<Record<string, SettingsSection>>> = {
   "扩展与插件": "extensions", "数据与备份": "workspace", "隐私与权限": "privacy", "系统与诊断": "diagnostics",
 };
 
+// A search can leave the matching disclosure just above the fold. Bring
+// the row into its own results pane without moving the workspace or focus.
+function revealConditions(details:HTMLDetailsElement) {
+  const list=details.closest<HTMLElement>(".stitch-capability-results");
+  const row=details.closest<HTMLElement>("[data-task-id]");
+  if(!details.open || !list || !row || !list.clientHeight)return;
+  const item=row.getBoundingClientRect();
+  const target=item.height<=list.clientHeight ? item : details.getBoundingClientRect();
+  const inset=Math.max(0,Math.min(6,(list.clientHeight-target.height)/2));
+  const top=list.getBoundingClientRect().top+list.clientTop+inset;
+  if(target.bottom>top+list.clientHeight-2*inset || target.top<top)list.scrollTop+=target.top-top;
+}
+
 // This only describes the published location of a design item. Opening a
 // related surface must go through the existing guarded navigation callbacks.
 function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPage, onSettingsSection}: SettingsLink & {
@@ -50,7 +63,16 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
     .replace("能力族声明 core_native", "所属能力声明：核心实现")
     .replace("能力族声明 worker_backed", "所属能力声明：工作器接入");
   const location=`${placement.navigationPrimary} / ${placement.navigationSecondary}${target ? ` · ${target.label}` : ""}`;
-  return <details className="org-entry-placement" data-planned-slot={future ? future.id : undefined}>
+  return <details className="org-entry-placement" data-planned-slot={future?.id}
+    onToggle={event=>revealConditions(event.currentTarget)}
+    onKeyDown={event=>{
+      if(!event.currentTarget.open || event.defaultPrevented || event.key!=="Escape" || event.repeat ||
+        event.nativeEvent.isComposing || event.nativeEvent.keyCode===229)return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.open=false;
+      event.currentTarget.querySelector("summary")?.focus();
+    }}>
     <summary>位置与使用条件 <span className="org-placement-preview" data-placement-summary aria-hidden="true"><MapPin size={15} aria-hidden="true"/><span>{location}</span></span></summary>
     <dl>
       <div><dt><MapPin size={15} aria-hidden="true"/>对应位置</dt><dd>{location}</dd></div>
@@ -61,8 +83,9 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
       <div><dt><Layers size={15} aria-hidden="true"/>使用前提</dt><dd>{placement.prerequisites}</dd></div>
       <div><dt>未取得资格时</dt><dd>{placement.ifUnavailable}</dd></div>
     </dl>
-    <p>上述为目录位置与条件声明，不代表本项已接入、已授权或已独立通过运行验收。</p>
-    {future && <p className="org-future-status">计划位置已确定，接入、授权和运行验收完成后才提供操作入口。</p>}
+    {future
+      ? <p className="org-future-status">计划位置已确定，接入、授权和运行验收完成后才提供操作入口。</p>
+      : <p>目录只说明使用位置，不代表本项已接入、已授权或已独立通过运行验收。</p>}
     {settingsAction
       ? <button type="button" onClick={()=>section && onSettingsSection?.(section)}>前往关联设置 · {placement.navigationSecondary}</button>
       : pageAction && target && <button type="button" onClick={()=>onOpenPage?.(target.id)}>前往关联页面 · {target.label}</button>}

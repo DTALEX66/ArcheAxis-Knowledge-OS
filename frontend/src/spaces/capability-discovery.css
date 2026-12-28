@@ -70,12 +70,24 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .org-areas > button.org-area-card[aria-pressed=true] {border-color:var(--aaos-primary);outline:1px solid var(--aaos-primary);outline-offset:-1px;}
   & .org-areas > button.org-area-card:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:2px;}
   & .org-entry {border:1px solid var(--sideglass-edge,var(--ax-border));border-radius:12px;background:var(--sideglass-contained-panel,var(--ax-panel));box-shadow:none;padding:10px 14px;gap:8px 12px;margin-block:6px;}
-  & .org-step:not(:has(> .org-entry ~ .org-entry)) > .org-entry {max-inline-size:min(100%,56rem);box-sizing:border-box;}
+  & .org-entry {box-sizing:border-box;align-items:flex-start;}
+  & .org-entry:not([data-direction-state]) > div {
+    display:flex;align-items:center;gap:3px 12px;flex-wrap:wrap;
+    & > :is(p,small) {margin:0;}
+    & > :is(p,details) {flex-basis:100%;}
+  }
   & .org-entry-title {display:flex;align-items:flex-start;gap:8px;}
   & .org-entry-title > svg {flex:none;margin-block-start:1px;color:var(--commercial-link,var(--ax-accent));}
   & .org-entry-title > span {min-width:0;overflow-wrap:anywhere;}
   & .org-entry-placement {grid-column:1/-1;max-inline-size:100%;}
-  & .org-step:not(:has(> .org-entry ~ .org-entry)) > .org-entry .org-entry-placement dl {grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:9px 18px;align-items:start;margin-block:10px;}
+  & .org-entry .org-entry-placement dl {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));
+    gap:10px 20px;align-items:start;margin-block:2px 8px;
+    border-block:1px solid var(--commercial-edge,var(--ax-border));padding-block:12px;
+  }
+  & .org-entry .org-entry-placement[data-planned-slot] dl {row-gap:8px;padding-block:9px;}
+  & .org-entry-placement > summary:focus-visible {border-radius:6px;}
+  & .org-entry-placement dd {line-height:1.6;margin-block-start:4px;color:var(--commercial-fg,var(--ax-fg));}
   & .org-entry-placement dt {display:flex;align-items:center;gap:6px;}
   & .org-entry-placement dt > svg {flex:none;color:var(--commercial-link,var(--ax-accent));}
   & .org-entry-placement > summary {min-height:36px;box-sizing:border-box;line-height:1.5;}

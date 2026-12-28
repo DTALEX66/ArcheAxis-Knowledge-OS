@@ -6,6 +6,61 @@ import {chooseRadix} from '../test/chooseRadix';
 import {CanonicalCapabilitiesSpace} from '../spaces/CanonicalCapabilitiesSpace';
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock('../api/core',()=>({coreCommand:bridge.call}));
 describe('formal capability detail navigation',()=>{
+ it("keeps a user's new focus when the detail or catalog frame is still pending",async()=>{
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const search=screen.getByRole("textbox",{name:"查找能力"});
+  fireEvent.change(search,{target:{value:"CAP-0100#19"}});
+  const opener=screen.getByRole("button",{name:"查看所属能力"});
+  fireEvent.click(opener);
+  const back=screen.getByRole("button",{name:"返回能力目录"});
+  back.focus();
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  expect(back).toHaveFocus();
+  fireEvent.click(back);
+  search.focus();
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  expect(search).toHaveFocus();
+  expect(search).toHaveValue("CAP-0100#19");
+ });
+
+ it('lets a keyboard user reach and dismiss matching placement conditions without launching a capability',async()=>{
+  const user=userEvent.setup(),nav=vi.fn(),page=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={nav} onOpenPage={page}/>);
+  const search=screen.getByRole("textbox",{name:"查找能力"});
+  await user.type(search,"F01");
+  const summary=screen.getByText("位置与使用条件");
+  await user.keyboard("{ArrowDown}");
+  expect(summary).toHaveFocus();
+  // JSDOM does not activate a native summary on Enter. The browser
+  // exercises Enter, here activate the focused disclosure directly.
+  await user.click(summary);
+  const disclosure=summary.closest("details");
+  expect(disclosure).toHaveAttribute("open");
+  expect(disclosure).toHaveTextContent("计划承载位置");
+  await user.keyboard("{Escape}");
+  expect(disclosure).not.toHaveAttribute("open");
+  expect(summary).toHaveFocus();
+  expect(search).toHaveValue("F01");
+  expect(nav).not.toHaveBeenCalled();
+  expect(page).not.toHaveBeenCalled();
+ });
+ it('clears a failed query in place, keeping the future filter and ignoring composition keys',async()=>{
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
+  const search=screen.getByRole("textbox",{name:"查找能力"});
+  const filter=screen.getByRole("button",{name:"未来规划"});
+  await user.click(filter);
+  await user.type(search,"not-registered-aaos.17");
+  fireEvent.keyDown(search,{key:"Escape",isComposing:true});
+  expect(search).toHaveValue("not-registered-aaos.17");
+  await user.click(screen.getByRole("button",{name:"清空能力搜索"}));
+  expect(search).toHaveValue("");
+  expect(search).toHaveFocus();
+  expect(filter).toHaveAttribute("aria-pressed","true");
+  await user.type(search,"F09{Escape}");
+  expect(search).toHaveValue("");
+  expect(screen.queryByRole("button",{name:"清空能力搜索"})).toBeNull();
+ });
  it('preserves expanded source evidence for the same capability across a directory round trip; hidden details are not visible',async()=>{
   const user=userEvent.setup();render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId="CAP-0080"/>);
   const detail=screen.getByRole('article',{name:'能力详情'});const disclosure=within(detail).getByText('实现与来源详情').closest('details')!;
