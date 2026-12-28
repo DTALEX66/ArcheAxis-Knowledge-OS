@@ -99,7 +99,13 @@ fn cursor_binds_filter_order_source_scope_snapshot_and_restore() {
     let cursor = list(&mut c, json!({"limit":1})).unwrap()["next_cursor"].clone();
     assert!(cursor.is_string());
     // Omitting kind and explicitly selecting its default preserve the preexisting cursor fingerprint.
-    assert!(list(&mut c, json!({"limit":1,"cursor":cursor,"filter":{"kind":""}})).is_ok());
+    assert!(
+        list(
+            &mut c,
+            json!({"limit":1,"cursor":cursor,"filter":{"kind":""}})
+        )
+        .is_ok()
+    );
     for body in [
         json!({"limit":1,"cursor":cursor,"sort":"title_desc"}),
         json!({"limit":1,"cursor":cursor,"group_by_source":true}),
@@ -425,3 +431,6 @@ fn material_cursor_rechecks_ai_scope_and_old_grant_never_inherits_it() {
     assert_eq!(fresh["items"][0]["pin"], page["items"][0]["pin"]);
     assert_eq!(fresh["items"][0]["ai_status"], "revoked");
 }
+
+#[path = "scale_tests.rs"]
+mod scale_tests;

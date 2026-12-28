@@ -1,0 +1,298 @@
+name: P23 synthetic resource scale diagnostic
+
+# Deliberately independent of ci.yml and release gates. Temporary same-repo PR
+# only. Exact named labels are optional later owner-authorized manual escalation;
+# synchronize/reopen always start at 1000 even if a large-run label remains.
+on:
+  pull_request:
+    branches: [integration/aaos-current]
+    types: [opened, reopened, synchronize, labeled]
+    paths:
+      - crates/archeaxis-domain/src/personal_resources/tests.rs
+      - crates/archeaxis-domain/src/personal_resources/scale_tests.rs
+      - .github/workflows/p23-resource-scale-diagnostic.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p23-resource-scale-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  p23-synthetic-domain-scale:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'work/aaos-p23-scale-') &&
+      (github.event.action != 'labeled' ||
+       github.event.label.name == 'p23-scale-3000' ||
+       github.event.label.name == 'p23-scale-10000' ||
+       github.event.label.name == 'p23-scale-10000-full')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: '2'
+      CARGO_INCREMENTAL: '0'
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_ACTION: ${{ github.event.action }}
+      PR_LABEL: ${{ github.event.label.name || '' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Allocate isolated small evidence directory
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/p23-scale-evidence"
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact same-repo diagnostic diff and immutable source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$HEAD_SHA" = "$(git rev-parse HEAD)"
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          test "$(git rev-parse "$BASE_SHA^{commit}")" = "$BASE_SHA"
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          def git(*args):
+              return subprocess.check_output(['git',*args])
+          head=os.environ['HEAD_SHA'];base=os.environ['BASE_SHA']
+          prefix='crates/archeaxis-domain/src/personal_resources/'
+          paths=[prefix+'tests.rs',prefix+'scale_tests.rs','.github/workflows/p23-resource-scale-diagnostic.yml']
+          changed=set(git('diff','--no-renames','--name-only','-z',base,head).decode().split('\0'))-{''}
+          if changed!=set(paths):
+              raise SystemExit('Refusing any diff other than the exact three diagnostic paths; rebase to the verified base if it has moved.')
+          if git('status','--porcelain','--untracked-files=no').strip():
+              raise SystemExit('Tracked checkout is dirty before the run.')
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          data={
+              'schema':'aaos/p23-scale-diagnostic/v1',
+              'head_commit':head,'head_tree':git('rev-parse','HEAD^{tree}').decode().strip(),
+              'base_commit':base,'base_tree':git('rev-parse',base+'^{tree}').decode().strip(),
+              'event_merge_sha':os.environ['GITHUB_SHA'],'pr_number':os.environ['PR_NUMBER'],
+              'run_id':os.environ['GITHUB_RUN_ID'],'run_attempt':os.environ['GITHUB_RUN_ATTEMPT'],
+              'cargo_lock_sha256':digest(Path('Cargo.lock').read_bytes()),
+              'exact_files':[{'path':p,'git_blob':git('rev-parse',head+':'+p).decode().strip(),
+                              'sha256':digest(Path(p).read_bytes())} for p in paths],
+              'scope':'synthetic domain-only diagnostic, not full CI or release qualification',
+          }
+          evidence=Path(os.environ['RUNNER_TEMP'])/'p23-scale-evidence'
+          (evidence/'source.json').write_text(json.dumps(data,indent=2)+'\n',encoding='utf-8')
+          PY
+
+      - name: Select bounded population (default initial 1000)
+        shell: bash
+        run: |
+          set -euo pipefail
+          max=1000
+          sweep=0
+          budget=480
+          if [[ "$PR_ACTION" == labeled ]]; then
+            case "$PR_LABEL" in
+              p23-scale-3000) max=3000; budget=900 ;;
+              p23-scale-10000) max=10000; budget=1500 ;;
+              p23-scale-10000-full) max=10000; budget=1680; sweep=1 ;;
+              *) echo 'Unrecognized manual diagnostic selection'; exit 1 ;;
+            esac
+          fi
+          {
+            echo "AAOS_P23_SCALE_MAX=$max"
+            echo "AAOS_P23_SCALE_REPEATS=3"
+            echo "AAOS_P23_SCALE_FULL_SWEEP=$sweep"
+            echo "P23_TEST_BUDGET_SECONDS=$budget"
+          } >> "$GITHUB_ENV"
+
+      - name: Initialize existing project-local development paths
+        shell: bash
+        run: python3 -B scripts/runtime/dev.py --github-env
+
+      - name: Install the existing approved Rust toolchain action at the resolved stable action revision
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+          components: rustfmt
+
+      - name: Verify formatter, build one domain crate, measure real domain test
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Neither user files nor runtime caches are uploaded. Use a dedicated
+          # temporary fixture directory even inside the existing per-run root.
+          export P23_EVIDENCE="$RUNNER_TEMP/p23-scale-evidence"
+          export P23_FIXTURE_TEMP="$ARCHEAXIS_RUN_ROOT/p23-scale-fixture"
+          mkdir -p "$P23_FIXTURE_TEMP"
+          export TMPDIR="$P23_FIXTURE_TEMP"
+          export TMP="$P23_FIXTURE_TEMP"
+          export TEMP="$P23_FIXTURE_TEMP"
+          python3 - <<'PY'
+          import json,os,signal,shutil,subprocess,time
+          from pathlib import Path
+          ev=Path(os.environ['P23_EVIDENCE'])
+          tmp=Path(os.environ['P23_FIXTURE_TEMP'])
+          target=Path(os.environ['CARGO_TARGET_DIR'])
+          target.mkdir(exist_ok=True,parents=True)
+          def version(cmd):
+              return subprocess.check_output(cmd,text=True).strip()
+          identity={
+              'rustc':version(['rustc','-vV']),
+              'cargo':version(['cargo','-V']),
+              'rustfmt':version(['rustfmt','-V']),
+              'runner':version(['uname','-smr']),
+              'cpu_count':os.cpu_count(),
+              'population':int(os.environ['AAOS_P23_SCALE_MAX']),
+              'repeats':int(os.environ['AAOS_P23_SCALE_REPEATS']),
+              'full_sweep_at_scale':os.environ['AAOS_P23_SCALE_FULL_SWEEP']=='1',
+          }
+          (ev/'runtime.json').write_text(json.dumps(identity,indent=2)+'\n',encoding='utf-8')
+          floor=1536*1024*1024
+          fixture_limit=1024*1024*1024
+          log_limit=8*1024*1024
+          def disk_bytes(path):
+              size=subprocess.check_output(['du','-sk',str(path)],text=True).split()[0]
+              return int(size)*1024
+          def run(phase,args,seconds,measure_fixture=False):
+              log=ev/(phase+'.log');start=time.monotonic()
+              reason=None;peak=0;pid=None
+              with log.open('wb') as f:
+                  if shutil.disk_usage(target).free<floor:
+                      reason='runner_free_space_floor_before_phase'
+                      f.write((reason+'\n').encode())
+                      rc=125
+                  else:
+                      pid=subprocess.Popen(args,stdout=f,stderr=subprocess.STDOUT,start_new_session=True)
+                      while pid.poll() is None:
+                          if measure_fixture:
+                              peak=max(peak,disk_bytes(tmp))
+                          if time.monotonic()-start>seconds:reason='phase_timeout'
+                          elif peak>fixture_limit:reason='fixture_disk_limit'
+                          elif shutil.disk_usage(target).free<floor:reason='runner_free_space_floor'
+                          elif log.stat().st_size>log_limit:reason='diagnostic_log_limit'
+                          if reason:
+                              try:os.killpg(pid.pid,signal.SIGTERM)
+                              except ProcessLookupError:pass
+                              try:pid.wait(timeout=15)
+                              except subprocess.TimeoutExpired:
+                                  try:os.killpg(pid.pid,signal.SIGKILL)
+                                  except ProcessLookupError:pass
+                                  pid.wait()
+                              break
+                          time.sleep(2)
+                      rc=124 if reason=='phase_timeout' else 125 if reason else pid.returncode
+                      if measure_fixture:peak=max(peak,disk_bytes(tmp))
+              result={'phase':phase,'argv':args,'exit_code':rc,'stop_reason':reason,
+                      'wall_seconds':round(time.monotonic()-start,3),
+                      'fixture_peak_bytes_sampled':peak,'log_bytes':log.stat().st_size,
+                      'free_disk_bytes_after':shutil.disk_usage(target).free}
+              (ev/(phase+'.json')).write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+              print(json.dumps(result),flush=True)
+              return rc
+          # Exact restriction: unformatted sources never receive a green job.
+          # Check is read-only. We may still collect the independent domain
+          # result on a formatting-red candidate, retaining both statuses.
+          fmt=run('rustfmt',['cargo','fmt','--all','--','--check'],120)
+          compile_rc=run('compile',['cargo','test','--locked','--release','-p','archeaxis-domain','--no-run'],1200)
+          test_rc=None
+          if compile_rc==0:
+              test_rc=run('test',['cargo','test','--locked','--release','-p','archeaxis-domain',
+                 'personal_resources::tests::scale_tests::mixed_independent_1000_then_3000_10000_real_domain',
+                 '--','--ignored','--exact','--nocapture','--test-threads=1'],
+                 int(os.environ['P23_TEST_BUDGET_SECONDS']),True)
+          state={'rustfmt_exit':fmt,'compile_exit':compile_rc,'test_exit':test_rc}
+          (ev/'execution.json').write_text(json.dumps(state,indent=2)+'\n',encoding='utf-8')
+          PY
+
+      - name: Classify actual records without changing the canonical gate
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          env P23_EVIDENCE="$RUNNER_TEMP/p23-scale-evidence" python3 - <<'PY'
+          import collections,json,math,os,statistics,subprocess,sys
+          from pathlib import Path
+          ev=Path(os.environ['P23_EVIDENCE'])
+          def load(name):
+              p=ev/name
+              return json.loads(p.read_text(encoding='utf-8')) if p.is_file() else None
+          execution=load('execution.json') or {}
+          runtime=load('runtime.json') or {}
+          rows=[];parse_errors=[]
+          log=ev/'test.log'
+          if log.is_file():
+              for n,line in enumerate(log.read_text(encoding='utf-8',errors='replace').splitlines(),1):
+                  if 'AAOS_P23_SCALE ' in line:
+                      try:rows.append(json.loads(line.split('AAOS_P23_SCALE ',1)[1]))
+                      except ValueError as e:parse_errors.append({'line':n,'error':str(e)})
+          def stats(v):
+              v=sorted(v)
+              return None if not v else {'samples':len(v),'min_us':v[0],'median_us':statistics.median(v),
+                      'p95_nearest_rank_us':v[math.ceil(.95*len(v))-1],'max_us':v[-1]}
+          groups=collections.defaultdict(list)
+          for r in rows:
+              if r.get('type') in {'seed','query','preview','revisit_total','complete_sweep'}:
+                  groups[(r.get('population'),r['type'],r.get('scenario',''))].append(r)
+          metrics=[]
+          for (n,ty,scenario),v in groups.items():
+              metrics.append({'population':n,'type':ty,'scenario':scenario,
+                  'elapsed':stats([r['elapsed_us'] for r in v]),
+                  'serialization':stats([r['serialize_us'] for r in v if 'serialize_us' in r]),
+                  'max_response_bytes':max((r.get('response_bytes',0) for r in v),default=0),
+                  'max_related_count':max((r.get('related_count',0) for r in v),default=0)})
+          complete=[r for r in rows if r.get('type')=='complete']
+          verified=[r for r in rows if r.get('type')=='population_verified']
+          sweeps=[r for r in rows if r.get('type')=='complete_sweep']
+          boundaries=[r for r in rows if r.get('type')=='correctness_boundary']
+          passed=False
+          if execution.get('compile_exit')==0 and execution.get('test_exit')==0 and not parse_errors and len(complete)==len(boundaries)==1:
+              f=complete[0]
+              expected=[n for n in (1000,3000,10000) if n<=runtime['population']]
+              passed=(f['result']=='DOMAIN_ASSERTIONS_PASSED' and f['max_population']==runtime['population'] and
+                      f['repeats']==runtime['repeats'] and f['full_sweep_at_scale']==runtime['full_sweep_at_scale'] and
+                      sorted(r['population'] for r in verified)==expected)
+              for n in expected:
+                  one=[r for r in rows if r.get('type')=='revisit_total' and r.get('population')==n and r.get('scenario')=='revisit_one_page']
+                  twenty=[r for r in rows if r.get('type')=='revisit_total' and r.get('population')==n and r.get('scenario')=='revisit_twenty_pages']
+                  passed &= len(one)==len(twenty)==runtime['repeats'] and all(r['unique_pins']==800 and r['pages']==20 for r in twenty)
+                  if n==1000 or runtime['full_sweep_at_scale']:
+                      passed &= any(r['population']==n and r['unique_pins']==n for r in sweeps)
+          ident=load('source.json')
+          clean=False
+          if ident:
+              clean=(subprocess.check_output(['git','rev-parse','HEAD']).decode().strip()==ident['head_commit'] and
+                  subprocess.check_output(['git','rev-parse','HEAD^{tree}']).decode().strip()==ident['head_tree'] and
+                  not subprocess.check_output(['git','status','--porcelain','--untracked-files=no']).strip())
+          approved=bool(passed and clean and execution.get('rustfmt_exit')==0)
+          result={'diagnostic_job_scope_pass':approved,'domain_assertions_pass':bool(passed),
+                  'tracked_source_identity_unchanged':clean,'execution':execution,'runtime':runtime,
+                  'population_records':verified,'complete_sweeps':sweeps,'correctness_boundaries':boundaries,
+                  'completion':complete,'parse_errors':parse_errors,'metrics':metrics,
+                  'qualification':'isolated synthetic domain only; not HTTP, physical, native, worker, model, full compatibility, visual or release approval',
+                  'notes':['whole replay includes JSON serialization and logging; p95 from few repeats is maximum-like',
+                           'fixture disk peak sampled every two seconds, not a formal hard real-time guarantee']}
+          (ev/'summary.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          print(json.dumps({'diagnostic_job_scope_pass':approved,'domain_assertions_pass':bool(passed),'execution':execution,'tracked_source_identity_unchanged':clean},indent=2))
+          print(json.dumps({'population_records':verified,'metrics':metrics,
+                            'complete_sweeps':sweeps,'correctness_boundaries':boundaries},indent=2))
+          for phase in ('rustfmt','compile','test'):
+              if execution.get(phase+'_exit') not in (None,0):
+                  log=ev/(phase+'.log')
+                  if log.is_file():
+                      print('--- bounded diagnostic tail: '+phase+' ---')
+                      print(log.read_bytes()[-12000:].decode('utf-8',errors='replace'))
+          sys.exit(0 if approved else 1)
+          PY
+
+      - name: Upload exact source receipts and small diagnostic logs (success or failure)
+        if: always()
+        uses: actions/upload-artifact@834a144ee995460fba8ed112a2fc961b36a5ec5a
+        with:
+          name: p23-scale-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p23-scale-evidence/
+          if-no-files-found: error
+          retention-days: 7
