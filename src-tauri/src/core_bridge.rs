@@ -195,6 +195,9 @@ pub enum Operation {
     LayoutRead,
     LayoutWrite,
     LayoutRecover,
+    PersonalResourcesQuery,
+    PersonalResourcesPreview,
+    PersonalResourcesOrganize,
     UiStateRead,
     ReadingPlaceRead,
     ReadingPlaceWrite,
@@ -1677,6 +1680,20 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 _ => unreachable!(),
             };
             (method, path.into(), Some(body()?))
+        }
+        PersonalResourcesQuery | PersonalResourcesPreview | PersonalResourcesOrganize => {
+            if !p.as_object().is_some_and(|value| {
+                value.len() == 1 && value.get("body").is_some_and(Value::is_object)
+            }) {
+                return Err("CORE_RESOURCE_PAYLOAD_INVALID".into());
+            }
+            let path = match request.operation {
+                PersonalResourcesQuery => "/api/v1/personal-resources/query",
+                PersonalResourcesPreview => "/api/v1/personal-resources/preview",
+                PersonalResourcesOrganize => "/api/v1/personal-resources/organize",
+                _ => unreachable!(),
+            };
+            ("POST", path.into(), Some(body()?))
         }
         UiStateRead => {
             if !p.as_object().is_some_and(|object| object.is_empty()) {
@@ -3869,7 +3886,11 @@ fn request_byte_limit(operation: &Operation) -> usize {
         16 * 1024 * 1024 + 4096
     } else if matches!(
         operation,
-        Operation::ProjectHandoffPreview | Operation::ProjectHandoffSnapshot
+        Operation::ProjectHandoffPreview
+            | Operation::ProjectHandoffSnapshot
+            | Operation::PersonalResourcesQuery
+            | Operation::PersonalResourcesPreview
+            | Operation::PersonalResourcesOrganize
     ) {
         65_536
     } else if matches!(operation, Operation::DocumentPackageImport) {
@@ -3917,6 +3938,32 @@ fn response_byte_limit(operation: &Operation) -> usize {
         40 * 1024 * 1024
     } else {
         24 * 1024 * 1024
+    }
+}
+
+#[test]
+fn personal_resource_routes_are_finite_and_scoped() {
+    for action in ["query", "preview", "organize"] {
+        let name = format!("personal_resources_{action}");
+        let request: Request = serde_json::from_value(serde_json::json!({
+            "operation":name,"payload":{"body":{"workspace_id":"test"}}
+        }))
+        .unwrap();
+        let (method, path, _) = route(&request).unwrap();
+        assert_eq!(method, "POST");
+        assert_eq!(path, format!("/api/v1/personal-resources/{action}"));
+        assert_eq!(request_byte_limit(&request.operation), 65536);
+        for payload in [
+            serde_json::json!({}),
+            serde_json::json!({"body":null}),
+            serde_json::json!({"body":{},"other":1}),
+        ] {
+            let request: Request = serde_json::from_value(serde_json::json!({
+                "operation":name,"payload":payload
+            }))
+            .unwrap();
+            assert!(route(&request).is_err());
+        }
     }
 }
 

@@ -16,7 +16,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "config/capability-packages/pdf-extract.manifest.json",
-      "sha256": "94214c72184f4c0dcab5c4cdecf1cbb661e8892586d3bfd4442f531c965d1f0f"
+      "sha256": "33212f1643e6b53e7c34ed98a36b54d4c5a39418d8f3135b7c00f978427fc200"
     },
     {
       "path": "crates/archeaxis-api/Cargo.toml",
@@ -28,7 +28,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "packages/contracts/v1/core-document.schema.json",
-      "sha256": "a926b3e27ce2073a72139bb314da6428cfdc66c54a2ba18473c1af582c414741"
+      "sha256": "69e3f97ccb277d8516f563aab2ba47af053990a0ffd8c3ae32037ea7ca2f061d"
     },
     {
       "path": "packages/contracts/v2/capability-package.schema.json",
@@ -57,7 +57,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         "schema": "archeaxis.capability-package/v1",
         "package_id": "archeaxis.pdf-extract",
         "version": "0.1.0",
-        "sha256": "94214c72184f4c0dcab5c4cdecf1cbb661e8892586d3bfd4442f531c965d1f0f"
+        "sha256": "33212f1643e6b53e7c34ed98a36b54d4c5a39418d8f3135b7c00f978427fc200"
       },
       "manifest": {
         "schema": "archeaxis.capability-package/v1",
@@ -81,7 +81,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
           "contract_refs": [
             {
               "path": "packages/contracts/v1/core-document.schema.json",
-              "sha256": "a926b3e27ce2073a72139bb314da6428cfdc66c54a2ba18473c1af582c414741"
+              "sha256": "69e3f97ccb277d8516f563aab2ba47af053990a0ffd8c3ae32037ea7ca2f061d"
             }
           ]
         },
@@ -120,7 +120,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
             "kind": "raw_asset_reference",
             "contract": {
               "path": "packages/contracts/v1/core-document.schema.json",
-              "sha256": "a926b3e27ce2073a72139bb314da6428cfdc66c54a2ba18473c1af582c414741"
+              "sha256": "69e3f97ccb277d8516f563aab2ba47af053990a0ffd8c3ae32037ea7ca2f061d"
             },
             "max_bytes": 1048576
           }
@@ -130,7 +130,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
             "kind": "document_reference",
             "contract": {
               "path": "packages/contracts/v1/core-document.schema.json",
-              "sha256": "a926b3e27ce2073a72139bb314da6428cfdc66c54a2ba18473c1af582c414741"
+              "sha256": "69e3f97ccb277d8516f563aab2ba47af053990a0ffd8c3ae32037ea7ca2f061d"
             },
             "max_bytes": 1048576
           }

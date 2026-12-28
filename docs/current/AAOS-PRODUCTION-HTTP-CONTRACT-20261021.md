@@ -203,7 +203,7 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (191 pairs in a `text_worker` launch)
+## 3. Route inventory (194 pairs in a `text_worker` launch)
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -217,6 +217,9 @@ All paths are relative to the loopback base URL.
 | --- | --- | --- | --- |
 | 1 | `GET /api/v1/system/version` | any token | Session/identity readback. See §2. |
 | 26 | `GET /api/v1/workspaces/info` | any token | Workspace projection. |
+| 279 | `POST /api/v1/personal-resources/query` | Local human only | P23. List visible personal resources for the exact workspace and restore epoch. Apply access checks and filters before counting and paging. The cursor is bound to the ordered snapshot. Read-only, 65536-byte request limit. |
+| 280 | `POST /api/v1/personal-resources/preview` | Local human only | P23. Recheck a fixed kind, ID and revision in the current workspace and restore epoch. Respond with the exact readable version or 404. Preview does not record a view or grant machine access. 65536-byte request limit. |
+| 281 | `POST /api/v1/personal-resources/organize` | Local human only | P23. Explicitly update a favorite, collection, saved filter or viewed marker. Require workspace ID, restore epoch and expected revision. A stale write returns 409. The operation does not copy originals, grant permissions or start learning. 65536-byte request limit. |
 | 275 | `POST /api/v1/mobile/materials` | **human only** | P16 offline transfer of materials. `status` reads six entries per page. `issue` and `revoke` manage a local file target. `receive` accepts up to 12 MiB of original wire bytes and 8 MiB of decoded attachments in quarantine. `receipt`, `admit` and `reconcile` are explicitly scoped. Only `admit` registers sources. Local snapshots retain the journal, but a restored epoch invalidates its tickets. The JSONL export excludes the private journal. No device connection, model grant or reading-position write. See `MobileMaterialRequest` and `MobileMaterialResponse`. |
 | 257 | `GET /api/v1/reading-place` | **human only** | Returns the current workspace and restore epoch, revision and saved place. Without a current record the status is `empty` or `no_place`. Core verifies the pinned source or document version on every read. Only `resumable` includes a verified locator. A fixed object without an anchor or block is `fixed_only`. Unavailable objects and invalid locators retain their failure status. |
 | 258 | `PUT /api/v1/reading-place` | **human only** | Explicit save, at most 4,096 bytes. Supply `workspace_id`, `restore_epoch`, `expected_revision` and `place`. A source place pins `source_id`, `source_revision` and optional `anchor_id`. A document place pins `document_id`, `version`, `content_sha256` and optional `block_id`. Use `kind` of `source` or `document`. A stale scope or revision returns 409. An invalid place returns 422. Neither refusal moves the bookmark. Success returns the saved place with its new revision. |

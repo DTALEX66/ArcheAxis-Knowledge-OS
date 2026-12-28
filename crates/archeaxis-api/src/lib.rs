@@ -24,6 +24,7 @@ mod mobile_material;
 pub mod mobile_packet;
 mod ocr_locator;
 mod pdf_locator;
+mod personal_resources;
 pub mod project_handoff;
 mod project_handoff_preview;
 pub mod project_observer;
@@ -109,6 +110,18 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
         .layer(axum::extract::DefaultBodyLimit::max(65536));
     let mobile_body_limit = axum::extract::DefaultBodyLimit::max(mobile_material::MAX_BODY);
     let ui_routes = Router::new()
+        .route(
+            "/api/v1/personal-resources/query",
+            post(personal_resources::query).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
+        .route(
+            "/api/v1/personal-resources/preview",
+            post(personal_resources::preview).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
+        .route(
+            "/api/v1/personal-resources/organize",
+            post(personal_resources::organize).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
         .route(
             "/api/v1/mobile/materials",
             post(mobile_material::handle).layer(mobile_body_limit),

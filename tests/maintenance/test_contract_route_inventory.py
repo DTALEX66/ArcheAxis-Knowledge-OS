@@ -290,3 +290,75 @@ def test_problem_history_openapi_preserves_strict_scope_optional_metadata_and_re
         assert {"400", "401", "403", "409", "413", "422", "503"} <= set(operation["responses"])
         assert "syntax" in operation["responses"]["400"]["description"]
         assert "unknown fields" in operation["responses"]["422"]["description"]
+
+
+def test_personal_resources_bind_human_context_fixed_identity_and_explicit_writes():
+    """A new resource route must advertise exactly the human DTO its handler consumes."""
+    import json
+
+    import yaml
+    from jsonschema import Draft202012Validator
+
+    outline = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
+    schema_path = OPENAPI.with_name("core-document.schema.json")
+    definitions = json.loads(schema_path.read_text(encoding="utf-8"))["$defs"]
+    unconditional, _ = served_routes()
+    scope = {"workspace_id": "a" * 32, "restore_epoch": "initial"}
+    pin = {"kind": "document", "id": "doc-1", "revision": "1:" + "a" * 64}
+    query = {**scope, "view": "all", "limit": 100}
+    preview = {**scope, "pin": pin}
+    write = {**preview, "expected_revision": 0, "action": "favorite_add"}
+    validators = {}
+    for suffix, request_name, response_name, example in (
+        ("query", "Query", "Page", query),
+        ("preview", "Preview", "Detail", preview),
+        ("organize", "Organize", "Receipt", write),
+    ):
+        path = f"/api/v1/personal-resources/{suffix}"
+        assert ("POST", path) in unconditional
+        operation = outline["paths"][path]["post"]
+        assert operation.get("security", outline["security"]) == [{"launchToken": []}]
+        assert operation["x-allowed-actor"] == "human"
+        assert operation["x-max-request-bytes"] == 65536
+        assert operation["requestBody"]["required"] is True
+        responses = operation["responses"]
+        assert {"200", "400", "401", "403", "404", "409", "413", "422", "503"} <= set(responses)
+        for node, name in ((operation["requestBody"], request_name), (responses["200"], response_name)):
+            reference = f"#/$defs/PersonalResource{name}"
+            assert node["content"]["application/json"]["schema"] == {
+                "$ref": f"./core-document.schema.json{reference}"
+            }
+            definition = definitions[f"PersonalResource{name}"]
+            Draft202012Validator.check_schema(definition)
+            validators[name] = Draft202012Validator({"$defs": definitions, "$ref": reference})
+        validator = validators[request_name]
+        assert validator.is_valid(example)
+        assert not validator.is_valid({**example, "unknown": True})
+        for field in scope:
+            assert not validator.is_valid({k: v for k, v in example.items() if k != field})
+
+    for invalid in ({"limit": 0}, {"limit": 101}, {"filter": {"library": "other"}}):
+        assert not validators["Query"].is_valid({**query, **invalid})
+    check_query = validators["Query"].is_valid
+    assert check_query({**scope, "view": "collection", "collection": "lab"})
+    assert not check_query({**scope, "view": "collection"})
+    assert not check_query({**scope, "collection": "lab"})
+    assert not check_query({**query, "collection": "lab"})
+    pair = {"source_id": "source-a", "source_revision": "a" * 64}
+    assert check_query({**query, "filter": pair})
+    assert check_query({**query, "filter": {"source_id": "", "source_revision": ""}})
+    for key, value in pair.items():
+        assert not check_query({**query, "filter": {key: value}})
+        assert not check_query({**query, "filter": {**pair, key: ""}})
+    for name, sample in (("Preview", preview), ("Organize", write)):
+        for field in pin:
+            incomplete = {k: v for k, v in pin.items() if k != field}
+            assert not validators[name].is_valid({**sample, "pin": incomplete})
+    for invalid in ({"action": "collection_add"}, {"expected_revision": -1}, {"name": "extra"}):
+        assert not validators["Organize"].is_valid({**write, **invalid})
+    save = {**scope, "expected_revision": 0, "action": "view_save", "name": "lab", "filter": {}}
+    assert validators["Organize"].is_valid(save)
+    assert not validators["Organize"].is_valid({**save, "pin": pin})
+    receipt = {**scope, "schema": "archeaxis.personal-resources/v1", "revision": 1}
+    assert validators["Receipt"].is_valid(receipt)
+    assert not validators["Receipt"].is_valid({**receipt, "search_text": "private"})

@@ -222,6 +222,78 @@ paths:
         '409': {description: Stale workspace/epoch/Document version or conflicting stable relation identity}
         '413': {description: Request byte limit exceeded}
         '422': {description: Malformed JSON or extra fields}
+  /api/v1/personal-resources/query:
+    post:
+      summary: List visible assets in the current workspace with a snapshot-bound cursor
+      x-allowed-actor: human
+      x-max-request-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceQuery'}
+      responses:
+        '200':
+          description: List visible assets in the current workspace with a snapshot-bound cursor
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/PersonalResourcePage'}
+        '400': {description: Invalid body}
+        '401': {description: Launch authentication required}
+        '403': {description: Human principal required}
+        '404': {description: Fixed object or view unavailable}
+        '409': {description: Refresh workspace, restore epoch, cursor or saved revision}
+        '413': {description: Payload too large}
+        '422': {description: Invalid operation or fields}
+        '503': {description: Workspace unavailable}
+  /api/v1/personal-resources/preview:
+    post:
+      summary: Recheck and preview a fixed asset without recording a view
+      x-allowed-actor: human
+      x-max-request-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/PersonalResourcePreview'}
+      responses:
+        '200':
+          description: Recheck and preview a fixed asset without recording a view
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceDetail'}
+        '400': {description: Invalid body}
+        '401': {description: Launch authentication required}
+        '403': {description: Human principal required}
+        '404': {description: Fixed object or view unavailable}
+        '409': {description: Refresh workspace, restore epoch, cursor or saved revision}
+        '413': {description: Payload too large}
+        '422': {description: Invalid operation or fields}
+        '503': {description: Workspace unavailable}
+  /api/v1/personal-resources/organize:
+    post:
+      summary: Update one fixed reference, a saved filter or an explicit view
+      x-allowed-actor: human
+      x-max-request-bytes: 65536
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceOrganize'}
+      responses:
+        '200':
+          description: Update one fixed reference, a saved filter or an explicit view
+          content:
+            application/json:
+              schema: {$ref: './core-document.schema.json#/$defs/PersonalResourceReceipt'}
+        '400': {description: Invalid body}
+        '401': {description: Launch authentication required}
+        '403': {description: Human principal required}
+        '404': {description: Fixed object or view unavailable}
+        '409': {description: Refresh workspace, restore epoch, cursor or saved revision}
+        '413': {description: Payload too large}
+        '422': {description: Invalid operation or fields}
+        '503': {description: Workspace unavailable}
   /api/v1/project-handoff/preview:
     post:
       operationId: previewProjectHandoff

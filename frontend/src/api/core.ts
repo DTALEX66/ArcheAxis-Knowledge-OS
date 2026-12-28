@@ -38,6 +38,9 @@ const teachingResponses: Partial<Record<CoreOperation,string>> = {
   teaching_import_preview:"ImportPreview",teaching_import:"ImportReceipt",
 };
 const responseSchemas: Partial<Record<CoreOperation, string>> = {
+  personal_resources_query: "PersonalResourcePage",
+  personal_resources_preview: "PersonalResourceDetail",
+  personal_resources_organize: "PersonalResourceReceipt",
   mobile_materials: "MobileMaterialResponse",
   learning_deeptutor_question_turn: "DeepTutorQuestionTurnReceiptDto",
   learning_deeptutor_question_turn_status: "DeepTutorQuestionTurnStatusDto",
@@ -149,6 +152,13 @@ export async function coreCommand<T>(operation: CoreOperation, payload: Record<s
 }
 
 async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<string, unknown>): Promise<T> {
+  if (operation === "personal_resources_query" || operation === "personal_resources_preview" || operation === "personal_resources_organize") {
+    try {
+      if(Object.keys(payload).length!==1 || !("body" in payload))throw new Error("invalid wrapper");
+      assertCoreDto(operation==="personal_resources_query"?"PersonalResourceQuery":
+        operation==="personal_resources_preview"?"PersonalResourcePreview":"PersonalResourceOrganize",payload.body);
+    } catch { throw new ApiError(422,"请检查资源范围、固定版本和筛选条件。","incompatible"); }
+  }
   if (operation === "mobile_materials") {
     try {
       if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid wrapper");
