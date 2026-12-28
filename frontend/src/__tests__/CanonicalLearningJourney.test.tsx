@@ -188,6 +188,8 @@ it("refreshes the originally empty classroom directory after saving and returnin
  const sha=createHash("sha256").update(bytes).digest("hex");
  expect(sha).toBe("4b2509d8c908bcd477c570d0f6d6817e279f71c5a95568138878bc959d6f1673");
  let saved:Record<string,unknown>|undefined;
+ let finishPositionRead!:()=>void;
+ const positionRead=new Promise<void>(resolve=>{finishPositionRead=resolve;});
  const original={source_id:"source_fixed_external",sha256:sha,content_base64:Buffer.from(bytes).toString("base64")};
  bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
   if(op==="course_list")return {items:[],next_cursor:null};
@@ -207,6 +209,7 @@ it("refreshes the originally empty classroom directory after saving and returnin
   }
   if(op==="document_get"){
    if(saved&&payload.document_id===saved.document_id)return structuredClone(saved);
+   await positionRead;
    throw new ApiError(404,"missing fixed position");
   }
   throw Error(op);
@@ -222,8 +225,19 @@ it("refreshes the originally empty classroom directory after saving and returnin
  await user.click(await within(importer).findByRole("button",{name:"保全原件并保存课程候选"}));
  await within(importer).findByText(/候选已保存并读回核对/);
  const listReads=bridge.call.mock.calls.filter(([op])=>op==="documents_list").length;
- await user.click(within(importer).getByRole("button",{name:"下一节"}));
+ // The saved-course receipt may appear while the independent position read is pending.
+ const navigation=within(importer).getByRole("navigation",{name:"课程场景"});
+ const next=within(navigation).getByRole("button",{name:"下一节"});
+ await waitFor(()=>expect(next).toBeDisabled());
+ await user.click(next);
+ expect(navigation).toHaveTextContent("第 1 / 2 节");
+ expect(within(importer).queryByRole("group",{name:"哪个是原件？"})).toBeNull();
+ finishPositionRead();
+ await waitFor(()=>expect(next).toBeEnabled());
+ await user.click(next);
+ expect(navigation).toHaveTextContent("第 2 / 2 节");
  const question=await within(importer).findByRole("group",{name:"哪个是原件？"});
+ expect(question).toBeVisible();
  await user.click(within(question).getByRole("radio",{name:"原件"}));
  const back=screen.getByRole("button",{name:"返回课程目录"});
  await waitFor(()=>expect(back).toBeDisabled());
