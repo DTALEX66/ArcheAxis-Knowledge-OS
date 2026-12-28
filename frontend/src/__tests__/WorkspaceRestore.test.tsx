@@ -2,6 +2,8 @@ import {beforeEach,describe,expect,it,vi} from "vitest";
 import {act,render,screen,within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {BackupPanel} from "../components/BackupPanel";
+import {readFileSync} from "node:fs";
+import {basename,resolve} from "node:path";
 import {DiagnosticConsole} from "../components/DiagnosticConsole";
 import {resetDiagnostics} from "../presentation/diagnostics";
 const bridge=vi.hoisted(()=>({call:vi.fn(),preview:vi.fn(),confirm:vi.fn()}));
@@ -10,6 +12,25 @@ vi.mock("../api/workspaceRestore",()=>({previewWorkspaceRestore:bridge.preview,c
 const receipt={backup_id:"a".repeat(32),filename:`${"a".repeat(32)}.sqlite`,sha256:"b".repeat(64),bytes:4096,schema_version:"10",sqlite_version:"3.51.3",source_sha_list:[],verified:true};
 describe("whole workspace recovery confirmation",()=>{
  beforeEach(()=>{vi.clearAllMocks();bridge.call.mockResolvedValue({backups:[receipt]});bridge.preview.mockResolvedValue({schema_version:"10",source_count:0});bridge.confirm.mockResolvedValue({});});
+ it("keeps native storage queries out of the whole-workspace confirmation frame",async()=>{
+  vi.stubGlobal("__TAURI__",{core:{invoke:vi.fn()}});
+  try {
+   const frontend=basename(process.cwd())==="frontend"?process.cwd():resolve("frontend");
+   const settingsCss=readFileSync(resolve(frontend,"src/spaces/stitch-settings.css"),"utf8");
+   render(<div className="stitch-settings-workspace"><style>{settingsCss}</style><BackupPanel/></div>);
+   const user=userEvent.setup();
+   await user.click(screen.getByRole("button",{name:"刷新备份列表"}));
+   await user.click(await screen.findByRole("button",{name:"检查此备份"}));
+   const query=screen.getByRole("group",{name:"本机资料查询"});
+   const restore=screen.getByRole("group",{name:"确认恢复整个工作区"});
+   expect(getComputedStyle(restore).paddingLeft).toBe("12px");
+   expect(getComputedStyle(query).borderRadius).not.toBe(getComputedStyle(restore).borderRadius);
+   expect(getComputedStyle(query).paddingLeft).toBe("0px");
+   expect(bridge.confirm).not.toHaveBeenCalled();
+  } finally {
+   vi.unstubAllGlobals();
+  }
+ });
  it("explains replacement and authorization loss before confirmation while retaining the exact preview in diagnostics",async()=>{
   resetDiagnostics();const preview={schema_version:"10",source_count:0};bridge.preview.mockResolvedValue(preview);
   const view=render(<><BackupPanel/><DiagnosticConsole/></>);const user=userEvent.setup();

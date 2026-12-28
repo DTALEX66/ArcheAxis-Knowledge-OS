@@ -40,7 +40,7 @@
 .stitch-settings-notice p { margin: 0; }
 .stitch-settings-notice p + p { margin-top: 6px; }
 .stitch-settings-workspace > section > button + button { margin-left: 6px; }
-.stitch-settings-workspace [role="group"] { border: 1px solid var(--ax-border-strong); border-radius: 6px; padding: 12px; margin-top: 12px; background: var(--ax-raised); }
+.stitch-settings-workspace [role="group"]:not(.stitch-settings-shortcuts) { border: 1px solid var(--ax-border-strong); border-radius: 6px; padding: 12px; margin-top: 12px; background: var(--ax-raised); }
 .stitch-settings-pane ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
 .stitch-settings-pane li, .stitch-settings-plans article { min-width: 0; padding: 12px; border: 1px solid var(--ax-border); border-radius: 6px; background: var(--ax-raised); }
 .stitch-settings-workspace li > strong { display: block; margin-bottom: 8px; }
@@ -99,5 +99,5 @@
 .stitch-storage-summary summary {cursor:pointer;width:fit-content;max-width:100%;}
 .workspace-usage .stitch-storage-facts dd {font-variant-numeric:tabular-nums;}
 .workspace-usage .stitch-storage-facts strong {color:var(--ax-accent);}
-.workspace-usage .stitch-settings-shortcuts {padding:4px 0 4px 4px;}
+.workspace-usage .stitch-settings-shortcuts {padding:4px 0;}
 .workspace-usage button[aria-disabled="true"] {cursor:wait;opacity:.7;}
