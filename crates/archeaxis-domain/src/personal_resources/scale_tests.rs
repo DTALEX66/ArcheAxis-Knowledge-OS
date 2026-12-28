@@ -758,9 +758,8 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
         let kp = json!({"kind":"knowledge","id":kid,"revision":kid});
         let before = inspect(c, n, "grant_before_revocation", 0, kp.clone());
         assert_eq!(before["item"]["ai_status"], "active");
-        let grant_adaptive_cursor = list(c, json!({"limit":100,"sort":"title_asc"}))
-            .unwrap()["next_cursor"]
-            .clone();
+        let grant_adaptive_cursor =
+            list(c, json!({"limit":100,"sort":"title_asc"})).unwrap()["next_cursor"].clone();
         assert!(grant_adaptive_cursor.is_string());
         let mq = json!({"filter":{"kind":"knowledge","library":"materials"},"limit":1,"sort":"title_asc"});
         let p = list(c, mq.clone()).unwrap();
