@@ -41,10 +41,7 @@ const mobileMaterial=read(join(design,'materialReadability.ts'))
   .replace("const sx=source.width/Math.max(1,innerWidth),sy=source.height/Math.max(1,innerHeight);","const viewport=source.getBoundingClientRect(),sx=source.width/Math.max(1,viewport.width),sy=source.height/Math.max(1,viewport.height);")
   .replace('r.left-pad','r.left-viewport.left-pad').replace('r.top-pad','r.top-viewport.top-pad').replace('r.right+pad','r.right-viewport.left+pad').replace('r.bottom+pad','r.bottom-viewport.top+pad')
 if(!mobileMaterial.includes("const HOST='body'")||!mobileMaterial.includes("'main>.panel'")||!mobileMaterial.includes('r.left-viewport.left-pad'))throw Error('PC material readability owner projection changed')
-const mobileWall=read(join(design,'wallReadability.ts'))
-  .replace("const sx=source.width/Math.max(1,innerWidth),sy=source.height/Math.max(1,innerHeight);","const viewport=source.getBoundingClientRect(),sx=source.width/Math.max(1,viewport.width),sy=source.height/Math.max(1,viewport.height);")
-  .replace('r.left*sx','(r.left-viewport.left)*sx').replace('r.top*sy','(r.top-viewport.top)*sy').replace('r.right*sx','(r.right-viewport.left)*sx').replace('r.bottom*sy','(r.bottom-viewport.top)*sy')
-if(!mobileWall.includes('r.left-viewport.left'))throw Error('PC wall readability viewport projection changed')
+// The shared wallpaper reader accepts the real canvas viewport directly.
 const entry=`import {DEFAULT_PALETTES,PALETTE_FIELDS,type Palette} from "./appearance";
 import {baseFinish,type Finish} from "./material";
 import {toneColor,type AmbientTone,type SurfaceStyle} from "./surfaceAppearance";
@@ -55,7 +52,7 @@ function mergedFinish(value:Finish,patch:Partial<Finish>){${mergeFinish}return n
 export function chooseBackgroundKind(value:Finish,kind:'solid'|'gradient'){const update=(patch:Partial<Finish>)=>mergedFinish(value,patch);return ${finishPatch.trim()};}
 export function chooseLocalImage(value:Finish,image:string){const update=(patch:Partial<Finish>)=>mergedFinish(value,patch);return ${localPatch.trim()};}
 export function restoreDefaultBackgroundPalette(edited:Palette,theme:'white'|'black'){const base=DEFAULT_PALETTES[theme];${restore}}
-export {mountWallpaperReadability} from "./mobile-wall-readability-projection";
+export {mountWallpaperReadability} from "./wallReadability";
 export {mountMaterialReadability} from "./mobile-material-readability-projection";
 export function applyMaterial(scene:Scene,root:HTMLElement,image?:HTMLImageElement){ const f=scene.colors.finish??baseFinish;
 ${material}
@@ -64,9 +61,9 @@ export {DEFAULT_PALETTES,PALETTE_FIELDS,paletteError,readPalettes,savePalettes,a
 export {baseFinish,limits,validFinish,localBackground} from "./material";
 export {readSurfaceAppearance,persistSurfaceAppearance,applySurfaceAppearance,TONE_LIMITS,neutralTone,validAmbientTone} from "./surfaceAppearance";
 export {readThemeMode,resolveTheme,writeThemePreference,SYSTEM_THEME_QUERY} from "./theme";`
-const result=await build({stdin:{contents:entry,resolveDir:design,loader:'ts',sourcefile:'desktop-mobile-appearance-projection.ts'},bundle:true,treeShaking:true,format:'iife',globalName:'AAOSAppearanceContract',platform:'browser',target:'es2022',loader:{'.svg':'empty'},plugins:[{name:'desktop-mobile-real-owner-adapter',setup(b){
- b.onResolve({filter:/^\.\/mobile-(wall|material)-readability-projection$/},x=>({path:x.path,namespace:'mobile-pc-projection'}))
- b.onLoad({filter:/.*/,namespace:'mobile-pc-projection'},x=>({contents:x.path.includes('material')?mobileMaterial:mobileWall,resolveDir:design,loader:'ts'}))
+const result=await build({stdin:{contents:entry,resolveDir:design,loader:'ts',sourcefile:'desktop-mobile-appearance-projection.ts'},bundle:true,treeShaking:true,format:'iife',globalName:'AAOSAppearanceContract',platform:'browser',target:'es2022',loader:{'.svg':'empty','.png':'empty'},plugins:[{name:'desktop-mobile-real-owner-adapter',setup(b){
+ b.onResolve({filter:/^\.\/mobile-material-readability-projection$/},x=>({path:x.path,namespace:'mobile-pc-projection'}))
+ b.onLoad({filter:/.*/,namespace:'mobile-pc-projection'},()=>({contents:mobileMaterial,resolveDir:design,loader:'ts'}))
 }}],write:false,legalComments:'inline',minify:true})
 const cssAuthority=read(join(styles,'sideglass-authority.css'))
 const businessAuthority=read(join(styles,'business-glass.css'))

@@ -1,7 +1,7 @@
 /* One visual authority: current desktop palette, surfaces and background
    painting; mobile retains its responsive geometry and real paper readers. */
 /* BEGIN GENERATED DESKTOP APPEARANCE */
-/* GENERATED desktop appearance authority appearance.ts:f82caafc79db899ad52b517053d81058cb2f09a4d07341c06dcd9b56c5326984 material.ts:7748cdb028e6eef9c898124076e5976f3ffa03a3258834a79dd762c09ca2d0aa surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:530e7f907d823705060c5296df1c10983ebb0f9647abea316cd5990cb93481a3 materialReadability.ts:5ce869288bb2726c35d19b806a69d84f5fc88f2174effe127eea6415c2363f51 theme.ts:fe777a0ae768b4df75fb24aedf5a7a8063d56c0f14b5a0f91e9a7e0aee82b47d themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:5f8f243160679d232a26c6ff55dc67de70229166627663bb3d69b9ac52a71689 sideglass-authority.css:0caea9aad03adfd8d4bd6bc489a4e288a996d90013bb129056532bf0f59daf88 business-glass.css:287fc42ef7121a8250da9984fabe34dafee09358166c30a95b89055d5c5df3c3 AppearanceEditor.tsx:831598095276fe34ecf998caab78aeb41cda532cbfd00bb094e81d42b4e7c590 MaterialControls.tsx:a148b763ddf9543a2669b01b9a829296cd9cd6df9a238b8691c5b7880836eeb2 */
+/* GENERATED desktop appearance authority appearance.ts:f82caafc79db899ad52b517053d81058cb2f09a4d07341c06dcd9b56c5326984 material.ts:7748cdb028e6eef9c898124076e5976f3ffa03a3258834a79dd762c09ca2d0aa surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:5db85688d815e14b17c9b7a402066db837639bc157cbc99a1d1c3a21588ce40e materialReadability.ts:5ce869288bb2726c35d19b806a69d84f5fc88f2174effe127eea6415c2363f51 theme.ts:d4bfdc980d323a8c299bc50d495a8a3fed92b8df8eb0ec510e13f5ca60e6a08a themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:c9727cb5b9adcee5963d8abafbd9db38ebb9e5d648aa491e0de0884f379c62e8 sideglass-authority.css:a59dfd1ae1c0bbb3911f36c232a7b8986808b8761ded1eba00d0854259ad3f41 business-glass.css:2d85ec7bf36e776895dc9fa2785c4cb3877f260358fa36c548609562d547a567 AppearanceEditor.tsx:831598095276fe34ecf998caab78aeb41cda532cbfd00bb094e81d42b4e7c590 MaterialControls.tsx:a148b763ddf9543a2669b01b9a829296cd9cd6df9a238b8691c5b7880836eeb2 */
 :root{
 --aaos-border: #d9d9d9;
 --sideglass-readable-muted:color-mix(in srgb,var(--aaos-text) 84%,var(--aaos-muted));
@@ -135,6 +135,9 @@ svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:
 .chip{position:absolute;top:8px;left:8px;background:#102136e8;color:white;padding:2px 8px;border-radius:10px;font-size:12px}
 nav{z-index:2;padding:4px;border:1px solid var(--line);border-radius:30px;width:calc(100% - 28px);max-width:404px;
  margin:6px auto calc(10px + env(safe-area-inset-bottom));background:var(--rail);box-shadow:var(--depth);backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
+/* Keep label and icon in front of the decorative masked glass rim through
+   a browser theme change, a viewport resize and a service-worker restart. */
+body>nav button{position:relative;z-index:2}
 nav button{flex:1;border-radius:25px;min-height:48px;color:var(--sub);font-size:14px;gap:6px;white-space:nowrap}
 nav [aria-current]{background:var(--selected);box-shadow:var(--bevel);color:var(--accent);font-weight:700}
 .wide{width:100%;margin:12px 0 8px}
@@ -163,7 +166,7 @@ select{padding:6px 10px;max-width:100%}
 .notice{background:var(--contained);border:1px solid var(--line);padding:11px;border-radius:13px;font-size:14px;margin-top:10px}
 .notice p{margin:6px 0}
 .reader-title{font-size:22px;margin:10px 0}
-.subtitle,.original,body[data-page=reader]>main>blockquote{
+.subtitle,.original,.reader-surface>blockquote{
  background:var(--paper);color:var(--paper-ink);border:1px solid var(--paper-edge);border-radius:15px;box-shadow:none;padding:15px;margin:8px 0 12px;
 }
 .subtitle small,.original small{color:var(--paper-sub)}
@@ -174,6 +177,27 @@ main canvas{display:block;width:100%;border-radius:12px;margin:8px 0;background:
 body[data-page=reader] nav{display:none}
 body[data-page=reader] main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 body[data-page=reader] label{margin-top:10px}
+/* One shared control surface, with the actual page on paper. */
+.reader-surface{margin-inline:-5px;padding:8px clamp(10px,3.4vw,16px) 10px}
+.reader-surface>.between:first-child{border-bottom:1px solid var(--inside-line);padding-bottom:4px}
+.reader-surface>.controls{margin-bottom:6px}
+.reader-surface>.original{backdrop-filter:none;box-shadow:none}
+.reader-surface>details{background:none;border:0;border-top:1px solid var(--inside-line);border-radius:0;padding:0}
+.reader-surface>details[open]{padding-bottom:8px}
+.reader-surface>.link{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.reader-surface>small{display:block;line-height:1.6}
+.reader-surface textarea{display:block;width:100%;max-width:100%}
+@media(max-width:360px){
+ .reader-surface{margin-inline:-6px;padding-inline:9px}
+ .reader-surface>.between:first-child{font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-optical-motion=off]) :is(nav button,.resource-tile,.row,.ib,.home-command button) {
+    transition:background-color 140ms ease-out,color 140ms ease-out;
+  }
+  :root:not([data-optical-motion=off]) #toast:not(:empty){animation:mobile-notice-in 140ms ease-out}
+  @keyframes mobile-notice-in {from{opacity:.7;transform:translateY(3px)}}
+}
 /* The existing live notice owns a zero-height row while empty and a real
    row beside the scroll owner while visible. It never paints over reading
    positions, handoff instructions, inputs or the four navigation targets. */
@@ -216,7 +240,7 @@ body[data-page=reader] #toast:not(:empty){margin-block-end:calc(6px + env(safe-a
 }
 @media(forced-colors:active){
  body{background:Canvas;color:CanvasText}
- .hero,.panel,article,.empty,#capture,.card,.notice,details,nav,.ib,.pill,.home-search,.row.panel,button,input,textarea,select,.subtitle,.original,body[data-page=reader]>main>blockquote{background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none;backdrop-filter:none}
+ .hero,.panel,article,.empty,#capture,.card,.notice,details,nav,.ib,.pill,.home-search,.row.panel,button,input,textarea,select,.subtitle,.original,.reader-surface>blockquote{background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none;backdrop-filter:none}
  .primary,nav [aria-current]{background:Highlight;color:HighlightText;border-color:Highlight}
  .brand{border:none} .brand img{forced-color-adjust:none}
  :focus-visible{outline:2px solid Highlight}
@@ -297,6 +321,15 @@ body[data-page=reader] #toast:not(:empty){margin-block-end:calc(6px + env(safe-a
 @media(max-width:380px){
  .home-orbit-intro.home-has-materials{padding-block:14px 13px}
  .home-peer .card img{height:56px}
+}
+
+/* Leave the last transfer action above the live notice on compact phones. */
+@media(max-width:380px) and (max-height:740px){
+ .home-orbit-intro:not(.home-has-materials){padding-block:6px 12px}
+ .home-orbit-intro:not(.home-has-materials) h1{margin-bottom:11px}
+ .home-orbit-intro:not(.home-has-materials)~.home-peer{padding-block:6px 8px;margin-bottom:8px}
+ .home-orbit-intro:not(.home-has-materials)~.home-peer .home-peer-heading{margin-bottom:4px}
+ .home-empty-recent{min-height:60px;padding-block:3px 6px}
 }
 
 /* The draft is a temporary local session, never a saved receipt. */
@@ -404,6 +437,21 @@ main>.link:where([data-aaos-wall-readable]){color:var(--ink);text-decoration:und
 #resource-dialog::backdrop{background:rgb(0 0 0 / .30)}
 #resource-dialog .resource-heading{margin:0 0 12px;border-bottom:1px solid var(--inside-line);padding-bottom:8px}
 #resource-dialog-title:focus{outline:none}
+/* Keep close, reset and apply reachable with a short visual viewport. */
+#resource-dialog[open]:has(.resource-filter-fields) {
+  display:flex;flex-direction:column;overflow:hidden;
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+}
+#resource-dialog:has(.resource-filter-fields)>.resource-heading {flex:none;margin-bottom:0;padding-bottom:6px}
+#resource-dialog:has(.resource-filter-fields)>.notice{max-height:18dvh;overflow:auto;flex:none}
+.resource-filter-fields{
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:3px 4px 8px;margin-inline:-4px;scroll-padding-block:12px;
+}
+.resource-filter-fields .resource-pair{margin-top:4px}
+#resource-dialog .resource-filter-actions {
+  flex:none;padding-top:10px;margin-top:0;border-top:1px solid var(--inside-line)
+}
 #resource-dialog label{margin:7px 0}
 #resource-dialog select{margin-top:6px}
 #resource-dialog input[type=checkbox]{width:44px;height:44px;margin:0;flex:none;accent-color:var(--accent)}

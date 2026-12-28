@@ -48,7 +48,10 @@ export function wallpaperTextPlan(low:Rgb,high:Rgb,panel:Rgb,ink:Rgb,threshold=4
   const compatible=alternatives.find(candidate=>(luminance(candidate.backing)>.5)===(luminance(panel)>.5))!;
   return compatible.alpha+.03<original.alpha?compatible:original;
 }
-export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false,preview?:HTMLElement){
+export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false,surface:"window"|"canvas"|HTMLElement="window"){
+  // Desktop's wall spans the window. The phone canvas is centred with a
+  // width cap. Settings previews own both their local canvas and refreshes.
+  const preview=typeof surface==="string" ? undefined : surface;
   const markers=new Set<HTMLElement>();
   let frame=0,disposed=false,revision=0;
   const lastMeasure=new WeakMap<HTMLElement,string>();
@@ -67,7 +70,7 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
     const context=source.getContext('2d',{willReadFrequently:true});
     // The decorative settings sample has its own cover crop. Use its painted
     // pixels and local coordinates, never the wallpaper behind the window.
-    const bounds=preview ? source.getBoundingClientRect() : undefined;
+    const bounds=surface==="window" ? undefined : source.getBoundingClientRect();
     const sx=source.width/Math.max(1,bounds?.width ?? innerWidth);
     const sy=source.height/Math.max(1,bounds?.height ?? innerHeight);
     const left=bounds?.left ?? 0,top=bounds?.top ?? 0;

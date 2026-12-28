@@ -103,6 +103,33 @@ async function proveLiveNotice(name,width,height=width===320?700:844,{reader=fal
  }
  record('actual appearance notice flow · '+name,{width,height,reader,visible,lastHit,during,before,after,openerName,dialogFocusAndReturn:true,physicalKeyboard:false})
 }
+// Hit testing alone missed a painted-but-empty rail on a cold 320px resize.
+// Read only the label and icon boxes of the exact screenshot under review.
+async function tabInk(p,buffer){
+  return p.evaluate(async encoded=>{
+    const img=await createImageBitmap(new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],{type:'image/png'}))
+    const canvas=document.createElement('canvas')
+    canvas.width=img.width;canvas.height=img.height
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    ctx.drawImage(img,0,0);img.close()
+    const sx=canvas.width/innerWidth,sy=canvas.height/innerHeight
+    return [...document.querySelectorAll('body>nav button')].map(button=>{
+      const r=button.getBoundingClientRect(), icon=button.querySelector('svg').getBoundingClientRect()
+      const range=document.createRange()
+      range.selectNodeContents(button.lastChild)
+      const label=range.getBoundingClientRect()
+      const details=[label,icon].map(d=>{
+        if(!d.width||!d.height)return 0
+        const {data}=ctx.getImageData(Math.floor(d.x*sx),Math.floor(d.y*sy),Math.ceil(d.width*sx),Math.ceil(d.height*sy))
+        const light=[]
+        for(let j=0;j<data.length;j+=4)light.push(.2126*data[j]+.7152*data[j+1]+.0722*data[j+2])
+        light.sort((a,b)=>a-b)
+        return Math.round(light[Math.floor(light.length*.96)]-light[Math.floor(light.length*.04)])
+      })
+      return {key:button.dataset.a,ink:details,hit:button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+    })
+  },buffer.toString('base64'))
+}
 async function shot(name,width=390){
  await p.setViewportSize({width,height:width===320?700:844})
  await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));document.querySelector('main')?.scrollTo(0,0);window.scrollTo(0,0)})
@@ -128,10 +155,14 @@ async function shot(name,width=390){
  const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'invert(1) contrast(1.16)':'contrast(1.16)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
  const notice=await noticeGeometry()
  checks.liveNoticeNoOverlap=noticeFlow(notice)
- const item={name,width,logo,geometry:g,small,unknown,checks,notice}
+ const png=await p.screenshot({path:join(out,name+'.png'),animations:'disabled'})
+ const rail=g.page==='reader'?[]:await tabInk(p,png)
+ checks.paintedTabs=g.page==='reader'||(rail.length===4&&rail.every(tab=>tab.hit&&tab.ink.every(value=>value>=32)))
+ const item={name,width,logo,geometry:g,small,unknown,checks,notice,rail}
  report.shots.push(item);for(const [key,value] of Object.entries(checks))if(!value)report.visualReds.push({name,width,key})
  assert.ok(checks.sameBrand,'authority logo hash changed')
- await p.screenshot({path:join(out,name+'.png'),animations:'disabled'});flush()
+ flush()
+ assert.ok(checks.paintedTabs,'Missing rendered tab content '+name+' '+JSON.stringify(rail))
 }
 async function closeServer(){if(!closed){await new Promise(r=>server.close(r));closed=true}}
 async function download(action,name){
@@ -150,11 +181,13 @@ try{
    await shot('home-empty-'+mode+'-'+w,w)
    if(w===320){
     const last=p.locator('main [data-a=import]').last(),before=await p.locator('main').evaluate(e=>({top:e.scrollTop,height:e.scrollHeight,client:e.clientHeight}))
+    const firstView=await last.evaluate(e=>e.getBoundingClientRect().bottom<=e.closest('main').getBoundingClientRect().bottom+1)
+    assert.ok(firstView,'Empty home clips final transfer action at 320×700 '+mode)
     const full=await hit(last)
     const g=await last.evaluate(e=>{const r=e.getBoundingClientRect(),nav=document.querySelector('nav'),n=nav.getBoundingClientRect();return {bottom:r.bottom,navTop:n.top,navVisible:getComputedStyle(nav).display!=='none',mainTop:e.closest('main').scrollTop}})
     assert.ok(!g.navVisible||g.bottom<=g.navTop+1,JSON.stringify(g))
     const event=p.waitForEvent('filechooser');await last.click();const chooser=await event;await chooser.setFiles([])
-    record('320 home actual last import full hit and real chooser '+mode,{before,hit:full,after:g})
+    record('320 home actual last import full hit and real chooser '+mode,{before,firstView,hit:full,after:g})
    }
   }
  }
@@ -285,6 +318,23 @@ try{
  await p.fill('#resource-view-name','月球字幕')
  await hit(btn('resource-apply'))
  await p.screenshot({path:join(out,'resources-filter.png'),animations:'disabled'})
+ // A short viewport approximates keyboard pressure, not a native keyboard test.
+ await p.setViewportSize({width:320,height:460})
+ await p.locator('#resource-view-name').focus()
+ const filterBounds=await dialog.evaluate(d=>{
+   const field=d.querySelector('.resource-filter-fields')
+   field.scrollTop=field.scrollHeight
+   const at=e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+   const m=field.getBoundingClientRect(),f=d.querySelector('.resource-filter-actions').getBoundingClientRect()
+   const h=d.querySelector('.resource-heading').getBoundingClientRect()
+   return {content:field.scrollHeight,visible:field.clientHeight,scroll:field.scrollTop,
+     fits:m.top>=h.bottom-1&&m.bottom<=f.top+1&&f.bottom<=innerHeight,
+     hit:['#resource-view-name','[data-a="resource-close"]','[data-a="resource-apply"]','[data-a="resource-clear"]'].every(s=>at(d.querySelector(s)))}
+ })
+ assert.ok(filterBounds.fits&&filterBounds.hit&&filterBounds.scroll>0,JSON.stringify(filterBounds))
+ await p.screenshot({path:join(out,'resources-filter-320-short.png'),animations:'disabled'})
+ record('Filter fields scroll without covering actions at 320 x 460',filterBounds)
+ await p.setViewportSize({width:320,height:700})
  await act('resource-apply');await closeDialog()
  await expectCount(1)
  assert.equal(await p.inputValue('#resource-section'),'views')
