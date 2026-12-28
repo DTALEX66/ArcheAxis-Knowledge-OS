@@ -265,8 +265,11 @@ it("keeps the selected learning path compact while opening the same bound task t
  setup();events.push({prior:true});
  render(<Journey initial="06"/>);
  const overview=await screen.findByRole("region",{name:"学习路径总览"});
- fireEvent.click(await findLearningItemButton(key));
+ const selected=await findLearningItemButton(key);
+ selected.focus();
+ fireEvent.click(selected);
  const practice=await within(overview).findByRole("button",{name:"继续练习"});
+ expect(practice).toHaveFocus();
  expect(overview.querySelectorAll(".learning-path-primary")).toHaveLength(1);
  expect(within(overview).getByRole("region",{name:"今日与其它学习项目"})).toBeVisible();
  expect(within(overview).getByRole("list",{name:"学习流程"})).not.toBeVisible();

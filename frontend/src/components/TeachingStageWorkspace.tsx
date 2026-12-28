@@ -1,3 +1,4 @@
+import { ListPlus } from "lucide-react";
 import type { TeachingRecord } from "../api/generated/teaching-contract";
 
 const stageCopy: Record<string, { title:string; goal:string; artifact:string; outline:string }> = {
@@ -14,12 +15,20 @@ export function TeachingStageWorkspace({pageId,parent,purpose,content,disabled,o
   if(!stage)return null;
   const showComparison=pageId!=="08";
   return <section className="teaching-stage-workspace" aria-label={stage.artifact}>
-    <header><div><span className="teaching-stage-kicker">当前阶段 · {stage.artifact}</span><h3>{stage.title}</h3><p>{stage.goal}</p></div>{!content.trim()?<button type="button" disabled={disabled} onClick={()=>onOutline(stage.outline)}>插入{stage.artifact}提纲</button>:null}</header>
-    {pageId==="08"?<details aria-label="需求问题"><summary>查看说明</summary><ol className="teaching-brief-prompts"><li>我想学会什么？</li><li>具体卡在哪一步？</li><li>完成后能做什么？</li></ol></details>:null}
-    {showComparison?<div className="teaching-stage-comparison">
+    <header>
+      <div><h3>{stage.title}</h3><p>{stage.goal}</p></div>
+      {!content.trim()&&<button type="button" disabled={disabled} onClick={()=>onOutline(stage.outline)}>
+        <ListPlus size={17} aria-hidden/>插入{stage.artifact}提纲
+      </button>}
+    </header>
+    {pageId==="08"?<details aria-label="需求问题"><summary>从哪些问题开始？</summary><ol className="teaching-brief-prompts"><li>我想学会什么？</li><li>具体卡在哪一步？</li><li>完成后能做什么？</li></ol></details>:null}
+    {showComparison?<details className="teaching-compare-toggle" open={Boolean(parent)}>
+      <summary>{parent?"对照所选记录与当前正文":"预览正文与参考内容"}</summary>
+      <div className="teaching-stage-comparison">
       <article aria-label="本阶段参考内容"><h4>{pageId==="09"?"已保存目标":pageId==="10"?"讲解方案或修订":pageId==="12"?"已有内容或反馈":"已有内容"}</h4>{parent?<><strong>{parent.purpose}</strong><p>{parent.content}</p></>:<p>正式保存前，请在“记录属性与关联”中选择已有记录；也可先保存正文草稿。</p>}</article>
       <article aria-label="当前产物预览"><h4>{stage.artifact}</h4>{purpose?<strong>{purpose}</strong>:null}<p>{content||"输入正文即可预览；预览不代表已保存或通过测评。"}</p></article>
-    </div>:null}
+      </div>
+    </details>:null}
     {pageId==="11"?<p className="teaching-stage-boundary">作答和复习请到学习区。</p>:null}
   </section>;
 }

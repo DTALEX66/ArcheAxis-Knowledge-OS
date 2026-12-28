@@ -1,3 +1,5 @@
+import { MotionCue } from "../components/MotionCue";
+import { CalendarClock, CircleHelp, Clock3, History, ListChecks } from "lucide-react";
 import {ReviewConsolidation,sameReviewVersion} from "../components/ReviewConsolidation";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {hasRestrictedReview, reviewAnswers, validateSubmission, type ReviewSubmission} from "../presentation/learningReviewReadback";
@@ -102,6 +104,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   const [repeat,setRepeat]=useState(false);
   const answerInput=useRef<HTMLTextAreaElement>(null);
   const compareHeading=useRef<HTMLHeadingElement>(null);
+  const nextAction=useRef<HTMLButtonElement>(null);
   const resultHeading=useRef<HTMLHeadingElement>(null);
   const focusCompare=useRef(false),focusAnswer=useRef(false);
   useLayoutEffect(()=>{
@@ -479,13 +482,19 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
       const check=projected.access?.get(item.item_key);
       const timing=check==="history"?"历史版 · 只读":check==="restricted"?"重新核对":check==="unchecked"?"待核对"
         :due.includes(item)?"今日复习":item.next_review===null?"未安排":reviewDeadline(item.next_review)===null?"日期待核对":"已安排";
+      const Status=check==="history"?History:check!=="current"?CircleHelp:due.includes(item)?CalendarClock:item.next_review===null?ListChecks:Clock3;
       const sameTitle=items.some(row=>row!==item&&row.display_title===item.display_title);
       const heading=check==="restricted"?"暂不可用的学习项目":check==="unchecked"?"待核对的学习项目":learningTitle(item.display_title,"学习项目（标题待核对）");
       return <li key={item.item_key}>
         <button type="button"
           aria-pressed={state?.item_key===item.item_key} data-learning-item-key={item.item_key}
-          onClick={()=>void open(item.item_key)} disabled={waiting}>
-          <span>{heading}</span><small>{check==="current"&&sameTitle?"当前版 · ":""}{timing}</small>
+          onClick={event=>{
+            // This item leaves the list on selection. Preserve the keyboard path
+            // immediately, before the read starts, never after its result arrives.
+            if(document.activeElement===event.currentTarget)nextAction.current?.focus();
+            void open(item.item_key);
+          }} disabled={waiting}>
+          <span>{heading}</span><small><Status aria-hidden size={15}/>{check==="current"&&sameTitle?"当前版 · ":""}{timing}</small>
         </button>
       </li>;
     }
@@ -503,11 +512,11 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
     return <section className="learning-path-overview" aria-label="学习路径总览">
       <header className="learning-path-lead">
         <div><p className="learning-path-eyebrow">{historical?"历史版 · 只读":draft?"上次的练习":resume&&primary==="继续学习"?"上次学到":"下一步"}</p>
-          <h2>{title}</h2>
+          <h2 title={title}>{title}</h2>
           {hint&&<p aria-live="polite">{hint}</p>}
           {resume&&overview.onOpenFixed?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>打开固定版本（不恢复原位置）</AaosButton>:null}
         </div>
-        <button type="button" className="learning-path-primary" onClick={chooseNext}
+        <button type="button" className="learning-path-primary" ref={nextAction} onClick={chooseNext}
           aria-disabled={waiting} aria-busy={picking||loading} aria-label={needsCheck?"重新核对学习项目":undefined}>
           {picking||loading?"正在核对…":primary}
         </button>
@@ -519,7 +528,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           {due.length>0&&<><h3>今日复习</h3>
             {hasSavedAction&&!hasIndependentPosition&&<p className="learning-queue-hint">也可以先选择已核对的复习项目，保存的学习位置不会因此更换。</p>}
             <ul aria-label="今日复习">{due.map(itemRow)}</ul></>}
-          {moreItems.length>0&&<details className="learning-more">
+          {moreItems.length>0&&<details className="learning-more" open={due.length===0}>
             <summary>{archived.length?"其他练习与历史项目":"更多练习"} · {moreItems.length}</summary>
             <ul>{moreItems.map(itemRow)}</ul>
           </details>}
@@ -597,6 +606,16 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   const savedAnswer=pastAnswers.find(row=>row.eventId===resultId);
   const recap=expectedJourney && !reviewPending && !answer && !answerEdited && !repeat && (savedAnswer ||
     (reviewHistory ? versionAnswers[0] : undefined));
+  // The readback deliberately clears state. Keep a single presentation slot
+  // across that read; never keep the previous question or answer on screen.
+  const question=state||expectedJourney&&busy?<p className="learning-question">
+    {!state?"正在核对复习记录…":assessment&&typeof assessment.question==="string"?assessment.question:"暂无题目，请先从知识页创建学习题。"}
+    {expectedJourney&&(answerRevealed||reviewPending||!!savedAnswer||busy)&&
+      <span className="practice-save-cue" aria-hidden>
+        <MotionCue kind="feedback" phase={busy?"working":reviewPending||failureDetails?"attention":savedAnswer?"confirmed":"rest"}/>
+        {busy?"核对中":reviewPending||failureDetails?"待核对":savedAnswer?"已保存":"自评"}
+      </span>}
+  </p>:null;
   const resultMessage=message&&!(expectedJourney&&reviewPending&&state)?<p className="practice-status" role="status">{message}</p>:null;
   return <section className="stitch-learning-review" data-focus={focusMode}
       data-pinned={!!expectedJourney} aria-label={expectedJourney?"练习与复习":"学习"}>
@@ -604,6 +623,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
       <header className="stitch-learning-review-heading"><h2>{onReturnCourse?"练习与复习":"学习"}</h2>{focusAction}</header>
       {resources}
     </>}
+    {expectedJourney&&question}
     {state?<article className={expectedJourney?"stitch-learning-assessment":"stitch-learning-assessment stitch-learning-glass"}>
       {!expectedJourney&&<>
         <p aria-label="当前学习项目">{learningTitle(items.find(item=>item.item_key===itemKey)?.display_title,"学习项目（标题尚未核对）")}</p>
@@ -613,7 +633,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           <button type="button" disabled={busy||reviewPending||!!refused} onClick={()=>onReturnCourse(itemKey,assessment.knowledge_id as string,assessment.knowledge_version as string)}>返回原课程与绑定版本</button>:null}
         <RawReceiptButton label="学习项目与题目版本" category="data" payload={ids}/>
       </>}
-      {assessment&&typeof assessment.question==="string"?<p className="learning-question">{assessment.question}</p>:<p>暂无题目，请先从知识页创建学习题。</p>}
+      {!expectedJourney&&question}
       {recap?<section className="practice-recorded" aria-label="本次复盘">
         <h3 ref={resultHeading} tabIndex={-1}>{savedAnswer?"本次结果":"上次作答"} · {recap.correct?"自评答对":"自评答错"}</h3>
         {resultMessage}

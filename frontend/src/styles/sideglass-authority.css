@@ -1786,7 +1786,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .learning-path-queue {align-content:start}
   & .learning-path-tools {grid-column:1/-1;padding-block:0}
-  & .learning-path-queue li button {background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge)}
+  & .learning-path-lead h2[title] { font-size:clamp(20px,1.7vw,25px); line-height:1.5; }
+  & .learning-path-queue li button {
+    min-block-size:44px; block-size:auto; padding:10px 14px; text-align:start;
+    background:var(--sideglass-contained-panel); border-color:var(--sideglass-edge);
+  }
+  & .learning-path-queue li button span { flex:1 1 auto; text-align:start; font-weight:500; }
   @container content (max-width:850px) {
     & .learning-path-overview {grid-template-columns:minmax(0,1fr)}
   }
@@ -1921,6 +1926,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    pagination remain, with the normal viewport scroll for a longer list. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start) {
   --sideglass-paper-min:0px;min-block-size:0;align-self:start;padding-block:clamp(16px,1.5vw,24px);
+  & .practice-start .learning-path-queue li button {
+    min-block-size:44px; block-size:auto; padding:12px 16px; background:var(--sideglass-contained-panel);
+    border-color:var(--sideglass-edge); text-align:start; font-weight:500;
+  }
+  & .practice-start .learning-path-queue li button span { text-align:start; flex:1 1 20rem; line-height:1.6; }
   & .practice-start > .learning-path-queue:has(> ul > li:only-child),& .practice-start > .aaos-empty {max-inline-size:min(100%,52rem);justify-self:start}
 }
 

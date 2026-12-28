@@ -52,14 +52,21 @@
 .stitch-teaching-preparations section > h3 { margin-bottom: 8px; }
 .stitch-teaching-selected > article > button { margin-top: 6px; margin-right: 6px; }
 .stitch-teaching [hidden] { display: none !important; }
-.teaching-stage-workspace { display:grid; gap:16px; padding:20px 24px; border:1px solid var(--ax-border-strong); border-radius:14px; background:var(--ax-panel); min-width:0; }
+.teaching-stage-workspace { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; min-width:0; }
+.teaching-stage-workspace > header { flex:1 1 32rem; min-width:0; }
+.teaching-stage-workspace > header > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+.teaching-stage-workspace > header > button { display:inline-flex; align-items:center; gap:6px; }
+.teaching-stage-workspace > details { min-width:0; }
+.teaching-stage-workspace > details[open] { flex-basis:100%; }
+.teaching-stage-workspace > details > summary { color:var(--ax-fg-secondary); }
+.teaching-stage-workspace > details > div { margin-block-start:10px; }
 .teaching-stage-workspace > header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; }
 .teaching-stage-workspace h3 { margin-block:4px 8px; font-size:var(--ax-text-body); }
 .teaching-stage-workspace p { color:var(--ax-fg-secondary); }
 .teaching-stage-kicker { color:var(--ax-accent); font-size:var(--ax-text-caption); }
 .teaching-brief-prompts { display:flex; flex-wrap:wrap; gap:16px 36px; margin:0; padding-left:20px; }
 .teaching-stage-comparison { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; }
-.teaching-stage-comparison article { min-width:0; padding:16px; background:var(--ax-raised); border-radius:10px; }
+.teaching-stage-comparison article { min-width:0; padding:16px; background:var(--sideglass-contained-panel,var(--ax-raised)); border-radius:10px; }
 .teaching-stage-comparison h4 { margin:0 0 10px; color:var(--ax-accent); }
 .teaching-stage-comparison p { margin-top:10px; white-space:pre-wrap; max-height:320px; overflow:auto; }
 .teaching-stage-boundary { padding-top:12px; border-top:1px solid var(--ax-border); }
@@ -166,7 +173,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     min-width:0;max-width:100%;height:auto;overflow:visible;
   }
   & > .sideglass-teaching-body > .sideglass-teaching-overview-scroll {
-    display:flex;flex-direction:column;gap:16px;min-width:0;min-block-size:0;
+    display:flex;flex-direction:column;gap:12px;min-width:0;min-block-size:0;
   }
   &[data-sideglass-dock-frame] > .sideglass-teaching-body {
     min-block-size:var(--sideglass-work-min,var(--sideglass-paper-min));
@@ -200,4 +207,22 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching-history {
   & .aaos-read-recovery > .teaching-recovery-reason {flex:1 1 100%;margin:0;overflow-wrap:anywhere}
   & .aaos-read-recovery > [role=status] {margin:0}
+}
+
+/* A compact strip above the paper keeps the outline and rules near the draft. */
+.stitch-teaching-stage-intro {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px;
+  & > .stitch-teaching-stage-goal, & > .stitch-teaching-rules[open] { flex-basis:100%; }
+}
+.stitch-teaching-stage-intro[data-editing="true"] + .teaching-stage-workspace {
+  border-block-end:1px solid var(--ax-border); padding-block-end:10px;
+}
+.stitch-teaching-editor {
+  & .teaching-draft-fields { gap:8px; }
+  & .teaching-draft-fields textarea {
+    block-size:clamp(11rem,23vh,19rem); line-height:1.74; padding:12px 14px; font-size:var(--ax-text-body);
+    background:var(--ax-panel); scroll-padding-block:12px; overflow-wrap:anywhere;
+  }
+  & .teaching-association-help { border-block-start:1px solid var(--ax-border); margin-block-start:16px; padding-block-start:14px; }
+  & .teaching-association-help strong { display:block; margin-block-end:5px; color:var(--ax-fg); }
 }

@@ -216,6 +216,9 @@ it("refreshes the originally empty classroom directory after saving and returnin
  });
  const user=userEvent.setup();render(<CanonicalLearningJourneySpace pageId="07" libraryTabs/>);
  await screen.findByText("尚无已保存课程。");
+ expect(screen.getByText("课程工具").closest("details")).not.toHaveAttribute("open");
+ expect(screen.getByRole("button",{name:"导入或打开外部课程"})).toBeVisible();
+ expect(screen.getByRole("button",{name:"浏览已存课件"})).toBeVisible();
  await user.click(screen.getByText("课程工具"));
  await user.click(screen.getByRole("button",{name:"导入或打开外部课程"}));
  const importer=await screen.findByRole("region",{name:"外部课程候选"});

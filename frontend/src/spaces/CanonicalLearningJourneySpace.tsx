@@ -1,5 +1,5 @@
 import { useResourceLanding } from "../presentation/personalAssetVisit";
-import { GraduationCap } from "lucide-react";
+import { FolderOpen, GraduationCap, Presentation } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CourseSourceOrigin, SourceJourneyTarget } from "../presentation/sourceJourney";
 import { courseLearningTarget } from "../presentation/courseLearningTarget";
@@ -270,6 +270,15 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   // A single saved position is unambiguous even when other courses exist.
   // Several positions must remain individual choices, never silently sorted.
   const singlePosition=positions.length===1 ? positions[0] : undefined;
+  const emptyDirectory=complete&&!savedCount&&!positions.length;
+  const importActions=<div className="learning-course-files">
+    <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("imports");}}>
+      <Presentation aria-hidden size={17}/>浏览已存课件
+    </button>
+    <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("external");}}>
+      <FolderOpen aria-hidden size={17}/>导入或打开外部课程
+    </button>
+  </div>;
   const onlyCourse=!positions.length && savedCount===1 && !courses[0]?.stale;
   const resumeTitle=libraryTabs && complete && (singlePosition || onlyCourse)
     ? singlePosition?.title.slice("课程阅读位置 · ".length) ?? courses[0]?.title
@@ -330,9 +339,9 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
             {reason?<p className="state-reason">{reason}</p>:null}
           </div>}
           {loading || start.checking ? <p role="status">正在读取课程…</p> : null}
-          {complete && !savedCount && !positions.length ? <EmptyState icon={GraduationCap}
+          {emptyDirectory ? <EmptyState icon={GraduationCap} action={libraryTabs?importActions:undefined}
             title="尚无已保存课程。"
-            description="只想阅读原文或笔记，可直接返回资料库。想分课时学习时，再选择资料生成课程。" /> : null}
+            description="可使用已有课件、打开外部课程，或挑选资料生成课程。阅读原文或笔记可直接去资料库。" /> : null}
           {resumeTitle && <header className="learning-path-lead">
             <div><p className="learning-path-eyebrow">{singlePosition?"上次学到":"已保存课程"}</p>
               <h2>{resumeTitle}</h2>
@@ -370,8 +379,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
             <summary>课程工具</summary>
             <div className="stitch-learning-navigation" aria-label="课程工具选项">
               <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("sources");}}>课程来源</button>
-              <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("imports");}}>浏览已存课件</button>
-              <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("external");}}>导入或打开外部课程</button>
+              {!emptyDirectory&&importActions}
               <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("context");}}>学习说明</button>
               {!directoryCatalogFailure&&<button type="button" disabled={loading} onClick={()=>{void load();start.reload();}}>刷新课程</button>}
             </div>
@@ -381,7 +389,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
           onReadSource={onReadSource} sourceVisitActive={sourceVisitActive && learningPane==="courses"}
           courseReturn={adoption?.receipt===courseReturn?courseReturn:undefined} consumeCourseReturn={consumeCourseReturn} activationRevision={activationRevision}
           onCourseCreated={id => { setCourseId(id); void load(); }} onLearning={key => { setItemKey(key);showLearningPane("review"); onLearningItem?.(key); onOpenPage?.("06"); }} /> : libraryTabs?null:<section className="stitch-learning-glass stitch-learning-empty"><h3>{courses.length ? "打开一份课程" : "从已有知识建课"}</h3><button type="button" onClick={() => showLearningPane("sources")}>选择课程来源</button></section>}
-          {knowledgeId&&!courseId ? <p className="stitch-learning-caption">课程来源：{knowledgeTitle}。生成课程不改写原知识，也不记录掌握。</p> : null}
+          {knowledgeId&&!courseId ? <p className="stitch-learning-caption">课程来源：{knowledgeTitle}<br/>生成课程不改写原知识，也不记录掌握。</p> : null}
         </div>
       </section>
       <section tabIndex={-1} hidden={learningPane !== "review"} className="stitch-learning-stage" aria-label="练习内容槽">

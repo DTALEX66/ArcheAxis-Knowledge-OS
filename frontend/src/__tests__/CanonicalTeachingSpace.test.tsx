@@ -609,3 +609,18 @@ it.each([
  expect(bridge.call).toHaveBeenCalledWith("teaching_get",{record_id:id});
  expect(bridge.call.mock.calls.some(([operation])=>["teaching_create","teaching_withdraw","teaching_import","document_create","document_draft"].includes(operation))).toBe(false);
 });
+
+it("moves the cursor to the first outline prompt without taking focus back after input",async()=>{
+ const user=userEvent.setup();
+ renderUi(<CanonicalTeachingSpace pageId="08" onOpenPage={vi.fn()}/>);
+ await user.click(screen.getByRole("button",{name:"新建记录或编辑草稿"}));
+ expect(screen.getByRole("textbox",{name:"用途"})).toHaveFocus();
+ await user.click(screen.getByRole("button",{name:"插入学习目标简报提纲"}));
+ const body=screen.getByRole<HTMLTextAreaElement>("textbox",{name:"内容"});
+ expect(body).toHaveFocus();
+ expect(body.selectionStart).toBe(body.value.indexOf("\n"));
+ await user.keyboard("光照");
+ expect(body.value.split("\n")[0]).toBe("想学习的主题：光照");
+ expect(screen.queryByRole("button",{name:"插入学习目标简报提纲"})).toBeNull();
+ expect(screen.getByRole("button",{name:"保存准备正文草稿"})).toBeEnabled();
+});
