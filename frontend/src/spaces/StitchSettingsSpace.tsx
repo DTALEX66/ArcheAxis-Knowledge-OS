@@ -6,6 +6,7 @@ import { GlassSurface } from "../design-system/GlassSurface";
 import { PageHeader, SecondaryRail } from "../design-system/shell";
 import { Palette, Cpu, Cable, Puzzle, Database, ShieldCheck, Activity } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { MotionCue } from "../components/MotionCue";
 import { BackupPanel } from "../components/BackupPanel";
 import { ModelConfigurationPanel } from "../components/ModelConfigurationPanel";
 import { ProviderPreview } from "../components/ProviderPreview";
@@ -46,7 +47,9 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
         <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="设置" title={ORBIT_SETTINGS_SECTIONS[0].label}/>
         <div className="appearance-sample-heading">
           <h3 className="appearance-preview-heading" tabIndex={-1}>工作台预览</h3>
-          <button type="button" aria-pressed={sampleRail} onClick={()=>setSampleRail(value=>!value)}>预览左侧导航</button>
+          <button type="button" aria-pressed={sampleRail} onClick={()=>setSampleRail(value=>!value)}>
+            <MotionCue kind="panel" expanded={sampleRail}/>预览左侧导航
+          </button>
         </div>
         <div className="appearance-sample" data-sample-dock={sampleRail && sideglassLayout==="fixed" ? "split" : "overlay"} role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
           {active === "general" && <OpticalBackdropPreview/>}

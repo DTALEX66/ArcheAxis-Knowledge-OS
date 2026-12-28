@@ -1,3 +1,4 @@
+import { MotionCue } from "./MotionCue";
 import { XiaoqiVoiceButton } from "./XiaoqiVoiceButton";
 import type {ModelLane} from "../api/generated/model-configuration-contract";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
@@ -26,6 +27,8 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
  const defaultCharacterView=():XiaoqiPresentation=>slot==="sidebar"&&!compactCharacterViewport()?"portrait":"avatar";
  const [characterView,setCharacterView]=useState<XiaoqiPresentation>(()=>slot==="sidebar"?(readCharacterPresentation(workspaceId)??defaultCharacterView()):"avatar");
  const [displaySettings,setDisplaySettings]=useState(false);
+ const [hovering,setHovering]=useState(false);
+ const [focused,setFocused]=useState(false);
  const {sessions,current,question,lane,preview,result,message,busy,paused,active,outstandingId,confirmedReceipts}=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot);
  const verifyIdentity=useCompanionIdentityVerification();
  const view=useRef({});
@@ -50,13 +53,18 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
  const requestState = (state: string) => ({completed: "已完成", failed: "未完成", cancelled: "已取消", EXECUTING: "结果待确认"}[state] ?? "待核对");
  const characterHint=paused?"先核对工作区，确认后可继续。":uncertain?"结果尚未确认，请查询原请求。":busy&&active?"正在处理已确认的请求。":preview?"检查材料与请求后，再确认执行。":terminal==="completed"?"回答已返回，可以查看依据并指出错误。":terminal==="failed"?"本次未完成，可以查询原请求或查看诊断。":terminal==="cancelled"?"本次已中断，草稿和会话历史仍保留。":"可以从一段材料或一个问题开始。";
  const characterStatus=paused?"工作区待核对":uncertain?"请求待核对":xiaoqiStateLabels[visibleState];
+ const cue = paused || uncertain ? "attention"
+   : busy ? "working"
+   : visibleState==="failed" || visibleState==="interrupted" ? "attention"
+   : visibleState==="completed" ? "confirmed"
+   : hovering || focused || preview ? "nearby" : "rest";
  const catalogButton=<button disabled={busy||paused} onClick={()=>void session.refreshCatalog()}>重读会话目录</button>;
  const savedSessions=<label>已保存会话<select disabled={busy||paused} value={current?.session_id??""} onChange={e=>void session.load(e.target.value)}><option value="">选择会话</option>{sessions.map((s,index)=><option key={s.session_id} value={s.session_id}>{s.title} · {index+1}</option>)}</select></label>;
  const historyControls=current?<><RawReceiptButton label="会话运行记录" payload={current} visibleLabel="查看会话诊断"/><button disabled={busy||paused} onClick={()=>void session.load(current.session_id)}>重读历史</button></>:null;
  const previewDiagnostic=preview?<RawReceiptButton label="会话冻结请求与目的地" payload={preview} category="runtime"/>:null;
  const resultDiagnostic=result?<RawReceiptButton label="原请求会话回执" payload={result}/>:null;
  return <section aria-label={slot==="full"?"正式陪伴会话":`${{home:"首页",reader:"阅读区",sidebar:"侧栏"}[slot]}知知会话`} data-companion-slot={slot}>
-  <div className={`companion-context-header${slot==="sidebar"?" companion-character-header":""}`} data-character-view={characterView} data-character-state={visibleState}><XiaoqiAvatar state={visibleState} size="md" presentation={characterView} statusLabel={characterStatus}/><div className="companion-character-copy">{slot==="sidebar"?<div className="companion-character-identity"><strong className="companion-character-name">知知</strong><span className="companion-character-state" role="status" aria-live="polite">{characterStatus}</span></div>:null}<h3>{material?"材料学习会话":"本地陪伴会话"}</h3>
+  <div className={`companion-context-header${slot==="sidebar"?" companion-character-header":""}`} data-character-view={characterView} data-character-state={visibleState}><XiaoqiAvatar state={visibleState} size="md" presentation={characterView} statusLabel={characterStatus}/><div className="companion-character-copy">{slot==="sidebar"?<div className="companion-character-identity"><strong className="companion-character-name">知知</strong><span className="companion-character-state" role="status" aria-live="polite"><MotionCue kind="feedback" phase={cue}/>{characterStatus}</span></div>:null}<h3>{material?"材料学习会话":"本地陪伴会话"}</h3>
   <p>{characterHint}</p>{slot==="sidebar"?<AaosDialog material="floating" brief title="知知设置" description="选择显示方式，仅改变萌宠画幅，保留当前会话。" open={displaySettings} onOpenChange={setDisplaySettings}
     contentClassName="sideglass-qi-settings" overlayClassName="sideglass-qi-settings-overlay"
     trigger={<button type="button" className="companion-display-trigger">知知设置</button>}>
@@ -67,7 +75,9 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
       value={characterView} onValueChange={selectCharacterView}/>
     </AaosDialog>:null}</div></div>
   {paused&&verifyIdentity?<button onClick={()=>void verifyIdentity()}>核对陪伴工作区</button>:null}
-   <div className="companion-session-actions">{slot!=="sidebar"?catalogButton:null}
+   <div className="companion-session-actions" onPointerEnter={()=>setHovering(true)}
+     onPointerLeave={()=>setHovering(false)} onPointerCancel={()=>setHovering(false)}
+     onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}>{slot!=="sidebar"?catalogButton:null}
    <button className={slot==="sidebar"||!current?"companion-create-primary":undefined} disabled={busy||paused} onClick={()=>void session.create()}>新建陪伴会话</button></div>
    {slot!=="sidebar"?savedSessions:null}
   {current?<>

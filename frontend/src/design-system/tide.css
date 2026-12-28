@@ -301,11 +301,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:color-mix(in srgb,var(--orbit-paper) 90%,transparent);backdrop-filter:blur(24px);overflow:auto
   }
   @media (min-width:1100px) {
-    /* A keyboard user can keep working while the companion is open. */
-    & .fusion-desk:not([data-side-by-side]):has(> .fusion-companion:not([hidden])) {
+    /* Only the legacy embedded companion reserves a column. The current floating
+       panel must never participate in the grid or push the workspace into a second row. */
+    & .fusion-desk:not([data-side-by-side]):has(> .fusion-companion:not([hidden],.sideglass-qi-window)) {
       grid-template-columns:minmax(0,1fr) clamp(340px,29vw,460px);
     }
-    & .fusion-desk:not([data-side-by-side]) > .fusion-reference.fusion-companion:not([hidden]) {
+    & .fusion-desk:not([data-side-by-side]) > .fusion-reference.fusion-companion:not([hidden],.sideglass-qi-window) {
       position:relative;inset:auto;width:auto;height:auto;margin:12px 16px 12px 0;min-height:0;
     }
   }
