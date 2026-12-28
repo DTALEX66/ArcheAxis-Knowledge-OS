@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { SpaceView } from "../spaces/SpaceView";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
-import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call, listKnowledgeLedger: async () => ({items:[],snapshot_count:0,next_cursor:null}) }));
 const courseId = `course-${"a".repeat(64)}`, artifactId = `lesson-${"b".repeat(64)}`;

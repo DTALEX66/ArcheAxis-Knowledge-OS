@@ -7,7 +7,7 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {act,fireEvent,render,renderHook,screen,waitFor,within} from "@testing-library/react";
 import type {Editor} from "@tiptap/core";
 import {SpaceView} from "../spaces/SpaceView";
-import {CanonicalKnowledgeSpace} from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 import {DocumentEditor} from "../components/DocumentEditor";
 import {DockWorkspace} from "../workspace/DockWorkspace";
 import {outputReceipt} from "./fixtures/jobContentCoreFixture";

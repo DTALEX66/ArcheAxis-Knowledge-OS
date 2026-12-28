@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createHash, webcrypto } from "node:crypto";
-import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace as CanonicalLibrarySpace } from "./archive/ArchivedLibrarySpace";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

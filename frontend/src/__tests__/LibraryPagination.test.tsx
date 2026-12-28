@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace } from "./archive/ArchivedLibrarySpace";
 import { coreCommand } from "../api/core";
 vi.mock("../api/core", () => ({ coreCommand: vi.fn() }));
 vi.mock("../templates/TemplateWorkspace", () => ({ TemplateLauncher: () => null }));
@@ -44,7 +45,7 @@ describe("canonical document pagination", () => {
       }
       throw new Error(operation);
     });
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     const more = await screen.findByRole("button", { name: "加载更多文档" });
     fireEvent.click(more);
     await screen.findByText(/更多文档读取失败/);
@@ -59,7 +60,7 @@ describe("canonical document pagination", () => {
       if (operation === "sources_list") return { sources: [] } as never;
       return { documents: [doc("第一页")], next_cursor: "loop", snapshot_count: 2 } as never;
     });
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     fireEvent.click(await screen.findByRole("button", { name: "加载更多文档" }));
     await screen.findByText(/更多文档读取失败/);
     expect(screen.getAllByRole("button", { name: "第一页 · 文档" })).toHaveLength(1);

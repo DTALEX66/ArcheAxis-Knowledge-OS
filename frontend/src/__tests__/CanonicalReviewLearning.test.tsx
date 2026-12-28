@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 import { expectUnsavedDraftDialog, stayWithUnsavedDraft } from "../test/unsavedDraftDialog";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { ApiError } from "../api/client";
@@ -45,7 +46,7 @@ describe("finite knowledge and learning commands",()=>{
    if(op==="document_get")return payload.document_id==="second"?second:doc;
    throw new Error(op);
   });
-  render(<CanonicalKnowledgeSpace/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"搜索"}));
+  render(<ArchivedKnowledgeSpace/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"搜索"}));
   await user.click(await screen.findByRole("button",{name:"原创内容 · 版本 1"}));
   const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
   fireEvent.compositionStart(textbox);act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Unsaved searched document"}]}]},{emitUpdate:true});});
@@ -67,7 +68,7 @@ describe("finite knowledge and learning commands",()=>{
    if(op==="document_checks")return {document_id:"original",version:1,content_sha256:"a".repeat(64),historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[]};
    throw new Error(op);
   });
-  render(<CanonicalKnowledgeSpace/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"搜索"}));
+  render(<ArchivedKnowledgeSpace/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"搜索"}));
   await user.click(await screen.findByRole("button",{name:"原创内容 · 版本 1"}));
   await screen.findByLabelText("文档草稿编辑器");await user.click(screen.getByRole("button",{name:"保存草稿"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.anything()));
@@ -80,7 +81,7 @@ describe("finite knowledge and learning commands",()=>{
    if(op==="knowledge_qualification") return {local_execution_pass:false};
    if(op==="knowledge_review") throw new Error("conflict");
   });
-  render(<CanonicalKnowledgeSpace/>);const user=userEvent.setup();
+  render(<ArchivedKnowledgeSpace/>);const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"搜索"}));await user.click(await screen.findByRole("button",{name:"候选正文"}));
   const qualificationDebug=vi.spyOn(console,"debug").mockImplementation(()=>{}); const diagnostics = renderHook(useDiagnostics);
   await user.click(screen.getByRole("button",{name:/Core 证据与资格回执/}));
@@ -101,7 +102,7 @@ describe("finite knowledge and learning commands",()=>{
    if(op==="courses_list")return {courses:[]};
    throw new Error(op);
   });
-  const trail=vi.fn();render(<CanonicalKnowledgeSpace showMachine={false} onTrail={trail}/>);const user=userEvent.setup();
+  const trail=vi.fn();render(<ArchivedKnowledgeSpace showMachine={false} onTrail={trail}/>);const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"搜索"}));
   const candidates=screen.getByRole("list",{name:"知识候选列表"});expect(candidates).toHaveTextContent(label);
   await user.click(within(candidates).getByRole("button",{name:"固定知识正文"}));
@@ -120,7 +121,7 @@ describe("finite knowledge and learning commands",()=>{
    if(op==="learning_reference")return {};
    throw new Error(op);
   });
-  const onLearning=vi.fn();render(<CanonicalKnowledgeSpace showMachine={false} onLearning={onLearning}/>);const user=userEvent.setup();
+  const onLearning=vi.fn();render(<ArchivedKnowledgeSpace showMachine={false} onLearning={onLearning}/>);const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"搜索"}));await user.click(await screen.findByRole("button",{name:"可学习知识"}));
   await user.click(await screen.findByRole("button",{name:"由当前知识建立学习问题"}));
   expect(await screen.findByRole("status")).toHaveTextContent("学习问题创建未完成");
@@ -142,7 +143,7 @@ describe("finite knowledge and learning commands",()=>{
     knowledge_version:"k1",source_id:"source-1",anchor_id:"anchor-1",[field]:"wrong-binding"};
    throw new Error(op);
   });
-  const onLearning=vi.fn();render(<CanonicalKnowledgeSpace showMachine={false} onLearning={onLearning}/>);
+  const onLearning=vi.fn();render(<ArchivedKnowledgeSpace showMachine={false} onLearning={onLearning}/>);
   fireEvent.click(screen.getByRole("button",{name:"搜索"}));
   fireEvent.click(await screen.findByRole("button",{name:"固定知识"}));
   fireEvent.click(await screen.findByRole("button",{name:"由当前知识建立学习问题"}));

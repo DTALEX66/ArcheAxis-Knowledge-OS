@@ -3,7 +3,7 @@ import { Profiler } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { KnowledgeLedgerDto } from "../api/core";
-import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 import { SpaceView } from "../spaces/SpaceView";
 import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
 

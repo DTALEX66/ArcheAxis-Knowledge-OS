@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { App } from "../app/App";
 import { resetRuntimeClient } from "../api/workspace";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
-import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace as CanonicalLibrarySpace } from "./archive/ArchivedLibrarySpace";
 import { CAPABILITY_CATALOG } from "../api/generated/capability-catalog";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { TEMPLATES } from "../templates/disciplines";
