@@ -1,7 +1,7 @@
 import {ReviewConsolidation,sameReviewVersion} from "../components/ReviewConsolidation";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {hasRestrictedReview, reviewAnswers, validateSubmission, type ReviewSubmission} from "../presentation/learningReviewReadback";
-import { useAaosConfirm } from "../design-system/AaosPrimitives";
+import { AaosButton, useAaosConfirm } from "../design-system/AaosPrimitives";
 import {useOptionalCoreWorkingState} from "../presentation/useCoreWorkingState";
 import type {LearningDraft, PendingReview} from "../presentation/coreWorkingState";
 import { courseLearningTarget } from "../presentation/courseLearningTarget";
@@ -49,7 +49,7 @@ function historySummary(history: unknown): string {
 }
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
 
-export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void };
+export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 const emptyLearningItems: LearningItemsDto["items"] = [];
 export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, resourceReview, expectedJourney, onItemSelected, onReturnCourse, onAccessDenied, overview,tools,reviewHistory=false}:{resourceReview?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"review"}>;onAccessDenied?:()=>void;tools?:ReactNode;reviewHistory?:boolean;overview?:LearningOverview;active?:boolean;onReturnCourse?:(key:string,knowledgeId:string,knowledgeVersion:string)=>void;onItemSelected?:(key:string)=>void;expectedJourney?:LearningJourneyTarget;onTrail?:(levels:readonly ObjectTrailLevel[])=>void; initialItemKey?:string} = {}) {
@@ -469,6 +469,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         <div><p className="learning-path-eyebrow">{historical?"历史版 · 只读":draft?"上次的练习":resume&&primary==="继续学习"?"上次学到":"下一步"}</p>
           <h2>{title}</h2>
           {hint&&<p aria-live="polite">{hint}</p>}
+          {resume&&overview.onOpenFixed?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>打开固定版本（不恢复原位置）</AaosButton>:null}
         </div>
         <button type="button" className="learning-path-primary" onClick={chooseNext}
           aria-disabled={waiting} aria-busy={picking||loading} aria-label={needsCheck?"重新核对学习项目":undefined}>

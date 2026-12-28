@@ -42,13 +42,17 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
    render(<CanonicalExchangeSpace/>);await screen.findByText("还没有原件，请先导入资料。");
    const detail=screen.getByLabelText("原件及转换详情");
    expect(detail).not.toBeVisible();
+   expect(detail).not.toHaveAttribute("data-detail-state");
    expect(detail.parentElement).toHaveAttribute("data-catalog-empty","true");
    expect(screen.getByLabelText("导入原件",{exact:true})).toBeEnabled();
    catalog=[source()];fireEvent.click(screen.getByRole("button",{name:"刷新原件目录"}));
    await screen.findByRole("button",{name:/原件.txt/});
    expect(detail).toBeVisible();expect(detail.parentElement).not.toHaveAttribute("data-catalog-empty");
+   expect(detail).toHaveAttribute("data-detail-state","waiting");
+   expect(within(detail).getByRole("heading",{name:"选择一份原件"})).toBeVisible();
+   expect(vi.mocked(coreCommand).mock.calls.some(([op])=>op==="source_get"||op==="source_original")).toBe(false);
    fireEvent.click(screen.getByRole("button",{name:/原件.txt/}));
-   await screen.findByRole("heading",{name:"原件.txt"});expect(detail).toBeVisible();
+   await screen.findByRole("heading",{name:"原件.txt"});expect(detail).toBeVisible();expect(detail).not.toHaveAttribute("data-detail-state");
  });
  it("preserves source identity lookup and a visible diagnostic state when an empty catalog lookup fails",async()=>{
    const normal=implementation;implementation=async(op,p)=>op==="sources_list"?{sources:[]}:op==="source_get"?Promise.reject(new Error("missing")):normal(op,p);
@@ -57,6 +61,7 @@ describe("page16 distinct exchange workflow (SIMULATED Core)",()=>{
    fireEvent.change(reveal(screen.getByLabelText("按原件编号定位")),{target:{value:"unknown-source"}});
    fireEvent.click(screen.getByRole("button",{name:"读取所选原件"}));
    await screen.findByRole("alert");expect(detail).toBeVisible();
+   expect(detail).not.toHaveAttribute("data-detail-state");
    expect(detail.parentElement).not.toHaveAttribute("data-catalog-empty");
  });
 

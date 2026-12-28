@@ -219,8 +219,8 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
   const originalConflicts = selected?.original_surface.conflicts;
   const conflicts = Array.isArray(originalConflicts) ? originalConflicts : [];
 
-  const directory = <section className="resource-directory-pane" data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
-    <p className="resources-intro">查看 {RESOURCE_CATALOG.entries.length} 项资源来源。工作区开关、连接与具体任务授权分别确认。</p>
+  const directory = <section className="resource-directory-pane" data-source-selection={selected?"selected":"waiting"} data-business-scroll-owner="resource-directory" tabIndex={0} aria-label="资源目录">
+    <p className="resources-intro">查看 {RESOURCE_CATALOG.entries.length} 项资源来源（不是能力数量）。工作区开关、连接与具体任务授权分别确认。</p>
     <div className="resources-controls"><AaosField label="查找资源" value={query} onChange={event => {setQuery(event.currentTarget.value);setSourcePage(0);}}/>
       <AaosSelect label="来源类别" value={category} options={resourceCategoryOptions} onValueChange={value=>{setCategory(value);setSourcePage(0);}}/>
       <AaosSelect label="状态筛选" value={statusFilter} options={directoryStatusOptions} onValueChange={value=>{setStatusFilter(value);setSourcePage(0);}}/>
@@ -269,7 +269,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
           <Evidence title="运行证据" evidence={selected.qualification.evidence.runtime}/>
           <Evidence title="实测资格" evidence={selected.qualification.evidence.qualification}/>
         </details>
-      </> : <><h3>资源来源详情</h3><p>从来源列表选择一项，查看接入条件、连接状态与使用限制。</p></>}</aside>
+      </> : <><h3>选择一项来源</h3><p>查看所选来源的接入条件、连接状态与使用限制。不选择也可继续浏览或使用现有工作区设置。</p></>}</aside>
     <section aria-label="工作区能力设置与连接"><h3>工作区能力设置与连接</h3>
       <Button variant="secondary" disabled={changing !== null||restoring} onClick={() => { setDecisionNotice(null); void refresh(); }}>刷新工作区能力设置</Button>
       {restoring?<p role="status">工作区正在恢复，暂停读取和变更设置。</p>:workspaceNotice?<p role="status">{workspaceNotice}</p>:null}

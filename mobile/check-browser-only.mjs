@@ -48,6 +48,61 @@ async function hit(loc){
  const g=await loc.evaluate(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,v=document.elementFromPoint(x,y);return {rect:r.toJSON(),viewport:[innerWidth,innerHeight],hit:!!v&&(v===e||e.contains(v)),whole:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1}})
  assert.ok(g.hit&&g.whole,JSON.stringify(g));return g
 }
+// Use the actual live region and computed rectangles, not merely pointer hit.
+// A pointer-transparent fixed toast can obscure content while passing click tests.
+const noticeGeometry=()=>p.evaluate(()=>{
+ const toast=document.querySelector('#toast'),main=document.querySelector('main'),nav=document.querySelector('nav'),header=document.querySelector('header')
+ const rect=e=>e.getBoundingClientRect().toJSON(),style=getComputedStyle(toast)
+ return {text:toast.textContent,role:toast.getAttribute('role'),ariaLive:toast.getAttribute('aria-live'),position:style.position,
+  toast:rect(toast),main:rect(main),nav:rect(nav),header:rect(header),navVisible:getComputedStyle(nav).display!=='none',
+  viewport:[innerWidth,innerHeight],scroll:[main.scrollTop,main.scrollHeight,main.clientHeight],noticeScroll:[toast.scrollHeight,toast.clientHeight]}
+})
+const noticeFlow=g=>g.role==='status'&&g.ariaLive==='polite'&&g.main.height>0&&
+ (!g.text?g.toast.height<=.5:
+  !['absolute','fixed'].includes(g.position)&&g.toast.height>0&&g.main.bottom<=g.toast.top+1&&
+  g.toast.left>=-1&&g.toast.right<=g.viewport[0]+1&&g.toast.bottom<=(g.navVisible?g.nav.top:g.viewport[1])+1)
+const noticeBusiness=()=>p.evaluate(async()=>{
+ const s=await(await import('/exchange.js')).readState()
+ return {seq:s.seq,ops:s.ops.map(o=>[o.id,o.digest,o.progress,o.items.map(i=>i.sha256)]),mark:s.mark,notes:s.notes,target:s.target}
+})
+async function proveLiveNotice(name,width,height=width===320?700:844,{reader=false,expire=false}={}){
+ await p.setViewportSize({width,height})
+ if(expire)await p.waitForFunction(()=>document.querySelector('#toast').textContent==='',null,{timeout:7000})
+ const before=await noticeGeometry(),business=await noticeBusiness(),mode=await p.locator('html').getAttribute('data-theme')
+ // Actually save the present appearance. Do not inject a fake toast, change a
+ // business field, toggle modes or create a new note to exercise the notice.
+ const opener=btn('theme'),openerName=await opener.getAttribute('aria-label')
+ assert.equal(openerName,'外观设置');assert.equal(await opener.getAttribute('aria-haspopup'),'dialog')
+ await opener.focus();await opener.press('Enter')
+ await p.getByRole('dialog',{name:'外观'}).waitFor({state:'visible'})
+ assert.ok(await p.evaluate(()=>document.querySelector('#appearance-dialog').contains(document.activeElement)))
+ await p.keyboard.press('Tab')
+ assert.ok(await p.evaluate(()=>document.querySelector('#appearance-dialog').contains(document.activeElement)))
+ await p.locator('#appearance-save').click()
+ await p.locator('#appearance-dialog').waitFor({state:'hidden'})
+ await p.waitForFunction(()=>document.activeElement===document.querySelector('header [data-a="theme"]'))
+ await p.waitForFunction(()=>document.querySelector('#toast').textContent==='已保存本机外观')
+ const visible=await noticeGeometry()
+ assert.ok(visible.noticeScroll[0]<=visible.noticeScroll[1]+1,'short live message must be fully visible')
+ assert.equal(visible.navVisible,!reader)
+ assert.ok(noticeFlow(visible),JSON.stringify(visible))
+ // The currently required real end control stays fully readable and tappable
+ // inside main, even while the allocated status row is visible.
+ const last=reader?btn('bookmark'):p.locator('main [data-a="import"]').last()
+ const lastHit=await hit(last),during=await noticeGeometry()
+ assert.ok(during.text&&noticeFlow(during),JSON.stringify(during))
+ assert.ok(lastHit.rect.top>=during.main.top-1&&lastHit.rect.bottom<=during.main.bottom+1,JSON.stringify({lastHit,during}))
+ assert.deepEqual(await noticeBusiness(),business,'appearance notice must not write local business state')
+ assert.equal(await p.locator('html').getAttribute('data-theme'),mode)
+ let after=null
+ if(expire){
+  await p.waitForFunction(()=>document.querySelector('#toast').textContent==='',null,{timeout:7000})
+  after=await noticeGeometry()
+  assert.ok(noticeFlow(after)&&Math.abs(after.main.height-before.main.height)<=1&&Math.abs(after.nav.top-before.nav.top)<=1,JSON.stringify({before,after}))
+  assert.deepEqual(await noticeBusiness(),business)
+ }
+ record('actual appearance notice flow · '+name,{width,height,reader,visible,lastHit,during,before,after,openerName,dialogFocusAndReturn:true,physicalKeyboard:false})
+}
 async function shot(name,width=390){
  await p.setViewportSize({width,height:width===320?700:844})
  await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));document.querySelector('main')?.scrollTo(0,0);window.scrollTo(0,0)})
@@ -71,7 +126,9 @@ async function shot(name,width=390){
  const nAction=a=>g.actions.filter(x=>x.a===a).length
  const uniqueEntrances=nAction('search')<=1&&nAction('device')<=1&&(g.page!=='home'||(nAction('search')===1&&nAction('device')===1))
  const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
- const item={name,width,logo,geometry:g,small,unknown,checks}
+ const notice=await noticeGeometry()
+ checks.liveNoticeNoOverlap=noticeFlow(notice)
+ const item={name,width,logo,geometry:g,small,unknown,checks,notice}
  report.shots.push(item);for(const [key,value] of Object.entries(checks))if(!value)report.visualReds.push({name,width,key})
  assert.ok(checks.sameBrand,'authority logo hash changed')
  await p.screenshot({path:join(out,name+'.png'),animations:'disabled'});flush()
@@ -101,6 +158,9 @@ try{
    }
   }
  }
+ // Three explicit real status lifecycles, normal-sized home and all existing
+ // 4 navigation entries. The last checks natural expiry and the exact main box.
+ for(const w of [320,390,430])await proveLiveNotice('home-'+w,w,undefined,{expire:w===430})
  await act('theme');await act('collect');await shot('collect-dark-390')
  await p.locator('#files').setInputFiles([join(out,PDF),join(out,SRT)])
  await act('capture');await visible('手机已保存 · 待发');await p.waitForTimeout(500)
@@ -127,6 +187,11 @@ try{
  await p.locator('#annotation').fill(notePdf);const pdfHit=await hit(btn('bookmark'));await act('bookmark');await visible('上次读到')
  await p.reload();await act('resume');await visible('原件 · 第 2 / 2 页');assert.equal(await p.inputValue('#annotation'),notePdf)
  await shot('pdf-page2-dark-390');await shot('pdf-page2-dark-320',320);await act('theme');await shot('pdf-page2-light-430',430)
+ // The reader has no bottom navigation. Verify at its real fixed page-2
+ // note, including a shorter viewport (not a physical OS keyboard).
+ for(const w of [320,390,430])await proveLiveNotice('pdf-reader-'+w,w,undefined,{reader:true})
+ await proveLiveNotice('pdf-reader-short-viewport',320,460,{reader:true,expire:true})
+ assert.equal(await p.inputValue('#annotation'),notePdf);await visible('原件 · 第 2 / 2 页')
  record('actual PDF rendered and exact page2/note after reload',{pixel,pdfHit,sha:digest(readFileSync(join(out,PDF)))})
  await ctx.close();ctx=null;await closeServer()
  await launch(true);await act('resume');await visible('原件 · 第 2 / 2 页');assert.equal(await p.inputValue('#annotation'),notePdf)

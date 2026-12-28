@@ -6,6 +6,10 @@ import { assertCoreDto } from "../api/generated/core-contract";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { AaosIcon } from "./AaosIcon";
+import type { RubricResourceLanding } from "../presentation/personalAssetVisit";
+import type { ObjectReference } from "../api/generated/research-contract";
+import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import type { WorkingView } from "../presentation/coreWorkingState";
 
 type Outcome = MachineJudgmentDto["outcome"];
 type Attempt = { operation: CoreOperation; body: MachineRubricDto | MachineEvaluationRequestDto; metadata: unknown; title: string; namespace: string; expectedId?: string };
@@ -93,8 +97,75 @@ function HistoricalEvaluationEvidence({evaluation}:{evaluation:MachineEvaluation
     })}</ul>
   </>;
 }
+type FixedRubric = {doc:DocumentDto;body:MachineRubricDto};
+type ResourceRubricRead = {landing:RubricResourceLanding;scope:string;phase:"loading"|"failed"} | {landing:RubricResourceLanding;scope:string;phase:"ready";value:FixedRubric};
+/** The P23 departure is a read-only fixed request. It never chooses a
+ * different active evaluation or rewrites a rubric/answer draft. */
+function ResourceRubricEvidence({landing,blocked,onUse,onOpenReference}:{landing:RubricResourceLanding;blocked:boolean;onUse:(value:FixedRubric)=>void;onOpenReference?:(reference:ObjectReference)=>void}){
+  const working=useOptionalCoreWorkingState(),session=working?.session;
+  const scope=JSON.stringify(landing.basis??null);
+  function permitted(snapshot:WorkingView|null){
+    // Standalone component fixtures may omit a workspace. Every accepted
+    // product landing carries its original Core workspace/restore identity.
+    if(!session)return !landing.basis;
+    return !!snapshot?.server&&!!landing.basis&&["ready","unsaved","saving"].includes(snapshot.status)&&
+      !snapshot.server.recovery_requires_confirmation&&snapshot.server.workspace_id===landing.basis.workspace_id&&
+      snapshot.server.restore_epoch===landing.basis.restore_epoch;
+  }
+  const fence=useRef({landing,session,retired:false});
+  if(fence.current.landing!==landing)fence.current={landing,session,retired:false};
+  if(fence.current.session!==session||!permitted(working))fence.current.retired=true;
+  const usable=!fence.current.retired;
+  const [read,setRead]=useState<ResourceRubricRead>();
+  const [retry,setRetry]=useState(0);
+  const current=usable&&read?.landing===landing&&read.scope===scope?read:undefined;
+  const valid=()=>fence.current.landing===landing&&fence.current.session===session&&!fence.current.retired&&permitted(session?.getSnapshot()??null);
+  useEffect(()=>{
+    if(!usable||!valid())return;
+    let alive=true;
+    // Retire the old visiting intent on any unsafe transition, even if
+    // React coalesces a subsequent ready notification before rendering it.
+    const unsubscribe=session?.subscribe(()=>{
+      if(!permitted(session.getSnapshot())&&fence.current.landing===landing){
+        fence.current.retired=true;
+        if(alive)setRead(undefined);
+      }
+    });
+    setRead({landing,scope,phase:"loading"});
+    void (async()=>{
+      try{
+        if(!valid())return;
+        const pin=landing.pin;
+        if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,255}$/.test(pin.document_id)||!Number.isSafeInteger(pin.version)||pin.version<1||
+          !/^[a-f0-9]{64}$/.test(pin.content_sha256))throw new Error("固定准则请求身份不符");
+        const doc=await coreCommand<DocumentDto>("document_version",{document_id:pin.document_id,version:pin.version});
+        if(doc.document_id!==pin.document_id||doc.version!==pin.version||doc.content_sha256!==pin.content_sha256||
+           doc.source_id!==null||doc.source_revision!==null)throw new Error("固定准则身份不符");
+        const body=rubricFrom(doc);
+        if(doc.title!==body.title||await documentRequestIdentity(body.request_id)!==doc.document_id)throw new Error("不是该准则的保存记录");
+        if(alive&&valid())setRead({landing,scope,phase:"ready",value:{doc,body}});
+      }catch{if(alive&&valid())setRead({landing,scope,phase:"failed"});}
+    })();
+    return ()=>{alive=false;unsubscribe?.();};
+  },[landing,scope,session,retry,usable]);
+  return <section aria-label="固定评测准则" className="journey-review" tabIndex={-1}>
+    <h3>{current?.phase==="ready"?current.value.body.title:"固定评测准则"}</h3>
+    {!usable?<p role="alert">工作区状态未确认或已变化。请返回我的资源重新核对固定准则；原评测和草稿保留。</p>:current?.phase==="ready"?<>
+      <p>已核对固定第 {current.value.doc.version} 版 · 更新日期：{landing.updatedAt?.slice(0,10)??"日期未记录"}</p>
+      <p>{current.value.body.purpose}</p>
+      <p>此处只读。不会自动选用准则、更改原回答或覆盖草稿。</p>
+      <ol aria-label="固定准则条目">{current.value.body.criteria.map(c=><li key={c.criterion_id}><strong>{c.label}</strong><p>{c.expectation}</p></li>)}</ol>
+      <section aria-label="固定准则来源"><h4>来源 · {current.value.body.sources.length} 项</h4>
+        {current.value.body.sources.length?<ul>{current.value.body.sources.map((ref,i)=><li key={i}>{onOpenReference?<button type="button" onClick={()=>{if(valid())onOpenReference(structuredClone(ref));}}>查看{ref.kind==="source"?"固定原件":ref.kind==="document"?"固定文档 · 第 "+ref.version+" 版":"固定知识"} {i+1}</button>:<span>{ref.kind==="document"?"固定文档 · 第 "+ref.version+" 版":ref.kind==="source"?"固定原件":"固定知识"} {i+1}</span>}</li>)}</ul>:<p>此准则没有记录引用来源。</p>}
+      </section>
+      <button type="button" disabled={blocked} onClick={()=>{if(valid())onUse(current.value);}}>使用此准则进行评测</button>
+      {blocked&&<p>现有准则或评测草稿保留；请先完成当前操作再选择。</p>}
+      <RawReceiptButton label="固定评测准则版本详细信息" category="data" payload={current.value.doc}/>
+    </>:current?.phase==="failed"?<><p role="alert">无法核对该固定准则。未替换为其他版本；原评测和草稿保留。</p><button type="button" onClick={()=>setRetry(value=>value+1)}>重试固定准则</button></>:<p role="status">正在读取固定评测准则…</p>}
+  </section>;
+}
 /** Human observations only; the finite Core routes enforce the trusted actor. */
-export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
+export function MachineEvaluationPanel({ taskId,resourceRubric,onOpenReference }: { taskId?: string;resourceRubric?:RubricResourceLanding;onOpenReference?:(reference:ObjectReference)=>void }) {
   const owner = useId(); const alive = useRef(true); const lock = useRef(false);
   const epochs = useRef({task:0,rubric:0,history:0});
   const [busy,setBusy] = useState(false); const [message,setMessage] = useState("");
@@ -114,6 +185,11 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
   const evaluationEdits = !!reviewer || !!basis || judgments.some(j=>!!j.basis || j.outcome!=="unmeasured");
   const evalDirty = !!evaluationAttempt.current || (evaluationEdits && formSignature!==savedEvaluation);
   const rubricDirty = !!rubricAttempt.current || !!title || !!purpose || criteria.some(c=>!!c.label || !!c.expectation);
+  function useResourceRubric(value:FixedRubric){
+    if(lock.current||evalDirty||rubricDirty){setMessage("请先完成当前准则或评测草稿。");return;}
+    setRubric(value);setJudgments(value.body.criteria.map(c=>({criterion_id:c.criterion_id,outcome:"unmeasured",basis:""})));
+    setSavedEvaluation("");setError(null);setMessage("已明确选用固定评测准则。原回答保持不变。");
+  }
   useEffect(()=>{alive.current=true; return ()=>{alive.current=false; epochs.current.task++; epochs.current.rubric++; epochs.current.history++;
     for(const suffix of ["rubric","evaluation"]) window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:`${owner}-${suffix}`,dirty:false}}));};},[owner]);
   useEffect(()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:`${owner}-rubric`,dirty:rubricDirty || busy && !!rubricAttempt.current}}));
@@ -211,6 +287,7 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
   },[historical]);
   return <section aria-label="人工机器评测" className="semantic-panel">
     <h2>人工机器评测</h2>
+    {resourceRubric&&<ResourceRubricEvidence landing={resourceRubric} blocked={busy||evalDirty||rubricDirty} onUse={useResourceRubric} onOpenReference={onOpenReference}/>}
     {snapshot?<p className="journey-result">{savedEvaluation===formSignature?"已保存本次评阅":evalDirty?"评阅草稿待保存":rubric?"待逐项评阅":"待选择评测准则"} · {snapshot.question}</p>:null}{message?<p role={error!=null?"alert":"status"}>{message}</p>:null}{error!=null?<RawReceiptButton label="评测操作失败" payload={error}/>:null}
     <details><summary>查看评测说明</summary><p>先读取原回答，选择一版准则，再逐项填写人工判断和署名。</p><p>评测只记录判断，不会自动采纳为知识。</p></details>
     {taskId&&<p> <button disabled={busy} onClick={applyHint}>选择刚才的回答</button></p>}

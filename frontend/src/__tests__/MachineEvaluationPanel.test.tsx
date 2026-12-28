@@ -6,6 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { webcrypto } from "node:crypto";
 import { MachineEvaluationPanel } from "../components/MachineEvaluationPanel";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
+import { CoreWorkingStateSession, type WorkingRead, type WorkingTransport } from "../presentation/coreWorkingState";
 import { ApiError } from "../api/client";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
@@ -211,4 +213,138 @@ it("refuses mismatched rubric and original hashes and discards a late reading af
   await act(async()=>finish(f.oldDoc));
   expect(within(other).queryByText("原准则名称")).not.toBeInTheDocument();expect(within(other).queryByText(/未能确认/)).not.toBeInTheDocument();expect(within(other).getByRole("button",{name:"读取历史固定准则"})).toBeVisible();
   expect(bridge.call.mock.calls.every(([op])=>["machine_evaluations_list","document_version","machine_answer_snapshot"].includes(op))).toBe(true);
+});
+
+it("reads a resource rubric separately while preserving the actual answer, judgment and unsaved rubric form",async()=>{
+ bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);
+ const {persisted}=await defaultBridge();
+ const otherBody={...rubric,request_id:"resource-rubric-b",title:"资源固定准则 B",purpose:"同源之外的独立准则",criteria:[{criterion_id:"b",label:"固定条目 B",expectation:"必须保持旧版预期"}],sources:[{kind:"source",source_id:"src-reference-b",sha256:"d".repeat(64)}]};
+ const other={...await doc(otherBody),version:3,content_sha256:"e".repeat(64)};persisted.set(other.document_id,other);
+ const view=render(<MachineEvaluationPanel/>);
+ const user=await setupEvaluation();
+ await user.click(screen.getByText("新评测准则"));
+ await user.type(screen.getByLabelText("准则标题"),"未保存的新准则");
+ const landing={kind:"rubric" as const,page:"14" as const,pin:{document_id:other.document_id,version:3,content_sha256:other.content_sha256},updatedAt:null};
+ const open=vi.fn(),before=bridge.call.mock.calls.length;
+ view.rerender(<MachineEvaluationPanel resourceRubric={landing} onOpenReference={open}/>);
+ const region=screen.getByRole("region",{name:"固定评测准则"});
+ expect(await within(region).findByText("固定条目 B")).toBeVisible();
+ expect(region).toHaveTextContent("第 3 版");expect(region).toHaveTextContent("日期未记录");
+ expect(region).toHaveTextContent("必须保持旧版预期");
+ expect(within(region).getByRole("button",{name:"使用此准则进行评测"})).toBeDisabled();
+ expect(screen.getByLabelText("准则标题")).toHaveValue("未保存的新准则");
+ expect(screen.getByLabelText("评测者署名")).toHaveValue("使用者甲");
+ expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");
+ expect(screen.getByText("实际持久化原答案")).toBeInTheDocument();
+ expect(screen.getByText("已选评测准则：既有量规 · 第 1 版。")).toBeInTheDocument();
+ expect(bridge.call.mock.calls.slice(before)).toEqual([["document_version",{document_id:other.document_id,version:3}]]);
+ await user.click(within(region).getByRole("button",{name:"查看固定原件 1"}));
+ expect(open).toHaveBeenCalledWith(otherBody.sources[0]);
+ expect(bridge.call.mock.calls.some(([op])=>/^(machine_rubric_create|machine_evaluation_create|machine_answer|machine_retest)$/.test(op))).toBe(false);
+});
+it("does not show stale or mismatched resource rubric bytes and allows only an explicit clean selection",async()=>{
+ bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);
+ const {persisted}=await defaultBridge();
+ const aBody={...rubric,request_id:"resource-rubric-late-a",title:"迟回准则 A",criteria:[{criterion_id:"a",label:"迟回条目 A",expectation:"迟回预期"}]};
+ const bBody={...rubric,request_id:"resource-rubric-clean-b",title:"固定准则 B",criteria:[{criterion_id:"b",label:"固定条目 B",expectation:"读取成功"}]};
+ const a=await doc(aBody),b={...await doc(bBody),version:2,content_sha256:"e".repeat(64)};
+ persisted.set(a.document_id,a);persisted.set(b.document_id,b);
+ const landing=(d:typeof a)=>({kind:"rubric" as const,page:"14" as const,pin:{document_id:d.document_id,version:d.version,content_sha256:d.content_sha256},updatedAt:"2026-12-28T00:00:00Z"});
+ const original=bridge.call.getMockImplementation()!;
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+ let mismatch=true;
+ bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+   if(op==="document_version"&&p.document_id===a.document_id){await gate;return a;}
+   if(op==="document_version"&&p.document_id===b.document_id)return mismatch?{...b,content_sha256:"f".repeat(64)}:b;
+   return original(op,p);
+ });
+ const view=render(<MachineEvaluationPanel resourceRubric={landing(a)}/>);
+ const target=landing(b);
+ view.rerender(<MachineEvaluationPanel resourceRubric={target}/>);
+ const region=screen.getByRole("region",{name:"固定评测准则"});
+ expect(await within(region).findByRole("alert")).toHaveTextContent("未替换为其他版本");
+ expect(within(region).queryByText("固定条目 B")).not.toBeInTheDocument();
+ await act(async()=>{release();await gate;});
+ expect(within(region).queryByText("迟回条目 A")).not.toBeInTheDocument();
+ mismatch=false;
+ const user=userEvent.setup();await user.click(within(region).getByRole("button",{name:"重试固定准则"}));
+ expect(await within(region).findByText("固定条目 B")).toBeVisible();
+ expect(region).toHaveTextContent("2026-12-28");
+ expect(screen.queryByText(/已选评测准则：固定准则 B/)).not.toBeInTheDocument();
+ await user.click(within(region).getByRole("button",{name:"使用此准则进行评测"}));
+ expect(screen.getByText("已选评测准则：固定准则 B · 第 2 版。")).toBeInTheDocument();
+ expect(screen.getByRole("button",{name:"登记人工评测"})).toBeDisabled();
+ expect(bridge.call.mock.calls.every(([op])=>op==="document_version")).toBe(true);
+});
+
+function rubricWorkspace(){
+ const scope={workspace_id:"a".repeat(32),restore_epoch:"initial"};
+ let read:WorkingRead={schema:"archeaxis.ui-working-state/v1",...scope,state_revision:0,state:{drafts:{},opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{},pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+ let blocked=false;
+ const transport:WorkingTransport={
+   read:async()=>{if(blocked)throw new Error("workspace unavailable");return structuredClone(read);},
+   write:async()=>{throw new Error("unexpected work write");},clearSaved:async()=>{throw new Error("unexpected clear");},recover:async()=>{throw new Error("unexpected recovery");}
+ };
+ return {scope,session:new CoreWorkingStateSession(transport),block:(v:boolean)=>{blocked=v;},
+   change:(value:Partial<WorkingRead>)=>{read={...read,...value};},state:()=>structuredClone(read.state)};
+}
+it.each(["missing-server","blocked","recovery","no-provider"] as const)("refuses a scoped rubric with an unavailable or unverified real working state (%s)",async mode=>{
+ bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);
+ const saved=await doc(rubric),workspace=rubricWorkspace();
+ const landing={kind:"rubric" as const,page:"14" as const,pin:{document_id:saved.document_id,version:saved.version,content_sha256:saved.content_sha256},updatedAt:null,basis:workspace.scope};
+ if(mode==="blocked"){await workspace.session.load();workspace.block(true);await expect(workspace.session.load()).rejects.toThrow("workspace unavailable");expect(workspace.session.getSnapshot().status).toBe("blocked");}
+ if(mode==="recovery"){workspace.change({recovery_requires_confirmation:true,recovery_candidates:workspace.state()});await workspace.session.load();expect(workspace.session.getSnapshot().status).toBe("recovery");}
+ bridge.call.mockImplementation(async()=>saved);
+ render(mode==="no-provider"?<MachineEvaluationPanel resourceRubric={landing}/>:<CoreWorkingStateProvider session={workspace.session}><MachineEvaluationPanel resourceRubric={landing}/></CoreWorkingStateProvider>);
+ const region=screen.getByRole("region",{name:"固定评测准则"});
+ expect(within(region).getByRole("alert")).toHaveTextContent("请返回我的资源重新核对固定准则");
+ expect(within(region).queryByText(rubric.criteria[0].label)).not.toBeInTheDocument();
+ if(mode!=="no-provider"){
+   workspace.block(false);workspace.change({recovery_requires_confirmation:false,recovery_candidates:null});
+   await act(async()=>{await workspace.session.load();});
+   expect(workspace.session.getSnapshot().status).toBe("ready");
+   expect(within(region).getByRole("alert")).toHaveTextContent("请返回我的资源重新核对固定准则");
+ }
+ expect(bridge.call).not.toHaveBeenCalled();
+});
+it("discards a delayed original-workspace rubric response and only a new scoped landing can read again",async()=>{
+ bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);
+ const saved=await doc(rubric),workspace=rubricWorkspace();await workspace.session.load();
+ const first={kind:"rubric" as const,page:"14" as const,pin:{document_id:saved.document_id,version:saved.version,content_sha256:saved.content_sha256},updatedAt:null,basis:workspace.scope};
+ let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve;});let calls=0;
+ bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{expect(op).toBe("document_version");expect(p).toEqual({document_id:saved.document_id,version:1});calls++;if(calls===1)await wait;return saved;});
+ const view=render(<CoreWorkingStateProvider session={workspace.session}><MachineEvaluationPanel resourceRubric={first}/></CoreWorkingStateProvider>);
+ const region=screen.getByRole("region",{name:"固定评测准则"});
+ expect(await within(region).findByRole("status")).toHaveTextContent("正在读取");expect(calls).toBe(1);
+ const nextScope={workspace_id:"b".repeat(32),restore_epoch:"c".repeat(32)};
+ workspace.change(nextScope);await act(async()=>{await workspace.session.load();});
+ expect(workspace.session.getSnapshot().status).toBe("blocked");
+ expect(within(region).getByRole("alert")).toHaveTextContent("重新核对");
+ await act(async()=>{release();await wait;});
+ expect(within(region).queryByText(rubric.criteria[0].label)).not.toBeInTheDocument();expect(calls).toBe(1);
+ await act(async()=>{await workspace.session.load();});
+ expect(workspace.session.getSnapshot().status).toBe("ready");
+ expect(within(region).getByRole("alert")).toBeVisible();expect(calls).toBe(1);
+ const fresh={...first,basis:nextScope};
+ view.rerender(<CoreWorkingStateProvider session={workspace.session}><MachineEvaluationPanel resourceRubric={fresh}/></CoreWorkingStateProvider>);
+ expect(await within(region).findByText(rubric.criteria[0].label)).toBeVisible();expect(calls).toBe(2);
+ expect(bridge.call.mock.calls.every(([op])=>op==="document_version")).toBe(true);
+});
+it("immediately hides a verified rubric when the same workspace requires recovery and never auto-reopens the old landing",async()=>{
+ bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);
+ const saved=await doc(rubric),workspace=rubricWorkspace();await workspace.session.load();
+ const landing={kind:"rubric" as const,page:"14" as const,pin:{document_id:saved.document_id,version:1,content_sha256:saved.content_sha256},updatedAt:null,basis:workspace.scope};
+ bridge.call.mockImplementation(async()=>saved);
+ render(<CoreWorkingStateProvider session={workspace.session}><MachineEvaluationPanel resourceRubric={landing}/></CoreWorkingStateProvider>);
+ const region=screen.getByRole("region",{name:"固定评测准则"});
+ expect(await within(region).findByText(rubric.criteria[0].label)).toBeVisible();
+ workspace.change({recovery_requires_confirmation:true,recovery_candidates:workspace.state()});
+ await act(async()=>{await workspace.session.load();});
+ expect(workspace.session.getSnapshot().status).toBe("recovery");
+ expect(within(region).getByRole("alert")).toHaveTextContent("重新核对");
+ expect(within(region).queryByText(rubric.criteria[0].label)).not.toBeInTheDocument();
+ expect(within(region).queryByRole("button",{name:"使用此准则进行评测"})).not.toBeInTheDocument();
+ workspace.change({recovery_requires_confirmation:false,recovery_candidates:null});await act(async()=>{await workspace.session.load();});
+ expect(workspace.session.getSnapshot().status).toBe("ready");expect(within(region).getByRole("alert")).toBeVisible();
+ expect(bridge.call.mock.calls).toHaveLength(1);
 });

@@ -302,3 +302,24 @@ it.each(["text","pdf","changed","stale","late"] as const)("binds citation depart
   }
   expect(core.mock.calls.filter(([op])=>op==="personal_resources_organize").every(([,request])=>request.body.action==="viewed")).toBe(true);
 });
+
+
+it("does not turn a fixed rubric departure into a generic P14 jump if classification changed during its recheck",async()=>{
+ const rubric={...row,pin:{kind:"document",id:"p23-rubric",revision:"1:"+"d".repeat(64)},title:"固定评测标准",category:"rubric",library:"ai",page:"14"} as ResourceItem;
+ let changed=false;const original=core.getMockImplementation()!;
+ core.mockImplementation(async(op,request)=>{
+   if(op==="personal_resources_query")return {...page,revision,items:[rubric]};
+   if(op==="personal_resources_preview")return {...scope,revision,item:{...rubric,category:changed?"evaluation":"rubric",detail:"固定资源摘要"},related:[]};
+   return original(op,request);
+ });
+ const open=vi.fn(),user=userEvent.setup();
+ render(<PersonalAssetsSpace active onOpenResource={open}/>);
+ await user.click(await screen.findByRole("button",{name:"预览 固定评测标准"}));
+ expect(await screen.findByText("固定资源摘要")).toBeVisible();
+ await waitFor(()=>expect(writes()).toHaveLength(1));
+ changed=true;
+ await user.click(screen.getByRole("button",{name:"打开固定评测准则"}));
+ expect(await screen.findByText("原位置已更新，保留当前固定版本。")).toBeVisible();
+ expect(open).not.toHaveBeenCalled();
+ expect(writes()).toHaveLength(1);
+});

@@ -1,10 +1,12 @@
 import { createContext, useContext } from "react";
 import type { ResourceItem } from "../api/personalResources";
-import type { DocumentSummaryDto } from "../api/generated/core-contract";
+import type { DocumentSummaryDto, MachineRubricSnapshotDto } from "../api/generated/core-contract";
 
 // One accepted departure in this workspace. Never put a referring object in
 // browser history, a persisted scene, the layout registry or a document draft.
+export type RubricResourceLanding = {kind:"rubric";page:"14";pin:MachineRubricSnapshotDto;updatedAt:string|null;basis?:{workspace_id:string;restore_epoch:string}};
 export type ResourceLanding =
+  | RubricResourceLanding
   | { kind:"document"; page:string; row:DocumentSummaryDto; category:string }
   | { kind:"course"; page:"07"; courseId:string; artifactId:string }
   | { kind:"review"; page:"06"; itemKey:string; assessment?:string; knowledge?:string }
@@ -31,6 +33,17 @@ export function resourceLanding(item:ResourceItem):ResourceLanding | undefined {
   const {pin,page,category,version,status}=item;
   if (!item.current || status==="historical" || !validKey(pin.id) || !validKey(pin.revision) ||
       !["02","03","04","05","06","07","08","09","10","11","12","13","14","21"].includes(page)) return;
+  // Machine rubrics have an existing immutable owner in P14. Never send a
+  // malformed/misclassified or inaccessible rubric to a generic page.
+  if(category==="rubric"){
+    if(page!=="14"||item.library!=="ai"||item.permissions?.read!==true||pin.kind!=="document"||
+       !id(pin.id)||version===null||!Number.isSafeInteger(version)||version<1||
+       item.source_id!==null||item.source_revision!==null||["withdrawn","revoked","expired"].includes(status))return;
+    const digest=pin.revision.slice(String(version).length+1);
+    if(!hash(digest)||pin.revision!==String(version)+":"+digest)return;
+    return {kind:"rubric",page:"14",pin:{document_id:pin.id,version,content_sha256:digest},
+      updatedAt:typeof item.updated_at==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(item.updated_at)?item.updated_at:null};
+  }
   const loc=item.locator && typeof item.locator==="object" && !Array.isArray(item.locator) ? item.locator as Record<string,unknown> : {};
   if (pin.kind==="document") {
     if (version===null || !Number.isSafeInteger(version) || version<1) return;

@@ -18,6 +18,14 @@ describe("我的资源专业页身份",()=>{
       expect(resourceLanding(item({page,category,version:8}))).toBeUndefined();
       expect(resourceLanding(item({page,category,current:false}))).toBeUndefined();
     });
+  it("only sends a readable current AI rubric to its exact P14 owner",()=>{
+    const row=item({page:"14",library:"ai",category:"rubric",permissions:{read:true,organize:false},updated_at:null});
+    expect(resourceLanding(row)).toEqual({kind:"rubric",page:"14",pin:{document_id:"doc1",version:7,content_sha256:digest},updatedAt:null});
+    expect(resourceLanding({...row,updated_at:"2026-12-28T00:00:00Z"})).toMatchObject({updatedAt:"2026-12-28T00:00:00Z"});
+    for(const bad of [{permissions:{read:false,organize:false}},{version:8},{status:"withdrawn"},{status:"historical"},{page:"03"},{library:"materials"},{source_id:"unrelated"},{pin:{kind:"document",id:"doc1",revision:"7:bad"}}]){
+      expect(resourceLanding({...row,...bad} as ResourceItem)).toBeUndefined();
+    }
+  });
   it("转换结果不冒充可编辑画布，旧版本不跳头版",()=>{
     expect(resourceLanding(item({page:"21",category:"canvas",pin:{kind:"canvas",id:"other",revision:digest}})))
       .toEqual({page:"21",kind:"section"});

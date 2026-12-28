@@ -41,6 +41,9 @@ describe("resource source catalog", () => {
     await userEvent.setup().click(screen.getByRole("tab",{name:"接入来源与运行设置"}));
     await screen.findByText(/当前没有返回可确认的能力设置/);
     const directory = screen.getByRole("region", { name: "资源目录" });
+    expect(directory).toHaveAttribute("data-source-selection","waiting");
+    expect(within(directory).getByRole("heading",{name:"选择一项来源"})).toBeVisible();
+    expect(within(directory).getByText(/不是能力数量/)).toBeVisible();
     expect([...allSourceRows().keys()]).toEqual(RESOURCE_CATALOG.entries.map(entry=>entry.stable_key));
     const category=screen.getByRole("combobox",{name:"来源类别"});
     category.focus();fireEvent.keyDown(category,{key:"ArrowDown"});expect(await screen.findAllByRole("option")).toHaveLength(8);const all=screen.getByRole("option",{name:"全部来源"});all.focus();fireEvent.keyDown(all,{key:"Escape"});await waitFor(()=>expect(category).toHaveFocus());
@@ -94,6 +97,7 @@ describe("resource source catalog", () => {
     expect(rows.get("openmaic")).not.toContain("连接有响应");
     expect(within(list).queryByRole("button",{name:/^(启用|禁用|安装|授权)\s/})).not.toBeInTheDocument();
     await user.click(locateSource(/FFmpeg/i));
+    expect(screen.getByRole("region",{name:"资源目录"})).toHaveAttribute("data-source-selection","selected");
     const filter=screen.getByRole("combobox",{name:"状态筛选"});
     await chooseRadix(filter,"开关启用且连接有响应");
     expect(within(list).getAllByRole("button")).toHaveLength(1);

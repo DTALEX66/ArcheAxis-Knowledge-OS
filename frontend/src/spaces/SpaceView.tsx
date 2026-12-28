@@ -251,6 +251,13 @@ export function SpaceView({
   };
   const openResource = (item:ResourceItem,current?:()=>boolean) => {
     const route=resourceLanding(item);
+    if(route?.kind==="rubric"){
+      const state=working?.session.getSnapshot(),server=state?.server;
+      if(!server||!state||!["ready","unsaved","saving"].includes(state.status)||server.recovery_requires_confirmation)return false;
+      // Pin the workspace at the accepted explicit resource departure. An
+      // old visit must not be reinterpreted after restoration or replacement.
+      return openAssetPage(route.page,false,undefined,current,{...route,basis:{workspace_id:server.workspace_id,restore_epoch:server.restore_epoch}});
+    }
     return route ? openAssetPage(route.page,false,undefined,current,route) : false;
   };
   const landing=fromAssets ? assets?.visit?.landing : undefined;

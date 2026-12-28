@@ -2,6 +2,7 @@ import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import type {Editor} from "@tiptap/core";
 import {webcrypto} from "node:crypto";
+import {documentRequestIdentity} from "../presentation/documentRequestIdentity";
 import {App} from "../app/App";
 import {getRecoveryStatus} from "../api/workspace";
 import {verifyCanonicalCore} from "../api/core";
@@ -189,4 +190,54 @@ it.each(["reader-current","library-current","library-other"] as const)("SIMULATE
   expect(read.state.pending_original).toBeNull();
   expect(bridge.call.mock.calls.some(([op])=>/^(documents?_(draft|patch|save|create|restore|export|export_save)|source_(import|job_transform)|anchor_create|reading_place_write|job_(enqueue|execute))$/.test(op))).toBe(false);
   expect(bridge.call.mock.calls.filter(([op])=>op==="personal_resources_organize").every(([,request])=>request.body.action==="viewed")).toBe(true);
+},15000);
+
+it.each(["verified","changed","missing"] as const)("SIMULATED P23 opens the real fixed rubric owner and returns to the retained resource (%s)",async mode=>{
+ const rubric={schema:"archeaxis.machine-rubric/v1",request_id:"p23-dock-rubric",title:"资源库固定准则",purpose:"对照独立资料",criteria:[{criterion_id:"c1",label:"独立来源一致",expectation:"依据必须匹配固定原文"}],sources:[]};
+ const rubricId=await documentRequestIdentity(rubric.request_id),rubricSha="d".repeat(64);
+ const saved={document_id:rubricId,version:1,content_sha256:rubricSha,title:rubric.title,source_id:null,source_revision:null,editor_json:{type:"doc",attrs:{archeaxis_machine_rubric:rubric},content:[]},blocks:[],text_projection:""};
+ const rubricRow:ResourceItem={...row,pin:{kind:"document",id:rubricId,revision:"1:"+rubricSha},title:rubric.title,page:"14",library:"ai",category:"rubric",summary:"评测标准",updated_at:null};
+ const rubricDirectory:ResourcePage={...directory,items:[rubricRow],facets:{...directory.facets,categories:["rubric"]}};
+ const original=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation(async(op:string,p:any={})=>{
+   if(op==="personal_resources_query")return {...rubricDirectory,revision};
+   if(op==="personal_resources_preview"){expect(p.body.pin).toEqual(rubricRow.pin);return {...scope,revision,item:{...rubricRow,detail:"评测准则资源摘要"},related:[]};}
+   if(op==="document_version"&&p.document_id===rubricId){
+     expect(p).toEqual({document_id:rubricId,version:1});
+     if(mode==="missing")throw new Error("unavailable");
+     return mode==="changed"?{...saved,content_sha256:"e".repeat(64)}:saved;
+   }
+   if(op==="machine_contexts_list")return {items:[],next_cursor:null};
+   return original(op,p);
+ });
+ render(<App/>);
+ const trigger=await screen.findByRole("button",{name:"预览 "+rubric.title},{timeout:5000});
+ const list=screen.getByRole("region",{name:"资源浏览区"});
+ list.scrollTop=640;fireEvent.scroll(list);fireEvent.click(trigger);
+ expect(await screen.findByText("评测准则资源摘要")).toBeVisible();
+ await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="personal_resources_organize")).toHaveLength(1));
+ const open=screen.getByRole("button",{name:"打开固定评测准则"});open.focus();fireEvent.click(open);
+ await waitFor(()=>expect(window.location.hash).toBe("#page=14"));
+ const region=await screen.findByRole("region",{name:"固定评测准则"});
+ expect(region).toBeVisible();
+ if(mode==="verified"){
+   expect(await within(region).findByText("独立来源一致")).toBeVisible();
+   expect(region).toHaveTextContent("依据必须匹配固定原文");
+   expect(region).toHaveTextContent("第 1 版");expect(region).toHaveTextContent("日期未记录");
+   expect(screen.queryByText(/已选评测准则：资源库固定准则/)).not.toBeInTheDocument();
+ }else{
+   expect(await within(region).findByRole("alert")).toHaveTextContent("未替换为其他版本");
+   expect(within(region).queryByText("独立来源一致")).not.toBeInTheDocument();
+ }
+ expect(bridge.call.mock.calls.filter(([op,p])=>op==="document_version"&&p.document_id===rubricId)).toEqual([["document_version",{document_id:rubricId,version:1}]]);
+ const back=await screen.findByRole("button",{name:"返回我的资源"});back.focus();fireEvent.click(back);
+ await waitFor(()=>expect(window.location.hash).toBe("#page=23"));
+ const restored=await screen.findByRole("button",{name:"预览 "+rubric.title});
+ await waitFor(()=>expect(restored).toHaveFocus());
+ expect(restored).toHaveAttribute("aria-pressed","true");
+ expect(await screen.findByText("评测准则资源摘要")).toBeVisible();
+ expect(screen.getByRole("region",{name:"资源浏览区"}).scrollTop).toBe(640);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="personal_resources_organize")).toHaveLength(1);
+ expect(bridge.call.mock.calls.some(([op])=>/^(machine_rubric_create|machine_evaluation_create|document_create|document_draft|machine_answer|machine_retest)$/.test(op))).toBe(false);
+ expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();
 },15000);

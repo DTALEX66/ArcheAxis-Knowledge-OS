@@ -68,7 +68,11 @@
 *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 html{background:var(--bg);height:100%}
 body{background:var(--bg);color:var(--ink);margin:auto;max-width:540px;position:relative;isolation:isolate;
- display:grid;height:100vh;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto}
+ display:grid;height:100vh;height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;
+  grid-template-areas:"app-header" "app-content" "app-notice" "app-nav"}
+body>header{grid-area:app-header}
+body>main{grid-area:app-content}
+body>nav{grid-area:app-nav}
 header,.between,.tools,nav,button,.empty,.kicker,.controls{display:flex;align-items:center}
 header{min-height:calc(64px + env(safe-area-inset-top));padding:calc(6px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left));gap:4px;flex-wrap:wrap}
 main{min-height:0;overflow:auto;overscroll-behavior-y:contain;padding:12px max(14px,env(safe-area-inset-right)) 18px max(14px,env(safe-area-inset-left));scroll-padding:12px 0 18px}
@@ -168,7 +172,14 @@ main canvas{display:block;width:100%;border-radius:12px;margin:8px 0;background:
 body[data-page=reader] nav{display:none}
 body[data-page=reader] main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 body[data-page=reader] label{margin-top:10px}
-#toast:not(:empty){z-index:4;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(77px + env(safe-area-inset-bottom));width:max-content;max-width:min(88vw,455px);padding:12px 16px;border-radius:18px;background:var(--ink);color:var(--bg);box-shadow:var(--depth);font-size:14px;pointer-events:none}
+/* The existing live notice owns a zero-height row while empty and a real
+   row beside the scroll owner while visible. It never paints over reading
+   positions, handoff instructions, inputs or the four navigation targets. */
+#toast{grid-area:app-notice;justify-self:center;min-block-size:0}
+#toast:not(:empty){width:max-content;max-width:min(455px,calc(100% - max(14px,env(safe-area-inset-left)) - max(14px,env(safe-area-inset-right))));
+ max-block-size:min(9rem,25dvh);overflow:auto;overscroll-behavior:contain;margin-block:3px 0;padding:12px 16px;border-radius:18px;
+ background:var(--ink);color:var(--bg);box-shadow:var(--depth);font-size:14px}
+body[data-page=reader] #toast:not(:empty){margin-block-end:calc(6px + env(safe-area-inset-bottom))}
 @media(hover:hover){button:not(:disabled):not(.primary):hover{outline:1px solid var(--ring);outline-offset:-1px}}
 /* Preserve the exact >=142px active brand and all 44px route/tool targets.
    320px on back routes has 318px available = 142 + 44 + (3 x 44). */

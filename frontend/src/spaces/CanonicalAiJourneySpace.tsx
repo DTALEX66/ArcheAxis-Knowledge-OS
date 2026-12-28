@@ -14,6 +14,8 @@ import { compactIdentity, contextRowLabels } from "../presentation/display";
 import { ContextSnapshotMismatch, verifyContextSnapshot } from "../presentation/contextSnapshot";
 import { useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import type { RubricResourceLanding } from "../presentation/personalAssetVisit";
+import type { ObjectReference } from "../api/generated/research-contract";
 
 type Selection = { document: DocumentDto; grant: ContextGrantDto; snapshot: ContextConsumptionDto; current: boolean;knowledge?:Record<string,unknown> };
 type CorrectionSelection = { candidateId: string | null; successorId: string | null };
@@ -35,9 +37,9 @@ function eligible(selection: Selection | null, operation: "answer"|"retest", kno
 }
 
 /** No inferred knowledge/permission/model: only exact persisted consumption snapshots. */
-export function CanonicalAiJourneySpace({ returnAction, supplementalContent, active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
+export function CanonicalAiJourneySpace({ returnAction, supplementalContent, resourceRubric, onOpenReference, active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
   returnAction?: React.ReactNode;
-  supplementalContent?: React.ReactNode;
+  supplementalContent?: React.ReactNode; resourceRubric?: RubricResourceLanding; onOpenReference?:(reference:ObjectReference)=>void;
   active?: boolean; grantWrite?: GrantWrite;
   initialConsumption?: ContextConsumptionDto;initialRetestConsumption?:ContextConsumptionDto; initialAssetConsumption?:AssetPacketRequest; onTask?: (id:string)=>void; onCandidate?: (id:string)=>void;
   onOpenContext?: (slot?:"original"|"corrected",knowledgeId?:string)=>void;onOpenReceipts?:(taskId:string)=>void;
@@ -51,6 +53,19 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
   const [chooseOriginal,setChooseOriginal]=useState(false);
   const correctionRef=useRef(correction),correctedEpoch=useRef(0);
   const [latestTask,setLatestTask]=useState<string>();
+  const evaluationDisclosure=useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(()=>{
+    if(!active||!resourceRubric)return;
+    const disclosure=evaluationDisclosure.current;
+    if(!disclosure)return;
+    disclosure.open=true;
+    const section=disclosure.querySelector<HTMLElement>('[aria-label="固定评测准则"]');
+    const scroller=disclosure.closest<HTMLElement>(".journey-workspace-content");
+    if(section&&scroller){
+      scroller.scrollTop+=section.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+      section.focus({preventScroll:true});
+    }
+  },[active,resourceRubric]);
   const [assetAnswer,setAssetAnswer]=useState<AssetConsumption|null>(null),[assetRetest,setAssetRetest]=useState<AssetConsumption|null>(null);
   const mounted=useRef(true),listEpoch=useRef(0),readEpoch=useRef(0),dirty=useRef(new Set<string>());
   const working=useOptionalCoreWorkingState(),session=working?.session,ownerEpoch=useRef(0);
@@ -218,9 +233,9 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
       <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
     </details>
     {knowledgeId?<MachineAnswerPanel answerHold={!!answerHold} retestHold={!!retestHold} knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:null}
-    <details className="journey-option" open={!!latestTask}>
+    <details ref={evaluationDisclosure} className="journey-option" open={!!latestTask}>
       <summary>{latestTask?"评阅本次回答":"找回历史回答与人工评测"}</summary>
-      <MachineEvaluationPanel taskId={latestTask}/>
+      <MachineEvaluationPanel taskId={latestTask} resourceRubric={active?resourceRubric:undefined} onOpenReference={onOpenReference}/>
     </details>
     {supplementalContent}
     </div>

@@ -6,6 +6,7 @@ import type { ObjectReference } from "../api/generated/research-contract";
 import type { CourseDocumentPin, StoredCourseImport } from "../presentation/importedCourseStorage";
 import type { InteractiveSceneTarget, SceneResume } from "../presentation/openMaicSceneReader";
 import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
+import { projectWorkbenchResume } from "../presentation/workbenchResume";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -43,11 +44,13 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
   const reading = useCoreReadingPlace();
   const snapshot = reading?.phase === "ready" ? reading.snapshot : undefined;
   const workspace = working?.server?.workspace_id;
+  const snapshotScopeMatches=!!snapshot && !!workspace && snapshot.workspace_id===workspace &&
+    snapshot.restore_epoch===working?.server?.restore_epoch;
   const allowed = enabled && !!workspace && !working?.server?.recovery_requires_confirmation && working?.status !== "blocked";
   const scope = JSON.stringify([workspace, working?.server?.restore_epoch]);
   const [revision, refresh] = useState(0);
   const [pages, setPages] = useState(1);
-  const key = JSON.stringify([scope, page, activation, revision, pages, snapshot?.revision, reading?.phase]);
+  const key = JSON.stringify([scope, page, activation, revision, pages, snapshot?.workspace_id, snapshot?.restore_epoch, snapshot?.revision, reading?.phase]);
   const [data, setData] = useState<Catalog>();
   const [selected, select] = useState<OpenCourse>();
   const [opening, setOpening] = useState(false);
@@ -80,7 +83,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
       if (page === "06") {
         if (result.positions.length === 1 && !result.more) {
           result.position = await readPosition(result.positions[0], workspace);
-        } else if (!result.positions.length && snapshot) result.reading = await projectCoreReading(snapshot);
+        } else if (!result.positions.length && snapshotScopeMatches && snapshot) result.reading = await projectCoreReading(snapshot);
       }
       if (request.current === epoch) setData(result);
     })().catch(() => {
@@ -88,7 +91,7 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
         "无法确认原课或课时位置，已保留原记录。" : "暂时无法读取课程记录。" });
     });
     return () => { ++request.current; };
-  }, [allowed, key, workspace, page, pages, snapshot]);
+  }, [allowed, key, workspace, page, pages, snapshot, snapshotScopeMatches]);
 
   function reload() { refresh(n => n + 1); void reading?.session.refresh(); }
   const catalog = allowed && data?.key === key ? data : undefined;
@@ -118,9 +121,31 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
   }
   function next():LearningStart {
     const saved = catalog?.reading, position = catalog?.position;
-    const problem = error || saved?.error || (reading?.phase === "unknown" ? "上次保存的结果待核对，未重复提交。" :
+    const problem = error || saved?.error || (!position && snapshot && !snapshotScopeMatches ? "保存位置所属工作区待确认。" :
+      reading?.phase === "unknown" ? "上次保存的结果待核对，未重复提交。" :
       reading?.phase === "unavailable" ? "暂时无法读取保存的位置。" : undefined);
-    if (enabled && working && (!allowed || problem)) return { heading:"学习位置待确认", hint:problem || "请先核对当前工作区。", startLabel:"重新核对", onStart:reload, saved:true };
+    if (enabled && working && (!allowed || problem)) {
+      // Same fixed-only projection as the workbench. An unavailable locator
+      // may allow inspection of the original version, without claiming resume.
+      const projected=projectWorkbenchResume({pending:false,saved,hasDocumentOpener:!!onOpenReference});
+      const fixed=allowed&&working.status!=="loading"&&working.status!=="recovery"&&!error&&snapshotScopeMatches&&projected.kind==="unavailable"?projected.fixedReading:undefined;
+      const onOpenFixed=fixed&&(fixed.kind==="source"?onReadSource:onOpenReference)?()=>{
+        // The live reading session may change before React handles a click.
+        const live=reading?.session.getSnapshot(), liveScope=reading?.session.getScope();
+        const liveWorking=working.session?.getSnapshot();
+        if(!snapshot||live?.phase!=="ready"||live.snapshot!==snapshot||liveScope?.workspace_id!==snapshot.workspace_id||
+          liveScope.restore_epoch!==snapshot.restore_epoch||
+          liveWorking&&(liveWorking.status==="blocked"||liveWorking.status==="loading"||liveWorking.status==="recovery"||!liveWorking.server||liveWorking.server.recovery_requires_confirmation||
+            liveWorking.server.workspace_id!==snapshot.workspace_id||liveWorking.server.restore_epoch!==snapshot.restore_epoch))return;
+        if(fixed.kind==="source"){
+          if(!onReadSource?.({...fixed.target,originalOnly:true}))setOpenError("暂时无法打开固定原件，已保留原位置。");
+        }else{
+          const {document_id,version,content_sha256}=fixed.target;
+          onOpenReference?.({kind:"document",document_id,version},content_sha256);
+        }
+      }:undefined;
+      return {heading:"学习位置待确认",hint:problem||"请先核对当前工作区。",startLabel:"重新核对",onStart:reload,saved:true,onOpenFixed};
+    }
     if (allowed && (!catalog || opening || reading?.phase === "checking" || reading?.phase === "saving"))
       return { startLabel:"正在核对…", onStart:()=>{}, checking:true };
     if (position?.kind === "scene" && catalog) return { heading:position.title.slice(positionPrefix.length),

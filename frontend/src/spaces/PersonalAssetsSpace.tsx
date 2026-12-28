@@ -234,8 +234,8 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       return;
     }
     const landing=resourceLanding(item);
-    if(landing&&onOpenResource)return {kind:"business" as const,label:landing.kind==="section"?"查看"+label+"页面":"进入"+label};
-    if(landing&&onOpenPage)return {kind:"section" as const,label:"查看"+label+"页面"};
+    if(landing&&onOpenResource)return {kind:"business" as const,landing,label:landing.kind==="rubric"?"打开固定评测准则":landing.kind==="section"?"查看"+label+"页面":"进入"+label};
+    if(landing&&landing.kind!=="rubric"&&onOpenPage)return {kind:"section" as const,label:"查看"+label+"页面"};
   }
   async function readSource(item:ResourceItem){
     const target=sourcePin(item);
@@ -257,7 +257,9 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     const fresh=await recheck(row.pin);
     if(!fresh||!current())return;
     const item=fresh.item, next=entry(item);
-    if(!next || item.page!==row.page || next.kind!==chosen.kind){
+    if(!next || item.page!==row.page || next.kind!==chosen.kind ||
+      (chosen.kind==="business"&&chosen.landing.kind==="rubric"&&(next.kind!=="business"||next.landing.kind!=="rubric"||
+        JSON.stringify(next.landing.pin)!==JSON.stringify(chosen.landing.pin)))){
       setRouteError("原位置已更新，保留当前固定版本。");return;
     }
     if(next.kind==="document"&&onOpenDocument){

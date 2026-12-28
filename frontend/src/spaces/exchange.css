@@ -149,3 +149,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 .exchange-direction-identity {display:grid;gap:6px 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));margin:8px 0 10px;min-width:0}
 .exchange-direction-identity dd {overflow-wrap:anywhere;margin:2px 0 0}
+
+/* Only a confirmed, nonempty catalogue with no selected object uses the
+   compact prompt. Errors, pending reads and fixed previews keep their scope. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card[aria-label="原件及转换详情"][data-detail-state="waiting"]:not([hidden]) {
+  align-self:start;min-block-size:0;
+  & > h3 {margin:0;}
+  & > p {margin-block:8px 0;}
+}

@@ -101,3 +101,21 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 .resource-directory-pane .stitch-resource-details :is(h4,p) {margin-block:0 var(--ax-space-1);}
 .resource-directory-pane .stitch-resource-details > section {margin-block:var(--ax-space-2);}
 .resource-directory-pane .stitch-resource-details .resources-technical {margin-block-start:var(--ax-space-2);}
+
+/* The unselected directory is a browse view, not a large empty inspector.
+   Selected sources retain the existing layout and bounded scroll owner. */
+.resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);}
+@container content (max-width:680px) {
+ .resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:760px) {
+ .resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1fr);}
+}
+@media(min-width:1240px) and (min-height:900px) {
+ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+ .space-view[data-space-page="15"] .aaos-page-shell[data-sideglass-dock-frame]:has(> .aaos-page-content > .sideglass-stage-body > .stitch-resources > [role="tabpanel"][data-state="active"] > .resource-directory-pane[data-source-selection="waiting"]) {
+   block-size:min(var(--sideglass-work-min,calc(100dvh - 119px)),46rem);
+   max-block-size:min(var(--sideglass-work-min,calc(100dvh - 119px)),46rem);
+   align-self:start;
+ }
+}
