@@ -1473,7 +1473,11 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     {auxiliary.linkedDocumentUnavailable?<p>关联草稿暂未核对；先重新核对，不能另建同源草稿。</p>:null}
     <button type="button" disabled={busy||dirty.current||writeInFlight.current||!!noteAttempt.current} onClick={retrySourceAuxiliary}>重新核对原件补充信息</button>
   </section>:null;
-  const feedback = <>{sourceAuxiliaryStatus}{noteUncertain?<div aria-label="待确认的笔记创建"><p>笔记创建结果尚未确认；先检查结果，再重试同一次操作。</p><button disabled={busy} onClick={()=>void singleWrite(createOriginal)}>重试同一次笔记创建</button><button disabled={busy} onClick={()=>void singleWrite(()=>createOriginal(true))}>检查笔记创建结果</button></div>:null}{message ? <p role={failure ? "alert" : "status"}>{message}</p> : null}{failure&&importFailure?.summary===message?<RawReceiptButton label="原件导入错误详细信息" category="data" payload={importFailure.detail}/>:null}{failureReason ? <p className="state-reason">{failureReason}</p> : null}</>;
+  const pendingRecoveryBody=working?.state.pending_original??noteAttempt.current?.body;
+  const canvasRecoveryBlocked=!!pendingRecoveryBody&&isCanvasEditor(pendingRecoveryBody.editor_json)&&!canvasDraftReady;
+  const noteRecovery=noteUncertain?<div key="pending-original-note-recovery" aria-label="待确认的笔记创建"><p>笔记创建结果尚未确认；先检查结果，再重试同一次操作。</p><button disabled={busy||canvasRecoveryBlocked} onClick={()=>void singleWrite(createOriginal)}>重试同一次笔记创建</button><button disabled={busy||canvasRecoveryBlocked} onClick={()=>void singleWrite(()=>createOriginal(true))}>检查笔记创建结果</button></div>:null;
+  const readerOwnsNoteRecovery=purpose==="reader"||purpose==="history";
+  const feedback = <>{sourceAuxiliaryStatus}{readerOwnsNoteRecovery?null:noteRecovery}{message ? <p role={failure ? "alert" : "status"}>{message}</p> : null}{failure&&importFailure?.summary===message?<RawReceiptButton label="原件导入错误详细信息" category="data" payload={importFailure.detail}/>:null}{failureReason ? <p className="state-reason">{failureReason}</p> : null}</>;
   // List reads own one announcement; content/write outcomes remain independent.
   const listFailureReason=listFailure ? coreFailureReason(listFailure.origin) : null;
   const refreshListButton=<button type="button" disabled={refreshingLists} onClick={refreshReader}>刷新资料列表</button>;
@@ -1869,6 +1873,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {libraryToolGroup}
       </SecondaryRail>}
     {!readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>}
+    {noteRecovery}
     {!readerChooser && !subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
       {backToLibrary}

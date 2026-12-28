@@ -1506,6 +1506,9 @@ const visible=n=>!!n&&n.getClientRects().length>0&&!n.disabled&&
 
     library = active + '[data-space-page="02"] [data-stitch-library="library"]'
     list_xpath = "//*[@data-sideglass-active-view='true' and @data-space-page='02']//*[@data-stitch-library='library']"
+    # Explicit object navigation leaves the retained full-originals view;
+    # this keyboard journey intentionally tests the loaded-document filter.
+    ui_click("已保存文档", library_object_navigation_scope(js, wait, ui_click, click_xpath=click_xpath))
     search = library + ' input[aria-label="筛选已加载文档标题与来源"]'
     ready(search)
     if js("return [...document.querySelectorAll(arguments[0])].some(b=>b.textContent.trim()==='清除全部筛选')",
@@ -2684,7 +2687,7 @@ def main():
         empty_documents = bridge("documents_list")
         for label, region, section, owner in [
             ("来源锚点", "来源锚点", "anchors", "02"), ("文档版本", "文档版本导航", "versions", "20"),
-            ("已保存文档", "已保存文档", "documents", "02"), ("来源原件", "原件", "sources", "02"),
+            ("已保存文档", "已保存文档", "documents", "02"), ("来源原件", "全部原件", "sources", "02"),
         ]:
             object_scope = library_object_navigation_scope(js, wait, ui_click, click_xpath=ui_click_xpath)
             ui_click(label, object_scope)
@@ -2751,9 +2754,10 @@ return matches.length===1 && n.getClientRects().length>0 && !n.disabled &&
  getComputedStyle(n).visibility==='visible';""")
 
         source_label = "打开原件 WebDriver证据.txt · " + imported["sha256"][:12]
-        sources = 'section[data-section="sources"][aria-label="原件"]'
+        ui_click("来源原件", library_object_navigation_scope(js, wait, ui_click, click_xpath=ui_click_xpath))
+        sources = 'section[data-section="sources"][aria-label="全部原件"]'
         wait_active_control(f'{library_css} {sources} button[data-open-row][aria-label="{source_label}"]', "打开原件")
-        ui_click_xpath(library_path + "//section[@data-section='sources' and @aria-label='原件']"
+        ui_click_xpath(library_path + "//section[@data-section='sources' and @aria-label='全部原件']"
                        + f"//button[@data-open-row and @aria-label={xpath_literal(source_label)} and normalize-space(.)='打开原件']")
         original_body = reader_css + ' pre[aria-label="并排原件正文"]'
         wait_active_control(original_body, content.decode("utf-8"))
@@ -2910,6 +2914,7 @@ return matches.length===1 && n.getClientRects().length>0 && !n.disabled &&
         close_session()
         launch()
         navigate_compatibility_space(js, wait, "library")
+        ui_click("已保存文档", library_object_navigation_scope(js, wait, ui_click, click_xpath=ui_click_xpath))
         saved_list = library_css + ' nav[data-section="documents"][aria-label="已保存文档"]'
         open_note = saved_list + ' button[data-open-row][data-context-command="read"][aria-label="打开文档 原创笔记"]'
         wait_active_control(open_note, "打开文档")
