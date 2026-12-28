@@ -682,6 +682,60 @@ it("SIMULATED: remount after a lost Canvas create ACK only reads the frozen requ
   await waitFor(() => expect(restored.getSnapshot().state.pending_original).toBeNull());
   expect(bridge.call.mock.calls.filter(([op]) => op === "document_create")).toHaveLength(1);
 });
+it("SIMULATED: a frozen Canvas recovery action retains its DOM through a delayed linked-source read and only clears the confirmed journal", async () => {
+  const f = productFixture(), session = f.session(); await session.load(); f.loseAck(); const view = mount(session);
+  fireEvent.click(await screen.findByRole("button", { name: "创建可编辑草稿" }));
+  await screen.findByText(/笔记是否创建成功尚未确认/);
+  const frozen=session.getSnapshot().state.pending_original;
+  expect(frozen).not.toBeNull(); view.unmount();
+  const impl=bridge.call.getMockImplementation()!;
+  // Restoration calculates the frozen request digest asynchronously. Hold only
+  // that identity until the automatic pinned-source read has started, so even
+  // a fast machine reproduces the chooser-to-linked-document DOM transition.
+  let releaseIdentity!:()=>void;
+  const identityGate=new Promise<void>(resolve=>{releaseIdentity=resolve;});
+  const originalDigest=webcrypto.subtle.digest.bind(webcrypto.subtle);
+  vi.spyOn(webcrypto.subtle,"digest").mockImplementation(async (algorithm,data)=>{
+    if(ArrayBuffer.isView(data)&&Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString("utf8")===frozen!.create_request_id)await identityGate;
+    return originalDigest(algorithm,data);
+  });
+  let entered!:()=>void, release!:()=>void, held=false;
+  const began=new Promise<void>(resolve=>{entered=resolve;});
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  bridge.call.mockImplementation(async (op:string,p:Record<string,any>={})=>{
+    if(op==="source_original"&&!held){held=true;entered();await gate;}
+    return impl(op,p);
+  });
+  const restored=f.session(); await restored.load(); const remount=mount(restored);
+  try {
+    await began;
+    releaseIdentity();
+    const retry=await screen.findByRole("button",{name:"重试同一次笔记创建"});
+    expect(retry).toBeEnabled();
+    expect(restored.getSnapshot().state.pending_original).toEqual(frozen);
+    await act(async()=>{release();});
+    await screen.findByText("原件与导入时一致。草稿与原件分开保存。");
+    const fixedHeading=await screen.findByRole("heading",{name:"固定.canvas",level:2});
+    expect(within(fixedHeading.closest("header")!).getByText("关联原件文档")).toBeVisible();
+    expect(screen.getByRole("button",{name:"重试同一次笔记创建"})).toBe(retry);
+    expect(retry.isConnected).toBe(true);
+    expect(restored.getSnapshot().state.pending_original).toEqual(frozen);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    act(()=>restored.change(state=>{state.page_id="03";}));
+    expect(retry).toBeDisabled();
+    fireEvent.click(retry);
+    expect(restored.getSnapshot().state.pending_original).toEqual(frozen);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    await act(async()=>{await restored.flush();});
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    await waitFor(()=>expect(restored.getSnapshot().state.pending_original).toBeNull());
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    await waitFor(()=>expect(restored.getSnapshot().server?.state.pending_original).toBeNull());
+    const cold=f.session(); await cold.load();
+    expect(cold.getSnapshot().state.pending_original).toBeNull();
+  } finally {releaseIdentity();release();remount.unmount();}
+});
 it.each(["source","document"])("SIMULATED: the %s reader rejects an oversized Canvas envelope before base64 allocation",async reader=>{
   const f=productFixture(),session=f.session();await session.load();
   const saved=ack(await prepareCanvasDocument(f.source,f.original,f.bytes));
