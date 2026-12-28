@@ -76,9 +76,16 @@ export function SecondaryRail({ title, items, groups, label, className, children
  * CSS clipping changes the parent box, not the child's offsetHeight. If a
  * page has no other focusable heading, its retained heading is still a
  * valid fallback; focusing it reveals the compact row. */
-export function findPageFocusHeading(host: ParentNode | null | undefined) {
+export function findPageFocusHeading(host: ParentNode | null | undefined, pageId?: string) {
   const visible = [...(host?.querySelectorAll<HTMLElement>(".space-view h2, .space-view h1, .space-view h3")??[])]
-    .filter(el=>!el.closest("[inert],[hidden],[aria-hidden=true],.sr-only,.aaos-sr-only")&&el.getClientRects().length&&el.offsetHeight>3);
+    // A split or a pending Dock transition can leave the previous heading visible.
+    // Focusing it can activate that panel again and change the accepted route.
+    .filter(el=>{
+      const view=el.closest<HTMLElement>(".space-view");
+      if(view?.dataset.sideglassActiveView==="false")return false;
+      if(pageId && view?.hasAttribute("data-space-page") && view.dataset.spacePage!==pageId)return false;
+      return !el.closest("[inert],[hidden],[aria-hidden=true],.sr-only,.aaos-sr-only")&&el.getClientRects().length&&el.offsetHeight>3;
+    });
   const repeatsVisibleNavigation=(heading:HTMLElement)=>{
     const row=heading.closest("[data-sideglass-redundant-navigation]");
     if(!row)return false;

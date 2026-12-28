@@ -1729,7 +1729,7 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
     <button disabled={busy||canvasDraftBlocked||!!auxiliary?.linkedDocumentUnavailable} title={auxiliary?.linkedDocumentUnavailable?"关联草稿未核对，先重新读取":canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>{subtitleDesk && <PencilLine size={16} aria-hidden/>}创建可编辑草稿</button>
     </>:null}
     <button ref={parseButton} aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>{subtitleDesk && <Layers size={16} aria-hidden/>}解析原件并整理为知识候选</button>
-    {researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
+    {researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onEpubSeek={position=>setEpubSeek({sourceId:source.source_id,position})} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
   const originalReadingSurface=sourceContent&&!document?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body p03-original-stage">{sourceContent}</GlassSurface>:sourceContent;
   const readerSourceTools=subtitleDesk?<div className="cue-desk p03-cue-desk">
     <GlassSurface as="aside" material="sidebar" lens={false} className="cue-index sideglass-stage-body p03-cue-index" aria-label="字幕定位索引">{backToLibrary}{citations}{listControls}</GlassSurface>
@@ -1908,6 +1908,8 @@ export function CanonicalLibrarySpace({parentReturn,onReturnLibrary,activationRe
         <button type="button" data-guide="new-note" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建原创笔记</button>
       </div>}
       {purpose==="reader"&&visibleOriginals.length>0&&documents.length>0? <h3 className="stitch-reader-choice-heading">已保存文档</h3>:null}
+      {purpose==="history" && <div ref={versionNavigation} data-section="versions" tabIndex={-1}
+        role="region" aria-label="文档版本导航">请先选择已保存文档，再查看它的历史版本。</div>}
       <div className="reader-choice-scroll" role="region" aria-label={purpose==="history"?"可滚动历史文档":"可滚动阅读资料"} tabIndex={0}>
         {documentList}{purpose==="reader"?<>{originalsList}{readerBatchTools}</>:null}
       </div>

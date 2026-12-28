@@ -93,13 +93,14 @@ export function defaultSpaceSection(spaceId: SpaceId, surface: CanonicalSurface)
   return spaceSectionsFor(spaceId, surface).find((section) => section.state === "ready")?.id;
 }
 
-export function focusSpaceSection(region: string): HTMLElement | null {
+export function focusSpaceSection(region: string, pageId?: string): HTMLElement | null {
   const center = document.querySelector<HTMLElement>(".app-center");
   if (!center) return null;
   const retained = [...center.querySelectorAll<HTMLElement>(".space-view[data-sideglass-active-view]")];
   // A parked Dockview panel must never receive an object navigation jump.
   // Legacy standalone surfaces have no retained wrapper.
-  const scopes = retained.length ? retained.filter(view=>view.dataset.sideglassActiveView==="true") : [center];
+  const scopes = retained.length ? retained.filter(view=>view.dataset.sideglassActiveView==="true" &&
+    (!pageId || !view.hasAttribute("data-space-page") || view.dataset.spacePage===pageId)) : [center];
   const visible = (element:HTMLElement) => {
     if (element.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
     for (let current:HTMLElement|null=element; current; current=current.parentElement) {

@@ -305,6 +305,7 @@ function AppBody() {
   const navigationCancelled=useRef(false);
   const drawerSelected=useRef(false);
   const pageFocus=useRef<string|null>(uiPageId??null);
+  const objectFocus=useRef<string|null>(null);
   const firstPageFocus=useRef(true);
   const [initialLayoutReady,setInitialLayoutReady]=useState(!desktop);
   const layoutSettled=useCallback(()=>setInitialLayoutReady(true),[]);
@@ -317,11 +318,38 @@ function AppBody() {
     return ()=>media.removeEventListener?.("change",resize);
   },[]);
   useEffect(()=>{
+    const region=objectFocus.current;
+    if(!region)return;
+    const expectedPage=region==="versions"?"20":"02";
+    if(activeSpace!=="library" || uiPageId!==expectedPage || sectionNavigation.section!==region){
+      objectFocus.current=null;
+      return;
+    }
+    if(!contentEntered || navigationOpen)return;
+    pageFocus.current=null;
+    let frame=0,attempt=0;
+    const gestures=new AbortController();
+    const finish=()=>{objectFocus.current=null;gestures.abort();cancelAnimationFrame(frame);};
+    for(const event of ["pointerdown","keydown","wheel"])
+      window.addEventListener(event,finish,{capture:true,signal:gestures.signal});
+    const focus=()=>{
+      if(objectFocus.current!==region)return;
+      if(!workspaceDialogOpen() && focusSpaceSection(region,expectedPage)){finish();return;}
+      if(++attempt<32)frame=requestAnimationFrame(focus);
+      else{
+        setSectionNotice("当前分组无法定位，请先选择对应的资料。");
+        finish();
+      }
+    };
+    frame=requestAnimationFrame(focus);
+    return ()=>{gestures.abort();cancelAnimationFrame(frame);};
+  },[activeSpace,contentEntered,navigationOpen,sectionNavigation,uiPageId]);
+  useEffect(()=>{
     if(currentPage.current!==uiPageId){
       firstPageFocus.current=false;
       currentPage.current=uiPageId;
       if(railKeyboardPage===uiPageId||!uiPageId){pageFocus.current=null;return;}
-      pageFocus.current=uiPageId;
+      pageFocus.current=objectFocus.current ? null : uiPageId;
     }
     if(!contentEntered||!pageFocus.current||drawerOpen||navigationOpen)return;
     if(firstPageFocus.current&&!initialLayoutReady)return;
@@ -352,7 +380,7 @@ function AppBody() {
             return;
           }
         }
-        const heading=findPageFocusHeading(host);
+        const heading=findPageFocusHeading(host,uiPageId);
         if(heading){
           pageFocus.current=null;
           gestures.abort();
@@ -596,6 +624,7 @@ function AppBody() {
       activeSpace === "ai-assets" && page.space === "ai-assets" && !selectedCapabilityId;
     return guardTransition(()=>{
       if(stillCurrent && !stillCurrent())return;
+      objectFocus.current=null;
       if (same || retainedAiJourney) {setNavigationOpen(false);requestDockNavigation();}
       else enterSpace(page.space,id);
       setPageRequest(last=>({id,sequence:(last?.sequence??0)+1}));
@@ -801,6 +830,8 @@ function AppBody() {
     }
     if(activeSpace==="library"){
       const selectGroup=()=>{
+        if(section.id==="versions"||section.id==="documents"||section.id==="sources"||(section.id==="anchors"&&uiPageId==="02"))
+          objectFocus.current=section.id;
         setSectionNotice(null);
         setSectionNavigation(previous=>({spaceId:"library",section:section.id,sequence:previous.sequence+1}));
       };
@@ -812,10 +843,7 @@ function AppBody() {
       }
       if(section.id==="versions"){
         if(uiPageId!=="20")requestPage("20",false,selectGroup);
-        else {
-          selectGroup();
-          if(!focusSpaceSection("versions"))setSectionNotice("请先选择已保存文档，再查看文档版本。");
-        }
+        else selectGroup();
         return;
       }
       if(section.id==="anchors"){

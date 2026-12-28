@@ -52,7 +52,7 @@ function expectSourceDiagnostic(region:HTMLElement, expectedId:string){
  const diagnostics=renderHook(useDiagnosticState);
  fireEvent.click(within(region).getByText("系统与诊断",{selector:"summary"}));
  fireEvent.click(within(region).getByRole("button",{name:"查看诊断：原件编号与版本详细信息"}));
- expect(diagnostics.result.current.entries[0].payload).toEqual({source_id:expectedId,source_revision:hash});
+ expect(diagnostics.result.current.entries[0].payload).toEqual({source_id:expectedId,source_revision:hash,sha256:hash});
  diagnostics.unmount();
 }
 function Journey(){const[page,setPage]=useState("16");return <SpaceView spaceId={page==="16"?"exchange":"library"} uiPageId={page} onInspect={()=>{}} onNavigate={()=>{throw new Error("legacy navigation forbidden");}} onOpenPage={setPage}/>;}
