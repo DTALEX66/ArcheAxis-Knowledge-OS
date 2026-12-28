@@ -1,0 +1,97 @@
+name: AAOS DEV-only Mobile Projection Generation
+# Diagnostic generation only. The existing formal visual workflow is restored after this
+# artifact is reviewed and the two exact generated files are included in product source.
+# No visual or product qualification is claimed for this job.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/aaos-visual-evidence.yml'
+      - 'frontend/src/**'
+      - 'mobile/**'
+permissions:
+  contents: read
+concurrency:
+  group: aaos-mobile-projection-generation-${{ github.event.pull_request.head.ref }}
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'dot/aaos-visual-evidence-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_SOURCE: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            mobile/package-lock.json
+      - name: Install existing locked generator dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+          git diff --quiet HEAD -- mobile frontend/src frontend/public
+          npm ci --prefix frontend --ignore-scripts
+          npm ci --prefix mobile --ignore-scripts
+          test "$(node -p 'require("./frontend/node_modules/esbuild/package.json").version')" = 0.25.12
+      - name: Exact locked frontend candidate regression before projection generation
+        run: |
+          set -euo pipefail
+          cd frontend
+          node node_modules/vitest/vitest.mjs run --maxWorkers=2 \
+            src/__tests__/CanvasDocumentConsumer.test.tsx \
+            src/__tests__/CanonicalLibrarySpace.test.tsx \
+            src/__tests__/FolderRelationsJourney.test.tsx \
+            src/__tests__/CanonicalLearningDrafts.test.tsx \
+            src/__tests__/LearningPracticeJourney.test.tsx \
+            src/__tests__/CanonicalTeachingSpace.test.tsx \
+            src/__tests__/ConstellationGraph.test.tsx \
+            src/__tests__/CanonicalExpressionSpace.test.tsx \
+            src/__tests__/CanonicalMachineReceiptsSpace.test.tsx \
+            src/__tests__/UsageGuideScroll.test.tsx \
+            src/__tests__/CanonicalExchangeSpace.test.tsx \
+            src/__tests__/StitchSettingsTabs.test.tsx \
+            src/__tests__/CanonicalControlledAiLayout.test.tsx \
+            src/__tests__/SpaceView.test.tsx \
+            src/__tests__/ProjectHandoffReader.test.tsx \
+            src/__tests__/ExpressionWorkspaceLayout.test.tsx \
+            src/__tests__/FineGlassMaterialContract.test.mjs \
+            src/__tests__/StyleRuleCoverage.test.ts \
+            src/__tests__/CanonicalResearchSpace.test.tsx \
+            src/__tests__/CanonicalResearchPublic.test.tsx
+          node node_modules/typescript/bin/tsc --noEmit
+      - name: Generate exact existing mobile projection and verify only projected paths changed
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+          git diff --quiet HEAD -- mobile frontend/src frontend/public
+          node mobile/project-desktop-appearance.mjs
+          node mobile/project-desktop-appearance.mjs --check
+          node --check mobile/app.js
+          git diff --check
+          actual="$(git diff --name-only HEAD | LC_ALL=C sort)"
+          test "$actual" = "$(printf 'mobile/app.css\nmobile/app.js')"
+          node mobile/build-assets-manifest.mjs --check
+          node mobile/check-authority.mjs
+          test "$(git diff --name-only HEAD | LC_ALL=C sort)" = "$(printf 'mobile/app.css\nmobile/app.js')"
+          out="$RUNNER_TEMP/aaos-mobile-projection-generated"
+          mkdir -p "$out"
+          cp mobile/app.js mobile/app.css "$out/"
+          git diff --binary -- mobile/app.js mobile/app.css > "$out/projection.patch"
+          (cd mobile && sha256sum app.js app.css) > "$out/sha256.txt"
+          git hash-object mobile/app.js mobile/app.css > "$out/git-blobs.txt"
+          printf 'diagnostic_checkout=%s\nsource_tree=%s\nmode=GENERATED_SOURCE_NOT_VISUAL_QUALIFICATION\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" > "$out/source.txt"
+      - name: Preserve generated projection and exact diff for reviewed product commit
+        uses: actions/upload-artifact@834a144ee995460fba8ed112a2fc961b36a5ec5a
+        with:
+          name: aaos-mobile-projection-generated-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/aaos-mobile-projection-generated
+          if-no-files-found: error
+          retention-days: 7
