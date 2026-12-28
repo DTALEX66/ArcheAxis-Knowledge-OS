@@ -17,7 +17,9 @@
 }
 
 .brand-logo {
-  object-fit: contain;
+  aspect-ratio: 592 / 174;
+  object-fit: cover;
+  object-position: 50% 46%;
   width: clamp(108px, 19vw, 148px);
   height: auto;
 }

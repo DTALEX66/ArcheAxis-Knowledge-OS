@@ -1536,7 +1536,6 @@ function AppBody() {
               </filter>
             </svg>
           </span>
-          <span className="sideglass-brand-wordmark" aria-hidden="true"><strong>ArcheAxis Knowledge</strong><small>星环知识系统</small></span>
         </button>
         <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
         {!learningFocus && !compactRail ? rail : mast()}

@@ -19,7 +19,7 @@ describe("AAOS theme preferences", () => {
     expect(basename(mark)).toBe("AAOS-2.svg");
     const bytes = readFileSync(resolve(frontend, "src/assets/brand", basename(mark)));
     expect(createHash("sha256").update(bytes).digest("hex"))
-      .toBe("07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb");
+      .toBe("71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327");
     expect(bytes.toString("latin1")).toContain(`viewBox="0 0 ${BRAND_MARK_SLOT.width} ${BRAND_MARK_SLOT.height}"`);
   });
 

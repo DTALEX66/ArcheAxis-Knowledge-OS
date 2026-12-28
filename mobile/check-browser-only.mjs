@@ -125,7 +125,7 @@ async function shot(name,width=390){
  const equalCards=g.cards.length!==2||g.cards[0].every((y,i)=>Math.abs(y-g.cards[1][i])<=.5)
  const nAction=a=>g.actions.filter(x=>x.a===a).length
  const uniqueEntrances=nAction('search')<=1&&nAction('device')<=1&&(g.page!=='home'||(nAction('search')===1&&nAction('device')===1))
- const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
+ const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
  const notice=await noticeGeometry()
  checks.liveNoticeNoOverlap=noticeFlow(notice)
  const item={name,width,logo,geometry:g,small,unknown,checks,notice}

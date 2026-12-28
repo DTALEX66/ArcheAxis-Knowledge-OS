@@ -53,25 +53,20 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-header > .fusion-brand {
     width:max-content;margin:0 8px 0 0;display:flex;align-items:center;gap:6px;justify-content:flex-start;
     padding:0;border:0;min-width:0;align-self:center;
-    --sideglass-symbol-width:clamp(55px,5vw,80px);
-    --sideglass-original-brand-width:calc(var(--sideglass-symbol-width) / .425);
+    color:var(--commercial-fg);
   }
+  /* Keep the entire vector lockup. The original paths span y=103…236
+     inside the 592×354 artboard. Only transparent margins leave the frame. */
   & .fusion-brand .fusion-brand-art {
-    position:relative;display:block;overflow:hidden;flex:none;width:var(--sideglass-symbol-width);
-    height:calc(var(--sideglass-original-brand-width)*174 / 592);
+    position:relative;display:block;flex:none;width:clamp(236px,17vw,272px);
+    aspect-ratio:592/158;
   }
   & .fusion-brand .aaos-brand-mark {
-    width:var(--sideglass-original-brand-width);height:100%;max-height:none;max-width:none;
+    width:100%;height:100%;max-height:none;max-width:none;object-fit:cover;object-position:50% 46%;
   }
-  & .fusion-brand-art::after {display:none}
-  & .fusion-brand-glass::after {
-    clip-path:none;mask-size:var(--sideglass-original-brand-width) auto;mask-position:left center;
-  }
+  & .fusion-brand-art::after {background:currentColor}
   /* Keep the open status menu above the reader reference overlay (level 5). */
   & .fusion-header:has(.orbit-utilities[open]) {z-index:6}
-  & .sideglass-brand-wordmark {display:grid;gap:4px;white-space:nowrap;text-align:start;line-height:1.25;color:var(--commercial-fg)}
-  & .sideglass-brand-wordmark strong {font-size:clamp(10px,.8vw,13px);font-weight:680}
-  & .sideglass-brand-wordmark small {font-size:clamp(12px,.95vw,15px);font-weight:690;letter-spacing:.11em}
   & .fusion-header > .fusion-rail {gap:10px;justify-content:flex-end;min-width:0}
   & .fusion-header .tide-areas {
     margin-inline:auto;flex:0 0 auto;padding:5px;border-radius:99px;position:relative;min-height:56px;gap:5px;
@@ -102,7 +97,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       grid-template-rows:1fr;column-gap:0;
     }
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > :is(.fusion-brand,.sideglass-dock-toggle) {
-      grid-area:1/1;justify-self:start;
+      grid-area:1/1;justify-self:start;align-self:center;
     }
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > .fusion-brand {margin:0 0 0 54px}
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > .sideglass-dock-toggle {z-index:1}
@@ -2049,7 +2044,8 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
   html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     & [data-aaos-wall-readable][data-aaos-wall-ink] {color:var(--aaos-wall-readable-ink);text-shadow:none}
-    & .fusion-brand[data-aaos-wall-ink] .sideglass-brand-wordmark {color:var(--aaos-wall-readable-ink)}
+    & .fusion-brand[data-aaos-wall-ink=light] .aaos-brand-mark {filter:brightness(0) invert(1)}
+    & .fusion-brand[data-aaos-wall-ink=light] .fusion-brand-glass::after {background:currentColor}
     & .fusion-brand[data-aaos-wall-ink=dark] .aaos-brand-mark {filter:brightness(0)}
     & :is([data-aaos-wall-readable]:not([data-aaos-wall-readable=large])[data-aaos-backdrop-guard=true],
           [data-aaos-wall-readable=large][data-aaos-backdrop-guard=true] > span) {

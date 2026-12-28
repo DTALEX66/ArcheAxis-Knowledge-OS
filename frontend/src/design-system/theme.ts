@@ -14,7 +14,7 @@ export const AAOS_THEME_REGISTRY = {
   white: { id: "white", brandMark },
 } as const satisfies Record<AaosThemeId, { id: AaosThemeId; brandMark: string }>;
 
-export const BRAND_MARK_SLOT = { width: 592, height: 174 } as const;
+export const BRAND_MARK_SLOT = { width: 592, height: 354 } as const;
 
 const PREFERENCE_KEY = "aaos.ui.theme.v1";
 

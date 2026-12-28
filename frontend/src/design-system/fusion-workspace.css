@@ -37,8 +37,8 @@
 @supports (mask-image: url("../assets/brand/AAOS-2.svg")) {
   :root[data-aaos-theme="white"] .fusion-brand-art {
     --brand-silhouette: url("../assets/brand/AAOS-2.svg");
-    /* The 42.5% division is the empty gap in the registered 592×174 artwork. */
-    --brand-split: 42.5%;
+    /* The new artwork leaves x=225…242 empty between the emblem and the wordmark. */
+    --brand-split: 39.5%;
     position: relative;
     display: block;
     width: 100%;
@@ -57,7 +57,7 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    mask: var(--brand-silhouette) center / contain no-repeat;
+    mask: var(--brand-silhouette) 50% 46% / 100% auto no-repeat;
   }
   :root[data-aaos-theme="white"] .fusion-brand-art::after {
     background: #515a68;

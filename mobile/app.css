@@ -92,7 +92,9 @@ svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .brand,.ib,.row,.link,nav button{padding:0;border:none;background:transparent}
 .brand{font-size:20px;gap:6px;font-weight:750;min-height:44px}
-.brand img{display:block;max-width:100%}
+/* The 592 × 354 master includes blank space above and below the artwork.
+   Frame the original paths (y=103…236) including both lines of the mark. */
+.brand img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:592/174;object-fit:cover;object-position:50% 46%;background:none;border-radius:0;padding:0}
 .tools{margin-left:auto;gap:3px;flex-shrink:0}
 .ib{width:44px;min-width:44px;min-height:44px;border-radius:50%;background:var(--rail);border:1px solid var(--line);box-shadow:var(--bevel)}
 .link,.pill{font-size:13px;color:var(--accent);gap:5px;min-height:44px}

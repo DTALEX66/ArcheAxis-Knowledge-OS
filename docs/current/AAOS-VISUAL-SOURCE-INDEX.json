@@ -11,8 +11,8 @@
     "workspace_rail": "frontend/src/components/FusionWorkspaceRail.tsx",
     "existing_brand": {
       "path": "frontend/src/assets/brand/AAOS-2.svg",
-      "bytes": 18083,
-      "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb"
+      "bytes": 16058,
+      "sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327"
     },
     "approved_wallpaper": {
       "path": "frontend/src/assets/sideglass/approved-lake-orbit.png",
