@@ -537,6 +537,42 @@ fn walk(c: &mut Connection, n: usize, repeats: usize, f: &Fixture, full: bool) {
         emit(
             json!({"type":"revisit_total","population":n,"scenario":"revisit_twenty_pages","sample":r,"pages":RETURN_PAGES,"unique_pins":uniq.len(),"elapsed_us":us(t)}),
         );
+        // Same 800 fixed ordered pins, from a new null cursor with a limit
+        // allowed by the existing Core contract. Keep the original 40 x 20
+        // measurements and run the proposed 100 x 8 path independently.
+        let mut cursor = Value::Null;
+        let mut adaptive = Vec::new();
+        let mut adaptive_uniq = BTreeSet::new();
+        let mut adaptive_revision = None;
+        let t = Instant::now();
+        for page in 1..=8 {
+            let p = read_page(
+                c,
+                n,
+                "revisit_eight_pages_100",
+                r,
+                page,
+                json!({"limit":100,"sort":"title_asc","cursor":cursor}),
+            );
+            if let Some(revision) = &adaptive_revision {
+                assert_eq!(&p["revision"], revision);
+            } else {
+                adaptive_revision = Some(p["revision"].clone());
+            }
+            let pins = assert_page(&p, n);
+            assert_eq!(pins.len(), 100);
+            for pin in pins {
+                assert!(adaptive_uniq.insert(pin.clone()));
+                adaptive.push(pin);
+            }
+            cursor = p["next_cursor"].clone();
+            assert!(cursor.is_string());
+        }
+        assert_eq!(adaptive.len(), 800);
+        assert_eq!(&adaptive, canonical.as_ref().unwrap());
+        emit(
+            json!({"type":"revisit_total","population":n,"scenario":"revisit_eight_pages_100","sample":r,"pages":8,"request_limit":100,"unique_pins":adaptive_uniq.len(),"same_ordered_pins":true,"elapsed_us":us(t)}),
+        );
         let s = &f.sources[f.selected[0]];
         let result = inspect(c, n, "source_fanout", r, source_pin(s));
         let related: BTreeSet<String> = result["related"]
@@ -624,6 +660,23 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
     let p = list(c, json!({"limit":1,"sort":"title_asc"})).unwrap();
     let old_cursor = p["next_cursor"].clone();
     assert!(old_cursor.is_string());
+    let adaptive = list(c, json!({"limit":100,"sort":"title_asc"})).unwrap();
+    let adaptive_cursor = adaptive["next_cursor"].clone();
+    assert!(adaptive_cursor.is_string());
+    assert!(matches!(
+        list(
+            c,
+            json!({"limit":40,"sort":"title_asc","cursor":adaptive_cursor})
+        ),
+        Err(Error::Conflict)
+    ));
+    assert!(matches!(
+        list(
+            c,
+            json!({"limit":100,"sort":"title_asc","cursor":old_cursor})
+        ),
+        Err(Error::Conflict)
+    ));
     assert!(matches!(
         list(
             c,
@@ -675,6 +728,13 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
         0
     );
     assert_eq!(list(c, json!({})).unwrap()["total"], n - 1);
+    assert!(matches!(
+        list(
+            c,
+            json!({"limit":100,"sort":"title_asc","cursor":adaptive_cursor})
+        ),
+        Err(Error::Conflict)
+    ));
     if n > 1000 {
         let r = inspect(
             c,
@@ -698,6 +758,10 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
         let kp = json!({"kind":"knowledge","id":kid,"revision":kid});
         let before = inspect(c, n, "grant_before_revocation", 0, kp.clone());
         assert_eq!(before["item"]["ai_status"], "active");
+        let grant_adaptive_cursor = list(c, json!({"limit":100,"sort":"title_asc"}))
+            .unwrap()["next_cursor"]
+            .clone();
+        assert!(grant_adaptive_cursor.is_string());
         let mq = json!({"filter":{"kind":"knowledge","library":"materials"},"limit":1,"sort":"title_asc"});
         let p = list(c, mq.clone()).unwrap();
         let mut next = mq;
@@ -735,6 +799,13 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
             .is_err()
         );
         assert!(matches!(list(c, next), Err(Error::Conflict)));
+        assert!(matches!(
+            list(
+                c,
+                json!({"limit":100,"sort":"title_asc","cursor":grant_adaptive_cursor})
+            ),
+            Err(Error::Conflict)
+        ));
         let after = inspect(c, n, "grant_after_revocation", 0, kp);
         assert_eq!(after["item"]["ai_status"], "revoked");
         let hist = inspect(
@@ -787,10 +858,17 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
     }
     let now = list(c, json!({"limit":1})).unwrap()["next_cursor"].clone();
     let stale: Query = request(c, json!({"limit":1,"cursor":now}));
+    let now_adaptive = list(c, json!({"limit":100})).unwrap()["next_cursor"].clone();
+    let stale_adaptive: Query = request(c, json!({"limit":100,"cursor":now_adaptive}));
     let tx = c.transaction().unwrap();
     authorization_fence::install_after_restore(&tx).unwrap();
     tx.commit().unwrap();
     assert!(matches!(query(c, stale), Err(Error::Conflict)));
+    assert!(matches!(query(c, stale_adaptive), Err(Error::Conflict)));
+    assert!(matches!(
+        list(c, json!({"limit":100,"cursor":now_adaptive})),
+        Err(Error::Conflict)
+    ));
     assert!(matches!(
         list(c, json!({"limit":1,"cursor":now})),
         Err(Error::Conflict)
