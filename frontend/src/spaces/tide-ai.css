@@ -5,7 +5,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --ai-pad:clamp(18px,2vw,32px);
   --ai-edge:1px solid var(--commercial-edge);
   width:min(90vw,1520px,100%);margin-inline:auto;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr);
-  color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  color:var(--commercial-fg);font:var(--ax-text-ui)/1.6 var(--commercial-text);
   @container content (min-width: 940px) {
     grid-template-columns:minmax(0,1fr) auto;
     & > .commercial-ai-heading {grid-column:1;min-width:0}
@@ -48,7 +48,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--commercial-panel);border:var(--ai-edge);border-radius:16px;
     box-shadow:0 1px 2px var(--low);overflow-wrap:anywhere;
   }
-  & .tide-ai-panel>:is(h2,h3) {flex:none;margin:0;font-size:20px;line-height:1.5;color:inherit}
+  & .tide-ai-panel>:is(h2,h3) {flex:none;margin:0;font-size:var(--ax-text-md);line-height:1.5;color:inherit}
   & .tide-ai-body {
     min-width:0;min-height:0;flex:1 1 auto;overflow:auto;scrollbar-width:thin;
     padding:4px 6px;border:0;margin:0 -6px;scroll-padding:8px;

@@ -179,7 +179,7 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
 .fusion-workspace .dock-workspace { height: 100%; min-height: 0; }
 .fusion-workspace .dock-surface { min-height: 0; }
 .fusion-workspace .dock-business-host { scrollbar-gutter: stable; }
-.fusion-workspace .dock-business-host > .space-view { padding: 24px; }
+.fusion-workspace .dock-business-host > .space-view { padding: 24px; padding-inline-end:var(--sideglass-inline-end,24px); }
 .fusion-workspace [data-research-workspace] .dock-business-host > .space-view { padding: 0; }
 .fusion-workspace [data-research-workspace] :is(.app-center, .dock-business-host) > .space-view:has(> .stitch-research-space) {
   height: 100%;

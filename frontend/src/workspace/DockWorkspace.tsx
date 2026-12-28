@@ -119,7 +119,12 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   window.addEventListener("workspace-invalidated",clear);
   return()=>{window.removeEventListener("workspace-restore-start",clear);window.removeEventListener("workspace-invalidated",clear);};
  },[changeSource]);
- const components=useMemo(()=>({business:function BusinessSlot(panel:IDockviewPanelProps){const slot=useRef<HTMLDivElement>(null);const panelId=presentationPanelId(panel.api.id);useLayoutEffect(()=>{const container=slot.current;if(container)container.appendChild(registry.host(panelId));const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{visibility.dispose();if(parking.current&&registry.host(panelId).parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
+ const components=useMemo(()=>({business:function BusinessSlot(panel:IDockviewPanelProps){const slot=useRef<HTMLDivElement>(null);const panelId=presentationPanelId(panel.api.id);useLayoutEffect(()=>{const container=slot.current;const host=registry.host(panelId);if(container)container.appendChild(host);
+  // This is the actual retained group's scroll owner. Measure its reserved
+  // inline gutter rather than assuming platform scrollbar width.
+  const measureGutter=()=>host.style.setProperty("--aaos-host-scrollbar-inline",`${Math.max(0,host.offsetWidth-host.clientWidth)}px`);
+  measureGutter();const gutterObserver=new ResizeObserver(measureGutter);gutterObserver.observe(host);
+  const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{gutterObserver.disconnect();host.style.removeProperty("--aaos-host-scrollbar-inline");visibility.dispose();if(parking.current&&host.parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
  const viewPage=(host:string)=>retained.current.get(host)?.uiPageId;
  const viewFor=(panelId:string,requested=panelId):ViewProps=>{
   const saved=retained.current.get(panelId);if(saved)return saved;

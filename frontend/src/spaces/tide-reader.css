@@ -8,7 +8,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   /* The whole reading workspace uses the available window. Only prose gets a
      comfortable measure; source and detail panes can use the extra space. */
   width:100%;margin-inline:0;gap:12px;min-width:0;
-  color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  color:var(--commercial-fg);font:var(--ax-text-ui)/1.6 var(--commercial-text);
   & .tide-reader-top,& .tide-reader-meta,& .orbit-paragraph-pin {
     display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;min-width:0
   }

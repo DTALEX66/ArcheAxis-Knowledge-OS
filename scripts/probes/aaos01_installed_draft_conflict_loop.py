@@ -193,6 +193,60 @@ def close_diagnostic(ui, wait):
     wait("return !document.querySelector('.diagnostic-center')")
 
 
+RESTORE_CANDIDATE_OBSERVATION = r"""
+const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden="true"],[inert]')&&
+ Array.from((function*(x){for(;x;x=x.parentElement)yield x;})(n)).every(x=>{
+ const s=getComputedStyle(x);return s.display!=='none'&&s.visibility!=='hidden'&&s.visibility!=='collapse';});
+const dialogs=[...document.querySelectorAll('.workspace-working-dialog[role="dialog"]')].filter(visible);
+const buttons=dialogs.length===1?[...dialogs[0].querySelectorAll('button')].filter(n=>
+ n.textContent.trim()==='保留恢复候选'&&visible(n)&&!n.disabled&&!n.closest('[aria-disabled="true"]')):[];
+// The recovery modal owns focus. Its background status center is intentionally
+// closed/inert to interaction, but its actual semantic status must say confirmed.
+const summaries=[...document.querySelectorAll('details[data-workspace-status-center] > summary')];
+const parts=summaries.length===1?(summaries[0].getAttribute('aria-label')??'').split('；'):[];
+return dialogs.length===1&&buttons.length===1&&parts.includes('工作区恢复已确认')&&!parts.includes('工作区恢复待核对');
+"""
+RESTORE_CENTER = 'details[data-workspace-status-center]'
+RESTORE_CENTER_OPEN = "return document.querySelector(" + json.dumps(RESTORE_CENTER) + ").open"
+RESTORE_CENTER_READY = r"""
+const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden="true"],[inert]')&&
+ getComputedStyle(n).visibility==='visible';
+const centers=[...document.querySelectorAll('details[data-workspace-status-center]')].filter(visible);
+return ![...document.querySelectorAll('.workspace-working-dialog[role="dialog"]')].some(visible)&&
+ centers.length===1&&visible(centers[0].querySelector(':scope > summary'));
+"""
+RESTORE_RESULT_OBSERVATION = r"""
+const center=document.querySelector('details[data-workspace-status-center][open]');
+const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden="true"],[inert]')&&
+ getComputedStyle(n).visibility==='visible';
+const notices=[...(center?.querySelectorAll('.workspace-status-overview p[role="status"]')??[])].filter(n=>
+ visible(n)&&n.textContent.includes('整个工作区已恢复，并已重新打开确认'));
+const buttons=notices.length===1?[...notices[0].querySelectorAll('button[data-diagnostic-label="恢复工作区结果"]')].filter(n=>
+ visible(n)&&!n.disabled&&!n.closest('[aria-disabled="true"]')):[];
+return !!center&&visible(center)&&notices.length===1&&buttons.length===1;
+"""
+
+
+def assert_restore_result(ui, js, wait, backup):
+    """After explicit draft choice, verify the original success text and full selected receipt."""
+    wait(RESTORE_CENTER_READY)
+    if not js(RESTORE_CENTER_OPEN):
+        ui.click_selector(RESTORE_CENTER + ' > summary', "css selector")
+    wait(RESTORE_RESULT_OBSERVATION)
+    ui.click_selector(RESTORE_CENTER + '[open] .workspace-status-overview p[role="status"] button[data-diagnostic-label="恢复工作区结果"]', "css selector")
+    actual = selected_diagnostic_payload(js, wait, "恢复工作区结果")
+    assert isinstance(actual, dict) and actual.get("operation") == "workspace_restore_confirm"
+    assert actual.get("backup_id") == backup["backup_id"] and actual.get("sha256") == backup["sha256"], "Restored backup identity/SHA mismatch"
+    assert actual.get("result") == "restored_and_restarted", "Restore or restart result not confirmed"
+    assert isinstance(actual.get("at"), str) and actual["at"], "Restore result timestamp missing"
+    close_diagnostic(ui, wait)
+    wait(RESTORE_CENTER_READY)
+    if js(RESTORE_CENTER_OPEN):
+        ui.click_selector(RESTORE_CENTER + ' > summary', "css selector")
+    wait("return document.querySelector(" + json.dumps(RESTORE_CENTER) + ").open===false")
+    return actual
+
+
 def backup_row(ui, js, wait, backup, backups):
     """Use the exact visible owned backup row and verify full identity before restore."""
     suffix = backup["backup_id"][-8:]
@@ -240,6 +294,7 @@ def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, 
     assert host_identity.get("installed") is True
     assert host_identity.get("source") == fixture["source"], "Source baseline drift"
     read = readonly(bridge)
+    observation_evidence = getattr(ui, "evidence", [])
     a, b = (fixture["documents"][key] for key in ("A", "B"))
     before = read("ui_state_read")
     assert_journal(before, {}, fixture["workspace_id"], fixture["initial_epoch"])
@@ -251,19 +306,31 @@ def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, 
     row = backup_row(ui, js, wait, fixture["backup"], backups)
     ui.click("检查此备份", row)
     ui.click("确认恢复整个工作区", "//div[@aria-label='确认恢复整个工作区']")
-    wait("return document.body.innerText.includes('整个工作区已恢复，并已重新打开确认')")
+    # The original success message lives inside a folded status center while
+    # recovery owns a modal. First require the live modal and confirmed status;
+    # do not treat an uncertain recovery or a missing confirmation as success.
+    wait(RESTORE_CANDIDATE_OBSERVATION)
     candidate = read("ui_state_read")
     assert candidate["workspace_id"] == fixture["workspace_id"]
     assert candidate["restore_epoch"] != fixture["initial_epoch"]
     assert candidate["recovery_requires_confirmation"] is True
     assert candidate["recovery_candidates"] == fixture["journal_backup_state"]
     assert candidate["state"]["drafts"] == {}, "Restore candidates applied without consent"
-    ui.click("保留恢复候选")
+    observation_evidence.append({"action":"restore_candidate_readback", "workspace_id":candidate["workspace_id"],
+        "restore_epoch":candidate["restore_epoch"], "candidate_count":len(candidate["recovery_candidates"]["drafts"]),
+        "matches_fixed_backup_state":True, "unapplied_drafts_empty":True})
+    screenshot("installed-restore-candidates-before-choice.png")
+    ui.click("保留恢复候选", "//*[@role='dialog' and contains(@class,'workspace-working-dialog')]")
     recovered = poll(read, "ui_state_read", {}, lambda value: not value["recovery_requires_confirmation"])
     assert recovered["state"] == candidate["recovery_candidates"]
     assert_journal(recovered, fixture["drafts"], fixture["workspace_id"], candidate["restore_epoch"])
+    # The modal is now legitimately resolved. Read the full existing success
+    # text and matching restore/restart identity through the real status UI.
+    result = assert_restore_result(ui, js, wait, fixture["backup"])
+    assert_journal(read("ui_state_read"), fixture["drafts"], fixture["workspace_id"], candidate["restore_epoch"])
+    observation_evidence.append({"action":"restore_success_diagnostic_readback", "receipt":copy.deepcopy(result),
+        "retained_journal_confirmed":True})
     reader_observations = []
-    observation_evidence = getattr(ui, "evidence", [])
     def open_doc(doc):
         navigate("02")
         ui.click_selector('[aria-label="打开文档 ' + doc["title"] + '"]', "css selector")

@@ -6,7 +6,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --study-gap:clamp(18px,2vw,32px);
   display:block;min-width:0;min-height:0;height:100%;width:100%;padding:0;
   overflow:auto;background:var(--commercial-surface);color:var(--commercial-fg);
-  font:15px/1.6 "Segoe UI","Microsoft Yahei UI","Microsoft YaHei","PingFang SC",sans-serif;
+  font:var(--ax-text-ui)/1.6 var(--commercial-text);
   container:tide-study / inline-size;
   & [hidden] {display:none!important}
   & .tide-study-wrap {
@@ -84,7 +84,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border-radius:16px;border:1px solid var(--commercial-edge);background:var(--commercial-panel);
     overflow:visible;color:var(--commercial-fg);box-shadow:0 1px 4px #172e221f;
   }
-  & .research-workspace-grid .tide-pane-heading {font:650 20px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;flex:none}
+  & .research-workspace-grid .tide-pane-heading {font:650 var(--ax-text-md)/1.45 var(--commercial-text);flex:none}
   & .research-main-column .research-stage-content,& .tide-original-scroll {
     display:block;flex:1 1 auto;min-height:0;min-width:0;height:auto;max-height:none;
     padding:0;overflow:auto;scroll-padding:6px;scrollbar-gutter:auto;overscroll-behavior:auto;

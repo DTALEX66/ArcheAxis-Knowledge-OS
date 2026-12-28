@@ -34,14 +34,20 @@ html[data-aaos-theme] {
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --sideglass-page-gap:21px;
   --sideglass-content-end:25px;
+  --sideglass-shell-gutter:24px;
   --sideglass-footer-height:0px;
   --sideglass-rail-size:clamp(246px,calc(251px + (100vw - 1600px)*.103125),284px);
   --sideglass-rail-start:4px;
   & .optical-wall {opacity:1}
   & :is(.fusion-desk,.app-center,.dock-workspace,.dock-surface,.dock-business-host,.dv-groupview,.dv-content-container,.dv-grid-view,.dv-view,.space-view[data-space-page],.orbit-workbench) {background:transparent}
   & .dock-surface .dockview-theme-dark {--dv-background-color:transparent}
+  /* Keep the real scroll owner, but reserve its measured classic scrollbar
+     within the same outer desktop gutter; overlay scrollbars need no offset. */
+  @media(min-width:1240px) {
+    & :is(.app-center,.dock-business-host) {--sideglass-inline-end:max(0px,calc(var(--sideglass-shell-gutter) - var(--aaos-host-scrollbar-inline,0px)))}
+  }
   & .fusion-header {
-    min-height:90px;padding:8px 24px;gap:10px;background:transparent;
+    min-height:90px;padding:8px var(--sideglass-shell-gutter);gap:10px;background:transparent;
     border:0;box-shadow:none;align-items:center;flex-wrap:nowrap;
   }
   & .fusion-header > .fusion-brand {
@@ -70,7 +76,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-header .tide-areas {
     margin-inline:auto;flex:0 0 auto;padding:5px;border-radius:99px;position:relative;min-height:56px;gap:5px;
   }
-  & .fusion-header .tide-areas button {height:43px;min-height:43px;padding-inline:clamp(8px,1vw,16px);font-size:16px;font-weight:540;gap:8px}
+  & .fusion-header .tide-areas button {height:43px;min-height:43px;padding-inline:clamp(8px,1vw,16px);font-size:var(--ax-text-body);font-weight:540;gap:8px}
   & .fusion-header .tide-areas button[aria-current=page] {font-weight:650}
   & .fusion-header .fusion-rail .tide-areas:has(> .aaos-nav-lens:not([hidden])) button[aria-current=page] {
     background:transparent;border-radius:99px;
@@ -109,6 +115,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       margin:0;width:672px;gap:0;padding:5px 6px;align-items:center;box-sizing:border-box;
     }
     & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) .tide-areas button {padding-inline:6px;min-width:0}
+    & .fusion-header .tide-areas > section[aria-label="协作与交接"] {display:flex;min-inline-size:0;inline-size:100%;justify-self:stretch}
+    & .fusion-header .tide-areas > section[aria-label="协作与交接"] > button {inline-size:100%;min-inline-size:0;justify-content:center}
     & .fusion-header .sideglass-mast-tools {
       grid-column:2;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;padding-inline-start:12px;
     }
@@ -117,20 +125,27 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .fusion-header .sideglass-mast-tools .orbit-utilities {margin-inline-start:2px}
     & .fusion-header .sideglass-mast-tools .orbit-utilities > summary::before {display:none}
   }
-  /* Keep each mast cluster in its own grid track at the compact desktop
-     width. The brand and tools are intrinsic, the seven entry buttons
-     have the same labels/type size/height, and only the inter-item padding
-     and command presentation contract. This also accounts for the optional
-     native fullscreen action without squeezing the wordmark underneath it. */
+  /* Keep the capsule on the physical viewport centre at the compact
+     desktop width. Only the seven entrance controls contract. The optional
+     real native fullscreen action gets its own tighter, single-row rail. */
   @media (min-width:1240px) and (max-width:1459px) {
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) {
-      grid-template-columns:minmax(max-content,1fr) minmax(min-content,600px) minmax(max-content,1fr);
+      --sideglass-compact-nav-width:clamp(520px,calc(100vw - 760px),600px);
+      grid-template-columns:minmax(0,1fr) var(--sideglass-compact-nav-width) minmax(0,1fr);
     }
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > .fusion-brand {width:max-content;flex:none}
     & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) > .tide-areas {
-      width:100%;display:flex;min-width:max-content;gap:0;padding-inline:5px;
+      width:100%;display:flex;min-inline-size:0;gap:0;padding-inline:5px;justify-content:center;
     }
-    & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) .tide-areas button {flex:1 0 auto;padding-inline:6px;gap:6px}
+    & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) .tide-areas > :is(button,section[aria-label="协作与交接"]) {flex:1 0 auto}
+    & .fusion-header .tide-areas > section[aria-label="协作与交接"] {inline-size:auto}
+    & .fusion-header .fusion-rail:has(> .sideglass-mast-tools) .tide-areas button {padding-inline:2px;gap:4px;font-size:var(--ax-text-ui)}
+    & .fusion-header .tide-areas button svg {inline-size:15px;block-size:15px}
+    & .fusion-header:has(.sideglass-mast-tools button:is([aria-label="进入全屏"],[aria-label="退出全屏"])) {
+      --sideglass-compact-nav-width:clamp(448px,calc(100vw - 832px),600px);
+      & .fusion-rail:has(> .sideglass-mast-tools) .tide-areas button {padding-inline:1px;gap:3px}
+      & .tide-areas button svg {inline-size:14px;block-size:14px}
+    }
     & .fusion-header .sideglass-mast-tools {min-width:max-content;padding-inline-start:10px}
   }
   @media (min-width:1240px) and (max-width:1750px) {
@@ -218,14 +233,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     transition-delay:0s,0s,0s,var(--sideglass-dock-duration);
   }
   & .space-view[data-space-page]:has([data-sideglass-dock-frame]):not([data-space-page="01"],[data-space-page="05"]) {
-    padding:4px 24px var(--sideglass-content-end);
+    padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
   }
   & .space-view[data-space-page="05"]:has([data-sideglass-dock-frame],.research-editor.tide-study-wrap) {padding:0}
-  & .stitch-research-space[data-sideglass-dock-frame],& .research-editor[data-sideglass-dock-frame] {padding:4px 24px var(--sideglass-content-end)}
+  & .stitch-research-space[data-sideglass-dock-frame],& .research-editor[data-sideglass-dock-frame] {padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter)}
   /* Current and historical deep research use the same insets and peers.
      History intentionally has no managed rail. */
   & .space-view[data-space-page="05"] .research-editor.tide-study-wrap[data-history-view="true"] {
-    box-sizing:border-box;width:100%;margin:0;padding:4px 24px var(--sideglass-content-end);
+    box-sizing:border-box;width:100%;margin:0;padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
     & > .research-workspace-grid {margin-block-start:0}
   }
   & .space-view[data-space-page] .aaos-page-shell[data-sideglass-dock-frame] {padding-block:0}
@@ -253,12 +268,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     backdrop-filter:blur(var(--sideglass-control-blur,19px)) saturate(130%);
   }
   & [data-sideglass-stage-header] .aaos-page-title {
-    font-size:29px;font-weight:650;letter-spacing:-.7px;line-height:1.42;
+    font-size:var(--ax-text-lg);font-weight:650;letter-spacing:-.7px;line-height:1.42;
     text-decoration:none;border:0;box-shadow:none;
   }
-  & [data-sideglass-stage-header] :is(.aaos-page-eyebrow,.aaos-page-description,.aaos-page-meta) {font-size:13.5px;color:var(--sideglass-readable-muted)}
+  & [data-sideglass-stage-header] :is(.aaos-page-eyebrow,.aaos-page-description,.aaos-page-meta) {font-size:var(--ax-text-caption);color:var(--sideglass-readable-muted)}
   & [data-sideglass-stage-header] .aaos-page-actions {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:10px;min-width:0}
-  & [data-sideglass-stage-header] .aaos-page-actions button {min-height:41px;border-radius:26px;padding-inline:17px;font-size:15px}
+  & [data-sideglass-stage-header] .aaos-page-actions button {min-height:41px;border-radius:26px;padding-inline:17px;font-size:var(--ax-text-ui)}
   & :is(.sideglass-stage-body,.tide-ai-asset-main.sideglass-stage-body,.tide-ai-asset-inspector.sideglass-stage-body) {
     position:relative;isolation:isolate;min-width:0;box-sizing:border-box;
     min-block-size:var(--sideglass-paper-min);padding:calc(26px + var(--aaos-advanced-content-padding-delta,0px)) calc(30px + var(--aaos-advanced-content-padding-delta,0px));
@@ -364,11 +379,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:grid;grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,clamp(286px,22vw,425px));
     grid-template-areas:"rail intro intro" "rail search search" "rail recent next";
     grid-template-rows:auto auto auto;gap:12px var(--sideglass-gap);
-    min-block-size:calc(100dvh - 90px - var(--sideglass-footer-height));padding:4px 24px var(--sideglass-content-end);align-items:start;align-content:start;
+    min-block-size:calc(100dvh - 90px - var(--sideglass-footer-height));padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);align-items:start;align-content:start;
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] {
     --sideglass-track:0px;--sideglass-gap:0px;
-    padding-inline:24px;
+    padding-inline:var(--sideglass-shell-gutter) var(--sideglass-inline-end,24px);
     grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(270px,min(30vw,425px));
   }
   & .orbit-workbench[data-tide-desk] > .desk-rail {grid-area:rail;grid-row:1/-1;align-self:start}
@@ -766,7 +781,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & [data-sideglass-stage-header][data-sideglass-compact-header]::after {display:none}
   & [data-sideglass-compact-header] .aaos-page-heading {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
   & [data-sideglass-compact-header] .aaos-page-title {
-    font-size:18px;font-weight:650;line-height:1.4;letter-spacing:0;
+    font-size:var(--ax-text-md);font-weight:650;line-height:1.4;letter-spacing:0;
     margin:0;padding:0;overflow-wrap:anywhere;
   }
   & [data-sideglass-compact-header] :is(.aaos-page-eyebrow,.aaos-page-meta,.aaos-page-description) {
@@ -1212,8 +1227,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    shell uses actual controls and source identities, not raster UI or demo cards. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] {
-    --sideglass-home-inline:clamp(24px,4.125vw,66px);
-    padding-inline:var(--sideglass-home-inline);
+    --sideglass-home-inline:var(--sideglass-shell-gutter);
+    padding-inline:var(--sideglass-home-inline) var(--sideglass-inline-end,24px);
     grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,min(29vw,425px));
     /* Keep the sticky rail on the entire work area. Only the outer tracks
        absorb spare height so the greeting, input and cards stay together. */
@@ -1224,8 +1239,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --home-panel-gap:clamp(20px,3.2vh,40px);
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .desk-rail {
-    /* The rail stays aligned to the global left gutter while the cards have
-       the calmer W01 margin. No width / x movement of the business surface. */
+    /* The rail and both workbench peers share the global outer gutter. */
     margin-inline-start:calc(24px - var(--sideglass-home-inline));
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .stitch-workbench-summary {
@@ -1282,7 +1296,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .tide-reading-column > .orbit-recent[data-view] {margin-inline-end:24px}
   & .orbit-workbench[data-tide-desk] :is(.orbit-recent > header h3,.tide-workbench-next > h3) {
     margin:0;padding:0;text-decoration:none;border:0;box-shadow:none;
-    font-size:clamp(20px,1.5vw,25px);font-weight:700;line-height:1.3;
+    font-size:var(--ax-text-md);font-weight:700;line-height:1.3;
   }
   & .orbit-workbench[data-tide-desk] .orbit-recent > header h3 {margin-inline-end:auto}
   & .orbit-workbench[data-tide-desk] .orbit-recent[data-view=cards] .tide-files {

@@ -427,6 +427,9 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   function selectFolderRelations(selection:FolderMemberSelection) {
     if(relationPending.current||writeInFlight.current||dirty.current){setMessage("原关系请求、草稿或写入未确认，保留原映射；请先核对。");return;}
     setRelationSelection(selection);setRelationToolsOpen(true);
+    // A selected batch remains in the existing reader tool area, not a
+    // detached page footer. A later document selection reuses this inspector.
+    if(purpose==="reader"){setShowReaderDetails(true);setShowVersions(false);setShowReaderLearning(false);}
   }
   useEffect(()=>{
     const selection=initialSourceTarget?.folder_member;
@@ -1881,12 +1884,12 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     </div>:!readerChooser && !subtitleDesk && (source || document || readerSourceTools || !onLibraryView) && backToLibrary}
     {!readerChooser&&returnCourseAction}
     {!document&&!readerSourceTools&&!readerChooser?listControls:null}
-    {!document&&readerSourceTools?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</GlassSurface></>:null}
+    {!document&&(readerSourceTools||source)?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}{purpose==="reader"?readerBatchTools:null}</GlassSurface></>:null}
     {document ? <>
       {(purpose!=="reader"||initialSourceTarget)&&<header className="stitch-reader-heading"><div><span className="stitch-library-eyebrow">{purpose === "history" ? "历史与版本" : "阅读与编辑"}</span><h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>{onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}</div><p><span>{document.source_id ? "关联原件文档" : "独立文档"}</span><span className="stitch-document-version">v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存" : ""}</span></p></header>}
       <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}>原件</button><button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button ref={citationButton}
           data-section={purpose==="reader"&&linkedOriginal&&source?.source_id===document.source_id&&source?.source_revision===document.source_revision?"anchor-tools":undefined}
-          type="button" aria-expanded={purpose==="history"?undefined:showReaderDetails} aria-controls={readerDetailsId} onClick={event=>{if(purpose==="history"){focusHistory(historyProperties.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用</button>
+          type="button" aria-expanded={purpose==="history"?undefined:showReaderDetails} aria-controls={readerDetailsId} aria-label="属性与引用" aria-describedby={purpose==="reader"&&relationPending.current?`${readerDetailsId}-batch-status`:undefined} onClick={event=>{if(purpose==="history"){focusHistory(historyProperties.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用{purpose==="reader"&&relationPending.current?<span id={`${readerDetailsId}-batch-status`}> · 批次待核对</span>:null}</button>
         {purpose === "reader" ? <button ref={practiceButton} type="button" aria-expanded={learningPanelOpen} aria-controls={readerDetailsId} onClick={event=>{
           readerPanelTrigger.current=event.currentTarget;
           if (!learningDocument) setReaderLearningSnapshot(document);
@@ -1942,6 +1945,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         </div> : null}
         <div data-business-scroll-owner={purpose==="reader"?"reader-inspector":undefined} role={purpose==="reader"?"region":undefined} aria-label={purpose==="reader"?"内容详情滚动区域":undefined} tabIndex={purpose==="reader"?0:undefined} hidden={learningPanelOpen}>{showVersions&&<button type="button" onClick={()=>versionNavigation.current?.scrollIntoView?.({block:"center"})}>跳到版本对比</button>}<h3 ref={historyProperties} tabIndex={purpose==="history"?-1:undefined}>内容详情</h3><dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "独立文档"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
         <SavedDocumentMetadata document={document} onTag={setSelectedTag}/>
+        {purpose==="reader"?readerBatchTools:null}
         <details className="reader-backlinks"><summary>反向链接（谁引用了本页）</summary><DocumentBacklinks key={`backlinks:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onOpenReference={onOpenReference}/></details>
         {selectedTag?<section aria-label="标签关联文档"><h4>含此标签的文档</h4>{tagControls}{filteredDocuments.map(item=><button key={item.document_id} type="button" onClick={()=>selectForReading(item.document_id)}>{documentDisplayTitle(item.title)} · v{item.version}</button>)}{nextDocumentCursor?<button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>加载更多文档</button>:null}</section>:null}
         <details><summary>系统与诊断</summary><RawReceiptButton label="文档与来源详细信息" visibleLabel="文档与来源详细信息" payload={{document_id:document.document_id,source_id:document.source_id,source_revision:document.source_revision,content_sha256:document.content_sha256}}/></details>
@@ -1954,9 +1958,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         </div>
       </aside>
       </div>
-    </> : source ? readerSourceTools ? null : <>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents">
-      <summary>打开其他已保存文档</summary>{documentList}
-    </details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}</> : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty">
+    </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty">
       {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{!onLibraryView&&backToLibrary}{returnCourseAction}</>}/>}
       {readerChooser&&feedback}
       <h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>
@@ -1971,7 +1973,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {documentList}{purpose==="reader"?<>{originalsList}{readerBatchTools}</>:null}
       </div>
     </GlassSurface>}
-    {purpose==="reader"&&!readerChooser&&(showReaderDetails||!document&&!source||relationSelection||relationPending.current||relationToolsOpen)?readerBatchTools:null}
+
   </section></>;
   return {model:{
     listControls,openDocument,onOpenCapability,dirtyDocumentIds,publishDirtyState,

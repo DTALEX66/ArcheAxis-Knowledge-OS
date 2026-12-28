@@ -27,7 +27,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .per
   display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0
 }
 .resource-tools {flex:none}
-.resource-work :is(button, input, .aaos-choice-trigger),.resource-fullscreen button {font-family:inherit;font-size:14px}
+.resource-work :is(button, input, .aaos-choice-trigger),.resource-fullscreen button {font-family:inherit;font-size:var(--ax-text-ui)}
 .resource-work :is(.aaos-choice,.aaos-field) {margin:0;min-width:0}
 .resource-work .aaos-choice-trigger {min-height:36px;width:100%;max-width:100%}
 .resource-work :is(.aaos-button,.aaos-choice-trigger) {display:inline-flex;gap:7px;align-items:center}
@@ -147,9 +147,9 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
   color:var(--commercial-link);background:var(--res-choice);
 }
 .resource-card .resource-name {display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;align-items:stretch}
-.resource-card .resource-name strong {font-size:15px;font-weight:600}
+.resource-card .resource-name strong {font-size:var(--ax-text-ui);font-weight:600}
 .resource-card .resource-name :is(small,strong) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.resource-card :is(small,.resource-date,.resource-status,.resource-library,.resource-type) {font-size:13px;color:var(--res-muted)}
+.resource-card :is(small,.resource-date,.resource-status,.resource-library,.resource-type) {font-size:var(--ax-text-caption);color:var(--res-muted)}
 .resource-list :is(.resource-date,.resource-status,.resource-library,.resource-type),
 .resource-list-heading .resource-list-fields > span {min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:start;white-space:nowrap}
 .resource-card .resource-date {font-variant-numeric:tabular-nums}

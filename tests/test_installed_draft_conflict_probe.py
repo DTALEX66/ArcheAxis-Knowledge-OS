@@ -158,10 +158,12 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
     docs = copy.deepcopy(transport.documents)
     a, b = (fixture['documents'][key] for key in ('A', 'B'))
     active = {'document': a}
+    center = {'open': False}
     actions = []
     comparisons = {'原基准': a['editor_json'], '当前已保存': fixture['current_a']['editor_json'],
                    '我的草稿': fixture['drafts'][a['document_id']]['editor_json']}
     class Controls:
+        evidence = []
         def click(self, label, scope=''):
             actions.append(('trusted_click_contract', label, scope))
             if label == '确认恢复整个工作区':
@@ -178,6 +180,8 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
                 del observed['draft_digests'][a['document_id']]
         def click_selector(self, selector, using):
             actions.append(('trusted_element_contract', selector, using))
+            if selector == probe.RESTORE_CENTER + ' > summary':
+                center['open'] = not center['open']
             for document in (a, b):
                 if '打开文档 ' + document['title'] in selector:
                     active['document'] = document
@@ -191,6 +195,8 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
         raise AssertionError(operation)
     def js(script):
         import json
+        if script == probe.RESTORE_CENTER_OPEN:
+            return center['open']
         if script == probe.READER_DRAFT_OBSERVATION:
             document = active['document']
             return {'page': '03', 'reader_count': 1, 'heading_count': 1, 'editor_count': 1,
@@ -203,6 +209,9 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
             label = json.loads(script.split('startsWith(', 1)[1].split('))', 1)[0]).removesuffix(' · ')
             if label == '备份详细信息':
                 return [json.dumps({'backup': fixture['backup']})]
+            if label == '恢复工作区结果':
+                return [json.dumps({'operation':'workspace_restore_confirm','backup_id':fixture['backup']['backup_id'],
+                    'sha256':fixture['backup']['sha256'],'result':'restored_and_restarted','at':'2026-12-28T00:00:00Z'})]
             return [json.dumps(comparisons[label.removesuffix('结构记录')])]
         return fixture['drafts'][b['document_id']]['editor_json']['content'][0]['content'][0]['text']
     def restart():
@@ -215,7 +224,8 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
         return value
     monkeypatch.setattr(probe,'poll',poll_once)
     monkeypatch.setattr(probe,'open_backup_tab',lambda ui:actions.append(('trusted_current_backup_tab_contract',)))
-    report=probe.run_ui(fixture, ui=Controls(), bridge=bridge, js=js,
+    control=Controls()
+    report=probe.run_ui(fixture, ui=control, bridge=bridge, js=js,
         wait=lambda script: actions.append(('observation_only_wait', script)),
         navigate=lambda page: actions.append(('trusted_sidebar_alert_contract',page)),
         accept_navigation_alert=lambda: actions.append(('native_alert_contract',)),
@@ -232,7 +242,18 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
     assert ('trusted_element_contract', exact_row + "//button[@data-diagnostic-label='备份详细信息']", 'xpath') in actions
     assert labels.index('保留恢复候选') < labels.index('保存草稿') < labels.index('读取当前版本并比较（保留草稿）')
     assert labels.count('明确保留本稿并按已比较版本保存')==1
-    assert actions.count(('trusted_element_contract','.diagnostic-center button[aria-label="关闭系统与诊断"]','css selector')) == 4
+    assert actions.count(('trusted_element_contract','.diagnostic-center button[aria-label="关闭系统与诊断"]','css selector')) == 5
+    assert actions.count(('trusted_element_contract',probe.RESTORE_CENTER + ' > summary','css selector')) == 2
+    assert not center['open']
+    prior = next(x for x in control.evidence if x.get('action')=='restore_candidate_readback')
+    assert prior['workspace_id']==fixture['workspace_id'] and prior['restore_epoch']=='restored' and prior['candidate_count']==2
+    assert prior['matches_fixed_backup_state'] is True and prior['unapplied_drafts_empty'] is True
+    completed = next(x for x in control.evidence if x.get('action')=='restore_success_diagnostic_readback')
+    assert completed['retained_journal_confirmed'] is True and completed['receipt']['backup_id']==fixture['backup']['backup_id']
+    assert ('screenshot','installed-restore-candidates-before-choice.png') in actions
+    decision = next(i for i,a in enumerate(actions) if a[:2]==('trusted_click_contract','保留恢复候选'))
+    result = next(i for i,a in enumerate(actions) if a[0]=='trusted_element_contract' and '恢复工作区结果' in a[1])
+    assert actions.index(('observation_only_wait',probe.RESTORE_CANDIDATE_OBSERVATION)) < decision < result
     assert all(action[1] in probe.READS for action in actions if action[0]=='readonly_bridge')
     assert docs[b['document_id']]==b
     assert len(report['reader_observations']) == 2
@@ -355,3 +376,52 @@ def test_backup_row_refuses_wrong_or_ambiguous_identity_before_restore(fault):
     assert not any('关闭系统与诊断' in str(item) or '确认恢复' in str(item) for item in clicks)
     if fault == 'ambiguous_suffix':
         assert clicks == []
+
+
+def test_restore_candidate_observer_requires_live_dialog_and_confirmed_status():
+    from tests.dom_harness import evaluate
+    modal = '<div role="dialog" class="workspace-working-dialog"><button>保留恢复候选</button></div>'
+    center = '<div aria-hidden="true"><details data-workspace-status-center><summary aria-label="更多工具；草稿恢复待确认；工作区恢复已确认"></summary></details></div>'
+    assert evaluate(probe.RESTORE_CANDIDATE_OBSERVATION, center + modal)
+    for invalid in (center.replace('工作区恢复已确认','工作区恢复待核对') + modal,
+                    center + modal.replace('<button>','<button disabled>'),
+                    center, modal, center + modal + modal, center + center + modal,
+                    center + modal.replace('role="dialog"', 'role="dialog" hidden')):
+        assert not evaluate(probe.RESTORE_CANDIDATE_OBSERVATION, invalid)
+
+
+def test_restore_result_observer_requires_unambiguous_visible_success_text_and_diagnostic():
+    from tests.dom_harness import evaluate
+    marker = '<p role="status">整个工作区已恢复，并已重新打开确认。 <button data-diagnostic-label="恢复工作区结果">查看诊断</button></p>'
+    frame = '<details data-workspace-status-center open><summary>更多</summary><section class="workspace-status-overview">{}</section></details>'
+    assert evaluate(probe.RESTORE_RESULT_OBSERVATION, frame.format(marker))
+    for invalid in (frame.replace(' open','').format(marker),
+                    frame.format(marker.replace('已恢复，并已重新打开确认','恢复结果暂未确认')),
+                    frame.format(marker.replace('<button ', '<button disabled ')),
+                    frame.format(marker.replace('role="status"','role="alert"')),
+                    frame.format(marker + marker), frame.format(marker.replace('<p ','<p hidden '))):
+        assert not evaluate(probe.RESTORE_RESULT_OBSERVATION, invalid)
+
+
+@pytest.mark.parametrize('fault', ['id','sha','result','operation','timestamp','missing','duplicate','invalid_json'])
+def test_restore_result_receipt_rejects_wrong_or_unconfirmed_identity(fault):
+    import json
+    from types import SimpleNamespace
+    _, fixture = initialized()
+    backup = fixture['backup']
+    actions = []
+    payload = {'operation':'workspace_restore_confirm','backup_id':backup['backup_id'],
+               'sha256':backup['sha256'],'result':'restored_and_restarted','at':'2026-12-28T00:00:00Z'}
+    if fault in ('id','sha','result','operation','timestamp'):
+        key, value = {'id':('backup_id','a'*32),'sha':('sha256','a'*64),
+                      'result':('result','unknown'),'operation':('operation','other'),
+                      'timestamp':('at','')}[fault]
+        payload[key]=value
+    def js(script):
+        if script == probe.RESTORE_CENTER_OPEN: return True
+        assert 'diagnostic-console' in script
+        return [] if fault == 'missing' else [json.dumps(payload)]*2 if fault == 'duplicate' else ['not JSON'] if fault == 'invalid_json' else [json.dumps(payload)]
+    ui = SimpleNamespace(click_selector=lambda *args: actions.append(args))
+    with pytest.raises((AssertionError,json.JSONDecodeError)):
+        probe.assert_restore_result(ui,js,lambda script: None,backup)
+    assert not any('关闭系统与诊断' in str(item) for item in actions)

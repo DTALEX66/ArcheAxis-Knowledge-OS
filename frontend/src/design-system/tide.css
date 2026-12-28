@@ -886,5 +886,5 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
-  & :is(.app-center,.dock-business-host) > .space-view:is([data-space-page="02"],[data-space-page="06"],[data-space-page="13"],[data-space-page="19"]) {padding-inline:24px}
+  & :is(.app-center,.dock-business-host) > .space-view:is([data-space-page="02"],[data-space-page="06"],[data-space-page="13"],[data-space-page="19"]) {padding-inline:24px var(--sideglass-inline-end,24px)}
 }

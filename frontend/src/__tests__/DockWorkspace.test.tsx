@@ -23,6 +23,21 @@ beforeEach(()=>{observers.clear();vi.stubGlobal("ResizeObserver",ResizeObserverS
 afterEach(()=>{vi.unstubAllGlobals();delete window.__TAURI__;});
 const props={spaceId:"library" as const,uiPageId:"03",onInspect:vi.fn(),onNavigate:vi.fn(),onOpenPage:vi.fn()};
 describe("actual Dockview retained business consumer",()=>{
+ it("measures the current retained host gutter, including an overlay scrollbar, without displacing its draft",async()=>{
+  const view=render(<DockWorkspace {...props}/>);const draft=await screen.findByLabelText("draft-03");
+  const host=draft.closest<HTMLElement>(".dock-business-host")!;
+  expect(host).not.toBeNull();let clientWidth=1265;
+  Object.defineProperty(host,"offsetWidth",{configurable:true,get:()=>1280});
+  Object.defineProperty(host,"clientWidth",{configurable:true,get:()=>clientWidth});
+  const measured=[...observers].find(observer=>observer.targets.has(host))!;
+  expect(measured).toBeDefined();
+  const update=()=>act(()=>measured.callback([{target:host} as ResizeObserverEntry],measured as unknown as ResizeObserver));
+  update();expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("15px");
+  fireEvent.change(draft,{target:{value:"same retained draft"}});clientWidth=1280;update();
+  expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("0px");
+  expect(screen.getByLabelText("draft-03")).toBe(draft);expect(draft).toHaveValue("same retained draft");
+  view.unmount();expect(measured.targets.has(host)).toBe(false);
+ });
  it("shows the actual object title and unsaved status in the searchable opened-view list without recreating its writer",async()=>{
   counters.working={server:{workspace_id:"unverified",restore_epoch:"initial"},state:{active_document:null,drafts:{"doc-a":{}}}};
   const view=render(<DockWorkspace {...props} initialDocumentId="doc-a"/>);const draft=await screen.findByLabelText("draft-03:doc-a");

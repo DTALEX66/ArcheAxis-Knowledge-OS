@@ -10,7 +10,7 @@
 .surface-tone-controls {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
 .surface-tone-controls > :is(h4,p,small) {grid-column:1/-1}
 .surface-tone-swatch {display:block;grid-column:1/-1;max-width:100%;min-height:26px;border-radius:8px;border:1px solid var(--commercial-edge)}
-.surface-tone-controls label {display:block;min-width:0;font-size:14px}
+.surface-tone-controls label {display:block;min-width:0;font-size:var(--ax-text-ui)}
 .surface-tone-controls output {float:right;font-variant-numeric:tabular-nums}
 .surface-tone-controls input[type=range] {display:block;width:100%;min-height:32px;padding:0;accent-color:var(--aaos-primary)}
 .surface-appearance-controls {min-width:0}
@@ -233,7 +233,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    heading automatically scrolls the controls to the bottom on direct entry. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-settings-general {
   & :is(.appearance-preview-heading,.appearance-preference-title) {
-    font-size:21px;line-height:1.4;font-weight:690;color:var(--commercial-fg);
+    font-size:var(--ax-text-md);line-height:1.4;font-weight:690;color:var(--commercial-fg);
     border:0;margin:0;padding:0;text-decoration:none;box-shadow:none;
   }
   & :is(.appearance-preview-heading,.appearance-preference-title)::after {display:none}
