@@ -8,6 +8,7 @@ on:
       - '.github/workflows/aaos-visual-evidence.yml'
       - 'scripts/probes/aaos_full_visual_evidence.py'
       - 'scripts/probes/aaos_mobile_visual_evidence.py'
+      - 'scripts/probes/aaos_deep_visual_evidence.py'
 
 permissions:
   contents: read
@@ -119,49 +120,21 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
               output.write(f"AAOS_VISUAL_BUILD_RECEIPT={receipt}\n")
           PYCODE
-      - name: Capture 23 pages in 2 sizes × 2 themes × 2 materials
-        id: desktop_capture
+      - name: Capture independent fixed-object, graph, canvas and scroll deep states only
         env:
-          ARCHEAXIS_DATA_DIR: ${{ runner.temp }}/aaos-visual-fixture-only
+          ARCHEAXIS_DATA_DIR: ${{ runner.temp }}/aaos-visual-deep-fixture-only
         run: |
-          python -B scripts/probes/aaos_full_visual_evidence.py \
+          python -B scripts/probes/aaos_deep_visual_evidence.py \
             --expected-head "$EXPECTED_SOURCE" \
             --build-receipt "$AAOS_VISUAL_BUILD_RECEIPT" \
-            --out "$ARCHEAXIS_RUN_ROOT/artifacts/supplemental-visual-matrix"
-      - name: Install existing locked mobile dependencies after desktop evidence
-        id: mobile_deps
-        if: ${{ always() && steps.browser_ready.outcome == 'success' }}
-        run: npm ci --prefix mobile --ignore-scripts
-      - name: Capture the real mobile PWA business and appearance evidence independently
-        if: ${{ always() && steps.mobile_deps.outcome == 'success' }}
-        env:
-          ARCHEAXIS_DATA_DIR: ${{ runner.temp }}/aaos-mobile-fixture-only
-        shell: bash
-        run: |
-          set -euo pipefail
-          mobile_tmp="$(mktemp -d /tmp/aaos-mobile.XXXXXXXX)"
-          [[ "$mobile_tmp" =~ ^/tmp/aaos-mobile\.[A-Za-z0-9]+$ && -d "$mobile_tmp" && -O "$mobile_tmp" && ! -L "$mobile_tmp" ]]
-          chmod 700 "$mobile_tmp"
-          trap 'rm -rf -- "$mobile_tmp"' EXIT
-          export TMPDIR="$mobile_tmp" TMP="$mobile_tmp" TEMP="$mobile_tmp"
-          python -B scripts/probes/aaos_mobile_visual_evidence.py \
-            --expected-head "$EXPECTED_SOURCE" \
-            --out "$ARCHEAXIS_RUN_ROOT/artifacts/supplemental-mobile-visual"
-      - name: Upload raw same-source visual captures and receipt
+            --out "$ARCHEAXIS_RUN_ROOT/artifacts/supplemental-deep-visual"
+      - name: Upload raw independent deep-state captures and receipt
         if: ${{ always() }}
         uses: actions/upload-artifact@834a144ee995460fba8ed112a2fc961b36a5ec5a
         with:
-          name: aaos-visual-evidence-${{ github.event.pull_request.head.sha }}
+          name: aaos-deep-visual-evidence-${{ github.event.pull_request.head.sha }}
           path: |
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-visual-matrix/**
+            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-deep-visual/**
             ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/frontend-build.json
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/mobile-index.json
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/*.log
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/business/receipt.json
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/business/*.png
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/appearance/receipt.json
-            ${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/appearance/*.png
-            !${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/appearance/synthetic-background.png
-            !${{ env.ARCHEAXIS_RUN_ROOT }}/artifacts/supplemental-mobile-visual/appearance/contrast-background.png
           if-no-files-found: warn
           retention-days: 7
