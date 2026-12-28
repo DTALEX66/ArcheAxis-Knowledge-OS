@@ -110,7 +110,10 @@ fn slow_wrapper(dir: &Path) -> PathBuf {
 // These diagnostics are allow-listed literals from this synthetic fixture. Never dump
 // the API payload, paths, worker stderr, source text or arbitrary error messages.
 fn diagnostic_phase(path: Option<&Path>) -> &'static str {
-    match path.and_then(|p| std::fs::read_to_string(p).ok()).as_deref() {
+    match path
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .as_deref()
+    {
         Some("wrapper_enter") => "wrapper_enter",
         Some("module_loaded") => "module_loaded",
         Some("execute_old") => "execute_old",
@@ -164,20 +167,21 @@ async fn wait_ready(router: &Router, path: &Path) {
         )
         .await;
         if let Ok((code, value)) = status {
-            eprintln!("withdrawal fixture ready timeout: elapsed_ms={elapsed_ms}, phase={phase}, ready_at_diagnostic={ready_at_diagnostic}, http={code}, state={}, attempts={:?}", diagnostic_state(&value["state"]), diagnostic_attempts(&value));
+            eprintln!(
+                "withdrawal fixture ready timeout: elapsed_ms={elapsed_ms}, phase={phase}, ready_at_diagnostic={ready_at_diagnostic}, http={code}, state={}, attempts={:?}",
+                diagnostic_state(&value["state"]),
+                diagnostic_attempts(&value)
+            );
         } else {
-            eprintln!("withdrawal fixture ready timeout: elapsed_ms={elapsed_ms}, phase={phase}, ready_at_diagnostic={ready_at_diagnostic}, status=not_observed");
+            eprintln!(
+                "withdrawal fixture ready timeout: elapsed_ms={elapsed_ms}, phase={phase}, ready_at_diagnostic={ready_at_diagnostic}, status=not_observed"
+            );
         }
     }
     outcome.expect("the slow worker did not start");
 }
 
-async fn wait_terminal(
-    router: &Router,
-    job: &str,
-    request: &str,
-    phase: Option<&Path>,
-) -> Value {
+async fn wait_terminal(router: &Router, job: &str, request: &str, phase: Option<&Path>) -> Value {
     let start = Instant::now();
     let mut polls = 0u64;
     let mut last = Value::Null;
@@ -206,7 +210,13 @@ async fn wait_terminal(
     })
     .await;
     if outcome.is_err() {
-        eprintln!("withdrawal fixture terminal timeout: job={job}, elapsed_ms={}, polls={polls}, phase={}, state={}, attempts={:?}", start.elapsed().as_millis(), diagnostic_phase(phase), diagnostic_state(&last["state"]), diagnostic_attempts(&last));
+        eprintln!(
+            "withdrawal fixture terminal timeout: job={job}, elapsed_ms={}, polls={polls}, phase={}, state={}, attempts={:?}",
+            start.elapsed().as_millis(),
+            diagnostic_phase(phase),
+            diagnostic_state(&last["state"]),
+            diagnostic_attempts(&last)
+        );
     }
     outcome.expect("job did not reach a terminal state")
 }

@@ -92,12 +92,12 @@ try {
     if (File.Exists(childMarker)) {
         using var identity = JsonDocument.Parse(File.ReadAllText(childMarker));
         var pid = identity.RootElement.GetProperty("pid").GetInt32();
-        var started = identity.RootElement.GetProperty("started_utc_ticks").GetInt64();
-        if (pid <= 0 || started <= 0) throw new Exception("invalid synthetic child identity");
+        var ownedChildStartedTicks = identity.RootElement.GetProperty("started_utc_ticks").GetInt64();
+        if (pid <= 0 || ownedChildStartedTicks <= 0) throw new Exception("invalid synthetic child identity");
         try {
             using var observed = System.Diagnostics.Process.GetProcessById(pid);
             childState = observed.HasExited ? "OWNED_CHILD_EXITED" :
-                observed.StartTime.ToUniversalTime().Ticks != started ? "PID_REUSED_DIFFERENT_CREATION" :
+                observed.StartTime.ToUniversalTime().Ticks != ownedChildStartedTicks ? "PID_REUSED_DIFFERENT_CREATION" :
                 "OWNED_CHILD_STILL_RUNNING";
         } catch (ArgumentException) { childState = "OWNED_PID_ABSENT"; }
         catch (InvalidOperationException) { childState = "OWNED_EXIT_RACE_UNVERIFIED"; }
