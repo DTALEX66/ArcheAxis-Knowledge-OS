@@ -89,7 +89,10 @@ it("SIMULATED a linked document uses one compact title and its fixed metadata an
  const inspect=vi.fn();
  render(<Journey inspect={inspect}/>);fireEvent.click(await restore());
  const chooser=await screen.findByRole("region",{name:"文件夹原件链接接入"});
+ expect(chooser.closest(".p03-reader-aux,.stitch-reader-details")).not.toBeNull();
+ const explicitReads=bridge.call.mock.calls.filter(([op])=>op==="document_get").length;
  fireEvent.click(within(chooser).getByRole("button",{name:/Fixed note · 第 1 版/}));
+ await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="document_get").length).toBeGreaterThan(explicitReads));
  const title=await screen.findByRole("heading",{name:"Fixed note",level:2});
  const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
  const heading=title.closest("header")!;
@@ -122,8 +125,10 @@ it("SIMULATED a linked document uses one compact title and its fixed metadata an
  expect(within(inspector).getByRole("heading",{name:"内容详情"}).parentElement).toBe(inspector);
  expect(within(owner).queryByRole("heading",{name:"内容详情"})).toBeNull();
  const original=within(reader).getByRole("button",{name:"原件"});
- expect(original).toHaveAttribute("aria-pressed","false");
- expect(within(reader).queryByRole("region",{name:"关联原件阅读"})).toBeNull();
+ await waitFor(()=>{
+   expect(original).toHaveAttribute("aria-pressed","false");
+   expect(within(reader).queryByRole("region",{name:"关联原件阅读"})).toBeNull();
+ });
  fireEvent.click(original);
  const preview=await within(reader).findByRole("article",{name:"原件预览"});
  expect(within(preview).getByRole("heading",{name:"原件预览"})).toBeInTheDocument();
@@ -157,8 +162,10 @@ it("SIMULATED ordinary page03 has no global batch controls; P02 import routes to
  const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
  expect(screen.getByLabelText("actual page")).toHaveTextContent("03");
  expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
+ expect(panel.closest(".p03-reader-aux,.stitch-reader-details")).not.toBeNull();
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  await within(panel).findByLabelText("链接目标 image.svg");
+ expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
  expect(bridge.call.mock.calls.some(([op])=>["source_import","ingest_member_import","ingest_member_enqueue","job_execute","ingest_member_relations_apply"].includes(op))).toBe(false);
  fireEvent.click(screen.getByRole("button",{name:"前往资料处理 · 本批次"}));
  expect(screen.getByLabelText("actual page")).toHaveTextContent("16");
@@ -168,6 +175,34 @@ it("SIMULATED ordinary page03 has no global batch controls; P02 import routes to
  expect(await screen.findByRole("region",{name:"文件夹原件链接接入"})).toBeInTheDocument();
  expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
  expect(bridge.call.mock.calls.some(([op])=>["source_import","ingest_member_import","ingest_member_enqueue","job_execute","ingest_member_relations_apply"].includes(op))).toBe(false);
+});
+it("SIMULATED a delayed fixed member never mounts a transient batch owner; its first read stays on the settled reader",async()=>{
+ const original=bridge.call.getMockImplementation()!;
+ let releaseOriginal=()=>{};
+ const barrier=new Promise<void>(resolve=>{releaseOriginal=resolve;});
+ bridge.call.mockImplementation(async(op:string,...args:unknown[])=>{
+   if(op==="source_original")await barrier;
+   return original(op,...args);
+ });
+ try{
+   render(<Journey/>);fireEvent.click(await restore());
+   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(true));
+   expect(screen.getByLabelText("actual page")).toHaveTextContent("03");
+   expect(screen.queryByRole("region",{name:"文件夹原件链接接入"})).toBeNull();
+   expect(changed).toHaveBeenLastCalledWith({source_id:"src_a",source_revision:a,sha256:a,folder_member:selection});
+   releaseOriginal();
+   const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
+   expect(panel.closest(".p03-reader-aux,.stitch-reader-details")).not.toBeNull();
+   const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+   const context=within(reader).getByRole("region",{name:"阅读与编辑工具"});
+   expect(context).toContainElement(within(reader).getByRole("heading",{name:"阅读与编辑",level:2}));
+   const reads=bridge.call.mock.calls.filter(([op])=>op==="ingest_batch_get").length;
+   fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
+   await within(panel).findByLabelText("链接目标 image.svg");
+   expect(screen.getByRole("region",{name:"文件夹原件链接接入"})).toBe(panel);
+   expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_batch_get")).toHaveLength(reads+1);
+   expect(bridge.call.mock.calls.some(([op])=>["source_import","ingest_member_import","ingest_member_enqueue","job_execute","document_create","ingest_member_relations_apply"].includes(op))).toBe(false);
+ }finally{releaseOriginal();}
 });
 it("SIMULATED lost relation ACK retains the actual reader and blocks replacing its member or leaving",async()=>{
  const original=bridge.call.getMockImplementation()!;

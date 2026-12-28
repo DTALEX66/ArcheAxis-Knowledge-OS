@@ -375,7 +375,7 @@ describe("course return through the real learning components (simulated Core)", 
     await user.click(await within(overview).findByRole("button", { name: "继续练习" }));
     const answer = await screen.findByRole("textbox", { name: "本次答案" });
     await user.type(answer, "独立答案");
-    await user.click(screen.getByText("练习工具与诊断"));
+    await user.click(screen.getByText("练习方式与草稿"));
     await user.click(screen.getByRole("button", { name: "记录我的讲解" }));
     const handDraft = screen.getByRole("textbox", { name: "内容" });
     await user.type(handDraft, "独立教学草稿");

@@ -387,23 +387,35 @@ def test_visible_control_box_counts_paint_containment_even_with_visible_overflow
 def test_split_dock_geometry_rejects_erased_inset_clipping_and_lost_stacked_track():
     import copy
     smoke = _load_smoke_module()
-    def metric(width, *, x=24, y=120, bottom=500, padding=0, scrollbar=0):
+    def metric(width, *, x=24, y=120, bottom=500, padding=0, scrollbar=0,
+               scroll_height=None, scroll_top=0, overflow="auto"):
         content_width=width-2*padding-scrollbar
         return dict(width=width,x=x,right=x+width,y=y,bottom=bottom,height=bottom-y,
                     paddingLeft=padding,paddingRight=padding,contentLeft=x+padding,
                     contentRight=x+padding+content_width,contentWidth=content_width,
                     clientWidth=width-scrollbar,scrollWidth=width-scrollbar,clientHeight=bottom-y,
-                    scrollHeight=bottom-y,scrollTop=0,overflowY="auto")
+                    scrollHeight=bottom-y if scroll_height is None else scroll_height,
+                    scrollTop=scroll_top,overflowY=overflow)
+    # The raw fixed V1 content extends beyond the inspector's y, but its visible body
+    # is independently scrollable and clipped by the reading peer.
     proof=dict(windowWidth=1280,peerCount=2,track="592px",reader=metric(592),
-        workspace=metric(592),spread=metric(592,padding=16),
-        body=metric(560,x=40,scrollbar=8),document=metric(552,x=40),
-        details=metric(592,y=520,bottom=800,padding=16),
-        inspector=metric(560,x=40,y=540,bottom=780,scrollbar=8),host=metric(640))
+        workspace=metric(592),spread=metric(592,padding=16,overflow="clip"),
+        body=metric(560,x=40,y=136,bottom=484,scrollbar=8,scroll_height=1510),
+        document=metric(552,x=40,y=136,bottom=1636,overflow="visible"),
+        details=metric(592,y=520,bottom=800,padding=16,overflow="clip"),
+        inspector=metric(560,x=40,y=540,bottom=780,scrollbar=8),
+        host=metric(640,y=90,bottom=800,scroll_height=1200))
     smoke.assert_split_dock_reader_geometry(proof,1280)
     for path, key, value in [
         ("spread","paddingLeft",0),("details","paddingRight",0),
         ("document","right",550),("document","width",500),("body","scrollWidth",700),
         ("details","y",430),("workspace","contentWidth",570),
+        ("body","overflowY","visible"),("body","overflowY","hidden"),
+        ("spread","overflowY","visible"),("body","bottom",560),
+        ("body","scrollHeight",348),("document","bottom",2000),
+        ("document","height",2000),("inspector","overflowY","visible"),
+        ("inspector","bottom",840),("host","overflowY","hidden"),
+        ("host","scrollHeight",710),("body","scrollTop",1200),
         (None,"track","280px 280px"),(None,"body",None),(None,"peerCount",1),
     ]:
         wrong=copy.deepcopy(proof)

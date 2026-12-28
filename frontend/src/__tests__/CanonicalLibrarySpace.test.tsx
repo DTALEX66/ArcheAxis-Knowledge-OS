@@ -78,6 +78,13 @@ describe("canonical content sample", () => {
     const view=render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}} onTrail={trail}/>);
     const title=await screen.findByRole("heading",{name:"来源 "+source.original_name});
     expect(title).toHaveAttribute("aria-current","true");
+    const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+    const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
+    expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
+    expect(context).not.toContainElement(title);
+    expect(context.querySelector("[data-business-glass-frame],.optical-film")).toBeNull();
+    expect(page.querySelectorAll(".reader-business-context")).toHaveLength(1);
+    expect(title.closest(".p03-original-stage")).not.toBeNull();
     const reader=title.closest(".reader-original-title") as HTMLElement;
     expect(reader.querySelector("details[data-section=anchors]")).toHaveAttribute("tabindex","-1");
     const user=userEvent.setup();
@@ -384,6 +391,10 @@ describe("canonical content sample", () => {
     if(extension==="srt"){
       const rows=screen.getByRole("list",{name:"字幕正文"});
       expect(screen.getByLabelText("字幕定位索引")).toHaveAttribute("data-glass-surface","sidebar");
+      const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+      const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
+      expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
+      expect(context).not.toContainElement(screen.getByLabelText("字幕定位索引"));
       expect(within(rows).getAllByRole("listitem")).toHaveLength(2);
       expect(screen.queryByRole("region",{name:"已定位字幕段"})).toBeNull();
       fireEvent.click(screen.getByRole("button",{name:"原始文本"}));
@@ -549,6 +560,8 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace purpose="reader" onReadSource={read} onOpenImport={vi.fn()}/>);
     const original=await screen.findByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)});
     expect(screen.getByRole("heading",{name:"选择原件阅读"})).toBeVisible();
+    expect(screen.getByRole("heading",{name:"阅读与编辑",level:2}).closest(".stitch-reader-empty")).not.toBeNull();
+    expect(screen.queryByRole("region",{name:"阅读与编辑工具"})).toBeNull();
     expect(screen.queryByRole("heading",{name:"还没有可编辑的文档"})).toBeNull();
     fireEvent.click(original);
     expect(read).toHaveBeenCalledWith({source_id:source.source_id,source_revision:hash,sha256:hash,originalOnly:true});

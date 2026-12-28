@@ -226,6 +226,9 @@ body[data-page=reader] #toast:not(:empty){margin-block-end:calc(6px + env(safe-a
 .home-orbit-intro{padding:clamp(17px,5.3vh,44px) 0 20px;text-align:center}
 .home-greeting{font-size:13px;font-weight:600;line-height:1.45;margin:0 0 9px;color:var(--ink)}
 .home-orbit-intro h1{font-size:clamp(25px,7.2vw,36px);line-height:1.28;letter-spacing:-.035em;margin:0 0 18px;font-weight:750}
+/* Measure and paint only each actual welcome text box. Keep geometry
+   identical with or without the backdrop guard; padding exceeds its radius. */
+.home-orbit-intro>:is(.home-greeting,h1){inline-size:fit-content;max-inline-size:100%;margin-inline:auto;padding-inline:.4em}
 .home-command{display:grid;grid-template-columns:minmax(0,1fr) auto;min-height:54px;padding:3px;border:1px solid var(--line);border-radius:29px;background:var(--rail);box-shadow:var(--depth)}
 .home-command>button{min-height:46px;margin:0;padding:8px 11px;border:0;background:transparent;box-shadow:none;border-radius:24px;font-size:14px;white-space:nowrap}
 .home-command>.home-search{gap:8px;width:100%;font-weight:500;text-align:left;justify-content:flex-start}
@@ -317,6 +320,7 @@ main>.link:where([data-aaos-wall-readable]){color:var(--ink);text-decoration:und
 .brand[data-aaos-wall-ink=dark] .aaos-brand-mark{filter:brightness(0)!important}
 .brand[data-aaos-wall-ink=light] .aaos-brand-mark{filter:brightness(0) invert(1)!important}
 [data-aaos-wall-readable][data-aaos-backdrop-guard=true]{background-color:var(--aaos-wall-readable-fill);border-radius:6px}
+.home-orbit-intro>:is(.home-greeting,h1)[data-aaos-backdrop-guard=true]{border-radius:clamp(4px,.3em,8px)}
 #appearance-dialog{box-sizing:border-box;width:min(calc(100vw - 24px),460px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:24px;padding:16px;color:var(--ink);background:var(--solid-plane);box-shadow:var(--depth)}
 #appearance-dialog::backdrop{background:rgb(0 0 0 / .30)}
 #appearance-dialog input,#appearance-dialog select{width:100%;min-height:44px}

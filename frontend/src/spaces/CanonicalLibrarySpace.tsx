@@ -843,7 +843,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     if(currentDocument.current?.document_id!==saved.document_id||dirtyDocumentIds.current.has(saved.document_id)){setMessage("关系已保存；期间新增草稿保留，请读取冲突版本核对。");return;}
     setDocument(saved);setDocuments(old=>old.map(d=>d.document_id===saved.document_id?saved:d));setOpenedDocuments(old=>old.map(d=>d.document_id===saved.document_id?saved:d));setEditorEpoch(v=>v+1);
   }
-  async function openDocument(id:string,focus?:ReaderFocusRequest,proof?:NonNullable<typeof initialDocumentProof.current>) {
+  async function openDocument(id:string,focus?:ReaderFocusRequest,proof?:NonNullable<typeof initialDocumentProof.current>,resetOriginalPreview=false) {
     // Retained readers must re-read a clean document on explicit reactivation.
     // Reopening never replaces an independent draft or interrupts an in-flight write.
     const matches=(value:Pick<DocumentDto,"document_id"|"version"|"content_sha256">)=>!proof || value.document_id===proof.expected.document_id &&
@@ -869,7 +869,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       if(focus)setLoadedForFocus({request:focus,generation:epoch,document:active});
       working?.session.rememberScene("03",active.document_id);
       if (!active.source_id || (purpose==="reader" &&
-        (currentDocument.current?.document_id!==active.document_id ||
+        (resetOriginalPreview || currentDocument.current?.document_id!==active.document_id ||
          currentDocument.current?.source_id!==active.source_id ||
          currentDocument.current?.source_revision!==active.source_revision))) setShowSource(false);
       currentDocument.current = active;
@@ -1590,7 +1590,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     {nextDocumentCursor ? <button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>{loadingDocuments ? "正在加载文档…" : "加载更多文档"}</button> : null}
   </>;
   const originalTextCitation=source&&bytes&&!auxiliary?.anchorsUnavailable&&/\.(txt|md)$/i.test(source.original_name)?<OriginalTextCitation readingRegion={!document&&original?.media_type.startsWith("text/")?textRegion:undefined} sourceId={source.source_id} revision={source.source_revision} bytes={bytes} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(item=>item.anchor_id!==anchor.anchor_id),anchor])}/>:null;
-  const relationMapping=relationSelection?<IngestRelationsPanel key={JSON.stringify(relationSelection)} selection={relationSelection} document={document} documents={documents} dirty={dirtyDocumentIds.current.size>0||!!noteAttempt.current||!!sharedDraft} canWrite={documentLease.canWrite} write={relationWrite} onApplied={relationApplied} onPendingChange={pending=>{relationPending.current=pending;publishDirtyState();}} onOpenDocument={id=>{if(!dirty.current&&!writeInFlight.current)void openDocument(id);}} onMore={()=>void loadMoreDocuments()} hasMore={!!nextDocumentCursor}/>:null;
+  const relationMapping=relationSelection?<IngestRelationsPanel key={JSON.stringify(relationSelection)} selection={relationSelection} document={document} documents={documents} dirty={dirtyDocumentIds.current.size>0||!!noteAttempt.current||!!sharedDraft} canWrite={documentLease.canWrite} write={relationWrite} onApplied={relationApplied} onPendingChange={pending=>{relationPending.current=pending;publishDirtyState();}} onOpenDocument={id=>{if(!dirty.current&&!writeInFlight.current)void openDocument(id,undefined,undefined,true);}} onMore={()=>void loadMoreDocuments()} hasMore={!!nextDocumentCursor}/>:null;
   const folderRelations=<>
     <div className="space-section-region" data-section="folder" tabIndex={-1} aria-label="目录批量导入"><FolderIngest requestedBatch={relationSelection??undefined} onOpenSource={(id,job,revision)=>void openFolderSource(id,job,revision)} onSelectRelations={selectFolderRelations}/></div>
     {relationMapping}
@@ -1813,16 +1813,13 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   const returnCourseAction=onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
       initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
       <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null;
-  // Only an explicitly selected fixed member can own this contextual tool.
-  // An unrelated note, ordinary original or empty reader must not expose
-  // a second global folder-import journey. Pending requests stay reachable.
+  // Only an explicitly selected, read-back fixed member can own this tool.
+  // The initial request is not a settled reader: mounting the relation panel
+  // in the transient chooser could lose a batch read when the real owner
+  // mounts. Preserve any pending request regardless of later read status.
   const relationMatchesCurrent=Boolean(relationSelection && (relationPending.current ||
     (document ? document.source_id===relationSelection.source_id && document.source_revision===relationSelection.source_revision :
-     source ? source.source_id===relationSelection.source_id && source.source_revision===relationSelection.source_revision :
-     initialSourceTarget?.folder_member?.batch_id===relationSelection.batch_id &&
-       initialSourceTarget.folder_member.ordinal===relationSelection.ordinal &&
-       initialSourceTarget.source_id===relationSelection.source_id &&
-       initialSourceTarget.source_revision===relationSelection.source_revision)));
+     source ? source.source_id===relationSelection.source_id && source.source_revision===relationSelection.source_revision : false)));
   function manageSelectedBatch(){
     if(!relationSelection)return;
     if(relationPending.current||writeInFlight.current||dirty.current){setMessage("原关系请求、草稿或写入未确认，保留原映射；请先核对。");return;}
@@ -1922,7 +1919,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
         {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
   </>:null;
-  const readerUsesBusinessContext=purpose==="reader"&&!!document;
+  const readerUsesBusinessContext=purpose==="reader"&&!readerChooser;
   const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null;
   const readerStatusAndPosition=<>
     {!readerChooser && !subtitleDesk && (document || !readerSourceTools) && feedback}
@@ -1963,8 +1960,9 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       {readerPageHeading}
       <div className="reader-context-status-position">{readerStatusAndPosition}</div>
       {readerDocumentControls}
+      {!document&&!readerSourceTools?listControls:null}
     </section>:readerStatusAndPosition}
-    {!document&&!readerSourceTools&&!readerChooser?listControls:null}
+    {!readerUsesBusinessContext&&!document&&!readerSourceTools&&!readerChooser?listControls:null}
     {!document&&(readerSourceTools||source)?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}{purpose==="reader"?readerBatchTools:null}</GlassSurface></>:null}
     {document ? <>
       {!readerUsesBusinessContext&&readerDocumentControls}

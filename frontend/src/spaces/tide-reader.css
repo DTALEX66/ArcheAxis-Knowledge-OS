@@ -97,7 +97,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    The existing selected-reader actions are one contained, compact context
    strip, not another optical frame around the body or inspector. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
-.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
+.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] {
   & > .reader-business-context {
     display:flex;flex-direction:column;gap:6px;flex:0 0 auto;box-sizing:border-box;min-inline-size:0;
     padding:8px clamp(12px,1.25vw,20px);
@@ -115,6 +115,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > .stitch-reader-heading {margin:0;padding:0;border:0;min-inline-size:0;}
     & > .stitch-reader-toolbar {margin:0;padding:0;border:0;gap:6px 10px;}
   }
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
   & .stitch-reader-details > .reader-inspector-title {flex:0 0 auto;margin:0;padding-block-end:8px;}
   & .stitch-reader-spread > .stitch-reader-body > .stitch-reader-document {padding:0;}
   & .stitch-reader-body[data-original-open="true"] {align-items:flex-start;}

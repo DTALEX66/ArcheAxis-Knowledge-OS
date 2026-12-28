@@ -66,6 +66,32 @@ async function shot(name,w=390,candidate=true){
  await p.waitForTimeout(120)
  const g=await p.evaluate(()=>{const e=document.documentElement,nav=document.querySelector('nav'),peer=document.querySelector('main>.panel'),css=peer&&getComputedStyle(peer),r=e=>e.getBoundingClientRect();return {width:innerWidth,scrollWidth:e.scrollWidth,theme:e.dataset.theme,style:e.dataset.aaosSurfaceStyle,source:e.dataset.mobileBackdrop,frame:peer?{background:css.backgroundImage,backgroundColor:css.backgroundColor,boxShadow:css.boxShadow,blur:css.backdropFilter,edge:getComputedStyle(peer,'::after').backgroundImage,edgeWidth:parseFloat(getComputedStyle(peer,'::after').paddingTop),edgeContent:getComputedStyle(peer,'::after').content,edgePointerEvents:getComputedStyle(peer,'::after').pointerEvents}:null,nav:[r(nav).width,r(nav).height],title:document.querySelector('h1')?.textContent,cardNames:[...document.querySelectorAll('.card strong')].map(n=>n.textContent),resume:document.querySelector('.home-resume-text')?.textContent,brand:r(document.querySelector('.aaos-brand-mark')).width,overflow:[...document.querySelectorAll('header button,nav button')].filter(x=>r(x).width>0&&r(x).height>0&&getComputedStyle(x).visibility!=='hidden').filter(x=>r(x).width<43.5||r(x).height<43.5).length}})
  assert.equal(g.width,w);assert.equal(g.scrollWidth,w);assert.ok(g.brand>=142);assert.equal(g.overflow,0)
+ // Keep the existing wallpaper contrast guard, but measure its real text owner.
+ // The stock/portable flat welcome must not paint a full-row rectangular bar.
+ if(candidate){
+  const welcome=await p.evaluate(()=>{
+   const intro=document.querySelector('.home-orbit-intro');if(!intro)return null
+   const host=intro.getBoundingClientRect()
+   return Array.from(intro.querySelectorAll(':scope > .home-greeting,:scope > h1'),el=>{
+    const box=el.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(el)
+    const text=range.getBoundingClientRect(),css=getComputedStyle(el)
+    const padding=[parseFloat(css.paddingInlineStart),parseFloat(css.paddingInlineEnd)],radius=parseFloat(css.borderTopLeftRadius)
+    return {role:el.dataset.aaosWallReadable,box:box.toJSON(),text:text.toJSON(),host:host.toJSON(),padding,radius,
+     guard:el.dataset.aaosBackdropGuard==='true',fill:el.style.getPropertyValue('--aaos-wall-readable-fill'),background:css.backgroundColor}
+   })
+  })
+  if(welcome){
+   assert.equal(welcome.length,2)
+   for(const row of welcome){
+    const {box,text,host,padding,radius,guard,fill,background}=row
+    assert.ok(text.width>0&&box.width>0&&box.width<=text.width+padding[0]+padding[1]+2,JSON.stringify(row))
+    assert.ok(box.left>=host.left-1&&box.right<=host.right+1&&Math.abs((box.left+box.right-host.left-host.right)/2)<=1,JSON.stringify(row))
+    assert.ok(box.left<=text.left+.5&&box.right>=text.right-.5,JSON.stringify(row))
+    if(guard)assert.ok(fill.startsWith('rgb(')&&background!=='rgba(0, 0, 0, 0)'&&padding.every(v=>v>=radius-.1),JSON.stringify(row))
+   }
+   g.welcomeText=welcome
+  }
+ }
  const file=join(out,name+'.png');await p.screenshot({path:file,animations:'disabled'})
  report.shots.push({name,...g,sha256:digest(readFileSync(file))});write();console.log('SHOT',name)
  return g

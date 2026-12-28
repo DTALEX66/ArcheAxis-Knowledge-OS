@@ -2109,8 +2109,23 @@ def assert_split_dock_reader_geometry(g, window_width):
         assert inner["contentWidth"] >= 220 and inner["scrollWidth"] <= inner["clientWidth"] + 2, g
     assert abs(g["document"]["width"] - g["body"]["contentWidth"]) <= 2, g
     assert abs(g["document"]["x"] - g["body"]["contentLeft"]) <= 2 and abs(g["document"]["right"] - g["body"]["contentRight"]) <= 2, g
-    assert g["details"]["y"] >= g["spread"]["bottom"] - 1, g
-    assert g["details"]["y"] >= g["document"]["bottom"] - 1, g
+    # A long document's raw bottom legitimately exceeds its scroll viewport.
+    # Both business peers must clip their own scroll owner, not overlap each other.
+    for frame, owner in (("spread", "body"), ("details", "inspector")):
+        peer, inner = g[frame], g[owner]
+        assert peer["overflowY"] in ("clip", "hidden"), g
+        assert inner["overflowY"] in ("auto", "scroll"), g
+        assert inner["height"] > 0 and inner["clientHeight"] > 0, g
+        assert inner["y"] >= peer["y"] - 1 and inner["bottom"] <= peer["bottom"] + 1, g
+        assert 0 <= inner["scrollTop"] <= max(0, inner["scrollHeight"] - inner["clientHeight"]) + 1, g
+    body, document, host = g["body"], g["document"], g["host"]
+    assert body["scrollHeight"] > body["clientHeight"] + 1, g
+    assert document["height"] > body["clientHeight"] and document["height"] <= body["scrollHeight"] + 2, g
+    assert body["y"] - 1 <= document["y"] + body["scrollTop"], g
+    assert document["bottom"] + body["scrollTop"] <= body["y"] + body["scrollHeight"] + 2, g
+    assert g["details"]["y"] >= max(g["spread"]["bottom"], body["bottom"]) - 1, g
+    assert host["overflowY"] in ("auto", "scroll") and host["scrollHeight"] > host["clientHeight"], g
+    assert 0 <= host["scrollTop"] <= host["scrollHeight"] - host["clientHeight"] + 1, g
 
 
 def read_split_dock_library(browser, problems, theme):
@@ -2228,6 +2243,17 @@ def read_split_dock_library(browser, problems, theme):
                 page.screenshot(path=str(ARTIFACTS / f"split-dock-reader-{theme}-{viewport[0]}-{label}.png"),full_page=True)
                 preserve_geometry()
         assert reach["document_last"]["trusted_wheels"] > 0 and reach["return_document"]["trusted_wheels"] > 0, reach
+        # Prove trusted wheels actually traversed the reader's own long-text scroll range
+        # and the outer split host, not just a neighboring pane or visual hit alone.
+        for stage in reach.values():
+            assert_split_dock_reader_geometry(stage["geometry"], viewport[1])
+        first, last, returned = (reach[label]["geometry"] for label in
+                                 ("document_first", "document_last", "return_document"))
+        assert last["body"]["scrollTop"] > first["body"]["scrollTop"] + 1, reach
+        assert returned["body"]["scrollTop"] < last["body"]["scrollTop"] - 1, reach
+        assert abs(returned["body"]["scrollTop"] - first["body"]["scrollTop"]) <= 1, reach
+        host_positions = [stage["geometry"]["host"]["scrollTop"] for stage in reach.values()]
+        assert max(host_positions) - min(host_positions) > 1, reach
         control.click_revealed_selector(scope+"//button[@aria-label='属性与引用']")
         reader.locator('.stitch-reader-details').wait_for(state='hidden')
         assert properties.get_attribute('aria-expanded') == 'false'
