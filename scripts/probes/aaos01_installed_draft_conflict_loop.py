@@ -8,9 +8,11 @@ mutate a native bridge, claim physical IME, or qualify the Owner nine-step loop.
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 import re
 import time
+from pathlib import Path
 
 ROUTE = "/api/v1/workspace/ui-state"
 READS = frozenset({"ui_state_read", "document_get", "document_version", "workspace_backups"})
@@ -166,6 +168,48 @@ def assert_restart(receipt):
     assert receipt["old_portable_root"] == receipt["new_portable_root"]
 
 
+def open_backup_tab(ui):
+    """Reuse the current P19 tab/rail ownership gate from the grouped probe."""
+    path = Path(__file__).with_name("aaos01_grouped_owner_loop.py")
+    spec = importlib.util.spec_from_file_location("conflict_backup_navigation", path)
+    assert spec is not None and spec.loader is not None
+    grouped = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(grouped)
+    grouped.open_backup_settings(ui)
+
+
+def selected_diagnostic_payload(js, wait, label):
+    """Read exactly the selected open record, not a prior record with the same label."""
+    records = "[...document.querySelectorAll('.diagnostic-center .diagnostic-console li[data-diagnostic-selected=true] > details[open]')]"
+    selected = records + ".filter(n=>n.querySelector('summary')?.textContent.startsWith(" + json.dumps(label + " · ") + "))"
+    wait("return " + selected + ".length===1 && !!" + selected + "[0].querySelector('pre')")
+    actual = js("return " + selected + ".map(n=>n.querySelector('pre').textContent)")
+    assert len(actual) == 1, "Diagnostic identity missing or ambiguous: " + label
+    return json.loads(actual[0])
+
+
+def close_diagnostic(ui, wait):
+    ui.click_selector('.diagnostic-center button[aria-label="关闭系统与诊断"]', "css selector")
+    wait("return !document.querySelector('.diagnostic-center')")
+
+
+def backup_row(ui, js, wait, backup, backups):
+    """Use the exact visible owned backup row and verify full identity before restore."""
+    suffix = backup["backup_id"][-8:]
+    assert [item for item in backups if item["backup_id"].endswith(suffix)] == [backup], "Backup suffix is ambiguous or unavailable"
+    label = json.dumps("备份 · 尾号 " + suffix, ensure_ascii=False)
+    row = "//section[@aria-label='一致备份']//li[strong=" + label + "]"
+    wait("const nodes=document.evaluate(" + json.dumps(row) +
+         ",document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);"
+         "const n=nodes.snapshotItem(0);return nodes.snapshotLength===1&&n.getClientRects().length>0"
+         "&&!n.closest('[hidden],[inert],[aria-hidden=true]')&&getComputedStyle(n).visibility==='visible';")
+    ui.click_selector(row + "//button[@data-diagnostic-label='备份详细信息']", "xpath")
+    actual = selected_diagnostic_payload(js, wait, "备份详细信息")
+    assert isinstance(actual, dict) and actual.get("backup") == backup, "Backup diagnostic identity/SHA mismatch"
+    close_diagnostic(ui, wait)
+    return row
+
+
 def assert_comparison_snapshot(ui, js, wait, label, content):
     """Read the owned fixture's preview and exact payload through the real UI."""
     scope = '[aria-label="文档版本冲突恢复"] section[aria-label="' + label + '"]'
@@ -175,18 +219,11 @@ def assert_comparison_snapshot(ui, js, wait, label, content):
     # This fixture deliberately has one paragraph; a correct raw receipt cannot
     # substitute for a wrong or missing human-readable comparison.
     assert text == content["content"][0]["content"][0]["text"], "Comparison preview mismatch: " + label
-    button = scope + ' button[aria-label="状态与诊断：' + label + '结构记录"]'
+    button = scope + ' button[data-diagnostic-label="' + label + '结构记录"]'
     ui.click_selector(button, "css selector")
-    # 原始结构已集中到运行诊断；保持三份 JSON 严格等值核对，
-    # 不恢复旧的正文内工程数据，也不通过 JS 触发按钮。
-    records = "[...document.querySelectorAll('.diagnostic-center .diagnostic-console details[open]')]"
-    selected = records + ".filter(n=>n.querySelector('summary')?.textContent.startsWith(" + json.dumps(label + "结构记录 · ") + "))"
-    wait("return " + selected + ".length===1 && !!" + selected + "[0].querySelector('pre')")
-    actual = js("return " + selected + ".map(n=>n.querySelector('pre').textContent)")
-    assert len(actual) == 1, "Comparison diagnostic identity missing or ambiguous: " + label
-    assert json.loads(actual[0]) == content, "Comparison identity/content mismatch: " + label
-    ui.click("关闭运行诊断")
-    wait("return !document.querySelector('.diagnostic-center')")
+    # 原始结构仍在统一诊断中逐字比较，不恢复正文中的工程数据。
+    assert selected_diagnostic_payload(js, wait, label + "结构记录") == content, "Comparison identity/content mismatch: " + label
+    close_diagnostic(ui, wait)
 
 
 def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, restart,
@@ -207,15 +244,13 @@ def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, 
     before = read("ui_state_read")
     assert_journal(before, {}, fixture["workspace_id"], fixture["initial_epoch"])
     navigate("19")
-    ui.click("工作区与恢复")
-    ui.click("刷新备份列表")
+    open_backup_tab(ui)
+    ui.click("刷新备份列表", "//section[@aria-label='一致备份']")
     backups = read("workspace_backups")["backups"]
     assert [item for item in backups if item["backup_id"] == fixture["backup"]["backup_id"]] == [fixture["backup"]]
-    # Bind the real button to exactly this backup row, rather than first-match.
-    filename = json.dumps(fixture["backup"]["filename"])
-    row = "//section[@aria-label='一致备份']//li[strong=" + filename + "]"
+    row = backup_row(ui, js, wait, fixture["backup"], backups)
     ui.click("检查此备份", row)
-    ui.click("确认恢复整个工作区")
+    ui.click("确认恢复整个工作区", "//div[@aria-label='确认恢复整个工作区']")
     wait("return document.body.innerText.includes('整个工作区已恢复，并已重新打开确认')")
     candidate = read("ui_state_read")
     assert candidate["workspace_id"] == fixture["workspace_id"]

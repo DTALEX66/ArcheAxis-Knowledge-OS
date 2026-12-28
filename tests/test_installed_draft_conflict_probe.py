@@ -200,8 +200,10 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
             selector = json.loads(script.split("document.querySelector(", 1)[1].rsplit(").textContent", 1)[0])
             return next(value['content'][0]['content'][0]['text'] for label,value in comparisons.items() if label in selector)
         if 'diagnostic-console' in script:
-            label = json.loads(script.split('startsWith(', 1)[1].split('))', 1)[0]).removesuffix('结构记录 · ')
-            return [json.dumps(comparisons[label])]
+            label = json.loads(script.split('startsWith(', 1)[1].split('))', 1)[0]).removesuffix(' · ')
+            if label == '备份详细信息':
+                return [json.dumps({'backup': fixture['backup']})]
+            return [json.dumps(comparisons[label.removesuffix('结构记录')])]
         return fixture['drafts'][b['document_id']]['editor_json']['content'][0]['content'][0]['text']
     def restart():
         actions.append(('normal_restart_contract',))
@@ -212,6 +214,7 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
         assert predicate(value)
         return value
     monkeypatch.setattr(probe,'poll',poll_once)
+    monkeypatch.setattr(probe,'open_backup_tab',lambda ui:actions.append(('trusted_current_backup_tab_contract',)))
     report=probe.run_ui(fixture, ui=Controls(), bridge=bridge, js=js,
         wait=lambda script: actions.append(('observation_only_wait', script)),
         navigate=lambda page: actions.append(('trusted_sidebar_alert_contract',page)),
@@ -222,10 +225,14 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
     assert report['saved_a']['version']==3 and report['remaining_b']=={b['document_id']:fixture['drafts'][b['document_id']]}
     assert report['owner_acceptance']=='NOT_EXECUTED'
     labels=[action[1] for action in actions if action[0]=='trusted_click_contract']
-    assert labels.index('工作区与恢复') < labels.index('刷新备份列表')
+    assert actions.index(('trusted_current_backup_tab_contract',)) < next(i for i,a in enumerate(actions) if a[:2]==('trusted_click_contract','刷新备份列表'))
+    assert labels.index('刷新备份列表') < labels.index('检查此备份') < labels.index('确认恢复整个工作区')
+    exact_row = next(action[2] for action in actions if action[:2] == ('trusted_click_contract','检查此备份'))
+    assert exact_row.endswith('li[strong="备份 · 尾号 dddddddd"]')
+    assert ('trusted_element_contract', exact_row + "//button[@data-diagnostic-label='备份详细信息']", 'xpath') in actions
     assert labels.index('保留恢复候选') < labels.index('保存草稿') < labels.index('读取当前版本并比较（保留草稿）')
     assert labels.count('明确保留本稿并按已比较版本保存')==1
-    assert labels.count('关闭运行诊断') == 3
+    assert actions.count(('trusted_element_contract','.diagnostic-center button[aria-label="关闭系统与诊断"]','css selector')) == 4
     assert all(action[1] in probe.READS for action in actions if action[0]=='readonly_bridge')
     assert docs[b['document_id']]==b
     assert len(report['reader_observations']) == 2
@@ -320,5 +327,31 @@ def test_comparison_diagnostics_refuses_wrong_or_ambiguous_payload(fault):
                          click=lambda label: clicks.append(label))
     with pytest.raises((AssertionError, json.JSONDecodeError)):
         probe.assert_comparison_snapshot(ui, js, lambda script: None, '原基准', content)
-    assert '关闭运行诊断' not in clicks
+    assert not any('关闭系统与诊断' in str(item) for item in clicks)
     assert not any('明确保留本稿' in str(item) for item in clicks)
+
+
+@pytest.mark.parametrize('fault', ['id', 'sha', 'missing', 'duplicate', 'invalid_json', 'ambiguous_suffix'])
+def test_backup_row_refuses_wrong_or_ambiguous_identity_before_restore(fault):
+    import json
+    from types import SimpleNamespace
+    _, fixture = initialized()
+    backup = fixture['backup']
+    other = {**backup, 'backup_id': 'a' * 24 + backup['backup_id'][-8:]}
+    backups = [backup, other] if fault == 'ambiguous_suffix' else [backup]
+    clicks = []
+    def js(script):
+        assert 'diagnostic-console' in script
+        if fault == 'missing': return []
+        if fault == 'duplicate': return [json.dumps({'backup': backup})] * 2
+        if fault == 'invalid_json': return ['not JSON']
+        value = {**backup}
+        if fault == 'id': value['backup_id'] = other['backup_id']
+        if fault == 'sha': value['sha256'] = 'a' * 64
+        return [json.dumps({'backup': value})]
+    ui = SimpleNamespace(click_selector=lambda *args: clicks.append(args))
+    with pytest.raises((AssertionError, json.JSONDecodeError)):
+        probe.backup_row(ui, js, lambda script: None, backup, backups)
+    assert not any('关闭系统与诊断' in str(item) or '确认恢复' in str(item) for item in clicks)
+    if fault == 'ambiguous_suffix':
+        assert clicks == []
