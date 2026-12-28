@@ -19,10 +19,14 @@ import { focusVisibleTarget } from "../presentation/focus";
 import { AaosIcon } from "../components/AaosIcon";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
+import { ReaderVersionTimeline } from "../components/ReaderVersionTimeline";
 
 type Obj=Record<string,unknown>;
 type Draft={value:AiAsset;envelope:Obj;base:DocumentDto|null;serial:number;dirty:boolean};
 type SaveAction=AiAsset["state"]|"review";
+type HistoryReadKey={base:AssetSnapshot;version:number;generation:number;seq:number;serial:number};
+type HistoricalAsset={base:AssetSnapshot;document:DocumentDto;asset:AiAsset};
+type HistoryNotice={key:HistoryReadKey;phase:"loading"|"failed";reason?:unknown};
 type Attempt={operation:"document_create"|"document_draft";payload:Obj;id:string;version:number;title:string;serial:number;value:AiAsset;source_id:string|null;source_revision:string|null};
 const object=(v:unknown):Obj=>{if(!v||typeof v!=="object"||Array.isArray(v))throw new Error("不兼容的资产对象");return v as Obj;};
 const ordered=(v:unknown):unknown=>Array.isArray(v)?v.map(ordered):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,ordered(x)])):v;
@@ -134,6 +138,60 @@ function FixedAssetReading({doc,asset,dirty,onOpenReference}:{doc:DocumentDto;as
     {(asset.provenance.length||asset.scope.length)?<p className="tide-ai-muted">引用为此版本保存的记录；请打开对应引用核对原件及可用状态。</p>:null}
   </section>;
 }
+/** History projects only the authorised, read-back response; no eager reference or packet reads. */
+function HistoricalAssetReading({record,currentVersion,onOpenReference}:{record:HistoricalAsset;currentVersion:number;onOpenReference?:(reference:ObjectReference)=>void}){
+  const {document:doc,asset}=record;
+  const content=typeof asset.content==="string"?asset.content:JSON.stringify(asset.content,null,2);
+  const savedState=assetStage(asset).state;
+  const kindLabel={memory:"记忆",knowledge_package:"知识包",rule:"规则",skill:"技能",experience:"经验"}[asset.kind];
+  const refs=(label:string,items:ObjectReference[])=><div className="tide-fixed-references" aria-label={`历史${label}`}>
+    <h4>历史{label} · {items.length} 项固定引用</h4>
+    {!items.length?<p className="tide-ai-muted">该版本未登记。</p>:<ul>{items.map((reference,index)=>{
+      const kind=reference.kind==="document"?"文档 v"+reference.version:reference.kind==="source"?"原件":"知识";
+      return <li className="tide-reference-row" key={JSON.stringify([reference,index])}>
+        <span className="tide-reference-name">{label} {index+1} · {kind}</span>
+        {onOpenReference?<AaosButton variant="ghost" onClick={()=>onOpenReference(reference)}>查看历史{label} {index+1}</AaosButton>:null}
+        <details className="tide-reference-technical"><summary>该版本记录的固定身份</summary>
+          <small>{reference.kind==="document"?reference.document_id+(reference.block_id?" · 块 "+reference.block_id:""):reference.kind==="source"?reference.source_id+" · 指纹 "+reference.sha256:reference.knowledge_id}</small>
+        </details>
+      </li>;
+    })}</ul>}
+  </div>;
+  const snapshots=(label:string,items:AssetSnapshot[])=><div className="tide-fixed-references" aria-label={label}>
+    <h4>{label} · {items.length} 项</h4>
+    {!items.length?<p className="tide-ai-muted">该版本无记录。</p>:<ul>{items.map((item,index)=><li key={JSON.stringify([item,index])}><strong>{label} {index+1} · v{item.version}</strong>
+      <details><summary>固定版本身份</summary><p>{item.document_id} · 指纹 {item.content_sha256}</p></details></li>)}</ul>}
+  </div>;
+  return <section className="tide-fixed-reading" aria-label="历史资产只读检视">
+    <h4 tabIndex={0}>历史 v{doc.version} 只读</h4>
+    <p>{documentDisplayTitle(doc.title)} · {doc.version===currentVersion?"所选为当前保存版的只读回执":`当前已保存 v${currentVersion}，此处仅显示旧版 v${doc.version}`}</p>
+    <p className="tide-ai-muted">仅为该固定版本当时保存的记录，不代表当前采用、引用可用或使用授权；不会修改资产、准备上下文包或执行任务。</p>
+    <dl className="tide-ai-facts">
+      <div><dt>历史记录状态</dt><dd>{savedState}</dd></div>
+      <div><dt>历史资产类型</dt><dd>{kindLabel}</dd></div>
+      <div><dt>历史用途</dt><dd>{asset.purpose||"未填写"}</dd></div>
+      <div><dt>该版本记录的到期</dt><dd>{expiryDescription(asset.expires_at)}</dd></div>
+    </dl>
+    <h4>历史资产正文</h4>
+    {content?<pre className="tide-fixed-content" aria-label="历史资产完整正文" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{content}</pre>:<p className="tide-ai-muted">该版本未填写内容。</p>}
+    {refs("来源",asset.provenance)}
+    {refs("适用范围",asset.scope)}
+    {(asset.provenance.length||asset.scope.length)?<p className="tide-ai-muted">这里不自动读取引用内容；如需核对，由你打开对应固定引用，当前可用状态另行核对。</p>:null}
+    {snapshots("历史知识包成员",asset.members)}
+    {snapshots("历史冲突版本",asset.conflicts)}
+    {asset.revises?snapshots("历史修订依据",[asset.revises]):null}
+    {asset.review?<details><summary>此版本保存的人工评审</summary>
+      <p>记录结果：{{passed:"通过",failed:"未通过",unmeasured:"未测量"}[asset.review.outcome]} · {asset.review.reviewer||"未填写署名"}</p>
+      <p>{asset.review.basis}</p>
+      <ul>{asset.review.judgments.map((j,i)=><li key={JSON.stringify([j.criterion_id,i])}>准则 {i+1}（{j.criterion_id}） · {{passed:"通过",failed:"未通过",unmeasured:"未测量"}[j.outcome]}<p>{j.basis}</p></li>)}</ul>
+      {snapshots("评审绑定资产",[asset.review.asset])}{snapshots("评审绑定准则",[asset.review.rubric])}
+    </details>:<p className="tide-ai-muted">该版本没有已保存的人工评审。</p>}
+    <details><summary>历史文档身份与诊断</summary><p>{doc.document_id} · v{doc.version} · 指纹 {doc.content_sha256}</p>
+      {doc.source_id?<p>该记录载明关联原件 {doc.source_id} · {doc.source_revision||"原件版本未记录"}</p>:null}
+      <RawReceiptButton label="完整资产历史" payload={doc}/>
+    </details>
+  </section>;
+}
 const GRANT_PENDING_NOTICE="请先取消或保存当前授权草稿，或核对待处理的授权操作。当前固定资产保留。";
 const blank=():Draft=>({value:{schema:"archeaxis.ai-asset/v1",kind:"memory",content:"",purpose:"",scope:[],provenance:[],expires_at:null,state:"candidate",members:[],conflicts:[],revises:null,review:null,source_payload:null},envelope:{type:"doc",content:[]},base:null,serial:0,dirty:false});
 /** Parser supplied by the generated-contract integration. Never strip unsupported fields. */
@@ -155,7 +213,8 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   const discardRequest=useRef<{draft:Draft;serial:number;opener:HTMLButtonElement;confirmed:boolean}|null>(null);
   const [grantActionHost,setGrantActionHost]=useState<HTMLDivElement|null>(null);
   const [grantDraftHost,setGrantDraftHost]=useState<HTMLDivElement|null>(null);
-  const [unsupported,setUnsupported]=useState<DocumentDto|null>(null),[history,setHistory]=useState<DocumentDto|null>(null),[historyVersion,setHistoryVersion]=useState("1");
+  const [unsupported,setUnsupported]=useState<DocumentDto|null>(null),[history,setHistory]=useState<HistoricalAsset|null>(null),[historyVersion,setHistoryVersion]=useState("1"),[historyNotice,setHistoryNotice]=useState<HistoryNotice|null>(null);
+  const historyHeading=useRef<HTMLHeadingElement>(null);
   const [picker,setPicker]=useState<"scope"|"provenance"|"members"|"conflicts"|"revises"|"rubric"|null>(null),pickerRef=useRef<typeof picker>(null);
   const [raw,setRaw]=useState<string|null>(null),rawRef=useRef<string|null>(null),[expiry,setExpiry]=useState<string|null>(null),expiryRef=useRef<string|null>(null),[rubric,setRubric]=useState<MachineRubricDto|null>(null),[review,setReview]=useState<AssetReview|null>(null);
   const documentLease=useDocumentWriteLease(draft.current.base?.document_id);
@@ -198,20 +257,39 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     if(review&&!attempt.current&&state!=="review"&&state!=="adopted"){setMessage("请先保存或取消评审。");return;}
     if(state==="review"&&(!current.base||current.dirty||!review||!equal(review.asset,snapshot(current.base))||!review.reviewer.trim()||!review.basis.trim()||review.judgments.some(j=>!j.basis.trim()))){setMessage("保存候选后再填写评审依据。");return;}
     if(state==="adopted"&&(!current.base||current.dirty||!adoptionReview||adoptionReview.outcome!=="passed"||(review&&!equal(review.asset,snapshot(current.base))))){setMessage("请先保存候选并逐项评审。");return;}
-    saving.current=true;setBusy(true);setError(null);publish();let ack=false;
+    historyEpoch.current++;saving.current=true;setBusy(true);setError(null);publish();let ack=false;
     try{if(!attempt.current){const savedReview=state==="review"&&review?{...review,outcome:review.judgments.some(j=>j.outcome==="failed")?"failed" as const:review.judgments.some(j=>j.outcome==="unmeasured")?"unmeasured" as const:"passed" as const}:adoptionReview;
       const value=structuredClone({...current.value,...(state?{state:state==="review"?"candidate" as const:state,review:state==="adopted"||state==="review"?savedReview:current.value.review}:{})});const editor={...current.envelope,attrs:{...(current.envelope.attrs?object(current.envelope.attrs):{}),archeaxis_ai_asset:value}},requestId=`asset_${crypto.randomUUID()}`;
       attempt.current=current.base?{operation:"document_draft",payload:{document_id:current.base.document_id,body:{expected_version:current.base.version,editor_json:editor}},id:current.base.document_id,version:current.base.version+1,title:current.base.title,serial:current.serial,value,source_id:current.base.source_id,source_revision:current.base.source_revision}:{operation:"document_create",payload:{body:{create_request_id:requestId,title:value.purpose.trim()||"AI 资产候选",editor_json:editor}},id:await documentRequestIdentity(requestId),version:1,title:value.purpose.trim()||"AI 资产候选",serial:current.serial,value,source_id:null,source_revision:null};}
       const f=attempt.current,written=await coreCommand<DocumentDto>(f.operation,structuredClone(f.payload));ack=true;const read=await coreCommand<DocumentDto>("document_get",{document_id:f.id});if(!verify(written,f)||!verify(read,f)||written.content_sha256!==read.content_sha256)throw new Error("资产保存回读不一致");current.base=futureHost.remember(read,hostRead);current.envelope=structuredClone(object(read.editor_json));if(current.serial===f.serial)current.value=structuredClone(f.value);current.dirty=current.serial!==f.serial;attempt.current=null;setReview(null);setRubric(null);setMessage(current.dirty?"已确认提交版本，后续草稿已保留。":"已保存并核对资产。");void list();
     }catch(e){if(!ack&&e instanceof ApiError&&[400,403,422].includes(e.status))attempt.current=null;setError(e);setMessage(attempt.current?"保存结果待核对，已保留草稿。":"未保存，已保留草稿。");}finally{saving.current=false;if(mounted.current){setBusy(false);publish();}}}
-  async function reconcile(){const hostRead=futureHost.capture(),f=attempt.current;if(!f||saving.current)return;saving.current=true;publish();try{const read=await coreCommand<DocumentDto>("document_get",{document_id:f.id});if(!verify(read,f))throw new Error("读回版本不符，已保留草稿");const current=draft.current;current.base=futureHost.remember(read,hostRead);current.envelope=structuredClone(object(read.editor_json));if(current.serial===f.serial)current.value=structuredClone(f.value);current.dirty=current.serial!==f.serial;attempt.current=null;setReview(null);setRubric(null);setMessage("已确认原保存，后续草稿已保留。");void list();}catch(e){setError(e);}finally{saving.current=false;publish();}}
-  async function readHistory(){if(!draft.current.base||saving.current||pickerRef.current||rawRef.current!==null||expiryRef.current!==null)return;const base=draft.current.base,version=Number(historyVersion),generation=++historyEpoch.current,seq=epoch.current,serial=draft.current.serial;if(!Number.isSafeInteger(version)||version<1||version>base.version){setError("请输入已有版本。");return;}try{const doc=await coreCommand<DocumentDto>("document_version",{document_id:base.document_id,version});if(doc.document_id!==base.document_id||doc.version!==version)throw new Error("历史身份不符");if(mounted.current&&generation===historyEpoch.current&&seq===epoch.current&&serial===draft.current.serial)setHistory(doc);}catch(e){if(mounted.current&&generation===historyEpoch.current)setError(e);}}
+  async function reconcile(){const hostRead=futureHost.capture(),f=attempt.current;if(!f||saving.current)return;historyEpoch.current++;saving.current=true;publish();try{const read=await coreCommand<DocumentDto>("document_get",{document_id:f.id});if(!verify(read,f))throw new Error("读回版本不符，已保留草稿");const current=draft.current;current.base=futureHost.remember(read,hostRead);current.envelope=structuredClone(object(read.editor_json));if(current.serial===f.serial)current.value=structuredClone(f.value);current.dirty=current.serial!==f.serial;attempt.current=null;setReview(null);setRubric(null);setMessage("已确认原保存，后续草稿已保留。");void list();}catch(e){setError(e);}finally{saving.current=false;publish();}}
+  function historyCurrent(key:HistoryReadKey){
+    const base=draft.current.base;
+    return mounted.current&&!!base&&key.generation===historyEpoch.current&&key.seq===epoch.current&&key.serial===draft.current.serial&&equal(key.base,snapshot(base));
+  }
+  function closeHistory(){historyEpoch.current++;setHistory(null);setHistoryNotice(null);historyHeading.current?.focus({preventScroll:true});historyHeading.current?.scrollIntoView?.({block:"nearest"});}
+  async function readHistory(version=Number(historyVersion)){
+    if(!draft.current.base||saving.current||pickerRef.current||rawRef.current!==null||expiryRef.current!==null||unsupported)return;
+    const base=draft.current.base,key:HistoryReadKey={base:snapshot(base),version,generation:++historyEpoch.current,seq:epoch.current,serial:draft.current.serial};
+    if(!Number.isSafeInteger(version)||version<1||version>base.version){setHistoryNotice({key,phase:"failed",reason:"请输入已有版本。"});return;}
+    setHistoryVersion(String(version));setHistoryNotice({key,phase:"loading"});
+    try{
+      const doc=await coreCommand<DocumentDto>("document_version",{document_id:base.document_id,version});
+      if(doc.document_id!==base.document_id||doc.version!==version||!/^[a-f0-9]{64}$/.test(doc.content_sha256)||
+        (version===base.version&&doc.content_sha256!==base.content_sha256))throw new Error("历史身份不符");
+      const asset=readAsset(doc);
+      if(historyCurrent(key)){setHistory({base:key.base,document:doc,asset});setHistoryNotice(null);}
+    }catch(reason){if(historyCurrent(key))setHistoryNotice({key,phase:"failed",reason});}
+  }
   function reference(ref:ObjectReference){const target=pickerRef.current;if(target!=="scope"&&target!=="provenance")return;edit({[target]:[...draft.current.value[target],ref]});selectPicker(null);}
   function picked(s:AssetSnapshot,doc:DocumentDto){const target=pickerRef.current;if(target==="rubric"){if(!draft.current.base||draft.current.dirty)return;try{const value=assertCoreDto<MachineRubricDto>("MachineRubricDto",object(object(doc.editor_json).attrs).archeaxis_machine_rubric);setRubric(value);setReview({asset:snapshot(draft.current.base),rubric:s,reviewer:"",basis:"",judgments:value.criteria.map(c=>({criterion_id:c.criterion_id,outcome:"unmeasured",basis:""})),outcome:"unmeasured"});}catch(e){setError(e);}}else if(target==="members"||target==="conflicts")edit({[target]:[...draft.current.value[target],s]});else if(target==="revises")edit({revises:s});selectPicker(null);}
   const current=draft.current,v=current.value,readonly=busy||!documentLease.canWrite||v.state==="withdrawn"||!!unsupported,adoptionReview=review??v.review;
   const feedback = <>{message?<p role="status">{message}</p>:null}{error!=null?<><p role="alert">{failureMessage(error)}</p><RawReceiptButton label="资产操作失败" payload={error}/></>:null}</>;
   const recoveryActions=attempt.current?<div className="tide-ai-actions"><button disabled={busy} onClick={()=>void save()}>重试原资产保存</button><button disabled={busy} onClick={()=>void reconcile()}>核对原资产保存</button></div>:null;
   const selection=current.base&&!unsupported?current.base:null;
+  const inspected=selection&&history&&equal(history.base,snapshot(selection))?history:null;
+  const historyStatus=historyNotice&&historyCurrent(historyNotice.key)&&selection?historyNotice:null;
   // Read-only facts are projected from the exact saved DTO, not the current edit buffer.
   let fixedAsset:AiAsset|null=null;
   if(selection)try{fixedAsset=readAsset(selection);}catch{/* A failed parse is not a verified read view. */}
@@ -310,7 +388,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   </div>
   <button disabled={readonly} onClick={()=>selectPicker("revises")}>选择修订原版本</button>{v.revises?<><button onClick={()=>onOpenReference?.({kind:"document",document_id:v.revises!.document_id,version:v.revises!.version,block_id:null})}>查看被修订版本 {v.revises.version}</button><button disabled={readonly} onClick={()=>edit({revises:null})}>取消修订关联</button></>:null}
   {current.base?<p>正在查看《{current.base.title}》第 {current.base.version} 版。{v.state==="withdrawn"?"已撤回，保留历史版本。":current.dirty?"修改尚未生效，请先保存当前版本。":v.state==="adopted"?"已采用。撤回后停止后续使用，旧版本和已产生的历史记录仍保留。":adoptionReview?.outcome==="passed"?"评审已通过，采用后仍需另行授权使用。":"请先完成人工评审，通过后才能采用。"}</p>:<p>先保存候选，再评审和采用。保存候选不会授权 AI 使用。</p>}
-  <label>历史版本<input value={historyVersion} onChange={e=>{historyEpoch.current++;setHistoryVersion(e.target.value);}}/></label><button disabled={!current.base||busy} title={!current.base?"需要先保存或读取一个资产版本":undefined} onClick={()=>void readHistory()}>读取资产历史</button>{history?<><p>历史 v{history.version} 只读</p><RawReceiptButton label="完整资产历史" payload={history}/></>:null}{v.source_payload!==null?<RawReceiptButton label="保全来源载荷" payload={v.source_payload}/>:null}</div></>:null}
+  {v.source_payload!==null?<RawReceiptButton label="保全来源载荷" payload={v.source_payload}/>:null}</div></>:null}
   </section>
   <section className="tide-ai-panel tide-ai-queue" aria-label="已保存资产与评审队列">
     <h2>资产与评审队列</h2>
@@ -366,6 +444,19 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
        </div>
       </>}
   </section>
+  {selection?<section className="tide-ai-panel tide-fixed-reading" aria-label="资产历史版本">
+    <h3 ref={historyHeading} tabIndex={-1}>资产历史版本</h3>
+    <p className="tide-ai-muted">读取固定版只查看其保存的记录，不覆盖当前资产或草稿。</p>
+    <fieldset disabled={busy||raw!==null||expiry!==null||!!picker} className="tide-asset-history-controls">
+      <legend>选择已保存版本</legend>
+      <ReaderVersionTimeline key={JSON.stringify(snapshot(selection))} current={selection.version} viewed={inspected?.document.version} onRead={version=>void readHistory(version)}/>
+      <label>历史版本<input type="number" min={1} max={selection.version} value={historyVersion} onChange={e=>{historyEpoch.current++;setHistoryVersion(e.target.value);}}/></label>
+      <AaosButton type="button" variant="secondary" onClick={()=>void readHistory()}>读取资产历史</AaosButton>
+    </fieldset>
+    {historyStatus?.phase==="loading"?<p role="status">正在读取第 {historyStatus.key.version} 版…</p>:null}
+    {historyStatus?.phase==="failed"?<div role="alert"><p>历史版本读取失败：{failureMessage(historyStatus.reason)}。{inspected?"保留上次已读取的固定版本。":"未显示未核对的历史记录。"}</p><RawReceiptButton label="历史读取失败详情" payload={historyStatus.reason}/></div>:null}
+    {inspected?<><AaosButton type="button" variant="secondary" onClick={closeHistory}>关闭历史检视</AaosButton><HistoricalAssetReading key={JSON.stringify(snapshot(inspected.document))} record={inspected} currentVersion={selection.version} onOpenReference={onOpenReference}/></>:null}
+  </section>:null}
   <AaosDialog role="alertdialog" title="放弃本次未保存修改？" description={current.base?"仅放弃尚未保存的编辑，已保存版本及历史不变。":"仅放弃这个尚未保存的候选，不会删除已保存资产。"} open={discardOpen} onOpenChange={setDiscardOpen} onCloseAutoFocus={restoreDiscardFocus}>
     <AaosButton type="button" variant="secondary" onClick={()=>setDiscardOpen(false)}>继续编辑</AaosButton>
     <AaosButton type="button" variant="primary" onClick={confirmDiscard}>确认放弃</AaosButton>

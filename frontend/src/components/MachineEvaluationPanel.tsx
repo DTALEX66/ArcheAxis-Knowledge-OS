@@ -43,6 +43,56 @@ function JudgmentSummary({items,label}:{items:MachineJudgmentDto[];label:string}
   </div>;
 }
 
+type HistoryEvidence<T> = { phase:"closed"|"loading"|"failed" } | { phase:"ready"; value:T };
+/** Saved evaluation bindings are read targets only. No current form, source traversal or execution. */
+function HistoricalEvaluationEvidence({evaluation}:{evaluation:MachineEvaluationDto}){
+  const active=useRef(true),epochs=useRef({rubric:0,answer:0}),inflight=useRef({rubric:false,answer:false});
+  const [rubric,setRubric]=useState<HistoryEvidence<{doc:DocumentDto;body:MachineRubricDto}>>({phase:"closed"});
+  const [answer,setAnswer]=useState<HistoryEvidence<MachineAnswerSnapshotDto>>({phase:"closed"});
+  useEffect(()=>{active.current=true;return()=>{active.current=false;epochs.current.rubric++;epochs.current.answer++;};},[]);
+  async function readRubric(){
+    if(inflight.current.rubric)return;
+    const epoch=++epochs.current.rubric,pin=evaluation.rubric;inflight.current.rubric=true;setRubric({phase:"loading"});
+    try{
+      const doc=await coreCommand<DocumentDto>("document_version",{document_id:pin.document_id,version:pin.version});
+      if(doc.document_id!==pin.document_id||doc.version!==pin.version||doc.content_sha256!==pin.content_sha256)throw new Error("历史准则身份不符");
+      const body=rubricFrom(doc),judged=new Set(evaluation.judgments.map(j=>j.criterion_id));
+      if(judged.size!==evaluation.judgments.length||body.criteria.length!==judged.size||!body.criteria.every(c=>judged.has(c.criterion_id)))throw new Error("历史准则与判断记录不匹配");
+      if(active.current&&epoch===epochs.current.rubric)setRubric({phase:"ready",value:{doc,body}});
+    }catch{if(active.current&&epoch===epochs.current.rubric)setRubric({phase:"failed"});}
+    finally{if(epoch===epochs.current.rubric)inflight.current.rubric=false;}
+  }
+  async function readAnswer(){
+    if(inflight.current.answer)return;
+    const epoch=++epochs.current.answer;inflight.current.answer=true;setAnswer({phase:"loading"});
+    try{
+      const saved=await coreCommand<MachineAnswerSnapshotDto>("machine_answer_snapshot",{task_id:evaluation.task_id});
+      checkSnapshot(saved,evaluation.task_id);
+      if(saved.knowledge_id!==evaluation.knowledge_id||saved.original_answer_sha256!==evaluation.original_answer_sha256||saved.task_receipt_sha256!==evaluation.task_receipt_sha256)throw new Error("历史答案身份不符");
+      if(active.current&&epoch===epochs.current.answer)setAnswer({phase:"ready",value:saved});
+    }catch{if(active.current&&epoch===epochs.current.answer)setAnswer({phase:"failed"});}
+    finally{if(epoch===epochs.current.answer)inflight.current.answer=false;}
+  }
+  return <>
+    <section aria-label="历史评测绑定依据">
+      <h4>当次评测的固定依据</h4>
+      <p>按需读取当时绑定的原回答与准则；不会调用模型、替换当前评测或产生新授权。</p>
+      <p>已记录固定准则第 {evaluation.rubric.version} 版；内容读取成功并核对固定身份后才显示对应准则名称。</p>
+      <button type="button" aria-expanded={rubric.phase==="ready"} aria-disabled={rubric.phase==="loading"} onClick={()=>rubric.phase==="ready"?setRubric({phase:"closed"}):void readRubric()}>{rubric.phase==="ready"?"收起历史固定准则":rubric.phase==="failed"?"重试历史固定准则":"读取历史固定准则"}</button>
+      {rubric.phase==="ready"?<><p>{rubric.value.body.title} · 第 {rubric.value.doc.version} 版</p><p>{rubric.value.body.purpose}</p></>:null}
+      {rubric.phase==="loading"?<p role="status">正在读取历史固定准则…</p>:rubric.phase==="failed"?<p role="alert">未能确认该历史准则，原判断记录保留。不会替换为其他版本。</p>:null}
+      <button type="button" aria-expanded={answer.phase==="ready"} aria-disabled={answer.phase==="loading"} onClick={()=>answer.phase==="ready"?setAnswer({phase:"closed"}):void readAnswer()}>{answer.phase==="ready"?"收起历史原回答":answer.phase==="failed"?"重试历史原回答":"读取历史原回答"}</button>
+      {answer.phase==="ready"?<section aria-label="历史固定原回答"><h4>当次原问题</h4><p>{answer.value.question}</p><h4>当次原回答 · {answer.value.model_version}</h4><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{answer.value.original_answer}</pre></section>:null}
+      {answer.phase==="loading"?<p role="status">正在读取历史原回答…</p>:answer.phase==="failed"?<p role="alert">未能确认该固定原回答，原判断记录保留。不会生成新回答。</p>:null}
+    </section>
+    <ul className="journey-judgment-records">{evaluation.judgments.map((j,index)=>{
+      const criterion=rubric.phase==="ready"?rubric.value.body.criteria.find(c=>c.criterion_id===j.criterion_id):undefined;
+      return <li key={j.criterion_id}><div className="journey-judgment-heading"><strong>{criterion?criterion.label:`准则 ${index+1}`}</strong><JudgmentState outcome={j.outcome}/></div>
+        {criterion?<p>固定准则预期：{criterion.expectation}</p>:null}<p>{j.basis}</p>
+      </li>;
+    })}</ul>
+  </>;
+}
 /** Human observations only; the finite Core routes enforce the trusted actor. */
 export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
   const owner = useId(); const alive = useRef(true); const lock = useRef(false);
@@ -212,10 +262,7 @@ export function MachineEvaluationPanel({ taskId }: { taskId?: string }) {
       <p>历史评阅 · 只读 · 第 {historical.version} 版 · 人工署名：{historyValue.reviewer}</p>
       <p>{historyValue.basis}</p>
       <JudgmentSummary items={historyValue.judgments} label="历史评测的判断分布"/>
-      <ul className="journey-judgment-records">{historyValue.judgments.map((j,index)=><li key={j.criterion_id}>
-        <div className="journey-judgment-heading"><strong>准则 {index+1}</strong><JudgmentState outcome={j.outcome}/></div>
-        <p>{j.basis}</p>
-      </li>)}</ul>
+      <HistoricalEvaluationEvidence key={canonical({document_id:historical.document_id,version:historical.version,content_sha256:historical.content_sha256})} evaluation={historyValue}/>
       <RawReceiptButton label="历史人工评测" payload={historical}/>
     </section>}
 

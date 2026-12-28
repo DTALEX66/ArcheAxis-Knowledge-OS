@@ -7,6 +7,7 @@ import { CanonicalAiAssetsSpace } from "../spaces/CanonicalAiAssetsSpace";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { localExpiryValue, parseLocalExpiry } from "../presentation/localExpiry";
+import { parseAiAsset } from "../api/aiAssets";
 import type { AiAsset,AssetContextGrant } from "../api/generated/ai-asset-contract";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 type J=Record<string,any>;
@@ -570,4 +571,82 @@ it("future asset seam binds only the exact saved selected asset, never editing d
  expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
  h.spy.mockClear();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"没有保存的用途"}});
  expect(h.spy).not.toHaveBeenCalled();expect(writes).toHaveLength(0);expect(props.packetCommand).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);
+});
+
+it("presents a fixed historical asset as business content, separately from current rights, without writes or eager reference reads",async()=>{
+  const oldSource={kind:"source" as const,source_id:"source_history",sha256:"b".repeat(64)};
+  const oldScope={kind:"document" as const,document_id:"scope_history",version:3,block_id:null};
+  const member={document_id:"member_history",version:2,content_sha256:"d".repeat(64)};
+  const conflict={document_id:"conflict_history",version:1,content_sha256:"e".repeat(64)};
+  const oldText="历史正文甲".repeat(90)+"尾部可读取";
+  const previous:AiAsset={...asset("adopted"),kind:"knowledge_package",content:oldText,purpose:"旧版有效的用途描述",
+    provenance:[oldSource],scope:[oldScope],members:[member],conflicts:[conflict],
+    review:{asset:{document_id:"asset_saved",version:1,content_sha256:"b".repeat(64)},
+      rubric:{document_id:"rubric_history",version:1,content_sha256:"d".repeat(64)},
+      reviewer:"历史评审人",basis:"历史人工依据",outcome:"passed",
+      judgments:[{criterion_id:"fidelity",outcome:"passed",basis:"历史已核对"}]}};
+  const latest:AiAsset={...asset("withdrawn"),content:"当前已撤回正文",purpose:"当前用途"};
+  expect(parseAiAsset(previous)).not.toBeNull();expect(parseAiAsset(latest)).not.toBeNull();
+  docs.set("asset_saved",{...dto("asset_saved",latest,2),content_sha256:"c".repeat(64)});
+  bridge.call.mockImplementation(async(op,p)=>op==="document_version"?{...dto(p.document_id,previous,p.version),content_sha256:"b".repeat(64)}:original(op,p));
+  const openReference=vi.fn(),packetCommand=vi.fn();
+  render(<CanonicalAiAssetsSpace {...props} parseAsset={parseAiAsset} onOpenReference={openReference} packetCommand={packetCommand}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v2"}));
+  const history=await screen.findByRole("region",{name:"资产历史版本"});
+  fireEvent.click(within(history).getByRole("button",{name:"只读查看第 1 版"}));
+  const read=await within(history).findByRole("region",{name:"历史资产只读检视"});
+  expect(within(read).getByText("历史 v1 只读")).toBeVisible();
+  expect(within(read).getByText("旧版有效的用途描述")).toBeVisible();
+  expect(within(read).getByText("已采用")).toBeVisible();
+  expect(within(read).getByLabelText("历史资产完整正文")).toHaveTextContent(oldText);
+  expect(read.closest('[data-business-scroll-owner="ai-asset-pane"]')).toBe(screen.getByRole("region",{name:"固定版本与授权滚动区域"}));
+  expect(within(read).getByText("历史来源 · 1 项固定引用")).toBeVisible();
+  expect(within(read).getByText("历史适用范围 · 1 项固定引用")).toBeVisible();
+  expect(within(read).getByText("历史知识包成员 · 1 项")).toBeVisible();
+  expect(within(read).getByText("历史冲突版本 · 1 项")).toBeVisible();
+  expect(within(read).getByText(/不代表当前采用、引用可用或使用授权/)).toBeVisible();
+  fireEvent.click(within(read).getByText("此版本保存的人工评审"));
+  expect(within(read).getByText("历史人工依据")).toBeVisible();
+  expect(screen.getByText("这个版本不能再用于新任务；旧版本与历史仍可查。")).toBeVisible();
+  expect(within(read).queryByRole("button",{name:/明确采用|撤回资产|授权资产|生成手工包/})).not.toBeInTheDocument();
+  expect(openReference).not.toHaveBeenCalled();
+  expect(bridge.call.mock.calls.filter(([op])=>["source_get","knowledge_get","document_package_export","ai_asset_packet"].includes(op))).toEqual([]);
+  fireEvent.click(within(read).getByRole("button",{name:"查看历史来源 1"}));
+  expect(openReference.mock.calls).toEqual([[oldSource]]);
+  fireEvent.click(within(history).getByRole("button",{name:"关闭历史检视"}));
+  expect(within(history).queryByRole("region",{name:"历史资产只读检视"})).not.toBeInTheDocument();
+  expect(within(history).getByRole("heading",{name:"资产历史版本"})).toHaveFocus();
+  expect(writes).toEqual([]);expect(packetCommand).not.toHaveBeenCalled();
+});
+
+it("retains the last verified historical view on a mismatched version and does not publish a late response after asset switch",async()=>{
+  const old={...asset(),content:"已核对历史全文",purpose:"已核对历史用途"};
+  docs.set("asset_saved",{...dto("asset_saved",{...asset(),content:"当前三版"},3),content_sha256:"c".repeat(64)});
+  docs.set("asset_other",{...dto("asset_other",{...asset(),content:"另一资产"},2),content_sha256:"d".repeat(64)});
+  let finish!:(v:unknown)=>void;
+  let pending=false;
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op!=="document_version")return original(op,p);
+    if(pending)return new Promise(r=>finish=r);
+    if(p.version===2)return dto("wrong_asset",{...asset(),content:"禁止显示的错身份"},2);
+    return {...dto(p.document_id,old,p.version),content_sha256:"b".repeat(64)};
+  });
+  render(<CanonicalAiAssetsSpace {...props} parseAsset={parseAiAsset}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v3"}));
+  const history=await screen.findByRole("region",{name:"资产历史版本"});
+  fireEvent.click(within(history).getByRole("button",{name:"只读查看第 1 版"}));
+  await within(history).findByText("已核对历史全文");
+  fireEvent.click(within(history).getByRole("button",{name:"只读查看第 2 版"}));
+  await within(history).findByRole("alert");
+  expect(within(history).getByText("已核对历史全文")).toBeVisible();
+  expect(within(history).queryByText("禁止显示的错身份")).not.toBeInTheDocument();
+  pending=true;fireEvent.click(within(history).getByRole("button",{name:"只读查看第 2 版"}));
+  await within(history).findByText("正在读取第 2 版…");
+  fireEvent.click(await screen.findByRole("button",{name:"asset_other · v2"}));
+  await screen.findByText("《asset_other》 · v2");
+  finish(dto("asset_saved",{...asset(),content:"禁止跨对象发布的旧回执"},2));
+  await waitFor(()=>expect(screen.getByRole("region",{name:"固定版本只读内容与引用"})).toHaveTextContent("另一资产"));
+  expect(screen.queryByText("禁止跨对象发布的旧回执")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region",{name:"历史资产只读检视"})).not.toBeInTheDocument();
+  expect(writes).toEqual([]);
 });

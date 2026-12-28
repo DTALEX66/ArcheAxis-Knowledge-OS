@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "@testing-library/react";
+import { assertCoreDto, type MachineAnswerSnapshotDto } from "../api/generated/core-contract";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { webcrypto } from "node:crypto";
@@ -149,4 +151,64 @@ it("disambiguates two unmeasured answers by excerpt and reads exactly the chosen
  expect(await screen.findByText("回答乙",{selector:"pre"})).toBeVisible();
  expect(bridge.call.mock.calls.map(c=>c[0])).toEqual(["machine_tasks_list","machine_answer_snapshot"]);
  expect(bridge.call.mock.calls[1][1]).toEqual({task_id:"task2"});
+});
+
+
+async function historicalEvidenceFixtures(){
+  const oldRubric={...rubric,request_id:"p14-old-rubric",title:"历史专用准则",purpose:"旧版用途原记录",criteria:[{criterion_id:"old-criterion",label:"原准则名称",expectation:"历史具体预期"}]};
+  const oldDoc={...await doc(oldRubric),version:3,content_sha256:"d".repeat(64)};
+  const oldAnswer:MachineAnswerSnapshotDto={...snapshot,evaluation_authority:"human_observation_only",grants_machine_qualification:false,grants_human_mastery:false,grants_professional_truth:false,task_id:"historical-answer",knowledge_id:"historical-knowledge",question:"历史固定原问题",original_answer:"历史固定原答案甲".repeat(80)+"原答案末尾",model_version:"historic-model",receipt:{task_id:"historical-answer",principal:"machine",scope:"runtime.answer",conditions:"{}",model_version:"historic-model",recorded_at:"2026-12-18 12:45:00",outcome:"unmeasured",knowledge_version:null,method_version:null,tool_version:null,failure:null,retest_of:null}};
+  const metadata={schema:"archeaxis.machine-evaluation/v1",request_id:"p14-historical-eval-a",task_id:oldAnswer.task_id,knowledge_id:oldAnswer.knowledge_id,original_answer_sha256:oldAnswer.original_answer_sha256,task_receipt_sha256:oldAnswer.task_receipt_sha256,rubric:{document_id:oldDoc.document_id,version:3,content_sha256:oldDoc.content_sha256},reviewer:"历史观察者",basis:"旧评测依据",judgments:[{criterion_id:"old-criterion",outcome:"failed",basis:"原人工逐项依据"}],outcome:"failed"};
+  const evaluation=await doc(metadata,"archeaxis_machine_evaluation","评测历史甲");
+  const next=await doc({...metadata,request_id:"p14-historical-eval-b",basis:"另一个历史记录依据"},"archeaxis_machine_evaluation","评测历史乙");
+  expect(assertCoreDto("MachineRubricDto",oldRubric)).toEqual(oldRubric);
+  expect(assertCoreDto("MachineAnswerSnapshotDto",oldAnswer)).toEqual(oldAnswer);
+  expect(assertCoreDto("MachineEvaluationDto",metadata)).toEqual(metadata);
+  return {oldDoc,oldAnswer,evaluation,next};
+}
+it("shows exactly the explicitly read historical rubric labels and original answer while preserving a separate current draft",async()=>{
+  await defaultBridge();const f=await historicalEvidenceFixtures(),base=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    if(op==="machine_evaluations_list")return {items:[f.evaluation],next_cursor:null};
+    if(op==="document_version"&&p.document_id===f.evaluation.document_id)return f.evaluation;
+    if(op==="document_version"&&p.document_id===f.oldDoc.document_id&&p.version===3)return f.oldDoc;
+    if(op==="machine_answer_snapshot"&&p.task_id===f.oldAnswer.task_id)return f.oldAnswer;
+    return base(op,p);
+  });
+  render(<MachineEvaluationPanel/>);const user=await setupEvaluation();bridge.call.mockClear();
+  await user.click(screen.getByRole("button",{name:"读取评测历史"}));await user.click(await screen.findByRole("button",{name:"查看评测 评测历史甲"}));
+  const history=await screen.findByRole("region",{name:"固定历史评测"});
+  expect(bridge.call.mock.calls).toEqual([["machine_evaluations_list",{}],["document_version",{document_id:f.evaluation.document_id,version:1}]]);
+  expect(within(history).queryByText("原准则名称")).not.toBeInTheDocument();expect(within(history).queryByText("历史固定原问题")).not.toBeInTheDocument();
+  const rubricTrigger=within(history).getByRole("button",{name:"读取历史固定准则"});await user.click(rubricTrigger);
+  expect(await within(history).findByText("原准则名称")).toBeVisible();expect(within(history).getByText("固定准则预期：历史具体预期")).toBeVisible();expect(within(history).getByText("历史专用准则 · 第 3 版")).toBeVisible();
+  expect(within(history).getByRole("button",{name:"收起历史固定准则"})).toBe(rubricTrigger);expect(rubricTrigger).toHaveFocus();
+  const answerTrigger=within(history).getByRole("button",{name:"读取历史原回答"});await user.click(answerTrigger);
+  expect(await within(history).findByText("历史固定原问题")).toBeVisible();expect(within(history).getByText(f.oldAnswer.original_answer,{selector:"pre"})).toBeVisible();
+  expect(screen.getByLabelText("人工依据 1")).toHaveValue("此项需要继续核实");expect(screen.getByLabelText("评测者署名")).toHaveValue("使用者甲");
+  expect(bridge.call.mock.calls.slice(2)).toEqual([["document_version",{document_id:f.oldDoc.document_id,version:3}],["machine_answer_snapshot",{task_id:f.oldAnswer.task_id}]]);
+  expect(within(history).queryByRole("button",{name:/采用|授权|登记人工评测/})).not.toBeInTheDocument();
+  expect(within(history).getByRole("button",{name:"收起历史原回答"})).toBe(answerTrigger);expect(answerTrigger).toHaveFocus();
+  await user.click(answerTrigger);expect(within(history).queryByText("历史固定原问题")).not.toBeInTheDocument();expect(within(history).getByRole("button",{name:"读取历史原回答"})).toBe(answerTrigger);expect(answerTrigger).toHaveFocus();
+  expect(bridge.call.mock.calls).toHaveLength(4);
+});
+it("refuses mismatched rubric and original hashes and discards a late reading after switching the historical record",async()=>{
+  await defaultBridge();const f=await historicalEvidenceFixtures();let delayed=false;let finish!:(v:unknown)=>void;
+  bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+    if(op==="machine_evaluations_list")return {items:[f.evaluation,f.next],next_cursor:null};
+    if(op==="document_version"&&p.document_id===f.evaluation.document_id)return f.evaluation;
+    if(op==="document_version"&&p.document_id===f.next.document_id)return f.next;
+    if(op==="document_version"&&p.document_id===f.oldDoc.document_id&&p.version===3)return delayed?new Promise(resolve=>finish=resolve):{...f.oldDoc,content_sha256:"e".repeat(64)};
+    if(op==="machine_answer_snapshot"&&p.task_id===f.oldAnswer.task_id)return {...f.oldAnswer,task_receipt_sha256:"f".repeat(64)};
+    throw new Error("unexpected call");
+  });
+  render(<MachineEvaluationPanel/>);const user=userEvent.setup();await user.click(screen.getByRole("button",{name:"读取评测历史"}));await user.click(await screen.findByRole("button",{name:"查看评测 评测历史甲"}));
+  const history=await screen.findByRole("region",{name:"固定历史评测"});await user.click(within(history).getByRole("button",{name:"读取历史固定准则"}));await within(history).findByText(/未能确认该历史准则/);
+  await user.click(within(history).getByRole("button",{name:"读取历史原回答"}));await within(history).findByText(/未能确认该固定原回答/);
+  expect(within(history).queryByText("原准则名称")).not.toBeInTheDocument();expect(within(history).queryByText("历史固定原问题")).not.toBeInTheDocument();expect(within(history).getByText("原人工逐项依据")).toBeVisible();
+  delayed=true;await user.click(within(history).getByRole("button",{name:"重试历史固定准则"}));await within(history).findByText("正在读取历史固定准则…");
+  await user.click(screen.getByRole("button",{name:"查看评测 评测历史乙"}));const other=await screen.findByRole("region",{name:"固定历史评测"});expect(await within(other).findByText("另一个历史记录依据")).toBeVisible();
+  await act(async()=>finish(f.oldDoc));
+  expect(within(other).queryByText("原准则名称")).not.toBeInTheDocument();expect(within(other).queryByText(/未能确认/)).not.toBeInTheDocument();expect(within(other).getByRole("button",{name:"读取历史固定准则"})).toBeVisible();
+  expect(bridge.call.mock.calls.every(([op])=>["machine_evaluations_list","document_version","machine_answer_snapshot"].includes(op))).toBe(true);
 });
