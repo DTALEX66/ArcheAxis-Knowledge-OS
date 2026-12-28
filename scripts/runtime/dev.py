@@ -485,45 +485,56 @@ def atomic_write_json(path: Path, value) -> Path:
 def file_lock(path: Path, *, timeout: float = 30.0):
     """Serialise a project-local JSON transaction with OS file locks and threads."""
     path = safe_path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     key = os.path.normcase(str(path))
     with _THREAD_LOCKS_GUARD:
         thread_lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
-    with thread_lock, path.open("a+b") as handle:
-        if os.fstat(handle.fileno()).st_size == 0:
-            handle.write(b"\0")
-            handle.flush()
-        deadline = time.monotonic() + timeout
-        if os.name == "nt":
-            import msvcrt
-            while True:
-                handle.seek(0)
-                try:
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError(f"timed out waiting for lock {path}")
-                    time.sleep(0.01)
+    deadline = time.monotonic() + timeout
+    with thread_lock:
+        while True:
             try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-            while True:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                handle = path.open("a+b")
+                break
+            except (PermissionError, FileExistsError):
+                # Windows can transiently refuse creating a shared lock file while
+                # sibling processes create the same parent directory and file.
+                if os.name != "nt" or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
+        with handle:
+            if os.fstat(handle.fileno()).st_size == 0:
+                handle.write(b"\0")
+                handle.flush()
+            if os.name == "nt":
+                import msvcrt
+                while True:
+                    handle.seek(0)
+                    try:
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"timed out waiting for lock {path}")
+                        time.sleep(0.01)
                 try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except OSError:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError(f"timed out waiting for lock {path}")
-                    time.sleep(0.01)
-            try:
-                yield
-            finally:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                    yield
+                finally:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                while True:
+                    try:
+                        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"timed out waiting for lock {path}")
+                        time.sleep(0.01)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def _windows_pid_state(pid: int, kernel, last_error) -> str:

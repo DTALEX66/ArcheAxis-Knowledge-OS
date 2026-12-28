@@ -82,7 +82,8 @@ def test_the_probe_did_not_report_a_failure_step(receipt):
 
 def test_probe_workspace_has_a_canonical_owned_run(receipt):
     workspace = Path(receipt["work"])
-    relative = workspace.relative_to(REPO / ".project-local/runs")
+    storage_owner = dev.owners(REPO)[0]
+    relative = workspace.relative_to(storage_owner / ".project-local/runs")
     assert len(relative.parts) == 6
     assert relative.parts[2:4] == ("artifacts", "handshake")
     assert relative.parts[-1] == "workspace"

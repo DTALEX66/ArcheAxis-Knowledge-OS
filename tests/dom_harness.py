@@ -16,8 +16,8 @@ w.HTMLElement.prototype.getClientRects=function(){
  if(n.hidden||s.display==='none'||s.visibility==='hidden'||s.visibility==='collapse')return [];
  if(n.tagName==='DETAILS'&&!n.open&&n!==this&&!n.querySelector(':scope>summary')?.contains(this))return [];}
  return [{width:100,height:30}];};
-const fn=new Function('document','getComputedStyle','XPathResult',x.script);
-console.log(JSON.stringify(fn(w.document,w.getComputedStyle,w.XPathResult)));
+const fn=new Function('document','getComputedStyle','XPathResult','location',x.script);
+console.log(JSON.stringify(fn(w.document,w.getComputedStyle,w.XPathResult,w.location)));
 """
 
 

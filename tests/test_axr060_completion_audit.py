@@ -175,7 +175,10 @@ def _mask_reviewed_row(relative: str, row: str) -> str:
             row = row.replace(link + ",", "upstream,", 1)
             return row.replace("官方commit " + _RESEARCH_REVISION + "可查", "upstream", 1)
     else:
-        csv_file = relative == "docs/current/AAOS-COMPONENT-ADOPTION.csv"
+        csv_file = relative in {
+            "docs/current/AAOS-COMPONENT-ADOPTION.csv",
+            "docs/current/AAOS-P23-COMPONENT-REVIEW.csv",
+        }
         for key, (repo, sha) in _COMPONENT_SOURCES.items():
             prefix = f"{key}," if csv_file else f"| `{key}` |"
             source = f"https://github.com/{repo}"
@@ -196,6 +199,7 @@ def _mask_reviewed_sources(relative: str, text: str) -> str:
     if relative in {
         "docs/current/AAOS-UPSTREAM-FUSION-GAPS.md", "docs/current/AAOS-RESEARCH-132-MAPPING.csv",
         "docs/current/AAOS-COMPONENT-ADOPTION.md", "docs/current/AAOS-COMPONENT-ADOPTION.csv",
+        "docs/current/AAOS-P23-COMPONENT-REVIEW.csv",
     }:
         return "".join(_mask_reviewed_row(relative, row) for row in text.splitlines(keepends=True))
     if relative == _LEARNING:

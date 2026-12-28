@@ -1833,6 +1833,10 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
     parser.add_argument("--ci-runtime-checkpoint", type=Path,
                         help="explicit fixed checkpoint for the exact isolated CI job and formal runtime")
     args = parser.parse_args(argv)
+    # Reject a linked/reparse output ancestor before exists() traverses it;
+    # Windows untrusted mount points otherwise raise a raw OSError instead of
+    # the structured linked-path rejection.
+    reject_reparse(args.out)
     if args.out.exists():
         raise ValueError("refusing to overwrite an existing runtime root")
     repository = (Path(_runtime_environment["ARCHEAXIS_WORKTREE_ROOT"]) if _runtime_environment is not None
