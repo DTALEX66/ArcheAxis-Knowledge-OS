@@ -801,7 +801,7 @@ def probe_environment():
     paths = launcher.layout(REPO, "webdriver-" + uuid.uuid4().hex[:12])
     env = dict(os.environ)
     env.update(launcher.prepare(paths))
-    return paths, env
+    return paths, env, launcher
 
 
 def installation_limitation(installer) -> str:
@@ -2015,7 +2015,7 @@ def main():
     tools = REPO / ".project-local/task-runtime/aaos01-tools"
     driver = (args.driver or tools / "tauri-driver-2.1.0/bin/tauri-driver.exe").resolve()
     edge = (args.native_driver or tools / "edge-154.0.4258.48/msedgedriver.exe").resolve()
-    paths, env = probe_environment()
+    paths, env, run_owner = probe_environment()
     compiled_binding = {"status": "UNVERIFIED", "reason": "Candidate build binding not supplied; installation is qualified only by its parent verifier"}
     if args.build_receipt:
         launcher = load("native_probe_binding", REPO / "scripts/runtime/dev.py")
@@ -3204,13 +3204,20 @@ return card?.querySelector('h4')?.textContent==='原创笔记' &&
         receipt["driver_log"] = identity(work / "driver.log")
         if native_log.is_file():
             receipt["native_driver_log"] = identity(native_log)
-        launcher = load("native_probe_final_identity", REPO / "scripts/runtime/dev.py")
-        _, after = launcher.worktree_identity(REPO)
-        receipt["source_consistent"] = after == receipt["source_patch_sha256"]
+        _, after = run_owner.worktree_identity(REPO)
+        receipt["source_commit"] = env["ARCHEAXIS_SOURCE_COMMIT"]
+        receipt["source_commit_after"] = run_owner.git(REPO, "rev-parse", "HEAD")
+        receipt["source_consistent"] = (after == receipt["source_patch_sha256"]
+                                        and receipt["source_commit"] == receipt["source_commit_after"])
         if not receipt["source_consistent"]:
             receipt["ok"] = False
         path = work / "receipt.json"
         path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Only the module that reserved this run owns its pending lease.
+        # A second import leaves the original atexit handler to cancel it.
+        run_owner.settle_run(paths, exit_code=0 if receipt["ok"] else 1,
+                             source_consistent=receipt["source_consistent"],
+                             record={"receipt": str(path), "evidence_level": receipt["evidence_level"]})
         print(
             json.dumps(
                 {"ok": receipt["ok"], "receipt": str(path), "error": receipt.get("error"),
