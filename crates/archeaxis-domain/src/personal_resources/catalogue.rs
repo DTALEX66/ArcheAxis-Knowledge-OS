@@ -310,6 +310,38 @@ fn in_view(q: &Query, mark: &Mark) -> bool {
 }
 
 pub(super) fn page(conn: &Connection, q: Query, saved: &Saved) -> Result<Value, Error> {
+    page_set(conn, q, saved, 1, None)?
+        .pop()
+        .ok_or(Error::Invalid("catalogue page missing"))
+}
+
+// Isolated performance probe only. The public query still returns exactly
+// one ordinary page and the existing limit stays 100.
+#[cfg(test)]
+pub(super) fn replay_probe(
+    conn: &Connection,
+    q: Query,
+    saved: &Saved,
+    page_count: usize,
+    byte_budget: usize,
+) -> Result<Vec<Value>, Error> {
+    if q.cursor.is_some()
+        || q.limit != 100
+        || !(1..=8).contains(&page_count)
+        || !(1..=2 * 1024 * 1024).contains(&byte_budget)
+    {
+        return Err(Error::Invalid("invalid replay probe window"));
+    }
+    page_set(conn, q, saved, page_count, Some(byte_budget))
+}
+
+fn page_set(
+    conn: &Connection,
+    q: Query,
+    saved: &Saved,
+    page_count: usize,
+    byte_budget: Option<usize>,
+) -> Result<Vec<Value>, Error> {
     if !(1..=100).contains(&q.limit) || (q.view == View::Collection) != q.collection.is_some() {
         return Err(Error::Invalid("invalid catalogue window"));
     }
@@ -351,7 +383,7 @@ pub(super) fn page(conn: &Connection, q: Query, saved: &Saved) -> Result<Value, 
     order(&mut items, q.sort, q.group_by_source);
     let total = items.len();
     let digest = fingerprint(&q, &items)?;
-    let start = if let Some(cursor) = q.cursor.as_deref() {
+    let mut start = if let Some(cursor) = q.cursor.as_deref() {
         let offset = cursor
             .split_once('.')
             .and_then(|(n, _)| n.parse::<usize>().ok())
@@ -364,17 +396,35 @@ pub(super) fn page(conn: &Connection, q: Query, saved: &Saved) -> Result<Value, 
     } else {
         0
     };
-    let end = (start + q.limit).min(total);
-    let next = if end < total {
-        Some(boundary(&digest, end, &items[end - 1].resource.pin)?)
-    } else {
-        None
-    };
-    Ok(
-        json!({"schema":SCHEMA,"workspace_id":q.workspace_id,"restore_epoch":q.restore_epoch,
+    let mut pages = Vec::with_capacity(page_count);
+    let mut bytes = 2usize; // JSON array delimiters
+    for _ in 0..page_count {
+        let end = (start + q.limit).min(total);
+        let next = if end < total {
+            Some(boundary(&digest, end, &items[end - 1].resource.pin)?)
+        } else {
+            None
+        };
+        let last = next.is_none();
+        let page = json!({"schema":SCHEMA,"workspace_id":q.workspace_id,"restore_epoch":q.restore_epoch,
         "revision":saved.revision,"total":total,"items":&items[start..end],"next_cursor":next,
-        "collections":saved.collections,"views":saved.views.values().collect::<Vec<_>>(),"facets":facets}),
-    )
+        "collections":saved.collections,"views":saved.views.values().collect::<Vec<_>>(),"facets":facets});
+        if let Some(budget) = byte_budget {
+            let size = serde_json::to_vec(&page)
+                .map_err(|_| Error::Invalid("replay probe serialization failed"))?
+                .len();
+            bytes = bytes.saturating_add(size).saturating_add(1);
+            if bytes > budget {
+                return Err(Error::Invalid("replay probe exceeds response budget"));
+            }
+        }
+        pages.push(page);
+        if last {
+            break;
+        }
+        start = end;
+    }
+    Ok(pages)
 }
 
 pub(super) fn detail(

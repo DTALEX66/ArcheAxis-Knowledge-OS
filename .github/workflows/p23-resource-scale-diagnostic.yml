@@ -1,4 +1,4 @@
-name: P23 synthetic resource scale diagnostic
+name: P23 synthetic single-snapshot replay diagnostic
 
 # Deliberately independent of ci.yml and release gates. Temporary same-repo PR
 # only. Exact named labels are optional later owner-authorized manual escalation;
@@ -10,6 +10,8 @@ on:
     paths:
       - crates/archeaxis-domain/src/personal_resources/tests.rs
       - crates/archeaxis-domain/src/personal_resources/scale_tests.rs
+      - crates/archeaxis-domain/src/personal_resources/catalogue.rs
+      - crates/archeaxis-domain/src/personal_resources/mod.rs
       - .github/workflows/p23-resource-scale-diagnostic.yml
 
 permissions:
@@ -65,10 +67,10 @@ jobs:
               return subprocess.check_output(['git',*args])
           head=os.environ['HEAD_SHA'];base=os.environ['BASE_SHA']
           prefix='crates/archeaxis-domain/src/personal_resources/'
-          paths=[prefix+'tests.rs',prefix+'scale_tests.rs','.github/workflows/p23-resource-scale-diagnostic.yml']
+          paths=[prefix+'tests.rs',prefix+'scale_tests.rs',prefix+'catalogue.rs',prefix+'mod.rs','.github/workflows/p23-resource-scale-diagnostic.yml']
           changed=set(git('diff','--no-renames','--name-only','-z',base,head).decode().split('\0'))-{''}
           if changed!=set(paths):
-              raise SystemExit('Refusing any diff other than the exact three diagnostic paths; rebase to the verified base if it has moved.')
+              raise SystemExit('Refusing any diff other than the exact five single-snapshot diagnostic paths; rebase to the verified base if it has moved.')
           if git('status','--porcelain','--untracked-files=no').strip():
               raise SystemExit('Tracked checkout is dirty before the run.')
           def digest(b):return hashlib.sha256(b).hexdigest()
@@ -288,12 +290,15 @@ jobs:
           fmt=run('rustfmt',['cargo','fmt','--all','--','--check'],120)
           compile_rc=run('compile',['cargo','test','--locked','--release','-p','archeaxis-domain','--no-run'],1200)
           test_rc=None
+          normal_rc=None
           if compile_rc==0:
+              normal_rc=run('normal_test',['cargo','test','--locked','--release','-p','archeaxis-domain',
+                 'personal_resources::','--','--test-threads=1'],360,True)
               test_rc=run('test',['cargo','test','--locked','--release','-p','archeaxis-domain',
                  'personal_resources::tests::scale_tests::mixed_independent_1000_then_3000_10000_real_domain',
                  '--','--ignored','--exact','--nocapture','--test-threads=1'],
                  int(os.environ['P23_TEST_BUDGET_SECONDS']),True)
-          state={'rustfmt_exit':fmt,'compile_exit':compile_rc,'test_exit':test_rc}
+          state={'rustfmt_exit':fmt,'compile_exit':compile_rc,'normal_test_exit':normal_rc,'test_exit':test_rc}
           (ev/'execution.json').write_text(json.dumps(state,indent=2)+'\n',encoding='utf-8')
           PY
 
@@ -303,7 +308,7 @@ jobs:
         run: |
           set -euo pipefail
           env P23_EVIDENCE="$RUNNER_TEMP/p23-scale-evidence" python3 - <<'PY'
-          import collections,json,math,os,statistics,subprocess,sys
+          import collections,json,math,os,re,statistics,subprocess,sys
           from pathlib import Path
           ev=Path(os.environ['P23_EVIDENCE'])
           def load(name):
@@ -347,7 +352,19 @@ jobs:
               for n in expected:
                   one=[r for r in rows if r.get('type')=='revisit_total' and r.get('population')==n and r.get('scenario')=='revisit_one_page']
                   twenty=[r for r in rows if r.get('type')=='revisit_total' and r.get('population')==n and r.get('scenario')=='revisit_twenty_pages']
-                  passed &= len(one)==len(twenty)==runtime['repeats'] and all(r['unique_pins']==800 and r['pages']==20 for r in twenty)
+                  adaptive=[r for r in rows if r.get('type')=='revisit_total' and r.get('population')==n and r.get('scenario')=='revisit_eight_pages_100']
+                  single=[r for r in rows if r.get('type')=='revisit_total' and r.get('population')==n and r.get('scenario')=='revisit_single_snapshot_eight_pages_100']
+                  passed &= len(one)==len(twenty)==len(adaptive)==len(single)==runtime['repeats'] and all(r['unique_pins']==800 and r['pages']==20 for r in twenty)
+                  for series in (twenty,adaptive,single):
+                      passed &= sorted(r['sample'] for r in series)==list(range(runtime['repeats']))
+                  passed &= all(r['pages']==8 and r['request_limit']==100 and r['unique_pins']==800 and r['same_ordered_pins'] is True for r in adaptive)
+                  passed &= all(r['pages']==8 and r['queries']==1 and r['request_limit']==100 and r['unique_pins']==800 and
+                                r['same_complete_pages'] is True and 0<r['response_bytes']<=2*1024*1024 for r in single)
+                  for scenario,limit,page_count in [('revisit_twenty_pages',40,20),('revisit_eight_pages_100',100,8)]:
+                      queries=[r for r in rows if r.get('type')=='query' and r.get('population')==n and r.get('scenario')==scenario]
+                      passed &= len(queries)==runtime['repeats']*page_count and all(r['count']==limit and r['total']==n for r in queries)
+                      for sample in range(runtime['repeats']):
+                          passed &= sorted(r['page'] for r in queries if r['sample']==sample)==list(range(1,page_count+1))
                   if n==1000 or runtime['full_sweep_at_scale']:
                       passed &= any(r['population']==n and r['unique_pins']==n for r in sweeps)
           ident=load('source.json')
@@ -362,8 +379,16 @@ jobs:
                             test_receipt.get('fixture_terminal_sample_valid') is True and
                             test_receipt.get('fixture_complete_samples',0)>0 and
                             test_receipt.get('fixture_unknown_samples',9)<=8)
-          approved=bool(passed and monitor_pass and clean and execution.get('rustfmt_exit')==0)
+          normal_receipt=load('normal_test.json') or {}
+          normal_log=ev/'normal_test.log'
+          normal_pass_count=sum(int(x) for x in re.findall(r'test result: ok\. (\d+) passed',normal_log.read_text(encoding='utf-8',errors='replace'))) if normal_log.is_file() else 0
+          normal_ok=bool(execution.get('normal_test_exit')==0 and normal_receipt.get('exit_code')==0 and
+                         normal_receipt.get('child_exit_code')==0 and normal_receipt.get('monitoring_complete') is True and
+                         normal_receipt.get('fixture_terminal_sample_valid') is True and normal_receipt.get('fixture_complete_samples',0)>0 and
+                         normal_receipt.get('fixture_unknown_samples',9)<=8 and normal_pass_count>=15)
+          approved=bool(passed and normal_ok and monitor_pass and clean and execution.get('rustfmt_exit')==0)
           result={'diagnostic_job_scope_pass':approved,'domain_assertions_pass':bool(passed),
+                  'normal_tests_pass':normal_ok,'normal_test_pass_count':normal_pass_count,'normal_test_receipt':normal_receipt,
                   'tracked_source_identity_unchanged':clean,'monitoring_pass':monitor_pass,'test_receipt':test_receipt,
                   'execution':execution,'runtime':runtime,
                   'population_records':verified,'complete_sweeps':sweeps,'correctness_boundaries':boundaries,
@@ -375,7 +400,7 @@ jobs:
           print(json.dumps({'diagnostic_job_scope_pass':approved,'domain_assertions_pass':bool(passed),'execution':execution,'tracked_source_identity_unchanged':clean},indent=2))
           print(json.dumps({'population_records':verified,'metrics':metrics,
                             'complete_sweeps':sweeps,'correctness_boundaries':boundaries},indent=2))
-          for phase in ('rustfmt','compile','test'):
+          for phase in ('rustfmt','compile','normal_test','test'):
               if execution.get(phase+'_exit') not in (None,0):
                   log=ev/(phase+'.log')
                   if log.is_file():

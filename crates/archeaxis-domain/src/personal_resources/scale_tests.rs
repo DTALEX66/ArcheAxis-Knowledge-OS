@@ -1,7 +1,7 @@
 //! Opt-in isolated synthetic domain scale fixture. No worker, model, HTTP,
 //! host, browser, source checkout, or user workspace is operated by this test.
 use super::{change, database, doc, list, request};
-use crate::personal_resources::{Error, Query, preview, query};
+use crate::personal_resources::{Error, Query, preview, query, query_replay_probe};
 use crate::{anchor, context_grant, course, document, knowledge, learning as study, source};
 use archeaxis_store_sqlite::authorization_fence;
 use rusqlite::Connection;
@@ -542,6 +542,7 @@ fn walk(c: &mut Connection, n: usize, repeats: usize, f: &Fixture, full: bool) {
         // measurements and run the proposed 100 x 8 path independently.
         let mut cursor = Value::Null;
         let mut adaptive = Vec::new();
+        let mut adaptive_pages = Vec::new();
         let mut adaptive_uniq = BTreeSet::new();
         let mut adaptive_revision = None;
         let t = Instant::now();
@@ -567,11 +568,38 @@ fn walk(c: &mut Connection, n: usize, repeats: usize, f: &Fixture, full: bool) {
             }
             cursor = p["next_cursor"].clone();
             assert!(cursor.is_string());
+            adaptive_pages.push(p);
         }
         assert_eq!(adaptive.len(), 800);
         assert_eq!(&adaptive, canonical.as_ref().unwrap());
         emit(
             json!({"type":"revisit_total","population":n,"scenario":"revisit_eight_pages_100","sample":r,"pages":8,"request_limit":100,"unique_pins":adaptive_uniq.len(),"same_ordered_pins":true,"elapsed_us":us(t)}),
+        );
+        // One new read-only snapshot, no cross-request cache. Verify all
+        // complete page projections and opaque boundaries, not just IDs.
+        let probe = request(c, json!({"limit":100,"sort":"title_asc"}));
+        let t = Instant::now();
+        let batch = query_replay_probe(c, probe, 8, 2 * 1024 * 1024).unwrap();
+        let elapsed = us(t);
+        assert_eq!(batch, adaptive_pages);
+        let t = Instant::now();
+        let response_bytes = serde_json::to_vec(&batch).unwrap().len();
+        let serialized = us(t);
+        assert!(response_bytes <= 2 * 1024 * 1024);
+        assert_eq!(batch.len(), 8);
+        let advance = list(
+            c,
+            json!({"limit":100,"sort":"title_asc","cursor":batch[7]["next_cursor"]}),
+        )
+        .unwrap();
+        assert_eq!(assert_page(&advance, n).len(), 100);
+        assert!(
+            assert_page(&advance, n)
+                .iter()
+                .all(|pin| !adaptive_uniq.contains(pin))
+        );
+        emit(
+            json!({"type":"revisit_total","population":n,"scenario":"revisit_single_snapshot_eight_pages_100","sample":r,"pages":8,"request_limit":100,"queries":1,"unique_pins":800,"same_complete_pages":true,"response_bytes":response_bytes,"serialize_us":serialized,"elapsed_us":elapsed}),
         );
         let s = &f.sources[f.selected[0]];
         let result = inspect(c, n, "source_fanout", r, source_pin(s));
@@ -664,6 +692,28 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
     let adaptive_cursor = adaptive["next_cursor"].clone();
     assert!(adaptive_cursor.is_string());
     assert!(matches!(
+        list(c, json!({"limit":101})),
+        Err(Error::Invalid(_))
+    ));
+    for (input, count, budget) in [
+        (json!({"limit":40}), 2, 2 * 1024 * 1024),
+        (json!({"limit":100}), 0, 2 * 1024 * 1024),
+        (json!({"limit":100}), 9, 2 * 1024 * 1024),
+        (json!({"limit":100}), 2, 1),
+        (json!({"limit":100,"cursor":adaptive_cursor}), 2, 2 * 1024 * 1024),
+    ] {
+        let q = request(c, input);
+        assert!(matches!(
+            query_replay_probe(c, q, count, budget),
+            Err(Error::Invalid(_))
+        ));
+    }
+    let q = request(c, json!({"limit":100,"sort":"title_asc"}));
+    let batch = query_replay_probe(c, q, 2, 2 * 1024 * 1024).unwrap();
+    assert_eq!(batch[0], adaptive);
+    let snapshot_cursor = batch[1]["next_cursor"].clone();
+    assert!(snapshot_cursor.is_string());
+    assert!(matches!(
         list(
             c,
             json!({"limit":40,"sort":"title_asc","cursor":adaptive_cursor})
@@ -735,6 +785,20 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
         ),
         Err(Error::Conflict)
     ));
+
+    assert!(matches!(
+        list(
+            c,
+            json!({"limit":100,"sort":"title_asc","cursor":snapshot_cursor})
+        ),
+        Err(Error::Conflict)
+    ));
+    let q = request(c, json!({"limit":100,"view":"favorites"}));
+    let fresh = query_replay_probe(c, q, 2, 2 * 1024 * 1024).unwrap();
+    assert_eq!(fresh.len(), 1);
+    assert_eq!(fresh[0]["total"], 0);
+    assert!(fresh[0]["items"].as_array().unwrap().is_empty());
+    assert!(fresh[0]["next_cursor"].is_null());
     if n > 1000 {
         let r = inspect(
             c,
@@ -760,7 +824,12 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
         assert_eq!(before["item"]["ai_status"], "active");
         let grant_adaptive_cursor =
             list(c, json!({"limit":100,"sort":"title_asc"})).unwrap()["next_cursor"].clone();
+
         assert!(grant_adaptive_cursor.is_string());
+        let q = request(c, json!({"limit":100,"sort":"title_asc"}));
+        let grant_batch = query_replay_probe(c, q, 2, 2 * 1024 * 1024).unwrap();
+        assert_eq!(grant_batch[0]["next_cursor"], grant_adaptive_cursor);
+        let grant_snapshot_cursor = grant_batch[1]["next_cursor"].clone();
         let mq = json!({"filter":{"kind":"knowledge","library":"materials"},"limit":1,"sort":"title_asc"});
         let p = list(c, mq.clone()).unwrap();
         let mut next = mq;
@@ -805,8 +874,28 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
             ),
             Err(Error::Conflict)
         ));
+        assert!(matches!(
+            list(
+                c,
+                json!({"limit":100,"sort":"title_asc","cursor":grant_snapshot_cursor})
+            ),
+            Err(Error::Conflict)
+        ));
+        let q = request(
+            c,
+            json!({"limit":100,"sort":"title_asc","filter":{"kind":"knowledge","library":"materials"}}),
+        );
+        let fresh = query_replay_probe(c, q, 2, 2 * 1024 * 1024).unwrap();
+        let selected = fresh
+            .iter()
+            .flat_map(|p| p["items"].as_array().unwrap())
+            .find(|r| r["pin"] == kp)
+            .expect("revoked knowledge status in fresh projection");
+        assert_eq!(selected["ai_status"], "revoked");
+        assert_eq!(selected["permissions"]["read"], true);
         let after = inspect(c, n, "grant_after_revocation", 0, kp);
         assert_eq!(after["item"]["ai_status"], "revoked");
+        assert_eq!(selected["ai_scope"], after["item"]["ai_scope"]);
         let hist = inspect(
             c,
             n,
@@ -859,11 +948,23 @@ fn correctness(c: &mut Connection, n: usize, f: &Fixture) {
     let stale: Query = request(c, json!({"limit":1,"cursor":now}));
     let now_adaptive = list(c, json!({"limit":100})).unwrap()["next_cursor"].clone();
     let stale_adaptive: Query = request(c, json!({"limit":100,"cursor":now_adaptive}));
+    let q = request(c, json!({"limit":100}));
+    let restore_batch = query_replay_probe(c, q, 2, 2 * 1024 * 1024).unwrap();
+    let restore_cursor = restore_batch[1]["next_cursor"].clone();
+    let stale_probe: Query = request(c, json!({"limit":100}));
     let tx = c.transaction().unwrap();
     authorization_fence::install_after_restore(&tx).unwrap();
     tx.commit().unwrap();
     assert!(matches!(query(c, stale), Err(Error::Conflict)));
     assert!(matches!(query(c, stale_adaptive), Err(Error::Conflict)));
+    assert!(matches!(
+        query_replay_probe(c, stale_probe, 2, 2 * 1024 * 1024),
+        Err(Error::Conflict)
+    ));
+    assert!(matches!(
+        list(c, json!({"limit":100,"cursor":restore_cursor})),
+        Err(Error::Conflict)
+    ));
     assert!(matches!(
         list(c, json!({"limit":100,"cursor":now_adaptive})),
         Err(Error::Conflict)

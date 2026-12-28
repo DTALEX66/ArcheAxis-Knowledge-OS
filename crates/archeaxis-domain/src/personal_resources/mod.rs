@@ -122,6 +122,23 @@ pub fn query(conn: &mut Connection, request: Query) -> Result<Value, Error> {
     Ok(result)
 }
 
+// This internal test probe has the same transaction, workspace and restore
+// authority as query(). It is not a public API, operation or persisted index.
+#[cfg(test)]
+pub(crate) fn query_replay_probe(
+    conn: &mut Connection,
+    request: Query,
+    page_count: usize,
+    byte_budget: usize,
+) -> Result<Vec<Value>, Error> {
+    let tx = conn.transaction()?;
+    guard(&tx, &request.workspace_id, &request.restore_epoch)?;
+    let saved = state::load(&tx, &request.workspace_id)?;
+    let result = catalogue::replay_probe(&tx, request, &saved, page_count, byte_budget)?;
+    tx.commit()?;
+    Ok(result)
+}
+
 pub fn preview(conn: &mut Connection, request: Preview) -> Result<Value, Error> {
     let tx = conn.transaction()?;
     guard(&tx, &request.workspace_id, &request.restore_epoch)?;
