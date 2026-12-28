@@ -127,7 +127,9 @@ it("SIMULATED preparation rejects duplicate listing identities without showing a
 it.each(["10","12"])("SIMULATED %s distinguishes a saved preparation from the next edit and an unsubmitted record",async initial=>{
  const user=userEvent.setup();render(<Harness initial={initial}/>);await screen.findByText(/本页尚无已保存记录/);
  await fill(user,"版本一");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));
- await screen.findByText(/正文草稿已保存并核对/);expect(screen.getByText("内容记录待保存")).toBeVisible();
+ await screen.findByText(/正文草稿已保存并核对/);
+ expect(screen.getByText(initial==="10"?"独立正文已保存 · 正式关联未提交":"内容记录待保存")).toBeVisible();
+ if(initial==="10"){expect(screen.queryByText("内容记录待保存")).toBeNull();expect(creates).toHaveLength(0);}
  const content=screen.getByLabelText("内容");await user.type(content,"，继续编辑");
  expect(screen.queryByText(/正文草稿已保存并核对/)).toBeNull();
  expect(screen.getByText("已核对文档第 1 版，当前改动未保存。")).toBeVisible();
@@ -500,5 +502,73 @@ it.each([["08","学习目标与资料"],["09","讲解方案与预览"],["10","�
  for(const [id,stage] of [["08","学习目标与资料"],["09","讲解方案与预览"],["10","学习内容与版本"]]){
   const entry=within(group).getByRole("button",{name:stage});expect(entry).toBeVisible();await user.click(entry);expect(navigate).toHaveBeenLastCalledWith(id);
  }
+ expect(creates).toHaveLength(0);
+});
+
+
+// The locked Core bridge fixture persists ordinary source-free Documents, while
+// teaching records remain distinct and require their original fixed identities.
+it.each(["08","09","10"])("SIMULATED P%s free learning is a primary local preparation, with voluntary formal association",async(pageId)=>{
+ const user=userEvent.setup();
+ const parent=pageId==="09"?record("free_goal","requirement"):pageId==="10"?record("free_plan","proposal","previous_goal"):null;
+ if(parent)records.push(parent);
+ const title="个人学习主题 "+pageId,body="自己的问题\n\n暂存思路";
+ const first=renderUi(<Harness initial={pageId}/>);
+ expect(screen.getByRole("region",{name:"本阶段任务"})).toHaveTextContent("无需先选资料");
+ await user.click(screen.getByRole("button",{name:"新建记录或编辑草稿"}));
+ const prep=screen.getByRole("button",{name:"保存准备正文草稿"}),formal=screen.getByRole("button",{name:"保存内容记录"});
+ expect(prep).toHaveAttribute("data-variant","primary");
+ expect(prep).toHaveAttribute("type","submit");
+ expect(formal).toHaveAttribute("data-variant","secondary");
+ expect(formal).toHaveAttribute("type","button");
+ expect(screen.getByText(/独立文档保存到本机资料库/)).toBeVisible();
+ await user.type(screen.getByLabelText("内容"),body);
+ // Pressing Enter in the title follows the visible primary action, not formal registration.
+ await user.type(screen.getByLabelText("用途"),title+"{Enter}");
+ await screen.findByText(/正文草稿已保存并核对/);
+ expect(preparations.size).toBe(1);const [id,saved]=[...preparations.entries()][0];
+ expect(saved).toMatchObject({document_id:id,version:1,title,source_id:null,source_revision:null});
+ expect(saved.editor_json.content.map((n:Json)=>n.content?.[0]?.text??"")).toEqual(["自己的问题","","暂存思路"]);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+ expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:id});
+ expect(creates).toHaveLength(0);
+ expect(bridge.call.mock.calls.some(([op])=>["search","knowledge_get","course_get","job_execute","learning_review","assessment_create"].includes(op))).toBe(false);
+ first.unmount();
+ renderUi(<Harness initial={pageId}/>);
+ expect(screen.queryByRole("textbox",{name:"内容"})).toBeNull();
+ await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));
+ await user.click(await screen.findByRole("button",{name:"重开正文 · "+title}));
+ await screen.findByText(/准备正文已从本地文档重开/);
+ expect(screen.getByLabelText("用途")).toHaveValue(title);
+ expect(screen.getByLabelText("内容")).toHaveValue(body);
+ // An explicitly attempted, unqualified formal record is still refused.
+ await user.click(screen.getByRole("button",{name:"保存内容记录"}));
+ await screen.findByText(pageId==="08"?/内容记录未提交，.*来源知识/:/内容记录未提交，.*父记录/);
+ expect(creates).toHaveLength(0);expect(screen.getByLabelText("内容")).toHaveValue(body);
+ expect(preparations.get(id)).toEqual(saved);
+ await chooseSource(user);
+ if(parent){const details=screen.getByLabelText("父记录").closest("details")!;if(!details.open)fireEvent.click(details.querySelector("summary")!);await user.selectOptions(screen.getByLabelText("父记录"),parent.record_id);}
+ await user.click(screen.getByRole("button",{name:"保存内容记录"}));
+ await screen.findByText("内容记录已保存；仍为不计分的个人记录。");
+ expect(creates).toHaveLength(1);
+ expect(creates[0]).toMatchObject({purpose:title,content:body,knowledge_id:"knowledge_actual_v1",knowledge_version:"knowledge_actual_v1",parent_id:parent?.record_id??null});
+ expect(preparations.size).toBe(1);expect(preparations.get(id)).toEqual(saved);
+ expect(bridge.call.mock.calls.some(([op])=>["job_execute","learning_review","assessment_create","document_draft"].includes(op))).toBe(false);
+},15000);
+
+it("SIMULATED P08 free learning saves a topic without a source or body, and reopens its exact title",async()=>{
+ const user=userEvent.setup();const first=renderUi(<Harness initial="08"/>);
+ await user.click(screen.getByRole("button",{name:"新建记录或编辑草稿"}));
+ await user.type(screen.getByLabelText("用途"),"只记一个学习主题");
+ await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));
+ await screen.findByText(/正文草稿已保存并核对/);
+ const [id,doc]=[...preparations.entries()][0];expect(doc).toMatchObject({document_id:id,version:1,title:"只记一个学习主题",source_id:null,text_projection:""});
+ expect(creates).toHaveLength(0);first.unmount();
+ renderUi(<Harness initial="08"/>);
+ await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));
+ await user.click(await screen.findByRole("button",{name:"重开正文 · 只记一个学习主题"}));
+ expect(await screen.findByRole("textbox",{name:"用途"})).toHaveValue("只记一个学习主题");
+ expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
  expect(creates).toHaveLength(0);
 });

@@ -1908,7 +1908,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
         {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
   </>:null;
-  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&!initialSourceTarget?"split":undefined} data-details-open={readerPanelOpen}>
+  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
     {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
         {backToLibrary}
         {libraryToolGroup}

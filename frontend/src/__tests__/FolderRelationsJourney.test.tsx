@@ -67,8 +67,12 @@ it("SIMULATED actual page16 history hands the exact member to the actual page03 
    const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
    const panel=within(reader).getByRole("region",{name:"文件夹原件链接接入"});
    const docPane=within(reader).queryByRole("article",{name:"文档正文与编辑"});
-   if(docPane)expect(panel.closest(".stitch-reader-details [data-business-scroll-owner=reader-inspector]")).not.toBeNull();
-   else expect(panel.closest(".p03-reader-aux")).not.toBeNull();
+   if(docPane){
+     expect(panel.closest(".stitch-reader-details [data-business-scroll-owner=reader-inspector]")).not.toBeNull();
+     expect(reader).toHaveAttribute("data-reader-layout","split");
+     expect(docPane.closest('[data-business-scroll-owner="reader-body"]')).not.toBeNull();
+     expect(docPane.closest('[data-business-glass-frame="peer"]')).not.toBeNull();
+   }else expect(panel.closest(".p03-reader-aux")).not.toBeNull();
    expect(within(reader).queryByRole("region",{name:"目录批量导入",hidden:true})).toBeNull();
  });
  const panel=screen.getByRole("region",{name:"文件夹原件链接接入"});
@@ -123,6 +127,12 @@ it("SIMULATED lost relation ACK retains the actual reader and blocks replacing i
  await screen.findByRole("heading",{name:"Fixed note"});
  const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
  expect(panel.closest(".stitch-reader-details [data-business-scroll-owner=reader-inspector]")).not.toBeNull();
+ const activeReader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+ expect(activeReader).toHaveAttribute("data-reader-layout","split");
+ const body=within(activeReader).getByRole("region",{name:"正文与原件滚动区"});
+ expect(body).toHaveAttribute("data-business-scroll-owner","reader-body");
+ expect(body.parentElement).toHaveAttribute("data-business-glass-frame","peer");
+ expect(panel.closest("aside.stitch-reader-details")).toHaveAttribute("data-business-glass-frame","peer");
  expect(screen.getAllByText("批次链接与附件")).toHaveLength(1);
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  fireEvent.change(await within(panel).findByLabelText("链接目标 image.svg"),{target:{value:"source"}});
@@ -161,6 +171,12 @@ it("SIMULATED actual App navigation guard protects an UNKNOWN request from the r
  await screen.findByRole("heading",{name:"Fixed note"});
  const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
  expect(panel.closest(".stitch-reader-details [data-business-scroll-owner=reader-inspector]")).not.toBeNull();
+ const activeReader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+ expect(activeReader).toHaveAttribute("data-reader-layout","split");
+ const body=within(activeReader).getByRole("region",{name:"正文与原件滚动区"});
+ expect(body).toHaveAttribute("data-business-scroll-owner","reader-body");
+ expect(body.parentElement).toHaveAttribute("data-business-glass-frame","peer");
+ expect(panel.closest("aside.stitch-reader-details")).toHaveAttribute("data-business-glass-frame","peer");
  expect(screen.getAllByText("批次链接与附件")).toHaveLength(1);
  fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
  await within(panel).findByLabelText("链接目标 image.svg");
