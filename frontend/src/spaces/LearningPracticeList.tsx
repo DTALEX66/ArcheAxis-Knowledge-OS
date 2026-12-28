@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ListChecks } from "lucide-react";
 import { coreCommand } from "../api/core";
 import { Button, EmptyState, StatusBanner } from "../design-system/shell";
 import type { LearningItemsDto } from "../api/generated/core-contract";
 import { learningTitle } from "../presentation/learningTitle";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import { PracticeKnowledge } from "./LearningLibraryTabs";
 import { useLearningQueue } from "./useLearningQueue";
 
 const emptyRows:LearningItemsDto["items"] = [];
@@ -17,6 +18,7 @@ export function LearningPracticeList({ current, open, courses, library, tools, r
   library?: () => void;
   tools: ReactNode;
 }) {
+  const knowledge=useContext(PracticeKnowledge);
   const working = useOptionalCoreWorkingState();
   const scope = JSON.stringify([working?.server?.workspace_id, working?.server?.restore_epoch,
     working?.server?.recovery_requires_confirmation]);
@@ -75,7 +77,9 @@ export function LearningPracticeList({ current, open, courses, library, tools, r
     </div> : <EmptyState icon={ListChecks}
       title={review?"暂无学习项目可复盘":"还没有练习"}
       description={review?"完成一次实际作答后，可在这里查看反馈与修订。":"可从学习库「知识」选择有效知识直接练习，也可按需打开课程。"}
-      action={<>{library&&<Button variant="primary" onClick={library}>打开学习库</Button>}<Button variant={library?"secondary":"primary"} onClick={courses}>查看课程</Button></>} />)}
+      action={<>{knowledge?<Button variant="primary" onClick={event=>knowledge(event.currentTarget)}>从知识中选择</Button>
+        :library&&<Button variant="primary" onClick={library}>打开学习库</Button>}
+        <Button variant={knowledge||library?"secondary":"primary"} onClick={courses}>查看课程</Button></>} />)}
     {allowed&&<details className="practice-tools"><summary>{review?"手工反馈与修订":"更多练习方式"}</summary>{tools}</details>}
   </section>;
 }

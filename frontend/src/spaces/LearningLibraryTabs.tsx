@@ -7,6 +7,9 @@ import "./learning-library-tabs.css";
 // Retained children share the tab's actual visibility. Returning to a
 // retained question rechecks access even without a new page identifier.
 export const LearningContentVisible = createContext(true);
+// Reuse the actual knowledge tab from an empty practice list, even when the
+// navigation rail is tucked away. The retained list is the return target.
+export const PracticeKnowledge = createContext<((source:HTMLButtonElement)=>void)|undefined>(undefined);
 
 const InteractiveCatalog = lazy(() => import("./LearningInteractiveCatalog").then(module => ({ default: module.LearningInteractiveCatalog })));
 import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
@@ -48,20 +51,47 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   children: ReactNode;
 }) {
   const normal = page === "21" ? "canvas" : page === "04" ? "graph" : page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
-  const [localTab, setLocalTab] = useState<"knowledge" | "interactive" | null>(null);
+  const [selection, setLocalTab] = useState<"knowledge" | "interactive" | "practice-knowledge" | null>(null);
+  const fromPractice = selection==="practice-knowledge";
+  const localTab = fromPractice ? "knowledge" : selection;
   const [focusable, setFocusable] = useState<TabId | null>(null);
   const selected = localTab ?? normal;
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const tabFocus = useRef<Record<string, HTMLButtonElement | null>>({});
   const transition = useRef(0);
+  const practiceSource = useRef<HTMLButtonElement | null>(null);
+  const practiceBack = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     transition.current++;
+    practiceSource.current=null;
     setLocalTab(null);
     setFocusable(null);
     return ()=>{transition.current++;};
   }, [page, active, activationRevision]);
+
+  useLayoutEffect(()=>{
+    const source=practiceSource.current;
+    if(!source||!active)return;
+    if(localTab==="knowledge")practiceBack.current?.focus();
+    else if(!localTab){
+      practiceSource.current=null;
+      if(source.isConnected&&!source.disabled)source.focus();
+      if(document.activeElement!==source)panel.current?.focus();
+    }
+  },[localTab,active]);
+  function openPracticeKnowledge(source:HTMLButtonElement){
+    if(!active)return;
+    transition.current++;
+    practiceSource.current=source;
+    setLocalTab("practice-knowledge");
+  }
+  function returnToPractice(){
+    transition.current++;
+    setLocalTab(null);
+  }
 
   function onKeys(event: KeyboardEvent<HTMLButtonElement>, current: number) {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -81,6 +111,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   function choose(tab: Tab) {
     if (!active) return;
     const ticket = ++transition.current;
+    if(!("page" in tab)||tab.id===normal)practiceSource.current=null;
     if (tab.id === "interactive" || tab.id === "knowledge") { setLocalTab(tab.id); return; }
     if (tab.id === normal) { setLocalTab(null); return; }
     const previous = document.activeElement;
@@ -132,11 +163,24 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         </details>
       </nav>}
     </SecondaryRail>
-    <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
+    <div ref={panel} role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}
+      onKeyDown={event=>{
+        if(!active||!fromPractice||event.key!=="Escape"||event.defaultPrevented||event.nativeEvent.isComposing||
+          (event.target as HTMLElement).closest("dialog,[role=dialog],input,textarea,select,[contenteditable]"))return;
+        event.stopPropagation();event.preventDefault();returnToPractice();
+      }}>
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-learning-body">
-      {(!contentOwnsHeader||localTab)&&<PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>}
+      {(!contentOwnsHeader||localTab)&&<PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"}
+        actions={fromPractice && active ? <>
+          <button type="button" ref={practiceBack} className="learning-back" onClick={returnToPractice}>
+            <span aria-hidden>‹</span> {page==="12"?"返回反馈与修订":"返回练习与复盘"}
+          </button>
+          {parentReturn}
+        </> : parentReturn}/>}
       <LearningContentVisible.Provider value={active && !localTab}>
-        <div hidden={!!localTab}>{children}</div>
+        <PracticeKnowledge.Provider value={normal==="practice" && active && onPractice ? openPracticeKnowledge : undefined}>
+          <div hidden={!!localTab}>{children}</div>
+        </PracticeKnowledge.Provider>
       </LearningContentVisible.Provider>
       {localTab === "knowledge" && active && <Suspense fallback={<p role="status">正在打开知识…</p>}>
         <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined} onPractice={onPractice}/>

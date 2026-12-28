@@ -1,5 +1,5 @@
 import { MotionCue } from "../components/MotionCue";
-import { CalendarClock, CircleHelp, Clock3, History, ListChecks } from "lucide-react";
+import { BookOpen, CalendarClock, CircleHelp, Clock3, FileInput, GraduationCap, History, ListChecks, NotebookPen } from "lucide-react";
 import {ReviewConsolidation,sameReviewVersion} from "../components/ReviewConsolidation";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {hasRestrictedReview, reviewAnswers, validateSubmission, type ReviewSubmission} from "../presentation/learningReviewReadback";
@@ -52,7 +52,8 @@ function historySummary(history: unknown): string {
 }
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
 
-export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void };
+export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void;
+  onExplore?:(page:"07"|"08")=>void; firstMaterial?:boolean };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 const emptyLearningItems: LearningItemsDto["items"] = [];
 // Keep native disclosure keyboard activation. Its closed content remains
@@ -100,6 +101,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   const [answerRevealed, setAnswerRevealed] = useState(false);
   const [answerEdited,setAnswerEdited]=useState(false);
   const radioName=useId();
+  const startHint=useId();
   const [resultId,setResultId]=useState<number|null>(null);
   const [repeat,setRepeat]=useState(false);
   const answerInput=useRef<HTMLTextAreaElement>(null);
@@ -509,8 +511,25 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
       :loading||picking?null:retryList?"原记录和未提交的内容已保留。"
       :!resume&&upcoming?(due.length?(due.length>1?"从第一道开始，或在下方选题。":null):"先独立作答，再核对。")
       :overview.hint;
+    const explore=!itemKey && !waiting && !needsCheck && !retryList && !resume && !upcoming && !candidates.length
+      ? overview.onExplore : undefined;
+    const MaterialIcon=overview.firstMaterial?FileInput:BookOpen;
     return <section className="learning-path-overview" aria-label="学习路径总览">
-      <header className="learning-path-lead">
+      {explore ? <section className="learning-path-start" aria-label="选择学习方式">
+        <h2>{title}</h2>
+        <div className="learning-path-options">
+          <button type="button" ref={nextAction} onClick={chooseNext} aria-label={primary} aria-describedby={startHint+"-material"}>
+            <MaterialIcon aria-hidden size={21}/><span><strong>{primary}</strong>
+            <small id={startHint+"-material"}>{overview.firstMaterial?"从本机文件开始阅读":"选择已有文章或笔记"}</small></span>
+          </button>
+          <button type="button" onClick={()=>explore("08")} aria-label="写下学习目标" aria-describedby={startHint+"-goal"}>
+            <NotebookPen aria-hidden size={21}/><span><strong>写下学习目标</strong><small id={startHint+"-goal"}>先记下问题，稍后再选资料</small></span>
+          </button>
+          <button type="button" onClick={()=>explore("07")} aria-label="查看课程" aria-describedby={startHint+"-course"}>
+            <GraduationCap aria-hidden size={21}/><span><strong>查看课程</strong><small id={startHint+"-course"}>浏览课件或打开外部课程</small></span>
+          </button>
+        </div>
+      </section> : <header className="learning-path-lead">
         <div><p className="learning-path-eyebrow">{historical?"历史版 · 只读":draft?"上次的练习":resume&&primary==="继续学习"?"上次学到":"下一步"}</p>
           <h2 title={title}>{title}</h2>
           {hint&&<p aria-live="polite">{hint}</p>}
@@ -520,7 +539,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           aria-disabled={waiting} aria-busy={picking||loading} aria-label={needsCheck?"重新核对学习项目":undefined}>
           {picking||loading?"正在核对…":primary}
         </button>
-      </header>
+      </header>}
       {(candidates.length>0||projected.more||ready&&!unavailable||retryQueueSeparately||independentQueueLoading)&&
         <section className="learning-path-queue" aria-label="今日与其它学习项目">
           {(retryQueueSeparately||independentQueueLoading)&&<div className="learning-queue-retry"><p role="status">{independentQueueLoading?"正在核对复习队列…":"复习队列未能读取，原记录已保留。"}</p>

@@ -551,6 +551,8 @@ describe("canonical content sample", () => {
     expect(screen.getByRole("heading",{name:"还没有可编辑的文档"})).toBeVisible();
     expect(screen.getByRole("button",{name:"新建原创笔记"})).toBeEnabled();
     expect(screen.getByRole("navigation",{name:"已保存文档"})).toBeInTheDocument();
+    expect(screen.getByRole("region",{name:/可滚动(历史文档|阅读资料)/})).toHaveAttribute("tabindex","-1");
+    if(purpose==="history")expect(screen.getByRole("region",{name:"文档版本导航"})).toHaveTextContent("保存笔记后");
     expect(screen.queryByText("暂无已保存文档，可以新建原创笔记。")).toBeNull();
   });
 

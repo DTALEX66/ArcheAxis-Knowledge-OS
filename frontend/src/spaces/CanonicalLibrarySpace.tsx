@@ -1951,6 +1951,8 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {purpose === "reader" && classroom.trigger(document,busy || Boolean(canvasEditBlocked))}
       </div>{listControls}</div>
   </>:null;
+  const readerStart=readerChooser && readerEmptyActions && !listError && !refreshingLists &&
+    (purpose==="history" || (!sources.length && !readerBatchTools));
   const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar"
     eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
     meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
@@ -2025,18 +2027,22 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         </div>
       </aside>
       </div>
-    </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty">
+    </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty" data-reader-start={readerStart||undefined}>
       {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{!onLibraryView&&backToLibrary}{returnCourseAction}</>}/>}
       {readerChooser&&feedback}
-      <h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>
+      {readerStart?<div className="reader-start-heading">
+        {purpose==="history"?<History aria-hidden size={24}/>:<BookOpen aria-hidden size={24}/>}
+        <div><h2>还没有可编辑的文档</h2>
+        {purpose!=="history"&&<p>{onOpenImport?"导入后可以直接阅读原件，也可以新建笔记。":"可以先写一篇笔记，稍后再关联资料。"}</p>}</div>
+      </div>:<h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>}
       {!refreshingLists && !listError && documents.length === 0 && <div className="stitch-reader-empty-actions">
         {onOpenImport && sources.length===0 && <button type="button" className="stitch-library-primary" onClick={onOpenImport}>导入第一份资料</button>}
         <button type="button" data-guide="new-note" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建原创笔记</button>
       </div>}
       {purpose==="reader"&&visibleOriginals.length>0&&documents.length>0? <h3 className="stitch-reader-choice-heading">已保存文档</h3>:null}
       {purpose==="history" && <div ref={versionNavigation} data-section="versions" tabIndex={-1}
-        role="region" aria-label="文档版本导航">请先选择已保存文档，再查看它的历史版本。</div>}
-      <div className="reader-choice-scroll" role="region" aria-label={purpose==="history"?"可滚动历史文档":"可滚动阅读资料"} tabIndex={0}>
+        role="region" aria-label="文档版本导航">{readerStart?"保存笔记后，就能在这里查看每次保存的版本。":"请先选择已保存文档，再查看它的历史版本。"}</div>}
+      <div className="reader-choice-scroll" role="region" aria-label={purpose==="history"?"可滚动历史文档":"可滚动阅读资料"} tabIndex={readerStart?-1:0}>
         {documentList}{purpose==="reader"?<>{originalsList}{readerBatchTools}</>:null}
       </div>
     </GlassSurface>}
