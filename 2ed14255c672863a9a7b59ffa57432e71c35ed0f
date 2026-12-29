@@ -1,0 +1,78 @@
+# 星环知识系统 · 2026-12-29 合流候选与暂停交接
+
+**状态为暂停，未通过全量验收。** 本文是固定版本的交接快照。保留已有失败和未执行项，不授权晋升、清理、发布或改版。
+
+## 版本与恢复
+
+| 来源 | 提交 | tree |
+|---|---|---|
+| A · work/aaos-frontend-polish | `5d61e301516e061f0bde55c2626a0a2074c779ae` | `f0747411fe44af5b40deeeef4943c151e01af176` |
+| B · work/aaos-backend-qualification | `a25c87a2b9e51890d7b05f243dd529a1deace979` | `ef3b7027b241b68dbaf0c5e006c4770932561f20` |
+| 集成基线 · integration/aaos-current | `348edf5fad6a219dd1829f081c17957fac5f37b7` | `b48c46fee5c31a431c2080631d19a3c0f0ea37f7` |
+| 历史 · archive/aaos-history | `23b643b63ddf040e1ed057e96c491e7a41c90a22` | `30308284a04c8c504a0898b1891f4996250deeb8` |
+| 旧主线 · main | `d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0` | `1cde8bb9e869fa6aab89fcf8bf5e4aebd3c44f07` |
+| 候选 · work/aaos-final-20261229 | `2ed14255c672863a9a7b59ffa57432e71c35ed0f` | `b2429a4bd24270fa09157244cd5b8f3b409fbbf5` |
+
+双亲合流 `df6698020da868614d718dee9323519d41bdf30a`，tree `ea2d1b318d43e3d1f669c0761271b36141eeae01`。A、B 相对集成基线各改 172、38 个路径，无交叠。旧预检 8ed072b1 只缺 B 最终交付文档。候选在合流上修正 28 个文件，锁文件未再变更。
+
+远端读回 17 个分支、5 个附注标签。历史覆盖其中 18 个目标，其余 4 个由候选覆盖。旧主线与 38 个视觉提交均可达。标签附注仍须保留原引用。没有改 main、晋升、删除引用或工作树、发布、改版本或替换 Green。
+
+从 GitHub 独立浅检出候选并核对 HEAD、tree、git fsck、6,560 个跟踪文件、8 个锁文件、品牌原件及衍生图，工作树干净。仓库规范、UI 权威与生成器回查通过。浅检出未携带归档历史，独立治理核对另验 217 个资产定位和 27 个上游文件。恢复时按下列命令检出到新目录，再按 PROJECT_CURRENT.md 核对依赖。私有回执、原件、用户库、版本及授权另需受控备份。源代码检出不能证明完整安装恢复。
+
+```sh
+git clone --single-branch --branch work/aaos-final-20261229 https://github.com/DTALEX66/ArcheAxis-Knowledge-OS.git AAOS-candidate
+git -C AAOS-candidate rev-parse HEAD "HEAD^{tree}"
+git -C AAOS-candidate fetch origin refs/notes/aaos-acceptance:refs/notes/aaos-acceptance
+git -C AAOS-candidate notes --ref=aaos-acceptance show 2ed14255c672863a9a7b59ffa57432e71c35ed0f
+```
+
+## 本轮结果
+
+- 保留 Owner 新版 AAOS-2.svg 原字节，16,058 B，SHA-256 `71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327`。旧版 18,083 B，`07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`，在 348edf5f 的 frontend/src/assets/brand/AAOS-2.svg 保留。更新保护登记、命名与移动合同、资产清单。既有 4K PNG 未改。桌面与 PWA 亮暗样本、三倍像素资源、留边及七项导航单行居中已核。
+- 导航为工作台、我的资源、资料库、学习库、研究库、AI 库、协作。协作是全局工具，设置独立。我的资源聚合四库。535 个唯一 ID 中，235 个接口就绪但叶级未核，185 个仅登记互通方向，115 个未接入或保留，包括 69 个未实现、26 个未来槽、20 个研究登记。170 项桥接路径核对不能证明全部接通。
+- 修复嵌套目录重复删除和部分受阻时的状态记录，隔离样本覆盖嵌套、阻断与重新评估。Windows 物理占用下限 122.28 GiB，排除 21,141 个硬链接别名。逻辑统计 build 70.38 GiB、runs 22.11 GiB、archives 14.36 GiB。只读计划 332 个运行目录的 tmp 与 logs 共 853,126,051 B。计划未授权删除。编译缓存按依赖重建，保留运行证据、历史和正式源码，真实库独立备份。清理需重新核验恢复、生成新计划并经 Owner 同意。
+- 沿用原有两套材质。P03 右栏与 P05 双栏在 1280×800、1600×900、1920×1080 复核。右栏默认末项下方分别余 40.75、132.75、298.125 px。P05 固定操作栏间距至少 12 px。273 次键盘焦点可见。73 张证据图留本机，未重建冻结全套。Windows 动效仍按静态 SVG 降级，未动 CSP。
+
+## 同版运行边界
+
+本地生产前端构建、Release Core 通过。前端 347 文件 4,619 项通过。Rust 工作区 1,567 项通过、8 项忽略，其中单独复核 7 项通过。未再生冻结样本。以下桌面交互使用 Chromium 与隔离桥接、真实 Core 和合成资料，原生安装另计。
+
+- SRT 2500–4500 ms、ODS 西区 r2c2、同文异格、研究 V1/V2/V3 两次重启后读回。P03 保存和原件、P05 证据核对、修订、撤销与疑点保存已操作。
+- P23 1,000 原件与 3,000 派生，界面 100 页共 4,000 个唯一项。核对检索、筛选、权限、版本冲突、收藏、重启和原件字节。初测选择器超时，后续将最近浏览误判为多写，独立读回证实只记一次浏览。P02、P16、P22 各 1,000 项、42 页，覆盖旧上限外条目。
+- 笔记重开保存、学习练习、P13/P14 显式授权及撤回、P15 启禁和重启读回。未评估样本一次预期 404 令组合检查失败，有评估样本另测通过。禁用文字解析时 Core 返回 409，启用后无自动执行，原请求手动重试返回 202，单任务成功并读回原件末段。
+- PWA 浏览器离线及跨端交接。接收、取消、批准、撤回后桌面原件数依次为 0、0、2、2，两份内容哈希一致。撤回保留已批准原件。未验手机真机。
+- 4B、27B 原冻结结果各 0/6，未重测或改判据。没有下载或切换模型。
+
+## 失败、未执行和暂停点
+
+- 本机 Python 全量原始 9,914 通过、213 失败、258 报错、521 跳过，另 647 子测试通过。Windows 空 Git 配置值在测试重置环境后丢失已用合成配置复现。离线分组已完成 95 通过加 1 跳过、145 通过，其余以本地回执为准，未把分组覆盖为全绿。H01 常规检查通过，额外严格回查缺 3 份历史评估输出。
+- 本地便携打包在容量复核前置检查停止。未覆盖运行时。未完成本机原生安装、冷启动、升级、保留数据卸载、重装恢复和用户视觉签收。
+- [唯一一次全量 CI 52438144779](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/actions/runs/52438144779) 绑定候选，暂停时尚在运行。已知 test (3.12) 的 Pillow 13.0.0 正式审计失败，仍仅限内部可信隔离测试。browser-smoke 在 scripts/a0_browser_smoke.py 第 1896 行等待 P16 历史批次单次读取超时。对照实测开发模式两次，生产构建一次，生产构建接 Core 一次且返回 200。保留正式失败。Windows 构建及安装生命周期终态未回读，不能宣称通过。恢复工作时先核对本次运行，不重复派发。
+- 保留所有工作树与既有资产。回退可独立检出未改动的集成基线，避免覆盖当前用户资料。三分支晋升、清理及发布尚未获批。
+
+## 锁文件和本地证据摘要
+
+| 路径或用途 | SHA-256 |
+|---|---|
+| Cargo.lock | `a7416706c39c4b28bc3139246eaf1008d1d0aaeb3e69f9a70a9e1a8405122202` |
+| config/model-profiles/lm-studio-sdk/package-lock.json | `6bcaf7a94ab38ca77c0364770a337b4fb54fd3c5192dce5899eaf8fb3aafe32a` |
+| desktop/package-lock.json | `f830ce9acb8097ed6c00c43d73ab9ea52d269a1a7fe12feb4a6aa8b829a3bbfa` |
+| desktop/src-tauri/Cargo.lock | `ffbbb446b3fb740dae80620bdaaedee560230bae959f7d90602b35ecd143eacb` |
+| frontend/package-lock.json | `b3b57308b259006bbd9c09b8e15e8efbd47344c03f93db514ad2b94d4ff12b90` |
+| mobile/package-lock.json | `339fab0a67741ae6d8290d2e54ca5b5e06b049135c4280583ad32e24bd9501e3` |
+| src-tauri/Cargo.lock | `d6420d45ea406336e0cf8a6a4895da0729c41fcb86261fad8b49ca8eee8ecbf6` |
+| uv.lock | `62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b` |
+| 本地 Core | `04861bafdb2fde3529ee51f4c9c4dd04c75d2f835155de1d147ad65793047131` |
+| 前端入口 | `cd7e2bcea3e06c2e6575e5045dca851602279a5d953c3a9e2fda6aad63c0a8fc` |
+| 前端测试 | `1c638316f6961738103de3f2240e0cbf50c33fa036473db41ec8307b2362e45a` |
+| Python 全量 | `94cbbe380bf6672a444f8f0f22040b4dafd36655100652f11c656a64f8a3363a` |
+| Rust 工作区 | `c1ffdbc93c26aa067438b6e69785fe1b606bac953232477879e77ba1b136ab8d` |
+| 云端干净检出 | `1e5d8323dee30ea22de3ccb89c4a3912878d680425f68d5f7023ca48d01dac1f` |
+| 能力核对 | `9ca81f1b9c7afeb3aad36131225003afde700d7562de424906066525604aec09` |
+| 视觉证据索引 | `e64dc04e5866c63577404445d48fd8eb0fc2b9021aa5cc047c10fb6e14e6066f` |
+| 格式与版本 | `5f54d49edcd978c315fc0603fc50eab95082190127dbc027a92d09aab966b36d` |
+| 资源压力 | `6e63a122af9e33ef922eddd410ab3ade538168869bb3147d0b3aed252cab004a` |
+| 显式重试 | `6c4d57519e6b13d0b2fc7698a1b038f5e55709430ce6a694eda7bc54fc86ed43` |
+| 移动交接 | `5479ade101453be42a907345b1c25ba9677b30a4c9a89d54bffb7c8036afc8b1` |
+| 物理占用 | `0bc9fbba5dbb0b0da3f8009abb4db976a2f986d7a3d3befc048e5b2203888521` |
+| 只读计划 | `0e60d7933c00f7d0fe598b1159b290ff25de80a077492595fa211bbe99e9a521` |
