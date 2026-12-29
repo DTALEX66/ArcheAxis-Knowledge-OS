@@ -9,12 +9,12 @@
 | --- | --- |
 | 远端开发权威基线 | `integration/aaos-current@348edf5fad6a219dd1829f081c17957fac5f37b7`，tree `b48c46fee5c31a431c2080631d19a3c0f0ea37f7` |
 | 旧冻结主线 | `main` / `release/aaos-authority-20261226` 同为 `d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0`（未移动） |
-| 历史归档 | `archive/aaos-history@2c5f671140bedc082eccd9690ee48155f0d61d60`（三父：`7087a94e`、`01f0418b`、`7dcae29f`） |
+| 历史归档（最新） | `archive/aaos-history@23b643b63ddf040e1ed057e96c491e7a41c90a22`（双亲合并：第一父 `2c5f6711`、第二父 `dot` 尖端 `ab181a3a`，tree 与原归档完全相同 `30308284a04c8c504a0898b1891f4996250deeb8`，普通快进非强推，文件树零混入 `dot` 诊断文件）；旧尖端 `2c5f6711`（三父 `7087a94e`/`01f0418b`/`7dcae29f`）为其第一父祖先 |
 | 任务 B 独立分支/工作树 | `work/aaos-backend-qualification`，目录 `D:/All projects/aaos-backend-qualification`；与任务 A 的 `.project-local/worktrees/ui-a`（`work/aaos-frontend-polish`）完全隔离 |
 | 任务 B 首轮 P15 提交 | `66c8a4dad7ba50aeae9c0e12a3078ba77251520f`，tree `971f8015656f86c8a9b286fb2edb4a3e1820e317` |
-| 任务 B 后续提交链（均已普通推送） | `f41ee041`（文档绑定）→ `4f526114`（file_lock/stager/mock 等）→ `d99d8183` → `9b0a2c0d`（CI `52349534494` 受测提交）→ `d5137d98` → `7da8eee0` → `b76cf935`（linked worktree `.project-local` 边界）→ `5db9ab60`（探针诊断回执 + ASR 体下载 300s 预算，tree `df46f79e5edf9a7c9d9a77e863bef80ee1f1765a`）→ `900fd45586e3a19010ac7ccbee87ccf5b79da695`（环境注册表 WinError 448 fail-closed 等，tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`） |
-| 任务 B 最终全量测试绑定提交 | `900fd45586e3a19010ac7ccbee87ccf5b79da695`，tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`（启动前 `git status --porcelain` 为空，`WORKTREE_CLEAN`；本交付文档后续提交仅改本 `.md` 文件，代码与测试子树哈希不变） |
-| 任务 A 最新本地状态（只读观察，未合流） | `work/aaos-frontend-polish` 本地 HEAD `5d61e301516e061f0bde55c2626a0a2074c779ae`（2026-12-29 08:43 +0800，`test(ui): assert receipt reads never enumerate processing sources`），工作树干净（`GIT_OPTIONAL_LOCKS=0` 只读核实），远端 `work/aaos-frontend-polish` 仍未推送；A 未声明完成，本任务未做 A/B 合流 |
+| 任务 B 后续提交链（均已普通推送） | `f41ee041`（文档绑定）→ `4f526114`（file_lock/stager/mock 等）→ `d99d8183` → `9b0a2c0d`（CI `52349534494` 受测提交）→ `d5137d98` → `7da8eee0` → `b76cf935`（linked worktree `.project-local` 边界）→ `5db9ab60`（探针诊断回执 + ASR 体下载 300s 预算，tree `df46f79e5edf9a7c9d9a77e863bef80ee1f1765a`）→ `900fd45586e3a19010ac7ccbee87ccf5b79da695`（环境注册表 WinError 448 fail-closed 等，tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`）→ `d9f36459`（交付文档更新）→ `44ca0ffe`（H01 linked-worktree 受控证据根契约）→ `8e04b289`（能力族 5/5/6 自动计算、169 逐操作 method/path 符号解析、A 接线合同与字节级 `--check`）→ `c4f3f1443cdb7ae236a5b21bfb4791ff02af39b1`（ASR 单次阻塞读真实限时） |
+| 任务 B 全量 pytest 终态绑定提交 | 两轮全量（约 40 分钟/轮）均绑定干净提交 `900fd45586e3a19010ac7ccbee87ccf5b79da695`（tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`）。其后代码改动仅限 `check_h01_source_trace.py`、`generate_backend_reconciliation.py`、`prepare_common_asr.py` 及各自测试文件（均跑完对应定向回归，未改其他模块代码，故按「不重跑未变已过测试」原则不重复烧 40 分钟全量，定向结果见 §9–§11） |
+| 任务 A 最新状态（只读观察，`GIT_OPTIONAL_LOCKS=0`） | `work/aaos-frontend-polish` 本地 HEAD 与远端 `origin/work/aaos-frontend-polish` **均为** `5d61e301516e061f0bde55c2626a0a2074c779ae`（2026-12-29 08:43:37 +0800，`test(ui): assert receipt reads never enumerate processing sources`），A 本地工作树干净，**已推送远端**；A 未向本任务发完成签收，本任务未晋升 `main`/`integration`、未触发云 CI |
 | 本地主检出 | `04a62f50982fafba31c1ac7c94a2bf6bb1de76ad`（相对远端 `origin/integration/aaos-current@348edf5f` 落后 33、领先 0，是其纯祖先，且已被远端 `integration/aaos-current` 与 `archive/aaos-history` 包含；未写入任何源文件，无需回退） |
 
 ## 2. 业务对账结果（登记 ≠ 实现）
@@ -162,7 +162,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 ### 5.3 模型纠错真实结果
 
-- 27B 早期纠错 0/6 的原证据保留，未改假分、未伪造模型响应。后续在显式 worker 配置（独立 27B 实例、96 思考 tokens、256 生成 tokens、2 分钟限）下，原题 6/6、全新五成员 ZIP 独立样本 10/10 正常回读；此前另有 `qwen3.8-27b` 在 120 s 预算下 119 s 请求超时（503）的真实容量事实。结论仅限对应冻结样本与配置，不宣称泛化、学习增益或正式模型绑定。
+- 历史样本口径更正（不混淆模型与样本）：此前交付段写「27B 下原题 6/6」不准确——执行记录 `AAOS-UI-FIRST-EXECUTION-20261009.md` §J4 的「原题 6/6」是 **4B（`aaos-fast-4b`）** 对博物馆原题六项量规的得分；27B 旧五成员 ZIP 结构化实测为 **8/10**，27B 在全新独立五成员 ZIP 换样本换提示后为 **10/10**（三者样本与条件不同，不互抵）。**用户所指的「27B 原 0/6」真实测试已定位**：`AAOS-UI-FIRST-EXECUTION-20261009.md:44` 与本地保全原件 `.project-local/runs/be268a2d33/d23q27a2/`（2026-12-28 11:07–11:09 运行，排单 `queue-ledger` 六阶段：原题首答、迁移首答、原知识同题/迁移对照、纠正后同题/迁移后测），历史结果 `original_2field` 0/6、四字段严格 0/6（原报告 `d23eval/artifacts/27b-result.md`）。本轮在**当前源码同版新编译 Core** 上对该 6 答冻结样本的复评见 §10.4，结果仍为 **27B 0/6、4B 0/6**（不是用 3 题结构化问答替代）。
 - 本轮实际本地模型验证（LM Studio 127.0.0.1:1234，Core `/api/v1/machine/answers`，`--structured` JSON Schema）：`qwen3.5-4b` 在冻结 rubric 的 original / abstention / transfer 三问全部正确（`finish_reason=stop`，`format_validation=VALID`，实际约 0.61/0.17/0.34s），质量判定 `NO_FAILURE_OBSERVED`，未制造纠错；原件、知识接纳、授权与机器不可自审边界均经真实 Core 执行。原始回执位于共享 `.project-local/runs/1335d7f72e/2ebd2baa8343/artifacts/colearning-real-model/aa891c7225b743a3ae4de60e5c295db1/receipt.json`。
 - `qwen3.8-27b`（IQ4_XS 14.25GB，25% GPU 卸载、2048 context）同一冻结 rubric 实测：三问 JSON 全部正确（`finish_reason=stop`，`format_validation=VALID`，7.7 / 4.7 / 6.69s），质量判定 `NO_FAILURE_OBSERVED`，未触发纠错路径；原 0/6 历史记录保留，不互相覆盖。回执在共享 `.project-local/runs/1335d7f72e/a83b70aa15bd/artifacts/colearning-real-model/166c5d06326447469cfb101513622663/receipt.json`。
 - 真实拒绝/失败语义（同一预编译 Core，`.project-local/qa/refusal-run/refusal-receipt.json`）：机器 principal 调知识审核 403（`machine principal cannot perform human review actions`，不泄露原文）；无有效 context grant 调 `/machine/answers` 422，无授权不发起模型调用；缺授权字段的请求同样 422。本轮未新增外部调用、未改默认模型绑定。
@@ -199,6 +199,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 **`dot/aaos-visual-evidence-20261228@ab181a3ac14ce28146f331277b906dce76d93e34` 未入归档**：`git log 2c5f6711..ab181a3a` 实测 **38 个提交**（时间跨度 2026-12-28 15:40:10 至 21:42:14 +0800，尖端 `ab181a3a` 为 `Run identical formal browser job independently while full CI completes...`）。退役该分支前必须先把 `ab181a3a` 纳入 `archive/aaos-history` 祖先集合，且**不得把诊断源码并入现行产品树**。
 - `dot` 独有尖端的**不改归档产品树**保全方案（仅提案，本次未执行）：用双亲合并提交把 `ab181a3a` 挂为 `archive` 第二父、tree 取原归档 tree，使归档分支文件内容零变化而历史 100% 可恢复：
   `TREE=$(git rev-parse 2c5f671140bedc082eccd9690ee48155f0d61d60^{tree})`；`NEW=$(git commit-tree "$TREE" -p 2c5f671140bedc082eccd9690ee48155f0d61d60 -p ab181a3ac14ce28146f331277b906dce76d93e34 -m "archive: preserve dot visual evidence tip ancestry without changing archive tree")`；在独立工作树检出 `NEW` 核验 `git rev-parse NEW^{tree} == TREE` 且 `git merge-base --is-ancestor ab181a3a NEW` 后，仅在 Owner 授权下正常快进推送 `archive/aaos-history`（非 force），随后复核 `dot/...` 引用可安全退役。切勿用普通 merge 把 `dot` 诊断文件合进归档根树。
+- **`dot` 祖先保全已执行并推送核验**（经本轮明确授权）：用 `git commit-tree` 以原归档 tree `30308284a04c8c504a0898b1891f4996250deeb8`、双亲 `2c5f6711` + `ab181a3a` 生成 `23b643b63ddf040e1ed057e96c491e7a41c90a22`，先核 `NEW^{tree} == TREE` 与两父祖先关系，再普通快进推送 `archive/aaos-history`（`2c5f6711..23b643b6`，非 force）。推后 `ls-remote` 复核：`archive/aaos-history = 23b643b6`，`dot/aaos-visual-evidence-20261228` **仍为 `ab181a3a`（未删除、未强推）**，`main` 仍 `d484b3c9`、`integration/aaos-current` 仍 `348edf5f`。当前 `archive/aaos-history@23b643b6` 包含 **18/21** 个远端分支+标签尖端（不含的 3 个为：`integration/aaos-current`（三分支目标之一，本身保留）、`work/aaos-backend-qualification` 与 `work/aaos-frontend-polish`（两条活跃待合流开发分支））；`main`、`dot`、5 个标签和其余 11 条旧分支全部可达。所有旧分支本地/远端引用均未删除。
 - 三分支收口顺序（本次均未执行不可逆操作）：① 完成任务 A + B 独立分支交付与同版联合验收（含 Pillow 官方修复、installer-lifecycle 全部旅程、模型与真机边界）；② 授权后按上述方式将 `dot` 尖端追加至 `archive/aaos-history`（或先合入 B 开发分支并合流 A 后再把 `integration` 快照纳入归档）并复核全部 refs/标签/资产可达；③ 取得 Owner 对主线晋升与旧分支删除的明确授权后，将验收通过的 `integration/aaos-current` 正常推进/合入 `main`，按审批清单退役旧分支；④ 独立从云端重新检出并验证恢复，最后仅清理已证可恢复的本地缓存/构建。全程禁止 force push、覆盖 main、未授权删除远端 refs、改版本号或发版。
 - 恢复路径：现行源码按 `origin/integration/aaos-current@348edf5f` 检出（本地主仓 `integration/aaos-current` 分支引用停在纯祖先 `04a62f50`，可用 `git checkout origin/integration/aaos-current` 或快进本地引用对齐，本次未动主仓分支）；任务 B 后端修复按 `origin/work/aaos-backend-qualification` 精确 SHA/tree 检出；历史分支与标签按 `archive/aaos-history@2c5f6711` 及 `dot/aaos-visual-evidence-20261228@ab181a3a` 精确 SHA 恢复；本机真实用户库/凭据不随源码检出恢复或删除。
 
@@ -206,7 +207,128 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 1. **Pillow 13.0.0 安全门**：官方稳定修复（待验证 13.1.0 等正式版）与 `pip-audit` 复验；当前正式扫描 FAIL 必须保留，内部测试风险许可不等于发布许可。
 2. **`installer-lifecycle` 真实 Windows 终态与安装生命周期**：P15 禁用/持久化已在 `52349534494` 真实安装版通过；其后的收据按钮定位已在 `5db9ab60` 按当前真实 UI 修好并通过 jsdom mock 正反例，**仍缺同版修复后的真实 Windows 安装版旅程 PASS**，以及因中途失败尚未走到的 `distill`、P15 撤回、安装/启动/关闭/冷启动/升级/保留数据卸载/重装与数据恢复段。此外 `desktop-fast` 新加的 300s ASR 体下载预算须在下一轮云端 CI 实测确认能在 30 分钟上限内完成。
-3. **535 叶级运行资格与端到端验收**：535 条 `leaf_runtime_qualified` 仍全为 False；本机预编译 Core 上的 1000 原件+3000 派生、SRT/ODS 重启读回、V1/V2/V3 研究、4B/27B 模型 NO_FAILURE_OBSERVED 证据须在当前源码同版 Rust Core 上重跑确认；真实模型纠错泛化、实体手机、Rive/OpenDesign 与 Owner 最终视觉签收仍未完成。
-4. **A/B 合流与联合验收**：任务 A（`work/aaos-frontend-polish@919a16c6`）仍在本地迭代且有未提交前端改动、未推远端、未声明完成。待 A 完成后，由合流负责人在独立合流工作树整合双方精确 SHA/tree，核对文件所有权冲突、169 接口合同与 23 页/能力映射、双主题，再跑同源前后端全套测试与**一次协调好的免费云 CI**（避免重复单独 dispatch 互相取消）。
-5. **本机与云端的边界记录**：本机全量 pytest 终态非全绿（19 failed / 14 errors），已全部逐项归类为上述沙箱 `reg.exe` 禁令、`scoop current` WinError 448、D: 卷 `st_nlink` 不降、junction `Errno 22`、共享根超预算、历史源字节缺失与已清理的 1 个残留目录；需在正常 Windows 云 runner（无 WinError 448、非黑名单 `reg.exe`）完成全量 pytest 终态验证。共享根 `build/`、`runs/` 超既有预算需 Owner 容量复核决定，不自动删除。
+3. **535 叶级运行资格与端到端验收**：535 条 `leaf_runtime_qualified` 仍全为 False。本轮已在当前源码同版新编译 Core 上补做 1000 原件+3000 派生、SRT/ODS/研究 V1–V3 重启读回、授权/撤回集成套件与 4B/27B 原冻结排单评估（全部实证见 §10）；但「1000+3000 / SRT/ODS 通过」仍只对应这些受测流程而非全部 535 叶级，真实模型纠错泛化、实体手机、Rive/OpenDesign 与 Owner 最终视觉签收仍未完成。
+4. **A/B 合流与联合验收**：A 已推送 `origin/work/aaos-frontend-polish@5d61e301` 且工作树干净（尚未向 B 发出 A 完成签收声明）。本地只读 `merge-tree` 预检与 B **零文件冲突**，B 接口符号说明对 A 最新 `core.ts` 成立（详见 §12）；已按双方精确 SHA/tree 在独立合流工作树做本地整合核验。**仍未执行**：晋升 `main`/`integration`、退役任何 refs、原生安装联调截图与**一次协调的免费云全量 CI**（云 CI 须与 A/Owner 协调一次触发，避免重复 dispatch 互相取消）。
+5. **本机与云端的边界记录**：全量 pytest 第 2 轮（`900fd455`）19 failed / 14 errors 中，14 个 H01 ERROR 与 1 个布局残留已修复并在本地转绿，另有 6 个硬链接/媒体测试已在正确本机环境（C: NTFS / 非 junction ffmpeg）复验转绿；剩余红项全部是沙箱 `reg.exe` 禁令、`scoop current` 不可信装入点（WinError 448）、沙箱 junction 打开 `Errno 22` 或共享根超预算（逐项表见 §11），未用 skip/xfail/改断言/吞错误制造全绿。共享主根 `build/`（59.97 GB，预算 22.0 GB，其中 56.20 GiB 为保留编译缓存）与 `runs/`（21.43 GB，预算 2.0 GB）超预算需 Owner 容量复核决定（`storage_report.py` 实测 `deletion_authorized=false`），不自动删除。
 6. **Owner 明确主线授权**：`main` 退役/晋升、旧远端分支删除、`archive/aaos-history` 追加推送、版本号与发布，均须取得最新明确授权及全部正式门禁通过。
+
+
+## 9. 本轮审计修复实证（H01、生成器/5 族口径、ASR 单次阻塞限时）
+
+### 9.1 H01 证据恢复与受控路径契约（提交 `44ca0ffe`）
+
+- 三份原始 ZIP 在外部统一归档 `D:/All projects/Project Archiving/_资料库/`（只读来源）按精确字节与 SHA-256 找到并核对：
+  - `AAOS_最后任务包_20261009.zip`（54,636 B，SHA-256 `38c3680b8d96668be9b601796dc0e8362bcde01aa1b036494c0142255cf2ca55`）
+  - `AAOS_补齐材料与分析增量_20261009.zip`（201,472 B，SHA-256 `1f7f957835b721fc09a88864fa55d548a865887b591f03e87a0996d0762d0ebb`）
+  - 及 `validate` 必需的第三包 `AAOS_UI_补交_01_核心文档原型与素材_20261009.zip`（23,394,671 B，`capability-details.json` 来源）
+- 全部 62 个 `extracted_members` 原子恢复到 B 工作区登记路径，写后逐文件重算 SHA 通过；恢复回执 `.project-local/qa/h01-evidence-restoration-receipt.json`（`ok=True`）。270 行账本从 Git 已跟踪归档快照恢复（哈希受校验）。仅恢复证据，不导入旧任务包执行权威。
+- `scripts/ci/check_h01_source_trace.py` 增加 `evidence_roots`：仅当 `.git` 为 linked worktree `gitdir` 文件且满足绝对路径、非 UNC/非 E:/F: 保护盘、`gitdir.parent.name=="worktrees"` 且祖父目录为 `.git` 时，才把存储主根加入受控证据根；`scope`（`validate` 的 `source_root` 边界）保持不变，`safe_path` 先做批准根 `relative_to` 判定，再做 `..` / 私有目录 / 逐段 `lstat` 与 reparse 检查，不放宽哈希校验。
+- 验证：`tests/workflow/test_h01_source_trace.py` **37 passed**（原全量 14 个 setup ERROR 全转绿）；普通 CLI 退出 0（14 项本地结构检查 PASS，3 个已退役历史输出按设计单列 `UNVERIFIED 0/3`）；严格模式 `--require-historical-outputs` 诚实退出 1（3 个已清理的临时产物字节缺失，未伪造文件冒充）。
+
+### 9.2 能力族 5/5/6、535+26 与 A 接口合同生成器（提交 `8e04b289`）
+
+- 族状态由 `config/capability-map.v1.json` 动态计算：**16 族 = 5 `core_native` + 5 `worker_backed` + 6 `not_implemented`**（旧 8/5/5 硬编码全部移除）。
+- 169 个规范 Core 操作 + 1 个桥附加项（`workspace_restore_preview`）通过符号求值桥 Rust `route` 组臂（含 `match request.operation`、`if matches!` 与 `providers.rs` 14 个 OpenMAIC/DeepTutor 端点）逐一解析 `method` 与具名 `{param}` 路径模板，**170/170 均在 `crates/` Axum 路由中找到同 `METHOD` 且段级匹配的 `.route`**（修复了旧版把组内第一个方法套给全组导致 `material_review_read` 误写 PUT 的问题）。22 个 Tauri 注册原生命令（`core_command` + 21 个专用命令）及参数签名亦已列入合同。
+- 535 唯一 ID 互斥分布 `235 + 185 + 69 + 26 + 20 = 535`；**26 未来槽内含于 535，绝不重复相加**；535 条 `leaf_runtime_qualified=false` 保持。A 三桶互斥：真实后端已接通（接口就绪，叶级未核）235、需接线（互通方向受限）185（叠加 overlay：3 受限 roundtrip 非 PASS / 101 `PARTIAL_HISTORICAL` / 81 `NOT_EXECUTED`）、仅预留 115（69+26+20）。
+- 169 个规范操作中 **97 个**在 `core.ts` 有前端响应 DTO/专用断言，其余 **72 个**直返 `response.body`（已在接线 JSON 中逐条列出，A 消费时需自行按 schema 防御式读取）。
+- 明确真实导出符号：`frontend/src/api/core.ts` 导出 **`coreCommand`**，内部调用未导出的 `executeCoreCommand`；A 任务书的 `executeCoreCommand(operation, payload)` 即指此通道（已核验 A 最新 `5d61e301` 未改动 `core.ts`）。
+- 新增 `docs/current/AAOS-BACKEND-A-WIRING-HANDOFF.{json,md}`：P01–P23（含真实前端页 ID `"23"`、七一级导航顺序、P23 在 placement CSV `landing_page` 计数为 0 与 P16 231 行携带上下文命令的解释）、535 逐条三态映射、26 未来槽 `PLANNED_NOT_INTEGRATED`、错误/权限/恢复代次/取消重试合同、OpenMAIC/DeepTutor 受限适配器说明、经 `jsonschema` Draft 2020-12 校验通过的固定版本请求/响应夹具与示例。WeKnora 按 `CAP-WEKNORA`（`absorption_mode=UX_DONOR`、`status=reference`、MIT 第一方许可含 MPL-2.0 第三方声明）如实标为**仅参考供体、无上游运行时集成**，不伪造专用路由。
+- `--check` 改为内存生成后与磁盘原始字节比对，不一致即退出 1 且**绝不覆盖**（测试实证可抓 CRLF 漂移）。新增 `tests/maintenance/test_backend_reconciliation.py`：相关 **21 passed**；`check_repository_conventions.py`、`check_path_conventions.py`、`check_document_authority.py` 及 78 项文档权威测试全 PASS。
+
+### 9.3 ASR 单次阻塞 `read` 真实限时（提交 `c4f3f144`）
+
+- 根因：旧版仅在 `response.read()` 调用前检查 300s 期限，单次阻塞 `read`（对端半包挂起、持续 trickle 或假流不返回）不受期限约束，导致 CI `desktop-fast` 卡满 30 分钟 job timeout。
+- 本机 Windows 实测三组清理方式（在阻塞 `recv` 期间另线程调 `response.close()`、`sock.shutdown(SHUT_RDWR)`、`sock.close()`）**均不能立即唤醒读线程**，`close()` 被 `BufferedReader` 锁卡住直至对端关闭或 60s socket 超时。因此实现改为：
+  - 守护读线程只做 `response.read(BODY_READ_CHUNK)`，放入 `maxsize=4` 有界 `queue.Queue`（`stop` 事件可中断入队）；
+  - **仅主线程写文件**（`xb` 独占创建），主循环用 `queue.get(timeout=remaining)` 按真实单调时钟预算等待，超预算立即抛 `TimeoutError`；
+  - 超时/异常退出若读线程仍存活，主线程**不做同步 join/close**（最多 0.05s 宽限），把 `response.close()` 放到守护收尾线程；部分字节保留在磁盘供取证，但绝不构成有效缓存（`xb` 拒覆盖、新目录拒绝复用、`receipt.json ok=False` 拒绝资格、`check_asset` 精确 bytes+SHA-256+git_blob 校验保留）。
+- 测试（`test_prepare_common_asr.py` + `test_pinned_http.py`）：原 38 项断言零修改全过；新增永久阻塞假流短预算（0.3s）实测 `perf_counter` 经过时间在 0.25–2.0s 内退出、真实 loopback TCP 发满首块 256 KiB 后挂起第二块在 0.5s 预算下按时退出且部分块字节精确保留、正式 300s 常量不变且模拟 299.5s 慢流正常完成。**全套 41 项连续 5 次运行全 PASS（每次约 2.7s）**。
+
+## 10. 同源码 Rust Core 本地编译与业务链路/原 0/6 模型实证
+
+### 10.1 在不触发 `reg.exe` 前提下完成同源码编译
+
+- 先前本机 Rust 构建失败根因是 `vcvars64.bat` / `cc` 默认初始化调用被沙箱黑名单禁止的 `reg.exe`。本轮**不调用也不绕过 `reg.exe`**，直接用磁盘上真实存在的 MSVC `14.44.35207`（`10-toolchains/msvc/VC/Tools/MSVC/14.44.35207`）与 Windows SDK `10.0.28000.0`（`C:/Program Files (x86)/Windows Kits/10`）显式组装 `PATH`、`INCLUDE`、`LIB`、`LIBPATH`，并直接调用 rustup toolchain 目录中的 `cargo.exe`/`rustc.exe` 1.97.1（绕开 rustup 代理），`CARGO_HOME` 指向项目规范缓存 `.project-local/cache/cargo`（含锁定的 `serde_json 1.0.157`，`--locked --offline` 解析通过；旧 `10-toolchains/cargo` 缓存只有 1.0.151/149 不够）。B 专属 `CARGO_TARGET_DIR` 位于 B 自有 `.project-local/build/rust-same-source`。
+- 结果（在提交 `c4f3f144`、工作树无未提交受控改动时编译）：
+  - `cargo check -p archeaxis-api --locked --offline`：**30.39s 通过**（仅 5 个既有 dead-code 警告）。
+  - `cargo build -p archeaxis-api --bin archeaxis-api --locked --offline`：**1m20s 通过**，产出 `archeaxis-api.exe` 43,587,072 B，**SHA-256 `18ad123d763cfa73e11ba649c64c9f8cc734f135bfc7eff476b5ad7112454b72`**。
+  - A 分支 `5d61e301` 的 `crates` tree（`bd9632e325f28693e64f0f19c362e31aa45bea57`）与 `services` tree（`f2097ab263a07902db3377f778613001b13334ff`）与 B **完全相同**，故该二进制与 worker 源码身份对 A/B 合并树同样成立。
+
+### 10.2 同源码 Rust 集成测试
+
+- `ARCHEAXIS_PYTHON` 设为项目独立运行时 `rt/runtime/python.exe`（首次未设该变量时 `context_grant_api` 10 项在 fixture 第 37 行 `env::var_os("ARCHEAXIS_PYTHON").unwrap()` 全部失败；补齐环境并加 `--no-fail-fast` 后全部重跑到终态，非改代码骗绿）：
+  - `personal_resources.rs`：**2 passed / 0 failed**（同源码单独一次运行验证）。
+  - 14 个业务集成套件 `--no-fail-fast` 全部退出 0，合计 **85 passed / 0 failed / 0 ignored**：`ai_assets_api` 4、`context_grant_api` 10、`contract_machine_correction` 13、`contract_machine_retest` 9、`document_draft_loop` 11、`knowledge_actor_guard` 3、`knowledge_v3_projection` 6、`learning_events_api` 5、`learning_state_api` 8、`machine_asset_context_api` 5、`machine_correction_loop` 1、`machine_withheld_api` 6、`research_state_api` 2、`source_jobs_api` 2。
+  - `cargo test -p archeaxis-domain --lib personal_resources`：**15 passed / 0 failed**。
+  - 合计同源码 Rust 测试 **102 passed / 0 failed**（上述各次独立运行，不去重计数重叠项——四组测试目标互不重叠）。
+- 另在本地 Python 环境补跑字幕/ODS 精确度与组件桥离线测试：`test_subtitle_precision.py`、`test_light_formats_odf_rtf.py`、`test_worker_machine_answer.py`、`test_deeptutor_bridge.py`、`test_deeptutor_authority_adapter.py`、`test_openmaic_runtime_closure.py` → **202 passed**（退出 0，`.project-local/qa/worker-provider-tests.log`）。
+
+### 10.3 同源码 Core 高规模 P23 与格式/研究链路（二进制 `18ad123d`）
+
+- **P23 1000 原件 + 3000 派生**：`.project-local/qa/scale_journey.py` 用新编译二进制 HTTP 实测：
+  - 导入 `originals_created=1000`（15.78s），派生 `derived_created=3000`（24.39s）；
+  - `personal_resources_query` 分页 40 页（`limit=100`）覆盖 `total=4000`、`unique_pins=4000`、无重复 pin；`restart_readback=true`（Core 重启后分页与身份读回一致）。
+  - 报告：`.project-local/qa/same-source-scale/s1000_3000/scale-journey.json`（`ok=true`）。Rust Core 为唯一 SQLite/CAS 写入者，「我的资源」只索引不复制原件、不是第五库。
+- **ODS/SRT 定位与研究 V1/V2/V3**：`.project-local/qa/format_journey.py` 同二进制实测 **47 步全部通过**（`ok=true`）：
+  - ODS 指定表（`东区`/`西区`）固定单元格与 SRT cue 时间/引文锚点，错误 `cue_index` 与时间的错配被 Core 以 400 拒绝；重启后原件/锚点精确读回。
+  - 研究文档版本演进 `v1=1 → latest=3`（V1/V2/V3）回读正确。报告 `.project-local/qa/same-source-scale/fmt/format-journey.json`；ODS SHA-256 `407b4d11…`、SRT SHA-256 `b38943af…`。
+
+### 10.4 原 27B 0/6 排单真实样本 4B / 27B 固定可重复复评（同源码 Core，非 3 题替代）
+
+- 冻结样本与判据保真：
+  - 直接读取保全的 `read28audit01/artifacts/queue_pair_v1.py`（写前核 SHA-256 `ba71ccc957b068d39730dcb90faf91d7443c230df549e72ff7082a8b04c9d2b7` 与历史登记一致）及原 27B 驱动 `d23eval/artifacts/q27a2/trial.py` 中纯函数段（`FORMAT`、`OUTPUT`、`CONTEXT`、`METHOD`、`CASES`、`question`/`oracle`/`score`/`score_all` 与 `context_for_original` 原文截取执行，不改判分）。
+  - 投入模型前先离线用原评分器重判历史 6 份原答：6 份 `answer_text_sha256` 与历史 `summary.json` 完全一致，两字段原判与四字段严格判全部复现 **0/6**。
+- 运行条件与原始 0/6 对齐：`max_tokens=2048`、`timeout_s=120`、严格 JSON Schema `response_format`（`archeaxis_response` 四字段）、进程级 `ARCHEAXIS_MACHINE_REASONING_EFFORT=none`；27B 按原 0/6 加载参数 `--gpu off --context-length 8192 --parallel 1`（模型 ID 用临时实例标识 `aaos-recheck-27b`，4B 用 `aaos-recheck-4b`）。Worker 为 B 当前源码 `services/python-workers/machine/worker_machine_answer.py`，Core 为同源码二进制 `18ad123d…`（复制到各自全新隔离运行目录），不修改默认绑定、不下载模型、不外发非本机数据（仅 `127.0.0.1:1234`）。
+- 每次运行前均确认本实例未重复加载，结束后只 `lms unload <本实例 ID>` 卸载本实例：两次结束 `lms ps` 均为 `[]`（无遗留加载实例），Core 均优雅关闭（`shutdown=graceful, shutdown_acknowledged=true, exit_code=0`）。
+
+| 模型 | 原 2 字段判据通过 | 四字段严格判据通过 | 6 阶段格式/结束态 | 上下文与持久化核验 |
+| --- | ---: | ---: | --- | --- |
+| `qwen3.5-4b`（实例 `aaos-recheck-4b`） | **0/6** | **0/6** | 6/6 `format_validation=VALID`、`finish_reason=stop`、`answer_source=content`，单答约 1.1–1.4s | 经 Core SQLite 只读核对：前 4 阶段（含对照）`context_sha256` 全等于原上下文 `afccb7d0…`，后 2 阶段等于同一纠正后上下文；6/6 冷读 `conditions == body` 完全一致 |
+| `qwen3.8-27b`（实例 `aaos-recheck-27b`，`--gpu off`） | **0/6** | **0/6** | 6/6 同上，单答耗时 28.67 / 31.94 / 27.46 / 32.44 / 27.26 / 34.88s（均在 120s 预算内，本轮无 119s 超时）；全程 3m28s | 同上：上下文绑定 6/6、冷读与最终读回 6/6 一致 |
+
+- 原题真实期望值：`original` 应选 `A,Q,B,F` 余 `0`，`transfer` 应选 `P,W,H,R,T` 余 `3`。本轮两模型首答与六答均未达到该冻结贪心排单规则，且脚本固定规则纠正（`METHOD` 上下文 + 显式审核 + 新授权 + 同题/迁移后测）未改善冻结判据。
+- 结论边界（诚实、不外推）：在授权、检索/证据注入（`context_sha256` 精确绑定且经机器 worker 使用）、输出解析（JSON Schema `VALID` 非截断 `stop`）与落库读回均无故障的条件下，**原 0/6 排单样本在 4B 与 27B 上均稳定复现 0/6**——失败来自模型对该贪心多约束排序/成本守恒规则的执行能力，而非 Core 权限/上下文丢失/解析问题。此前 3 题简单结构化问答 `NO_FAILURE_OBSERVED` 不能替代本结果，本结果也不能反向抹杀那 3 题正确回执；两者分别保留。不宣称学习增益、训练效果、泛化或正式模型绑定变更。
+- 完整原答、逐阶段哈希、评分与回执路径：
+  - `.project-local/runs/queue-recheck/aaos-recheck-4b/recheck-receipt.json`
+  - `.project-local/runs/queue-recheck/aaos-recheck-27b/recheck-receipt.json`
+  - 汇总 `.project-local/qa/model-and-scale-verification-summary.json`
+
+## 11. 全量 pytest 红项逐项最新收口（基线：第 2 轮 `900fd455` 19 failed + 14 errors）
+
+禁止事项均遵守：未用 skip、xfail、改断言或吞错误制造全绿；未触碰用户资料、共享运行账本或其他 Agent 工作区。
+
+| 类别 | 数量（第 2 轮中） | 最新状态与验证证据 | 剩余复验环境 |
+| --- | ---: | --- | --- |
+| H01 历史源字节/路径 `ERROR` | 14 errors | **本地已转绿**：证据恢复 + `evidence_roots` 契约后 `test_h01_source_trace.py` 37 passed | 已在本机 B 工作树实测 PASS |
+| 错深度残留目录 `lnk-ctjdhg15` | 1 failed | **本地已转绿**：核实为早于两轮全量创建的 1 字节手动残留后非递归删除，`test_no_run_directory_sits_at_the_wrong_depth` PASS；`storage_report` 现报 `0 entries at the wrong depth` | 已在本机实测 PASS |
+| D: 卷 `st_nlink` 不递减影响硬链接测试 | 2 failed（CAS 原子索引、foreign-pair 链接角色） | **在 C: NTFS 环境复验转绿**：同一未改测试用 `--basetemp=C:/Users/ALEX/AppData/Local/Temp/aaos-red-recheck` 运行，两项均 PASS（最小复现已证 D: 卷 unlink 后 `st_nlink` 仍为 2，C: 正常 2→1→2） | 正常 NTFS `st_nlink` 语义环境（C: 或云 runner）；代码与安全断言未改 |
+| ffmpeg/tesseract 经 `PATH` 解析到 `scoop/shims` 失败 | 4 failed（`test_media_extractor` 2 项 + `test_bulk_media` 2 项） | **在正确工具 PATH 下复验转绿**：将非 junction `ffmpeg/8.1.2/bin` 加入 `PATH` 后运行（含整个 `test_media_extractor` 与 `test_bulk_media` 文件）全部 PASS | 工具 PATH 指向真实非 junction 版本目录的正常主机/CI |
+| MSVC `vcvars` 测试 `test_official_msvc_discovers_sdk_despite_broken_inherited_path` | 2 failed | 仍受沙箱黑名单 `reg.exe` 阻断（`vcvars` 内部执行 `reg query` 查 SDK；按安全规则不重试不绕过）。注意：纯磁盘路径 `INCLUDE/LIB` 下 cargo 编译 Rust Core 与 C 依赖已在本机成功（见 §10.1），失败仅限测试 `vcvars` 的注册表查询路径 | 正常无 `reg.exe` 禁令的 Windows 主机或云端 `windows-2022` |
+| 沙箱 junction 解析返回 `Errno 22`：`test_storage_report_link_measurement` | 1 failed | 即使换到 C: `--basetemp` 运行，仍因沙箱内「经 junction 打开目标文件返回 `Errno 22`」失败（`big.js` 读不到）；测试断言未改 | 非沙箱正常 Windows / CI runner |
+| 跟踪配置或测试硬编码 `current` junction（本机 WinError 448 不可信装入点） | 7 failed（`test_external_resources_index` 4 项、`test_environment_registry` 1 项、`test_ocr_profile` 真实 OCR 1 项、`test_windowed_extract` 2 项） | 根因为 `capability-requirements.yaml`、生成的 `external-resources-index.json`、`config/model-profiles/current-local.yaml`（`tessdata_dir=.../current`）与测试常量（`apps/ffmpeg/current/bin/ffmpeg.exe`）引用 `current` 装入点，本机 Windows 拒绝遍历（WinError 448）。已核实非 junction 实体二进制与模型文件存在；不改跟踪清单/测试去迎合本机异常 | 正常 NTFS junction 可遍历的 CI runner（`windows-2022`）或经批准的干净工具安装根 |
+| 共享主根容量超预算 `test_growth_budgets_are_recorded_and_respected` | 1 failed | 实测 `build/` 59.97 GB（预算 22.0 GB；其中 56.20 GiB 为保留编译缓存）、`runs/` 21.43 GB（预算 2.0 GB），`deletion_authorized=false`；未自动删数据 | 需 Owner 容量治理决策（回收编译缓存或调整预算）后重验 |
+
+## 12. 云 CI `52349534494` 精确口径与 A/B 合流准备
+
+### 12.1 云 CI `52349534494`（实时 `gh` API 核验，勿与其他 run 混淆）
+
+- 共 20 个 job：**16 success / 3 failure / 1 cancelled**（`gateplan`、`lint`、`security-targeted`、`migration-targeted`、`contracts-vnext`、`py-compat (3.11)`、`py-compat (3.13)`、`format-targeted`、`desktop-vnext`、`wheel-smoke`、`desktop-build`、`windows-runtime-smoke`、`browser-smoke`、`green-candidate-vnext`、`rust-vnext`、`workers-vnext` 为 success）。
+- `test (3.12)`（job `161914519755`）：唯一失败步骤是 `Dependency vulnerability scan (pip-audit 2.10.1, pinned)`（保留的 Pillow 13.0.0 CVE-2026-137940 红）。该步骤位于测试步骤**之前**，因此后续 `Run OS-level tests`、`Run KB tests`、`Run integration tests` 均被跳过（`skipped`），**不得表述为「pytest 在该 job 跑过且全过」**。`py-compat (3.11/3.13)` 仅执行 `Compile and import compatibility surface`（编译与导入兼容面），也非全量 pytest。
+- `installer-lifecycle`（job `161938698749`）失败于受测提交 `9b0a2c0d` 上的旧 P15 详情定位（P15 禁用持久化前半段已通过并保留）；`desktop-fast`（job `161914520107`）在 30 分钟 job timeout 被取消（与旧 ASR 单次阻塞读超时根因一致，该根因已在 `c4f3f144` 修复但未重跑云 job）；`a0-gates` 失败于汇总步骤 `Validate required gates against GatePlan (ci-verdict)`。
+- 推送 `work/*` 开发分支不会触发 `ci.yml`（仅 `main` push、对 `main` 的 PR、`workflow_dispatch` 触发），本轮普通推送 B 分支未消耗云 CI 配额。
+
+### 12.2 Pillow 官方修复版本实时核验
+
+- 2026-12-29T01:04:47Z 实时查询 `https://pypi.org/pypi/pillow/json`：`info.version = "13.0.0"`（`requires_python >=3.11`），全部 13.x 发布列表只有 **`['13.0.0']`**（83 个发行文件，最新上传 `2026-10-16T22:18:09Z`）。**官方尚未发布 13.1.0 或任何稳定修复版**，故不做无效降级、不放宽扫描门禁，13.0.0 仅用于内部可信资料隔离测试，正式 `pip-audit` 红保留。
+
+### 12.3 A/B 合流只读预检与当前边界
+
+- A 最新已推送：`origin/work/aaos-frontend-polish@5d61e301516e061f0bde55c2626a0a2074c779ae`，A 本地工作树干净且与远端一致（`GIT_OPTIONAL_LOCKS=0` 只读核实）。A 相对共同祖先 `348edf5f` 改动 172 个文件（`frontend/` 154、`tests/` 1、`scripts/a0_browser_smoke.py` 1、`docs/current/` 3 个 UI 资产/权威清单）；`crates/`、`src-tauri/`、`services/`、`packages/` 与 `frontend/src/api/core.ts` **均未改动**。
+- B 相对 `348edf5f` 改动 38 个文件。双方改动路径交集为 **0**；`git merge-tree --write-tree <B> 5d61e301` 退出 0、零冲突。A 的视觉与前端文件与 B 的业务/脚本/测试文件在文件级完全分离。
+- 已在**独立合流预检工作树**（`D:/All projects/aaos-integration-precheck`，detached HEAD，不改 A 或 B 工作树）固定双方精确提交完成本地整合核验（具体结果随本文件末次提交记录见下方说明与 `.project-local/qa/` 证据）：
+  - 合并树与 B 的 `crates`/`services` 树一致，与 A 的 `frontend/` 树一致（A 视觉/组件 100% 原字节保留，B 后端业务逻辑 100% 保留）；
+  - 在合并树上运行 `generate_backend_reconciliation.py --check`、仓库约定门禁与后端/前端交叉测试（结果记录于交付回复与本节提交说明）。
+- **未做（须最新明确授权或协调）**：
+  1. 未把 A 合入 `main` 或 `integration/aaos-current`（三分支收口与晋升须合流实测通过且取得最新明确授权；A 尚未向 B 发出完成签收声明，原生安装联调截图/完整安装生命周期尚未验收）；
+  2. 未触发云端 `workflow_dispatch` 或向 `main` 开 PR 跑「一次协调的免费全量 CI」——该 CI 必须在合流候选确定、Pillow 红处置策略明确（或 Owner 接受红记录但不绕过门禁）并与 A 协调时机后执行一次，不能因 Pillow 正式红必然卡住而反复烧 CI；
+  3. 未删除本地或远端 `dot`、`work/aaos-frontend-polish`、其他旧分支或标签，未 force-push、未改版本号、未发版、未替换 Green 或用户真实库。
