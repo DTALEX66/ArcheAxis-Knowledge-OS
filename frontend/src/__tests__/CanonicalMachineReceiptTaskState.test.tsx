@@ -1,3 +1,4 @@
+import {directoryFixture, ORIGINAL_TEST_SCOPE} from "../test/originalDirectoryFixture";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -16,7 +17,8 @@ it("parent and receipt-list refresh preserve pending cancellation, frozen budget
     attempts: request ? [{ attempt: 1, request_id: request, budget: { deadline_ms: 45000 }, steps: { accepted: "RECORDED" }, checkpoint: { status: "CORE_COMMITTED", output_ids: ["committed-output"] }, continuation: { resume_status: "NOT_SUPPORTED" } }] : [] });
   bridge.call.mockImplementation(async (op, payload) => {
     if (op === "machine_tasks_list") return { items: [], next_cursor: null };
-    if (op === "sources_list") return { sources: [source] };
+    if (op === "ui_state_read") return ORIGINAL_TEST_SCOPE;
+    if (op === "personal_resources_query") return directoryFixture([source], payload);
     if (op === "source_jobs") return { source_id: "s1", jobs: [job], jobs_capped: false };
     if (op === "jobs_get" || op === "job_execution_status") return status();
     if (op === "job_execute") { state = "running"; request = payload.request_id; return { job_id: "j1", request_id: request, state, replayed: false }; }
@@ -53,4 +55,40 @@ it("parent and receipt-list refresh preserve pending cancellation, frozen budget
   expect(screen.getByText("取消待确认，正在查询状态。")).toBeInTheDocument();
   expect(request).toBe(frozenRequest);
   expect(bridge.call.mock.calls.filter(([op]) => op === "job_execute")).toHaveLength(1);
+});
+
+it("keeps an off-page source selection across task tabs and searches past the legacy 500 limit",async()=>{
+  const rows=Array.from({length:1000},(_,i)=>({
+    source_id:"s"+(i+1),sha256:(i+1).toString(16).padStart(64,"0"),original_name:"资料"+(i+1)+".txt",
+  }));
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="machine_tasks_list")return {items:[],next_cursor:null};
+    if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+    if(op==="personal_resources_query")return directoryFixture(rows,payload);
+    if(op==="source_jobs")return {source_id:payload.source_id,jobs:[],jobs_capped:false};
+    throw new Error(op);
+  });
+  render(<CanonicalMachineReceiptsSpace/>);
+  const tab=()=>screen.getByRole("button",{name:"资料处理任务"});
+  fireEvent.click(tab());
+  const picker=()=>screen.getByRole("combobox",{name:"已保存来源"});
+  fireEvent.click(await screen.findByRole("button",{name:"下一页来源"}));
+  await screen.findByRole("option",{name:"资料25.txt"});
+  fireEvent.change(picker(),{target:{value:"s25"}});
+  await screen.findByText(/还没有处理任务/);
+  fireEvent.click(screen.getByRole("button",{name:"AI 任务记录"}));
+  fireEvent.click(tab());
+  expect(picker()).toHaveDisplayValue("资料25.txt");
+  expect(screen.getByRole("option",{name:"资料25.txt"})).toBeEnabled();
+  expect(screen.getByText(/2 \/ 42/)).toBeVisible();
+  for (const n of [501,1000]) {
+    fireEvent.change(screen.getByRole("searchbox",{name:"查找任务来源"}),{target:{value:"资料"+n+".txt"}});
+    fireEvent.click(screen.getByRole("button",{name:"查找来源"}));
+    await screen.findByRole("option",{name:"资料"+n+".txt"});
+    expect(picker()).toHaveValue("");
+    fireEvent.change(picker(),{target:{value:"s"+n}});
+    await screen.findByText(/还没有处理任务/);
+  }
+  expect(bridge.call.mock.calls.filter(([op])=>op==="source_jobs").map(([,p])=>p.source_id)).toEqual(["s25","s501","s1000"]);
+  expect(bridge.call.mock.calls.some(([op])=>["job_execute","sources_list"].includes(op))).toBe(false);
 });

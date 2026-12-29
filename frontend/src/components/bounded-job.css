@@ -8,3 +8,15 @@
 .bounded-job-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .bounded-job-actions button { min-height:40px; padding:8px 12px; }
 .bounded-job-actions .bounded-job-primary { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
+
+.bounded-job-search,.bounded-job-search > [role="group"] {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  min-width:0;
+}
+.bounded-job-search { margin-block:12px; }
+.bounded-job-search > input { flex:1 1 245px; min-width:0; max-width:480px; }
+.bounded-job-search > [role="group"] { margin-inline-start:auto; font-variant-numeric:tabular-nums; }
+.bounded-job-picker :is(label,select) { min-width:0; max-width:100%; }

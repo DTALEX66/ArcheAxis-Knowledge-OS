@@ -127,7 +127,7 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
     <header className="machine-receipts-heading">{!headerInParent&&<div><h2>任务与记录</h2></div>}<Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></Toolbar></header>
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
-    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
+    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} active={active && pane === "processing"} /></div>
     <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">
 
       <div className="aaos-read-recovery" data-read-failed={error!=null||undefined} role="group" aria-label="读取与恢复任务记录">

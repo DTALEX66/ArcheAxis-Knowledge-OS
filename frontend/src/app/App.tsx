@@ -360,7 +360,7 @@ function AppBody() {
     // A newer physical gesture wins while the retained panel is being attached.
     const gestures = new AbortController();
     const cancelAssetFocus = () => {assetFocus.current=null;pageFocus.current=null;};
-    if (uiPageId==="23") {
+    if (uiPageId==="23" || (uiPageId==="16" && requestedBatch)) {
       const options={capture:true,signal:gestures.signal};
       window.addEventListener("pointerdown",cancelAssetFocus,options);
       window.addEventListener("keydown",cancelAssetFocus,options);
@@ -410,6 +410,15 @@ function AppBody() {
               return;
             }
           }
+          if (uiPageId === "16" && requestedBatch) {
+            const button = host?.querySelector<HTMLButtonElement>(
+              '[data-space-page="16"] [data-folder-batch-trigger="true"]:enabled');
+            if (button?.getClientRects().length && !button.closest('[hidden],[inert],[aria-hidden=true]')) {
+              button.focus({preventScroll:true});
+              button.scrollIntoView?.({block:"nearest",behavior:"instant"});
+              return;
+            }
+          }
           heading.tabIndex=-1;
           heading.focus({preventScroll:true});
           heading.scrollIntoView?.({block:"nearest",inline:"nearest",behavior:"instant"});
@@ -420,7 +429,7 @@ function AppBody() {
     };
     frame=requestAnimationFrame(focusTitle);
     return ()=>{gestures.abort();cancelAnimationFrame(frame);};
-  },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered,pageRequest]);
+  },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered,pageRequest,requestedBatch]);
   const [researchMaterialsHost, setResearchMaterialsHost] = useState<HTMLDivElement | null>(null);
   const inspectorOrigin=useRef<{element:HTMLElement;view:Element|null;route:string}|null>(null);
   const rememberInspectorOrigin=useCallback(()=>{

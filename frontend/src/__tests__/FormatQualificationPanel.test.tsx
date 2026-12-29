@@ -1,3 +1,9 @@
+import {directoryFixture, ORIGINAL_TEST_SCOPE} from "../test/originalDirectoryFixture";
+vi.mock("../api/personalResources", async importOriginal => ({
+  ...await importOriginal<typeof import("../api/personalResources")>(),
+  readResourceScope: async () => ORIGINAL_TEST_SCOPE,
+  queryResources: async (scope: object, query: object) => directoryFixture([{source_id:identity.sourceId,sha256:identity.sourceRevision,original_name:"controlled.docx"}], {body:{...scope,...query}}),
+}));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { coreCommand } from "../api/core";
@@ -25,7 +31,6 @@ describe("explicit per-file qualification", () => {
   });
   it("opens qualification from the existing selected source/job without executing or polling it", async () => {
     const command = vi.fn().mockImplementation(async (op: string) => {
-      if (op === "sources_list") return { sources: [{ source_id: identity.sourceId, source_revision: identity.sourceRevision, original_name: "controlled.docx" }] };
       if (op === "source_jobs") return { source_id: identity.sourceId, jobs: [{ job_id: identity.jobId, input_ref: identity.sourceId, kind: "office", state: "succeeded" }] };
       if (op === "jobs_get" || op === "job_execution_status") return { job_id: identity.jobId, input_ref: identity.sourceId, state: "succeeded", attempt: 1, request_id: "request-1", error: null };
       if (op === "source_job_format_qualification") return receipt();

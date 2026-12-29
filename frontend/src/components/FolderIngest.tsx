@@ -3,8 +3,9 @@ import { relationSourcePath, type FolderBatchSelection, type FolderMemberSelecti
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { coreCommand } from "../api/core";
-import type { IngestBatchDto, IngestBatchesDto, IngestBatchSummaryDto } from "../api/generated/core-contract";
+import type { IngestBatchDto, IngestBatchesDto } from "../api/generated/core-contract";
 import { ApiError, type JobAdmissionRefusal } from "../api/client";
+import { FolderBatchTasks } from "./FolderBatchTasks";
 import { FrozenCapabilityRecovery } from "./FrozenCapabilityRecovery";
 import { recoverableJobRefusal } from "../api/jobAdmission";
 import { conversionKindFor } from "../api/conversionKinds";
@@ -198,19 +199,10 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
   useEffect(()=>{setFailure(null);},[batchId]);
   function reportFailure(error:unknown){setFailure(error instanceof Error?{name:error.name,message:error.message}:error);return failureMessage(error);}
   const ordinals = useRef(new Map<string, number>());
-  const [history,setHistory]=useState<IngestBatchSummaryDto[]>([]),[historyCursor,setHistoryCursor]=useState<string|null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const historyButton = useRef<HTMLButtonElement>(null);
   const [needsFiles,setNeedsFiles]=useState(false),[manifestPending,setManifestPending]=useState(false);
   const registration=useRef<Record<string,unknown>[]|null>(null);
-  async function historyPage(cursor?:string){
-    const generation=lock();if(generation===null)return;
-    try{
-      const page=await coreCommand<IngestBatchesDto>("ingest_batches_list",cursor?{cursor}:{});
-      if(!current(generation))return;
-      setHistory(old=>cursor?[...old,...page.batches]:page.batches);setHistoryCursor(page.next_cursor);
-      if (!cursor && page.batches.length === 0) setMessage("还没有保存过文件夹批次。");
-    }catch(error){if(current(generation))setMessage(`历史批次未读回：${reportFailure(error)}`);}
-    finally{unlock(generation);}
-  }
   async function restoreBatch(batch:string,pin?:FolderBatchSelection | FolderMemberSelection){
     const generation=lock();if(generation===null)return;
     try{
@@ -235,6 +227,8 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
           throw new Error("批次里的原件或版本已变化，请重新选择。");
         }
       }
+      setShowHistory(false);
+      followAction.current = true;
       durable.current={...head,members};registration.current=null;setManifestPending(false);
       batchRef.current=batch;folderRef.current=head.folder_label;setBatchId(batch);setFolder(head.folder_label);
       queue.current.clear();handled.current.clear();ordinals.current.clear();setRemaining(0);
@@ -543,16 +537,16 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       // identify the same disk folder or the same content revision. Preserve rows
       // and frozen-request guards; Core job identity remains content-addressed.
       if(files.length>10000||new Set(files.map(relativeOf)).size!==files.length){setMessage("清单超过 10000 项或相对路径重复；未登记或上传。");return;}
+      setShowHistory(false);
       epoch.current++; handled.current.clear(); queue.current.clear();durable.current=null;registration.current=null;ordinals.current.clear();
       setNeedsFiles(false);setManifestPending(false);folderRef.current = root; batchRef.current = crypto.randomUUID(); setFolder(root); setBatchId(batchRef.current); setRemaining(0);
       for (const file of files) queue.current.set(relativeOf(file), file);
       followAction.current = true;
       void registerSelection();
     }}/></label>
-    {requestedBatch?<button type="button" disabled={busy||hasAttempt} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>{"ordinal" in requestedBatch?"读取当前原件所在批次":"读取从任务记录选定的批次"}</button>:null}
-    <button disabled={busy||hasAttempt} onClick={()=>void historyPage()}>读取历史批次</button>
-    {history.map(item=><button key={item.batch_id} disabled={busy||hasAttempt} onClick={()=>void restoreBatch(item.batch_id)}>查看批次 {item.folder_label}</button>)}
-    {historyCursor?<button disabled={busy} onClick={()=>void historyPage(historyCursor)}>更多历史批次</button>:null}
+    {requestedBatch?<button type="button" data-folder-batch-trigger="true" className="tide-primary" disabled={busy||hasAttempt} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>{"ordinal" in requestedBatch?"读取当前原件所在批次":"读取从任务记录选定的批次"}</button>:null}
+    <button type="button" ref={historyButton} disabled={busy || hasAttempt} aria-expanded={showHistory}
+      onClick={() => setShowHistory(open => !open)}>读取历史批次</button>
     {needsFiles?<label className="exchange-choose-file" data-disabled={busy}><span>继续未上传成员</span><input type="file" aria-label="重新选择此批次文件夹" disabled={busy} multiple {...({webkitdirectory:"",directory:""} as Record<string,string>)} onChange={event=>{
       const files=Array.from(event.target.files??[]);event.target.value="";const saved=durable.current;
       if(!saved||running.current)return;
@@ -570,6 +564,9 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       registration.current=null;void registerSelection();
     }}/></label>:null}
     </div>
+    {showHistory && <FolderBatchTasks disabled={busy || hasAttempt}
+      onOpen={pin => void restoreBatch(pin.batch_id, pin)}
+      onClose={() => { setShowHistory(false); historyButton.current?.focus(); }}/>}
     <details><summary>导入与恢复说明</summary><p>原件和转换结果分别保留。停止后续文件后，当前转换会继续，可单独请求取消。每次最多等 90 秒，结果待确认时请先检查，不会自动重试。</p>
       <p>每次选择文件夹都会建立新批次，系统保存完整相对路径、原件与处理记录的关联。重新打开应用后，历史记录仍可读取；尚未上传的文件需要重新选择。</p>
       <p>重新选择时会核对文件路径、数量和大小，但这不代表文件内容完全相同；你重新选择的实际内容将作为本次提交的内容。应用不会保存可在重启后直接读取文件的句柄，也无法从浏览器取得磁盘绝对路径。</p>

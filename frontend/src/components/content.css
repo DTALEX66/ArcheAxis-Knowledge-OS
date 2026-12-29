@@ -189,7 +189,7 @@
 
 .ui-document-embeds { flex: 0 0 auto; }
 .ui-document-embed {
-  padding-block: 14px;
+  padding: 14px 8px;
   border-block-start: 1px solid var(--ax-border);
 }
 .ui-document-embed header, .ui-document-embeds nav {
@@ -226,3 +226,52 @@
 .ui-document-embed .ui-pinned-reference > button, .ui-document-embed > button { justify-self: start; }
 .ui-document-embed .ui-pinned-reference > section { display: grid; min-width: 0; gap: 8px; }
 .ui-document-embed img, .ui-document-embed video { max-width: 100%; height: auto; }
+
+/* The same folder history is a destination in P22 and a picker in P16. */
+.folder-history {
+  container-type: inline-size;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.folder-history :is(.batch-filters,.batch-range,.batch-range > [role="group"]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.folder-history .batch-filters > input { flex: 1 1 200px; min-width: 0; max-width: 460px; }
+.folder-history .batch-filters > button[aria-pressed="true"] { background: var(--ax-accent-soft); color: var(--ax-accent); }
+.folder-history .batch-range { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.folder-history .batch-range > [role="status"] { margin-inline-end: auto; }
+.folder-history > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+  overflow: auto;
+  min-height: 100px;
+  scroll-padding-block: 8px;
+  scrollbar-gutter: stable;
+}
+.folder-ingest .folder-history > ul { max-height: 32vh; }
+.folder-history > ul > li {
+  display: grid;
+  grid-template-columns: minmax(130px,1fr) minmax(214px,.42fr) minmax(206px,.37fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 4px;
+  border-block-start: 1px solid var(--ax-border-subtle);
+}
+.folder-history li > div { display: grid; min-width: 0; gap: 2px; }
+.folder-history li > div > span, .folder-history li > time { color: var(--ax-fg-secondary); font-size: var(--ax-text-caption); }
+.folder-history > ul > li > button { justify-self: end; min-height: 36px; }
+.folder-history > ul > li:focus-within { background-color: var(--ax-hover); }
+@container (max-width: 810px) {
+  .folder-history > ul > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .folder-history li > :is(div,span,time) { grid-column: 1; }
+  .folder-history > ul > li > button { grid-row: 1 / span 3; grid-column: 2; }
+}

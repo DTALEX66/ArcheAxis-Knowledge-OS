@@ -1,3 +1,9 @@
+import {directoryFixture, ORIGINAL_TEST_SCOPE} from "../test/originalDirectoryFixture";
+vi.mock("../api/personalResources", async importOriginal => ({
+  ...await importOriginal<typeof import("../api/personalResources")>(),
+  readResourceScope: async () => ORIGINAL_TEST_SCOPE,
+  queryResources: async (scope: object, query: object) => directoryFixture([source], {body:{...scope,...query}}),
+}));
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics, useDiagnostics } from "../presentation/diagnostics";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
@@ -20,7 +26,6 @@ beforeEach(() => {
   cancellation = async payload => ({ job_id: "j1", request_id: payload.request_id, cancel_requested: true });
   command.mockImplementation(async (op, payload) => {
     switch (op) {
-      case "sources_list": return { sources: [source] };
       case "source_jobs": return { source_id: payload.source_id, jobs: [job], jobs_capped: true };
       case "jobs_get": return state;
       case "job_execution_status": return status();
@@ -232,7 +237,6 @@ function jobStatusDetails() {
 it("distinguishes missing tasks from a failed list and retries only the read",async()=>{
   let reads=0;
   command.mockImplementation(async op=>{
-    if(op==="sources_list")return {sources:[source]};
     if(op==="source_jobs"){
       if(!reads++)throw new Error("offline");
       return {source_id:"s1",jobs:[],jobs_capped:false};
@@ -246,5 +250,5 @@ it("distinguishes missing tasks from a failed list and retries only the read",as
   expect(await screen.findByText("这份资料还没有处理任务，可切换到其他来源。")).toBeVisible();
   expect(screen.getByLabelText("来源任务")).toBeDisabled();
   expect(screen.queryByRole("button",{name:"执行已保存任务"})).toBeNull();
-  expect(command.mock.calls.map(([name])=>name)).toEqual(["sources_list","source_jobs","source_jobs"]);
+  expect(command.mock.calls.map(([name])=>name)).toEqual(["source_jobs","source_jobs"]);
 });
