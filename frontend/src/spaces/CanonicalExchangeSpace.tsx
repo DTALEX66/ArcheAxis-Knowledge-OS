@@ -259,7 +259,7 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
           void openSource(receipt.source_id,undefined,receipt,false);}}
           onOpenSource={id=>{if(sourceTarget.current?.id===id&&sourceTarget.current?.pin?.sha256===imported.current?.sha256){if(pendingSourceEpoch.current!==null){sourceDetail.current?.scrollIntoView?.({block:"nearest"});return;}if(original){resultHeading.current?.focus();resultHeading.current?.scrollIntoView?.({block:"nearest"});return;}}void openSource(id,undefined,imported.current);}}
           onShowFolder={showFolder} onShowMobile={showMobile}/>
-        <details ref={folderSection} className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>每个文件分别显示结果；结果不明时先检查原任务。点“开始处理本批文件”完成转换。再从 Markdown 或 JSON Canvas 所在行点“映射此原件中的链接”，在阅读页选择本批笔记和附件。</p><FolderIngest onOpenSource={(id,job,revision)=>void openSource(id,job,revision===undefined?undefined:{source_id:id,sha256:revision})} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
+        <details ref={folderSection} className="exchange-folder-import" open={requestedBatch?true:undefined}><summary>批量导入文件夹</summary><p>先保留原件，再由你决定何时开始转换。关闭应用后，未上传的文件需要重新选择。</p><FolderIngest onOpenSource={(id,job,revision)=>void openSource(id,job,revision===undefined?undefined:{source_id:id,sha256:revision})} onSelectRelations={onSelectRelations} requestedBatch={requestedBatch}/></details>
         <MobileMaterials panel={mobileSection} visible={tab === "originals"}
           onAdmitted={() => void refreshSources()}
           onOpen={(id, sha) => void openSource(id, undefined, {source_id:id, sha256:sha})}/>
