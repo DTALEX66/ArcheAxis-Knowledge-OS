@@ -65,8 +65,11 @@ export function FolderBatchTasks({ onOpen, disabled, onClose }: {
 
   useEffect(() => {
     if (inline) search.current?.focus();
-    void load();
-    return () => { sequence.current++; };
+    // React StrictMode immediately retires its first setup. Do not issue a
+    // native read until that abandoned pass has been cleaned up.
+    let active = true;
+    queueMicrotask(() => { if (active) void load(); });
+    return () => { active = false; sequence.current++; };
   }, []);
 
   const term = query.trim().toLocaleLowerCase();

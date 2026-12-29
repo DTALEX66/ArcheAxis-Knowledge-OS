@@ -1,9 +1,10 @@
 import { directoryFixture } from "../test/originalDirectoryFixture";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CanonicalMachineReceiptsSpace } from "../spaces/CanonicalMachineReceiptsSpace";
 import { CanonicalExchangeSpace } from "../spaces/CanonicalExchangeSpace";
+import { FolderIngest } from "../components/FolderIngest";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -91,4 +92,22 @@ it("matches duplicate labels by registered batch and rejects cross-workspace con
   await screen.findByRole("alert");
   expect(target).toBeDisabled();
   expect(bridge.call.mock.calls.some(([op])=>op==="ingest_batch_get")).toBe(false);
+});
+
+// The formal Vite browser smoke runs the application under React StrictMode.
+// A discarded initial effect must not dispatch an extra native history read.
+it("reads history once per explicit opening under StrictMode without sending writes",async()=>{
+  serve();
+  render(<StrictMode><FolderIngest onOpenSource={vi.fn()}/></StrictMode>);
+  expect(bridge.call).not.toHaveBeenCalled();
+  const toggle=screen.getByRole("button",{name:"读取历史批次"});
+  fireEvent.click(toggle);
+  await screen.findByRole("button",{name:"查看批次 素材"});
+  expect(bridge.call.mock.calls).toEqual([["ingest_batches_list",{}]]);
+  fireEvent.click(screen.getByRole("button",{name:"收起历史批次"}));
+  expect(toggle).toHaveAttribute("aria-expanded","false");
+  expect(toggle).toHaveFocus();
+  fireEvent.click(toggle);
+  await screen.findByRole("button",{name:"查看批次 素材"});
+  expect(bridge.call.mock.calls).toEqual([["ingest_batches_list",{}],["ingest_batches_list",{}]]);
 });
