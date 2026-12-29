@@ -323,11 +323,14 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 ### 12.3 A/B 合流只读预检与当前边界
 
-- A 最新已推送：`origin/work/aaos-frontend-polish@5d61e301516e061f0bde55c2626a0a2074c779ae`，A 本地工作树干净且与远端一致（`GIT_OPTIONAL_LOCKS=0` 只读核实）。A 相对共同祖先 `348edf5f` 改动 172 个文件（`frontend/` 154、`tests/` 1、`scripts/a0_browser_smoke.py` 1、`docs/current/` 3 个 UI 资产/权威清单）；`crates/`、`src-tauri/`、`services/`、`packages/` 与 `frontend/src/api/core.ts` **均未改动**。
-- B 相对 `348edf5f` 改动 38 个文件。双方改动路径交集为 **0**；`git merge-tree --write-tree <B> 5d61e301` 退出 0、零冲突。A 的视觉与前端文件与 B 的业务/脚本/测试文件在文件级完全分离。
-- 已在**独立合流预检工作树**（`D:/All projects/aaos-integration-precheck`，detached HEAD，不改 A 或 B 工作树）固定双方精确提交完成本地整合核验（具体结果随本文件末次提交记录见下方说明与 `.project-local/qa/` 证据）：
-  - 合并树与 B 的 `crates`/`services` 树一致，与 A 的 `frontend/` 树一致（A 视觉/组件 100% 原字节保留，B 后端业务逻辑 100% 保留）；
-  - 在合并树上运行 `generate_backend_reconciliation.py --check`、仓库约定门禁与后端/前端交叉测试（结果记录于交付回复与本节提交说明）。
+- A 最新已推送：`origin/work/aaos-frontend-polish@5d61e301516e061f0bde55c2626a0a2074c779ae`，A 本地工作树干净且与远端一致（`GIT_OPTIONAL_LOCKS=0` 只读核实）。A 相对共同祖先 `348edf5f` 改动 172 个文件（`frontend/` 154、`mobile/` 13、`tests/` 1、`scripts/a0_browser_smoke.py` 1、`docs/current/` 3 个 UI 资产/权威清单）；`crates/`、`src-tauri/`、`services/`、`packages/` 与 `frontend/src/api/core.ts` **均未改动**。
+- B（`959e0d50`）相对 `348edf5f` 改动 38 个文件。双方改动路径交集为 **0**；`git merge-tree --write-tree` 退出 0、零冲突。A 的视觉与前端文件与 B 的业务/脚本/测试文件在文件级完全分离。
+- 已在**独立合流预检工作树**（`D:/All projects/aaos-integration-precheck`，detached HEAD，未推送、不改 A 或 B 工作树）完成本地整合核验：双亲 `B=959e0d5043d1a0ecf7a83ed01a5bd323354d1a20` 与 `A=5d61e301516e061f0bde55c2626a0a2074c779ae`，本地合并提交 **`8ed072b1405635f4d76cd461b1c9c585218206b8`**，合并树 **`73fe7db9360a20536ac8895fc54ce42f2b7d77a6`**（与 `git merge-tree --write-tree` 预期 tree 逐字节一致）：
+  - `git diff A M -- frontend/` 为 **0 行**（A 视觉/组件 100% 原字节保留）；合并树 `crates`（`bd9632e3…`）与 `services`（`f2097ab2…`）与 B 完全相同（B 后端业务与同源码 Rust 实证原样成立）；A 的 `personalResources.ts` 仅调整 organize 回读不一致时的 `ApiError(502, ..., 'incompatible')` 文案/抛出方式，不改变 B 的合同与 `revision+1` 预期。
+  - 合并树上通过：`generate_backend_reconciliation.py --check`（字节一致）、`check_path_conventions.py`、`check_document_authority.py`、`verify_ui_authority.py`（SUP-044，`reference_integrity=PASS`）。
+  - 合并树上交叉测试 **120 passed**（`test_backend_reconciliation.py` 8 passed、A 改动的 `test_a0_browser_smoke.py` 22 passed、`test_grouped_native_owner_probe.py` 90 passed + 244 subtests passed；DOM 测试通过 `AAOS_PROBE_SOURCE_REPO` 指向已安装 jsdom 的主仓执行）。
+  - **合并树唯一门禁红项（且 A 独立分支同样红）**：`check_repository_conventions.py` 报 `frontend/src/assets/brand/AAOS-2.svg: preserved-fixture-mismatch`——A 将 SUP-038 锁定的 Owner 导出 SVG 改为新哈希（`AAOS-UI-AUTHORITY.json` 已同步且 `verify_ui_authority.py` PASS），但 `scripts/check_repository_conventions.py:806` 的 SUP-038 钉值仍为 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`。已在 A 自身工作树 `5d61e301` 只读复现同一失败，故**非合流产生**。按 SUP-038/044 边界，B 不修改 A 的视觉资产，也不擅自重钉 Owner 锁定哈希；须由 A/Owner 确认新 SVG 是否获授权替换后同步该钉值或恢复原 SVG。
+  - 回执：`.project-local/qa/integration-precheck-receipt.json`（位于 B 工作树忽略证据目录）。
 - **未做（须最新明确授权或协调）**：
   1. 未把 A 合入 `main` 或 `integration/aaos-current`（三分支收口与晋升须合流实测通过且取得最新明确授权；A 尚未向 B 发出完成签收声明，原生安装联调截图/完整安装生命周期尚未验收）；
   2. 未触发云端 `workflow_dispatch` 或向 `main` 开 PR 跑「一次协调的免费全量 CI」——该 CI 必须在合流候选确定、Pillow 红处置策略明确（或 Owner 接受红记录但不绕过门禁）并与 A 协调时机后执行一次，不能因 Pillow 正式红必然卡住而反复烧 CI；
