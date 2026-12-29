@@ -6,7 +6,9 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path, PureWindowsPath
+import queue
 import stat
+import threading
 import time
 import urllib.parse
 
@@ -104,11 +106,44 @@ def check_asset(path, expected):
 DOWNLOAD_BODY_DEADLINE_SECONDS = 300.0
 BODY_READ_CHUNK = 256 * 1024
 
+_BODY_EOF = object()
+
+
+class _BodyReadFailure:
+    __slots__ = ("error",)
+
+    def __init__(self, error):
+        self.error = error
+
 
 def download(url, path, expected):
+    """Stream pinned body under one wall-clock deadline bounded per read.
+
+    Windows note (measured): once a thread blocks inside socket recv, calling
+    ``response.close()`` or ``sock.close()`` from another thread waits on the
+    buffered reader lock until the peer closes or the socket timeout expires.
+    A daemon reader thread therefore performs ``response.read`` while ONLY the
+    main thread writes to the exclusive (``xb``) output file, consuming via a
+    bounded queue with ``queue.get(timeout=remaining)``. On timeout or abnormal
+    exit with a still-blocked reader, the main thread raises immediately without
+    synchronous join/close; cleanup of the response runs on a daemon thread and
+    partial bytes stay unqualified on disk (never reused: ``xb`` and fresh-root
+    preparation plus ``receipt.json ok=False`` and SHA-256 pin verification).
+    """
     no_link(path)
     deadline = time.monotonic() + DOWNLOAD_BODY_DEADLINE_SECONDS
-    with _http.open_pinned(url, "ArcheAxis-CI-ASR/1") as response:
+    response = _http.open_pinned(url, "ArcheAxis-CI-ASR/1")
+    stop = threading.Event()
+    worker = None
+    completed = False
+
+    def close_response():
+        try:
+            response.close()
+        except Exception:
+            pass
+
+    try:
         final = urllib.parse.urlparse(response.geturl())
         host = final.hostname or ""
         if final.scheme != "https" or not (
@@ -116,20 +151,62 @@ def download(url, path, expected):
             or host.endswith((".huggingface.co", ".hf.co"))
         ):
             raise ValueError("Unexpected public asset download host")
+
+        chunks = queue.Queue(maxsize=4)
+
+        def offer(item):
+            while not stop.is_set():
+                try:
+                    chunks.put(item, timeout=0.05)
+                    return True
+                except queue.Full:
+                    continue
+            return False
+
+        def read_body():
+            try:
+                while not stop.is_set():
+                    block = response.read(BODY_READ_CHUNK)
+                    if not block:
+                        offer(_BODY_EOF)
+                        return
+                    if not offer(block):
+                        return
+            except Exception as error:
+                if not stop.is_set():
+                    offer(_BodyReadFailure(error))
+
+        worker = threading.Thread(target=read_body, name="asr-pinned-body-reader", daemon=True)
+        worker.start()
         total = 0
         with path.open("xb") as output:
             while True:
-                # Bound total body wall time even when a peer trickles bytes so
-                # each individual socket recv stays below the socket timeout.
-                if time.monotonic() > deadline:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
                     raise TimeoutError("Asset download body deadline exceeded")
-                block = response.read(BODY_READ_CHUNK)
-                if not block:
+                try:
+                    item = chunks.get(timeout=remaining)
+                except queue.Empty:
+                    raise TimeoutError("Asset download body deadline exceeded") from None
+                if item is _BODY_EOF:
+                    completed = True
                     break
-                total += len(block)
+                if isinstance(item, _BodyReadFailure):
+                    raise item.error
+                total += len(item)
                 if total > expected["bytes"]:
                     raise ValueError("Asset download budget exceeded")
-                output.write(block)
+                output.write(item)
+    finally:
+        stop.set()
+        if worker is not None:
+            # Normal EOF: reader returns immediately after offering _BODY_EOF.
+            # Abnormal exit: never block main thread on a stuck reader or its buffer lock.
+            worker.join(timeout=1.0 if completed else 0.05)
+        if worker is not None and worker.is_alive():
+            threading.Thread(target=close_response, daemon=True).start()
+        else:
+            close_response()
     return check_asset(path, expected)
 
 

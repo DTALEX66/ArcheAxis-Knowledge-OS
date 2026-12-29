@@ -201,3 +201,142 @@ def test_prepared_probe_branch_retains_the_original_shared_identity_check(module
                                     "resolved_absolute": str(tmp_path / "declared-shared-model")}))
     with pytest.raises(AssertionError, match="exact project-declared local ASR resource"):
         namespace["declared_model"](tmp_path / "unselected-model")
+
+
+def test_stream_download_permanently_blocked_read_exits_within_short_real_budget(module, tmp_path, monkeypatch):
+    import threading
+    import time as real_time
+
+    closed = threading.Event()
+
+    class NeverYieldResponse:
+        def geturl(self):
+            return "https://huggingface.co/fixed/stalled"
+
+        def read(self, size=-1):
+            # Simulates a peer that never delivers another byte and never closes.
+            threading.Event().wait(30)
+            return b""
+
+        def close(self):
+            closed.set()
+
+    monkeypatch.setattr(module._http, "open_pinned", lambda *a, **k: NeverYieldResponse())
+    monkeypatch.setattr(module, "DOWNLOAD_BODY_DEADLINE_SECONDS", 0.3)
+    target = tmp_path / "stalled-partial"
+    expected = {"bytes": 10, "sha256": hashlib.sha256(b"0123456789").hexdigest()}
+
+    t0 = real_time.perf_counter()
+    with pytest.raises(TimeoutError, match="body deadline exceeded"):
+        module.download("https://huggingface.co/fixed/stalled", target, expected)
+    elapsed = real_time.perf_counter() - t0
+
+    assert 0.25 <= elapsed < 2.0, f"expected ~0.3s bounded exit, got {elapsed:.3f}s"
+    # Partial bytes are preserved for forensics but never pass pin integrity or receipt gating.
+    assert target.is_file()
+    with pytest.raises(ValueError, match="bytes/SHA mismatch"):
+        module.check_asset(target, expected)
+    assert closed.wait(1.0), "response close cleanup must be scheduled"
+
+
+def test_stream_download_real_loopback_socket_stall_times_out_and_preserves_partial(module, tmp_path, monkeypatch):
+    import socket
+    import threading
+    import time as real_time
+    import urllib.request
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    server_done = threading.Event()
+
+    # One full 256 KiB reader chunk is delivered, then the second chunk stalls.
+    chunk1 = bytes(range(256)) * (module.BODY_READ_CHUNK // 256)
+    assert len(chunk1) == module.BODY_READ_CHUNK
+    full_body = chunk1 + (b"Z" * module.BODY_READ_CHUNK)
+    sent_prefix = chunk1
+
+    def server():
+        conn, _ = srv.accept()
+        try:
+            request_bytes = b""
+            while b"\r\n\r\n" not in request_bytes:
+                request_bytes += conn.recv(4096)
+            header = (
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: application/octet-stream\r\n"
+                f"Content-Length: {len(full_body)}\r\n"
+                "Connection: close\r\n\r\n"
+            ).encode("ascii")
+            conn.sendall(header + sent_prefix)
+            # Hold the remaining second 256 KiB chunk hostage without closing the socket.
+            server_done.wait(20)
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+    st = threading.Thread(target=server, daemon=True)
+    st.start()
+
+    real_urlopen = urllib.request.urlopen
+
+    class LocalhostView:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def geturl(self):
+            return "https://huggingface.co/fixed/slow-stream"
+
+        def read(self, size=-1):
+            return self._inner.read(size)
+
+        def close(self):
+            return self._inner.close()
+
+    def connect_loopback(req, timeout=None):
+        return LocalhostView(real_urlopen(f"http://127.0.0.1:{port}/stream", timeout=timeout))
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", connect_loopback)
+    monkeypatch.setattr(module, "DOWNLOAD_BODY_DEADLINE_SECONDS", 0.5)
+    target = tmp_path / "loopback-partial"
+    expected = {"bytes": len(full_body), "sha256": hashlib.sha256(full_body).hexdigest()}
+
+    try:
+        t0 = real_time.perf_counter()
+        with pytest.raises(TimeoutError, match="body deadline exceeded"):
+            module.download("https://huggingface.co/fixed/slow-stream", target, expected)
+        elapsed = real_time.perf_counter() - t0
+    finally:
+        server_done.set()
+        srv.close()
+
+    # Must exit near the 0.5s body budget, far below the 60s socket timeout.
+    assert 0.45 <= elapsed < 3.0, f"unexpected wall-clock timeout duration: {elapsed:.3f}s"
+    assert target.read_bytes() == sent_prefix
+    with pytest.raises(ValueError, match="bytes/SHA mismatch"):
+        module.check_asset(target, expected)
+
+
+def test_formal_300s_budget_constant_unchanged_and_accepts_299s_stream(module, tmp_path, monkeypatch):
+    assert module.DOWNLOAD_BODY_DEADLINE_SECONDS == 300.0
+
+    class ThreeByteChunks(io.BytesIO):
+        def geturl(self):
+            return "https://huggingface.co/fixed/asset"
+
+        def read(self, size=-1):
+            assert size == module.BODY_READ_CHUNK
+            return super().read(3)
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", lambda *a, **k: ThreeByteChunks(b"abcdef"))
+    # Formal budget not patched: monotonic calls -> deadline base 0, iter1 120, iter2 299, iter3 299.5, EOF.
+    ticks = iter([0.0, 120.0, 299.0, 299.5])
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+    target = tmp_path / "formal-budget-ok"
+    expected = {"bytes": 6, "sha256": hashlib.sha256(b"abcdef").hexdigest()}
+    result = module.download("https://huggingface.co/fixed/asset", target, expected)
+    assert result == expected and target.read_bytes() == b"abcdef"
