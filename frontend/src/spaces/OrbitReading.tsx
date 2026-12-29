@@ -8,7 +8,7 @@ import { coreCommand } from "../api/core";
 import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
-import { reviewLabels, useMaterialVisit } from "../presentation/materialVisit";
+import { reviewLabels, sourceKey, useMaterialVisit } from "../presentation/materialVisit";
 import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
 import { projectWorkbenchResume } from "../presentation/workbenchResume";
 import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
@@ -104,7 +104,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const others = sources?.filter(row=>!(canResume && saved.target?.source_id===row.source_id &&
     saved.target.sha256===row.sha256 && saved.target.source_revision===row.source_revision)).slice(0,5);
   const cards = cardPreference ?? (homeLayout && (others?.length ?? 0)>1);
-  const fallbackDocuments = !sources?.length && onOpenDocument ? documents.filter(doc=>
+  const fallbackDocuments = !sources?.length && (onReference || onOpenDocument) ? documents.filter(doc=>
     !(canResume && fixed?.document_id===doc.document_id && fixed.version===doc.version)).slice(0,5) : [];
   const noRecent = sources?.length === 0 && documentsReady && documents.length === 0;
   const recentPending = !sources && !listFailure && mayListRecent;
@@ -181,16 +181,22 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
       </div>}
       <div className="tide-files" data-empty={!others?.length || undefined}>
       {others?.map(row=>{
+        const review = visit.status(row);
+        const imported = row.imported_at?.slice(0,10);
+        const sameName = others.filter(item=>item.original_name===row.original_name);
+        const ordinal = sameName.length>1 ? sameName.indexOf(row)+1 : 0;
         const format = /\.([a-z0-9]{1,8})$/i.exec(row.original_name)?.[1]?.toUpperCase();
         const Icon = format==="ODS" || format==="XLSX" ? FileSpreadsheet : format==="SRT" ? Captions : FileText;
         return (
-        <button type="button" className="orbit-file" data-long-name={longName(row) || undefined} title={row.original_name} key={row.source_id} onClick={()=>open({source_id:row.source_id,source_revision:row.source_revision,sha256:row.sha256})}>
+        <button type="button" className="orbit-file" data-long-name={longName(row) || undefined} title={row.original_name} key={sourceKey(row)} onClick={()=>open({source_id:row.source_id,source_revision:row.source_revision,sha256:row.sha256})}>
           <i data-format={format}><Icon size={16}/>{cards && (format||"原件")}</i>
-          <span><b>{row.original_name}</b><small>{!cards && format ? format+" · " : ""}固定原件</small></span>
-          <span className="commercial-file-state">
-            <span className="material-status" data-review={visit.status(row)}>{reviewLabels[visit.status(row)]}</span>
-            <small>{row.imported_at?.slice(0,10)}</small>
-          </span><ChevronRight size={15}/>
+          <span><b>{row.original_name}</b>
+            <small>{!cards && format ? format+" · " : ""}固定原件{ordinal ? " · 同名 "+ordinal : ""}{cards && imported ? " · "+imported : ""}</small>
+          </span>
+          {(!cards || review!=="pending") && <span className="commercial-file-state">
+            {review!=="pending" && <span className="material-status" data-review={review}>{reviewLabels[review]}</span>}
+            {!cards && imported && <small>{imported}</small>}
+          </span>}<ChevronRight size={15}/>
         </button>);})}
       </div>
       {!canResume && !failure && !listFailure && !workspaceReadFailed && !sources?.length && !fallbackDocuments.length && <div className="orbit-library-note">
@@ -200,8 +206,11 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
             <p role="status">{recentPending ? "正在读取最近资料…" : !mayListRecent ? "正在核对最近资料…" : "暂无可显示的最近资料。"}</p>}</div>
       </div>}
       {fallbackDocuments.map(doc=>
-        <button className="orbit-file" key={doc.document_id} onClick={()=>onOpenDocument?.(doc.document_id)}>
-          <i><FileText size={16}/></i><span><b>{documentDisplayTitle(doc.title)}</b><small>文档 V{doc.version}</small></span><ChevronRight size={15}/>
+        <button type="button" className="orbit-file" key={doc.document_id} onClick={()=>{
+          if(onReference)onReference({kind:"document",document_id:doc.document_id,version:doc.version},doc.content_sha256);
+          else onOpenDocument?.(doc.document_id);
+        }}>
+          <i><FileText size={16}/></i><span><b>{documentDisplayTitle(doc.title)}</b><small>{onReference?"文档 V"+doc.version:"打开当前文档"}</small></span><ChevronRight size={15}/>
         </button>)}
       </div>
     </GlassSurface>

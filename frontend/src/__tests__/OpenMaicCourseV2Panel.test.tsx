@@ -5,7 +5,16 @@ import userEvent from "@testing-library/user-event";
 const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), reopen: vi.fn(), preserve: vi.fn(), call: vi.fn() }));
 vi.mock("../presentation/importedCourseStorage", async original => ({ ...await original<typeof import("../presentation/importedCourseStorage")>(),
   prepareCourseImport: storage.prepare, saveCourseImport: storage.save, reopenCourseImport: storage.reopen, preserveCourseOriginal: storage.preserve }));
-vi.mock("../api/core", () => ({ coreCommand: storage.call }));
+vi.mock("../api/core", () => ({
+  coreCommand: storage.call,
+  async readInitialScenePosition(document_id: string) {
+    try { return await storage.call("document_get", { document_id }); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 404 && error.message === "absent") return null;
+      throw error;
+    }
+  },
+}));
 import { CoursePreview, ImportedCoursePanel, Question } from "../components/ImportedCoursePanel";
 import { parseOpenMaicCourseV2 } from "../adapters/openmaicCourseV2";
 import { fixture13Bytes } from "../test/fixtures/openmaicV2";

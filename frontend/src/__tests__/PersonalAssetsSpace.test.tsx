@@ -2,6 +2,7 @@ import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createHash, webcrypto } from "node:crypto";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { chooseRadix } from "../test/chooseRadix";
 import { PersonalAssetsSpace } from "../spaces/PersonalAssetsSpace";
 import { ApiError } from "../api/client";
 import { categoryHint,resourceCaption } from "../spaces/resourceLabels";
@@ -47,6 +48,75 @@ beforeEach(()=>{
     throw new Error(op);
   });
 });
+it.each([
+  ["classroom","07","candidate","核对并打开课堂候选"],
+  ["courseware","07","saved","核对并打开课件"],
+  ["outline","07","candidate","查看固定课堂提纲"],
+  ["plan","06","saved","查看固定实践准备"],
+  ["question","06","saved","查看固定题目"],
+])("P23 labels verified learning documents (%s)",async (category,destination,status,name)=>{
+  const lesson:ResourceItem={...row,category,title:"光与色",page:destination,library:"learning",status};
+  const original=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,items:[lesson]};
+    if(op==="personal_resources_preview")return {...scope,revision,item:lesson,related:[]};
+    return original(op,request);
+  });
+  const open=vi.fn(),user=userEvent.setup();
+  render(<PersonalAssetsSpace active onOpenResource={open} onOpenReference={vi.fn()}/>);
+  await user.click(await screen.findByRole("button",{name:"预览 光与色"}));
+  await screen.findByRole("button",{name});
+  if(["plan","question","outline"].includes(category))expect(screen.queryByRole("button",{name:"固定版本"})).toBeNull();
+  await user.click(await screen.findByRole("button",{name}));
+  await waitFor(()=>expect(open).toHaveBeenCalledWith(lesson,expect.any(Function)));
+});
+it("P23 retains the preview if a native lesson loses its binding during recheck",async()=>{
+  const lesson:ResourceItem={...row,pin:{kind:"artifact",id:"lesson-1",revision:"a".repeat(64)},version:null,
+    category:"courseware",title:"光与色",page:"07",library:"learning",status:"candidate",
+    locator:{course_id:"course-1",renderer:"native-lesson"},relations:[{kind:"course",id:"course-1",revision:"b".repeat(64)}]};
+  const original=core.getMockImplementation()!;
+  let changed=false;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,items:[lesson]};
+    if(op==="personal_resources_preview")return {...scope,revision,item:changed?{...lesson,relations:[]}:lesson,related:[]};
+    return original(op,request);
+  });
+  const open=vi.fn(),user=userEvent.setup();
+  render(<PersonalAssetsSpace active onOpenResource={open}/>);
+  await user.click(await screen.findByRole("button",{name:"预览 光与色"}));
+  const entry=await screen.findByRole("button",{name:/^进入.*课程/});
+  changed=true;
+  await user.click(entry);
+  expect(await screen.findByText("原位置已更新，保留当前固定版本。")).toBeVisible();
+  expect(open).not.toHaveBeenCalled();
+});
+it("keeps recent membership scoped to viewed versions across title, added and updated ordering",async()=>{
+  const viewed={...row,viewed_at:"2026-12-28",current:false};
+  const newer={...row,pin:{...row.pin,revision:"2:"+"b".repeat(64)},title:"未查看的新版",version:2};
+  const initial=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>{
+    if(op!=="personal_resources_query")return initial(op,request);
+    const items=request.body.view==="viewed"?[viewed]:[newer];
+    return {...page,items,total:items.length};
+  });
+  render(<PersonalAssetsSpace active/>);
+  await screen.findByRole("button",{name:"预览 未查看的新版"});
+  fireEvent.click(screen.getByRole("button",{name:"最近使用"}));
+  await waitFor(()=>expect(queries().at(-1)?.[1].body).toMatchObject({view:"viewed",sort:"viewed_desc"}));
+  const sort=screen.getByRole("combobox",{name:"排序"});
+  expect(screen.queryByRole("group",{name:"最近使用方式"})).toBeNull();
+  for(const [label,value] of [["标题升序","title_asc"],["最近添加","created_desc"],["最近更新","updated_desc"]]){
+    await chooseRadix(sort,label);
+    await waitFor(()=>expect(queries().at(-1)?.[1].body).toMatchObject({view:"viewed",sort:value}));
+    expect(await screen.findByRole("button",{name:"预览 旧笔记"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:"预览 未查看的新版"})).toBeNull();
+  }
+  fireEvent.click(screen.getByRole("button",{name:"全部资源"}));
+  expect(await screen.findByRole("button",{name:"预览 未查看的新版"})).toBeVisible();
+  expect(queries().at(-1)?.[1].body).toMatchObject({view:"all",sort:"updated_desc"});
+  expect(screen.queryByRole("button",{name:"预览 旧笔记"})).toBeNull();
+  expect(writes()).toHaveLength(0);
+});
 it("reads on entry, records only a displayed selection and rechecks before opening the editor", async()=>{
   const open=vi.fn(),user=userEvent.setup();
   render(<PersonalAssetsSpace active onOpenDocument={open}/>);
@@ -64,6 +134,27 @@ it("reads on entry, records only a displayed selection and rechecks before openi
   await user.click(screen.getByRole("button",{name:"关闭预览"}));
   await waitFor(()=>expect(show).toHaveFocus());
   expect(writes()).toHaveLength(1);
+});
+it("shows only the matching original version and explains that collection membership keeps a reference",async()=>{
+  const original={kind:"source",id:"source_test",revision:"b".repeat(64)};
+  const initial=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>op==="personal_resources_preview" ? {
+    ...scope,revision,item:{...row,source_id:original.id,source_revision:original.revision,detail:"长篇正文".repeat(400)},
+    related:[
+      {relation:"original",pin:{...original,revision:"c".repeat(64)},title:"其他版本",category:"original",version:null},
+      {relation:"original",pin:original,title:"本次原件",category:"original",version:null},
+    ],
+  }:initial(op,request));
+  render(<PersonalAssetsSpace active/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  const source=await screen.findByText("本次原件 · 固定版本 bbbbbbbb");
+  expect(source).toBeVisible();
+  expect(screen.queryByText("其他版本 · 固定版本 bbbbbbbb")).toBeNull();
+  const preview=screen.getByText("长篇正文".repeat(400));
+  expect(source.compareDocumentPosition(preview)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"加入集合"}));
+  expect(screen.getByText("集合只保存此版本的引用，不复制资源。")).toBeVisible();
+  expect(writes().some(([,request])=>request.body.action==="collection_add")).toBe(false);
 });
 it("drops inaccessible rows and refuses a preview after an access change",async()=>{
   render(<PersonalAssetsSpace active/>);
@@ -86,6 +177,24 @@ it("sends search and favorites to Core, keeps the query across a retained panel 
   fireEvent.click(screen.getByText("我的收藏"));
   await waitFor(()=>expect(queries().at(-1)?.[1].body).toMatchObject({view:"favorites",filter:{q:""},cursor:null}));
   expect(writes()).toHaveLength(0);
+});
+
+it("explains a replaced version after a P23 return without opening or marking its successor",async()=>{
+  const view=render(<PersonalAssetsSpace active/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  await screen.findByText("固定正文");
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  view.rerender(<PersonalAssetsSpace active={false}/>);
+  const newer={...row,version:2,title:"修订笔记",pin:{...row.pin,revision:"2:"+"b".repeat(64)}};
+  const prior=core.getMockImplementation()!;
+  core.mockImplementation(async(op,req)=>op==="personal_resources_query"
+    ? {...page,revision,items:[newer]} : prior(op,req));
+  view.rerender(<PersonalAssetsSpace active/>);
+  expect(await screen.findByText(/所选资源的版本已变化/)).toBeVisible();
+  expect(screen.getByRole("button",{name:"预览 修订笔记"})).toBeVisible();
+  expect(screen.queryByText("固定正文")).toBeNull();
+  expect(core.mock.calls.filter(([op])=>op==="personal_resources_preview")).toHaveLength(1);
+  expect(writes()).toHaveLength(1);
 });
 
 // A real Dock switch disconnects the original button and temporarily clamps
@@ -322,4 +431,27 @@ it("does not turn a fixed rubric departure into a generic P14 jump if classifica
  expect(await screen.findByText("原位置已更新，保留当前固定版本。")).toBeVisible();
  expect(open).not.toHaveBeenCalled();
  expect(writes()).toHaveLength(1);
+});
+
+it("P23 keeps the research preview when the same knowledge ID now points to a different conclusion",async()=>{
+  const origin={document_id:"study",version:4,content_sha256:"a".repeat(64),conclusion_id:"judgment1"};
+  const finding:ResourceItem={...row,pin:{kind:"knowledge",id:"finding1",revision:"finding1"},
+    version:null,category:"result",title:"双向学习的参与者",page:"05",library:"research",
+    status:"candidate",locator:{research_origin:origin}};
+  const original=core.getMockImplementation()!;
+  let changed=false;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,items:[finding]};
+    if(op==="personal_resources_preview")return {...scope,revision,related:[],item:changed?
+      {...finding,locator:{research_origin:{...origin,conclusion_id:"judgment2"}}}:finding};
+    return original(op,request);
+  });
+  const open=vi.fn(),user=userEvent.setup();
+  render(<PersonalAssetsSpace active onOpenResource={open}/>);
+  await user.click(await screen.findByRole("button",{name:"预览 双向学习的参与者"}));
+  const action=await screen.findByRole("button",{name:"查看固定研究结论"});
+  changed=true;
+  await user.click(action);
+  expect(await screen.findByText("原位置已更新，保留当前固定版本。")).toBeVisible();
+  expect(open).not.toHaveBeenCalled();
 });

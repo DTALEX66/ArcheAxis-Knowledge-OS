@@ -4,6 +4,11 @@
 
 ## 当前接续入口
 
+<a id="ui-placement-20261229"></a>
+### 2026-12-29 · 界面归位与定向复核
+
+按 [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 接续。已核对远端候选 `work/aaos-final-20261229` 和本地新分支 `work/aaos-ui-placement-20261229` 起点 `8460a08dec9630795e4358095995afc32ccd31eb`，树 `e5af909622ea9ba700de05b61f7f9d1d355fb370`。UI 原件登记与 Owner 横标一致。界面、能力归位和定向验证进行中。以下分线与合流记录保留原时间及证据范围。
+
 <a id="joint-qualification-20261229"></a>
 ### 2026-12-29 · A/B 合流候选（未晋升）
 

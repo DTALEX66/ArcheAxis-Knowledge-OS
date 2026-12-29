@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CanonicalMachineReceiptsSpace } from "../spaces/CanonicalMachineReceiptsSpace";
-import { PageHeader } from "../design-system/shell";
+import { CanonicalControlledAiSpace } from "../spaces/CanonicalControlledAiSpace";
 import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -16,7 +16,7 @@ it("SIMULATED: refreshing an empty history keeps focus, suppresses duplicate rea
     finish = () => resolve(empty);
   }));
   bridge.call.mockImplementation((op:string) => op === "machine_tasks_list" ? list() : Promise.resolve({sources:[]}));
-  render(<CanonicalMachineReceiptsSpace />);
+  render(<CanonicalControlledAiSpace pageId="22" />);
   await screen.findByText("还没有 AI 任务记录");
   const refresh = screen.getByRole("button", { name: "刷新任务记录" });
   refresh.focus();
@@ -29,6 +29,7 @@ it("SIMULATED: refreshing an empty history keeps focus, suppresses duplicate rea
   expect(refresh).toHaveFocus();
   expect(refresh).toHaveAttribute("aria-disabled", "false");
   fireEvent.click(refresh);
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
   const history = screen.getByRole("button", { name: "AI 任务记录" });
   history.focus();
   await act(async () => finish());
@@ -47,10 +48,11 @@ it("SIMULATED: reads persisted conditions and keeps machine measurement separate
 });
 it("SIMULATED: failed list cannot masquerade as empty or success, keeps recovery and diagnostic, omits only unused details", async () => {
   bridge.call.mockRejectedValue(new Error("read failed"));
-  const {container}=render(<CanonicalMachineReceiptsSpace />);
+  const {container}=render(<CanonicalControlledAiSpace pageId="22" />);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("运行一次回答后可查看记录。")).toBeNull();
-  const toolbar=screen.getByRole("group",{name:"任务操作"});
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
+  const toolbar=within(screen.getByRole("navigation",{name:"AI 工作流"})).getByRole("group",{name:"任务内容类型"});
   expect(within(toolbar).getByRole("button",{name:"AI 任务记录"})).toBeVisible();
   const recovery=screen.getByRole("group",{name:"读取与恢复任务记录"});
   expect(within(recovery).getByRole("alert")).toHaveTextContent("任务读取失败，请刷新记录。");
@@ -266,11 +268,13 @@ it("restores the exact listed task trigger after refresh removes and pagination 
 it("SIMULATED: an embedded receipt surface keeps one page title and every real read/retry control", async () => {
   const saved=row("exact_task");
   bridge.call.mockImplementation(async(op:string)=>op==="machine_tasks_list"?{items:[saved],next_cursor:null}:saved);
-  render(<><PageHeader sideglassStage sideglassCompact="toolbar" title="调用与处理历史"/><CanonicalMachineReceiptsSpace headerInParent/></>);
+  render(<CanonicalControlledAiSpace pageId="22" />);
   expect(screen.getAllByRole("heading",{name:/^调用与处理历史$/})).toHaveLength(1);
   expect(screen.queryByRole("heading",{name:/^任务与记录$/})).toBeNull();
   const region=screen.getByRole("region",{name:"资料处理与 AI 任务记录"});
-  const tabs=within(region).getByRole("group",{name:"任务内容类型"});
+  expect(within(region).queryByRole("group",{name:"任务内容类型"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
+  const tabs=within(screen.getByRole("navigation",{name:"AI 工作流"})).getByRole("group",{name:"任务内容类型"});
   expect(within(tabs).getByRole("button",{name:"AI 任务记录"})).toHaveAttribute("aria-pressed","true");
   expect(within(tabs).getByRole("button",{name:"资料处理任务"})).toBeVisible();
   expect(within(region).getByRole("button",{name:"刷新任务记录"})).toBeVisible();

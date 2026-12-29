@@ -176,8 +176,10 @@ describe("P17/P18 coherent work surfaces",()=>{
   const query=within(toolbar).getByRole("textbox",{name:"查找能力"});
   const categories=within(toolbar).getByRole("group",{name:"能力分类"});
   expect(within(categories).getAllByRole("button").map(button=>button.textContent)).toEqual(["全部","内置能力","扩展能力","未来规划","全部设计细项"]);
-  const tasks=screen.getByRole("navigation",{name:"按任务打开"});
-  expect(within(tasks).getAllByRole("button").map(button=>button.textContent)).toEqual(["上传资料","查资料与记录","研究与比较","作答与复习","制作课件","纠正 AI 回答","查任务结果"]);
+  expect(document.querySelector(".stitch-capability-controls nav")).toBeNull();
+  await user.click(screen.getByRole("button",{name:"按任务打开"}));
+  const tasks=screen.getByRole("group",{name:"按任务打开"});
+  expect(within(tasks).getAllByRole("button").filter(button=>!button.hasAttribute("data-rail-back")).map(button=>button.textContent)).toEqual(["导入资料","查资料与记录","研究与比较","练习与复盘","课程与课件","纠正 AI 回答","查任务结果"]);
   await user.click(within(tasks).getByRole("button",{name:"研究与比较"}));expect(onPage).toHaveBeenLastCalledWith("05");
   fireEvent.change(query,{target:{value:"空间记忆"}});
   await user.click(within(categories).getByRole("button",{name:"未来规划"}));
@@ -198,7 +200,7 @@ describe("P17/P18 coherent work surfaces",()=>{
   expect(inspector).toBeVisible();
   expect(within(task).getByRole("heading",{name:"空间记忆与沉浸学习"})).toBeVisible();
   expect(within(task).getByText(/^下一步：/)).toBeVisible();
-  expect(within(task).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(within(task).queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   expect(within(inspector).getByText("目录未列运行检测项，不据此推定当前运行可用。")).toBeVisible();
   const source=within(inspector).getByText("实现与来源详情");
   expect(within(inspector).getByText(/^执行前提：/)).not.toBeVisible();

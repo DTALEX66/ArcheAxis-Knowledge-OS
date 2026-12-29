@@ -279,7 +279,7 @@ it("retains one Tide masthead and usable Dock controls across the six workspaces
   const routes = [
     ["01", "工作台", "今日工作台"], ["23", "我的资源", "我的资源"], ["02", "资料库", "知识库"],
     ["05", "研究库", "研究空间"], ["06", "学习库", "学习路径"],
-    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI 库", "项目记忆与上下文"],
+    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI库", "项目记忆与上下文"],
     ["17", "全部能力与未来蓝图", "全部能力与未来蓝图"],
   ];
   for (const [id, label, title] of routes) {
@@ -317,7 +317,7 @@ it("retains one Tide masthead and usable Dock controls across the six workspaces
   fireEvent.change(palette.getByRole("searchbox", { name: "搜索空间或命令" }), { target: { value: "项目记忆与上下文" } });
   fireEvent.click(within(palette.getByRole("group", { name: "页面" })).getByRole("option", { name: /项目记忆与上下文/ }));
   await waitFor(() => expect(screen.getByLabelText("draft-13")).toBeVisible());
-  expect(location).toHaveTextContent("AI 库");
+  expect(location).toHaveTextContent("AI库");
   showTools();
   fireEvent.click(views);
   fireEvent.click(list.getByRole("button", { name: "全部能力与未来蓝图" }));

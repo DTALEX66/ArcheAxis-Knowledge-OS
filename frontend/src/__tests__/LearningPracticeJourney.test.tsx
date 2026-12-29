@@ -256,7 +256,8 @@ it.each(["exact","changed attempt","changed transform"] as const)("SIMULATED fix
  render(<Journey/>);
  fireEvent.click(await screen.findByRole("button",{name:"同源课程"}));
  fireEvent.click(await screen.findByRole("button",{name:"定位课时原文"}));
- const reader=within(await screen.findByRole("region",{name:"固定提取正文"}));
+ const frame=await screen.findByRole("region",{name:"固定提取正文"});
+ const reader=within(frame);
  expect(reader.getByText("引文来自已保存的提取正文。标记位置仅对应这一版正文。")).toBeVisible();
  if(fault==="exact") {
    const marker=await reader.findByLabelText("固定引文");
@@ -264,6 +265,14 @@ it.each(["exact","changed attempt","changed transform"] as const)("SIMULATED fix
    expect(marker.previousSibling?.textContent).toBe(extracted.slice(0,start));
    expect(marker.nextSibling?.textContent).toBe(extracted.slice(start+quote.length));
    const before=calls.length;
+   const rail=reader.getByRole("navigation",{name:"资料导航"});
+   expect(rail.parentElement).toBe(frame);
+   const branch=within(rail).getByRole("button",{name:"阅读与校对"});
+   fireEvent.click(branch);
+   expect(within(rail).getByRole("button",{name:"阅读与编辑"})).toHaveAttribute("aria-current","page");
+   fireEvent.click(within(rail).getByRole("button",{name:"返回上一级，阅读与校对"}));
+   expect(branch).toHaveFocus();
+   expect(reader.getByLabelText("固定引文")).toBe(marker);
    fireEvent.click(reader.getByRole("button",{name:"回到引文"}));
    expect(calls).toHaveLength(before);
    expect(reader.getByText("版本详情").parentElement).not.toHaveAttribute("open");

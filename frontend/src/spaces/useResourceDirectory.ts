@@ -134,6 +134,12 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       const existing=selected.current;
       if(existing && saved?.pin===pinKey(existing.pin) && !next.items.some(r=>pinKey(r.pin)===saved.pin)){
         close();
+        // Only mention a change if this window contains the same readable
+        // object under another revision. A revoked or hidden row stays silent.
+        if(next.items.some(row=>row.current && row.permissions.read && row.pin.kind===existing.pin.kind &&
+          row.pin.id===existing.pin.id && row.pin.revision!==existing.pin.revision)){
+          setNotice("所选资源的版本已变化，已保留筛选条件。请重新选择要查看的版本。");
+        }
       } else if(existing && !more && !changed && !existing.explicit) {
         const resumed={...existing,visit:++visit.current};
         selected.current=resumed;

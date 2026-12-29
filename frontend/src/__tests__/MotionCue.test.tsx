@@ -1,13 +1,6 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionCue } from "../components/MotionCue";
-import type { Player } from "../components/riveFeedback";
-
-const { mount, sync, dispose } = vi.hoisted(() => {
-  const sync = vi.fn(), dispose = vi.fn();
-  return { mount: vi.fn((): Player => ({ sync, dispose })), sync, dispose };
-});
-vi.mock("../components/riveFeedback", () => ({ mountFeedback: mount }));
 
 describe("decorative motion", () => {
   let intersect: (value: boolean) => void;
@@ -34,48 +27,52 @@ describe("decorative motion", () => {
 
   it("only starts when visible, follows live input and releases a removed cue", async () => {
     const view = render(<MotionCue kind="feedback" phase="rest" />);
-    expect(mount).not.toHaveBeenCalled();
-    expect(view.container.querySelector("span")?.getAttribute("aria-hidden")).toBe("true");
+    const cue = view.container.querySelector("span")!;
+    expect(cue).toHaveAttribute("aria-hidden", "true");
+    expect(cue).toHaveAttribute("data-motion","off");
     act(() => intersect(true));
-    await waitFor(() => expect(mount).toHaveBeenCalledTimes(1));
-    expect(view.container.querySelectorAll("canvas")).toHaveLength(1);
+    await waitFor(() => expect(cue).toHaveAttribute("data-motion","on"));
+    expect(cue.querySelectorAll("svg")).toHaveLength(1);
     view.rerender(<MotionCue kind="feedback" phase="working" />);
+    expect(cue).toHaveAttribute("data-state","working");
+    expect(cue.querySelectorAll("circle")).toHaveLength(3);
     view.rerender(<MotionCue kind="feedback" phase="attention" />);
-    expect(sync).toHaveBeenLastCalledWith({ kind:"feedback", phase:"attention" });
-    expect(mount).toHaveBeenCalledTimes(1);
+    expect(cue).toHaveAttribute("data-state","attention");
+    expect(cue.querySelectorAll("svg")).toHaveLength(1);
+    expect(cue.querySelector("canvas")).toBeNull();
     act(() => intersect(false));
-    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(cue).toHaveAttribute("data-motion","off");
     view.unmount();
-    expect(dispose).toHaveBeenCalledTimes(1);
-    expect(disconnect).toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(view.container).toBeEmptyDOMElement();
   });
 
   it("honours motion preference changes and never mounts a stale asset", async () => {
     preference.matches = true;
     const view = render(<MotionCue kind="panel" expanded={false} />);
     act(() => intersect(true));
-    expect(mount).not.toHaveBeenCalled();
+    expect(view.container.querySelector("span")).toHaveAttribute("data-motion","off");
     const reduce = (matches: boolean) => {
       preference.matches = matches;
       preference.dispatchEvent(new Event("change"));
     };
     await act(async () => { reduce(false); reduce(true); });
-    expect(mount).not.toHaveBeenCalled();
+    expect(view.container.querySelector("span")).toHaveAttribute("data-motion","off");
     act(() => reduce(false));
-    await waitFor(() => expect(mount).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(view.container.querySelector("span")).toHaveAttribute("data-motion","on"));
     view.rerender(<MotionCue kind="panel" expanded />);
-    expect(sync).toHaveBeenCalledWith({kind:"panel",expanded:true});
+    expect(view.container.querySelector("span")).toHaveAttribute("data-state","true");
     act(() => reduce(true));
-    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector("span")).toHaveAttribute("data-motion","off");
     expect(view.container.querySelector("canvas")).toBeNull();
     expect(view.container.querySelector("svg")).toBeTruthy();
   });
 
   it("preserves the static glyph when the runtime is unavailable", async () => {
-    mount.mockImplementationOnce(() => { throw Error("offline"); });
+    vi.stubGlobal("IntersectionObserver", undefined);
     const view = render(<MotionCue kind="feedback" phase="confirmed" />);
-    act(() => intersect(true));
-    await waitFor(() => expect(mount).toHaveBeenCalledTimes(1));
+    expect(view.container.querySelector("span")).toHaveAttribute("data-motion","off");
+    expect(view.container.querySelector("span")).toHaveAttribute("data-state","confirmed");
     expect(view.container.querySelector("canvas")).toBeNull();
     expect(view.container.querySelector("svg")).toBeTruthy();
   });

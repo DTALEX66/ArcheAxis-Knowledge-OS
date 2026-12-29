@@ -36,7 +36,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --sideglass-content-end:25px;
   --sideglass-shell-gutter:24px;
   --sideglass-footer-height:0px;
-  --sideglass-rail-size:clamp(246px,calc(251px + (100vw - 1600px)*.103125),284px);
+  --sideglass-rail-size:clamp(264px,calc(224px + 3.125vw),284px);
   --sideglass-rail-start:4px;
   & .optical-wall {opacity:1}
   & :is(.fusion-desk,.app-center,.dock-workspace,.dock-surface,.dock-business-host,.dv-groupview,.dv-content-container,.dv-grid-view,.dv-view,.space-view[data-space-page],.orbit-workbench) {background:transparent}
@@ -249,8 +249,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     color:var(--commercial-fg);text-align:start;justify-content:flex-start;
   }
   & :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) :is(.aaos-rail-group > strong,nav strong,button > svg) {color:var(--sideglass-readable-muted)}
-  /* The exact shared 1600×900 stage contract: y94 / h91 title; y204
-     object workspace with 19px separating gap, radius29 and 26×30 padding. */
+  /* Shared title and action row. Compact business headers resolve below. */
   & [data-sideglass-stage-header] {
     position:relative;isolation:isolate;background:var(--sideglass-plane);
     display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px;
@@ -513,7 +512,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-workbench[data-tide-desk] .tide-workbench-next .stitch-workbench-card {background:transparent;border:0;box-shadow:none;border-radius:0}
   /* Old source-specific treatment never overlays user-owned material. */
   & .space-view[data-space-page="03"] .stitch-reader-page:has(> .tide-section-rail) {position:relative;isolation:isolate}
-  & .space-view[data-space-page="03"] .stitch-reader-page:has(> .tide-section-rail) > :not(.tide-section-rail,[data-sideglass-stage-header]) {margin-inline:14px;max-width:calc(100% - 28px);min-width:0}
+  & .space-view[data-space-page="03"] .stitch-reader-page:has(> .tide-section-rail):has(> .stitch-reader-empty) > :not(.tide-section-rail,[data-sideglass-stage-header]) {margin-inline:14px;max-width:calc(100% - 28px);min-width:0}
   & .space-view[data-space-page="03"] .stitch-reader-page > :is(.stitch-reader-workspace,.stitch-reader-source-tools) {background:var(--sideglass-plane)}
   @container content (max-width:1130px) {
     & .orbit-workbench[data-tide-desk]:not([data-sideglass-dock-frame]) {
@@ -820,11 +819,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & [data-sideglass-compact-header] .aaos-page-description {flex-basis:100%}
   & [data-sideglass-compact-header] .aaos-page-actions {gap:6px}
-  & [data-sideglass-dock-frame=open] [data-sideglass-redundant-navigation] {
-    position:absolute;inline-size:1px;block-size:1px;
-    min-width:0;width:1px;min-height:0;height:1px;
-    padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
-  }
+  /* An overlay never removes the heading or reflows the page beneath it. */
   & [data-sideglass-redundant-navigation] :is(h1,h2):focus-visible {outline:2px solid var(--aaos-focus);outline-offset:3px}
   & .research-main-column > .tide-study-nav > [data-sideglass-compact-header] {
     width:100%;margin:0;padding:0;min-inline-size:0;max-inline-size:100%;
@@ -847,7 +842,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & [data-sideglass-dock-frame] {
       --sideglass-work-min:max(0px,calc(100dvh - 94px - var(--sideglass-footer-height) - var(--sideglass-content-end)));
     }
-    & [data-sideglass-dock-frame] .sideglass-stage-body:has(> [data-sideglass-compact-header]) {
+    & [data-sideglass-dock-frame] :is(.sideglass-stage-body:has(> [data-sideglass-compact-header]),.sideglass-learning-body,.sideglass-research-library) {
       --sideglass-paper-min:var(--sideglass-work-min);
     }
     & .stitch-ai-space[data-sideglass-dock-frame]:has(> [data-sideglass-compact-header]) {
@@ -1036,12 +1031,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .document-editor .tiptap p {margin-block:8px;}
   }
 
-  /* Empty lists are real user operations, not fake sample courses or
-     research records. Keep the task-specific EmptyState and all actions
-     mounted while sizing the surrounding surface to its actual content. */
+  /* Short prompts keep the common stage height and compact internal padding. */
   & .space-view[data-space-page="05"] .sideglass-research-library:not(:has(.tide-study-hero,.tide-outcomes)):has(> .aaos-empty),
   & .space-view[data-space-page="07"] .sideglass-learning-body:has(.stitch-learning-stage-content:not([hidden]) > .stitch-learning-stage:not([hidden]) > .learning-directory:not([hidden]) > .aaos-empty) {
-    --sideglass-paper-min:0px;min-block-size:0;align-self:start;
     padding-block:clamp(16px,1.5vw,24px);
   }
   & .space-view[data-space-page="05"] .sideglass-research-library > .aaos-empty,
@@ -1077,9 +1069,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --p13-idle-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
   }
   & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) {
-    align-self:start;
+    align-self:stretch;
     & > .stitch-ai-asset-workspace:not([hidden]) {
-      box-sizing:border-box;isolation:isolate;align-self:start;min-block-size:0;
+      box-sizing:border-box;isolation:isolate;align-self:stretch;min-block-size:0;
       padding:clamp(16px,1.6vw,26px) calc(24px + var(--aaos-advanced-content-padding-delta,0px));
       border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
       background:var(--p13-idle-surface);box-shadow:var(--p13-idle-shadow);backdrop-filter:var(--p13-idle-filter);
@@ -1142,7 +1134,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
      manufacture a blank two-column desk. Active detail (including error)
      remains in the existing list+detail layout. */
   & .space-view[data-space-page="22"] .stitch-ai-space > .sideglass-stage-body:not([hidden]):has(> .ui-machine-receipts > .machine-history-workspace:not([hidden]):has(> .machine-task-list > .action-list:empty):has(> .machine-task-detail:is(:empty,[hidden]))) {
-    min-block-size:0;align-self:start;
+    min-block-size:0;align-self:stretch;
     & .machine-history-workspace:not([hidden]) {grid-template-columns:minmax(0,1fr);}
     & .machine-task-list {border-inline-end:0;padding-inline-end:0;max-inline-size:60rem;}
     & .machine-task-detail:is(:empty,[hidden]) {min-height:0;}
@@ -1169,7 +1161,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   @media (min-height:640px) {
     @container content (min-width:1131px) {
       & .space-view[data-space-page="05"] .research-editor.tide-study-wrap:not([data-history-view="true"])[data-sideglass-dock-frame] {
-        box-sizing:border-box;height:100%;min-height:0;padding-block:4px var(--sideglass-content-end);
+        box-sizing:border-box;width:100%;margin:0;height:100%;min-height:0;padding-block:4px var(--sideglass-content-end);
         display:grid;grid-template-rows:minmax(0,1fr);
         row-gap:0;align-content:stretch;
         & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1}
@@ -1339,12 +1331,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     --sideglass-home-inline:var(--sideglass-shell-gutter);
     padding-inline:var(--sideglass-home-inline) var(--sideglass-inline-end,24px);
     grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,min(29vw,425px));
-    /* Keep the sticky rail on the entire work area. Only the outer tracks
-       absorb spare height so the greeting, input and cards stay together. */
-    grid-template-areas:"rail . ." "rail intro intro" "rail search search" "rail recent next" "rail . .";
-    grid-template-rows:minmax(0,.86fr) max-content max-content max-content minmax(0,1fr);
+    /* The greeting and search keep their natural height. Both working
+       panes share the remaining row, right edge and the safe bottom. */
+    block-size:calc(100dvh - 90px - var(--sideglass-footer-height));
+    box-sizing:border-box;
+    grid-template-areas:"rail . ." "rail intro intro" "rail search search" "rail recent next";
+    grid-template-rows:clamp(32px,calc(30dvh - 204px),120px) max-content max-content minmax(0,1fr);
     column-gap:0;row-gap:8px;align-content:start;
-    --home-pane-limit:clamp(224px,calc(100dvh - 424px),440px);
+    --home-pane-limit:100%;
     --home-panel-gap:clamp(20px,3.2vh,40px);
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] > .desk-rail {
@@ -1376,7 +1370,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;align-content:stretch;
   }
   & .orbit-workbench[data-tide-desk]:has(.home-search-results ul) {
-    --home-pane-limit:clamp(218px,calc(100dvh - 556px),400px);
+    grid-template-rows:0 max-content max-content minmax(218px,1fr);
   }
   & .orbit-workbench[data-tide-desk] {
     & .orbit-library-note {border:0;display:flex;align-items:center;gap:10px;padding:0;min-height:32px}
@@ -1634,7 +1628,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   /* Format identity motifs, not document previews: these have no content or
      fabricated thumbnail. The file name and fixed original remain real. */
   & .orbit-workbench[data-tide-desk] .orbit-recent[data-view=cards] .orbit-file i[data-format] {
-    position:relative;isolation:isolate;min-height:0;height:clamp(58px,calc(14vh - 50px),103px);max-height:100%;aspect-ratio:auto;
+    position:relative;isolation:isolate;min-height:0;height:clamp(58px,calc(10vh - 18px),80px);max-height:100%;aspect-ratio:auto;
     background:linear-gradient(135deg,#dfeaf2,#a4bfdc);color:#24476c;
   }
   & .orbit-workbench[data-tide-desk] .orbit-recent[data-view=cards] .orbit-file i[data-format]::before {
@@ -1851,11 +1845,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 
-/* Actual P06 overview has one current next step and any retained revision
-   queue, not a vacant full-height editor. These existing sections become
-   useful peers. The diagnostics and all original actions remain mounted. */
+/* P06 retains the next step and the revision queue as peers. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="06"] .sideglass-learning-body:has(> div:not([hidden]) .fusion-learning > .stitch-learning-stage-content:not([hidden]) > .stitch-learning-stage:not([hidden]) > .learning-path-overview) {
-  --sideglass-paper-min:0px;min-block-size:0;align-self:start;padding-block:clamp(16px,1.5vw,24px);
+  padding-block:clamp(16px,1.5vw,24px);
   & .learning-path-overview {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start;align-content:start}
   & .learning-path-overview:not(:has(>.learning-path-queue)) {grid-template-columns:minmax(0,1fr)}
   & .learning-path-overview > :is(.learning-path-lead,.learning-path-queue) {
@@ -1939,13 +1931,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   & .space-view[data-space-page="22"] .machine-task-list .action-list > li {background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge)}
   & .space-view[data-space-page="14"] .stitch-ai-stage .ui-content-panel.tide-memory {background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge);box-shadow:none}
-}
-
-/* A detail without a current execution destination is an informative,
-   expandable source/permission record, not a full-height empty editor.
-   Real executable capability details and all open disclosures are retained. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="18"] .sideglass-stage-body:has(.capability-detail-layout .capability-detail-cta button:disabled) {
-  --sideglass-paper-min:0px;min-block-size:0;align-self:start;
 }
 
 /* The chooser uses the common header and business gutter. Its inline rail
@@ -2032,7 +2017,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    hidden stages are not selected by this condition. All existing rows and
    pagination remain, with the normal viewport scroll for a longer list. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start) {
-  --sideglass-paper-min:0px;min-block-size:0;align-self:start;padding-block:clamp(16px,1.5vw,24px);
+  padding-block:clamp(16px,1.5vw,24px);
   & .practice-start .learning-path-queue li button {
     min-block-size:44px; block-size:auto; padding:12px 16px; background:var(--sideglass-contained-panel);
     border-color:var(--sideglass-edge); text-align:start; font-weight:500;
@@ -2150,48 +2135,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 
 
-/* Optional fixed navigation: only the effective wide split owns a real
-   business track. The default SUP-046 peek retains its invariant zero track.
-   The track includes one gutter; no extra columns, overlay hacks or editor clones. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
-  & .space-view[data-space-page] [data-sideglass-dock-frame][data-sideglass-dock-mode=split] {
-    transition:grid-template-columns var(--sideglass-dock-duration) var(--sideglass-dock-ease);
-  }
-  & .space-view[data-space-page] [data-sideglass-dock-frame=open][data-sideglass-dock-mode=split] {
-    --sideglass-track:calc(var(--sideglass-rail-size) + 24px);
-    /* Some existing Tide frames consume section-width rather than the
-       sideglass track. Both authorities reserve the same one real track. */
-    --section-width:var(--sideglass-track);
-  }
-  & .space-view[data-space-page] .orbit-workbench[data-tide-desk][data-sideglass-dock-frame=open][data-sideglass-dock-mode=split] {
-    /* Existing rail starts at the global gutter, not the hero/card margin. */
-    --sideglass-track:calc(var(--sideglass-rail-size) + 48px - var(--sideglass-home-inline));
-  }
-  & .space-view[data-space-page] .orbit-workbench[data-tide-desk][data-sideglass-dock-frame=open][data-sideglass-dock-mode=split] .orbit-recent[data-view=cards] .tide-files {
-    grid-template-columns:repeat(auto-fill,minmax(min(100%,max(215px,calc((100% - 28px)/3))),1fr));
-  }
-}
-@media(prefers-reduced-motion:reduce) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] [data-sideglass-dock-mode=split] {transition:none!important}
-}
-html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authority] [data-sideglass-dock-mode=split] {transition:none!important}
-
-/* The unselected reader and history chooser is deliberately a bounded column flex frame,
-   not a grid. Reserve the same real fixed track on its business children,
-   leaving the measured frame and its absolute navigation rail unchanged. */
-@media(min-width:1240px) and (min-height:640px) {
-  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"],.space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"])[data-sideglass-dock-frame][data-sideglass-dock-mode=split]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail]) {
-    box-sizing:border-box;margin-inline-start:var(--section-width);
-    inline-size:calc(100% - var(--section-width));max-inline-size:calc(100% - var(--section-width));
-    transition:margin-inline-start var(--sideglass-dock-duration) var(--sideglass-dock-ease),
-      inline-size var(--sideglass-dock-duration) var(--sideglass-dock-ease),
-      max-inline-size var(--sideglass-dock-duration) var(--sideglass-dock-ease);
-    @media(prefers-reduced-motion:reduce) {transition:none!important}
-  }
-  html[data-aaos-theme][data-optical-motion=off] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"],.space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"])[data-sideglass-dock-frame][data-sideglass-dock-mode=split]:has(> .stitch-reader-empty[data-glass-surface=pane]) > :not([data-sideglass-managed-rail]) {transition:none!important}
-}
-
-
 /* Use a top-level query so the production CSS transform retains the mask selector. */
 @media (forced-colors:none) {
   html[data-aaos-theme=white] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-brand-glass::after {
@@ -2267,12 +2210,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & > .stitch-ai-object-pane.sideglass-stage-body[aria-label="授权上下文工作区"]:not([hidden]) {
         align-self:stretch;max-block-size:100%;overflow:clip;scrollbar-gutter:auto;
         & > .tide-context-scroll {flex:1 1 auto;min-block-size:0;max-block-size:100%;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:12px;}
-        /* A short genuinely unselected directory keeps natural height. A
-           selected grant, unsupported retained object, or long queue never
-           borrows this compact state. */
-        &:has(> .tide-context-scroll > .ui-content-main-side > .tide-context-detail > .tide-ai-empty):not(:has(> .tide-context-scroll > .ui-content-main-side .action-list > li:nth-child(6))) {
-          block-size:auto;align-self:start;
-          & > .tide-context-scroll {flex:0 1 auto}
+        & .tide-context-detail > .tide-ai-empty {
+          background:transparent;border:0;box-shadow:none;padding:0;
+          & strong {font-weight:600;font-size:var(--ax-text-ui)}
         }
       }
     }

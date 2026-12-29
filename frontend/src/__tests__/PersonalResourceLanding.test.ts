@@ -18,6 +18,15 @@ describe("我的资源专业页身份",()=>{
       expect(resourceLanding(item({page,category,version:8}))).toBeUndefined();
       expect(resourceLanding(item({page,category,current:false}))).toBeUndefined();
     });
+  it.each([["classroom","candidate"],["courseware","saved"],["outline","candidate"]])("P23 sends only verified learning documents to P07 (%s)",(category,status)=>{
+    const lesson=item({category,status,page:"07",library:"learning",permissions:{read:true,organize:false}});
+    expect(resourceLanding(lesson)).toMatchObject({kind:"document",page:"07",category,
+      row:{document_id:"doc1",version:7,content_sha256:digest}});
+    for(const bad of [{library:"materials"},{page:"03"},{current:false},{status:"historical"},{status:"withdrawn"},
+      {permissions:{read:false,organize:false}},{version:8},{pin:{...lesson.pin,revision:"7:invalid"}}]){
+      expect(resourceLanding({...lesson,...bad} as ResourceItem)).toBeUndefined();
+    }
+  });
   it("only sends a readable current AI rubric to its exact P14 owner",()=>{
     const row=item({page:"14",library:"ai",category:"rubric",permissions:{read:true,organize:false},updated_at:null});
     expect(resourceLanding(row)).toEqual({kind:"rubric",page:"14",pin:{document_id:"doc1",version:7,content_sha256:digest},updatedAt:null});
@@ -52,4 +61,44 @@ describe("我的资源专业页身份",()=>{
       source_id:"source1",source_revision:digest,locator:{anchor_id:"anchor1"}})))
       .toEqual({kind:"knowledge",page:"02",id:"fact1",source:"source1",anchor:"anchor1"});
   });
+});
+
+it("P23 研究结论只接受固定文档、版本、指纹和结论标识",()=>{
+  const origin={document_id:"study",version:4,content_sha256:digest,conclusion_id:"finding"};
+  const row=item({page:"05",library:"research",category:"result",pin:{kind:"knowledge",id:"fact1",revision:"fact1"},
+    permissions:{read:true} as ResourceItem["permissions"],locator:{anchor_id:"exact",research_origin:origin}});
+  expect(resourceLanding(row)).toEqual({kind:"research-result",id:"fact1",page:"05",source:null,anchor:"exact",origin});
+  expect(resourceLanding({...row,locator:{}})).toEqual({kind:"section",page:"05"});
+  for(const change of [{library:"learning"},{permissions:{read:false}},{pin:{...row.pin,revision:"other"}},
+      {locator:{research_origin:{...origin,version:0}}},{locator:{research_origin:{...origin,conclusion_id:""}}},
+      {locator:{research_origin:{...origin,content_sha256:"uncertain"}}}])
+    expect(resourceLanding({...row,...change} as ResourceItem)).toBeUndefined();
+});
+
+it("P23 复习卡同时保留测评和知识版本，未绑定测评的卡可独立打开",()=>{
+  const assessment={kind:"assessment",id:"test1",revision:digest};
+  const knowledge={kind:"knowledge",id:"knowledge1",revision:"knowledge1"};
+  const card=item({page:"06",category:"card",pin:{kind:"card",id:"item1",revision:digest},relations:[assessment,knowledge]});
+  expect(resourceLanding(card)).toEqual({kind:"review",page:"06",itemKey:"item1",assessment:"test1",knowledge:"knowledge1"});
+  expect(resourceLanding({...card,relations:[assessment]})).toEqual({kind:"section",page:"06"});
+  expect(resourceLanding({...card,relations:[assessment,{...knowledge,revision:"other"}]})).toEqual({kind:"section",page:"06"});
+  expect(resourceLanding({...card,relations:[knowledge]})).toEqual({kind:"review",page:"06",itemKey:"item1"});
+});
+
+it.each(["plan","question"])("allows only a fixed learning document for %s",category=>{
+  const row=item({page:"06",library:"learning",category,status:"saved",permissions:{read:true,organize:false}});
+  expect(resourceLanding(row)).toMatchObject({page:"06",kind:"document",category,row:{document_id:"doc1",version:7,content_sha256:digest}});
+  for(const other of [{page:"03"},{page:"07"},{library:"ai"},{version:null},{permissions:{read:false}},{status:"candidate"}])
+    expect(resourceLanding({...row,...other} as ResourceItem)).toBeUndefined();
+});
+it.each([
+  ["05","research","experiment","experiment","recorded",7,"7:"+digest],
+  ["05","research","experiment","experiment","saved",null,"definition:"+digest],
+  ["06","learning","activity","activity","current",null,digest],
+  ["13","ai","authorization","document","revoked",7,"7:"+digest],
+] as const)("opens only a scoped %s summary for %s %s %s %s", (page,library,category,kind,status,version,revision)=>{
+  const row=item({page,library,category,version,status,pin:{kind,id:"fixed1",revision},permissions:{read:true,organize:false}});
+  expect(resourceLanding(row)).toEqual({kind:"record-summary",page,category,pin:row.pin});
+  for(const other of [{current:false},{library:"materials"},{page:"03"},{permissions:{read:false}},{version:3},{pin:{...row.pin,revision:"broken"}}])
+    expect(resourceLanding({...row,...other} as ResourceItem)).toBeUndefined();
 });

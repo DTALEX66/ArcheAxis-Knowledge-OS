@@ -4,6 +4,8 @@
 
 ## 对象与专业入口
 
+本轮按 [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 与 [535 项现行归属表](AAOS-CAPABILITY-INTERFACE-MAP.md) 执行。下方 12 月 28 日审计、完整测试组合及其旧执行次序仅供查证。专业页可以在相同工作区和恢复代次下复用索引的只读核对，不能因此获得整理权、编辑权或模型调用权。
+
 | 归属 | `pin.kind` | 实际对象 | 到达原位置时核对 |
 |---|---|---|---|
 | 资料库 | `source`、`transform`、`anchor` | 原件、网页、图片与音视频、转换文本、引用 | P03 按来源 ID 和 SHA-256 固定原件。转换结果使用自己的 ID。引用按锚点重读位置 |
@@ -12,7 +14,7 @@
 | 学习库 | `assessment`、`card`、`activity` | 测评题、复习卡、学习活动 | P06 核对学习项与测评 ID。相同学习项可包含不同测评。活动只显示进度摘要 |
 | 学习库 | `document`、`teaching` | 导入课程和课件、课堂、进度、导入或采纳的题目、计划及教学记录 | P06–P07 处理学习和课程。P08–P12 根据教学阶段定位。撤回教学记录会一并隐藏其后代 |
 | 研究库 | `document`、`knowledge`、`check` | 研究主题、证据引用、结论、关系图和核对记录 | P05 核对研究来源和结论，P04 查看文档关系。P03 负责原文核对与争议复核。识别保真和专业依据分别判断 |
-| 研究库 | `canvas`、`document`、`experiment` | 画布转换结果、可编辑画布、实验定义与结果 | P03 或 P21 依据画布类型定位。P05 读取当前工作区和恢复代次下的指定实验版本，不自动重算 |
+| 研究库 | `canvas`、`document`、`experiment` | 画布转换结果、可编辑画布、实验定义与结果 | P03 或 P21 依据画布类型定位。P05 只核对固定版本的实验摘要与备注，不读完整轨迹，不自动重算 |
 | AI 库 | `document`、`knowledge` | 记忆、知识包、规则、技能、经验、授权记录、评测标准和纠正成果 | P13 查看资产与授权，P14 查看评测和正式纠正记录。纠正成果须有知识 ID 及正式事件绑定 |
 
 `page` 指定所属专业页。只有接收页能复核同一对象时才定位到具体内容。其余情况保留固定预览或提供业务入口。页面编号本身不能证明已打开目标对象。手机端只展示本机已有且可读的子集。
@@ -42,9 +44,9 @@
 |knowledge|ai|correction 纠正候选或已审成果|14|只认已创建于账本且由正式纠正事件绑定的 ID，无原答日志|
 |document|materials|document 文档、note 独立笔记、collection 集合|03|固定文档版本，随手灵感没有独立数据类型|
 |document|research|research 研究主题、graph 关系图、canvas 画布|05 / 04 / 03 或 21|archeaxis_canvas_document 编辑映射为 03，archeaxis_expression 为 21，使用 item.page|
-|document|learning|progress 进度、plan 实践准备、question 题目|06|保留专用阅读或者原位处理入口|
-|document|learning|course 导入课程、courseware 课件、classroom 课堂候选、outline 课堂提纲|07|只读实际结构，不赋予播放授权|
-|document|ai|memory 记忆、context_package 知识包、rule 规则、skill 技能、experience 经验、authorization 授权记录|13|资产和授权分别判断。不会发出包或启动模型|
+|document|learning|progress 进度、plan 实践准备、question 题目|06|进度核对位置文档与绑定课程，视觉课件同时核对原件。准备正文核对材料、课件和步骤。题目仅用人类题面投影，不读答案|
+|document|learning|course 导入课程、courseware 课件、classroom 课堂候选、outline 课堂提纲|07|已存课堂、课件核对绑定身份。提纲只显示章节标题，离线回放单独标识且无模型生成证明或渲染授权|
+|document|ai|memory 记忆、context_package 知识包、rule 规则、skill 技能、experience 经验、authorization 授权记录|13|资产和授权分别判断。授权详情只读核对时的状态、用途与关联对象，不发包、不启动模型|
 |document|ai|rubric 评测标准|14|排除评测答题日志|
 |canvas|research|canvas 画布转换结果|21|pin.id 为 canvas_id，不等同于可编辑文档。来源和转换摘要不可互换|
 |check|research|check 核对记录|03|pin.id 为 check_id，locator 有 document_id、version、content_sha256。争议决定由 P03 material-reviews/read 原路径复核|
@@ -78,7 +80,7 @@ anchor、知识或题目关联的 locator 仅投影安全位置摘要。time 支
 <a id="desktop-review-sup049"></a>
 ## 桌面验收矩阵
 
-[SUP-049](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228) 恢复 SUP-043。矩阵由活动指针的 `native_window_policy.acceptance_viewports` 给出。每档覆盖 23 页、玻璃与扁平、明与暗，共 184 格。这是计划范围，实际结果按窗口状态和源码身份分别记录。
+[SUP-049](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228) 确定的两档桌面尺寸保留，沿用活动指针的 `native_window_policy.acceptance_viewports`。SUP-053 已废止将 184 格全组合、额外尺寸或安装首启作为本轮界面前置的要求。23 页在两档下检查共同布局、抽屉与受影响业务。两套主题共享结构，颜色按偏好设置。浏览器视口、原生窗口、用户签收分别取证。
 
 | 项目 | 核验要求 |
 | --- | --- |
@@ -91,7 +93,7 @@ anchor、知识或题目关联的 locator 仅投影安全位置摘要。time 支
 <a id="mixed-resource-scale-sup050"></a>
 ## SUP-050 · 混合资源规模与能力重新落位
 
-这是现行专项范围与验收要求，非运行回执。保留 SUP-049 两档窗口、正式布局以及液态玻璃/经典扁平共享结构；手机从现行桌面派生，真机签收独立。个人总库不是第五个物理库。
+此节保留原有规模与归属约束。苹果液态玻璃、扁平卡片共享布局结构，手机从现行桌面派生，真机签收独立。个人总库只引用四库对象。
 
 | 职责 | 主业务归属与总库关系 |
 | --- | --- |
@@ -102,7 +104,7 @@ anchor、知识或题目关联的 locator 仅投影安全位置摘要。time 支
 
 ### 2026-12-28 12:42 · 独立原项重新落位审计候选
 
-以 integration/aaos-current 的 `39290e3c738c202220aa10b6c9dc2f7b05158066` 为精确源码基线；[535 项新增总库展示副表](AAOS-P23-CAPABILITY-DISPLAY-PROPOSAL.csv)、[83 组件复核](AAOS-P23-COMPONENT-REVIEW.csv)、[185 兼容方向复核](AAOS-P23-COMPATIBILITY-REVIEW.csv) 是本专项执行依据和候选建议，不替换原能力与后端资格登记。原始主责变更 0，新增执行资格声明 0。独立复核原 535 项 ID、名称、原始类别及专业主责全部一致。
+以 integration/aaos-current 的 `39290e3c738c202220aa10b6c9dc2f7b05158066` 为精确源码基线；[535 项新增总库展示副表](AAOS-P23-CAPABILITY-DISPLAY-PROPOSAL.csv)、[83 组件复核](AAOS-P23-COMPONENT-REVIEW.csv)、[185 兼容方向复核](AAOS-P23-COMPATIBILITY-REVIEW.csv) 是当时的候选建议，现仅供取证，不替换现行能力与后端资格登记。原始主责变更 0，新增执行资格声明 0。独立复核原 535 项 ID、名称、原始类别及专业主责全部一致。
 
 | 新总库对应方式 | 数量 | 执行边界 |
 | --- | ---: | --- |

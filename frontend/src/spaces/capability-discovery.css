@@ -177,3 +177,17 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media (forced-colors:active) {
   .space-view[data-space-page="17"] .task-index .org-branch {--branch-line:CanvasText;}
 }
+
+/* These disclosures describe eligibility; there is no control to execute
+   an unconnected operation. All facts come from the shared leaf profile. */
+.capability-no-entry {color:var(--aaos-muted);line-height:1.6}
+.capability-family-leaves {list-style:none;margin:0;padding:0}
+.capability-family-leaves > li + li {border-block-start:1px solid var(--aaos-shell-line)}
+.capability-family-leaves summary,.org-registration summary {padding-block:9px;line-height:1.55;cursor:pointer}
+.capability-family-leaves details[open] > summary {color:var(--aaos-primary);font-weight:600}
+.capability-business-contract {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  margin:8px 0 14px;gap:14px 20px;line-height:1.6;overflow-wrap:anywhere;
+}
+.capability-business-contract dt {font-size:.8125rem;color:var(--aaos-muted)}
+.capability-business-contract dd {margin:3px 0 0;font-size:.9rem}

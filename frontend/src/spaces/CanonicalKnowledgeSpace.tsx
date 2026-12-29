@@ -2,14 +2,14 @@ import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand, listKnowledgeLedger, type KnowledgeLedgerDto, type KnowledgeLedgerItemDto } from "../api/core";
-import { useAaosConfirm } from "../design-system/AaosPrimitives";
+import { AaosButton, AaosDialog, useAaosConfirm } from "../design-system/AaosPrimitives";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { MachineAnswerPanel } from "../components/MachineAnswerPanel";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { isResearchReference, parseResearch } from "../presentation/researchRecord";
 import { storedComparisonPreviews } from "../presentation/publicEvidenceComparison";
-import type { DocumentChecksDto, DocumentDto } from "../api/generated/core-contract";
+import type { DocumentChecksDto, DocumentDto, DocumentSnapshotDto } from "../api/generated/core-contract";
 import type { ObjectReference, ResearchConclusion, ResearchDocument } from "../api/generated/research-contract";
 import { coreFailureReason, failureMessage, stateLabel } from "../presentation/labels";
 import type { ObjectTrailLevel } from "../components/NavTrail";
@@ -124,6 +124,35 @@ function FixedResearchPreview({value}:{value:FixedResearch}) {
     </section>:null}
     {opened?<PinnedReferencePanel reference={opened.reference} expectedDocumentSha={opened.sha} onOpenReference={reference=>setOpened({reference})} onClose={()=>setOpened(undefined)} embedded/>:null}
   </section>;
+}
+
+type ResultRequest = Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"research-result"}>;
+
+// The retained P05 workspace may contain an unrelated draft. Keep its editor
+// untouched and reuse the knowledge ledger's read-only, version-bound reader.
+export function ResearchResultDialog({request,onReturn}:{request:ResultRequest;onReturn:()=>void}) {
+  const [result,setResult]=useState<{request:ResultRequest;value?:FixedResearch}>();
+  useEffect(()=>{
+    let live=true;
+    async function read(){
+      const item=record(await coreCommand("knowledge_get",{id:request.id}));
+      if (!live) return;
+      if (item.knowledge_id!==request.id || !matchesResearchOrigin(item.research_origin,request.origin)
+        || (request.source!==null && item.source_id!==request.source)
+        || (request.anchor && item.anchor_id!==request.anchor)) throw new Error("research result identity mismatch");
+      const value=await readFixedResearch(request.origin);
+      if(live)setResult({request,value});
+    }
+    void read().catch(()=>{if(live)setResult({request});});
+    return ()=>{live=false;};
+  },[request]);
+  return <AaosDialog open material="floating" title="研究结论" description="核对保存时的结论、依据和来源。" brief
+    contentClassName="research-result-dialog" onOpenChange={open=>{if(!open)onReturn();}}>
+    {result?.request!==request ? <p role="status">正在核对研究结论和固定版本…</p>
+      : result.value ? <FixedResearchPreview value={result.value}/>
+      : <p role="alert">未能核对这条结论的来源和固定版本，已停止打开。请返回我的资源核对记录。</p>}
+    <AaosButton variant="secondary" onClick={onReturn}>返回我的资源</AaosButton>
+  </AaosDialog>;
 }
 
 const LEDGER_ROW_HEIGHT = 44;
@@ -245,7 +274,7 @@ export function KnowledgeLedger({ hidden, onOpen }: { hidden: boolean; onOpen: (
   </div>;
 }
 
-type KnowledgeProps = {resourceRequest?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"knowledge"}>;initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean;onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void};
+type KnowledgeProps = {resourceRequest?:Extract<import("../presentation/personalAssetVisit").ResourceLanding,{kind:"knowledge"}>;initialCandidate?:CandidateJourneyTarget;showMachine?:boolean;onLearning?:(itemKey?:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;embeddedLedgerOpen?:boolean;onOpenListedDocument?:(row:DocumentSnapshotDto,trigger?:HTMLButtonElement)=>void};
 
 export function CanonicalKnowledgeSpace(props:KnowledgeProps) {
   const embeddedLedgerOpen=props.embeddedLedgerOpen ?? true;
@@ -256,7 +285,7 @@ export function CanonicalKnowledgeSpace(props:KnowledgeProps) {
   </section>;
 }
 
-export function useKnowledgeWorkspace({resourceRequest,initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen,onOpenDocument}:KnowledgeProps) {
+export function useKnowledgeWorkspace({resourceRequest,initialCandidate,showMachine=true,onLearning,onTrail,embeddedLedgerOpen,onOpenListedDocument}:KnowledgeProps) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [ledgerMode, setLedgerMode] = useState<"new" | "visible" | "hidden">("new");
@@ -276,12 +305,18 @@ export function useKnowledgeWorkspace({resourceRequest,initialCandidate,showMach
   const draftDirty = useRef(false);
   const noteOwner = useRef<string|null>(null);
   const unsavedDraft = useAaosConfirm();
-  function openSearchDocument(id:string, trigger?:HTMLButtonElement) {
+  function openSearchDocument(item:Record<string,unknown>, trigger?:HTMLButtonElement) {
+    const id=typeof item.document_id==="string"?item.document_id:"";
     if (!id.trim()) {setMessage("此结果缺少文档编号，请重新搜索。");return;}
     if (embeddedLedgerOpen !== undefined) {
       if (busy || note.trim()) {setMessage("请先处理当前审核或备注，再打开文档。");return;}
-      if (!onOpenDocument) {setMessage("暂不能打开这份文档，请保留当前搜索结果。");return;}
-      onOpenDocument(id,trigger);
+      if (!onOpenListedDocument) {setMessage("暂不能打开这份文档，请保留当前搜索结果。");return;}
+      const {version,content_sha256}=item;
+      if(typeof version!=="number"||!Number.isSafeInteger(version)||version<1||
+        typeof content_sha256!=="string"||!/^[a-f0-9]{64}$/.test(content_sha256)){
+        setMessage("无法核对搜索结果的文档版本和指纹，请重新搜索。");return;
+      }
+      onOpenListedDocument({document_id:id,version,content_sha256},trigger);
       return;
     }
     void selectDocument(id);
@@ -390,7 +425,7 @@ export function useKnowledgeWorkspace({resourceRequest,initialCandidate,showMach
       {(embedded || ledgerMode !== "new") && <KnowledgeLedger hidden={embedded ? !embeddedLedgerOpen : ledgerMode !== "visible"} onOpen={id => void open(id)} />}
     </div>
     <h4>来源提取文本</h4><ul tabIndex={-1} data-section="transforms" aria-label="来源提取文本列表">{transforms.map(item=><li key={String(item.transform_id)}>{String(item.head)} · 来源 {String(item.source_id)} · 引擎 {String(item.engine)}</li>)}</ul>
-    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button type="button" onClick={event=>openSearchDocument(String(item.document_id),event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)}>{documentDisplayTitle(String(item.title))} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
+    <h4>普通文档</h4><p>原创与未核验内容可读取编辑；搜索命中不等同知识接受或核验通过。</p><ul tabIndex={-1} data-section="documents" aria-label="普通文档列表">{documents.map(item=><li key={String(item.document_id)}><button type="button" onClick={event=>openSearchDocument(item,event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)}>{documentDisplayTitle(String(item.title))} · 版本 {String(item.version)}</button><p>{String(item.head)}</p></li>)}</ul>
   </>;
   const reviewPanel = <>
     {selected ? <article aria-label="候选对照" data-knowledge-id={String(selected.knowledge_id)}><h4>类型 {String(selected.title)}</h4><pre>{String(selected.body)}</pre><p>状态 {stateLabel(selected.status)} · 版本 {String(selected.version)}</p><p>{qualificationState==="ready"?"来源与核验标注已读取；采用仍由使用者决定。":qualificationState==="pending"?"来源与核验标注尚未读回；可独立作出采用选择。":"来源与核验标注读取失败，可重新读取；未将失败写成核验通过，也不替代采用选择。"}</p>{qualificationState==="ready"?<RawReceiptButton label="Core 证据与资格回执" payload={qualification} />:null}

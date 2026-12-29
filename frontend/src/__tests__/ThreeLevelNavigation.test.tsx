@@ -135,7 +135,7 @@ it("keeps the six main pages in order, visits collaboration without opening it a
   render(<FusionWorkspaceRail pageId="01" onPage={onPage} onNavigation={vi.fn()}/>);
   const rail=within(screen.getByRole("navigation",{name:"工作区入口"}));
   const actions=rail.getAllByRole("button");
-  expect(actions.slice(0,6).map(button=>button.textContent)).toEqual(["工作台","我的资源","资料库","学习库","研究库","AI 库"]);
+  expect(actions.slice(0,6).map(button=>button.textContent)).toEqual(["工作台","我的资源","资料库","学习库","研究库","AI库"]);
   for(const button of actions)expect(button).toBeVisible();
   actions[0].focus();
   await user.keyboard("{ArrowRight}");

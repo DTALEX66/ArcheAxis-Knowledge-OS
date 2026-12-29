@@ -3,8 +3,8 @@ import { Clock3, Folders, Inbox, LayoutGrid, ScanSearch, Star, X } from "lucide-
 import { PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
 import { AaosButton as Button } from "../design-system/AaosPrimitives";
 import type { OpenPinnedReference } from "../components/usePinnedReferenceOutlet";
-import type { SourceJourneyTarget } from "../presentation/sourceJourney";
-import { resourceLanding, type ResourceLanding } from "../presentation/personalAssetVisit";
+import { matchesResearchOrigin, type SourceJourneyTarget } from "../presentation/sourceJourney";
+import { dedicatedRecord, resourceLanding, type ResourceLanding } from "../presentation/personalAssetVisit";
 import { findUiPage } from "../presentation/uiPages";
 import { citationLabel, readPinnedSource } from "../presentation/readingPlace";
 import { pdfLinePage } from "../presentation/coreReadingPlace";
@@ -36,8 +36,9 @@ const groupKey=(item:ResourceItem)=>item.source_id && item.source_revision?
   JSON.stringify([item.source_id,item.source_revision]):pinKey(item.pin);
 
 function request(c:Criteria):ResourceQuery {
+  // Membership belongs to the selected section. Changing order must not widen a viewed-only query.
   const view=c.section==="favorites"?"favorites":c.section==="collections"&&c.collection?"collection":
-    c.section==="recent"&&c.sort==="viewed_desc"?"viewed":"all";
+    c.section==="recent"?"viewed":"all";
   return {view,filter:c.filter,sort:c.sort,group_by_source:c.group,limit:40,
     ...(view==="collection"?{collection:c.collection}:{})};
 }
@@ -219,7 +220,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   },[choose]);
 
   function fixed(item:ResourceItem){
-    if(!onOpenReference || item.status==="withdrawn" || item.category==="authorization")return;
+    if(!onOpenReference || !item.permissions.read || item.status==="withdrawn" || dedicatedRecord(item))return;
     if(item.pin.kind==="knowledge"){
       onOpenReference({kind:"knowledge",knowledge_id:item.pin.id});
     } else if(item.pin.kind==="document" && item.version){
@@ -245,8 +246,21 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       return;
     }
     const landing=resourceLanding(item);
-    if(landing&&onOpenResource)return {kind:"business" as const,landing,label:landing.kind==="rubric"?"打开固定评测准则":landing.kind==="section"?"查看"+label+"页面":"进入"+label};
-    if(landing&&landing.kind!=="rubric"&&onOpenPage)return {kind:"section" as const,label:"查看"+label+"页面"};
+    const pageOnly="查看"+label+"页面（不定位本条）";
+    if(landing&&onOpenResource){
+      const action=landing.kind==="section" ? pageOnly :
+        landing.kind==="rubric" ? "打开固定评测准则" :
+        landing.kind==="research-result" ? "查看固定研究结论" :
+        landing.kind==="record-summary" ? ({
+          experiment:"核对实验记录",activity:"查看练习记录",authorization:"核对授权记录",
+        } as const)[landing.category] :
+        landing.kind==="document" ? ({
+          classroom:"核对并打开课堂候选",courseware:"核对并打开课件",
+          plan:"查看固定实践准备",outline:"查看固定课堂提纲",question:"查看固定题目",
+        } as Record<string,string>)[landing.category] ?? "进入"+label : "进入"+label;
+      return {kind:"business" as const,landing,label:action};
+    }
+    if(landing&&landing.kind!=="rubric"&&onOpenPage)return {kind:"section" as const,label:pageOnly};
   }
   async function readSource(item:ResourceItem){
     const target=sourcePin(item);
@@ -268,7 +282,11 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     const fresh=await recheck(row.pin);
     if(!fresh||!current())return;
     const item=fresh.item, next=entry(item);
-    if(!next || item.page!==row.page || next.kind!==chosen.kind ||
+    if(!next || item.page!==row.page || item.library!==row.library || item.category!==row.category || next.kind!==chosen.kind ||
+      (chosen.kind==="business"&&(next.kind!=="business"||next.landing.kind!==chosen.landing.kind)) ||
+      (chosen.kind==="business"&&chosen.landing.kind==="research-result"&&(next.kind!=="business"||
+        next.landing.kind!=="research-result"||next.landing.source!==chosen.landing.source||
+        next.landing.anchor!==chosen.landing.anchor||!matchesResearchOrigin(next.landing.origin,chosen.landing.origin))) ||
       (chosen.kind==="business"&&chosen.landing.kind==="rubric"&&(next.kind!=="business"||next.landing.kind!=="rubric"||
         JSON.stringify(next.landing.pin)!==JSON.stringify(chosen.landing.pin)))){
       setRouteError("原位置已更新，保留当前固定版本。");return;
@@ -289,12 +307,12 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
 
   const filtered=Object.values(criteria.filter).some(Boolean);
   const empty=filtered?"没有符合条件的资源":criteria.section==="favorites"?"还没有收藏":
-    criteria.section==="collections"?"集合中还没有资源":criteria.section==="recent"&&criteria.sort==="viewed_desc"?
+    criteria.section==="collections"?"集合中还没有资源":criteria.section==="recent"?
       "还没有查看记录":"还没有可浏览的资源";
   const emptyHelp=filtered?"换一个关键词或清空筛选后再试。":
     criteria.section==="favorites"?"在资源旁选中星标，就能在这里找到它。":
     criteria.section==="collections"?"预览一份资源，选择「加入集合」即可创建或整理集合。":
-    criteria.section==="recent"&&criteria.sort==="viewed_desc"?"打开资源预览后，会在这里留下记录。":
+    criteria.section==="recent"?"打开资源预览后，会在这里留下记录。":
     "在资料库添加原件或保存笔记后，回到这里就能浏览。";
   const showEmpty=!loading && !error && page && (!page.total || waitingCollection && !page.collections.length);
   const titles=new Map(rows.filter(r=>r.pin.kind==="source").map(r=>[groupKey(r),itemTitle(r)]));

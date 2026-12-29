@@ -16,6 +16,7 @@ beforeEach(()=>{
 it("SYNTHETIC discovers saved collection documents and opens their real ID without fetching every body",async()=>{
  const open=vi.fn();render(<CanonicalLibrarySpace purpose="library" onOpenDocument={open}/>);
  await screen.findByRole("button",{name:"打开文档 普通笔记"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.click(screen.getByRole("button",{name:"集合文档"}));
  expect(screen.queryByRole("button",{name:"打开文档 普通笔记"})).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"打开文档 读书集合"}));
@@ -27,6 +28,7 @@ it("SYNTHETIC missing legacy summary metadata is unknown, never a confirmed empt
  bridge.call.mockImplementation(async(op:string)=>op==="sources_list"?{sources:[]}:{documents:[legacy],snapshot_count:1,next_cursor:null});
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 普通笔记"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.click(screen.getByRole("button",{name:"集合文档"}));
  expect(within(screen.getByRole("navigation",{name:"已保存文档"})).getByRole("status")).toHaveTextContent("部分已加载文档未提供集合信息");
  expect(screen.queryByText("当前列表没有集合文档。")).toBeNull();
@@ -35,6 +37,7 @@ it("SYNTHETIC collection discovery shares the document cursor and can find a col
  bridge.call.mockImplementation(async(op:string,p?:{cursor?:string})=>op==="sources_list"?{sources:[]}:p?.cursor?{documents:[collection],snapshot_count:2,next_cursor:null}:{documents:[note],snapshot_count:2,next_cursor:"page_two"});
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 普通笔记"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.click(screen.getByRole("button",{name:"集合文档"}));
  expect(screen.getByText("已加载文档中没有集合；可继续加载更多文档。")).toBeVisible();
  fireEvent.click(screen.getByRole("button",{name:"加载更多文档"}));
@@ -49,6 +52,7 @@ it("SYNTHETIC a paging failure retains already discovered collections and allows
  });
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 读书集合"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.click(screen.getByRole("button",{name:"集合文档"}));
  fireEvent.click(screen.getByRole("button",{name:"加载更多文档"}));
  expect(await screen.findByRole("alert")).toHaveTextContent("已加载文档与草稿仍保留");
@@ -58,6 +62,7 @@ it("SYNTHETIC a paging failure retains already discovered collections and allows
 it("SYNTHETIC refresh uses the latest saved summary without deleting or editing the document",async()=>{
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 读书集合"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.click(screen.getByRole("button",{name:"集合文档"}));
  bridge.call.mockImplementation(async(op:string)=>op==="sources_list"?{sources:[]}:{documents:[{...collection,version:4,has_collection:false}],snapshot_count:1,next_cursor:null});
  fireEvent.click(screen.getByRole("button",{name:"刷新资料列表"}));
@@ -76,6 +81,7 @@ it("SYNTHETIC summary contract accepts optional boolean presence, rejects invali
 it("SYNTHETIC title filtering does not turn an unmatched saved collection into a claim that none exists",async()=>{
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 读书集合"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.click(screen.getByRole("button",{name:"集合文档"}));
  fireEvent.change(screen.getByRole("searchbox",{name:"筛选已加载文档标题与来源"}),{target:{value:"不存在的标题"}});
  expect(screen.getByText("已加载集合中没有匹配文档。")).toBeVisible();

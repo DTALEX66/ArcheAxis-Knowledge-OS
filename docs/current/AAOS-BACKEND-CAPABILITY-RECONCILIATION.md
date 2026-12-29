@@ -9,12 +9,13 @@
 - 真实接口：`packages/contracts/v1/core-command.schema.json` 的 169 个规范操作经 `src-tauri/src/core_bridge.rs` 逐操作解析（含组臂内 `match`/`if matches!` 分支与 `providers.rs` 分派），全部 169 个 method+path 在 `crates/` Axum 路由中命中。
 - 原生桥枚举共 **170** 个变体：169 规范 Core 操作 + 1 个桥内附加项 `workspace_restore_preview`（`POST /api/v2/workspace/restore/preview`）。Tauri `generate_handler!` 共注册 **22** 个原生命令：`core_command` 统一桥 + **21** 个原生专用命令（其中 `workspace_restore_preview` 同时存在专用 `invoke("workspace_restore_preview")` 与桥内路由）。
 - 能力族与 worker：`config/capability-map.v1.json` 实算 **16 族**（5 core_native / 5 worker_backed / 6 not_implemented），即 core_native 5、not_implemented 6、worker_backed 5；`services/python-workers/routes.json` 声明 **18** 条 worker 路由。族状态修正自旧文档误写的 8/5/5，不提升任何能力状态。
-- 页级覆盖 vs 能力资格：185 互通方向、69 未实现族、26 未来槽、20 调研行中，大量行带有落点页 `page_core_commands`（如 P16 落点带 `personal_resources_*`）。这些 `wired_core_commands` **只表示落点页有可调用的 Core 命令**，不表示该行能力本身已实现或已接通。
+- 页级覆盖 vs 能力资格：185 互通方向、69 未实现族、26 未来槽、20 调研行中，落点页 `page_core_commands` 只提供宿主上下文，185 个互通方向只读且未分配执行命令。P23 承担资源查询、预览和整理。P02、P16、P22 仅借用原件查询。P05、P06、P13 的记录摘要只借用固定资源预览。P06、P07 的学习文档在原页面核对固定版本。这些 `wired_core_commands` **只表示落点页有可调用的 Core 命令**，不表示该行能力本身已实现或已接通。
 - 叶级资格：535 条 `leaf_runtime_qualified=false` 全部保持，须逐项凭真实证据更新，不批量标绿。
+- SUP-053 业务位置与接口见[逐条对账 CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。每个 ID 保留具体容器、业务对象、来源版本、输入输出、权限、降级与显示状态。`registered_page` 指历史登记页，`landing_page` 指当前业务页。P13、P14、P22 分别按实际挂载的子组件记录命令与文件。历史证据列 `historical_status`、`historical_scope`、`historical_runs` 按相同 ID 引用[既有后端合同](AAOS-BACKEND-CAPABILITY-CONTRACT.json)，以其候选、范围及样本为限。235 个接口就绪的页面上下文包含平台参考与设计条目，不能据此把某项登记改成可运行。
 
 ## 2. 统计（真实派生，非人工估计）
 
-- 唯一权威 ID：**535**（26 个未来槽内含其中）；页级列出的 Core 命令中命中真实 Core 路由的去重操作：**95/169**。
+- 唯一权威 ID：**535**（26 个未来槽内含其中）；页级列出的 Core 命令中命中真实 Core 路由的去重操作：**111/169**。
 - 能力族行归属分布（`family_state` 列，349 行无单一族归属）：core_native 53、not_implemented 69、worker_backed 64。
 
 | 后端对账状态（互斥） | 条数 | A 接线三桶归类 |
@@ -85,12 +86,12 @@
 | --- | --- | --- | --- |
 | `CAP-0100#14` | AFFiNE / AppFlowy / Outline / Docmost / Wiki.js / BookStack | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0100#16` | Evernote / OneNote / 语雀 / 飞书 / Confluence | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#11` | Markdown / Obsidian / JSON Canvas | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#15` | Anytype / Trilium | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#18` | Apple Notes / Bear / Craft / Heptabase | P03 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#12` | Notion / 思源 / Joplin / Logseq | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#19` | Tana / Capacities / RemNote / Roam持续发现 | P02 | `frontend/src/spaces/CanonicalLibrarySpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#17` | RAGFlow / FastGPT / MaxKB / Dify / WeKnora / Git研发资料 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#11` | Markdown / Obsidian / JSON Canvas | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#15` | Anytype / Trilium | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#18` | Apple Notes / Bear / Craft / Heptabase | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#12` | Notion / 思源 / Joplin / Logseq | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#19` | Tana / Capacities / RemNote / Roam持续发现 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#17` | RAGFlow / FastGPT / MaxKB / Dify / WeKnora / Git研发资料 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0160#2` | 画布 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0160#3` | 关系图 / 分步 / 对照 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0160#7` | 布局与知识真值分开 | P21 | `frontend/src/spaces/CanonicalExpressionSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
@@ -123,7 +124,7 @@
 | `CAP-0100#8` | 人工课程包交换 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0100#9` | 五类内容交换方式 | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0070#6` | 结果与实验记录 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0100#13` | Zotero / Anki | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0100#13` | Zotero / Anki | P16 | `frontend/src/spaces/CanonicalExchangeSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0070#2` | 动画产物 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0070#3` | 参数仿真 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0070#4` | 单位与算法版本 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
@@ -135,7 +136,7 @@
 | `CAP-0130#3` | 步骤 / 预算 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0130#4` | 取消、恢复点与运行记录 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0130#5` | 受限任务执行 | P22 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
-| `CAP-0070#9` | 各形态独立安全验收 | P14 | `frontend/src/spaces/CanonicalControlledAiSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
+| `CAP-0070#9` | 各形态独立安全验收 | P05 | `frontend/src/spaces/CanonicalResearchSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0130#8` | API / CLI / SDK / MCP | P15 | `frontend/src/spaces/CanonicalResourcesSpace.tsx → frontend/src/spaces/SpaceView.tsx` |
 | `CAP-0130#9` | 外部生产者与human guard | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |
 | `CAP-0130#10` | 复杂编排交由外部工具处理 | GLOBAL-COLLAB | `frontend/src/components/ProjectHandoffReader.tsx → frontend/src/components/ProjectHandoffReader.tsx` |

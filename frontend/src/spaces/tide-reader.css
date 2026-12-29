@@ -138,6 +138,20 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 .stitch-reader-page[hidden] {display:none!important}
 
+/* An object reader is a column with a bounded lower row, including when
+   navigation is mounted. A grid with implicit max-content rows would make
+   a long document as tall as its entire text and clip the actual scroller. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page[data-stitch-library][data-reader-layout="split"][data-sideglass-dock-frame]:not([hidden]) {
+  display:flex;flex-direction:column;position:relative;align-items:stretch;min-height:0;
+  & > [data-sideglass-managed-rail] {
+    position:absolute;inset-block-start:0;inset-inline-start:0;
+    min-block-size:100%;max-block-size:100%;
+  }
+  & > :not([data-sideglass-managed-rail],[hidden]) {margin-block-start:0}
+  & > .stitch-reader-workspace {flex:1 1 0;min-block-size:0;align-items:stretch;min-inline-size:0;}
+}
+
 /* P20: keep the existing version reader and its two real scroll owners.
    Same Sideglass tokens as the other work areas, with solid, legible text
    planes. The shown fixed history, permissions and close/return behavior
@@ -380,5 +394,48 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
 @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
   html[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .stitch-reader-page :is(.document-editor > nav,.reader-business-context) {
     backdrop-filter:blur(22px) saturate(138%);
+  }
+}
+
+.stitch-reader-page[data-stitch-library] .stitch-reader-modes button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  & svg {flex:none}
+}
+
+/* Keep the saved page and the editor on the same quiet reading surface.
+   The scroll owner and the opaque fallback remain unchanged. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .stitch-reader-page[data-stitch-library] {
+    --reader-sheet:color-mix(in srgb,var(--commercial-panel) 77%,var(--sideglass-cool));
+    & .stitch-reader-document .document-editor .tiptap,
+    & .stitch-reader-document .stitch-history-text,
+    & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
+      background:color-mix(in srgb,var(--reader-sheet) 84%,transparent);
+      border:1px solid var(--sideglass-physical-edge);
+      border-radius:16px;
+      box-shadow:var(--sideglass-small-shadow);
+    }
+    & .document-editor > nav {
+      background:color-mix(in srgb,var(--reader-sheet) 75%,transparent);
+      box-shadow:var(--business-control-glint);
+    }
+    & .reader-business-context {
+      background:var(--business-plane);box-shadow:var(--sideglass-small-shadow);
+      border-color:var(--sideglass-physical-edge);border-radius:20px;
+    }
+    & .stitch-reader-toolbar {
+      border-color:color-mix(in srgb,var(--commercial-edge) 65%,transparent);
+    }
+    & .stitch-reader-modes button:not(:disabled) {
+      border:1px solid transparent;box-shadow:none;background:transparent;
+      font-weight:500;line-height:1.45;color:var(--commercial-fg);
+      &:hover {background:var(--business-control-plane)}
+      &:is([aria-pressed=true],[aria-expanded=true]) {
+        font-weight:600;color:var(--commercial-link);background:var(--business-control-plane);
+        border-color:var(--business-control-edge);box-shadow:var(--business-control-glint);
+      }
+    }
   }
 }

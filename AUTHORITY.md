@@ -11,8 +11,8 @@
 | 要确认什么 | 现行内容与唯一落点 |
 | --- | --- |
 | 2026-12-28 18:51 版本与发布边界 | [Owner 决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-version-and-no-release-20261228)；未来 V0.1 规划；本轮不发布、不建发布标签、不改实际版本号，内部验证轮次不等于产品版。 |
-| 最新 Owner 分工、视觉及扩展规划、目录治理与条件性晋升 | [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)；通过活动指针选中，保 SUP-044、原 V3 与旧证据，不新增第二任务队列。 |
-| 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，沿 SUP-045 执行，资格仍按既有登记与验收。 |
+| 最新 Owner 分工、视觉与业务归位 | [SUP-053](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 在已合流候选上接续，保留 SUP-044、原 V3、修订横标与历史证据。旧分线、第三档与自动验收授权停止。 |
+| 实现方法 | [成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)，保留 SUP-045 的复用条款。当前分工与验收沿 SUP-053 执行。 |
 | 项目是什么 | **本地优先的个人知识、研究与 Human–AI 双向学习工作台**。同一知识底座上，人和 AI 两条学习闭环同等验收；正式定位读[产品身份V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)，名称读[命名合同](docs/truth/NAMING_CONTRACT_V2.md)。 |
 | 人类侧做什么 | 资料收集、阅读整理、多源比较、知识修订、学习表达、外部实践记录、反馈与复习；沿[唯一闭环V3](docs/truth/CLOSED_LOOP_DEFINITION.md)验收。 |
 | AI侧做什么 | **任何领域AI工作中可转化的内容、成果、问题、失败、方法、工作流、规范及更新，都可提炼为知识**，经治理、授权使用、反馈纠正、版本更新和独立复测；不限编程。原始会话归来源系统，会话助手是交互入口。见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)及[SUP-031来源](workspace/intake/20261101-ai-knowledge-conversion/README.md)。 |
@@ -94,7 +94,7 @@
 
 > 2026-10-06 的 AAOS-01 接手纠错属于该阶段历史。10/09 用户选中 UI 优先队列和 G01；旧 R6/M0/AAOS-01 整包顺序冻结，有效约束继承。V01 仍暂停，FT01–04 保留未来意图。新布局适用于所有主题；当时的 blueprint 默认已由后续 UI 方向覆盖，现行主题策略读活动指针 theme_policy，同一主题全局一致。
 
-当前交接见 [`docs/current/AAOS-AGENT-HANDOFF-CURRENT.md`](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)；当前本地／云端接线、剩余资格与未发布边界，沿[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `current_execution.checkpoint` 和[唯一执行记录末段](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)核对。[10/09治理对齐记录](docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md)仅保留为历史来源。
+当前交接见 [`docs/current/AAOS-AGENT-HANDOFF-CURRENT.md`](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)；当前本地／云端接线、剩余资格与未发布边界，沿[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)的 `owner_scope_current.execution_state_ref`、`execution_control.owner_ui_placement_20261229` 和 `active_progress` 所选[唯一执行记录当前段](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ui-placement-20261229)核对。`current_execution.checkpoint` 仅保留为历史快照。[10/09治理对齐记录](docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md)仅保留为历史来源。
 
 ## 7. 审计索引（可导航链：根入口 → 有效规则 → 来源 → 能力/任务 → 代码或证据 → 两端读回）
 

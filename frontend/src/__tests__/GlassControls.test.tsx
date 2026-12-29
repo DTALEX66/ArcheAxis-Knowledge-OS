@@ -67,14 +67,14 @@ describe("LiquiKit-derived AAOS controls",()=>{
    const group=screen.getByRole('group',{name:'外观风格'});
    const [glass,flat]=within(group).getAllByRole('button');
    expect(group.className).toContain('aaos-gc-segments');expect(group).not.toHaveAttribute('data-gc-detailed');
-   expect(glass).toHaveAccessibleName('液态玻璃');expect(flat).toHaveAccessibleName('经典扁平');
-   expect(glass).toHaveTextContent(/^液态玻璃$/);expect(flat).toHaveTextContent(/^经典扁平$/);
+   expect(glass).toHaveAccessibleName('苹果液态玻璃');expect(flat).toHaveAccessibleName('扁平卡片');
+   expect(glass).toHaveTextContent(/^苹果液态玻璃$/);expect(flat).toHaveTextContent(/^扁平卡片$/);
    expect(group.querySelectorAll('[data-gc-visual=selection]')).toHaveLength(1);
    const descriptions=screen.getByRole('list',{name:'外观风格说明'});
    expect(group.contains(descriptions)).toBe(false);
    expect(within(descriptions).getAllByRole('listitem')).toHaveLength(2);
-   expect(descriptions).toHaveTextContent('当前默认风格，保留共享背景、真实光学与停靠导航。');
-   expect(descriptions).toHaveTextContent('相同业务与布局，使用实体面板、简洁边界，不启用折射。');
+   expect(descriptions).toHaveTextContent('以透光材质区分背景、内容和导航。');
+   expect(descriptions).toHaveTextContent('使用实色卡片和细边界，关闭折射。');
    glass.focus();fireEvent.keyDown(glass,{key:'ArrowRight'});
    expect(flat).toHaveFocus();expect(flat).toHaveAttribute('aria-pressed','true');expect(glass).toHaveAttribute('aria-pressed','false');
    expect(document.documentElement.dataset.aaosSurfaceStyle).toBe('classic-flat');
@@ -82,7 +82,7 @@ describe("LiquiKit-derived AAOS controls",()=>{
    expect(within(group).getAllByRole('button')).toEqual([glass,flat]);
    expect(group.querySelectorAll('[data-gc-visual=selection]')).toHaveLength(1);
    fireEvent.change(screen.getByRole('slider',{name:'色调强度'}),{target:{value:'18'}});expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();expect(screen.getByLabelText('固定读位')).toBe(read);expect((draft as HTMLTextAreaElement).value).toBe('未保存文本');
-   click('取消外观预览');expect(readSurfaceAppearance().style).toBe('sideglass');click(/经典扁平/);fireEvent.change(screen.getByRole('slider',{name:'色调强度'}),{target:{value:'12'}});click('保存外观与色调');expect(readSurfaceAppearance().tones.white.strength).toBe(12);expect(readSurfaceAppearance().style).toBe('classic-flat');
+   click('取消外观预览');expect(readSurfaceAppearance().style).toBe('sideglass');click(/扁平卡片/);fireEvent.change(screen.getByRole('slider',{name:'色调强度'}),{target:{value:'12'}});click('保存外观与色调');expect(readSurfaceAppearance().tones.white.strength).toBe(12);expect(readSurfaceAppearance().style).toBe('classic-flat');
    first.unmount();render(tree);expect(document.documentElement.dataset.aaosSurfaceStyle).toBe('classic-flat');expect((screen.getByRole('slider',{name:'色调强度'}) as HTMLInputElement).value).toBe('12');
  });
 });

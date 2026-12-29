@@ -47,7 +47,7 @@ describe("single-source capability exploration",()=>{
   render(<><CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId={entry.atlas.capability_id}/><DiagnosticConsole/></>);
   const details=screen.getByRole("article",{name:"能力详情"});
   expect(details).not.toHaveTextContent(/CAP-0080|binding_long_term|not_implemented|UNKNOWN|Atlas\/implementation|config\/capability-map/);
-  expect(details).toHaveTextContent("完整能力尚未接入");expect(screen.getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(details).toHaveTextContent("完整能力尚未接入");expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   await userEvent.setup().click(within(details).getByText("实现与来源详情"));
   await userEvent.setup().click(screen.getByRole("button",{name:/能力登记与运行声明/}));
   expect(JSON.parse(screen.getByLabelText("诊断控制台").querySelector("pre")!.textContent!)).toEqual({atlas:entry.atlas,implementation:entry.implementation});
@@ -63,7 +63,7 @@ describe("single-source capability exploration",()=>{
  it("keeps future formal details available while refusing an unimplemented execution",async()=>{
   bridge.call.mockResolvedValue({capabilities:[]});const navigate=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={navigate}/>);
   await userEvent.setup().click(screen.getByRole("button",{name:/空间记忆与沉浸学习/}));
-  expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("完整能力尚未接入");expect(screen.getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();expect(screen.getByText(/供体映射未建立/)).toBeInTheDocument();expect(navigate).not.toHaveBeenCalled();
+  expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("完整能力尚未接入");expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();expect(screen.getByText(/供体映射未建立/)).toBeInTheDocument();expect(navigate).not.toHaveBeenCalled();
   expect(bridge.call).not.toHaveBeenCalled();
  });
  it("separates observed handshake/permissions from implementation declaration and routes only a real UI",async()=>{
@@ -97,8 +97,8 @@ describe("single-source capability exploration",()=>{
     expect(next).not.toHaveTextContent(/合同|契约|入口映射|实施包|资格|回执/);
   expect(next.compareDocumentPosition(disclosure)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(details).getByText("完整能力尚未接入",{exact:false})).toBeVisible();
-  expect(within(details).getByRole("button",{name:"当前执行入口尚未提供"})).toBeVisible();
-  expect(within(details).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(within(details).getByText("当前执行入口尚未提供")).toBeVisible();
+  expect(within(details).queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   expect(within(details).getByRole("region",{name:"设计细项与独立证据"})).toBeVisible();
   await userEvent.setup().click(summary);
   expect(disclosure).toHaveAttribute("open");

@@ -147,7 +147,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
           gradientPickerExpanded={pickerOpen&&picker?.key==="stop"}
           onPickGradientStop={event=>showPicker("stop","渐变终点",baseFinish.stop,event)}/>}
         {section==="背景" && <small>复杂背景下，品牌与工作台标题自动保持清晰；正文颜色不变。</small>}
-        {classicFlat && section==="玻璃" && <p>经典扁平下不启用折射与玻璃光学。这里的参数可保存，切回液态玻璃时恢复。</p>}
+        {classicFlat && section==="玻璃" && <p>扁平卡片下不启用折射与玻璃光学。这里的参数可保存，切回苹果液态玻璃时恢复。</p>}
         {error && <p className="appearance-warning" role="alert">{error} 暂不应用预览或保存。</p>}
         <div className="appearance-actions">
           <button className="primary" type="button" disabled={!draft||!!error} onClick={() => {

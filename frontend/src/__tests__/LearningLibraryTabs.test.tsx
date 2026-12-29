@@ -33,6 +33,7 @@ it("opens the bundled course only on activation, keeps the original study draft 
   fireEvent.change(existing,{target:{value:"未提交的答案"}});
   fireEvent.click(interactive); // Keyboard Enter dispatches the native button click in Chromium.
   expect(await screen.findByRole("region",{name:"互动课件目录"})).toBeVisible();
+  expect(screen.getAllByRole("heading",{name:"互动课件"})).toHaveLength(1);
   expect(screen.queryByRole("region",{name:"单摆互动样课"})).toBeNull();
   fireEvent.click(screen.getByText("体验内置样课（不是我的课程，不计学习记录）"));
   const sample = await screen.findByRole("region",{name:"单摆互动样课"});
@@ -100,11 +101,16 @@ it("keeps the explicit graph work title and return together, preserving the wrap
 
 it.each(["04","06","21"])("learner content editing is optional and all existing guarded routes are reachable on %s",page=>{
  const onPage=vi.fn();render(<LearningLibraryTabs page={page} active openPage={onPage}><span>独立工作内容</span></LearningLibraryTabs>);
- const group=screen.getByRole("navigation",{name:"学习内容与进阶编辑"}),disclosure=group.querySelector("details")!,summary=within(group).getByText("学习内容与进阶编辑");
- expect(disclosure.open).toBe(false);expect(screen.getByText("独立工作内容")).toBeVisible();expect(onPage).not.toHaveBeenCalled();
- fireEvent.click(summary);expect(disclosure.open).toBe(true);
+ const rail=screen.getByRole("navigation",{name:"学习库导航"});
+ const trigger=within(rail).getByRole("button",{name:"学习内容与进阶编辑"});
+ expect(trigger).toHaveAttribute("aria-expanded","false");expect(screen.getByText("独立工作内容")).toBeVisible();expect(onPage).not.toHaveBeenCalled();
+ fireEvent.click(trigger);expect(trigger).toHaveAttribute("aria-expanded","true");
+ const group=within(rail).getByRole("group",{name:"学习内容与进阶编辑"});
+ expect(within(rail).queryByRole("tablist")).toBeNull();
  for(const [label,id] of [["学习目标与资料","08"],["讲解方案与预览","09"],["学习内容与版本","10"]]){
   fireEvent.click(within(group).getByRole("button",{name:label}));expect(onPage).toHaveBeenLastCalledWith(id);
  }
- expect(onPage).toHaveBeenCalledTimes(3);fireEvent.click(summary);expect(disclosure.open).toBe(false);
+ expect(onPage).toHaveBeenCalledTimes(3);fireEvent.click(within(group).getByRole("button",{name:"返回上一级，学习内容与进阶编辑"}));
+ expect(trigger).toHaveAttribute("aria-expanded","false");expect(trigger).toHaveFocus();
+ expect(within(rail).getByRole("tablist",{name:"学习库功能"})).toBeVisible();
 });

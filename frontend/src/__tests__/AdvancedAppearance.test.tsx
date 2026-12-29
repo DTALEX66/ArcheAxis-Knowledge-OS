@@ -38,23 +38,23 @@ describe("one existing P19 draft and durable surface transaction",()=>{
     expect(root.hasAttribute("data-aaos-edge-clear")).toBe(true);
   });
   it("advanced reset is preview only and preserves style/tones until same transaction save",()=>{
-    render(tree);press("经典扁平");open();inside("工作面内容留白","舒展");press("保存外观与色调");
+    render(tree);press("扁平卡片");open();inside("工作面内容留白","舒展");press("保存外观与色调");
     press("重置高级外观");expect(readSurfaceAppearance().advanced.spacing).toBe("spacious");
     press("保存外观与色调");expect(readSurfaceAppearance().advanced).toEqual(defaultAdvancedAppearance());
     expect(readSurfaceAppearance().style).toBe("classic-flat");
   });
 });
 
-it("explicit fixed sidebar choice persists independently of surface preview and reloads without moving fixed input",()=>{
+it("explicit overlay retention choice persists independently of surface preview and reloads without moving fixed input",()=>{
   const m=render(tree);const fixed=screen.getByRole("textbox",{name:"固定读位"});open();
-  inside("左侧导航布局","固定（宽屏）");
+  inside("选择导航项后","保持展开");
   expect(localStorage.getItem("aaos.ui.sideglass-layout.v1")).toBe("fixed");
   expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();
   expect(screen.getByRole("textbox",{name:"固定读位"})).toBe(fixed);
   m.unmount();render(tree);open();
-  const choice=within(screen.getByRole("group",{name:"左侧导航布局"})).getByRole("button",{name:"固定（宽屏）"});
+  const choice=within(screen.getByRole("group",{name:"选择导航项后"})).getByRole("button",{name:"保持展开"});
   expect(choice).toHaveAttribute("aria-pressed","true");
-  inside("左侧导航布局","临时浮出");
+  inside("选择导航项后","自动收起");
   expect(localStorage.getItem("aaos.ui.sideglass-layout.v1")).toBe("peek");
   expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();
 });

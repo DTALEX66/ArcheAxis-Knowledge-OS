@@ -29,6 +29,20 @@ function OriginalView({ value }: { value: Original }) {
 
 type DocumentBlock = DocumentDto["blocks"][number];
 
+/** Read on from the verified block without fetching a newer document or
+ * overwriting the saved location. Embedded excerpts stay within their budget. */
+function FixedContinuation({blocks, start}:{blocks:DocumentBlock[];start:number}) {
+  const [limit,setLimit]=useState(24);
+  if(start<0 || start+1>=blocks.length)return null;
+  const end=Math.min(blocks.length,start+1+limit);
+  return <details className="fixed-continuation">
+    <summary>继续阅读此版本</summary>
+    {blocks.slice(start+1,end).map(block=>
+      <p key={block.block_id}>{block.text_projection}</p>)}
+    {end<blocks.length && <button type="button" onClick={()=>setLimit(value=>value+24)}>显示更多正文</button>}
+  </details>;
+}
+
 function headingRank(block: DocumentBlock): number | undefined {
   const level = (block.node_json as {attrs?: {level?: unknown}} | null)?.attrs?.level;
   return block.kind === "heading" && typeof level === "number" && Number.isInteger(level) && level >= 1 && level <= 6 ? level : undefined;
@@ -75,6 +89,8 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
   const pinnedBlock=reference.kind==="document" && reference.block_id
     ? document?.blocks.find(block=>block.block_id===reference.block_id)
     : undefined;
+  const canReadOn=!!expectedDocumentSha && !embedded && pinnedBlock?.kind==="paragraph" && !!pinnedBlock.text_projection.trim();
+  const paragraph=canReadOn ? document?.blocks.filter(block=>block.kind==="paragraph" && block.block_id && block.text_projection.trim()).indexOf(pinnedBlock) : undefined;
   useEffect(()=>{if (!embedded) {region.current?.focus();region.current?.scrollIntoView?.({block:"nearest"});}},[identity,embedded]);
   useEffect(()=>{
     const panel=region.current;
@@ -167,7 +183,11 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
     {document?<><h3>{documentDisplayTitle(document.title)} · 第 {document.version} 版</h3><details><summary>固定版本身份与内容指纹</summary><p>对象身份：<code>{document.document_id}</code></p><p>内容指纹：<code>{document.content_sha256}</code></p></details>
       {loaded?.section ? <section aria-label="固定标题区段"><h4>{loaded.section[0].text_projection}</h4>{loaded.section.slice(1).map(block =>
         <pre key={block.block_id}>{block.text_projection}</pre>
-      )}</section> : pinnedBlock ? <section aria-label="引用片段"><h4>引用片段</h4><pre ref={blockText}>{pinnedBlock.text_projection}</pre></section>:<pre>{document.text_projection}</pre>}
+      )}</section> : pinnedBlock ? <section aria-label="引用片段">
+        <h4>引用片段{paragraph!==undefined && paragraph>=0 ? " · 第 "+(paragraph+1)+" 段" : ""}</h4>
+        <pre ref={blockText}>{pinnedBlock.text_projection}</pre>
+        {canReadOn && <FixedContinuation blocks={document.blocks} start={document.blocks.indexOf(pinnedBlock)}/>}
+      </section>:<pre>{document.text_projection}</pre>}
       {document.source_id && document.source_revision?<button type="button" disabled={!onOpenReference} onClick={()=>onOpenReference?.({kind:"source",source_id:document.source_id!,sha256:document.source_revision!})}>读取此版本的来源原件</button>:<p>此版本为独立文档，无来源原件绑定。</p>}
       {!embedded && <RawReceiptButton label="固定文档版本详情" payload={document}/>}
       {learningBack && <DocumentBacklinks document={document} historical onOpenReference={onOpenReference}/>}

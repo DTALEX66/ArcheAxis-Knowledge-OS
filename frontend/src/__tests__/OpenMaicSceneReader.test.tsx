@@ -7,6 +7,7 @@ import type { DocumentDto } from "../api/generated/core-contract";
 import { sceneView, readSceneCandidate, ScenePosition, whiteboardAt } from "../presentation/openMaicSceneReader";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
 import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
+import { PersonalAssetVisit, type ResourceLanding } from "../presentation/personalAssetVisit";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 // Preload the real lazy editor in collection; this test measures the classroom journey, not Vite cold transforms.
 import "../components/DocumentEditor";
@@ -406,6 +407,7 @@ it("opens the fixed PBL project and prepares a local L0 document without submitt
   fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const project = await screen.findByRole("region", { name: "项目实践" });
+  expect(within(project).getByRole("heading", {level:4})).toBeVisible();
   expect(project).toHaveTextContent(/比较资料.*记录关键差异.*写下发现/);
   expect(project).not.toHaveTextContent("不应投影的角色指令");
   expect(bridge.call.mock.calls).toContainEqual(["document_version", { document_id: source.document_id, version: 1 }]);
@@ -1154,6 +1156,40 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
     .toEqual(["白板矩形", "白板圆形", "白板三角形", "白板箭头"]);
 });
 
+it.each(["fixed","changed","wrong-deck"])("P23 rechecks a P07 document absent from the first catalog page (%s)",async fault=>{
+  const f=fixture();
+  serveSlider(f);
+  const original=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op==="course_list")return {items:[],next_cursor:null};
+    if(op==="documents_list")return {documents:[],next_cursor:"more"};
+    if(op==="document_get"&&p.document_id===f.doc.document_id)return {...f.doc,version:2};
+    return original(op,p);
+  });
+  const row=fault==="changed"?{...f.doc,content_sha256:"a".repeat(64)}:f.doc;
+  const landing:ResourceLanding={kind:"document",page:"07",category:fault==="wrong-deck"?"courseware":"classroom",row};
+  render(<PersonalAssetVisit.Provider value={{record:vi.fn(),visit:{destination:"07",trigger:null,landing}}}>
+    <CanonicalLearningJourneySpace pageId="07" libraryTabs onOpenPage={vi.fn()}/>
+  </PersonalAssetVisit.Provider>);
+  if(fault==="wrong-deck"){
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法核对所选课件的版本");
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:f.doc.document_id});
+    expect(bridge.call).not.toHaveBeenCalledWith("course_openmaic_package_projection",expect.anything());
+    return;
+  }
+  if(fault==="fixed"){
+    expect(await screen.findByRole("article",{name:"固定版本课件"})).toBeVisible();
+    expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:f.doc.document_id,version:f.doc.version});
+    fireEvent.click(screen.getByRole("button",{name:"返回课程目录"}));
+    expect(await screen.findByRole("region",{name:"已保存课程"})).toBeVisible();
+  }else{
+    expect(await screen.findByRole("alert")).toHaveTextContent(/核对|版本/);
+    expect(screen.queryByRole("article",{name:"固定版本课件"})).toBeNull();
+    expect(bridge.call).not.toHaveBeenCalledWith("document_version",expect.anything());
+  }
+  expect(bridge.call).toHaveBeenCalledWith("course_openmaic_package_projection",{body:{document_ids:[f.doc.document_id]}});
+  expect(bridge.call).not.toHaveBeenCalledWith("document_get",{document_id:f.doc.document_id});
+});
 it.each(["current", "changed", "wrong-workspace", "missing-source", "wrong-source"])("resumes a scene via the course directory and checks the saved position again (%s)", async fault => {
   const f = fixture();
   const position = await ScenePosition.open(sceneView(f.doc, f.row), working.server.workspace_id);

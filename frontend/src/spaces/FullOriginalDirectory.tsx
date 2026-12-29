@@ -115,7 +115,7 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
         const review=reviewStatus(pin);
         return <li key={key}><article className="stitch-document-card" data-selected={selectedRow===key}>
           <span className="stitch-document-kind" aria-hidden="true">{item.format&&item.format!=="original"?item.format.toUpperCase():"原件"}</span>
-          <div className="stitch-document-card-copy"><h4>{item.title}</h4><p>固定原件{sequence?` · 本页同名 ${sequence}`:""} <span className="material-status" data-review={review}>{reviewLabels[review]}</span></p></div>
+          <div className="stitch-document-card-copy"><h4>{item.title}</h4><p>固定原件{sequence?` · 本页同名 ${sequence}`:""} {review!=="pending" && <span className="material-status" data-review={review}>{reviewLabels[review]}</span>}</p></div>
           {!directory.busy&&!directory.error?<RawReceiptButton iconOnly label="原件身份与版本" category="data" payload={pin}/>:null}
           <button type="button" data-open-row="" disabled={disabled||!onReadSource} aria-current={selectedRow===key?"true":undefined}
             aria-label={`打开原件 ${item.title} · ${prefix}${duplicatePrefix?` · 同名 ${sequence}`:""}`}

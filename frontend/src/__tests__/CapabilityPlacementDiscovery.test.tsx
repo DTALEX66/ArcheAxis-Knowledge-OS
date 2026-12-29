@@ -5,11 +5,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CAPABILITY_CATALOG } from "../api/generated/capability-catalog";
-import { CAPABILITY_PLACEMENT_SOURCE, capabilityPlacementFor } from "../api/generated/capability-placement";
+import { CAPABILITY_PLACEMENT_SOURCE, businessPositionFor, capabilityPlacementFor } from "../api/generated/capability-placement";
 import { FUTURE_SLOT_SOURCE, FUTURE_SLOTS, futureSlotFor } from "../api/generated/future-slot-projection";
 import { canNavigateToCapability } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
-import { CapabilityTaskIndex, capabilityTasks, countFutureMatches } from "../spaces/CapabilityTaskIndex";
+import { authoredTasks, CapabilityTaskIndex, capabilityTasks, countFutureMatches } from "../spaces/CapabilityTaskIndex";
 import { futureTitles, futurePlanningScope } from "../spaces/futurePlanningPresentation";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 
@@ -27,7 +27,7 @@ it("projects all535 exact published placements, without changing IDs, historic d
     (Record<typeof fields[number],string>&{id:string;actualLeafExecutionQualified:boolean;entryState:string;source:string;originalIndexArea:string;originalIndexStep:string;originalRelatedPage:string})[];
   const rows=capabilityTasks.flatMap(g=>g.rows);
   const indexed=new Map(rows.map(row=>[row.id,row] as const));
-  const sourceRows=new Map(capabilityTasks.flatMap(g=>g.rows.map(row=>[row.id,{source:row.source,area:g.area,step:g.step,page:"P"+g.relatedPage,state:row.state||"SOURCE_REGISTERED"}] as const)));
+  const sourceRows=new Map(authoredTasks.flatMap(g=>g.rows.map(row=>[row.id,{source:row.source,area:g.area,step:g.step,page:"P"+g.relatedPage,state:row.state||"SOURCE_REGISTERED"}] as const)));
   expect(authority).toHaveLength(535);
   expect(new Set(authority.map(x=>x.id)).size).toBe(535);
   expect(rows.map(x=>x.id).sort()).toEqual(authority.map(x=>x.id).sort());
@@ -36,6 +36,9 @@ it("projects all535 exact published placements, without changing IDs, historic d
     expect(capabilityPlacementFor(item.id)).toEqual(Object.fromEntries(fields.map(field=>[field,item[field]])));
     for(const alias of ["navigationPrimary","navigationSecondary","displayContext","landingPage"] as const) expect(indexed.get(item.id)?.search).toContain(item[alias].toLowerCase());
     expect(item.actualLeafExecutionQualified).toBe(false);
+    const current=businessPositionFor(item.id)!;
+    expect(pages.has(current.page)||current.page==="GLOBAL-COLLAB").toBe(true);
+    expect([current.businessOwner,current.secondary,current.host,current.version,current.permission,current.fallback].every(v=>v.trim())).toBe(true);
     expect(sourceRows.get(item.id)).toEqual({source:item.source,area:item.originalIndexArea,step:item.originalIndexStep,page:item.originalRelatedPage,state:item.entryState});
     expect(pages.has(item.landingPage)||item.landingPage==="GLOBAL-COLLAB").toBe(true);
   }
@@ -53,14 +56,14 @@ it("opens the exact placement in the existing compact row without probing the co
   expect(row).toBeVisible();
   const disclosure=row.querySelector("details.org-entry-placement")!;
   expect(disclosure).not.toHaveAttribute("open");
-  expect(within(row).getByText("前往关联设置 · 通用与外观")).not.toBeVisible();
+  expect(within(row).queryByText("前往关联设置 · 通用与外观")).toBeNull();
   await user.click(within(row).getByText("位置与使用条件"));
   expect(disclosure).toHaveAttribute("open");
   expect(disclosure).toHaveTextContent("设置 / 通用与外观");
   expect(disclosure).toHaveTextContent("所属能力声明：核心实现 · 细项运行未独立验证");
   expect(disclosure).toHaveTextContent("不代表本项已接入、已授权或已独立通过运行验收");
   expect(within(row).getByRole("button",{name:"查看所属能力"})).toBeVisible();
-  await user.click(within(row).getByRole("button",{name:"前往关联设置 · 通用与外观"}));
+  await user.click(screen.getByRole("button",{name:"相关页面 · 通用与外观"}));
   expect(settings.mock.calls).toEqual([["general"]]);
   expect(open).not.toHaveBeenCalled();expect(detail).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
 });
@@ -75,15 +78,15 @@ it.each(["UI-01","UI-04","UI-21","UI-16","UI-06","UI-07","UI-10","UI-05","UI-13"
   await user.click(route);expect(open).toHaveBeenCalledTimes(1);expect(open).toHaveBeenCalledWith(id.slice(3));
   expect(bridge).not.toHaveBeenCalled();
 });
-it("keeps the group shortcut while a different row placement reaches its actual related page",async()=>{
+it("never navigates to the historical group destination when a row now belongs to history",async()=>{
   const open=vi.fn(),user=userEvent.setup();
   const {container}=render(<CapabilityTaskIndex query="CAP-0010#8" onDetails={vi.fn()} onOpenPage={open}/>);
   const row=container.querySelector<HTMLElement>('[data-task-id="CAP-0010#8"]')!;
   await user.click(within(row).getByText("位置与使用条件"));
-  expect(row).toHaveTextContent("资料库 / 版本与历史");
-  await user.click(within(row).getByRole("button",{name:"前往关联页面 · 版本、来源与历史"}));
+  expect(row).toHaveTextContent("资料库 / 阅读与校对 / 版本与历史");
+  await user.click(screen.getByRole("button",{name:"相关页面 · 版本、来源与历史"}));
   expect(open.mock.calls).toEqual([["20"]]);
-  expect(screen.getByRole("button",{name:"相关页面 · 导入导出与互通"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"相关页面 · 导入导出与互通"})).toBeNull();
   expect(bridge).not.toHaveBeenCalled();
 });
 
@@ -114,14 +117,14 @@ it.each([
   const user=userEvent.setup(),open=vi.fn(),navigate=vi.fn();
   render(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={open} selectedCapabilityId={id}/>);
   const article=screen.getByRole("article",{name:"能力详情"});
-  const actual=within(article).getByRole("button",{name:"当前执行入口尚未提供"});
-  expect(actual).toBeDisabled();
+  const actual=within(article).getByText("当前执行入口尚未提供");
+  expect(actual).toBeVisible();expect(actual.closest("button")).toBeNull();
   expect(within(article).getByText("仅规划 · 未接入")).toBeVisible();
   expect(within(article).getByText(label)).not.toBeVisible();
   await user.click(within(article).getByText("现有相关工作面（不是本能力执行入口）"));
   await user.click(within(article).getByRole("button",{name:label}));
   expect(open.mock.calls).toEqual([[page]]);
-  expect(actual).toBeDisabled();expect(navigate).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
+  expect(actual).toBeVisible();expect(actual.closest("button")).toBeNull();expect(navigate).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
 });
 
 it("does not invent a memory-palace destination and keeps the existing explicitly scoped model shortcut",async()=>{
@@ -129,11 +132,11 @@ it("does not invent a memory-palace destination and keeps the existing explicitl
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} selectedCapabilityId="CAP-0080"/>);
   let article=screen.getByRole("article",{name:"能力详情"});
   expect(within(article).queryByText("现有相关工作面（不是本能力执行入口）")).toBeNull();
-  expect(within(article).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(within(article).queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   cleanup();
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} onSettingsSection={settings} selectedCapabilityId="CAP-0150"/>);
   article=screen.getByRole("article",{name:"能力详情"});
-  expect(within(article).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(within(article).queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   await user.click(within(article).getByRole("button",{name:"查看现有模型配置"}));
   expect(settings.mock.calls).toEqual([["models"]]);
   expect(open).not.toHaveBeenCalled();expect(bridge).not.toHaveBeenCalled();
@@ -199,12 +202,11 @@ it("opens UI-19 at its exact declared general settings section instead of its ca
   expect(row).toBeVisible();
   await user.click(within(row).getByText("位置与使用条件"));
   expect(row.querySelector("details.org-entry-placement")).toHaveTextContent("设置 / 通用与外观");
-  expect(within(row).getAllByRole("button")).toHaveLength(1);
-  await user.click(within(row).getByRole("button",{name:"打开通用与外观"}));
+  expect(within(row).queryAllByRole("button")).toHaveLength(0);
+  await user.click(screen.getByRole("button",{name:"相关页面 · 通用与外观"}));
   expect(settings.mock.calls).toEqual([["general"]]);
   expect(open).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button",{name:"相关页面 · 数据与备份"}));
-  expect(settings.mock.calls).toEqual([["general"],["workspace"]]);
+  expect(screen.queryByRole("button",{name:"相关页面 · 数据与备份"})).toBeNull();
   expect(bridge).not.toHaveBeenCalled();
 });
 
@@ -213,20 +215,24 @@ it("shows the learner-facing P07 display label but preserves exact historical in
   for(const term of ["备课与课程生成","学习素材与课程内容"]){
     const user=userEvent.setup();
     const ui=render(<CapabilityTaskIndex query={term} onDetails={vi.fn()}/>);
-    const summary=screen.getByText("学习素材与课程内容 · 8",{selector:"summary"});
-    await user.click(summary);
-    const details=summary.closest("details")!;
-    const ids=()=>Array.from(details.querySelectorAll<HTMLElement>(".org-entry[data-task-id]")).map(x=>x.dataset.taskId!);
-    const first=ids();
-    await user.click(within(details).getByRole("button",{name:"下一页"}));
-    expect([...first,...ids()].sort()).toEqual(expected);
+    const found:string[]=[];
+    for (const details of ui.container.querySelectorAll<HTMLDetailsElement>(".org-step")){
+      if(!details.open) await user.click(details.querySelector("summary")!);
+      do {
+        found.push(...Array.from(details.querySelectorAll<HTMLElement>(".org-entry[data-task-id]")).map(x=>x.dataset.taskId!));
+        const next=within(details).queryByRole("button",{name:"下一页"});
+        if(!next || next.hasAttribute("disabled")) break;
+        await user.click(next);
+      } while(found.length<=expected.length);
+    }
+    expect(found.sort()).toEqual(expected);
     expect(bridge).not.toHaveBeenCalled();
     ui.unmount();
   }
 });
 
 // Discover by the published user-facing placement, not only by the internal ID.
-// The original source group and its real route remain intact.
+// Legacy search words still reach the current business group.
 it.each([
   ["UI-04","学习库 双链与图谱","全部","04"],
   ["CAP-0120#7","通用与外观 浅色","全部","19"],
@@ -253,15 +259,16 @@ it.each([
   await user.click(within(row!).getByText("位置与使用条件"));
   const disclosure=row!.querySelector("details.org-entry-placement")!;
   const placement=capabilityPlacementFor(id)!;
-  expect(disclosure).toHaveTextContent(placement.navigationPrimary+" / "+placement.navigationSecondary);
+  const position=businessPositionFor(id)!;
+  expect(disclosure).toHaveTextContent(position.businessOwner+" / "+position.secondary+" / "+position.host);
   expect(disclosure).toHaveTextContent(placement.displayContext);
   if(target==="19"){
-    await user.click(within(row!).getByRole("button",{name:"前往关联设置 · 通用与外观"}));
+    await user.click(within(step!).getByRole("button",{name:"相关页面 · 通用与外观"}));
     expect(settings.mock.calls).toEqual([["general"]]);expect(open).not.toHaveBeenCalled();
   }else{
     if(filter==="未来规划"){
       expect(disclosure).toHaveTextContent("计划位置已确定，接入、授权和运行验收完成后才提供操作入口");
-      expect(row).toHaveTextContent("设置 / 扩展与插件 / 资源与扩展 · 资源与扩展");
+      expect(row).toHaveTextContent("设置 / 扩展与插件 / "+position.host);
       expect(within(row!).queryByRole("button",{name:/执行|启用|安装|授权/})).toBeNull();
     }
     await user.click(within(step!).getByRole("button",{name:/^相关页面 · /}));

@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { PersonalAssetVisit } from "../presentation/personalAssetVisit";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render as renderUi, renderHook, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { useDiagnosticState } from "../presentation/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { CanonicalTeachingSpace } from "../spaces/CanonicalTeachingSpace";
+import { LearningDocumentDialog } from "../spaces/LearningDocumentDialog";
 import { readFileSync } from "node:fs";
 import { URL as NodeURL } from "node:url";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
@@ -311,7 +313,7 @@ it("Stitch history disclosure preserves the current editor node and unsaved text
  expect(bridge.call.mock.calls.some(([op])=>["teaching_create","teaching_import","document_create","document_draft"].includes(op))).toBe(false);
 });
 
-it("hands off the fixed PBL preparation and reopens the saved origin without editing it",async()=>{
+function fixedPracticeDocuments(){
  const toPin=(doc:Json)=>({document_id:doc.document_id,version:doc.version,content_sha256:doc.content_sha256});
  const material=preparationSnapshot({title:"材料",editor_json:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"固定材料"}]}]}},"material",2);
  const scene=preparationSnapshot({title:"课件",editor_json:{type:"doc",content:[{type:"paragraph"}],attrs:{
@@ -321,6 +323,33 @@ it("hands off the fixed PBL preparation and reopens the saved origin without edi
    archeaxis_pbl_practice_preparation:{schema:"archeaxis.pbl-practice-preparation/v1",scene:toPin(scene),material:toPin(material),milestone_id:"milestone_1"}
  }}},"preparation",3);
  for (const doc of [material,scene,prep]) preparations.set(doc.document_id,doc);
+ return {material,scene,prep,toPin};
+}
+it("P23 retains the preparation draft and rechecks the milestone and fixed material on retry",async()=>{
+ const {material,scene,prep}=fixedPracticeDocuments();
+ const user=userEvent.setup();
+ render(<Harness/>);
+ const draft=screen.getByRole("textbox",{name:"内容"});
+ await user.type(draft,"暂存的思路");
+ bridge.call.mockClear().mockResolvedValueOnce(scene);
+ const onReturn=vi.fn();
+ const panel=renderUi(<LearningDocumentDialog request={{kind:"document",page:"06",category:"plan",row:prep}} onReturn={onReturn}/>);
+ const dialog=within(await screen.findByRole("dialog",{name:"实践准备"}));
+ expect(await dialog.findByRole("alert")).toHaveTextContent("无法核对");
+ expect(dialog.queryByText("准备提纲")).toBeNull();
+ await user.click(dialog.getByRole("button",{name:"重新核对"}));
+ const detail=await dialog.findByRole("article",{name:"固定实践准备"});
+ expect(detail).toHaveTextContent("装配仪器");
+ expect(detail).toHaveTextContent("准备提纲");
+ expect(detail).not.toHaveTextContent("固定材料");
+ expect(bridge.call.mock.calls).toEqual([prep,prep,scene,material].map(({document_id,version})=>["document_version",{document_id,version}]));
+ await user.keyboard("{Escape}");
+ expect(onReturn).toHaveBeenCalledOnce();
+ panel.unmount();
+ expect(draft).toHaveValue("暂存的思路");
+});
+it("hands off the fixed PBL preparation and reopens the saved origin without editing it",async()=>{
+ const {material,prep,toPin}=fixedPracticeDocuments();
  const onOpenReference=vi.fn(), user=userEvent.setup();
  const warm=render(<CanonicalTeachingSpace initialPracticePreparation={toPin(prep)} onOpenReference={onOpenReference}/>);
  await user.click(screen.getByRole("button",{name:"使用固定里程碑准备正文"}));
@@ -623,4 +652,42 @@ it("moves the cursor to the first outline prompt without taking focus back after
  expect(body.value.split("\n")[0]).toBe("想学习的主题：光照");
  expect(screen.queryByRole("button",{name:"插入学习目标简报提纲"})).toBeNull();
  expect(screen.getByRole("button",{name:"保存准备正文草稿"})).toBeEnabled();
+});
+
+function resourceVisit(page:string, recordId:string, hash="a".repeat(64)) {
+  return <PersonalAssetVisit.Provider value={{record:vi.fn(),visit:{
+    destination:page, trigger:null, landing:{kind:"teaching",page,recordId,hash}
+  }}}>
+    <CanonicalTeachingSpace pageId={page} libraryTabs />
+  </PersonalAssetVisit.Provider>;
+}
+
+it.each([["11","teach_back"],["12","feedback"]])("shows the verified record from My Resources in P%s without starting an exercise",async(page,kind)=>{
+  const saved=record("pinned_content",kind,"delivery_reference");
+  records.push(kind==="feedback" ? {...saved,feedback_class:"expression_fit"} : saved);
+  const result=renderUi(resourceVisit(page,saved.record_id));
+  const article=await screen.findByRole("article",{name:"已保存内容记录"});
+  expect(article).toBeVisible();
+  expect(article).toHaveTextContent("正文 pinned_content");
+  expect(screen.queryByRole("navigation",{name:"学习内容工具"})).toBeNull();
+  expect(screen.getByRole("button",{name:"返回练习"})).toBeVisible();
+  const summary=screen.getByText("记录与授权说明");
+  expect(summary).toBeVisible();
+  await userEvent.setup().click(summary);
+  expect(screen.getByRole("group",{name:"记录规则与资格"})).toHaveAttribute("open");
+  expect(screen.getByText(/手工记录不计分/)).toBeVisible();
+  expect(creates).toHaveLength(0);
+  result.rerender(resourceVisit(page,saved.record_id,"b".repeat(64)));
+  expect(await screen.findByText("未能核对指定的教学记录，请返回我的资源刷新。")).toBeVisible();
+  expect(screen.queryByRole("article",{name:"已保存内容记录"})).toBeNull();
+  expect(creates).toHaveLength(0);
+});
+
+it("opens the manual exchange section from the learning drawer instead of starting a file import",async()=>{
+  const exchange=vi.fn(),navigate=vi.fn();
+  renderUi(<CanonicalTeachingSpace pageId="08" onOpenPage={navigate} onOpenTeachingExchange={exchange}/>);
+  await userEvent.setup().click(screen.getByRole("button",{name:"人工交换"}));
+  expect(exchange).toHaveBeenCalledOnce();
+  expect(navigate).not.toHaveBeenCalled();
+  expect(creates).toHaveLength(0);
 });

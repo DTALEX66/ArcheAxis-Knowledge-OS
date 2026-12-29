@@ -56,7 +56,7 @@ it("shows the same rail labels and puts the reading-resume sample in recent mate
   expect(sample).toHaveAttribute("data-sample-dock","overlay");
   await user.click(screen.getByRole("button",{name:"预览左侧导航"}));
   expect(rail).toBeVisible();
-  expect(sample).toHaveAttribute("data-sample-dock","split");
+  expect(sample).toHaveAttribute("data-sample-dock","overlay");
   for(const [label] of WORKBENCH_ENTRIES) expect(rail).toHaveTextContent(label);
   expect(sample.querySelector(".appearance-sample-recent")).toHaveTextContent("继续阅读");
   expect(sample.querySelector(".appearance-sample-plan")).not.toHaveTextContent("继续阅读");

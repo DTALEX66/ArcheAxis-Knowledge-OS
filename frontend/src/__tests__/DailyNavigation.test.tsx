@@ -30,7 +30,7 @@ describe("current daily navigation", () => {
   });
   it("shows six daily entries and settings while preserving research, canvas and receipt children", () => {
     const onPage=vi.fn();const view=render(<SpaceRail active="vault" pageId="05" onPage={onPage} onNavigate={vi.fn()} spaces={SPACES}/>);
-    expect(within(screen.getByRole("list",{name:"日常工作流"})).getAllByRole("button").map(button=>button.textContent)).toEqual(["工作台","我的资源","资料库","学习库","研究库","AI 库"]);
+    expect(within(screen.getByRole("list",{name:"日常工作流"})).getAllByRole("button").map(button=>button.textContent)).toEqual(["工作台","我的资源","资料库","学习库","研究库","AI库"]);
     expect(within(screen.getByRole("list",{name:"固定入口"})).getAllByRole("button").map(button=>button.textContent)).toEqual(["设置"]);
     expect(screen.getByRole("button",{name:"研究库"})).toHaveAttribute("aria-current","page");
     view.rerender(<SpaceRail active="library" pageId="02" onPage={onPage} onNavigate={vi.fn()} spaces={SPACES}/>);

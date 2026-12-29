@@ -33,6 +33,7 @@ it("SYNTHETIC metadata contract accepts older producers but rejects malformed ta
 it("SYNTHETIC tag semantics include child tags, use Core keys and open the saved document ID",async()=>{
  const open=vi.fn();render(<CanonicalLibrarySpace purpose="library" onOpenDocument={open}/>);
  await screen.findByRole("button",{name:"打开文档 无标签"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.change(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"}),{target:{value:"#READ"}});
  expect(screen.getByRole("button",{name:"打开文档 第一篇"})).toBeVisible();
  expect(screen.getByRole("button",{name:"打开文档 第二篇"})).toBeVisible();
@@ -45,12 +46,14 @@ it("SYNTHETIC tag semantics include child tags, use Core keys and open the saved
 it("SYNTHETIC missing or partial metadata stays unknown and does not assert an empty tag library",async()=>{
  bridge.call.mockImplementation(async(op:string)=>op==="sources_list"?{sources:[]}:{documents:[{document_id:"old",title:"旧文档",version:1,source_id:null,source_revision:null,content_sha256:"b".repeat(64)}],snapshot_count:1,next_cursor:null});
  render(<CanonicalLibrarySpace purpose="library"/>);await screen.findByRole("button",{name:"打开文档 旧文档"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.change(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"}),{target:{value:"missing"}});
  expect(screen.getByText("部分已加载文档的标签信息未知或不完整；当前结果不能证明全库没有此标签。")).toBeVisible();
  expect(screen.queryByText("已加载文档中没有匹配标签。")).toBeNull();
 });
 it("SYNTHETIC combined title and tag filters do not claim an existing tag is missing",async()=>{
  render(<CanonicalLibrarySpace purpose="library"/>);await screen.findByRole("button",{name:"打开文档 第一篇"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.change(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"}),{target:{value:"read"}});
  fireEvent.change(screen.getByRole("searchbox",{name:"筛选已加载文档标题与来源"}),{target:{value:"无此标题"}});
  expect(screen.getByText("已加载文档中没有同时匹配当前筛选的内容。")).toBeVisible();
@@ -59,6 +62,7 @@ it("SYNTHETIC combined title and tag filters do not claim an existing tag is mis
 it("SYNTHETIC cursor pagination and refresh use the saved version metadata",async()=>{
  bridge.call.mockImplementation(async(op:string,p?:{cursor?:string})=>op==="sources_list"?{sources:[]}:p?.cursor?{documents:[other],snapshot_count:2,next_cursor:null}:{documents:[summary],snapshot_count:2,next_cursor:"two"});
  render(<CanonicalLibrarySpace purpose="library"/>);await screen.findByRole("button",{name:"打开文档 第一篇"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  fireEvent.change(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"}),{target:{value:"read"}});
  fireEvent.click(screen.getByRole("button",{name:"加载更多文档"}));await screen.findByRole("button",{name:"打开文档 第二篇"});
  bridge.call.mockImplementation(async(op:string)=>op==="sources_list"?{sources:[]}:{documents:[{...summary,version:2,tags:[]}],snapshot_count:1,next_cursor:null});
@@ -97,6 +101,7 @@ it("does not infer authorship for saved course records or show empty tag setting
  bridge.call.mockImplementation(async(op:string)=>op==="sources_list"?{sources:[]}:{documents:[course],snapshot_count:1,next_cursor:null});
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 地质勘探 · 课堂位置"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  expect(screen.queryByText("原创笔记")).toBeNull();
  expect(screen.queryByRole("combobox",{name:"标签排序方式"})).toBeNull();
  const independent=screen.getByRole("button",{name:"独立文档"});
@@ -110,15 +115,20 @@ it("does not infer authorship for saved course records or show empty tag setting
 it("can clear title, source and tag together without refreshing or moving to a new page",async()=>{
  render(<CanonicalLibrarySpace purpose="library"/>);
  await screen.findByRole("button",{name:"打开文档 第一篇"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  const search=screen.getByRole("searchbox",{name:"筛选已加载文档标题与来源"});
  fireEvent.change(search,{target:{value:"第二"}});
  fireEvent.click(screen.getByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"}));
+ fireEvent.click(screen.getByRole("button",{name:"返回上一级，资料与知识"}));
+ fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
  fireEvent.click(screen.getByRole("button",{name:"关联原件"}));
  expect(screen.getByText("匹配 0 / 已加载 3 篇")).toBeVisible();
  const requests=bridge.call.mock.calls.length;
  fireEvent.click(screen.getByRole("button",{name:"清除全部筛选"}));
  expect(search).toHaveValue("");
  expect(search).toHaveFocus();
+ fireEvent.click(screen.getByRole("button",{name:"返回上一级，原件与转换"}));
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  expect(screen.getByRole("button",{name:"全部内容"})).toHaveAttribute("aria-pressed","true");
  expect(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"})).toHaveValue("");
  expect(screen.getAllByRole("button",{name:/^打开文档 /})).toHaveLength(3);
@@ -133,11 +143,14 @@ it("SYNTHETIC library review filter uses real Radix options without rereading or
  const readSource=vi.fn(()=>true);
  render(<CanonicalLibrarySpace purpose="library" onReadSource={readSource}/>);
  await screen.findByRole("button",{name:"打开文档 第一篇"});
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  const search=screen.getByRole("searchbox",{name:"筛选已加载文档标题与来源"});
  const trigger=screen.getByRole("combobox",{name:"原件核对状态"});
  expect(trigger).toHaveTextContent("全部状态");
  fireEvent.change(search,{target:{value:"第一"}});
  fireEvent.click(screen.getByRole("button",{name:"筛选标签 Read/Next，1篇已加载文档"}));
+ fireEvent.click(screen.getByRole("button",{name:"返回上一级，资料与知识"}));
+ fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
  fireEvent.click(screen.getByRole("button",{name:"关联原件"}));
  const requests=bridge.call.mock.calls.length;
  trigger.focus();fireEvent.keyDown(trigger,{key:"ArrowDown"});
@@ -150,6 +163,8 @@ it("SYNTHETIC library review filter uses real Radix options without rereading or
  await waitFor(()=>expect(trigger).toHaveFocus());expect(trigger).toHaveTextContent("全部状态");
  await chooseRadix(trigger,"待核对");
  expect(search).toHaveValue("第一");
+ fireEvent.click(screen.getByRole("button",{name:"返回上一级，原件与转换"}));
+ fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
  expect(screen.getByRole("button",{name:"全部内容"})).toHaveAttribute("aria-pressed","true");
  expect(screen.getByRole("searchbox",{name:"按标签筛选，包含下级标签"})).toHaveValue("");
  expect(screen.queryByRole("button",{name:"打开文档 第一篇"})).toBeNull();

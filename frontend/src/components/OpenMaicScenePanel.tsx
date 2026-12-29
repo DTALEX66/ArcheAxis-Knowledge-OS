@@ -678,22 +678,23 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
         <div className="offline-lecture-reading" tabIndex={0} key={scene.document.document_id}>
           <div className="offline-lecture-body" role="region" aria-label="手写讲解正文">{scene.lectureText}</div>
         </div>}
-      {scene.project ? <section aria-label="项目实践"><h6>{scene.project.title}</h6>
+      {scene.project ? <section className="tide-project-practice" aria-label="项目实践"><h4>{scene.project.title}</h4>
         <p>{scene.project.description}</p>
-        {scene.project.objective && <p>学习目标 {scene.project.objective}</p>}
+        {scene.project.objective && <p><strong>学习目标</strong>　{scene.project.objective}</p>}
         <ol>{scene.project.milestones.map(milestone => <li key={milestone.id}>
           <strong>{milestone.title}</strong>
           {milestone.description && <p>{milestone.description}</p>}
           {milestone.microtasks.length > 0 && <ol>{milestone.microtasks.map(task => <li key={task.id}>
             {task.title}{task.description && <p>{task.description}</p>}
           </li>)}</ol>}
-          <button type="button" disabled={busy || !previewScope} onClick={() => void prepareMilestone(milestone.id)}>
-            为「{milestone.title}」保存实践准备正文
-          </button>
+          <AaosButton variant="secondary" disabled={busy || !previewScope}
+            aria-label={`为「${milestone.title}」保存实践准备正文`} onClick={() => void prepareMilestone(milestone.id)}>
+            <Save size={16} aria-hidden="true"/>保存实践准备
+          </AaosButton>
         </li>)}</ol>
         {preparation && <>
           <p role="status">已读回准备正文「{preparation.title}」，可在学习目标与资料的本地准备文档中重开。</p>
-          {onOpenPractice && <button type="button" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往学习目标与资料</button>}
+          {onOpenPractice && <AaosButton variant="primary" onClick={() => onOpenPractice(practiceSnapshot(preparation))}>前往学习目标与资料</AaosButton>}
         </>}
       </section> : scene.slider || scene.diagram ? <section className="tide-interactive-stage" tabIndex={-1} aria-label={scene.slider ? "数值绘制实验" : "结构化图表"}>
         <p>{scene.slider ? "保存后可在本版场景继续实验。"

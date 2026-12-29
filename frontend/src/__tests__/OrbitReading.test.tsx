@@ -57,6 +57,22 @@ afterEach(() => {
   onRead.mockClear();
 });
 
+it("keeps namesake recent rows distinct, with no implied review task or change to the saved pin",async()=>{
+  renderScoped(view());
+  const recentRows=within(screen.getByRole("region",{name:"最近资料列表"}));
+  await screen.findByRole("button",{name:"继续阅读"});
+  const second=await recentRows.findByRole("button",{name:/同名\.txt.*固定原件 · 同名 2/});
+  expect(recentRows.queryByText("待核对")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"卡片视图"}));
+  expect(within(second).getByText("固定原件 · 同名 2 · 2026-01-01")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"列表视图"}));
+  expect(within(second).getByText("2026-01-01")).toBeVisible();
+  fireEvent.click(second);
+  expect(onRead).toHaveBeenCalledWith({source_id:"src_1",source_revision:"b".repeat(64),sha256:"b".repeat(64)});
+  fireEvent.click(screen.getByRole("button",{name:"继续阅读"}));
+  expect(onRead).toHaveBeenLastCalledWith({...pin,resume});
+});
+
 it.each(["500 newer namesakes", "unavailable list"])("resumes by source and anchor identity with %s",async scenario => {
   if (scenario==="unavailable list") bridge.call.mockImplementation(async op => {
     if (op==="sources_list") throw Error("offline");
@@ -135,6 +151,17 @@ const fixedDocument={document_id:"B",version:1,content_sha256:digest,title:"B �
 const summary={document_id:"B",version:2,content_sha256:"c".repeat(64),title:"列表中的标题",source_id:null,source_revision:null};
 const nextReading=()=>within(screen.getByRole("region",{name:"接续阅读"}));
 const versionCalls=()=>bridge.call.mock.calls.filter(([op])=>op==="document_version");
+
+it("opens the version shown on a document-only recent card without silently requesting the latest document",async()=>{
+  authority=absence("empty");
+  bridge.call.mockImplementation(async op=>op==="sources_list"?{sources:[]}:read(op));
+  const open=vi.fn(),latest=vi.fn();
+  renderScoped(<OrbitReading documents={[summary]} onNavigate={vi.fn()} onRead={onRead} onReference={open} onOpenDocument={latest}/>);
+  fireEvent.click(await screen.findByRole("button",{name:/列表中的标题.*文档 V2/}));
+  expect(open).toHaveBeenCalledWith({kind:"document",document_id:"B",version:2},summary.content_sha256);
+  expect(latest).not.toHaveBeenCalled();
+  expect(onRead).not.toHaveBeenCalled();
+});
 
 it.each(["newer summary","absent from 500 summaries","conflicting cached title"])("binds the title to the checked document with %s",async scenario=>{
   const docs=scenario==="newer summary" ? [summary] : scenario==="conflicting cached title" ?

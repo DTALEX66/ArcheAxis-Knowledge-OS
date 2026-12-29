@@ -1,6 +1,6 @@
 # 云端仓库治理
 
-[当前开发／重新检出唯一入口 integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) · [受保护的旧冻结主线 main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) · [2026-12-26 冻结权威候选固定提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0) · [历史归档](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/repository-governance-20261226/README.md)
+[原集成基线 integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) · [受保护的旧冻结主线 main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) · [2026-12-26 冻结权威候选固定提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0) · [历史归档](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/repository-governance-20261226/README.md)
 
 这里管理仓库入口和引用，不定义产品能力，也不替代验收门槛。文件身份及旧路径见[文档路由登记](AAOS-AUTHORITY-ROUTES.json)。
 
@@ -8,13 +8,18 @@
 
 | 分支 | 用途和范围 |
 | --- | --- |
-| `integration/aaos-current` | 当前双端和 Core 开发入口。按[集成执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228)核对候选身份与未过项。 |
+| `work/aaos-final-20261229` | A/B 合流参考候选 `8460a08d`。在本地 `work/aaos-ui-placement-20261229` 开发，按 [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 核对来源与权限。 |
+| `integration/aaos-current` | 前序双端和 Core 集成基线。按[集成执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228)核对候选身份与未过项。 |
 | `main` | 受保护的主线。晋升前核对同一提交的完整联调、安全、原生安装、`a0-gates`、独立恢复和用户视觉签收。 |
 | `archive/aaos-history` | 只作恢复和历史追溯。[旧分支及恢复点](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/retired-refs/BRANCH-RETIREMENT-20261227.md)保留原始提交，禁止把旧文件树合回开发入口。 |
 
 这是最终保留目标。退役前须再次逐项核对旧引用、可达性、独有内容、在途写入、保护规则和授权。已有标签、草稿和旧冻结分支仅代表各自的时间点。
 
-### 2026-12-29 合流与恢复
+### 2026-12-29 界面归位
+
+依 [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 从远端合流候选 `work/aaos-final-20261229` 派生本地 `work/aaos-ui-placement-20261229`。下列历史分支用途不产生本轮推送、CI、合并或删除授权。
+
+### 2026-12-29 合流与恢复（历史）
 
 [本轮候选](AAOS-UI-FIRST-EXECUTION-20261009.md#joint-qualification-20261229)只在 `work/aaos-final-20261229` 验证。历史工作树、预检树和旧任务包只供恢复。审批前保留全部引用，含附注标签对象、原主线和 A/B 分支。标签所指提交可达，不能保证删除标签后仍可恢复其附注。
 
@@ -51,12 +56,12 @@ Git 可恢复正式源码、已登记的仓内资产与合同。构建缓存、�
 | [`release/aaos-authority-20261226`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0) | 2026-12-26 最终合流：CODEX 前端、DSH 后端、治理、目录与供应链修复、同版验收证据。 | **旧冻结候选**；与 `main` 同指 `d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0`，非最新整合候选。 |
 | [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 2026-12-26 起为星环知识系统现行发布基线，`d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0` 未移动；保留旧 main 为祖先，不重写历史。 | 受保护旧冻结主线，非当前开发入口或已发布版本；最新未验集成暂不晋升。内部同提交安装包仅用于资格验证，不公开发行、不建发布标签或改实际版本号；见[Owner 18:51 决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-version-and-no-release-20261228)。 |
 | [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 截至 2026-12-27 22:53，`5580b8dfa01b3eebaf338b6a5c910d7a3fdc4589`（tree `e651e96f63f0d39eba2a3e00d8d1c5e20fb1470e`），覆盖旧 main、旧分支/标签、旧治理和设计、12 原 tips、原226份和10个DSH独有原件、后端验证证据与26项[脱敏决定追溯](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/5580b8dfa01b3eebaf338b6a5c910d7a3fdc4589/docs/history/retired-refs/DECISION-TRACEABILITY-20261227.md)。 | **仅历史保全**；不是现行规范、运行、构建或发布分支。 |
-| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 至 12-26 原集成历史（旧 `0c23b377` 快照退役）；12-27 重新启用同名集成线；截至 23:05 核验的最新源码基线 `bd24c4766a68e8433c2820f04f9b531d79d41ca5`（tree `932518c52ac152a29358e66a2bc0ad4f3cd9e3da`，父 `6093944f33355bbbcf4b2fe52f098ca35b122c54`），含实际前后端合流、日期契约及当前前端窄修；后续纯文档提交应以实际分支 HEAD/tree 为准，不必与该受验基线根树相同，也不冒另一次源码实测。 | **当前唯一开发合流／重新检出入口**；未晋升发布，按[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)守所有未完成门禁。 |
+| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 至 12-26 原集成历史（旧 `0c23b377` 快照退役）；12-27 重新启用同名集成线；截至 23:05 核验的最新源码基线 `bd24c4766a68e8433c2820f04f9b531d79d41ca5`（tree `932518c52ac152a29358e66a2bc0ad4f3cd9e3da`，父 `6093944f33355bbbcf4b2fe52f098ca35b122c54`），含实际前后端合流、日期契约及当前前端窄修；后续纯文档提交应以实际分支 HEAD/tree 为准，不必与该受验基线根树相同，也不冒另一次源码实测。 | 当时的集成入口，唯一开发分支要求已作废。未晋升发布，按[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)守所有未完成门禁。 |
 | [`dot/aaos-frontend-20261227`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/52da48567a61a9bbffc8d65580c0b87016cfd234) | 2026-12-27 DOT 独立 UI、UX、主题、业务工作面、成熟组件与受控扩展位置；同版源和实际验收见[当前执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#dot-frontend-current-20261227)。 | **前端独立候选，不等于主线或发布**；保留同版负证；已作为重新启用集成线的历史父对象，同候选联合资格待验。 |
 | [`fix/aaos-backend-20261227`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/31defbdfc5ca9230dd176f73a05ed413f3c31380) | 2026-12-27 DSH 非界面 Core/worker/合同/验证修复线。 | Owner 已暂停该轮；远端已合流，已核独有原件已保全；其它未保全成果与联合资格待核，不擅自启动。 |
 | [`handoff/aaos-frontend-20261227`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/318643c01a62a98ff72f5db02df3b80849f4a5b8) | 2026-12-27 DSH → DOT 原冻结交接。 | 追溯和恢复入口，不是继续套旧前端的当前源码。 |
 
-重新检出当前开发候选应选择 `integration/aaos-current`（先读实际远端 HEAD/tree，与上述已核源码基线或其后继差异对应），在独立目录核对实际 commit/tree、源和必要恢复材料；需要核对历史冻结基线时才选 `main`。检出云端源不等于恢复私人数据、本机未提交工作或完成所有运行/发布门禁，不据此自动删除本地。
+合流参考候选为 `work/aaos-final-20261229`。先核对实时分支、HEAD、tree 和工作树改动，保留独立的本地开发分支。检出云端源不等于恢复私人数据、本机未提交工作或完成所有运行/发布门禁，不据此自动删除本地。
 ## 归档与恢复入口
 
 - [历史索引与精确引用](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/README.md)、[引用清单](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/refs.json)、[标签原对象](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/archive/aaos-history/docs/history/branch-consolidation-20261221/tag-objects.json)记录旧分支/标签；退役前先确认归档覆盖原对象及使用者，再核对远端未前移。不要用删除记录代替归档。

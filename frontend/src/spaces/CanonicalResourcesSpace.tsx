@@ -316,7 +316,7 @@ export function CanonicalResourcesSpace({ parentReturn, onOpenDocument, onOpenCa
     </div></div>
   </section>;
   return <TabsPrimitive.Root orientation="vertical" value={tab} onValueChange={changeTab} activationMode="manual">
-    <PageShell sideglassStage label="资源与扩展内容" rail={<SecondaryRail className="tide-section-rail">
+    <PageShell sideglassStage label="资源与扩展内容" rail={<SecondaryRail title="资源与扩展" className="tide-section-rail">
       <TabsPrimitive.List className="aaos-rail-list" aria-label="资源与模板工作区" aria-orientation="vertical">
         <TabsPrimitive.Trigger className="aaos-tab" value="templates"><GraduationCap size={18} aria-hidden/>学科模板</TabsPrimitive.Trigger>
         <TabsPrimitive.Trigger className="aaos-tab" value="resources"><Cable size={18} aria-hidden/>接入来源与运行设置</TabsPrimitive.Trigger>

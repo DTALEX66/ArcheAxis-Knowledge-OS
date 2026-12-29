@@ -321,6 +321,10 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="02"] .stitch-library-page .stitch-library-filters {
   align-items:flex-end;gap:10px 16px;
   & .aaos-field:has(input[type=search]) {display:grid;gap:5px}
+  & .aaos-field > input[type=search] {
+    background:var(--sideglass-business-control,var(--commercial-panel));
+    border:1px solid var(--sideglass-edge);color:var(--ax-fg);box-shadow:none;
+  }
   & .aaos-field:has(input[type=search])::before {top:auto;bottom:12.5px;translate:none}
   & .aaos-field:has(input[type=search]) > label {position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font:inherit;color:var(--commercial-fg,var(--aaos-text))}
   & .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;margin-inline-start:0}

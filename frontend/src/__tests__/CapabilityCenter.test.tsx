@@ -46,7 +46,7 @@ describe("capability center uses existing identities without inventing runtime a
     expect(document.querySelectorAll("button[data-entry-id]")).toHaveLength(1);
     await user.click(screen.getByRole("button", {name:/空间记忆与沉浸学习/}));
     await waitFor(()=>expect(screen.getByRole("heading",{name:"空间记忆与沉浸学习"})).toHaveFocus());
-    expect(screen.getByRole("button", {name:"当前执行入口尚未提供"})).toBeDisabled();
+    expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
     expect(bridge.call).not.toHaveBeenCalled();
   });
   it("shows the complete 16-family / 186-item authored blueprint without promoting unknown child evidence", async () => {
@@ -90,7 +90,7 @@ describe("capability center uses existing identities without inventing runtime a
     await userEvent.setup().click(screen.getByRole("button",{name:"打开当前产品入口"}));
     expect(open).toHaveBeenCalledWith("07");expect(navigate).not.toHaveBeenCalled();
     view.rerender(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={open} selectedCapabilityId="CAP-0150"/>);
-    expect(screen.getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+    expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
     await userEvent.setup().click(screen.getByRole("button",{name:"查看现有模型配置"}));
     expect(open).toHaveBeenLastCalledWith("19");
   });
@@ -101,6 +101,40 @@ describe("capability center uses existing identities without inventing runtime a
     expect(screen.getByRole("button",{name:"打开当前产品入口"}).parentElement).toHaveTextContent(findUiPage(page)!.label);
     await userEvent.setup().click(screen.getByRole("button", {name:"打开当前产品入口"}));
     expect(open).toHaveBeenCalledWith(page);
+  });
+  it("P18 opens data and backup settings without starting a backup or restore", async () => {
+    const open = vi.fn(), settings = vi.fn(), navigate = vi.fn();
+    render(<CanonicalCapabilitiesSpace selectedCapabilityId="CAP-0140" onNavigate={navigate}
+      onOpenPage={open} onSettingsSection={settings}/>);
+    const entry = screen.getByRole("button", {name:"打开当前产品入口"});
+    expect(entry.parentElement).toHaveTextContent("数据与备份");
+    await userEvent.setup().click(entry);
+    expect(settings.mock.calls).toEqual([["workspace"]]);
+    expect(open).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(bridge.call).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["CAP-0020", false], ["CAP-0030", false],
+    ["CAP-0050", true], ["CAP-0060", true], ["CAP-0110", true],
+  ] as const)("P18 opens workspace controls for %s and only offers applicable model settings", async (id, usesModel) => {
+    const user = userEvent.setup(), open = vi.fn(), settings = vi.fn(), navigate = vi.fn();
+    render(<CanonicalCapabilitiesSpace selectedCapabilityId={id} onNavigate={navigate}
+      onOpenPage={open} onSettingsSection={settings}/>);
+    await screen.findByText(/已读取当前视图/);
+    const detail = within(screen.getByRole("article", {name:"能力详情"}));
+    await user.click(detail.getByText(/^查看各项权限/, {selector:"summary"}));
+    await user.click(detail.getByRole("button", {name:"接入来源与运行设置"}));
+    expect(open.mock.calls).toEqual([["15"]]);
+    expect(settings).not.toHaveBeenCalled();
+    if (usesModel) {
+      await user.click(detail.getByRole("button", {name:"模型与匹配"}));
+      expect(settings.mock.calls).toEqual([["models"]]);
+    } else {
+      expect(detail.queryByRole("button", {name:"模型与匹配"})).toBeNull();
+    }
+    expect(navigate).not.toHaveBeenCalled();
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["operation_readiness"]);
   });
   it("disables model configuration when the host has no page callback instead of opening the catalog again", async () => {
     const navigate=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={navigate} selectedCapabilityId="CAP-0150"/>);

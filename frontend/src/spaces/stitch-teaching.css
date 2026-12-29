@@ -1,6 +1,8 @@
 /* Stitch family composition; no generic ui-content-panel overrides. */
 .stitch-teaching { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; color: var(--ax-fg); font-size: var(--ax-text-ui); line-height: 1.5; overflow-wrap: anywhere; }
 .stitch-teaching :is(h2,h3,p) { margin: 0; }
+.teaching-record-actions {display:flex;align-items:baseline;flex-wrap:wrap;gap:12px}
+.teaching-record-actions > .stitch-teaching-rules {flex:1 1 18rem;background:transparent;border:0;padding:0}
 .stitch-teaching-topic { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .stitch-teaching-topic h2 { font-size: 1.05rem; font-weight: 650; line-height: 1.5; }
 .stitch-teaching .stitch-teaching-eyebrow { margin-bottom: 2px; font-size: var(--ax-text-caption); color: var(--ax-accent); }
@@ -43,7 +45,7 @@
 .stitch-teaching-editor button[type="submit"] { color: var(--ax-accent); border-color: var(--ax-accent); background: var(--ax-accent-soft); }
 .stitch-teaching-source form { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 10px; }
 .stitch-teaching-source .tide-teaching-scroll > label { margin-top: 10px; }
-.stitch-teaching-source .tide-teaching-scroll > button { margin-top: 8px; }
+.stitch-teaching-source .tide-teaching-scroll > button { margin: 8px 8px 0 0; }
 .stitch-teaching ul { display: grid; gap: 8px; list-style: none; padding: 0; margin: 10px 0; }
 .stitch-teaching li { min-width: 0; }
 .stitch-teaching li > button { width: 100%; text-align: left; }
@@ -166,6 +168,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > [role="tabpanel"] > .sideglass-learning-body > div:not([hidden]):has(> .stitch-teaching:not([hidden])) {flex:1 1 0;min-block-size:0;min-width:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding-block:8px;}
     & .stitch-teaching-layout > .stitch-teaching-support {position:static;inset-block-start:auto;max-block-size:none;overflow:visible;}
     & .stitch-teaching :is(.tide-teaching-scroll,.stitch-teaching-card[open] > div,.stitch-teaching-preparations > section,.teaching-stage-comparison p) {height:auto;min-block-size:0;max-block-size:none;overflow:visible;}
+    & .stitch-teaching-message[role=status] {background:none;border:0;padding:0;color:var(--ax-fg-secondary)}
+    & .stitch-teaching :is(.stitch-teaching-selected > article,.stitch-teaching-card) {
+      border:1px solid var(--sideglass-edge,var(--ax-border));
+      background:var(--sideglass-contained-panel,var(--commercial-panel));
+      box-shadow:none;border-radius:var(--aaos-radius-control,12px)
+    }
   }
 }
 

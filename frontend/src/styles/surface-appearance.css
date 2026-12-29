@@ -297,12 +297,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .appearance-editor :is(.appearance-import,.aaos-background-file-button):focus-visible {
     outline:2px solid var(--aaos-focus);outline-offset:2px
   }
-  /* The same preview layout depicts the elected wide-window split; peek
-     continues to cover the business region without shrinking it. */
-  & .appearance-sample[data-sample-dock=split] .appearance-sample-hero {grid-area:2/2/3/4}
-  & .appearance-sample[data-sample-dock=split] .appearance-sample-recent {grid-area:3/2/4/3}
-  & .appearance-sample[data-sample-dock=split] .appearance-sample-hero > strong {white-space:normal;text-align:center}
-  & .appearance-sample[data-sample-dock=split] .appearance-sample-search {width:100%}
 }
 
 /* P19 desktop: both existing peers share the allocated work height from

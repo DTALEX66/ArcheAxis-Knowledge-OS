@@ -62,11 +62,6 @@ export function ResourceTools({criteria:c,update,page,grid,setGrid,size,setSize,
         value={size} onChange={e=>setSize(Number(e.target.value))}/></label>}
       <Button className="resource-icon" title="刷新资源" aria-label="刷新资源" disabled={loading} onClick={reload}><RefreshCw size={16}/></Button>
     </Toolbar>
-    {c.section==="recent" && <GlassSegments className="resource-recents" aria-label="最近使用方式">
-      {(["created_desc","updated_desc","viewed_desc"] as const).map((sort,i)=>
-        <button key={sort} type="button" aria-pressed={sort===c.sort}
-          onClick={()=>change({sort})}>{["最近添加","最近更新","最近查看"][i]}</button>)}
-    </GlassSegments>}
     {c.section==="collections" && <Toolbar label="选择我的集合" className="resource-view-bar">
       {!!choices.length && <AaosSelect label="集合" value={c.collection||choices[0]}
         options={choices.map(value=>({value,label:value}))} onValueChange={collection=>change({collection})}/>}

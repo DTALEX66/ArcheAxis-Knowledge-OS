@@ -77,7 +77,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   display:block;margin:0 10px 10px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--aaos-text);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > .aaos-rail-title {
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) .aaos-rail-title {
   display:block;margin:0 10px 10px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--aaos-text);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
@@ -301,3 +301,18 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .stitch-teaching-entry-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 nav svg.size-4 { width:1rem; height:1rem; }
 nav svg.shrink-0 { flex-shrink:0; }
+
+/* The stack stays within the one existing glass plane. Hidden controls remain
+   mounted to preserve local tab state, but cannot enter the focus order. */
+.aaos-secondary-rail > :is(.aaos-rail-primary,.aaos-rail-subdrawer):not([hidden]) {display:contents}
+.aaos-secondary-rail > :is(.aaos-rail-primary,.aaos-rail-subdrawer)[hidden] {display:none!important}
+.aaos-rail-detail {display:flex;flex-direction:column;min-width:0;gap:4px}
+.aaos-rail-chevron {margin-inline-start:auto;opacity:.68}
+.aaos-rail-detail [data-rail-back] {margin-block-end:6px}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  html:not([data-optical-motion=off]) .aaos-rail-detail {animation:aaos-rail-enter 210ms cubic-bezier(.2,.75,.2,1)}
+}
+@keyframes aaos-rail-enter {
+  from {opacity:.25;transform:translateX(16px)}
+  to {opacity:1;transform:none}
+}

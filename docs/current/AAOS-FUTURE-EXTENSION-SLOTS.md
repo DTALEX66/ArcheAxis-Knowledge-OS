@@ -1,13 +1,13 @@
 # AAOS 未来扩展 26 项：页面容器、扩展槽与接入合同
 
-**as-of 2026-12-27 · 候选 `88593db3d84934e68e2ca112923f530370e81031` · 26 项全部 PLANNED_NOT_INTEGRATED。**
+**SUP-053 业务归位 · 历史证据截至 2026-12-27 候选 `88593db3d84934e68e2ca112923f530370e81031` · 26 项全部 PLANNED_NOT_INTEGRATED。**
 
-本文件是既有 535 条中 26 个未来能力（F01–F26）的**规划合同**，不是已接入、已安装、已授权或已验收声明。不新增能力 ID、不新增一级导航、不新建第二套桌面壳、不在业务区堆放空占位或虚假可用按钮。现行决定见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 与[当前能力映射](AAOS-CAPABILITY-INTERFACE-MAP.md)；研究来源见[2026-12-25 未来蓝图](../../reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md)。
+本文件是既有 535 条中 26 个未来能力（F01–F26）的**规划合同**，不是已接入、已安装、已授权或已验收声明。不新增能力 ID、不新增一级导航、不新建第二套桌面壳、不在业务区堆放空占位或虚假可用按钮。现行决定见[SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)，历史依据见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 与[当前能力映射](AAOS-CAPABILITY-INTERFACE-MAP.md)；研究来源见[2026-12-25 未来蓝图](../../reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md)。
 
 ## 1. 总则（26 项共同遵守）
 
 - **定位**：F01–F26 是既有登记，只是尚未接入；不是新发现，也不是可执行能力。当前 `integrated/installed/enabled/authorized` 全部为 `false`，`ui_action_allowed=false`。
-- **页面与容器**：只在既有 22 页的真实业务上下文、对象级工具栏、右侧检视器或受控扩展槽出现；未接时不渲染可执行按钮/空占位，仅在 P17 能力目录与 P15 资源扩展显示登记名称、来源、未接原因。
+- **页面与容器**：沿用既有业务归属，在 23 页与协作的真实业务上下文、对象级工具栏、右侧检视器或受控扩展槽出现；未接时不渲染可执行按钮/空占位，仅在 P17 能力目录与 P15 资源扩展显示登记名称、来源、未接原因。
 - **不导入完整独立 UI、不嵌入网页冒充**：OpenMAIC/DeepTutor/外部产品仍只按模块/合同适配；不复制其整站壳、账号、数据库或自动联网。详见[上游融合缺口](AAOS-UPSTREAM-FUSION-GAPS.md)。
 - **注册/启用/授权/执行分离**：安装≠启用≠授权≠真实执行≠已验收；所有写入仅由 Rust Core 执行，worker/adapter 只产出候选，校验后原子提交。
 - **默认关闭与失败降级**：无授权/无模型/无网络/版本不匹配/超预算均 fail-closed，清晰显示原因；旧历史与原件保留。
@@ -22,30 +22,30 @@
 
 | ID | 既有标签 | 优先级 | 落点/容器 | 拟槽位 | 工具栏/入口（拟） | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `F01` | 学术数据库检索与专用连接器/全文资格 | P1–P2 | P05 研究空间 · 专题研究 · 文献与批注 / 检索结果区 | `research.sourceProvider` | P05 文献检索区「来源连接器」；未接时不渲染按钮，仅在空态/说明显示未接 | `PLANNED_NOT_INTEGRATED` |
-| `F02` | 专业方法、实验、结果/Rubric 与研发项目版本线 | P2 | P05 研究空间 · 专题研究 · 方法与结果；P10/P16 证据包 | `research.methodRecord` | P05 研究工具区「实验/方法记录」；未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
-| `F03` | Zotero / PaperQA2 科研工作流衔接 | P1–P2 | P05 研究空间 · 文献与批注；P03 固定 PDF 阅读 | `research.citationBridge` | P05 文献条目「在 Zotero/固定 PDF 中核对」；P03 批注工具条（拟） | `PLANNED_NOT_INTEGRATED` |
-| `F04` | Asta / 科研 Agent / Intern-S2 / 端砚候选 | P3 | P05 研究空间 · 研究助手/待核结果；P22 任务回执 | `research.agentTask` | P05 研究工具区「科研 Agent 任务」；P22 显示同一 Job（拟） | `PLANNED_NOT_INTEGRATED` |
-| `F05` | AstaBench / OpenScholar 研究线索资格 | P2 | P05 研究空间 · 评测报告；P14 独立复测 | `research.benchmarkSuite` | P05 研究工具区「基准评测」；P14 评测表单（拟） | `PLANNED_NOT_INTEGRATED` |
-| `F06` | 自动文献综述、专业依据核验、真人研究验收 | P2 | P05 研究空间 · 检索协议、去重、筛选双审、证据表、签收 | `research.reviewProtocol` | P05 文献区「综述工作流」；未接时不显示可执行按钮 | `PLANNED_NOT_INTEGRATED` |
-| `F07` | GraphRAG 多跳、别名消歧、自动实体关系推断 | P2 | P04 双链与图谱 / P05 研究空间 · 关系检视 | `graph.relationInspector` | P04/P05 关系面板「实体/证据关系」；推断默认候选 | `PLANNED_NOT_INTEGRATED` |
-| `F08` | 连续增量图索引与大型图布局 | P2 | P04/P05/P21 · 局部图、大图布局与查找 | `graph.incrementalIndex` | P04/P21 图谱工具栏「重建索引/滞后状态」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
-| `F09` | 参数仿真、单位算法版本、初始条件、结果/实验记录，Manim/浏览器计算/Python/WASM 候选 | P2 | P05 研究空间 · 实验；P07 课件；P21 结果图 | `research.simulationAdapter` | P05/P07 内容工具区「参数仿真」；未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
-| `F10` | Kiwix 离线检索、Webrecorder / ReplayWeb.page 网页快照、SearXNG 候选、Wikidata 仅线索 | P1 | P02 知识库 · 检索/网页原件；P03 阅读；P16 导入 | `library.snapshotReader` | P02/P16「离线快照/静态回放」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
-| `F11` | 外部模型/软件归纳经验知识、规则与技能、自动提炼候选及跨会话/客户端范围 | P0–P1 | P13 项目记忆与上下文 · 候选/资产；P14 纠正；P22 回执 | `ai.memoryAdapter` | P13 资产区「提炼候选/记忆适配器」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
-| `F12` | 跨项目范围、冲突/变化/失效线索、授权后真实采用影响 | P0–P1 | P13 项目记忆与上下文 · 状态/撤销；P14 盲测；P20 历史 | `ai.scopeConflictInspector` | P13 范围/冲突检视器；未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
+| `F01` | 学术数据库检索与专用连接器/全文资格 | P1–P2 | P05 文献与证据 · 公开检索结果区 | `research.sourceProvider` | P05 文献检索区「来源连接器」；未接时不渲染按钮，仅在空态/说明显示未接 | `PLANNED_NOT_INTEGRATED` |
+| `F02` | 专业方法、实验、结果/Rubric 与研发项目版本线 | P2 | P05 研究方案与方法 · 方法与数据分析 / 计算笔记和复现，P10/P16 仅引用证据包 | `research.methodRecord` | P05 研究方案与方法 · 方法与数据分析中的方法记录，未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
+| `F03` | Zotero / PaperQA2 科研工作流衔接 | P1–P2 | P05 文献与证据 · 文献与批注 / 引用，P03 固定 PDF 阅读 | `research.citationBridge` | P05 文献条目「在 Zotero/固定 PDF 中核对」；P03 批注工具条（拟） | `PLANNED_NOT_INTEGRATED` |
+| `F04` | Asta / 科研 Agent / Intern-S2 / 端砚候选 | P3 | P05 文献与证据 · 研究对话 / 待核结果，P22 任务回执 | `research.agentTask` | P05 文献与证据 · 研究对话中的外部任务引用，P22 仅引用同一任务回执 | `PLANNED_NOT_INTEGRATED` |
+| `F05` | AstaBench / OpenScholar 研究线索资格 | P2 | P05 文献与证据 · 研究对话 / 评测报告，P14 独立复测 | `research.benchmarkSuite` | P05 文献与证据 · 研究对话中的基准评测报告，P14 独立复测另行核验 | `PLANNED_NOT_INTEGRATED` |
+| `F06` | 自动文献综述、专业依据核验、真人研究验收 | P2 | P05 文献与证据 · 文献与批注 / 综述证据表（research.evidence） | `research.reviewProtocol` | 固定文献的综述与筛选协议，双审只约束所选协议，不限制普通入库；未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
+| `F07` | GraphRAG 多跳、别名消歧、自动实体关系推断 | P2 | P05 文献与证据 · 研究对话 / 证据关系，P04 关系引用 | `graph.relationInspector` | P05 研究对话中的实体和证据关系，P04 仅关联引用，推断默认候选 | `PLANNED_NOT_INTEGRATED` |
+| `F08` | 连续增量图索引与大型图布局 | P2 | P05 文献与证据 · 研究对话 / 图索引，P04/P21 图引用 | `graph.incrementalIndex` | P05 研究对话中的图索引状态，P04/P21 仅关联引用，未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F09` | 参数仿真、单位算法版本、初始条件、结果/实验记录，Manim/浏览器计算/Python/WASM 候选 | P2 | P05 实验与仿真 · 实验记录与仿真结果（research.notes，experiments 与 references） | `research.simulationAdapter` | 固定实验记录的参数、单位与外部结果引用；P07/P21 仅引用结果，未接时不渲染执行控件 | `PLANNED_NOT_INTEGRATED` |
+| `F10` | Kiwix 离线检索、Webrecorder / ReplayWeb.page 网页快照、SearXNG 候选、Wikidata 仅线索 | P1 | P02 原件与转换 · 全部原件 / 离线快照，P03 阅读，P16 导入 | `library.snapshotReader` | P02/P16「离线快照/静态回放」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F11` | 外部模型/软件归纳经验知识、规则与技能、自动提炼候选及跨会话/客户端范围 | P0–P1 | P13 知识与记忆 · AI 资产候选 / 规则与技能，P14 纠正，P22 回执 | `ai.memoryAdapter` | P13 资产区「提炼候选/记忆适配器」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F12` | 跨项目范围、冲突/变化/失效线索、授权后真实采用影响 | P0–P1 | P13 知识与记忆 · AI 资产候选 / 冲突、适用范围与撤回，P14 盲测，P20 历史 | `ai.scopeConflictInspector` | P13 范围/冲突检视器；未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
 | `F13` | 可选参数训练实验、资源及回滚 | P4 | P19 设置、权限与恢复 · 模型实验（独立选项） | `settings.trainingExperiment` | P19 模型实验区「参数训练实验」；默认关闭，未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F14` | 将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证 | P0–P1 | P19 设置 · 模型与匹配；P22 预算/任务 | `settings.providerBudget` | P19 模型配置「Provider/预算」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F15` | 全局联网/外发/日志策略、数据出境和目的地、受控凭据引用 | P0 | P19 设置 · 隐私与权限；P13/P22 调用预览 | `settings.egressPolicy` | P19 隐私区「联网与数据出境策略」；默认拒绝 | `PLANNED_NOT_INTEGRATED` |
-| `F16` | 跨设备同步、协作、三方冲突、加密密钥恢复与移动适配 | P1 | 协作（全局只读）/ P16 交换互通 / P19 备份 / P01 续读 | `exchange.syncAdapter` | P16 同步面板「跨设备/三方冲突」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
-| `F17` | 新增受限 Job 的主体与对象、预算、状态/检查点/回执和受限 runner | P2 | P22 任务与记录；P05/P10/P13 上下文入口 | `job.receiptView` | P22 任务工具栏「受限 Job」；上下文入口（拟） | `PLANNED_NOT_INTEGRATED` |
+| `F16` | 跨设备同步、协作、三方冲突、加密密钥恢复与移动适配 | P1 | 协作 · 共享交接 / 交接版本与差异（handoff.fixedReference） | `exchange.syncAdapter` | 协作交接中的固定引用只读预览，跨设备同步与三方冲突处理未接入时不显示执行控件 | `PLANNED_NOT_INTEGRATED` |
+| `F17` | 新增受限 Job 的主体与对象、预算、状态/检查点/回执和受限 runner | P2 | P22 任务与记录 · AI 任务记录 / 已核历史回执（ai.taskInspector） | `job.receiptView` | P22 历史回执详情，关联未来受限任务执行器，查看回执不触发任务 | `PLANNED_NOT_INTEGRATED` |
 | `F18` | Worker / Plugin / Skill / Provider / Tool 的独立身份、版本与接入资格 | P1 | P15 资源与扩展 · 插件目录；P17/P18 详情；P19 配置 | `settings.extensionRegistry` | P15 扩展目录「安装/启停/版本」；未接时不显示可执行控件 | `PLANNED_NOT_INTEGRATED` |
-| `F19` | 外部内容静态受限呈现、外部生产者与审阅守门 | P1–P2 | P03/P07/P10/P16/协作只读检视 | `content.staticRenderer` | 内容检视器「静态内容」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F19` | 外部内容静态受限呈现、外部生产者与审阅守门 | P1–P2 | 协作 · 共享交接 / 外部成果只读审阅，P03/P07/P10/P16 引用 | `content.staticRenderer` | 内容检视器「静态内容」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F20` | API 专用适配，登记方向、版本、对象、权限、拒绝与读回 | P1–P2 | P15 资源与扩展 · 接口资格；P13 工具；P05/P22 结果 | `settings.apiAdapter` | P15 接口目录「API 适配器」；操作处（拟） | `PLANNED_NOT_INTEGRATED` |
 | `F21` | CLI 专用适配范围与输入输出/错误/停止回执 | P2 | P15 接口资格；P05/P10 专业任务；P22 停止 | `settings.cliAdapter` | P15 接口目录「CLI 适配器」；任务停止（拟） | `PLANNED_NOT_INTEGRATED` |
 | `F22` | SDK 专用适配、版本与宿主匹配资格 | P1–P2 | P15 接口资格/详情；P13/P22 调用 | `settings.sdkAdapter` | P15 接口目录「SDK 适配器」；详情（拟） | `PLANNED_NOT_INTEGRATED` |
 | `F23` | MCP 实际对象边界、用户授权、外发和失败回执 | P2 | P15 接口资格；P13 工具；P22 回执 | `settings.mcpAdapter` | P15「MCP 工具」；调用授权面板（拟） | `PLANNED_NOT_INTEGRATED` |
-| `F24` | 复杂自动编排走独立外部执行/协作路径 | P3 | 协作 / P16 交接与 P22 回执；P05 成果 | `exchange.orchestrationHandoff` | P16 交接面板「外部编排」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F24` | 复杂自动编排走独立外部执行/协作路径 | P3 | 协作 · 共享交接 / 协作任务与结果引用（handoff.fixedReference），P22 关联回执，P05 关联成果 | `exchange.orchestrationHandoff` | 协作交接中的固定引用只读预览，外部编排未接时不显示执行控件 | `PLANNED_NOT_INTEGRATED` |
 | `F25` | 外部工具的双向/增量/三方语义等价、跨平台公式、时间单位、完整媒体交换包 | P1 | P16 交换互通 · 平台×方向×版本×样本；P20 历史 | `exchange.lossReport` | P16 互通面板「损失预检/冲突」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F26` | 远端服务连通、许可来源下载、校验、安装、维护与升级 | P1–P2 | P15 安装资格；P19 维护/回滚 | `settings.installLifecycle` | P15 安装管理「来源/下载/校验/升级」；未接时不显示可执行控件 | `PLANNED_NOT_INTEGRATED` |
 
@@ -56,10 +56,12 @@
 ### F01 · 学术数据库检索与专用连接器/全文资格
 
 - **优先级 / 状态**：P1–P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 专题研究 · 文献与批注 / 检索结果区（P05 研究空间；文献与批注 / 文献检索资格及原文）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05 文献检索区「来源连接器」；未接时不渲染按钮，仅在空态/说明显示未接；对象上下文：选中研究专题/关键词/文献。
+- **落点/容器**：P05 文献与证据 · 公开检索结果区（P05 · 文献与证据 / 公开检索）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 文献检索区「来源连接器」；未接时不渲染按钮，仅在空态/说明显示未接；对象上下文：检索协议、来源与全文资格。
 - **扩展槽 / 承载**：`research.sourceProvider`（扩展槽（规划；未接入）；kind=Provider/Adapter（拟））。
+- 当前技术宿主 `research.publicLookup` 接受 research-topic、source、document，仅描述对象边界。
 - **数据对象**：检索协议、来源资格、DOI/摘录、全文可用性、引用与缓存。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为检索式、数据库、时间与许可范围，输出为来源链接、摘要、全文可用性与引用。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Provider/Adapter（拟）; allowedSlots=[research.sourceProvider]; objectTypes=[检索协议、来源资格、DOI/摘录、全文可用性、引用与缓存]; refs=[F01]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 文献检索区「来源连接器」；未接时不渲染按钮，仅在空态/说明显示未接。
 - **版本兼容**：来源 API 与适配器版本锁定；OpenAlex/Crossref/Zotero 等以实际官方版本为准；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -76,15 +78,17 @@
 ### F02 · 专业方法、实验、结果/Rubric 与研发项目版本线
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 专题研究 · 方法与结果；P10/P16 证据包（P05 研究空间；假设与方法 / 实验记录与成果）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05 研究工具区「实验/方法记录」；未接时不渲染；对象上下文：选中专题/方法或实验计划。
+- **落点/容器**：P05 研究方案与方法 · 方法与数据分析 / 计算笔记和复现，P10/P16 仅引用证据包（P05 · 研究方案与方法 / 方法与数据分析中的方法记录）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 研究方案与方法 · 方法与数据分析中的方法记录，未接时不渲染；对象上下文：方法、变量、引用和评价标准。
 - **扩展槽 / 承载**：`research.methodRecord`（扩展槽（规划；未接入）；kind=Worker/Adapter（拟））。
+- 当前技术宿主 `research.notes` 接受 research-topic、document，仅描述对象边界。
 - **数据对象**：方法、变量、单位、算法/环境版本、初始条件、结果、人工 Rubric、版本线。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为方法、条件、数据引用和评价标准，输出为方法记录、结果引用和评价依据。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Adapter（拟）; allowedSlots=[research.methodRecord]; objectTypes=[方法、变量、单位、算法/环境版本、初始条件、结果、人工 Rubric、版本线]; refs=[F02]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 研究工具区「实验/方法记录」；未接时不渲染。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 研究方案与方法 · 方法与数据分析中的方法记录，未接时不渲染。
 - **版本兼容**：RO-Crate/FAIR 与外部宿主版本锁定；算法与单位版本随记录固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：本地记录；调用专业宿主/外部执行需单独授权与隔离；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 研究工具区「实验/方法记录」；未接时不渲染 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 研究方案与方法 · 方法与数据分析中的方法记录，未接时不渲染 默认不渲染。
 - **失败降级**：无引擎时仅登记计划与外部交接；不可复算时明确标注，不冒结果；无静默成功、无假数据占位。
 - **卸载**：移除适配器；保留方法/结果记录与固定版本；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：V2 不覆盖 V1；证据包版本化，未知字段保留；迁移失败回滚；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -96,10 +100,12 @@
 ### F03 · Zotero / PaperQA2 科研工作流衔接
 
 - **优先级 / 状态**：P1–P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 文献与批注；P03 固定 PDF 阅读（P05 研究空间；文献与批注 / 文献检索资格及原文）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05 文献条目「在 Zotero/固定 PDF 中核对」；P03 批注工具条（拟）；对象上下文：选中研究专题/关键词/文献。
+- **落点/容器**：P05 文献与证据 · 文献与批注 / 引用，P03 固定 PDF 阅读（P05 · 文献与证据 / 文献与批注中的引用）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 文献条目「在 Zotero/固定 PDF 中核对」；P03 批注工具条（拟）；对象上下文：文献、书目、原文和批注。
 - **扩展槽 / 承载**：`research.citationBridge`（扩展槽（规划；未接入）；kind=Adapter（拟））。
+- 当前技术宿主 `research.evidence` 接受 research-topic、source、document，仅描述对象边界。
 - **数据对象**：书目/BibTeX、附件、批注锚、固定 PDF 版本。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为书目或附件、原文位置与摘录，输出为可回查的书目、引文和批注锚点。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Adapter（拟）; allowedSlots=[research.citationBridge]; objectTypes=[书目/BibTeX、附件、批注锚、固定 PDF 版本]; refs=[F03]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 文献条目「在 Zotero/固定 PDF 中核对」；P03 批注工具条（拟）。
 - **版本兼容**：Zotero API/客户端版本与本地库版本单独核对；PDF 固定版本；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -116,15 +122,17 @@
 ### F04 · Asta / 科研 Agent / Intern-S2 / 端砚候选
 
 - **优先级 / 状态**：P3；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 研究助手/待核结果；P22 任务回执（P05 研究空间；研究工具 / 图谱与来源线索）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05 研究工具区「科研 Agent 任务」；P22 显示同一 Job（拟）；对象上下文：选中专题与固定证据。
+- **落点/容器**：P05 文献与证据 · 研究对话 / 待核结果，P22 任务回执（P05 · 文献与证据 / 研究对话中的外部任务引用）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 文献与证据 · 研究对话中的外部任务引用，P22 仅引用同一任务回执；对象上下文：研究计划、委托范围与结果引用。
 - **扩展槽 / 承载**：`research.agentTask`（扩展槽（规划；未接入）；kind=Worker/Tool（拟））。
+- 当前技术宿主 `research.tools` 接受 research-topic、document、knowledge，仅描述对象边界。
 - **数据对象**：问题、步骤、来源、预算、任务范围、回执、失败/停止。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为研究问题、允许步骤、来源范围与预算，输出为待核结果、证据与任务回执。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Tool（拟）; allowedSlots=[research.agentTask]; objectTypes=[问题、步骤、来源、预算、任务范围、回执、失败/停止]; refs=[F04]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 研究工具区「科研 Agent 任务」；P22 显示同一 Job（拟）。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 文献与证据 · 研究对话中的外部任务引用，P22 仅引用同一任务回执。
 - **版本兼容**：Agent/模型/工具版本锁定；外部服务按官方接口版本；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：模型调用与外部执行需逐用途授权；预算/范围明确；撤权迟回拒绝；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 研究工具区「科研 Agent 任务」；P22 显示同一 Job（拟） 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 文献与证据 · 研究对话中的外部任务引用，P22 仅引用同一任务回执 默认不渲染。
 - **失败降级**：无授权/无模型/超预算：不发起，保留计划与失败原因；不显示成功；无静默成功、无假数据占位。
 - **卸载**：移除适配器，保留历史任务与回执只读；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：旧任务与来源保留；新版本不回写旧回执；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -136,15 +144,17 @@
 ### F05 · AstaBench / OpenScholar 研究线索资格
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 评测报告；P14 独立复测（P05 研究空间；研究工具 / 图谱与来源线索）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05 研究工具区「基准评测」；P14 评测表单（拟）；对象上下文：选中专题与固定证据。
+- **落点/容器**：P05 文献与证据 · 研究对话 / 评测报告，P14 独立复测（P05 · 文献与证据 / 研究对话中的评测报告）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 文献与证据 · 研究对话中的基准评测报告，P14 独立复测另行核验；对象上下文：基准样本、评测方案与报告。
 - **扩展槽 / 承载**：`research.benchmarkSuite`（扩展槽（规划；未接入）；kind=Worker/Tool（拟））。
+- 当前技术宿主 `research.tools` 接受 research-topic、document，仅描述对象边界。
 - **数据对象**：冻结题集/题源、模型、时限、预算、隔离、评分与引用回查。
+- 以冻结样本摘要、模型版本和评测协议定位。输入为所选样本、评分规则、隔离范围与预算，输出为评测报告和原始证据引用。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Tool（拟）; allowedSlots=[research.benchmarkSuite]; objectTypes=[冻结题集/题源、模型、时限、预算、隔离、评分与引用回查]; refs=[F05]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 研究工具区「基准评测」；P14 评测表单（拟）。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 文献与证据 · 研究对话中的基准评测报告，P14 独立复测另行核验。
 - **版本兼容**：基准集/题源/模型/评分器版本冻结；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：模型/测试集/外部服务授权；测试隔离；不得以排行榜代替本产品验收；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 研究工具区「基准评测」；P14 评测表单（拟） 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 文献与证据 · 研究对话中的基准评测报告，P14 独立复测另行核验 默认不渲染。
 - **失败降级**：缺模型/缺题集/超时：报告 NOT_RUN 与原因，不伪造分数；无静默成功、无假数据占位。
 - **卸载**：移除评测运行器；保留历史评测记录；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：新基准版本不改写旧结果；题集冻结、评分器版本可回查；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -156,15 +166,17 @@
 ### F06 · 自动文献综述、专业依据核验、真人研究验收
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 检索协议、去重、筛选双审、证据表、签收（P05 研究空间；导出 / 文献综述、原文及摘要）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05 文献区「综述工作流」；未接时不显示可执行按钮；对象上下文：选中专题/已核对文献与成果。
+- **落点/容器**：P05 文献与证据 · 文献与批注 / 综述证据表（research.evidence）（P05 · 文献与证据 / 文献与批注中的综述和证据表）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：固定文献的综述与筛选协议，双审只约束所选协议，不限制普通入库；未接时不渲染；对象上下文：固定文献、筛选记录、撤稿标记与证据快照。
 - **扩展槽 / 承载**：`research.reviewProtocol`（扩展槽（规划；未接入）；kind=Plugin/Worker（拟））。
-- **数据对象**：冻结检索式、筛选理由、双人筛选、证据快照、排除原因、人工签收。
-- **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Plugin/Worker（拟）; allowedSlots=[research.reviewProtocol]; objectTypes=[冻结检索式、筛选理由、双人筛选、证据快照、排除原因、人工签收]; refs=[F06]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 文献区「综述工作流」；未接时不显示可执行按钮。
+- 当前技术宿主 `research.evidence` 接受 research-topic、document，仅描述对象边界。
+- **数据对象**：专题固定文献、引用锚、检索式、筛选理由、证据快照、分歧、排除原因与可选复核。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为检索协议、文献版本、纳排条件和依据，输出为综述候选、筛选理由、分歧与可核查引文。
+- **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Plugin/Worker（拟）; allowedSlots=[research.reviewProtocol]; objectTypes=[专题固定文献、引用锚、检索式、筛选理由、证据快照、分歧、排除原因与可选复核]; refs=[F06]; 许可/来源须逐项核验。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：固定文献的综述与筛选协议，双审只约束所选协议，不限制普通入库；未接时不渲染。
 - **版本兼容**：检索式/协议版本冻结；来源快照 hash；外部工具版本核对；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：文献访问与模型调用授权；人工签收独立；不外发未授权全文；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 文献区「综述工作流」；未接时不显示可执行按钮 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：固定文献的综述与筛选协议，双审只约束所选协议，不限制普通入库；未接时不渲染 默认不渲染。
 - **失败降级**：缺全文/二审/模型时只显示已有证据与未完成状态，不自动签收；无静默成功、无假数据占位。
 - **卸载**：移除工作流适配器；保留证据表、排除理由与签收记录；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：协议版本化，旧筛选记录只读；新增来源保留旧快照；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -176,15 +188,17 @@
 ### F07 · GraphRAG 多跳、别名消歧、自动实体关系推断
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P04 双链与图谱 / P05 研究空间 · 关系检视（P05 研究空间；研究工具 / 图谱与来源线索）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P04/P05 关系面板「实体/证据关系」；推断默认候选；对象上下文：选中专题与固定证据。
+- **落点/容器**：P05 文献与证据 · 研究对话 / 证据关系，P04 关系引用（P05 · 文献与证据 / 研究对话中的证据关系）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 研究对话中的实体和证据关系，P04 仅关联引用，推断默认候选；对象上下文：主张、证据、关系及推断来源。
 - **扩展槽 / 承载**：`graph.relationInspector`（扩展槽（规划；未接入）；kind=Worker/Adapter（拟））。
+- 当前技术宿主 `research.tools` 接受 research-topic、document、knowledge，仅描述对象边界。
 - **数据对象**：实体别名、边、方向、来源、版本、时间、候选/互斥/撤回。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为待比较主张、实体和原文锚点，输出为支持、反证、关系路径与不确定性。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Adapter（拟）; allowedSlots=[graph.relationInspector]; objectTypes=[实体别名、边、方向、来源、版本、时间、候选/互斥/撤回]; refs=[F07]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P04/P05 关系面板「实体/证据关系」；推断默认候选。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 研究对话中的实体和证据关系，P04 仅关联引用，推断默认候选。
 - **版本兼容**：图索引版本与来源版本绑定；抽取器/模型版本固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：推断关系默认候选，不得自动成为事实；撤回即拒；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P04/P05 关系面板「实体/证据关系」；推断默认候选 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 研究对话中的实体和证据关系，P04 仅关联引用，推断默认候选 默认不渲染。
 - **失败降级**：无图/无模型：表格与列表回退；未知/互斥边显式标注；无静默成功、无假数据占位。
 - **卸载**：移除图投影与推断索引；保留来源与人工确认关系；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：图索引可重建；旧版本边的来源/时间保留；不覆盖人工决定；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -196,15 +210,17 @@
 ### F08 · 连续增量图索引与大型图布局
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P04/P05/P21 · 局部图、大图布局与查找（P05 研究空间；研究工具 / 图谱与来源线索）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P04/P21 图谱工具栏「重建索引/滞后状态」；未接时不显示；对象上下文：选中专题与固定证据。
+- **落点/容器**：P05 文献与证据 · 研究对话 / 图索引，P04/P21 图引用（P05 · 文献与证据 / 研究对话中的图索引）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P05 研究对话中的图索引状态，P04/P21 仅关联引用，未接时不显示；对象上下文：专题关系图和索引快照。
 - **扩展槽 / 承载**：`graph.incrementalIndex`（扩展槽（规划；未接入）；kind=Worker/Tool（拟））。
+- 当前技术宿主 `research.tools` 接受 research-topic、document，仅描述对象边界。
 - **数据对象**：事件水位、增量索引、渐进布局、取消、缓存限额、表格回退。
+- 以专题 ID、研究记录修订、文献固定版本与引用锚点定位。输入为变更序列、索引水位与局部范围，输出为增量索引与可追溯布局。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Tool（拟）; allowedSlots=[graph.incrementalIndex]; objectTypes=[事件水位、增量索引、渐进布局、取消、缓存限额、表格回退]; refs=[F08]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P04/P21 图谱工具栏「重建索引/滞后状态」；未接时不显示。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05 研究对话中的图索引状态，P04/P21 仅关联引用，未接时不显示。
 - **版本兼容**：索引 schema 与图算法版本锁定；可重建；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：本地派生索引；资源预算、取消与限额；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P04/P21 图谱工具栏「重建索引/滞后状态」；未接时不显示 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05 研究对话中的图索引状态，P04/P21 仅关联引用，未接时不显示 默认不渲染。
 - **失败降级**：大图超限：降级为局部图/列表；显示滞后/截断；不静默丢节点；无静默成功、无假数据占位。
 - **卸载**：移除派生索引与缓存；源数据不动；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：全量重建前保留旧索引只读；水位迁移失败回滚；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -216,16 +232,18 @@
 ### F09 · 参数仿真、单位算法版本、初始条件、结果/实验记录，Manim/浏览器计算/Python/WASM 候选
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P05 研究空间 · 实验；P07 课件；P21 结果图（P05 研究空间；研究工具 / 参数、比较和结果登记）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P05/P07 内容工具区「参数仿真」；未接时不渲染；对象上下文：选中专题/假设/外部仿真候选。
+- **落点/容器**：P05 实验与仿真 · 实验记录与仿真结果（research.notes，experiments 与 references）（P05 · 实验与仿真 / 实验记录与仿真结果）。落点宿主组件：`frontend/src/spaces/CanonicalResearchSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：固定实验记录的参数、单位与外部结果引用；P07/P21 仅引用结果，未接时不渲染执行控件；对象上下文：实验、参数、单位和外部结果引用。
 - **扩展槽 / 承载**：`research.simulationAdapter`（扩展槽（规划；未接入）；kind=Worker/Tool（拟））。
-- **数据对象**：参数、单位、算法版本、初始条件、结果、实验记录、误差。
-- **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Tool（拟）; allowedSlots=[research.simulationAdapter]; objectTypes=[参数、单位、算法版本、初始条件、结果、实验记录、误差]; refs=[F09]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P05/P07 内容工具区「参数仿真」；未接时不渲染。
+- 当前技术宿主 `research.notes` 接受 research-topic、document，仅描述对象边界。
+- **数据对象**：实验记录、数据摘要、参数、单位、算法版本、初始条件、仿真结果、误差和工程产物引用。
+- 以专题修订、数据摘要、算法版本与结果来源定位。输入为参数值、单位、初始条件与外部产物引用，输出为实验记录、结果引用、误差与复现依据。
+- **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Tool（拟）; allowedSlots=[research.simulationAdapter]; objectTypes=[实验记录、数据摘要、参数、单位、算法版本、初始条件、仿真结果、误差和工程产物引用]; refs=[F09]; 许可/来源须逐项核验。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：固定实验记录的参数、单位与外部结果引用；P07/P21 仅引用结果，未接时不渲染执行控件。
 - **版本兼容**：引擎/算法/单位版本锁定；Manim/Jupyter/WASM 按实际版本；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：沙箱/隔离执行；资源配额；专业 CAD/CAE 留外部宿主；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P05/P07 内容工具区「参数仿真」；未接时不渲染 默认不渲染。
-- **失败降级**：无引擎/不支持单位：仅计划/外部交接；失败不显示结果；无静默成功、无假数据占位。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：固定实验记录的参数、单位与外部结果引用；P07/P21 仅引用结果，未接时不渲染执行控件 默认不渲染。
+- **失败降级**：无引擎或单位不支持时保留实验记录和历史结果引用，不生成本次结果；无静默成功、无假数据占位。
 - **卸载**：移除执行适配器；保留参数、来源与输出 hash 记录；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：结果与参数版本化；不覆盖旧版；模型代码版本可回查；版本化、先备份/预检、未知字段保留、失败回滚。
 - **Core 拒错协议**：拒绝类为拟合同错误类，接入时必须映射到既有 Core 结构化错误合同；未接前不声明已实现具体 HTTP 码。拒绝时不写 SQLite/CAS、不产生成功回执，前端显示原因、对象/版本与重试条件，不把拒绝渲染为成功。 本项重点拒绝类：[UNIT_UNSUPPORTED, ENGINE_UNAVAILABLE, SANDBOX_DENIED, OUTPUT_HASH_MISMATCH]；实际错误码以接入时既有 Core 合同为准。
@@ -236,10 +254,12 @@
 ### F10 · Kiwix 离线检索、Webrecorder / ReplayWeb.page 网页快照、SearXNG 候选、Wikidata 仅线索
 
 - **优先级 / 状态**：P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P02 知识库 · 检索/网页原件；P03 阅读；P16 导入（P02 知识库；搜索、定位、固定来源与结果详情）。落点宿主组件：`frontend/src/spaces/CanonicalLibrarySpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P02/P16「离线快照/静态回放」；未接时不显示；对象上下文：已有资料/查询或保存位置。
+- **落点/容器**：P02 原件与转换 · 全部原件 / 离线快照，P03 阅读，P16 导入（P02 · 原件与转换 / 全部原件的离线快照）。落点宿主组件：`frontend/src/spaces/CanonicalLibrarySpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P02/P16「离线快照/静态回放」；未接时不显示；对象上下文：快照与静态摘录。
 - **扩展槽 / 承载**：`library.snapshotReader`（扩展槽（规划；未接入）；kind=Renderer/Adapter（拟））。
+- 当前技术宿主 `library.originalInspector` 接受 source、document，仅描述对象边界。
 - **数据对象**：ZIM/WACZ、URL、时刻、快照 hash、静态净化、离线读取。
+- 以来源 ID、原件 SHA-256、转换配置版本定位。输入为离线包、URL、采集时刻与检索式，输出为可回查的静态片段与快照定位。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Renderer/Adapter（拟）; allowedSlots=[library.snapshotReader]; objectTypes=[ZIM/WACZ、URL、时刻、快照 hash、静态净化、离线读取]; refs=[F10]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P02/P16「离线快照/静态回放」；未接时不显示。
 - **版本兼容**：ZIM/WACZ/回放器版本锁定；快照 hash 固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -256,10 +276,12 @@
 ### F11 · 外部模型/软件归纳经验知识、规则与技能、自动提炼候选及跨会话/客户端范围
 
 - **优先级 / 状态**：P0–P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P13 项目记忆与上下文 · 候选/资产；P14 纠正；P22 回执（P13 项目记忆与上下文；AI 资产候选 / 经验、规则与来源）。落点宿主组件：`frontend/src/spaces/CanonicalControlledAiSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P13 资产区「提炼候选/记忆适配器」；未接时不显示；对象上下文：选定项目、候选知识资产。
+- **落点/容器**：P13 知识与记忆 · AI 资产候选 / 规则与技能，P14 纠正，P22 回执（P13 · 知识与记忆 / AI 资产候选中的规则与技能）。落点宿主组件：`frontend/src/spaces/CanonicalAiAssetsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P13 资产区「提炼候选/记忆适配器」；未接时不显示；对象上下文：规则、技能、提示与经验来源。
 - **扩展槽 / 承载**：`ai.memoryAdapter`（扩展槽（规划；未接入）；kind=Adapter/Worker（拟））。
+- 当前技术宿主 `ai.assetInspector` 接受 ai-asset、knowledge、document，仅描述对象边界。
 - **数据对象**：来源、模型、规则/经验/技能、适用范围、候选、授权、撤回。
+- 以资产 ID、固定版本、来源记录及授权期限定位。输入为规则或经验、适用对象与限制，输出为可审阅的候选和来源引用。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Adapter/Worker（拟）; allowedSlots=[ai.memoryAdapter]; objectTypes=[来源、模型、规则/经验/技能、适用范围、候选、授权、撤回]; refs=[F11]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P13 资产区「提炼候选/记忆适配器」；未接时不显示。
 - **版本兼容**：上游 memory/adapter 版本锁定；规则/技能版本化；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -276,10 +298,12 @@
 ### F12 · 跨项目范围、冲突/变化/失效线索、授权后真实采用影响
 
 - **优先级 / 状态**：P0–P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P13 项目记忆与上下文 · 状态/撤销；P14 盲测；P20 历史（P13 项目记忆与上下文；AI 资产候选 / 经验、规则与来源）。落点宿主组件：`frontend/src/spaces/CanonicalControlledAiSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P13 范围/冲突检视器；未接时不渲染；对象上下文：选定项目、候选知识资产。
+- **落点/容器**：P13 知识与记忆 · AI 资产候选 / 冲突、适用范围与撤回，P14 盲测，P20 历史（P13 · 知识与记忆 / AI 资产候选中的冲突、适用范围与撤回）。落点宿主组件：`frontend/src/spaces/CanonicalAiAssetsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P13 范围/冲突检视器；未接时不渲染；对象上下文：资产冲突、授权和历史修订。
 - **扩展槽 / 承载**：`ai.scopeConflictInspector`（扩展槽（规划；未接入）；kind=Tool/Adapter（拟））。
+- 当前技术宿主 `ai.assetInspector` 接受 ai-asset，仅描述对象边界。
 - **数据对象**：项目、角色、资产、版本、用途、对象、期限、授权、冲突/过期/撤回。
+- 以资产 ID、固定版本、来源记录及授权期限定位。输入为范围、版本差异及撤回选择，输出为冲突清单与有效范围。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Tool/Adapter（拟）; allowedSlots=[ai.scopeConflictInspector]; objectTypes=[项目、角色、资产、版本、用途、对象、期限、授权、冲突/过期/撤回]; refs=[F12]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P13 范围/冲突检视器；未接时不渲染。
 - **版本兼容**：授权/资产/模型版本固定；旧审计只读；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -291,15 +315,17 @@
 - **Core 拒错协议**：拒绝类为拟合同错误类，接入时必须映射到既有 Core 结构化错误合同；未接前不声明已实现具体 HTTP 码。拒绝时不写 SQLite/CAS、不产生成功回执，前端显示原因、对象/版本与重试条件，不把拒绝渲染为成功。 本项重点拒绝类：[GRANT_EXPIRED_OR_REVOKED, SCOPE_CONFLICT, PURPOSE_MISMATCH]；实际错误码以接入时既有 Core 合同为准。
 - **对照候选（不等已接）**：Graphiti / OpenViking / Letta / Langfuse。
 - **建议验收（未执行）**：两个同名不同项目资料、过时/冲突、撤权拒新用，实际旧审计保留。
-- **交叉入口（登记）**：小栖不自动跨项目/跨设备授权或采用知识。
+- **交叉入口（登记）**：知知不自动跨项目/跨设备授权或采用知识。
 
 ### F13 · 可选参数训练实验、资源及回滚
 
 - **优先级 / 状态**：P4；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P19 设置、权限与恢复 · 模型实验（独立选项）（P19 设置、权限与恢复；模型与服务配置 / 资源、档位、预算及实验资格）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示；对象上下文：全局模型与配置信息。
+- **落点/容器**：P19 设置、权限与恢复 · 模型实验（独立选项）（P19 · 模型与匹配 / 参数训练实验与回滚）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示；对象上下文：基础模型、训练集和留出集。
 - **扩展槽 / 承载**：`settings.trainingExperiment`（扩展槽（规划；未接入）；kind=Worker/Plugin（拟））。
+- 当前技术宿主 `settings.models` 接受 workspace-settings，仅描述对象边界。
 - **数据对象**：授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚。
+- 以权重版本、样本摘要和环境版本定位。输入为授权样本、预算和回滚点，输出为独立实验产物及留出结果。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Plugin（拟）; allowedSlots=[settings.trainingExperiment]; objectTypes=[授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚]; refs=[F13]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示。
 - **版本兼容**：基础模型/训练器/数据版本固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -316,10 +342,12 @@
 ### F14 · 将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证
 
 - **优先级 / 状态**：P0–P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P19 设置 · 模型与匹配；P22 预算/任务（P19 设置、权限与恢复；模型与服务配置 / 资源、档位、预算及实验资格）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P19 模型配置「Provider/预算」；未接时不显示；对象上下文：全局模型与配置信息。
+- **落点/容器**：P19 设置 · 模型与匹配；P22 预算/任务（P19 · 模型与匹配 / 模型、用途与调用预算）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P19 模型配置「Provider/预算」；未接时不显示；对象上下文：模型配置、额度和调用条件。
 - **扩展槽 / 承载**：`settings.providerBudget`（扩展槽（规划；未接入）；kind=Provider/Adapter（拟））。
+- 当前技术宿主 `settings.models` 接受 workspace-settings，仅描述对象边界。
 - **数据对象**：Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执。
+- 以配置作用域、修订及适配版本定位。输入为模型、任务类型、资源与费用上限，输出为可用范围、匹配及预算状态。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Provider/Adapter（拟）; allowedSlots=[settings.providerBudget]; objectTypes=[Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执]; refs=[F14]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 模型配置「Provider/预算」；未接时不显示。
 - **版本兼容**：Provider/SDK 版本锁定；模型身份核对；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -336,10 +364,12 @@
 ### F15 · 全局联网/外发/日志策略、数据出境和目的地、受控凭据引用
 
 - **优先级 / 状态**：P0；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P19 设置 · 隐私与权限；P13/P22 调用预览（P19 设置、权限与恢复；策略说明、现有授权入口与诊断；全局编辑待接）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P19 隐私区「联网与数据出境策略」；默认拒绝；对象上下文：全局权限设置。
+- **落点/容器**：P19 设置 · 隐私与权限；P13/P22 调用预览（P19 · 隐私与权限 / 数据外发与凭据引用）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P19 隐私区「联网与数据出境策略」；默认拒绝；对象上下文：授权范围和凭据引用。
 - **扩展槽 / 承载**：`settings.egressPolicy`（扩展槽（规划；未接入）；kind=Core policy/Plugin（拟））。
+- 当前技术宿主 `settings.privacy` 接受 workspace-settings，仅描述对象边界。
 - **数据对象**：目的地、字段、用途、期限、凭据引用、日志脱敏、重放/过期。
+- 以配置作用域、修订及适配版本定位。输入为目的地、字段、用途和期限，输出为可审阅的范围、脱敏日志与授权状态。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Core policy/Plugin（拟）; allowedSlots=[settings.egressPolicy]; objectTypes=[目的地、字段、用途、期限、凭据引用、日志脱敏、重放/过期]; refs=[F15]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 隐私区「联网与数据出境策略」；默认拒绝。
 - **版本兼容**：策略 schema 版本化；目的地/字段变更需重审；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -356,15 +386,17 @@
 ### F16 · 跨设备同步、协作、三方冲突、加密密钥恢复与移动适配
 
 - **优先级 / 状态**：P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：协作（全局只读）/ P16 交换互通 / P19 备份 / P01 续读（PLOBAL-COLLAB 协作（全局只读）；当前仅本机固定引用只读；跨端/移动/同步待接）。落点宿主组件：`frontend/src/components/ProjectHandoffReader.tsx` → `frontend/src/components/ProjectHandoffReader.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P16 同步面板「跨设备/三方冲突」；未接时不显示；对象上下文：协作全局弹窗选中固定引用。
+- **落点/容器**：协作 · 共享交接 / 交接版本与差异（handoff.fixedReference）（GLOBAL-COLLAB · 共享交接 / 交接版本与差异）。落点宿主组件：`frontend/src/components/ProjectHandoffReader.tsx` → `frontend/src/components/ProjectHandoffReader.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：协作交接中的固定引用只读预览，跨设备同步与三方冲突处理未接入时不显示执行控件；对象上下文：设备、基线和双方引用。
 - **扩展槽 / 承载**：`exchange.syncAdapter`（扩展槽（规划；未接入）；kind=Adapter/Protocol（拟））。
+- 当前技术宿主 `handoff.fixedReference` 接受 handoff-reference，仅描述对象边界。
 - **数据对象**：本地 Core 主权、端身份、离线队列、三方差异、密钥、恢复、固定读位。
+- 以原库、对象 ID、固定版本、交接清单摘要定位。输入为交接基线、端身份与变更，输出为待处理差异、冲突及恢复依据。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Adapter/Protocol（拟）; allowedSlots=[exchange.syncAdapter]; objectTypes=[本地 Core 主权、端身份、离线队列、三方差异、密钥、恢复、固定读位]; refs=[F16]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P16 同步面板「跨设备/三方冲突」；未接时不显示。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：协作交接中的固定引用只读预览，跨设备同步与三方冲突处理未接入时不显示执行控件。
 - **版本兼容**：同步协议版本化；端版本/密钥版本核对；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：端授权与密钥恢复独立；不建第二主库/云业务服务器；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P16 同步面板「跨设备/三方冲突」；未接时不显示 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：协作交接中的固定引用只读预览，跨设备同步与三方冲突处理未接入时不显示执行控件 默认不渲染。
 - **失败降级**：离线/冲突/密钥不可用：本地只读、显式冲突，不静默覆盖；无静默成功、无假数据占位。
 - **卸载**：停止同步并撤销端；保留本地数据与冲突记录；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：同步状态版本化；冲突保留双方版本；失败回滚；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -376,15 +408,17 @@
 ### F17 · 新增受限 Job 的主体与对象、预算、状态/检查点/回执和受限 runner
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P22 任务与记录；P05/P10/P13 上下文入口（P22 任务与记录；调用与处理历史 / 请求、步骤、预算和取消回执）。落点宿主组件：`frontend/src/spaces/CanonicalControlledAiSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P22 任务工具栏「受限 Job」；上下文入口（拟）；对象上下文：选中真实请求或待接入任务。
+- **落点/容器**：P22 任务与记录 · AI 任务记录 / 已核历史回执（ai.taskInspector）（P22 · 任务与记录 / AI 任务记录中的已核历史回执）。落点宿主组件：`frontend/src/spaces/CanonicalMachineReceiptsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P22 历史回执详情，关联未来受限任务执行器，查看回执不触发任务；对象上下文：已读取的历史任务及拟接入的受限任务执行器。
 - **扩展槽 / 承载**：`job.receiptView`（扩展槽（规划；未接入）；kind=Worker/Runner（拟））。
+- 当前技术宿主 `ai.taskInspector` 接受 task-receipt，仅描述对象边界。
 - **数据对象**：不可变计划、主体/对象、预算、检查点、幂等、停止/取消、回执、runner。
+- 以任务 ID 与记录中的输入、知识和模型版本，回执自身版本未读取定位。输入为历史任务引用及拟验证的主体、对象、计划和预算，输出为历史回执及拟记录的运行状态、检查点与停止原因。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Runner（拟）; allowedSlots=[job.receiptView]; objectTypes=[不可变计划、主体/对象、预算、检查点、幂等、停止/取消、回执、runner]; refs=[F17]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P22 任务工具栏「受限 Job」；上下文入口（拟）。
-- **版本兼容**：runner/工具版本固定；计划 hash 绑定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
-- **权限**：Core 校验主体/对象/预算/授权；网络默认关；撤权迟回拒绝；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P22 任务工具栏「受限 Job」；上下文入口（拟） 默认不渲染。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P22 历史回执详情，关联未来受限任务执行器，查看回执不触发任务。
+- **版本兼容**：现有历史回执记录输入、知识和模型版本，回执自身版本未读取。未来执行器按工具版本与计划摘要绑定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
+- **权限**：读取历史不授予执行权限。Core 校验主体、对象、预算和授权，网络默认关，撤权迟回拒绝；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P22 历史回执详情，关联未来受限任务执行器，查看回执不触发任务 默认不渲染。
 - **失败降级**：超预算/失败/取消/重启：保留检查点与失败回执；不冒成功；无静默成功、无假数据占位。
 - **卸载**：停止 runner；保留任务/回执；派生缓存按规则清理；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：计划/检查点版本化；重启恢复；旧回执只读；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -396,10 +430,12 @@
 ### F18 · Worker / Plugin / Skill / Provider / Tool 的独立身份、版本与接入资格
 
 - **优先级 / 状态**：P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P15 资源与扩展 · 插件目录；P17/P18 详情；P19 配置（P15 资源与扩展；接入来源与运行设置 / 扩展身份、版本、资格及维护）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P15 扩展目录「安装/启停/版本」；未接时不显示可执行控件；对象上下文：设置扩展目录/选择实际来源。
+- **落点/容器**：P15 资源与扩展 · 插件目录；P17/P18 详情；P19 配置（P15 · 扩展与插件 / 资源与扩展中的扩展管理）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P15 扩展目录「安装/启停/版本」；未接时不显示可执行控件；对象上下文：扩展、插件和适配器。
 - **扩展槽 / 承载**：`settings.extensionRegistry`（扩展槽（规划；未接入）；kind=Registry/Plugin（拟））。
+- 当前技术宿主 `settings.resourceInspector` 接受 resource-entry，仅描述对象边界。
 - **数据对象**：扩展身份、kind、semver、许可/依赖、宿主、槽/对象、权限、回执。
+- 以扩展 ID、版本、来源摘要及宿主兼容范围定位。输入为清单、依赖、许可及声明权限，输出为目录、安装、启用和授权的独立状态。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Registry/Plugin（拟）; allowedSlots=[settings.extensionRegistry]; objectTypes=[扩展身份、kind、semver、许可/依赖、宿主、槽/对象、权限、回执]; refs=[F18]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P15 扩展目录「安装/启停/版本」；未接时不显示可执行控件。
 - **版本兼容**：semver/apiRange/宿主 OS/arch；重复/坏签名/错宿主/冲突槽拒绝；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -416,10 +452,12 @@
 ### F19 · 外部内容静态受限呈现、外部生产者与审阅守门
 
 - **优先级 / 状态**：P1–P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P03/P07/P10/P16/协作只读检视（PLOBAL-COLLAB 协作（全局只读）；交接预览 / 人工审阅边界；脱敏和发送待接）。落点宿主组件：`frontend/src/components/ProjectHandoffReader.tsx` → `frontend/src/components/ProjectHandoffReader.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：内容检视器「静态内容」；未接时不显示；对象上下文：本机交接提案、固定引用。
+- **落点/容器**：协作 · 共享交接 / 外部成果只读审阅，P03/P07/P10/P16 引用（GLOBAL-COLLAB · 共享交接 / 外部成果只读审阅）。落点宿主组件：`frontend/src/components/ProjectHandoffReader.tsx` → `frontend/src/components/ProjectHandoffReader.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：内容检视器「静态内容」；未接时不显示；对象上下文：外部生产者、成果与脱敏范围。
 - **扩展槽 / 承载**：`content.staticRenderer`（扩展槽（规划；未接入）；kind=Renderer（拟））。
+- 当前技术宿主 `handoff.fixedReference` 接受 handoff-reference，仅描述对象边界。
 - **数据对象**：静态 HTML/Notebook/Quarto/WACZ 输出、生产者、原件、版本、审阅。
+- 以原库、对象 ID、固定版本、交接清单摘要定位。输入为固定产物、来源与允许字段，输出为静态预览、脱敏范围和审阅依据。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Renderer（拟）; allowedSlots=[content.staticRenderer]; objectTypes=[静态 HTML/Notebook/Quarto/WACZ 输出、生产者、原件、版本、审阅]; refs=[F19]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：内容检视器「静态内容」；未接时不显示。
 - **版本兼容**：渲染器/内容格式版本锁定；固定源与 hash；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -436,10 +474,12 @@
 ### F20 · API 专用适配，登记方向、版本、对象、权限、拒绝与读回
 
 - **优先级 / 状态**：P1–P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P15 资源与扩展 · 接口资格；P13 工具；P05/P22 结果（P15 资源与扩展；接入来源与运行设置 / 适配目录资格）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P15 接口目录「API 适配器」；操作处（拟）；对象上下文：选中API/CLI/SDK/MCP或扩展身份。
+- **落点/容器**：P15 资源与扩展 · 接口资格；P13 工具；P05/P22 结果（P15 · 扩展与插件 / 资源与扩展中的 API 适配）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P15 接口目录「API 适配器」；操作处（拟）；对象上下文：接口描述与对象边界。
 - **扩展槽 / 承载**：`settings.apiAdapter`（扩展槽（规划；未接入）；kind=API Adapter（拟））。
+- 当前技术宿主 `settings.resourceInspector` 接受 resource-entry，仅描述对象边界。
 - **数据对象**：OpenAPI/JSON Schema、方向、对象、字段、权限、速率、读回。
+- 以扩展 ID、版本、来源摘要及宿主兼容范围定位。输入为接口协议、方向、对象和字段，输出为校验结果与可核对响应。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=API Adapter（拟）; allowedSlots=[settings.apiAdapter]; objectTypes=[OpenAPI/JSON Schema、方向、对象、字段、权限、速率、读回]; refs=[F20]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P15 接口目录「API 适配器」；操作处（拟）。
 - **版本兼容**：OpenAPI/接口版本锁定；实际官方版本核对；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -456,10 +496,12 @@
 ### F21 · CLI 专用适配范围与输入输出/错误/停止回执
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P15 接口资格；P05/P10 专业任务；P22 停止（P15 资源与扩展；接入来源与运行设置 / 适配目录资格）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P15 接口目录「CLI 适配器」；任务停止（拟）；对象上下文：选中API/CLI/SDK/MCP或扩展身份。
+- **落点/容器**：P15 接口资格；P05/P10 专业任务；P22 停止（P15 · 扩展与插件 / 资源与扩展中的 CLI 适配）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P15 接口目录「CLI 适配器」；任务停止（拟）；对象上下文：外部程序和产物引用。
 - **扩展槽 / 承载**：`settings.cliAdapter`（扩展槽（规划；未接入）；kind=CLI Adapter（拟））。
+- 当前技术宿主 `settings.resourceInspector` 接受 resource-entry，仅描述对象边界。
 - **数据对象**：固定程序/版本/参数 schema/工作区、输入输出、退出码、取消、产物 hash。
+- 以扩展 ID、版本、来源摘要及宿主兼容范围定位。输入为程序版本、参数约束、工作区与输入，输出为退出状态、产物摘要和回执。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=CLI Adapter（拟）; allowedSlots=[settings.cliAdapter]; objectTypes=[固定程序/版本/参数 schema/工作区、输入输出、退出码、取消、产物 hash]; refs=[F21]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P15 接口目录「CLI 适配器」；任务停止（拟）。
 - **版本兼容**：程序/版本/参数 schema 锁定；不任意 shell；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -476,10 +518,12 @@
 ### F22 · SDK 专用适配、版本与宿主匹配资格
 
 - **优先级 / 状态**：P1–P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P15 接口资格/详情；P13/P22 调用（P15 资源与扩展；接入来源与运行设置 / 适配目录资格）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P15 接口目录「SDK 适配器」；详情（拟）；对象上下文：选中API/CLI/SDK/MCP或扩展身份。
+- **落点/容器**：P15 接口资格/详情；P13/P22 调用（P15 · 扩展与插件 / 资源与扩展中的 SDK 适配）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P15 接口目录「SDK 适配器」；详情（拟）；对象上下文：依赖、隔离进程和输出。
 - **扩展槽 / 承载**：`settings.sdkAdapter`（扩展槽（规划；未接入）；kind=SDK Adapter（拟））。
+- 当前技术宿主 `settings.resourceInspector` 接受 resource-entry，仅描述对象边界。
 - **数据对象**：SDK/宿主 API/ABI、依赖、版本匹配、隔离 worker、输出 hash。
+- 以扩展 ID、版本、来源摘要及宿主兼容范围定位。输入为版本、依赖、输入类型与允许能力，输出为兼容结果、产物与摘要。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=SDK Adapter（拟）; allowedSlots=[settings.sdkAdapter]; objectTypes=[SDK/宿主 API/ABI、依赖、版本匹配、隔离 worker、输出 hash]; refs=[F22]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P15 接口目录「SDK 适配器」；详情（拟）。
 - **版本兼容**：SDK 与宿主 API/ABI 精确匹配；编译期 adapter/隔离 worker；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -496,10 +540,12 @@
 ### F23 · MCP 实际对象边界、用户授权、外发和失败回执
 
 - **优先级 / 状态**：P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P15 接口资格；P13 工具；P22 回执（P15 资源与扩展；接入来源与运行设置 / 适配目录资格）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P15「MCP 工具」；调用授权面板（拟）；对象上下文：选中API/CLI/SDK/MCP或扩展身份。
+- **落点/容器**：P15 接口资格；P13 工具；P22 回执（P15 · 扩展与插件 / 资源与扩展中的 MCP 适配）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P15「MCP 工具」；调用授权面板（拟）；对象上下文：工具、参数、对象及授权。
 - **扩展槽 / 承载**：`settings.mcpAdapter`（扩展槽（规划；未接入）；kind=MCP Adapter（拟））。
+- 当前技术宿主 `settings.resourceInspector` 接受 resource-entry，仅描述对象边界。
 - **数据对象**：server/tool/schema/object/授权/目的地、token scope、注入/参数漂移/超时。
+- 以扩展 ID、版本、来源摘要及宿主兼容范围定位。输入为服务、工具描述、参数与范围，输出为受限返回值和调用记录。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=MCP Adapter（拟）; allowedSlots=[settings.mcpAdapter]; objectTypes=[server/tool/schema/object/授权/目的地、token scope、注入/参数漂移/超时]; refs=[F23]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P15「MCP 工具」；调用授权面板（拟）。
 - **版本兼容**：MCP 规范版本与 server/tool schema 固定；工具描述不赋权；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -516,15 +562,17 @@
 ### F24 · 复杂自动编排走独立外部执行/协作路径
 
 - **优先级 / 状态**：P3；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：协作 / P16 交接与 P22 回执；P05 成果（PLOBAL-COLLAB 协作（全局只读）；交接预览 / 人工审阅边界；脱敏和发送待接）。落点宿主组件：`frontend/src/components/ProjectHandoffReader.tsx` → `frontend/src/components/ProjectHandoffReader.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P16 交接面板「外部编排」；未接时不显示；对象上下文：本机交接提案、固定引用。
+- **落点/容器**：协作 · 共享交接 / 协作任务与结果引用（handoff.fixedReference），P22 关联回执，P05 关联成果（GLOBAL-COLLAB · 共享交接 / 协作任务与结果引用）。落点宿主组件：`frontend/src/components/ProjectHandoffReader.tsx` → `frontend/src/components/ProjectHandoffReader.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：协作交接中的固定引用只读预览，外部编排未接时不显示执行控件；对象上下文：外部委托计划及成果引用。
 - **扩展槽 / 承载**：`exchange.orchestrationHandoff`（扩展槽（规划；未接入）；kind=Adapter/Handoff（拟））。
+- 当前技术宿主 `handoff.fixedReference` 接受 handoff-reference，仅描述对象边界。
 - **数据对象**：授权固定知识引用、外部执行计划、成果回收、证据包、验收。
+- 以原库、对象 ID、固定版本、交接清单摘要定位。输入为用户选定的固定引用与委托范围，输出为外部结果与证据引用。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Adapter/Handoff（拟）; allowedSlots=[exchange.orchestrationHandoff]; objectTypes=[授权固定知识引用、外部执行计划、成果回收、证据包、验收]; refs=[F24]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P16 交接面板「外部编排」；未接时不显示。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：协作交接中的固定引用只读预览，外部编排未接时不显示执行控件。
 - **版本兼容**：外部编排版本/流程定义固定；引用版本/哈希固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：复杂编排只走外部；不外发未授权知识；成果回流需验收；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P16 交接面板「外部编排」；未接时不显示 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：协作交接中的固定引用只读预览，外部编排未接时不显示执行控件 默认不渲染。
 - **失败降级**：外部不可用/权限拒绝：保留交接记录与原件；不建第二 Agent 平台；无静默成功、无假数据占位。
 - **卸载**：撤销外部连接；保留已回收成果与交接回执；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：交接包版本化；未回收任务不回写主库；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -536,10 +584,12 @@
 ### F25 · 外部工具的双向/增量/三方语义等价、跨平台公式、时间单位、完整媒体交换包
 
 - **优先级 / 状态**：P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P16 交换互通 · 平台×方向×版本×样本；P20 历史（P16 导入导出与互通；目标平台、方向、转换差异、冲突与回执）。落点宿主组件：`frontend/src/spaces/CanonicalExchangeSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P16 互通面板「损失预检/冲突」；未接时不显示；对象上下文：选中原件/平台与拟交换方向。
+- **落点/容器**：P16 交换互通 · 平台×方向×版本×样本；P20 历史（P16 · 导入导出与互通 / 互通资格中的方向与差异）。落点宿主组件：`frontend/src/spaces/CanonicalExchangeSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P16 互通面板「损失预检/冲突」；未接时不显示；对象上下文：平台方向、基线及双方变更。
 - **扩展槽 / 承载**：`exchange.lossReport`（扩展槽（规划；未接入）；kind=Adapter/Contract（拟））。
+- 当前技术宿主 `exchange.directionInspector` 接受 exchange-source、document，仅描述对象边界。
 - **数据对象**：稳定 ID、单位、公式/时间、媒体附件 hash、未知字段、损失报告、三方冲突。
+- 以平台和适配版本、样本摘要、原对象 ID 与固定版本定位。输入为交换样本、方向和共同基线，输出为损失分类、冲突、回读和恢复依据。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Adapter/Contract（拟）; allowedSlots=[exchange.lossReport]; objectTypes=[稳定 ID、单位、公式/时间、媒体附件 hash、未知字段、损失报告、三方冲突]; refs=[F25]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P16 互通面板「损失预检/冲突」；未接时不显示。
 - **版本兼容**：平台/格式版本逐项固定；往返/增量/双端读回；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
@@ -556,10 +606,12 @@
 ### F26 · 远端服务连通、许可来源下载、校验、安装、维护与升级
 
 - **优先级 / 状态**：P1–P2；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P15 安装资格；P19 维护/回滚（P15 资源与扩展；接入来源与运行设置 / 扩展身份、版本、资格及维护）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P15 安装管理「来源/下载/校验/升级」；未接时不显示可执行控件；对象上下文：设置扩展目录/选择实际来源。
+- **落点/容器**：P15 安装资格；P19 维护/回滚（P15 · 扩展与插件 / 资源与扩展中的安装资格）。落点宿主组件：`frontend/src/spaces/CanonicalResourcesSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：P15 安装管理「来源/下载/校验/升级」；未接时不显示可执行控件；对象上下文：扩展包、依赖和安装记录。
 - **扩展槽 / 承载**：`settings.installLifecycle`（扩展槽（规划；未接入）；kind=Registry/Installer（拟））。
+- 当前技术宿主 `settings.resourceInspector` 接受 resource-entry，仅描述对象边界。
 - **数据对象**：SPDX/CycloneDX、版本/签名/hash、依赖隔离、迁移/回滚、卸载。
+- 以扩展 ID、版本、来源摘要及宿主兼容范围定位。输入为包来源、摘要、许可与依赖清单，输出为兼容结论、安装或回滚回执。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Registry/Installer（拟）; allowedSlots=[settings.installLifecycle]; objectTypes=[SPDX/CycloneDX、版本/签名/hash、依赖隔离、迁移/回滚、卸载]; refs=[F26]; 许可/来源须逐项核验。
 - **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P15 安装管理「来源/下载/校验/升级」；未接时不显示可执行控件。
 - **版本兼容**：许可/来源/版本/hash 固定；依赖锁定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。

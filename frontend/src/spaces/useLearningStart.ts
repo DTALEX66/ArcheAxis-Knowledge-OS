@@ -4,6 +4,7 @@ import type { DocumentDto, DocumentsListDto, DocumentSummaryDto } from "../api/g
 import { object, pinnedDocument } from "../presentation/exchangeProof";
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { CourseDocumentPin, StoredCourseImport } from "../presentation/importedCourseStorage";
+import type { StoredVisualPptxCourse } from "../presentation/visualPptxCourse";
 import type { InteractiveSceneTarget, SceneResume } from "../presentation/openMaicSceneReader";
 import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
 import { projectWorkbenchResume } from "../presentation/workbenchResume";
@@ -22,11 +23,12 @@ async function readPosition(pin: CourseDocumentPin, workspace: string) {
     return readSceneResume(raw, workspace);
   }
   const { readSavedCoursePosition } = await import("../presentation/importedCourseStorage");
-  return { kind:"imported" as const, ...await readSavedCoursePosition(pin,workspace,raw) };
+  return readSavedCoursePosition(pin,workspace,raw);
 }
 type Position = Awaited<ReturnType<typeof readPosition>>;
 type OpenCourse = { scope: string; page: string } & (
-  { stored: StoredCourseImport; pin?: CourseDocumentPin } | { scene: CourseDocumentPin; sourcePin?: CourseDocumentPin; resume?: SceneResume }
+  { stored: StoredCourseImport; pin?: CourseDocumentPin } | { visual: StoredVisualPptxCourse; pin: CourseDocumentPin }
+  | { scene: CourseDocumentPin; sourcePin?: CourseDocumentPin; resume?: SceneResume }
 );
 type Catalog = { key: string; courses: DocumentSummaryDto[]; positions: DocumentSummaryDto[]; scenes: DocumentSummaryDto[]; more: boolean;
   position?: Position; reading?: SavedReading; error?: string };
@@ -99,12 +101,18 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
   async function open(row:DocumentSummaryDto, isPosition:boolean) {
     if (!allowed || opening || !catalog) return;
     const epoch = ++request.current;
+    // A retained player must not cover a failed selection with a prior lesson.
+    if (selected?.page === page) select(undefined);
     setOpening(true); setOpenError("");
     try {
       const resume = isPosition ? await readPosition(row, workspace) : undefined;
       if (epoch !== request.current) return;
       if (resume?.kind === "scene") {
         select({ scope, page, scene:resume.scene, resume });
+        return;
+      }
+      if (resume?.kind === "visual") {
+        select({ scope, page, visual:resume.visual, pin:resume.pin });
         return;
       }
       let stored = resume?.stored;
@@ -151,6 +159,9 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     if (position?.kind === "scene" && catalog) return { heading:position.title.slice(positionPrefix.length),
       hint:"课件版本 " + position.scene.version + " · 第 " + (position.step + 1) + " 步 · 打开时核对",
       startLabel:"继续听课",saved:true,verifiedPosition:true,onStart:()=>void open(catalog.positions[0],true) };
+    if (position?.kind === "visual" && catalog) return { heading:position.visual.document.title,
+      hint:"课件版本 " + position.visual.document.version + " · 第 " + position.order + " / " + position.visual.slides.length + " 页",
+      startLabel:"继续听课", saved:true, verifiedPosition:true, onStart:()=>void open(catalog.positions[0], true) };
     if (position?.kind === "imported" && catalog) return { heading:position.stored.course.title,
       hint:"课程版本 " + position.stored.document.version + " · 第 " + (position.offset + 1) + " 节 · " + position.label,
       startLabel:"继续听课", saved:true, verifiedPosition:true, onStart:()=>void open(catalog.positions[0], true) };
@@ -173,15 +184,19 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
       startLabel:"导入资料", onStart:()=>onOpenPage?.("16"), onExplore, firstMaterial:true };
     return { heading:"今天想学什么？", startLabel:"查看资料", onStart:()=>onOpenPage?.("02"), onExplore };
   }
+  function openFixedScene({document_id,version,content_sha256}:CourseDocumentPin,sourcePin?:CourseDocumentPin){
+    if(!allowed||opening||page!=="07")return false;
+    setOpenError("");
+    select({scope,page,scene:{document_id,version,content_sha256},sourcePin});
+    return true;
+  }
   return { next:next(), catalog, error, opening, open, reload, more:()=>setPages(n => n + 1),
+    canOpenFixed:allowed && working?.status!=="recovery", openFixedScene,
     checking:allowed && !catalog,
     openScene:(row:DocumentSummaryDto)=>{
       if (allowed && !opening && catalog?.scenes.includes(row)) select({scope,page,scene:row});
     },
-    openInteractiveScene:(target:InteractiveSceneTarget)=>{
-      if(!allowed||opening||page!=="07")return false;
-      setOpenError("");select({scope,page,scene:target.scene,sourcePin:target.source});return true;
-    },
+    openInteractiveScene:(target:InteractiveSceneTarget)=>openFixedScene(target.scene,target.source),
     current:allowed && selected?.scope === scope ? selected : undefined,
     visible:allowed && selected?.scope === scope && selected.page === page,
     close:()=>{ select(undefined); refresh(n => n + 1); } };

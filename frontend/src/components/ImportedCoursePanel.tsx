@@ -2,14 +2,14 @@ import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { localDateTime } from "../presentation/display";
 import { userErrorMessage } from "../presentation/labels";
 import { ApiError } from "../api/client";
-import { sameValue } from "../presentation/exchangeProof";
+import { object, pinnedDocument, sameValue } from "../presentation/exchangeProof";
 import { createAnswerDraftWrite, readAnswerDraft, writeAnswerDraft,
   type AnswerDraftBasis, type AnswerDraftWrite } from "../presentation/importedCourseAnswerDraft";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { AaosButton } from "../design-system/AaosPrimitives";
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import type { DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
+import type { DocumentDto, DocumentSummaryDto, DocumentsListDto } from "../api/generated/core-contract";
 import { COURSE_IMPORT_MAX_BYTES } from "../adapters/openmaicCourse";
 import { localChoiceScore, referenceFeedback, slideText, type CourseImportDraft, type ImportedQuestion, type ImportedTextSlide } from "../presentation/importedCourse";
 import { cancelCourseAttempt, courseActivity, courseAnswerValues, freezeCourseAnswer, newCourseAttempt, readCourseHistory,
@@ -22,8 +22,11 @@ import { COURSE_ARCHIVE_MAX_BYTES, isOpenMaicArchive, OPENMAIC_ARCHIVE_ADAPTER, 
 import { OPENMAIC_PPTX_TEXT_ADAPTER, PPTX_COURSE_MAX_BYTES, isCoursePptx, prepareCoursePptx } from "../presentation/importedCoursePptx";
 import { pptxCourseGuide, pptxCoursePageNotice, pptxCourseSizeNotice } from "../presentation/pptxLimits";
 import { createEditablePptxCourse, EDITABLE_PPTX_COURSE_TITLE_PREFIX, reopenEditablePptxCourse,
+  EDITABLE_PPTX_ATTRIBUTE, readEditablePptxCourse,
   type StoredEditablePptxCourse } from "../presentation/editablePptxCourse";
-import { reopenVisualPptxCourse, saveVisualPptxCourse, VISUAL_PPTX_COURSE_TITLE_PREFIX,
+import { VISUAL_PPTX_ATTRIBUTE } from "../presentation/visualPptxBinding";
+import { readVisualPptxCourse, reopenVisualPptxCourse, saveVisualPptxCourse, VISUAL_PPTX_COURSE_TITLE_PREFIX,
+  visualImportRefused, visualImportUnavailable,
   type StoredVisualPptxCourse } from "../presentation/visualPptxCourse";
 import { VisualPptxCourse } from "./VisualPptxCourse";
 import { OpenMaicCourseReview } from "./OpenMaicCourseReview";
@@ -55,7 +58,9 @@ function answerFailureMessage(error: unknown) {
   return "作答结果未确认，请先查已保存作答，或用相同请求重试。";
 }
 
+const coursewareMismatch = "无法核对所选课件的版本、类型或原件。请返回我的资源查看固定版本。";
 function courseFailureMessage(failure: string, pendingSave: boolean) {
+  if (failure === coursewareMismatch || failure === visualImportUnavailable || failure === visualImportRefused) return failure;
   if (failure === pptxCourseSizeNotice) return failure;
   if (failure === "PPTX 原件已保全；课程尚未保存。" + pptxCoursePageNotice)
     return "PPTX 原件已保全，课程尚未保存。" + pptxCoursePageNotice;
@@ -714,8 +719,24 @@ function CoursePlayer({ course, identity, stored, onDirtyChange, resume, workben
   </article>;
 }
 
+// Both PPTX kinds share a directory category. Verify the exact current body
+// once, then pass that same body to the matching source/parent verifier.
+async function readFixedCourseware(pin:DocumentSummaryDto) {
+  const {document_id}=pin;
+  const document=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id}),document_id);
+  if(document.version!==pin.version || document.content_sha256!==pin.content_sha256 ||
+    document.source_id!==pin.source_id || document.source_revision!==pin.source_revision)throw Error();
+  const attrs=object(object(document.editor_json).attrs);
+  const visual=Object.hasOwn(attrs,VISUAL_PPTX_ATTRIBUTE),editable=Object.hasOwn(attrs,EDITABLE_PPTX_ATTRIBUTE);
+  if(visual===editable)throw Error();
+  return visual ? {kind:"visual" as const, saved:await readVisualPptxCourse(document,document_id)}
+    : {kind:"editable" as const, saved:await readEditablePptxCourse(document,document_id)};
+}
+
 /** Optional content adapter UI, mounted by the existing learning space; no new product shell. */
-export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { workbench?: boolean; onDirtyChange?: (dirty:boolean)=>void } = {}) {
+export function ImportedCoursePanel({ workbench = false, onDirtyChange, fixedCourseware }: {
+  workbench?: boolean; onDirtyChange?: (dirty:boolean)=>void; fixedCourseware?:DocumentSummaryDto;
+} = {}) {
   const [prepared, setPrepared] = useState<PreparedCourseImport>();
   const [binary, setBinary] = useState<{ kind: "archive" | "pptx"; pick: CourseArchivePick }>();
   const [stored, setStored] = useState<StoredCourseImport>();
@@ -851,10 +872,39 @@ export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { work
   const working = useOptionalCoreWorkingState();
   const canCreateCopy = working === null
     || (working.status === "ready" && !working.server?.recovery_requires_confirmation);
-  if (editable) return <Suspense fallback={<p role="status">正在加载 PPTX 编辑器…</p>}>
+  const handledCourseware=useRef<DocumentSummaryDto>();
+  const [refusedCourseware,setRefusedCourseware]=useState<DocumentSummaryDto>();
+  const pendingInput=useRef(false);
+  useLayoutEffect(()=>{pendingInput.current=!!(editable || answersDirty || prepared || binary || unsupported);});
+  const scope=JSON.stringify([working?.server?.workspace_id,working?.server?.restore_epoch]);
+  useEffect(()=>{
+    if(!fixedCourseware)return;
+    let cancelled=false;
+    queueMicrotask(()=>{
+      if(cancelled || handledCourseware.current===fixedCourseware)return;
+      handledCourseware.current=fixedCourseware;
+      if(locked.current || pendingInput.current){ setRefusedCourseware(fixedCourseware); return; }
+      void action(async current=>{
+        try {
+          const result=await readFixedCourseware(fixedCourseware);
+          if(cancelled || !current())return;
+          if(pendingInput.current){ setRefusedCourseware(fixedCourseware); return; }
+          setStored(undefined); setAttempted(false);
+          setVisual(result.kind==="visual"?result.saved:undefined);
+          if(result.kind==="editable")setEditable(result.saved);
+        } catch(cause) {
+          if(!cancelled && current())throw new Error(coursewareMismatch,{cause});
+        }
+      });
+    });
+    return ()=>{cancelled=true;};
+  },[fixedCourseware,scope]);
+  const refusal=fixedCourseware && fixedCourseware===refusedCourseware &&
+    <p role="alert">已保留当前内容。请先完成编辑、作答或导入并返回课堂候选，再从我的资源打开课件。</p>;
+  if (editable) return <>{refusal}<Suspense fallback={<p role="status">正在加载 PPTX 编辑器…</p>}>
     <EditablePptxCourseEditor key={editable.document.document_id} initial={editable}
       onClose={() => setEditable(undefined)} renderSlide={(slide, selected) => <TextSlide slide={slide} focusElement={selected} />} />
-  </Suspense>;
+  </Suspense></>;
   const fileHelp=<p id={fileHelpId}>选择课程清单、.maic.zip 课包或 PowerPoint，导入时保留原件。</p>;
   const fileControl=workbench ? <div className="course-file-control">{fileHelp}
     <AaosButton type="button" variant="secondary" disabled={busy||answersDirty} aria-describedby={fileHelpId}
@@ -868,9 +918,11 @@ export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { work
     }} /></label></>;
   return <section className="imported-course-panel" aria-label="外部课程候选" data-course-panel-workbench={workbench||undefined} data-course-loaded={workbench&&Boolean(stored||visual)||undefined}>
     {workbench && (stored||visual) ? null : fileControl}
-    {prepared || binary ? <div><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
+    {binary && <p className="course-selection"><bdi>{binary.pick.fileName}</bdi></p>}
+    {prepared || binary ? <div className="course-import-actions"><button disabled={busy} onClick={() => void save()}>{attempted ? "同请求重试保存" : "保全原件并保存课程候选"}</button>
       {binary?.kind === "pptx" ? <button disabled={busy || !canCreateCopy} onClick={() => void saveVisual()}>导入视觉 PPTX 课堂</button> : null}
-      <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setMessage("预览已清除，已保全的原件和已提交的保存不受影响。"); setFailure(""); }}>清除预览</button></div> : null}
+      <button disabled={busy} onClick={() => { setPrepared(undefined); setBinary(undefined); setImportFailure(undefined); setMessage("预览已清除，已保全的原件和已提交的保存不受影响。"); setFailure(""); }}>清除预览</button></div> : null}
+    {refusal}
     {busy ? <p role="status">正在核对课程；关闭面板不会撤销已经提交的保存。</p> : null}
     {message ? <p role="status" className="course-import-status">{message}</p> : null}
     {preservedSource ? <RawReceiptButton label="课程原件标识" category="data" payload={{ source_id: preservedSource }}/> : null}
@@ -879,7 +931,7 @@ export function ImportedCoursePanel({ workbench = false, onDirtyChange }: { work
       <button disabled={busy} onClick={() => void preserveOriginal()}>仅保全课程原件</button></div> : null}
     {stored || prepared ? <CoursePreview key={stored?.document.document_id ?? prepared?.requestId} course={(stored?.course ?? prepared!.draft)}
       identity={stored?.document.document_id ?? prepared!.requestId} stored={stored?.course.schema === "archeaxis.imported-course/v2" ? stored : undefined} onDirtyChange={setAnswersDirty} workbench={workbench} /> : null}
-    {visual ? <VisualPptxCourse key={visual.document.document_id} saved={visual} /> : null}
+    {visual ? <VisualPptxCourse workbench={workbench} key={JSON.stringify([visual.document.document_id,visual.document.version,visual.document.content_sha256])} saved={visual} /> : null}
     <div className="course-management-actions">
     {workbench && (stored||visual) ? <details className="course-replace-file"><summary>更换课程或导入另一份</summary>{fileControl}</details> : null}
     {stored ? <button disabled={busy||answersDirty} onClick={() => void open(stored.document.document_id)}>重新核对已保存课程</button> : null}

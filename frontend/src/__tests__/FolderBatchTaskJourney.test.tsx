@@ -2,7 +2,7 @@ import { directoryFixture } from "../test/originalDirectoryFixture";
 import { StrictMode, useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CanonicalMachineReceiptsSpace } from "../spaces/CanonicalMachineReceiptsSpace";
+import { CanonicalControlledAiSpace } from "../spaces/CanonicalControlledAiSpace";
 import { CanonicalExchangeSpace } from "../spaces/CanonicalExchangeSpace";
 import { FolderIngest } from "../components/FolderIngest";
 import type { FolderBatchSelection } from "../presentation/ingestRelations";
@@ -18,7 +18,7 @@ const member = { ordinal: 0, relative_path: "keep.md", byte_length: 12,
 function Journey() {
   const [selected, setSelected] = useState<FolderBatchSelection>();
   return selected ? <CanonicalExchangeSpace requestedBatch={selected} />
-    : <CanonicalMachineReceiptsSpace onOpenFolderBatch={setSelected} />;
+    : <CanonicalControlledAiSpace pageId="22" onOpenFolderBatch={setSelected} />;
 }
 
 function serve(restore_epoch = bound.restore_epoch) {
@@ -48,6 +48,7 @@ async function openBatch() {
 it("opens the exact registered batch in the existing exchange workflow without dispatching", async () => {
   serve();
   render(<Journey />);
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
   expect(screen.getByRole("button", { name: "AI 任务记录" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "资料处理任务" })).toBeInTheDocument();
   await openBatch();
@@ -63,6 +64,7 @@ it("opens the exact registered batch in the existing exchange workflow without d
 it("refuses a batch after its workspace restore identity changes", async () => {
   serve("changed");
   render(<Journey />);
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
   await openBatch();
   expect(await screen.findByText(/批次未完整读回/)).toBeInTheDocument();
   expect(screen.queryByText("keep.md")).not.toBeInTheDocument();
@@ -79,7 +81,8 @@ it("matches duplicate labels by registered batch and rejects cross-workspace con
     throw new Error(op);
   });
   const open=vi.fn();
-  render(<CanonicalMachineReceiptsSpace onOpenFolderBatch={open}/>);
+  render(<CanonicalControlledAiSpace pageId="22" onOpenFolderBatch={open}/>);
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
   fireEvent.click(screen.getByRole("button",{name:"文件夹导入批次"}));
   fireEvent.click(await screen.findByRole("button",{name:"下一页批次"}));
   const target=screen.getByRole("button",{name:"查看并继续批次 素材"});

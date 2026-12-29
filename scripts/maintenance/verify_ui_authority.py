@@ -324,15 +324,26 @@ def verify(root=ROOT, reference_only=False, history=False):
     desktop = increment.get("desktop_policy", {})
     policy = control["native_window_policy"]
     execution = control["execution_control"][selected]
-    require(desktop.get("decision") == policy.get("correction") == execution.get("execution_supersession") == "SUP-049"
+    # The current task inherits the two-window decision, not its old execution grant.
+    window_scope = control["execution_control"]["owner_desktop_correction_20261228"]
+    require(execution.get("execution_supersession") == "SUP-053"
+            and control["owner_scope_current"]["execution_state_ref"] == "#/execution_control/" + selected
+            and execution.get("desktop_policy_ref") == "#/execution_control/owner_desktop_correction_20261228"
+            and execution["authority"].endswith("#owner-ui-placement-20261229")
+            and execution["window_acceptance"] == window_scope["window_acceptance"]
+            and execution["navigation_ref"] == window_scope["navigation_ref"]
+            and execution["brand_source"] == window_scope["brand_source"]
+            and execution["tooling"] == ["Codex", "Open Design"]
+            and execution["retired_tooling"] == ["Rive", "OpenMotion"], "UI placement execution scope")
+    require(desktop.get("decision") == policy.get("correction") == window_scope.get("execution_supersession") == "SUP-049"
             and desktop.get("window_scope") == policy["acceptance_decision"] == "SUP-043"
             and policy.get("primary_navigation_rows") == desktop.get("primary_rows") == 1
             and desktop.get("retired_forms") == "ARCHIVE_ONLY"
-            and desktop["authority"] == execution["authority"] == policy.get("authority")
+            and desktop["authority"] == window_scope["authority"] == policy.get("authority")
             and execution.get("navigation_increment") == increment["decision"]
             and policy.get("other_size_acceptance") == "RETIRED"
             and "recovery_review_20261227" not in policy, "current window and navigation decision")
-    primary = ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI 库", "协作"]
+    primary = ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"]
     primary_ids = ["01", "23", "02", "06", "05", "13", "GLOBAL-COLLAB"]
     require(increment.get("desktop") == primary and increment.get("desktop_page_ids") == primary_ids
             and increment.get("secondary") == ["全部资源", "最近使用", "我的收藏", "我的集合", "智能视图"]

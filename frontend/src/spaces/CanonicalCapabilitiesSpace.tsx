@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { Archive, ArrowRight, ArrowLeftRight, Atom, BookOpen, BrainCircuit, FileSearch, FileStack, FlaskConical, Layers, Network, Orbit, PanelsTopLeft, Presentation, ScanText, Search, Settings2, Shapes, Workflow, X, type LucideIcon } from "lucide-react";
 import { AaosField } from "../design-system/AaosPrimitives";
-import { Button, EmptyState, PageHeader, PageShell, Panel, SecondaryRail, StatusBanner, Toolbar } from "../design-system/shell";
+import { Button, EmptyState, PageHeader, PageShell, Panel, RailBranch, SecondaryRail, StatusBanner, Toolbar } from "../design-system/shell";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
@@ -20,7 +20,7 @@ import { templateRequirementStatus } from "../presentation/templateCapabilities"
 import { findUiPage } from "../presentation/uiPages";
 import { focusVisibleTarget } from "../presentation/focus";
 import type { SettingsSection } from "./StitchSettingsSpace";
-import { CapabilityTaskIndex, capabilityTasks, countFutureMatches } from "./CapabilityTaskIndex";
+import { BusinessContract, CapabilityTaskIndex, capabilityTasks, countFutureMatches } from "./CapabilityTaskIndex";
 import { FUTURE_SLOTS } from "../api/generated/future-slot-projection";
 import "./capabilities.css";
 import "./capability-discovery.css";
@@ -42,7 +42,7 @@ const relatedExistingSurfaces: Readonly<Partial<Record<string, { page: string; l
   "CAP-0160": { page:"21", label:"打开现有二维画布与表达", boundary:"已有二维表达与固定来源；不表示动画、三维或沉浸表征已实现。" },
 };
 
-export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId, onSettingsSection, detailLanding=false, onNavigate, onOpenPage, onCapabilityRoute, onCatalogRoute, onEmptyDetailRoute, selectedCapabilityId, navigation, onTrail }: {parentReturn?:import("react").ReactNode; catalogRequest?:number; taskId?:string; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; onCapabilityRoute?:(id:string)=>void; onCatalogRoute?:()=>void; onEmptyDetailRoute?:()=>void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
+export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId, onSettingsSection, onOpenQualification, onOpenExchangeSection, detailLanding=false, onNavigate, onOpenPage, onCapabilityRoute, onCatalogRoute, onEmptyDetailRoute, selectedCapabilityId, navigation, onTrail }: {parentReturn?:import("react").ReactNode; catalogRequest?:number; taskId?:string; onOpenQualification?:(directionId?:string)=>void; onOpenExchangeSection?:(section:import("./CapabilityTaskIndex").ExchangeSection)=>void; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; onCapabilityRoute?:(id:string)=>void; onCatalogRoute?:()=>void; onEmptyDetailRoute?:()=>void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const [selected, setSelected] = useState<CapabilityCatalogEntry | null>(() => CAPABILITY_CATALOG.entries.find((entry) => entry.atlas.capability_id === selectedCapabilityId) ?? null);
   const [activeTab, setActiveTab] = useState(selectedCapabilityId || detailLanding ? "details" : "catalog");
   const detailsHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
@@ -190,7 +190,11 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   const futureMatches = category === "future" ? countFutureMatches(query) : 0;
   const destination = selected ? getCapabilityDestination(selected) : undefined;
   const pageDestination = selected ? CAPABILITY_PAGES[selected.atlas.capability_id] : undefined;
-  const destinationLabel = pageDestination && onOpenPage ? findUiPage(pageDestination)?.label : undefined;
+  const backupDestination = selected?.atlas.capability_id === "CAP-0140" && onSettingsSection;
+  const destinationLabel = backupDestination ? "数据与备份"
+    : pageDestination && onOpenPage ? findUiPage(pageDestination)?.label : undefined;
+  const usesModelSettings = selected?.implementation.runtime_capabilities.some(operation =>
+    operation === "machine.answer" || operation === "course.openmaic.outline-model" || operation === "search.semantic");
   const DetailIcon = selected && capabilityFamilyGlyphs[selected.atlas.capability_id] || Layers;
   function hasEntry(capability: CapabilityCatalogEntry) {
     return canNavigateToCapability(capability) && Boolean(getCapabilityDestination(capability) || (CAPABILITY_PAGES[capability.atlas.capability_id] && onOpenPage));
@@ -238,14 +242,10 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
             <RawReceiptButton label="目录投影来源与哈希" payload={CAPABILITY_CATALOG.sources}/>
           </details>
         </div>
-        {category !== "future" && onOpenPage&&<nav className="capability-shortcuts" aria-label="按任务打开">
-          <span>按任务打开</span>{([["16","上传资料"],["02","查资料与记录"],["05","研究与比较"],["06","作答与复习"],["07","制作课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const)
-            .map(([id,label])=><Button key={id} variant="ghost" onClick={()=>onOpenPage(id)}>{label}</Button>)}
-        </nav>}
         {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
       </section>
       <section ref={catalogResults} className="stitch-capability-results" aria-label="能力列表">
-    {(category === "all" || (category === "future" && futureMatches > 0)) && <CapabilityTaskIndex key={category + ":" + (catalogLink?.sequence ?? 0)} linkedId={category === "all" ? catalogLink?.id : undefined} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
+    {(category === "all" || (category === "future" && futureMatches > 0)) && <CapabilityTaskIndex onOpenExchangeSection={onOpenExchangeSection} onOpenQualification={onOpenQualification} key={category + ":" + (catalogLink?.sequence ?? 0)} linkedId={category === "all" ? catalogLink?.id : undefined} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
       fixedSource={category === "future" ? "未来扩展" : undefined} onDetails={openDetails} onDiscoveryFilterChange={resetCatalogResults}/>}
     {!visible.length && category !== "all" && (category !== "future" || futureMatches === 0) ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
     <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;const FamilyGlyph=capabilityFamilyGlyphs[navigationEntry.entry_id] ?? Layers;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
@@ -277,10 +277,15 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     <div className="capability-detail-state"><p>{capabilityPresentation(selected).status} · {capabilityPresentation(selected).form}</p>
     <p className="capability-state-badge">{statusFor(selected)}</p></div>
     <p className="capability-next-step">下一步：{getCapabilityNextStep(selected, Boolean(onOpenPage))}</p>
-    <div className="capability-detail-cta"><Button variant={hasDestination ? "primary" : "secondary"} disabled={!hasDestination}
-      disabledReason={!hasDestination ? "当前没有可打开的产品入口" : undefined} onClick={() => { if (pageDestination && onOpenPage) onOpenPage(pageDestination); else if (destination) onNavigate(destination); }}>
-      {hasDestination ? "打开当前产品入口" : "当前执行入口尚未提供"}
-    </Button>
+    <div className="capability-detail-cta">{hasDestination
+      ? <Button variant="primary" onClick={() => {
+          if (backupDestination) backupDestination("workspace");
+          else if (pageDestination && onOpenPage) onOpenPage(pageDestination);
+          else if (destination) onNavigate(destination);
+        }}>
+          打开当前产品入口
+        </Button>
+      : <span className="capability-no-entry">当前执行入口尚未提供</span>}
       {hasDestination && destinationLabel && <span className="capability-target">
         <ArrowRight size={16} aria-hidden="true"/>{destinationLabel}
       </span>}
@@ -294,7 +299,13 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     <section aria-label="设计细项与独立证据"><details>
       <summary>查看设计细项（{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).length}）</summary>
       <p>以下细项尚未逐条核验。</p>
-      <ul>{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).map(intent => <li key={intent}>{capabilityDetailText(intent)}</li>)}</ul>
+      <ul className="capability-family-leaves">{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).map((intent,index) => {
+        const id=selected.atlas.capability_id+"#"+(index+1);
+        return <li key={id}><details>
+          <summary>{capabilityDetailText(intent)}</summary>
+          <BusinessContract id={id}/>
+        </details></li>;
+      })}</ul>
     </details></section>
     {RESEARCH_BOUNDARIES[selected.atlas.capability_id] && <section aria-label="集合与研究实施边界">
       <h4>当前入口提供的范围</h4>
@@ -317,8 +328,12 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
       {selected.implementation.runtime_capabilities.length === 0 ? <p className="capability-inspector-note">目录未列运行检测项，不据此推定当前运行可用。</p> : null}
     {selected.implementation.runtime_capabilities.length > 0 && <details className="capability-runtime-details">
       <summary>查看各项权限 · {permissionState}</summary>
-      <p>权限检查不会启动模型。未确认连接时，请先在模型设置中检查所选服务。</p>
-      {onOpenPage&&<button type="button" onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage("19")}>打开模型与权限设置</button>}
+      <p>在资源与扩展中核对工作区开关和连接状态。启用组件不会代替本次操作的授权。</p>
+      <div className="capability-detail-cta">
+        {onOpenPage && <Button variant="secondary" onClick={()=>onOpenPage("15")}>接入来源与运行设置</Button>}
+        {usesModelSettings && onSettingsSection &&
+          <Button variant="secondary" onClick={()=>onSettingsSection("models")}>模型与匹配</Button>}
+      </div>
       <ul>{selected.implementation.runtime_capabilities.map(capability => {
         const row=live?.get(capability);
         const name=capabilityOperationName(capability);
@@ -361,11 +376,16 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         focusCatalog.current=false;
       }
     }}>
-    <PageShell sideglassStage className={activeTab==="details"&&!selected?"capability-detail-awaiting-selection":undefined} label="能力中心" rail={<SecondaryRail className="tide-section-rail">
+    <PageShell sideglassStage className={activeTab==="details"&&!selected?"capability-detail-awaiting-selection":undefined} label="能力中心" rail={<SecondaryRail title="能力中心" className="tide-section-rail">
       <TabsPrimitive.List className="aaos-rail-list" aria-label="能力目录视图" aria-orientation="vertical">
         <TabsPrimitive.Trigger className="aaos-tab" value="catalog"><Search size={18} aria-hidden/>目录与搜索</TabsPrimitive.Trigger>
         <TabsPrimitive.Trigger className="aaos-tab" value="details"><Layers size={18} aria-hidden/>能力详情</TabsPrimitive.Trigger>
       </TabsPrimitive.List>
+      {onOpenPage && <RailBranch label="按任务打开" icon={Workflow}>
+        {([["16","导入资料"],["02","查资料与记录"],["05","研究与比较"],["11","练习与复盘"],
+          ["07","课程与课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const).map(([id,label])=>
+          <button key={id} type="button" className="aaos-rail-item" onClick={()=>onOpenPage(id)}>{label}</button>)}
+      </RailBranch>}
     </SecondaryRail>}>
       <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="设置" actions={activeTab==="details" ? selected && <Button variant="secondary" onClick={returnToCatalog}>返回能力目录</Button> : parentReturn} title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={activeTab==="catalog" ? <span>{capabilityTasks.reduce((sum,group)=>sum+group.rows.length,0)} 条能力登记 · {FUTURE_SLOTS.length} 项未来规划</span> : undefined} />
       <div className="stitch-capability-space">

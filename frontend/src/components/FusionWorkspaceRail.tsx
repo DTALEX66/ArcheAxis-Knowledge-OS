@@ -65,7 +65,7 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
   return <nav className="fusion-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
     <GlassSurface className="tide-areas" material="track">
       {entries.filter(item => item.kind === "primary").map(entry)}
-      <ProjectHandoffReader navigation/>
+      <ProjectHandoffReader/>
     </GlassSurface>
     {mast ? <div className="sideglass-mast-tools">{mast(settings,navigation)}</div> : <>{settings}
     {viewTools && <div className="orbit-view-section" role="group" aria-label="工作视图">

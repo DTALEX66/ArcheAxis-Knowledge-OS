@@ -13,16 +13,19 @@ export function NavigationLens({live=false}:{live?:boolean}) {
     let frame=0;
     const sync=()=>{
       frame=0;
-      const active=rail.querySelector<HTMLElement>('[data-lens-target]') ??
-        rail.querySelector<HTMLElement>('button:is([aria-current=page],[aria-current=location],[aria-selected=true],[aria-pressed=true])');
+      // The retained second level can contain an older selected button.
+      // Follow only a selection on the visible plane, including the child drawer.
+      const visible = (item:HTMLElement) => !item.closest("[hidden]") && item.getClientRects().length > 0;
+      const active=[...rail.querySelectorAll<HTMLElement>("[data-lens-target]")].find(visible) ??
+        [...rail.querySelectorAll<HTMLElement>('button:is([aria-current=page],[aria-current=location],[aria-selected=true],[aria-pressed=true])')].find(visible);
       const box=active?.getBoundingClientRect();
-      if(!box?.width || !box.height){lens.hidden=true;return;}
+      if(!box?.width || !box.height){if(!lens.hidden)lens.hidden=true;return;}
       const parent=rail.getBoundingClientRect();
       const x=box.left-parent.left-rail.clientLeft+rail.scrollLeft;
       const y=box.top-parent.top-rail.clientTop+rail.scrollTop;
       lens.style.width=box.width+'px';lens.style.height=box.height+'px';
       lens.style.transform=`translate3d(${x}px,${y}px,0)`;
-      lens.hidden=false;
+      if(lens.hidden)lens.hidden=false;
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(sync);};
     const size=new ResizeObserver(schedule);
@@ -31,9 +34,12 @@ export function NavigationLens({live=false}:{live?:boolean}) {
       if(changes.some(c=>c.type==='childList'))observe();
       schedule();
     });
-    state.observe(rail,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-selected','aria-pressed','aria-current','data-state','data-lens-target','open','disabled']});
+    state.observe(rail,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-selected','aria-pressed','aria-current','data-state','data-lens-target','open','disabled','hidden']});
+    // A child drawer translates into place. Re-measure the resting target
+    // even when the selected button retained its exact intrinsic size.
+    rail.addEventListener("animationend",schedule);
     observe();sync();
-    return ()=>{cancelAnimationFrame(frame);state.disconnect();size.disconnect();};
+    return ()=>{rail.removeEventListener("animationend",schedule);cancelAnimationFrame(frame);state.disconnect();size.disconnect();};
   },[]);
   return <i aria-hidden="true" className="tide-lens aaos-nav-lens" ref={ref} hidden>{live?<LiveNavBackdrop enabled={backdrop.enabled} strength={backdrop.strength} fallback={<OpticalLayer role="selection"/>}/>:<OpticalLayer role="selection"/>}</i>;
 }

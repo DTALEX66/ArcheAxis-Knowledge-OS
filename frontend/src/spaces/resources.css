@@ -111,14 +111,6 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 @media(max-width:760px) {
  .resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1fr);}
 }
-@media(min-width:1240px) and (min-height:900px) {
- html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
- .space-view[data-space-page="15"] .aaos-page-shell[data-sideglass-dock-frame]:has(> .aaos-page-content > .sideglass-stage-body > .stitch-resources > [role="tabpanel"][data-state="active"] > .resource-directory-pane[data-source-selection="waiting"]) {
-   block-size:min(var(--sideglass-work-min,calc(100dvh - 119px)),46rem);
-   max-block-size:min(var(--sideglass-work-min,calc(100dvh - 119px)),46rem);
-   align-self:start;
- }
-}
 
 .resource-directory-pane .resources-empty {
   display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 0;

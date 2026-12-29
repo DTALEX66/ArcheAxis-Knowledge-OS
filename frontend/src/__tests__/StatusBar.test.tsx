@@ -78,7 +78,7 @@ describe("StatusBar as Stitch window tools", () => {
       const trigger = screen.getByRole("button", { name: "界面与工具设置" });
       await user.click(trigger);
       const dialog = screen.getByRole("dialog", { name: "界面与工具" });
-      const picker = within(dialog).getByRole("combobox", { name: "界面主题" });
+      const picker = within(dialog).getByRole("combobox", { name: "颜色方案" });
       for (const id of ["black", "white"] as const) {
         await chooseRadix(picker,id==="black"?"深邃黑":"珍珠白");
         expect(document.documentElement.dataset.aaosTheme).toBe(id);

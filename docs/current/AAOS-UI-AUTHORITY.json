@@ -47,7 +47,7 @@
       "资料库",
       "学习库",
       "研究库",
-      "AI 库",
+      "AI库",
       "协作"
     ],
     "desktop_page_ids": [
@@ -79,15 +79,15 @@
     },
     "mapping": {
       "path": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md",
-      "bytes": 19575,
-      "sha256": "3296ade598d0f382a33bbd6062ac9e4b001ca5005bf4715071a8ed267680f4a5"
+      "bytes": 20342,
+      "sha256": "1b130e175715ece7a304c9be02176f7b962d883bf1df1a62b8b029ddcc8f54a9"
     },
     "future": {
       "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
-      "bytes": 119399,
-      "sha256": "6ce9a93e30c9303d9ac8cb5088ffde0f43044b51343edbfd05dda7b4f8dfd27a"
+      "bytes": 130017,
+      "sha256": "35d04f3472f91ccdffdd59b78c7359fd1faa7ac47069a33bfdf3760986105e34"
     },
-    "placement_policy": "KEEP_ALL_535_AND_F01_F26_IN_ORIGINAL_WINDOWS",
+    "placement_policy": "SUP-053 保留全部 535 个既有 ID（含 F01–F26）和历史证据。当前业务位置见 docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv 的 landing_page 与 l3_position。",
     "qualification": "PENDING_WINDOWS_AND_OWNER_REVIEW",
     "desktop_policy": {
       "decision": "SUP-049",

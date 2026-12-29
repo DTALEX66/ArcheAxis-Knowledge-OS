@@ -312,3 +312,10 @@ decisions:
     old_claim: 'The November SVG export remains current, or UI_FIXED_ENTRY_POINTS supplies the seventh visible navigation target.'
     replacement: 'Use the Owner-revised vector master and its existing glass renders. Six page entries plus the global collaboration dialog make seven. Settings is separate. Validate the frozen A/B integration with a targeted additional 1600x900 scroll review and no release or cleanup.'
     reason: 'Owner 2026-12-29 final integration instructions. See owner-joint-qualification-20261229 and NAMING_CONTRACT_V2.md#active-vector-brand.'
+
+  - id: SUP-053
+    status: effective
+    supersedes: 'SUP-052 additional viewport and execution grants, obsolete two-lane or exclusive frontend assignment, page-top third navigation, Rive and OpenMotion tooling.'
+    old_claim: 'Continue separate development, repeat complete gates or native launch, or treat a catalog and host as sufficient business placement.'
+    replacement: 'Work locally from the integrated candidate. Retain the revised Owner logo, SUP-044 style and both SUP-043 viewports. Use Codex with Open Design, shared overlay navigation, object-specific actions and explicit interface and evidence boundaries for P01–P23 and 535 stable placements. Recheck affected behavior only. No release, push, new CI, main change or cleanup.'
+    reason: 'Owner instructions of 2026-12-29. See owner-ui-placement-20261229.'

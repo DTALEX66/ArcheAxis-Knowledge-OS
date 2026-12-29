@@ -8,10 +8,11 @@ type View = typeof views[number][0];
 const pageSize = 8;
 
 /** A view over the loaded snapshot. Only the original Core IDs can open a document. */
-export function WorkbenchDocuments({ documents, onOpen, onLibrary, previewCount = pageSize }: {
+export function WorkbenchDocuments({ documents, onOpen, onOpenListedDocument, onLibrary, previewCount = pageSize }: {
   documents: readonly DocumentSummaryDto[];
   previewCount?: number;
   onOpen?: (id: string) => void;
+  onOpenListedDocument?: (row: DocumentSummaryDto) => void;
   onLibrary: () => void;
 }) {
   const [view, setView] = useState<View>("all");
@@ -36,7 +37,7 @@ export function WorkbenchDocuments({ documents, onOpen, onLibrary, previewCount 
     </div>}
     {rows.length ? <ul ref={list} className="stitch-workbench-objects">{rows.slice(0, limit).map(doc =>
       <li key={doc.document_id}>
-        <button type="button" disabled={!onOpen} onClick={() => onOpen?.(doc.document_id)}
+        <button type="button" disabled={!onOpenListedDocument && !onOpen} onClick={() => onOpenListedDocument ? onOpenListedDocument(doc) : onOpen?.(doc.document_id)}
           aria-label={[documentDisplayTitle(doc.title), doc.source_id ? "关联原件" : "独立文档", "第 " + doc.version + " 版"].join(" ")}>
           <AaosIcon name={doc.source_id ? "Evidence" : "Source"} size={18}/>
           <span>{documentDisplayTitle(doc.title)}</span>

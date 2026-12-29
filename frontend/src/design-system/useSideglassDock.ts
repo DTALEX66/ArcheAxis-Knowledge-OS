@@ -1,5 +1,5 @@
 import {useCallback,useLayoutEffect,useRef,useState} from "react";
-import {sideglassPresentation,type SideglassLayoutPreference} from "./sideglassLayoutPreference";
+import {type SideglassLayoutPreference} from "./sideglassLayoutPreference";
 
 /** Only existing secondary navigation planes, never the editor, source offsets,
  * dialog, inspector, dialogue or another workspace. Layout remains mounted. */
@@ -57,8 +57,7 @@ export function useSideglassDock(mode:SideglassLayoutPreference="peek"){
     };
     const run=()=>{
       frameId=0;
-      // The original transient overlay is the default. Only an explicit
-      // fixed preference in a single safely wide frame may reserve a track.
+      // SUP-053 keeps the business track unchanged, including with a legacy fixed preference.
       const center=root.querySelector<HTMLElement>(".app-center");
       const allowed=window.innerWidth>720 && (center?.clientWidth??0)>0;
       const visibleFrames=[...root.querySelectorAll<HTMLElement>(railSelector)].map(eligibleRail).filter((x):x is {rail:HTMLElement;frame:HTMLElement}=>!!x);
@@ -83,14 +82,8 @@ export function useSideglassDock(mode:SideglassLayoutPreference="peek"){
         const geometry=state.current?"open":"closed";
         const oldGeometry=frame.dataset.sideglassDockFrame,oldMode=frame.dataset.sideglassDockMode;
         frame.dataset.sideglassDockFrame=geometry;
-        const css=getComputedStyle(frame);
-        const contentWidth=frame.clientWidth-(parseFloat(css.paddingLeft)||0)-(parseFloat(css.paddingRight)||0);
-        const presentation=sideglassPresentation(chosenMode.current,contentWidth,rail.getBoundingClientRect().width,entries.length===1);
+        const presentation="overlay";
         frame.dataset.sideglassDockMode=presentation;
-        // A narrowing fixed rail resumes the original overlay contract.
-        // Never strand focus in a now-covered body, or steal it from a portal.
-        if(oldMode==="split"&&presentation==="overlay"&&state.current&&document.activeElement instanceof HTMLElement&&
-          frame.contains(document.activeElement)&&!rail.contains(document.activeElement))setPreferred(false);
         if(oldGeometry!==geometry||oldMode!==presentation){
           // Instant/reduced-motion movement may not cause ResizeObserver.
           frame.dispatchEvent(new Event("aaos-sideglass-dock-geometry",{bubbles:true}));
@@ -134,25 +127,24 @@ export function useSideglassDock(mode:SideglassLayoutPreference="peek"){
     if(center)resize?.observe(center);
     window.addEventListener("resize",schedule);
     const inRail=(node:Node)=>owned.current.some(v=>v.rail.contains(node));
-    const splitOpen=()=>owned.current.length===1&&owned.current[0].frame.dataset.sideglassDockMode==="split";
     const outside=(event:Event)=>{
       const node=event.target;
-      if(!state.current||splitOpen()||!(node instanceof Element)||trigger.current?.contains(node)||inRail(node))return;
+      if(!state.current||!(node instanceof Element)||trigger.current?.contains(node)||inRail(node))return;
       if(node.closest('[role="dialog"],[role="alertdialog"],dialog[open]'))return;
       setPreferred(false);
     };
     const choose=(event:MouseEvent)=>{
       const node=event.target;
-      if(!state.current||splitOpen()||!(node instanceof Element)||!inRail(node))return;
-      if(node.closest('button:not(:disabled),a[href],[role="tab"]'))setPreferred(false);
+      if(!state.current||!(node instanceof Element)||!inRail(node))return;
+      if(node.closest("[data-rail-drill],[data-rail-back]"))return;
+      if(chosenMode.current!=="fixed" && node.closest('button:not(:disabled),a[href],[role="tab"]'))setPreferred(false);
     };
     const key=(event:KeyboardEvent)=>{
       if(event.defaultPrevented||event.isComposing||event.keyCode===229||!state.current)return;
       const node=event.target;
       if(!(node instanceof Element)||node.closest('[role="dialog"],[role="alertdialog"],dialog[open],details[open]'))return;
       if(event.key==="Tab"){
-        if(splitOpen())return; // fixed navigation participates in ordinary document Tab order
-        const items=owned.current.flatMap(v=>[...v.rail.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],[tabindex="0"]')])
+        const items=owned.current.flatMap(v=>[...v.rail.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],summary,[tabindex="0"]')])
           .filter(item=>item.tabIndex>=0&&!item.closest('[hidden],[inert],[aria-hidden=true]'));
         const first=items[0],last=items[items.length-1];
         if(node===trigger.current&&(first&&last)){
@@ -161,18 +153,24 @@ export function useSideglassDock(mode:SideglassLayoutPreference="peek"){
           event.preventDefault();moveFocus();
         }
       }else if(event.key==="Escape"){
-        event.preventDefault();moveFocus();setPreferred(false);
+        event.preventDefault();
+        const back=owned.current.map(({rail})=>rail.querySelector<HTMLButtonElement>("[data-rail-back]")).find(Boolean);
+        if(back){back.click();return;}
+        moveFocus();setPreferred(false);
       }
     };
     root.addEventListener("pointerdown",outside,true);
     root.addEventListener("focusin",outside,true);
-    root.addEventListener("click",choose,true);
+    // Run after React dispatches the action on the child portal. In Chrome
+    // a capture-phase state change can make the rail inert and unmount the
+    // child before its own click is dispatched.
+    root.addEventListener("click",choose);
     root.addEventListener("keydown",key);
     refresh.current=run;run();
     return()=>{watch.disconnect();resize?.disconnect();cancelAnimationFrame(frameId);window.removeEventListener("resize",schedule);root.removeEventListener("keydown",key);
       root.removeEventListener("pointerdown",outside,true);
       root.removeEventListener("focusin",outside,true);
-      root.removeEventListener("click",choose,true);
+      root.removeEventListener("click",choose);
       owned.current.forEach(restore);owned.current=[];refresh.current=()=>{};};
   },[root]);
   useLayoutEffect(()=>refresh.current(),[preferred,mode]);

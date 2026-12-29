@@ -76,6 +76,9 @@ it("permits a manual visual-course position read after the first read failed and
   vi.stubGlobal("crypto", webcrypto);
   const read = vi.spyOn(ImportedCoursePosition.prototype,"read")
     .mockRejectedValueOnce(new Error("offline position")).mockResolvedValueOnce(2);
+  // Stubbing read() bypasses its saved-version update. Reflect the confirmed
+  // second read so this fixture distinguishes it from a first, unsaved visit.
+  const confirmed = vi.spyOn(ImportedCoursePosition.prototype,"hasSavedPosition","get").mockReturnValue(true);
   const save = vi.spyOn(ImportedCoursePosition.prototype,"save");
   try {
     const state: WorkingRead = {
@@ -101,5 +104,5 @@ it("permits a manual visual-course position read after the first read failed and
     expect(screen.queryByRole("alert")).toBeNull();
     expect(read).toHaveBeenCalledTimes(2);
     expect(save).not.toHaveBeenCalled();
-  } finally { read.mockRestore(); save.mockRestore(); vi.unstubAllGlobals(); }
+  } finally { read.mockRestore(); confirmed.mockRestore(); save.mockRestore(); vi.unstubAllGlobals(); }
 });

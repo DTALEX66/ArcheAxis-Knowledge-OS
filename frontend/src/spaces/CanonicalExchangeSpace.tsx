@@ -9,7 +9,7 @@ import { useOriginalDirectory } from "./useOriginalDirectory";
 import { localDateTime } from "../presentation/display";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
-import type { DocumentDto, DocumentExportDto, DocumentsListDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
+import type { DocumentDto, DocumentExportDto, DocumentSnapshotDto, DocumentsListDto, OriginalDto, SourceDto } from "../api/generated/core-contract";
 import { FolderIngest } from "../components/FolderIngest";
 import { SingleOriginalImport } from "../components/SingleOriginalImport";
 import { MobileMaterials } from "../components/MobileMaterials";
@@ -34,22 +34,23 @@ const reason = (error:unknown):ExchangeFailure => ({
 });
 const qualificationLabel = { PARTIAL: "部分完成", NOT_EXECUTED: "尚未执行" } as const;
 const interoperability=[
-  ["功能等价","PARTIAL","当前页可定位原件、读取转换产物与导出快照；各格式正文、结构、定位、损失和引擎仍需分别验收。"],
-  ["数据兼容","PARTIAL","原件经身份与字节指纹核验后下载；完整文档快照保留在 manifest.json。全格式、全平台、正式旧库未知字段无损资格未在本页证明。"],
-  ["双向往返","PARTIAL","教学记录具备人工 JSON 预检与导入闭环；文档 Markdown / Obsidian 导出不代表外部软件往返无损。没有自动发送给另一客户端。"],
-  ["增量同步","NOT_EXECUTED","本页未接入外部双向增量同步。不会将导出、重复导入回执或人工交换包装为同步成功。"],
+  ["功能等价","PARTIAL","可定位原件、查看转换结果、导出文档快照。结构和版式的保留程度因格式而异。"],
+  ["数据兼容","PARTIAL","下载原件时核对内容指纹。导出的文档快照保存在 manifest.json 中。"],
+  ["双向往返","PARTIAL","支持学习记录的 JSON 预检与人工导入。Markdown 和 Obsidian 导出仍需在目标软件核对。"],
+  ["增量同步","NOT_EXECUTED","尚未接入外部双向增量同步。手动交换后请保留原件。"],
 ] as const;
 
 /** Read-only source/document inspection plus existing canonical import and teaching actions. */
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { verifiedSource, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 
-export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,initialDocumentId,onOpenDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch,navigation,active=true}:{navigation?:{section:string;sequence:number};active?:boolean;parentReturn?:import("react").ReactNode;resultTarget?:{source_id:string;sha256:string;jobId:string};importRequest?:number;requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenDocument?:(id:string)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
+export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,qualificationRequest,initialDocumentId,onOpenListedDocument,onOpenPage,onTrail,onReadSource,onSelectRelations,requestedBatch,navigation,active=true}:{navigation?:{section:string;sequence:number};active?:boolean;parentReturn?:import("react").ReactNode;resultTarget?:{source_id:string;sha256:string;jobId:string};importRequest?:number;qualificationRequest?:{directionId?:string};requestedBatch?:FolderBatchSelection;onSelectRelations?:(selection:FolderMemberSelection)=>void;onReadSource?:(target:SourceJourneyTarget)=>void;initialDocumentId?:string;onOpenListedDocument?:(row:DocumentSnapshotDto)=>void;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void}) {
   const futureHost=useFutureHostReadBasis();
   const [tab,setTab]=useState<Tab>(initialDocumentId?"documents":"originals"),tabRef=useRef(tab);tabRef.current=tab;
   // The existing four modes remain mounted. Returning from read-only qualification restores the last working tab.
   const priorQualificationTab=useRef<Exclude<Tab,"qualification">>(initialDocumentId?"documents":"originals");
   const tabButtons=useRef<Partial<Record<Tab,HTMLButtonElement>>>({});
+  const activeHeading=useRef<HTMLHeadingElement>(null);
   const exchangeRoot=useRef<HTMLElement>(null),handledNavigation=useRef(0);
   function selectTab(next:Tab){
     if(next==="qualification"&&tabRef.current!=="qualification")priorQualificationTab.current=tabRef.current;
@@ -58,7 +59,14 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   function returnFromQualification(){
     const previous=priorQualificationTab.current;
     setTab(previous);
-    requestAnimationFrame(()=>{if(tabRef.current===previous)tabButtons.current[previous]?.focus({preventScroll:true});});
+    requestAnimationFrame(()=>{
+      if(tabRef.current!==previous)return;
+      const button=tabButtons.current[previous];
+      // The drawer may already be closed. Restore focus in the visible task
+      // without forcing the drawer open or losing the retained draft.
+      if(button && !button.closest('[hidden],[inert],[aria-hidden="true"]'))button.focus({preventScroll:true});
+      else activeHeading.current?.focus({preventScroll:true});
+    });
   }
   const [sourceFilter,setSourceFilter]=useState(""),[sourceQuery,setSourceQuery]=useState(""),[sourceId,setSourceId]=useState("");
   const directory=useOriginalDirectory(active,sourceQuery);
@@ -170,9 +178,18 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
     ++sourceEpoch.current;pendingSourceEpoch.current=null;sourceTarget.current=undefined;
     setOriginal(null);setSourceBusy(false);setSourceMessage("");setSourceError(reason(new Error(unavailable?"暂时无法核对工作区，原件未确认。请刷新后重新选择。":"工作区已变化，请刷新后重新选择原件。")));
   },[directory.context,directory.error]);
-  async function openDocument(id:string) {
+  async function openDocument(id:string,expected?:DocumentSnapshotDto) {
     if(exportLock.current)return;const hostRead=futureHost.capture(),epoch=++documentEpoch.current;setDocumentId(id);setSaved(null);setProof(null);setDocumentError(null);setDocumentMessage("");setDocumentBusy(true);
-    try{const value=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:id}),id);if(currentDocument(epoch)){setSaved(futureHost.remember(value,hostRead));setDocumentMessage("已读取当前保存的版本；未保存草稿和历史版本不会从此处导出。");}}
+    try{
+      const value=pinnedDocument(await coreCommand<DocumentDto>("document_get",{document_id:id}),id);
+      if(!currentDocument(epoch))return;
+      if(expected&&(expected.document_id!==value.document_id||expected.version!==value.version||expected.content_sha256!==value.content_sha256)){
+        const message="所选文档版本已变化，未打开新版。请刷新文档目录后重新选择。";
+        setDocumentError({message,origin:new Error(message),missing:false});return;
+      }
+      setSaved(futureHost.remember(value,hostRead));
+      setDocumentMessage("已读取当前保存的版本；未保存草稿和历史版本不会从此处导出。");
+    }
     catch(error){if(currentDocument(epoch))setDocumentError(reason(error));}finally{if(currentDocument(epoch))setDocumentBusy(false);}
   }
   async function prepareExport() {
@@ -192,14 +209,18 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   useEffect(()=>{mounted.current=true;void loadDocuments();return()=>{mounted.current=false;sourceEpoch.current++;documentEpoch.current++;docListEpoch.current++;docListLock.current=false;};},[]);
   // Apply the document-driven default before observers or explicit tab actions.
   // The asynchronous read must not later overwrite the user's import selection.
-  useLayoutEffect(()=>{if(requestedBatch||importRequest)setTab("originals");else if(initialDocumentId)setTab("documents");},[initialDocumentId,requestedBatch,importRequest]);
+  useLayoutEffect(()=>{
+    if(qualificationRequest)selectTab("qualification");
+    else if(requestedBatch||importRequest)setTab("originals");
+    else if(initialDocumentId)setTab("documents");
+  },[initialDocumentId,requestedBatch,importRequest,qualificationRequest]);
   useLayoutEffect(()=>{
     if(!active||!navigation?.sequence||handledNavigation.current===navigation.sequence)return;
-    const next=navigation.section==="sources"?"originals":navigation.section==="export"?"documents":null;
+    const next=navigation.section==="sources"?"originals":navigation.section==="export"?"documents":navigation.section==="teaching"?"teaching":null;
     if(!next)return;
     if(tab!==next){setTab(next);return;}
     handledNavigation.current=navigation.sequence;
-    const region=exchangeRoot.current?.querySelector<HTMLElement>(next==="originals"?"#exchange-original":"#exchange-export");
+    const region=exchangeRoot.current?.querySelector<HTMLElement>(next==="originals"?"#exchange-original":next==="teaching"?"#exchange-teaching":"#exchange-export");
     region?.focus({preventScroll:true});region?.scrollIntoView?.({block:"nearest"});
   },[active,navigation?.sequence,navigation?.section,tab]);
   const resultHeading=useRef<HTMLHeadingElement>(null),sourceDetail=useRef<HTMLElement>(null);
@@ -214,7 +235,8 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   useEffect(()=>{if(initialDocumentId&&!importRequest)void openDocument(initialDocumentId);},[initialDocumentId,importRequest]);
   useEffect(()=>{if(tab==="teaching")return;onTrail?.(tab==="originals"&&original?[{id:`source:${original.source.source_id}`,label:original.original.name,region:"exchange-original",detail:original.jobId??"原件"}]:tab==="documents"&&saved?[{id:`document:${saved.document_id}`,label:documentDisplayTitle(saved.title),region:"exchange-export",detail:`已保存 v${saved.version}`}]:[]);},[tab,original,saved,onTrail]);
   // A search miss is not an empty library. Only an unfiltered, confirmed zero may collapse an unused inspector.
-  const catalogEmpty=sourcesLoaded&&!sourceQuery.trim()&&directory.page?.total===0&&!sourceListBusy&&!sourceListError&&!original&&!sourceBusy&&!sourceError&&!sourceMessage;
+  const hideUnusedDetail=sourcesLoaded&&directory.page?.total===0&&!sourceListBusy&&!sourceListError&&!original&&!sourceBusy&&!sourceError&&!sourceMessage;
+  const catalogEmpty=hideUnusedDetail&&!sourceQuery.trim();
   const waitingForSource=sourcesLoaded&&sources.length>0&&!sourceListBusy&&!sourceListError&&!original&&!sourceBusy&&!sourceError&&!sourceMessage;
   const pptxAdvice = original && pptxOriginalAdvice(original.original.name, original.bytes.byteLength);
   const sourcePageCount=Math.max(1,Math.ceil((directory.page?.total??0)/ORIGINAL_PAGE_SIZE));
@@ -237,7 +259,7 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
   }));
   // The active task owns the one shared context row, inside its existing
   // business surface. Hidden tab content remains mounted and unchanged.
-  const contextHeader=(title:string,actions=parentReturn)=><PageHeader sideglassStage sideglassCompact="toolbar" className="exchange-context-heading" eyebrow="资料库 · 导入与互通" title={title} actions={actions}/>;
+  const contextHeader=(title:string,actions=parentReturn)=><PageHeader sideglassStage sideglassCompact="toolbar" className="exchange-context-heading" headingRef={activeHeading} headingProps={{tabIndex:-1}} eyebrow="资料库 · 导入与互通" title={title} actions={actions}/>;
   return <section ref={exchangeRoot} className="stitch-exchange-page" aria-label="导入、导出与互通">
     <SecondaryRail className="tide-section-rail" title="导入与互通" label="导入导出区域">
         {/* The legacy exchange-tabs hook stays on the entry list, one entry per line. */}
@@ -264,31 +286,60 @@ export function CanonicalExchangeSpace({parentReturn,resultTarget,importRequest,
           onAdmitted={() => void refreshSources()}
           onOpen={(id, sha) => void openSource(id, undefined, {source_id:id, sha256:sha})}/>
       </section>
-      <div className="exchange-columns" data-catalog-empty={catalogEmpty||undefined}><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>原件目录</h3><Button disabled={sourceListBusy} onClick={()=>void refreshSources()}>刷新原件目录</Button></div>{sourceListError?<p role="alert">目录读取失败，{sourceListError.message}{sourcesLoaded?"；保留上次已读取的目录，最新状态待核对。刷新后可继续选择。":""}</p>:null}{sourceListBusy?<p role="status">{sourcesLoaded?"正在刷新原件目录，保留上次已读取内容…":"正在读取原件目录…"}</p>:null}
-         <form className="exchange-result-actions" onSubmit={e=>{e.preventDefault();setSourceQuery(sourceFilter.trim());}}><Field ref={sourceSearch} label="搜索全部原件" value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)} help="按名称或文件格式查询整个资料库，编号可在高级定位中精确查找。"/><Button type="submit" disabled={sourceListBusy}>搜索</Button>{sourceQuery?<Button type="button" onClick={()=>{setSourceFilter("");setSourceQuery("");sourceSearch.current?.focus();}}>清空筛选</Button>:null}</form>
+      <div className="exchange-columns" data-catalog-empty={hideUnusedDetail||undefined}><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>原件目录</h3><Button disabled={sourceListBusy} onClick={()=>void refreshSources()}>刷新原件目录</Button></div>{sourceListError?<p role="alert">目录读取失败，{sourceListError.message}{sourcesLoaded?"；保留上次已读取的目录，最新状态待核对。刷新后可继续选择。":""}</p>:null}{sourceListBusy?<p role="status">{sourcesLoaded?"正在刷新原件目录，保留上次已读取内容…":"正在读取原件目录…"}</p>:null}
+         <form className="exchange-result-actions" onSubmit={e=>{e.preventDefault();setSourceQuery(sourceFilter.trim());}}><Field ref={sourceSearch} label="搜索全部原件" value={sourceFilter} onChange={e=>setSourceFilter(e.target.value)} help="按名称或格式搜索全库，也可按编号精确定位。"/><Button type="submit" disabled={sourceListBusy}>搜索</Button>{sourceQuery?<Button type="button" onClick={()=>{setSourceFilter("");setSourceQuery("");sourceSearch.current?.focus();}}>清空筛选</Button>:null}</form>
          <ul className="exchange-object-list" ref={sourceRows} aria-label="原件目录列表">{sources.map(item=><li key={item.pin.id}><button aria-label={duplicateCaption(item.pin.id)?`${item.title} · ${duplicateCaption(item.pin.id)}`:undefined} aria-description={duplicateCaption(item.pin.id)?importedDate(item.created_at):undefined} aria-pressed={sourceTarget.current?.id===item.pin.id&&sourceTarget.current?.pin?.sha256===item.pin.revision} disabled={sourceListBusy||!!sourceListError} onClick={()=>openDirectorySource(item)}><span>{item.title}</span>{duplicateCaption(item.pin.id)&&<small aria-hidden="true">{duplicateCaption(item.pin.id)}{importedDate(item.created_at)?` · ${importedDate(item.created_at)}`:""}</small>}</button></li>)}</ul>
          {directory.page?<div className="exchange-result-actions" aria-label="原件目录分页"><Button disabled={sourceListBusy||!!sourceListError||directory.index===0} onClick={()=>turnPage(directory.previous)}>上一页</Button><span aria-live="polite" aria-atomic="true">第 {directory.index+1} / {sourcePageCount} 页 · {directory.page.total} 份{sourceQuery?"匹配原件":"原件"}{sourceListError?"（上次读取）":""}</span><Button disabled={sourceListBusy||!!sourceListError||!directory.page.next_cursor} onClick={()=>turnPage(directory.next)}>下一页</Button></div>:null}{catalogEmpty?<p>还没有原件，请先导入资料。</p>:null}{directory.page?.total===0&&sourceQuery&&!sourceListBusy&&!sourceListError?<p>整个原件目录中没有匹配项。</p>:null}
          {original && directory.page && !sourceListError && !sourceListBusy && !sources.some(item=>
            item.pin.id===original.source.source_id && item.pin.revision===original.source.sha256) &&
            <p className="exchange-retained-pin">正在查看的原件不在本页，仍保留所选版本的详情。</p>}
          <details className="exchange-advanced"><summary>按编号定位原件（高级）</summary><form onSubmit={e=>{e.preventDefault();if(sourceId.trim())void openSource(sourceId.trim());}}><Field label="按原件编号定位" help="输入已知的精确编号，不按同名文件猜测。" value={sourceId} onChange={e=>setSourceId(e.target.value)} /><Button type="submit" disabled={!sourceId.trim()}>读取所选原件</Button></form>{duplicateReceipts.length>0?<RawReceiptButton label="同名原件目录身份" visibleLabel="核对同名原件身份" category="data" payload={{scope:"当前已读取页面",rows:duplicateReceipts}}/>:null}</details>
-      </section><section ref={sourceDetail} className="exchange-card" data-business-glass-frame="peer" aria-label="原件及转换详情" data-detail-state={waitingForSource?"waiting":undefined} hidden={catalogEmpty} aria-busy={sourceBusy}><OpticalLayer role="pane"/>{sourceBusy?<div className="exchange-import-progress" role="status"><strong>{sourceStage==="metadata"?"正在确认原件身份与版本":sourceStage==="bytes"?"正在读取原件字节":"正在核对原件指纹"}…</strong><small>原件保存回执与详情读取分别确认；此处核对身份、版本与字节，不判断内容真伪。</small></div>:null}{sourceError?<><p role="alert">原件未核验：{sourceError.message}</p>{!original&&sourceTarget.current?<Button onClick={retrySource}>重试读取同一原件</Button>:null}</>:null}{sourceMessage?<p role="status">{sourceMessage}</p>:null}
+      </section><section ref={sourceDetail} className="exchange-card" data-business-glass-frame="peer" aria-label="原件及转换详情" data-detail-state={waitingForSource?"waiting":undefined} hidden={hideUnusedDetail} aria-busy={sourceBusy}><OpticalLayer role="pane"/>{sourceBusy?<div className="exchange-import-progress" role="status"><strong>{sourceStage==="metadata"?"正在确认原件身份与版本":sourceStage==="bytes"?"正在读取原件字节":"正在核对原件指纹"}…</strong><small>原件保存回执与详情读取分别确认；此处核对身份、版本与字节，不判断内容真伪。</small></div>:null}{sourceError?<><p role="alert">原件未核验：{sourceError.message}</p>{!original&&sourceTarget.current?<Button onClick={retrySource}>重试读取同一原件</Button>:null}</>:null}{sourceMessage?<p role="status">{sourceMessage}</p>:null}
         {original?<><h3 ref={resultHeading} tabIndex={-1}>{original.original.name}</h3>{duplicateCaption(original.source.source_id)?<p>{duplicateCaption(original.source.source_id)}{importedDate(original.source.imported_at)?` · ${importedDate(original.source.imported_at)}`:""}</p>:null}<p>原文件校验通过 · {original.bytes.byteLength} 字节 · 已按核对时的版本固定保存</p><p className="exchange-action-reason">原件按所选版本读取、手动下载，不以转换结果替代，不自动外发。</p><div className="exchange-result-actions"><Button onClick={downloadOriginal}>下载已核对的原文件</Button>{onReadSource?<Button onClick={()=>onReadSource({source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId})}>阅读此原件与整理知识候选</Button>:null}</div><h3>派生正文、结构、定位与损失</h3>
         {pptxAdvice && <p className="exchange-action-reason">{pptxAdvice}</p>}
-        <JobContent sourceId={original.source.source_id} sourceRevision={original.source.source_revision} name={original.original.name} pinnedJobId={original.jobId} readOnly/></>:sources.length > 0 && !sourceMessage && !sourceError && !sourceBusy ? <><h3>选择一份原件</h3><p>从左侧选择，查看校验、下载与派生内容；原始版本信息在“系统与诊断”中可查。</p></> : null}
+        <JobContent sourceId={original.source.source_id} sourceRevision={original.source.source_revision} name={original.original.name} pinnedJobId={original.jobId} readOnly/></>:sources.length > 0 && !sourceMessage && !sourceError && !sourceBusy ? <div className="exchange-detail-prompt">
+          <Files size={34} strokeWidth={1.5} aria-hidden/>
+          <h3>选择一份原件</h3>
+          <p>从左侧目录选择文件，查看原件版本和转换结果，或下载原文件。</p>
+        </div> : null}
         {sourceListError||sourceError||original?<details className="exchange-advanced"><summary>系统与诊断</summary><div className="exchange-diagnostic-actions">{sourceListError?<RawReceiptButton label="原件目录读取错误详情" payload={sourceListError.origin}/>:null}{sourceError?<RawReceiptButton label="原件读取错误详情" payload={sourceError.origin}/>:null}{original?<RawReceiptButton label="原件与处理任务详细信息" category="data" payload={{source_id:original.source.source_id,source_revision:original.source.source_revision,sha256:original.source.sha256,job_id:original.jobId}}/>:null}</div></details>:null}
       </section></div>
     </section>
-    <section hidden={tab!=="documents"} aria-label="文档导出" id="exchange-export" tabIndex={-1}><div className="exchange-columns"><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>选择已保存文档</h3><Button disabled={docsBusy} onClick={()=>void loadDocuments()}>刷新文档目录</Button></div>{docsError?<p role="alert">文档列表未更新，{docsError.message}</p>:null}{docsBusy?<p role="status">正在读取文档页面…</p>:null}<p>已读 {documents.length} / {count??"总数待确认"}</p><ul className="exchange-object-list">{documents.map(d=><li key={d.document_id}><button disabled={documentBusy} aria-pressed={saved?.document_id===d.document_id} onClick={()=>void openDocument(d.document_id)}>{documentDisplayTitle(d.title)}<small>第 {d.version} 版</small></button></li>)}</ul>{cursor?<button disabled={docsBusy} onClick={()=>void loadDocuments(cursor)}>加载更多文档</button>:null}{docsLoaded&&!docsBusy&&!docsError&&!documents.length?<p>当前列表没有文档。</p>:null}<details className="exchange-advanced"><summary>按编号定位文档（高级）</summary><form onSubmit={e=>{e.preventDefault();if(documentId.trim())void openDocument(documentId.trim());}}><Field label="按文档编号定位" help="输入已知的精确编号，只读取当前已保存版本。" disabled={documentBusy} value={documentId} onChange={e=>setDocumentId(e.target.value)} /><Button type="submit" disabled={documentBusy||!documentId.trim()}>读取已保存文档</Button></form></details></section>
-      <section className="exchange-card" data-business-glass-frame="peer" aria-label="导出范围审阅"><OpticalLayer role="pane"/>{tab==="documents"&&contextHeader("审阅导出范围")}{documentBusy?<p role="status">读取或核验当前已保存版本…</p>:null}{documentError?<p role="alert">{saved ? `导出未确认：${documentError.message}` : documentError.missing ? "没找到这份文档，请核对编号。" : `读取失败：${documentError.message}`}</p>:null}{documentMessage?<p role="status">{documentMessage}</p>:null}{saved?<><h4>{documentDisplayTitle(saved.title)}</h4><p>已保存第 {saved.version} 版{saved.source_id ? "，关联原件" : "，无关联原件"}。{saved.source_id ? (saved.source_revision && /^[a-f0-9]{64}$/.test(saved.source_revision) ? "已按保存时的原件版本固定引用。" : "原件引用版本待确认。") : null}</p><p className="exchange-projection">{saved.text_projection}</p><Select label="导出格式" disabled={documentBusy} value={format} onChange={e=>{setFormat(e.target.value as "markdown"|"obsidian");setProof(null);setDocumentMessage("");}}><option value="markdown">Markdown</option><option value="obsidian">Obsidian Markdown（包含来源信息）</option></Select><button disabled={documentBusy} onClick={()=>void prepareExport()}>检查导出内容</button>{onOpenDocument?<button disabled={documentBusy} onClick={()=>onOpenDocument(saved.document_id)}>打开文档继续编辑</button>:null}
-      {proof?<section aria-label="核验导出结果"><p>已核对第 {proof.version} 版的 {proof.format === "obsidian" ? "Obsidian Markdown" : "Markdown"} 导出内容。</p><button onClick={()=>downloadFile("document.md")}>下载 document.md</button><button onClick={()=>downloadFile("manifest.json")}>下载完整 manifest.json</button><h4>导出可能丢失的内容</h4><ul>{(object(JSON.parse(proof.files.find(f=>f.path==="manifest.json")!.content)).loss as unknown[]).map((v,i)=><li key={i}>{String(object(v).message)}</li>)}</ul></section>:null}<p>请保留同版本的两个文件，媒体仅含引用；由你手动下载，不自动发送给其他软件。</p><details><summary>查看说明</summary><p>Markdown 供阅读。完整记录保留文档结构、属性、引用位置和损失说明。导出不能代替工作区备份。</p></details></>:!documentBusy?<p>请选择已保存的文档。</p>:null}
-      {docsError||documentError||saved||proof?<details className="exchange-advanced"><summary>系统与诊断</summary><div className="exchange-diagnostic-actions">{docsError?<RawReceiptButton label="文档目录读取错误详情" payload={docsError.origin}/>:null}{documentError?<RawReceiptButton label="文档读取与导出错误详情" payload={documentError.origin}/>:null}{saved?<RawReceiptButton label="文档与来源详细信息" category="data" payload={{document_id:saved.document_id,version:saved.version,content_sha256:saved.content_sha256,source_id:saved.source_id,source_revision:saved.source_revision}}/>:null}{proof?<RawReceiptButton label="导出核对详细信息" category="data" payload={proof}/>:null}</div></details>:null}</section></div></section>
-    <div hidden={tab!=="documents"}><PortableDocumentExchange saved={saved} onImported={id=>{void loadDocuments();void openDocument(id);}}/></div>
-    <section hidden={tab!=="teaching"} aria-label="人工教学交换" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="teaching"&&contextHeader("人工教学交换")}<p>检查选中的交换文件，或从已有记录中选择已授权的导出对象。</p><CanonicalTeachingSpace pageId="16" embeddedExchange onOpenPage={onOpenPage} onTrail={teachingTrail}/></section>
-    <section hidden={tab!=="qualification"} aria-label="四类互通资格" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="qualification"&&contextHeader("分别核验四类互通目标",<><Button variant="secondary" onClick={returnFromQualification}>返回{tabs.find(([id])=>id===priorQualificationTab.current)?.[1]}</Button>{parentReturn}</>)}<div className="exchange-qualification">{interoperability.map(([name,status,detail])=><article className="exchange-qualification-item" key={name}><h4>{name}</h4><strong>{qualificationLabel[status]}</strong><p>{detail}</p></article>)}</div><p>原始格式矩阵、当前配置、适配器许可、实际安装、正式旧库迁移及回滚证据须分别提供。本页不读取正式旧库或私人来源，也不根据扩展名或模拟截图宣称资格达成。</p>{tab==="qualification"&&<FutureHostBoundary page="P16" anchor="exchange.directionInspector"
+    <section hidden={tab!=="documents"} aria-label="文档导出" id="exchange-export" tabIndex={-1}><div className="exchange-columns"><section className="exchange-card" data-business-glass-frame="peer"><OpticalLayer role="pane"/><div className="exchange-card-heading"><h3>选择已保存文档</h3><Button disabled={docsBusy} onClick={()=>void loadDocuments()}>刷新文档目录</Button></div>{docsError?<p role="alert">文档列表未更新，{docsError.message}</p>:null}{docsBusy?<p role="status">正在读取文档页面…</p>:null}<p>已读 {documents.length} / {count??"总数待确认"}</p><ul className="exchange-object-list">{documents.map(d=><li key={d.document_id}><button disabled={documentBusy} aria-pressed={saved?.document_id===d.document_id} onClick={()=>void openDocument(d.document_id,d)}>{documentDisplayTitle(d.title)}<small>第 {d.version} 版</small></button></li>)}</ul>{cursor?<button disabled={docsBusy} onClick={()=>void loadDocuments(cursor)}>加载更多文档</button>:null}{docsLoaded&&!docsBusy&&!docsError&&!documents.length?<p>当前列表没有文档。</p>:null}<details className="exchange-advanced"><summary>按编号定位文档（高级）</summary><form onSubmit={e=>{e.preventDefault();if(documentId.trim())void openDocument(documentId.trim());}}><Field label="按文档编号定位" help="输入已知的精确编号，只读取当前已保存版本。" disabled={documentBusy} value={documentId} onChange={e=>setDocumentId(e.target.value)} /><Button type="submit" disabled={documentBusy||!documentId.trim()}>读取已保存文档</Button></form></details></section>
+      <section className="exchange-card" data-business-glass-frame="peer" aria-label="导出范围审阅"><OpticalLayer role="pane"/>{tab==="documents"&&contextHeader("审阅导出范围")}
+        <div className="exchange-review-body" data-business-scroll-owner="export-review" role="region" aria-label="文档版本与导出操作" tabIndex={0}>
+        {documentBusy?<p role="status">读取或核验当前已保存版本…</p>:null}{documentError?<p role="alert">{saved ? `导出未确认：${documentError.message}` : documentError.missing ? "没找到这份文档，请核对编号。" : `读取失败：${documentError.message}`}</p>:null}{documentMessage?<p role="status">{documentMessage}</p>:null}{saved?<><h4>{documentDisplayTitle(saved.title)}</h4><p>已保存第 {saved.version} 版{saved.source_id ? "，关联原件" : "，无关联原件"}。{saved.source_id ? (saved.source_revision && /^[a-f0-9]{64}$/.test(saved.source_revision) ? "已按保存时的原件版本固定引用。" : "原件引用版本待确认。") : null}</p>
+        <div className="exchange-export-actions"><Select label="导出格式" disabled={documentBusy} value={format} onChange={e=>{setFormat(e.target.value as "markdown"|"obsidian");setProof(null);setDocumentMessage("");}}><option value="markdown">Markdown</option><option value="obsidian">Obsidian Markdown（包含来源信息）</option></Select><button disabled={documentBusy} onClick={()=>void prepareExport()}>检查导出内容</button>{onOpenListedDocument?<button disabled={documentBusy} onClick={()=>onOpenListedDocument(saved)}>打开文档继续编辑</button>:null}</div>
+      {proof?<section aria-label="核验导出结果"><p>已核对第 {proof.version} 版的 {proof.format === "obsidian" ? "Obsidian Markdown" : "Markdown"} 导出内容。</p><div className="exchange-download-actions"><button onClick={()=>downloadFile("document.md")}>下载 document.md</button><button onClick={()=>downloadFile("manifest.json")}>下载完整 manifest.json</button></div><h4>导出可能丢失的内容</h4><ul>{(object(JSON.parse(proof.files.find(f=>f.path==="manifest.json")!.content)).loss as unknown[]).map((v,i)=><li key={i}>{String(object(v).message)}</li>)}</ul></section>:null}<p>请保留同版本的两个文件，媒体仅含引用；由你手动下载，不自动发送给其他软件。</p><details className="exchange-review-preview" key={saved.document_id+":"+saved.version}>
+        <summary>预览第 {saved.version} 版正文</summary>
+        <p className="exchange-projection">{saved.text_projection}</p>
+      </details>
+      <details><summary>查看说明</summary><p>Markdown 供阅读。完整记录保留文档结构、属性、引用位置和损失说明。导出不能代替工作区备份。</p></details></>:!documentBusy?<p>请选择已保存的文档。</p>:null}
+      {docsError||documentError||saved||proof?<details className="exchange-advanced"><summary>系统与诊断</summary><div className="exchange-diagnostic-actions">{docsError?<RawReceiptButton label="文档目录读取错误详情" payload={docsError.origin}/>:null}{documentError?<RawReceiptButton label="文档读取与导出错误详情" payload={documentError.origin}/>:null}{saved?<RawReceiptButton label="文档与来源详细信息" category="data" payload={{document_id:saved.document_id,version:saved.version,content_sha256:saved.content_sha256,source_id:saved.source_id,source_revision:saved.source_revision}}/>:null}{proof?<RawReceiptButton label="导出核对详细信息" category="data" payload={proof}/>:null}</div></details>:null}
+        </div>
+      </section></div>
+      <PortableDocumentExchange saved={saved} onImported={id=>{void loadDocuments();void openDocument(id);}}/>
+    </section>
+    <section hidden={tab!=="teaching"} id="exchange-teaching" tabIndex={-1} aria-label="人工教学交换" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="teaching"&&contextHeader("人工教学交换")}
+      <div className="exchange-contained-scroll" role="region" tabIndex={0} aria-label="教学交换内容" data-business-scroll-owner="exchange-teaching">
+        <p>检查选中的交换文件，或从已有记录中选择已授权的导出对象。</p><CanonicalTeachingSpace pageId="16" embeddedExchange onOpenPage={onOpenPage} onTrail={teachingTrail}/>
+      </div>
+    </section>
+    <section hidden={tab!=="qualification"} aria-label="四类互通资格" className="exchange-card exchange-contained-work" data-business-glass-frame="peer"><OpticalLayer role="pane"/>{tab==="qualification"&&contextHeader("分别核验四类互通目标",<><Button variant="secondary" onClick={returnFromQualification}>返回{tabs.find(([id])=>id===priorQualificationTab.current)?.[1]}</Button>{parentReturn}</>)}
+      <div className="exchange-contained-scroll" role="region" tabIndex={0} aria-label="互通方向与历史" data-business-scroll-owner="exchange-qualification">
+        <div className="exchange-qualification">
+          {interoperability.map(([name,status,detail])=>
+            <article className="exchange-qualification-item" key={name}>
+              <h4>{name}</h4><strong>{qualificationLabel[status]}</strong><p>{detail}</p>
+            </article>)}
+        </div>
+        <p>按平台和方向查找历史记录。使用前核对版本、安装与权限，迁移前保留可恢复的备份。</p>
+        {tab==="qualification"&&<FutureHostBoundary page="P16" anchor="exchange.directionInspector"
       active={active&&!sourceBusy&&!documentBusy} scope={futureHost.scope}
       object={priorQualificationTab.current==="originals"&&!sourceError?fixedSourceObject("exchange-source",original?.source):priorQualificationTab.current==="documents"&&!documentError?fixedDocumentObject("document",saved):null}
       objectScope={priorQualificationTab.current==="originals"&&!sourceError?futureHost.scopeOf(original):priorQualificationTab.current==="documents"&&!documentError?futureHost.scopeOf(saved):null}/>}
-      <CompatibilityDirectionDirectory/></section>
+        <CompatibilityDirectionDirectory request={qualificationRequest}/>
+      </div>
+    </section>
   </section>;
 }

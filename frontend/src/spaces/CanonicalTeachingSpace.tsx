@@ -1,6 +1,6 @@
 import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { GlassSurface } from '../design-system/GlassSurface';
-import { PageHeader } from '../design-system/shell';
+import { PageHeader, SecondaryRail } from '../design-system/shell';
 import { ArrowLeftRight, MessageSquare, NotebookPen, PackageCheck, PencilLine, Presentation } from 'lucide-react';
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
@@ -50,7 +50,7 @@ function view(value: unknown): RecordView {
   return assertTeachingDto<RecordView>("RecordView",value);
 }
 function boundedId(prefix: string) { return `${prefix}_${crypto.randomUUID()}`; }
-function preparationText(doc:DocumentDto):string {
+export function preparationText(doc:DocumentDto):string {
   const editor=object(doc.editor_json);
   if(doc.source_id!==null||doc.source_revision!==null||doc.revision_basis!==null||doc.title.length>512||editor.type!=="doc"||Object.keys(editor).some(key=>!["type","content","attrs"].includes(key))||(editor.attrs!==undefined&&(Object.keys(object(editor.attrs)).length!==1||!pblPreparation(doc)))||!Array.isArray(editor.content)||!editor.content.length||doc.blocks.length!==editor.content.length||!/^[a-f0-9]{64}$/.test(doc.content_sha256))throw new Error("unsupported preparation document");
   const ids=new Set<string>();
@@ -76,7 +76,7 @@ function teachingMetadata(entry:TeachingDraft):TeachingDraft {
 function teachingMetadataProtected(entry:TeachingDraft):boolean {return teachingDraftNeedsProtection(teachingMetadata(entry));}
 function blank(kind: Kind) { return { kind, purpose:"", content:"", scope:"personal" as TeachingRecord["scope"], privacy:"local_only" as TeachingRecord["privacy"], assisted:false, feedback_class: null as TeachingRecord["feedback_class"], rubric_version:"", producer_kind:"human_authored" as TeachingRecord["producer_kind"] }; }
 
-type TeachingProps={embeddedExchange?:boolean;parentReturn?:import("react").ReactNode;libraryTabs?:boolean;onPracticeItem?:(key:string,page:"11"|"12")=>void;initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
+type TeachingProps={embeddedExchange?:boolean;onOpenTeachingExchange?:()=>void;parentReturn?:import("react").ReactNode;libraryTabs?:boolean;onPracticeItem?:(key:string,page:"11"|"12")=>void;initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
 /** A form belongs to one page/object and one acknowledged workspace epoch. */
 export function CanonicalTeachingSpace(props:TeachingProps) {
   const working=useOptionalCoreWorkingState();
@@ -86,7 +86,7 @@ export function CanonicalTeachingSpace(props:TeachingProps) {
   return <TeachingEditor key={working?`${working.server!.workspace_id}:${working.server!.restore_epoch}:${props.pageId??"08"}:${props.initialItemKey??""}`:undefined} {...props}/>;
 }
 /** Manual records share one canonical Core state; a record never constitutes a score. */
-function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTabs, onPracticeItem, onOpenPage, onTrail, initialItemKey, initialPracticePreparation, onOpenReference}:TeachingProps) {
+function TeachingEditor({pageId="08", embeddedExchange, onOpenTeachingExchange, parentReturn, libraryTabs, onPracticeItem, onOpenPage, onTrail, initialItemKey, initialPracticePreparation, onOpenReference}:TeachingProps) {
   const working=useOptionalCoreWorkingState(),draftKey=`${pageId}:${initialItemKey??""}`;
   const retained=working?.state.teaching_drafts?.[draftKey];
   const reading=useCoreReadingPlace();
@@ -288,12 +288,18 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   }
   const assetRequest=useResourceLanding(pageId);
   useEffect(()=>{
-    if(assetRequest?.kind!=="teaching")return;
+    if(assetRequest?.kind!=="teaching"||assetRequest.page!==pageId)return;
+    // The practice list hides the saved record and its verification notice.
+    // This explicit resource visit opens that record without starting a practice.
+    if(pageId==="11"||pageId==="12")setEditing(true);
     if(lock.current||pending||preparationChanged||metadataProtected||withdrawDialog){
       note("请先核对当前编辑与待确认的操作，再从我的资源打开。");return;
     }
     let live=true;
     const {recordId,hash}=assetRequest;
+    setSelected(null);
+    currentSelection.current=null;
+    note("正在核对所选学习记录…");
     const request=epoch.current;
     void (async()=>{
       try {
@@ -764,7 +770,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const historyFailureAlert=listFailure?<p role="alert">{listFailure.kind==="incompatible"?"暂时无法读取内容记录；原记录保留。请核对应用版本后刷新。":"内容记录读取失败，请刷新内容记录。"}</p>:null;
   const historyFailureReason=listFailure?.kind==="unavailable"?coreFailureReason(listFailure.error):null;
   const historyFailureDiagnostic=listFailure?<RawReceiptButton label="教学记录读取失败" payload={listFailure.error}/>:null;
-  const teachingHeader=!embedded&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>;
+  const teachingHeader=!embedded&&!libraryTabs&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>;
   // Ordinary preparation and formal association share the same editor, but not
   // the same submission intent. Source/parent/actor validation stays in save().
   const associationHelpId=issueId+"-formal-association";
@@ -779,7 +785,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const associationSummary=<> <p>来源选择：知识{knowledge ? "已选择" : "尚未选择"}、课程{courseId ? "已关联" : "未关联"}、学习问题{assessmentId ? "已关联" : "未关联"}。</p><RawReceiptButton label="教学来源详细信息" category="data" payload={{knowledge_id:knowledge?.knowledge_id,course_id:courseId,assessment_id:assessmentId}}/></>;
   const teachingBody=<>
     {message&&(!noticeForm||noticeForm===draft)?<p className="stitch-teaching-message" role="status">{message}</p>:null}{!withdrawDialog&&!exchangeDialog?failureNotice:null}
-    {!overviewStage&&recordRules}
+    {!overviewStage&&!inLibrary&&recordRules}
     {embedded&&onOpenPage?<div><AaosButton variant="ghost" disabled={busy||pending} onClick={()=>onOpenPage("08")}>打开学习内容与实践</AaosButton></div>:null}
     {!initialItemKey&&practice&&itemKey?<CanonicalLearningSpace initialItemKey={itemKey} onTrail={onTrail}/>:null}
 
@@ -879,12 +885,14 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   return <>
     {inLibrary&&learningWorkspace}
     <section ref={editor} className="stitch-teaching" hidden={practicing} aria-label="学习内容与实践">
-    {inLibrary&&<button className="teaching-return" type="button" ref={manualBack}
-      onClick={()=>showEditor(false)}>返回练习</button>}
-    {!embedded&&<GlassSurface material="sidebar" className="tide-section-rail">
-      <strong>学习内容与实践</strong>
-      <nav className="stitch-teaching-stages" aria-label="学习内容工具">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>onOpenPage?.(id)}><Icon size={18} aria-hidden/>{label}</button>)}</nav>
-    </GlassSurface>}
+    {inLibrary&&<div className="teaching-record-actions">
+      <AaosButton variant="secondary" className="teaching-return" type="button" ref={manualBack}
+        onClick={()=>showEditor(false)}>返回练习</AaosButton>
+      {recordRules}
+    </div>}
+    {!embedded&&!libraryTabs&&<SecondaryRail className="tide-section-rail" title="学习内容与实践" label="学习内容工具">
+      <div className="aaos-rail-list stitch-teaching-stages">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>id==="16"&&onOpenTeachingExchange?onOpenTeachingExchange():onOpenPage?.(id)}><Icon size={18} aria-hidden/><span className="aaos-rail-label">{label}</span></button>)}</div>
+    </SecondaryRail>}
     {overviewStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-teaching-body">
       {teachingHeader}<div className="sideglass-teaching-overview-scroll" role="region" aria-label="教学任务与记录" tabIndex={0}>{teachingBody}</div>
     </GlassSurface>:<>{teachingHeader}{teachingBody}</>}

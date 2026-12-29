@@ -27,11 +27,12 @@ function workbenchGreeting(clock:number) {
 }
 
 /** SUP-042. The local clock supplies the greeting. All tasks and materials come from Core. */
-export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
+export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenListedDocument, onOpenReference, onReviewItem, onReadSource, activationRevision }: {
   activationRevision?:number;
   onReadSource?: (target: SourceJourneyTarget) => boolean;
   onNavigate: (space: SpaceId) => void;
   onOpenDocument?: (id: string) => void;
+  onOpenListedDocument?: (row: DocumentSummaryDto) => void;
   onOpenReference?: (reference: ObjectReference, expectedDocumentSha: string) => void;
   onReviewItem?: (key: string) => void;
 }) {
@@ -122,8 +123,8 @@ export function CanonicalWorkspaceSpace({ onNavigate, onOpenDocument, onOpenRefe
         <footer>{reviews.due.length > reviewPreview ? <span>先显示最早到期的 {reviewPreview} 个。</span> : null}<button type="button" onClick={() => onNavigate("learning")}>查看全部学习条目 →</button></footer>
       </section>)}
       {docsState.state==="ready"&&(!onReadSource||documents.length>0)&&(onReadSource
-        ? <details className="workbench-secondary-list"><summary>{documentCount===undefined?"已加载文档":"已保存文档"} · {documentCount??documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} /></details>
-        : <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onLibrary={() => onNavigate("library")} />)}
+        ? <details className="workbench-secondary-list"><summary>{documentCount===undefined?"已加载文档":"已保存文档"} · {documentCount??documents.length} 篇</summary><WorkbenchDocuments documents={documents} previewCount={3} onOpen={onOpenDocument} onOpenListedDocument={onOpenListedDocument} onLibrary={() => onNavigate("library")} /></details>
+        : <WorkbenchDocuments documents={documents} onOpen={onOpenDocument} onOpenListedDocument={onOpenListedDocument} onLibrary={() => onNavigate("library")} />)}
     </div> : null;
   return <section ref={desk} className="stitch-workbench orbit-workbench" aria-label="今日工作台内容" data-tide-desk={!!onReadSource || undefined}>
     {onReadSource && <SecondaryRail className="desk-rail" title="工作台" label="工作台常用入口"

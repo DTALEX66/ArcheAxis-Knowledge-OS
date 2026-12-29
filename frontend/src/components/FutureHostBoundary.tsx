@@ -3,7 +3,7 @@ import type { WorkingView } from "../presentation/coreWorkingState";
 import { useOptionalCoreWorkingStateSession } from "../presentation/useCoreWorkingState";
 import type { DocumentDto, DocumentSummaryDto, SourceDto } from "../api/generated/core-contract";
 import type { ResourceReadSlot, ReceiptReadSlot, WorkspaceSettingObservation } from "../presentation/existingExtensionReadSlot";
-import { futureHostSlotsAt, reserveFutureHostSlot, type FutureHostAnchor, type FutureHostContext, type FutureHostObject, type HostScope, type FutureHostObjectKind } from "../presentation/futureHostSlot";
+import { futureHostSlotsAt, reserveFutureHostSlot, type FutureHostAnchor, type FutureSlotKey, type FutureHostContext, type FutureHostObject, type HostScope, type FutureHostObjectKind } from "../presentation/futureHostSlot";
 
 const nonempty=(x:unknown):x is string=>typeof x==="string"&&x.trim().length>0;
 const digest=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
@@ -88,6 +88,8 @@ export function settingsHostObject(value:HostScope|null,revision?:number):Future
 
 export type FutureHostBoundaryProps=Readonly<{
   page:string;anchor:FutureHostAnchor;active:boolean;scope:HostScope|null;object:FutureHostObject|null;objectScope:HostScope|null;
+  /** Narrow a shared technical anchor to this object's specific task. */
+  slot?:FutureSlotKey;
   workspaceSetting?:WorkspaceSettingObservation;
 }>;
 /** The canonical rendering seam. Currently all reserved slots are planned,
@@ -98,7 +100,9 @@ export function resolveFutureHostBoundary(props:FutureHostBoundaryProps,observed
   if(!props.active)return [];
   const context:FutureHostContext={page:props.page,anchor:props.anchor,scope:props.scope,object:props.object,objectScope:props.objectScope,
     workspaceSetting:props.workspaceSetting,permission:{state:"not-read"},observedAtMs};
-  return futureHostSlotsAt(context.page,context.anchor).map(({plan})=>reserveFutureHostSlot(plan.slot,context)!);
+  return futureHostSlotsAt(context.page,context.anchor)
+    .filter(({plan})=>props.slot===undefined||props.slot===plan.slot)
+    .map(({plan})=>reserveFutureHostSlot(plan.slot,context)!);
 }
 export function FutureHostBoundary(props:FutureHostBoundaryProps){
   // Even a bound slot is planned. There is deliberately no rendering branch.

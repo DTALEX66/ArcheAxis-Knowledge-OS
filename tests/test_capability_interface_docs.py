@@ -68,8 +68,10 @@ def test_page_component_projection_does_not_depend_on_git_history(monkeypatch) -
         raise AssertionError("page evidence must use the checked-out source")
     monkeypatch.setattr(subprocess, "run", unexpected_git)
     evidence = module.load_page_evidence()
-    assert set(evidence) == {row["sourcePlacementEvidence"] for row in _read_json(PLACEMENT)["entries"]}
-    assert all((ROOT / path).is_file() for path in evidence)
+    entries = _read_json(PLACEMENT)["entries"]
+    assert set(evidence) == {row["landingPage"] for row in entries}
+    assert all(evidence[row["landingPage"]]["file"] == row["sourcePlacementEvidence"] for row in entries)
+    assert all((ROOT / file).is_file() for page in evidence.values() for file in page["mounted_files"])
 
 
 def test_generated_docs_are_byte_synchronised() -> None:
@@ -95,7 +97,13 @@ def test_capability_map_covers_all_535_positions_without_leaf_qualification() ->
 
     assert Counter(row["entry_state"] for row in rows) == Counter({"SOURCE_REGISTERED": 350, "PARTIAL": 104, "NOT_EXECUTED": 81})
     assert Counter(row["source"] for row in rows) == Counter(entry["source"] for entry in entries)
-    assert Counter(row["landing_page"] for row in rows) == Counter(placement["coverage"]["byLandingPage"])
+    assert Counter(row["registered_page"] for row in rows) == Counter(placement["coverage"]["byLandingPage"])
+    assert [row["registered_page"] for row in rows] == [entry["landingPage"] for entry in entries]
+    moved = {r["id"]: (r["landing_page"], r["state"]) for r in rows if r["registered_page"] != r["landing_page"]}
+    assert moved == {
+        **{f"CAP-0100#{n}": ("P16", "NOT_IMPLEMENTED") for n in (11, 12, 13, 15, 17, 18, 19)},
+        "CAP-0070#9": ("P05", "NOT_IMPLEMENTED"),
+    }
     assert {row["id"] for row in rows if row["id"].startswith("F")} == {f"F{n:02d}" for n in range(1, 27)}
 
     counts = Counter(row["state"] for row in rows)
@@ -148,6 +156,179 @@ def test_capability_map_covers_all_535_positions_without_leaf_qualification() ->
     # The Markdown must contain the status/four-state matrix and the receipt caveat.
     assert "已真实实现（限声明范围）" in markdown and "未来规划" in markdown
     assert "原生限定" in markdown and "最终视觉签收" in markdown
+
+
+def test_current_business_contracts_match_all_frozen_ids_and_live_projections() -> None:
+    rows = _read_csv(CAP_CSV)
+    fields = ("l1", "l2", "l3_position", "object_context", "source_version", "interface_input",
+              "interface_output", "permission", "failure_fallback", "display_status")
+    for row in rows:
+        assert all(row[key].strip() for key in fields), row["id"]
+        assert row["l1"] != "我的资源"
+        assert "personal_resources_" not in row["page_core_commands"]
+        if row["source"] == "调研补充":
+            assert row["display_status"] == "调研登记，未接入"
+        if row["landing_page"] == "P16":
+            assert (row["l1"], row["l2"]) == ("资料库", "导入导出与互通")
+    directions = [row for row in rows if row["source"] == "兼容方向"]
+    assert all(row["l3_position"] == "互通资格" and row["object_context"] == row["label"]
+               for row in directions)
+    assert all(not row["page_core_commands"] for row in directions)
+    exchange = next(row for row in rows if row["id"] == "UI-16")
+    commands = set(exchange["page_core_commands"].split(", "))
+    assert {"source_import", "document_export", "teaching_import_preview", "teaching_export"} <= commands
+    assert not {"job_execute", "knowledge_from_transform", "teaching_create", "document_create"} & commands
+    assert len({row["interface_output"] for row in directions}) == 5
+    assert len({row["id"].split("/")[0] for row in directions}) == 37
+    # Check source → generated map → UI. Neither generator is allowed to write in this test.
+    for generator in ("generate_capability_placement_index.py", "generate_future_slot_projection.py"):
+        subprocess.run([sys.executable, "-B", str(ROOT / "scripts/contracts" / generator), "--check"],
+                       check=True, cwd=ROOT)
+
+
+def test_ai_commands_are_scoped_to_mounted_pages_and_object_panes() -> None:
+    rows = {row["id"]: row for row in _read_csv(CAP_CSV)}
+
+    def commands(key: str) -> set[str]:
+        return set(rows[key]["page_core_commands"].split(", "))
+
+    assert {"ai_asset_packet", "ai_assets_list", "machine_contexts_list"} <= commands("UI-13")
+    assert not {"machine_tasks_list", "machine_answer", "job_execute"} & commands("UI-13")
+    assert {"machine_answer", "machine_correction", "machine_retest", "machine_answer_snapshot",
+            "machine_rubrics_list", "machine_evaluations_list", "character_memory_get"} <= commands("UI-14")
+    assert not {"ai_asset_packet", "job_execute"} & commands("UI-14")
+    processing = {"source_jobs", "jobs_get", "job_execution_status", "job_execute", "job_execution_cancel"}
+    history = {"machine_tasks_list", "machine_task_get"}
+    assert commands("UI-22") == processing | history | {"ingest_batches_list"}
+    assert commands("F17") == history
+    assert "已核历史回执" in rows["F17"]["l3_position"]
+    assert "ai_asset_packet" not in commands("NEW-12")
+    assert "machine_contexts_list" not in commands("F12")
+    for key in ("CAP-0130#3", "CAP-0130#4", "CAP-0130#5", "NEW-20"):
+        assert rows[key]["l3_position"].startswith("资料处理任务")
+        assert "BoundedJobPanel.tsx" in rows[key]["host_evidence_files"]
+        assert commands(key) == processing
+    assert "检索" in rows["NEW-10"]["l3_position"] and "索引版本" in rows["NEW-10"]["interface_input"]
+    assert "单次" in rows["NEW-12"]["l3_position"] and "过期" in rows["NEW-12"]["failure_fallback"]
+    for key in ("NEW-10", "NEW-12"):
+        assert rows[key]["display_status"] == "调研登记，未接入"
+
+
+def test_learning_hosts_and_platform_families_are_not_runnable_adapters() -> None:
+    rows = {row["id"]: row for row in _read_csv(CAP_CSV)}
+    for row in rows.values():
+        assert all((ROOT / file).is_file() for file in row["host_evidence_files"].split(";"))
+    for n in range(11, 20):
+        row = rows[f"CAP-0100#{n}"]
+        assert (row["landing_page"], row["state"]) == ("P16", "NOT_IMPLEMENTED")
+        assert "互通资格" in row["l3_position"] and not row["page_core_commands"]
+    assert "Anki" in rows["CAP-0100#13"]["object_context"]
+    assert "P06 复习" in rows["CAP-0100#13"]["interface_output"]
+    assert "研发资料" in rows["CAP-0100#17"]["object_context"]
+    assert "安全核验" in rows["CAP-0070#9"]["l3_position"]
+    assert "事件 ID" in rows["CAP-0080#9"]["interface_input"]
+    assert "重启" in rows["CAP-0080#9"]["interface_output"]
+    assert "事件 ID" in rows["CAP-0070#7"]["interface_input"]
+    assert "LearningKnowledge.tsx" in rows["NEW-04"]["host_evidence_files"]
+    assert "LearningInteractiveCatalog.tsx" in rows["CAP-0070#1"]["host_evidence_files"]
+    assert "DeepTutorLearningPanel.tsx" in rows["UI-07"]["host_evidence_files"]
+
+
+def test_mobile_capture_uses_local_reading_and_manual_p16_inbox_only() -> None:
+    rows = {row["id"]: row for row in _read_csv(CAP_CSV)}
+    row = rows["CAP-0120#8"]
+    assert row["registered_page"] == row["landing_page"] == "GLOBAL-COLLAB"
+    assert row["state"] == "UI_ENTRY_ONLY" and row["leaf_runtime_qualified"] == "false"
+    assert "我的资源" in row["l3_position"] and "手机收件" in row["l3_position"]
+    assert "搜索" in row["interface_input"] and "阅读位置" in row["source_version"]
+    assert "续读" in row["interface_output"] and "复习队列未接入" in row["interface_output"]
+    assert "入库须另行确认" in row["permission"] and "不接收续点和批注" in row["failure_fallback"]
+    assert {"mobile/app.js", "mobile/exchange.js", "frontend/src/components/MobileMaterials.tsx",
+            "frontend/src/spaces/CanonicalExchangeSpace.tsx"} <= set(row["host_evidence_files"].split(";"))
+    assert row["page_core_commands"] == "mobile_materials"
+    assert "project_handoff_preview" in rows["CAP-0120#9"]["page_core_commands"]
+
+
+def test_settings_contract_distinguishes_catalog_writes_and_native_restore() -> None:
+    rows = {row["id"]: row for row in _read_csv(CAP_CSV)}
+    resources, settings = rows["UI-15"], rows["UI-19"]
+    assert "来源目录只读" in resources["permission"] and "工作区开关" in resources["permission"]
+    assert "不自动重发" in resources["failure_fallback"]
+    assert {"capabilities_list", "capability_set_enabled", "capability_template_change"} <= set(
+        resources["page_core_commands"].split(", "))
+    assert "templateLifecycle.ts" in resources["host_evidence_files"]
+    assert rows["CAP-0130#6"]["state"] == "NOT_IMPLEMENTED"
+    assert rows["F18"]["state"] == "PLANNED" and "仅查看登记" in rows["F18"]["permission"]
+    assert "模型配置" in settings["object_context"] and "备份" in settings["object_context"]
+    assert "云端请求另行授权" in settings["permission"] and "明确确认" in settings["permission"]
+    assert "未保存草稿" in settings["failure_fallback"]
+    assert {"model_configuration_get", "model_configuration_put", "workspace_backup", "workspace_backups"} <= set(
+        settings["page_core_commands"].split(", "))
+    assert "workspaceRestore.ts" in settings["host_evidence_files"]
+    assert "workspace_restore_confirm" not in settings["page_core_commands"]
+    assert "需另行确认" in rows["CAP-0140#2"]["permission"]
+    assert "不改用整库恢复" in rows["CAP-0140#3"]["failure_fallback"]
+    for key in ("CAP-0140#2", "CAP-0140#3"):
+        assert set(rows[key]["page_core_commands"].split(", ")) == {"workspace_backup", "workspace_backups"}
+
+
+def test_reserved_credential_and_adapter_contracts_match_their_visible_hosts() -> None:
+    rows = {row["id"]: row for row in _read_csv(CAP_CSV)}
+    credential, adapters = rows["CAP-0150#7"], rows["CAP-0130#8"]
+    assert credential["state"] == adapters["state"] == "NOT_IMPLEMENTED"
+    assert (credential["landing_page"], credential["l2"]) == ("P19", "模型与匹配")
+    assert "云端凭证" in credential["l3_position"] and "安全存储" in credential["permission"]
+    assert "不授权" in credential["permission"] and "重新绑定" in credential["failure_fallback"]
+    assert "ModelConfigurationPanel.tsx" in credential["host_evidence_files"]
+    assert set(credential["page_core_commands"].split(", ")) == {"model_configuration_get", "model_configuration_put"}
+    assert rows["CAP-0150#6"]["l2"] == rows["F15"]["l2"] == "隐私与权限"
+    assert adapters["landing_page"] == "P15" and not adapters["page_core_commands"]
+    assert "futurePlanningPresentation.ts" in adapters["host_evidence_files"]
+    for key, protocol in zip(("F20", "F21", "F22", "F23"), ("API", "CLI", "SDK", "MCP"), strict=True):
+        assert protocol in adapters["l3_position"] and protocol in rows[key]["l3_position"]
+        assert rows[key]["state"] == "PLANNED"
+
+
+def test_research_registrations_distinguish_evidence_expiry_disclosure_and_usage() -> None:
+    rows = {row["id"]: row for row in _read_csv(CAP_CSV)}
+    for key in ("NEW-08", "NEW-13", "NEW-15", "NEW-19", "NEW-20"):
+        assert rows[key]["display_status"] == "调研登记，未接入"
+        assert rows[key]["state"] == "DESIGN_INTENT_ONLY" and rows[key]["leaf_runtime_qualified"] == "false"
+    assert "撤稿" in rows["NEW-08"]["interface_input"] and "引文" in rows["NEW-08"]["interface_output"]
+    assert "坐标" in rows["NEW-19"]["source_version"] and "时间范围" in rows["NEW-19"]["interface_input"]
+    assert rows["NEW-13"]["landing_page"] == rows["NEW-15"]["landing_page"] == "GLOBAL-COLLAB"
+    assert "到期关闭正文" in rows["NEW-13"]["failure_fallback"]
+    assert "脱敏" in rows["NEW-15"]["interface_input"] and "不发送" in rows["NEW-15"]["failure_fallback"]
+    assert "毫秒" in rows["NEW-20"]["interface_input"] and "费用保持未知" in rows["NEW-20"]["failure_fallback"]
+
+
+def test_future_slots_match_host_objects_and_research_work_areas() -> None:
+    by_id = {row["id"]: row for row in _read_csv(CAP_CSV)}
+    future = {item["id"]: item for item in _read_json(FUTURE_JSON)["items"]}
+    for key, item in future.items():
+        row = by_id[key]
+        assert item["host_anchor"] and item["accepted_objects"]
+        assert item["display_context"] == f"{row['l2']} / {row['l3_position']}"
+        for field in ("object_context", "source_version", "interface_input", "interface_output"):
+            assert item[field] == row[field]
+    assert future["F06"]["host_anchor"] == "research.evidence"
+    assert by_id["F06"]["l2"] == "文献与证据" and "综述" in by_id["F06"]["l3_position"]
+    assert by_id["F02"]["l2"] == "研究方案与方法"
+    assert future["F09"]["host_anchor"] == "research.notes"
+    assert by_id["F09"]["l2"] == "实验与仿真" and "仿真结果" in by_id["F09"]["l3_position"]
+    assert "单位" in by_id["F09"]["interface_input"] and "算法版本" in by_id["F09"]["source_version"]
+    assert future["F12"]["host_anchor"] == "ai.assetInspector"
+    for key in ("F12", "CAP-0050#11", "CAP-0050#12"):
+        assert by_id[key]["l3_position"].startswith("AI 资产候选")
+    assert by_id["CAP-0050#9"]["l3_position"].startswith("授权上下文")
+    assert "知知" in future["F12"]["cross_entry_points"][0]
+    for key in ("F04", "F05", "F07", "F08"):
+        assert "研究对话" in future[key]["container"] and future[key]["host_anchor"] == "research.tools"
+    for key in ("F16", "F24"):
+        assert future[key]["host_component"].endswith("/ProjectHandoffReader.tsx")
+        assert future[key]["host_anchor"] == "handoff.fixedReference" and "只读" in future[key]["toolbar"]
+    assert future["F17"]["host_component"].endswith("/CanonicalMachineReceiptsSpace.tsx")
+    assert future["F17"]["host_anchor"] == "ai.taskInspector" and "历史回执" in future["F17"]["toolbar"]
 
 
 def test_future_extension_contract_covers_all_26_without_claiming_integration() -> None:

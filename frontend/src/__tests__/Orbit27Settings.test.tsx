@@ -26,7 +26,7 @@ describe("Orbit27 formal settings assembly",()=>{
    render(<ThemeProvider><StitchSettingsSpace/></ThemeProvider>);
    const region=screen.getByRole("region",{name:"可滚动外观选项"});
    expect(region).toHaveClass("appearance-preference-scroll");
-   expect(within(region).getByRole("combobox",{name:"界面主题"})).toBeVisible();
+   expect(within(region).getByRole("combobox",{name:"颜色方案"})).toBeVisible();
    expect(within(region).getByRole("group",{name:"外观风格"})).toBeVisible();
    // The default background group that was cut below the inner scroll bottom stays
    // a real, named control set inside the same single scroll owner.
@@ -45,6 +45,7 @@ describe("Orbit27 formal settings assembly",()=>{
    expect(screen.getByText(/备份组件 保护草稿/)).toBeTruthy();
    await user.click(screen.getByRole("tab",{name:"扩展与插件"}));
    expect(within(screen.getByRole("tabpanel")).queryByRole("button",{name:/启用|停用|安装/})).toBeNull();
+   expect(screen.getByRole("tabpanel")).toHaveTextContent(/登记的扩展可能尚未安装.*组件是否就绪.*当前工作区是否启用.*是否已授权本次操作/);
    await user.click(screen.getByRole("tab",{name:"隐私与权限"}));
    expect(within(screen.getByRole("tabpanel")).queryByRole("switch")).toBeNull();
    await user.click(screen.getByRole("tab",{name:"模型与匹配"}));
@@ -69,8 +70,8 @@ describe("Orbit27 formal settings assembly",()=>{
 it("shares live theme with the workspace selector and persists across reopen",async()=>{
  const tree=<ThemeProvider><aside aria-label="外部工具"><ThemePicker /></aside><StitchSettingsSpace /></ThemeProvider>;
  const first=render(tree);
- const settings=()=>within(screen.getByRole("tabpanel",{name:"通用与外观"})).getByRole("combobox",{name:"界面主题"});
- const tools=()=>within(screen.getByRole("complementary",{name:"外部工具"})).getByRole("combobox",{name:"界面主题"});
+ const settings=()=>within(screen.getByRole("tabpanel",{name:"通用与外观"})).getByRole("combobox",{name:"颜色方案"});
+ const tools=()=>within(screen.getByRole("complementary",{name:"外部工具"})).getByRole("combobox",{name:"颜色方案"});
  expect(settings()).toHaveTextContent("珍珠白");
  await chooseRadix(settings(),"深邃黑");
  await chooseRadix(settings(),"珍珠白");
@@ -91,15 +92,18 @@ it("routes existing settings shortcuts without writing policy or bypassing a nav
  render(<StitchSettingsSpace onOpenPage={open} />);
  for(const [group,label,page] of [
    ["资料处理与连接","导入导出与互通","16"],["资料处理与连接","版本、来源与历史","20"],["资料处理与连接","研究空间与检索","05"],
-   ["扩展与插件","资源与扩展","15"],["扩展与插件","全部能力与未来蓝图","17"],["隐私与权限","打开项目记忆与上下文","13"],
+   ["扩展与插件","资源与扩展","15"],["扩展与插件","全部能力与未来蓝图","17"],["隐私与权限","前往 AI 库","13"],
  ]){
    await user.click(screen.getByRole("tab",{name:group}));
    const panel=within(screen.getByRole("tabpanel",{name:group}));
+   if(page==="13") expect(panel.getByText(/左侧导航抽屉中依次选择「知识与记忆」和「授权上下文」/)).toHaveTextContent("草稿不会授权");
    fireEvent.click(panel.getByRole("button",{name:label}));
    expect(open).toHaveBeenLastCalledWith(page);
    expect(panel.queryByRole("switch")).toBeNull();
  }
- expect(within(screen.getByRole("tabpanel",{name:"隐私与权限"})).getByRole("button",{name:"真实诊断入口"})).toBeVisible();
+ expect(within(screen.getByRole("tabpanel",{name:"隐私与权限"})).queryByRole("button",{name:"真实诊断入口"})).toBeNull();
+ await user.click(screen.getByRole("tab",{name:"系统与诊断"}));
+ expect(within(screen.getByRole("tabpanel",{name:"系统与诊断"})).getByRole("button",{name:"真实诊断入口"})).toBeVisible();
  expect(open).toHaveBeenCalledTimes(6);
 });
 

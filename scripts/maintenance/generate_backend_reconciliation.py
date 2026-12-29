@@ -38,6 +38,11 @@ MAIN_RS = ROOT / "src-tauri/src/main.rs"
 CAP_MAP = ROOT / "config/capability-map.v1.json"
 WORKER_ROUTES = ROOT / "services/python-workers/routes.json"
 PLACEMENT = OUT_DIR / "AAOS-CAPABILITY-INTERFACE-MAP.csv"
+HISTORICAL_CONTRACT = OUT_DIR / "AAOS-BACKEND-CAPABILITY-CONTRACT.csv"
+POSITION_FIELDS = (
+    "l1", "l2", "l3_position", "object_context", "source_version", "interface_input",
+    "interface_output", "permission", "failure_fallback", "display_status",
+)
 INTEROP_OVERLAY = OUT_DIR / "AAOS-INTEROP-STATUS-20261227.csv"
 FUTURE = OUT_DIR / "AAOS-FUTURE-EXTENSION-SLOTS.md"
 FRONTEND_RESPONSES = ROOT / "frontend/src/api/core.ts"
@@ -937,35 +942,169 @@ def load_input_dtos() -> dict[str, str]:
 
 
 def library_of(row: dict) -> str:
-    owner = row.get("business_owner", "")
-    for lib in ("资料库", "学习库", "研究库", "AI库"):
-        if lib in owner:
-            return {"资料库": "materials", "学习库": "learning", "研究库": "research", "AI库": "ai"}[lib]
-    return "cross-library"
+    """Classify the owner only. A cross-reference in the object title is not ownership."""
+    heading = row.get("l1") or row.get("business_owner", "").partition("/")[0]
+    owner = "".join(heading.split())
+    return {"资料库": "materials", "学习库": "learning", "研究库": "research", "AI库": "ai"}.get(
+        owner, "cross-library"
+    )
 
 
-def test_evidence_for(row: dict, family: str, worker_caps: list[str]) -> str:
-    hints = []
-    lib = library_of(row)
-    if lib == "materials":
-        hints.append("tests/workers/test_subtitle_precision.py; tests/workers/test_light_formats_odf_rtf.py")
-    elif lib == "learning":
-        hints.append("tests/workers/test_worker_general_course.py; crates/archeaxis-api/tests/")
-    elif lib == "research":
-        hints.append("tests/workers/test_public_research.py; crates/archeaxis-api/tests/")
-    elif lib == "ai":
-        hints.append("crates/archeaxis-api/tests/contract_machine_answer.rs; tests/test_machine_correction.py")
-    if "personal_resources" in row.get("page_core_commands", "") or row.get("landing_page") == "P23":
-        hints.append("crates/archeaxis-domain/src/personal_resources/tests.rs; crates/archeaxis-api/tests/personal_resources.rs")
-    if worker_caps:
-        hints.append("tests/workers/")
-    if row.get("source") == "兼容方向":
-        return "tests/test_adapters_longterm.py; 方向级目录证据（非当前五方向全PASS）"
-    if row.get("source") == "未来扩展":
-        return "无（PLANNED_NOT_INTEGRATED）"
-    if row.get("source") == "调研补充":
-        return "无运行测试（研究登记）"
-    return "; ".join(dict.fromkeys(hints)) or "页面级/合同测试（叶级未核）"
+def learning_document_readers(spaces: Path) -> dict:
+    """Trace the three read-only branches, not every export of the course helpers."""
+    host = spaces / "SpaceView.tsx"
+    dialog = spaces / "LearningDocumentDialog.tsx"
+    practice = spaces.parent / "presentation/pblPracticeHandoff.ts"
+    outline = spaces.parent / "presentation/openMaicGeneration.ts"
+    if not re.search(r"<LearningDocumentDialog\b", host.read_text(encoding="utf-8")):
+        raise ValueError("Learning document reader is no longer mounted")
+
+    def functions(path: Path) -> dict[str, str]:
+        # The modules also export grading and generation. Only follow calls
+        # between the named, top-level functions used by this reader.
+        return {match[1]: match.group() for match in re.finditer(
+            r"^(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(.*?^}",
+            path.read_text(encoding="utf-8"), re.M | re.S,
+        )}
+
+    dispatch = functions(dialog)["readDetail"]
+    readers = {}
+    for category, page, helper, entry, expected, result in (
+        ("question", "06", dialog, "readQuestion", {"learning_deeptutor_question_view"},
+         "仅显示题干、选项和来源版本状态，不读取答案或发起评阅"),
+        ("plan", "06", practice, "readPracticeDocument", {"document_version"},
+         "按准备文档、课件和资料的固定版本核对里程碑，只展示准备内容"),
+        ("outline", "07", outline, "readOutlineSummary",
+         {"document_version", "document_get"},
+         "核对固定提纲身份后只读展示章节标题，当前版本仅用于核对。离线回放不证明本地生成或执行授权"),
+    ):
+        branch = re.search(
+            rf'page\s*===\s*"{page}"\s*&&\s*category\s*===\s*"{category}"(.*?)(?=if\s*\(page|$)',
+            dispatch, re.S,
+        )
+        if not branch or not re.search(rf"\b{entry}\s*\(", branch.group()):
+            raise ValueError(f"Missing P{page} reader for {category}")
+        local = functions(helper)
+        pending, visited = {entry}, set()
+        called = set()
+        while pending:
+            name = pending.pop()
+            visited.add(name)
+            source = local[name]
+            called.update(re.findall(r'coreCommand(?:<[^>]+>)?\(\s*"(\w+)"', source))
+            pending.update((set(re.findall(r"\b(\w+)\s*\(", source)) & local.keys()) - visited)
+        if called != expected:
+            raise ValueError(f"Read operations changed for {category}: {called}")
+        readers[category] = {
+            "page": page,
+            "reader": entry,
+            "files": [file.relative_to(ROOT).as_posix() for file in dict.fromkeys([host, dialog, helper])],
+            "operations": sorted(called),
+            "fixed_document": ["document_id", "version", "content_sha256"],
+            "result": result,
+        }
+    return readers
+
+
+def resource_index_contract(routes: dict, rust_routes: set[str]) -> dict:
+    """Trace actual consumers instead of assigning all exports to each importer."""
+    spaces = ROOT / "frontend/src/spaces"
+    api = ROOT / "frontend/src/api/personalResources.ts"
+    wrappers = dict(re.findall(
+        r'export async function (\w+)\([^{}]*?\)\s*:[^{]+\{[^}]*?coreCommand<[^>]+>\("([^"]+)"',
+        api.read_text(encoding="utf-8"),
+    ))
+    expected = {
+        "readResourceScope": "ui_state_read",
+        "queryResources": "personal_resources_query",
+        "previewResource": "personal_resources_preview",
+        "organizeResource": "personal_resources_organize",
+    }
+    if wrappers != expected:
+        raise ValueError(f"Review resource API changes: {wrappers}")
+    documents = learning_document_readers(spaces)
+    for name in set(wrappers.values()) | {op for doc in documents.values() for op in doc["operations"]}:
+        if (name not in routes or not routes[name]["in_core_operation_schema"]
+                or not any(route_matches(p, rust_routes) for p in routes[name]["paths"])):
+            raise ValueError(f"Missing resource operation route: {name}")
+
+    def consumer(chain: list[str], required: set[str]) -> dict:
+        files = [spaces / file if "/" not in file else spaces.parent / file for file in chain]
+        for file, imported in zip(files, files[1:]):
+            content = file.read_text(encoding="utf-8")
+            if not re.search(rf'(?:<{imported.stem}\b|\b{imported.stem}\s*\()', content):
+                raise ValueError(f"Missing resource consumer: {file.name} -> {imported.name}")
+        hook = files[-1].read_text(encoding="utf-8")
+        called = {op for fn, op in wrappers.items() if re.search(rf"\b{fn}\s*\(", hook)}
+        if called != required or "../api/personalResources" not in hook:
+            raise ValueError(f"Resource calls changed in {files[-1].name}: {called}")
+        return {
+            "files": [path.relative_to(ROOT).as_posix() for path in [*files, api]],
+            "operations": sorted(called),
+        }
+
+    read_only = {"ui_state_read", "personal_resources_query"}
+    summary = consumer(["SpaceView.tsx", "FixedRecordSummary.tsx"], {"personal_resources_preview"})
+    landing = spaces.parent / "presentation/personalAssetVisit.ts"
+    summary["files"].append(landing.relative_to(ROOT).as_posix())
+    record_types = dict(re.findall(r'page:\s*"(\d\d)";\s*category:\s*"(\w+)"', landing.read_text(encoding="utf-8")))
+    if record_types != {"05": "experiment", "06": "activity", "13": "authorization"}:
+        raise ValueError(f"Review fixed record destinations: {record_types}")
+    return {
+        "primary_page": "23",
+        "primary_consumer": consumer(["PersonalAssetsSpace.tsx", "useResourceDirectory.ts"], set(expected.values())),
+        "shared_original_directory": {
+            "02": consumer(["CanonicalLibrarySpace.tsx", "FullOriginalDirectory.tsx", "useOriginalDirectory.ts"], read_only),
+            "16": consumer(["CanonicalExchangeSpace.tsx", "useOriginalDirectory.ts"], read_only),
+            "22": consumer(["CanonicalControlledAiSpace.tsx", "CanonicalMachineReceiptsSpace.tsx",
+                            "components/BoundedJobPanel.tsx", "useOriginalDirectory.ts"], read_only),
+        },
+        "shared_record_summaries": {
+            page: {**summary, "category": record_types[page], "result": text} for page, text in (
+                ("05", "实验定义或结果的已存摘要与备注，不执行实验"),
+                ("06", "练习提交次数和固定材料版本，不显示答案"),
+                ("13", "授权类型、核对时状态、用途与关联对象，不授予权限或调用模型"),
+            )
+        },
+        "learning_documents": documents,
+        "reader_boundary": "在 P23 重新核对选定资源后，原业务页只读展示。固定版本或工作区核对失败时停止，不跳转到最新版本。页面读取不新增能力 ID 或叶级运行资格。",
+        "source_libraries": ["materials", "learning", "research", "ai"],
+        "business_views": ["全部资源", "最近使用", "我的收藏", "我的集合", "智能视图"],
+        "scope": ["workspace_id", "restore_epoch"],
+        "fixed_pin": ["kind", "id", "revision"],
+        "query": "PersonalResourceQuery → PersonalResourcePage。按筛选、排序和 next_cursor 分页至末页。",
+        "preview": "PersonalResourcePreview → PersonalResourceDetail。定位所选版本，缺失时不替换。",
+        "organize": "PersonalResourceOrganize → PersonalResourceReceipt。expected_revision 校验后更新组织状态，集合只存引用。",
+        "permission": "仅人类会话，按资源 read 和 organize 权限分别检查。",
+        "failure_fallback": "403 拒绝操作，404 保留失效引用，409 重新读取范围和修订，不自动覆盖或跳转。",
+        "evidence": [
+            "frontend/src/__tests__/PersonalAssetsSpace.test.tsx",
+            "frontend/src/__tests__/OriginalDirectory.test.ts",
+            "frontend/src/__tests__/PersonalResourceLanding.test.ts",
+            "frontend/src/__tests__/FixedRecordSummary.test.tsx",
+            "frontend/src/__tests__/DeepTutorLearningPanel.test.tsx",
+            "frontend/src/__tests__/CanonicalTeachingSpace.test.tsx",
+            "frontend/src/__tests__/OpenMaicLocalGeneration.test.tsx",
+            "crates/archeaxis-api/tests/personal_resources.rs",
+        ],
+    }
+
+
+def test_evidence_for(row: dict, prior: dict) -> str:
+    """Point to matching historical records. A file path does not attest a run."""
+    if row["source"] == "兼容方向":
+        return "AAOS-INTEROP-STATUS-20261227.csv · " + row["id"] + "（方向登记，非当前 PASS）"
+    if row["source"] == "未来扩展":
+        return "AAOS-FUTURE-EXTENSION-SLOTS.json · " + row["id"] + "（规划，未接入）"
+    if row["source"] == "调研补充":
+        return "调研登记，无运行测试"
+    refs = [path for path in prior["tests"].split(";") if path]
+    for path in refs:
+        if not (ROOT / path).is_file():
+            raise ValueError(f"Missing test reference: {path}")
+    if not refs:
+        return "同 ID 历史合同无测试引用"
+    return "历史测试来源，非本轮复验：" + ";".join(refs)
 
 
 def backend_state(row: dict, family_state: str, wired: list[str], http: list[str], rust_routes: set[str]) -> str:
@@ -1022,7 +1161,7 @@ def ui_entry_points() -> tuple[list[dict], list[dict], list[dict]]:
     rail = WORKSPACE_RAIL.read_text(encoding="utf-8")
     reader = HANDOFF_READER.read_text(encoding="utf-8")
     assert re.search(r'pageId\s*===\s*"19"\s*\?\s*"settings"\s*:\s*"primary"', rail)
-    assert re.search(r'kind\s*===\s*"primary"\)\.map\(entry\)\}\s*<ProjectHandoffReader\s+navigation\s*/>', rail)
+    assert re.search(r'kind\s*===\s*"primary"\)\.map\(entry\)\}\s*<ProjectHandoffReader\s*/>', rail)
     nav = json.loads(UI_AUTHORITY.read_text(encoding="utf-8"))["navigation_increment"]
     assert [n["page_id"] for n in primary] + ["GLOBAL-COLLAB"] == nav["desktop_page_ids"]
     assert [n["label"] for n in primary] + ["协作"] == nav["desktop"]
@@ -1284,13 +1423,21 @@ def build_outputs() -> dict[Path, str]:
     assert len(future_ids) == 26
     assert set(future_ids) == {r["id"] for r in placements if r["source"] == "未来扩展"}
 
+    with HISTORICAL_CONTRACT.open(encoding="utf-8-sig", newline="") as stream:
+        prior_rows = list(csv.DictReader(stream))
+    historical = {row["id"]: row for row in prior_rows}
+    assert len(prior_rows) == len(historical) == 535 and set(ids) == set(historical)
+    resources = resource_index_contract(routes, rust_routes)
     overlay_rows = list(csv.DictReader(INTEROP_OVERLAY.open(encoding="utf-8-sig", newline="")))
     overlay_by_id = {f"{r['platform']}/{r['direction']}": r for r in overlay_rows}
-    assert len(overlay_by_id) == 185
+    assert len(overlay_by_id) == len(overlay_rows) == 185
+    interop_baseline = Counter(r["baseline_status"] for r in overlay_rows)
+    assert interop_baseline == {"PARTIAL": 104, "NOT_EXECUTED": 81}
 
     fields = [
-        "id", "label", "source", "landing_page", "landing_page_title", "business_owner",
-        "frontend_component", "placement_evidence_file", "family_id", "family_state",
+        "id", "label", "source", "registered_page", "landing_page", "landing_page_title", "business_owner",
+        *POSITION_FIELDS, "historical_status", "historical_scope", "historical_runs",
+        "frontend_component", "placement_evidence_file", "host_evidence_files", "family_id", "family_state",
         "worker_capabilities", "listed_core_commands", "wired_core_commands", "unwired_commands",
         "core_http_routes", "task_a_interface", "storage_business_library", "storage_authority",
         "permission_boundary", "test_evidence", "backend_state", "ui_registration_state",
@@ -1303,7 +1450,20 @@ def build_outputs() -> dict[Path, str]:
     wired_commands: set[str] = set()
     page_wired: dict[str, set[str]] = {p["page_id"]: set() for p in pages_meta}
 
+    page_wired[resources["primary_page"]].update(resources["primary_consumer"]["operations"])
+    wired_commands.update(resources["primary_consumer"]["operations"])
+    # Learning readers call their own page operations. Shared previews remain
+    # with the P23 index and never become commands for any of the 535 rows.
+    for reader in resources["learning_documents"].values():
+        page_wired[reader["page"]].update(reader["operations"])
+        wired_commands.update(reader["operations"])
+
     for row in placements:
+        prior = historical[row["id"]]
+        assert row["registered_page"] == prior["landing_page"]
+        if row["landing_page"] != row["registered_page"]:
+            assert row["state"] == "NOT_IMPLEMENTED"
+        assert all(row[field].strip() for field in POSITION_FIELDS)
         fam = cap_map.get(row["family_id"], {})
         fstate = fam.get("state", "")
         wcaps = sorted(worker_by_cap.get(row["family_id"], []))
@@ -1329,6 +1489,7 @@ def build_outputs() -> dict[Path, str]:
         if row["source"] == "兼容方向":
             ov = overlay_by_id.get(row["id"])
             assert ov is not None, f"missing interop overlay row for {row['id']}"
+            assert row["state"] == ov["baseline_status"]
             overlay_info = {
                 "baseline_status": ov["baseline_status"],
                 "current_evidence_level": ov["current_evidence_level"],
@@ -1336,7 +1497,7 @@ def build_outputs() -> dict[Path, str]:
             }
             note = (
                 f"互通方向：基线 {ov['baseline_status']}；overlay 当前证据 {ov['current_evidence_level']}"
-                "（非 PASS）；wired_core_commands 仅为落点页级命令，不得当作互通能力已接通"
+                "（非 PASS）。只读历史目录未分配页面执行命令"
             )
         elif state == WIRE_READY:
             note = "页级命令接口就绪且命中 Rust 路由；叶级资格 leaf_runtime_qualified=false，未提升"
@@ -1345,8 +1506,13 @@ def build_outputs() -> dict[Path, str]:
 
         rows_out.append({
             "id": row["id"], "label": row["label"], "source": row["source"],
+            "registered_page": row["registered_page"], "host_evidence_files": row["host_evidence_files"],
             "landing_page": row["landing_page"], "landing_page_title": row["landing_page_title"],
             "business_owner": row["business_owner"],
+            **{field: row[field] for field in POSITION_FIELDS},
+            "historical_status": prior["status"],
+            "historical_scope": prior["evidence_scope"],
+            "historical_runs": prior["evidence_runs"],
             "frontend_component": row["frontend_component"],
             "placement_evidence_file": row["placement_evidence_file"],
             "family_id": row["family_id"], "family_state": fstate,
@@ -1358,12 +1524,13 @@ def build_outputs() -> dict[Path, str]:
             "task_a_interface": (
                 "coreCommand(operation, payload)（内部调用 executeCoreCommand；A 规范亦称该接口）— "
                 "见 AAOS-BACKEND-A-WIRING-HANDOFF.md"
-                if wired else "NO_CALLABLE_CORE_OPERATION（未来槽/未接入，禁止伪造按钮）"
+                if state == WIRE_READY and row["state"] in {"RUNTIME_VERIFIED", "UI_ENTRY_ONLY"}
+                else "仅登记接口及证据边界，不从页级命令推定可执行"
             ),
             "storage_business_library": library_of(row),
             "storage_authority": "Rust Core 唯一 SQLite/CAS 写入者；原件固定字节与SHA-256；派生对象记录版本谱系",
             "permission_boundary": row["permission_boundary"],
-            "test_evidence": test_evidence_for(row, row["family_id"], wcaps),
+            "test_evidence": test_evidence_for(row, prior),
             "backend_state": state,
             "ui_registration_state": row["state"],
             "leaf_runtime_qualified": row["leaf_runtime_qualified"],
@@ -1420,9 +1587,17 @@ def build_outputs() -> dict[Path, str]:
         f"即 {fam_dist_text}；`services/python-workers/routes.json` 声明 **{len(worker_routes)}** 条 worker 路由。"
         "族状态修正自旧文档误写的 8/5/5，不提升任何能力状态。",
         "- 页级覆盖 vs 能力资格：185 互通方向、69 未实现族、26 未来槽、20 调研行中，"
-        "大量行带有落点页 `page_core_commands`（如 P16 落点带 `personal_resources_*`）。"
+        "落点页 `page_core_commands` 只提供宿主上下文，185 个互通方向只读且未分配执行命令。"
+        "P23 承担资源查询、预览和整理。P02、P16、P22 仅借用原件查询。"
+        "P05、P06、P13 的记录摘要只借用固定资源预览。P06、P07 的学习文档在原页面核对固定版本。"
         "这些 `wired_core_commands` **只表示落点页有可调用的 Core 命令**，不表示该行能力本身已实现或已接通。",
         "- 叶级资格：535 条 `leaf_runtime_qualified=false` 全部保持，须逐项凭真实证据更新，不批量标绿。",
+        "- SUP-053 业务位置与接口见[逐条对账 CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。"
+        "每个 ID 保留具体容器、业务对象、来源版本、输入输出、权限、降级与显示状态。"
+        "`registered_page` 指历史登记页，`landing_page` 指当前业务页。P13、P14、P22 分别按实际挂载的子组件记录命令与文件。"
+        "历史证据列 `historical_status`、`historical_scope`、`historical_runs` 按相同 ID 引用"
+        "[既有后端合同](AAOS-BACKEND-CAPABILITY-CONTRACT.json)，以其候选、范围及样本为限。"
+        "235 个接口就绪的页面上下文包含平台参考与设计条目，不能据此把某项登记改成可运行。",
         "",
         "## 2. 统计（真实派生，非人工估计）",
         "",
@@ -1646,6 +1821,13 @@ def build_outputs() -> dict[Path, str]:
     for p in pages_meta:
         pid = p["page_id"]
         cap_rows = [r for r in rows_out if r["landing_page"] == f"P{pid}"]
+        summaries = resources["shared_record_summaries"].get(pid, {})
+        shared = resources["shared_original_directory"].get(pid, {})
+        files = {path for r in cap_rows for path in r["host_evidence_files"].split(";")}
+        files.update(summaries.get("files", []))
+        for reader in resources["learning_documents"].values():
+            if reader["page"] == pid:
+                files.update(reader["files"])
         pages_json.append({
             **p,
             "is_primary_nav_target": pid in {n["page_id"] for n in primary_nav},
@@ -1653,9 +1835,11 @@ def build_outputs() -> dict[Path, str]:
                 (n["label"] for n in primary_nav if pid in n["page_ids"]), None
             ),
             "landing_capability_count": len(cap_rows),
+            "host_evidence_files": resources["primary_consumer"]["files"] if pid == "23" else sorted(files),
             "landing_backend_state_counts": dict(Counter(r["backend_state"] for r in cap_rows)),
             "page_wired_core_operations": sorted(page_wired[pid]),
             "page_wired_operation_count": len(page_wired[pid]),
+            "shared_context_operations": sorted(set(shared.get("operations", [])) | set(summaries.get("operations", []))),
             "note": "页级命令覆盖仅表示页面挂载的 Core 命令已接线路由，不等于落点能力叶级合格；P23 在 placement CSV 中 landing_page 计数为 0，实际前端页面 ID 为 '23'。",
         })
     # Check placement P16 personal_resources context rows count for explicit note.
@@ -1663,6 +1847,7 @@ def build_outputs() -> dict[Path, str]:
         1 for r in placements if r["landing_page"] == "P16" and "personal_resources" in r["page_core_commands"]
     )
 
+    assert p16_pr_count == 0, "P16 cannot own resource-index commands"
     cap_mapping_json = []
     for r in rows_out:
         lp = r["landing_page"]
@@ -1674,16 +1859,23 @@ def build_outputs() -> dict[Path, str]:
             "source": r["source"],
             "backend_state": r["backend_state"],
             "a_wiring_class": a_wiring_bucket(r["backend_state"]),
+            "registered_page": r["registered_page"],
             "landing_page": lp,
             "frontend_page_id": pid,
             "business_library": r["storage_business_library"],
+            "business_contract": {key: r[key] for key in POSITION_FIELDS},
+            "historical_evidence": {
+                "status": r["historical_status"], "scope": r["historical_scope"],
+                "runs": r["historical_runs"].split(";") if r["historical_runs"] else [],
+            },
             "family_id": r["family_id"] or None,
             "family_state": r["family_state"] or None,
             "ui_registration_state": r["ui_registration_state"],
             "leaf_runtime_qualified": False,
             "landing_page_wired_commands": r["wired_core_commands"].split(";") if r["wired_core_commands"] else [],
             "commands_are_capability_qualified": False,
-            "callable_as_capability": a_wiring_bucket(r["backend_state"]) == BUCKET_READY,
+            "page_interface_ready": a_wiring_bucket(r["backend_state"]) == BUCKET_READY,
+            "callable_as_capability": False,
             "interop_evidence": (
                 {
                     "baseline_status": ov_row["baseline_status"],
@@ -1726,7 +1918,11 @@ def build_outputs() -> dict[Path, str]:
                 "config/capability-map.v1.json",
                 "services/python-workers/routes.json",
                 "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv",
+                "docs/current/AAOS-BACKEND-CAPABILITY-CONTRACT.csv",
                 "docs/current/AAOS-INTEROP-STATUS-20261227.csv",
+                *sorted({path for chain in [resources["primary_consumer"], *resources["shared_original_directory"].values(),
+                                             *resources["shared_record_summaries"].values(), *resources["learning_documents"].values()]
+                         for path in chain["files"]}),
                 "frontend/src/api/core.ts",
                 "frontend/src/presentation/uiPages.ts",
                 "frontend/src/components/FusionWorkspaceRail.tsx",
@@ -1768,7 +1964,7 @@ def build_outputs() -> dict[Path, str]:
             "leaf_runtime_qualified_false_count": leaf_false,
             "backend_state_counts_mutually_exclusive": dict(expected_states),
             "a_wiring_bucket_counts_mutually_exclusive": {b: bucket_counts[b] for b in bucket_order},
-            "interop_baseline_104_partial_81_not_executed": {"PARTIAL": 104, "NOT_EXECUTED": 81},
+            "interop_baseline_104_partial_81_not_executed": dict(interop_baseline),
             "interop_overlay_20261227_levels": dict(sorted(interop_overlay_counts.items())),
             "landing_P16_rows_with_personal_resources_page_commands": p16_pr_count,
             "placement_rows_with_landing_P23": sum(1 for r in placements if r["landing_page"] == "P23"),
@@ -1783,17 +1979,19 @@ def build_outputs() -> dict[Path, str]:
         "primary_navigation_seven_entries": primary_nav,
         "independent_tool_entries": fixed_tools,
         "ui_constraints_for_a": {
-            "note": "布局/主题/视觉由 A 负责与验收，B 不改前端；此处仅固定 B 侧交付时遵守的产品边界。",
+            "note": "SUP-053 沿用合流成果，仅在正式组件核对业务、布局和交互。",
             "themes": ["薄边毛玻璃（默认白）", "扁平卡片（共享结构）"],
             "primary_nav_rule": "七项单行居中。协作打开全局交接面板，设置为独立工具入口。",
             "viewports": {
                 "primary_acceptance": ["1280x800", "1920x1080"],
-                "secondary_recheck": ["1600x900"],
+                "secondary_recheck": [],
                 "cancelled": ["960 窄窗验收已取消"],
                 "mobile": "由桌面反推并移除桌面不可用项（移动端不可冒充桌面全能力）",
             },
         },
         "ui_pages_p01_to_p23": pages_json,
+        "resource_index_contract": resources,
+        "historical_evidence_source": "docs/current/AAOS-BACKEND-CAPABILITY-CONTRACT.json",
         "operations": ops_json,
         "native_dedicated_tauri_commands": native_dedicated,
         "error_permission_recovery_cancel_contract": {
@@ -1903,17 +2101,25 @@ def build_outputs() -> dict[Path, str]:
         "| A 分类 | 数量 | 包含的真实 `backend_state` | A 应如何接线 |",
         "| --- | ---: | --- | --- |",
         f"| 1. 真实后端已接通（接口就绪，叶级未核） | {bucket_counts[BUCKET_READY]} | {WIRE_READY} | 可通过 `coreCommand` 绑定列出的接口就绪命令，但 UI 不得标为「叶级已验收」；逐条命令见 JSON `capability_mapping` |",
-        f"| 2. 需接线（历史互通方向） | {bucket_counts[BUCKET_WIRE]} | {INTEROP_STATE} | 37 平台×5 方向登记：基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 `CURRENT_REAL_CORE_ROUNDTRIP`（受限非 PASS）/ 101 `PARTIAL_HISTORICAL` / 81 `NOT_EXECUTED`。落点页 `wired_core_commands` 只是页面命令，不能当互通能力已实现 |",
+        f"| 2. 需接线（历史互通方向） | {bucket_counts[BUCKET_WIRE]} | {INTEROP_STATE} | 37 平台×5 方向登记：基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 `CURRENT_REAL_CORE_ROUNDTRIP`（受限非 PASS）/ 101 `PARTIAL_HISTORICAL` / 81 `NOT_EXECUTED`。只读目录未分配执行命令，不能当互通能力已实现 |",
         f"| 3. 仅预留 | {bucket_counts[BUCKET_RESERVED]} | 69 族未实现 + 26 未来槽 + 20 调研登记 | 显示真实未接入/预留/研究状态，不伪造可执行按钮，不绑定页面级命令冒充该能力 |",
         "",
         "### P23「我的资源」与 535 `landing_page` 的关系",
         "",
-        "- P23（`my-assets`）聚合资料库、学习库、研究库和 AI 库的本地索引，保留原件、派生和版本归属，不增加第五种业务存储。",
+        "- P23（`my-assets`）聚合资料库、学习库、研究库和 AI库的本地索引，保留原件、派生和版本归属，不增加第五种业务存储。",
         "- `FusionWorkspaceRail` 在六个 `UI_DAILY_ENTRY_POINTS` 之后挂载协作工具 `ProjectHandoffReader`"
         "（`GLOBAL-COLLAB`，仅本机固定引用预览）。设置 P19 和子页沿用独立分组 `independent_tool_entries`。",
-        f"- placement CSV 的 `landing_page` 列没有 `P23`（计数 0），但有 **{p16_pr_count}** 行落在 `P16` 且携带 "
-        "`personal_resources_*` 上下文命令——这是历史落点登记，**不影响** P23 页面本身真实使用 `personal_resources_*` 接口。"
-        "另外 `PersonalResourceItem.page` 取值限定为 `01`–`22`（索引条目指回原业务落点页，不含 `23`）。",
+        "- P23 由 `PersonalAssetsSpace → useResourceDirectory → personalResources` 调用 "
+        "`ui_state_read` 与 `personal_resources_query / preview / organize`。"
+        "按工作区和恢复代次分页，预览或返回原业务时固定类型、ID 和版本。集合只存引用。",
+        f"- P23 没有新增 ID。P16 被分配资源索引命令的条目为 **{p16_pr_count}**。"
+        "P02、P16 和 P22 资料处理任务的 `useOriginalDirectory` 只借用范围读取和查询，单列在 `shared_context_operations`。"
+        "完整调用链、版本、权限和失败处理见 JSON `resource_index_contract`。",
+        "- 从 P23 返回原业务后，P05 实验、P06 练习和 P13 授权的 `FixedRecordSummary` 只借用 "
+        "`personal_resources_preview` 核对固定记录。摘要不会重新计算、显示答案或授予权限。",
+        "- `LearningDocumentDialog` 在 P06 用 `learning_deeptutor_question_view` 读取题面，"
+        "用 `document_version` 核对实践准备、课件和材料。P07 读取固定提纲并核对章节摘要，"
+        "`document_get` 仅核对当前版本。离线回放不证明本地生成或执行授权。核对失败不替换版本。",
         "",
         "### P01–P23 页级命令覆盖摘要（页级覆盖 ≠ 叶级能力合格）",
         "",
@@ -1995,8 +2201,8 @@ def build_outputs() -> dict[Path, str]:
         "",
         "- 两套主题（薄边毛玻璃 / 扁平卡片）共享同一 DOM/结构语义；默认白偏好，保留显式黑/白/系统选择。",
         f"- 一级导航单行居中（{'、'.join(item['label'] for item in primary_nav)}）。设置在工具区独立打开。",
-        "- 主验收视口 `1280×800`、`1920×1080`，复核 `1600×900`；`960` 窄窗验收已取消；"
-        "移动端由桌面反推并移除桌面不可用项。截图、Rive/OpenDesign 与视觉验收由 A 完成，B 不宣称视觉已验收。",
+        "- 桌面仅验 `1280×800` 与 `1920×1080`。移动端继承可用子集。"
+        "按 SUP-053 使用 Codex 和 Open Design 辅助复核，接口登记不证明视觉验收。",
         "",
         "## 8. B 侧已实现但 A 仍待绑定/复验的事项（诚实清单）",
         "",

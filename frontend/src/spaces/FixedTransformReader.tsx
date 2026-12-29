@@ -10,8 +10,8 @@ import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 
 type Excerpt=Awaited<ReturnType<typeof verifyFixedTransformReadback>>;
 
-export function FixedTransformReader({target,active,onReturn}:{
-  target:SourceJourneyTarget;active:boolean;onReturn?:()=>void;
+export function FixedTransformReader({target,active,onReturn,navigation}:{
+  target:SourceJourneyTarget;active:boolean;onReturn?:()=>void;navigation?:React.ReactNode;
 }) {
   const [read, retry] = useState(0);
   const [result,setResult]=useState<{target:SourceJourneyTarget;read:number;title?:string;excerpt?:Excerpt;error?:string}>();
@@ -78,6 +78,7 @@ export function FixedTransformReader({target,active,onReturn}:{
 
   return <section className="stitch-reader-page fixed-transform-reader" data-business-glass-frame="peer" aria-label="固定提取正文">
     <OpticalLayer role="pane"/>
+    {navigation}
     <header>
       <div>
         <h2>{currentResult?.title ? documentDisplayTitle(currentResult.title) : "课时引文"}</h2>

@@ -4,6 +4,7 @@ import type {Editor} from "@tiptap/core";
 import {webcrypto} from "node:crypto";
 import {documentRequestIdentity} from "../presentation/documentRequestIdentity";
 import {App} from "../app/App";
+import {SpaceView} from "../spaces/SpaceView";
 import {getRecoveryStatus} from "../api/workspace";
 import {verifyCanonicalCore} from "../api/core";
 import type {WorkingRead,WorkingState} from "../presentation/coreWorkingState";
@@ -66,6 +67,75 @@ beforeEach(()=>{
 });
 afterEach(()=>{delete window.__TAURI__;vi.unstubAllGlobals();vi.restoreAllMocks();window.history.replaceState(null,"","#page=01");});
 const reads=()=>bridge.call.mock.calls.filter(([op])=>op==="document_get");
+it.each([["01","version"],["02","hash"],["01","edit"],["02","edit"]] as const)(
+  "SIMULATED displayed document pin reaches the editor from P%s (%s)",async(page,mode)=>{
+    window.history.replaceState(null,"","#page="+page);
+    read={...read,state:{...read.state,page_id:page}};
+    render(<App/>);
+    if(page==="01"){
+      const plan=await screen.findByRole("region",{name:"待办与已保存文档"},{timeout:5000});
+      fireEvent.click(await within(plan).findByText(/^已保存文档 · 2 篇$/));
+    }
+    const open=await screen.findByRole("button",{name:page==="01"?pinned.title+" 独立文档 第 1 版":"打开文档 "+pinned.title},{timeout:5000});
+    // The directory remains at its original snapshot while Core returns the
+    // same ID with a changed version OR a different digest for the same version.
+    if(mode==="version")actual={...pinned,version:newer.version};
+    if(mode==="hash")actual={...newer,version:pinned.version};
+    const since=bridge.call.mock.calls.length;
+    fireEvent.click(open);
+    await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
+    if(mode==="edit"){
+      await expectFixedDocumentRead(since);
+      await expectEditableDocument(pinnedText);
+    }else{
+      expect(await screen.findByText(/所选文档固定版本已变化；未打开新版/,{},{timeout:5000})).toBeVisible();
+      expect(reads().at(-1)?.[1]).toEqual({document_id:pinned.document_id});
+      expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+      expect(screen.queryByText(otherText)).not.toBeInTheDocument();
+      expect(read.state.drafts).toEqual({});
+    }
+  },15000);
+
+it.each(["verified","missing digest"] as const)("SIMULATED ledger search document handoff (%s)",async(mode)=>{
+  const serve=bridge.call.getMockImplementation()!,open=vi.fn();
+  const pin={document_id:pinned.document_id,version:pinned.version,content_sha256:pinned.content_sha256};
+  bridge.call.mockImplementation(async(op,p)=>op==="search"?{items:[],transforms:[],documents:[
+    {...pin,title:pinned.title,head:pinnedText,content_sha256:mode==="verified"?pin.content_sha256:undefined},
+  ]}:serve(op,p));
+  render(<SpaceView spaceId="library" uiPageId="02" onOpenDocument={open} onOpenPage={vi.fn()} onInspect={vi.fn()} onNavigate={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"浏览知识账本"}));
+  const ledger=within(await screen.findByRole("region",{name:"知识账本"}));
+  fireEvent.click(ledger.getByRole("button",{name:"搜索"}));
+  const result=within(await ledger.findByRole("list",{name:"普通文档列表"}));
+  fireEvent.click(await result.findByRole("button",{name:pinned.title+" · 版本 1"}));
+  if(mode==="verified")expect(open).toHaveBeenCalledWith(pin.document_id,undefined,undefined,pin);
+  else{
+    expect(ledger.getByText(/无法核对搜索结果的文档版本和指纹/)).toBeVisible();
+    expect(open).not.toHaveBeenCalled();
+  }
+});
+
+it.each(["verified","changed"] as const)("SIMULATED export review document handoff (%s)",async(mode)=>{
+  const open=vi.fn();
+  render(<SpaceView spaceId="exchange" uiPageId="16" onOpenDocument={open} onOpenPage={vi.fn()} onInspect={vi.fn()} onNavigate={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"文档导出"}));
+  const item=await screen.findByRole("button",{name:/原资源固定笔记.*第 1 版/});
+  if(mode==="changed")actual=newer;
+  fireEvent.click(item);
+  const review=within(screen.getByRole("region",{name:"导出范围审阅"}));
+  if(mode==="verified"){
+    fireEvent.click(await review.findByRole("button",{name:"打开文档继续编辑"}));
+    expect(open).toHaveBeenCalledWith(pinned.document_id,undefined,undefined,
+      {document_id:pinned.document_id,version:pinned.version,content_sha256:pinned.content_sha256});
+  }else{
+    expect(await review.findByRole("alert")).toHaveTextContent("所选文档版本已变化，未打开新版");
+    expect(review.queryByRole("button",{name:"打开文档继续编辑"})).toBeNull();
+    expect(review.queryByRole("button",{name:"检查导出内容"})).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  }
+  expect(bridge.call.mock.calls.some(([op])=>op==="document_export")).toBe(false);
+});
+
 async function openResource(){
   // Separate cold App/Core initialization from the fixed-pin route assertion.
   // Require the actual directory query before interacting with its visible result.

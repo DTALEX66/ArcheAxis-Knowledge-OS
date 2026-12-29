@@ -1,4 +1,6 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { GlassSurface } from "./GlassSurface";
 import { OpticalLayer } from "./OpticalLayer";
 import { AaosButton, AaosField } from "./AaosPrimitives";
@@ -43,6 +45,46 @@ export function PageShell({ rail, children, className, label, wide, sideglassSta
   </section>;
 }
 
+type RailVisit = { opener: HTMLButtonElement; panel: HTMLElement; scrollTop: number };
+type RailStack = { current: RailVisit | null; enter: (button: HTMLButtonElement) => void; back: () => void };
+const RailStackContext = React.createContext<RailStack | null>(null);
+
+/** Drill into this rail, keeping the parent controls mounted. The original action
+ * callbacks and permission checks continue to belong to the business surface. */
+export function RailBranch({ label, icon: Icon, current, children }: {
+  label: string;
+  icon?: RailIcon;
+  current?: boolean;
+  children: React.ReactNode;
+}) {
+  const stack = React.useContext(RailStackContext);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const back = React.useRef<HTMLButtonElement>(null);
+  const id = React.useId();
+  const active = !!stack?.current && stack.current.opener === trigger.current;
+  React.useLayoutEffect(() => {
+    if (active) back.current?.focus({preventScroll:true});
+  }, [active]);
+
+  return <>
+    <button ref={trigger} className="aaos-rail-item" type="button" data-rail-drill=""
+      aria-current={current ? "location" : undefined} aria-expanded={active} aria-controls={active ? id : undefined}
+      onClick={event => stack?.enter(event.currentTarget)}>
+      {Icon && <Icon size={18} aria-hidden />}
+      <span className="aaos-rail-label">{label}</span>
+      <ChevronRight className="aaos-rail-chevron" size={16} aria-hidden />
+    </button>
+    {active && stack?.current && createPortal(
+      <div className="aaos-rail-detail" role="group" aria-label={label} id={id}>
+        <button ref={back} className="aaos-rail-item" type="button" data-rail-back=""
+          aria-label={"返回上一级，" + label} onClick={stack.back}>
+          <ChevronLeft size={18} aria-hidden /><span className="aaos-rail-label">{label}</span>
+        </button>
+        {children}
+      </div>, stack.current.panel)}
+  </>;
+}
+
 /** The secondary navigation. One width, one item shape, one icon, one label. */
 export function SecondaryRail({ title, items, groups, label, className, children }: {
   title?: string;
@@ -52,6 +94,40 @@ export function SecondaryRail({ title, items, groups, label, className, children
   className?: string;
   children?: React.ReactNode;
 }) {
+  const [visit, setVisit] = React.useState<RailVisit | null>(null);
+  const panel = React.useRef<HTMLDivElement>(null);
+  const returning = React.useRef<RailVisit | null>(null);
+  const stack: RailStack = {
+    current: visit,
+    enter(button) {
+      if (!panel.current) return;
+      const rail = button.closest("nav");
+      setVisit({ opener: button, panel: panel.current, scrollTop: rail?.scrollTop ?? 0 });
+      if (rail) rail.scrollTop = 0;
+    },
+    back() { returning.current = visit; setVisit(null); },
+  };
+  React.useLayoutEffect(() => {
+    if (!visit) {
+      const saved = returning.current;
+      returning.current = null;
+      if (!saved || !saved.opener.isConnected || saved.opener.closest("[inert]")) return;
+      const rail = saved.opener.closest("nav");
+      if (rail) rail.scrollTop = saved.scrollTop;
+      saved.opener.focus({preventScroll:true});
+      return;
+    }
+    // A dismissal or a route change must never leave a stale drill-down on re-entry.
+    const rail = visit.panel.closest("[data-sideglass-managed-rail]") ?? visit.panel.closest("nav");
+    if (!rail) return;
+    const check = () => {
+      if (rail.hasAttribute("inert") || !rail.contains(visit.opener)) setVisit(null);
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(rail, {subtree:true, childList:true, attributes:true, attributeFilter:["inert"]});
+    check();
+    return () => observer.disconnect();
+  }, [visit]);
   const entry = (item: RailItem) => {
     const Icon = item.icon;
     return <button key={item.key} type="button" className="aaos-rail-item"
@@ -62,6 +138,8 @@ export function SecondaryRail({ title, items, groups, label, className, children
     </button>;
   };
   return <GlassSurface as="nav" material="sidebar" className={classes("aaos-secondary-rail", className)} aria-label={label ?? title}>
+    <RailStackContext.Provider value={stack}>
+    <div className="aaos-rail-primary" hidden={!!visit}>
     {title ? <strong className="aaos-rail-title">{title}</strong> : null}
     {items?.length ? <div className="aaos-rail-list">{items.map(entry)}</div> : null}
     {groups?.map(group => <section className="aaos-rail-group" key={group.title} aria-label={group.title}>
@@ -69,13 +147,14 @@ export function SecondaryRail({ title, items, groups, label, className, children
       <div className="aaos-rail-list">{group.items.map(entry)}</div>
     </section>)}
     {children}
+    </div>
+    <div ref={panel} className="aaos-rail-subdrawer" hidden={!visit} />
+    </RailStackContext.Provider>
   </GlassSurface>;
 }
 
-/** Prefer a real work heading over a visually parked navigation duplicate.
- * CSS clipping changes the parent box, not the child's offsetHeight. If a
- * page has no other focusable heading, its retained heading is still a
- * valid fallback; focusing it reveals the compact row. */
+/** Prefer the object heading when the open drawer repeats the navigation title.
+ * The header stays in flow in either state to preserve the object's position. */
 export function findPageFocusHeading(host: ParentNode | null | undefined, pageId?: string) {
   const visible = [...(host?.querySelectorAll<HTMLElement>(".space-view h2, .space-view h1, .space-view h3")??[])]
     // A split or a pending Dock transition can leave the previous heading visible.
@@ -93,8 +172,7 @@ export function findPageFocusHeading(host: ParentNode | null | undefined, pageId
     if(frame)return frame.getAttribute("data-sideglass-dock-frame")==="open";
     // A route can commit one frame before the retained dock observer applies
     // its open/closed marker. An already visible navigation rail is enough
-    // to prefer the real work heading; otherwise focusing the duplicate
-    // reveals it and consumes a row immediately after navigation.
+    // to prefer the real work heading while the overlay is visible.
     return [...(row.closest(".space-view")?.querySelectorAll<HTMLElement>(".aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail")??[])]
       .some(rail=>rail.getClientRects().length&&!rail.closest("[hidden],[inert],[aria-hidden=true]"));
   };

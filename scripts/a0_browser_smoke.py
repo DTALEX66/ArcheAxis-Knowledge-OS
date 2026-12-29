@@ -850,7 +850,7 @@ def read_navigation_levels(page) -> dict[str, object]:
           width: node.getBoundingClientRect().width }))""")
     assert labels and all(entry["width"] > 8 for entry in labels), labels
     assert [entry["text"] for entry in labels] == [
-        "工作台","我的资源","资料库","学习库","研究库","AI 库","阅读与编辑",
+        "工作台","我的资源","资料库","学习库","研究库","AI库","阅读与编辑",
         "导入导出与互通","版本、来源与历史","设置"
     ],labels
     assert drawer.get_by_role("button",name="全部能力与规划",exact=True).is_visible()

@@ -3,7 +3,7 @@ import { DiagnosticConsole } from "../components/DiagnosticConsole";
 import { resetDiagnostics } from "../presentation/diagnostics";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CanonicalMachineReceiptsSpace } from "../spaces/CanonicalMachineReceiptsSpace";
+import { CanonicalControlledAiSpace } from "../spaces/CanonicalControlledAiSpace";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
@@ -25,7 +25,8 @@ it("parent and receipt-list refresh preserve pending cancellation, frozen budget
     if (op === "job_execution_cancel") return { job_id: "j1", request_id: request, cancel_requested: true };
     throw new Error(op);
   });
-  const view = render(<><CanonicalMachineReceiptsSpace /><DiagnosticConsole /></>);
+  const view = render(<><CanonicalControlledAiSpace pageId="22" /><DiagnosticConsole /></>);
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
   fireEvent.click(screen.getByRole("button", {name:"资料处理任务"}));
   expect(await screen.findByRole("option", { name: "synthetic.txt" })).toHaveValue("s1");
   fireEvent.change(screen.getByRole("combobox", { name: /^已保存来源/ }), { target: { value: "s1" } });
@@ -40,7 +41,7 @@ it("parent and receipt-list refresh preserve pending cancellation, frozen budget
   fireEvent.click(screen.getByRole("button", { name: "请求取消" }));
   await screen.findByText("取消待确认，正在查询状态。");
   const frozenRequest = request;
-  view.rerender(<><CanonicalMachineReceiptsSpace /><DiagnosticConsole /></>);
+  view.rerender(<><CanonicalControlledAiSpace pageId="22" /><DiagnosticConsole /></>);
   fireEvent.click(screen.getByRole("button", {name:"AI 任务记录"}));
   fireEvent.click(screen.getByRole("button", { name: "刷新任务记录" }));
   await waitFor(() => expect(bridge.call.mock.calls.filter(([op]) => op === "machine_tasks_list")).toHaveLength(2));
@@ -68,7 +69,8 @@ it("keeps an off-page source selection across task tabs and searches past the le
     if(op==="source_jobs")return {source_id:payload.source_id,jobs:[],jobs_capped:false};
     throw new Error(op);
   });
-  render(<CanonicalMachineReceiptsSpace/>);
+  render(<CanonicalControlledAiSpace pageId="22"/>);
+  fireEvent.click(screen.getByRole("button",{name:"任务与记录"}));
   const tab=()=>screen.getByRole("button",{name:"资料处理任务"});
   fireEvent.click(tab());
   const picker=()=>screen.getByRole("combobox",{name:"已保存来源"});

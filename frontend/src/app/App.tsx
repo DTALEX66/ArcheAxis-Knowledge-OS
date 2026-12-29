@@ -40,7 +40,7 @@ import { MotionConfig } from "motion/react";
 import { ActivityDock, type ActivityStatusSummary } from "../components/ActivityDock";
 import { Inspector, type InspectionTarget } from "../components/Inspector";
 import type { SettingsEntry, SettingsSection } from "../spaces/StitchSettingsSpace";
-import { SpaceView, canonicalSurface } from "../spaces/SpaceView";
+import { SpaceView, canonicalSurface, type DocumentOpenRequest } from "../spaces/SpaceView";
 import { PersonalAssetVisit, type AssetVisit } from "../presentation/personalAssetVisit";
 import type {ReaderFocusRequest} from "../spaces/CanonicalLibrarySpace";
 import { DockWorkspace, type DockNavigationTarget, type LayoutStatusSummary } from "../workspace/DockWorkspace";
@@ -179,13 +179,13 @@ function AppBody() {
   const companionOpener = useRef<HTMLElement | null>(null);
   const focusNextAuxiliary = useRef(false);
   const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? "01");
-  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget}|undefined>(
+  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;qualification?:{directionId?:string};result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget}|undefined>(
     initialNavigation?.view==="index" ? {id:"17", sequence:1, taskId:initialNavigation.taskId} : undefined);
   const [receiptReturnPage,setReceiptReturnPage]=useState<"13"|"14">("13");
   const [inClassroom,setInClassroom] = useState(false);
   const [openedDocumentId,setOpenedDocumentId] = useState<string|undefined>();
   const documentOpenSerial=useRef(0);
-  const [documentOpenRequest,setDocumentOpenRequest]=useState<number>();
+  const [documentOpenRequest,setDocumentOpenRequest]=useState<DocumentOpenRequest>();
   const [activeDockPanelId,setActiveDockPanelId] = useState<string>();
   const [dockNavigationRevision,setDockNavigationRevision] = useState(0);
   const [railKeyboardPage, setRailKeyboardPage] = useState<string | null>(null);
@@ -658,6 +658,15 @@ function AppBody() {
   const navigate = useCallback((id:SpaceId)=>requestPage(pageForSpace(id).id)===true,[requestPage]);
   const openInteractiveScene = useCallback((target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) =>
     requestPage("07",false,()=>{setPageRequest(last=>last?.id==="07"?{...last,interactiveScene:target}:last);accepted();},stillCurrent,false,true),[requestPage]);
+  // Only an accepted visit carries the read-only direction. An ordinary
+  // import gets a new page request and never reuses a previous direction.
+  const requestQualification = useCallback((directionId?:string) =>
+    requestPage("16",false,()=>setPageRequest(last=>last?.id==="16"
+      ? {...last,qualification:{directionId}} : last)), [requestPage]);
+  const requestExchangeSection = useCallback((section:import("../spaces/CapabilityTaskIndex").ExchangeSection) =>
+    requestPage("16",false,()=>setSectionNavigation(last=>({
+      spaceId:"exchange",section,sequence:last.sequence+1
+    }))),[requestPage]);
   const requestSettingsSection = useCallback((section: SettingsSection, accepted?: () => void) =>
     requestPage("19", false, () => { setSettingsEntry({section}); accepted?.(); }), [requestPage]);
   const openPage=useCallback((id:string,keepRailFocus=false)=>requestPage(id,keepRailFocus)===true,[requestPage]);
@@ -699,7 +708,7 @@ function AppBody() {
     if(uiPageId!=="03"||pendingReaderFocus.current?.documentId!==openedDocumentId) cancelReaderFocus();
   },[uiPageId,openedDocumentId,cancelReaderFocus]);
   useLayoutEffect(()=>cancelReaderFocus,[workspaceEpoch,cancelReaderFocus]);
-  const openDocument = useCallback((id:string, keyboardTrigger?:HTMLButtonElement, onAccepted?:()=>void) => guardTransition(()=>{
+  const openDocument = useCallback((id:string, keyboardTrigger?:HTMLButtonElement, onAccepted?:()=>void, expected?:DocumentOpenRequest["expected"]) => guardTransition(()=>{
     enterSpace("library","03");
     onAccepted?.();
     cancelReaderFocus();
@@ -719,7 +728,7 @@ function AppBody() {
       window.addEventListener("blur",cancel,{signal:listener.signal});
       pendingReaderFocus.current=request; setReaderFocusRequest(request);
     }else setReaderFocusRequest(undefined);
-    setDocumentOpenRequest(++documentOpenSerial.current);
+    setDocumentOpenRequest({sequence:++documentOpenSerial.current,expected});
     setUiPageId("03");setOpenedDocumentId(id);
     const hash = "#page=03";
     window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);
@@ -1584,7 +1593,7 @@ function AppBody() {
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           {fullscreenControl.notice && <p className="nav-trail-notice" role="alert">{fullscreenControl.notice} <button type="button" onClick={fullscreenControl.dismiss}>关闭全屏提示</button></p>}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} onLayoutStatus={setLayoutSummary} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference}/>:<SpaceView onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} onLayoutStatus={setLayoutSummary} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference}/>:<SpaceView onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         </PersonalAssetVisit.Provider>
         {referenceVisible && <div className="fusion-reference" data-workspace-reference-layout={referenceWorkspace.layout} data-pinned-reference-host={pinnedReference?"true":undefined} data-reference-sequence={pinnedReference?.sequence}

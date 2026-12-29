@@ -7,6 +7,7 @@ import type { OriginalDto } from "../api/generated/core-contract";
 import { verifiedOriginal } from "../presentation/exchangeProof";
 import { pinKey, type ResourceDetail, type ResourceItem, type ResourcePin } from "../api/personalResources";
 import { categoryHint, dateText, grantLabel, itemTitle, kindIcon, kindLabel, libraries, scopeLabel, stateLabel } from "./resourceLabels";
+import { dedicatedRecord } from "../presentation/personalAssetVisit";
 import type { Save } from "./ResourceTools";
 
 function useImage(item:ResourceItem){
@@ -41,6 +42,7 @@ export function Organization({item,collections,writing,save}:{
   const current=picked||name.trim();
   const already=item.collections.includes(current);
   return <section className="resource-organize" aria-label="管理集合">
+    <p className="resource-muted">集合只保存此版本的引用，不复制资源。</p>
     {item.collections.length>0 && <div className="resource-memberships">
       {item.collections.map(value=><Button variant="ghost" key={value} disabled={writing}
         title={"移出集合“"+value+"”"} aria-label={"移出集合“"+value+"”"}
@@ -77,8 +79,11 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
   const fixedDocument=item.pin.kind==="document" && item.version!==null && Number.isSafeInteger(item.version) && item.version>0
     && new RegExp("^"+item.version+":[a-f0-9]{64}$").test(item.pin.revision);
   const fixedKnowledge=item.pin.kind==="knowledge" && !!item.pin.id && item.pin.id===item.pin.revision;
-  const canRead=readFixed && (fixedKnowledge||fixedDocument) && !["authorization","rubric"].includes(item.category)
+  const canRead=readFixed && item.permissions.read && (fixedKnowledge||fixedDocument) && !dedicatedRecord(item)
     && item.status!=="withdrawn";
+  const sourceVersion=item.source_revision && /^[a-f0-9]{64}$/.test(item.source_revision) ? item.source_revision:undefined;
+  const source=sourceVersion && related.find(row=>row.relation==="original" && row.pin.kind==="source" &&
+    row.pin.id===item.source_id && row.pin.revision===sourceVersion);
   const content=(row:ResourceItem)=>{
     if(image.supported){
       if(image.error)return <p role="alert">{image.error}</p>;
@@ -118,23 +123,26 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
     </div>
     {!entryLabel && item.current && <p className="resource-muted">此资源当前可保留预览，尚无已核对的直接业务入口。若有关联原件或资源，可从其进入。</p>}
     {organize && <Organization item={item} collections={collections} writing={writing} save={save}/>}
-    <div className="resource-preview-content">{content(item)}</div>
     {!item.current && <p>这是保留的历史版本，不会自动切换到新版。</p>}
     <dl className="resource-meta">
-      <dt>归属</dt><dd>{libraries[item.library]}</dd>
-      <dt>状态</dt><dd>{stateLabel(item.status)}</dd>
-      <dt>更新</dt><dd>{dateText(item.updated_at)}</dd>
-      {item.tags.length>0 && <><dt>标签</dt><dd>{item.tags.join("、")}</dd></>}
-      <dt>AI 使用</dt><dd>{grantLabel(item.ai_status)}{item.ai_scope && " · "+scopeLabel(item.ai_scope)}</dd>
+      <div><dt>归属</dt><dd>{libraries[item.library]}</dd></div>
+      <div><dt>状态</dt><dd>{stateLabel(item.status)}</dd></div>
+      <div><dt>更新</dt><dd>{dateText(item.updated_at)}</dd></div>
+      <div><dt>AI 使用</dt><dd>{grantLabel(item.ai_status)}{item.ai_scope && " · "+scopeLabel(item.ai_scope)}</dd></div>
+      {item.source_id && <div className="resource-meta-wide"><dt>原件</dt><dd>
+        {source && itemTitle(source)+" · "}{sourceVersion?"固定版本 "+sourceVersion.slice(0,8):"版本待核实"}
+      </dd></div>}
+      {item.tags.length>0 && <div className="resource-meta-wide"><dt>标签</dt><dd>{item.tags.join("、")}</dd></div>}
     </dl>
-    {related.length>0 && <section className="resource-links" aria-label="关联资源">
-      <h4>关联资源 · {related.length}</h4>
+    {related.length>0 && <details className="resource-links">
+      <summary>关联资源 · {related.length}</summary>
       {related.map(row=><button type="button" key={pinKey(row.pin)} onClick={()=>select(row.pin)}>
         <span>{itemTitle(row)}</span>
         <small>{[...new Set([({original:"原件",derived:"派生",reference:"引用",same_source:"同一原件"})[row.relation],
           kindLabel(row.category)])].join(" · ")}{row.version && " · 版本 "+row.version}</small>
       </button>)}
-    </section>}
+    </details>}
+    <div className="resource-preview-content">{content(item)}</div>
     <AaosDialog title={itemTitle(accurate)} description={categoryHint(accurate)} material="floating"
       contentClassName="resource-fullscreen" open={full} onOpenChange={setFull}>
       <div className="resource-preview-content">{content(accurate)}</div>

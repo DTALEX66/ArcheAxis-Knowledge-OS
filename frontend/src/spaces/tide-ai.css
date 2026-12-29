@@ -15,15 +15,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .commercial-ai-heading {border:0;padding:0}
   & .commercial-ai-heading h2 {font-size:clamp(24px,2.1vw,30px);color:inherit}
   & .commercial-ai-heading p {color:var(--commercial-muted);font-size:14px}
-  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) {
+  & .stitch-ai-nav {
     display:flex;gap:4px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:5px;
     border:0;border-radius:26px;background:var(--commercial-subtle);
   }
-  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) button {
+  & .stitch-ai-nav button {
     padding:6px 14px;min-height:34px;border-radius:30px;border:0;background:none;
     font:600 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--commercial-muted);
   }
-  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) button:is([aria-current=page],[aria-pressed=true],:hover) {
+  & .stitch-ai-nav button:is([aria-current=page],[aria-pressed=true],:hover) {
     background:var(--commercial-panel);color:var(--sea);box-shadow:var(--depth)
   }
   & .stitch-ai-object-switcher {padding:0}

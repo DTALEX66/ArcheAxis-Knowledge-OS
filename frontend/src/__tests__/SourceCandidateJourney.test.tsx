@@ -7,6 +7,7 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {act,fireEvent,render,renderHook,screen,waitFor,within} from "@testing-library/react";
 import type {Editor} from "@tiptap/core";
 import {SpaceView} from "../spaces/SpaceView";
+import { ResearchResultDialog } from "../spaces/CanonicalKnowledgeSpace";
 import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 import {DocumentEditor} from "../components/DocumentEditor";
 import {DockWorkspace} from "../workspace/DockWorkspace";
@@ -150,7 +151,7 @@ async function createCandidate(){
  fireEvent.click(await screen.findByRole("button",{name:"前往知识库审核"}));
 }
 
-function researchSearch(head:(id:string)=>Promise<unknown>) {
+function setupResearch(head:(id:string)=>Promise<unknown>) {
  mockCore();
  const original=bridge.call.getMockImplementation()!;
  const origin=(id:string)=>({document_id:id,version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"});
@@ -166,9 +167,39 @@ function researchSearch(head:(id:string)=>Promise<unknown>) {
    if(op==="document_checks")return head(String(p.document_id));
    return original(op,p);
  });
+}
+function researchSearch(head:(id:string)=>Promise<unknown>) {
+ setupResearch(head);
  render(<CanonicalKnowledgeSpace showMachine={false}/>);
  fireEvent.click(screen.getByRole("button",{name:"搜索"}));
 }
+
+it("P23 to P05 reads the pinned research conclusion and only compares a newer version on request",async()=>{
+  setupResearch(async id=>({document_id:id,version:6,content_sha256:"b".repeat(64),historical:false}));
+  const request={kind:"research-result" as const,page:"05" as const,id:"first",source:source.source_id,anchor:candidateAnchor.anchor_id,
+    origin:{document_id:"first",version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"}};
+  const back=vi.fn();
+  render(<ResearchResultDialog request={request} onReturn={back}/>);
+  expect(await screen.findByText("固定引用结论")).toBeVisible();
+  expect(await screen.findByRole("button",{name:"对照第 6 版"})).toBeVisible();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_version")).toEqual([["document_version",{document_id:"first",version:3}]]);
+  expect(bridge.call.mock.calls.some(([op])=>["document_get","knowledge_review","document_draft"].includes(op))).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"返回我的资源"}));
+  expect(back).toHaveBeenCalledOnce();
+});
+
+it("P23 to P05 discards a previous conclusion if the selected result no longer matches its origin",async()=>{
+  setupResearch(async id=>({document_id:id,version:3,content_sha256:"c".repeat(64),historical:false}));
+  const request={kind:"research-result" as const,page:"05" as const,id:"first",source:source.source_id,
+    origin:{document_id:"first",version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"}};
+  const {rerender}=render(<ResearchResultDialog request={request} onReturn={vi.fn()}/>);
+  expect(await screen.findByText("固定引用结论")).toBeVisible();
+  rerender(<ResearchResultDialog request={{...request,origin:{...request.origin,conclusion_id:"changed"}}} onReturn={vi.fn()}/>);
+  expect(screen.queryByText("固定引用结论")).toBeNull();
+  expect(await screen.findByRole("alert")).toHaveTextContent("未能核对");
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_version")).toHaveLength(1);
+});
+
 it("preserves the pinned conclusion when currentness fails or the same version has changed bytes",async()=>{
  let mode="conflict";
  researchSearch(async id=>{
@@ -350,6 +381,7 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  fireEvent.click(screen.getByText("研究文档与版本"));
  fireEvent.click(await screen.findByRole("button",{name:"固定研究 · 版本 2"}));
  await screen.findByText("固定研究 · 当前基准版本 2");
+ fireEvent.click(screen.getByRole("button",{name:"结论与成果"}));
  fireEvent.click(screen.getByRole("button",{name:"记录判断 · 结论 (1)"}));
  const organize=screen.getByRole("button",{name:"从已存结论 1整理候选"});
  expect(organize).toBeEnabled();fireEvent.click(organize);

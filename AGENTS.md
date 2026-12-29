@@ -94,7 +94,7 @@ migration history are documented under `docs/truth/` and `workspace/intake/`.
 
 ## 6. Implementation Workflow
 
-现行分工和后继范围读 [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。按独立工作树分别承担正式前端和所有非界面提供方任务，执行、授权与具体结果仍沿活动指针及唯一执行记录；禁止因旧交接或旧模板漂移。当前仅在完成同版联动、治理、原生与用户签收且归档旧 main 后按正常门禁晋升主线。
+现行分工和后继范围读 [SUP-053 界面归位](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。A/B 已合流，SUP-045 的分线任务与旧交接仅供追溯。以当前候选派生的明确开发分支为准，按影响范围复核。保留 Owner 修改的横标。禁止恢复第三档窗口、旧动效工具或全量任务。原生首启暂缓。主线、发布、清理和额外 CI 另需授权。
 
 所有前后端及扩展实现按[成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)执行，先核现有实现与成熟可合法复用供体，剩余缺口才自研；记录采用证据，不并建第二系统。
 

@@ -8,7 +8,7 @@ import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { resolveNavigationHash } from "../presentation/navigation";
 import { UI_PAGES } from "../presentation/uiPages";
 import { capabilityTasks } from "../spaces/CapabilityTaskIndex";
-import { capabilityPlacementFor } from "../api/generated/capability-placement";
+import { businessPositionFor, capabilityPlacementFor } from "../api/generated/capability-placement";
 import { platformHistory } from "../spaces/capabilityTaskGroups";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 import { scopedReadiness } from "../test/fixtures/readiness";
@@ -33,7 +33,18 @@ it("covers every authored identity, page and directional result without translat
   expect(resolveNavigationHash("#view=index")).toMatchObject({pageId:"17",view:"index"});
   expect(new Set(rows.map(row => row.id)).size).toBe(535);
   expect(new Set(capabilityTasks.map(group => group.area)).size).toBe(7);
-  expect(new Set(capabilityTasks.map(group => group.step)).size).toBe(38);
+  for (const group of capabilityTasks) for(const row of group.rows){
+    const position=businessPositionFor(row.id)!;
+    expect(group.area).toBe(position.businessOwner);
+    expect(group.step).toBe(position.secondary);
+    expect(Object.values(position).every(value=>value.trim().length>0)).toBe(true);
+    if (group.area==="协作") expect(position.page).toBe("GLOBAL-COLLAB");
+    if (row.source==="兼容方向") expect(position.page).toBe("P16");
+  }
+  const aiIds = capabilityTasks.filter(group=>group.area==="AI库").flatMap(group=>group.rows.map(row=>row.id));
+  expect(aiIds).toHaveLength(36);
+  expect(aiIds).not.toContain("CAP-0070#9");
+  expect(businessPositionFor("CAP-0070#9")).toMatchObject({businessOwner:"研究库", page:"P05"});
   const ids = (source:string) => rows.filter(row => row.source === source).map(row => row.id).sort();
   expect(ids("原始能力")).toEqual(Object.entries(UI_CAPABILITY_INTENT).flatMap(([family, items]) =>
     items.map((_, i) => family + "#" + (i+1))).sort());
@@ -133,8 +144,8 @@ it("respects deliberate area selection for a software search, then recomputes th
   render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()}/>);
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"Obsidian"}});
   const view=screen.getByRole("region",{name:"按区域与环节查找"});
-  const area=within(view).getByRole("button",{name:/资料库 ·/});
-  if(!area)throw new Error("the real source projection has other matching areas");
+  const area=within(view).getAllByRole("button",{name:/ · [0-9]+$/}).find(button=>!button.textContent?.startsWith("资料库"))!;
+  expect(area).toBeDefined();
   await user.click(area);
   expect(area).toHaveAttribute("aria-pressed","true");
   expect(view.querySelector('[data-task-id="obsidian/import"]')).toBeNull();
@@ -190,9 +201,33 @@ it("keeps real region counts, exact searched identity and original placement fac
   fireEvent.change(screen.getByLabelText("查找能力"),{target:{value:"F14"}});
   const row=region.querySelector('[data-task-id="F14"]')!;expect(row).toHaveTextContent("未来扩展 · F14");
   const place=capabilityPlacementFor("F14")!,disclosure=row.querySelector<HTMLDetailsElement>("details.org-entry-placement")!;
-  expect(disclosure.querySelector("[data-placement-summary]")).toHaveTextContent(`${place.navigationPrimary} / ${place.navigationSecondary}`);
+  const position=businessPositionFor("F14")!;
+  expect(disclosure.querySelector("[data-placement-summary]")).toHaveTextContent(`${position.businessOwner} / ${position.secondary} / ${position.host}`);
   expect(disclosure.open).toBe(false);const summary=disclosure.querySelector("summary")!;
   await user.click(summary);expect(disclosure.open).toBe(true);expect(summary).toHaveFocus();
-  expect(disclosure.querySelector("dl")).toHaveTextContent(place.prerequisites);expect(disclosure.querySelector("dl")).toHaveTextContent(place.ifUnavailable);
+  expect(disclosure.querySelector(".org-registration dl")).toHaveTextContent(place.prerequisites);expect(disclosure.querySelector(".org-registration dl")).toHaveTextContent(place.ifUnavailable);
   await user.click(summary);expect(disclosure.open).toBe(false);expect(core).not.toHaveBeenCalled();
+});
+
+it.each(["obsidian/incremental_sync","notion/incremental_sync"])("P17 keeps the read-only direction %s when opening P16", (id)=>{
+  const qualification=vi.fn(), open=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} onOpenQualification={qualification} taskId={id} catalogRequest={1}/>);
+  expect(screen.queryByRole("button",{name:/相关页面 · 导入导出/})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"查看方向记录"}));
+  expect(qualification.mock.calls).toEqual([[id]]);
+  expect(open).not.toHaveBeenCalled();
+  expect(core).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["CAP-0100#8", "人工教学交换", "teaching"],
+  ["CAP-0100#9", "人工教学交换", "teaching"],
+  ["NEW-17", "文档导出", "export"],
+])("locates the actual exchange section of %s without starting an operation", (id, label, section)=>{
+  const open=vi.fn(), select=vi.fn();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} onOpenExchangeSection={select} taskId={id} catalogRequest={1}/>);
+  fireEvent.click(screen.getByRole("button",{name:"相关页面 · "+label}));
+  expect(select.mock.calls).toEqual([[section]]);
+  expect(open).not.toHaveBeenCalled();
+  expect(core).not.toHaveBeenCalled();
 });

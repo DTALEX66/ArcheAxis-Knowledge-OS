@@ -1,3 +1,4 @@
+import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
 import { PPTX_VISUAL_MAX_SLIDES } from "./pptxLimits";
 import { assertCoreDto, type DocumentDto, type OriginalDto } from "../api/generated/core-contract";
@@ -228,20 +229,46 @@ async function readCourse(document: DocumentDto, documentId: string, expectedPro
     downloadOriginal: () => downloadBytes(original.bytes, original.name, PPTX_MIME) };
 }
 
+export { readCourse as readVisualPptxCourse };
+
 export async function reopenVisualPptxCourse(documentId: string) {
   return readCourse(await coreCommand<DocumentDto>("document_get", { document_id: documentId }), documentId);
 }
 
+export const visualImportUnavailable = "PPTX 原件已保全。视觉课件导入暂不可用，请先查看已保存候选，再用当前文件重试。";
+export const visualImportRefused = "PPTX 原件已保全。视觉课件未通过导入校验，可改用文本课件。";
+
 export async function saveVisualPptxCourse(pick: CourseArchivePick) {
-  const source = pin(await preserveCourseSource(pick));
+  let source: Pin;
+  try {
+    source = pin(await preserveCourseSource(pick));
+  } catch (cause) {
+    throw new Error("原件保全结果尚未确认，视觉课堂未提交。", { cause });
+  }
   const profile = PPTX_MEDIA_CHARTS_PROFILE;
-  const { requestId, documentId } = await requestIdentity(source, profile);
-  const receipt = object(await coreCommand("course_openmaic_pptx_visual_import", {
-    body: { create_request_id: requestId, source, profile },
-  }));
-  if (receipt.schema !== SAVE_SCHEMA || receipt.status !== "CANDIDATE" || typeof receipt.worker_invoked !== "boolean") invalid();
-  const written = assertCoreDto<DocumentDto>("DocumentDto", receipt.document);
-  const saved = await coreCommand<DocumentDto>("document_get", { document_id: documentId });
-  if (written.document_id !== documentId || written.version !== saved.version || written.content_sha256 !== saved.content_sha256) invalid();
-  return readCourse(saved, documentId, pin(receipt.projection));
+  // Only a checked source receipt establishes preservation. A lost import or
+  // read-back response does not establish whether a candidate was written.
+  let submitted = false;
+  let acknowledged = false;
+  try {
+    const { requestId, documentId } = await requestIdentity(source, profile);
+    submitted = true;
+    const result = await coreCommand("course_openmaic_pptx_visual_import", {
+      body: { create_request_id: requestId, source, profile },
+    });
+    acknowledged = true;
+    const receipt = object(result);
+    if (receipt.schema !== SAVE_SCHEMA || receipt.status !== "CANDIDATE" || typeof receipt.worker_invoked !== "boolean") invalid();
+    const written = assertCoreDto<DocumentDto>("DocumentDto", receipt.document);
+    const saved = await coreCommand<DocumentDto>("document_get", { document_id: documentId });
+    if (written.document_id !== documentId || written.version !== saved.version || written.content_sha256 !== saved.content_sha256) invalid();
+    return await readCourse(saved, documentId, pin(receipt.projection));
+  } catch (cause) {
+    if (!submitted) throw new Error("PPTX 原件已保全；课程尚未保存。", { cause });
+    if (!acknowledged && cause instanceof ApiError) {
+      if (cause.status === 503) throw new Error(visualImportUnavailable, { cause });
+      if (cause.status === 422) throw new Error(visualImportRefused, { cause });
+    }
+    throw new Error("PPTX 原件已保全；课程保存结果待核对。", { cause });
+  }
 }

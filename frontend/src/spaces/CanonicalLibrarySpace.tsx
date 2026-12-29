@@ -1,6 +1,6 @@
 import { FutureHostBoundary, useFutureHostReadBasis, libraryDirectoryObject } from "../components/FutureHostBoundary";
 import { OpticalLayer } from "../design-system/OpticalLayer";
-import { Button, Field, PageHeader, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
+import { Button, Field, PageHeader, RailBranch, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
 import { AaosSelect } from "../design-system/AaosSelect";
 import {GlassSurface} from "../design-system/GlassSurface";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
@@ -34,7 +34,7 @@ import { preserveBlockIdentities } from "../presentation/blockIdentity";
 import { CanvasDocumentPanel } from "../components/CanvasDocumentPanel";
 import { FullOriginalDirectory } from "./FullOriginalDirectory";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Bookmark, Layers, PencilLine, Library, Link2, Files, FileText, Table2, Network, History, PanelsTopLeft, BookOpen } from "lucide-react";
+import { ArrowLeft, Bookmark, Layers, PencilLine, Library, Link2, Files, FileText, Table2, Network, History, PanelsTopLeft, BookOpen, GraduationCap, ArrowLeftRight } from "lucide-react";
 import { SubRipReader, subRipPreview } from "../components/subRipPreview";
 import type { JSONContent } from "@tiptap/core";
 import { coreCommand } from "../api/core";
@@ -213,7 +213,40 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 }
 
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
-type LibraryProps = {futureHostActive?:boolean;originalDirectoryActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;documentOpenRequest?:number;readerActive?:boolean;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number;explicit?:boolean};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
+type LibraryProps = {futureHostActive?:boolean;originalDirectoryActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenListedDocument?:(row:DocumentSummaryDto,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;documentOpenRequest?:number;readerActive?:boolean;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number;explicit?:boolean};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
+
+type LibraryNavigationProps = Pick<LibraryProps,"purpose"|"onLibraryView">;
+
+function LibraryToolGroup({purpose,onLibraryView}:LibraryNavigationProps) {
+  if(!onLibraryView)return null;
+  const libraryTool = (item: RailItem) => <button key={item.key} type="button" className="aaos-rail-item"
+    aria-current={item.current ? "page" : undefined} onClick={item.onSelect} title={item.label}>
+    {item.icon ? <item.icon size={18} aria-hidden/> : null}<span className="aaos-rail-label">{item.label}</span>
+  </button>;
+  return <>
+    {purpose!=="library" && libraryTool({key:"02",label:"资料与知识",icon:Library,onSelect:()=>onLibraryView("02")})}
+    <RailBranch label="阅读与校对" icon={BookOpen} current={purpose==="reader"||purpose==="history"}>
+      <div className="aaos-rail-list">
+        {libraryTool({key:"03",label:"阅读与编辑",icon:BookOpen,current:purpose==="reader",onSelect:()=>onLibraryView("03")})}
+        {libraryTool({key:"20",label:"版本与历史",icon:History,current:purpose==="history",onSelect:()=>onLibraryView("20")})}
+      </div>
+    </RailBranch>
+    <RailBranch label="关系与来源" icon={Network}>
+      <div className="aaos-rail-list">
+        {libraryTool({key:"04",label:"双链与图谱",icon:Network,onSelect:()=>onLibraryView("04")})}
+        {libraryTool({key:"21",label:"画布与表达",icon:PanelsTopLeft,onSelect:()=>onLibraryView("21")})}
+      </div>
+    </RailBranch>
+    {libraryTool({key:"16",label:"导入导出与互通",icon:ArrowLeftRight,onSelect:()=>onLibraryView("16")})}
+  </>;
+}
+
+export function LibraryReaderNavigation({purpose,onLibraryView}:LibraryNavigationProps) {
+  if(!onLibraryView)return null;
+  return <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
+    <LibraryToolGroup purpose={purpose} onLibraryView={onLibraryView}/>
+  </SecondaryRail>;
+}
 
 export function CanonicalLibrarySpace(props:LibraryProps) {
   const purpose = props.purpose==="reader" || props.purpose==="history" ? props.purpose : "library";
@@ -222,7 +255,7 @@ export function CanonicalLibrarySpace(props:LibraryProps) {
 }
 
 // Rendering belongs to a registered page. The shared controller contains no standalone form.
-export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenImport,onOpenFolderBatch,onLibraryView,onKnowledge,initialDocumentId,documentOpenRequest,readerActive=true,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false,originalDirectoryActive=true}:LibraryProps) {
+export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevision,initialSourceTarget,onReadSource,onReturnToCourse,purpose,onOpenDocument,onOpenListedDocument,onOpenImport,onOpenFolderBatch,onLibraryView,onKnowledge,initialDocumentId,documentOpenRequest,readerActive=true,expectedInitialDocument,readerFocusRequest,onDirtyChange,onInspect,onOpenCapability,navigation,onTrail,onOpenReference,knowledgeLedger,futureHostActive=false,originalDirectoryActive=true}:LibraryProps) {
   const futureHost=useFutureHostReadBasis();
   const workingContext=useOptionalCoreWorkingState();
   const coreReading=useCoreReadingPlace();
@@ -863,7 +896,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       if (epoch !== generation.current || editingEpoch !== editGeneration.current) return;
       if(!validDocumentIdentity(active,id)) throw new Error("document identity mismatch");
       if(proof && (initialDocumentProof.current!==proof||!matches(active))){
-        focus?.cancel();setMessage("所选文档固定版本已变化；未打开新版，当前内容仍保留。请返回我的资源核对。");setFailure(true);return;
+        focus?.cancel();setMessage("所选文档固定版本已变化；未打开新版，当前内容仍保留。请返回列表核对版本。");setFailure(true);return;
       }
       if(proof)proof.consumed=true;
       if(focus)setLoadedForFocus({request:focus,generation:epoch,document:active});
@@ -1514,7 +1547,9 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     return `${item.title} ${documentDisplayTitle(item.title)} ${sourceName}`.toLocaleLowerCase().includes(documentSearch.trim().toLocaleLowerCase());
   });
   const collectionPresenceUnknown = documents.some(item=>typeof item.has_collection!=="boolean");
-  function selectForReading(id:string,trigger?:HTMLButtonElement) {
+  function selectForReading(row:DocumentSummaryDto,trigger?:HTMLButtonElement) {
+    if(onOpenListedDocument) {onOpenListedDocument(row,trigger);return;}
+    const id=row.document_id;
     if(onOpenDocument) {if(trigger)onOpenDocument(id,trigger);else onOpenDocument(id);} else void openDocument(id);
   }
   const tagInformationIncomplete=documents.some(item=>item.metadata_status!=="COMPLETE"||!Array.isArray(item.tags));
@@ -1547,7 +1582,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     <article className="stitch-document-card" data-selected={selectedRow===sourceKey(item)}>
       <span className="stitch-document-kind" aria-hidden="true">{/\.([a-z0-9]{1,5})$/i.exec(item.original_name)?.[1]?.toUpperCase()??"原件"}</span>
       <div className="stitch-document-card-copy"><h4>{item.original_name}</h4>
-        <p>固定原件{originalSequence(item)?` · 同名 ${originalSequence(item)}${item.imported_at?` · ${item.imported_at.slice(0,10)}`:""}`:""} <span className="material-status" data-review={visit.status(item)}>{reviewLabels[visit.status(item)]}</span></p>
+        <p>固定原件{originalSequence(item)?` · 同名 ${originalSequence(item)}${item.imported_at?` · ${item.imported_at.slice(0,10)}`:""}`:""} {visit.status(item)!=="pending" && <span className="material-status" data-review={visit.status(item)}>{reviewLabels[visit.status(item)]}</span>}</p>
       </div>
       <RawReceiptButton iconOnly label="原件身份与版本" category="data"
         payload={{source_id:item.source_id,source_revision:item.source_revision,sha256:item.sha256}}/>
@@ -1581,7 +1616,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
             <span className="stitch-document-kind" aria-hidden="true">{item.has_collection === true ? "集合" : "文档"}</span>
             <div className="stitch-document-card-copy"><h4>{documentDisplayTitle(item.title)}</h4><p>{documentSequence(item)?`同名 ${documentSequence(item)} · `:""}{item.source_id ? "关联原件文档" : "独立文档"}{item.source_id ? <> · {sourceFor(item)?.original_name ?? "已绑定来源（版本待核对）"}</> : null}</p>{item.has_collection===true?<small>含保存版集合</small>:null}</div>
             <span className="stitch-document-version">v{item.version}</span>
-            <button type="button" data-open-row="" onFocus={()=>setSelectedRow(item.document_id)} data-context-command="read" onClick={event=>selectForReading(item.document_id,event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)} aria-label={`打开文档 ${documentDisplayTitle(item.title)}${documentSequence(item)?` · 同名 ${documentSequence(item)}`:""}`}>打开文档</button>
+            <button type="button" data-open-row="" onFocus={()=>setSelectedRow(item.document_id)} data-context-command="read" onClick={event=>selectForReading(item,event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)} aria-label={`打开文档 ${documentDisplayTitle(item.title)}${documentSequence(item)?` · 同名 ${documentSequence(item)}`:""}`}>打开文档</button>
           </article>
         </li>)}
       </ul>
@@ -1619,37 +1654,27 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       if(learningPanelOpen&&panel)panel.scrollTop=0;
     }
   },[showVersions,learningPanelOpen,readerPanelOpen,readerDetailsId,document?.document_id]);
-  // One rail shape for the library: one entry per line, one icon and one visible label.
-  const libraryToolItems: RailItem[] = onLibraryView ? [
-    ...(purpose==="history" ? [{key:"02",label:"资料与知识",icon:Library,onSelect:()=>onLibraryView("02")}] : []),
-    {key:"03",label:"阅读与编辑",icon:BookOpen,current:purpose==="reader",onSelect:()=>onLibraryView("03")},
-    {key:"04",label:"双链与图谱",icon:Network,onSelect:()=>onLibraryView("04")},
-    {key:"21",label:"画布与表达",icon:PanelsTopLeft,onSelect:()=>onLibraryView("21")},
-    {key:"20",label:"版本与历史",icon:History,current:purpose==="history",onSelect:()=>onLibraryView("20")},
-  ] : [];
-  const libraryToolEntries = libraryToolItems.map(item => <button key={item.key} type="button" className="aaos-rail-item"
-    aria-current={item.current ? "page" : undefined} onClick={item.onSelect} title={item.label}>
-    {item.icon ? <item.icon size={18} aria-hidden/> : null}<span className="aaos-rail-label">{item.label}</span>
-  </button>);
-  const libraryToolGroup = onLibraryView ? <section className="aaos-rail-group" aria-label="资料工具">
-    <strong>资料工具</strong>
-    <div className="aaos-rail-list">{libraryToolEntries}</div>
-  </section> : null;
   const libraryDirectoryRow=purpose==="library"?(visibleOriginals.find(row=>sourceKey(row)===selectedRow)??filteredDocuments.find(row=>row.document_id===selectedRow)):undefined;
   if(purpose === "library") return <section className="stitch-library-page" aria-label="知识库文档视图" data-stitch-library="library">
     <div className="stitch-library-browser">
       <SecondaryRail className="tide-section-rail" title="资料库" label="内容与视图">
+        <RailBranch label="资料与知识" icon={Library} current={!fullOriginalView && contentFilter!=="linked"}>
           <div className="aaos-rail-list" role="group" aria-label="内容筛选">
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="all"} onClick={()=>{setReviewFilter("all");setContentFilter("all");}}><Library size={18} aria-hidden/><span className="aaos-rail-label">全部内容</span></button>
-            <button className="aaos-rail-item" type="button" aria-pressed={fullOriginalView} onClick={()=>setContentFilter("sources")}><Files size={18} aria-hidden/><span className="aaos-rail-label">全部原件</span></button>
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="original"} onClick={()=>{setReviewFilter("all");setContentFilter("original");}}><FileText size={18} aria-hidden/><span className="aaos-rail-label">独立文档</span></button>
-            <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="linked"} onClick={()=>{setReviewFilter("all");setContentFilter("linked");}}><Link2 size={18} aria-hidden/><span className="aaos-rail-label">关联原件</span></button>
             <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="collection"} onClick={()=>{setReviewFilter("all");setContentFilter("collection");}}><Table2 size={18} aria-hidden/><span className="aaos-rail-label">集合文档</span></button>
           </div>
-          {libraryToolGroup}
           {!fullOriginalView&&showTags ? <details open={Boolean(selectedTag || documents.some(item => item.tags?.length))} className="stitch-library-tags"><summary>保存版标签{selectedTag ? " · " + selectedTag : ""}</summary>{tagControls}</details> : null}
-          <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>{setReviewFilter("all");setContentFilter("collection");}}><Table2 size={16} aria-hidden/>查看集合文档</button><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}><BookOpen size={16} aria-hidden/>查看集合能力详情</button></details>
-        </SecondaryRail>
+          <details className="stitch-library-guide"><summary>集合与视图</summary><p>从集合文档进入保存版表格、列表、看板、日历和画廊；筛选覆盖已加载文档，可继续分页。</p><button type="button" onClick={()=>onOpenCapability?.("CAP-0020")} disabled={!onOpenCapability}><BookOpen size={16} aria-hidden/>查看集合能力详情</button></details>
+        </RailBranch>
+        <RailBranch label="原件与转换" icon={Files} current={fullOriginalView || contentFilter==="linked"}>
+          <div className="aaos-rail-list">
+            <button className="aaos-rail-item" type="button" aria-pressed={fullOriginalView} onClick={()=>setContentFilter("sources")}><Files size={18} aria-hidden/><span className="aaos-rail-label">全部原件</span></button>
+            <button className="aaos-rail-item" type="button" aria-pressed={contentFilter==="linked"} onClick={()=>{setReviewFilter("all");setContentFilter("linked");}}><Link2 size={18} aria-hidden/><span className="aaos-rail-label">关联原件</span></button>
+          </div>
+        </RailBranch>
+        <LibraryToolGroup purpose={purpose} onLibraryView={onLibraryView}/>
+      </SecondaryRail>
       <div className="library-content">
     <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
     {!fullOriginalView&&<FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
@@ -1690,7 +1715,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
             {listError ? "读取未确认" : <>{visibleOriginals.length > 0||hasFilters&&sources.length>0 ? `已加载原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇</>}
           </span>
         </header>
-        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件。要搜索所有原件，请展开左侧导航，选择「全部原件」。</p>:null}
+        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件。要搜索所有原件，请打开左侧「原件与转换」下的「全部原件」。</p>:null}
         {formatFilter&&!listError&&!refreshingLists&&!visibleOriginals.length&&!filteredDocuments.length?<p role="status">已加载资料中未找到同时匹配所选格式及其它筛选条件的内容；尚未核对的来源不计为匹配。</p>:null}
         {navigation?.section==="anchors" && <section ref={anchorNavigation} data-section="anchors" tabIndex={-1} aria-label="来源锚点">
           <p>请先选择实际来源原件，再查看该版本的引文。未关联原件的文档可以没有来源锚点。</p>
@@ -1786,8 +1811,8 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     <header className="reader-original-title">
       {subtitleDesk && <span className="cue-format" aria-hidden="true">SRT</span>}
       <h3 ref={originalTitle} aria-current="true" tabIndex={-1}>{!subtitleDesk && "来源 "}{source.original_name}</h3>
-      <span className="material-status" data-review={visit.status(source)}>内容{reviewLabels[visit.status(source)]}</span>
-      <button type="button" onClick={()=>visit.mark(source,visit.status(source)==="checked"?"pending":"checked")}>
+      {visit.status(source)!=="pending" && <span className="material-status" data-review={visit.status(source)}>内容{reviewLabels[visit.status(source)]}</span>}
+      <button type="button" aria-pressed={visit.status(source)==="checked"} onClick={()=>visit.mark(source,visit.status(source)==="checked"?"pending":"checked")}>
         {visit.status(source)==="checked"?"取消本次内容核对":"标记本次内容已核对"}
       </button>
       {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
@@ -1812,6 +1837,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     {originalReadingSurface}
   </div>:originalReadingSurface;
   const readerChooser=!document&&!source&&!readerSourceTools;
+  const readerNavigation=<LibraryReaderNavigation purpose={purpose} onLibraryView={onLibraryView}/>;
   const returnCourseAction=onReturnToCourse && !document && (!source || (initialSourceTarget?.source_id===source.source_id &&
       initialSourceTarget.source_revision===source.source_revision && initialSourceTarget.sha256===source.sha256)) ?
       <button type="button" className="stitch-reader-return-course" onClick={onReturnToCourse}>返回同一课时</button> : null;
@@ -1829,18 +1855,25 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     else onOpenImport?.();
   }
   const readerBatchTools=relationMatchesCurrent?<details className="reader-batch-tools" open={relationToolsOpen} onToggle={event=>setRelationToolsOpen(event.currentTarget.open)}><summary>批次链接与附件{relationPending.current?" · 请求尚未确认":""}</summary><p>只整理当前固定原件中的链接与附件，不会按同名猜测。</p>{relationMapping}{(onOpenFolderBatch||onOpenImport)&&<button type="button" onClick={manageSelectedBatch}>前往资料处理 · 本批次</button>}</details>:null;
+  const aiAssetActions=onLibraryView&&<>
+    <p>进入 AI 库后，在左侧导航抽屉中依次选择「知识与记忆」和「AI 资产候选」。{assetGrantRecord?"选择对应的固定资产，核对使用授权。":"选择要查看的资产，核对固定版本。"}</p>
+    <div className="stitch-reader-empty-actions">
+      <button type="button" onClick={()=>onLibraryView("13")}>前往 AI 库</button>
+      <button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button>
+    </div>
+  </>;
   if(assetGrantRecord&&document&&purpose==="reader"){
     const grant=parseAssetGrant(positionAttributes.archeaxis_asset_context_grant);
     const pendingGrantDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="AI 资产授权固定版本记录">
-      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="AI 库授权 · 固定记录只读" title={documentDisplayTitle(document.title)}/>
+      {readerNavigation}{backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="AI 库授权 · 固定记录只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。只有 AI 库的专属授权流程可核对用途、期限与当前可用性，阅读此记录不授予权限。</p>
       {grant?<><p>本版记录状态：{grant.state==="candidate"?"候选（尚未生效）":grant.state==="revoked"?"已撤回":"已登记授权（当前是否可用仍需核对）"}</p>
         <h3>固定资产 · 第 {grant.asset.version} 版</h3><p>这是授权记录绑定的版本；实际资产及当前权限请在 AI 库核对。</p>
         <h3>使用用途</h3><p>{grant.purpose||"尚未填写"}</p>
         <h3>记录的使用端与操作</h3><p>{grant.consumer==="manual-context-packet"?"手工上下文包":"本地机器"} · {grant.operations.map(op=>op==="read_packet"?"读取手工包":op==="answer"?"回答":"独立复测").join("、")||"未选择"}</p>
       </>:<p role="status">此授权格式尚未核对；原始记录保留，不作为正文编辑。</p>}
-      {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("13")}>前往 AI 库授权管理</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
+      {aiAssetActions}
       <details><summary>固定版本与完整原始记录</summary><RawReceiptButton label="授权记录身份与固定指纹" visibleLabel="记录身份与固定指纹" category="data" payload={{document_id:document.document_id,version:document.version,content_sha256:document.content_sha256,asset:grant?.asset??null}}/><pre className="stitch-history-text">{JSON.stringify(document.editor_json,null,2)}</pre></details>
       {pendingGrantDraft&&<details><summary>已存在的未确认草稿（只读保留）</summary><p>此页不会覆盖或清除旧草稿，请先保全原内容。</p><pre className="stitch-history-text">{JSON.stringify(pendingGrantDraft,null,2)}</pre></details>}
     </section>;
@@ -1853,7 +1886,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     }catch{/* Unknown record formats remain read-only, never ordinary notes. */}
     const pendingRubricDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="机器评测准则固定版本记录">
-      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="人工机器评测 · 固定准则只读" title={documentDisplayTitle(document.title)}/>
+      {readerNavigation}{backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="人工机器评测 · 固定准则只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。准则用于人工判断，不代表已通过评测；请在人工机器评测中选择固定版本或创建新准则。</p>
       {rubric?<><h3>准则用途</h3><p>{rubric.purpose}</p><h3>评测项目与预期</h3><ul>{rubric.criteria.map(c=><li key={c.criterion_id}><strong>{c.label}</strong><p>{c.expectation}</p></li>)}</ul></>:<p role="status">此准则格式尚未核对；原始记录保留，不作为正文编辑。</p>}
       {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("14")}>前往人工机器评测</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
@@ -1865,12 +1898,12 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     const asset=parseAiAsset(positionAttributes.archeaxis_ai_asset);
     const pendingAssetDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="AI 资产固定版本记录">
-      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="AI 库资产 · 固定版本只读" title={documentDisplayTitle(document.title)}/>
+      {readerNavigation}{backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="AI 库资产 · 固定版本只读" title={documentDisplayTitle(document.title)}/>
       <p>已保存记录 · 第 {document.version} 版。资产用途、内容、评审与采用由 AI 库管理；普通正文编辑不会修改这些业务字段。</p>
       {asset?<><p>当前记录状态：{asset.state==="candidate"?"候选（不代表授权）":asset.state==="adopted"?"已采用（不代表授权）":"已撤回"}</p>
         <h3>资产用途</h3><p>{asset.purpose||"尚未填写"}</p><h3>资产内容（只读）</h3><pre className="stitch-history-text">{typeof asset.content==="string"?asset.content:JSON.stringify(asset.content,null,2)}</pre>
       </>:<p role="status">此资产格式尚未核对；原始记录保留，不作为正文编辑。</p>}
-      {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("13")}>前往 AI 库资产管理</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
+      {aiAssetActions}
       <details><summary>固定版本与完整原始记录</summary><RawReceiptButton label="资产记录身份与固定指纹" visibleLabel="记录身份与固定指纹" category="data" payload={{document_id:document.document_id,version:document.version,content_sha256:document.content_sha256}}/><pre className="stitch-history-text">{JSON.stringify(document.editor_json,null,2)}</pre></details>
       {pendingAssetDraft&&<details><summary>已存在的未确认草稿（只读保留）</summary><p>此页不会覆盖或清除旧草稿，请先保全原内容。</p><pre className="stitch-history-text">{JSON.stringify(pendingAssetDraft,null,2)}</pre></details>}
     </section>;
@@ -1882,7 +1915,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       typeof shape?.schema==="string"&&["archeaxis.imported-course-position/v1","archeaxis.imported-course-position/v2","archeaxis.imported-course-position/v3"].includes(shape.schema);
     const pendingPositionDraft=sharedDraft?.editor_json??documentDrafts[document.document_id]?.content;
     return <section className="stitch-reader-page study-resume" aria-label="课程阅读位置记录">
-      {backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="课程内部记录 · 只读" title={documentDisplayTitle(document.title)} />
+      {readerNavigation}{backToLibrary}<PageHeader sideglassStage sideglassCompact="toolbar" actions={parentReturn} eyebrow="课程内部记录 · 只读" title={documentDisplayTitle(document.title)} />
       <p>已保存记录 · 第 {document.version} 版。课程阅读位置由学习库管理，不是可编辑知识笔记。</p>
       <p>{recognized?"已识别课程位置记录格式；课程与课时需在学习路径中重新核对。":"此记录格式尚未核对，原始记录保留，不能作为正文编辑。"}</p>
       {onLibraryView&&<div className="stitch-reader-empty-actions"><button type="button" onClick={()=>onLibraryView("06")}>前往学习路径</button><button type="button" onClick={()=>onLibraryView("20")}>查看历史版本</button></div>}
@@ -1892,7 +1925,9 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   }
   if(journal&&document&&(purpose==="reader"||purpose==="history")){
     const scope=workingContext?.server;
-    return <>{classroom.page}{parentReturn&&!classroom.active?<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null}<StudyRecordReader hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
+    return <>{classroom.page}<StudyRecordReader
+      navigation={<>{readerNavigation}{parentReturn&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>}</>}
+      hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
       classroom={material=>classroom.trigger(material,busy)}
       record={document} scope={scope&&!scope.recovery_requires_confirmation?scope:undefined} readOnly={purpose==="history"}
       onDirtyChange={dirty=>{
@@ -1939,15 +1974,20 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
           {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
         </div>
       </header>}
-      <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!showReaderDetails&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}>原件</button><button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button ref={citationButton}
+      <div className="stitch-reader-toolbar">
+      <div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图">
+        <button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!showReaderDetails&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}><FileText size={16} aria-hidden/>正文</button>
+        <button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}><Files size={16} aria-hidden/>原件</button>
+        <button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}><History size={16} aria-hidden/>版本</button>
+        <button ref={citationButton}
           data-section={purpose==="reader"&&linkedOriginal&&source?.source_id===document.source_id&&source?.source_revision===document.source_revision?"anchor-tools":undefined}
-          type="button" aria-expanded={purpose==="history"?undefined:showReaderDetails} aria-controls={readerDetailsId} aria-label="属性与引用" aria-describedby={purpose==="reader"&&relationPending.current?`${readerDetailsId}-batch-status`:undefined} onClick={event=>{if(purpose==="history"){focusHistoryProperties();return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用{purpose==="reader"&&relationPending.current?<span id={`${readerDetailsId}-batch-status`}> · 批次待核对</span>:null}</button>
+          type="button" aria-expanded={purpose==="history"?undefined:showReaderDetails} aria-controls={readerDetailsId} aria-label="属性与引用" aria-describedby={purpose==="reader"&&relationPending.current?`${readerDetailsId}-batch-status`:undefined} onClick={event=>{if(purpose==="history"){focusHistoryProperties();return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}><Link2 size={16} aria-hidden/>属性与引用{purpose==="reader"&&relationPending.current?<span id={`${readerDetailsId}-batch-status`}> · 批次待核对</span>:null}</button>
         {purpose === "reader" ? <button ref={practiceButton} type="button" aria-expanded={learningPanelOpen} aria-controls={readerDetailsId} onClick={event=>{
           readerPanelTrigger.current=event.currentTarget;
           if (!learningDocument) setReaderLearningSnapshot(document);
           setShowReaderLearning(!learningPanelOpen);
           setShowReaderDetails(false);setShowVersions(false);
-        }}>围绕此材料学习与练习</button> : null}
+        }}><GraduationCap size={16} aria-hidden/>围绕此材料学习与练习</button> : null}
         {purpose === "reader" && classroom.trigger(document,busy || Boolean(canvasEditBlocked))}
       </div>{listControls}</div>
   </>:null;
@@ -1957,10 +1997,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
     meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
   if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
-    {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
-        {backToLibrary}
-        {libraryToolGroup}
-      </SecondaryRail>}
+    {readerNavigation}
     {!readerUsesBusinessContext&&readerPageHeading}
     {noteRecovery}
     {readerUsesBusinessContext?<section className="reader-business-context" aria-label="阅读与编辑工具">
@@ -2012,7 +2049,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         <SavedDocumentMetadata document={document} onTag={setSelectedTag}/>
         {purpose==="reader"?readerBatchTools:null}
         <details className="reader-backlinks"><summary>反向链接（谁引用了本页）</summary><DocumentBacklinks key={`backlinks:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onOpenReference={onOpenReference}/></details>
-        {selectedTag?<section aria-label="标签关联文档"><h4>含此标签的文档</h4>{tagControls}{filteredDocuments.map(item=><button key={item.document_id} type="button" onClick={()=>selectForReading(item.document_id)}>{documentDisplayTitle(item.title)} · v{item.version}</button>)}{nextDocumentCursor?<button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>加载更多文档</button>:null}</section>:null}
+        {selectedTag?<section aria-label="标签关联文档"><h4>含此标签的文档</h4>{tagControls}{filteredDocuments.map(item=><button key={item.document_id} type="button" onClick={()=>selectForReading(item)}>{documentDisplayTitle(item.title)} · v{item.version}</button>)}{nextDocumentCursor?<button type="button" disabled={loadingDocuments} onClick={()=>void loadMoreDocuments()}>加载更多文档</button>:null}</section>:null}
         <details><summary>系统与诊断</summary><RawReceiptButton label="文档与来源详细信息" visibleLabel="文档与来源详细信息" payload={{document_id:document.document_id,source_id:document.source_id,source_revision:document.source_revision,content_sha256:document.content_sha256}}/></details>
         <details><summary>依据与修订记录</summary><CheckPanel key={`checks:${document.document_id}:${document.version}`} document={document} onRevisionBasis={value=>{revisionBasis.current=value;}}/></details>
         {purpose === "reader" && !showVersions && linkedOriginal && source?.source_id === document.source_id && source?.source_revision === document.source_revision ?
@@ -2028,7 +2065,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       </aside>
       </div>
     </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty" data-reader-start={readerStart||undefined}>
-      {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{!onLibraryView&&backToLibrary}{returnCourseAction}</>}/>}
+      {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{backToLibrary}{returnCourseAction}</>}/>}
       {readerChooser&&feedback}
       {readerStart?<div className="reader-start-heading">
         {purpose==="history"?<History aria-hidden size={24}/>:<BookOpen aria-hidden size={24}/>}

@@ -7,6 +7,7 @@ import type { DocumentDto } from "../api/generated/core-contract";
 import { OpenMaicLocalGeneration } from "../components/OpenMaicLocalGeneration";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
 import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
+import { LearningDocumentDialog } from "../spaces/LearningDocumentDialog";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { documentPin } from "../presentation/openMaicGeneration";
 import { sha256 } from "../presentation/exchangeProof";
@@ -573,6 +574,66 @@ async function savedOutlineFixture(fault = "") {
   return {unmount,reopen,source,outline,requirement,select,move:()=>{moved=true;}};
 }
 
+it("P23 shows only verified chapter titles from an offline replay, never authorizes it or resumes generation",async()=>{
+  const id="offline_53", input={schema:"archeaxis.openmaic-outline-replay/v1",request_id:"r_1",source_text:"不显示原文",
+    requirement:"不显示提示",reply:{kind:"synthetic_response",value:"不显示回复"}};
+  const frame=JSON.stringify(input)+"\n",digest=await sha256(new TextEncoder().encode(frame));
+  const chapter={id:"lesson_1",type:"slide",title:"资料与经验"};
+  const record={
+    schema:"archeaxis.openmaic-outline-document/v1",create_request_id:id,response_origin:"CALLER_DECLARED_UNVERIFIED",
+    model_call:"NOT_INVOKED",human_review_required:true,active_content_executed:false,rendering_authorized:false,
+    request_frame:frame,input_sha256:digest,outlines:[chapter],
+    worker_document:{schema:"archeaxis.openmaic-outline-replay-result/v1",status:"CANDIDATE",
+      input,input_sha256:digest,model_call:"NOT_INVOKED",network_performed:false,core_task:"NOT_CONNECTED",
+      response_origin_verification:"CALLER_DECLARED_UNVERIFIED",canonical_bindings_verified:false,human_review_required:true,
+      active_content_executed:false,data:{outlines:[{...chapter,description:"不显示描述"}]}},
+  };
+  const doc=makeDoc(await docId("openmaic_outline_",id),{archeaxis_openmaic_outline_candidate:record});
+  bridge.call.mockReset().mockResolvedValue(doc);
+  const request={kind:"document" as const,page:"07",category:"outline",row:doc};
+  const panel=render(<LearningDocumentDialog request={request} onReturn={vi.fn()}/>);
+  const dialog=within(await screen.findByRole("dialog",{name:"课堂提纲"}));
+  const detail=await dialog.findByRole("article",{name:"固定课堂提纲"});
+  expect(detail).toHaveTextContent("离线回放候选");
+  expect(detail).toHaveTextContent("资料与经验");
+  expect(detail).not.toHaveTextContent("不显示");
+  expect(bridge.call.mock.calls).toEqual([
+    ["document_version",{document_id:doc.document_id,version:1}],["document_get",{document_id:doc.document_id}],
+  ]);
+  for (const changed of [{rendering_authorized:true},{request_frame:frame+"\n"},{outlines:[{...chapter,title:"替换内容"}]}]) {
+    bridge.call.mockReset().mockResolvedValue(makeDoc(doc.document_id,{archeaxis_openmaic_outline_candidate:{...record,...changed}}));
+    panel.rerender(<LearningDocumentDialog request={{...request}} onReturn={vi.fn()}/>);
+    expect(await dialog.findByRole("alert")).toHaveTextContent("无法核对已存提纲");
+    expect(dialog.queryByRole("article")).toBeNull();
+    expect(bridge.call.mock.calls).toEqual([["document_version",{document_id:doc.document_id,version:1}]]);
+  }
+  panel.unmount();
+});
+it("P23 reads only fixed outline chapters without taking over the retained generator or accepting a newer outline",async()=>{
+  const {outline,source,move,reopen}=await savedOutlineFixture();
+  const onReturn=vi.fn(),request={kind:"document" as const,page:"07",category:"outline",row:outline};
+  bridge.call.mockClear();
+  const panel=render(<LearningDocumentDialog request={request} onReturn={onReturn}/>);
+  const dialog=within(await screen.findByRole("dialog",{name:"课堂提纲"}));
+  const detail=await dialog.findByRole("article",{name:"固定课堂提纲"});
+  expect(detail).toHaveTextContent("核对出版状态");
+  expect(detail).toHaveTextContent("第 5 版");
+  expect(detail).not.toHaveTextContent(source.text_projection);
+  expect(bridge.call.mock.calls).toEqual([
+    ["document_version",{document_id:outline.document_id,version:outline.version}],
+    ["document_version",{document_id:source.document_id,version:source.version}],
+    ["document_get",{document_id:outline.document_id}],
+  ]);
+  move();
+  panel.rerender(<LearningDocumentDialog request={{...request}} onReturn={onReturn}/>);
+  expect(await dialog.findByRole("alert")).toHaveTextContent("无法核对已存提纲");
+  expect(dialog.queryByText("核对出版状态")).toBeNull();
+  fireEvent.click(dialog.getByRole("button",{name:"返回我的资源"}));
+  expect(onReturn).toHaveBeenCalledOnce();
+  panel.unmount();
+  expect(reopen).toBeEnabled();
+  expectNoPromptRequests();
+});
 it("cannot downgrade a reopened reviewed outline to an unchecked chapter",async()=>{
   const {reopen}=await savedOutlineFixture("reviewed");
   fireEvent.click(reopen);

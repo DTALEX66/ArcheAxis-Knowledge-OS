@@ -53,7 +53,9 @@ describe("preserved independent design intentions",()=>{
     expect(within(detail).getByText("以下细项尚未逐条核验。")).toBeVisible();
     const items=within(detail).getAllByRole("listitem");
     expect(items).toHaveLength(expected[id].length);
-    expect(items.map(item=>item.textContent)).toEqual(expected[id].map(capabilityDetailText));
+    expect(items.map(item=>item.querySelector("summary")?.textContent)).toEqual(expected[id].map(capabilityDetailText));
+    expect(items.map(item=>item.querySelector("[data-contract-id]")?.getAttribute("data-contract-id")))
+      .toEqual(expected[id].map((_,index)=>id+"#"+(index+1)));
     for(const item of items) expect(item.textContent?.trim()).not.toBe("");
     const article=screen.getByRole("article",{name:"能力详情"});
     expect(article.querySelectorAll("pre")).toHaveLength(0);
@@ -82,7 +84,7 @@ describe("preserved independent design intentions",()=>{
       for(const entry of [...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS])expect(within(rail).getByRole("button",{name:entry.label})).toBeInTheDocument();
       expect(within(rail).queryByRole("button",{name:"研究空间"})).toBeNull();
       expect(rail.querySelectorAll("[data-space-id]")).toHaveLength(0);
-      expect([...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS].map(entry=>[entry.label,entry.pageId])).toEqual([["工作台","01"],["我的资源","23"],["资料库","02"],["学习库","06"],["研究库","05"],["AI 库","13"],["设置","19"]]);
+      expect([...UI_DAILY_ENTRY_POINTS,...UI_FIXED_ENTRY_POINTS].map(entry=>[entry.label,entry.pageId])).toEqual([["工作台","01"],["我的资源","23"],["资料库","02"],["学习库","06"],["研究库","05"],["AI库","13"],["设置","19"]]);
       expect([...rail.querySelectorAll("[data-page-id]")].map(node=>node.getAttribute("data-page-id"))).toEqual(["01","23","02","06","05","13","19"]);
     }
     applyTheme("black");

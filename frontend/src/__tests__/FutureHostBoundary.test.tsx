@@ -27,6 +27,20 @@ afterEach(()=>vi.restoreAllMocks());
 const fixed={document_id:"doc-a",version:2,content_sha256:"c".repeat(64)};
 const row=(id:string)=>({task_id:id,principal:"machine",conditions:JSON.stringify({question:id}),model_version:"fixture/model",scope:"runtime.answer",outcome:"unmeasured",knowledge_version:"knowledge@v1",method_version:null,tool_version:null,failure:null,retest_of:null,recorded_at:"2026-10-10"});
 
+it("narrows a shared research host to one matching reservation without accepting a foreign slot",()=>{
+ const spy=vi.spyOn(contract,"reserveFutureHostSlot");
+ const props={page:"P05",anchor:"research.notes",active:true,scope,object:fixedDocumentObject("research-topic",fixed),objectScope:scope} as const;
+ expect(resolveFutureHostBoundary({...props,slot:"research.reviewProtocol"},1)).toEqual([]);
+ expect(spy).not.toHaveBeenCalled();
+ for(const slot of ["research.methodRecord","research.simulationAdapter"] as const){
+   const result=resolveFutureHostBoundary({...props,slot},1);
+   expect(result).toHaveLength(1);
+   expect(result[0]).toMatchObject({authorized:false,renderSlot:false,uiActionAllowed:false});
+ }
+ expect(spy.mock.calls.map(([key])=>key)).toEqual(["research.methodRecord","research.simulationAdapter"]);
+ expect(bridge.call).not.toHaveBeenCalled();
+});
+
 it("actual null React boundaries reach all 26 exact reservations once per active canonical anchor, never hidden/foreign anchors",()=>{
  const spy=vi.spyOn(contract,"reserveFutureHostSlot");
  const anchors=new Map(FUTURE_SLOTS.map(plan=>{const anchor=contract.futureHostContract(plan.slot)!.binding.anchor;return [plan.landing_page+":"+anchor,{page:plan.landing_page,anchor}];}));

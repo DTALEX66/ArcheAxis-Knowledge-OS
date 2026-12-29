@@ -4,6 +4,7 @@ import { Component, useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { coreCommand } from "../api/core";
 import { MAX_PROPOSAL_BYTES, parseContextProposal, assertPreview, assertSnapshot, verifyProposalFingerprint, type ContextProposal, type Preview, type Snapshot } from "../api/projectHandoff";
+import type { Selection } from "../api/generated/project-handoff";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { focusVisibleTarget } from "../presentation/focus";
 import { DocumentSnapshot } from "./DocumentSnapshot";
@@ -19,8 +20,18 @@ class SnapshotProjection extends Component<{value: JSONContent}, {failed:boolean
   }
 }
 
+const purposeNames = {learning:"学习",research:"研究",conversion:"资料转换",visualization:"可视化"};
+function referenceRange(selection:Selection) {
+  switch(selection.kind){
+    case "whole_object": return "完整文档";
+    case "page_range": return "第 "+selection.first_page+" 至 "+selection.last_page+" 页";
+    case "time_range": return selection.start_ms+" 至 "+selection.end_ms+" 毫秒";
+    case "text_range": return "指定文本片段";
+  }
+}
+
 /** Local human reads only: the proposal never grants navigation, execution or acceptance. */
-export function ProjectHandoffReader({ navigation = false }: { navigation?: boolean }) {
+export function ProjectHandoffReader() {
   const futureHost=useFutureHostReadBasis();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -30,6 +41,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const expiresAt = preview ? Math.min(preview.expires_at_ms,snapshot?.expires_at_ms ?? preview.expires_at_ms) : null;
   const [proposalOpen, setProposalOpen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,10 +84,10 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
     };
   }, []);
   useEffect(() => {
-    if (!preview) return;
-    const timer = window.setTimeout(() => clear("提案已到期；正文已关闭，请重新取得提案。"), Math.max(0, Math.min(preview.expires_at_ms, snapshot?.expires_at_ms ?? preview.expires_at_ms) - Date.now()));
+    if (expiresAt===null) return;
+    const timer = window.setTimeout(() => clear("提案已到期；正文已关闭，请重新取得提案。"), Math.max(0, expiresAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [preview, snapshot]);
+  }, [expiresAt]);
   useEffect(() => {
     if (!open) return;
     // Dock retains parked views. A portal must not keep their body visible.
@@ -120,6 +132,7 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
         assertPreview(preview, proposal);
         if (preview.reference_state === "NOT_FOUND") throw new Error("此本机工作区未找到引用，未读取其他对象。");
         const value = await coreCommand<unknown>("project_handoff_snapshot", {body:proposal});
+        assertPreview(preview, proposal); // The preview can expire before the body arrives.
         const bound = assertSnapshot(value, proposal, preview.proposal_sha256);
         if (current(request)) { setSnapshot(futureHost.remember(bound,hostRead)); setProposalOpen(false); }
       } else {
@@ -137,12 +150,12 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
       if (current(request)) { locked.current = false; setBusy(false); }
     }
   }
-  return <section ref={root} tabIndex={-1} aria-label={navigation ? "协作与交接" : "跨项目固定引用"}>
+  return <section ref={root} tabIndex={-1} aria-label="协作与交接">
     <AaosDialog contentClassName="tide-handoff" title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
-      open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button">{navigation ? <><UsersRound size={18} aria-hidden/><span>协作</span></> : "预览跨项目引用"}</button>}
+      open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button"><UsersRound size={18} aria-hidden/><span>协作</span></button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
       <div className="handoff-content" tabIndex={0} role="region" aria-label="交接提案与引用">
-        {navigation && !preview && <p>可在本机核对交接提案引用的文档版本。跨端同步、共同审阅和发送尚未接入。</p>}
+        {!preview && <p>先核对交接提案中的用途和版本，再决定是否打开本机原文。跨端同步、共同审阅和发送尚未接入。</p>}
         <details className="tide-handoff-proposal" open={proposalOpen} onToggle={event => setProposalOpen(event.currentTarget.open)}>
           <summary>{preview ? "查看或更换提案" : "输入交接提案"}</summary>
           <div className="handoff-file">
@@ -168,15 +181,16 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
         {error ? <p role="alert">{error}</p> : null}
         {preview && preview.proposal.payload.kind === "context" ? <section className="handoff-preview" aria-label="提案只读预览">
           {!snapshot && <h3 tabIndex={-1} ref={previewHeading}>本机文档第 {preview.proposal.payload.source.reference.version} 版</h3>}
+          <p>交接用途 · {purposeNames[preview.proposal.payload.purpose]}　引用范围 · {referenceRange(preview.proposal.payload.source.selection)}</p>
           <p>来源身份未认证，选区尚未核验。</p>
-          {!snapshot && <p>仅显示固定版本全文，请自行核对位置和依据。</p>}
+          {!snapshot && preview.reference_state!=="NOT_FOUND" && <p>打开后显示固定版本全文，请自行核对位置和依据。</p>}
           <p>{preview.reference_state === "CURRENT" ? "预览时，此引用与当前保存版本一致。" : preview.reference_state === "STALE" ? "预览时，当前保存版本已变化；可明确读取所引用的旧版，不替代为新版。" : "本机未找到此引用，正文不可用。"}</p>
           {!snapshot && <><RawReceiptButton label="跨项目引用预览" visibleLabel="核对预览身份" payload={preview} category="data" />
           <button type="button" className="handoff-primary" disabled={paused || busy || preview.reference_state === "NOT_FOUND"} onClick={() => void read(true)}>打开固定版本全文</button></>}
         </section> : null}
         {snapshot ? <section className="handoff-reading" aria-label="本机固定版本只读正文"><h3 tabIndex={-1} ref={snapshotHeading}>本机固定版本 · 第 {snapshot.reference.version} 版 · 只读</h3>
           <p>{snapshot.reference_state === "STALE" ? "读取时当前保存版本已变化；这里保留并显示引用的旧版全文。" : "读取时此固定版本仍与当前保存版本一致。"}</p>
-          <FutureHostBoundary page="GLOBAL-COLLAB" anchor="handoff.fixedReference" active={navigation&&open&&!busy&&!paused}
+          <FutureHostBoundary page="GLOBAL-COLLAB" anchor="handoff.fixedReference" active={open&&!busy&&!paused}
             scope={futureHost.scope} object={fixedDocumentObject("handoff-reference",snapshot.reference)}
             objectScope={futureHost.scopeOf(snapshot)}/>
           <SnapshotProjection key={`${snapshot.proposal_sha256}:${snapshot.reference.document_id}:${snapshot.reference.version}`} value={snapshot.editor_json as JSONContent} />
@@ -184,9 +198,9 @@ export function ProjectHandoffReader({ navigation = false }: { navigation?: bool
         </section> : null}
       </div>
       <footer className="handoff-footer">
-        <span>{preview ? <>
-          有效至 <time dateTime={new Date(preview.expires_at_ms).toISOString()}>
-            {new Date(preview.expires_at_ms).toLocaleTimeString("zh-CN", {hour12:false})}
+        <span>{expiresAt!==null ? <>
+          有效至 <time dateTime={new Date(expiresAt).toISOString()}>
+            {new Date(expiresAt).toLocaleTimeString("zh-CN", {hour12:false})}
           </time>{snapshot ? " · 到期后关闭正文" : " · 到期后请重新获取提案"}
         </> : "关闭后清空本次输入"}</span>
         <button type="button" onClick={() => changeOpen(false)}>关闭并返回</button>

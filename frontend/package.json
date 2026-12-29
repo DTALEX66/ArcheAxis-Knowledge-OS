@@ -15,7 +15,6 @@
     "@radix-ui/react-dialog": "1.2.0",
     "@radix-ui/react-select": "2.3.8",
     "@radix-ui/react-tabs": "1.1.22",
-    "@rive-app/canvas-lite": "2.61.0",
     "@tauri-apps/api": "2.12.4",
     "@tauri-apps/plugin-dialog": "^2.7.3",
     "@tiptap/core": "3.31.4",

@@ -218,7 +218,7 @@ it("Orbit 27 real App uses a single guarded shell for six areas and seven settin
   });
   render(<App/>);
   const shell=await screen.findByRole("navigation",{name:"工作区入口"});
-  const destinations=[["工作台","01"],["我的资源","23"],["资料库","02"],["学习库","06"],["研究库","05"],["AI 库","13"],["设置","19"]] as const;
+  const destinations=[["工作台","01"],["我的资源","23"],["资料库","02"],["学习库","06"],["研究库","05"],["AI库","13"],["设置","19"]] as const;
   for(const [name,id] of destinations){
     const button=within(shell).getByRole("button",{name});
     fireEvent.click(button);

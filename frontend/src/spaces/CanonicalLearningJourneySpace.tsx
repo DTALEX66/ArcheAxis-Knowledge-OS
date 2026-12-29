@@ -9,6 +9,7 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { readCurrentness } from "../components/KnowledgeCurrentnessNotice";
 import { KnowledgeCoursePanel } from "../components/KnowledgeCoursePanel";
 import type { ObjectReference } from "../api/generated/research-contract";
+import type { DocumentSummaryDto } from "../api/generated/core-contract";
 import { useLearningStart } from "./useLearningStart";
 import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 import { LearningContentVisible } from "./LearningLibraryTabs";
@@ -26,6 +27,7 @@ type KnowledgeRow = { knowledge_id: string; head: string };
 import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 
 const CoursePreview = lazy(() => import("../components/ImportedCoursePanel").then(module => ({ default: module.CoursePreview })));
+const VisualPptxCourse = lazy(() => import("../components/VisualPptxCourse").then(module => ({ default: module.VisualPptxCourse })));
 const ImportedCoursePanel = lazy(() => import("../components/ImportedCoursePanel").then(module => ({ default: module.ImportedCoursePanel })));
 const H5pContinuationPanel = lazy(() => import("../components/H5pContinuationPanel").then(module => ({ default: module.H5pContinuationPanel })));
 const OpenMaicScenePanel = lazy(() => import("../components/OpenMaicScenePanel").then(module => ({ default: module.OpenMaicScenePanel })));
@@ -98,6 +100,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     setAdoption(previous=>({receipt:courseReturn,serial:(previous?.serial??0)+1}));
   },[courseReturn,sourceVisitActive,adoption]);
   const [externalCourseOpen, setExternalCourseOpen] = useState(false);
+  const [requestedCourseware,setRequestedCourseware]=useState<DocumentSummaryDto>();
   const [classroomVisited, setClassroomVisited] = useState(false);
   const [buildRequest,requestBuild]=useState(0);
   const [itemKey, setItemKey] = useState<string | undefined>(initialItemKey);
@@ -206,14 +209,45 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   },[sourceVisitActive,pageId,interactiveRequest,cannotLeave,importsSceneState,start]);
   const resourceRequest=useResourceLanding(pageId);
   const handledResource=useRef<typeof resourceRequest>(undefined);
+  const visibleInLibrary=useContext(LearningContentVisible);
   useEffect(()=>{
     if(!resourceRequest||handledResource.current===resourceRequest||resourceRequest.kind==="section")return;
-    if(cannotLeave||importsSceneState!=="ready"){
+    // Fixed learning details are read in the active SpaceView dialog. Leave
+    // retained editors and their drafts alone, including while the rail is hidden.
+    if(resourceRequest.kind==="document"&&!["course","progress","classroom","courseware"].includes(resourceRequest.category))return;
+    if(!visibleInLibrary)return;
+    if(cannotLeave||externalAnswersDirty||importsSceneState!=="ready"){
       handledResource.current=resourceRequest;
       setInteractiveError("请先保存或核对当前作答与课件进度，再从我的资源打开。");
       return;
     }
-    if(resourceRequest.kind==="document"&&(!start.catalog||start.opening))return;
+    // A fixed selection can lie beyond the first catalog page. Its owner
+    // verifies the supplied version directly, without substituting a list row.
+    if(resourceRequest.kind==="document"&&(resourceRequest.category==="classroom"||resourceRequest.category==="courseware")){
+      if(start.opening||working?.status==="loading")return;
+      handledResource.current=resourceRequest;
+      if(!start.canOpenFixed||pageId!=="07"){
+        setInteractiveError("当前工作区无法核对这份课件，请返回我的资源查看固定版本。");
+        return;
+      }
+      setInteractiveError("");
+      if(resourceRequest.category==="classroom")start.openFixedScene(resourceRequest.row);
+      else{
+        if(start.visible)start.close();
+        setRequestedCourseware(resourceRequest.row);
+        showLearningPane("external");
+      }
+      return;
+    }
+    if(resourceRequest.kind==="document"){
+      if(start.opening||working?.status==="loading")return;
+      if(!start.canOpenFixed){
+        handledResource.current=resourceRequest;
+        setInteractiveError("当前工作区无法核对这份课程记录，请返回我的资源查看固定版本。");
+        return;
+      }
+      if(!start.catalog)return;
+    }
     handledResource.current=resourceRequest;
     setInteractiveError("");
     if(resourceRequest.kind==="course"){
@@ -230,7 +264,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     }else if(resourceRequest.kind==="document"){
       void start.open(resourceRequest.row,resourceRequest.category==="progress");
     }
-  },[resourceRequest,cannotLeave,importsSceneState,start]);
+  },[resourceRequest,visibleInLibrary,cannotLeave,externalAnswersDirty,importsSceneState,start,pageId,working?.status]);
   const dirtyOwner=useId();
   useEffect(()=>{
     const notify=(dirty:boolean)=>window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:dirtyOwner,dirty}}));
@@ -245,7 +279,6 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
   const directoryCatalogFailure=libraryTabs&&pageId==="07"&&directory&&!start.visible?catalogFailure:null;
   // Direct reading retains the practice editors, never an old permission
   // decision or lesson body. Remount only the read-only stored projection.
-  const visibleInLibrary=useContext(LearningContentVisible);
   const showCourse=!libraryTabs || !courseId || (visibleInLibrary && learningPane==="courses");
   const directoryHeading=useRef<HTMLHeadingElement>(null);
   const scenePage=!!(start.visible && start.current && "scene" in start.current);
@@ -259,6 +292,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     if(cannotLeave)return;
     if(start.visible){returnToStart.current=pageId==="06";start.close();}
     else {
+      setRequestedCourseware(undefined);
       sourceEpoch.current++; setSearching(false);setSourceFailure(null);
       setKnowledgeId(undefined);setKnowledgeTitle("");setCourseId(undefined);setReturnItemKey(undefined);
       // Import and authored classroom tools persist their own fixed candidates.
@@ -319,7 +353,9 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       }
     }}>
     {drilldown&&(scenePage||importedClassroom) ? <div className="tide-lesson-origin">
-      <OpenDesignCoursePath parent={pageId==="07"?"课程目录":"继续学习"} parentLabel={pageId==="07"?"返回课程目录":"返回继续学习"} parentRef={back} current={importedClassroom?"外部课程":"当前课堂"} onReturn={goBack} disabled={cannotLeave} returnToLibrary={pageId==="07"&&onOpenPage?()=>onOpenPage("06"):undefined}/>
+      <OpenDesignCoursePath parent={pageId==="07"?"课程目录":"继续学习"} parentLabel={pageId==="07"?"返回课程目录":"返回继续学习"} parentRef={back} current={importedClassroom?"外部课程":"当前课堂"} onReturn={goBack} disabled={cannotLeave}
+        returnToLibrary={pageId==="07"&&onOpenPage&&!resourceRequest?()=>onOpenPage("06"):undefined}
+        returnToResources={importedClassroom&&resourceRequest&&onOpenPage?()=>onOpenPage("23"):undefined}/>
     </div> : drilldown&&<button ref={back} type="button" className="learning-back" disabled={cannotLeave} onClick={goBack}>
       <span aria-hidden="true">‹</span> {pageId==="07"?"返回课程目录":"返回继续学习"}
     </button>}
@@ -327,8 +363,12 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     {start.current&&<section className="learning-saved-course imported-course-panel" aria-label="已打开的课程" hidden={!start.visible}>
       <Suspense fallback={<p role="status">正在打开课程…</p>}>
         {"scene" in start.current
-          ? <OpenMaicScenePanel initialScene={start.current.scene} initialSourcePin={start.current.sourcePin} resume={start.current.resume}
+          ? <OpenMaicScenePanel key={JSON.stringify([start.current.scene.document_id,start.current.scene.version,start.current.scene.content_sha256])}
+              initialScene={start.current.scene} initialSourcePin={start.current.sourcePin} resume={start.current.resume}
               onLeaveState={setSceneState} onOpenPractice={onOpenPracticePreparation}/>
+          : "visual" in start.current
+          ? <VisualPptxCourse key={JSON.stringify([start.current.pin.document_id,start.current.pin.version,start.current.pin.content_sha256])}
+              saved={start.current.visual} resume={start.current.pin} workbench={importedClassroom}/>
           : <CoursePreview key={start.current.stored.document.document_id} resume={start.current.pin} workbench={importedClassroom}
           identity={start.current.stored.document.document_id} course={start.current.stored.course}
           stored={start.current.stored.course.schema==="archeaxis.imported-course/v2"?start.current.stored:undefined}
@@ -485,7 +525,9 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       {libraryTabs&&externalCourseOpen&&<section tabIndex={-1} hidden={learningPane!=="external"} className="stitch-learning-stage fusion-course-import" data-imported-classroom-pane>
         <h2>导入或打开外部课程</h2>
         <Suspense fallback={<p role="status">正在打开课程…</p>}>
-          <ImportedCoursePanel workbench onDirtyChange={setExternalAnswersDirty}/>
+          <ImportedCoursePanel workbench onDirtyChange={setExternalAnswersDirty}
+            fixedCourseware={visibleInLibrary && learningPane==="external" && resourceRequest?.kind==="document" &&
+              resourceRequest.row===requestedCourseware ? requestedCourseware : undefined}/>
           {learningPane==="external"&&<details><summary>外部作答续做</summary><H5pContinuationPanel/></details>}
         </Suspense>
       </section>}

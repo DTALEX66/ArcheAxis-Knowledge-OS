@@ -1,5 +1,5 @@
 import {AaosSelect} from "../design-system/AaosSelect";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DirectionHistory, VersionHistory } from "../api/generated/compatibility-history";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { AaosButton } from "../design-system/AaosPrimitives";
@@ -67,15 +67,28 @@ function DirectionEvidence({id,state}:{id:string;state:string}) {
 }
 const historicalPartial=directionTasks.filter(row=>row.state==="PARTIAL").length;
 const historicalUnexecuted=directionTasks.filter(row=>row.state==="NOT_EXECUTED").length;
-export function CompatibilityDirectionDirectory() {
+export function CompatibilityDirectionDirectory({request}:{request?:{directionId?:string}}) {
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("");
   const [page,setPage]=useState(0);
+  const directory=useRef<HTMLElement>(null);
+  useLayoutEffect(()=>{
+    if(!request)return;
+    setStatus("");setPage(0);setQuery(request.directionId??"");
+    if(!request.directionId)return;
+    const frame=requestAnimationFrame(()=>{
+      const item=directory.current?.querySelector<HTMLElement>("[data-direction-id]");
+      if(!item||item.dataset.directionId!==request.directionId||item.closest("[hidden],[inert]"))return;
+      item.scrollIntoView?.({block:"nearest"});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[request]);
   const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const results=directionTasks.filter(row=>(!status||row.state===status)&&terms.every(term=>
-    (row.id+" "+row.title+" "+row.state+" "+compatibilityHistoryLabel(row.state)+" "+compatibilityDirectionAliases(row.id)).toLowerCase().includes(term)));
+  const exact=terms.length===1&&directionTasks.some(row=>row.id===terms[0]);
+  const results=directionTasks.filter(row=>(!status||row.state===status)&&(exact?row.id===terms[0]:terms.every(term=>
+    (row.id+" "+row.title+" "+row.state+" "+compatibilityHistoryLabel(row.state)+" "+compatibilityDirectionAliases(row.id)).toLowerCase().includes(term))));
   const pages=Math.max(1,Math.ceil(results.length/6));
-  return <section className="exchange-direction-directory-contained task-index" aria-label="平台兼容方向">
+  return <section ref={directory} className="exchange-direction-directory-contained task-index" aria-label="平台兼容方向">
     <h3>平台兼容方向</h3>
     <p>{platformHistory.length} 个平台 · {directionTasks.length} 条历史方向 · 部分验证 {historicalPartial} · 未执行 {historicalUnexecuted}。这不是当前运行、同步或安装资格。</p>
     <div className="org-toolbar">

@@ -1,6 +1,8 @@
 import { createHash, webcrypto } from "node:crypto";
 import { ApiError } from "../api/client";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
+import { PersonalAssetVisit, type AssetVisit } from "../presentation/personalAssetVisit";
+import { VISUAL_PPTX_ATTRIBUTE, VISUAL_PPTX_SCHEMA } from "../presentation/visualPptxBinding";
 import officialCourse from "../test/fixtures/openmaicV17.json?raw";
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -9,7 +11,16 @@ import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourne
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const journal = vi.hoisted(() => ({ value: null as null | {state:{pending_reviews:Record<string,{item_key:string}>};server?:{workspace_id:string;restore_epoch:string;recovery_requires_confirmation:boolean};status?:"ready"} }));
 vi.mock("../presentation/useCoreWorkingState", () => ({useOptionalCoreWorkingState:()=>journal.value}));
-vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+vi.mock("../api/core", () => ({
+  coreCommand: bridge.call,
+  async readInitialScenePosition(document_id:string) {
+    try { return await bridge.call("document_get",{document_id}); }
+    catch(error) {
+      if(error instanceof ApiError && error.status===404 && error.message==="missing fixed position")return null;
+      throw error;
+    }
+  },
+}));
 vi.mock("../spaces/CanonicalLearningSpace", () => ({ CanonicalLearningSpace: ({ initialItemKey, overview }: { initialItemKey?: string; overview?:{startLabel:string;onStart:()=>void} }) => <div>真实练习入口 {initialItemKey}{overview&&<button onClick={overview.onStart}>{overview.startLabel}</button>}</div> }));
 vi.mock("../components/KnowledgeCoursePanel", () => ({ KnowledgeCoursePanel: ({ courseId, knowledgeId, onLearning }: { courseId?: string; knowledgeId?: string; onLearning: (key: string) => void }) => <div>课程读回 {courseId ?? knowledgeId}<button onClick={() => onLearning("real-course-item")}>练习当前课时</button></div> }));
 const row = (id: string, stale = false) => ({ manifest_id: id, title: `课程${id}`, stale, status: "candidate", human_review_required: true });
@@ -187,6 +198,76 @@ it("keeps source search input across content navigation and never invents a cour
 function readyCourseScope(){
  journal.value={state:{pending_reviews:{}},server:{workspace_id:"a".repeat(32),restore_epoch:"initial",recovery_requires_confirmation:false},status:"ready"};
 }
+// Synthetic local transport only. Use the actual visual projection verifier,
+// position identity and player for the three independent resume entrances.
+it.each(["06","07","23","changed course","changed position"] as const)(
+ "resumes a visual PPTX position through %s without substituting a page",async mode=>{
+  readyCourseScope();vi.stubGlobal("crypto",webcrypto);
+  try{
+   await import("../components/VisualPptxCourse");
+   const digest=(value:string|Uint8Array)=>createHash("sha256").update(value).digest("hex");
+   const original=new Uint8Array([0x50,0x4b,3,4,5]);
+   const source={source_id:"visual_source",sha256:digest(original)};
+   const importer={version:"0.3.1",sha256:"6a15b9cde267a1bead50772fc789e50204094007399ee23c5d1e9b5503b77405"};
+   const request="visual_pptx_course_"+digest(JSON.stringify([VISUAL_PPTX_SCHEMA,source.source_id,source.sha256]));
+   const frame=JSON.stringify({schema:"archeaxis.openmaic-pptx-import-result/v1",status:"CANDIDATE",request_id:request,
+    source_sha256:source.sha256,importer_version:importer.version,importer_sha256:importer.sha256,losses:[],
+    slides:[1,2].map(order=>({order,viewport_width:960,viewport_height:720,elements:[]}))});
+   const projection={source_id:"visual_projection",sha256:digest(frame)};
+   const editor={type:"doc",content:[],attrs:{[VISUAL_PPTX_ATTRIBUTE]:{schema:VISUAL_PPTX_SCHEMA,source,projection,importer,slide_count:2}}};
+   const course={document_id:await documentRequestIdentity(request),version:1,content_sha256:digest(JSON.stringify(editor))};
+   const deck={...course,source_id:source.source_id,source_revision:source.sha256,title:"视觉 PPTX 课堂 · 例题",text_projection:"",editor_json:editor};
+   const workspace_id=journal.value!.server!.workspace_id;
+   const id=await documentRequestIdentity("imported_course_position_"+digest(JSON.stringify([workspace_id,course])));
+   const progress={type:"doc",content:[],attrs:{archeaxis_imported_course_position:{
+    schema:"archeaxis.imported-course-position/v1",workspace_id,course,scene_order:2,learning_evidence:"NONE"}}};
+   const pin={document_id:id,version:3,content_sha256:digest(JSON.stringify(progress)),title:"课程阅读位置 · "+deck.title,
+    source_id:null,source_revision:null};
+   const fromAssets=mode!=="06"&&mode!=="07";
+   const visit:AssetVisit|undefined=fromAssets?{destination:"06",trigger:null,
+    landing:{kind:"document",page:"06",category:"progress",row:pin}}:undefined;
+   let positionReads=0;
+   bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>={})=>{
+    if(op==="course_list")return {items:[],next_cursor:null};
+    if(op==="documents_list")return {documents:fromAssets?[]:[pin],next_cursor:null};
+    if(op==="document_get"&&payload.document_id===id){
+     ++positionReads;
+     const changed=mode==="changed position"&&positionReads>=3;
+     return {...pin,version:changed?pin.version+1:pin.version,text_projection:"",editor_json:progress};
+    }
+    if(op==="document_get"&&payload.document_id===deck.document_id)
+     return mode==="changed course"?{...deck,content_sha256:"c".repeat(64)}:deck;
+    if(op==="source_original"&&payload.source_id===source.source_id)return {...source,name:"例题.pptx",
+     media_type:"application/vnd.openxmlformats-officedocument.presentationml.presentation",content_base64:Buffer.from(original).toString("base64")};
+    if(op==="source_original"&&payload.source_id===projection.source_id)return {...projection,name:"visual.json",
+     media_type:"application/json",content_base64:Buffer.from(frame).toString("base64")};
+    throw Error(op);
+   });
+   const user=userEvent.setup();
+   render(<PersonalAssetVisit.Provider value={{visit,record:vi.fn()}}>
+    <CanonicalLearningJourneySpace pageId={mode==="07"?"07":"06"} libraryTabs onOpenPage={vi.fn()}/>
+   </PersonalAssetVisit.Provider>);
+   if(!fromAssets)await user.click(await screen.findByRole("button",{name:"继续听课"}));
+   if(mode==="changed course"){
+    expect(await screen.findByRole("button",{name:"重新核对"})).toBeVisible();
+    expect(positionReads).toBe(1);
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:deck.document_id});
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+    expect(screen.queryByRole("article",{name:"视觉 PowerPoint 课堂"})).toBeNull();
+   }else if(mode==="changed position"){
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法核对这次保存的课件位置");
+    await user.click(screen.getByRole("button",{name:"重新核对"}));
+    await waitFor(()=>expect(positionReads).toBe(4));
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法核对这次保存的课件位置");
+    expect(screen.queryByRole("article",{name:"视觉 PowerPoint 课堂"})).toBeNull();
+   }else{
+    expect(await screen.findByText("第 2 / 2 页")).toBeVisible();
+    expect(screen.getByRole("button",{name:"保存课程位置"})).toBeEnabled();
+    expect(screen.queryByText("第 1 / 2 页")).toBeNull();
+   }
+   expect(bridge.call.mock.calls.every(([op])=>["course_list","documents_list","document_get","source_original"].includes(op))).toBe(true);
+  }finally{vi.unstubAllGlobals();}
+ });
 it.each(["native","external","scene"] as const)("T2 a unique stored %s with zero saved positions is an open action, not pretend resume",async kind=>{
  readyCourseScope();
  const doc={document_id:"course-doc",title:kind==="external"?"外部课程候选 · 课一":"OpenMAIC candidate · 图示课",version:1,content_sha256:"a".repeat(64)};

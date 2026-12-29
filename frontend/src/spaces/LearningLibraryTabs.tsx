@@ -1,4 +1,4 @@
-import { PageHeader, SecondaryRail } from '../design-system/shell';
+import { PageHeader, RailBranch, SecondaryRail } from '../design-system/shell';
 import {GlassSurface} from '../design-system/GlassSurface';
 import { createContext, lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { BookOpen, GraduationCap, History, MonitorPlay, ListChecks, Network, PanelsTopLeft, NotebookPen, Presentation, PackageCheck } from "lucide-react";
@@ -152,16 +152,13 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         data-learning-library-tab={tab.id} ref={button => { tabFocus.current[tab.id] = button; }}
         onKeyDown={event => onKeys(event, index)} onClick={() => choose(tab)}><tab.Icon size={18} aria-hidden/><span className="aaos-rail-label">{tab.label}</span></button>)}
     </div>
-      {openPage && <nav className="aaos-rail-group" aria-label="学习内容与进阶编辑">
-        <details className="aaos-teaching-optional">
-        <summary>学习内容与进阶编辑</summary>
+      {openPage && <RailBranch label="学习内容与进阶编辑" icon={NotebookPen}>
         <div className="aaos-rail-list">
         <button type="button" className="aaos-rail-item" onClick={()=>openPage("08")}><NotebookPen size={18} aria-hidden/><span className="aaos-rail-label">学习目标与资料</span></button>
         <button type="button" className="aaos-rail-item" onClick={()=>openPage("09")}><Presentation size={18} aria-hidden/><span className="aaos-rail-label">讲解方案与预览</span></button>
         <button type="button" className="aaos-rail-item" onClick={()=>openPage("10")}><PackageCheck size={18} aria-hidden/><span className="aaos-rail-label">学习内容与版本</span></button>
         </div>
-        </details>
-      </nav>}
+      </RailBranch>}
     </SecondaryRail>
     <div ref={panel} role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}
       onKeyDown={event=>{
@@ -185,7 +182,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
       {localTab === "knowledge" && active && <Suspense fallback={<p role="status">正在打开知识…</p>}>
         <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined} onPractice={onPractice}/>
       </Suspense>}
-      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开互动课件目录…</p>}><InteractiveCatalog onOpen={onOpenInteractiveScene ? (target,scopeCurrent)=>{
+      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开互动课件目录…</p>}><InteractiveCatalog onCourses={openPage?()=>choose(tabs.find(t=>t.id==="courses")!):undefined} onOpen={onOpenInteractiveScene ? (target,scopeCurrent)=>{
         const ticket=++transition.current;
         onOpenInteractiveScene(target,()=>{if(transition.current===ticket)setLocalTab(null);},()=>transition.current===ticket&&scopeCurrent());
       } : undefined}/></Suspense>}

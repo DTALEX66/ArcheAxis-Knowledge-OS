@@ -27,6 +27,13 @@ from typing import Any
 
 import yaml
 
+# Direct CLI execution starts in scripts/maintenance; tests load this file
+# by its path from the repository root.
+if __name__ == "__main__" and not __package__:
+    from capability_business_positions import POSITIONS, STATUS_LABELS, position_for
+else:
+    from scripts.maintenance.capability_business_positions import POSITIONS, STATUS_LABELS, position_for
+
 ROOT = Path(__file__).resolve().parents[2]
 
 PLACEMENT = "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json"
@@ -130,7 +137,7 @@ SHARED_COMMANDS = {
 FUTURE_DIFF: dict[str, dict[str, str]] = {
     "F01": {
         "slot": "research.sourceProvider", "kind": "Provider/Adapter（拟）",
-        "container": "P05 研究空间 · 专题研究 · 文献与批注 / 检索结果区",
+        "container": "P05 文献与证据 · 公开检索结果区",
         "toolbar": "P05 文献检索区「来源连接器」；未接时不渲染按钮，仅在空态/说明显示未接",
         "objects": "检索协议、来源资格、DOI/摘录、全文可用性、引用与缓存",
         "version": "来源 API 与适配器版本锁定；OpenAlex/Crossref/Zotero 等以实际官方版本为准",
@@ -142,8 +149,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F02": {
         "slot": "research.methodRecord", "kind": "Worker/Adapter（拟）",
-        "container": "P05 研究空间 · 专题研究 · 方法与结果；P10/P16 证据包",
-        "toolbar": "P05 研究工具区「实验/方法记录」；未接时不渲染",
+        "container": "P05 研究方案与方法 · 方法与数据分析 / 计算笔记和复现，P10/P16 仅引用证据包",
+        "toolbar": "P05 研究方案与方法 · 方法与数据分析中的方法记录，未接时不渲染",
         "objects": "方法、变量、单位、算法/环境版本、初始条件、结果、人工 Rubric、版本线",
         "version": "RO-Crate/FAIR 与外部宿主版本锁定；算法与单位版本随记录固定",
         "permission": "本地记录；调用专业宿主/外部执行需单独授权与隔离",
@@ -154,7 +161,7 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F03": {
         "slot": "research.citationBridge", "kind": "Adapter（拟）",
-        "container": "P05 研究空间 · 文献与批注；P03 固定 PDF 阅读",
+        "container": "P05 文献与证据 · 文献与批注 / 引用，P03 固定 PDF 阅读",
         "toolbar": "P05 文献条目「在 Zotero/固定 PDF 中核对」；P03 批注工具条（拟）",
         "objects": "书目/BibTeX、附件、批注锚、固定 PDF 版本",
         "version": "Zotero API/客户端版本与本地库版本单独核对；PDF 固定版本",
@@ -166,8 +173,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F04": {
         "slot": "research.agentTask", "kind": "Worker/Tool（拟）",
-        "container": "P05 研究空间 · 研究助手/待核结果；P22 任务回执",
-        "toolbar": "P05 研究工具区「科研 Agent 任务」；P22 显示同一 Job（拟）",
+        "container": "P05 文献与证据 · 研究对话 / 待核结果，P22 任务回执",
+        "toolbar": "P05 文献与证据 · 研究对话中的外部任务引用，P22 仅引用同一任务回执",
         "objects": "问题、步骤、来源、预算、任务范围、回执、失败/停止",
         "version": "Agent/模型/工具版本锁定；外部服务按官方接口版本",
         "permission": "模型调用与外部执行需逐用途授权；预算/范围明确；撤权迟回拒绝",
@@ -178,8 +185,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F05": {
         "slot": "research.benchmarkSuite", "kind": "Worker/Tool（拟）",
-        "container": "P05 研究空间 · 评测报告；P14 独立复测",
-        "toolbar": "P05 研究工具区「基准评测」；P14 评测表单（拟）",
+        "container": "P05 文献与证据 · 研究对话 / 评测报告，P14 独立复测",
+        "toolbar": "P05 文献与证据 · 研究对话中的基准评测报告，P14 独立复测另行核验",
         "objects": "冻结题集/题源、模型、时限、预算、隔离、评分与引用回查",
         "version": "基准集/题源/模型/评分器版本冻结",
         "permission": "模型/测试集/外部服务授权；测试隔离；不得以排行榜代替本产品验收",
@@ -190,9 +197,9 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F06": {
         "slot": "research.reviewProtocol", "kind": "Plugin/Worker（拟）",
-        "container": "P05 研究空间 · 检索协议、去重、筛选双审、证据表、签收",
-        "toolbar": "P05 文献区「综述工作流」；未接时不显示可执行按钮",
-        "objects": "冻结检索式、筛选理由、双人筛选、证据快照、排除原因、人工签收",
+        "container": "P05 文献与证据 · 文献与批注 / 综述证据表（research.evidence）",
+        "toolbar": "固定文献的综述与筛选协议，双审只约束所选协议，不限制普通入库；未接时不渲染",
+        "objects": "专题固定文献、引用锚、检索式、筛选理由、证据快照、分歧、排除原因与可选复核",
         "version": "检索式/协议版本冻结；来源快照 hash；外部工具版本核对",
         "permission": "文献访问与模型调用授权；人工签收独立；不外发未授权全文",
         "fallback": "缺全文/二审/模型时只显示已有证据与未完成状态，不自动签收",
@@ -202,8 +209,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F07": {
         "slot": "graph.relationInspector", "kind": "Worker/Adapter（拟）",
-        "container": "P04 双链与图谱 / P05 研究空间 · 关系检视",
-        "toolbar": "P04/P05 关系面板「实体/证据关系」；推断默认候选",
+        "container": "P05 文献与证据 · 研究对话 / 证据关系，P04 关系引用",
+        "toolbar": "P05 研究对话中的实体和证据关系，P04 仅关联引用，推断默认候选",
         "objects": "实体别名、边、方向、来源、版本、时间、候选/互斥/撤回",
         "version": "图索引版本与来源版本绑定；抽取器/模型版本固定",
         "permission": "推断关系默认候选，不得自动成为事实；撤回即拒",
@@ -214,8 +221,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F08": {
         "slot": "graph.incrementalIndex", "kind": "Worker/Tool（拟）",
-        "container": "P04/P05/P21 · 局部图、大图布局与查找",
-        "toolbar": "P04/P21 图谱工具栏「重建索引/滞后状态」；未接时不显示",
+        "container": "P05 文献与证据 · 研究对话 / 图索引，P04/P21 图引用",
+        "toolbar": "P05 研究对话中的图索引状态，P04/P21 仅关联引用，未接时不显示",
         "objects": "事件水位、增量索引、渐进布局、取消、缓存限额、表格回退",
         "version": "索引 schema 与图算法版本锁定；可重建",
         "permission": "本地派生索引；资源预算、取消与限额",
@@ -226,19 +233,19 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F09": {
         "slot": "research.simulationAdapter", "kind": "Worker/Tool（拟）",
-        "container": "P05 研究空间 · 实验；P07 课件；P21 结果图",
-        "toolbar": "P05/P07 内容工具区「参数仿真」；未接时不渲染",
-        "objects": "参数、单位、算法版本、初始条件、结果、实验记录、误差",
+        "container": "P05 实验与仿真 · 实验记录与仿真结果（research.notes，experiments 与 references）",
+        "toolbar": "固定实验记录的参数、单位与外部结果引用；P07/P21 仅引用结果，未接时不渲染执行控件",
+        "objects": "实验记录、数据摘要、参数、单位、算法版本、初始条件、仿真结果、误差和工程产物引用",
         "version": "引擎/算法/单位版本锁定；Manim/Jupyter/WASM 按实际版本",
         "permission": "沙箱/隔离执行；资源配额；专业 CAD/CAE 留外部宿主",
-        "fallback": "无引擎/不支持单位：仅计划/外部交接；失败不显示结果",
+        "fallback": "无引擎或单位不支持时保留实验记录和历史结果引用，不生成本次结果",
         "uninstall": "移除执行适配器；保留参数、来源与输出 hash 记录",
         "migration": "结果与参数版本化；不覆盖旧版；模型代码版本可回查",
         "reject_extra": "UNIT_UNSUPPORTED, ENGINE_UNAVAILABLE, SANDBOX_DENIED, OUTPUT_HASH_MISMATCH",
     },
     "F10": {
         "slot": "library.snapshotReader", "kind": "Renderer/Adapter（拟）",
-        "container": "P02 知识库 · 检索/网页原件；P03 阅读；P16 导入",
+        "container": "P02 原件与转换 · 全部原件 / 离线快照，P03 阅读，P16 导入",
         "toolbar": "P02/P16「离线快照/静态回放」；未接时不显示",
         "objects": "ZIM/WACZ、URL、时刻、快照 hash、静态净化、离线读取",
         "version": "ZIM/WACZ/回放器版本锁定；快照 hash 固定",
@@ -250,7 +257,7 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F11": {
         "slot": "ai.memoryAdapter", "kind": "Adapter/Worker（拟）",
-        "container": "P13 项目记忆与上下文 · 候选/资产；P14 纠正；P22 回执",
+        "container": "P13 知识与记忆 · AI 资产候选 / 规则与技能，P14 纠正，P22 回执",
         "toolbar": "P13 资产区「提炼候选/记忆适配器」；未接时不显示",
         "objects": "来源、模型、规则/经验/技能、适用范围、候选、授权、撤回",
         "version": "上游 memory/adapter 版本锁定；规则/技能版本化",
@@ -262,7 +269,7 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F12": {
         "slot": "ai.scopeConflictInspector", "kind": "Tool/Adapter（拟）",
-        "container": "P13 项目记忆与上下文 · 状态/撤销；P14 盲测；P20 历史",
+        "container": "P13 知识与记忆 · AI 资产候选 / 冲突、适用范围与撤回，P14 盲测，P20 历史",
         "toolbar": "P13 范围/冲突检视器；未接时不渲染",
         "objects": "项目、角色、资产、版本、用途、对象、期限、授权、冲突/过期/撤回",
         "version": "授权/资产/模型版本固定；旧审计只读",
@@ -310,8 +317,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F16": {
         "slot": "exchange.syncAdapter", "kind": "Adapter/Protocol（拟）",
-        "container": "协作（全局只读）/ P16 交换互通 / P19 备份 / P01 续读",
-        "toolbar": "P16 同步面板「跨设备/三方冲突」；未接时不显示",
+        "container": "协作 · 共享交接 / 交接版本与差异（handoff.fixedReference）",
+        "toolbar": "协作交接中的固定引用只读预览，跨设备同步与三方冲突处理未接入时不显示执行控件",
         "objects": "本地 Core 主权、端身份、离线队列、三方差异、密钥、恢复、固定读位",
         "version": "同步协议版本化；端版本/密钥版本核对",
         "permission": "端授权与密钥恢复独立；不建第二主库/云业务服务器",
@@ -322,11 +329,11 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F17": {
         "slot": "job.receiptView", "kind": "Worker/Runner（拟）",
-        "container": "P22 任务与记录；P05/P10/P13 上下文入口",
-        "toolbar": "P22 任务工具栏「受限 Job」；上下文入口（拟）",
+        "container": "P22 任务与记录 · AI 任务记录 / 已核历史回执（ai.taskInspector）",
+        "toolbar": "P22 历史回执详情，关联未来受限任务执行器，查看回执不触发任务",
         "objects": "不可变计划、主体/对象、预算、检查点、幂等、停止/取消、回执、runner",
-        "version": "runner/工具版本固定；计划 hash 绑定",
-        "permission": "Core 校验主体/对象/预算/授权；网络默认关；撤权迟回拒绝",
+        "version": "现有历史回执记录输入、知识和模型版本，回执自身版本未读取。未来执行器按工具版本与计划摘要绑定",
+        "permission": "读取历史不授予执行权限。Core 校验主体、对象、预算和授权，网络默认关，撤权迟回拒绝",
         "fallback": "超预算/失败/取消/重启：保留检查点与失败回执；不冒成功",
         "uninstall": "停止 runner；保留任务/回执；派生缓存按规则清理",
         "migration": "计划/检查点版本化；重启恢复；旧回执只读",
@@ -346,7 +353,7 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F19": {
         "slot": "content.staticRenderer", "kind": "Renderer（拟）",
-        "container": "P03/P07/P10/P16/协作只读检视",
+        "container": "协作 · 共享交接 / 外部成果只读审阅，P03/P07/P10/P16 引用",
         "toolbar": "内容检视器「静态内容」；未接时不显示",
         "objects": "静态 HTML/Notebook/Quarto/WACZ 输出、生产者、原件、版本、审阅",
         "version": "渲染器/内容格式版本锁定；固定源与 hash",
@@ -406,8 +413,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F24": {
         "slot": "exchange.orchestrationHandoff", "kind": "Adapter/Handoff（拟）",
-        "container": "协作 / P16 交接与 P22 回执；P05 成果",
-        "toolbar": "P16 交接面板「外部编排」；未接时不显示",
+        "container": "协作 · 共享交接 / 协作任务与结果引用（handoff.fixedReference），P22 关联回执，P05 关联成果",
+        "toolbar": "协作交接中的固定引用只读预览，外部编排未接时不显示执行控件",
         "objects": "授权固定知识引用、外部执行计划、成果回收、证据包、验收",
         "version": "外部编排版本/流程定义固定；引用版本/哈希固定",
         "permission": "复杂编排只走外部；不外发未授权知识；成果回流需验收",
@@ -782,7 +789,7 @@ def first_sentence(value: str, limit: int = 160) -> str:
 # Source-derived helpers
 # ---------------------------------------------------------------------------
 
-CORE_COMMAND_RE = re.compile(r"coreCommand(?:<[^>]*>)?\(\s*[\"'`]([A-Za-z0-9_.:-]+)")
+CORE_COMMAND_RE = re.compile(r"\bcoreCommand(?:<[^;()\n]+>)?\(\s*[\"'`]([A-Za-z0-9_.:-]+)")
 IMPORT_RE = re.compile(r"from\s+[\"']([^\"']+)[\"']")
 
 def _page_text(relative: str) -> str:
@@ -843,6 +850,63 @@ def read_visual_pages() -> dict[str, str]:
     return {p["id"]: p["label"] for p in data["navigation"]["page_responsibilities"]}
 
 
+# These are the mounted branches under one shared shell, not a recursive
+# import graph. Children retained for a different page do not belong to this
+# page. Bindings are checked against their JSX use before scanning commands.
+AI_MOUNTS = {
+    "P13": {
+        "CanonicalControlledAiSpace": ("CanonicalAiAssetsSpace", "CanonicalContextSpace"),
+        "CanonicalAiAssetsSpace": ("AiAssetPacketPanel",),
+    },
+    "P14": {
+        "CanonicalControlledAiSpace": ("CanonicalAiJourneySpace", "CharacterMemoryPanel"),
+        "CanonicalAiJourneySpace": ("MachineAnswerPanel", "MachineEvaluationPanel", "AssetMachineSlots"),
+    },
+    "P22": {
+        "CanonicalControlledAiSpace": ("CanonicalMachineReceiptsSpace",),
+        "CanonicalMachineReceiptsSpace": ("BoundedJobPanel", "FolderBatchTasks"),
+    },
+}
+
+
+def ai_modules(page: str, root: str) -> list[str]:
+    modules = {Path(root).stem: root}
+    for parent, children in AI_MOUNTS[page].items():
+        path = modules[parent]
+        imports = {Path(f).stem: f for f in _local_imports(path)}
+        for child in children:
+            if child not in imports or not re.search(rf"<{child}\b", _page_text(path)):
+                raise ValueError(f"Missing mounted AI component: {page} {parent} → {child}")
+            modules[child] = imports[child]
+    if page == "P13":
+        # Only the asset editor receives this function. The parser imports
+        # in the shared shell do not make packet preparation a P14/P22 call.
+        if "packetCommand={prepareAssetPacket}" not in _page_text(root):
+            raise ValueError("P13 asset packet binding changed")
+        modules["packet"] = "frontend/src/api/aiAssets.ts"
+    if page == "P14":
+        modules["memory"] = "frontend/src/api/characterMemory.ts"
+    return list(modules.values())
+
+
+def ai_command_names(module: str, text: str) -> set[str]:
+    """Include nested Record<T,U> calls and only the dynamic forms used here."""
+    calls = set(CORE_COMMAND_RE.findall(text))
+    name = Path(module).stem
+    if name == "BoundedJobPanel":
+        # CanonicalMachineReceiptsSpace passes its Core command wrapper.
+        calls.update(re.findall(r'\bcommand\(\s*"(\w+)"', text))
+        if re.search(r'\bcommand\(initial\s*\?\s*"jobs_get"\s*:\s*"job_execution_status"', text):
+            calls.update(("jobs_get", "job_execution_status"))
+    if name == "MachineEvaluationPanel":
+        if re.search(r'coreCommand<MachineDocumentsPageDto>\(kind==="rubric"\s*\?\s*"machine_rubrics_list"\s*:\s*"machine_evaluations_list"', text):
+            calls.update(("machine_rubrics_list", "machine_evaluations_list"))
+    if name in {"CanonicalContextSpace", "CanonicalAiAssetsSpace", "AiAssetPacketPanel", "MachineEvaluationPanel"}:
+        if re.search(r'coreCommand<DocumentDto>\(\w+\.op(?:eration)?,', text):
+            calls.update(re.findall(r'\bop(?:eration)?:\s*"(document_create|document_draft|machine_rubric_create|machine_evaluation_create)"', text))
+    return calls
+
+
 def load_page_evidence() -> dict[str, dict[str, Any]]:
     """Static per-landing-page evidence: source commands, components, mature UI imports.
 
@@ -850,22 +914,44 @@ def load_page_evidence() -> dict[str, dict[str, Any]]:
     manifest. Dated execution counts and evidence remain on their original SHA.
     """
     placements = load_json(PLACEMENT)["entries"]
-    files = sorted({row["sourcePlacementEvidence"] for row in placements})
+    pages = {row["landingPage"]: row["sourcePlacementEvidence"] for row in placements}
+    if any(pages[row["landingPage"]] != row["sourcePlacementEvidence"] for row in placements):
+        raise ValueError("Review multiple entry components for the same page")
     result: dict[str, dict[str, Any]] = {}
-    for relative in files:
-        modules = [relative]
-        seen = {relative}
-        for imported in _local_imports(relative):
-            if imported not in seen:
-                seen.add(imported)
-                modules.append(imported)
+    for page, relative in sorted(pages.items()):
+        if page in AI_MOUNTS:
+            modules = ai_modules(page, relative)
+        else:
+            modules = list(dict.fromkeys([relative, *_local_imports(relative)]))
         commands: set[str] = set()
+        component_commands: dict[str, set[str]] = {}
         local_components: set[str] = set()
         package_names: set[str] = set()
         ledger_ids: set[str] = set()
         for module in modules:
             text = _page_text(module)
-            commands.update(CORE_COMMAND_RE.findall(text))
+            # The shared index API also exports preview/organize. Importing a
+            # scope helper does not make those operations P16 commands. The
+            # backend reconciliation follows each consuming hook separately.
+            module_commands = ai_command_names(module, text) if page in AI_MOUNTS else set(CORE_COMMAND_RE.findall(text))
+            if module == "frontend/src/api/personalResources.ts":
+                module_commands.clear()
+            if relative == "frontend/src/spaces/CanonicalExchangeSpace.tsx":
+                # P16 passes readOnly to JobContent. The embedded teaching
+                # exchange has no authoring form or course/assessment editor.
+                if module.endswith("/JobContent.tsx"):
+                    module_commands &= {
+                        "capabilities_list", "job_execution_status", "jobs_get", "job_output",
+                        "job_quality", "source_job_transform", "source_jobs",
+                    }
+                if module.endswith("/CanonicalTeachingSpace.tsx"):
+                    module_commands &= {
+                        "teaching_list", "teaching_get", "teaching_export", "teaching_withdraw",
+                        "teaching_import", "teaching_import_preview", "document_version",
+                    }
+            commands.update(module_commands)
+            if page in AI_MOUNTS:
+                component_commands[module] = module_commands - SHARED_COMMANDS
             for specifier in IMPORT_RE.findall(text):
                 package_names.add(specifier)
             if module != relative:
@@ -886,8 +972,11 @@ def load_page_evidence() -> dict[str, dict[str, Any]]:
         # GlassSegmentedControl / GlassRangeControl are local imports from GlassControls.tsx.
         if any(Path(module).stem == "GlassControls" for module in modules):
             ledger_ids.add("C060")
-        result[relative] = {
+        result[page] = {
+            "file": relative,
+            "mounted_files": modules if page in AI_MOUNTS else [relative],
             "commands": sorted(commands - SHARED_COMMANDS),
+            "component_commands": component_commands,
             "local_components": sorted(local_components - {"NavTrail", "spaces", "related"}),
             "ledger_ids": sorted(ledger_ids),
             "module_count": len(modules),
@@ -902,7 +991,7 @@ def load_ledger() -> dict[str, dict[str, Any]]:
 
 def mature_ui_text(entry: dict[str, Any], page_evidence: dict[str, dict[str, Any]],
                    ledger: dict[str, dict[str, Any]], prefix: str = "") -> str:
-    evidence = page_evidence[entry["sourcePlacementEvidence"]]
+    evidence = page_evidence[entry["landingPage"]]
     parts: list[str] = []
     for cid in evidence["ledger_ids"]:
         component = ledger[cid]
@@ -914,7 +1003,7 @@ def mature_ui_text(entry: dict[str, Any], page_evidence: dict[str, dict[str, Any
 
 def functional_components_text(entry: dict[str, Any], page_evidence: dict[str, dict[str, Any]],
                                prefix: str = "") -> str:
-    components = page_evidence[entry["sourcePlacementEvidence"]]["local_components"]
+    components = page_evidence[entry["landingPage"]]["local_components"]
     if not components:
         return "无（落点组件本身承载）"
     shown = ", ".join(components[:18])
@@ -923,8 +1012,90 @@ def functional_components_text(entry: dict[str, Any], page_evidence: dict[str, d
     return prefix + shown
 
 
+def host_evidence(entry: dict[str, Any], evidence: dict[str, Any]) -> list[str]:
+    """Visible host chain, including retained panes and lazy learning tabs."""
+    page, key = entry["landingPage"], entry["id"]
+    modules = evidence["mounted_files"]
+    if page in AI_MOUNTS and entry["source"] != "页面职责":
+        if page == "P13":
+            context = position_for(entry).host.startswith("授权上下文")
+            return [f for f in modules if f == evidence["file"] or f.endswith("/CanonicalContextSpace.tsx") == context]
+        if page == "P22":
+            # Historical tasks have no processing commands. Folder batches
+            # sit in their own tab and are only included for UI-22.
+            processing = position_for(entry).host.startswith("资料处理任务")
+            return [f for f in modules if not f.endswith("/FolderBatchTasks.tsx")
+                    and (processing or not f.endswith("/BoundedJobPanel.tsx"))]
+        if page == "P14":
+            return [f for f in modules if Path(f).stem not in {"CharacterMemoryPanel", "characterMemory"}]
+    if key in {"UI-15", "UI-19", "CAP-0130#8", "CAP-0140#2", "CAP-0140#3", "CAP-0150#7"}:
+        # Native restore and credential calls use invoke, outside the Core
+        # command list. Link to their actual panels and wrapper separately.
+        if key == "CAP-0150#7":
+            paths = ["components/ModelConfigurationPanel.tsx"]
+        elif key == "CAP-0130#8":
+            paths = ["spaces/futurePlanningPresentation.ts"]
+        elif key == "UI-15":
+            paths = ["templates/TemplateWorkspace.tsx", "templates/T3LifecycleControls.tsx",
+                     "templates/templateLifecycle.ts", "api/capabilitySettings.ts"]
+        else:
+            paths = ["components/BackupPanel.tsx", "api/workspaceRestore.ts"]
+            if key == "UI-19":
+                paths.extend(["components/ModelConfigurationPanel.tsx", "components/WorkspaceStorage.tsx"])
+        files = [evidence["file"], *("frontend/src/" + path for path in paths)]
+        if not all((ROOT / f).is_file() for f in files):
+            raise ValueError(f"Settings host missing: {key}")
+        return files
+    if page in {"P06", "P07", "P11", "P12"}:
+        spaces = "frontend/src/spaces/"
+        children = "frontend/src/components/"
+        tabs = spaces + "LearningLibraryTabs.tsx"
+        files = [spaces + "SpaceView.tsx", tabs, evidence["file"]]
+        if key == "NEW-04":
+            files.append(spaces + "LearningKnowledge.tsx")
+        elif page == "P07":
+            if key == "UI-07":
+                files.extend([spaces + "useLearningStart.ts", children + "ImportedCoursePanel.tsx"])
+            if position_for(entry).secondary == "互动课件":
+                files.append(spaces + "LearningInteractiveCatalog.tsx")
+            files.extend([children + "OpenMaicScenePanel.tsx", children + "DeepTutorLearningPanel.tsx"])
+        else:
+            files.append(spaces + "CanonicalLearningSpace.tsx")
+        if not all((ROOT / f).is_file() for f in files):
+            raise ValueError(f"Learning host missing: {key}")
+        return files
+    return modules
+
+
 def page_commands_text(entry: dict[str, Any], page_evidence: dict[str, dict[str, Any]]) -> str:
-    commands = page_evidence[entry["sourcePlacementEvidence"]]["commands"]
+    if entry["source"] == "兼容方向" or entry["id"] == "F25" or (
+        entry.get("familyId") == "CAP-0100" and entry["id"] not in {"CAP-0100#8", "CAP-0100#9"}
+    ):
+        # CompatibilityDirectionDirectory is read-only. The three other
+        # tabs are not implementations of any migration family or adapter.
+        return ""
+    if entry["id"] == "CAP-0130#8":
+        # P15 shows four read-only adapter plans. Workspace settings and
+        # built-in template writes do not install or run those adapters.
+        return ""
+    evidence = page_evidence[entry["landingPage"]]
+    commands = evidence["commands"]
+    if evidence["component_commands"]:
+        hosts = host_evidence(entry, evidence)
+        if entry["landingPage"] == "P22" and entry["source"] != "页面职责":
+            # The parent can display both tabs, but its machine task calls
+            # belong only to history. Processing uses the bound child.
+            if any(file.endswith("/BoundedJobPanel.tsx") for file in hosts):
+                hosts = [file for file in hosts if file.endswith("/BoundedJobPanel.tsx")]
+        commands = sorted({name for file in hosts for name in evidence["component_commands"][file]})
+    if entry["id"] in {"CAP-0100#8", "CAP-0100#9"}:
+        commands = [item for item in commands if item.startswith("teaching_")]
+    if entry["id"] == "CAP-0150#7":
+        # The credential itself is stored through native invoke. Core only
+        # gets the model configuration with its credential reference.
+        commands = [item for item in commands if item in {"model_configuration_get", "model_configuration_put"}]
+    if entry["id"] in {"CAP-0140#2", "CAP-0140#3"}:
+        commands = [item for item in commands if item in {"workspace_backup", "workspace_backups"}]
     return ", ".join(commands) if commands else "未核到页面级 Core 命令（可能经本地存储或 API 模块）"
 
 
@@ -997,6 +1168,30 @@ def target_user_for(page: str, pages: dict[str, dict[str, str]]) -> str:
     return PAGE_GROUPS.get(pages[page]["group"], "未登记目标用户")
 
 
+def mobile_capture_evidence(exchange: dict[str, Any]) -> dict[str, str]:
+    """Keep the historical collaboration ID separate from the actual file transfer."""
+    app, protocol = "mobile/app.js", "mobile/exchange.js"
+    inbox = "frontend/src/components/MobileMaterials.tsx"
+    files = [app, protocol, exchange["file"], inbox]
+    if (not all((ROOT / path).is_file() for path in files)
+            or "MobileMaterials" not in exchange["local_components"]
+            or "mobile_materials" not in exchange["commands"]
+            or "mobile_materials" not in CORE_COMMAND_RE.findall(_page_text(inbox))):
+        raise ValueError("Missing PWA or P16 mobile inbox evidence")
+    return {
+        "target_user": "手机本机阅读者与桌面收件人",
+        "carrier": "手机 PWA 本机操作，桌面 P16 手动收件",
+        "placement_evidence_file": app,
+        "frontend_component": f"{app} → {protocol}（手动传递文件） → {inbox}",
+        "host_evidence_files": ";".join(files),
+        "functional_components": "手机本机收集、资源检索和阅读，桌面收件由 MobileMaterials 承载",
+        "mature_ui_components": "手机沿用本机 PWA，桌面收件沿用 P16 组件。协作预览组件不承担收件",
+        "page_core_commands": "mobile_materials",
+        "backend_interface_evidence": "手机本机操作不调用桌面 Core。仅 P16 手动收件使用 mobile_materials，叶级资格未核",
+        "acceptance_case": "分别核对本机搜索和固定位置续读、桌面手动收件与批准入库。手机复习、真机和自动同步未核",
+    }
+
+
 def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     placement = load_json(PLACEMENT)
     entries = placement["entries"]
@@ -1015,12 +1210,24 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     future_by_id = {item["id"]: item for item in future_items["items"]}
 
     rows: list[dict[str, Any]] = []
+    if set(POSITIONS) != {e["id"] for e in entries if e["source"] != "兼容方向"}:
+        raise ValueError("Business positions must partition the 350 existing non-direction IDs")
     for entry in entries:
         status = derive_status(entry)
+        position = position_for(entry)
+        owner = entry["navigationPrimary"].replace("AI 库", "AI库").replace("协作（全局弹窗）", "协作")
+        status_label = "调研登记，未接入" if entry["source"] == "调研补充" else STATUS_LABELS[status]
         source = entry["source"]
-        page = entry["landingPage"]
+        registered_page = entry["landingPage"]
+        page = position.page
+        # A corrected business host changes neither the historical page
+        # nor the underlying registration and its qualification boundary.
+        if page != registered_page:
+            if status != "NOT_IMPLEMENTED":
+                raise ValueError(f"Do not relocate qualified evidence for {entry['id']}")
+            owner = next(e["navigationPrimary"] for e in entries if e["landingPage"] == page and e["source"] == "页面职责")
+            entry = {**entry, "landingPage": page, "sourcePlacementEvidence": page_evidence[page]["file"]}
         page_label = visual_pages.get(page, entry.get("landingPageTitle", "协作（全局只读）"))
-        page_meta = ui_pages.get(page, {})
         research_entry = research[entry["id"]]
         family = entry.get("familyId")
         declaration = entry.get("familyImplementationDeclaration")
@@ -1125,7 +1332,7 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             runtime_caps = ", ".join(cap.get("runtime_capabilities", [])) or "无声明 worker runtime capability"
             backend = f"能力族 {family} 声明 {cap.get('state', declaration)}；runtime_capabilities=[{runtime_caps}]；叶级调用未核"
         elif status in {"PARTIAL", "NOT_EXECUTED"}:
-            backend = "P16 互通资格只读目录；历史回执见兼容矩阵；当前无本条同版执行接口证据"
+            backend = "P16 CompatibilityDirectionDirectory 只读历史目录；历史回执见兼容矩阵；无本条同版执行接口证据"
         elif status == "NOT_IMPLEMENTED":
             backend = "无（族声明 not_implemented；未核到后端实现）"
         elif status == "PLANNED":
@@ -1138,18 +1345,17 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         # --- data structure ----------------------------------------------
         if family and family in atlas:
             data_structure = "能力族对象（atlas）：" + "、".join(atlas[family].get("objects", []))
-            if entry.get("objectContext"):
-                data_structure += "；落点对象（placement）：" + entry["objectContext"]
+            if position.subject:
+                data_structure += "；业务对象：" + position.subject
         elif status == "PLANNED":
             data_structure = "未来扩展对象（拟）：" + future_by_id.get(entry["id"], {}).get("objects", entry.get("objectContext", ""))
         else:
-            data_structure = "落点对象（placement）：" + str(entry.get("objectContext", "未登记"))
+            data_structure = "业务对象：" + position.subject
             if status in {"PARTIAL", "NOT_EXECUTED"}:
                 data_structure += "；平台方向/样本/损失报告（P16 登记）"
 
         # --- permission ----------------------------------------------------
-        permission = "登记前置：" + str(entry.get("prerequisites", "未登记"))
-        permission += "；不可用时：" + str(entry.get("ifUnavailable", "未登记"))
+        permission = position.permission + "；" + position.fallback
         if family and family in atlas:
             gate = atlas[family].get("entry_gate") or []
             permission += "；族门（atlas）：" + ("、".join(gate) if gate else "未登记")
@@ -1177,15 +1383,21 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "id": entry["id"], "label": entry["label"], "source": source,
             "entry_state": entry["entryState"], "evidence_boundary": entry["evidenceBoundary"],
             "family_id": family or "", "family_declaration": declaration or "",
-            "business_owner": f"{entry['navigationPrimary']} / {entry['navigationSecondary']} / {page} {page_label}",
+            "business_owner": f"{owner} / {position.secondary} / {page} {position.host}",
             "target_user": target_user_for(page, ui_pages),
-            "usage_scenario": str(entry.get("displayContext", "")),
-            "object_context": str(entry.get("objectContext", "")),
-            "l1": entry["navigationPrimary"], "l2": entry["navigationSecondary"],
-            "l3_position": f"{page} {page_label} · {entry.get('displayContext', '')}；目录/对象：{entry.get('objectContext', '')}",
-            "landing_page": page, "landing_page_title": page_label,
+            "usage_scenario": f"{position.host} · {entry['label']}",
+            "object_context": position.subject,
+            "l1": owner, "l2": position.secondary, "l3_position": position.host,
+            "source_version": position.version,
+            "interface_input": position.request,
+            "interface_output": position.result,
+            "permission": position.permission,
+            "failure_fallback": position.fallback,
+            "display_status": status_label,
+            "registered_page": registered_page, "landing_page": page, "landing_page_title": page_label,
             "carrier": carrier_for(entry),
-            "frontend_component": f"{landing_file} → {entry['sourcePlacementDispatch']}",
+            "frontend_component": " → ".join([landing_file, entry["sourcePlacementDispatch"]]),
+            "host_evidence_files": ";".join(host_evidence(entry, page_evidence[page])),
             "mature_ui_components": mature,
             "functional_components": functional,
             "component_scope": "未接入" if status in {"PLANNED", "REFERENCE_ONLY", "DESIGN_INTENT_ONLY", "NOT_IMPLEMENTED"} else "落点页级（非叶级专属）",
@@ -1204,6 +1416,8 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             "source_version_license": source_version,
             "notes": "placement 投影 + 代码/台账派生；不新增菜单/按钮/能力ID；不做叶级运行提升。",
         }
+        if entry["id"] == "CAP-0120#8":
+            base.update(mobile_capture_evidence(page_evidence["P16"]))
         rows.append(base)
 
     # Cross-check the projection never changes the baseline counts or IDs.
@@ -1222,6 +1436,15 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
 
 def build_future_items() -> dict[str, Any]:
     placements = {row["id"]: row for row in load_json(PLACEMENT)["entries"]}
+    bindings = {
+        slot: (anchor, json.loads(accepts))
+        for slot, anchor, accepts in re.findall(
+            r'"([^"]+)":\s*\{\s*anchor:\s*"([^"]+)",\s*accepts:\s*(\[[^]]+])',
+            load_text("frontend/src/presentation/futureHostSlot.ts"),
+        )
+    }
+    if len(bindings) != 26 or set(bindings) != {item["slot"] for item in FUTURE_DIFF.values()}:
+        raise ValueError("Future planning contracts and frontend host slots must match")
     research_rows: dict[str, dict[str, str]] = {}
     with (ROOT / RESEARCH_FUTURE_CSV).open(encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):
@@ -1236,6 +1459,7 @@ def build_future_items() -> dict[str, Any]:
         research = research_rows[fid]
         diff = FUTURE_DIFF[fid]
         page = placement["landingPage"]
+        position = position_for(placement)
         page_title = visual_pages.get(page, "协作（全局只读）")
         slot = diff["slot"]
         item = {
@@ -1245,12 +1469,20 @@ def build_future_items() -> dict[str, Any]:
             "priority": research.get("优先级", ""),
             "landing_page": page,
             "landing_page_title": page_title,
-            "host_component": placement["sourcePlacementEvidence"],
+            "host_component": {
+                "P13": "frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
+                "P22": "frontend/src/spaces/CanonicalMachineReceiptsSpace.tsx",
+            }.get(page, placement["sourcePlacementEvidence"]),
             "dispatch": placement["sourcePlacementDispatch"],
-            "display_context": placement.get("displayContext", ""),
-            "object_context": placement.get("objectContext", ""),
-            "cross_entry_points": placement.get("crossEntryPoints", []),
+            "display_context": f"{position.secondary} / {position.host}",
+            "object_context": position.subject,
+            "source_version": position.version,
+            "interface_input": position.request,
+            "interface_output": position.result,
+            "cross_entry_points": [name.replace("小栖", "知知") for name in placement.get("crossEntryPoints", [])],
             "slot": slot,
+            "host_anchor": bindings[slot][0],
+            "accepted_objects": bindings[slot][1],
             "carrier": "扩展槽（规划；未接入）",
             "kind": diff["kind"],
             "container": diff["container"],
@@ -1288,7 +1520,8 @@ def build_future_items() -> dict[str, Any]:
         "schema": "aaos.future-extension-slots/v1",
         "as_of": AS_OF,
         "candidate": CANDIDATE,
-        "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226",
+        "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229",
+        "business_projection": "SUP-053 2026-12-29，as_of 与 candidate 只标记历史证据",
         "source": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json + reports/history/aaos-research-20261225/02-未来26项能力逐项对标.csv",
         "status": "PLANNED_NOT_INTEGRATED",
         "summary": {
@@ -1500,7 +1733,10 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
     by_page = dict(sorted(Counter(row["landing_page"] for row in rows).items()))
     source_counts = Counter(row["source"] for row in rows)
     entry_counts = Counter(row["entry_state"] for row in rows)
-    landing_ok = by_page == load_json(PLACEMENT)["coverage"]["byLandingPage"]
+    registered = Counter(row["registered_page"] for row in rows)
+    if registered != load_json(PLACEMENT)["coverage"]["byLandingPage"]:
+        raise ValueError("Historical landing pages must retain the original coverage")
+    moved = [row for row in rows if row["registered_page"] != row["landing_page"]]
     lines: list[str] = []
     lines += [
         "# AAOS 能力与界面注册映射（535 条，真实实现状态矩阵）",
@@ -1514,8 +1750,8 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
         "这些静态字段不改变原有验收状态。",
         "",
         "本文件回答“每个既有能力/职责/方向/未来项登记在哪里、当前到底做到哪一步、依据是什么”，不新增能力 ID、"
-        "菜单、按钮或第二套界面。唯一执行记录仍为[当前实施进度](AAOS-UI-FIRST-EXECUTION-20261009.md#recovery-1227)；"
-        "全部未通过项与后续入口见[开放缺口](AAOS-OPEN-GAPS-20261227.md)。",
+        "菜单、按钮或第二套界面。唯一执行记录见[当前实施进度](AAOS-UI-FIRST-EXECUTION-20261009.md#ui-placement-20261229)。"
+        "12 月 27 日的[开放缺口](AAOS-OPEN-GAPS-20261227.md)仅供追溯，当前任务由活动指针所选决定界定。",
         "",
         "## 1. 口径与边界",
         "",
@@ -1528,10 +1764,13 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
         "- 本文件中的 `RUNTIME_VERIFIED` 仅 22 条，且全部是 UI-01–UI-22 **页面职责的页面级限定回执**："
         "2026-12-27 收据的原生限定 264/264 视图（活动页面、布局、可见提醒、底部可达性自动条件），"
         "不是叶能力执行、不是最终视觉签收。`AUTOMATED_FLOW_VERIFIED` 当前 0 条。",
-        "- 入口位置（一级/二级/三级、承载方式）只复述 placement 的落点投影，用于发现与定位，不表示新增菜单或已接按钮。"
-        "`prerequisites`/`ifUnavailable` 原样作为权限与降级依据。",
+        "- [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 修订业务归属和接口。"
+        "原 placement 冻结 ID、历史登记页与证据。现行业务页、二级业务、子抽屉或对象容器由[逐项规则](../../scripts/maintenance/capability_business_positions.py)派生。"
+        "未接入项描述将来的容器，不能据此显示执行按钮。P23 仅聚合四库引用，无新增能力 ID。"
+        "P02、P16、P22 借用原件查询，P23 的查询、预览、整理和共享调用链见[接线记录](AAOS-BACKEND-A-WIRING-HANDOFF.md)。"
+        "P16 互通资格仅查历史，185 行的命令列留空。原件只读检查与人工教学交换不计其他页面的编辑命令。",
         "- **目标用户**按落点页面组（日常知识/人类学习/AI 知识与学习/资源与完整能力/系统与可靠性）归纳，"
-        "**使用场景**取自 placement 的 `displayContext`；二者是工程分类与登记上下文，不是独立用户研究或真人验收证据。",
+        "**使用场景**由对象宿主及原登记名称组成；二者是工程分类与登记上下文，不是独立用户研究或真人验收证据。",
         "- 组件列只写能从当前落点页源码直接导入语句核到的模块/组件：`mature_ui_components` 来自账本已登记 UI 依赖，"
         "`functional_components` 来自落点页直接导入的仓库业务组件；它们都是**页面级**证据，不代表本条叶能力专属或已接入。"
         "未接/参考/未来项只写“落点页仅参考”，不得读成已实现。",
@@ -1559,12 +1798,14 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
               "> 注意：`UI_ENTRY_ONLY` 的 117 条只是“有入口/族声明”，不是已实现；`PARTIAL` 的 104 条是历史互通方向的部分回执，"
               "不是本候选已通过。`RUNTIME_VERIFIED` 的 22 条是页面级，不可外推为叶能力。",
               "",
-              "### 2.1 按落点页面分布（与 placement coverage 同步）",
+              "### 2.1 正式业务页与原登记页",
               "",
-              "| landingPage | 条数 |", "| --- | ---: |"]
+              "| 页面 | 现行业务位置 | 历史登记 |", "| --- | ---: | ---: |"]
     for page, count in by_page.items():
-        lines.append(f"| {page} | {count} |")
-    lines += ["", f"分布与 placement `coverage.byLandingPage` 一致：{'是' if landing_ok else '否（需重新生成）'}。", "",
+        lines.append(f"| {page} | {count} | {registered[page]} |")
+    lines += ["", f"历史登记与 placement `coverage.byLandingPage` 一致。{len(moved)} 项未实现能力按业务语义调整当前落点，原页证据不迁移。", "",
+              *[f"- `{row['id']}` {row['registered_page']} → {row['landing_page']} · {row['l3_position']}" for row in moved],
+              "",
               "### 2.2 页面级运行回执（不提升叶级）",
               "",
               "| 范围 | 实际结果（2026-12-27 收据） | 不证明 |",
@@ -1584,10 +1825,13 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
               "**CSV 字段索引（每行 535 条同一结构）：** `id`（唯一能力/职责/方向 ID）、`label`、`source`（原始能力/兼容方向/平台特色/未来扩展/页面职责/调研补充/蓝图交叉项/教学情境）、"
               "`entry_state`（350/104/81 原口径）、`evidence_boundary`、`family_id` / `family_declaration`（16 族声明）、"
               "`business_owner`（一级/二级/落点业务归属）、`target_user`（按页面组归纳）、`usage_scenario`、`object_context`、"
-              "`l1` / `l2` / `l3_position`（一级工作区/二级菜单/三级页面或操作位置）、`landing_page` / `landing_page_title`、"
+              "`l1` / `l2` / `l3_position`（一级工作区/二级菜单/三级页面或操作位置）、`registered_page`（原登记）、"
+              "`landing_page`（现行业务页）、`landing_page_title`（该页冻结职责名，现行入口见 `l1`、`l2`、`l3_position`）、`host_evidence_files`（宿主及 AI 页面按实际子组件区分的证据文件）、"
+              "`source_version`（固定版本与来源）、`interface_input` / `interface_output`（输入与输出）、"
+              "`permission` / `failure_fallback`（授权和失败降级）、`display_status`（对用户的登记状态）、"
               "`carrier`（主业务面/图谱/阅读器·编辑器/专业画布/弹窗/扩展槽等）、`frontend_component`（落点源组件与分发器）、"
               "`mature_ui_components`（页面级成熟 UI 组件、版本、许可证、账本 ID）、`functional_components`（落点页直接导入的业务组件）、"
-              "`component_scope`、`backend_interface_evidence`（叶级或族级接口证据）、`page_core_commands`（现行落点页和直接子组件静态扫描的 Core 命令）、"
+              "`component_scope`、`backend_interface_evidence`（叶级或族级接口证据）、`page_core_commands`（页面命令上下文，AI 页区分实际挂载分支，互通方向无命令，不代表叶级接入）、"
               "`data_structure`、`permission_boundary`、`acceptance_case`、`state`（真实状态）、`four_state`（四态）、`status_basis`（完整依据）、"
               "`status_basis_short`、`leaf_runtime_qualified`（全部 false）、`research_standalone_evidence`、`placement_evidence_file`、"
               "`source_version_license`、`notes`。",
@@ -1598,7 +1842,7 @@ def render_capability_md(rows: list[dict[str, Any]], meta: dict[str, Any]) -> st
         lines.append(
             "| `{id}` | {label} | {source} | {page} {title} | {carrier} | {four} | `{state}` | {basis} |".format(
                 id=row["id"], label=md_escape(row["label"]), source=md_escape(row["source"]),
-                page=row["landing_page"], title=md_escape(row["landing_page_title"]),
+                page=row["landing_page"], title=md_escape(f"{row['l1']} › {row['l2']} › {row['l3_position']}"),
                 carrier=md_escape(row["carrier"]), four=md_escape(row["four_state"]),
                 state=row["state"], basis=md_escape(row["status_basis_short"]),
             ))
@@ -1619,7 +1863,9 @@ def render_capability_csv(rows: list[dict[str, Any]]) -> str:
     columns = [
         "id", "label", "source", "entry_state", "evidence_boundary", "family_id", "family_declaration",
         "business_owner", "target_user", "usage_scenario", "object_context", "l1", "l2", "l3_position",
-        "landing_page", "landing_page_title", "carrier", "frontend_component", "mature_ui_components",
+        "source_version", "interface_input", "interface_output", "permission", "failure_fallback", "display_status",
+        "registered_page", "landing_page", "landing_page_title", "carrier", "frontend_component",
+        "host_evidence_files", "mature_ui_components",
         "functional_components", "component_scope", "backend_interface_evidence", "page_core_commands",
         "data_structure", "permission_boundary", "acceptance_case", "state", "four_state", "status_basis",
         "status_basis_short", "leaf_runtime_qualified", "research_standalone_evidence",
@@ -1638,11 +1884,11 @@ def render_future_md(future: dict[str, Any]) -> str:
     lines: list[str] = [
         "# AAOS 未来扩展 26 项：页面容器、扩展槽与接入合同",
         "",
-        f"**as-of {AS_OF} · 候选 `{CANDIDATE}` · 26 项全部 PLANNED_NOT_INTEGRATED。**",
+        f"**SUP-053 业务归位 · 历史证据截至 {AS_OF} 候选 `{CANDIDATE}` · 26 项全部 PLANNED_NOT_INTEGRATED。**",
         "",
         "本文件是既有 535 条中 26 个未来能力（F01–F26）的**规划合同**，不是已接入、已安装、已授权或已验收声明。"
         "不新增能力 ID、不新增一级导航、不新建第二套桌面壳、不在业务区堆放空占位或虚假可用按钮。"
-        "现行决定见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、"
+        "现行决定见[SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)，历史依据见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、"
         "[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 与"
         "[当前能力映射](AAOS-CAPABILITY-INTERFACE-MAP.md)；研究来源见[2026-12-25 未来蓝图](../../reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md)。",
         "",
@@ -1650,7 +1896,7 @@ def render_future_md(future: dict[str, Any]) -> str:
         "",
         "- **定位**：F01–F26 是既有登记，只是尚未接入；不是新发现，也不是可执行能力。"
         f"当前 `integrated/installed/enabled/authorized` 全部为 `false`，`ui_action_allowed=false`。",
-        "- **页面与容器**：只在既有 22 页的真实业务上下文、对象级工具栏、右侧检视器或受控扩展槽出现；"
+        "- **页面与容器**：沿用既有业务归属，在 23 页与协作的真实业务上下文、对象级工具栏、右侧检视器或受控扩展槽出现；"
         "未接时不渲染可执行按钮/空占位，仅在 P17 能力目录与 P15 资源扩展显示登记名称、来源、未接原因。",
         "- **不导入完整独立 UI、不嵌入网页冒充**：OpenMAIC/DeepTutor/外部产品仍只按模块/合同适配；不复制其整站壳、账号、数据库或自动联网。"
         "详见[上游融合缺口](AAOS-UPSTREAM-FUSION-GAPS.md)。",
@@ -1684,11 +1930,13 @@ def render_future_md(future: dict[str, Any]) -> str:
             f"### {item['id']} · {item['label']}",
             "",
             f"- **优先级 / 状态**：{item['priority']}；`{item['current_state']}`（未接入、未安装、未启用、未授权、不可执行）。",
-            f"- **落点/容器**：{item['container']}（P{item['landing_page'][1:]} {item['landing_page_title']}；{item['display_context']}）。"
+            f"- **落点/容器**：{item['container']}（{item['landing_page']} · {item['display_context']}）。"
             f"落点宿主组件：`{item['host_component']}` → `{item['dispatch']}`；本项尚未接入该容器。",
             f"- **工具栏/入口（拟）**：{item['toolbar']}；对象上下文：{item['object_context']}。",
             f"- **扩展槽 / 承载**：`{item['slot']}`（{item['carrier']}；kind={item['kind']}）。",
+            f"- 当前技术宿主 `{item['host_anchor']}` 接受 {'、'.join(item['accepted_objects'])}，仅描述对象边界。",
             f"- **数据对象**：{item['objects']}。",
+            f"- 以{item['source_version']}定位。输入为{item['interface_input']}，输出为{item['interface_output']}。",
             f"- **注册**：{item['registration']}",
             f"- **入口合同**：{item['entry']}",
             f"- **版本兼容**：{item['version_compat']}",

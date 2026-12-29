@@ -72,9 +72,81 @@ def test_535_unique_ids_and_26_future_slots_inside_not_added(handoff: dict):
     assert set(handoff["future_slots"]["ids"]) <= {r["id"] for r in rows}
 
 
+def test_business_contract_preserves_scope_evidence_and_original_library(handoff: dict):
+    assert gen.library_of({"business_owner": "AI 库 / 任务与记录 / 资料库引用"}) == "ai"
+    assert gen.library_of({"business_owner": "设置 / 隐私与权限 / AI库"}) == "cross-library"
+    with gen.PLACEMENT.open(encoding="utf-8-sig", newline="") as stream:
+        rows = {row["id"]: row for row in csv.DictReader(stream)}
+    with gen.HISTORICAL_CONTRACT.open(encoding="utf-8-sig", newline="") as stream:
+        previous = {row["id"]: row for row in csv.DictReader(stream)}
+    mapping = handoff["capability_mapping"]
+    assert len(mapping) == len(rows) == len(previous) == 535
+    assert sum(row["business_library"] == "ai" for row in mapping) == 36
+    assert sum(row["registered_page"] in {"P13", "P14", "P22"} for row in mapping) == 37
+    assert next(row for row in mapping if row["id"] == "CAP-0070#9")["business_library"] == "research"
+    assert sum(row["page_interface_ready"] for row in mapping) == 235
+    for cap in mapping:
+        row = rows[cap["id"]]
+        prior = previous[cap["id"]]
+        assert cap["registered_page"] == prior["landing_page"]
+        assert cap["business_contract"] == {field: row[field] for field in gen.POSITION_FIELDS}
+        expected = {"资料库": "materials", "研究库": "research", "学习库": "learning", "AI库": "ai"}
+        assert cap["business_library"] == expected.get(row["l1"], "cross-library")
+        assert cap["historical_evidence"] == {
+            "status": prior["status"], "scope": prior["evidence_scope"],
+            "runs": prior["evidence_runs"].split(";") if prior["evidence_runs"] else [],
+        }
+        assert cap["callable_as_capability"] is False
+
+
+def test_personal_resources_are_owned_by_p23_with_read_only_consumer_context(handoff: dict):
+    pages = {page["page_id"]: page for page in handoff["ui_pages_p01_to_p23"]}
+    resources = handoff["resource_index_contract"]
+    assert resources["primary_page"] == "23"
+    assert resources["fixed_pin"] == ["kind", "id", "revision"]
+    assert pages["23"]["landing_capability_count"] == 0
+    assert set(pages["23"]["page_wired_core_operations"]) == {
+        "personal_resources_query", "personal_resources_preview", "personal_resources_organize", "ui_state_read"
+    }
+    for pid in ("02", "16", "22"):
+        assert set(pages[pid]["shared_context_operations"]) == {"personal_resources_query", "ui_state_read"}
+        assert all(not name.startswith("personal_resources_") for name in pages[pid]["page_wired_core_operations"])
+    assert handoff["counts"]["landing_P16_rows_with_personal_resources_page_commands"] == 0
+    assert all((REPO / path).is_file() for path in resources["evidence"])
+
+
+def test_p23_fixed_record_summaries_and_learning_documents_use_only_read_operations(handoff: dict):
+    pages = {page["page_id"]: page for page in handoff["ui_pages_p01_to_p23"]}
+    resources = handoff["resource_index_contract"]
+    summaries = resources["shared_record_summaries"]
+    assert {pid: row["category"] for pid, row in summaries.items()} == {
+        "05": "experiment", "06": "activity", "13": "authorization",
+    }
+    for pid, row in summaries.items():
+        assert row["operations"] == pages[pid]["shared_context_operations"] == ["personal_resources_preview"]
+        assert "frontend/src/spaces/FixedRecordSummary.tsx" in row["files"]
+        assert set(row["files"]) <= set(pages[pid]["host_evidence_files"])
+    readers = resources["learning_documents"]
+    assert {category: (doc["page"], doc["operations"]) for category, doc in readers.items()} == {
+        "question": ("06", ["learning_deeptutor_question_view"]),
+        "plan": ("06", ["document_version"]),
+        "outline": ("07", ["document_get", "document_version"]),
+    }
+    for doc in readers.values():
+        page = pages[doc["page"]]
+        assert doc["fixed_document"] == ["document_id", "version", "content_sha256"]
+        assert "frontend/src/spaces/LearningDocumentDialog.tsx" in doc["files"]
+        assert set(doc["files"]) <= set(page["host_evidence_files"])
+        assert set(doc["operations"]) <= set(page["page_wired_core_operations"])
+    assert all(not op.startswith("personal_resources_") for pid, page in pages.items() if pid != "23"
+               for op in page["page_wired_core_operations"])
+    assert all(not op.startswith("personal_resources_") for row in handoff["capability_mapping"]
+               for op in row["landing_page_wired_commands"])
+
+
 def test_navigation_separates_the_handoff_dialog_from_the_settings_group(handoff: dict):
     primary = handoff["primary_navigation_seven_entries"]
-    assert [n["label"] for n in primary] == ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI 库", "协作"]
+    assert [n["label"] for n in primary] == ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"]
     assert [n["page_id"] for n in primary] == ["01", "23", "02", "06", "05", "13", None]
     assert primary[-1]["global_tool"] == "GLOBAL-COLLAB" and not primary[-1]["page_ids"]
     settings, = handoff["independent_tool_entries"]

@@ -125,7 +125,7 @@ describe("OSUI v3 production contract", () => {
     render(<App />);
 
     const rail = screen.getByRole("navigation", { name: "工作区入口" });
-    for (const name of ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI 库"]) {
+    for (const name of ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库"]) {
       expect(within(rail).getByRole("button", { name })).toBeVisible();
     }
     const workbench = within(rail).getByRole("button", { name: "工作台" });

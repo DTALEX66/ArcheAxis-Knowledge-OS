@@ -35,7 +35,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
   const [active, setActive] = useState<SettingsSection>(entry?.section ?? "general");
   useEffect(() => { setActive(entry?.section ?? "general"); }, [entry]);
   const [sampleRail,setSampleRail]=useState(false);
-  const { sideglassLayout, theme }=useAaosTheme();
+  const { theme }=useAaosTheme();
   const [appearanceVisited, setAppearanceVisited] = useState(active === "general");
   useEffect(() => { if (active === "general") setAppearanceVisited(true); }, [active]);
   const id = useId();
@@ -52,13 +52,13 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
             <MotionCue kind="panel" expanded={sampleRail}/>预览左侧导航
           </button>
         </div>
-        <div className="appearance-sample" data-sample-dock={sampleRail && sideglassLayout==="fixed" ? "split" : "overlay"} role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
+        <div className="appearance-sample" data-sample-dock="overlay" role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
           {active === "general" && <OpticalBackdropPreview/>}
           <div className="appearance-sample-shell" aria-hidden="true">
             <span className="appearance-sample-brand" data-aaos-wall-readable="brand">
               <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} width={592} height={354} alt=""/>
             </span>
-            <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>我的资源</span><span>资料库</span><span>学习库</span><span>研究库</span><span>AI 库</span><span>协作</span></div>
+            <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>我的资源</span><span>资料库</span><span>学习库</span><span>研究库</span><span>AI库</span><span>协作</span></div>
             <div className="appearance-sample-rail" hidden={!sampleRail}><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b>{WORKBENCH_ENTRIES.map(([label])=><span key={label}>{label}</span>)}</div>
             <div className="appearance-sample-hero"><strong data-aaos-wall-readable="">今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/><span>搜索本地知识与资料</span>
               <span className="appearance-sample-import"><AaosIcon name="ImportDocument" size={13}/>导入资料</span>
@@ -67,7 +67,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
             <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排与待办</strong><span className="appearance-sample-plan-row"><AaosIcon name="Review" size={13}/>复习与学习 · 样板</span><span className="appearance-sample-plan-row"><AaosIcon name="Source" size={13}/>已保存文档 · 样板</span></div>
           </div>
         </div>
-        <p>外观与当前窗口同步。固定导航预览为宽屏布局；窄窗继续浮出。样板不读取个人记录。</p>
+        <p>外观与当前窗口同步。左侧导航覆盖在内容上方，阅读区宽度保持不变。样板不读取个人记录。</p>
       </GlassSurface>
       <GlassSurface as="section" material="pane" lens={false} className="appearance-preference-controls sideglass-appearance-pane" aria-label="外观设置操作">
         <div className="appearance-preference-heading">
@@ -97,14 +97,14 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
     materials: <><p>导入资料、查看来源与版本、发起检索分别在对应工作区完成。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="资料业务入口">{shortcut("16","导入导出与互通")}{shortcut("20","版本、来源与历史")}{shortcut("05","研究空间与检索")}</div>}
       <p>此处尚不能编辑解析规则、检索来源或外部资料库连接。</p></>,
-    extensions: <><p>在「资源与扩展」管理已登记资源、连接状态与工作区开关。具体任务是否可用仍需在对应业务页核对。</p>
+    extensions: <><p>在「资源与扩展」查看学科模板、接入来源和本机运行设置。在能力目录查找操作位置与使用条件。</p>
       {onOpenPage && <div className="stitch-settings-shortcuts" role="group" aria-label="扩展与能力入口">{shortcut("15","资源与扩展")}{shortcut("17","全部能力与未来蓝图")}</div>}
-      <p>尚未接入的扩展可在能力目录查看计划位置，不会在此提供虚假安装或启停操作。</p></>,
+      <p>登记的扩展可能尚未安装。使用前请分别确认组件是否就绪、当前工作区是否启用，以及是否已授权本次操作。</p></>,
     workspace: <BackupPanel hasUnsavedDrafts={hasUnsavedDrafts} />,
     privacy: <><FutureHostBoundary page="P19" anchor="settings.privacy" active={futureHostActive&&active==="privacy"}
       scope={futureHost.scope} object={settingsHostObject(futureHost.scope)} objectScope={futureHost.scope}/>
-      <p>全局联网、外发与日志策略的编辑入口尚未接入此分区。</p><p>可在 AI 库的「授权上下文」管理可用知识、用途、操作与时限。查看诊断不会修改授权。</p>
-      <div className="stitch-settings-shortcuts" role="group" aria-label="权限与诊断入口">{shortcut("13","打开项目记忆与上下文")}<DiagnosticCenterTrigger showLabel /></div></>,
+      <p>全局联网、外发与日志策略的编辑入口尚未接入此分区。</p><p>进入 AI 库后，在左侧导航抽屉中依次选择「知识与记忆」和「授权上下文」。选择要授权的知识，指定用途、允许的操作和到期时间。草稿不会授权。</p>
+      <div className="stitch-settings-shortcuts" role="group" aria-label="权限入口">{shortcut("13","前往 AI 库")}</div></>,
     diagnostics: <><p>查看现有服务和工作区诊断，状态以实际回执为准。</p><DiagnosticCenterTrigger showLabel /></>,
   };
 

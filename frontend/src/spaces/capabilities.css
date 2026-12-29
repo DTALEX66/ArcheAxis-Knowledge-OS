@@ -134,23 +134,16 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   border:0; box-shadow:none; background:var(--ax-hover);
 }
 
-/* P18 explicit unselected details: one compact common outer glass frame
- * and a contained empty task, not a full-height editor with an opaque strip.
- * The marker is absent for the retained catalog and every selected detail;
- * their fixed frame, actual scroll regions and open evidence are unchanged. */
+/* Keep the one shared stage. Short empty prompts sit inside its scroll owner. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="18"] .aaos-page-shell.capability-detail-awaiting-selection[data-sideglass-dock-frame] > .aaos-page-content > .sideglass-stage-body {
-  --sideglass-paper-min:0px;
-  block-size:auto;min-block-size:0;align-self:start;
-  & > .stitch-capability-space {flex:0 1 auto}
-  & > .stitch-capability-space > [role="tabpanel"]:not([hidden]) {flex:0 1 auto}
   & > .stitch-capability-space > [role="tabpanel"]:not([hidden]) > [data-section="details"] {
-    flex:0 1 auto;
+    display:grid;align-content:center;justify-items:center;
     & > .aaos-empty {
       background:var(--sideglass-contained-panel,var(--commercial-panel));
       border-color:var(--sideglass-edge);box-shadow:none;
       border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
-      flex-wrap:wrap;align-items:center;
+      flex-wrap:wrap;align-items:center;max-inline-size:52rem;
       padding:clamp(16px,1.5vw,24px);
       & > .aaos-empty-text {flex:1 1 16rem;min-inline-size:0}
       & > .aaos-empty-action {max-inline-size:100%;margin-inline-start:auto;flex-wrap:wrap}

@@ -31,7 +31,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-history-navigation button.tide-history-current {margin-inline-start:auto}
   & .tide-study-wrap :is(h2,h3,h4,p){margin:0;color:inherit}
   & .tide-study-wrap button:not(:disabled), & summary {cursor:pointer}
-  & .tide-study-wrap button {
+  & .tide-study-wrap button:where(:not(.aaos-rail-item)) {
     display:inline-flex;align-items:center;justify-content:center;gap:8px;
     min-height:39px;height:auto;max-width:100%;padding:8px 16px;border-radius:16px;
     background:linear-gradient(160deg,var(--mist),transparent),var(--wash);color:inherit;
@@ -56,14 +56,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-study-title p,& .tide-study-hero p {font:400 14px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--commercial-muted);margin:0 0 8px}
   & .tide-study-actions {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   & .tide-study-nav {display:block;border:0;padding:0;background:none;margin:0}
-  & .tide-study-tabs {
-    display:flex;align-items:center;gap:2px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:4px;
-    border:1px solid var(--lens-edge);border-radius:40px;
-    background:linear-gradient(175deg,var(--rail),var(--low)),var(--mist);
-    box-shadow:inset 0 1px 3px #0c342611,0 1px var(--sheen)
-  }
-  & .tide-study-tabs button {padding:7px 14px;border-radius:40px;min-height:34px;border:0;box-shadow:none;background:none;color:var(--commercial-muted)}
-  & .tide-study-tabs button[aria-pressed=true] {box-shadow:var(--bevel),var(--depth);background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);color:var(--sea)}
+  & .research-entry-guidance {max-width:52em;color:var(--commercial-muted);line-height:1.65}
+  & .research-note-section > header {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  & .research-note-section > header h3 {font-size:var(--ax-text-body);font-weight:600}
+  & .research-note-section + .research-note-section {border-top:1px solid var(--commercial-edge);padding-block-start:12px}
+  & .research-note-section > article {padding:0;background:none;border:0}
+  & .research-note-section .research-reference-list:empty {display:none}
+  & .research-note-section .research-reference-actions {display:flex;flex-wrap:wrap;gap:8px}
   & .study-chip {display:inline-block;color:var(--commercial-muted);border-radius:7px;background:var(--commercial-subtle);padding:4px 10px;font-size:13px;line-height:1.5;font-weight:500}
   /* The summary is text, never a stock picture. The saved work owns the first
      screen, so the summary block stays compact and single column. */
@@ -227,12 +226,12 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
  * its existing outer peer frame and show the actual next steps. No nested
  * second glass card or invented research records. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study .sideglass-research-library[data-empty-topics="true"] {
-  min-block-size:clamp(252px,32vh,336px);
-  align-content:start;
+  min-block-size:var(--sideglass-work-min,auto);
+  align-content:stretch;grid-template-rows:auto minmax(min-content,1fr);
   gap:clamp(12px,2vh,20px);
   & > .aaos-empty {
-    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;
-    width:100%;max-inline-size:none;min-block-size:0;gap:12px 16px;
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;align-self:center;justify-self:center;
+    width:100%;max-inline-size:42rem;min-block-size:0;gap:12px 16px;
     padding:clamp(14px,2vw,30px) 0;
     background:transparent;border:0;box-shadow:none;
   }
