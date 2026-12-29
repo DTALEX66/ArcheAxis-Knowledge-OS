@@ -14,25 +14,27 @@
 | 任务 B 首轮 P15 提交 | `66c8a4dad7ba50aeae9c0e12a3078ba77251520f`，tree `971f8015656f86c8a9b286fb2edb4a3e1820e317` |
 | 任务 B 后续提交链（均已普通推送） | `f41ee041`（文档绑定）→ `4f526114`（file_lock/stager/mock 等）→ `d99d8183` → `9b0a2c0d`（CI `52349534494` 受测提交）→ `d5137d98` → `7da8eee0` → `b76cf935`（linked worktree `.project-local` 边界）→ `5db9ab60`（探针诊断回执 + ASR 体下载 300s 预算，tree `df46f79e5edf9a7c9d9a77e863bef80ee1f1765a`）→ `900fd45586e3a19010ac7ccbee87ccf5b79da695`（环境注册表 WinError 448 fail-closed 等，tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`） |
 | 任务 B 最终全量测试绑定提交 | `900fd45586e3a19010ac7ccbee87ccf5b79da695`，tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`（启动前 `git status --porcelain` 为空，`WORKTREE_CLEAN`；本交付文档后续提交仅改本 `.md` 文件，代码与测试子树哈希不变） |
-| 任务 A 最新本地状态（只读观察，未合流） | `work/aaos-frontend-polish` 本地 HEAD `919a16c61b1bf216860b6252fbcd19d5e9fe1559`（2026-12-29 03:41 +0800），未推送远端；`ui-a` 工作树仍有 12 个未提交前端文件修改；A 未声明完成，本任务未做 A/B 合流 |
+| 任务 A 最新本地状态（只读观察，未合流） | `work/aaos-frontend-polish` 本地 HEAD `5d61e301516e061f0bde55c2626a0a2074c779ae`（2026-12-29 08:43 +0800，`test(ui): assert receipt reads never enumerate processing sources`），工作树干净（`GIT_OPTIONAL_LOCKS=0` 只读核实），远端 `work/aaos-frontend-polish` 仍未推送；A 未声明完成，本任务未做 A/B 合流 |
 | 本地主检出 | `04a62f50982fafba31c1ac7c94a2bf6bb1de76ad`（相对远端 `origin/integration/aaos-current@348edf5f` 落后 33、领先 0，是其纯祖先，且已被远端 `integration/aaos-current` 与 `archive/aaos-history` 包含；未写入任何源文件，无需回退） |
 
 ## 2. 业务对账结果（登记 ≠ 实现）
 
-生成器：`scripts/maintenance/generate_backend_reconciliation.py --check`（可重复、可核验）。
-产物：[535 行逐条 CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv) · [对账摘要](AAOS-BACKEND-CAPABILITY-RECONCILIATION.md) · [接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。
+生成器：`scripts/maintenance/generate_backend_reconciliation.py`（无参数重新生成；`--check` 在内存生成后与磁盘原始 UTF-8 字节比对、不一致即非零退出且绝不覆盖文件）。
+产物：[535 行逐条 CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv) · [对账摘要](AAOS-BACKEND-CAPABILITY-RECONCILIATION.md) · [接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md) · [A 接线交付说明](AAOS-BACKEND-A-WIRING-HANDOFF.md) · [A 接线机器合同 JSON](AAOS-BACKEND-A-WIRING-HANDOFF.json)。回归测试：`tests/maintenance/test_backend_reconciliation.py`。
 
-| 后端判定 | 条数 | 含义 |
-| --- | ---: | --- |
-| 已实现（接口就绪，叶级未核） | 235 | 能力族已实现且页级 Core 命令与真实路由命中；不等于叶级运行资格 |
-| 部分（互通方向登记） | 185 | 历史 37 平台×5 方向目录；104 PARTIAL / 81 NOT_EXECUTED |
-| 未接入（能力族未实现） | 69 | `config/capability-map.v1.json` 中 5 个 `not_implemented` 族 |
-| 未来扩展（未接入） | 26 | F01–F26，`PLANNED_NOT_INTEGRATED`，无 Core 操作 |
-| 未接入（研究登记） | 20 | 调研补充，仅研究来源 |
+| 后端判定（互斥，合计 535） | 条数 | 含义 | A 三桶归类 |
+| --- | ---: | --- | --- |
+| 已实现（接口就绪，叶级未核） | 235 | 页级 Core 命令与真实路由命中；不等于叶级运行资格 | 真实后端已接通（接口就绪，叶级未核） |
+| 部分（互通方向登记） | 185 | 历史 37 平台×5 方向目录；基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 受限 roundtrip（非 PASS）/ 101 PARTIAL_HISTORICAL / 81 NOT_EXECUTED | 需接线（互通方向受限，页级命令不等于互通能力） |
+| 未接入（能力族未实现） | 69 | `config/capability-map.v1.json` 中 **6 个** `not_implemented` 族（`CAP-0070/0080/0100/0130/0150/0160`） | 仅预留 |
+| 未来扩展（未接入） | 26 | F01–F26，`PLANNED_NOT_INTEGRATED`，无自有 Core 操作；**已含于 535 内，不重复相加** | 仅预留 |
+| 未接入（研究登记） | 20 | 调研补充，仅研究来源 | 仅预留 |
 
-独立口径（不与 535 混算）：169 个规范 Core 操作（`packages/contracts/v1/core-command.schema.json`）+ 1 个原生专用命令 `workspace_restore_preview`（`invoke("workspace_restore_preview")`，`POST /api/v2/workspace/restore/preview`）+ 174 条 Rust 路由 + 16 个能力族（8 core_native、5 worker_backed、5 not_implemented）+ 18 条声明 worker 路由；页级列出的 Core 命令 **94/169**，全部在真实 Core 路由中命中；535 条 `leaf_runtime_qualified=false` 全部保持。
+A 三桶互斥合计：`235 + 185 + 115 = 535`（「仅预留」= 69+26+20=115）。权威 ID 总数为 **535 个唯一值**，不能写成「535+26=561」。
 
-**任务 A 契约**：统一通过 `executeCoreCommand(operation, payload)` 调用 169 个规范操作；不得直连 URL、绕过 JSON Schema、自造操作名或为 F01–F26 渲染可执行按钮。接口变更先记录并通知合流负责人，共享同一合同版本。
+独立口径（不与 535 混算）：169 个规范 Core 操作（`packages/contracts/v1/core-command.schema.json`）+ 1 个桥枚举附加项 `workspace_restore_preview`（`POST /api/v2/workspace/restore/preview`，专用调用为 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`）= 170 个桥操作（全部逐操作 method+path 经符号求值与 `crates/` 路由核对命中）；`crates/` 共 174 条不同路由路径（195 个唯一 `method+path` 组合）；Tauri `generate_handler!` 注册 22 个原生命令（`core_command` 统一桥 + 21 个专用命令）；16 个能力族由 `config/capability-map.v1.json` 自动计算为 **5 core_native、5 worker_backed、6 not_implemented**（旧文误写 8/5/5 已更正，不提升能力状态）+ 18 条声明 worker 路由；页级列出的 Core 命令 **94/169** 命中真实路由；535 条 `leaf_runtime_qualified=false` 全部保持。169 个规范操作中 97 个在 `core.ts` 有前端响应断言，其余 72 个直返 `response.body`（已在接线交付 JSON 中逐条列出）。
+
+**任务 A 契约**：A 任务书中的 `executeCoreCommand(operation, payload)` 对应 `frontend/src/api/core.ts` 的真实导出 **`coreCommand(operation, payload)`**（`executeCoreCommand` 为同模块未导出内部函数，由 `coreCommand` 转调，底层 `invoke("core_command", { request: { operation, payload } })`）；169 个规范操作不得直连 URL、绕过 JSON Schema、自造操作名或为 F01–F26 渲染可执行按钮。接口变更先记录并通知合流负责人，共享同一合同版本。
 
 ## 3. 四库本地存储与缓存策略
 

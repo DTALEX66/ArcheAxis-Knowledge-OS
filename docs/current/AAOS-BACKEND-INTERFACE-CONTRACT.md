@@ -1,202 +1,227 @@
-# AAOS 后端接口合同（169 个规范 Core 操作 + 1 个原生专用命令 + 26 个未来预留槽）
+# AAOS 后端接口合同（169 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）
 
-本文件由 `src-tauri/src/core_bridge.rs`、`packages/contracts/v1/core-command.schema.json`、`crates/archeaxis-api/` 路由与前端响应 DTO 映射派生；任务 A 以此为实现边界，接口变更须先通知合流负责人。
+本文件由 `src-tauri/src/core_bridge.rs`（逐操作符号求值 `route` 分支，含 `providers.rs`）、`packages/contracts/v1/core-command.schema.json`、`crates/` Axum 路由与 `frontend/src/api/core.ts` 派生。任务 A 不得凭组内兄弟命令猜测 method/path；以下每行 method/path 均已在 Rust 路由核验。
 
 ## 1. 调用与信封
 
-- 唯一入口：原生桥 `executeCoreCommand(operation, payload)`；payload 为 `{body?, ...}` 对象，由 `src-tauri/src/core_bridge.rs` 校验后转为 HTTP `method + path + body` 发给 Rust Core。前端不得拼接 URL、不得直连凭据或直接写 SQLite/CAS。
-- Schema：`packages/contracts/v1/core-command.schema.json` 与 `packages/contracts/v1/core-document.schema.json`；响应 DTO 使用 JSON Schema 断言（`frontend/src/api/generated/core-contract.ts`）。
-- 对象身份：原件以 `(source_id, source_revision)` 与逐字节 SHA-256 固定；派生对象以 `(document_id, version, content_sha256)` 固定；引用锚点保存页/段/字幕时间/单元格坐标；「我的资源」以 `PersonalResourcePin{kind,id,revision}` 与 `workspace_id + restore_epoch` 绑定。
-- 错误语义：Core 返回结构化错误码（如 `CORE_COMMAND_*`、`CORE_*_INVALID`、`CORE_*_REQUIRED`、`CORE_RELATION_PROVENANCE_INVALID`、`CORE_SEMANTIC_BINDING_INVALID`）；缺对象/权限不足/版本冲突/恢复代次不匹配分别按 Missing/Forbidden/Conflict/Stale 处理，不把拒绝渲染为成功，也不静默替换对象或版本。
-- 权限：普通资料/知识/笔记保存不要求联网或人工事实审批；AI 采纳、上下文包、外发检索与真实模型调用需显式有效授权（版本绑定、可撤回、过期失败）；权限过滤在 `personal_resources_query` 的分页与计数之前完成。
-- 幂等与任务状态：写操作携带对象/版本/预期修订（如 `expected_revision`）时冲突返回 Conflict；长任务通过 `job_enqueue`/`job_execute`/`job_execution_status`/`job_execution_cancel`/`job_output`与 `material_question_*`/`conversation_*`/`public_research_cancel` 管理，取消/重试保留原回执，不覆盖历史。
-- 数据归属与迁移：Rust Core 为唯一写入者；备份/恢复通过 `workspace_backup(s)`/`project_handoff_*` 绑定`restore_epoch`，恢复后旧读位需重新绑定；不得 dual-write 旧库。
-- 测试：`tests/contract/`、`crates/archeaxis-api/tests/`、`tests/workers/`；接口存在不等于叶级业务验收通过。
+- 前端代码入口：`import { coreCommand } from "./api/core"` → `coreCommand<T>(operation, payload = {})`。该导出函数内部调用同模块未导出的 `executeCoreCommand`，再执行 `window.__TAURI__.core.invoke("core_command", { request: { operation, payload } })`。
+- 前端响应断言覆盖：169 个规范操作中 **97** 个在 `core.ts` 有 DTO/专用回读断言；其余 **72** 个由 `core.ts` 直返 `response.body`（无前端 DTO 断言），A 消费这些命令时必须按 Core schema/类型自行防御式读取（清单见接线交付 JSON `canonical_operations_without_frontend_response_assertion`）。
+- `payload` 必须是 JSON object（否则桥拒绝 `CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED`）。顶层放路径/查询参数；当桥要求 `body()` 时须携带唯一或要求的 `"body"` 对象键。部分命令严格要求 `payload` 只有 `{"body": ...}` 一个键（下表「仅 body」列标 `是`），多放顶层字段会在桥层被 `CORE_*_PAYLOAD_INVALID` 拒绝。
+- 对象身份：原件以 `(source_id, source_revision)` 与逐字节 SHA-256 固定；派生对象以 `(document_id, version, content_sha256)` 固定；锚点保存页/段/字幕时间/单元格坐标；「我的资源」以 `PersonalResourcePin{kind,id,revision}`（`revision = "<version>:<content_sha256>"`）与 `workspace_id + restore_epoch` 绑定。
+- 错误与拒绝：`core_command` Tauri 层字符串拒绝（如 `CORE_COMMAND_BODY_REQUIRED`、`CORE_*_PAYLOAD_INVALID`、`CORE_COMMAND_BODY_TOO_LARGE`）被 `core.ts` 捕获并映射为 `ApiError(502, ..., "unavailable")`（除模型预览与公开检索前缀特例映射 422 `"incompatible"`）；Core HTTP 非 2xx 返回 `Reply{status, body}`，一般映射 `401/403 → code="unauthorized"`、其余 `"unavailable"`，409 提示版本冲突，`job_execute` 409 满足 `jobAdmissionRefusal` 时附带 `jobAdmission` 回执。详见接线说明第 5 节。
+- 预算：下表「超时s / 请求B / 响应B」来自 `core_bridge.rs` 的 `transport_timeout`、`request_byte_limit`、`response_byte_limit`（作用在内部 JSON body 序列化字节上）。
 
-## 2. 169 个规范可用操作
+## 2. 169 个规范可用操作（逐一 method + path 核验）
 
-| 操作 | 方法 | 路径 | 已声明响应 DTO | 状态 |
-| --- | --- | --- | --- | --- |
-| `ai_asset_packet` | POST | `/api/v1/ai/context-packets` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ai_assets_list` | GET | `/api/v1/ai/assets` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `anchor_create` | POST | `/api/v1/sources/{}/anchors` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `anchor_resolve` | GET | `/api/v1/sources/{}/anchors/{}/resolve` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `anchors_list` | GET | `/api/v1/sources/{}/anchors` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `assessment_create` | POST | `/api/v1/learning/items/{}/assessment` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `assessment_get` | GET | `/api/v1/learning/items/{}/assessment` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `benchmark_case_create` | POST | `/api/v1/machine/benchmark-cases` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `benchmark_case_get` | GET | `/api/v1/machine/benchmark-cases/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `benchmark_cases_list` | GET | `/api/v1/machine/benchmark-cases` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `benchmark_trial_get` | GET | `/api/v1/machine/benchmark-trials/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `benchmark_trial_plan` | POST | `/api/v1/machine/benchmark-cases` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `benchmark_trials_list` | GET | `/api/v1/machine/benchmark-trials` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `capabilities_list` | GET | `/api/v1/capabilities` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `capability_set_enabled` | PUT | `/api/v1/capabilities/{capability}/enabled` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `capability_template_change` | PUT | `/api/v1/capabilities/template.T3/definition` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `capability_template_read` | GET | `/api/v1/capabilities/template.T3` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `character_memory_apply` | POST | `/api/v1/character-memory` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `character_memory_context` | GET | `/api/v1/character-memory/context` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `character_memory_export` | GET | `/api/v1/character-memory/export` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `character_memory_get` | GET | `/api/v1/character-memory/context` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `collection_query` | GET | `/api/v1/documents/{}/collection?{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `configuration_plans_read` | GET | `/api/v1/configuration-plans` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `conversation_cancel` | POST | `/api/v1/conversation/cancel` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `conversation_history` | POST | `/api/v1/conversation/history` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `conversation_request` | POST | `/api/v1/conversation/requests` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `conversation_session_create` | POST | `/api/v1/conversation/sessions` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `conversation_status` | POST | `/api/v1/conversation/status` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_from_knowledge` | POST | `/api/v1/courses/from-knowledge` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_get` | GET | `/api/v1/courses/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_lesson_snapshot_read` | POST | `/api/v1/courses/{}/lesson-snapshot{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_lesson_snapshot_save` | POST | `/api/v1/courses/{}/lesson-snapshot{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_list` | GET | `/api/v1/courses{suffix}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_openmaic_interactive_outline_generate` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_openmaic_outline_generate` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_openmaic_package_projection` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_openmaic_pptx_visual_import` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_openmaic_scene_create` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_openmaic_scene_generate` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `course_render` | POST | `/api/v1/courses/{}/render` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_check_execute` | POST | `/api/v1/documents/{}/checks/execute` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_check_record` | POST | `/api/v1/documents/{}/checks` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_checks` | GET | `/api/v1/documents/{}/checks` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_create` | POST | `/api/v1/documents` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_draft` | PUT | `/api/v1/documents/{}/draft` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_export` | GET | `/api/v1/documents/{}/export?format={format}{bound_files}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_export_save` | GET | `/api/v1/documents/{}/export?format={format}{bound_files}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_get` | GET | `/api/v1/documents/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_graph` | GET | `/api/v1/documents/{}/relations{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_package_export` | GET | `/api/v1/documents/{}/package` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_package_import` | POST | `/api/v1/document-packages/import` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_restore` | POST | `/api/v1/documents/{}/restore` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `document_version` | GET | `/api/v1/documents/{}/versions/{version}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `documents_list` | GET | `/api/v1/documents` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ingest_batch_get` | GET | `/api/v1/ingest-batches` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ingest_batch_register` | POST | `/api/v1/ingest-batches` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ingest_batches_list` | GET | `/api/v1/ingest-batches` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ingest_member_enqueue` | POST | `/api/v1/ingest-batches` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ingest_member_import` | POST | `/api/v1/ingest-batches` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ingest_member_relations_apply` | POST | `/api/v1/ingest-batches/{}/members/{ordinal}/relations` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `job_enqueue` | POST | `/api/v1/jobs` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `job_execute` | POST | `/api/v1/jobs/{}/executions` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `job_execution_cancel` | POST | `/api/v1/jobs/{}/executions/{}/cancel` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `job_execution_status` | GET | `/api/v1/jobs/{}/execution-status` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `job_output` | GET | `/api/v1/jobs/{}/outputs/{kind}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `job_quality` | GET | `/api/v1/jobs/{}/quality` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `jobs_get` | GET | `/api/v1/jobs/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `knowledge_from_research_transform` | POST | `/api/v1/knowledge-items/from-research-transform` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `knowledge_from_transform` | POST | `/api/v1/knowledge-items/from-transform` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `knowledge_get` | GET | `/api/v1/knowledge-items/{}/v3` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `knowledge_ledger_list` | GET | `/api/v1/knowledge-items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `knowledge_qualification` | GET | `/api/v1/knowledge-items/{}/qualification` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `knowledge_review` | POST | `/api/v1/knowledge/{}/review/versioned` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `layout_read` | GET | `/api/v1/workspace/layout?device_id={device}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `layout_recover` | PUT | `/api/v1/workspace/layout/recover` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `layout_write` | PUT | `/api/v1/workspace/layout` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_practice_grade` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_practice_import` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_question_accept` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_question_turn` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_question_turn_cancel` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_question_turn_status` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_question_view` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_deeptutor_teaching_feedback` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_history` | GET | `/api/v1/learning/events/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_items` | GET | `/api/v1/learning/items` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_activity_create` | POST | `/api/v1/learning/provider-activities` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_activity_get` | GET | `/api/v1/learning/provider-activities/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_answer_draft_read` | GET | `/api/v1/learning/provider-activities/{}/attempts/{}/answer-draft` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_answer_draft_write` | GET | `/api/v1/learning/provider-activities/{}/attempts/{}/answer-draft` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_attempt_cancel` | POST | `/api/v1/learning/provider-activities/{}/attempts/{}/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_attempt_start` | POST | `/api/v1/learning/provider-activities/{}/attempts` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_provider_attempt_submit` | POST | `/api/v1/learning/provider-activities/{}/attempts/{}/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_reference` | POST | `/api/v1/learning/items/{}/references` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_review` | POST | `/api/v1/learning/reviews` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `learning_state` | GET | `/api/v1/learning/items/{}/state` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_answer` | POST | `/api/v1/machine/answers` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_answer_snapshot` | GET | `/api/v1/machine/answers/{}/snapshot` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_configuration` | GET | `/api/v1/machine/configuration` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_contexts_list` | GET | `/api/v1/machine/{path}{suffix}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_correction` | POST | `/api/v1/machine/corrections` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_evaluation_create` | POST | `/api/v1/machine/evaluations` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_evaluations_list` | GET | `/api/v1/machine/{path}{suffix}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_inventory` | POST | `/api/v1/machine/inventory` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_retest` | POST | `/api/v1/machine/retests` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_rubric_create` | POST | `/api/v1/machine/rubrics` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_rubrics_list` | GET | `/api/v1/machine/{path}{suffix}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_task_get` | GET | `/api/v1/machine/tasks/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `machine_tasks_list` | GET | `/api/v1/machine/tasks{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_context_prepare` | POST | `/api/v1/material/context` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_question` | POST | `/api/v1/material/questions` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_question_cancel` | POST | `/api/v1/material/questions/cancel` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_question_status` | POST | `/api/v1/material/questions/status` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_question_submit` | POST | `/api/v1/material/questions/submissions` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_review_read` | PUT | `/api/v1/material-reviews/read` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `material_review_record` | PUT | `/api/v1/material-reviews/record` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `mobile_materials` | POST | `/api/v1/mobile/materials` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `model_configuration_get` | GET | `/api/v1/model-configuration` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `model_configuration_put` | PUT | `/api/v1/model-configuration` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `model_configuration_resolve` | POST | `/api/v1/model-configuration/resolve` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `model_provider_resolve` | POST | `/api/v1/model-providers/resolve` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `model_providers_list` | GET | `/api/v1/model-providers` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `operation_failure_log_append` | POST | `/api/v1/workspace/operation-failures/{action}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `operation_failure_log_clear` | POST | `/api/v1/workspace/operation-failures/{action}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `operation_failure_log_read` | POST | `/api/v1/workspace/operation-failures/{action}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `operation_readiness` | POST | `/api/v1/operation-readiness` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `personal_resources_organize` | POST | `/api/v1/personal-resources/organize` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `personal_resources_preview` | POST | `/api/v1/personal-resources/preview` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `personal_resources_query` | POST | `/api/v1/personal-resources/query` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `project_handoff_preview` | POST | `/api/v1/project-handoff/preview` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `project_handoff_snapshot` | POST | `/api/v1/project-handoff/snapshot` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_cancel` | POST | `/api/v1/research/public/cancel` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_egress_grant` | POST | `/api/v1/research/public/egress-grants` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_egress_revoke` | POST | `/api/v1/research/public/egress-grants/revoke` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_list` | POST | `/api/v1/research/public/list` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_materialize` | POST | `/api/v1/research/public/materialize` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_read` | POST | `/api/v1/research/public/read` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `public_research_search` | POST | `/api/v1/research/public/search` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `reading_place_read` | GET | `/api/v1/reading-place` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `reading_place_write` | PUT | `/api/v1/reading-place` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `search` | GET | `/api/v1/search?{query}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `semantic_search` | POST | `/api/v1/search/semantic` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_get` | GET | `/api/v1/sources/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_import` | POST | `/api/v1/imports` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_job_format_qualification` | GET | `/api/v1/sources/{}/jobs/{}/format-qualification` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_job_transform` | GET | `/api/v1/sources/{}/jobs/{}/transform` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_jobs` | GET | `/api/v1/sources/{}/jobs` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_members` | GET | `/api/v1/sources/{}/members` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_original` | GET | `/api/v1/sources/{}/original` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `source_pages` | GET | `/api/v1/sources/{}/pages` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `sources_list` | GET | `/api/v1/sources` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `system_version` | GET | `/api/v1/system/version` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_create` | POST | `/api/v2/teaching/records` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_export` | GET | `/api/v2/teaching/records/{}/export` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_get` | GET | `/api/v2/teaching/records/{}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_import` | POST | `/api/v2/teaching/imports` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_import_preview` | POST | `/api/v2/teaching/imports/preview` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_list` | GET | `/api/v2/teaching/records{suffix}` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `teaching_withdraw` | POST | `/api/v2/teaching/withdrawals` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_cancel_machine` | POST | `/api/v1/workspace/ui-state/cancel-machine` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_clear_job` | POST | `/api/v1/workspace/ui-state/clear-job` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_clear_machine` | POST | `/api/v1/workspace/ui-state/clear-machine` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_clear_saved` | POST | `/api/v1/workspace/ui-state/clear-saved` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_machine_status` | POST | `/api/v1/workspace/ui-state/machine-status` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_read` | GET | `/api/v1/workspace/ui-state` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_recover` | POST | `/api/v1/workspace/ui-state/recover` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `ui_state_write` | PUT | `/api/v1/workspace/ui-state` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `workspace_backup` | POST | `/api/v1/workspace/backups` | `见 core-document.schema.json` | 可用（Core 路由已核） |
-| `workspace_backups` | GET | `/api/v1/workspace/backups` | `见 core-document.schema.json` | 可用（Core 路由已核） |
+| 操作 | 方法 | 路径模板 | 顶层 payload 键（粗体=必填 body） | 仅 body | 响应校验 / DTO | 超时s | 请求B | 响应B |
+| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| `ai_asset_packet` | POST | `/api/v1/ai/context-packets` | **`body`** | 否 | 专用断言 `assertAiAssetDto("AssetPacketResponse")` | 30 | 8388608 | 25165824 |
+| `ai_assets_list` | GET | `/api/v1/ai/assets` | `cursor` | 否 | 专用断言 `assertAiAssetDto("AiAssetsPage")` | 30 | 8388608 | 25165824 |
+| `anchor_create` | POST | `/api/v1/sources/{source_id}/anchors` | **`body`**、`source_id` | 否 | `AnchorDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `anchor_resolve` | GET | `/api/v1/sources/{source_id}/anchors/{anchor_id}/resolve` | `anchor_id`、`source_id` | 否 | `AnchorResolutionDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `anchors_list` | GET | `/api/v1/sources/{source_id}/anchors` | `source_id` | 否 | `AnchorsListDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `assessment_create` | POST | `/api/v1/learning/items/{item_key}/assessment` | **`body`**、`item_key` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `assessment_get` | GET | `/api/v1/learning/items/{item_key}/assessment` | `item_key` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `benchmark_case_create` | POST | `/api/v1/machine/benchmark-cases` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `benchmark_case_get` | GET | `/api/v1/machine/benchmark-cases/{case_id}` | `case_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `benchmark_cases_list` | GET | `/api/v1/machine/benchmark-cases` | `cursor` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `benchmark_trial_get` | GET | `/api/v1/machine/benchmark-trials/{trial_id}` | `trial_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `benchmark_trial_plan` | POST | `/api/v1/machine/benchmark-trials` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `benchmark_trials_list` | GET | `/api/v1/machine/benchmark-trials` | `case_id`、`cursor` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `capabilities_list` | GET | `/api/v1/capabilities` | `{}`（空对象） | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `capability_set_enabled` | PUT | `/api/v1/capabilities/{capability}/enabled` | **`body`**、`capability`、`enabled` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `capability_template_change` | PUT | `/api/v1/capabilities/template.T3/definition` | `action`、**`body`**、`expected_epoch`、`sha256`、`version` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `capability_template_read` | GET | `/api/v1/capabilities/template.T3` | `{}`（空对象） | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `character_memory_apply` | POST | `/api/v1/character-memory` | **`body`** | 否 | `CharacterMemoryReceipt`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `character_memory_context` | GET | `/api/v1/character-memory/context` | `{}`（空对象） | 否 | `CharacterContext`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `character_memory_export` | GET | `/api/v1/character-memory/export` | `{}`（空对象） | 否 | `CharacterMemoryExport`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `character_memory_get` | GET | `/api/v1/character-memory` | `{}`（空对象） | 否 | `CharacterProfile`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `collection_query` | GET | `/api/v1/documents/{document_id}/collection` | `document_id`、`version`、`view_id` | 否 | 专用断言 `assertCollectionDto("CollectionQueryDto")` | 30 | 8388608 | 25165824 |
+| `configuration_plans_read` | GET | `/api/v1/configuration-plans` | `{}`（空对象） | 否 | `ConfigurationPlanCatalog`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `conversation_cancel` | POST | `/api/v1/conversation/cancel` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `conversation_history` | POST | `/api/v1/conversation/history` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `conversation_request` | POST | `/api/v1/conversation/requests` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 135 | 8388608 | 25165824 |
+| `conversation_session_create` | POST | `/api/v1/conversation/sessions` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `conversation_status` | POST | `/api/v1/conversation/status` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `course_from_knowledge` | POST | `/api/v1/courses/from-knowledge` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 60 | 8388608 | 25165824 |
+| `course_get` | GET | `/api/v1/courses/{course_id}` | `course_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `course_lesson_snapshot_read` | POST | `/api/v1/courses/{course_id}/lesson-snapshot/read` | **`body`**、`course_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `course_lesson_snapshot_save` | POST | `/api/v1/courses/{course_id}/lesson-snapshot` | **`body`**、`course_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 60 | 8388608 | 25165824 |
+| `course_list` | GET | `/api/v1/courses` | `cursor` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `course_openmaic_interactive_outline_generate` | POST | `/api/v1/courses/openmaic/outlines/generate-interactive` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 210 | 8388608 | 25165824 |
+| `course_openmaic_outline_generate` | POST | `/api/v1/courses/openmaic/outlines/generate` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 210 | 8388608 | 25165824 |
+| `course_openmaic_package_projection` | POST | `/api/v1/courses/openmaic/package-projection` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `course_openmaic_pptx_visual_import` | POST | `/api/v1/courses/openmaic/pptx-visual-import` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 110 | 8388608 | 25165824 |
+| `course_openmaic_scene_create` | POST | `/api/v1/courses/openmaic/scenes` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 60 | 8388608 | 25165824 |
+| `course_openmaic_scene_generate` | POST | `/api/v1/courses/openmaic/scenes/generate` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 830 | 8388608 | 25165824 |
+| `course_render` | POST | `/api/v1/courses/{course_id}/render` | **`body`**、`course_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 60 | 8388608 | 25165824 |
+| `document_check_execute` | POST | `/api/v1/documents/{document_id}/checks/execute` | **`body`**、`document_id` | 否 | `DocumentCheckDto`（assertCoreDto） | 160 | 8388608 | 25165824 |
+| `document_check_record` | POST | `/api/v1/documents/{document_id}/checks` | **`body`**、`document_id` | 否 | `DocumentCheckDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_checks` | GET | `/api/v1/documents/{document_id}/checks` | `document_id`、`offset`、`version` | 否 | `DocumentChecksDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_create` | POST | `/api/v1/documents` | **`body`** | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_draft` | PUT | `/api/v1/documents/{document_id}/draft` | **`body`**、`document_id` | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_export` | GET | `/api/v1/documents/{document_id}/export` | `document_id`、`format` | 否 | `DocumentExportDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_export_save` | GET | `/api/v1/documents/{document_id}/export` | `document_id`、`expected_content_sha256`、`expected_version`、`format` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 41943040 |
+| `document_get` | GET | `/api/v1/documents/{document_id}` | `document_id` | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_graph` | GET | `/api/v1/documents/{document_id}/relations` | `cursor`、`document_id`、`provenance`、`version` | 否 | 专用断言 `payload.provenance===true 时 checkRelationProvenance(response.body)` | 30 | 8388608 | 25165824 |
+| `document_package_export` | GET | `/api/v1/documents/{document_id}/package` | `document_id`、`version` | 否 | `DocumentPackageDto`（assertCoreDto） | 30 | 8388608 | 41943040 |
+| `document_package_import` | POST | `/api/v1/document-packages/import` | **`body`** | 否 | `DocumentPackageImportDto`（assertCoreDto） | 30 | 42008576 | 25165824 |
+| `document_restore` | POST | `/api/v1/documents/{document_id}/restore` | **`body`**、`document_id` | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `document_version` | GET | `/api/v1/documents/{document_id}/versions/{version}` | `document_id`、`version` | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `documents_list` | GET | `/api/v1/documents` | `cursor`、`include_research` | 否 | `DocumentsListDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `ingest_batch_get` | GET | `/api/v1/ingest-batches/{batch_id}` | `after_ordinal`、`batch_id`、`limit` | 否 | `IngestBatchDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `ingest_batch_register` | POST | `/api/v1/ingest-batches` | **`body`** | 否 | `IngestBatchDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `ingest_batches_list` | GET | `/api/v1/ingest-batches` | `cursor`、`limit` | 否 | `IngestBatchesDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `ingest_member_enqueue` | POST | `/api/v1/ingest-batches/{batch_id}/jobs` | `batch_id`、**`body`** | 否 | `IngestMemberJobDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `ingest_member_import` | POST | `/api/v1/ingest-batches/{batch_id}/imports` | `batch_id`、**`body`** | 否 | `IngestMemberImportDto`（assertCoreDto） | 30 | 94371840 | 25165824 |
+| `ingest_member_relations_apply` | POST | `/api/v1/ingest-batches/{batch_id}/members/{ordinal}/relations` | `batch_id`、**`body`**、`ordinal` | 否 | `IngestRelationsDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `job_enqueue` | POST | `/api/v1/jobs` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `job_execute` | POST | `/api/v1/jobs/{job_id}/executions` | **`body`**、`job_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 320 | 8388608 | 25165824 |
+| `job_execution_cancel` | POST | `/api/v1/jobs/{job_id}/executions/{request_id}/cancel` | `job_id`、`request_id` | 否 | `JobExecutionCancelDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `job_execution_status` | GET | `/api/v1/jobs/{job_id}/execution-status` | `job_id` | 否 | `JobExecutionStatusDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `job_output` | GET | `/api/v1/jobs/{job_id}/outputs/{kind}` | `job_id`、`kind` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `job_quality` | GET | `/api/v1/jobs/{job_id}/quality` | `job_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `jobs_get` | GET | `/api/v1/jobs/{job_id}` | `job_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `knowledge_from_research_transform` | POST | `/api/v1/knowledge-items/from-research-transform` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `knowledge_from_transform` | POST | `/api/v1/knowledge-items/from-transform` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `knowledge_get` | GET | `/api/v1/knowledge-items/{id}/v3` | `id` | 否 | `KnowledgeDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `knowledge_ledger_list` | GET | `/api/v1/knowledge-items` | `cursor`、`include_research` | 否 | `KnowledgeLedgerDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `knowledge_qualification` | GET | `/api/v1/knowledge-items/{id}/qualification` | `id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `knowledge_review` | POST | `/api/v1/knowledge/{id}/review/versioned` | **`body`**、`id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `layout_read` | GET | `/api/v1/workspace/layout` | `device_id` | 否 | 专用断言 `assertLayoutDto("Snapshot", response.body)` | 30 | 8388608 | 25165824 |
+| `layout_recover` | POST | `/api/v1/workspace/layout/recover` | **`body`** | 是 | 专用断言 `assertLayoutDto("Snapshot", response.body)` | 30 | 1100000 | 25165824 |
+| `layout_write` | PUT | `/api/v1/workspace/layout` | **`body`** | 是 | 专用断言 `assertLayoutDto("Snapshot", response.body)` | 30 | 1100000 | 25165824 |
+| `learning_deeptutor_practice_grade` | POST | `/api/v1/learning/deeptutor/practice-grade` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 95 | 8388608 | 25165824 |
+| `learning_deeptutor_practice_import` | POST | `/api/v1/learning/deeptutor/practice-import` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 95 | 8388608 | 25165824 |
+| `learning_deeptutor_question_accept` | POST | `/api/v1/learning/deeptutor/question-candidates/accept` | **`body`** | 是 | `DeepTutorQuestionAcceptReceiptDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `learning_deeptutor_question_turn` | POST | `/api/v1/learning/deeptutor/question-turn` | **`body`** | 是 | `DeepTutorQuestionTurnReceiptDto`（assertCoreDto） | 300 | 8388608 | 25165824 |
+| `learning_deeptutor_question_turn_cancel` | POST | `/api/v1/learning/deeptutor/question-turn/cancel` | **`body`** | 是 | `DeepTutorQuestionTurnCancelDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `learning_deeptutor_question_turn_status` | POST | `/api/v1/learning/deeptutor/question-turn/status` | **`body`** | 是 | `DeepTutorQuestionTurnStatusDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `learning_deeptutor_question_view` | POST | `/api/v1/learning/deeptutor/question-view` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_deeptutor_teaching_feedback` | POST | `/api/v1/learning/deeptutor/teaching-feedback` | **`body`** | 是 | `DeepTutorTeachingFeedbackReceiptDto`（assertCoreDto） | 95 | 8388608 | 25165824 |
+| `learning_history` | GET | `/api/v1/learning/events/{item_key}` | `item_key` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_items` | GET | `/api/v1/learning/items` | `{}`（空对象） | 否 | `LearningItemsDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `learning_provider_activity_create` | POST | `/api/v1/learning/provider-activities` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_provider_activity_get` | GET | `/api/v1/learning/provider-activities/{activity_id}` | `activity_id`、`after_attempt_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_provider_answer_draft_read` | GET | `/api/v1/learning/provider-activities/{activity_id}/attempts/{attempt_id}/answer-draft` | `activity_id`、`attempt_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_provider_answer_draft_write` | PUT | `/api/v1/learning/provider-activities/{activity_id}/attempts/{attempt_id}/answer-draft` | `activity_id`、`attempt_id`、**`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 24576 | 25165824 |
+| `learning_provider_attempt_cancel` | POST | `/api/v1/learning/provider-activities/{activity_id}/attempts/{attempt_id}/cancel` | `activity_id`、`attempt_id`、**`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_provider_attempt_start` | POST | `/api/v1/learning/provider-activities/{activity_id}/attempts` | `activity_id`、**`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_provider_attempt_submit` | POST | `/api/v1/learning/provider-activities/{activity_id}/attempts/{attempt_id}/submit` | `activity_id`、`attempt_id`、**`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_reference` | POST | `/api/v1/learning/items/{item_key}/references` | **`body`**、`item_key` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_review` | POST | `/api/v1/learning/reviews` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `learning_state` | GET | `/api/v1/learning/items/{item_key}/state` | `item_key` | 否 | `LearningStateDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_answer` | POST | `/api/v1/machine/answers` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 135 | 8388608 | 25165824 |
+| `machine_answer_snapshot` | GET | `/api/v1/machine/answers/{task_id}/snapshot` | `task_id` | 否 | `MachineAnswerSnapshotDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_configuration` | GET | `/api/v1/machine/configuration` | `{}`（空对象） | 否 | `MachineConfigurationDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_contexts_list` | GET | `/api/v1/machine/contexts` | `cursor` | 否 | `MachineDocumentsPageDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_correction` | POST | `/api/v1/machine/corrections` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `machine_evaluation_create` | POST | `/api/v1/machine/evaluations` | **`body`** | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_evaluations_list` | GET | `/api/v1/machine/evaluations` | `cursor` | 否 | `MachineDocumentsPageDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_inventory` | POST | `/api/v1/machine/inventory` | **`body`** | 否 | `MachineInventoryDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_retest` | POST | `/api/v1/machine/retests` | **`body`** | 否 | `MachineRetestDto`（assertCoreDto） | 135 | 8388608 | 25165824 |
+| `machine_rubric_create` | POST | `/api/v1/machine/rubrics` | **`body`** | 否 | `DocumentDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_rubrics_list` | GET | `/api/v1/machine/rubrics` | `cursor` | 否 | `MachineDocumentsPageDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `machine_task_get` | GET | `/api/v1/machine/tasks/{task_id}` | `task_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `machine_tasks_list` | GET | `/api/v1/machine/tasks` | `cursor`、`limit` | 否 | `MachineTasksPageDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `material_context_prepare` | POST | `/api/v1/material/context` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `material_question` | POST | `/api/v1/material/questions` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 135 | 8388608 | 25165824 |
+| `material_question_cancel` | POST | `/api/v1/material/questions/cancel` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `material_question_status` | POST | `/api/v1/material/questions/status` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `material_question_submit` | POST | `/api/v1/material/questions/submissions` | **`body`** | 否 | 专用断言 `HTTP 202: assertMaterialQuestionDto("MaterialQuestionAdmissionDto")` | 30 | 8388608 | 25165824 |
+| `material_review_read` | POST | `/api/v1/material-reviews/read` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `material_review_record` | POST | `/api/v1/material-reviews/record` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `mobile_materials` | POST | `/api/v1/mobile/materials` | **`body`** | 是 | `MobileMaterialResponse`（assertCoreDto） | 30 | 16781312 | 25165824 |
+| `model_configuration_get` | GET | `/api/v1/model-configuration` | `{}`（空对象） | 否 | `ModelConfiguration`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `model_configuration_put` | PUT | `/api/v1/model-configuration` | **`body`** | 否 | `ModelConfiguration`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `model_configuration_resolve` | POST | `/api/v1/model-configuration/resolve` | **`body`** | 否 | `ResolvedModel`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `model_provider_resolve` | POST | `/api/v1/model-providers/resolve` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 16384 | 25165824 |
+| `model_providers_list` | GET | `/api/v1/model-providers` | `{}`（空对象） | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `operation_failure_log_append` | POST | `/api/v1/workspace/operation-failures/append` | **`body`** | 是 | `FailureLogSnapshot`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `operation_failure_log_clear` | POST | `/api/v1/workspace/operation-failures/clear` | **`body`** | 是 | `FailureLogSnapshot`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `operation_failure_log_read` | POST | `/api/v1/workspace/operation-failures/read` | **`body`** | 是 | `FailureLogSnapshot`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `operation_readiness` | POST | `/api/v1/operation-readiness` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `personal_resources_organize` | POST | `/api/v1/personal-resources/organize` | **`body`** | 是 | `PersonalResourceReceipt`（assertCoreDto） | 30 | 65536 | 25165824 |
+| `personal_resources_preview` | POST | `/api/v1/personal-resources/preview` | **`body`** | 是 | `PersonalResourceDetail`（assertCoreDto） | 30 | 65536 | 25165824 |
+| `personal_resources_query` | POST | `/api/v1/personal-resources/query` | **`body`** | 是 | `PersonalResourcePage`（assertCoreDto） | 30 | 65536 | 25165824 |
+| `project_handoff_preview` | POST | `/api/v1/project-handoff/preview` | **`body`** | 否 | 专用断言 `assertHandoffDto("Preview", response.body)` | 3 | 65536 | 65536 |
+| `project_handoff_snapshot` | POST | `/api/v1/project-handoff/snapshot` | **`body`** | 否 | 专用断言 `assertHandoffDto("Snapshot", response.body)` | 3 | 65536 | 25165824 |
+| `public_research_cancel` | POST | `/api/v1/research/public/cancel` | **`body`** | 否 | `PublicResearchCancelDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `public_research_egress_grant` | POST | `/api/v1/research/public/egress-grants` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8192 | 25165824 |
+| `public_research_egress_revoke` | POST | `/api/v1/research/public/egress-grants/revoke` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 2048 | 25165824 |
+| `public_research_list` | POST | `/api/v1/research/public/list` | **`body`** | 否 | `PublicResearchJournalDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `public_research_materialize` | POST | `/api/v1/research/public/materialize` | **`body`** | 否 | `PublicResearchSelectionDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `public_research_read` | POST | `/api/v1/research/public/read` | **`body`** | 否 | `PublicResearchReceiptDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `public_research_search` | POST | `/api/v1/research/public/search` | **`body`** | 是 | `PublicResearchReceiptDto`（assertCoreDto） | 135 | 8388608 | 25165824 |
+| `reading_place_read` | GET | `/api/v1/reading-place` | `{}`（空对象） | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `reading_place_write` | PUT | `/api/v1/reading-place` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `search` | GET | `/api/v1/search` | `active_only`、`q` | 否 | `SearchDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `semantic_search` | POST | `/api/v1/search/semantic` | **`body`** | 否 | 专用断言 `checkSemanticReadback(response.body, payload.body)` | 135 | 8388608 | 25165824 |
+| `source_get` | GET | `/api/v1/sources/{source_id}` | `source_id` | 否 | `SourceDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `source_import` | POST | `/api/v1/imports` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 94371840 | 25165824 |
+| `source_job_format_qualification` | GET | `/api/v1/sources/{source_id}/jobs/{job_id}/format-qualification` | `job_id`、`source_id` | 否 | `FileFormatQualificationDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `source_job_transform` | GET | `/api/v1/sources/{source_id}/jobs/{job_id}/transform` | `job_id`、`source_id` | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `source_jobs` | GET | `/api/v1/sources/{source_id}/jobs` | `source_id` | 否 | `SourceJobsDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `source_members` | GET | `/api/v1/sources/{source_id}/members` | `source_id` | 否 | `SourceMembersDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `source_original` | GET | `/api/v1/sources/{source_id}/original` | `source_id` | 否 | `OriginalDto`（assertCoreDto） | 30 | 8388608 | 94371840 |
+| `source_pages` | GET | `/api/v1/sources/{source_id}/pages` | `source_id` | 否 | `SourcePagesDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `sources_list` | GET | `/api/v1/sources` | `{}`（空对象） | 否 | `SourcesListDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `system_version` | GET | `/api/v1/system/version` | `{}`（空对象） | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
+| `teaching_create` | POST | `/api/v2/teaching/records` | **`body`** | 否 | `WriteReceipt`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `teaching_export` | GET | `/api/v2/teaching/records/{record_id}/export` | `record_id` | 否 | `ExchangeBundle`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `teaching_get` | GET | `/api/v2/teaching/records/{record_id}` | `record_id` | 否 | `RecordView`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `teaching_import` | POST | `/api/v2/teaching/imports` | **`body`** | 否 | `ImportReceipt`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `teaching_import_preview` | POST | `/api/v2/teaching/imports/preview` | **`body`** | 否 | `ImportPreview`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `teaching_list` | GET | `/api/v2/teaching/records` | `cursor` | 否 | `RecordPage`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `teaching_withdraw` | POST | `/api/v2/teaching/withdrawals` | **`body`** | 否 | `WithdrawalReceipt`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `ui_state_cancel_machine` | POST | `/api/v1/workspace/ui-state/cancel-machine` | **`body`** | 是 | `MachineCancelDto`（assertCoreDto） | 30 | 1100000 | 25165824 |
+| `ui_state_clear_job` | POST | `/api/v1/workspace/ui-state/clear-job` | **`body`** | 是 | 专用断言 `assertUiWorkingState("Read", response.body)` | 30 | 1100000 | 25165824 |
+| `ui_state_clear_machine` | POST | `/api/v1/workspace/ui-state/clear-machine` | **`body`** | 是 | 专用断言 `assertUiWorkingState("Read", response.body)` | 30 | 1100000 | 25165824 |
+| `ui_state_clear_saved` | POST | `/api/v1/workspace/ui-state/clear-saved` | **`body`** | 是 | 专用断言 `assertUiWorkingState("Read", response.body)` | 30 | 1100000 | 25165824 |
+| `ui_state_machine_status` | POST | `/api/v1/workspace/ui-state/machine-status` | **`body`** | 是 | `MachineJournalStatusDto`（assertCoreDto） | 30 | 1100000 | 25165824 |
+| `ui_state_read` | GET | `/api/v1/workspace/ui-state` | `{}`（空对象） | 否 | 专用断言 `assertUiWorkingState("Read", response.body)` | 30 | 8388608 | 25165824 |
+| `ui_state_recover` | POST | `/api/v1/workspace/ui-state/recover` | **`body`** | 是 | 专用断言 `assertUiWorkingState("Read", response.body)` | 30 | 1100000 | 25165824 |
+| `ui_state_write` | PUT | `/api/v1/workspace/ui-state` | **`body`** | 是 | 专用断言 `assertUiWorkingState("Read", response.body)` | 30 | 1100000 | 25165824 |
+| `workspace_backup` | POST | `/api/v1/workspace/backups` | **`body`** | 否 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 120 | 8388608 | 25165824 |
+| `workspace_backups` | GET | `/api/v1/workspace/backups` | `{}`（空对象） | 否 | `BackupsListDto`（assertCoreDto） | 30 | 8388608 | 25165824 |
 
-### 原生专用命令（不在 `CoreOperation` 模式中）
+### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）
 
-- `workspace_restore_preview`：`POST /api/v2/workspace/restore/preview`，通过 `invoke("workspace_restore_preview", {backupId, expectedSha256})` 调用；请求体须含 32 位十六进制 `backup_id` 与 64 位十六进制 `expected_sha256`，返回恢复预览并校验备份摘要，不直接写入工作区。
+Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 169 个 `CoreOperation`）以及 21 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
+
+`workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，`core.ts` 的类型 `CoreOperation` 不含该值；A 应使用现有包装 `frontend/src/api/workspaceRestore.ts` 的专用 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`。
+
+| 原生专用命令（不含 core_command） | Rust 参数签名 | 源码文件 |
+| --- | --- | --- |
+| `application_close_request` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `application_close_response` | `dirty: bool` | `src-tauri/src/main.rs` |
+| `backend_info` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `enter_safe_mode` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `exit_application` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `model_credential_create` | `secret: String` | `src-tauri/src/main.rs` |
+| `model_credential_remove` | `reference: String` | `src-tauri/src/main.rs` |
+| `model_inventory_read` | `request: model_inventory::Request` | `src-tauri/src/main.rs` |
+| `open_canvas_web_link` | `address: String` | `src-tauri/src/canvas_link.rs` |
+| `open_openmaic_html_preview` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `recovery_log_tail` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `recovery_status` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `restore_backup` | `name: String` | `src-tauri/src/main.rs` |
+| `retry_backend` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `stop_xiaoqi_voice` | `id: String` | `src-tauri/src/xiaoqi_voice.rs` |
+| `ui_host_command` | `request: ui_host_bridge::contract::Request` | `src-tauri/src/main.rs` |
+| `wait_for_core_exit` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `workspace_restore_confirm` | `expected_sha256: String` | `src-tauri/src/main.rs` |
+| `workspace_restore_preview` | `expected_sha256: String` | `src-tauri/src/main.rs` |
+| `workspace_storage` | `view: StorageView` | `src-tauri/src/main.rs` |
+| `xiaoqi_voice` | `text: String` | `src-tauri/src/xiaoqi_voice.rs` |
 
 ## 3. 26 个未来预留槽（不可调用）
 
-F01–F26 全部 `PLANNED_NOT_INTEGRATED`：无 Core 操作、无可执行按钮、无已安装/启用/授权状态。注册、启用、授权、执行、验收五者分离；接入时须沿用上述 Core 错误合同与权限边界，详细槽名、容器与拒错条件见[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)。
+F01–F26 全部 `PLANNED_NOT_INTEGRATED`（已含于 535 个权威 ID 内，不重复相加）：无自有 Core 操作、无可执行按钮、无已安装/启用/授权状态。注册、启用、授权、执行、验收五者分离；槽名、容器与拒错条件见[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)。
 
 ## 4. 边界与未夸大项
 
-- 169 个规范操作 + 1 个原生专用命令为接口级可用；535 个权威登记的叶级运行资格仍为 0。
-- 27B 模型纠错、真实 Windows 安装生命周期、实体手机与最新上游完整融合不在本接口合同内宣称通过。
-- Pillow 13.0.0 / CVE-2026-137940 的正式安全扫描仍为 FAIL，保留原始失败记录，不关闭或降格扫描。
+- 169 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。
+- 原生 Windows 安装后第三条旅程后半段（拒绝恢复→转换→AI 提炼→撤回）与完整安装/卸载生命周期尚未在修复后安装包上重跑通过。
+- 27B 模型纠错真实通过率、真实外部软件互通全 PASS 不在本接口合同内宣称。
+- Pillow 13.0.0 / CVE-2026-137940 的正式 `pip-audit` 安全扫描仍为 FAIL（官方尚未发布 13.x 修复版），保留原始失败记录。

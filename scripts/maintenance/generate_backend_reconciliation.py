@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Derive the backend capability/interface reconciliation from real repository sources.
+"""Derive backend capability/interface reconciliation and task-A wiring handoff from sources.
 
-Reads the canonical Core command schema, native bridge route table, Rust Core router,
-capability family map, Python worker route registry, the 535-row placement projection
-and the 26 future extension slots. Registration is never treated as implementation:
-every row carries the exact wired Core operation/HTTP route, its storage/permission
-boundary, available test evidence and leaf-level runtime qualification separately.
+Reads the canonical Core command schema, the native bridge `route` / budget functions,
+`crates/` Axum `.route(...)` registrations, the capability family map, the worker route
+registry, the 535-row placement projection, the 26 future slots, the interop evidence
+overlay and `frontend/src/api/core.ts`.
+
+Registration is never treated as implementation. `--check` builds every artifact in
+memory and compares raw UTF-8 bytes against the repository without writing any file.
 """
 
 from __future__ import annotations
@@ -14,26 +16,806 @@ import csv
 import io
 import json
 import re
+import sys
 from collections import Counter
 from pathlib import Path
+
+import jsonschema
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "docs" / "current"
 CSV_OUT = OUT_DIR / "AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv"
 MD_OUT = OUT_DIR / "AAOS-BACKEND-CAPABILITY-RECONCILIATION.md"
 CONTRACT_OUT = OUT_DIR / "AAOS-BACKEND-INTERFACE-CONTRACT.md"
+HANDOFF_JSON_OUT = OUT_DIR / "AAOS-BACKEND-A-WIRING-HANDOFF.json"
+HANDOFF_MD_OUT = OUT_DIR / "AAOS-BACKEND-A-WIRING-HANDOFF.md"
 
 SCHEMA = ROOT / "packages/contracts/v1/core-command.schema.json"
+CORE_DOC_SCHEMA = ROOT / "packages/contracts/v1/core-document.schema.json"
 BRIDGE = ROOT / "src-tauri/src/core_bridge.rs"
+PROVIDERS_RS = ROOT / "src-tauri/src/core_bridge/providers.rs"
+MAIN_RS = ROOT / "src-tauri/src/main.rs"
 CAP_MAP = ROOT / "config/capability-map.v1.json"
 WORKER_ROUTES = ROOT / "services/python-workers/routes.json"
 PLACEMENT = OUT_DIR / "AAOS-CAPABILITY-INTERFACE-MAP.csv"
+INTEROP_OVERLAY = OUT_DIR / "AAOS-INTEROP-STATUS-20261227.csv"
 FUTURE = OUT_DIR / "AAOS-FUTURE-EXTENSION-SLOTS.md"
 FRONTEND_RESPONSES = ROOT / "frontend/src/api/core.ts"
+UI_PAGES_TS = ROOT / "frontend/src/presentation/uiPages.ts"
+
+WIRE_READY = "已实现（接口就绪，叶级未核）"
+INTEROP_STATE = "部分（互通方向登记）"
+FAMILY_UNIMPL = "未接入（能力族未实现）"
+FUTURE_STATE = "未来扩展（未接入）"
+RESEARCH_STATE = "未接入（研究登记）"
+NO_CMD_STATE = "未接入（无页级Core命令）"
+
+BUCKET_READY = "真实后端已接通（接口就绪，叶级未核）"
+BUCKET_WIRE = "需接线（历史互通方向，非自有 Core 能力实现）"
+BUCKET_RESERVED = "仅预留（能力族未实现/未来槽/调研登记）"
+
+# Explicit special response assertions observed in frontend/src/api/core.ts.
+SPECIAL_RESPONSE_ASSERTIONS = {
+    "layout_read": 'assertLayoutDto("Snapshot", response.body)',
+    "layout_write": 'assertLayoutDto("Snapshot", response.body)',
+    "layout_recover": 'assertLayoutDto("Snapshot", response.body)',
+    "project_handoff_preview": 'assertHandoffDto("Preview", response.body)',
+    "project_handoff_snapshot": 'assertHandoffDto("Snapshot", response.body)',
+    "material_question_submit": 'HTTP 202: assertMaterialQuestionDto("MaterialQuestionAdmissionDto")',
+    "semantic_search": "checkSemanticReadback(response.body, payload.body)",
+    "document_graph": "payload.provenance===true 时 checkRelationProvenance(response.body)",
+    "ui_state_read": 'assertUiWorkingState("Read", response.body)',
+    "ui_state_write": 'assertUiWorkingState("Read", response.body)',
+    "ui_state_clear_saved": 'assertUiWorkingState("Read", response.body)',
+    "ui_state_clear_job": 'assertUiWorkingState("Read", response.body)',
+    "ui_state_clear_machine": 'assertUiWorkingState("Read", response.body)',
+    "ui_state_recover": 'assertUiWorkingState("Read", response.body)',
+    "ai_assets_list": 'assertAiAssetDto("AiAssetsPage")',
+    "ai_asset_packet": 'assertAiAssetDto("AssetPacketResponse")',
+    "collection_query": 'assertCollectionDto("CollectionQueryDto")',
+}
+
+
+# ---------------------------------------------------------------------------
+# Rust source helpers and bridge expression resolver
+# ---------------------------------------------------------------------------
 
 
 def camel_to_snake(name: str) -> str:
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+def skip_string(t: str, i: int) -> int:
+    assert t[i] == '"'
+    i += 1
+    while i < len(t):
+        if t[i] == "\\":
+            i += 2
+            continue
+        if t[i] == '"':
+            return i + 1
+        i += 1
+    raise ValueError("unterminated Rust string literal")
+
+
+def find_matching(t: str, i: int, open_c: str = "{", close_c: str = "}") -> int:
+    assert t[i] == open_c
+    depth = 0
+    j = i
+    while j < len(t):
+        ch = t[j]
+        if ch == '"':
+            j = skip_string(t, j)
+            continue
+        if t[j : j + 2] == "//":
+            nl = t.find("\n", j)
+            j = len(t) if nl == -1 else nl
+            continue
+        if ch == open_c:
+            depth += 1
+        elif ch == close_c:
+            depth -= 1
+            if depth == 0:
+                return j
+        j += 1
+    raise ValueError(f"unbalanced {open_c} at {i}")
+
+
+def split_top(s: str, sep: str = ",") -> list[str]:
+    parts, start, d = [], 0, 0
+    i = 0
+    while i < len(s):
+        ch = s[i]
+        if ch == '"':
+            i = skip_string(s, i)
+            continue
+        if ch in "([{":
+            d += 1
+        elif ch in ")]}":
+            d -= 1
+        elif ch == sep and d == 0:
+            parts.append(s[start:i].strip())
+            start = i + 1
+        i += 1
+    tail = s[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def split_statements(block: str) -> list[str]:
+    stmts, start, d = [], 0, 0
+    i = 0
+    while i < len(block):
+        ch = block[i]
+        if ch == '"':
+            i = skip_string(block, i)
+            continue
+        if block[i : i + 2] == "//":
+            nl = block.find("\n", i)
+            i = len(block) if nl == -1 else nl
+            continue
+        if ch in "([{":
+            d += 1
+        elif ch in ")]}":
+            d -= 1
+        if d == 0 and ch == ";":
+            stmts.append(block[start:i].strip())
+            start = i + 1
+        elif d == 0 and ch == "}":
+            rest = block[i + 1 :].lstrip()
+            if rest and not rest.startswith(("else", ",", ";", ")", "]", "}")):
+                stmts.append(block[start:i].strip())
+                start = i + 1
+        i += 1
+    tail = block[start:].strip()
+    if tail:
+        stmts.append(tail)
+    out = []
+    for st in stmts:
+        cleaned = re.sub(r"(?m)^\s*//[^\n]*$", "", st).strip()
+        if cleaned:
+            out.append(cleaned)
+    return out
+
+
+def strip_wrap(s: str) -> str:
+    s = s.strip().rstrip(",").strip()
+    changed = True
+    while changed:
+        changed = False
+        for suffix in (".into()", ".to_owned()", ".to_string()"):
+            if s.endswith(suffix):
+                s = s[: -len(suffix)].strip()
+                changed = True
+        if (
+            s.startswith("(")
+            and find_matching(s, 0, "(", ")") == len(s) - 1
+            and len(split_top(s[1:-1])) <= 1
+        ):
+            s = s[1:-1].strip()
+            changed = True
+    return s
+
+
+def unquote(lit: str) -> str:
+    end = skip_string(lit, 0)
+    return lit[1 : end - 1].replace('\\"', '"').replace("\\\\", "\\")
+
+
+def mask_code(sub: str) -> str:
+    out = list(sub)
+    i = 0
+    in_s = False
+    while i < len(sub):
+        if in_s:
+            if sub[i] == "\\":
+                out[i] = out[i + 1] = " "
+                i += 2
+                continue
+            if sub[i] == '"':
+                in_s = False
+                i += 1
+                continue
+            out[i] = "\n" if sub[i] == "\n" else " "
+            i += 1
+        else:
+            if sub[i] == '"':
+                in_s = True
+                i += 1
+            elif sub[i : i + 2] == "//":
+                while i < len(sub) and sub[i] != "\n":
+                    out[i] = " "
+                    i += 1
+            else:
+                i += 1
+    return "".join(out)
+
+
+def strip_guards(text: str) -> str:
+    out, last, i = [], 0, 0
+    while i < len(text):
+        ch = text[i]
+        if ch == '"':
+            i = skip_string(text, i)
+            continue
+        if text[i : i + 2] == "//":
+            nl = text.find("\n", i)
+            i = len(text) if nl == -1 else nl
+            continue
+        if (
+            text[i : i + 2] == "if"
+            and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_"))
+            and (i + 2 >= len(text) or not text[i + 2].isalnum())
+        ):
+            k, dd = i + 2, 0
+            while k < len(text):
+                if text[k] == '"':
+                    k = skip_string(text, k)
+                    continue
+                if text[k] in "([":
+                    dd += 1
+                elif text[k] in ")]":
+                    dd -= 1
+                elif text[k] == "{" and dd == 0:
+                    break
+                k += 1
+            close = find_matching(text, k)
+            block = text[i : close + 1]
+            tail = text[close + 1 : close + 20]
+            if "return Err" in block and not tail.lstrip().startswith(("else", ",", ")")):
+                out.append(text[last:i])
+                i = close + 1
+                last = i
+                continue
+            i = close + 1
+            continue
+        i += 1
+    out.append(text[last:])
+    return "".join(out)
+
+
+def strip_outer_braces(text: str) -> str:
+    t = text.strip().rstrip(",").strip()
+    while t.startswith("{") and find_matching(t, 0) == len(t) - 1:
+        t = t[1:-1].strip()
+    return t
+
+
+def unwrap_block(text: str) -> str:
+    return strip_guards(strip_outer_braces(text))
+
+
+def eval_bool(expr: str, target: str, env: dict) -> bool:
+    e = strip_wrap(expr)
+    if e.startswith("!"):
+        return not eval_bool(e[1:], target, env)
+    if "&&" in e:
+        return all(eval_bool(p, target, env) for p in re.split(r"\s*&&\s*", e))
+    m = re.fullmatch(r"matches!\(\s*request\.operation\s*,\s*(\w+)\s*\)", e)
+    if m:
+        return m.group(1) == target
+    if e in ("true", "false"):
+        return e == "true"
+    if e in env and isinstance(env[e], bool):
+        return env[e]
+    if e.endswith(".is_empty()"):
+        var = e[: -len(".is_empty()")]
+        if var in env and isinstance(env[var], (list, str, tuple)):
+            return len(env[var]) == 0
+    raise ValueError(f"unsupported bool expr: {e!r}")
+
+
+def eval_branch(txt: str, target: str, env: dict):
+    t = txt.strip()
+    if not t.startswith("{"):
+        t = "{" + t + "}"
+    return eval_expr(t, target, env)
+
+
+def eval_expr(expr: str, target: str, env: dict):
+    e = strip_wrap(expr)
+    if not e:
+        return ""
+    if e.startswith("{") and find_matching(e, 0) == len(e) - 1:
+        inner = e[1:-1]
+        env2 = dict(env)
+        env2.update(parse_lets(inner, target, env2))
+        inner_clean = unwrap_block(inner)
+        stmts = [
+            x
+            for x in split_statements(inner_clean)
+            if not x.startswith(("let ", "return ", "if let ", "for ", "while "))
+            and ".push" not in x
+        ]
+        return eval_expr(stmts[-1], target, env2) if stmts else ""
+    if e.startswith("if "):
+        d, i = 0, 3
+        while i < len(e):
+            ch = e[i]
+            if ch == '"':
+                i = skip_string(e, i)
+                continue
+            if ch == "(":
+                d += 1
+            elif ch == ")":
+                d -= 1
+            elif ch == "{" and d == 0:
+                break
+            i += 1
+        cond = e[3:i].strip()
+        close = find_matching(e, i)
+        then_body = e[i + 1 : close]
+        rest = e[close + 1 :].strip()
+        has_else = rest.startswith("else")
+        try:
+            cond_val = eval_bool(cond, target, env)
+        except ValueError:
+            cond_val = None
+        if cond_val is True:
+            return eval_branch(then_body, target, env)
+        if cond_val is False:
+            if not has_else:
+                return ""
+            r2 = rest[4:].strip()
+            return eval_expr(r2, target, env) if r2.startswith("if ") else eval_branch(r2, target, env)
+        tv = eval_branch(then_body, target, env)
+        if not has_else:
+            ev = ""
+        else:
+            r2 = rest[4:].strip()
+            ev = eval_expr(r2, target, env) if r2.startswith("if ") else eval_branch(r2, target, env)
+        if isinstance(tv, tuple) and isinstance(ev, tuple):
+            assert tv[0] == ev[0], f"divergent methods {tv[0]} vs {ev[0]} for {target}"
+            pb1, pb2 = str(tv[1]).split("?")[0], str(ev[1]).split("?")[0]
+            assert pb1 == pb2, f"divergent paths {pb1} vs {pb2} for {target}"
+            body_flag = tv[2] if tv[2] == ev[2] else "$body"
+            return (tv[0], pb1, body_flag)
+        b1, b2 = str(tv).split("?")[0], str(ev).split("?")[0]
+        if b1 == b2:
+            if str(tv).startswith("?") and not str(ev).startswith("?"):
+                return ev
+            return tv
+        if not b2:
+            return tv
+        if not b1:
+            return ev
+        raise ValueError(f"divergent string branches for {target}: {tv!r} vs {ev!r}")
+    if e.startswith("match "):
+        brace = e.index("{")
+        close = find_matching(e, brace)
+        inner = e[brace + 1 : close]
+        default_val = None
+        for a in split_top(inner):
+            m = re.match(r"^(.+?)\s*=>\s*(.+)$", a, re.S)
+            if not m:
+                continue
+            pats = [p.strip() for p in m.group(1).strip().split("|")]
+            val = m.group(2)
+            if target in pats:
+                return eval_expr(val, target, env)
+            if "_" in pats:
+                default_val = val
+        if default_val is not None:
+            return eval_expr(default_val, target, env)
+        raise ValueError(f"no match arm for {target}")
+    if e.startswith("format!"):
+        close = find_matching(e, e.index("("), "(", ")")
+        args = split_top(e[e.index("(") + 1 : close])
+        fmt = unquote(strip_wrap(args[0]))
+        vals = [eval_expr(a, target, env) for a in args[1:]]
+        out, vi, i = [], 0, 0
+        while i < len(fmt):
+            if fmt[i : i + 2] == "{{":
+                out.append("{")
+                i += 2
+            elif fmt[i : i + 2] == "}}":
+                out.append("}")
+                i += 2
+            elif fmt[i] == "{":
+                endb = fmt.index("}", i)
+                key = fmt[i + 1 : endb]
+                if key == "":
+                    out.append(str(vals[vi]))
+                    vi += 1
+                else:
+                    out.append(str(env.get(key, "{" + key + "}")))
+                i = endb + 1
+            else:
+                out.append(fmt[i])
+                i += 1
+        return "".join(out)
+    if e.startswith("vec!["):
+        close = find_matching(e, e.index("["), "[", "]")
+        return [unquote(strip_wrap(x)) for x in split_top(e[e.index("[") + 1 : close])]
+    if e.startswith("&[") or e.startswith("["):
+        lb = e.index("[")
+        close = find_matching(e, lb, "[", "]")
+        return [unquote(strip_wrap(x)) for x in split_top(e[lb + 1 : close])]
+    if e.startswith('"'):
+        return unquote(e[: skip_string(e, 0)])
+    if e.startswith("(") and e.endswith(")"):
+        parts = split_top(e[1:-1])
+        if len(parts) >= 3 and (
+            re.fullmatch(r'"(GET|POST|PUT|DELETE|PATCH)"', parts[0].strip())
+            or parts[0].strip() in ("method", "m")
+        ):
+            mval = eval_expr(parts[0], target, env)
+            pval = eval_expr(parts[1], target, env)
+            bval = None if parts[2].strip() == "None" else "$body"
+            return (mval, pval, bval)
+        return tuple(eval_expr(p, target, env) for p in parts) if parts else tuple()
+    m = re.fullmatch(r'(?:\w+::)*\w+\(\s*p\s*,\s*"([^"]+)"\s*\)\?', e)
+    if m:
+        return "{" + m.group(1) + "}"
+    m = re.fullmatch(r"(?:\w+::)*(\w+)\(\s*p\s*\)\?", e)
+    if m:
+        fn = m.group(1)
+        return "{item_key}" if fn == "learning_item_key" else "{" + fn.removesuffix("_key") + "}"
+    if e in ("None", "String::new()", "Vec::new()"):
+        return None if e == "None" else ""
+    if e == "$body":
+        return "$body"
+    if e in env:
+        return env[e]
+    if ".join(" in e:
+        return ""
+    raise ValueError(f"cannot eval expr {e!r} for {target}")
+
+
+def parse_lets(arm_body: str, target: str, base_env: dict | None = None) -> dict:
+    arm_body = unwrap_block(arm_body)
+    env = dict(base_env) if base_env else {}
+    for st in split_statements(arm_body):
+        m = re.match(r"^let\s+(?:mut\s+)?(\w+)(?:\s*:\s*[^=]+)?\s*=\s*(.*)$", st, re.S)
+        if m:
+            var, rhs = m.group(1), m.group(2)
+            try:
+                env[var] = eval_expr(rhs, target, env)
+            except Exception:
+                try:
+                    env[var] = eval_bool(rhs, target, env)
+                except Exception:
+                    if re.search(r'p\.get\("[^"]+"\)', rhs):
+                        env[var] = "{" + var + "}"
+            continue
+        mt = re.match(r"^let\s*\(([^)]+)\)\s*=\s*(.*)$", st, re.S)
+        if mt:
+            try:
+                val = eval_expr(mt.group(2), target, env)
+                if isinstance(val, tuple):
+                    for v, x in zip([v.strip() for v in mt.group(1).split(",")], val):
+                        env[v] = x
+            except Exception:
+                pass
+    return env
+
+
+def provider_endpoints() -> dict[str, dict]:
+    text = PROVIDERS_RS.read_text(encoding="utf-8")
+    out = {}
+    for m in re.finditer(
+        r'(\w+)\s*=>\s*(?:\{\s*)?post\(\s*"([^"]+)"\s*,\s*(\d[\d_]*)\s*,\s*(\d+)\s*,?\s*\)',
+        text,
+        re.S,
+    ):
+        snake = camel_to_snake(m.group(1))
+        out[snake] = {
+            "method": "POST",
+            "path": m.group(2),
+            "max_request_bytes": int(m.group(3).replace("_", "")),
+            "timeout_seconds": int(m.group(4)),
+        }
+    assert len(out) == 14, f"expected 14 provider endpoints, got {len(out)}"
+    return out
+
+
+def safe_int_expr(text: str) -> int:
+    s = text.replace("_", "").strip()
+    assert re.fullmatch(r"[0-9+*()\s]+", s), f"unsafe arithmetic literal: {text!r}"
+    return int(eval(s, {"__builtins__": {}}, {}))
+
+
+def load_all_budgets(src: str) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+    prov = provider_endpoints()
+    ts = src.index("fn transport_timeout(")
+    te = src.index("\n}\n", ts)
+    tblock = src[ts:te]
+    timeouts: dict[str, int] = {}
+    for m in re.finditer(r"((?:Operation::\w+\s*\|\s*)*Operation::\w+)\s*=>\s*(\d+)", tblock):
+        for v in m.group(1).split("|"):
+            timeouts[camel_to_snake(v.strip().split("::")[1])] = int(m.group(2))
+    tdef_m = re.search(r"_\s*=>\s*(\d+)", tblock)
+    tdefault = int(tdef_m.group(1)) if tdef_m else 30
+    for op, info in prov.items():
+        timeouts[op] = info["timeout_seconds"]
+    full_timeouts = {op: timeouts.get(op, tdefault) for op in _bridge_enum_ops(src)}
+
+    rs = src.index("fn request_byte_limit(")
+    re_end = src.index("fn response_byte_limit(", rs)
+    rblock = src[rs:re_end]
+    req_bytes: dict[str, int] = {}
+    # Each branch condition precedes a `{ <int expr> }` body inside the chain.
+    chain_part = rblock[rblock.index(") -> usize {") + len(") -> usize {") :]
+    chain_part = re.sub(r"//[^\n]*", "", chain_part[: chain_part.rindex("}")])
+    for m in re.finditer(r"matches!\(\s*operation\s*,\s*(.*?)\)\s*\{\s*([^{}]+?)\s*\}", chain_part, re.S):
+        val = safe_int_expr(m.group(2))
+        for v in re.findall(r"Operation::(\w+)", m.group(1)):
+            req_bytes[camel_to_snake(v)] = val
+    last_else = list(re.finditer(r"\belse\s*\{\s*([^{}]+?)\s*\}", chain_part))
+    default_req = safe_int_expr(last_else[-1].group(1)) if last_else else 8 * 1024 * 1024
+    full_req = {op: req_bytes.get(op, default_req) for op in _bridge_enum_ops(src)}
+
+    bs = re_end
+    be = src.index("\n}\n", bs)
+    bblock = src[bs:be]
+    bchain = bblock[bblock.index(") -> usize {") + len(") -> usize {") :]
+    bchain = re.sub(r"//[^\n]*", "", bchain[: bchain.rindex("}")])
+    resp_bytes: dict[str, int] = {}
+    for m in re.finditer(r"matches!\(\s*operation\s*,\s*(.*?)\)\s*\{\s*([^{}]+?)\s*\}", bchain, re.S):
+        val = safe_int_expr(m.group(2))
+        for v in re.findall(r"Operation::(\w+)", m.group(1)):
+            resp_bytes[camel_to_snake(v)] = val
+    blast = list(re.finditer(r"\belse\s*\{\s*([^{}]+?)\s*\}", bchain))
+    default_resp = safe_int_expr(blast[-1].group(1)) if blast else 24 * 1024 * 1024
+    full_resp = {op: resp_bytes.get(op, default_resp) for op in _bridge_enum_ops(src)}
+    return full_timeouts, full_req, full_resp
+
+
+def _bridge_enum_ops(src: str) -> list[str]:
+    enum_start = src.index("pub enum Operation {")
+    enum_end = src.index("\n}", enum_start)
+    return [
+        camel_to_snake(x.strip().rstrip(","))
+        for x in src[enum_start:enum_end].splitlines()[1:]
+        if x.strip().endswith(",")
+    ]
+
+
+def select_op_branches(text: str, target: str) -> str:
+    """Resolve `if matches!(request.operation, X) { A } else { B }` to source for `target`."""
+    pat = re.compile(
+        r"if\s+matches!\(\s*request\.operation\s*,\s*([A-Z][A-Za-z0-9|\s]*?)\s*\)\s*\{"
+    )
+    s = text
+    for _ in range(50):
+        candidates = list(pat.finditer(s))
+        if not candidates:
+            return s
+        replaced = False
+        for m in reversed(candidates):
+            brace = m.end() - 1
+            close = find_matching(s, brace)
+            span = s[m.start() : close + 1]
+            if pat.search(s[brace + 1 : close]):
+                continue
+            tail = s[close + 1 :]
+            em = re.match(r"\s*else\s*\{", tail)
+            else_end = None
+            else_body = ""
+            if em:
+                eopen = close + 1 + em.end() - 1
+                eclose = find_matching(s, eopen)
+                else_end = eclose + 1
+                else_body = s[eopen + 1 : eclose]
+            names = {n.strip() for n in m.group(1).split("|")}
+            body_a = s[brace + 1 : close]
+            chosen = body_a if target in names else else_body
+            end_pos = else_end if else_end is not None else close + 1
+            s = s[: m.start()] + chosen + s[end_pos:]
+            replaced = True
+            break
+        if not replaced:
+            return s
+    raise ValueError("select_op_branches did not converge")
+
+
+def body_only_helper_names(src: str) -> set[str]:
+    """Find helper fns that require payload to be an object with only key 'body'."""
+    fns: dict[str, str] = {}
+    for m in re.finditer(r"fn (\w+)\s*\(\s*(?:payload|p)\s*:\s*&Value\s*\)", src):
+        brace = src.index("{", m.end())
+        close = find_matching(src, brace)
+        fns[m.group(1)] = src[brace + 1 : close]
+    strict: set[str] = set()
+    for name, body in fns.items():
+        if name == "public_research_body" or (
+            '"body"' in body
+            and re.search(r"(?:fields|values|object)\s*\.\s*len\(\)\s*!=\s*1", body)
+        ):
+            strict.add(name)
+    changed = True
+    while changed:
+        changed = False
+        for name, body in fns.items():
+            if name not in strict and any(f"{h}(" in body for h in strict):
+                strict.add(name)
+                changed = True
+    return strict
+
+
+def parse_bridge_routes(src: str) -> dict[str, dict]:
+    start = src.index("fn route(request: &Request)")
+    end = src.index("\n#[cfg(test)]", start)
+    b = src[start:end]
+    ms = b.index("match request.operation {") + len("match request.operation {")
+    match_close = find_matching(b, ms - 1)
+    sub = b[ms:match_close]
+    masked = mask_code(sub)
+    cands = [ms + m.start() for m in re.finditer(r"(?m)^        (?=[A-Z]\w*)", sub)]
+
+    def find_arrow(pos: int, limit: int) -> int:
+        d, i = 0, pos
+        while i < limit:
+            ch = masked[i - ms]
+            if ch in "([{":
+                d += 1
+            elif ch in ")]}":
+                if d == 0:
+                    return -1
+                d -= 1
+            elif d == 0 and b[i : i + 2] == "=>":
+                return i
+            i += 1
+        return -1
+
+    groups = []
+    i = 0
+    while i < len(cands):
+        j = i
+        while True:
+            limit = cands[j + 1] if j + 1 < len(cands) else match_close
+            arr = find_arrow(cands[j], limit)
+            if arr != -1:
+                break
+            j += 1
+        groups.append((i, j, arr))
+        i = j + 1
+
+    prov = provider_endpoints()
+    body_helpers = body_only_helper_names(src)
+    timeouts, req_bytes, resp_bytes = load_all_budgets(src)
+    routes: dict[str, dict] = {}
+    for a, bidx, arr in groups:
+        seg_end = cands[bidx + 1] if bidx + 1 < len(cands) else match_close
+        names = [x.strip() for x in b[cands[a] : arr].split("|")]
+        expr = b[arr + 2 : seg_end]
+        for n in names:
+            snake = camel_to_snake(n)
+            body_clean = unwrap_block(expr)
+            env = parse_lets(expr, n)
+            raw_body = strip_outer_braces(expr)
+            stmts = [
+                x
+                for x in split_statements(body_clean)
+                if not x.startswith(("let ", "return ", "if let ", "for ", "while "))
+                and ".push" not in x
+            ]
+            tail_expr = stmts[-1]
+            provider_family = None
+            if "providers::route(request)?" in tail_expr:
+                info = prov[snake]
+                method, path, body_flag = info["method"], info["path"], "$body"
+                provider_family = "openmaic" if snake.startswith("course_openmaic_") else "deeptutor"
+            else:
+                res = eval_expr(tail_expr, n, env)
+                assert isinstance(res, tuple) and len(res) == 3, f"{n}: {res!r}"
+                method, path, body_flag = res
+            path = str(path).split("?")[0]
+            body_required = body_flag is not None
+
+            # Top-level payload keys (outer wrapper, distinct from inner body fields).
+            scoped = select_op_branches(raw_body, n)
+            keys_var = env.get("keys") or env.get("allowed")
+            # Root payload object variable aliases (e.g. fields = p.as_object(), object = request.payload.as_object()).
+            root_vars = {"p"}
+            for m in re.finditer(
+                r"let\s+(\w+)\s*=\s*(?:p|request\s*\.\s*payload)\s*\.as_object\(\)", scoped
+            ):
+                root_vars.add(m.group(1))
+            explicit_whitelist: list[str] | None = None
+            if isinstance(keys_var, list) and keys_var:
+                explicit_whitelist = sorted(set(keys_var))
+            for rv in root_vars:
+                inline_arr = re.search(
+                    rf"!\[((?:\s*\"[^\"]+\"\s*,?\s*)+)\]\.contains\(\s*&key\.as_str\(\)\s*\)", scoped
+                )
+                if inline_arr and rv in ("fields", "p", "object", "values"):
+                    # only treat as payload whitelist if the receiver precedes keys().any
+                    prefix_m = re.search(
+                        rf"{re.escape(rv)}\s*\.\s*keys\(\)\s*\.\s*any\(\s*\|key\|\s*"
+                        rf"{re.escape(inline_arr.group(0))}",
+                        scoped,
+                    )
+                    if prefix_m:
+                        explicit_whitelist = sorted(re.findall(r'"([^"]+)"', inline_arr.group(1)))
+            if explicit_whitelist is not None:
+                top_keys = explicit_whitelist
+            else:
+                top = set(re.findall(r'\b(?:id|\w+_id)\(\s*p\s*,\s*"([^"]+)"\s*\)', scoped))
+                for rv in sorted(root_vars):
+                    top.update(
+                        re.findall(rf"\b{re.escape(rv)}\s*\.\s*get\(\s*\"([^\"]+)\"\s*\)", scoped)
+                    )
+                    top.update(re.findall(rf"\b{re.escape(rv)}\s*\[\s*\"([^\"]+)\"\s*\]", scoped))
+                top.update(re.findall(r'request\s*\.\s*payload\s*\.\s*get\(\s*"([^"]+)"\s*\)', scoped))
+                if re.search(r"learning_item_key\(\s*p\s*\)", scoped):
+                    top.add("item_key")
+                if "execution_request_id(p)" in scoped:
+                    top.add("request_id")
+                if "validate_export_binding(p)" in scoped:
+                    top.update({"document_id", "format", "expected_version", "expected_content_sha256"})
+                for rv in root_vars:
+                    m_neq = re.search(
+                        rf"\b{re.escape(rv)}\s*\.\s*keys\(\)\.any\(\|key\|\s*key\s*!=\s*\"([^\"]+)\"",
+                        scoped,
+                    )
+                    if m_neq:
+                        top = {m_neq.group(1)}
+                top.discard("body")
+                top_keys = sorted(top)
+            if body_required and "body" not in top_keys:
+                top_keys = sorted(set(top_keys) | {"body"})
+
+            len_one = bool(re.search(r"\blen\(\)\s*==\s*1\b", scoped))
+            whitelist_guard = any(
+                re.search(
+                    rf"{re.escape(rv)}\s*\.\s*keys\(\)\.any\(\|key\|\s*!(?:keys|\[)",
+                    scoped,
+                )
+                for rv in root_vars
+            )
+            via_helper = any(f"{h}(" in scoped for h in body_helpers)
+            body_only_strict = body_required and len(top_keys) == 1 and (
+                (len_one and ("contains_key(\"body\")" in scoped or '["body"]' in scoped or '.get("body")' in scoped or "body()" in raw_body))
+                or provider_family is not None
+                or via_helper
+                or whitelist_guard
+            )
+            non_body_keys = [k for k in top_keys if k != "body"]
+            path_params = re.findall(r"\{([^}]+)\}", path)
+            routes[snake] = {
+                "method": method,
+                "path": path,
+                "paths": [path],
+                "body_required": body_required,
+                "body_only_strict": bool(body_only_strict),
+                "top_level_keys": top_keys,
+                "non_body_top_keys": non_body_keys,
+                "path_params": path_params,
+                "transport_timeout_seconds": timeouts[snake],
+                "request_byte_limit": req_bytes[snake],
+                "response_byte_limit": resp_bytes[snake],
+                "provider_family": provider_family,
+            }
+    return routes
+
+
+def rust_routes_list() -> list[tuple[str, str]]:
+    rr: list[tuple[str, str]] = []
+    for f in (ROOT / "crates").rglob("*.rs"):
+        t = f.read_text(encoding="utf-8", errors="replace")
+        for m in re.finditer(r'\.route\(\s*"([^"]+)"\s*,', t):
+            p = m.group(1)
+            open_paren = t.rindex("(", m.start(), m.end())
+            close = find_matching(t, open_paren, "(", ")")
+            arg = t[m.end() : close]
+            for meth in re.findall(r"\b(get|post|put|delete|patch)\s*\(", arg):
+                rr.append((meth.upper(), p))
+    return rr
+
+
+def segs_match(bridge_p: str, rust_p: str) -> bool:
+    bsegs = bridge_p.split("?")[0].strip("/").split("/")
+    rsegs = rust_p.strip("/").split("/")
+    if len(bsegs) != len(rsegs):
+        return False
+    for b, r in zip(bsegs, rsegs):
+        bparam = b.startswith("{") and b.endswith("}")
+        rparam = r.startswith(":") or r.startswith("*")
+        if not bparam and not rparam and b != r:
+            return False
+    return True
 
 
 def norm_path(path: str) -> str:
@@ -43,121 +825,112 @@ def norm_path(path: str) -> str:
 
 
 def route_matches(bridge_path: str, rust_routes: set[str]) -> bool:
-    """Match a bridge format! path (which may concatenate query/suffix) to a Rust route."""
+    """Match a bridge path template to normalized Rust route paths (back-compat helper)."""
     if norm_path(bridge_path) in rust_routes:
         return True
-    if "{" not in bridge_path and "?" not in bridge_path:
+    if "{" not in bridge_path:
         return False
-    static = re.split(r"[\{?]", bridge_path, maxsplit=1)[0].rstrip("/")
-    if not static:
-        return False
-    return any(r.startswith(static + "/") or r == static for r in rust_routes)
+    static = bridge_path.split("{", 1)[0].rstrip("/")
+    return bool(static) and any(r.startswith(static + "/") or r == static for r in rust_routes)
+
+
+def load_native_tauri_commands() -> tuple[list[str], dict[str, dict]]:
+    main_text = MAIN_RS.read_text(encoding="utf-8")
+    m = re.search(r"generate_handler!\[(.*?)\]", main_text, re.S)
+    assert m, "tauri::generate_handler! not found in main.rs"
+    names = [x.strip() for x in m.group(1).split(",") if x.strip()]
+    resolved = [n.split("::")[-1] for n in names]
+    details: dict[str, dict] = {}
+    for f in (ROOT / "src-tauri/src").rglob("*.rs"):
+        t = f.read_text(encoding="utf-8", errors="replace")
+        for cm in re.finditer(
+            r"#\[tauri::command\][^\n]*\n\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*\(",
+            t,
+        ):
+            open_paren = t.index("(", cm.end() - 1)
+            close = find_matching(t, open_paren, "(", ")")
+            raw_args = t[open_paren + 1 : close]
+            args = []
+            for part in split_top(raw_args):
+                if not part or ":" not in part:
+                    continue
+                aname, atype = part.split(":", 1)
+                aname = aname.strip()
+                if aname in ("app", "app_handle", "window", "state") or atype.strip().startswith(
+                    ("tauri::AppHandle", "AppHandle", "State<", "tauri::State", "Window")
+                ):
+                    continue
+                details[cm.group(1)] = details.get(cm.group(1), {}) | {
+                    "rust_arg_names": [a.split(":")[0].strip() for a in args] + [aname],
+                    "signature_args": args + [aname + ": " + atype.strip()],
+                    "source_file": f.relative_to(ROOT).as_posix(),
+                }
+    return resolved, details
 
 
 def load_core_routes() -> tuple[dict[str, dict], set[str]]:
-    """Return the 170 native bridge operations and the real Rust Core route set."""
+    """Return bridge operation contracts (170) and normalized Rust route path set."""
     src = BRIDGE.read_text(encoding="utf-8")
-    enum_start = src.index("pub enum Operation {")
-    enum_end = src.index("\n}", enum_start)
-    ops = [camel_to_snake(x.strip().rstrip(",")) for x in src[enum_start:enum_end].splitlines()[1:] if x.strip().endswith(",")]
-    start = src.index("fn route(request: &Request)")
-    end = src.index("\n#[cfg(test)]", start)
-    lines = src[start:end].splitlines()
-    # Join multi-line `A\n | B\n | C =>` arm headers.
-    norm: list[str] = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if re.match(r"^        [A-Z]\w*\s*$", line) and i + 1 < len(lines) and re.match(r"^        \|", lines[i + 1]):
-            buf = line.strip().rstrip("|")
-            i += 1
-            while i < len(lines) and re.match(r"^        \|", lines[i]):
-                buf += " " + lines[i].strip()
-                i += 1
-            if i < len(lines):
-                buf += " " + lines[i].strip()
-            norm.append("        " + buf)
-            i += 1
-            continue
-        norm.append(line)
-        i += 1
-    arms: list[dict] = []
-    cur: dict | None = None
-    for line in norm:
-        m = re.match(r"^        ([A-Z][A-Za-z0-9]*(?:\s*\|\s*[A-Z][A-Za-z0-9]*)*) =>", line)
-        if m:
-            if cur:
-                arms.append(cur)
-            cur = {"names": [n.strip() for n in m.group(1).split("|")], "lines": [line]}
-        elif cur:
-            cur["lines"].append(line)
-    if cur:
-        arms.append(cur)
-    routes: dict[str, dict] = {}
-    for arm in arms:
-        text = "\n".join(arm["lines"])
-        meth = re.search(r'\(\s*"(GET|POST|PUT|DELETE|PATCH)"', text, re.S)
-        paths = re.findall(r'"(/api/[^"]*)"', text)
-        specific = dict(re.findall(r'^\s*[A-Z][A-Za-z0-9]*\s*=>\s*\(?\s*"(GET|POST|PUT|DELETE|PATCH)"\s*,\s*"(/api/[^"]*)"', text, re.M))
-        for name in arm["names"]:
-            op = camel_to_snake(name)
-            routes[op] = {"method": meth.group(1) if meth else None, "paths": paths, "specific": specific}
-    # Continuation-group arms whose first header line has no `=>`.
-    extra = {
-        "learning_items": ("GET", "/api/v1/learning/items"),
-        "ui_state_write": ("PUT", "/api/v1/workspace/ui-state"),
-        "ui_state_clear_saved": ("POST", "/api/v1/workspace/ui-state/clear-saved"),
-        "ui_state_clear_job": ("POST", "/api/v1/workspace/ui-state/clear-job"),
-        "ui_state_clear_machine": ("POST", "/api/v1/workspace/ui-state/clear-machine"),
-        "ui_state_machine_status": ("POST", "/api/v1/workspace/ui-state/machine-status"),
-        "ui_state_cancel_machine": ("POST", "/api/v1/workspace/ui-state/cancel-machine"),
-        "ui_state_recover": ("POST", "/api/v1/workspace/ui-state/recover"),
-    }
-    for op, (method, path) in extra.items():
-        routes[op] = {"method": method, "paths": [path], "specific": {}}
-    # Exact path selection inside grouped arms.
-    selected = {
-        "project_handoff_preview": "/api/v1/project-handoff/preview",
-        "project_handoff_snapshot": "/api/v1/project-handoff/snapshot",
-        "personal_resources_query": "/api/v1/personal-resources/query",
-        "personal_resources_preview": "/api/v1/personal-resources/preview",
-        "personal_resources_organize": "/api/v1/personal-resources/organize",
-        "documents_list": "/api/v1/documents",
-        "knowledge_ledger_list": "/api/v1/knowledge-items",
-        "character_memory_get": "/api/v1/character-memory/context",
-        "character_memory_context": "/api/v1/character-memory/context",
-        "character_memory_export": "/api/v1/character-memory/export",
-        "benchmark_cases_list": "/api/v1/machine/benchmark-cases",
-        "benchmark_trials_list": "/api/v1/machine/benchmark-trials",
-        "benchmark_case_create": "/api/v1/machine/benchmark-cases",
-        "layout_write": "/api/v1/workspace/layout",
-        "layout_recover": "/api/v1/workspace/layout/recover",
-        "reading_place_write": "/api/v1/reading-place",
-        "material_review_read": "/api/v1/material-reviews/read",
-        "material_review_record": "/api/v1/material-reviews/record",
-    }
-    for op, path in selected.items():
-        routes[op]["paths"] = [path]
-    rust_routes: set[str] = set()
-    for rs in (ROOT / "crates").rglob("*.rs"):
-        text = rs.read_text(encoding="utf-8", errors="replace")
-        for m in re.finditer(r'\.route\(\s*"([^"]+)"', text):
-            rust_routes.add(norm_path(m.group(1)))
-    canonical = set(json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["operation"]["enum"])
-    assert canonical <= set(ops), "canonical operations missing from bridge enum"
-    assert set(ops) - canonical == {"workspace_restore_preview"}, "unexpected bridge-only operation"
-    assert canonical <= set(routes), "some canonical operations have no bridge route"
-    return routes, rust_routes
+    routes = parse_bridge_routes(src)
+    rr_list = rust_routes_list()
+    rust_paths = {norm_path(p) for _, p in rr_list}
+    ops = _bridge_enum_ops(src)
+    canonical = set(
+        json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["operation"]["enum"]
+    )
+    assert len(ops) == len(set(ops)) == 170, f"bridge enum count {len(ops)}"
+    assert len(canonical) == 169, f"canonical count {len(canonical)}"
+    assert canonical <= set(ops) and set(ops) - canonical == {"workspace_restore_preview"}
+    assert set(routes) == set(ops), f"unresolved bridge routes: {set(ops) ^ set(routes)}"
+    for op, rec in routes.items():
+        matches = sorted(
+            rp for (m, rp) in rr_list if m == rec["method"] and segs_match(rec["path"], rp)
+        )
+        assert matches, f"{op}: no Rust route for {rec['method']} {rec['path']}"
+        assert "{}" not in rec["path"], f"{op}: unnamed placeholder in {rec['path']}"
+        missing_pp = set(rec["path_params"]) - set(rec["top_level_keys"])
+        assert not missing_pp, f"{op}: path params {missing_pp} absent from top_level_keys"
+        rec["matched_rust_routes"] = matches
+        rec["in_core_operation_schema"] = op in canonical
+    return routes, rust_paths
 
 
 def load_response_schemas() -> dict[str, str]:
     text = FRONTEND_RESPONSES.read_text(encoding="utf-8")
-    m = re.search(r"const responseSchemas: Partial<Record<CoreOperation,string>> = \{(.*?)\n\};", text, re.S)
     out: dict[str, str] = {}
-    if m:
+    for varname in ("responseSchemas", "teachingResponses"):
+        m = re.search(
+            rf"const {varname}: Partial<Record<CoreOperation,\s*string>> = \{{(.*?)\n\}};",
+            text,
+            re.S,
+        )
+        assert m, f"{varname} map not found in core.ts"
         for op, dto in re.findall(r'(\w+)\s*:\s*"(\w+)"', m.group(1)):
             out[op] = dto
     return out
+
+
+def load_input_dtos() -> dict[str, str]:
+    text = FRONTEND_RESPONSES.read_text(encoding="utf-8")
+    out = {
+        "personal_resources_query": "PersonalResourceQuery",
+        "personal_resources_preview": "PersonalResourcePreview",
+        "personal_resources_organize": "PersonalResourceOrganize",
+        "mobile_materials": "MobileMaterialRequest",
+        "semantic_search": "SemanticSearchInput",
+    }
+    for op, dto in out.items():
+        assert dto in text and op in text, (op, dto)
+    m = re.search(r"const teachingInput:[^=]+= \{(.*?)\};", text, re.S)
+    assert m, "teachingInput map not found"
+    for op, dto in re.findall(r'(\w+)\s*:\s*"(\w+Dto)"', m.group(1)):
+        out[op] = dto
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Reconciliation classification helpers
+# ---------------------------------------------------------------------------
 
 
 def library_of(row: dict) -> str:
@@ -169,7 +942,6 @@ def library_of(row: dict) -> str:
 
 
 def test_evidence_for(row: dict, family: str, worker_caps: list[str]) -> str:
-    """Reference real test files by area, without claiming leaf execution."""
     hints = []
     lib = library_of(row)
     if lib == "materials":
@@ -181,7 +953,7 @@ def test_evidence_for(row: dict, family: str, worker_caps: list[str]) -> str:
     elif lib == "ai":
         hints.append("crates/archeaxis-api/tests/contract_machine_answer.rs; tests/test_machine_correction.py")
     if "personal_resources" in row.get("page_core_commands", "") or row.get("landing_page") == "P23":
-        hints.append("crates/archeaxis-domain/src/personal_resources/tests.rs")
+        hints.append("crates/archeaxis-domain/src/personal_resources/tests.rs; crates/archeaxis-api/tests/personal_resources.rs")
     if worker_caps:
         hints.append("tests/workers/")
     if row.get("source") == "兼容方向":
@@ -196,35 +968,307 @@ def test_evidence_for(row: dict, family: str, worker_caps: list[str]) -> str:
 def backend_state(row: dict, family_state: str, wired: list[str], http: list[str], rust_routes: set[str]) -> str:
     source = row.get("source", "")
     if row["id"].startswith("F") or source == "未来扩展":
-        return "未来扩展（未接入）"
+        return FUTURE_STATE
     if source == "调研补充":
-        return "未接入（研究登记）"
+        return RESEARCH_STATE
     if source == "兼容方向":
-        return "部分（互通方向登记）"
+        return INTEROP_STATE
     if family_state == "not_implemented":
-        return "未接入（能力族未实现）"
+        return FAMILY_UNIMPL
     if not wired:
-        return "未接入（无页级Core命令）"
+        return NO_CMD_STATE
     if not all(route_matches(item.split(" ", 1)[1], rust_routes) for item in http):
         return "部分（核心路由待核）"
-    return "已实现（接口就绪，叶级未核）"
+    return WIRE_READY
 
 
-def main() -> None:
+def a_wiring_bucket(state: str) -> str:
+    if state == WIRE_READY:
+        return BUCKET_READY
+    if state == INTEROP_STATE:
+        return BUCKET_WIRE
+    return BUCKET_RESERVED
+
+
+def ui_entry_points() -> tuple[list[dict], list[dict]]:
+    text = UI_PAGES_TS.read_text(encoding="utf-8")
+    pages = [
+        {"page_id": pid, "label": label, "group": group, "space": space, "implemented": impl == "true"}
+        for pid, label, group, space, impl in re.findall(
+            r'page\("(\d+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(true|false),', text
+        )
+    ]
+    assert len(pages) == 23, f"expected 23 UI pages, got {len(pages)}"
+    primary = []
+    for var in ("UI_DAILY_ENTRY_POINTS", "UI_FIXED_ENTRY_POINTS"):
+        m = re.search(rf"export const {var}[^=]+= \[(.*?)\];", text, re.S)
+        assert m, var
+        for label, pid, ids in re.findall(
+            r'\{\s*label:\s*"([^"]+)",\s*pageId:\s*"(\d+)",\s*pageIds:\s*\[([^\]]*)\]\s*\}', m.group(1)
+        ):
+            primary.append(
+                {"label": label, "page_id": pid, "page_ids": re.findall(r'"(\d+)"', ids)}
+            )
+    assert len(primary) == 7, f"expected 7 primary entries, got {len(primary)}"
+    return pages, primary
+
+
+# ---------------------------------------------------------------------------
+# Fixed-version schema-valid fixtures and curated workflow examples
+# ---------------------------------------------------------------------------
+
+
+def build_fixtures_and_examples(routes: dict[str, dict], input_dtos: dict[str, str], defs: dict) -> tuple[dict, dict]:
+    ws = "a" * 32
+    epoch = "b" * 32
+    sha_v1 = "1" * 64
+    sha_v2 = "2" * 64
+    pin_v1 = {"kind": "document", "id": "doc_fixture_0001", "revision": f"1:{sha_v1}"}
+    item_v2 = {
+        "pin": {"kind": "document", "id": "doc_fixture_0001", "revision": f"2:{sha_v2}"},
+        "title": "固定版本示例文档（合同夹具，非真实用户数据）",
+        "category": "资料",
+        "library": "materials",
+        "version": 2,
+        "page": "03",
+        "summary": "示例摘要",
+        "format": "text/markdown",
+        "tags": ["示例"],
+        "status": "active",
+        "created_at": "2026-12-29T00:00:00Z",
+        "updated_at": "2026-12-29T00:00:00Z",
+        "source_id": "src_fixture_0001",
+        "source_revision": "1",
+        "preview": "version-two",
+        "ai_status": "none",
+        "ai_scope": None,
+        "relations": [],
+        "detail": None,
+        "locator": None,
+        "current": True,
+        "permissions": {"read": True, "organize": True},
+        "favorite": True,
+        "collections": ["研究参考"],
+        "viewed_at": None,
+    }
+    # Ensure required fields of PersonalResourceItem are all present.
+    req_item = defs["PersonalResourceItem"].get("required", [])
+    for k in req_item:
+        assert k in item_v2, f"missing fixture key {k}"
+
+    query_body = {
+        "workspace_id": ws,
+        "restore_epoch": epoch,
+        "view": "all",
+        "sort": "updated_desc",
+        "limit": 40,
+    }
+    preview_body = {"workspace_id": ws, "restore_epoch": epoch, "pin": pin_v1}
+    organize_body = {
+        "workspace_id": ws,
+        "restore_epoch": epoch,
+        "expected_revision": 0,
+        "action": "favorite_add",
+        "pin": pin_v1,
+    }
+    scope_example = {"workspace_id": ws, "restore_epoch": epoch}
+    page_response = {
+        "schema": "archeaxis.personal-resources/v1",
+        "workspace_id": ws,
+        "restore_epoch": epoch,
+        "revision": 0,
+        "total": 0,
+        "items": [],
+        "next_cursor": None,
+        "collections": [],
+        "views": [],
+        "facets": {"categories": [], "formats": [], "tags": [], "statuses": [], "ai_statuses": []},
+    }
+    # Non-empty variant using schema-valid item_v2 (adjust pin/detail consistently).
+    page_response_nonempty = dict(page_response, total=1, items=[item_v2])
+    detail_response = {
+        "schema": "archeaxis.personal-resources/v1",
+        "workspace_id": ws,
+        "restore_epoch": epoch,
+        "revision": 0,
+        "item": dict(item_v2, pin=pin_v1, current=False, detail="version-one"),
+        "related": [],
+    }
+    receipt_response = {
+        "schema": "archeaxis.personal-resources/v1",
+        "workspace_id": ws,
+        "restore_epoch": epoch,
+        "revision": 1,
+    }
+
+    root_schema = defs_root_schema(defs)
+
+    def validate_def(name: str, instance: dict) -> None:
+        sub_schema = dict(root_schema)
+        sub_schema["$ref"] = f"#/$defs/{name}"
+        jsonschema.Draft202012Validator(sub_schema).validate(instance)
+
+    validate_def("PersonalResourceQuery", query_body)
+    validate_def("PersonalResourcePreview", preview_body)
+    validate_def("PersonalResourceOrganize", organize_body)
+    validate_def("PersonalResourcePage", page_response)
+    validate_def("PersonalResourcePage", page_response_nonempty)
+    validate_def("PersonalResourceDetail", detail_response)
+    validate_def("PersonalResourceReceipt", receipt_response)
+    sem_body = {"q": "固定版本锚点"}
+    validate_def("SemanticSearchInput", sem_body)
+
+    fixtures = {
+        "notice": "全部为确定性合同测试夹具（非真实用户数据、非线上执行回执）；键名与类型经 core-document.schema.json 校验。",
+        "scope": scope_example,
+        "pin_v1_historical": pin_v1,
+        "pin_v2_current": {"kind": "document", "id": "doc_fixture_0001", "revision": f"2:{sha_v2}"},
+        "queries": {
+            "personal_resources_query_request_body": query_body,
+            "personal_resources_preview_request_body": preview_body,
+            "personal_resources_organize_request_body": organize_body,
+            "semantic_search_request_body": sem_body,
+        },
+        "valid_responses": {
+            "personal_resources_query_empty": page_response,
+            "personal_resources_query_one": page_response_nonempty,
+            "personal_resources_preview_historical_pin": detail_response,
+            "personal_resources_organize_ok": receipt_response,
+            "documents_list_empty": {"documents": [], "next_cursor": None, "snapshot_count": 0},
+            "sources_list_empty": {"sources": []},
+        },
+        "real_backend_test_suites": [
+            "crates/archeaxis-api/tests/personal_resources.rs",
+            "crates/archeaxis-domain/src/personal_resources/tests.rs",
+            "crates/archeaxis-api/tests/template_lifecycle.rs",
+            "crates/archeaxis-api/tests/contract_machine_answer.rs",
+        ],
+    }
+    examples = {
+        "ui_state_read": {"operation": "ui_state_read", "payload": {}},
+        "personal_resources_query": {
+            "operation": "personal_resources_query",
+            "payload": {"body": query_body},
+        },
+        "personal_resources_preview": {
+            "operation": "personal_resources_preview",
+            "payload": {"body": preview_body},
+        },
+        "personal_resources_organize": {
+            "operation": "personal_resources_organize",
+            "payload": {"body": organize_body},
+        },
+        "documents_list": {"operation": "documents_list", "payload": {}},
+        "document_get": {
+            "operation": "document_get",
+            "payload": {"document_id": "doc_fixture_0001"},
+        },
+        "document_create": {
+            "operation": "document_create",
+            "payload": {
+                "body": {
+                    "title": "固定版本示例文档",
+                    "editor_json": {
+                        "type": "doc",
+                        "content": [
+                            {
+                                "type": "paragraph",
+                                "attrs": {"block_id": "p"},
+                                "content": [{"type": "text", "text": "version-one"}],
+                            }
+                        ],
+                    },
+                }
+            },
+        },
+        "semantic_search": {"operation": "semantic_search", "payload": {"body": sem_body}},
+        "job_execute": {
+            "operation": "job_execute",
+            "payload": {
+                "job_id": "job_fixture_0001",
+                "body": {"deadline_ms": 60000, "split": True, "words": True},
+            },
+        },
+        "model_provider_resolve": {
+            "operation": "model_provider_resolve",
+            "payload": {"body": {"purpose": "answer", "lane": "fast"}},
+        },
+    }
+    # Verify model_provider_resolve body against bridge guard vocabulary.
+    assert examples["model_provider_resolve"]["payload"]["body"]["lane"] in ("fast", "deep")
+    for op, ex in examples.items():
+        rec = routes[op]
+        top_keys = set(ex["payload"])
+        allowed = set(rec["top_level_keys"])
+        assert top_keys <= allowed, f"{op} example keys {top_keys} outside {allowed}"
+        if rec["body_required"]:
+            assert "body" in top_keys
+        for pk in rec["path_params"]:
+            assert pk in ex["payload"], f"{op} example missing path param {pk}"
+    return fixtures, examples
+
+
+def defs_root_schema(defs: dict) -> dict:
+    doc = json.loads(CORE_DOC_SCHEMA.read_text(encoding="utf-8"))
+    out = dict(doc)
+    out["$defs"] = defs
+    return out
+
+
+def generic_shape_example(op: str, rec: dict) -> dict:
+    payload: dict = {}
+    for pk in rec["path_params"]:
+        payload[pk] = f"<{pk}>"
+    for k in rec["non_body_top_keys"]:
+        if k not in payload and k not in ("cursor", "limit", "view_id"):
+            payload[k] = f"<{k}>"
+    if rec["body_required"]:
+        payload["body"] = "<object: 见 input_dto 或 Rust Core DTO>"
+    return {"operation": op, "payload_shape": payload}
+
+
+# ---------------------------------------------------------------------------
+# Build all artifacts in memory
+# ---------------------------------------------------------------------------
+
+
+def build_outputs() -> dict[Path, str]:
     routes, rust_routes = load_core_routes()
     response_schemas = load_response_schemas()
-    cap_map = {c["capability_id"]: c for c in json.loads(CAP_MAP.read_text(encoding="utf-8"))["capabilities"]}
+    input_dtos = load_input_dtos()
+    core_doc = json.loads(CORE_DOC_SCHEMA.read_text(encoding="utf-8"))
+    defs = core_doc["$defs"]
+    native_cmd_names, native_cmd_details = load_native_tauri_commands()
+    pages_meta, primary_nav = ui_entry_points()
+
+    cap_list = json.loads(CAP_MAP.read_text(encoding="utf-8"))["capabilities"]
+    fam_counts = Counter(c["state"] for c in cap_list)
+    assert sum(fam_counts.values()) == len(cap_list)
+    cap_map = {c["capability_id"]: c for c in cap_list}
+    fam_total = len(cap_list)
+    fam_dist_text = "、".join(f"{k} {v}" for k, v in sorted(fam_counts.items()))
+    fam_dist_short = " / ".join(
+        f"{fam_counts.get(k, 0)} {k}" for k in ("core_native", "worker_backed", "not_implemented")
+    )
+
     worker_routes = json.loads(WORKER_ROUTES.read_text(encoding="utf-8"))["routes"]
     worker_by_cap: dict[str, list[str]] = {}
-    for cap, scripts in worker_routes.items():
+    for cap in worker_routes:
         for family, entry in cap_map.items():
-            if cap in entry["runtime_capabilities"]:
+            if cap in entry.get("runtime_capabilities", []):
                 worker_by_cap.setdefault(family, []).append(cap)
+
     placements = list(csv.DictReader(PLACEMENT.open(encoding="utf-8-sig", newline="")))
-    assert len(placements) == 535, "expected 535 authoritative placements"
+    assert len(placements) == 535
+    ids = [r["id"] for r in placements]
+    assert len(set(ids)) == 535, "placement IDs must be 535 unique values"
     future_ids = sorted(set(re.findall(r"^\| `(F\d{2})` \|", FUTURE.read_text(encoding="utf-8"), re.M)))
-    assert len(future_ids) == 26, "expected 26 future extension slots"
+    assert len(future_ids) == 26
     assert set(future_ids) == {r["id"] for r in placements if r["source"] == "未来扩展"}
+
+    overlay_rows = list(csv.DictReader(INTEROP_OVERLAY.open(encoding="utf-8-sig", newline="")))
+    overlay_by_id = {f"{r['platform']}/{r['direction']}": r for r in overlay_rows}
+    assert len(overlay_by_id) == 185
 
     fields = [
         "id", "label", "source", "landing_page", "landing_page_title", "business_owner",
@@ -234,27 +1278,53 @@ def main() -> None:
         "permission_boundary", "test_evidence", "backend_state", "ui_registration_state",
         "leaf_runtime_qualified", "reconciliation_note",
     ]
-    rows_out = []
+    rows_out: list[dict] = []
     state_counts: Counter[str] = Counter()
     source_counts: Counter[str] = Counter()
+    family_row_state_counts: Counter[str] = Counter()
     wired_commands: set[str] = set()
+    page_wired: dict[str, set[str]] = {p["page_id"]: set() for p in pages_meta}
+
     for row in placements:
         fam = cap_map.get(row["family_id"], {})
         fstate = fam.get("state", "")
-        wcaps = worker_by_cap.get(row["family_id"], [])
+        wcaps = sorted(worker_by_cap.get(row["family_id"], []))
         listed = [c.strip() for c in row["page_core_commands"].split(",") if c.strip()]
-        wired = [c for c in listed if c in routes and any(route_matches(p, rust_routes) for p in routes[c]["paths"])]
+        wired = [
+            c for c in listed
+            if c in routes and routes[c]["in_core_operation_schema"]
+            and any(route_matches(p, rust_routes) for p in routes[c]["paths"])
+        ]
         unwired = [c for c in listed if c not in wired]
         wired_commands.update(wired)
-        http = sorted({f"{routes[c]['method']} {routes[c]['paths'][0]}" for c in wired})
+        lp = row["landing_page"]
+        if lp.startswith("P") and lp[1:].isdigit() and lp[1:] in page_wired:
+            page_wired[lp[1:]].update(wired)
+        http = sorted({f"{routes[c]['method']} {routes[c]['path']}" for c in wired})
         state = backend_state(row, fstate, wired, http, rust_routes)
         state_counts[state] += 1
         source_counts[row["source"]] += 1
-        note = (
-            "登记非实现；接口就绪不代表叶级运行资格（leaf_runtime_qualified=false）"
-            if state == "已实现（接口就绪，叶级未核）"
-            else "按真实代码/路由/族状态判定，不提升叶级资格"
-        )
+        if fstate:
+            family_row_state_counts[fstate] += 1
+
+        overlay_info = None
+        if row["source"] == "兼容方向":
+            ov = overlay_by_id.get(row["id"])
+            assert ov is not None, f"missing interop overlay row for {row['id']}"
+            overlay_info = {
+                "baseline_status": ov["baseline_status"],
+                "current_evidence_level": ov["current_evidence_level"],
+                "evidence_boundary": ov["evidence_boundary"],
+            }
+            note = (
+                f"互通方向：基线 {ov['baseline_status']}；overlay 当前证据 {ov['current_evidence_level']}"
+                "（非 PASS）；wired_core_commands 仅为落点页级命令，不得当作互通能力已接通"
+            )
+        elif state == WIRE_READY:
+            note = "页级命令接口就绪且命中 Rust 路由；叶级资格 leaf_runtime_qualified=false，未提升"
+        else:
+            note = "按真实代码/路由/族状态判定，不提升叶级资格；页级命令不代表本能力已实现"
+
         rows_out.append({
             "id": row["id"], "label": row["label"], "source": row["source"],
             "landing_page": row["landing_page"], "landing_page_title": row["landing_page_title"],
@@ -268,7 +1338,8 @@ def main() -> None:
             "unwired_commands": ";".join(unwired),
             "core_http_routes": ";".join(http),
             "task_a_interface": (
-                "executeCoreCommand(operation, payload) — 见 AAOS-BACKEND-INTERFACE-CONTRACT.md"
+                "coreCommand(operation, payload)（内部调用 executeCoreCommand；A 规范亦称该接口）— "
+                "见 AAOS-BACKEND-A-WIRING-HANDOFF.md"
                 if wired else "NO_CALLABLE_CORE_OPERATION（未来槽/未接入，禁止伪造按钮）"
             ),
             "storage_business_library": library_of(row),
@@ -280,87 +1351,131 @@ def main() -> None:
             "leaf_runtime_qualified": row["leaf_runtime_qualified"],
             "reconciliation_note": note,
         })
+
+    leaf_false = sum(1 for r in rows_out if r["leaf_runtime_qualified"] == "false")
+    placement_false = sum(1 for r in placements if r["leaf_runtime_qualified"] == "false")
+    assert leaf_false == placement_false == 535
+    state_order = [WIRE_READY, INTEROP_STATE, FAMILY_UNIMPL, FUTURE_STATE, RESEARCH_STATE]
+    expected_states = {k: state_counts.get(k, 0) for k in state_order}
+    assert sum(expected_states.values()) == 535
+
+    bucket_order = [BUCKET_READY, BUCKET_WIRE, BUCKET_RESERVED]
+    bucket_counts = Counter(a_wiring_bucket(r["backend_state"]) for r in rows_out)
+    assert sum(bucket_counts[b] for b in bucket_order) == 535
+    interop_overlay_counts = Counter(
+        overlay_by_id[r["id"]]["current_evidence_level"] for r in rows_out if r["source"] == "兼容方向"
+    )
+    assert sum(interop_overlay_counts.values()) == 185
+
+    # CSV in memory
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=fields, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows_out)
-    CSV_OUT.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+    csv_text = buf.getvalue()
 
+    # Summary markdown
     md = [
-        "# AAOS 后端能力对账（535 权威登记 + 26 未来槽）",
+        "# AAOS 后端能力对账（535 个唯一权威 ID，内含 26 个未来槽）",
         "",
         "机器派生自真实源码，不把登记、页面落点或未来槽当成实现。生成方式："
-        "`python -B scripts/maintenance/generate_backend_reconciliation.py --check`。",
+        "`python -B scripts/maintenance/generate_backend_reconciliation.py`；"
+        "门禁校验（不写文件）：`python -B scripts/maintenance/generate_backend_reconciliation.py --check`。",
         "",
         "## 1. 对账口径",
         "",
-        "- 权威登记：535 条（`docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv`），独立统计；"
-        "未来扩展 F01–F26 在这 535 条内占 26 条，另按未来接入合同单列，不新增能力 ID。",
+        f"- 权威登记：**{len(placements)} 个唯一 ID**（`AAOS-CAPABILITY-INTERFACE-MAP.csv`），"
+        "`backend_state` 互斥计数合计 = **"
+        + " + ".join(str(state_counts[k]) for k in expected_states)
+        + " = 535**。",
+        f"- 未来扩展 F01–F26 **已包含在这 535 个 ID 内**（占 26 条），绝不与 535 再相加；"
+        "外部并列口径「535+26」只是强调另附未来槽合同，ID 总数仍是 535。",
         "- 真实接口：`packages/contracts/v1/core-command.schema.json` 的 169 个规范操作经 "
-        "`src-tauri/src/core_bridge.rs` 映射到真实 HTTP 路由；已核对 169/169 在 `crates/` Rust 路由存在。\n"
-        "  另有 1 个原生专用命令 `workspace_restore_preview`（`invoke(\"workspace_restore_preview\")`，"
-        "`POST /api/v2/workspace/restore/preview`），属于桥枚举但不在 `CoreOperation` 模式中，不混算。",
-        "- 能力族与 worker：`config/capability-map.v1.json`（16 族：8 core_native、5 worker_backed、5 not_implemented）"
-        "与 `services/python-workers/routes.json`（18 条声明 worker 路由）。",
-        "- 存储与权限：Rust Core 是唯一 SQLite/CAS 写入者；四个业务库各有本地存储，"
-        "「我的资源」为跨四库统一索引而非第五物理库，不重复计数；权限在分页前生效，"
-        "AI 采纳/外发需显式授权，普通保存不依赖联网或人工事实审批。",
-        "- 叶级资格：535 条 `leaf_runtime_qualified=false` 全部保持；"
-        "「已实现（接口就绪，叶级未核）」只表示后端命令与路由真实存在，不是叶级运行或用户验收通过。",
+        "`src-tauri/src/core_bridge.rs` 逐操作解析（含组臂内 `match`/`if matches!` 分支与 `providers.rs` 分派），"
+        "全部 169 个 method+path 在 `crates/` Axum 路由中命中。",
+        f"- 原生桥枚举共 **{len(routes)}** 个变体：169 规范 Core 操作 + 1 个桥内附加项 "
+        "`workspace_restore_preview`（`POST /api/v2/workspace/restore/preview`）。"
+        f"Tauri `generate_handler!` 共注册 **{len(native_cmd_names)}** 个原生命令："
+        f"`core_command` 统一桥 + **{len(native_cmd_names) - 1}** 个原生专用命令"
+        "（其中 `workspace_restore_preview` 同时存在专用 `invoke(\"workspace_restore_preview\")` 与桥内路由）。",
+        f"- 能力族与 worker：`config/capability-map.v1.json` 实算 **{fam_total} 族**（{fam_dist_short}），"
+        f"即 {fam_dist_text}；`services/python-workers/routes.json` 声明 **{len(worker_routes)}** 条 worker 路由。"
+        "族状态修正自旧文档误写的 8/5/5，不提升任何能力状态。",
+        "- 页级覆盖 vs 能力资格：185 互通方向、69 未实现族、26 未来槽、20 调研行中，"
+        "大量行带有落点页 `page_core_commands`（如 P16 落点带 `personal_resources_*`）。"
+        "这些 `wired_core_commands` **只表示落点页有可调用的 Core 命令**，不表示该行能力本身已实现或已接通。",
+        "- 叶级资格：535 条 `leaf_runtime_qualified=false` 全部保持，须逐项凭真实证据更新，不批量标绿。",
         "",
         "## 2. 统计（真实派生，非人工估计）",
         "",
-        f"- 权威登记总数：**{len(placements)}**；独立未来槽：**{len(future_ids)}**；"
-        f"页级列出的 Core 命令：**{len(wired_commands)}/169**，全部在真实 Core 路由中命中。",
+        f"- 唯一权威 ID：**{len(placements)}**（26 个未来槽内含其中）；"
+        f"页级列出的 Core 命令中命中真实 Core 路由的去重操作：**{len(wired_commands)}/169**。",
+        f"- 能力族行归属分布（`family_state` 列，349 行无单一族归属）："
+        + "、".join(f"{k or '空'} {v}" for k, v in sorted(family_row_state_counts.items())) + "。",
         "",
-        "| 后端对账状态 | 条数 |",
-        "| --- | ---: |",
+        "| 后端对账状态（互斥） | 条数 | A 接线三桶归类 |",
+        "| --- | ---: | --- |",
     ]
-    for k, v in state_counts.most_common():
-        md.append(f"| {k} | {v} |")
+    for k in expected_states:
+        md.append(f"| {k} | {state_counts[k]} | {a_wiring_bucket(k)} |")
+    md += ["", "| A 接线三桶（互斥，合计 535） | 条数 |", "| --- | ---: |"]
+    for b in bucket_order:
+        md.append(f"| {b} | {bucket_counts[b]} |")
     md += ["", "| 来源类别 | 条数 |", "| --- | ---: |"]
     for k, v in source_counts.most_common():
         md.append(f"| {k} | {v} |")
     md += [
+        "",
+        "### 185 条互通方向的两层口径（不混淆）",
+        "",
+        f"- 基线矩阵（placement CSV `state` 列）：**104 PARTIAL + 81 NOT_EXECUTED = 185**，0 PASS。",
+        f"- 2026-12-27 证据 overlay（`AAOS-INTEROP-STATUS-20261227.csv`，本生成器逐行 join 校验）："
+        + "、".join(f"{k} {v}" for k, v in sorted(interop_overlay_counts.items()))
+        + "。3 条 `CURRENT_REAL_CORE_ROUNDTRIP` 仅表示在候选 `31defbdf` 有合成 Vault+真实 Core 收据，"
+        "外部应用未启动，**不是 PASS**；101 条 `PARTIAL_HISTORICAL` 未在本轮复验。",
         "",
         "## 3. 四库、统一索引与数据归属",
         "",
         "| 业务库 | 归属对象 | 写入者 | 典型 Core 操作族 |",
         "| --- | --- | --- | --- |",
         "| 资料库（`materials`） | 原件 CAS、SourceRecord、ImportBatch、锚点、页面/字幕/单元格定位 | Rust Core | `source_import`, `sources_list`, `source_original`, `anchors_list`, `anchor_resolve`, `ingest_batch_*` |",
-        "| 学习库（`learning`） | 学习项、课程/课堂/课件、练习、卡片、复习、记忆事件与历史 | Rust Core | `learning_items`, `course_*`, `assessment_*`, `learning_provider_*`, `character_memory_*` |",
-        "| 研究库（`research`） | 研究问题、V1/V2 差异、双独立证据、疑点状态、固定引用回跳 | Rust Core | `knowledge_get`, `knowledge_review`, `public_research_*`, `research_experiment` |",
+        "| 学习库（`learning`） | 学习项、课程/课堂/课件、练习、卡片、复习、记忆事件与历史 | Rust Core | `learning_items`, `course_*`, `learning_provider_*`, `character_memory_*` |",
+        "| 研究库（`research`） | 研究问题、V1/V2/V3 差异、双独立证据、疑点状态、固定引用回跳、转 AI 知识 | Rust Core | `knowledge_get`, `knowledge_review`, `knowledge_from_research_transform`, `public_research_*` |",
         "| AI库（`ai`） | 授权范围、召回上下文、AI 资产、纠错/复测任务与结果、模型配置 | Rust Core | `machine_*`, `ai_assets_list`, `conversation_*`, `model_configuration_*`, `capabilities_list` |",
-        "| 我的资源（虚拟） | 跨四库统一索引 `personal_resources_query/preview/organize` | Rust Core（只读索引+组织状态，不复制原件） | 不设第五物理库、不重复计数 |",
+        "| 我的资源（虚拟统一索引） | 跨四库统一索引 `personal_resources_query/preview/organize` | Rust Core（只读索引+组织状态，不复制原件） | 不是第五物理库；返回项 `page` 为 01–22 原落点页 |",
         "",
         "缓存、临时解析、模型下载、构建产物与工程日志按 `.project-local/` 与 `scripts/runtime/dev.py` 单独管理，"
-        "不依赖 repo 内隐式历史目录保存原件；用户资料、密钥与有效工作树不自动删除。",
+        "不计入业务四库数据。",
         "",
-        "## 4. 任务 A 应使用的接口",
+        "## 4. 任务 A 应使用的接口与接线入口",
         "",
-        "全部 169 个规范 Core 操作见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。"
-        "前端只通过 `executeCoreCommand(operation, payload)` 调用；不得直连 URL、绕过 JSON Schema 校验或自造操作名。"
-        "F01–F26 没有可调用 Core 操作，按[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)保持 `PLANNED_NOT_INTEGRATED`。",
+        "全部 169 个规范操作见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)；"
+        "P01–P23、535 项与 26 未来槽的三桶映射、payload/body 规则、示例与固定夹具见 "
+        "[A 接线交付说明](AAOS-BACKEND-A-WIRING-HANDOFF.md) 与 [机器可读 JSON](AAOS-BACKEND-A-WIRING-HANDOFF.json)。",
         "",
-        "## 5. 独立补充清单（不与 535/26 混算）",
+        "- 前端真实导出符号：`frontend/src/api/core.ts` 导出 `coreCommand<T>(operation, payload)`，"
+        "内部调用（同模块未导出）`executeCoreCommand<T>`；A 指令中的 `executeCoreCommand(operation, payload)` "
+        "指这条语义通道，代码调用请用已导出的 `coreCommand` 或既有 API 包装函数。",
+        "- F01–F26 没有可调用 Core 操作，按[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)保持 `PLANNED_NOT_INTEGRATED`。",
+        "",
+        "## 5. 独立补充清单（互不混算）",
         "",
         "| 清单 | 数量 | 口径 |",
         "| --- | ---: | --- |",
-        "| 规范 Core 操作 | 169 | 原生桥映射且 Rust 路由存在，非叶级资格 |",
-        "| 原生专用桥命令 | 1 | `workspace_restore_preview`，不在 CoreOperation 模式内 |",
-        "| 能力族 | 16 | 8 core_native、5 worker_backed、5 not_implemented |",
-        "| 声明 worker 路由 | 18 | 仅声明，实际运行按具体作业回执 |",
-        "| 历史互通方向 | 185 | 104 PARTIAL、81 NOT_EXECUTED（非当前全兼容） |",
-        "| 组件采用登记 | 83 | 完整融合 0，不等同于已运行 |",
-        "| 调研记录 | 132 | 含重复来源，不是 132 个已集成产品 |",
+        "| 规范 Core 操作 | 169 | 原生桥映射且 Rust method+路由命中，非叶级资格 |",
+        "| 桥枚举附加项 | 1 | `workspace_restore_preview`，不在 `CoreOperation` schema 内 |",
+        "| Tauri 注册原生命令 | " + str(len(native_cmd_names)) + " | `core_command` 统一桥 + " + str(len(native_cmd_names) - 1) + " 个原生专用命令 |",
+        f"| 能力族 | {fam_total} | {fam_dist_short}（自动派生） |",
+        f"| 声明 worker 路由 | {len(worker_routes)} | 仅声明，实际运行按具体作业回执 |",
+        "| 历史互通方向 | 185 | 基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 roundtrip / 101 historical / 81 not_executed，均非 PASS |",
         "",
         "## 6. 未接入与未来槽清单（机器派生，逐条）",
         "",
     ]
     for state_group, title in (
-        ("未接入（能力族未实现）", "6.1 未接入（能力族未实现）"),
-        ("未接入（研究登记）", "6.2 未接入（研究登记）"),
-        ("未来扩展（未接入）", "6.3 未来扩展槽 F01–F26（无可用 Core 操作）"),
+        (FAMILY_UNIMPL, "6.1 未接入（能力族未实现）"),
+        (RESEARCH_STATE, "6.2 未接入（研究登记）"),
+        (FUTURE_STATE, "6.3 未来扩展槽 F01–F26（无可用 Core 操作）"),
     ):
         selected = [r for r in rows_out if r["backend_state"] == state_group]
         md += [f"### {title}（{len(selected)} 项）", "", "| ID | 标签 | 落点 | 前端组件 |", "| --- | --- | --- | --- |"]
@@ -371,87 +1486,543 @@ def main() -> None:
     md += [
         "### 6.4 历史互通方向（185）",
         "",
-        "104 项 `PARTIAL_HISTORICAL`、81 项 `NOT_EXECUTED`，逐条见 "
-        "[后端能力合同](AAOS-BACKEND-CAPABILITY-CONTRACT.md) 与 [互通状态](AAOS-INTEROP-STATUS-20261227.md)；"
-        "本轮未新增实测，不能宣称全兼容。",
+        "基线 104 `PARTIAL`、81 `NOT_EXECUTED`；逐条证据等级与边界见 "
+        "[互通状态 overlay](AAOS-INTEROP-STATUS-20261227.md) 与 `AAOS-BACKEND-A-WIRING-HANDOFF.json` 中"
+        "`capability_mapping` 的 `interop_evidence` 字段。",
         "",
         "## 7. 逐条明细",
         "",
         "完整 535 行见 [CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。",
     ]
-    MD_OUT.write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
+    md_text = "\n".join(md) + "\n"
 
-    # Interface contract document.
+    # Interface contract markdown (169 canonical ops with exact per-op method/path)
+    def response_desc(op: str) -> str:
+        if op in SPECIAL_RESPONSE_ASSERTIONS:
+            return f"专用断言 `{SPECIAL_RESPONSE_ASSERTIONS[op]}`"
+        dto = response_schemas.get(op)
+        return f"`{dto}`（assertCoreDto）" if dto else "无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验）"
+
     contract = [
-        "# AAOS 后端接口合同（169 个规范 Core 操作 + 1 个原生专用命令 + 26 个未来预留槽）",
+        "# AAOS 后端接口合同（169 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）",
         "",
-        "本文件由 `src-tauri/src/core_bridge.rs`、`packages/contracts/v1/core-command.schema.json`、"
-        "`crates/archeaxis-api/` 路由与前端响应 DTO 映射派生；任务 A 以此为实现边界，接口变更须先通知合流负责人。",
+        "本文件由 `src-tauri/src/core_bridge.rs`（逐操作符号求值 `route` 分支，含 `providers.rs`）、"
+        "`packages/contracts/v1/core-command.schema.json`、`crates/` Axum 路由与 `frontend/src/api/core.ts` "
+        "派生。任务 A 不得凭组内兄弟命令猜测 method/path；以下每行 method/path 均已在 Rust 路由核验。",
         "",
         "## 1. 调用与信封",
         "",
-        "- 唯一入口：原生桥 `executeCoreCommand(operation, payload)`；payload 为 `{body?, ...}` 对象，"
-        "由 `src-tauri/src/core_bridge.rs` 校验后转为 HTTP `method + path + body` 发给 Rust Core。"
-        "前端不得拼接 URL、不得直连凭据或直接写 SQLite/CAS。",
-        "- Schema：`packages/contracts/v1/core-command.schema.json` 与 `packages/contracts/v1/core-document.schema.json`；"
-        "响应 DTO 使用 JSON Schema 断言（`frontend/src/api/generated/core-contract.ts`）。",
+        "- 前端代码入口：`import { coreCommand } from \"./api/core\"` → "
+        "`coreCommand<T>(operation, payload = {})`。该导出函数内部调用同模块未导出的 `executeCoreCommand`，"
+        "再执行 `window.__TAURI__.core.invoke(\"core_command\", { request: { operation, payload } })`。",
+        f"- 前端响应断言覆盖：169 个规范操作中 **{sum(1 for op, rec in routes.items() if rec['in_core_operation_schema'] and (op in response_schemas or op in SPECIAL_RESPONSE_ASSERTIONS))}** 个在 `core.ts` 有 DTO/专用回读断言；"
+        f"其余 **{sum(1 for op, rec in routes.items() if rec['in_core_operation_schema'] and not (op in response_schemas or op in SPECIAL_RESPONSE_ASSERTIONS))}** 个由 `core.ts` 直返 `response.body`（无前端 DTO 断言），A 消费这些命令时必须按 Core schema/类型自行防御式读取（清单见接线交付 JSON `canonical_operations_without_frontend_response_assertion`）。",
+        "- `payload` 必须是 JSON object（否则桥拒绝 `CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED`）。"
+        "顶层放路径/查询参数；当桥要求 `body()` 时须携带唯一或要求的 `\"body\"` 对象键。"
+        "部分命令严格要求 `payload` 只有 `{\"body\": ...}` 一个键（下表「仅 body」列标 `是`），"
+        "多放顶层字段会在桥层被 `CORE_*_PAYLOAD_INVALID` 拒绝。",
         "- 对象身份：原件以 `(source_id, source_revision)` 与逐字节 SHA-256 固定；"
-        "派生对象以 `(document_id, version, content_sha256)` 固定；引用锚点保存页/段/字幕时间/单元格坐标；"
-        "「我的资源」以 `PersonalResourcePin{kind,id,revision}` 与 `workspace_id + restore_epoch` 绑定。",
-        "- 错误语义：Core 返回结构化错误码（如 `CORE_COMMAND_*`、`CORE_*_INVALID`、`CORE_*_REQUIRED`、"
-        "`CORE_RELATION_PROVENANCE_INVALID`、`CORE_SEMANTIC_BINDING_INVALID`）；"
-        "缺对象/权限不足/版本冲突/恢复代次不匹配分别按 Missing/Forbidden/Conflict/Stale 处理，"
-        "不把拒绝渲染为成功，也不静默替换对象或版本。",
-        "- 权限：普通资料/知识/笔记保存不要求联网或人工事实审批；"
-        "AI 采纳、上下文包、外发检索与真实模型调用需显式有效授权（版本绑定、可撤回、过期失败）；"
-        "权限过滤在 `personal_resources_query` 的分页与计数之前完成。",
-        "- 幂等与任务状态：写操作携带对象/版本/预期修订（如 `expected_revision`）时冲突返回 Conflict；"
-        "长任务通过 `job_enqueue`/`job_execute`/`job_execution_status`/`job_execution_cancel`/`job_output`"
-        "与 `material_question_*`/`conversation_*`/`public_research_cancel` 管理，取消/重试保留原回执，不覆盖历史。",
-        "- 数据归属与迁移：Rust Core 为唯一写入者；备份/恢复通过 `workspace_backup(s)`/`project_handoff_*` 绑定"
-        "`restore_epoch`，恢复后旧读位需重新绑定；不得 dual-write 旧库。",
-        "- 测试：`tests/contract/`、`crates/archeaxis-api/tests/`、`tests/workers/`；"
-        "接口存在不等于叶级业务验收通过。",
+        "派生对象以 `(document_id, version, content_sha256)` 固定；锚点保存页/段/字幕时间/单元格坐标；"
+        "「我的资源」以 `PersonalResourcePin{kind,id,revision}`（`revision = \"<version>:<content_sha256>\"`）"
+        "与 `workspace_id + restore_epoch` 绑定。",
+        "- 错误与拒绝：`core_command` Tauri 层字符串拒绝（如 `CORE_COMMAND_BODY_REQUIRED`、"
+        "`CORE_*_PAYLOAD_INVALID`、`CORE_COMMAND_BODY_TOO_LARGE`）被 `core.ts` 捕获并映射为 "
+        "`ApiError(502, ..., \"unavailable\")`（除模型预览与公开检索前缀特例映射 422 `\"incompatible\"`）；"
+        "Core HTTP 非 2xx 返回 `Reply{status, body}`，一般映射 `401/403 → code=\"unauthorized\"`、其余 `\"unavailable\"`，"
+        "409 提示版本冲突，`job_execute` 409 满足 `jobAdmissionRefusal` 时附带 `jobAdmission` 回执。详见接线说明第 5 节。",
+        "- 预算：下表「超时s / 请求B / 响应B」来自 `core_bridge.rs` 的 `transport_timeout`、`request_byte_limit`、"
+        "`response_byte_limit`（作用在内部 JSON body 序列化字节上）。",
         "",
-        "## 2. 169 个规范可用操作",
+        "## 2. 169 个规范可用操作（逐一 method + path 核验）",
         "",
-        "| 操作 | 方法 | 路径 | 已声明响应 DTO | 状态 |",
-        "| --- | --- | --- | --- | --- |",
+        "| 操作 | 方法 | 路径模板 | 顶层 payload 键（粗体=必填 body） | 仅 body | 响应校验 / DTO | 超时s | 请求B | 响应B |",
+        "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |",
     ]
     for op, rec in sorted(routes.items()):
-        if op == "workspace_restore_preview":
+        if not rec["in_core_operation_schema"]:
             continue
-        paths = rec["specific"].get(op, rec["paths"][0]) if rec["specific"] else rec["paths"][0]
-        dto = response_schemas.get(op, "见 core-document.schema.json")
-        contract.append(f"| `{op}` | {rec['method']} | `{paths}` | `{dto}` | 可用（Core 路由已核） |")
+        keys_disp = []
+        for k in rec["top_level_keys"]:
+            keys_disp.append(f"**{k}**" if k == "body" and rec["body_required"] else k)
+        key_str = ", ".join(f"`{k}`" if not k.startswith("**") else k for k in keys_disp)
+        # cleaner formatting without nested backtick issues:
+        key_parts = []
+        for k in rec["top_level_keys"]:
+            key_parts.append(f"**`{k}`**" if k == "body" and rec["body_required"] else f"`{k}`")
+        key_str = "、".join(key_parts) if key_parts else "`{}`（空对象）"
+        contract.append(
+            f"| `{op}` | {rec['method']} | `{rec['path']}` | {key_str} | "
+            f"{'是' if rec['body_only_strict'] else '否'} | {response_desc(op)} | "
+            f"{rec['transport_timeout_seconds']} | {rec['request_byte_limit']} | {rec['response_byte_limit']} |"
+        )
     contract += [
         "",
-        "### 原生专用命令（不在 `CoreOperation` 模式中）",
+        "### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）",
         "",
-        "- `workspace_restore_preview`：`POST /api/v2/workspace/restore/preview`，"
-        "通过 `invoke(\"workspace_restore_preview\", {backupId, expectedSha256})` 调用；"
-        "请求体须含 32 位十六进制 `backup_id` 与 64 位十六进制 `expected_sha256`，"
-        "返回恢复预览并校验备份摘要，不直接写入工作区。",
+        "Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 169 个 `CoreOperation`）"
+        f"以及 {len(native_cmd_names) - 1} 个原生专用命令。调用原生专用命令使用 "
+        "`invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），"
+        "其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。",
+        "",
+        "`workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它"
+        "（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，"
+        "`core.ts` 的类型 `CoreOperation` 不含该值；A 应使用现有包装 `frontend/src/api/workspaceRestore.ts` "
+        "的专用 `invoke(\"workspace_restore_preview\", { backupId, expectedSha256 })`。",
+        "",
+        "| 原生专用命令（不含 core_command） | Rust 参数签名 | 源码文件 |",
+        "| --- | --- | --- |",
+    ]
+    for name in sorted(n for n in native_cmd_names if n != "core_command"):
+        det = native_cmd_details.get(name)
+        sig = ", ".join(det["signature_args"]) if det else "见对应 Rust 模块（参数含 AppHandle 等宿主注入）"
+        sfile = det["source_file"] if det else "src-tauri/src/（模块子目录）"
+        contract.append(f"| `{name}` | `{sig}` | `{sfile}` |")
+    contract += [
         "",
         "## 3. 26 个未来预留槽（不可调用）",
         "",
-        "F01–F26 全部 `PLANNED_NOT_INTEGRATED`：无 Core 操作、无可执行按钮、无已安装/启用/授权状态。"
-        "注册、启用、授权、执行、验收五者分离；接入时须沿用上述 Core 错误合同与权限边界，"
-        "详细槽名、容器与拒错条件见[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)。",
+        "F01–F26 全部 `PLANNED_NOT_INTEGRATED`（已含于 535 个权威 ID 内，不重复相加）："
+        "无自有 Core 操作、无可执行按钮、无已安装/启用/授权状态。"
+        "注册、启用、授权、执行、验收五者分离；槽名、容器与拒错条件见"
+        "[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)。",
         "",
         "## 4. 边界与未夸大项",
         "",
-        "- 169 个规范操作 + 1 个原生专用命令为接口级可用；535 个权威登记的叶级运行资格仍为 0。",
-        "- 27B 模型纠错、真实 Windows 安装生命周期、实体手机与最新上游完整融合不在本接口合同内宣称通过。",
-        "- Pillow 13.0.0 / CVE-2026-137940 的正式安全扫描仍为 FAIL，保留原始失败记录，不关闭或降格扫描。",
+        "- 169 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。",
+        "- 原生 Windows 安装后第三条旅程后半段（拒绝恢复→转换→AI 提炼→撤回）与完整安装/卸载生命周期尚未在修复后安装包上重跑通过。",
+        "- 27B 模型纠错真实通过率、真实外部软件互通全 PASS 不在本接口合同内宣称。",
+        "- Pillow 13.0.0 / CVE-2026-137940 的正式 `pip-audit` 安全扫描仍为 FAIL（官方尚未发布 13.x 修复版），保留原始失败记录。",
     ]
-    CONTRACT_OUT.write_text("\n".join(contract) + "\n", encoding="utf-8", newline="\n")
+    contract_text = "\n".join(contract) + "\n"
+
+    # Handoff JSON
+    fixtures, curated_examples = build_fixtures_and_examples(routes, input_dtos, defs)
+
+    ops_json: dict[str, dict] = {}
+    for op in sorted(routes):
+        rec = routes[op]
+        dto = response_schemas.get(op)
+        ops_json[op] = {
+            "in_core_operation_schema": rec["in_core_operation_schema"],
+            "method": rec["method"],
+            "path": rec["path"],
+            "matched_rust_routes": rec["matched_rust_routes"],
+            "top_level_keys": rec["top_level_keys"],
+            "non_body_top_keys": rec["non_body_top_keys"],
+            "path_params": rec["path_params"],
+            "body_required": rec["body_required"],
+            "body_only_strict": rec["body_only_strict"],
+            "input_dto_precheck": input_dtos.get(op),
+            "response_dto": dto,
+            "response_dto_in_core_document_schema": bool(dto and dto in defs),
+            "special_response_assertion": SPECIAL_RESPONSE_ASSERTIONS.get(op),
+            "response_validated_on_frontend": bool(dto or op in SPECIAL_RESPONSE_ASSERTIONS),
+            "transport_timeout_seconds": rec["transport_timeout_seconds"],
+            "request_byte_limit": rec["request_byte_limit"],
+            "response_byte_limit": rec["response_byte_limit"],
+            "provider_family": rec["provider_family"],
+            "call_example": curated_examples.get(op) or generic_shape_example(op, rec),
+        }
+
+    pages_json = []
+    for p in pages_meta:
+        pid = p["page_id"]
+        cap_rows = [r for r in rows_out if r["landing_page"] == f"P{pid}"]
+        pages_json.append({
+            **p,
+            "is_primary_nav_target": pid in {n["page_id"] for n in primary_nav},
+            "primary_nav_label": next(
+                (n["label"] for n in primary_nav if pid in n["page_ids"]), None
+            ),
+            "landing_capability_count": len(cap_rows),
+            "landing_backend_state_counts": dict(Counter(r["backend_state"] for r in cap_rows)),
+            "page_wired_core_operations": sorted(page_wired[pid]),
+            "page_wired_operation_count": len(page_wired[pid]),
+            "note": "页级命令覆盖仅表示页面挂载的 Core 命令已接线路由，不等于落点能力叶级合格；P23 在 placement CSV 中 landing_page 计数为 0，实际前端页面 ID 为 '23'。",
+        })
+    # Check placement P16 personal_resources context rows count for explicit note.
+    p16_pr_count = sum(
+        1 for r in placements if r["landing_page"] == "P16" and "personal_resources" in r["page_core_commands"]
+    )
+
+    cap_mapping_json = []
+    for r in rows_out:
+        lp = r["landing_page"]
+        pid = lp[1:] if lp.startswith("P") and lp[1:].isdigit() else None
+        ov_row = overlay_by_id.get(r["id"]) if r["source"] == "兼容方向" else None
+        cap_mapping_json.append({
+            "id": r["id"],
+            "label": r["label"],
+            "source": r["source"],
+            "backend_state": r["backend_state"],
+            "a_wiring_class": a_wiring_bucket(r["backend_state"]),
+            "landing_page": lp,
+            "frontend_page_id": pid,
+            "business_library": r["storage_business_library"],
+            "family_id": r["family_id"] or None,
+            "family_state": r["family_state"] or None,
+            "ui_registration_state": r["ui_registration_state"],
+            "leaf_runtime_qualified": False,
+            "landing_page_wired_commands": r["wired_core_commands"].split(";") if r["wired_core_commands"] else [],
+            "commands_are_capability_qualified": False,
+            "callable_as_capability": a_wiring_bucket(r["backend_state"]) == BUCKET_READY,
+            "interop_evidence": (
+                {
+                    "baseline_status": ov_row["baseline_status"],
+                    "current_evidence_level": ov_row["current_evidence_level"],
+                    "evidence_boundary": ov_row["evidence_boundary"],
+                }
+                if ov_row
+                else None
+            ),
+        })
+
+    native_dedicated = []
+    for name in sorted(n for n in native_cmd_names if n != "core_command"):
+        det = native_cmd_details.get(name, {})
+        rust_args = det.get("rust_arg_names", [])
+        camel_args = [
+            re.sub(r"_(.)", lambda m: m.group(1).upper(), a) for a in rust_args
+        ]
+        native_dedicated.append({
+            "command": name,
+            "invoke_args_camel_case": camel_args,
+            "signature_args": det.get("signature_args", []),
+            "source_file": det.get("source_file"),
+            "note": (
+                "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+            ),
+        })
+
+    handoff = {
+        "schema": "archeaxis.backend-a-wiring-handoff/v1",
+        "generated_by": "scripts/maintenance/generate_backend_reconciliation.py",
+        "source_binding": {
+            "note": "本文件为确定性生成物，不含生成时间戳；精确源码身份以合流提交 SHA/tree 绑定。",
+            "inputs": [
+                "src-tauri/src/core_bridge.rs",
+                "src-tauri/src/core_bridge/providers.rs",
+                "src-tauri/src/main.rs",
+                "packages/contracts/v1/core-command.schema.json",
+                "packages/contracts/v1/core-document.schema.json",
+                "config/capability-map.v1.json",
+                "services/python-workers/routes.json",
+                "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv",
+                "docs/current/AAOS-INTEROP-STATUS-20261227.csv",
+                "frontend/src/api/core.ts",
+                "frontend/src/presentation/uiPages.ts",
+            ],
+        },
+        "bridge_contract": {
+            "frontend_module": "frontend/src/api/core.ts",
+            "exported_symbol": "coreCommand",
+            "internal_function_symbol": "executeCoreCommand",
+            "symbol_relationship": "coreCommand(operation, payload) 包装 beginDiagnosticObservation/recordDiagnosticFailure 后调用同模块未导出的 executeCoreCommand(operation, payload)；A 任务书中 executeCoreCommand(operation, payload) 即指此通道，代码中调用 coreCommand 或现有 API 模块包装。",
+            "tauri_invoke": "window.__TAURI__.core.invoke(\"core_command\", { request: { operation, payload } })",
+            "payload_rule": "payload 必须为 JSON object。路径/查询参数放顶层；body_required=true 时须提供对象键 'body'；body_only_strict=true 时 payload 只能含 'body' 一个键（额外键触发 CORE_*_PAYLOAD_INVALID）。",
+            "forbidden_patterns": [
+                "绕过 coreCommand 直接 fetch URL 或读写 SQLite/CAS",
+                "把落点页 page_core_commands 当作未实现/互通/未来槽能力的已接通证据",
+                "对 body_only_strict=true 的命令在 body 旁附加顶层字段",
+                "对 leaf_runtime_qualified=false 的能力宣称叶级已验收",
+            ],
+            "existing_typed_wrappers_preferred": {
+                "我的资源(P23, page '23')": "frontend/src/api/personalResources.ts 的 readResourceScope/queryResources/previewResource/organizeResource（内部即调 coreCommand）",
+                "工作区身份与恢复代次": "readResourceScope() 或 coreCommand('ui_state_read') → 取 workspace_id/restore_epoch",
+                "备份恢复预览": "frontend/src/api/workspaceRestore.ts（专用 invoke('workspace_restore_preview')）",
+                "UI 宿主命令": "frontend/src/api/uiHost.ts（invoke('ui_host_command')，非 Core 数据面）",
+            },
+        },
+        "counts": {
+            "canonical_core_operations": 169,
+            "bridge_enum_operations": len(routes),
+            "bridge_extra_outside_core_schema": ["workspace_restore_preview"],
+            "tauri_registered_commands_total": len(native_cmd_names),
+            "tauri_native_dedicated_commands_excluding_core_command": len(native_cmd_names) - 1,
+            "capability_families_total": fam_total,
+            "capability_families_by_state": dict(sorted(fam_counts.items())),
+            "authoritative_unique_ids": 535,
+            "future_slots_included_in_535_not_added": 26,
+            "future_slots_external_addition_allowed": False,
+            "leaf_runtime_qualified_false_count": leaf_false,
+            "backend_state_counts_mutually_exclusive": dict(expected_states),
+            "a_wiring_bucket_counts_mutually_exclusive": {b: bucket_counts[b] for b in bucket_order},
+            "interop_baseline_104_partial_81_not_executed": {"PARTIAL": 104, "NOT_EXECUTED": 81},
+            "interop_overlay_20261227_levels": dict(sorted(interop_overlay_counts.items())),
+            "landing_P16_rows_with_personal_resources_page_commands": p16_pr_count,
+            "placement_rows_with_landing_P23": sum(1 for r in placements if r["landing_page"] == "P23"),
+            "operations_with_frontend_response_assertion": sum(
+                1 for v in ops_json.values() if v["in_core_operation_schema"] and v["response_validated_on_frontend"]
+            ),
+            "canonical_operations_without_frontend_response_assertion": [
+                op for op in sorted(ops_json)
+                if ops_json[op]["in_core_operation_schema"] and not ops_json[op]["response_validated_on_frontend"]
+            ],
+        },
+        "primary_navigation_seven_entries": primary_nav,
+        "ui_constraints_for_a": {
+            "note": "布局/主题/视觉由 A 负责与验收，B 不改前端；此处仅固定 B 侧交付时遵守的产品边界。",
+            "themes": ["薄边毛玻璃（默认白）", "扁平卡片（共享结构）"],
+            "primary_nav_rule": "七一级导航单行（顺序见 primary_navigation_seven_entries）",
+            "viewports": {
+                "primary_acceptance": ["1280x800", "1920x1080"],
+                "secondary_recheck": ["1600x900"],
+                "cancelled": ["960 窄窗验收已取消"],
+                "mobile": "由桌面反推并移除桌面不可用项（移动端不可冒充桌面全能力）",
+            },
+        },
+        "ui_pages_p01_to_p23": pages_json,
+        "operations": ops_json,
+        "native_dedicated_tauri_commands": native_dedicated,
+        "error_permission_recovery_cancel_contract": {
+            "api_error_mapping_in_core_ts": [
+                {"condition": "前端 payload 预校验失败（personal_resources/mobile/teaching/reading_place/semantic_search）", "api_error": "ApiError(422, ..., code='incompatible')"},
+                {"condition": "无 window.__TAURI__.core.invoke", "api_error": "ApiError(0, '请在本地桌面应用打开此内容。', 'offline')"},
+                {"condition": "Tauri core_command reject 字符串（CORE_COMMAND_BODY_REQUIRED 等桥预检错误）", "api_error": "ApiError(502, ..., 'unavailable')；特例 model_provider_* 指定码、public_research_ 前缀为 422 'incompatible'"},
+                {"condition": "Core HTTP 401/403（非特例 schema）", "api_error": "ApiError(status, ..., 'unauthorized')"},
+                {"condition": "Core HTTP 409（一般）", "api_error": "ApiError(409, '版本已变化，请保留当前草稿并重新读取。', 'unavailable')"},
+                {"condition": "Core HTTP 404", "api_error": "ApiError(404, ...) ；document_get code=AAK-DOC-002 抛 MissingDocument；learning_provider_activity_get reason=practice_object_not_found 抛 MissingCourseActivity"},
+                {"condition": "Core HTTP 429 / >=500", "api_error": "ApiError(status, ..., 'unavailable')"},
+                {"condition": "响应 DTO 断言失败（或返回非整数 status）", "api_error": "ApiError(502, ..., 'incompatible')（不把结构错误吞成空成功）"},
+            ],
+            "p23_personal_resources_verified_semantics": {
+                "source_test": "crates/archeaxis-api/tests/personal_resources.rs",
+                "verified_cases": {
+                    "401": "缺失 launch token（Actor::Missing）对 query/preview/organize 均 401",
+                    "403": "机器角色 token（Actor::Machine）对三个 personal_resources 路由均 403（人类会话操作）",
+                    "405": "错误 HTTP 方法 405（桥层固定 POST，前端经 coreCommand 不会触发）",
+                    "413": "请求体超过 65,536 B（64 KiB）返回 413；桥层超 request_byte_limit 返回 CORE_COMMAND_BODY_TOO_LARGE",
+                    "422": "body 内多未知键 unexpected 返回 422（前端预检同样在发送前以 422 'incompatible' 拦截）",
+                    "409": "restore_epoch 陈旧或与当前不符 → 409；expected_revision 与当前组织版本不符 → 409；restore 后旧 scope 全部 409",
+                    "404_vs_historical_pin": "preview 的 pin.revision 不存在 → 404；历史 pin 真实存在时返回 200 且 item.current=false、item.detail 为历史正文（不会静默替换成新版本）",
+                    "preview_no_side_effect": "preview 不写 viewed_at；只有 organize action='viewed' 才记录阅读时间",
+                    "receipt_revision": "organize 成功后 receipt.revision == 原 expected_revision + 1",
+                },
+            },
+            "job_admission_refusal": {
+                "operation": "job_execute",
+                "http_status": 409,
+                "required_fields": {
+                    "schema": "archeaxis.job-admission-refusal/v1",
+                    "code": "AAK-CAP-001",
+                    "admission_state": "NOT_ADMITTED",
+                    "request_consumed": False,
+                    "active_execution": False,
+                    "enabled": False,
+                    "same_request_retry_allowed": True,
+                    "budget": "{deadline_ms, split, words}",
+                    "job_id_and_request_id": "必须与请求 payload 匹配",
+                },
+                "ui_and_retry_rule": "能力禁用未受理：不创建活动执行、不消费请求；诊断回执经 RawReceiptButton（data-diagnostic-label='未受理请求与能力记录'）查看；重启后按 request_id/job_id/deadline_ms 恢复『上次处理请求详情』；启用后仅由用户显式重试同一 request_id，严禁自动执行或伪造已运行。",
+            },
+            "recovery_and_epoch_rules": {
+                "restore_epoch": "工作区备份恢复/恢复围栏后 restore_epoch 改变；所有绑定旧 scope 的读/写返回 409，A 必须重新调用 ui_state_read 获取新 scope 并提示用户刷新，不得自动改写后重放。",
+                "expected_revision": "文档正文 document_draft 与资源整理 personal_resources_organize 均按预期修订做乐观并发；409 时保留草稿、提示重新读取，不覆盖服务端新版本。",
+            },
+            "cancel_and_retry_operations": {
+                "job_execution_cancel": "取消执行中任务；保留原任务/执行记录",
+                "conversation_cancel": "取消会话生成请求；绑定 request_id",
+                "material_question_cancel": "取消材料提问异步任务；保留受理回执",
+                "public_research_cancel": "取消公开检索任务；保留检索日志（public_research_list）",
+                "learning_provider_attempt_cancel": "取消学习活动作答 attempt",
+                "learning_deeptutor_question_turn_cancel": "DeepTutor 出题取消；409 prior_execution=UNVERIFIED 时返回 deeptutorReason（不自动重生成）",
+                "ui_state_cancel_machine": "取消本机任务（须 body 对象，仅 body 键）",
+                "retry_rule": "除能力未受理回执允许 same_request_retry_allowed 的同 request_id 显式重试外，超时/UNVERIFIED 状态一律先查询状态与回执（job_execution_status / material_question_status / conversation_status / learning_deeptutor_question_turn_status），不得盲目重发产生重复执行。",
+            },
+            "openmaic_and_deeptutor_adapters": {
+                "openmaic_operations": sorted(op for op in ops_json if ops_json[op]["provider_family"] == "openmaic"),
+                "deeptutor_operations": sorted(op for op in ops_json if ops_json[op]["provider_family"] == "deeptutor"),
+                "transport": "两类均为桥内 providers::route 分派的真实 HTTP POST（路径见 operations 表），body 严格为唯一键；OpenMAIC 有 409 MATERIAL_REVIEW_REQUIRED、model_selection 缺失、slide_reply QUARANTINED 等专用 openMaicReason 映射；DeepTutor 有 409 question_turn_capability_disabled / UNVERIFIED 与 503 practice import 拒绝等专用映射。它们是本仓适配器合同，不等于上游全部功能已融合验收。",
+            },
+        },
+        "capability_mapping": cap_mapping_json,
+        "future_slots": {
+            "ids": future_ids,
+            "count": 26,
+            "included_in_535": True,
+            "status": "PLANNED_NOT_INTEGRATED",
+            "call_rule": "无 Core 命令可调用；A 不得绑定页面级 wired_core_commands 冒充未来能力，不得显示可执行/已安装/已授权状态。",
+        },
+        "fixtures": fixtures,
+        "curated_call_examples": curated_examples,
+    }
+
+    # Handoff markdown for A (readable companion to JSON)
+    hmd = [
+        "# AAOS 后端 → 任务 A 接口接线交付说明（正式冻结合同 v1）",
+        "",
+        "配套机器可读文件：[AAOS-BACKEND-A-WIRING-HANDOFF.json](AAOS-BACKEND-A-WIRING-HANDOFF.json)；"
+        "完整 169 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。"
+        "本交付只冻结后端接口、状态与错误合同，**不代表视觉验收通过，也不修改 A 的任何组件、主题或导航代码**。",
+        "",
+        "## 1. 调用入口与符号核对（重要）",
+        "",
+        "- A 指令中写的统一入口 `executeCoreCommand(operation, payload)`，在当前 `frontend/src/api/core.ts` 中"
+        "对应的真实导出函数名为 **`coreCommand<T>(operation, payload = {})`**（`core.ts:145`）。"
+        "`executeCoreCommand`（`core.ts:154`）是**同模块未导出**的内部函数，`coreCommand` 在其外层只做诊断观察记录后转调它。",
+        "- 因此 A 代码中请 `import { coreCommand } from \"../api/core\"`（相对路径按所在目录调整），"
+        "或优先使用现有封装模块：`personalResources.ts`（P23）、`uiHost.ts`（宿主）、`workspaceRestore.ts`（恢复预览）。",
+        "- 底层调用为 `invoke(\"core_command\", { request: { operation, payload } })`；返回 `Reply{status, body}`，"
+        "非 2xx 或桥字符串拒绝由 `core.ts` 统一转成 `ApiError`（见第 5 节），调用方用 `try/catch` 捕获 `ApiError`，"
+        "不要把 reject 当普通业务返回值渲染成成功。",
+        "",
+        "## 2. 数量与登记口径（逐项核实，不重复相加）",
+        "",
+        f"- 能力族：**{fam_total} 族** = **{fam_dist_short}**（旧报告误写 8/5/5，已改为从 `config/capability-map.v1.json` 自动计算）。",
+        "- 权威登记 **535 个唯一 ID**，互斥状态合计：`235 + 185 + 69 + 26 + 20 = 535`。"
+        "**26 个未来槽 F01–F26 就在 535 内，不能再加一次得到 561。**",
+        "- `leaf_runtime_qualified`：**535/535 全为 `false`**。接口已接通 ≠ 叶级运行合格。",
+        "- 169 个规范 `CoreOperation` + 1 个桥附加项（`workspace_restore_preview`）= 170 个桥变体，"
+        "每个的 `method`/`path` 均逐一从桥 Rust 源码求值并与 `crates/` Axum 路由核对（169/169 命中）。",
+        f"- Tauri `generate_handler!` 共 {len(native_cmd_names)} 个原生命令：`core_command` + {len(native_cmd_names) - 1} 个专用命令。",
+        "",
+        "## 3. 535 项三桶映射与 26 未来槽",
+        "",
+        "| A 分类 | 数量 | 包含的真实 `backend_state` | A 应如何接线 |",
+        "| --- | ---: | --- | --- |",
+        f"| 1. 真实后端已接通（接口就绪，叶级未核） | {bucket_counts[BUCKET_READY]} | {WIRE_READY} | 可通过 `coreCommand` 绑定列出的接口就绪命令，但 UI 不得标为「叶级已验收」；逐条命令见 JSON `capability_mapping` |",
+        f"| 2. 需接线（历史互通方向） | {bucket_counts[BUCKET_WIRE]} | {INTEROP_STATE} | 37 平台×5 方向登记：基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 `CURRENT_REAL_CORE_ROUNDTRIP`（受限非 PASS）/ 101 `PARTIAL_HISTORICAL` / 81 `NOT_EXECUTED`。落点页 `wired_core_commands` 只是页面命令，不能当互通能力已实现 |",
+        f"| 3. 仅预留 | {bucket_counts[BUCKET_RESERVED]} | 69 族未实现 + 26 未来槽 + 20 调研登记 | 显示真实未接入/预留/研究状态，不伪造可执行按钮，不绑定页面级命令冒充该能力 |",
+        "",
+        "### P23「我的资源」与 535 `landing_page` 的关系",
+        "",
+        f"- 前端真实页面：`uiPages.ts` 中 `page(\"23\", \"我的资源\", ...)`，space 为 `\"my-assets\"`；七一级导航顺序由 "
+        "`UI_DAILY_ENTRY_POINTS`（工作台 01、我的资源 23、资料库 02、学习库 06、研究库 05、AI 库 13）+ "
+        "`UI_FIXED_ENTRY_POINTS`（设置 19）组成（完整列表见 JSON `primary_navigation_seven_entries`）。",
+        f"- placement CSV 的 `landing_page` 列没有 `P23`（计数 0），但有 **{p16_pr_count}** 行落在 `P16` 且携带 "
+        "`personal_resources_*` 上下文命令——这是历史落点登记，**不影响** P23 页面本身真实使用 `personal_resources_*` 接口。"
+        "另外 `PersonalResourceItem.page` 取值限定为 `01`–`22`（索引条目指回原业务落点页，不含 `23`）。",
+        "",
+        "### P01–P23 页级命令覆盖摘要（页级覆盖 ≠ 叶级能力合格）",
+        "",
+        "| 前端页 ID | 页面名称（`uiPages.ts`） | 归属一级入口 | placement 落点行数 | 页级已接线路由命令数 |",
+        "| --- | --- | --- | ---: | ---: |",
+    ]
+    for p in pages_json:
+        hmd.append(
+            f"| `{p['page_id']}` | {p['label']} | {p['primary_nav_label'] or '子页/非一级'} | "
+            f"{p['landing_capability_count']} | {p['page_wired_operation_count']} |"
+        )
+    hmd += [
+        "",
+        "26 个未来槽 ID：`" + "`, `".join(future_ids) + "`，全部 `PLANNED_NOT_INTEGRATED`，不可调用。",
+        "",
+        "## 4. payload / body 规则与调用样例",
+        "",
+        "- `payload` 一律为 JSON object。路径参数如 `document_id`、`source_id` 放**顶层**（如 "
+        "`coreCommand('document_get', { document_id })`）；`body_required=true` 的操作把业务体放在 `payload.body`；"
+        "`body_only_strict=true` 的操作 `payload` **只能**有 `body` 一个键。",
+        "- 下表只列核心工作流；全部 169 个操作的精确 `method`、`path`（含 `{param}` 模板）、`top_level_keys`、"
+        "`body_only_strict`、`timeout`、请求/响应字节上限与 `call_example` 均在 JSON `operations` 中。",
+        "",
+        "| 操作 | HTTP（Core 侧） | 合法调用 payload |",
+        "| --- | --- | --- |",
+    ]
+    for key in (
+        "ui_state_read", "personal_resources_query", "personal_resources_preview",
+        "personal_resources_organize", "documents_list", "document_get", "document_create",
+        "semantic_search", "job_execute", "model_provider_resolve",
+    ):
+        ex = curated_examples[key]
+        op_rec = ops_json[key]
+        hmd.append(
+            f"| `{key}` | `{op_rec['method']} {op_rec['path']}` | `{json.dumps(ex['payload'], ensure_ascii=False)}` |"
+        )
+    hmd += [
+        "",
+        "P23 推荐直接用现有 `personalResources.ts` 包装函数：`readResourceScope()`（内部 `coreCommand('ui_state_read')`）"
+        "取 `{workspace_id, restore_epoch}`，再调 `queryResources` / `previewResource` / `organizeResource`。"
+        "这些包装已内置 DTO 校验与 `sameScope`/版本一致性检查。",
+        "",
+        "### 固定版本夹具与合法响应",
+        "",
+        f"JSON `fixtures` 提供固定 `{fixtures['scope']}`、历史 pin（`1:<sha>`）与当前 pin（`2:<sha>`），"
+        "以及空态 `items=[]`、`total=0`、非空列表、历史 pin 预览（`current=false`）与 organize 回执，"
+        "全部经 `core-document.schema.json` Draft 2020-12 `jsonschema` 校验通过（并在回归测试中强制复验）。",
+        "",
+        "## 5. 空态、错误、权限、恢复代次、取消与重试",
+        "",
+        "- **空态**：`personal_resources_query` 空结果为 `total=0, items=[], next_cursor=null`（附 `collections/views/facets`），"
+        "`documents_list` 空结果为 `{documents: [], next_cursor: null, snapshot_count: 0}`；A 应渲染真实空态而非报错或伪造示例卡。",
+        "- **权限**：P23 三命令要求人类 launch token：缺失 401、机器角色 403（已在 `personal_resources.rs` 测试断言）；"
+        "普通资料/笔记保存不要求联网或人工事实审批；AI 上下文包/采纳/外发需显式授权、版本绑定、可撤回。",
+        "- **错误码映射**：`ApiError.status` 保留 Core HTTP 状态；`code` 为 `'offline'`（无 Tauri，status 0）、"
+        "`'incompatible'`（422 前端预检失败、502 DTO 回读失败等）、`'unauthorized'`（401/403）或 `'unavailable'`（其余含 409/500）。"
+        "`document_get` 404 `AAK-DOC-002` 抛 `MissingDocument`（A 可用 `instanceof MissingDocument` 判断缺失对象）。",
+        "- **能力禁用未受理（P15/P22 链）**：`job_execute` 在能力禁用且请求未受理时返回 409 "
+        "`archeaxis.job-admission-refusal/v1`（`code='AAK-CAP-001'`, `admission_state='NOT_ADMITTED'`，"
+        "`request_consumed/active_execution/enabled=false`，`same_request_retry_allowed=true`），"
+        "`core.ts` 抛出携带 `jobAdmission` 的 `ApiError(409, ..., 'unavailable')`。"
+        "UI 诊断按钮按当前前端真实组件为 `RawReceiptButton`（`data-diagnostic-label='未受理请求与能力记录'` 与恢复后的 "
+        "`'上次处理请求详情'`，可见文字为「查看诊断」），不使用已移除的旧 `<details>`。",
+        "- **恢复代次与固定版本**：恢复备份后 `restore_epoch` 变化，旧 scope 全部 409 → 重新 `ui_state_read` 刷新 scope；"
+        "历史 pin 预览返回 `current=false` 与历史正文，不静默替换新版本。",
+        "- **取消与重试**：取消命令见 JSON `cancel_and_retry_operations`；`UNVERIFIED` 或超时不盲目重发，先查状态；"
+        "仅 `jobAdmission` 未受理回执允许同 `request_id` 由用户显式重试。",
+        "",
+        "## 6. OpenMAIC / DeepTutor 等外部组件真实边界",
+        "",
+        f"- OpenMAIC 适配操作 **{len(handoff['error_permission_recovery_cancel_contract']['openmaic_and_deeptutor_adapters']['openmaic_operations'])}** 个、"
+        f"DeepTutor 适配操作 **{len(handoff['error_permission_recovery_cancel_contract']['openmaic_and_deeptutor_adapters']['deeptutor_operations'])}** 个，"
+        "经桥 `providers.rs` 映射到真实 Core `/api/v1/courses/openmaic/*` 与 `/api/v1/learning/deeptutor/*` 路由"
+        "（Core 内部再按受限 sidecar/worker 调用外部运行时）。桥层 `body` 严格唯一键，超时 30–830s 不等（见 `operations`）。",
+        "- 这些是已实现的适配器调用路径与拒绝合同，**不等于**上游产品整包融合、全场景 PASS 或外部应用已启动验收；"
+        "WeKnora 等未接入组件保持各自登记状态，不在本合同中冒充已集成。",
+        "",
+        "## 7. 主题、导航与视口边界（A 验收项，B 仅声明不代签）",
+        "",
+        "- 两套主题（薄边毛玻璃 / 扁平卡片）共享同一 DOM/结构语义；默认白偏好，保留显式黑/白/系统选择。",
+        "- 七一级导航单行（工作台、我的资源、资料库、学习库、研究库、AI 库、设置）。",
+        "- 主验收视口 `1280×800`、`1920×1080`，复核 `1600×900`；`960` 窄窗验收已取消；"
+        "移动端由桌面反推并移除桌面不可用项。截图、Rive/OpenDesign 与视觉验收由 A 完成，B 不宣称视觉已验收。",
+        "",
+        "## 8. B 侧已实现但 A 仍待绑定/复验的事项（诚实清单）",
+        "",
+        "1. P15 能力禁用后 P23 返回标签/恢复在 CI `52349534494` 已实证持久化通过；但修复探针后的"
+        "「启用前零自动执行 → 显式重试 → 同任务成功 → 转换 → AI 知识提炼 → 撤回」后半程尚未在真实 Windows 安装包重跑通过。",
+        "2. `personal_resources_*`、文档/锚点、学习、研究 V1/V2/V3、AI 授权撤回等后端路由与测试存在，"
+        "但 535 条全部 `leaf_runtime_qualified=false`，其中 A 尚未绑定的交互只能由 A 绑定后共同验收。",
+        "3. 后端 Rust `crates/` 改动后的同源码二进制重建受本机沙箱限制（禁止 `reg.exe`），"
+        "不能把预编译旧 Core 二进制的回执当作最新源码候选的回执。",
+        "4. Pillow 13.0.0 正式 `pip-audit` 红保留；安装/升级/卸载/重装生命周期与三分支晋升未获授权前不执行。",
+    ]
+    handoff_md_text = "\n".join(hmd) + "\n"
+
+    return {
+        CSV_OUT: csv_text,
+        MD_OUT: md_text,
+        CONTRACT_OUT: contract_text,
+        HANDOFF_JSON_OUT: json.dumps(handoff, ensure_ascii=False, indent=2) + "\n",
+        HANDOFF_MD_OUT: handoff_md_text,
+    }
+
+
+def main() -> int:
+    outputs = build_outputs()
+    check = "--check" in sys.argv[1:]
+    if check:
+        mismatches: list[str] = []
+        for path, text in outputs.items():
+            expected = text.encode("utf-8")
+            actual = path.read_bytes() if path.is_file() else None
+            if actual != expected:
+                rel = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
+                mismatches.append(rel)
+        if mismatches:
+            print("backend reconciliation check: MISMATCH (not overwritten):", file=sys.stderr)
+            for m in mismatches:
+                print(f"  - {m}", file=sys.stderr)
+            return 1
+        print("backend reconciliation check: OK (byte-identical, not overwritten)")
+        return 0
+    for path, text in outputs.items():
+        if path.is_symlink():
+            raise ValueError(f"refusing to write through symlink: {path}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+    print("backend reconciliation written:", ", ".join(p.name for p in outputs))
+    return 0
 
 
 if __name__ == "__main__":
-    import sys
-    main()
-    if "--check" in sys.argv:
-        for path in (CSV_OUT, MD_OUT, CONTRACT_OUT):
-            assert path.is_file() and path.stat().st_size > 0, path
-        print("backend reconciliation check: OK")
+    sys.exit(main())

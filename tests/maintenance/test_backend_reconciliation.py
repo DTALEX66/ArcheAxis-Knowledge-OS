@@ -1,0 +1,232 @@
+"""Regression tests for backend capability reconciliation and A wiring handoff."""
+
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import jsonschema
+import pytest
+
+from scripts.maintenance import generate_backend_reconciliation as gen
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(scope="module")
+def handoff() -> dict:
+    path = REPO / "docs/current/AAOS-BACKEND-A-WIRING-HANDOFF.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_capability_family_counts_are_derived_from_real_config(handoff: dict, tmp_path: Path, monkeypatch):
+    cap_data = json.loads(gen.CAP_MAP.read_text(encoding="utf-8"))["capabilities"]
+    counts = {}
+    for item in cap_data:
+        counts[item["state"]] = counts.get(item["state"], 0) + 1
+    assert len(cap_data) == 16
+    assert counts == {"core_native": 5, "worker_backed": 5, "not_implemented": 6}
+    assert handoff["counts"]["capability_families_by_state"] == counts
+    assert handoff["counts"]["capability_families_total"] == 16
+
+    md = gen.MD_OUT.read_text(encoding="utf-8")
+    assert "8 core_native、5 worker_backed、5 not_implemented" not in md
+    assert "5 core_native / 5 worker_backed / 6 not_implemented" in md
+
+    # Mutating config states changes the generated summary (no hidden hardcoded 5/5/6 either).
+    mutated = json.loads(json.dumps(json.loads(gen.CAP_MAP.read_text(encoding="utf-8"))))
+    flip_idx = next(i for i, c in enumerate(mutated["capabilities"]) if c["state"] == "not_implemented")
+    mutated["capabilities"][flip_idx]["state"] = "core_native"
+    fake_map = tmp_path / "cap.json"
+    fake_map.write_text(json.dumps(mutated), encoding="utf-8")
+    monkeypatch.setattr(gen, "CAP_MAP", fake_map)
+    outputs = gen.build_outputs()
+    hand_json = json.loads(outputs[gen.HANDOFF_JSON_OUT])
+    assert hand_json["counts"]["capability_families_by_state"] != counts
+    assert hand_json["counts"]["capability_families_by_state"]["core_native"] == 6
+    assert hand_json["counts"]["capability_families_by_state"]["not_implemented"] == 5
+
+
+def test_535_unique_ids_and_26_future_slots_inside_not_added(handoff: dict):
+    rows = list(csv.DictReader(gen.CSV_OUT.open(encoding="utf-8-sig", newline="")))
+    assert len(rows) == 535
+    assert len({r["id"] for r in rows}) == 535
+    counts = handoff["counts"]
+    assert counts["authoritative_unique_ids"] == 535
+    assert sum(counts["backend_state_counts_mutually_exclusive"].values()) == 535
+    assert counts["backend_state_counts_mutually_exclusive"] == {
+        gen.WIRE_READY: 235,
+        gen.INTEROP_STATE: 185,
+        gen.FAMILY_UNIMPL: 69,
+        gen.FUTURE_STATE: 26,
+        gen.RESEARCH_STATE: 20,
+    }
+    assert counts["future_slots_included_in_535_not_added"] == 26
+    assert counts["future_slots_external_addition_allowed"] is False
+    assert sum(counts["a_wiring_bucket_counts_mutually_exclusive"].values()) == 535
+    assert list(counts["a_wiring_bucket_counts_mutually_exclusive"].values()) == [235, 185, 115]
+    assert all(r["leaf_runtime_qualified"] == "false" for r in rows)
+    assert counts["leaf_runtime_qualified_false_count"] == 535
+    assert handoff["future_slots"]["count"] == 26 and handoff["future_slots"]["included_in_535"] is True
+    assert set(handoff["future_slots"]["ids"]) <= {r["id"] for r in rows}
+
+
+def test_interop_185_join_overlay_without_claiming_pass(handoff: dict):
+    caps = [c for c in handoff["capability_mapping"] if c["source"] == "兼容方向"]
+    assert len(caps) == 185 and len({c["id"] for c in caps}) == 185
+    assert all(c["a_wiring_class"] == gen.BUCKET_WIRE for c in caps)
+    assert all(c["callable_as_capability"] is False for c in caps)
+    levels: dict[str, int] = {}
+    for c in caps:
+        lv = c["interop_evidence"]["current_evidence_level"]
+        levels[lv] = levels.get(lv, 0) + 1
+    assert levels == {"PARTIAL_HISTORICAL": 101, "NOT_EXECUTED": 81, "CURRENT_REAL_CORE_ROUNDTRIP": 3}
+    reserved = [c for c in handoff["capability_mapping"] if c["a_wiring_class"] == gen.BUCKET_RESERVED]
+    assert len(reserved) == 115
+    assert all(c["callable_as_capability"] is False for c in reserved)
+    ready = [c for c in handoff["capability_mapping"] if c["a_wiring_class"] == gen.BUCKET_READY]
+    assert len(ready) == 235
+    assert all(c["leaf_runtime_qualified"] is False for c in ready)
+
+
+def test_169_routes_exact_method_path_and_bridge_checks(handoff: dict):
+    ops = handoff["operations"]
+    canonical = [k for k, v in ops.items() if v["in_core_operation_schema"]]
+    assert len(canonical) == 169
+    assert len(ops) == 170
+    assert ops["workspace_restore_preview"]["in_core_operation_schema"] is False
+
+    expected_samples = {
+        "material_review_read": ("POST", "/api/v1/material-reviews/read"),
+        "material_review_record": ("POST", "/api/v1/material-reviews/record"),
+        "layout_write": ("PUT", "/api/v1/workspace/layout"),
+        "layout_recover": ("POST", "/api/v1/workspace/layout/recover"),
+        "course_lesson_snapshot_read": ("POST", "/api/v1/courses/{course_id}/lesson-snapshot/read"),
+        "course_lesson_snapshot_save": ("POST", "/api/v1/courses/{course_id}/lesson-snapshot"),
+        "learning_provider_answer_draft_read": (
+            "GET", "/api/v1/learning/provider-activities/{activity_id}/attempts/{attempt_id}/answer-draft",
+        ),
+        "learning_provider_answer_draft_write": (
+            "PUT", "/api/v1/learning/provider-activities/{activity_id}/attempts/{attempt_id}/answer-draft",
+        ),
+        "operation_failure_log_read": ("POST", "/api/v1/workspace/operation-failures/read"),
+        "operation_failure_log_clear": ("POST", "/api/v1/workspace/operation-failures/clear"),
+        "capability_template_read": ("GET", "/api/v1/capabilities/template.T3"),
+        "ui_state_write": ("PUT", "/api/v1/workspace/ui-state"),
+        "ui_state_recover": ("POST", "/api/v1/workspace/ui-state/recover"),
+        "personal_resources_organize": ("POST", "/api/v1/personal-resources/organize"),
+        "job_execute": ("POST", "/api/v1/jobs/{job_id}/executions"),
+        "workspace_restore_preview": ("POST", "/api/v2/workspace/restore/preview"),
+    }
+    for op, (method, path) in expected_samples.items():
+        assert (ops[op]["method"], ops[op]["path"]) == (method, path), op
+
+    for op, rec in ops.items():
+        assert rec["matched_rust_routes"], f"{op} has no verified Rust route"
+        assert set(rec["path_params"]) <= set(rec["top_level_keys"])
+        if rec["body_only_strict"]:
+            assert rec["body_required"] is True
+            assert rec["top_level_keys"] == ["body"]
+        if rec["body_required"]:
+            assert "body" in rec["top_level_keys"]
+        else:
+            assert "body" not in rec["top_level_keys"]
+        if rec["body_required"] and "payload" in rec["call_example"]:
+            assert "body" in rec["call_example"]["payload"]
+
+    for key in ("model_provider_resolve", "public_research_search", "public_research_egress_grant"):
+        assert ops[key]["body_only_strict"] is True
+    assert ops["personal_resources_query"]["body_only_strict"] is True
+    assert ops["ui_state_write"]["body_only_strict"] is True
+    assert ops["ui_state_read"]["top_level_keys"] == []
+
+
+def test_provider_operations_and_unasserted_response_list(handoff: dict):
+    ops = handoff["operations"]
+    openmaic = [k for k, v in ops.items() if v["provider_family"] == "openmaic"]
+    deeptutor = [k for k, v in ops.items() if v["provider_family"] == "deeptutor"]
+    assert len(openmaic) == 6 and len(deeptutor) == 8
+    assert ops["course_openmaic_scene_generate"]["transport_timeout_seconds"] == 830
+    assert ops["course_openmaic_scene_generate"]["method"] == "POST"
+    assert ops["learning_deeptutor_question_turn_cancel"]["path"] == "/api/v1/learning/deeptutor/question-turn/cancel"
+
+    unasserted = handoff["counts"]["canonical_operations_without_frontend_response_assertion"]
+    expected_unasserted = [
+        k for k, v in ops.items() if v["in_core_operation_schema"] and not v["response_validated_on_frontend"]
+    ]
+    assert unasserted == expected_unasserted
+    assert len(unasserted) == 72
+    assert handoff["counts"]["operations_with_frontend_response_assertion"] == 97
+
+
+def test_fixtures_and_curated_bodies_validate_against_core_document_schema(handoff: dict):
+    doc_schema = json.loads(gen.CORE_DOC_SCHEMA.read_text(encoding="utf-8"))
+    fixtures = handoff["fixtures"]
+
+    def validate(name: str, instance: dict) -> None:
+        schema = dict(doc_schema)
+        schema["$ref"] = f"#/$defs/{name}"
+        jsonschema.Draft202012Validator(schema).validate(instance)
+
+    q = fixtures["queries"]
+    validate("PersonalResourceQuery", q["personal_resources_query_request_body"])
+    validate("PersonalResourcePreview", q["personal_resources_preview_request_body"])
+    validate("PersonalResourceOrganize", q["personal_resources_organize_request_body"])
+    validate("SemanticSearchInput", q["semantic_search_request_body"])
+
+    r = fixtures["valid_responses"]
+    validate("PersonalResourcePage", r["personal_resources_query_empty"])
+    validate("PersonalResourcePage", r["personal_resources_query_one"])
+    validate("PersonalResourceDetail", r["personal_resources_preview_historical_pin"])
+    validate("PersonalResourceReceipt", r["personal_resources_organize_ok"])
+    validate("DocumentsListDto", r["documents_list_empty"])
+    validate("SourcesListDto", r["sources_list_empty"])
+
+    # Negative control: schema validation must reject an invalid organize body.
+    bad = dict(q["personal_resources_organize_request_body"], expected_revision=-1)
+    with pytest.raises(jsonschema.ValidationError):
+        validate("PersonalResourceOrganize", bad)
+
+
+def test_frontend_bridge_symbol_claims_match_real_core_ts(handoff: dict):
+    ts = (REPO / "frontend/src/api/core.ts").read_text(encoding="utf-8")
+    bc = handoff["bridge_contract"]
+    assert bc["exported_symbol"] == "coreCommand"
+    assert "export async function coreCommand<T>" in ts
+    assert "async function executeCoreCommand<T>" in ts
+    assert "export async function executeCoreCommand" not in ts
+    assert 'invoke("core_command", { request: { operation, payload } })' in ts
+
+
+def test_check_mode_never_overwrites_and_catches_crlf(tmp_path: Path, monkeypatch, capsys):
+    paths = [
+        ("CSV_OUT", tmp_path / "a.csv"),
+        ("MD_OUT", tmp_path / "b.md"),
+        ("CONTRACT_OUT", tmp_path / "c.md"),
+        ("HANDOFF_JSON_OUT", tmp_path / "d.json"),
+        ("HANDOFF_MD_OUT", tmp_path / "e.md"),
+    ]
+    for attr, dst in paths:
+        monkeypatch.setattr(gen, attr, dst)
+
+    monkeypatch.setattr("sys.argv", ["generate_backend_reconciliation.py", "--check"])
+    assert gen.main() == 1
+    # Missing files must NOT be created by --check.
+    assert all(not dst.exists() for _, dst in paths)
+
+    monkeypatch.setattr("sys.argv", ["generate_backend_reconciliation.py"])
+    assert gen.main() == 0
+    assert all(dst.is_file() for _, dst in paths)
+
+    monkeypatch.setattr("sys.argv", ["generate_backend_reconciliation.py", "--check"])
+    assert gen.main() == 0
+
+    # CRLF drift must fail --check and must not be silently rewritten to LF.
+    md_path = tmp_path / "b.md"
+    crlf_bytes = md_path.read_bytes().replace(b"\n", b"\r\n")
+    md_path.write_bytes(crlf_bytes)
+    assert gen.main() == 1
+    assert md_path.read_bytes() == crlf_bytes
+    err = capsys.readouterr().err
+    assert "MISMATCH" in err
