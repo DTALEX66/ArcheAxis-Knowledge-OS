@@ -1,0 +1,156 @@
+# One-shot diagnostic; not a formal CI qualification or release.
+name: AAOS targeted native 2022
+on:
+  push:
+    branches: [work/aaos-native-2022-evidence-20261229]
+    paths: ['.github/workflows/aaos-native-2022-evidence-20261229.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installer-lifecycle-2022:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.run_attempt == 1 }}
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 8460a08dec9630795e4358095995afc32ccd31eb
+          persist-credentials: false
+      - name: Initialize exact candidate source development paths
+        run: |
+          if ((git rev-parse HEAD) -ne '8460a08dec9630795e4358095995afc32ccd31eb') { throw 'checkout source mismatch' }
+          if ((git rev-parse 'HEAD^{tree}') -ne 'e5af909622ea9ba700de05b61f7f9d1d355fb370') { throw 'checkout tree mismatch' }
+          python -B scripts/runtime/dev.py --github-env
+      - name: Prepare actual hosted Windows display for the native default viewport
+        shell: powershell
+        run: |
+          # This changes only the disposable GitHub-hosted runner's display.
+          # Do not force the app window past the physical work area or emulate CSS viewport.
+          $receiptPath = '.project-local/task-runtime/aaos01-webdriver/display-preflight/receipt.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $receiptPath) -Force | Out-Null
+          $receipt = [ordered]@{schema='archeaxis/native-display-preflight/v1'; status='WAITING'; required_startup_work_area=@{width=1344;height=896}; scope='HOSTED_DISPLAY_PRECONDITION_ONLY'}
+          try {
+            if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+              throw 'Real Windows display preparation is limited to disposable GitHub-hosted runners'
+            }
+            Add-Type -AssemblyName System.Windows.Forms
+            function Get-PrimaryDisplayObservation {
+              $screen = [System.Windows.Forms.Screen]::PrimaryScreen
+              if ($null -eq $screen) { throw 'No primary Windows display available' }
+              return [ordered]@{device=$screen.DeviceName; bounds_width=$screen.Bounds.Width; bounds_height=$screen.Bounds.Height; work_width=$screen.WorkingArea.Width; work_height=$screen.WorkingArea.Height}
+            }
+            $receipt.before = Get-PrimaryDisplayObservation
+            $receipt.after = $receipt.before
+            if ($receipt.before.work_width -lt 1344 -or $receipt.before.work_height -lt 896) {
+              $displayCommand = Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue
+              $receipt.supported_command = ($null -ne $displayCommand)
+              if ($null -eq $displayCommand) {
+                throw 'Required native work area unavailable; Windows Set-DisplayResolution is not supported on this runner'
+              }
+              $receipt.requested_physical_mode = @{width=1920;height=1080}
+              Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+              $deadline = [DateTime]::UtcNow.AddSeconds(10)
+              do {
+                $receipt.after = Get-PrimaryDisplayObservation
+                if ($receipt.after.work_width -ge 1344 -and $receipt.after.work_height -ge 896) { break }
+                Start-Sleep -Milliseconds 250
+              } while ([DateTime]::UtcNow -lt $deadline)
+            }
+            if ($receipt.after.work_width -lt 1344 -or $receipt.after.work_height -lt 896) {
+              throw 'Required native work area unavailable after real Windows display preparation'
+            }
+            # Still require measured logical WebView 1280x800 on each installed launch.
+            $receipt.status = 'PASS_DISPLAY_PRECONDITION'
+          } catch {
+            $receipt.status = 'ENVIRONMENT_VIEWPORT_UNAVAILABLE'
+            $receipt.error = $_.Exception.Message
+            throw
+          } finally {
+            $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $receiptPath -Encoding utf8
+            $receipt | ConvertTo-Json -Depth 6 -Compress | Write-Output
+          }
+      - name: Retrieve and verify immutable original CI candidate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $artifactId = 18124191010
+          $originalRunId = 52459341105
+          $sourceSha = '8460a08dec9630795e4358095995afc32ccd31eb'
+          $expectedDigest = 'baaee34ebe7cd0a48cc5d06a175eaa58d54748045e767afff720cba464c632cf'
+          $api = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$artifactId"
+          $headers = @{Authorization="Bearer $env:GH_TOKEN"; Accept='application/vnd.github+json'}
+          $metadata = Invoke-RestMethod -Uri $api -Headers $headers
+          if ($metadata.id -ne $artifactId -or $metadata.name -ne 'release-candidate' -or $metadata.expired -or $metadata.workflow_run.id -ne $originalRunId -or $metadata.workflow_run.head_sha -ne $sourceSha -or $metadata.workflow_run.repository_id -ne 1286902697 -or $metadata.digest -ne "sha256:$expectedDigest") { throw 'original source artifact metadata mismatch' }
+          $archive = Join-Path $env:RUNNER_TEMP "aaos-$artifactId.zip"
+          curl.exe --fail --silent --show-error --location -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" "$api/zip" --output $archive
+          if ($LASTEXITCODE -ne 0) { throw 'original candidate download failed' }
+          if ((Get-Item -LiteralPath $archive).Length -ne 364469986 -or (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expectedDigest) { throw 'outer archive size or digest mismatch' }
+          $candidateRoot = '.project-local/task-runtime/release-candidate'
+          Expand-Archive -LiteralPath $archive -DestinationPath $candidateRoot
+          $candidate = Get-Content "$candidateRoot/release-candidate.json" -Raw | ConvertFrom-Json
+          if ($candidate.schema -ne 'archeaxis/release-candidate/v1' -or $candidate.commit -ne $sourceSha) { throw 'candidate provenance commit mismatch' }
+          foreach ($property in $candidate.locks.PSObject.Properties) {
+            if ($property.Name -notin @('uv.lock','frontend/package-lock.json','src-tauri/Cargo.lock') -or $property.Value -notmatch '^[0-9a-f]{64}$') { throw 'unexpected lock digest' }
+            if ((Get-FileHash -LiteralPath $property.Name -Algorithm SHA256).Hash.ToLowerInvariant() -ne $property.Value) { throw "candidate source lock mismatch: $($property.Name)" }
+          }
+          if (((@($candidate.locks.PSObject.Properties.Name) | Sort-Object) -join ',') -ne 'frontend/package-lock.json,src-tauri/Cargo.lock,uv.lock') { throw 'missing or unexpected lock bindings' }
+          if ($candidate.executable.name -ne 'ArcheAxis.exe' -or $candidate.frontend.name -ne 'frontend-dist.zip' -or $candidate.installer.name -notlike '*.exe' -or $candidate.installer.name -eq $candidate.executable.name) { throw 'wrong original artifact members' }
+          foreach ($member in @($candidate.installer, $candidate.executable, $candidate.frontend)) {
+            if (-not $member.name -or $member.name -ne [IO.Path]::GetFileName($member.name) -or $member.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'invalid artifact member binding' }
+            $path = Join-Path $candidateRoot $member.name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $member.sha256) { throw "candidate inner digest mismatch: $($member.name)" }
+          }
+          $proof = [ordered]@{schema='archeaxis/native-evidence-source/v1'; qualification='SEPARATE_TARGETED_EVIDENCE_NOT_FORMAL_CI'; source_commit=$sourceSha; original_run=$originalRunId; artifact_id=$artifactId; original_zip_sha256=$expectedDigest; targeted_workflow_commit=$env:GITHUB_SHA; targeted_workflow_run=$env:GITHUB_RUN_ID; targeted_run_attempt=$env:GITHUB_RUN_ATTEMPT; candidate=$candidate}
+          $proofPath = '.project-local/task-runtime/aaos01-webdriver/candidate-provenance.json'
+          $proof | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $proofPath -Encoding utf8
+          $proof | ConvertTo-Json -Depth 10 -Compress | Write-Output
+      - name: Prepare official matched Tauri WebDriver tools
+        run: python -B scripts/ci/prepare_tauri_webdriver.py --root .project-local/task-runtime/aaos01-native-tools
+      - name: Prepare pinned project-local OCR for the installed format matrix
+        shell: pwsh
+        run: |
+          $sevenzip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+          if (-not $sevenzip) { $sevenzip = 'C:/Program Files/7-Zip/7z.exe' }
+          python -B scripts/ci/prepare_windows_ocr.py --project-root . --root .project-local/task-runtime/aaos01-ocr-tools --sevenzip $sevenzip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify the installed NSIS lifecycle
+        shell: pwsh
+        env:
+          ARCHEAXIS_RATE_LIMIT_READ: "10000"
+          ARCHEAXIS_RATE_LIMIT_WRITE: "1000"
+          ARCHEAXIS_RATE_LIMIT_TOKEN: "100"
+          ARCHEAXIS_RATE_LIMIT_ENABLED: "false"
+        run: |
+          # Existing script expects the exact product source in this process, not the workflow-only commit.
+          $env:GITHUB_SHA = '8460a08dec9630795e4358095995afc32ccd31eb'
+          $candidateRoot = '.project-local/task-runtime/release-candidate'
+          $candidate = Get-Content "$candidateRoot/release-candidate.json" -Raw | ConvertFrom-Json
+          if ($candidate.schema -ne 'archeaxis/release-candidate/v1' -or $candidate.commit -ne $env:GITHUB_SHA) { throw 'candidate provenance commit mismatch' }
+          $installer = Join-Path $candidateRoot $candidate.installer.name
+          if (-not (Test-Path -LiteralPath $installer) -or (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant() -ne $candidate.installer.sha256) { throw 'candidate installer SHA-256 mismatch' }
+          ./desktop/scripts/verify_nsis_install.ps1 -Installer $installer -RequireCandidateIdentity -NativeToolsReceipt .project-local/task-runtime/aaos01-native-tools/receipt.json -GroupedOwnerLoop -RequireInstalledOpenmaicLoop
+      - name: Upload installed native journey evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@834a144ee995460fba8ed112a2fc961b36a5ec5a
+        with:
+          name: installed-native-journey-win2022-8460a08-${{ github.run_attempt }}
+          path: |
+            .project-local/runs/*/webdriver-*/tmp/journey/receipt.json
+            .project-local/runs/*/webdriver-*/tmp/journey/*.png
+            .project-local/runs/*/webdriver-*/tmp/journey/driver.log
+            .project-local/runs/*/webdriver-*/tmp/journey/native-driver.log
+            .project-local/task-runtime/aaos01-webdriver/**/receipt.json
+            .project-local/task-runtime/aaos01-webdriver/**/install-preflight.json
+            .project-local/task-runtime/aaos01-webdriver/**/openmaic-installed.json
+            .project-local/task-runtime/aaos01-webdriver/**/lifecycle-receipt.json
+            .project-local/task-runtime/aaos01-webdriver/**/*.png
+            .project-local/task-runtime/aaos01-webdriver/**/driver.log
+            .project-local/task-runtime/aaos01-webdriver/**/native-driver.log
+            .project-local/task-runtime/aaos01-webdriver/candidate-provenance.json
+            .project-local/task-runtime/aaos01-native-tools/receipt.json
+            .project-local/task-runtime/aaos01-ocr-tools/ocr-receipt.json
+            .project-local/task-runtime/aaos01-native-tools/cargo-install.log
+          retention-days: 7
+          if-no-files-found: error
