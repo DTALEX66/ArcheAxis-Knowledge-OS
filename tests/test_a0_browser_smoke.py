@@ -79,32 +79,37 @@ def _load_smoke_module():
     (False, '#111318', True, None),
     (False, '#fff', False, None),
     (False, '#fff', False, 'clipped Chinese wordmark'),
+    (False, '#fff', False, 'clipped English wordmark'),
+    (False, '#fff', False, 'clipped Emblem wordmark'),
     (False, '#fff', True, 'paint_contrast'),
     (True, '#111318', False, 'sha256'),
 ])
-def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
+def test_real_brand_paint_gate_rejects_wrong_or_invisible_glass_png(
     empty, background, filtered, rejected,
 ):
     """A decoded file is insufficient. Verify actual paint with fractional CSS bounds."""
     smoke = _load_smoke_module()
-    asset = smoke.BRAND_ASSET_DIR / 'brand' / 'AAOS-2.svg'
+    asset = smoke.BRAND_ASSET_DIR / 'brand' / 'AAOS-glass.png'
     viewport = smoke.DESKTOP_MATRIX[0 if filtered or empty else 1]
     width, height = (236, 72) if viewport[1] == 1280 else (272, 84)
-    # Clip only the Chinese name, leaving the emblem and English line visible.
-    clip = ('clip-path:polygon(0 0,100% 0,100% 60%,43% 60%,43% 100%,0 100%);'
-            if rejected == 'clipped Chinese wordmark' else '')
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 174"/>'
+    # Negative controls clip each region separately, without replacing the file.
+    clip = {
+        'clipped Chinese wordmark': 'clip-path:polygon(0 0,100% 0,100% 55%,40% 55%,40% 100%,0 100%);',
+        'clipped English wordmark': 'clip-path:polygon(0 0,40% 0,40% 55%,100% 55%,100% 100%,0 100%);',
+        'clipped Emblem wordmark': 'clip-path:inset(0 0 0 40%);',
+    }.get(rejected, '')
+    content = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 354"/>'
            if empty else asset.read_bytes())
     html = f'''<style>
       :root {{--ax-brand-glow:#fff}}
       body {{margin:0;background:{background}}}
       .fusion-brand {{display:flex;align-items:center;border:0;background:transparent;
         padding:0 8px;height:{height}px;font-size:14px}}
-      .aaos-brand-mark {{height:auto;width:{width}px;object-fit:contain;{clip}transform:translateY(.5px);
+      .aaos-brand-mark {{height:auto;width:{width}px;aspect-ratio:592/158;object-fit:cover;object-position:50% 46%;{clip}transform:translateY(.5px);
         filter:{'brightness(0) invert(1)' if filtered else 'brightness(0)'}}}
       .status-bar-brand {{display:none}}
       </style><button class="fusion-brand" aria-label="ArcheAxis Knowledge 今日工作台">
-      <img class="aaos-brand-mark" src="/brand/AAOS-2.svg" alt=""></button>
+      <img class="aaos-brand-mark" src="/brand/AAOS-glass.png" alt=""></button>
 '''
     with smoke.sync_playwright() as playwright:
         options = {'headless': True}
@@ -116,8 +121,8 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
         try:
             page = browser.new_page(**smoke.viewport_options(viewport))
             def fixture(route):
-                if route.request.url.endswith('/brand/AAOS-2.svg'):
-                    route.fulfill(content_type='image/svg+xml', body=svg)
+                if route.request.url.endswith('/brand/AAOS-glass.png'):
+                    route.fulfill(content_type='image/svg+xml' if empty else 'image/png', body=content)
                 else:
                     route.fulfill(content_type='text/html', body=html)
             page.route('**/*', fixture)
@@ -128,7 +133,7 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
             else:
                 result = smoke.check_brand_identity(page, 'white' if filtered else 'black', viewport[0])
                 assert result['top_mark']['paint_contrast'] >= 3
-                assert result['top_mark']['box'][1] == pytest.approx(width * 174 / 592, abs=.1)
+                assert result['top_mark']['box'][1] == pytest.approx(width * 158 / 592, abs=.1)
                 assert result["top_mark"]["chinese_visible_rows"] >= (11 if width == 236 else 13)
         finally:
             browser.close()

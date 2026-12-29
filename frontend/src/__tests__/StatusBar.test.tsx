@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { AaosSelect } from "../design-system/AaosSelect";
 import {useState} from "react";
+import {createPortal} from "react-dom";
 import userEvent from "@testing-library/user-event";
 import { StatusBar } from "../components/StatusBar";
 import { ThemeProvider } from "../design-system/ThemeProvider";
@@ -128,6 +129,29 @@ describe("R459 shared status center keeps one nonblocking owner",()=>{
     expect(screen.getByLabelText("保留的工具状态")).toBe(input);
     expect(input).toHaveValue("retained");
   });
+  it("dismisses on Escape and outside focus from the real portal host without unmounting it",async()=>{
+    const user=userEvent.setup();
+    function PortalFixture(){
+      const [host,setHost]=useState<HTMLDivElement|null>(null);
+      return <><button>返回页面</button>
+        <StatusBar activeSpace="workspace" backendState="available"
+          workspaceStatus={{summary:"就绪",alert:false,urgent:false,hasDraft:false,content:<div ref={setHost}/>}}/>
+        {host&&createPortal(<button>刷新活动任务</button>,host)}
+      </>;
+    }
+    render(<PortalFixture/>);
+    const trigger=screen.getByText("本机空间").closest("summary")!;
+    const center=trigger.closest("details")!;
+    await user.click(trigger);
+    const inside=screen.getByRole("button",{name:"刷新活动任务"});
+    await user.click(inside);
+    expect(center.open).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(center.open).toBe(false);expect(trigger).toHaveFocus();
+    await user.click(trigger);await user.click(inside);
+    screen.getByRole("button",{name:"返回页面"}).focus();
+    expect(center.open).toBe(false);expect(inside.isConnected).toBe(true);
+  });
   it("announces a required layout decision without automatically covering the active business, even with legacy autoOpen",async()=>{
     const user=userEvent.setup(),recover=vi.fn();
     const status={summary:"布局需要确认恢复",alert:true,urgent:true,autoOpen:true,hasDraft:false,content:<button onClick={recover}>确认布局恢复</button>};
@@ -184,6 +208,10 @@ describe("R459 shared status center keeps one nonblocking owner",()=>{
     expect(center.open).toBe(true);
     expect(trigger).toHaveFocus();
     rerender(<StatusBar activeSpace="ai-assets" backendState="available" workspaceStatus={status} commandPaletteOpen/>);
+    expect(center.open).toBe(false);
+    fireEvent.keyDown(window,{key:"j",ctrlKey:true,altKey:true});
+    expect(center.open).toBe(false);
+    rerender(<StatusBar activeSpace="ai-assets" backendState="available" workspaceStatus={status}/>);
     fireEvent.keyDown(window,{key:"j",ctrlKey:true,altKey:true});
     expect(center.open).toBe(true);
   });

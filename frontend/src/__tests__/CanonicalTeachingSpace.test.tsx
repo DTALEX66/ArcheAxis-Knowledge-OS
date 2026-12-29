@@ -106,7 +106,7 @@ it("SIMULATED preparation keeps empty paragraphs and updates the same document w
  expect(diagnostics.result.current.entries[0].payload).toEqual({document_id:id,version:1,title:first.title});expect(screen.queryByText(id)).not.toBeInTheDocument();
  await user.type(input,"第三行");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(new RegExp("已保存文档第 2 版"));expect(preparations.size).toBe(1);expect(preparations.get(id)?.editor_json.content).toHaveLength(4);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:id,body:expect.objectContaining({expected_version:1})}));
 });
-async function chooseSource(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"搜索来源知识"}));await user.click(await screen.findByRole("button",{name:"实际来源知识"}));await screen.findByText(/已核对不可变知识身份/);expect(bridge.call).toHaveBeenCalledWith("knowledge_get",{id:"knowledge_actual_v1"});}
+async function chooseSource(user:ReturnType<typeof userEvent.setup>){await user.click(screen.getByRole("button",{name:"搜索来源知识"}));await user.click(await screen.findByRole("button",{name:"实际来源知识"}));await screen.findByText(/已核对来源知识的固定版本/);expect(bridge.call).toHaveBeenCalledWith("knowledge_get",{id:"knowledge_actual_v1"});}
 it("SIMULATED remount reopens exact plain paragraphs and saves the latest document with CAS",async()=>{
  const user=userEvent.setup();const first=render(<Harness/>);await user.type(screen.getByRole("textbox",{name:"用途"}),"再次备课");await user.type(screen.getByRole("textbox",{name:"内容"}),"甲\n\n乙\n");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(/正文草稿已保存并核对/);const id=[...preparations.keys()][0];first.unmount();render(<Harness/>);
  await user.click(screen.getByRole("button",{name:"读取准备文档列表"}));await user.click(await screen.findByRole("button",{name:"重开正文 · 再次备课"}));await screen.findByText(/准备正文已从本地文档重开/);expect(screen.getByRole("textbox",{name:"内容"})).toHaveValue("甲\n\n乙\n");expect(screen.getByRole("textbox",{name:"用途"})).toHaveValue("再次备课");await user.type(screen.getByRole("textbox",{name:"内容"}),"丙");await user.click(screen.getByRole("button",{name:"保存准备正文草稿"}));await screen.findByText(new RegExp("已保存文档第 2 版"));expect(preparations.size).toBe(1);expect(bridge.call).toHaveBeenCalledWith("document_draft",expect.objectContaining({document_id:id,body:expect.objectContaining({expected_version:1})}));expect(creates).toHaveLength(0);
@@ -608,4 +608,19 @@ it.each([
  expect(article.querySelector("p")?.matches(containedRule![1])).toBe(false);
  expect(bridge.call).toHaveBeenCalledWith("teaching_get",{record_id:id});
  expect(bridge.call.mock.calls.some(([operation])=>["teaching_create","teaching_withdraw","teaching_import","document_create","document_draft"].includes(operation))).toBe(false);
+});
+
+it("moves the cursor to the first outline prompt without taking focus back after input",async()=>{
+ const user=userEvent.setup();
+ renderUi(<CanonicalTeachingSpace pageId="08" onOpenPage={vi.fn()}/>);
+ await user.click(screen.getByRole("button",{name:"新建记录或编辑草稿"}));
+ expect(screen.getByRole("textbox",{name:"用途"})).toHaveFocus();
+ await user.click(screen.getByRole("button",{name:"插入学习目标简报提纲"}));
+ const body=screen.getByRole<HTMLTextAreaElement>("textbox",{name:"内容"});
+ expect(body).toHaveFocus();
+ expect(body.selectionStart).toBe(body.value.indexOf("\n"));
+ await user.keyboard("光照");
+ expect(body.value.split("\n")[0]).toBe("想学习的主题：光照");
+ expect(screen.queryByRole("button",{name:"插入学习目标简报提纲"})).toBeNull();
+ expect(screen.getByRole("button",{name:"保存准备正文草稿"})).toBeEnabled();
 });

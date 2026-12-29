@@ -1,3 +1,4 @@
+import { Files } from "lucide-react";
 import { workspaceDialogOpen } from "../presentation/focus";
 import { MaterialDetails, type MaterialPin } from "./MaterialDetails";
 import type { ObjectReferenceDto } from "../api/generated/core-contract";
@@ -81,7 +82,7 @@ export function Inspector({ target, onClose, onTasks }: { onTasks?:()=>void; tar
   return (
     <aside className="inspector" aria-label="相关资料">
       <div className="inspector-heading"><h2 className="inspector-title">来源、证据与版本</h2>{onClose ? <button type="button" className="inspector-empty-close" aria-label="关闭相关资料" onClick={onClose}>×</button> : null}</div>
-      <div className="inspector-empty">选择条目以查看来源、证据与版本</div>
+      <div className="inspector-empty reference-start"><Files size={22} aria-hidden/><div>选择条目以查看来源、证据与版本</div></div>
     </aside>
   );
 }

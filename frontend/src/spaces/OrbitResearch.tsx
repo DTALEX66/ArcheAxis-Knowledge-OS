@@ -259,6 +259,7 @@ function ResearchVersionComparison({doc,decode,history}:{
        {diff.map(row=><section key={row.key} aria-label={row.label}>
          <h4>{row.label}</h4>
          <div className="orbit-pair orbit-diff">{row.parts.map((part,i)=><article key={i} aria-label={i?"B 版":"A 版"}>
+           <small className="comparison-version">{i?"B":"A"} · 第 {pair[i].doc.version} 版</small>
            <p tabIndex={0}>{part.missing?"本版未记录":part.empty?"本版内容为空":<>{part.prefix}<mark>{part.changed}</mark>{part.tail}</>}</p>
          </article>)}</div>
        </section>)}
@@ -296,6 +297,7 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
   const [names,setNames]=useState(new Map<string,string>());
   const [seen,setSeen]=useState<string[]>([]);
   const [checked,setChecked]=useState<string[]>([]);
+  const [stacked,setStacked]=useState(false);
   const groups=distinct(value);
   const [claim,...sources]=groups.slice(0,3);
   const visit=useMaterialVisit();
@@ -343,13 +345,22 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
       <h3>{excerpt(claim)}</h3>
       <button onClick={()=>open(claim)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · {unreadable(claim.reference)?"重试原文":"打开原文"}</button>
     </div>
-    <header><h3>对照来源</h3><small>{allChecked&&"本次已核对当前展示的 3 项 · "}来源独立性待人工确认</small></header>
+    <header className="source-comparison-heading">
+      <h3>对照来源</h3>
+      <small>{allChecked&&"本次已核对当前展示的 3 项 · "}来源独立性待人工确认</small>
+      {sources.length===2 && <div role="group" aria-label="对照排列">
+        <button type="button" aria-pressed={!stacked} onClick={()=>setStacked(false)}>并排对照</button>
+        <button type="button" aria-pressed={stacked} onClick={()=>setStacked(true)}>上下对照</button>
+      </div>}
+    </header>
     {groups.length>3&&<p>共 {groups.length} 组，当前展示前 3 组。其余请在「证据对比」中查看。</p>}
-    <div className="orbit-pair">{sources.map((m,i)=>
-      <article key={m.id}>
+    <div className="orbit-pair source-comparison" data-stacked={stacked}>{sources.map((m,i)=>
+      <article key={m.id} data-opened={opened && key(opened)===key(m.reference)}
+        data-checked={!unreadable(m.reference) && checked.includes(key(m.reference))}>
         <button onClick={()=>open(m)} aria-label={(unreadable(m.reference)?"重试来源 ":"打开来源 ")+(i+1)+" 原文"}>
           <i><FileText size={16}/></i><span><b title={name(m.reference)}>{i===0?"A · ":"B · "}{m.publicInfo?.title||name(m.reference)}</b>
-          <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>{unreadable(m.reference)?"重试原文":"打开原文"}<ChevronRight size={14}/>
+          <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>
+          <span className="source-open-label">{unreadable(m.reference)?"重试原文":"打开原文"}<ChevronRight size={14} aria-hidden="true"/></span>
         </button>
         {status(m.reference)}
         <p tabIndex={0}>{excerpt(m)}</p>

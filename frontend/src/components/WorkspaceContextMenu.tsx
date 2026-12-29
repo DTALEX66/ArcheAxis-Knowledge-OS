@@ -154,8 +154,11 @@ export function WorkspaceContextMenu(props: Props) {
     const menu = menuElement.current;
     if (!context || !menu) return;
     const rect = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(context.x, window.innerWidth - rect.width - 8))}px`;
-    menu.style.top = `${Math.max(8, Math.min(context.y, window.innerHeight - rect.height - 8))}px`;
+    // Keep the fallback inside the same horizontal inset as the business
+    // surface, including after the browser shifts a menu near the right edge.
+    const gutter=Math.max(8,Math.min(24,(window.innerWidth-rect.width)/2));
+    menu.style.left = Math.max(gutter,Math.min(context.x,window.innerWidth-rect.width-gutter))+"px";
+    menu.style.top = Math.max(8,Math.min(context.y,window.innerHeight-rect.height-8))+"px";
     menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   }, [context]);
   useEffect(() => {

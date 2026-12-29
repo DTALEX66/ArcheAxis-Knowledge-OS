@@ -21,6 +21,20 @@ vi.mock("../components/PdfReader",()=>({PdfReader:({bytes,page,onPageChange,onRe
 
 type J=Record<string,any>;
 
+it("shows guidance in the reference panel while choosing a research topic without writing a draft",async()=>{
+ function Harness(){
+  const [host,setHost]=useState<HTMLDivElement|null>(null);
+  return <StitchResearchOutlet.Provider value={{host,onLocate:vi.fn()}}>
+   <div aria-label="资料出口" ref={setHost}/><CanonicalResearchSpace startAtTopics/>
+  </StitchResearchOutlet.Provider>;
+ }
+ render(<Harness/>);
+ const portal=within(screen.getByLabelText("资料出口"));
+ expect(await portal.findByRole("status")).toHaveTextContent("先打开一个研究问题");
+ expect(portal.queryByRole("complementary")).toBeNull();
+ expect(requests).toHaveLength(0);
+});
+
 it("ports the live bound materials without replacing the editor, saving, or retaining closed contents",async()=>{
  const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
  research.materials=[{id:"material_one",note:"原有材料",reference:{kind:"document",document_id:"doc_b",version:2}}];
@@ -886,7 +900,7 @@ it.each(["sheet","bytes","late"])("keeps a pinned ODS citation on a mismatched o
  expect(cell).toHaveTextContent("观测样本");expect(cell).not.toHaveTextContent("错表样本");
  const proof=screen.getByRole("region",{name:"已读取并核对指纹的原件"}).querySelector(".research-original-proof")!;
  expect(proof.querySelector("strong")).toHaveTextContent("同名.ods");
- expect(proof).toHaveTextContent("原件已读取，内容指纹已核对；仍需人工核对内容。");
+ expect(proof).toHaveTextContent("已打开原件，文件与固定版本一致。内容由你判断。");
  expect(within(proof as HTMLElement).getByRole("button",{name:"查看诊断：研究原件读取记录"})).toBeVisible();
  fireEvent.click(await screen.findByRole("button",{name:"对比研究 V2"}));
  if(problem==="late"){
@@ -1039,7 +1053,13 @@ it("keeps the real current question visible across research views and opens only
  const originalPanel=await screen.findByRole("complementary",{name:"固定版本嵌入阅读"});
  expect(await within(originalPanel).findByText("Independent original evidence A")).toBeVisible();
  expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toEqual([["source_original",{source_id:"source_actual"}]]);
- fireEvent.click(within(originalPanel).getByRole("button",{name:"收起嵌入"}));
+ const scrollPane=within(sidebar).getByRole("region",{name:"固定原件内容"});
+ scrollPane.scrollTop=400;
+ fireEvent.click(openOriginal);
+ expect(scrollPane.scrollTop).toBe(0);
+ expect(within(originalPanel).getByText("只读 · 这里显示引用时的原件。")).toBeVisible();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(1);
+ fireEvent.click(within(originalPanel).getByRole("button",{name:"收起预览"}));
  expect(openOriginal).toHaveFocus();
  expect(editor).not.toHaveAttribute("data-fixed-preview-open");
  fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));

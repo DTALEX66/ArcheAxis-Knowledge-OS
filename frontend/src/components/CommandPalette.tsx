@@ -77,9 +77,12 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
 
   useEffect(() => {
     setActiveIndex(-1);
+    if(resultsRef.current)resultsRef.current.scrollTop=0;
     optionRefs.current = optionRefs.current.slice(0, matches.length);
   }, [matches]);
 
+  const resultsRef=useRef<HTMLDivElement>(null);
+  const objects=()=>[...(resultsRef.current?.querySelectorAll<HTMLButtonElement>("[data-object-result]:enabled")??[])];
   const focusOption = (index: number) => {
     if (matches.length === 0) return;
     const next = (index + matches.length) % matches.length;
@@ -145,19 +148,32 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
             }
             if (event.key === "ArrowDown") {
               event.preventDefault();
-              focusOption(0);
+              const first=objects()[0];
+              if(first)first.focus();else focusOption(0);
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
-              focusOption(matches.length - 1);
+              const last=objects().at(-1);
+              if(matches.length)focusOption(matches.length - 1);else last?.focus();
             }
           }}
         />
         <AaosButton variant="ghost" aria-label="关闭全局命令" onClick={closePalette}>关闭</AaosButton>
       </header>
+      <div className="command-results" ref={resultsRef} onKeyDown={event=>{
+        if(event.defaultPrevented||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229||
+          event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
+          !(event.target instanceof HTMLButtonElement)||!event.target.hasAttribute("data-object-result"))return;
+        const rows=objects(),index=rows.indexOf(event.target);
+        if(index<0||!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
+        event.preventDefault();
+        const next=event.key==="Home"?0:event.key==="End"?rows.length-1:event.key==="ArrowDown"?index+1:index-1;
+        if(next<0)inputRef.current?.focus();
+        else if(next===rows.length){if(matches.length)focusOption(0);else inputRef.current?.focus();}
+        else rows[next]?.focus();
+      }}>
       {onOpenObject&&open?<section aria-label="已保存内容"><h3 className="command-result-heading">已保存内容</h3><GlobalObjectSearch query={query} composing={composing} onOpen={(reference,sha)=>{onOpenObject(reference,sha);closePalette();}}/></section>:null}
-      {([{ label: "页面", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.page) }, { label: "产品空间", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.space) }, { label: "能力说明", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.capability) }]).map(group => matches.some(group.accepts) ? <h3 className="command-result-heading" key={`heading-${group.label}`} aria-hidden="true">{group.label}</h3> : null)}
       <div id="command-options" role="listbox" aria-label="可用命令">
-        {([{ label: "页面", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.page) }, { label: "产品空间", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.space) }, { label: "能力说明", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.capability) }]).map(group => matches.some(group.accepts) ? <div role="group" aria-label={group.label} key={group.label}>{matches.map((entry, index) => group.accepts(entry) ? <button
+        {([{ label: "页面", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.page) }, { label: "产品空间", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.space) }, { label: "能力说明", accepts: (entry: EffectiveNavigationEntry) => Boolean(entry.capability) }]).map(group => matches.some(group.accepts) ? <div role="group" aria-label={group.label} key={group.label}><h3 className="command-result-heading" aria-hidden="true">{group.label}</h3>{matches.map((entry, index) => group.accepts(entry) ? <button
           ref={(element) => { optionRefs.current[index] = element; }}
           key={entry.entry_id}
           data-entry-id={entry.entry_id}
@@ -172,7 +188,8 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
               focusOption(index + 1);
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
-              focusOption(index - 1);
+              const last=index===0?objects().at(-1):undefined;
+              if(last){setActiveIndex(-1);last.focus();}else focusOption(index - 1);
             } else if (event.key === "Home") {
               event.preventDefault();
               focusOption(0);
@@ -190,6 +207,7 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
           <span><b>{entry.label}</b><small>{entry.capability ? `${canNavigateToCapability(entry.capability) ? "能力说明" : "查看详情 · 尚未实现"} · ${entry.description}` : `${entry.group_id} · ${entry.description}`}</small></span>
         </button> : null)}</div> : null)}
         {matches.length === 0 && !onOpenObject ? <p className="command-empty">没有匹配的页面、空间或能力说明。<button type="button" onClick={() => { setQuery(""); setActiveIndex(-1); inputRef.current?.focus(); }}>清空查询</button></p> : null}
+      </div>
       </div>
   </AaosDialog>;
 }

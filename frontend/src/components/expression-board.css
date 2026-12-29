@@ -53,7 +53,8 @@
 .expression-picker { min-width: 0; display: grid; gap: 4px; }
 
 /* One accessible hit target for the existing bounded label box. The full
-   stored text remains in the inspector; an ellipsis never truncates data. */
-.expression-board button.expression-edge-label { position:absolute;z-index:3;transform:translate(-50%,-100%);max-width:240px;height:32px;min-height:0;padding:2px 6px;border:1px solid var(--ax-border);border-radius:5px;color:var(--ax-fg);background:var(--ax-bg-inset);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer; }
+   stored text remains in the inspector; an ellipsis never truncates data.
+   Keep centering independent of the shared button:active transform. */
+.expression-board button.expression-edge-label { position:absolute;z-index:3;translate:-50% -100%;max-width:240px;height:32px;min-height:0;padding:2px 6px;border:1px solid var(--ax-border);border-radius:5px;color:var(--ax-fg);background:var(--ax-bg-inset);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer; }
 .expression-board button.expression-edge-label:focus-visible { outline:2px solid var(--ax-accent-bright);outline-offset:1px; }
 .expression-board button.expression-edge-label:disabled {cursor:default;}

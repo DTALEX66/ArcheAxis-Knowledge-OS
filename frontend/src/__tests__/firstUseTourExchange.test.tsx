@@ -8,6 +8,7 @@ import { coreCommand } from "../api/core";
 const mocks = vi.hoisted(() => ({ highlights: [] as HTMLElement[] }));
 vi.mock("driver.js", () => ({ driver: vi.fn((config: { onDestroyed: () => void }) => ({
   highlight: vi.fn(({ element }: { element: HTMLElement }) => { mocks.highlights.push(element); }),
+  refresh: vi.fn(),
   destroy: vi.fn(() => config.onDestroyed()),
 })) }));
 vi.mock("../api/core", () => ({ coreCommand: vi.fn(async (operation: string, payload?: Record<string,unknown>) => {

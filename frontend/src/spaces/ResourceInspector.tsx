@@ -131,7 +131,8 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
       <h4>关联资源 · {related.length}</h4>
       {related.map(row=><button type="button" key={pinKey(row.pin)} onClick={()=>select(row.pin)}>
         <span>{itemTitle(row)}</span>
-        <small>{({original:"原件",derived:"派生",reference:"引用",same_source:"同一原件"})[row.relation]} · {kindLabel(row.category)}{row.version && " · 版本 "+row.version}</small>
+        <small>{[...new Set([({original:"原件",derived:"派生",reference:"引用",same_source:"同一原件"})[row.relation],
+          kindLabel(row.category)])].join(" · ")}{row.version && " · 版本 "+row.version}</small>
       </button>)}
     </section>}
     <AaosDialog title={itemTitle(accurate)} description={categoryHint(accurate)} material="floating"

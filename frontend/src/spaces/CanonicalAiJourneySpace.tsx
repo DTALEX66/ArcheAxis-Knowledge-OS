@@ -12,7 +12,7 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { expiryDescription } from "../presentation/localExpiry";
 import { compactIdentity, contextRowLabels } from "../presentation/display";
 import { ContextSnapshotMismatch, verifyContextSnapshot } from "../presentation/contextSnapshot";
-import { useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
+import { subscribeGrantWrites, useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
 import type { RubricResourceLanding } from "../presentation/personalAssetVisit";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -136,11 +136,21 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, res
     } finally {if(mounted.current && seq===readEpoch.current)setReading(false);}
   }
   useEffect(()=>{
-    mounted.current=true;void list();
+    mounted.current=true;
     const listener=(event:Event)=>{const value=(event as CustomEvent<{owner?:string;dirty?:boolean}>).detail;if(!value?.owner)return;if(value.dirty)dirty.current.add(value.owner);else dirty.current.delete(value.owner);};
     window.addEventListener("archeaxis-draft-dirty",listener);
     return ()=>{mounted.current=false;listEpoch.current++;readEpoch.current++;window.removeEventListener("archeaxis-draft-dirty",listener);};
   },[]);
+  // The context editor may replace the current version while this page is
+  // retained. Refresh only the selector. The pinned history is independent.
+  useEffect(()=>{
+    if(!active)return;
+    void list();
+    const unsubscribe=subscribeGrantWrites(change=>{
+      if(change.state==="settled")void list();
+    });
+    return ()=>{ listEpoch.current++; unsubscribe(); };
+  },[active,session,working?.server?.workspace_id,working?.server?.restore_epoch]);
   useEffect(()=>{
     if(initialRetestOwner.current.retestKey!==retestKey)initialRetestOwner.current={retestKey,initialKey};
     let alive=true;
@@ -194,11 +204,12 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, res
     <div className="journey-workspace-content" aria-label="回答与评阅任务内容" role="region" tabIndex={0}>
     <section className="journey-step" aria-label="实际上下文授权" data-list-unavailable={!!listFailure&&!rows.length&&!original&&!corrected||undefined}>
       <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:emptyList?"选择要用于回答的知识":"选择已保存授权"}</h3>
-      <p>{emptyList&&!original?"请先在项目记忆页授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择一条知识用于本次回答，或从历史中继续评阅。"}</p>
+      <p>{emptyList&&!original?"先在「授权上下文」选择知识，确认用途和使用范围。只保存草稿不会授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择记录后核对当前授权，也可以从历史中继续评阅。"}</p>
       {retestKnowledgeId?<div className="ai-grant-actions">
         {chooseOriginal?<><p role="status">改选其他原知识会切换当前旅程并解除此纠正复测绑定；已保存记录仍可从历史读取。</p><button disabled={reading} onClick={()=>setChooseOriginal(false)}>取消更换原知识授权</button></>:<button disabled={reading} onClick={()=>{if(!blocked())setChooseOriginal(true);}}>更换原知识授权</button>}
       </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
+      <div className="ai-grant-toolbar">
       <div className="ai-grant-actions" role="group" aria-label="授权与任务操作">
     {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>管理本次知识授权</AaosButton>:null}
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
@@ -209,11 +220,19 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, res
       <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
       {listFailure?<RawReceiptButton label="授权列表读取失败" payload={listFailure.reason}/>:null}
       </div>
+      </div>
       {listing?<p role="status">正在读取授权…</p>:null}
-      {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>
-        <span>{rowLabels[index]} · v{row.version}</span>
-        <button aria-label={`${rowAction} ${rowLabels[index]}`} disabled={reading} onClick={()=>void select(selectionSlot,row)}>{rowAction}</button>
-      </li>)}</ul>:null}
+      {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=>{
+        const selected=selectionSlot==="corrected"?corrected:original;
+        const hold=selectionSlot==="corrected"?retestHold:answerHold;
+        const sameRecord=selected?.document.document_id===row.document_id;
+        const changed=sameRecord&&(selected.document.version!==row.version||selected.document.content_sha256!==row.content_sha256);
+        const revoked=sameRecord&&!changed&&(hold?.revoked||selected.grant.state==="revoked");
+        const action=changed?"核对当前版本":revoked?"查看撤回记录":rowAction;
+        return <li key={row.document_id}>
+        <span>{rowLabels[index]} · 第 {row.version} 版{changed?" · 与已选版本不同":revoked?" · 已撤回":""}</span>
+        <button aria-label={`${action} ${rowLabels[index]}`} disabled={reading||listing} onClick={()=>void select(selectionSlot,row)}>{action}</button>
+      </li>})}</ul>:null}
       {cursor?<button disabled={listing} onClick={()=>void list(cursor)}>读取更多上下文</button>:null}
     </section>
     {error!=null?<><p role="alert">{error instanceof ContextSnapshotMismatch?error.message:failureMessage(error)}</p><RawReceiptButton label="授权读取失败" payload={error}/></>:message?<p role="status">{message}</p>:null}

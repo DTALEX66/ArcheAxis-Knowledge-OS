@@ -97,7 +97,7 @@ it.each(["same name in lists", "linked draft"])("opens only verified original by
   render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...pin,
     originalOnly:true,resume:obsoleteLocator}}/>);
   expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原始导入内容");
-  expect(await screen.findByText("固定原件已打开；未恢复保存的阅读位置。")).toBeVisible();
+  expect(await screen.findByText("已打开指定版本的原件，未跳转到上次位置。")).toBeVisible();
   expect(screen.queryByText(/^已定位/)).toBeNull();
   expect(bridge.call).toHaveBeenCalledWith("source_get",{source_id:source.source_id});
   expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id});

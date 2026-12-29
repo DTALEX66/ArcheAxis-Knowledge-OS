@@ -252,6 +252,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   function changePdfPage(page:number){setDrawnPdf(undefined);setPdfPreviewPage(page);}
   const [pinnedRead,setPinnedRead]=useState<ResearchReference|null>(null);
   const pinnedOpener=useRef<HTMLElement|null>(null);
+  const originalScroll=useRef<HTMLDivElement|null>(null);
   const [replaceFor,setReplaceFor]=useState<SourceRead|null>(null);
   const [undoExcerpt,setUndoExcerpt]=useState<{owner:string;id:string;previous:ResearchCitation;next:string}|null>(null);
   const [materialSelection,setMaterialSelection]=useState<{owner:string;id:string}|null>(null);
@@ -548,6 +549,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   function openPinned(ref:ResearchReference, opener?:HTMLElement) {
     sourceRequest.current++;
     setSourceRead(null);
+    // Reopening the same pin keeps its loaded reader. The command still
+    // needs to bring the preview back into view above the material list.
+    if (originalScroll.current) originalScroll.current.scrollTop=0;
     if (opener) pinnedOpener.current = opener;
     relatedOutlet?.onPreview?.();
     setPinnedRead(structuredClone(ref));
@@ -841,7 +845,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         {previewIdentity}</h4><button type="button" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button></header>}
       {matchedPreview && !canCite && <button type="button" disabled={busy} onClick={()=>setReplaceFor(sourceRead)}>替换材料 {b.value.materials.findIndex(m=>m.id===selectedMaterialId)+1} 的摘录</button>}
       {canCite && previewTarget?.citation && <p>引用新选区后将替换这条摘录。<button type="button" onClick={()=>{sourceRequest.current++;setReplaceFor(null);}}>取消替换</button></p>}
-      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}原件已读取，内容指纹已核对；仍需人工核对内容。</p>
+      <div className="research-original-proof"><p style={{minWidth:0,overflowWrap:"anywhere"}}>{sourceRead.odsCell&&<><strong title={sourceRead.name}>{previewIdentity}</strong> · </>}已打开原件，文件与固定版本一致。内容由你判断。</p>
       <RawReceiptButton iconOnly label="研究原件读取记录" payload={{reference:sourceRead.ref,name:sourceRead.name,sha256:sourceRead.sha256,byte_length:sourceRead.length}} category="data"/>
       {sourceRead.odsCell&&<button type="button" className="study-link" onClick={closeOriginal} aria-label="关闭原件预览">关闭</button>}</div>
       {sourceRead.mediaType==="application/pdf" ? <>
@@ -890,7 +894,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
           {currentMaterial.reference.kind==="source"?"在此预览固定原件":"打开固定引用"}
         </button>
       </div>:null}
-      <div className="tide-original-scroll" role="region" aria-label="固定原件内容" tabIndex={0}>
+      <div ref={originalScroll} className="tide-original-scroll" role="region" aria-label="固定原件内容" tabIndex={0}>
       {pinnedRead?<PinnedReferencePanel reference={pinnedRead} onClose={closePinned} onOpenReference={openPinned} embedded/>:sourcePreview}
       {shown?(sourceRead?.odsCell?null:<>
         <p>只读 · 版本 {shown.version}</p>
@@ -912,7 +916,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         {currentMaterial.citation && researchPane!=="evidence" && (sourceRead||pinnedRead||currentMaterial.reference.kind!=="source") &&
           <EvidenceExcerpt key={currentMaterial.id} number={b.value.materials.indexOf(currentMaterial)+1} text={currentMaterial.citation.quote} quoted/>}
       </section>:null}
-      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">尚无已绑定资料；未推测关联度。</p>}
+      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">从「资料与证据」选择原件或文档，随时可以补充。</p>}
       </>}
       </div>
       {history && newerSheet && b.base && sourceRead && <div className="research-related-context">
@@ -976,6 +980,13 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   };
   const topicsEmpty = !first && !hasDraft && !error && !loading && summaries.length===0 && !cursor;
   if (topics) return <section className="stitch-research-space tide-study" aria-label="研究专题内容">
+    {relatedOutlet?.host&&createPortal(
+      <div className="reference-start" role="status">
+        <BookMarked size={22} aria-hidden/>
+        <div><strong>先打开一个研究问题</strong>
+          <p>在研究库新建问题或打开已有研究，再从“资料与证据”选择材料。这里会显示对应的原件和引用。</p>
+        </div>
+      </div>,relatedOutlet.host)}
     <SecondaryRail className="tide-section-rail" title="研究导航" label="研究库导航"
       items={[
         {key:"topics", label:"专题研究", icon:Files, current:true, onSelect:()=>researchHeading.current?.focus()},

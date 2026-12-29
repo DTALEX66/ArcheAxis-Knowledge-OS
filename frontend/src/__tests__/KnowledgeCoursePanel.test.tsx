@@ -48,6 +48,27 @@ function setup() {
 beforeEach(resetDiagnostics);
 describe("knowledge → course → lesson → existing learning queue", () => {
   beforeEach(() => { bridge.call.mockReset(); setup(); });
+  it.each([[409,"课程来源或版本未能核对"],[503,"课程服务暂时不可用"]] as const)("keeps source selection retryable on %i without claiming a changed version",async (status,copy)=>{
+    const user=userEvent.setup();
+    const read=bridge.call.getMockImplementation()!;
+    let blocked=true;
+    bridge.call.mockImplementation(async (op,payload)=>{
+      if(blocked && op==="course_from_knowledge")throw Object.assign(new Error("private worker detail"),{status});
+      return read(op,payload);
+    });
+    const created=vi.fn();
+    render(<KnowledgeCoursePanel compact knowledgeId="k1" onCourseCreated={created}/>);
+    const generate=screen.getByRole("button",{name:"从当前知识生成课程与课时"});
+    await user.click(generate);
+    expect(await screen.findByRole("alert")).toHaveTextContent(copy);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/对象版本已变化|private worker detail/);
+    expect(created).not.toHaveBeenCalled();
+    expect(generate).toBeEnabled();
+    blocked=false;
+    await user.click(generate);
+    await waitFor(()=>expect(created).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(copy,{exact:false})).toBeNull();
+  });
   it("rechecks a stored lesson after reading knowledge and clears the body on refusal", async () => {
     const user=userEvent.setup();
     const read=bridge.call.getMockImplementation()!;

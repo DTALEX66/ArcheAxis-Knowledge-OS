@@ -551,6 +551,8 @@ describe("canonical content sample", () => {
     expect(screen.getByRole("heading",{name:"还没有可编辑的文档"})).toBeVisible();
     expect(screen.getByRole("button",{name:"新建原创笔记"})).toBeEnabled();
     expect(screen.getByRole("navigation",{name:"已保存文档"})).toBeInTheDocument();
+    expect(screen.getByRole("region",{name:/可滚动(历史文档|阅读资料)/})).toHaveAttribute("tabindex","-1");
+    if(purpose==="history")expect(screen.getByRole("region",{name:"文档版本导航"})).toHaveTextContent("保存笔记后");
     expect(screen.queryByText("暂无已保存文档，可以新建原创笔记。")).toBeNull();
   });
 
@@ -681,7 +683,7 @@ describe("canonical content sample", () => {
     await user.click(screen.getByRole("button",{name:"第二份 · 文档"}));
     expect(await screen.findByRole("alert")).toHaveTextContent("当前内容仍保留");
     expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
-    expect(screen.queryByText("文档已读取；保存不要求来源引用或审核。")).toBeNull();
+    expect(screen.queryByText("文档已打开。")).toBeNull();
   });
   it.each([
     ["same","current"],["version","pinned"],["hash","pinned"],["version","current"],["hash","current"],
@@ -805,6 +807,10 @@ describe("canonical content sample", () => {
     expect(within(heading).getByText("独立文档").closest(".tide-reader-meta")).toHaveTextContent("独立文档 · V2");
     await user.click(toolbar.getByRole("button",{name:"版本"}));expect(screen.getByLabelText("文档版本导航")).toHaveFocus();
     expect(detailBody).toContainElement(screen.getByLabelText("文档版本导航"));
+    const versionControls=within(detailBody).getByRole("region",{name:"版本与影响"});
+    expect(versionControls).toHaveTextContent("版本对照");
+    expect(versionControls.compareDocumentPosition(within(detailBody).getByText("系统与诊断"))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     detailBody.scrollTop=35;
     await user.click(toolbar.getByRole("button",{name:"属性与引用"}));expect(screen.getByRole("heading",{name:"内容详情"})).toHaveFocus();
     expect(detailBody.scrollTop).toBe(0);
@@ -1206,7 +1212,7 @@ describe("canonical content sample", () => {
     // Every one of these therefore awaits its own element; the assertions themselves are
     // unchanged. CI's desktop-build job runs this suite on slower scheduling and was failing
     // here on `来源版本` while the same file was green locally.
-    expect(await reader.findByRole("article", {name:"不可变原件"})).toBeInTheDocument();
+    expect(await reader.findByRole("article", {name:"关联原件（只读）"})).toBeInTheDocument();
     expect(await reader.findByRole("textbox", {name:"文档草稿"})).toHaveTextContent("已保存笔记");
     expect(await reader.findByText(/来源：样板.txt · 文档第 1 版/)).toBeInTheDocument();
     expect(await reader.findByRole("button",{name:"查看诊断：关联原件身份"})).toBeInTheDocument();
@@ -1321,10 +1327,10 @@ describe("canonical content sample", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "慢读取文档 · 文档" }));
     await user.click(screen.getByRole("button", { name: "样板.txt · 文档" }));
-    await screen.findByText("文档已读取；保存不要求来源引用或审核。");
+    await screen.findByText("文档已打开。");
     await act(async () => { reject(new Error("superseded read")); });
     expect(screen.queryByText("文档读取未完成；当前内容仍保留。")).not.toBeInTheDocument();
-    expect(screen.getByText("文档已读取；保存不要求来源引用或审核。")).toBeInTheDocument();
+    expect(screen.getByText("文档已打开。")).toBeInTheDocument();
   });
   it("SIMULATED: a second click during an in-flight note creation issues exactly one write", async () => {
     const previous = bridge.call.getMockImplementation()!;

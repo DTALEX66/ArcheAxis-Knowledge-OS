@@ -34,7 +34,11 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 it("keeps the home preview's search and import together without duplicate shortcuts", () => {
   render(<StitchSettingsSpace />);
   const sample = screen.getByRole("img", { name: /工作台布局样板/ });
+  const brand=sample.querySelector('[data-aaos-wall-readable="brand"] img');
+  expect(brand).toHaveAttribute("alt","");
+  expect(brand?.getAttribute("src")).toContain("AAOS-glass.png");
   const hero = sample.querySelector(".appearance-sample-hero");
+  expect(hero?.querySelector("strong")).toHaveAttribute("data-aaos-wall-readable");
   const search = hero?.querySelector(".appearance-sample-search");
   expect(search).toHaveTextContent("搜索本地知识与资料");
   expect(search).toHaveTextContent("导入资料");

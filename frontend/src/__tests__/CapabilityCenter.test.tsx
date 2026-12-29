@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 import { scopedReadiness } from "../test/fixtures/readiness";
 import { readScopedReadiness } from "../api/scopedReadiness";
+import { findUiPage } from "../presentation/uiPages";
 import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { capabilityDetailText } from "../presentation/capabilityCenter";
 const bridge = vi.hoisted(() => ({call: vi.fn()}));
@@ -96,7 +97,8 @@ describe("capability center uses existing identities without inventing runtime a
   it.each([["CAP-0060", "07"], ["CAP-0090", "05"], ["CAP-0120", "19"]])("keeps %s next-step guidance consistent with its page entry", async (id, page) => {
     const open=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} selectedCapabilityId={id}/>);
     expect(screen.queryByText(/尚未关联可打开的产品动作入口/)).not.toBeInTheDocument();
-    expect(screen.getByText(/点击“打开当前产品入口”继续/)).toBeInTheDocument();
+    expect(screen.getByText(/进入对应页面操作，处理结果请在该页面确认/)).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"打开当前产品入口"}).parentElement).toHaveTextContent(findUiPage(page)!.label);
     await userEvent.setup().click(screen.getByRole("button", {name:"打开当前产品入口"}));
     expect(open).toHaveBeenCalledWith(page);
   });

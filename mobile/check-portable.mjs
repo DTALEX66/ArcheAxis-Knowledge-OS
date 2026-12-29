@@ -20,8 +20,8 @@ async function reopen(){
   p.on('request',r=>{if(/^https?:/.test(r.url()))urls.push(r.url())})
   await p.goto(pathToFileURL(file).href)
   const src=await p.locator('header .brand img').getAttribute('src')
-  assert.ok(src.startsWith('data:image/svg+xml;base64,'))
-  assert.equal(createHash('sha256').update(Buffer.from(src.split(',')[1],'base64')).digest('hex'),'07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb')
+  assert.ok(src.startsWith('data:image/png;base64,'))
+  assert.equal(createHash('sha256').update(Buffer.from(src.split(',')[1],'base64')).digest('hex'),'8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176')
 }
 try{
   await reopen()

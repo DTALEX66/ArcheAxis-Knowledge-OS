@@ -53,25 +53,19 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .fusion-header > .fusion-brand {
     width:max-content;margin:0 8px 0 0;display:flex;align-items:center;gap:6px;justify-content:flex-start;
     padding:0;border:0;min-width:0;align-self:center;
-    --sideglass-symbol-width:clamp(55px,5vw,80px);
-    --sideglass-original-brand-width:calc(var(--sideglass-symbol-width) / .425);
+    color:var(--commercial-fg);
   }
+  /* Render the glass mark at navigation scale. Only the 4K source above
+     2× density omits the outer transparent 10.5 units of the SVG. */
   & .fusion-brand .fusion-brand-art {
-    position:relative;display:block;overflow:hidden;flex:none;width:var(--sideglass-symbol-width);
-    height:calc(var(--sideglass-original-brand-width)*174 / 592);
+    position:relative;display:block;flex:none;width:clamp(236px,17vw,272px);
+    aspect-ratio:592/158;
   }
   & .fusion-brand .aaos-brand-mark {
-    width:var(--sideglass-original-brand-width);height:100%;max-height:none;max-width:none;
-  }
-  & .fusion-brand-art::after {display:none}
-  & .fusion-brand-glass::after {
-    clip-path:none;mask-size:var(--sideglass-original-brand-width) auto;mask-position:left center;
+    width:100%;height:100%;max-height:none;max-width:none;object-fit:cover;object-position:50% 46%;
   }
   /* Keep the open status menu above the reader reference overlay (level 5). */
   & .fusion-header:has(.orbit-utilities[open]) {z-index:6}
-  & .sideglass-brand-wordmark {display:grid;gap:4px;white-space:nowrap;text-align:start;line-height:1.25;color:var(--commercial-fg)}
-  & .sideglass-brand-wordmark strong {font-size:clamp(10px,.8vw,13px);font-weight:680}
-  & .sideglass-brand-wordmark small {font-size:clamp(12px,.95vw,15px);font-weight:690;letter-spacing:.11em}
   & .fusion-header > .fusion-rail {gap:10px;justify-content:flex-end;min-width:0}
   & .fusion-header .tide-areas {
     margin-inline:auto;flex:0 0 auto;padding:5px;border-radius:99px;position:relative;min-height:56px;gap:5px;
@@ -82,7 +76,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:transparent;border-radius:99px;
   }
   & .fusion-header button.sideglass-dock-toggle {
-    width:42px;min-width:42px;height:42px;min-height:42px;padding:0;display:grid;place-items:center;
+    width:44px;min-width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;
     border-radius:50%;color:var(--commercial-fg);border:1px solid var(--sideglass-edge);
   }
   & .fusion-header button.sideglass-dock-toggle[hidden] {display:none}
@@ -102,7 +96,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       grid-template-rows:1fr;column-gap:0;
     }
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > :is(.fusion-brand,.sideglass-dock-toggle) {
-      grid-area:1/1;justify-self:start;
+      grid-area:1/1;justify-self:start;align-self:center;
     }
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > .fusion-brand {margin:0 0 0 54px}
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) > .sideglass-dock-toggle {z-index:1}
@@ -627,13 +621,23 @@ html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[dat
    different reader. The actual request preview, confirmation and history remain. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   & .fusion-header .tide-companion-trigger > span {background:#e7e0f6}
+  @media (prefers-reduced-motion:no-preference) {
+    & .fusion-header .tide-companion-trigger > span > img {
+      transition:transform 160ms cubic-bezier(.2,.7,.2,1);
+    }
+    & .fusion-header .tide-companion-trigger:is(:hover,:focus-visible) > span > img {transform:scale(1.08)}
+    & .fusion-header .tide-companion-trigger:active > span > img {transform:scale(.97)}
+    & .orbit-workbench[data-tide-desk] .orbit-file {
+      transition:background-color 150ms ease,box-shadow 150ms ease;
+    }
+  }
   & .fusion-header .tide-companion-trigger > span > img {
     position:static;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;object-position:center 25%;
   }
   & .fusion-desk:not([data-side-by-side]):has(> .sideglass-qi-window:not([hidden])) {grid-template-columns:minmax(0,1fr)}
   & .fusion-reference.sideglass-qi-window:not([hidden]) {
-    position:fixed;inset:clamp(96px,18vh,162px) clamp(18px,3.5vw,60px) auto auto;
-    width:min(448px,calc(100vw - 32px));height:min(690px,calc(100dvh - clamp(96px,18vh,162px) - 35px));
+    position:fixed;inset:96px var(--sideglass-shell-gutter,24px) auto auto;
+    width:min(448px,calc(100vw - 32px));height:auto;max-height:calc(100dvh - 122px);
     /* One stationary optical shell; only the conversation body scrolls. */
     margin:0;z-index:30;display:flex;flex-direction:column;min-block-size:0;box-sizing:border-box;overflow:hidden;border-radius:34px;padding:12px;
     border:1px solid var(--sideglass-edge);background:var(--sideglass-plane);
@@ -641,14 +645,42 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .sideglass-qi-window > .fusion-panel-bar {flex:none;min-inline-size:0;margin:0 5px;padding:8px 10px 12px;border-bottom:1px solid var(--sideglass-edge);background:transparent}
   & .sideglass-qi-window > section[data-companion-slot=sidebar] {
-    flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;
-    scrollbar-gutter:stable;scroll-padding-block:8px 16px;padding:12px 12px 20px;overflow-wrap:anywhere;
+    flex:1 1 auto;min-block-size:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;
+    scrollbar-gutter:stable;scroll-padding-block:10px 18px;padding:16px 10px 14px 12px;overflow-wrap:anywhere;
+    display:flex;flex-direction:column;gap:14px;line-height:1.55;
+    & > * {flex:none;min-inline-size:0}
+    & :is(p,h3) {margin:0}
+    & p {font-size:14px}
+    & :is(button,select,textarea) {
+      max-inline-size:100%;min-height:40px;padding:7px 14px;border-radius:16px;
+      color:var(--commercial-fg);border:1px solid var(--sideglass-edge);
+      background:var(--sideglass-control);font:inherit;font-size:14px;
+    }
+    & :is(select,textarea) {display:block;width:100%;margin-top:5px}
+    & textarea {min-height:92px;resize:vertical}
+    & .companion-session-actions button {min-height:44px;width:100%;border-radius:24px}
+    & .companion-create-primary:not(:disabled) {background:var(--filled);color:var(--filled-ink);font-weight:600}
+    & .companion-character-copy {display:flex;flex-direction:column;gap:7px;align-items:flex-start}
+    & .companion-character-state {display:inline-flex;align-items:center}
+    & h3 {font-size:15px}
+    & .companion-session-management {border-top:1px solid var(--commercial-edge);padding-block-start:4px}
+    & summary {cursor:pointer;padding:10px 0;font-weight:550}
+    & .companion-session-management > div {display:grid;gap:10px;padding:4px 2px}
+    & :is(button,summary,select,textarea):focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+    & .companion-answer-text {white-space:pre-wrap;user-select:text}
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    & .sideglass-qi-window:not([hidden]) {animation:aaos-companion-in 160ms cubic-bezier(.2,.7,.2,1)}
   }
   & .sideglass-qi-window .companion-character-header {display:grid;grid-template-columns:minmax(100px,42%) minmax(0,1fr);gap:12px;align-items:center}
   & .sideglass-qi-window .companion-character-header[data-character-view=avatar] {grid-template-columns:64px minmax(0,1fr)}
   & .sideglass-qi-window .companion-character-header [data-presentation=figure] {height:168px}
   & .sideglass-qi-window .companion-character-header [data-presentation=portrait] {height:142px}
   & .sideglass-qi-window .companion-display-trigger {min-height:36px;border-radius:18px}
+}
+@keyframes aaos-companion-in {
+  from {opacity:.4;transform:translateY(-5px)}
+  to {opacity:1;transform:none}
 }
 html[data-aaos-theme] .aaos-dialog-content.sideglass-qi-settings {
   position:fixed;inset:94px clamp(18px,1.7vw,27px) auto auto;transform:none;
@@ -863,7 +895,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] > .fusion-reference[data-workspace-reference-layout="overlay"] {
   position:absolute;inset-block:4px var(--sideglass-content-end,25px);inset-inline-start:auto;inset-inline-end:24px;
-  width:clamp(320px,31vw,480px);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;
+  width:var(--aaos-reference-width);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;
   overflow:auto;overscroll-behavior:contain;z-index:5;border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
   /* Keep underlying text from bleeding into the temporarily overlaid reader. */
   background:var(--commercial-panel);color:var(--commercial-fg);backdrop-filter:none;box-shadow:var(--sideglass-directional-shadow);
@@ -908,6 +940,69 @@ html[data-aaos-theme][data-aaos-surface-style=classic-flat] .app-shell.fusion-wo
 html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-workspace-reference-layout="overlay"] {box-shadow:none;backdrop-filter:none;}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
  html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-workspace-reference-layout="overlay"] {box-shadow:none;backdrop-filter:none;}
+}
+
+/* Keep the comparison beside the live question. Size the study container
+   so its own layout queries see the space left for citation editing. */
+@container content (min-width:1040px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .fusion-desk[data-reference-layout="overlay"]:has(> .fusion-reference:not([data-pinned-reference-host]) > section[aria-label="研究原件预览"]:not([hidden]))
+  .space-view[data-space-page="05"] .stitch-research-space.tide-study {
+    box-sizing:border-box;max-inline-size:calc(100% - var(--aaos-reference-width) - 16px);
+    margin-inline:0 auto;
+  }
+}
+
+/* The non-pinned inspector and research portal use the same measured host.
+   The paper inside a selected original retains its own reading background. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
+  box-sizing:border-box;color:var(--commercial-fg);overscroll-behavior:contain;
+  border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
+  &[data-workspace-reference-layout="split"] {margin:4px 24px var(--sideglass-content-end,25px) 0;}
+  & > .inspector, & .fusion-panel-bar, & .research-related-materials {
+    box-sizing:border-box;background:transparent;box-shadow:none;border:0;min-inline-size:0;color:inherit;
+  }
+  & > .inspector {padding:0;overflow:visible;min-block-size:0;block-size:auto;}
+  & > .inspector > :not(.inspector-heading) {margin-inline:16px;}
+  & .inspector-heading, & .fusion-panel-bar {
+    display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;
+    margin:0;padding:10px 14px 10px 18px;border-block-end:1px solid var(--sideglass-edge);
+    & > :is(strong,.inspector-title) {margin:0;font-weight:600;color:inherit;font-size:16px;line-height:1.5;}
+    & button {border-radius:999px;min-inline-size:38px;min-block-size:38px;background:var(--sideglass-business-control);border:1px solid var(--sideglass-edge);color:inherit;}
+  }
+  & .reference-start {
+    display:flex;gap:12px;align-items:flex-start;line-height:1.65;font-size:15px;
+    padding:20px 0;color:var(--aaos-text);text-align:start;
+    & > svg {flex:none;margin-block-start:2px;color:var(--ax-accent);}
+    & p {margin:6px 0 0;color:var(--aaos-muted);font-size:14px;}
+  }
+  & [aria-label="研究原件预览"] .reference-start {margin-inline:18px;}
+  & .research-related-materials {padding:14px;gap:12px;}
+  & .research-related-materials button {min-block-size:36px;border-radius:12px;}
+  & .research-related-materials :is(.research-related-context,.tide-pinned-toolbar,.research-pinned-material) > button {
+    padding:7px 12px;background:var(--sideglass-business-control);border:1px solid var(--sideglass-edge);color:inherit;
+    &:hover {background:var(--commercial-panel);}
+  }
+  & .tide-original-scroll .ui-pinned-reference {
+    border-radius:14px;padding:14px 16px;overflow-wrap:anywhere;
+    & > header {align-items:center;margin-block-end:8px;}
+    & > header > h5 {font-size:15px;line-height:1.45;margin:0;}
+    & > header button {background:var(--commercial-subtle);border:1px solid var(--commercial-edge);color:inherit;}
+    & > pre {font:16px/1.8 var(--commercial-text);margin-block:14px 4px;white-space:pre-wrap;overflow-wrap:anywhere;}
+  }
+  &:has(.reference-start) {
+    align-self:start;
+    &[data-workspace-reference-layout="overlay"] {inset-block-end:auto;max-block-size:calc(100% - 32px);}
+    & > section[aria-label="研究原件预览"]:not([hidden]) {height:auto;display:block;}
+    & > section[aria-label="研究原件预览"] > div:last-child {flex:none;display:block;}
+  }
+}
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout] > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
+    background:color-mix(in srgb,var(--sideglass-plane) 68%,var(--commercial-panel));
+    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(138%);
+    box-shadow:var(--sideglass-directional-shadow);
+  }
 }
 
 /* R459.5: preserve the real controls and the one shared stage. SUP044
@@ -955,6 +1050,19 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-contained-panel,var(--commercial-panel));border:1px solid var(--commercial-edge);
     border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));gap:12px;
   }
+  /* Match the business surface without adding a second sheet behind an empty prompt. */
+  & .space-view :is(.learning-directory,.practice-start,.machine-task-list) > .aaos-empty {
+    background:transparent;border-color:transparent;box-shadow:none;display:flex;flex-wrap:wrap;
+    max-inline-size:none;inline-size:100%;box-sizing:border-box;gap:12px 16px;
+    padding:clamp(14px,1.6vw,24px) 0;
+    & .aaos-empty-mark {background:var(--sideglass-contained-panel);color:var(--ax-accent)}
+    & .aaos-empty-text {flex:1 1 19rem}
+    & .aaos-empty-text strong {font-size:16px}
+    & .aaos-empty-text p {max-inline-size:44em;line-height:1.65}
+    & .aaos-empty-action {display:flex;flex-wrap:wrap;max-inline-size:100%;gap:8px}
+    & .aaos-empty-action button {min-block-size:40px}
+  }
+  & .space-view[data-space-page="07"] .learning-directory > .aaos-empty {background:transparent;border-color:transparent;max-inline-size:none;padding-inline:0}
   & .space-view[data-space-page="05"] .sideglass-research-library .aaos-empty-action .tide-study-actions {
     justify-content:flex-start;flex-wrap:wrap;gap:8px;
   }
@@ -1277,6 +1385,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-workbench[data-tide-desk] .workbench-pane-scroll {
     min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
     scroll-padding-block:5px;padding:2px 7px 6px 1px;
+  }
+  & .fusion-header .sideglass-mast-tools button.tide-companion-trigger {height:44px}
+  & .orbit-workbench[data-tide-desk] .orbit-recent > header .tide-switch > button {
+    min-block-size:40px;min-inline-size:40px;
+  }
+  & :is(.orbit-workbench[data-tide-desk],.fusion-header) :is(button,input,summary):focus-visible {
+    outline:2px solid var(--ring);outline-offset:2px;scroll-margin-block:8px;
   }
   & .workbench-pane-scroll:focus-visible {outline:2px solid var(--ring);outline-offset:-2px;border-radius:7px}
   & .orbit-workbench[data-tide-desk] .tide-workbench-next .stitch-workbench-grid {gap:10px}
@@ -1745,9 +1860,29 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     padding:16px;min-block-size:0;box-sizing:border-box;background:var(--sideglass-contained-panel);
     border:1px solid var(--sideglass-edge);border-radius:16px;align-self:stretch;
   }
+  & .learning-path-start {min-inline-size:0;grid-column:1/-1}
+  & .learning-path-start > h2 {font-size:clamp(20px,1.7vw,25px);line-height:1.5;margin:2px 0 14px}
+  & .learning-path-options {
+    display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  }
+  & .learning-path-options > button {
+    display:flex;align-items:center;justify-content:flex-start;gap:14px;
+    text-align:start;block-size:auto;min-block-size:88px;white-space:normal;
+    padding:14px 18px;border-radius:16px;border:1px solid var(--sideglass-edge);
+    background:var(--sideglass-contained-panel);color:var(--aaos-text);box-shadow:none;
+    & > svg {color:var(--aaos-accent,var(--ax-accent))}
+    & strong {display:block;font-size:16px;line-height:1.5}
+    & small {display:block;font-size:14px;font-weight:400;margin-block-start:3px;line-height:1.5;color:var(--aaos-muted)}
+    &:is(:hover,:focus-visible) {background:var(--sideglass-menu);border-color:var(--aaos-focus)}
+  }
   & .learning-path-queue {align-content:start}
   & .learning-path-tools {grid-column:1/-1;padding-block:0}
-  & .learning-path-queue li button {background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge)}
+  & .learning-path-lead h2[title] { font-size:clamp(20px,1.7vw,25px); line-height:1.5; }
+  & .learning-path-queue li button {
+    min-block-size:44px; block-size:auto; padding:10px 14px; text-align:start;
+    background:var(--sideglass-contained-panel); border-color:var(--sideglass-edge);
+  }
+  & .learning-path-queue li button span { flex:1 1 auto; text-align:start; font-weight:500; }
   @container content (max-width:850px) {
     & .learning-path-overview {grid-template-columns:minmax(0,1fr)}
   }
@@ -1837,6 +1972,20 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       box-sizing:border-box;inline-size:100%;max-inline-size:100%;align-self:stretch;
       & > [data-sideglass-stage-header] {flex:0 0 auto;min-width:0}
       & > :is(h2,h3,.stitch-reader-empty-actions) {flex:0 0 auto;margin-block:0}
+      &[data-reader-start] {
+        --sideglass-paper-min:0px;flex:0 1 auto;min-block-size:0;block-size:auto;max-block-size:100%;
+        overflow:auto;gap:14px;padding-block:clamp(16px,1.5vw,24px);
+        & .reader-start-heading {
+          display:flex;align-items:flex-start;gap:16px;margin-block-start:8px;
+          & > svg {flex:none;color:var(--ax-accent);margin-block-start:4px}
+          & h2 {font-size:clamp(20px,1.7vw,25px);line-height:1.5;margin:0}
+          & p {margin:4px 0 0;color:var(--aaos-muted)}
+        }
+        & > .stitch-reader-empty-actions {padding-inline-start:40px}
+        & > .stitch-reader-empty-actions button {min-block-size:40px}
+        & > [data-section=versions] {margin-inline-start:40px;color:var(--aaos-muted)}
+        & > .reader-choice-scroll {flex:none;padding:0;overflow:visible}
+      }
     }
     & .reader-choice-scroll {flex:1 1 auto;min-block-size:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding:8px;padding:0 6px 1px 1px}
   }
@@ -1882,7 +2031,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    pagination remain, with the normal viewport scroll for a longer list. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start) {
   --sideglass-paper-min:0px;min-block-size:0;align-self:start;padding-block:clamp(16px,1.5vw,24px);
-  & .practice-start > .learning-path-queue:has(> ul > li:only-child),& .practice-start > .aaos-empty {max-inline-size:min(100%,52rem);justify-self:start}
+  & .practice-start .learning-path-queue li button {
+    min-block-size:44px; block-size:auto; padding:12px 16px; background:var(--sideglass-contained-panel);
+    border-color:var(--sideglass-edge); text-align:start; font-weight:500;
+  }
+  & .practice-start .learning-path-queue li button span { text-align:start; flex:1 1 20rem; line-height:1.6; }
+  & .practice-start > .learning-path-queue:has(> ul > li:only-child) {max-inline-size:min(100%,52rem);justify-self:start}
+  & .practice-start > .aaos-empty + .practice-tools {border-block-start:0;padding:0;margin:0}
 }
 
 
@@ -2048,15 +2203,27 @@ html[data-optical-motion=off] .app-shell.fusion-workspace[data-sideglass-authori
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
   html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+    & .appearance-sample [data-aaos-wall-readable][data-aaos-backdrop-guard=true] {
+      --guard-feather-x:10px;--guard-feather-y:6px;
+    }
     & [data-aaos-wall-readable][data-aaos-wall-ink] {color:var(--aaos-wall-readable-ink);text-shadow:none}
-    & .fusion-brand[data-aaos-wall-ink] .sideglass-brand-wordmark {color:var(--aaos-wall-readable-ink)}
-    & .fusion-brand[data-aaos-wall-ink=dark] .aaos-brand-mark {filter:brightness(0)}
+    & [data-aaos-wall-readable=brand][data-aaos-wall-ink=light] .aaos-brand-mark {filter:invert(1) contrast(1.24)}
+    & [data-aaos-wall-readable=brand][data-aaos-wall-ink=dark] .aaos-brand-mark {filter:contrast(1.24)}
     & :is([data-aaos-wall-readable]:not([data-aaos-wall-readable=large])[data-aaos-backdrop-guard=true],
           [data-aaos-wall-readable=large][data-aaos-backdrop-guard=true] > span) {
-      background-color:var(--aaos-wall-readable-fill);
-      border-radius:5px;
-      box-shadow:0 0 8px 3px color-mix(in srgb,var(--aaos-wall-readable-fill) 45%,transparent);
-      text-shadow:none;box-decoration-break:clone;
+      /* Preserve the measured contrast underneath the entire text box.
+         Fade only the outside of that footprint, without changing layout. */
+      position:relative;isolation:isolate;text-shadow:none;
+      --guard-feather-x:clamp(16px,1.8vw,32px);
+      --guard-feather-y:clamp(10px,1.65vh,18px);
+      &::before {
+        content:"";pointer-events:none;position:absolute;z-index:-1;
+        inset:calc(-1 * var(--guard-feather-y)) calc(-1 * var(--guard-feather-x));
+        background-color:var(--aaos-wall-readable-fill);
+        mask-image:linear-gradient(to right,transparent,#000 var(--guard-feather-x),#000 calc(100% - var(--guard-feather-x)),transparent),
+          linear-gradient(to bottom,transparent,#000 var(--guard-feather-y),#000 calc(100% - var(--guard-feather-y)),transparent);
+        mask-composite:intersect;
+      }
     }
   }
 }

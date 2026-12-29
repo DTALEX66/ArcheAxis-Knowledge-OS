@@ -85,7 +85,7 @@ it("P15 actual selected source changes reservation targets, readback switch rema
 });
 it("P22 actual receipt select/switch/close uses original read-only proof and adds no DOM, commands or current grants",async()=>{
  const {state,get}=await session();const spy=vi.spyOn(contract,"reserveFutureHostSlot");
- bridge.call.mockImplementation(async(op,p)=> (op==="machine_tasks_list"?{items:[row("a"),row("b")],next_cursor:null}:op==="machine_task_get"?row((p as {task_id:string}).task_id):op==="sources_list"?{sources:[]}:Promise.reject(new Error(op))) as never);
+ bridge.call.mockImplementation(async(op,p)=> (op==="machine_tasks_list"?{items:[row("a"),row("b")],next_cursor:null}:op==="machine_task_get"?row((p as {task_id:string}).task_id):Promise.reject(new Error(op))) as never);
  const tree=(active:boolean)=><CoreWorkingStateProvider session={state}><CanonicalMachineReceiptsSpace futureHostActive={active}/></CoreWorkingStateProvider>;
  const view=render(tree(true));const first=await screen.findByRole("button",{name:"AI 回答 1 · 未测评"});
  spy.mockClear();fireEvent.click(first);
@@ -97,6 +97,12 @@ it("P22 actual receipt select/switch/close uses original read-only proof and add
  const before=view.container.innerHTML;spy.mockClear();view.rerender(tree(false));
  expect(spy).not.toHaveBeenCalled();expect(view.container.innerHTML).toBe(before);
  view.rerender(tree(true));spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
- expect(spy).not.toHaveBeenCalled();expect(bridge.call.mock.calls.filter(([op])=>op==="machine_task_get")).toEqual([["machine_task_get",{task_id:"a"}],["machine_task_get",{task_id:"b"}]]);expect(bridge.call.mock.calls.map(([op])=>op).sort()).toEqual(["machine_tasks_list","sources_list","machine_task_get","machine_task_get"].sort());
+ expect(spy).not.toHaveBeenCalled();
+ // Reading AI receipts must not fetch the processing tab's source directory.
+ expect(bridge.call.mock.calls).toEqual([
+  ["machine_tasks_list",{}],
+  ["machine_task_get",{task_id:"a"}],
+  ["machine_task_get",{task_id:"b"}],
+ ]);
  expect(get).toHaveBeenCalledTimes(1);
 });

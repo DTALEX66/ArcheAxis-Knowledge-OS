@@ -39,15 +39,20 @@ export const EXPECTED = Object.freeze({
   visualInputWidth: 1672,
   visualInputHeight: 941,
   brand: 'frontend/src/assets/brand/AAOS-2.svg',
-  brandBytes: 18083,
-  brandSha256: '07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',
+  brandBytes: 16058,
+  brandSha256: '71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327',
   sourceIndex: 'docs/current/AAOS-VISUAL-SOURCE-INDEX.json',
-  sourceIndexSha256: '3658e696cb45a2d93225cc9c36aad03c380b5ff5d59d92ae998571d6a2d7ffff',
+  sourceIndexSha256: '837e4f38392b9e6fb296816d0fe793f540fc83c20f4f3060e4c6df7a92fdc611',
   baselineCommit: 'c367786f73b24e6843622601f8d027109e6ae30d',
   manifest: 'mobile/assets.manifest.json',
   manifestSchema: 'aaos.mobile-assets/v1',
   contract: 'docs/current/AAOS-MOBILE-ASSET-CONTRACT.md',
   brandUrl: '/brand.svg',
+  brandRender: Object.freeze({
+    url: '/brand-glass.png', path: 'frontend/src/assets/brand/AAOS-glass.png',
+    bytes: 50917, sha256: '8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176',
+    media_type: 'image/png',
+  }),
   brandMediaType: 'image/svg+xml',
   visualPrefix: 'mobile/assets/',
   visualMediaType: 'image/webp',
@@ -256,6 +261,16 @@ export function verifyManifest(designRoot, authority) {
     fail('MANIFEST_BRAND_MISMATCH', `Manifest shared brand mark bytes no longer match ${brand.bytes} bytes SHA-256 ${brand.sha256}.`)
   }
 
+  // Keep the authoring SVG verified independently of the small glass PNG.
+  const render = EXPECTED.brandRender
+  if (!brand.render || Object.entries(render).some(([key, value]) => brand.render[key] !== value)) {
+    fail('MANIFEST_BRAND_MISMATCH', 'The glass brand image in the manifest does not match the shared PNG.')
+  }
+  const renderData = readPinned(root, render.path, {what: 'glass brand mark', invalidCode: 'MANIFEST_BRAND_MISMATCH', missingCode: 'MANIFEST_BRAND_MISMATCH'})
+  if (renderData.length !== render.bytes || sha256(renderData) !== render.sha256) {
+    fail('MANIFEST_BRAND_MISMATCH', 'Shared glass brand mark does not match the pinned transparent PNG.')
+  }
+
   if (!Array.isArray(manifest.visuals)) {
     fail('MANIFEST_SCHEMA_INVALID', 'manifest.visuals must be an array (empty until DOT/MUSE supplies the seven mobile visuals).')
   }
@@ -294,7 +309,7 @@ export function verifyManifest(designRoot, authority) {
   const missing = REQUIRED_VISUALS.filter(key => !seen.has(key))
   return {
     manifest,
-    brand: {url: EXPECTED.brandUrl, path: brand.path, bytes: brand.bytes, sha256: brand.sha256, media_type: EXPECTED.brandMediaType, data: brandData},
+    brand: {url: EXPECTED.brandUrl, path: brand.path, bytes: brand.bytes, sha256: brand.sha256, media_type: EXPECTED.brandMediaType, data: brandData, render: {...render, data: renderData}},
     visuals,
     missing,
   }
@@ -320,6 +335,7 @@ export function buildRoutes({designRoot, mobileDir}) {
 
   const routes = new Map()
   routes.set(EXPECTED.brandUrl, [EXPECTED.brandMediaType, manifest.brand.data])
+  routes.set(EXPECTED.brandRender.url, [EXPECTED.brandRender.media_type, manifest.brand.render.data])
   for (const key of REQUIRED_VISUALS) {
     const visual = manifest.visuals.get(key)
     routes.set(visual.url, [EXPECTED.visualMediaType, visual.data])
@@ -358,7 +374,7 @@ export function buildRoutes({designRoot, mobileDir}) {
     authority,
     manifest: {
       schema: manifest.manifest.schema,
-      brand: {url: manifest.brand.url, path: manifest.brand.path, bytes: manifest.brand.bytes, sha256: manifest.brand.sha256, media_type: manifest.brand.media_type},
+      brand: {url: manifest.brand.url, path: manifest.brand.path, bytes: manifest.brand.bytes, sha256: manifest.brand.sha256, media_type: manifest.brand.media_type, render: EXPECTED.brandRender},
       visuals: REQUIRED_VISUALS.map(key => {
         const visual = manifest.visuals.get(key)
         return {key, url: visual.url, path: visual.path, bytes: visual.bytes, sha256: visual.sha256}

@@ -167,10 +167,11 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
     if (hasCourses || catalog?.courses.length || catalog?.positions.length || catalog?.scenes.length) return {
       heading:catalog?.positions.length ? "选择要继续的课程" : "从已保存的课程开始",
       startLabel:"查看课程", onStart:()=>onOpenPage?.("07") };
+    const onExplore = enabled && onOpenPage ? (page:"07"|"08") => onOpenPage(page) : undefined;
     if (saved?.presence === "empty") return {
-      heading:"导入第一份学习资料", hint:"从一篇文章、一份文档或一段笔记开始。",
-      startLabel:"导入资料", onStart:()=>onOpenPage?.("16") };
-    return { heading:"选择一份资料开始学习", startLabel:"查看资料", onStart:()=>onOpenPage?.("02") };
+      heading:"今天想学什么？",
+      startLabel:"导入资料", onStart:()=>onOpenPage?.("16"), onExplore, firstMaterial:true };
+    return { heading:"今天想学什么？", startLabel:"查看资料", onStart:()=>onOpenPage?.("02"), onExplore };
   }
   return { next:next(), catalog, error, opening, open, reload, more:()=>setPages(n => n + 1),
     checking:allowed && !catalog,

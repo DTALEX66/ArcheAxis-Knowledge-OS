@@ -407,3 +407,40 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .cue-desk.p03-cue-desk {grid-template-columns:minmax(0,1fr)}
   }
 }
+
+/* The course excerpt shares the P03 surface. Only the paper scrolls. */
+.space-view[data-space-page="03"]:has(> .fixed-transform-reader) {
+  box-sizing:border-box; height:100%; min-height:0; overflow:hidden;
+}
+.space-view[data-space-page] .fixed-transform-reader {
+  box-sizing:border-box; flex:1 1 auto; min-height:0; overflow:hidden;
+  padding:var(--tide-panel-pad); border:var(--tide-panel-edge); border-radius:var(--tide-panel-radius);
+  background:var(--commercial-panel); color:var(--commercial-fg);
+  & > header, & > footer, & .fixed-transform-notice {
+    display:flex; align-items:center; justify-content:space-between; gap:8px 16px; flex-wrap:wrap;
+  }
+  & > header > div:first-child {flex:1 1 22rem; min-width:0}
+  & > header [role=group], & details[open] {display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  & summary {cursor:pointer; padding-block:4px}
+  & h2 {font-size:var(--ax-text-md); line-height:1.45; overflow-wrap:anywhere}
+  & p, & details {color:var(--commercial-muted); line-height:1.6}
+  & > pre {
+    box-sizing:border-box; flex:1 1 0; min-height:0; min-width:0; width:100%; margin:0;
+    overflow:auto; overscroll-behavior:contain; scroll-padding-block:1.5rem;
+    border:1px solid var(--commercial-edge); border-radius:14px;
+    background:var(--aaos-review-paper,var(--aaos-surface)); color:var(--aaos-review-ink,var(--ax-fg));
+    white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4;
+    font:400 clamp(16px,1.25vw,19px)/1.9 var(--commercial-text);
+    padding:clamp(22px,3vw,44px) max(24px,calc(50% - 24em));
+    &:focus-visible {outline:2px solid var(--aaos-focus); outline-offset:-2px}
+  }
+  & mark {
+    background:var(--commercial-pending); color:var(--commercial-note);
+    text-decoration:underline; text-underline-offset:.22em; text-decoration-thickness:1.5px;
+    &:focus-visible {outline:2px solid var(--aaos-focus); outline-offset:2px}
+  }
+  & .fixed-transform-notice {justify-content:flex-start; margin:auto; max-width:42rem}
+}
+@media (forced-colors:active) {
+  .fixed-transform-reader mark {outline:1px solid Highlight}
+}

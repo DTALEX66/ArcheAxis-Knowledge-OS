@@ -147,7 +147,7 @@ async function expectReady(sample: Sample) {
   await screen.findByRole("heading", { name: sample.document.title });
   fireEvent.click(screen.getByRole("button", { name: "属性与引用" }));
   await waitFor(() => expect(screen.getByRole("complementary", { name: "内容详情" }))
-    .toHaveTextContent("原件身份、版本与字节已核对"));
+    .toHaveTextContent("与关联时的原件版本一致"));
   fireEvent.click(screen.getByRole("button", { name: "属性与引用" }));
   expect(bridge.call).toHaveBeenCalledWith("source_original", { source_id: sample.source.source_id });
   return button;

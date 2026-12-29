@@ -90,7 +90,7 @@ async function expectFixedDocumentRead(since:number){
   expect(result.type).toBe("return");
   expect(await result.value).toEqual(pinned);
   // The real reader, not the mock alone, must accept and display the read.
-  expect(await screen.findByText("文档已读取；保存不要求来源引用或审核。",{},{timeout:5000})).toBeVisible();
+  expect(await screen.findByText("文档已打开。",{},{timeout:5000})).toBeVisible();
 }
 async function expectEditableDocument(text:string){
   // DocumentEditor is React.lazy (real Tiptap, not mocked). A cold first read

@@ -27,6 +27,58 @@ beforeEach(()=>{onApplied=vi.fn();pending=vi.fn();clearDiagnostics();bridge.call
 });});
 async function ready(){fireEvent.click(screen.getByRole("button",{name:"读取完整批次映射"}));await screen.findByLabelText("链接目标 image.svg");fireEvent.change(screen.getByLabelText("链接目标 image.svg"),{target:{value:"source"}});}
 describe("SYNTHETIC explicit folder relation consumer",()=>{
+ it("keeps the exact document version chosen before a list refresh", async () => {
+   const peer = {...doc,document_id:"peer",title:"同批笔记",source_id:"src_b",source_revision:b};
+   const bumped = {...peer,version:3,content_sha256:a};
+   const notes={...batch,members:[batch.members[0],{...batch.members[1],relative_path:"peer.md"}]};
+   bridge.call.mockImplementation(async(op,p)=>{
+     if (op==="ingest_batch_get") return notes;
+     if (op==="document_version") return p.document_id==="peer" ? peer : saved;
+     if (op==="ingest_member_relations_apply") return receipt;
+     if (op==="document_graph") return {center:{document_id:"doc_a",version:2,content_sha256:b},edges:[]};
+     throw new Error(op);
+   });
+   const view=render(<IngestRelationsPanel {...props()} documents={[doc,peer]}/>);
+   fireEvent.click(screen.getByRole("button",{name:"读取完整批次映射"}));
+   fireEvent.change(await screen.findByLabelText("链接目标 peer.md"),{target:{value:"peer"}});
+   view.rerender(<IngestRelationsPanel {...props()} documents={[doc,bumped]}/>);
+   expect(screen.getByLabelText("链接目标 peer.md")).toHaveDisplayValue("保留已选的第 1 版");
+   fireEvent.click(screen.getByRole("button",{name:"确认映射并保存原件关系"}));
+   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ingest_member_relations_apply")).toBe(true));
+   const [,payload]=bridge.call.mock.calls.find(([op])=>op==="ingest_member_relations_apply")!;
+   expect(payload.body.targets).toEqual([{ordinal:1,source_id:"src_b",source_revision:b,
+     document:{document_id:"peer",version:1,content_sha256:c}}]);
+   expect(bridge.call).not.toHaveBeenCalledWith("document_version",{document_id:"peer",version:3});
+ });
+
+ it("keeps selections beyond the filtered page and sends only the two explicitly chosen attachments", async () => {
+   const more = [batch.members[0], ...Array.from({length:19},(_,i)=>({
+     ...batch.members[1],ordinal:i+1,relative_path:"展册/图"+(i+1)+".svg",
+   }))];
+   const original=bridge.call.getMockImplementation()!;
+   bridge.call.mockImplementation((op,p)=>op==="ingest_batch_get" ?
+     {...batch,members:more,expected_members:20,registered_members:20} : original(op,p));
+   render(<IngestRelationsPanel {...props()}/>);
+   fireEvent.click(screen.getByRole("button",{name:"读取完整批次映射"}));
+   const search=await screen.findByRole("searchbox",{name:"查找批次成员"});
+   expect(screen.getAllByRole("combobox")).toHaveLength(8);
+   fireEvent.click(screen.getByRole("button",{name:"下一页成员"}));
+   expect(screen.getByLabelText("链接目标 展册/图8.svg")).toHaveFocus();
+   fireEvent.change(screen.getByLabelText("链接目标 展册/图8.svg"),{target:{value:"source"}});
+   fireEvent.change(search,{target:{value:"图19"}});
+   fireEvent.change(screen.getByLabelText("链接目标 展册/图19.svg"),{target:{value:"source"}});
+   fireEvent.change(search,{target:{value:"不存在"}});
+   expect(screen.getByText("没有匹配的文件。")).toBeVisible();
+   fireEvent.keyDown(search,{key:"Escape"});
+   expect(search).toHaveValue("");
+   fireEvent.click(screen.getByRole("button",{name:"只看已选"}));
+   expect(screen.getAllByRole("combobox")).toHaveLength(2);
+   fireEvent.click(screen.getByRole("button",{name:"确认映射并保存原件关系"}));
+   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="ingest_member_relations_apply")).toBe(true));
+   const [,payload]=bridge.call.mock.calls.find(([op])=>op==="ingest_member_relations_apply")!;
+   expect(payload.body.targets).toEqual([8,19].map(ordinal=>({ordinal,source_id:"src_b",source_revision:b})));
+ });
+
  it("sends selected source identity once, reads exact saved version and existing graph",async()=>{
    render(<><IngestRelationsPanel {...props()}/><DiagnosticConsole/></>);await ready();fireEvent.click(screen.getByRole("button",{name:"确认映射并保存原件关系"}));
   await waitFor(()=>expect(onApplied).toHaveBeenCalledWith(saved));

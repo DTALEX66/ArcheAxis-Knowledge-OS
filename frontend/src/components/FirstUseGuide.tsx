@@ -1,5 +1,5 @@
 import { focusVisibleTarget } from "../presentation/focus";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AaosDialog } from "../design-system/AaosPrimitives";
 import { beginFirstUseTour } from "../presentation/firstUseTour";
 import "./FirstUseGuide.css";
@@ -58,6 +58,13 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
   const closeTarget = useRef<HTMLElement | null>(null);
   const routeButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
+  const chapter = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!open || !referenceOpen || !chapter.current) return;
+    chapter.current.scrollTop = 0;
+    const selected = chapter.current.previousElementSibling?.querySelector<HTMLElement>('[aria-current="step"]');
+    selected?.scrollIntoView?.({ block: "nearest" });
+  }, [open, referenceOpen, progress.current]);
   const navigating = useRef(false);
   const stopTour = useRef<(() => void) | undefined>();
   useEffect(() => () => stopTour.current?.(), []);
@@ -110,8 +117,8 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
       setOpen(false); setNotice("");
     } catch { navigating.current = false; setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
   }
-  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="步骤只是按需参考，可以任意选用或跳过；普通记录、阅读和检索无需走完整流程。可随时暂停，在「使用引导」中继续。"
-    contentClassName="first-use-guide" overlayClassName="first-use-guide-overlay"
+  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="步骤按需选用，阅读、记录和搜索都可以直接开始。暂停后可在「使用引导」中继续。"
+    material="floating" contentClassName="first-use-guide" overlayClassName="first-use-guide-overlay"
     onOpenAutoFocus={event => { event.preventDefault(); (referenceOpen?routeButton.current:startButton.current)?.focus(); }}
     onCloseAutoFocus={event => {
       event.preventDefault();
@@ -128,16 +135,17 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
     <details className="first-use-guide-reference" open={referenceOpen} onToggle={event=>setReferenceOpen(event.currentTarget.open)}><summary>查看完整10步流程参考</summary>
     <div className="first-use-guide-layout">
       <nav aria-label="引导步骤"><ol>{FIRST_USE_STEPS.map((entry, index) => <li key={entry.id}><button type="button" aria-current={progress.current === index ? "step" : undefined} onClick={() => { save({ ...progress, current: index }); setNotice(""); }}><span aria-hidden="true">{progress.completed.includes(entry.id) ? "✓" : index + 1}</span><span>{entry.label}</span>{progress.completed.includes(entry.id) ? <span className="aaos-sr-only">已手动记录</span> : null}</button></li>)}</ol></nav>
-      <section className="first-use-guide-step" aria-labelledby="first-use-guide-step-title">
+      <section ref={chapter} tabIndex={0} className="first-use-guide-step" aria-labelledby="first-use-guide-step-title">
         <p className="first-use-guide-eyebrow">第 {progress.current + 1} 步</p><h3 id="first-use-guide-step-title">{step.label}</h3><p>{step.description}</p>
         <ol className="first-use-guide-todo" aria-label="现在做什么">{help.todo.map(item => <li key={item}>{item}</li>)}</ol>
         <dl className="first-use-guide-help"><div><dt>保存后在哪找</dt><dd>{help.where}</dd></div><div><dt>没有成功怎么办</dt><dd>{help.retry}</dd></div></dl>
         <details className="first-use-guide-check" key={step.id}><summary>核对结果与名词说明</summary><p>{step.check}</p><dl>{help.terms.map(([term, meaning]) => <div key={term}><dt>{term}</dt><dd>{meaning}</dd></div>)}</dl></details>
         <div className="first-use-guide-routes">{step.routes.map((route, index) => <button key={route.page} ref={index === 0 ? routeButton : undefined} type="button" onClick={() => go(route.page, "section" in route ? route.section : undefined)}>{route.label}<span aria-hidden="true"> ↗</span></button>)}</div>
-        <label className="first-use-guide-mark"><input type="checkbox" checked={completed} onChange={event => save({ ...progress, completed: event.target.checked ? [...progress.completed, step.id] : progress.completed.filter(id => id !== step.id) })}/>我已核对这一步（手动记录）</label>
       </section>
     </div>
-    <footer className="first-use-guide-footer"><p>勾选只记录引导进度。</p><div><button type="button" disabled={progress.current === 0} onClick={() => save({ ...progress, current: progress.current - 1 })}>上一步</button>{progress.current < FIRST_USE_STEPS.length - 1 ? <button type="button" onClick={() => save({ ...progress, current: progress.current + 1 })}>下一步</button> : <button type="button" disabled={!allCompleted} onClick={() => setOpen(false)}>完成引导</button>}</div></footer>
+    <footer className="first-use-guide-footer">
+        <label className="first-use-guide-mark"><input type="checkbox" checked={completed} onChange={event => save({ ...progress, completed: event.target.checked ? [...progress.completed, step.id] : progress.completed.filter(id => id !== step.id) })}/>我已核对这一步（手动记录）</label>
+        <p>勾选只记录引导进度。</p><div><button type="button" disabled={progress.current === 0} onClick={() => save({ ...progress, current: progress.current - 1 })}>上一步</button>{progress.current < FIRST_USE_STEPS.length - 1 ? <button type="button" onClick={() => save({ ...progress, current: progress.current + 1 })}>下一步</button> : <button type="button" disabled={!allCompleted} onClick={() => setOpen(false)}>完成引导</button>}</div></footer>
     </details>
     {notice ? <p role="status">{notice}</p> : null}
     {storageUnavailable ? <p role="status">本机暂不能保存引导偏好，本次进度仅保留到窗口关闭。</p> : null}

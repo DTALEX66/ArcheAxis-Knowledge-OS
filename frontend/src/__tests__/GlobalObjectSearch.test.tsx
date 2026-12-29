@@ -159,17 +159,46 @@ it("ignores late semantic results when query composition changes", async () => {
   expect(bridge.call).toHaveBeenCalledTimes(1);
 });
 
-it("finds an unparsed file by name and binds the result to its original hash",async()=>{
- const empty={items:[],count:0,documents:[],document_count:0,transforms:[],transform_count:0};
- bridge.call.mockImplementation(async op=>op==="search"?empty:{sources:[
-  {source_id:"new-id",original_name:"观测.TXT",sha256:sha},
-  {source_id:"bad-id",original_name:"无效.txt",sha256:"malformed"},
- ]});
+const empty={items:[],count:0,documents:[],document_count:0,transforms:[],transform_count:0};
+const scope={workspace_id:"demo",restore_epoch:"epoch-1"};
+const source={pin:{kind:"source",id:"new-id",revision:sha},title:"观测.TXT",current:true,
+ source_id:"new-id",source_revision:sha,permissions:{read:true},library:"materials"};
+const page={...scope,total:1,next_cursor:null,items:[source]};
+
+it("queries the authorized source index by name and binds an unparsed file to its original hash",async()=>{
+ bridge.call.mockImplementation(async op=>op==="search"?empty:op==="ui_state_read"?scope:page);
  const open=vi.fn();
  render(<GlobalObjectSearch query=".txt" onOpen={open}/>);
  fireEvent.click(screen.getByRole("button",{name:"搜索本地内容"}));
  fireEvent.click(await screen.findByRole("button",{name:"原件 · 观测.TXT"}));
+ expect(bridge.call).toHaveBeenCalledWith("personal_resources_query",{body:{...scope,sort:"updated_desc",limit:24,
+   cursor:null,filter:{kind:"source",library:"materials",q:".txt"}}});
  expect(open).toHaveBeenCalledWith({kind:"source",source_id:"new-id",sha256:sha},undefined);
- expect(screen.queryByText("原件 · 无效.txt")).toBeNull();
- expect(screen.getByText(/文件名检索不完整/)).toBeVisible();
+ expect(screen.queryByText(/文件名检索不完整/)).toBeNull();
+});
+it.each([{...page,restore_epoch:"other"},{...page,items:[{...source,source_revision:"malformed"}]},
+ {...page,items:[{...source,permissions:{read:false}}]}])("does not open or silently bypass a mismatched file page",async bad=>{
+ bridge.call.mockImplementation(async op=>op==="search"?empty:op==="ui_state_read"?scope:bad);
+ render(<GlobalObjectSearch query=".txt" onOpen={vi.fn()}/>);
+ fireEvent.click(screen.getByRole("button",{name:"搜索本地内容"}));
+ expect(await screen.findByText(/文件名检索不完整/)).toBeVisible();
+ expect(screen.queryByText("原件 · 观测.TXT")).toBeNull();
+ expect(screen.queryByText(/0 个对象结果/)).toBeNull();
+ expect(bridge.call.mock.calls.map(([op])=>op)).not.toContain("sources_list");
+});
+it("moves through live local results without changing the saved text or invoking a navigation command",async()=>{
+ bridge.call.mockImplementation(async op=>op==="search"?found:op==="ui_state_read"?scope:page);
+ const open=vi.fn(),navigate=vi.fn(),user=userEvent.setup();
+ render(<CommandPalette onNavigate={navigate} onOpenObject={open}/>);
+ await user.click(screen.getByRole("button",{name:"打开全局命令"}));
+ const input=screen.getByRole("searchbox");
+ await user.type(input,"观测{Enter}");
+ const first=await screen.findByRole("button",{name:"文档 · 中文笔记 · v3"});
+ await user.keyboard("{ArrowDown}");expect(first).toHaveFocus();
+ await user.keyboard("{ArrowUp}");expect(input).toHaveFocus();
+ await user.keyboard("{ArrowDown}{End}");
+ expect(screen.getByRole("button",{name:"原件 · 观测.TXT"})).toHaveFocus();
+ await user.keyboard("{Home}{Enter}");
+ expect(open).toHaveBeenCalledWith({kind:"document",document_id:"document-fixed",version:3},sha);
+ expect(navigate).not.toHaveBeenCalled();
 });

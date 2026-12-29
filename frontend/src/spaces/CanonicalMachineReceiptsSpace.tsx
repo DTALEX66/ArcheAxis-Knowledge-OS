@@ -39,6 +39,8 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [filter,setFilter]=useState("");
+  const [outcome,setOutcome]=useState<MachineTaskRowDto["outcome"]|"">("");
   const [selected, setSelected] = useState<TaskIdentity | null>(null);
   const [detailTarget,setDetailTarget]=useState<ReceiptTarget|null>(null);
   const detailTriggerId=useRef<string|null>(null);
@@ -112,13 +114,20 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,
     && conditions.answer_id === selected.task_id
     && selected.knowledge_version === `${conditions.knowledge_id}@v1`
     ? conditions.knowledge_id : null;
+  // Only filter visible list metadata. Neither fetch nor search private answer
+  // bodies. Preserve original numbering and the detail the user already pinned.
+  const query=filter.trim().toLocaleLowerCase();
+  const filtered=rows.map((row,index)=>({row,index})).filter(({row})=>
+    (!outcome||row.outcome===outcome)&&(!query||[
+      taskKind(row.scope),row.model_version==="UNKNOWN"?"未记录":row.model_version,unverifiedQuestionPreview(row)
+    ].some(text=>text.toLocaleLowerCase().includes(query))));
   const historyEmpty=loaded&&!loading&&error==null&&rows.length===0&&!cursor&&!detailTarget&&!selected&&!reading&&detailError==null;
   // A failed list without any known/pinned task is not an empty history. Only remove its unused detail column.
   const historyUnavailable=error!=null&&rows.length===0&&!cursor&&!detailTarget&&!selected&&!reading&&receipt==null&&detailError==null;
   return <section aria-label="资料处理与 AI 任务记录" className="ui-machine-receipts">
     <header className="machine-receipts-heading">{!headerInParent&&<div><h2>任务与记录</h2></div>}<Toolbar label="任务操作"><div role="group" aria-label="任务内容类型"><button type="button" aria-pressed={pane==="history"} onClick={()=>setPane("history")}>AI 任务记录</button><button type="button" aria-pressed={pane==="processing"} onClick={()=>setPane("processing")}>资料处理任务</button>{onOpenFolderBatch?<button type="button" aria-pressed={pane==="folder"} onClick={()=>setPane("folder")}>文件夹导入批次</button>:null}</div></Toolbar></header>
     {active&&pane==="folder"&&onOpenFolderBatch?<FolderBatchTasks onOpen={onOpenFolderBatch}/>:null}
-    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} /></div>
+    <div hidden={pane!=="processing"} className="machine-processing-pane"><BoundedJobPanel command={boundedJobCommand} active={active && pane === "processing"} /></div>
     <div hidden={pane!=="history"} className="machine-history-workspace" data-history-empty={historyEmpty||undefined} data-history-unavailable={historyUnavailable||undefined}><div className="machine-task-list">
 
       <div className="aaos-read-recovery" data-read-failed={error!=null||undefined} role="group" aria-label="读取与恢复任务记录">
@@ -130,7 +139,18 @@ export function CanonicalMachineReceiptsSpace({initialTaskId,initialTaskRequest,
       {historyEmpty ? <EmptyState compact icon={History} title="还没有 AI 任务记录"
         description="运行一次回答后可查看记录。这里不发起模型调用，也不会重发以前的任务。"/> : null}
       {loading ? <p role="status">正在读取任务记录…</p> : null}
-      <ul className="action-list" hidden={historyEmpty}>{rows.map((row, index) => {
+      {rows.length>0&&<>
+        <div className="machine-local-filter" role="search" aria-label="筛选已加载的任务">
+          <label>筛选已加载记录<input type="search" value={filter} placeholder="问题预览、任务类型或模型" onChange={e=>setFilter(e.target.value)}/></label>
+          <label>运行结果<select value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>
+            <option value="">全部</option>
+            {(["succeeded","failed","unmeasured"] as const).map(key=><option key={key} value={key}>{outcomeLabel[key]}</option>)}
+          </select></label>
+          <button type="button" disabled={!filter&&!outcome} onClick={()=>{setFilter("");setOutcome("");}}>清除筛选</button>
+        </div>
+        {(query||outcome)&&<p role="status">{filtered.length?"匹配 "+filtered.length+" 条已加载记录。":"已加载的记录中没有匹配项。"}{cursor?"可继续加载更多记录。":""}</p>}
+      </>}
+      <ul className="action-list" hidden={historyEmpty}>{filtered.map(({row,index}) => {
         const preview = unverifiedQuestionPreview(row);
         return <li key={row.task_id}>
           <button type="button" ref={node=>{if(node)rowTriggers.current.set(row.task_id,node);else rowTriggers.current.delete(row.task_id);}} aria-pressed={selected?.task_id === row.task_id} onClick={()=>{detailTriggerId.current=row.task_id;void readTarget({kind:"listed",row});}}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>

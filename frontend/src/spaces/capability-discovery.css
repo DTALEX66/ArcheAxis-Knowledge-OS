@@ -70,12 +70,24 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .org-areas > button.org-area-card[aria-pressed=true] {border-color:var(--aaos-primary);outline:1px solid var(--aaos-primary);outline-offset:-1px;}
   & .org-areas > button.org-area-card:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:2px;}
   & .org-entry {border:1px solid var(--sideglass-edge,var(--ax-border));border-radius:12px;background:var(--sideglass-contained-panel,var(--ax-panel));box-shadow:none;padding:10px 14px;gap:8px 12px;margin-block:6px;}
-  & .org-step:not(:has(> .org-entry ~ .org-entry)) > .org-entry {max-inline-size:min(100%,56rem);box-sizing:border-box;}
+  & .org-entry {box-sizing:border-box;align-items:flex-start;}
+  & .org-entry:not([data-direction-state]) > div {
+    display:flex;align-items:center;gap:3px 12px;flex-wrap:wrap;
+    & > :is(p,small) {margin:0;}
+    & > :is(p,details) {flex-basis:100%;}
+  }
   & .org-entry-title {display:flex;align-items:flex-start;gap:8px;}
   & .org-entry-title > svg {flex:none;margin-block-start:1px;color:var(--commercial-link,var(--ax-accent));}
   & .org-entry-title > span {min-width:0;overflow-wrap:anywhere;}
   & .org-entry-placement {grid-column:1/-1;max-inline-size:100%;}
-  & .org-step:not(:has(> .org-entry ~ .org-entry)) > .org-entry .org-entry-placement dl {grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:9px 18px;align-items:start;margin-block:10px;}
+  & .org-entry .org-entry-placement dl {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));
+    gap:10px 20px;align-items:start;margin-block:2px 8px;
+    border-block:1px solid var(--commercial-edge,var(--ax-border));padding-block:12px;
+  }
+  & .org-entry .org-entry-placement[data-planned-slot] dl {row-gap:8px;padding-block:9px;}
+  & .org-entry-placement > summary:focus-visible {border-radius:6px;}
+  & .org-entry-placement dd {line-height:1.6;margin-block-start:4px;color:var(--commercial-fg,var(--ax-fg));}
   & .org-entry-placement dt {display:flex;align-items:center;gap:6px;}
   & .org-entry-placement dt > svg {flex:none;color:var(--commercial-link,var(--ax-accent));}
   & .org-entry-placement > summary {min-height:36px;box-sizing:border-box;line-height:1.5;}
@@ -121,4 +133,47 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 @media(forced-colors:active) {
   html[data-aaos-theme] .space-view[data-space-page="17"] .task-index .org-area-card[aria-pressed=true] {outline:2px solid Highlight;}
   html[data-aaos-theme] .space-view[data-space-page="17"] :is(.org-area-glyph,.org-placement-preview,.capability-family-glyph) {background:Canvas!important;color:CanvasText!important;}
+}
+
+/* Authored area → steps → entries. The page name is context, not a second button. */
+.space-view[data-space-page="17"] .task-index .org-branch {
+  --branch-line:color-mix(in srgb,currentColor 26%,transparent);
+  --branch-ink:var(--commercial-link,var(--ax-accent));
+  margin-block:6px 16px;
+  & .org-branch-root {
+    display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-height:40px;
+    & svg {color:var(--branch-ink);}
+    & span {font-size:.8125rem;}
+    & button {margin-inline-start:auto;}
+  }
+  & .org-branches {
+    padding:6px 0 3px 18px;margin-inline-start:8px;border-inline-start:1px solid var(--branch-line);
+    display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr));gap:8px 18px;
+  }
+  & details.org-step {
+    min-width:0;padding:0;border:0;
+    &[open] {grid-column:1/-1;}
+    & > summary {
+      display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;position:relative;
+      box-sizing:border-box;min-height:44px;padding:9px 12px;list-style:none;
+      border-radius:12px;background:var(--sideglass-contained-panel,var(--ax-panel));
+      border:1px solid var(--sideglass-edge,var(--ax-border));
+      &::-webkit-details-marker {display:none;}
+      &::before {content:"";position:absolute;inset-inline-start:-19px;width:18px;border-top:1px solid var(--branch-line);}
+      & > svg {flex:none;color:var(--branch-ink);}
+      & .org-step-link {display:flex;align-items:center;gap:5px;font-weight:400;color:inherit;margin:0 0 0 auto;}
+      &:hover {border-color:var(--branch-ink);}
+      &:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:1px;}
+    }
+    &[open] > summary {margin-block-end:8px;}
+    &[open] > summary > svg {transform:rotate(90deg);}
+  }
+  & .org-entry {scroll-margin-block:12px;}
+  & .org-entry:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:1px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .task-index .org-step > summary > svg {transition:transform 140ms ease-out;}
+}
+@media (forced-colors:active) {
+  .space-view[data-space-page="17"] .task-index .org-branch {--branch-line:CanvasText;}
 }

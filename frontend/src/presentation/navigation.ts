@@ -120,7 +120,7 @@ export function canNavigateToCapability(capability: CapabilityCatalogEntry): boo
 
 export function getCapabilityNextStep(capability: CapabilityCatalogEntry, hasPageNavigation = false): string {
   if (canNavigateToCapability(capability) && (getCapabilityDestination(capability) || (hasPageNavigation && CAPABILITY_PAGES[capability.atlas.capability_id]))) {
-    return "点击“打开当前产品入口”继续，再核对本次操作的结果；打开页面不代表处理已经成功。";
+    return "进入对应页面操作，处理结果请在该页面确认。";
   }
   if (canNavigateToCapability(capability)) return "当前尚未提供可打开的操作入口。可先使用已提供的功能；实现与来源说明见下方详情。";
   if (capability.atlas.authority_status === "binding_long_term") {

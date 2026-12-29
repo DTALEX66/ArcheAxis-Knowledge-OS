@@ -1,4 +1,4 @@
-// Independent real non-device gate. Original check.mjs/check-portable untouched.
+// Independent browser gate using the served PWA.
 // No Core executable, no desktop receipt or source admission claim.
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
@@ -27,10 +27,10 @@ const port=process.env.PORT||'4187';process.env.PORT=port
 const {server}=await import('./server.mjs'),origin='http://127.0.0.1:'+port+'/'
 await new Promise((resolve,reject)=>server.listening?resolve():server.once('listening',resolve).once('error',reject))
 let ctx,p,closed=false
-const allowed=new Set(['home','resources','learn','collect','resource-filter','resource-layout','resource-open','resource-more',
+const allowed=new Set(['home','resources','learn','collect','resource-filter','resource-layout','resource-open','local-page','local-top',
  'resource-new-group','resource-remove','resource-clear','resource-close','resource-apply','resource-read','resource-star','resource-tags','resource-member','resource-create','queue','search','device','theme','back','read','capture','clear-capture-files','import','export','original','resume','prev','next','bookmark','reconcile-request','redraft','resend'])
-async function launch(offline=false){
- ctx=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
+async function launch(offline=false,profile='default'){
+ ctx=await chromium.launchPersistentContext(qaProfile(profile),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN',acceptDownloads:true,
  args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-component-update','--no-default-browser-check','--disable-sync','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
  report.chrome=ctx.browser().version();ctx.setDefaultTimeout(10000);p=ctx.pages()[0]||await ctx.newPage()
  // Observe all requests including service worker and block non-loopback routes.
@@ -103,6 +103,33 @@ async function proveLiveNotice(name,width,height=width===320?700:844,{reader=fal
  }
  record('actual appearance notice flow · '+name,{width,height,reader,visible,lastHit,during,before,after,openerName,dialogFocusAndReturn:true,physicalKeyboard:false})
 }
+// Hit testing alone missed a painted-but-empty rail on a cold 320px resize.
+// Read only the label and icon boxes of the exact screenshot under review.
+async function tabInk(p,buffer){
+  return p.evaluate(async encoded=>{
+    const img=await createImageBitmap(new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],{type:'image/png'}))
+    const canvas=document.createElement('canvas')
+    canvas.width=img.width;canvas.height=img.height
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    ctx.drawImage(img,0,0);img.close()
+    const sx=canvas.width/innerWidth,sy=canvas.height/innerHeight
+    return [...document.querySelectorAll('body>nav button')].map(button=>{
+      const r=button.getBoundingClientRect(), icon=button.querySelector('svg').getBoundingClientRect()
+      const range=document.createRange()
+      range.selectNodeContents(button.lastChild)
+      const label=range.getBoundingClientRect()
+      const details=[label,icon].map(d=>{
+        if(!d.width||!d.height)return 0
+        const {data}=ctx.getImageData(Math.floor(d.x*sx),Math.floor(d.y*sy),Math.ceil(d.width*sx),Math.ceil(d.height*sy))
+        const light=[]
+        for(let j=0;j<data.length;j+=4)light.push(.2126*data[j]+.7152*data[j+1]+.0722*data[j+2])
+        light.sort((a,b)=>a-b)
+        return Math.round(light[Math.floor(light.length*.96)]-light[Math.floor(light.length*.04)])
+      })
+      return {key:button.dataset.a,ink:details,hit:button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+    })
+  },buffer.toString('base64'))
+}
 async function shot(name,width=390){
  await p.setViewportSize({width,height:width===320?700:844})
  await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));document.querySelector('main')?.scrollTo(0,0);window.scrollTo(0,0)})
@@ -125,13 +152,17 @@ async function shot(name,width=390){
  const equalCards=g.cards.length!==2||g.cards[0].every((y,i)=>Math.abs(y-g.cards[1][i])<=.5)
  const nAction=a=>g.actions.filter(x=>x.a===a).length
  const uniqueEntrances=nAction('search')<=1&&nAction('device')<=1&&(g.page!=='home'||(nAction('search')===1&&nAction('device')===1))
- const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
+ const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'invert(1) contrast(1.16)':'contrast(1.16)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
  const notice=await noticeGeometry()
  checks.liveNoticeNoOverlap=noticeFlow(notice)
- const item={name,width,logo,geometry:g,small,unknown,checks,notice}
+ const png=await p.screenshot({path:join(out,name+'.png'),animations:'disabled'})
+ const rail=g.page==='reader'?[]:await tabInk(p,png)
+ checks.paintedTabs=g.page==='reader'||(rail.length===4&&rail.every(tab=>tab.hit&&tab.ink.every(value=>value>=32)))
+ const item={name,width,logo,geometry:g,small,unknown,checks,notice,rail}
  report.shots.push(item);for(const [key,value] of Object.entries(checks))if(!value)report.visualReds.push({name,width,key})
  assert.ok(checks.sameBrand,'authority logo hash changed')
- await p.screenshot({path:join(out,name+'.png'),animations:'disabled'});flush()
+ flush()
+ assert.ok(checks.paintedTabs,'Missing rendered tab content '+name+' '+JSON.stringify(rail))
 }
 async function closeServer(){if(!closed){await new Promise(r=>server.close(r));closed=true}}
 async function download(action,name){
@@ -140,7 +171,68 @@ async function download(action,name){
 const PDF='潮汐观测手册.pdf',SRT='月球引力与潮汐.srt',notePdf='合成PDF第2页的本机笔记。',noteSrt='合成字幕第二条的本机笔记。'
 const srtText=()=>p.locator('blockquote').first().textContent()
 const packetTarget={ticket:'2'.repeat(32),workspace_id:'1'.repeat(32),restore_epoch:'initial'}
+// A separate local profile exercises real file selection and IndexedDB writes.
+// Keep the routine check small. Set AAOS_MOBILE_1000=1 for the full 125 batches.
+async function verifyPagedLists(){
+ await launch(false,'paging')
+ await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+ await ctx.setOffline(true)
+ await p.setViewportSize({width:320,height:700})
+ const count=process.env.AAOS_MOBILE_1000==='1'?1000:56
+ for(let n=0;n<count;n+=8){
+  await act('collect')
+  const files=Array.from({length:8},(_,j)=>{
+   const id=String(n+j+1).padStart(4,'0')
+   return {name:'离线观测 '+id+'.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,000 --> 00:00:01,000\n记录 '+id+'\n')}
+  })
+  await p.locator('#files').setInputFiles(files)
+  await act('capture')
+  await p.locator('body[data-page=queue]').waitFor()
+ }
+ const pages={}
+ for(const [scope,rows,limit] of [['queue','article .row',48],['learn','#results .row',24],['search','#results .row',24],['resources','.resource-tile',24]]){
+  if(scope!=='queue')await act(scope)
+  const picker=p.locator('select[data-range="'+scope+'"]'),tiles=p.locator(rows)
+  await picker.waitFor()
+  const total=Math.ceil(count/limit)
+  assert.equal(await picker.locator('option').count(),total)
+  const seen=new Set()
+  for(let i=0;i<total;i++){
+   if(i){
+    await act('local-page:'+scope+':'+i)
+    await p.waitForFunction(([selector,index])=>document.querySelector(selector)?.value===String(index),
+      ['select[data-range="'+scope+'"]',i])
+   }
+   assert.equal(await tiles.count(),Math.min(count-i*limit,limit))
+   for(const title of await tiles.locator('strong').allTextContents())seen.add(title)
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),320)
+  }
+  assert.equal(seen.size,count)
+  pages[scope]=total
+  const next=btn('local-page:'+scope+':'+total)
+  assert.ok(await next.isDisabled())
+  await act('local-top:'+scope)
+  assert.ok(await picker.evaluate(el=>el===document.activeElement))
+  if(scope==='resources'){
+   await act('resource-layout')
+   assert.equal(await picker.inputValue(),String(total-1))
+   await shot('offline-resources-last-page',320)
+   await tiles.last().click();await act('resource-read')
+  }else await tiles.last().click()
+  await p.locator('.reader-title').waitFor()
+  await act('back');await picker.waitFor()
+  assert.equal(await picker.inputValue(),String(total-1))
+  assert.ok(await tiles.last().evaluate(el=>el===document.activeElement))
+ }
+ await p.fill('#resource-search','观测 0005')
+ await p.waitForFunction(()=>document.querySelectorAll('.resource-tile').length===1)
+ assert.equal(await p.locator('[data-range]').count(),0)
+ assert.ok((await p.locator('.resource-tile').innerText()).includes('0005'))
+ record('Offline paging, each title once, fixed page size, grid, reading return and search reset',{count,pages})
+ await ctx.close();ctx=null
+}
 try{
+ await verifyPagedLists()
  await launch()
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
  record('actual service worker active',await p.evaluate(async()=>({controlled:!!navigator.serviceWorker.controller,caches:await caches.keys()})))
@@ -150,11 +242,13 @@ try{
    await shot('home-empty-'+mode+'-'+w,w)
    if(w===320){
     const last=p.locator('main [data-a=import]').last(),before=await p.locator('main').evaluate(e=>({top:e.scrollTop,height:e.scrollHeight,client:e.clientHeight}))
+    const firstView=await last.evaluate(e=>e.getBoundingClientRect().bottom<=e.closest('main').getBoundingClientRect().bottom+1)
+    assert.ok(firstView,'Empty home clips final transfer action at 320×700 '+mode)
     const full=await hit(last)
     const g=await last.evaluate(e=>{const r=e.getBoundingClientRect(),nav=document.querySelector('nav'),n=nav.getBoundingClientRect();return {bottom:r.bottom,navTop:n.top,navVisible:getComputedStyle(nav).display!=='none',mainTop:e.closest('main').scrollTop}})
     assert.ok(!g.navVisible||g.bottom<=g.navTop+1,JSON.stringify(g))
     const event=p.waitForEvent('filechooser');await last.click();const chooser=await event;await chooser.setFiles([])
-    record('320 home actual last import full hit and real chooser '+mode,{before,hit:full,after:g})
+    record('320 home actual last import full hit and real chooser '+mode,{before,firstView,hit:full,after:g})
    }
   }
  }
@@ -285,6 +379,23 @@ try{
  await p.fill('#resource-view-name','月球字幕')
  await hit(btn('resource-apply'))
  await p.screenshot({path:join(out,'resources-filter.png'),animations:'disabled'})
+ // A short viewport approximates keyboard pressure, not a native keyboard test.
+ await p.setViewportSize({width:320,height:460})
+ await p.locator('#resource-view-name').focus()
+ const filterBounds=await dialog.evaluate(d=>{
+   const field=d.querySelector('.resource-filter-fields')
+   field.scrollTop=field.scrollHeight
+   const at=e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+   const m=field.getBoundingClientRect(),f=d.querySelector('.resource-filter-actions').getBoundingClientRect()
+   const h=d.querySelector('.resource-heading').getBoundingClientRect()
+   return {content:field.scrollHeight,visible:field.clientHeight,scroll:field.scrollTop,
+     fits:m.top>=h.bottom-1&&m.bottom<=f.top+1&&f.bottom<=innerHeight,
+     hit:['#resource-view-name','[data-a="resource-close"]','[data-a="resource-apply"]','[data-a="resource-clear"]'].every(s=>at(d.querySelector(s)))}
+ })
+ assert.ok(filterBounds.fits&&filterBounds.hit&&filterBounds.scroll>0,JSON.stringify(filterBounds))
+ await p.screenshot({path:join(out,'resources-filter-320-short.png'),animations:'disabled'})
+ record('Filter fields scroll without covering actions at 320 x 460',filterBounds)
+ await p.setViewportSize({width:320,height:700})
  await act('resource-apply');await closeDialog()
  await expectCount(1)
  assert.equal(await p.inputValue('#resource-section'),'views')

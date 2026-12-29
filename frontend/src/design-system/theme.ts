@@ -1,5 +1,7 @@
-// Owner-selected horizontal artwork. Both themes use the original vector bytes.
-import brandMark from "../assets/brand/AAOS-2.svg";
+// Both themes use the same transparent glass render of the AAOS-2.svg master.
+import brandMark from "../assets/brand/AAOS-glass.png";
+import brand4K from "../assets/brand/AAOS-glass-4K.png";
+export { brand4K };
 
 export const AAOS_THEMES = [
   { id: "black", label: "深邃黑" },
@@ -14,7 +16,7 @@ export const AAOS_THEME_REGISTRY = {
   white: { id: "white", brandMark },
 } as const satisfies Record<AaosThemeId, { id: AaosThemeId; brandMark: string }>;
 
-export const BRAND_MARK_SLOT = { width: 592, height: 174 } as const;
+export const BRAND_MARK_SLOT = { width: 592, height: 354 } as const;
 
 const PREFERENCE_KEY = "aaos.ui.theme.v1";
 

@@ -21,7 +21,7 @@ import type {JSONContent} from "@tiptap/core";
 import { coreCommand } from "../api/core";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
 import { useAaosTheme } from "../design-system/ThemeProvider";
-import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT } from "../design-system/theme";
+import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, brand4K } from "../design-system/theme";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { usePinnedReferenceOutlet } from "../components/usePinnedReferenceOutlet";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -360,7 +360,7 @@ function AppBody() {
     // A newer physical gesture wins while the retained panel is being attached.
     const gestures = new AbortController();
     const cancelAssetFocus = () => {assetFocus.current=null;pageFocus.current=null;};
-    if (uiPageId==="23") {
+    if (uiPageId==="23" || (uiPageId==="16" && requestedBatch)) {
       const options={capture:true,signal:gestures.signal};
       window.addEventListener("pointerdown",cancelAssetFocus,options);
       window.addEventListener("keydown",cancelAssetFocus,options);
@@ -410,6 +410,15 @@ function AppBody() {
               return;
             }
           }
+          if (uiPageId === "16" && requestedBatch) {
+            const button = host?.querySelector<HTMLButtonElement>(
+              '[data-space-page="16"] [data-folder-batch-trigger="true"]:enabled');
+            if (button?.getClientRects().length && !button.closest('[hidden],[inert],[aria-hidden=true]')) {
+              button.focus({preventScroll:true});
+              button.scrollIntoView?.({block:"nearest",behavior:"instant"});
+              return;
+            }
+          }
           heading.tabIndex=-1;
           heading.focus({preventScroll:true});
           heading.scrollIntoView?.({block:"nearest",inline:"nearest",behavior:"instant"});
@@ -420,7 +429,7 @@ function AppBody() {
     };
     frame=requestAnimationFrame(focusTitle);
     return ()=>{gestures.abort();cancelAnimationFrame(frame);};
-  },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered,pageRequest]);
+  },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered,pageRequest,requestedBatch]);
   const [researchMaterialsHost, setResearchMaterialsHost] = useState<HTMLDivElement | null>(null);
   const inspectorOrigin=useRef<{element:HTMLElement;view:Element|null;route:string}|null>(null);
   const rememberInspectorOrigin=useCallback(()=>{
@@ -434,7 +443,7 @@ function AppBody() {
     inspectorOrigin.current=null;
     if (document.activeElement?.closest(".fusion-reference")) {
       const currentView=document.querySelector(".space-view[data-sideglass-active-view=true]");
-      const preferred=!showResearchPreview&&origin?.element.isConnected&&origin.view===currentView&&origin.route===window.location.hash?origin.element:null;
+      const preferred=origin?.element.isConnected&&origin.view===currentView&&origin.route===window.location.hash?origin.element:null;
       focusVisibleTarget(preferred,document.querySelector<HTMLElement>(".orbit-utilities:not([open]) > summary, button.inspector-trigger"));
     }
     if (showResearchPreview) setResearchPreviewOpen(false);
@@ -898,15 +907,30 @@ function AppBody() {
     if (restoringRef.current || recoveryBarrier.current) return;
     if (referenceVisible) closeReference();
     else {
-      focusNextAuxiliary.current = Boolean(document.activeElement?.closest(".fusion-companion"));
+      const writing=document.activeElement?.closest('textarea,input,select,[contenteditable=true]');
+      focusNextAuxiliary.current = Boolean(document.activeElement?.closest(".fusion-companion") || (researchReference&&!writing));
+      rememberInspectorOrigin();
       if (researchReference) openResearchPreview();
       else {
-        rememberInspectorOrigin();
         setCompanionOpen(false);
         setInspectorOpen(true);
       }
     }
   }, [referenceVisible, researchReference, closeReference, openResearchPreview,rememberInspectorOrigin]);
+  // A shortcut invoked from an editor leaves the caret in place. A research
+  // preview may also be open on the topic list, without an editor portal.
+  useEffect(()=>{
+    if(!showResearchPreview||!referenceVisible||pinnedReference)return;
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=="Escape"||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229||workspaceDialogOpen())return;
+      if(event.target instanceof Element&&event.target.closest(
+        '.fusion-reference,[role=menu],[role=listbox],[role=combobox],[data-radix-popper-content-wrapper],details.orbit-utilities[open]'))return;
+      event.preventDefault();
+      closeReference();
+    };
+    window.addEventListener("keydown",escape);
+    return ()=>window.removeEventListener("keydown",escape);
+  },[showResearchPreview,referenceVisible,pinnedReference,closeReference]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || restoringRef.current || recoveryBarrier.current || commandPaletteOpen || event.repeat || event.isComposing || event.keyCode === 229 || event.getModifierState("AltGraph")) return;
@@ -1513,30 +1537,10 @@ function AppBody() {
           {rail}
         </AaosDialog>}
         <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
-          <span className="fusion-brand-art">
+          <picture className="fusion-brand-art">
+            <source media="(min-resolution: 3dppx)" srcSet={brand4K} />
             <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
-            <span className="fusion-brand-glass" aria-hidden="true" />
-            <svg className="fusion-brand-optics" width="0" height="0" aria-hidden="true" focusable="false">
-              <filter id="aaos-mast-glass-bevel" x="-10%" y="-14%" width="125%" height="132%" colorInterpolationFilters="sRGB">
-                <feOffset in="SourceAlpha" dx="0.36" dy="1.05" result="footprint" />
-                <feGaussianBlur in="footprint" stdDeviation="0.9" result="diffused" />
-                <feFlood floodColor="#374861" floodOpacity="0.32" result="shade" />
-                <feComposite in="shade" in2="diffused" operator="in" result="shadow" />
-                <feFlood floodColor="#566982" floodOpacity="0.52" result="depth" />
-                <feComposite in="depth" in2="footprint" operator="in" result="sidewall" />
-                <feOffset in="SourceAlpha" dx="0.22" dy="0.52" result="lightShift" />
-                <feComposite in="SourceAlpha" in2="lightShift" operator="out" result="lightEdge" />
-                <feFlood floodColor="#ffffff" floodOpacity="0.92" result="light" />
-                <feComposite in="light" in2="lightEdge" operator="in" result="glint" />
-                <feOffset in="SourceAlpha" dx="-0.23" dy="-0.42" result="darkShift" />
-                <feComposite in="SourceAlpha" in2="darkShift" operator="out" result="darkEdge" />
-                <feFlood floodColor="#455771" floodOpacity="0.62" result="edge" />
-                <feComposite in="edge" in2="darkEdge" operator="in" result="rim" />
-                <feMerge><feMergeNode in="shadow" /><feMergeNode in="sidewall" /><feMergeNode in="SourceGraphic" /><feMergeNode in="glint" /><feMergeNode in="rim" /></feMerge>
-              </filter>
-            </svg>
-          </span>
-          <span className="sideglass-brand-wordmark" aria-hidden="true"><strong>ArcheAxis Knowledge</strong><small>星环知识系统</small></span>
+          </picture>
         </button>
         <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
         {!learningFocus && !compactRail ? rail : mast()}

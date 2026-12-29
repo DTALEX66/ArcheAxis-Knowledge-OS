@@ -61,15 +61,31 @@ function Journey({initial="07",holdReturn}:{initial?:string;holdReturn?:(complet
    }} onReviewItem={key=>{setItem(key);setPage("06");}}/>;
 }
 beforeEach(()=>{bridge.call.mockReset();events.length=0;vi.stubGlobal("crypto",webcrypto);});
+it("offers independent preparation and course entry before a first practice",async()=>{
+ setup();render(<Journey initial="06"/>);
+ const options=within(await screen.findByRole("region",{name:"选择学习方式"}));
+ expect(options.getAllByRole("button")).toHaveLength(3);
+ expect(options.getByRole("button",{name:"查看课程"})).toBeEnabled();
+ fireEvent.click(options.getByRole("button",{name:"写下学习目标"}));
+ expect(await screen.findByRole("button",{name:"新建记录或编辑草稿"})).toBeEnabled();
+ expect(bridge.call.mock.calls.some(([op])=>["course_from_knowledge","assessment_create","learning_review","teaching_create"].includes(op))).toBe(false);
+});
 it.each(["11","12"])("empty P%s permits independent knowledge learning without assuming a course",async page=>{
  setup();render(<Journey initial={page}/>);
  const empty=await screen.findByText(page==="11"?"还没有练习":"暂无学习项目可复盘");
  const region=within(empty.closest("section")!);
  expect(region.getByText(page==="11"?"可从学习库「知识」选择有效知识直接练习，也可按需打开课程。":"完成一次实际作答后，可在这里查看反馈与修订。")).toBeVisible();
  expect(region.getByRole("button",{name:"查看课程"})).toBeEnabled();
- fireEvent.click(region.getByRole("button",{name:"打开学习库"}));
- await waitFor(()=>expect(screen.getByRole("tab",{name:"继续学习"})).toHaveAttribute("aria-selected","true"));
- expect(screen.getByRole("tab",{name:"知识"})).toBeVisible();
+ const entry=region.getByRole("button",{name:"从知识中选择"});
+ entry.focus();
+ fireEvent.click(entry);
+ await waitFor(()=>expect(screen.getByRole("tab",{name:"知识"})).toHaveAttribute("aria-selected","true"));
+ const back=screen.getByRole("button",{name:page==="11"?"返回练习与复盘":"返回反馈与修订"});
+ expect(back).toHaveFocus();
+ if(page==="11")fireEvent.click(back);
+ else fireEvent.keyDown(back,{key:"Escape"});
+ expect(screen.getByRole("tab",{name:"练习与复盘"})).toHaveAttribute("aria-selected","true");
+ expect(entry).toHaveFocus();
  expect(bridge.call.mock.calls.some(([op])=>["course_from_knowledge","assessment_create","learning_review","teaching_create"].includes(op))).toBe(false);
 });
 it("SIMULATED mounted accepted knowledge→actual course/assessment→page11 practice→page12 review keeps one immutable object",async()=>{
@@ -241,14 +257,23 @@ it.each(["exact","changed attempt","changed transform"] as const)("SIMULATED fix
  fireEvent.click(await screen.findByRole("button",{name:"同源课程"}));
  fireEvent.click(await screen.findByRole("button",{name:"定位课时原文"}));
  const reader=within(await screen.findByRole("region",{name:"固定提取正文"}));
- expect(reader.getByText("这是已保存的转换产物，不是原文件的位置。")).toBeVisible();
+ expect(reader.getByText("引文来自已保存的提取正文。标记位置仅对应这一版正文。")).toBeVisible();
  if(fault==="exact") {
    const marker=await reader.findByLabelText("固定引文");
    expect(marker).toHaveTextContent(quote);
    expect(marker.previousSibling?.textContent).toBe(extracted.slice(0,start));
    expect(marker.nextSibling?.textContent).toBe(extracted.slice(start+quote.length));
+   const before=calls.length;
+   fireEvent.click(reader.getByRole("button",{name:"回到引文"}));
+   expect(calls).toHaveLength(before);
+   expect(reader.getByText("版本详情").parentElement).not.toHaveAttribute("open");
  } else {
    expect(await reader.findByRole("alert")).toHaveTextContent("不会改读原文件或最新产物");
+   expect(reader.queryByLabelText("固定引文")).toBeNull();
+   expect(reader.queryByRole("button",{name:"回到引文"})).toBeNull();
+   fireEvent.click(reader.getByRole("button",{name:"重试此版本"}));
+   await reader.findByRole("alert");
+   expect(calls.filter(op=>op==="source_job_transform")).toHaveLength(2);
    expect(reader.queryByLabelText("固定引文")).toBeNull();
  }
  expect(calls).not.toContain("source_original");
@@ -265,8 +290,11 @@ it("keeps the selected learning path compact while opening the same bound task t
  setup();events.push({prior:true});
  render(<Journey initial="06"/>);
  const overview=await screen.findByRole("region",{name:"学习路径总览"});
- fireEvent.click(await findLearningItemButton(key));
+ const selected=await findLearningItemButton(key);
+ selected.focus();
+ fireEvent.click(selected);
  const practice=await within(overview).findByRole("button",{name:"继续练习"});
+ expect(practice).toHaveFocus();
  expect(overview.querySelectorAll(".learning-path-primary")).toHaveLength(1);
  expect(within(overview).getByRole("region",{name:"今日与其它学习项目"})).toBeVisible();
  expect(within(overview).getByRole("list",{name:"学习流程"})).not.toBeVisible();

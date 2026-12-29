@@ -10,13 +10,15 @@ const found={documents:[{document_id:"fixed-document",title:"温度资料",head:
 const resultName="提取文本 · 温度字幕";
 beforeEach(()=>{bridge.call.mockReset();});
 
+const scope={workspace_id:"demo",restore_epoch:"initial"};
+const directory={...scope,total:0,items:[],next_cursor:null};
 async function loadResults() {
   fireEvent.click(screen.getByRole("button",{name:"搜索本地内容"}));
   return await screen.findByRole("button",{name:resultName});
 }
 
 it("blocks result activation during same-query IME composition, then permits explicit selection again",async()=>{
-  bridge.call.mockImplementation(async(op:string)=>op==="search"?found:op==="sources_list"?{sources:[]}:{source_id:"fixed-original",sha256:hash});
+  bridge.call.mockImplementation(async(op:string)=>op==="search"?found:op==="ui_state_read"?scope:op==="personal_resources_query"?directory:{source_id:"fixed-original",sha256:hash});
   const open=vi.fn(),view=render(<GlobalObjectSearch query="温度" onOpen={open}/>);
   const result=await loadResults();
   view.rerender(<GlobalObjectSearch query="温度" composing onOpen={open}/>);
@@ -35,7 +37,9 @@ it("does not let a pending original read interrupt the next IME composition, eve
   let reads=0;
   bridge.call.mockImplementation((op:string)=>{
     if(op==="search")return Promise.resolve(found);
-    if(op==="sources_list")return Promise.resolve({sources:[]});
+    if(op==="ui_state_read")return Promise.resolve(scope);
+    if(op==="personal_resources_query")return Promise.resolve(directory);
+    expect(op).toBe("source_original");
     if(++reads===1)return new Promise(resolve=>{resolveOld=resolve;});
     return Promise.resolve({source_id:"fixed-original",sha256:hash});
   });

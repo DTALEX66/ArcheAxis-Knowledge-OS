@@ -800,7 +800,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       setExportProof(null); setFailureReason(null);
       setEditorEpoch((value) => value + 1); setPage(pdfPage??1);
       if(pdfPage!==undefined) setFocusRequest(value=>value+1);
-      setMessage(originalOnly?"固定原件已打开；未恢复保存的阅读位置。":"原件与导入时一致。草稿与原件分开保存。");
+      setMessage(originalOnly?"已打开指定版本的原件，未跳转到上次位置。":"原件与导入时一致。草稿与原件分开保存。");
       publishDirtyState();
       if(resume) {
         setMessage("原件已打开，正在核对位置…");
@@ -877,7 +877,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       setDocumentSource(null); setDocumentOriginal(null); setDocumentBytes(null);
       setOpenedDocuments(previous => previous.some(item => item.document_id === active.document_id) ? previous.map(item => item.document_id === active.document_id ? active : item) : [...previous, active]);
       setEditorEpoch(value => value + 1); setExportProof(null);
-      setMessage("文档已读取；保存不要求来源引用或审核。"); setFailure(false);
+      setMessage("文档已打开。"); setFailure(false);
       publishDirtyState();
       if (active.source_id && active.source_revision) {
         try {
@@ -1392,13 +1392,13 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   const documentEditor = document ? documentLease.canWrite?<Suspense fallback={<p>正在载入文档编辑器…</p>}><DocumentEditor key={`${document.document_id}:${editorEpoch}`} content={sharedDraft?.editor_json??documentDrafts[document.document_id]?.content ?? document.editor_json as JSONContent} documentTitle={documentDisplayTitle(document.title)} version={sharedDraft?.base_version??documentDrafts[document.document_id]?.baseVersion ?? document.version} writePaused={savingCanvasEdit} onSave={save} onReadConflict={readDocumentConflict} onRetryWorkingState={()=>retrySavedJournal(document.document_id)} onDirtyChange={value=>reportEditorDirty(document.document_id,value)} onDraftChange={(content,baseVersion)=>rememberDraft(document.document_id,content,baseVersion)} onCreateReference={source && original && bytes && !auxiliary?.anchorsUnavailable ? cite : undefined} onReferenceActivate={jump} /></Suspense>:<section aria-label="共享文档只读视图" data-business-session-key={documentLease.sessionKey}><p>此文档已在另一处编辑，当前只读显示共享草稿。</p><button disabled={!documentLease.canRevealOwner} onClick={documentLease.revealOwner}>打开文档写入视图</button><DocumentSnapshot label="共享文档当前内容" value={sharedDraft?.editor_json??document.editor_json as JSONContent}/></section> : null;
 
   const originalIdentity=linkedOriginal&&documentOriginal&&documentSource?<RawReceiptButton iconOnly label="关联原件身份" category="data" payload={{source_id:documentSource.source_id,source_revision:documentSource.source_revision,sha256:documentOriginal.sha256}}/>:null;
-  const originalPane = document ? <article className="original-derived-pane" aria-label={purpose==="reader"?"原件预览":"不可变原件"}>
+  const originalPane = document ? <article className="original-derived-pane" aria-label={purpose==="reader"?"原件预览":"关联原件（只读）"}>
               {purpose==="reader"?<header>
-                <div className="reader-original-preview-heading"><h4>原件预览</h4>{linkedOriginal?<small>只读 · 原件身份已核对</small>:null}{originalIdentity}</div>
+                <div className="reader-original-preview-heading"><h4>原件预览</h4>{linkedOriginal?<small>只读 · 与关联时的版本一致</small>:null}{originalIdentity}</div>
                 {linkedOriginal&&documentBytes&&documentOriginal&&documentSource?
                   <p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p>:
                   <p>关联原件尚未核对或当前未提供，不以其他原件替代。</p>}
-              </header>:<header><h4>不可变原件</h4><p>{linkedOriginal ? "原件身份、版本与字节指纹已核对。" : "关联原件尚未核对或当前未提供，不以其他原件替代。"}</p></header>}
+              </header>:<header><h4>关联原件（只读）</h4><p>{linkedOriginal ? "文件与关联时保存的版本一致，正文编辑不会改动原件。" : "关联原件尚未核对或当前未提供，不以其他原件替代。"}</p></header>}
               {linkedOriginal && documentBytes && documentOriginal && documentSource ? <>
                 {purpose!=="reader"&&<><p>来源：{documentSource.original_name} · 文档第 {document.version} 版</p>{originalIdentity}</>}
                 {isSiyuanCliArchiveEditor(document.editor_json) && /\.sy\.zip$/i.test(documentOriginal.name)
@@ -1467,11 +1467,12 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
        {purpose==="history"?<details className="draft-restore"><summary>高级版本定位与恢复</summary><p>旧版本编号是读取目标，实际读取后才显示已核对正文。恢复会创建新版本，不改写历史；请先保存当前草稿，再明确执行。</p>{advancedVersionTools}</details>:null}</>:advancedVersionTools}
   </div>
           {historicalDocument?.document_id===document.document_id?<section ref={comparison} tabIndex={-1} aria-label="历史版本详情"><h4>历史版本 {historicalDocument.version}</h4>
-            {purpose&&<VersionChanges before={historicalDocument.text_projection} after={document.text_projection}/>}<SavedDocumentMetadata document={historicalDocument} onTag={setSelectedTag}/>
+            {purpose&&<VersionChanges before={historicalDocument.text_projection} after={document.text_projection}/>}
             {purpose === "reader" ? <div className="reader-version-comparison" aria-label="已保存版本比较" role="group">
-              <div><h5>第 {historicalDocument.version} 版 · 历史正文</h5><pre>{historicalDocument.text_projection}</pre></div>
-              <div><h5>第 {document.version} 版 · 当前已保存正文</h5><pre>{document.text_projection}</pre></div>
-            </div> : <ObsidianBasesReading document={historicalDocument} onOpenReference={onOpenReference}><pre>{historicalDocument.text_projection}</pre></ObsidianBasesReading>}
+              <div><h5>第 {historicalDocument.version} 版 · 历史正文</h5><pre className="document-snapshot-text" tabIndex={0} aria-label="历史正文">{historicalDocument.text_projection}</pre></div>
+              <div><h5>第 {document.version} 版 · 当前已保存正文</h5><pre className="document-snapshot-text" tabIndex={0} aria-label="当前已保存正文">{document.text_projection}</pre></div>
+            </div> : <ObsidianBasesReading document={historicalDocument} onOpenReference={onOpenReference}><pre className="document-snapshot-text">{historicalDocument.text_projection}</pre></ObsidianBasesReading>}
+            <SavedDocumentMetadata document={historicalDocument} onTag={setSelectedTag}/>
             {historicalDocument.version < document.version && <DocumentBacklinks historical
               key={`backlinks:${historicalDocument.document_id}:${historicalDocument.version}:${historicalDocument.content_sha256}`}
               document={historicalDocument} onOpenReference={onOpenReference}/>}
@@ -1607,6 +1608,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
   const focusHistoryProperties=()=>{
     if(historyInspectorScroll.current)historyInspectorScroll.current.scrollTop=0;
     focusHistory(historyProperties.current);
+    historyInspectorScroll.current?.querySelector("[data-document-properties]")?.scrollIntoView?.({block:"nearest"});
   };
   useEffect(()=>{
     if(!readerPanelOpen||!document)return;
@@ -1688,7 +1690,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
             {listError ? "读取未确认" : <>{visibleOriginals.length > 0||hasFilters&&sources.length>0 ? `已加载原件 ${visibleOriginals.length} 份 · ` : ""}{hasFilters ? `匹配 ${filteredDocuments.length} / ` : ""}已加载 {documents.length} 篇</>}
           </span>
         </header>
-        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件；此筛选不代表全库。选择左侧「全部原件」可搜索与分页定位所有原件。</p>:null}
+        {sources.length>=500?<p role="status">总览仅显示最近 500 份原件。要搜索所有原件，请展开左侧导航，选择「全部原件」。</p>:null}
         {formatFilter&&!listError&&!refreshingLists&&!visibleOriginals.length&&!filteredDocuments.length?<p role="status">已加载资料中未找到同时匹配所选格式及其它筛选条件的内容；尚未核对的来源不计为匹配。</p>:null}
         {navigation?.section==="anchors" && <section ref={anchorNavigation} data-section="anchors" tabIndex={-1} aria-label="来源锚点">
           <p>请先选择实际来源原件，再查看该版本的引文。未关联原件的文档可以没有来源锚点。</p>
@@ -1899,7 +1901,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       }}/></>;
   }
   const readerBody=document?<>
-        <article ref={historyBody} tabIndex={purpose==="history"?-1:undefined} className="stitch-reader-document" aria-label="文档正文与编辑">{purpose==="history"?<header><h3>当前保存正文</h3><small>只读显示；历史版本从版本工具单独读取。</small></header>:null}
+        <article ref={historyBody} tabIndex={purpose==="history"?-1:undefined} className="stitch-reader-document" aria-label="文档正文与编辑">{purpose==="history"?<header><h3>当前保存正文</h3><small>只读 · 在右侧选择历史版本进行比较。</small></header>:null}
           {purpose==="reader"&&!initialSourceTarget?<header className="tide-reader-title">
             <div className="tide-reader-meta">
               <span>{document.source_id?"关联原件文档":"独立文档"} · V{document.version}{dirtyDocumentIds.current.has(document.document_id)?" · 未保存":""}</span>
@@ -1916,11 +1918,11 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
           <DocumentEmbeds key={`${document.document_id}:${document.version}:${document.content_sha256}`} editor={document.editor_json} onOpenReference={onOpenReference}/>{savedCollection(document)}{savedCanvas}
 
         </article>
-        {showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
+        {purpose==="history" && showSource && document.source_id ? <section className="stitch-reader-original" aria-label="关联原件阅读">{originalPane}</section> : null}
         {readerSourceTools?<details className="reader-source-tools" open={Boolean(initialSourceTarget)||undefined}><summary>整理关联来源</summary>{readerSourceTools}</details>:null}
   </>:null;
   const readerUsesBusinessContext=purpose==="reader"&&!readerChooser;
-  const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>:null;
+
   const readerStatusAndPosition=<>
     {!readerChooser && !subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
@@ -1937,7 +1939,7 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
           {onInspect&&<button type="button" onClick={()=>inspectCurrent(true)}>详情</button>}
         </div>
       </header>}
-      <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}>原件</button><button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button ref={citationButton}
+      <div className="stitch-reader-toolbar"><div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图"><button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!showReaderDetails&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}>正文</button><button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}>原件</button><button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}>版本</button><button ref={citationButton}
           data-section={purpose==="reader"&&linkedOriginal&&source?.source_id===document.source_id&&source?.source_revision===document.source_revision?"anchor-tools":undefined}
           type="button" aria-expanded={purpose==="history"?undefined:showReaderDetails} aria-controls={readerDetailsId} aria-label="属性与引用" aria-describedby={purpose==="reader"&&relationPending.current?`${readerDetailsId}-batch-status`:undefined} onClick={event=>{if(purpose==="history"){focusHistoryProperties();return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(value=>!value);setShowVersions(false);setShowReaderLearning(false);}}>属性与引用{purpose==="reader"&&relationPending.current?<span id={`${readerDetailsId}-batch-status`}> · 批次待核对</span>:null}</button>
         {purpose === "reader" ? <button ref={practiceButton} type="button" aria-expanded={learningPanelOpen} aria-controls={readerDetailsId} onClick={event=>{
@@ -1949,6 +1951,11 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         {purpose === "reader" && classroom.trigger(document,busy || Boolean(canvasEditBlocked))}
       </div>{listControls}</div>
   </>:null;
+  const readerStart=readerChooser && readerEmptyActions && !listError && !refreshingLists &&
+    (purpose==="history" || (!sources.length && !readerBatchTools));
+  const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar"
+    eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
+    meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
   if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
     {!source && !document && !readerSourceTools && onLibraryView && <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
         {backToLibrary}
@@ -1958,7 +1965,6 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
     {noteRecovery}
     {readerUsesBusinessContext?<section className="reader-business-context" aria-label="阅读与编辑工具">
       {readerPageHeading}
-      <div className="reader-context-status-position">{readerStatusAndPosition}</div>
       {readerDocumentControls}
       {!document&&!readerSourceTools?listControls:null}
     </section>:readerStatusAndPosition}
@@ -1969,6 +1975,8 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
       <div className="stitch-reader-workspace" data-study-open={learningPanelOpen}><div className="stitch-reader-spread" data-business-glass-frame={purpose==="reader"?"peer":undefined} data-original-open={showSource && !!document.source_id}>
         {purpose==="reader"&&<OpticalLayer role="pane"/>}
         <div className="stitch-reader-body" data-business-scroll-owner={purpose==="history"?"history-body":"reader-body"} role="region" aria-label="正文与原件滚动区" tabIndex={0} data-original-open={showSource && !!document.source_id}>{readerBody}</div>
+        {purpose==="reader" && showSource && document.source_id && <section className="stitch-reader-original"
+          data-business-scroll-owner="reader-original" tabIndex={0} aria-label="关联原件阅读">{originalPane}</section>}
       </div>
 <aside id={readerDetailsId} className="stitch-reader-details" data-business-glass-frame={purpose==="reader"?"peer":undefined} aria-label="内容详情" hidden={!readerPanelOpen} tabIndex={0} onKeyDown={event=>{
         if (purpose !== "reader" || event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
@@ -1995,7 +2003,12 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
             }}/>
         </div> : null}
         {!learningPanelOpen&&<h3 className="reader-inspector-title" ref={historyProperties} tabIndex={purpose==="history"?-1:undefined}>内容详情</h3>}
-        <div ref={purpose==="history"?historyInspectorScroll:undefined} data-business-scroll-owner={purpose==="history"?"history-inspector":"reader-inspector"} role="region" aria-label="内容详情滚动区域" tabIndex={0} hidden={learningPanelOpen}>{showVersions&&<button type="button" onClick={()=>versionNavigation.current?.scrollIntoView?.({block:"center"})}>跳到版本对比</button>}<dl><div><dt>内容身份</dt><dd>{document.source_id ? "关联原件文档" : "独立文档"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "原件身份、版本与字节已核对" : "已绑定；原件读取尚未核对" : "未绑定；保存不要求来源"}</dd></div></dl>
+        <div ref={purpose==="history"?historyInspectorScroll:undefined} data-business-scroll-owner={purpose==="history"?"history-inspector":"reader-inspector"} role="region" aria-label="内容详情滚动区域" tabIndex={0} hidden={learningPanelOpen}>
+        {(showVersions || purpose==="history") && <section className="reader-comparison-first" aria-label="版本与影响">
+          <h4>版本对照</h4>
+          {versionControls}
+        </section>}
+        <dl data-document-properties=""><div><dt>文档类型</dt><dd>{document.source_id ? "关联原件文档" : "独立文档"}</dd></div><div><dt>文档版本</dt><dd>v{document.version}{dirtyDocumentIds.current.has(document.document_id) ? " · 未保存更改" : ""}</dd></div><div><dt>来源版本</dt><dd>{document.source_id ? linkedOriginal ? "与关联时的原件版本一致" : "已关联，原件版本待核对" : "未关联原件，可直接保存"}</dd></div></dl>
         <SavedDocumentMetadata document={document} onTag={setSelectedTag}/>
         {purpose==="reader"?readerBatchTools:null}
         <details className="reader-backlinks"><summary>反向链接（谁引用了本页）</summary><DocumentBacklinks key={`backlinks:${document.document_id}:${document.version}:${document.content_sha256}`} document={document} onOpenReference={onOpenReference}/></details>
@@ -2004,24 +2017,32 @@ export function useLibraryWorkspace({parentReturn,onReturnLibrary,activationRevi
         <details><summary>依据与修订记录</summary><CheckPanel key={`checks:${document.document_id}:${document.version}`} document={document} onRevisionBasis={value=>{revisionBasis.current=value;}}/></details>
         {purpose === "reader" && !showVersions && linkedOriginal && source?.source_id === document.source_id && source?.source_revision === document.source_revision ?
           <section data-section="anchors" tabIndex={-1} aria-label="原件引用定位"><h4>原件引用定位</h4>{sourceAnchorLinks}</section> : null}
-        {showVersions||purpose==="history" ? <section aria-label="版本与影响">{versionControls}</section> : <button type="button" onClick={()=>setShowVersions(true)}>查看历史版本</button>}
+        {!showVersions && purpose!=="history" && <button type="button" onClick={()=>{
+          readerPanelTrigger.current=citationButton.current;
+          setShowReaderDetails(false);
+          setShowVersions(true);
+        }}>查看历史版本</button>}
         <details><summary>导出已保存文档</summary><button type="button" disabled={busy} onClick={()=>void singleWrite(()=>exportDocument("markdown"))}>Markdown 导出到产品资料目录</button><button type="button" disabled={busy} onClick={()=>void singleWrite(()=>exportDocument("obsidian"))}>Obsidian 包导出到产品资料目录</button>{canvasExportAction}{exportProof?<RawReceiptButton label="导出详情与内容损失" payload={exportProof}/>:null}</details>
         <details className="reader-material-tools"><summary>围绕此文档提问</summary><MaterialQuestionPanel key={`material:${document.document_id}:${document.version}`} material={{kind:"document",document_id:document.document_id,version:document.version,content_sha256:document.content_sha256,block_id:null}} text={document.text_projection} materialTitle={documentDisplayTitle(document.title)} documentSource={{source_id:document.source_id,source_revision:document.source_revision}}/><ConversationPanel materialTitle={documentDisplayTitle(document.title)} slot="reader" material={{kind:"document",document_id:document.document_id,version:document.version,content_sha256:document.content_sha256,block_id:null}}/></details>
         </div>
       </aside>
       </div>
-    </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty">
+    </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty" data-reader-start={readerStart||undefined}>
       {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{!onLibraryView&&backToLibrary}{returnCourseAction}</>}/>}
       {readerChooser&&feedback}
-      <h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>
+      {readerStart?<div className="reader-start-heading">
+        {purpose==="history"?<History aria-hidden size={24}/>:<BookOpen aria-hidden size={24}/>}
+        <div><h2>还没有可编辑的文档</h2>
+        {purpose!=="history"&&<p>{onOpenImport?"导入后可以直接阅读原件，也可以新建笔记。":"可以先写一篇笔记，稍后再关联资料。"}</p>}</div>
+      </div>:<h2>{refreshingLists ? "正在读取资料" : listError ? "资料列表暂时无法读取" : purpose==="reader"&&visibleOriginals.length ? documents.length ? "选择阅读内容" : "选择原件阅读" : documents.length ? "选择已保存文档" : "还没有可编辑的文档"}</h2>}
       {!refreshingLists && !listError && documents.length === 0 && <div className="stitch-reader-empty-actions">
         {onOpenImport && sources.length===0 && <button type="button" className="stitch-library-primary" onClick={onOpenImport}>导入第一份资料</button>}
         <button type="button" data-guide="new-note" disabled={busy||noteUncertain} onClick={()=>void singleWrite(createOriginal)}>新建原创笔记</button>
       </div>}
       {purpose==="reader"&&visibleOriginals.length>0&&documents.length>0? <h3 className="stitch-reader-choice-heading">已保存文档</h3>:null}
       {purpose==="history" && <div ref={versionNavigation} data-section="versions" tabIndex={-1}
-        role="region" aria-label="文档版本导航">请先选择已保存文档，再查看它的历史版本。</div>}
-      <div className="reader-choice-scroll" role="region" aria-label={purpose==="history"?"可滚动历史文档":"可滚动阅读资料"} tabIndex={0}>
+        role="region" aria-label="文档版本导航">{readerStart?"保存笔记后，就能在这里查看每次保存的版本。":"请先选择已保存文档，再查看它的历史版本。"}</div>}
+      <div className="reader-choice-scroll" role="region" aria-label={purpose==="history"?"可滚动历史文档":"可滚动阅读资料"} tabIndex={readerStart?-1:0}>
         {documentList}{purpose==="reader"?<>{originalsList}{readerBatchTools}</>:null}
       </div>
     </GlassSurface>}

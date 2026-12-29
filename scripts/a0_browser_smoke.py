@@ -196,22 +196,30 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
         return {sha256:Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,"0")).join(""),
           box:[rect.width,rect.height], decoded:[img.naturalWidth,img.naturalHeight]};
     }""")
-    assert mark['sha256'] == sha256(svg.read_bytes()).hexdigest(), mark
+    high_density = page.evaluate("matchMedia('(min-resolution: 3dppx)').matches")
+    png = svg.with_name("AAOS-glass-4K.png" if high_density else "AAOS-glass.png")
+    assert mark['sha256'] == sha256(png.read_bytes()).hexdigest(), mark
+    assert mark['decoded'] == ([3840, 2160] if high_density else [592, 354]), mark
     size = (page.viewport_size["width"], page.viewport_size["height"])
-    split_mark = page.locator(".fusion-brand .sideglass-brand-wordmark")
-    split = page.locator("[data-sideglass-authority]").count() > 0
-    expected_width = (max(55, min(80, size[0] * .05)) / .425 if split
-                      else {(1280, 800): 236, (1920, 1080): 272}[size])
-    assert abs(mark["box"][0] - expected_width) <= 1, mark
-    assert min(mark['box']) >= 24 and abs(mark['box'][0]/mark['box'][1] - viewbox[2]/viewbox[3]) < .03, mark
-    raster = node.evaluate("""img => {
+    expected_width = max(236, min(272, size[0] * .17))
+    assert abs(mark['box'][0] - expected_width) <= 1, mark
+    assert abs(mark['box'][1] - expected_width * 158 / 592) <= 1, mark
+    # Render the same uncropped source in the intended 592×158 painted frame.
+    # The SVG is 592×354. Only transparent artboard margins may be cropped.
+    assert viewbox == [0, 0, 592, 354], viewbox
+    # Compare the served glass PNG against an independent raster of the SVG.
+    raster = node.evaluate("""async (img, source) => {
+      const vector = new Image();
+      vector.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source);
+      await vector.decode();
       const r=img.getBoundingClientRect(), canvas=document.createElement('canvas');
       const clip={x:Math.floor(r.x),y:Math.floor(r.y),
         width:Math.ceil(r.right)-Math.floor(r.x),height:Math.ceil(r.bottom)-Math.floor(r.y)};
       canvas.width=clip.width;canvas.height=clip.height;
-      const ctx=canvas.getContext('2d');ctx.drawImage(img,r.x-clip.x,r.y-clip.y,r.width,r.height);
+      const ctx=canvas.getContext('2d'), height=r.width*354/592;
+      ctx.drawImage(vector,r.x-clip.x,r.y-clip.y+(r.height-height)*.46,r.width,height);
       return {clip,alpha:[...ctx.getImageData(0,0,canvas.width,canvas.height).data].filter((_,i)=>i%4===3)};
-    }""")
+    }""", svg.read_text(encoding="utf-8"))
     alpha = raster['alpha']
     painted = Image.open(BytesIO(page.screenshot(clip=raster['clip'], scale='css'))).convert('RGB')
     pixel_at = painted.load()
@@ -221,57 +229,36 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
         values = [v / 255 for v in rgb]
         linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in values]
         return sum(v * weight for v, weight in zip(linear, (.2126, .7152, .0722), strict=True))
-    if split:
-        # The current brand intentionally clips the horizontal artwork to the
-        # emblem and paints both full names as text next to it. Measure each.
-        symbol_width = page.locator(".fusion-brand-art").bounding_box()["width"]
-        assert abs(symbol_width - expected_width * .425) <= 1
-        selected = [(color, opacity) for i, (color, opacity) in enumerate(zip(pixels, alpha, strict=True))
-                    if i % painted.width < int(symbol_width)]
-        pixels, alpha = zip(*selected, strict=True)
     ink = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity >= 200]
     backdrop = [luminance(pixel) for pixel, opacity in zip(pixels, alpha, strict=True) if opacity == 0]
     assert ink and backdrop, ('SVG has no opaque paint or local backdrop', mark)
     levels = sorted((median(ink), median(backdrop)))
     mark['paint_contrast'] = (levels[1] + .05) / (levels[0] + .05)
     mark['intrinsic_viewbox'] = viewbox
-    assert mark['paint_contrast'] >= 3, (theme, viewport, mark)
-    if split:
-        for tag, name in (("strong", "ArcheAxis Knowledge"), ("small", "星环知识系统")):
-            line = split_mark.locator(tag)
-            assert line.is_visible() and line.inner_text() == name
-            assert line.evaluate("""el => {
-                const text = document.createRange(); text.selectNodeContents(el);
-                const r = text.getBoundingClientRect(), b = el.closest("button").getBoundingClientRect();
-                return text.getClientRects().length === 1 && r.left >= b.left && r.right <= b.right &&
-                    r.top >= b.top && r.bottom <= b.bottom && el.contains(document.elementFromPoint(
-                    (r.left+r.right)/2,(r.top+r.bottom)/2));
-            }"""), ("clipped wordmark", name)
-            im = Image.open(BytesIO(line.screenshot(scale="css"))).convert("RGB")
-            bg = median(luminance(im.getpixel((x,0))) for x in range(im.width))
-            def painted_ratio(x, y):
-                level = luminance(im.getpixel((x,y)))
-                return (max(bg,level)+.05)/(min(bg,level)+.05)
-            rows = sum(max(painted_ratio(x,y) for x in range(im.width)) >= 3 for y in range(im.height))
-            assert rows >= int(float(line.evaluate("el=>parseFloat(getComputedStyle(el).fontSize)")) * .6), (name, rows)
-            mark["chinese_visible_rows" if tag == "small" else "english_visible_rows"] = rows
-        return {"top_mark": mark}
-    # In AAOS-2.svg the Chinese name is below the Latin line to the right of
-    # the emblem. A clipped wordmark can still pass the overall median.
+    # Verify the three regions separately. A bright emblem cannot compensate
+    # for either wordmark being clipped or rendered in the background colour.
     background = median(backdrop)
-    name_pixels = [
-        (i // painted.width, luminance(pixel))
-        for i, (pixel, opacity) in enumerate(zip(pixels, alpha, strict=True))
-        if opacity >= 160 and i % painted.width > .45 * painted.width
-        and i // painted.width >= .60 * painted.height
-    ]
-    assert name_pixels, ("missing Chinese wordmark", mark)
-    visible_rows = {
-        row for row, level in name_pixels
-        if (max(background, level) + .05) / (min(background, level) + .05) >= 3
-    }
-    mark["chinese_visible_rows"] = len(visible_rows)
-    assert len(visible_rows) >= (11 if expected_width == 236 else 13), ("clipped Chinese wordmark", mark)
+    clipped = []
+    for name, left, right, top, bottom, required in (
+        ("emblem", 0, .39, .06, .94, 25),
+        ("english", .41, .96, .33, .54, 7),
+        ("chinese", .41, .96, .56, .88, 11 if expected_width == 236 else 13),
+    ):
+        visible_rows = set()
+        for i, (pixel, opacity) in enumerate(zip(pixels, alpha, strict=True)):
+            y, x = divmod(i, painted.width)
+            if opacity < 160 or not left <= x / painted.width <= right or not top <= y / painted.height <= bottom:
+                continue
+            level = luminance(pixel)
+            if (max(background, level) + .05) / (min(background, level) + .05) >= 3:
+                visible_rows.add(y)
+        mark[name + "_visible_rows"] = len(visible_rows)
+        if len(visible_rows) < required:
+            clipped.append(name)
+    if len(clipped) == 1:
+        raise AssertionError(("clipped " + clipped[0].capitalize() + " wordmark", mark))
+    assert mark["paint_contrast"] >= 3, (theme, viewport, mark)
+    assert not clipped, ("clipped logo regions", clipped, mark)
     return {"top_mark": mark}
 
 

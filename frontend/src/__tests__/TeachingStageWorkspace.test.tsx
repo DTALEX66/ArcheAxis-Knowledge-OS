@@ -20,7 +20,7 @@ it("offers an explicit brief outline only for an empty draft and never overwrite
  const onOutline=vi.fn(); const {rerender}=render(<TeachingStageWorkspace pageId="08" parent={null} purpose="" content="" disabled={false} onOutline={onOutline}/>);
  const guide=screen.getByLabelText("需求问题");
  expect(guide).not.toHaveAttribute("open");
- fireEvent.click(screen.getByText("查看说明"));
+ fireEvent.click(within(guide).getByText("从哪些问题开始？"));
  expect(screen.getByText("具体卡在哪一步？")).toBeVisible();
  expect(onOutline).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole("button",{name:"插入学习目标简报提纲"}));

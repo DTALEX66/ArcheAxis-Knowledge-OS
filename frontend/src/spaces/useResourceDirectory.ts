@@ -15,6 +15,13 @@ const issue=(error:unknown)=>{
   }
   return "暂时无法读取本机资源，请稍后重试。";
 };
+export type BatchAction = { action:"favorite_add"|"favorite_remove" } |
+  { action:"collection_add"|"collection_remove"; name:string };
+export type BatchStatus = { confirmed:number; state:"running"|"finished"|"stopped"|"rejected"|"unknown"; reason?:string };
+export type BatchRequest = {
+  pins:ResourcePin[]; action:BatchAction; signal:AbortSignal; progress:(report:BatchStatus)=>void;
+};
+
 type Directory={key:string;page:ResourcePage;requestLimit:number};
 type Selection={pin:ResourcePin;visit:number;explicit:boolean};
 type VisibleDetail={visit:number;key:string;data:ResourceDetail};
@@ -101,6 +108,12 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       let next=await queryResources(context,{...request,cursor:append?.page.next_cursor??null});
       if(!valid())return;
       if(append){
+        // A local "viewed" receipt may have advanced our revision without
+        // changing this ordering. A different writer's marks require a replay.
+        if(next.revision!==revision.current || next.total!==append.page.total || !next.items.length){
+          reload();
+          return;
+        }
         next={...next,items:[...append.page.items,...next.items]};
       } else if(!changed) {
         while(next.next_cursor && next.items.length<count) {
@@ -196,6 +209,46 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
     }
   },[close,reload]);
 
+  // Core accepts one versioned pin per write. Carry its receipt to the next
+  // request and refresh once. A lost response must never trigger an automatic retry.
+  const organizeMany=useCallback(async({pins,action,signal,progress}:BatchRequest)=>{
+    const context=scope.current;
+    const view=latest.current;
+    const ticket=listEpoch.current;
+    const valid=()=>!signal.aborted && current.current.active && ticket===listEpoch.current
+      && scope.current===context && current.current.key===view?.key;
+    const eligible=new Set(view?.page.items.filter(row=>row.permissions.organize).map(row=>pinKey(row.pin)));
+    if(!context || !view || writeLock.current || !valid() || !pins.length ||
+      !pins.every(pin=>eligible.delete(pinKey(pin)))){
+      progress({state:"stopped",confirmed:0,reason:"列表已变化，请重新选择。"});
+      return;
+    }
+    writeLock.current=true;
+    setWriting(true);
+    setNotice("");
+    let confirmed=0;
+    try {
+      for(const pin of pins){
+        if(!valid())return progress({state:"stopped",confirmed});
+        const receipt=await organizeResource(context,revision.current,{...action,pin});
+        confirmed++;
+        if(scope.current && sameScope(scope.current,receipt))revision.current=Math.max(revision.current,receipt.revision);
+        progress({state:"running",confirmed});
+      }
+      progress({state:"finished",confirmed});
+    } catch(reason) {
+      const rejected=reason instanceof ApiError && [400,401,403,404,409,422].includes(reason.status);
+      progress({confirmed,state:rejected?"rejected":"unknown",reason:rejected?issue(reason):"未收到有效回执，请刷新核对后再决定是否重试。"});
+    } finally {
+      writeLock.current=false;
+      setWriting(false);
+      if(current.current.active && scope.current && sameScope(context,scope.current)){
+        if(selected.current)selected.current={...selected.current,explicit:false};
+        reload();
+      }
+    }
+  },[reload]);
+
   const recheck=useCallback(async(pin:ResourcePin)=>{
     const context=scope.current;
     if(!context || !current.current.active) return;
@@ -246,5 +299,5 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
   const focusItem=(item:ResourceItem)=>choose(item.pin);
   const visible=active && selection && detail?.key===key && detail.visit===selection.visit ? detail.data:undefined;
   return {page,detail:visible,selected:selection?.pin,loading,error,notice,writing,
-    loadMore:()=>void load(true),reload:()=>{suspend();reload();},close,choose,focusItem,change,recheck};
+    loadMore:()=>void load(true),reload:()=>{suspend();reload();},close,choose,focusItem,change,organizeMany,recheck};
 }

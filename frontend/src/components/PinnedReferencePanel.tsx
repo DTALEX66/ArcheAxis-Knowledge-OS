@@ -159,9 +159,10 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
     } catch(reason) {if(selection.current===generation){setSourceError(`来源暂时无法读取，当前引用仍保留。${failureMessage(reason)}`);setSourceErrorDetail(reason instanceof Error?{...reason,name:reason.name,message:reason.message}:reason);}}
     finally {if(selection.current===generation){sourceLock.current=false;setSourceBusy(false);}}
   }
+  const originalPreview = embedded && reference.kind === "source";
   return <aside ref={region} tabIndex={-1} className="ui-pinned-reference" aria-label={embedded ? "固定版本嵌入阅读" : "固定版本引用阅读"}>
-    <header>{embedded ? <h5>嵌入内容</h5> : <h2>{learningBack ? "直接阅读" : "引用对象"}</h2>}<button type="button" onClick={onClose}>{learningBack ?? (embedded ? "收起嵌入" : "关闭引用")}</button></header>
-    {!learningBack && <p>{embedded ? "固定版本只读快照；仅展开一层，嵌套嵌入仍保留为引用。" : "此处只读，研究和关系草稿仍保留。"}</p>}
+    <header>{embedded ? <h5>{originalPreview ? "附件原件" : headingSection ? "固定标题区段" : reference.kind === "document" && reference.block_id ? "指定段落" : "嵌入内容"}</h5> : <h2>{learningBack ? "直接阅读" : "引用对象"}</h2>}<button type="button" onClick={onClose}>{learningBack ?? (originalPreview ? "收起预览" : embedded ? "收起嵌入" : "关闭引用")}</button></header>
+    {!learningBack && <p>{originalPreview ? "只读 · 这里显示引用时的原件。" : embedded ? "只读 · 已固定版本，其他引用不会自动展开。" : "只读 · 正在查看固定版本，原有草稿不会改变。"}</p>}
     {loading?<p role="status">正在读取固定引用…</p>:error?<><p role="alert">{error}</p><RawReceiptButton label="引用读取错误详细信息" category="data" payload={errorDetail}/><button type="button" onClick={()=>setRetry(v=>v+1)}>重试引用</button></>:null}
     {document?<><h3>{documentDisplayTitle(document.title)} · 第 {document.version} 版</h3><details><summary>固定版本身份与内容指纹</summary><p>对象身份：<code>{document.document_id}</code></p><p>内容指纹：<code>{document.content_sha256}</code></p></details>
       {loaded?.section ? <section aria-label="固定标题区段"><h4>{loaded.section[0].text_projection}</h4>{loaded.section.slice(1).map(block =>

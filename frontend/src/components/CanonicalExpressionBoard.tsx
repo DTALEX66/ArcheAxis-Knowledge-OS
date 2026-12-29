@@ -3,6 +3,7 @@ import { EXPRESSION_LIMITS, expressionTextBytes, validExpressionMedia, type Expr
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
 import { AaosButton } from "../design-system/AaosPrimitives";
+import { GripVertical, Trash2 } from "lucide-react";
 import "./expression-board.css";
 
 type DragPreview = { id: string; x: number; y: number };
@@ -413,21 +414,25 @@ export function CanonicalExpressionBoard({ value, onChange, onAddMedia, renderMe
     {error ? <p role="alert">{error}</p> : null}
     <div className="expression-workspace"><div className="expression-canvas-column">
     <div ref={viewportElement} className="expression-viewport" role="region" aria-label="画布滚动区域" tabIndex={0}>
+      {noNodes && !locked && <div className="expression-empty-hint">
+        <strong>从第一个节点开始</strong>
+        <span>添加文字或媒体，再用连线标明它们的关系。</span>
+      </div>}
       <div className="expression-extent" style={{width:width*scale,height:height*scale}}>
       <div className="expression-plane" style={{ width, height,transform:`scale(${scale})`,transformOrigin:"top left" }}>
         <svg className="expression-edges" width={width} height={height} aria-hidden="true">{value.edges.map(edge => {
           const a = nodeMap.get(edge.fromNode); const b = nodeMap.get(edge.toNode); if (!a || !b) return null;
           const x1 = a.x + a.width / 2 - originX; const y1 = a.y + a.height / 2 - originY; const x2 = b.x + b.width / 2 - originX; const y2 = b.y + b.height / 2 - originY;
           const label = labelPlacements.get(edge.id);
-          return <g key={edge.id}><line x1={x1} y1={y1} x2={x2} y2={y2} />{label?.displaced ? <path d={`M ${label.anchorX} ${label.anchorY} L ${label.x} ${label.y - 4}`} stroke="var(--ax-accent-bright)" strokeOpacity={0.72} strokeWidth={1} strokeDasharray="3 3" fill="none" className="expression-edge-leader" /> : null}</g>;
+          return <g key={edge.id} data-connected={!!selected && (selected.id===edge.fromNode || selected.id===edge.toNode)}><line x1={x1} y1={y1} x2={x2} y2={y2} />{label?.displaced ? <path d={`M ${label.anchorX} ${label.anchorY} L ${label.x} ${label.y - 4}`} stroke="var(--ax-accent-bright)" strokeOpacity={0.72} strokeWidth={1} strokeDasharray="3 3" fill="none" className="expression-edge-leader" /> : null}</g>;
         })}</svg>
         {value.edges.map((edge, i) => {
           const label = labelPlacements.get(edge.id);
           if (!label) return null;
-          return <button type="button" key={edge.id} className="expression-edge-label" title={edge.label} aria-label={`连线 ${i + 1}: ${edge.label}`} disabled={focused&&(pending||!onFocusViewChange)} onClick={()=>openEdgeList(edge.id)} style={{ left: label.x, top: label.y, width: label.width, boxSizing: "border-box" }}>{edge.label}</button>;
+          return <button type="button" key={edge.id} className="expression-edge-label" data-connected={!!selected && (selected.id===edge.fromNode || selected.id===edge.toNode)} title={edge.label} aria-label={`连线 ${i + 1}: ${edge.label}`} disabled={focused&&(pending||!onFocusViewChange)} onClick={()=>openEdgeList(edge.id)} style={{ left: label.x, top: label.y, width: label.width, boxSizing: "border-box" }}>{edge.label}</button>;
         })}
         {visualNodes.map((node, i) => <article key={node.id} ref={element=>{if(element)nodeElements.current.set(node.id,element);else nodeElements.current.delete(node.id);}} className="expression-node" data-node-type={node.type} data-selected={selectedId===node.id} aria-current={selectedId===node.id?"true":undefined} data-drag-preview={dragPreview?.id===node.id && drag.current?.base===value && !locked || undefined} aria-label={`节点 ${i + 1}`} tabIndex={0} onFocus={() => setSelectedId(node.id)} onKeyDown={event => keyboard(event, node)} style={{ left: node.x - originX, top: node.y - originY, width: node.width, height: node.height, zIndex: selectedId===node.id?5:4 }}>
-          <header><button type="button" aria-label={`拖动节点 ${i + 1}`} disabled={locked} onPointerDown={event => pointerDown(event, node)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel} onKeyDown={dragKey}>节点 {i + 1}</button><button type="button" aria-label={`删除节点 ${i + 1}`} disabled={locked} onClick={() => removeNode(node.id)}>删除</button></header>
+          <header><button type="button" aria-label={`拖动节点 ${i + 1}`} disabled={locked} onPointerDown={event => pointerDown(event, node)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerCancel} onLostPointerCapture={pointerCancel} onKeyDown={dragKey} title="拖动以移动节点"><GripVertical size={15} aria-hidden="true"/>节点 {i + 1}</button><button type="button" aria-label={`删除节点 ${i + 1}`} disabled={locked} onClick={() => removeNode(node.id)} title="删除节点及其连线"><Trash2 size={15} aria-hidden="true"/></button></header>
           {node.type === "media" ? <div className="expression-media" data-media-kind={node.media?.media_type.split("/")[0]}>{node.media && validExpressionMedia(node.media) && renderMedia ? renderMedia(node.media, node) : <p>媒体预览未接通或来源无效。</p>}</div> : null}
           <textarea aria-label={`${node.type === "media" ? "媒体说明" : "节点文字"} ${i + 1}`} value={node.text} readOnly={locked} onChange={event => changeText(node, event.target.value)} />
         </article>)}

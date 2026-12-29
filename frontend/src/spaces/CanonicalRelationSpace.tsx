@@ -1,6 +1,6 @@
 import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
@@ -61,7 +61,8 @@ function relationGraphNode(node: RelationNodeDto, title:string, ordinal:number):
 }
 function relationGraphEdge(edge: RelationEdgeDto): ConstellationEdge {
   return { id: JSON.stringify([edge.source_snapshot.document_id, edge.source_snapshot.version, edge.source_snapshot.content_sha256, edge.id, edge.relation.id, edge.from, edge.to, edge.direction, edge.origin, edge.record_id, edge.property_id]), sourceId: edge.id,
-    from: edge.from, to: edge.to, label: edge.relation.label, kind: edge.relation.kind, direction: edge.direction };
+    from: edge.from, to: edge.to, label: [relationKindLabels[edge.relation.kind],edge.relation.label].filter(Boolean).join(" · "),
+    kind: edge.relation.kind, direction: edge.direction };
 }
 export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpenLibrary, onOpenImport, renderCollection, parentReturn }: { parentReturn?: ReactNode; onOpenLibrary?: () => void; onOpenImport?: () => void; onOpenReference?: (reference: ObjectReferenceDto) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; renderCollection?: (document: DocumentDto | null, envelope: J, onChange:(envelope:J)=>void, onPendingChange:(pending:boolean)=>void, readOnly:boolean) => ReactNode }) {
   const section = useRef<HTMLElement>(null), switchOpener = useRef<HTMLElement|null>(null);
@@ -88,6 +89,19 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
     loadedProjection.center.version === shownDocument.version &&
     loadedProjection.center.content_sha256 === shownDocument.content_sha256
       ? loadedProjection : null;
+  // Switching snapshots can replace a scrolled edit form with a taller graph.
+  // Preserve the camera and scroll on refresh, pagination and filtering.
+  const displayedGraph = useRef<{id:string;version:number} | null>(null);
+  useLayoutEffect(() => {
+    if (!projection) return;
+    const {document_id:id, version}=projection.center;
+    const previous=displayedGraph.current;
+    displayedGraph.current={id,version};
+    if (previous?.id===id && previous.version===version) return;
+    if (b.dirty || formDirty || relationTools.current?.contains(window.document.activeElement)
+        && window.document.activeElement?.matches("input,textarea,select,[contenteditable=true]")) return;
+    if (section.current) section.current.scrollTop=0;
+  },[projection,b.dirty,formDirty]);
   useEffect(()=>{if(formDirty)setRelationEditorOpen(true);},[formDirty]);
   const documentLease=useDocumentWriteLease(b.base?.document_id);
   const dirtyOwner=useDraftOwner("relations");
@@ -101,7 +115,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   useEffect(() => { mounted.current = true; void list(false); return () => { mounted.current = false; epoch.current++; graphEpoch.current++; window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: {owner:dirtyOwner,dirty:false} })); }; }, []);
   useEffect(() => { publish(); }, [targetId, relationLabel, block, sha, collectionPending]);
   async function list(more: boolean) { if (listLocked.current) return; listLocked.current = true; setDocumentListState("loading"); try { const r = await coreCommand<DocumentsListDto>("documents_list", more && cursor ? { cursor } : {}); if (!mounted.current) return; setRows(old => more ? [...old, ...r.documents.filter(x => !old.some(y => y.document_id === x.document_id))] : r.documents); setCursor(r.next_cursor); setDocumentListState("ready"); note("文档列表已读取；关系绑定实际对象版本。"); } catch { if(mounted.current)setDocumentListState("error"); note("文档列表读取失败；未当成空列表。", true); } finally { listLocked.current = false; } }
-  async function graph(d: DocumentDto, next?: string, readonlyNotice?: string) { const token = ++graphEpoch.current; setGraphBusy(true); try { const r = await coreCommand<ProvenanceRelationProjection>("document_graph", { document_id: d.document_id, version: d.version, provenance: true, ...(next ? { cursor: next } : {}) }); if (!mounted.current || token !== graphEpoch.current) return; if (r.center.document_id !== d.document_id || r.center.version !== d.version || r.center.content_sha256 !== d.content_sha256) throw new Error("图投影身份不符"); setProjection(r); note(readonlyNotice ?? "关系已读取；图与列表共用这一页固定版本。"); } catch { if (mounted.current && token === graphEpoch.current) { setProjection(null); note("关系读取失败；未报告无关系。", true); } } finally { if (mounted.current && token === graphEpoch.current) setGraphBusy(false); } }
+  async function graph(d: DocumentDto, next?: string, readonlyNotice?: string) { const token = ++graphEpoch.current; setGraphBusy(true); try { const r = await coreCommand<ProvenanceRelationProjection>("document_graph", { document_id: d.document_id, version: d.version, provenance: true, ...(next ? { cursor: next } : {}) }); if (!mounted.current || token !== graphEpoch.current) return; if (r.center.document_id !== d.document_id || r.center.version !== d.version || r.center.content_sha256 !== d.content_sha256) throw new Error("图投影身份不符"); setProjection(r); note(readonlyNotice ?? "关系已读取，图与列表使用同一版本。"); } catch { if (mounted.current && token === graphEpoch.current) { setProjection(null); note("关系读取失败；未报告无关系。", true); } } finally { if (mounted.current && token === graphEpoch.current) setGraphBusy(false); } }
   const assetRequest=useResourceLanding("04");
   useEffect(()=>{
     if(assetRequest?.kind!=="document") return;
@@ -207,7 +221,10 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
       current.attempt = attempt;
       if (attempt.operation === "document_create" && !attempt.expectedDocumentId) attempt.expectedDocumentId = await documentRequestIdentity(String(object(attempt.payload.body).create_request_id));
       const saved = await coreCommand<DocumentDto>(attempt.operation, attempt.payload); writeAcknowledged = true;
-      if (attempt.operation === "document_create" && (saved.document_id !== attempt.expectedDocumentId || saved.title !== object(attempt.payload.body).title || saved.source_id !== null || saved.source_revision !== null)) throw new Error("新建回执身份不符"); if (current.base && saved.document_id !== current.base.document_id) throw new Error("保存身份不符"); const d = await coreCommand<DocumentDto>("document_get", { document_id: saved.document_id }); if ((attempt.operation === "document_create" && (d.document_id !== attempt.expectedDocumentId || d.title !== object(attempt.payload.body).title || d.source_id !== null || d.source_revision !== null)) || d.document_id !== saved.document_id || d.version !== saved.version || d.version !== attempt.version || d.content_sha256 !== saved.content_sha256 || !same(d.editor_json, attempt.editor)) throw new Error("保存读回不一致"); accept(current, d, attempt); note(current.dirty ? "已保存发送时的版本；随后编辑仍是未保存草稿。" : "关系已保存并读回核对。"); void graph(d);
+      if (attempt.operation === "document_create" && (saved.document_id !== attempt.expectedDocumentId || saved.title !== object(attempt.payload.body).title || saved.source_id !== null || saved.source_revision !== null)) throw new Error("新建回执身份不符"); if (current.base && saved.document_id !== current.base.document_id) throw new Error("保存身份不符"); const d = await coreCommand<DocumentDto>("document_get", { document_id: saved.document_id }); if ((attempt.operation === "document_create" && (d.document_id !== attempt.expectedDocumentId || d.title !== object(attempt.payload.body).title || d.source_id !== null || d.source_revision !== null)) || d.document_id !== saved.document_id || d.version !== saved.version || d.version !== attempt.version || d.content_sha256 !== saved.content_sha256 || !same(d.editor_json, attempt.editor)) throw new Error("保存读回不一致"); accept(current, d, attempt);
+      const outcome=current.dirty ? "已保存发送时的版本；随后编辑仍是未保存草稿。" : "关系已保存并读回核对。";
+      note(outcome);
+      void graph(d,undefined,outcome);
     } catch (error) { if (!writeAcknowledged && error instanceof ApiError && error.status === 400) { current.attempt = undefined; current.dirty = true; note("本地知识库已明确拒绝此请求，未保存；全部草稿保留，可修改后重新保存。", true); } else note("保存未确认；草稿与本次保存请求保留。冲突需核对，未报告成功。", true); } finally { locked.current = false; if (mounted.current) { setBusy(false); publish(); } }
   }
   function accept(current: Buffer, d: DocumentDto, attempt: Attempt) { current.base = d; current.attempt = undefined; for (const id of attempt.submitted) { current.declared?.delete(id); current.adopted?.delete(id); } current.dirty = current.serial !== attempt.serial; if (!current.dirty) { current.envelope = structuredClone(object(d.editor_json)); current.relations = fromDoc(d).relations; } buffers.current.set(d.document_id, current); if (mounted.current) setRows(old => [d, ...old.filter(x => x.document_id !== d.document_id)]); }
@@ -262,7 +279,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
     <section ref={section} tabIndex={-1} aria-label="关系工作区" className="stitch-relations-page">
     {!objectChosen&&<p role={failed ? "alert" : "status"} className="stitch-relations-feedback">{message}</p>}
     {!objectChosen ? <section className="stitch-relations-chooser" aria-label="选择文档核对双链">
-      <header><h3>从已保存知识查看双链</h3><p>选择一份文档，读取其固定版本的出链、反链与证据。未选择不代表资料库中没有关系。</p></header>
+      <header><h3>从已保存知识查看双链</h3><p>选择文档，查看这个版本的出链、反链与关联证据。</p></header>
       {documentListState==="loading"&&<p>正在读取文档列表…</p>}
       {documentListState==="error"&&<p>文档列表未能核对；可刷新文档重试，不能判定为空。</p>}
       {rows.length>0 ? <>{documentChoices}{cursor&&<button onClick={()=>void list(true)}>加载更多文档</button>}</> : documentListState==="ready" ? <div className="stitch-relations-first-use"><p>当前资料库还没有可供核对关系的文档。</p><p>先导入资料或在资料库创建、保存一份知识笔记，再回来核对双链。</p><div>{onOpenImport&&<button onClick={onOpenImport}>导入资料</button>}{onOpenLibrary&&<button onClick={onOpenLibrary}>打开资料库</button>}</div></div> : null}
@@ -278,8 +295,16 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
         nodes={visibleNodes.map(graphNode)} layoutNodes={projection.nodes.map(graphNode)} edges={visibleEdges.map(relationGraphEdge)}
         centerId={projection.nodes.find(node => node.reference.kind === "document" && node.reference.document_id === projection.center.document_id && node.reference.version === projection.center.version && !node.reference.block_id)?.key ?? null}
         onOpen={id => { const node = visibleNodes.find(item => item.key === id); if (node?.status === "resolved") void follow(node.reference); }}/>}
-        <p>当前文档：{displayReference({kind:"document",document_id:projection.center.document_id,version:projection.center.version})}；已检查 {projection.scan.scanned} 项来源{projection.scan.complete ? "；这一范围扫描完成" : ""}；{projection.scan.next_cursor ? "还有更多关系可加载" : "本次已无更多分页"}；暂不能读取的来源 {projection.unsupported_sources.length}</p><details><summary>关系对象与扫描详情</summary><p>中心文档：第 {projection.center.version} 版</p><p>固定内容指纹：{projection.snapshot_sha256}</p><p>列表加载位置：{projection.scan.next_cursor ?? "已到末尾"}</p></details>
-       <p className="stitch-relations-evidence-note">关系由来说明记录来源，不代表结论已核对。{unknownProvenanceCount>0? ` 已加载关系中 ${unknownProvenanceCount} 条来源未登记。`:null}{unavailableNodeCount>0? ` 已加载固定对象中 ${unavailableNodeCount} 个不可用（当前显示 ${visibleUnavailableCount} 个），不会改用最新对象。`:null}</p>
+        <div className="relation-summary">
+          <p>{visibleNodes.length} 个节点 · {visibleEdges.length} 条关系{filtersActive ? "（已筛选）" : ""}
+            {projection.scan.next_cursor ? " · 还有更多关系可加载" : null}
+            {projection.unsupported_sources.length ? " · 暂不能读取的来源 "+projection.unsupported_sources.length : null}
+          </p>
+          <details><summary>关系对象与扫描详情</summary>
+          <p>当前文档：{displayReference({kind:"document",document_id:projection.center.document_id,version:projection.center.version})}</p>
+          <p>已检查 {projection.scan.scanned} 项来源{projection.scan.complete ? "，这一范围扫描完成" : ""}。{projection.scan.next_cursor ? "还有更多关系可加载" : "本次已无更多分页"}。暂不能读取的来源 {projection.unsupported_sources.length}</p><p>中心文档：第 {projection.center.version} 版</p><p>固定内容指纹：{projection.snapshot_sha256}</p><p>列表加载位置：{projection.scan.next_cursor ?? "已到末尾"}</p></details>
+        </div>
+       <p className="stitch-relations-evidence-note">关系来源仅供追溯，结论需单独核对。{unknownProvenanceCount>0? ` 已加载关系中 ${unknownProvenanceCount} 条来源未登记。`:null}{unavailableNodeCount>0? ` 已加载固定对象中 ${unavailableNodeCount} 个不可用（当前显示 ${visibleUnavailableCount} 个），不会改用最新对象。`:null}</p>
        <details className="stitch-relations-filter-options" open={filterOptionsOpen} onToggle={event=>setFilterOptionsOpen(event.currentTarget.open)}><summary>筛选当前关系{filtersActive?" · 已启用筛选":""} · {visibleEdges.length} 条</summary><fieldset className="stitch-relations-filters"><legend>当前页局部关系筛选</legend>
          <AaosSelect label="筛选关系方向" value={directionFilter} onValueChange={setDirectionFilter} options={[{value:"all",label:"全部方向"},{value:"outgoing",label:"出链"},{value:"backlink",label:"反链"}]}/>
          <AaosSelect label="筛选关系类型" value={relationFilter} onValueChange={setRelationFilter} options={[{value:"all",label:"全部关系"},...(["related","supports","contradicts","depends_on"] as const).map(value=>({value,label:relationKindLabels[value]}))]}/>

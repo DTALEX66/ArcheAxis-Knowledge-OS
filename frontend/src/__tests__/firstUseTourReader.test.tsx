@@ -10,6 +10,7 @@ import { beginFirstUseTour } from "../presentation/firstUseTour";
 const mocks = vi.hoisted(() => ({ stages: [] as { element: HTMLElement; popover: { onNextClick: () => void } }[], core: vi.fn(), unavailable: vi.fn() }));
 vi.mock("driver.js", () => ({ driver: vi.fn((config: { onDestroyed: () => void }) => ({
   highlight: vi.fn((stage: typeof mocks.stages[number]) => { mocks.stages.push(stage); }),
+  refresh: vi.fn(),
   destroy: vi.fn(() => config.onDestroyed()),
 })) }));
 vi.mock("../api/core", () => ({ coreCommand: mocks.core }));

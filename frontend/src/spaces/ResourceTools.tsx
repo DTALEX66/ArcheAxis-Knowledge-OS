@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BookmarkPlus, Group, LayoutGrid, List, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { AaosSelect } from "../design-system/AaosSelect";
 import { AaosButton as Button, AaosDialog, AaosField } from "../design-system/AaosPrimitives";
@@ -22,9 +22,9 @@ function Facet({label,value,values,text,choose}:{
   return <AaosSelect label={label} value={value?"v:"+value:"*"} options={options} onValueChange={key=>choose(key==="*"?"":key.slice(2))}/>;
 }
 
-export function ResourceTools({criteria:c,update,page,grid,setGrid,size,setSize,reload,loading,save,writing}:{
+export function ResourceTools({criteria:c,update,page,grid,setGrid,size,setSize,reload,loading,save,writing,selection}:{
   criteria:Criteria;update:(next:Criteria)=>void;page?:ResourcePage;grid:boolean;setGrid:(value:boolean)=>void;
-  size:number;setSize:(size:number)=>void;reload:()=>void;loading:boolean;save:Save;writing:boolean;
+  size:number;setSize:(size:number)=>void;reload:()=>void;loading:boolean;save:Save;writing:boolean;selection:ReactNode;
 }){
   const [filters,setFilters]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -53,6 +53,7 @@ export function ResourceTools({criteria:c,update,page,grid,setGrid,size,setSize,
       <AaosSelect<ResourceSort> label="排序" showLabel={false} value={c.sort} options={sortChoices}
         onValueChange={sort=>change({sort})}/>
       <Button aria-pressed={c.group} onClick={()=>change({group:!c.group})}><Group size={16} aria-hidden/>按来源</Button>
+      {selection}
       <GlassSegments aria-label="显示方式" className="resource-mode">
         <button type="button" title="列表" aria-label="列表" aria-pressed={!grid} onClick={()=>setGrid(false)}><List size={18}/></button>
         <button type="button" title="网格" aria-label="网格" aria-pressed={grid} onClick={()=>setGrid(true)}><LayoutGrid size={17}/></button>
@@ -91,7 +92,7 @@ export function ResourceTools({criteria:c,update,page,grid,setGrid,size,setSize,
       <label>更新自（UTC）<input aria-label="更新自" type="date" value={f.from??""} max={f.to||undefined} onChange={e=>field({from:e.target.value})}/></label>
       <label>更新至（UTC）<input aria-label="更新至" type="date" value={f.to??""} min={f.from||undefined} onChange={e=>field({to:e.target.value})}/></label>
       <div className="resource-filter-actions">
-        <Button onClick={()=>change({filter:{}})}>清空筛选</Button>
+        <Button onClick={()=>change({filter:{q:f.q}})}>清空筛选</Button>
         {c.section!=="smart" && <Button disabled={!page||writing} onClick={()=>{setName("");setSaving(true);}}>保存为智能视图</Button>}
         <Button variant="ghost" onClick={()=>setFilters(false)}>收起</Button>
       </div>

@@ -48,7 +48,10 @@ export function wallpaperTextPlan(low:Rgb,high:Rgb,panel:Rgb,ink:Rgb,threshold=4
   const compatible=alternatives.find(candidate=>(luminance(candidate.backing)>.5)===(luminance(panel)>.5))!;
   return compatible.alpha+.03<original.alpha?compatible:original;
 }
-export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false){
+export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false,surface:"window"|"canvas"|HTMLElement="window"){
+  // Desktop's wall spans the window. The phone canvas is centred with a
+  // width cap. Settings previews own both their local canvas and refreshes.
+  const preview=typeof surface==="string" ? undefined : surface;
   const markers=new Set<HTMLElement>();
   let frame=0,disposed=false,revision=0;
   const lastMeasure=new WeakMap<HTMLElement,string>();
@@ -65,15 +68,20 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
     const available=enabled&&!forced.matches&&!reduced.matches&&source.width>0&&source.height>0;
     if(!available){revision++;markers.forEach(clear);return;}
     const context=source.getContext('2d',{willReadFrequently:true});
-    const sx=source.width/Math.max(1,innerWidth),sy=source.height/Math.max(1,innerHeight);
+    // The decorative settings sample has its own cover crop. Use its painted
+    // pixels and local coordinates, never the wallpaper behind the window.
+    const bounds=surface==="window" ? undefined : source.getBoundingClientRect();
+    const sx=source.width/Math.max(1,bounds?.width ?? innerWidth);
+    const sy=source.height/Math.max(1,bounds?.height ?? innerHeight);
+    const left=bounds?.left ?? 0,top=bounds?.top ?? 0;
     const current=new Set<HTMLElement>();
-    for(const el of document.querySelectorAll<HTMLElement>('[data-aaos-wall-readable]')){
-      if(el.closest('[hidden],[inert],[aria-hidden=true]'))continue;
+    for(const el of (preview ?? document).querySelectorAll<HTMLElement>('[data-aaos-wall-readable]')){
+      if(el.closest(preview ? '[hidden],[inert]' : '[hidden],[inert],[aria-hidden=true]'))continue;
       const role=el.dataset.aaosWallReadable;
       const target=role==='large'?el.querySelector<HTMLElement>(':scope > span')??el:el;
       const r=target.getBoundingClientRect();
-      const x=Math.max(0,Math.floor(r.left*sx)),y=Math.max(0,Math.floor(r.top*sy));
-      const right=Math.min(source.width,Math.ceil(r.right*sx)),bottom=Math.min(source.height,Math.ceil(r.bottom*sy));
+      const x=Math.max(0,Math.floor((r.left-left)*sx)),y=Math.max(0,Math.floor((r.top-top)*sy));
+      const right=Math.min(source.width,Math.ceil((r.right-left)*sx)),bottom=Math.min(source.height,Math.ceil((r.bottom-top)*sy));
       if(right<=x||bottom<=y||getComputedStyle(el).visibility!=='visible')continue;
       current.add(el);
       const key=[revision,x,y,right,bottom].join(':');
@@ -106,9 +114,11 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
   const schedule=()=>{if(!enabled||disposed||frame)return;frame=requestAnimationFrame(()=>{frame=0;measure();});};
   // Only a custom gradient/image requires this check. Geometry/route changes
   // are coalesced and never cause a new wallpaper paint or lens renderer.
-  const observer=enabled?new MutationObserver(schedule):null;
+  // The preview is refreshed by OpticalBackdropPreview's existing draw cycle.
+  const observeWindow=enabled&&!preview;
+  const observer=observeWindow?new MutationObserver(schedule):null;
   observer?.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-sideglass-active-view','aria-hidden']});
-  if(enabled){
+  if(observeWindow){
     window.addEventListener('resize',schedule);window.addEventListener('hashchange',schedule);
     document.addEventListener('aaos-sideglass-dock-geometry',schedule,true);
     document.addEventListener(ADVANCED_GEOMETRY_EVENT,schedule);
@@ -117,7 +127,7 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
   }
   return {refresh:()=>{revision++;schedule();},dispose:()=>{
     disposed=true;cancelAnimationFrame(frame);observer?.disconnect();
-    if(enabled){
+    if(observeWindow){
       window.removeEventListener('resize',schedule);window.removeEventListener('hashchange',schedule);
       document.removeEventListener('aaos-sideglass-dock-geometry',schedule,true);
       document.removeEventListener(ADVANCED_GEOMETRY_EVENT,schedule);

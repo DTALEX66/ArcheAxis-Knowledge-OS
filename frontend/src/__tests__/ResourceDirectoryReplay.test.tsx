@@ -247,3 +247,18 @@ it("real P23 controls restore the refreshed row, scroll position and focus only 
   await screen.findByRole("button",{name:"预览 笔记-179"});
   expect(requests.at(-1)).toMatchObject({limit:60,cursor:"opaque-4"});
 },10000);
+
+it("does not append stale favorites across a concurrent organization change",async()=>{
+  const hook=start();
+  await count(hook,40);
+  // Membership did not change, so the cursor itself remains valid.
+  rows[0]={...rows[0],favorite:true};
+  revision++;
+  act(()=>hook.result.current.loadMore());
+  await waitFor(()=>expect(hook.result.current.page?.items[0].favorite).toBe(true));
+  expect(requests.map(request=>request.cursor)).toEqual([null,"opaque-0",null]);
+  expect(hook.result.current.page?.items).toHaveLength(40);
+  act(()=>hook.result.current.loadMore());
+  await count(hook,80);
+  expect(writes()).toHaveLength(0);
+});

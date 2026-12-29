@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Clock3, Folders, Inbox, LayoutGrid, ScanSearch, Star, X } from "lucide-react";
 import { PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
 import { AaosButton as Button } from "../design-system/AaosPrimitives";
@@ -13,8 +13,9 @@ import { coreCommand } from "../api/core";
 import type { AnchorResolutionDto } from "../api/generated/core-contract";
 import { pinKey, type ResourceItem, type ResourcePin, type ResourceQuery } from "../api/personalResources";
 import { useResourceDirectory } from "./useResourceDirectory";
+import { useResourceBatch } from "./ResourceBatch";
 import { ResourceInspector } from "./ResourceInspector";
-import { ResourceTools, initialCriteria, type Criteria, type ResourceSection } from "./ResourceTools";
+import { ResourceTools, initialCriteria, type Criteria, type Save, type ResourceSection } from "./ResourceTools";
 import { resourceCaption, dateText, itemTitle, kindIcon, kindLabel, libraries, stateLabel } from "./resourceLabels";
 import "./personal-assets.css";
 
@@ -102,6 +103,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   const origin=useRef<HTMLButtonElement|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const scroll=useRef(0);
+  const nextFocus=useRef<number>();
   const restoring=useRef<{top:number;pin?:string}>();
   const wasActive=useRef(active);
   const directory=useResourceDirectory(active,request(criteria));
@@ -109,7 +111,9 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   const title=sections.find(section=>section.key===criteria.section)!.label;
   const waitingCollection=criteria.section==="collections" && !criteria.collection;
   const visible=waitingCollection?undefined:page;
+  const rows=visible?.items??[];
   const text=criteria.filter.q??"";
+  const batch=useResourceBatch({active,page,rows,error,waiting:writing||loading||search!==text,organizeMany:directory.organizeMany});
   useEffect(()=>{
     if(search===text)return;
     const timer=setTimeout(()=>{
@@ -169,6 +173,13 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     return ()=>cancelAnimationFrame(frame);
   },[active,keepRailFocus,loading,visible,selectedKey,detail,error]);
 
+  useLayoutEffect(()=>{
+    const index=nextFocus.current;
+    if(index===undefined || loading)return;
+    nextFocus.current=undefined;
+    if(!active || error || document.activeElement!==document.body)return;
+    list.current?.querySelectorAll<HTMLButtonElement>(".resource-open")[index]?.focus();
+  },[active,loading,error,visible]);
   function update(next:Criteria){
     const nextText=next.filter.q??"";
     setSearch(nextText);
@@ -198,14 +209,14 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       else heading.current?.focus({preventScroll:true});
     });
   }
-  function select(pin:ResourcePin,button:HTMLButtonElement){
+  const select=useCallback((pin:ResourcePin,button:HTMLButtonElement)=>{
     ++routeIntent.current;
     scroll.current=list.current?.scrollTop??scroll.current;
     origin.current=button;
     setTrail([]);
     setRouteError("");
     choose(pin);
-  }
+  },[choose]);
 
   function fixed(item:ResourceItem){
     if(!onOpenReference || item.status==="withdrawn" || item.category==="authorization")return;
@@ -286,7 +297,6 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     criteria.section==="recent"&&criteria.sort==="viewed_desc"?"打开资源预览后，会在这里留下记录。":
     "在资料库添加原件或保存笔记后，回到这里就能浏览。";
   const showEmpty=!loading && !error && page && (!page.total || waitingCollection && !page.collections.length);
-  const rows=visible?.items??[];
   const titles=new Map(rows.filter(r=>r.pin.kind==="source").map(r=>[groupKey(r),itemTitle(r)]));
   const displayGroup=(item:ResourceItem)=>item.source_id===null && item.source_revision===null ? "independent" : groupKey(item);
   const sourceTitleGroups=new Map<string,string[]>();
@@ -307,17 +317,19 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     <PageHeader sideglassStage sideglassCompact="toolbar" headingRef={heading} headingProps={{tabIndex:-1}}
       eyebrow="我的资源" title={title} meta={visible ? <span aria-live="polite">{visible.total.toLocaleString("zh-CN")} 项{visible.next_cursor ? ` · 已显示 ${rows.length.toLocaleString("zh-CN")} 项` : ""}</span>:null}/>
     <div className="resource-work" onKeyDown={e=>{
-      if(e.key==="Escape" && !e.nativeEvent.isComposing && !e.defaultPrevented && selected &&
-        !document.querySelector('[aria-modal="true"],[role="listbox"]')){e.preventDefault();dismiss();}
+      if(e.key==="Escape" && !e.nativeEvent.isComposing && !e.defaultPrevented && (selected || batch.picking) &&
+        !document.querySelector('[aria-modal="true"],[role="listbox"]')){e.preventDefault();if(selected)dismiss();else batch.exit();}
     }}>
-      <ResourceTools criteria={{...criteria,filter:{...criteria.filter,q:search}}} update={update} page={page}
+      <ResourceTools selection={batch.button} criteria={{...criteria,filter:{...criteria.filter,q:search}}} update={update} page={page}
         grid={grid} setGrid={setGrid} size={size} setSize={setSize} save={change} writing={writing}
         loading={loading} reload={()=>{++routeIntent.current;directory.reload();}}/>
+      {batch.strip}
       {error?<div className="resource-feedback" role="alert">{error}<Button onClick={directory.reload}>重试</Button></div>:
         (routeError||notice) && <div className="resource-feedback" role="status">{routeError||notice}</div>}
       <div className="resource-stage" data-preview={selected?"open":"closed"}>
-        <div className="resource-browse-pane">
+        <div className="resource-browse-pane" data-picking={batch.picking}>
         {!grid && rows.length>0 && <div className="resource-list-heading" role="group" aria-label="资源列表列名">
+          {batch.picking && <span className="resource-pick-slot" aria-hidden/>}
           <div className="resource-list-fields">
             <span aria-hidden="true"/>
             <span>名称</span>
@@ -329,7 +341,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
           <span className="resource-star-spacer">收藏</span>
         </div>}
         <div className="resource-scroll" ref={list} onScroll={e=>{if(active&&!restoring.current)scroll.current=e.currentTarget.scrollTop;}}
-          role="region" aria-label="资源浏览区" aria-busy={loading} tabIndex={0}>
+          role="region" onKeyDown={moveWithinResources} aria-label="资源浏览区" aria-busy={loading} tabIndex={0}>
           {showEmpty && <div className="resource-empty">
             <Inbox size={34} aria-hidden/><h3>{empty}</h3><p>{emptyHelp}</p>
             {filtered?<Button onClick={()=>update({...criteria,filter:{},smart:""})}>清空搜索与筛选</Button>:
@@ -340,37 +352,17 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
             style={{"--resource-tile":size+"px"} as CSSProperties}>
             {rows.map((item,i)=>{
               const id=pinKey(item.pin);
-              const Icon=kindIcon(item.category);
-              const caption=resourceCaption(item);
-              const kind=kindLabel(item.category);
-              const secondary=!grid && caption===kind ? "" : !grid && caption.startsWith(kind+" · ") ? caption.slice(kind.length+3) : caption;
               const showGroup=criteria.group && (i===0 || displayGroup(rows[i-1])!==displayGroup(item));
               const date=criteria.sort==="viewed_desc"?item.viewed_at:criteria.sort==="created_desc"?item.created_at:item.updated_at;
-              return <li key={id} className="resource-unit" data-selected={selectedKey===id}>
-                {showGroup && <div className="resource-group">{groupTitle(item)}</div>}
-                <div className="resource-card">
-                  <button type="button" className="resource-open" aria-pressed={selectedKey===id} title={itemTitle(item)+" · "+caption}
-                    aria-label={"预览 "+itemTitle(item)} aria-description={[caption, "类型："+kind, "归属库："+libraries[item.library], "状态："+stateLabel(item.status), dateColumn+"："+dateText(date)].filter(Boolean).join("；")} onClick={e=>select(item.pin,e.currentTarget)}>
-                    <span className="resource-glyph" data-library={item.library}><Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/></span>
-                    <span className="resource-name"><strong>{itemTitle(item)}</strong>
-                      {secondary && <small>{secondary}</small>}</span>
-                    {!grid && <span className="resource-type">{kind}</span>}
-                    <span className="resource-library">{libraries[item.library]}</span>
-                    <span className="resource-status">{stateLabel(item.status)}</span>
-                    <span className="resource-date">{dateText(date)}</span>
-                  </button>
-                  {item.permissions.organize ? <button type="button" className="resource-star" aria-pressed={item.favorite}
-                    aria-label={(item.favorite?"取消收藏 ":"收藏 ")+itemTitle(item)} title={item.favorite?"取消收藏":"收藏"}
-                    disabled={writing} onClick={()=>void change({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
-                    <Star size={17} fill={item.favorite?"currentColor":"none"} aria-hidden/>
-                  </button> : !grid ? <span aria-hidden="true" className="resource-star-spacer"/> : null}
-                </div>
-              </li>;
+              return <ResourceRow key={id} item={item} grid={grid} dateColumn={dateColumn} date={date}
+                group={showGroup?groupTitle(item):undefined} selected={selectedKey===id}
+                picking={batch.picking} checked={batch.keys.has(id)} mark={batch.mark} select={select}
+                writing={writing} change={change}/>;
             })}
           </ul>}
           {loading && <p className="resource-more" role="status">正在读取资源…</p>}
           {visible?.next_cursor && !loading && <div className="resource-more">
-            <Button onClick={directory.loadMore}>加载更多 · {rows.length} / {visible.total}</Button>
+            <Button disabled={writing} onClick={event=>{if(!event.detail)nextFocus.current=rows.length;directory.loadMore();}}>加载更多 · {rows.length} / {visible.total}</Button>
           </div>}
         </div>
         </div>
@@ -388,4 +380,58 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       </div>
     </div>
   </PageShell>;
+}
+
+// Keep an appended window cheap. Items from prior pages retain their identity.
+// Rapid check/uncheck and opening the inspector need only update affected rows.
+const ResourceRow=memo(function ResourceRow({item,grid,selected,checked,picking,group,date,dateColumn,select,mark,writing,change}:{
+  item:ResourceItem;grid:boolean;selected:boolean;checked:boolean;picking:boolean;group?:string;
+  date:string|null;dateColumn:string;select:(pin:ResourcePin,button:HTMLButtonElement)=>void;
+  mark:(id:string,checked:boolean)=>void;writing:boolean;change:Save;
+}){
+  const Icon=kindIcon(item.category);
+  const caption=resourceCaption(item);
+  const kind=kindLabel(item.category);
+  const secondary=!grid && caption===kind ? "" : !grid && caption.startsWith(kind+" · ") ? caption.slice(kind.length+3) : caption;
+  return <li className="resource-unit" data-selected={selected} data-checked={checked}>
+    {group && <div className="resource-group">{group}</div>}
+    <div className="resource-card">
+      {picking && <label className="resource-pick-slot">
+        {item.permissions.organize && <input type="checkbox" checked={checked} aria-label={"选择 "+itemTitle(item)}
+          onChange={event=>mark(pinKey(item.pin),event.target.checked)}/>}
+      </label>}
+      <button type="button" className="resource-open" aria-pressed={selected} title={itemTitle(item)+" · "+caption}
+        aria-label={"预览 "+itemTitle(item)} aria-description={[caption, "类型："+kind, "归属库："+libraries[item.library], "状态："+stateLabel(item.status), dateColumn+"："+dateText(date)].filter(Boolean).join("；")} onClick={e=>select(item.pin,e.currentTarget)}>
+        <span className="resource-glyph" data-library={item.library}><Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/></span>
+        <span className="resource-name"><strong>{itemTitle(item)}</strong>
+          {secondary && <small>{secondary}</small>}</span>
+        {!grid && <span className="resource-type">{kind}</span>}
+        <span className="resource-library">{libraries[item.library]}</span>
+        <span className="resource-status">{stateLabel(item.status)}</span>
+        <span className="resource-date">{dateText(date)}</span>
+      </button>
+      {item.permissions.organize ? <button type="button" className="resource-star" aria-pressed={item.favorite}
+        aria-label={(item.favorite?"取消收藏 ":"收藏 ")+itemTitle(item)} title={item.favorite?"取消收藏":"收藏"}
+        disabled={writing} onClick={()=>void change({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
+        <Star size={17} fill={item.favorite?"currentColor":"none"} aria-hidden/>
+      </button> : !grid ? <span aria-hidden="true" className="resource-star-spacer"/> : null}
+    </div>
+  </li>;
+});
+
+function moveWithinResources(event:KeyboardEvent<HTMLDivElement>){
+  if(event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+    !["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
+  const target=event.target as HTMLElement;
+  const column=target.closest(".resource-open,.resource-star,.resource-pick-slot input");
+  if(!column)return;
+  const query=column.matches(".resource-open")?".resource-open":column.matches(".resource-star")?".resource-star":".resource-pick-slot input";
+  const items=Array.from(event.currentTarget.querySelectorAll<HTMLElement>(query+":not(:disabled)"));
+  const index=items.indexOf(column as HTMLElement);
+  if(index<0)return;
+  const grid=target.closest(".resource-grid");
+  const stride=grid ? Math.max(1,getComputedStyle(grid).gridTemplateColumns.split(" ").length) : 1;
+  const next=event.key==="Home"?0:event.key==="End"?items.length-1:index+(event.key==="ArrowDown"?stride:-stride);
+  event.preventDefault();
+  items[Math.max(0,Math.min(items.length-1,next))].focus();
 }

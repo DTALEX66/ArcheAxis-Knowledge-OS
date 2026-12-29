@@ -63,7 +63,7 @@ describe("workspace context commands (SIMULATED; native popup is mocked)", () =>
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 224, height: 300, top: 0, left: 0, right: 224, bottom: 300, x: 0, y: 0, toJSON() {} });
     render(<><button>工作区</button><WorkspaceContextMenu {...props()}/></>);
     fireEvent.contextMenu(screen.getByText("工作区"), { clientX: window.innerWidth, clientY: window.innerHeight });
-    const menu = screen.getByRole("menu"); expect(menu.style.left).toBe(`${window.innerWidth - 232}px`); expect(menu.style.top).toBe(`${window.innerHeight - 308}px`);
+    const menu = screen.getByRole("menu"); expect(menu.style.left).toBe(`${window.innerWidth - 224 - 24}px`); expect(menu.style.top).toBe(`${window.innerHeight - 308}px`);
   });
 
   it("keeps native resources alive after popup resolves and releases them before replacement/unmount", async () => {

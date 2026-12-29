@@ -135,8 +135,25 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    row styles. These are a list selection surface inside an existing pane,
    not separate glass action buttons; keep one row separator and one focus. */
 html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
-.space-view[data-space-page="23"] .resource-browse-pane .resource-card > button.resource-open {
-  background:none;color:inherit;border:0;box-shadow:none;text-align:start;
+.space-view[data-space-page="23"] .resource-work {
+  & .resource-card > button:is(.resource-open,.resource-star) {
+    background:none;color:inherit;border:0;box-shadow:none;text-align:start;
+  }
+  & .resource-list .resource-open {padding:6px 12px;min-height:48px}
+  & .resource-grid .resource-open {padding:12px}
+  & .resource-card .resource-star {
+    padding:0;color:var(--res-muted);border-radius:50%;
+    &:is(:hover,:focus-visible) {background:var(--res-choice);color:var(--aaos-text)}
+    &[aria-pressed=true] {color:var(--commercial-link)}
+  }
+  & .resource-mode {
+    align-self:center;padding:3px;gap:2px;box-shadow:none;border:1px solid var(--res-line);
+    background:var(--res-tint);border-radius:14px;
+    & button {padding:4px 10px;min-height:32px;background:transparent;box-shadow:none;border:0;border-radius:10px}
+    & button[aria-pressed=true] {background:var(--aaos-raised);color:var(--commercial-link)}
+  }
+  & .resource-search {background:color-mix(in srgb,var(--commercial-panel) 60%,transparent)}
+  & .resource-search > input[type=search] {background:none;box-shadow:none;border:0}
 }
 .resource-card .resource-name,.resource-card .resource-name :is(strong,small) {
   text-align:start;justify-self:stretch;align-self:stretch;
@@ -148,6 +165,10 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
 }
 .resource-card .resource-name {display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;align-items:stretch}
 .resource-card .resource-name strong {font-size:var(--ax-text-ui);font-weight:600}
+.resource-work .resource-card .resource-name small {
+  color:color-mix(in srgb,var(--aaos-text) 76%,var(--commercial-panel));
+  line-height:1.55;
+}
 .resource-card .resource-name :is(small,strong) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .resource-card :is(small,.resource-date,.resource-status,.resource-library,.resource-type) {font-size:var(--ax-text-caption);color:var(--res-muted)}
 .resource-list :is(.resource-date,.resource-status,.resource-library,.resource-type),
@@ -252,3 +273,54 @@ html[data-aaos-theme] .aaos-dialog-content.resource-fullscreen {
   display:inline-block;max-inline-size:100%;color:var(--commercial-fg);
   line-height:1.5;overflow-wrap:anywhere;
 }
+
+
+/* Selection belongs to the current list. Its review uses the existing
+   modal surface so the footer stays reachable at every desktop height. */
+/* Keep the toolbar still while the label switches from 多选 to 退出多选. */
+.personal-assets .resource-tools .resource-batch-toggle {
+  min-inline-size:calc(4em + 50px);justify-content:center;gap:6px;
+}
+.personal-assets .resource-tools .resource-batch-toggle[aria-pressed="true"] {
+  border-color:var(--ax-accent);background:var(--res-choice);color:var(--commercial-fg);
+}
+.personal-assets .resource-tools .resource-batch-toggle:focus-visible {
+  outline:2px solid var(--ax-focus-ring);outline-offset:2px;
+}
+.resource-batch-strip,.resource-batch-status,.resource-batch-actions,.resource-batch-fields {
+  display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;
+}
+.resource-batch-strip {
+  border-block:1px solid var(--res-line);padding-block:6px;font-size:var(--ax-text-ui);
+}
+.resource-batch-strip > span {margin-inline-end:auto}
+.resource-unit[data-checked=true] .resource-card {background:var(--res-choice);border-radius:12px}
+.resource-work .resource-pick-slot {
+  display:grid;place-items:center;min-width:36px;min-height:36px;margin:0;flex:0 0 36px;
+}
+.resource-work .resource-pick-slot input[type=checkbox] {
+  width:18px;height:18px;min-height:0;min-width:0;padding:0;margin:0;cursor:pointer;accent-color:var(--commercial-link);
+}
+.resource-grid .resource-pick-slot {position:absolute;inset-block-start:12px;inset-inline-start:12px;z-index:1}
+.resource-work .resource-pick-slot:has(input) {cursor:pointer}
+.resource-pick-slot:empty {pointer-events:none}
+.resource-batch-dialog.aaos-dialog-content {width:min(560px,90vw);max-height:min(78dvh,750px)}
+.resource-batch-fields {align-items:flex-end}
+.resource-batch-fields > * {flex:1;min-width:160px}
+.resource-batch-items {
+  margin:14px 0;padding:0;min-height:56px;max-height:34dvh;overflow:auto;overscroll-behavior:contain;
+  border-block:1px solid var(--aaos-control-border);scroll-padding-block:8px;
+}
+.resource-batch-items > li {
+  min-width:0;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 8px;
+  content-visibility:auto;contain-intrinsic-block-size:auto 60px;
+}
+.resource-batch-items > li + li {border-top:1px solid var(--aaos-control-border)}
+.resource-batch-items > li > span {overflow-wrap:anywhere}
+.resource-batch-items small {display:block;color:var(--aaos-muted);margin-top:3px}
+.resource-batch-items strong {font-size:var(--ax-text-caption);font-weight:500;white-space:nowrap}
+.resource-batch-status {flex-wrap:nowrap;line-height:1.6;margin-block:8px 16px}
+.resource-batch-actions {justify-content:flex-end}
+.resource-scroll .resource-more {padding:14px 0 20px}
+.resource-scroll .resource-list .resource-card {content-visibility:auto;contain-intrinsic-block-size:auto 54px}
+.resource-scroll .resource-grid .resource-card {content-visibility:auto;contain-intrinsic-block-size:auto calc(176px + var(--resource-tile) * .48)}

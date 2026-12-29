@@ -433,9 +433,9 @@ it("SIMULATED: delayed pinned Canvas bytes verify after editing without replacin
   changed.content![0].content = [{ type:"text", text:"等待原件期间输入" }];
   act(() => { box.editor!.commands.setContent(decodeEditorContent(changed), {emitUpdate:true}); });
   fireEvent.click(screen.getByRole("button", {name:"属性与引用"}));
-  expect(screen.getByText("已绑定；原件读取尚未核对")).toBeInTheDocument();
+  expect(screen.getByText("已关联，原件版本待核对")).toBeInTheDocument();
   await act(async () => release());
-  await screen.findByText("原件身份、版本与字节已核对");
+  await screen.findByText("与关联时的原件版本一致");
   expect(screen.getByRole("textbox", {name:"文档草稿"})).toHaveTextContent("等待原件期间输入");
   fireEvent.click(screen.getByText("导出已保存文档", {selector:"summary"}));
   fireEvent.click(screen.getByRole("button", {name:"Canvas 已保存版导出到产品资料目录"}));
@@ -756,7 +756,7 @@ it.each([["create","unmount"],["create","workspace"],["draft","unmount"],["draft
   if(operation==="draft"){
     fireEvent.click(create);
     // Creation opens the saved document and replaces the first editor mount.
-    await screen.findByText("文档已读取；保存不要求来源引用或审核。");
+    await screen.findByText("文档已打开。");
     await act(async()=>{await session.flush();});
     await waitFor(()=>{
       const current=screen.getByRole("textbox",{name:"文档草稿"}) as HTMLElement&{editor?:Editor};

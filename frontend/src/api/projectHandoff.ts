@@ -24,8 +24,9 @@ export async function verifyProposalFingerprint(proposal: ContextProposal, expec
   const actual = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("");
   if (actual !== expected) throw new Error("预览指纹与原上下文引用不符，未打开正文。");
 }
+export const MAX_PROPOSAL_BYTES = 65_536;
 export function parseContextProposal(text: string): ContextProposal {
-  if (new TextEncoder().encode(text).length > 65_536) throw new Error("上下文引用超过64KiB，未发送。");
+  if (new TextEncoder().encode(text).length > MAX_PROPOSAL_BYTES) throw new Error("上下文引用超过64KiB，未发送。");
   let value: unknown;
   try { value = JSON.parse(text); } catch { throw new Error("请输入完整的上下文引用JSON。"); }
   // JSON.parse会静默覆盖重名键；在已校验语法的有限输入上另检解码后的键名。

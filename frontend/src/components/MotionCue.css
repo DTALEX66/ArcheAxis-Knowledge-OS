@@ -1,0 +1,19 @@
+.aaos-motion-cue {
+  display:inline-grid;
+  place-items:center;
+  inline-size:20px;
+  block-size:20px;
+  flex:none;
+  line-height:1;
+  vertical-align:middle;
+  pointer-events:none;
+}
+.aaos-motion-cue > :is(svg,canvas) {grid-area:1/1}
+.aaos-motion-cue > canvas {display:block;width:100%;height:100%}
+.aaos-motion-cue:has(canvas[data-ready]) > svg {visibility:hidden}
+.companion-character-identity .companion-character-state .aaos-motion-cue {margin-inline-end:4px}
+.appearance-sample-heading button .aaos-motion-cue {inline-size:24px;block-size:24px}
+@media (prefers-reduced-motion:reduce), (forced-colors:active) {
+  .aaos-motion-cue > canvas {display:none}
+  .aaos-motion-cue:has(canvas[data-ready]) > svg {visibility:visible}
+}

@@ -242,7 +242,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* Native web form chrome is replaced by one field shape. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page]
-  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .aaos-dialog-content *)) {
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .expression-node > textarea, .aaos-dialog-content *)) {
   box-sizing:border-box;
   min-height:var(--aaos-control-h);
   padding:7px 12px;
@@ -254,7 +254,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page]
-  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):focus-visible:not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .aaos-dialog-content *)) {
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):focus-visible:not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .expression-node > textarea, .aaos-dialog-content *)) {
   outline:2px solid var(--aaos-focus);outline-offset:1px;border-color:var(--aaos-focus);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
@@ -262,9 +262,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* An icon in a control keeps its size. A squeezed icon reads as a broken glyph. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page] :is(button,[role=button]) > svg {flex:none;}
-/* 列表项里的按钮是标题，不是居中标签。 */
+/* 用户内容可跨行，保持列表标题左对齐。工具组沿用自身布局。 */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-  .space-view[data-space-page] :is(ul,ol) li > button {text-align:start;}
+  .space-view[data-space-page] :is(ul,ol) li > button:only-of-type:not(:where(
+    [role], [aria-haspopup], [data-variant], [role=toolbar] *, nav *, .aaos-dialog-content *,
+    .fusion-classroom *, .tide-original-scroll *, .research-original-view *)) {
+  min-width:0;max-width:100%;text-align:start;justify-content:flex-start;
+  white-space:normal;overflow-wrap:anywhere;
+}
 /* 学习库的练习区：状态与空状态按内容宽度铺满。 */
 .practice-start > :is(.aaos-empty,.aaos-banner) {justify-self:stretch;}
 
