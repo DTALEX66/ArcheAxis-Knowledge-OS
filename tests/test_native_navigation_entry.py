@@ -635,6 +635,26 @@ def status_mast(*, opened=False):
             '<button aria-label="全部页面，打开产品导航">全部页面</button></div></details></nav></div>')
 
 
+def evaluate_mast(script, markup, *, summary_x=20, button_x=160, occluded=False):
+    """SIMULATED viewport geometry; execute the real probe observer."""
+    settings = json.dumps({"summary": summary_x, "button": button_x, "occluded": occluded})
+    prefix = "const fixture=" + settings + r""";
+const v=document.defaultView;
+Object.defineProperty(v,'innerWidth',{value:1280});
+Object.defineProperty(v,'innerHeight',{value:800});
+const summary=document.querySelector('summary[aria-keyshortcuts="Control+Alt+J"]');
+const button=document.querySelector('button[aria-label="全部页面，打开产品导航"]');
+v.HTMLElement.prototype.getBoundingClientRect=function(){
+ const left=this===summary?fixture.summary:this===button?fixture.button:0;
+ return {left,top:10,width:100,height:30};
+};
+document.elementFromPoint=(x,y)=>fixture.occluded?document.body:
+ x>=fixture.summary&&x<fixture.summary+100?summary:
+ x>=fixture.button&&x<fixture.button+100?button:document.body;
+"""
+    return evaluate("{" + prefix + "}" + script, markup)
+
+
 @pytest.mark.parametrize("opened", [False, True])
 def test_library_object_navigation_opens_the_mast_once_before_the_exact_drawer_trigger(opened):
     open_scope = harness_helper('library_object_navigation_scope')
@@ -656,9 +676,9 @@ def test_library_object_navigation_opens_the_mast_once_before_the_exact_drawer_t
                        '<li><button>对象</button></li>' * 4 + '</ul></section>')
 
     def wait(script):
-        assert evaluate(script, markup)
+        assert evaluate_mast(script, markup)
 
-    scope = open_scope(lambda script: evaluate(script, markup), wait, pytest.fail, click_xpath=click)
+    scope = open_scope(lambda script: evaluate_mast(script, markup), wait, pytest.fail, click_xpath=click)
     assert len(clicks) == (1 if opened else 2)
     assert scope.endswith("//ul[@aria-label='资料库对象导航']")
 
@@ -672,9 +692,64 @@ def test_library_object_navigation_never_replays_a_refused_mast_click():
         raise RuntimeError("element not interactable")
 
     with pytest.raises(RuntimeError, match="element not interactable"):
-        open_scope(lambda script: evaluate(script, status_mast()), lambda script: None, pytest.fail,
+        open_scope(lambda script: evaluate_mast(script, status_mast()), lambda script: None, pytest.fail,
                    click_xpath=denied)
     assert len(clicks) == 1 and '/summary[' in clicks[0]
+
+
+@pytest.mark.parametrize("opened,fixture", [
+    (False, {"summary_x": 1300}),
+    (False, {"occluded": True}),
+    (True, {"button_x": 1300}),
+    (True, {"occluded": True}),
+])
+def test_library_object_navigation_rejects_unreachable_control_before_input(opened, fixture):
+    open_scope = harness_helper('library_object_navigation_scope')
+    clicks = []
+    observe = lambda script: evaluate_mast(script, status_mast(opened=opened), **fixture)
+    with pytest.raises(AssertionError, match="not hit-reachable"):
+        open_scope(observe, lambda script: None, pytest.fail, click_xpath=clicks.append)
+    assert clicks == []
+
+
+@pytest.mark.parametrize("width,height,work_width,work_height,expected", [
+    (1280, 800, 1920, 1032, "PASS"),
+    (1600, 900, 1920, 1032, "PASS"),
+    (960, 624, 1024, 720, "ENVIRONMENT_VIEWPORT_UNAVAILABLE"),
+    (1280, 624, 1600, 720, "ENVIRONMENT_VIEWPORT_UNAVAILABLE"),
+    (960, 624, 1920, 1032, "NATIVE_VIEWPORT_MISMATCH"),
+    (1280, 799, 1344, 896, "NATIVE_VIEWPORT_MISMATCH"),
+    (960, 624, 0, 0, "VIEWPORT_UNAVAILABLE_UNCLASSIFIED"),
+    (0, 800, 1920, 1032, "INVALID_MEASUREMENT"),
+])
+def test_installed_default_viewport_uses_actual_measurement_without_input(
+        width, height, work_width, work_height, expected):
+    verify = harness_helper('verify_default_native_viewport')
+    attempt, observations = {}, []
+    def observe(script):
+        # Execute the actual read-only observer with mocked DOM screen values,
+        # never substitute these for the native qualification receipt.
+        prefix = "const v=document.defaultView;"
+        # The observer declares v itself, so put the mock in its own block.
+        prefix = "{"+prefix+f"Object.defineProperty(v,'innerWidth',{{value:{width}}});" \
+            + f"Object.defineProperty(v,'innerHeight',{{value:{height}}});" \
+            + f"Object.defineProperty(v.screen,'availWidth',{{value:{work_width}}});" \
+            + f"Object.defineProperty(v.screen,'availHeight',{{value:{work_height}}});}}"
+        result = evaluate(prefix + script, "")
+        observations.append(result)
+        return result
+    if expected == "PASS":
+        verify(observe, attempt, (1280, 800))
+    else:
+        with pytest.raises(RuntimeError, match="viewport"):
+            verify(observe, attempt, (1280, 800))
+    assert len(observations) == 1
+    evidence = attempt["default_viewport"]
+    assert evidence["status"] == expected
+    assert evidence["scope"] == "NATIVE_DEFAULT_VIEWPORT_PRECONDITION_ONLY"
+    assert evidence["measurement"]["logical_client"] == {"width": width, "height": height}
+    assert evidence["required_startup_work_area"] == {"width":1344,"height":896}
+    assert evidence["measurement"]["available_screen_css"] == {"width": work_width, "height": work_height}
 
 
 def test_activity_shortcut_checks_the_unique_visible_center_and_real_embedded_owner():

@@ -562,6 +562,53 @@ def wait_for_native_frontend(js, launch_attempt, *, timeout=30):
         time.sleep(min(.15, remaining))
 
 
+def verify_default_native_viewport(js, launch_attempt, required):
+    """Measure the real installed WebView; never resize/emulate its viewport."""
+    observed = js(r"""
+const v=document.defaultView,s=v.screen;
+return {
+  logical_client:{width:v.innerWidth,height:v.innerHeight},
+  outer_css:{width:v.outerWidth,height:v.outerHeight},
+  screen_css:{width:s.width,height:s.height},
+  available_screen_css:{width:s.availWidth,height:s.availHeight},
+  device_pixel_ratio:v.devicePixelRatio
+};
+""")
+    evidence = {
+        "scope": "NATIVE_DEFAULT_VIEWPORT_PRECONDITION_ONLY",
+        "required_logical_client": {"width": required[0], "height": required[1]},
+        # Match the formal host's normal-window decoration/taskbar margins
+        # (src-tauri/src/main.rs: startup_window_size).
+        "required_startup_work_area": {"width": required[0] + 64, "height": required[1] + 96},
+        "measurement": observed,
+        "status": "INVALID_MEASUREMENT",
+    }
+    launch_attempt["default_viewport"] = evidence
+    client = observed.get("logical_client", {}) if isinstance(observed, dict) else {}
+    width, height = client.get("width"), client.get("height")
+    if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
+        raise RuntimeError("Installed native viewport measurement invalid")
+    if width < required[0] or height < required[1]:
+        available = observed.get("available_screen_css", {})
+        work_width, work_height = available.get("width"), available.get("height")
+        if (type(work_width) is not int or type(work_height) is not int
+                or work_width <= 0 or work_height <= 0):
+            evidence["status"] = "VIEWPORT_UNAVAILABLE_UNCLASSIFIED"
+        elif work_width < required[0] + 64 or work_height < required[1] + 96:
+            evidence["status"] = "ENVIRONMENT_VIEWPORT_UNAVAILABLE"
+        else:
+            # Sufficient observed screen area but a too-small actual WebView
+            # must remain a distinct window/probe failure, not a runner excuse.
+            evidence["status"] = "NATIVE_VIEWPORT_MISMATCH"
+        raise RuntimeError(
+            f"Installed default viewport {evidence['status']}: actual {width}x{height}, "
+            f"requires at least {required[0]}x{required[1]} logical client pixels; "
+            "see actual screen/work-area measurement (SUP-043/SUP-049)"
+        )
+    evidence["status"] = "PASS"
+    return evidence
+
+
 def compatible_edge_versions(driver_version: str, runtime_version: str) -> bool:
     """Microsoft requires matching major/minor/build; patch updates are compatible.
 
@@ -725,6 +772,14 @@ def library_object_navigation_scope(js, wait, ui_click, *, click_xpath=None):
 const visible=n=>!!n && n.getClientRects().length>0 && !n.disabled &&
  !n.closest('[hidden],[aria-hidden="true"],[inert],[aria-disabled="true"]') &&
  getComputedStyle(n).visibility==='visible' && getComputedStyle(n).pointerEvents!=='none';
+const actionable=n=>{
+ if(!visible(n))return false;
+ const r=n.getBoundingClientRect(),v=document.defaultView;
+ const x=r.left+r.width/2,y=r.top+r.height/2;
+ if(!(r.width>0&&r.height>0&&x>=0&&y>=0&&x<v.innerWidth&&y<v.innerHeight))return false;
+ const hit=document.elementFromPoint(x,y);
+ return !!hit&&(hit===n||n.contains(hit));
+};
 const fusion=document.querySelector('.app-shell[data-fusion-workspace]');
 if(!fusion)return {trigger:visible(document.querySelector('button[aria-label="全部页面，打开产品导航"]'))||
  visible(document.querySelector('button[aria-label="打开产品导航"]'))};
@@ -737,13 +792,18 @@ const button=buttons?.length===1?buttons[0]:null;
 const summary=center?.querySelector(':scope > summary[aria-keyshortcuts="Control+Alt+J"]');
 const owned=visible(rail)&&visible(summary)&&button?.closest('details')===center;
 return {fusion:true,opened:!!center?.open,trigger:!!owned&&(!center.open||visible(button)),
- ready:!!owned&&center.open&&visible(button)&&!button.closest('details:not([open])')};
+ actionable:!!owned&&(center.open?actionable(button):actionable(summary)),
+ ready:!!owned&&center.open&&actionable(button)&&!button.closest('details:not([open])')};
 """
     observed = js(observation)
     assert observed["trigger"], "Compact object navigation has no visible product navigation trigger"
     # Radix unmounts the previous drawer; never dispatch the trigger under a closing overlay.
     wait("return !document.querySelector('.ui-navigation-drawer')")
     if observed.get("fusion"):
+        # Rects alone may describe a control beyond the actual client area.
+        # Re-observe after any closing drawer, and fail before dispatching input.
+        observed = js(observation)
+        assert observed["trigger"] and observed["actionable"], "Product navigation control is not hit-reachable in the actual viewport"
         assert click_xpath is not None, "Native disclosure control unavailable"
         owner = ("//*[@data-fusion-workspace]//nav[@aria-label='工作区入口']"
                  "//details[@data-workspace-status-center]")
@@ -2310,6 +2370,10 @@ def main():
         assert request("GET", f"/session/{session}/window/handles"), "Actual WebDriver window missing"
         request("POST", f"/session/{session}/timeouts", {"script":30000})
         wait_for_native_frontend(js, receipt["launch_attempts"][-1])
+        if args.installer:
+            window_authority = load("native_window_authority", REPO / "scripts/window_acceptance.py")
+            verify_default_native_viewport(js, receipt["launch_attempts"][-1],
+                                           window_authority.DEFAULT_VIEWPORT)
         launch_navigation = load("launch_rendered_navigation", REPO / "scripts/probes/aaos01_grouped_owner_loop.py")
         navigation_evidence = receipt.setdefault("navigation_entry", [])
         launch_controls = launch_navigation.GroupedUI(js, wait, ui_element,

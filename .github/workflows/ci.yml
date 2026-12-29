@@ -1722,6 +1722,54 @@ jobs:
           if (-not $sevenzip) { $sevenzip = 'C:/Program Files/7-Zip/7z.exe' }
           python -B scripts/ci/prepare_windows_ocr.py --project-root . --root .project-local/task-runtime/aaos01-ocr-tools --sevenzip $sevenzip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare actual hosted Windows display for the native default viewport
+        shell: powershell
+        run: |
+          # This changes only the disposable GitHub-hosted runner's display.
+          # Do not force the app window past the physical work area or emulate CSS viewport.
+          $receiptPath = '.project-local/task-runtime/aaos01-webdriver/display-preflight/receipt.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $receiptPath) -Force | Out-Null
+          $receipt = [ordered]@{schema='archeaxis/native-display-preflight/v1'; status='WAITING'; required_startup_work_area=@{width=1344;height=896}; scope='HOSTED_DISPLAY_PRECONDITION_ONLY'}
+          try {
+            if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+              throw 'Real Windows display preparation is limited to disposable GitHub-hosted runners'
+            }
+            Add-Type -AssemblyName System.Windows.Forms
+            function Get-PrimaryDisplayObservation {
+              $screen = [System.Windows.Forms.Screen]::PrimaryScreen
+              if ($null -eq $screen) { throw 'No primary Windows display available' }
+              return [ordered]@{device=$screen.DeviceName; bounds_width=$screen.Bounds.Width; bounds_height=$screen.Bounds.Height; work_width=$screen.WorkingArea.Width; work_height=$screen.WorkingArea.Height}
+            }
+            $receipt.before = Get-PrimaryDisplayObservation
+            $receipt.after = $receipt.before
+            if ($receipt.before.work_width -lt 1344 -or $receipt.before.work_height -lt 896) {
+              $displayCommand = Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue
+              $receipt.supported_command = ($null -ne $displayCommand)
+              if ($null -eq $displayCommand) {
+                throw 'Required native work area unavailable; Windows Set-DisplayResolution is not supported on this runner'
+              }
+              $receipt.requested_physical_mode = @{width=1920;height=1080}
+              Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+              $deadline = [DateTime]::UtcNow.AddSeconds(10)
+              do {
+                $receipt.after = Get-PrimaryDisplayObservation
+                if ($receipt.after.work_width -ge 1344 -and $receipt.after.work_height -ge 896) { break }
+                Start-Sleep -Milliseconds 250
+              } while ([DateTime]::UtcNow -lt $deadline)
+            }
+            if ($receipt.after.work_width -lt 1344 -or $receipt.after.work_height -lt 896) {
+              throw 'Required native work area unavailable after real Windows display preparation'
+            }
+            # Still require measured logical WebView 1280x800 on each installed launch.
+            $receipt.status = 'PASS_DISPLAY_PRECONDITION'
+          } catch {
+            $receipt.status = 'ENVIRONMENT_VIEWPORT_UNAVAILABLE'
+            $receipt.error = $_.Exception.Message
+            throw
+          } finally {
+            $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $receiptPath -Encoding utf8
+            $receipt | ConvertTo-Json -Depth 6 -Compress | Write-Output
+          }
       - name: Verify the installed NSIS lifecycle
         shell: pwsh
         env:
