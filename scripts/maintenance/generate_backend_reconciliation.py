@@ -42,6 +42,9 @@ INTEROP_OVERLAY = OUT_DIR / "AAOS-INTEROP-STATUS-20261227.csv"
 FUTURE = OUT_DIR / "AAOS-FUTURE-EXTENSION-SLOTS.md"
 FRONTEND_RESPONSES = ROOT / "frontend/src/api/core.ts"
 UI_PAGES_TS = ROOT / "frontend/src/presentation/uiPages.ts"
+WORKSPACE_RAIL = ROOT / "frontend/src/components/FusionWorkspaceRail.tsx"
+HANDOFF_READER = ROOT / "frontend/src/components/ProjectHandoffReader.tsx"
+UI_AUTHORITY = ROOT / "docs/current/AAOS-UI-AUTHORITY.json"
 
 WIRE_READY = "已实现（接口就绪，叶级未核）"
 INTEROP_STATE = "部分（互通方向登记）"
@@ -990,7 +993,7 @@ def a_wiring_bucket(state: str) -> str:
     return BUCKET_RESERVED
 
 
-def ui_entry_points() -> tuple[list[dict], list[dict]]:
+def ui_entry_points() -> tuple[list[dict], list[dict], list[dict]]:
     text = UI_PAGES_TS.read_text(encoding="utf-8")
     pages = [
         {"page_id": pid, "label": label, "group": group, "space": space, "implemented": impl == "true"}
@@ -999,18 +1002,33 @@ def ui_entry_points() -> tuple[list[dict], list[dict]]:
         )
     ]
     assert len(pages) == 23, f"expected 23 UI pages, got {len(pages)}"
-    primary = []
-    for var in ("UI_DAILY_ENTRY_POINTS", "UI_FIXED_ENTRY_POINTS"):
+
+    def entries(var: str) -> list[dict]:
         m = re.search(rf"export const {var}[^=]+= \[(.*?)\];", text, re.S)
         assert m, var
-        for label, pid, ids in re.findall(
-            r'\{\s*label:\s*"([^"]+)",\s*pageId:\s*"(\d+)",\s*pageIds:\s*\[([^\]]*)\]\s*\}', m.group(1)
-        ):
-            primary.append(
-                {"label": label, "page_id": pid, "page_ids": re.findall(r'"(\d+)"', ids)}
+        return [
+            {"label": label, "page_id": pid, "page_ids": re.findall(r'"(\d+)"', ids)}
+            for label, pid, ids in re.findall(
+                r'\{\s*label:\s*"([^"]+)",\s*pageId:\s*"(\d+)",\s*pageIds:\s*\[([^\]]*)\]\s*\}', m.group(1)
             )
-    assert len(primary) == 7, f"expected 7 primary entries, got {len(primary)}"
-    return pages, primary
+        ]
+
+    primary = entries("UI_DAILY_ENTRY_POINTS")
+    fixed = entries("UI_FIXED_ENTRY_POINTS")
+    assert len(primary) == 6 and [n["page_id"] for n in fixed] == ["19"]
+    grouped = [pid for entry in primary + fixed for pid in entry["page_ids"]]
+    assert sorted(grouped) == sorted(p["page_id"] for p in pages)
+    # The last control on the rail opens a dialog. It has no page to navigate to.
+    rail = WORKSPACE_RAIL.read_text(encoding="utf-8")
+    reader = HANDOFF_READER.read_text(encoding="utf-8")
+    assert re.search(r'pageId\s*===\s*"19"\s*\?\s*"settings"\s*:\s*"primary"', rail)
+    assert re.search(r'kind\s*===\s*"primary"\)\.map\(entry\)\}\s*<ProjectHandoffReader\s+navigation\s*/>', rail)
+    nav = json.loads(UI_AUTHORITY.read_text(encoding="utf-8"))["navigation_increment"]
+    assert [n["page_id"] for n in primary] + ["GLOBAL-COLLAB"] == nav["desktop_page_ids"]
+    assert [n["label"] for n in primary] + ["协作"] == nav["desktop"]
+    assert "<span>协作</span>" in reader and 'page="GLOBAL-COLLAB"' in reader
+    primary.append({"label": nav["desktop"][-1], "page_id": None, "page_ids": [], "global_tool": "GLOBAL-COLLAB"})
+    return pages, primary, fixed
 
 
 # ---------------------------------------------------------------------------
@@ -1239,7 +1257,7 @@ def build_outputs() -> dict[Path, str]:
     core_doc = json.loads(CORE_DOC_SCHEMA.read_text(encoding="utf-8"))
     defs = core_doc["$defs"]
     native_cmd_names, native_cmd_details = load_native_tauri_commands()
-    pages_meta, primary_nav = ui_entry_points()
+    pages_meta, primary_nav, fixed_tools = ui_entry_points()
 
     cap_list = json.loads(CAP_MAP.read_text(encoding="utf-8"))["capabilities"]
     fam_counts = Counter(c["state"] for c in cap_list)
@@ -1711,6 +1729,9 @@ def build_outputs() -> dict[Path, str]:
                 "docs/current/AAOS-INTEROP-STATUS-20261227.csv",
                 "frontend/src/api/core.ts",
                 "frontend/src/presentation/uiPages.ts",
+                "frontend/src/components/FusionWorkspaceRail.tsx",
+                "frontend/src/components/ProjectHandoffReader.tsx",
+                "docs/current/AAOS-UI-AUTHORITY.json",
             ],
         },
         "bridge_contract": {
@@ -1760,10 +1781,11 @@ def build_outputs() -> dict[Path, str]:
             ],
         },
         "primary_navigation_seven_entries": primary_nav,
+        "independent_tool_entries": fixed_tools,
         "ui_constraints_for_a": {
             "note": "布局/主题/视觉由 A 负责与验收，B 不改前端；此处仅固定 B 侧交付时遵守的产品边界。",
             "themes": ["薄边毛玻璃（默认白）", "扁平卡片（共享结构）"],
-            "primary_nav_rule": "七一级导航单行（顺序见 primary_navigation_seven_entries）",
+            "primary_nav_rule": "七项单行居中。协作打开全局交接面板，设置为独立工具入口。",
             "viewports": {
                 "primary_acceptance": ["1280x800", "1920x1080"],
                 "secondary_recheck": ["1600x900"],
@@ -1886,9 +1908,9 @@ def build_outputs() -> dict[Path, str]:
         "",
         "### P23「我的资源」与 535 `landing_page` 的关系",
         "",
-        f"- 前端真实页面：`uiPages.ts` 中 `page(\"23\", \"我的资源\", ...)`，space 为 `\"my-assets\"`；七一级导航顺序由 "
-        "`UI_DAILY_ENTRY_POINTS`（工作台 01、我的资源 23、资料库 02、学习库 06、研究库 05、AI 库 13）+ "
-        "`UI_FIXED_ENTRY_POINTS`（设置 19）组成（完整列表见 JSON `primary_navigation_seven_entries`）。",
+        "- P23（`my-assets`）聚合资料库、学习库、研究库和 AI 库的本地索引，保留原件、派生和版本归属，不增加第五种业务存储。",
+        "- `FusionWorkspaceRail` 在六个 `UI_DAILY_ENTRY_POINTS` 之后挂载协作工具 `ProjectHandoffReader`"
+        "（`GLOBAL-COLLAB`，仅本机固定引用预览）。设置 P19 和子页沿用独立分组 `independent_tool_entries`。",
         f"- placement CSV 的 `landing_page` 列没有 `P23`（计数 0），但有 **{p16_pr_count}** 行落在 `P16` 且携带 "
         "`personal_resources_*` 上下文命令——这是历史落点登记，**不影响** P23 页面本身真实使用 `personal_resources_*` 接口。"
         "另外 `PersonalResourceItem.page` 取值限定为 `01`–`22`（索引条目指回原业务落点页，不含 `23`）。",
@@ -1972,7 +1994,7 @@ def build_outputs() -> dict[Path, str]:
         "## 7. 主题、导航与视口边界（A 验收项，B 仅声明不代签）",
         "",
         "- 两套主题（薄边毛玻璃 / 扁平卡片）共享同一 DOM/结构语义；默认白偏好，保留显式黑/白/系统选择。",
-        "- 七一级导航单行（工作台、我的资源、资料库、学习库、研究库、AI 库、设置）。",
+        f"- 一级导航单行居中（{'、'.join(item['label'] for item in primary_nav)}）。设置在工具区独立打开。",
         "- 主验收视口 `1280×800`、`1920×1080`，复核 `1600×900`；`960` 窄窗验收已取消；"
         "移动端由桌面反推并移除桌面不可用项。截图、Rive/OpenDesign 与视觉验收由 A 完成，B 不宣称视觉已验收。",
         "",

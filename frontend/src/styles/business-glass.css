@@ -323,6 +323,34 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
     --business-frame-padding:clamp(12px,1.25vw,20px);
     --business-scroll-padding:0 4px 8px 0;
+    /* Keep the sticky editor tools out of the caret's reveal area. */
+    & > [data-business-scroll-owner="reader-body"]:not([hidden]) {scroll-padding-block-start:64px}
+  }
+  /* The default inspector fits the three short facts and closed disclosures.
+     Long values, tags, versions and open panels stay in the same scrollport. */
+  & .space-view[data-space-page="03"] .stitch-reader-details > [data-business-scroll-owner="reader-inspector"]:not(.reader-study-pane) {
+    --business-scroll-padding:2px 6px 16px 4px;
+    & > [data-document-properties] {
+      margin:0 0 8px;
+      & > div {display:grid;grid-template-columns:minmax(0,5.5em) minmax(0,1fr);gap:8px;padding-block:5px}
+      & dd {margin:0;overflow-wrap:anywhere}
+    }
+    & > .saved-document-metadata {margin-block:8px}
+    /* Only short empty states share a row. Real tags and citations keep
+       their full width, and enlarged text can wrap without clipping. */
+    & > .saved-document-metadata:has(> .document-tag-chips > p:only-child),
+    & > [data-section="anchors"]:has(> p.muted:last-child) {
+      display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;
+      & > :is(h4,p,.document-tag-chips) {margin-block:0}
+      & > :is(details,[role="status"]) {flex:1 0 100%;min-inline-size:0}
+    }
+    & > details {margin-block:0;padding-block:0}
+    & > details > summary,& > .saved-document-metadata > details > summary {
+      box-sizing:border-box;min-block-size:36px;padding-block:7px;line-height:1.55;
+    }
+    & > details[open] {padding-block-end:10px}
+    & > [data-section="anchors"] {margin-block:6px}
+    & > button {margin-block-end:8px}
   }
   & .space-view[data-space-page="03"] .stitch-reader-spread[data-business-glass-frame="peer"] {
     flex-wrap:nowrap;

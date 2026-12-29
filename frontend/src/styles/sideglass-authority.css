@@ -1185,7 +1185,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
         }
         & :is(.research-stage-content,.tide-original-scroll) {
           flex:1 1 0;min-block-size:0;max-block-size:none;overflow-y:auto;
-          overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding:8px;
+          overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding:12px;
+          padding-block-end:16px;overflow-wrap:anywhere;
+          & :is(summary,button,input,textarea,select) {scroll-margin-block:8px}
         }
       }
     }

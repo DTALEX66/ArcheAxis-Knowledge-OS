@@ -634,6 +634,6 @@
 | `docs/current/AAOS-LEARNING-ABSORPTION.json` | `53e70241d8b973fa8b7f8fe497100fa900a8344e0a2814612af14fcd6a599c91` |
 | `docs/current/AAOS-KNOWLEDGE-COMPATIBILITY-MATRIX.json` | `d581b8d22362200dfdffbd65b6364b2084ad805eda679345a401826dc480e21f` |
 | `frontend/src/presentation/uiPages.ts` | `afdbd41fb4d64367da26b47ddb3b905081af1a9890c6c455173a96f4871f6600` |
-| `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `3658e696cb45a2d93225cc9c36aad03c380b5ff5d59d92ae998571d6a2d7ffff` |
+| `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `837e4f38392b9e6fb296816d0fe793f540fc83c20f4f3060e4c6df7a92fdc611` |
 
 复生成/校验：`python -B scripts/maintenance/generate_capability_interface_docs.py --check`。生成物变化意味着输入或代码注册表变化，需重跑测试并更新唯一执行记录中的真实进度。后续新同版回执（如本轮重建宿主/新矩阵）由 Lead 在生成器的 `RECEIPT` 常量与 `RUNTIME_VERIFIED` 依据中更新后重生成；不要手改本文件，否则 `--check` 会失败。

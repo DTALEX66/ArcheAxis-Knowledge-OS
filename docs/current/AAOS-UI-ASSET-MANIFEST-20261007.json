@@ -23,14 +23,51 @@
       "sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327",
       "bytes": 16058,
       "source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
-      "role": "Owner-selected horizontal title-bar brand for both themes",
+      "role": "Owner-revised 2026-12-29 horizontal vector master for both themes",
+      "supersedes": {
+        "commit": "348edf5fad6a219dd1829f081c17957fac5f37b7",
+        "path": "frontend/src/assets/brand/AAOS-2.svg",
+        "bytes": 18083,
+        "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb",
+        "status": "HISTORICAL_ONLY"
+      },
+      "referenced_by": [
+        "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
+        "mobile/assets.manifest.json"
+      ],
+      "status": "OWNER_SOURCE_BYTES_MATCH"
+    },
+    {
+      "path": "frontend/src/assets/brand/AAOS-glass.png",
+      "bytes": 50917,
+      "sha256": "8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176",
+      "canvas": [592, 354],
+      "source": "frontend/src/assets/brand/AAOS-2.svg",
+      "source_sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327",
+      "role": "Transparent glass composite using the current vector outline and existing glass artwork",
       "referenced_by": [
         "frontend/src/design-system/theme.ts",
         "frontend/src/app/App.tsx",
         "frontend/src/components/BrandHeader.tsx",
-        "frontend/src/components/StatusBar.tsx"
+        "frontend/src/components/StatusBar.tsx",
+        "frontend/src/spaces/StitchSettingsSpace.tsx",
+        "mobile/assets.manifest.json"
       ],
-      "status": "OWNER_SOURCE_BYTES_MATCH; FORMAL_THEME_IMPORT_CONFIRMED"
+      "status": "FORMAL_THEME_IMPORT_CONFIRMED"
+    },
+    {
+      "path": "frontend/src/assets/brand/AAOS-glass-4K.png",
+      "bytes": 970982,
+      "sha256": "63558468ec3a44d00e8ba5d36a85c4430f7d1f30ebf664732ac0da803a005421",
+      "canvas": [3840, 2160],
+      "source": "frontend/src/assets/brand/AAOS-2.svg",
+      "source_sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327",
+      "role": "High-density transparent glass composite, 4K export canvas",
+      "referenced_by": [
+        "frontend/src/design-system/theme.ts",
+        "frontend/src/app/App.tsx"
+      ],
+      "status": "FORMAL_THEME_IMPORT_CONFIRMED"
     },
     {
       "path": "src-tauri/icons/icon.png",

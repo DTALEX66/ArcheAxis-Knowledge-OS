@@ -27,7 +27,7 @@
 | 窗口验收 | [SUP-049](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228) 恢复 [SUP-043](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-acceptance-20261221) 的两档窗口。一级导航始终单行，保留 SUP-048 的正式页面与入口增量。历史尺寸与旧式表单仅供追溯。 |
 | 唯一 UI 设计与后续修改 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)。依 [SUP-044 决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225) 选择 Sideglass，正式 React/Tauri 承载业务实现；旧 Tide-Liquid 只用于[历史复原](docs/history/20261225-sideglass-supersession/README.md)。统一工作壳、状态中心、右检视与人/AI信息分层按[SUP-045 §40.7](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-shared-shell-and-inspector-20261226)。 |
 | 工作台与四库 | [业务分工和兼容范围](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)按 SUP-041 保留，界面以 SUP-044 为准。[Orbit V3.1](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)保留历史对照。 |
-| 正式客户端的标题栏标志 | SUP-038 选定[命名契约登记的 Owner 矢量源](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)。此前 PNG 对应历史构建。 |
+| 正式客户端的标题栏标志 | [SUP-052 合流复核](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-joint-qualification-20261229)更新 SUP-038 的原件指纹。两端使用[新版矢量横标及其透明玻璃衍生图](docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand)。 |
 | 首版窗口适配 | [Owner 原要求及澄清](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-window-fit-20261130)与 SUP-039 纠正了对旧显示基线的执行解释。验收沿[唯一闭环 V3 第 6 节](docs/truth/CLOSED_LOOP_DEFINITION.md#6-全链路验收场景与完成规则)。 |
 
 **更新约定**：新的Owner定位或定义决定，须同步相应唯一规范、本页入口、活动指针、决定/替代关系与来源映射；不只追加一份交接摘要。接手与讨论项目方向时先读本节及所指规范，再按需查看包内原文。原包不改字节、不重复展开，历史证据不改签。

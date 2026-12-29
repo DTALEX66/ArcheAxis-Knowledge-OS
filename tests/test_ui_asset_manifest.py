@@ -55,6 +55,28 @@ def test_the_theme_registry_imports_exactly_the_brand_assets_the_manifest_certif
     assert imports == certified, (sorted(imports), sorted(certified))
 
 
+def test_mobile_and_desktop_renders_share_the_current_vector_source() -> None:
+    items = {item["path"]: item for item in manifest()["items"]}
+    source = json.loads((MANIFEST.parent / "AAOS-VISUAL-SOURCE-INDEX.json").read_bytes())
+    vector = source["primary_source"]["existing_brand"]
+    mobile = json.loads((ROOT / "mobile/assets.manifest.json").read_bytes())["brand"]
+    master = items[vector["path"]]
+    for key in ("path", "sha256", "bytes"):
+        assert master[key] == mobile[key] == vector[key]
+    assert master["supersedes"]["status"] == "HISTORICAL_ONLY"
+    assert master["supersedes"]["sha256"] != master["sha256"]
+    for filename in ("AAOS-glass.png", "AAOS-glass-4K.png"):
+        item = items["frontend/src/assets/brand/" + filename]
+        assert item["source"] == vector["path"]
+        assert item["source_sha256"] == vector["sha256"]
+        with Image.open(ROOT / item["path"]) as image:
+            assert list(image.size) == item["canvas"]
+            assert image.mode == "RGBA"
+    render = mobile["render"]
+    for key in ("bytes", "sha256"):
+        assert items[render["path"]][key] == render[key]
+
+
 def test_a_superseded_asset_is_not_still_referenced_by_the_product() -> None:
     """The manifest's own history claim is only honest if the replaced file really left the surface."""
     retired = [item["path"] for item in manifest().get("superseded", [])]

@@ -242,8 +242,8 @@ def _remove_plain_tree(root: Path) -> None:
                     or getattr(entry_stat, "st_file_attributes", 0) & 0x400):
                 raise ValueError(f"linked scratch path appeared before deletion: {path}")
             if stat.S_ISDIR(entry_stat.st_mode):
+                # Each invocation removes its own directory, including the root.
                 remove(path)
-                os.rmdir(_io(path))
             elif stat.S_ISREG(entry_stat.st_mode):
                 if entry_stat.st_nlink != 1:
                     raise ValueError(f"hard-linked scratch file appeared before deletion: {path}")
@@ -526,19 +526,23 @@ def preview_reclaim(repo, plan_path, candidate_keys) -> dict:
     }
 
 
-def _record_reclaim(paths, key, removed) -> None:
+def _record_reclaim(paths, key, removed, remaining) -> None:
     dev_root = dev.safe_path(paths["dev"])
     run_dir = dev.safe_path(dev_root.joinpath(*PurePosixPath(key).parts))
     meta_path = dev.safe_path(run_dir / "run-metadata.json")
     metadata = json.loads(meta_path.read_text(encoding="utf-8"))
     now = _now_iso()
     history = list(metadata.get("reclaimed", [])) + removed
-    metadata["retention"] = "RUN_SCRATCH_RECLAIMED"
-    metadata["automatic_deletion"] = False
+    # A blocked tree still needs a fresh inventory and a new confirmed plan.
+    # Never grant eligibility here: preserve the original policy until complete.
+    if not remaining:
+        metadata["retention"] = "RUN_SCRATCH_RECLAIMED"
+        metadata["automatic_deletion"] = False
     metadata["reclaimed"] = history
     metadata["scratch"] = {
-        "state": "reclaimed",
-        "reclaimed_at": now,
+        "state": "partial" if remaining else "reclaimed",
+        "updated_at" if remaining else "reclaimed_at": now,
+        "remaining": remaining,
         "removed": [row["name"] for row in history],
         "bytes": sum(row.get("bytes", 0) for row in history),
     }
@@ -546,7 +550,7 @@ def _record_reclaim(paths, key, removed) -> None:
     with dev.ledger_transaction(paths) as ledger:
         entry = ledger["runs"].get(key)
         if entry is not None:
-            entry.update(retention="RUN_SCRATCH_RECLAIMED", automatic_deletion=False,
+            entry.update(retention=metadata["retention"], automatic_deletion=metadata["automatic_deletion"],
                          reclaimed=history, scratch=metadata["scratch"])
 
 
@@ -564,8 +568,9 @@ def execute_reclaim(repo, plan_path, candidate_keys, confirm) -> dict:
             key = candidate["key"]
             run_dir = dev.safe_path(dev_root.joinpath(*PurePosixPath(key).parts))
             removed = []
+            planned = sorted(candidate["paths"])
             try:
-                for name in sorted(candidate["paths"]):
+                for name in planned:
                     expected = candidate["paths"][name]
                     relative = expected["path"]
                     path = dev.safe_path(dev_root.joinpath(*PurePosixPath(relative).parts))
@@ -580,8 +585,7 @@ def execute_reclaim(repo, plan_path, candidate_keys, confirm) -> dict:
                     removed.append({"name": name, "path": relative, "bytes": stats["bytes"],
                                     "files": stats["files"], "removed_at": _now_iso()})
             finally:
-                if removed:
-                    _record_reclaim(paths, key, removed)
+                _record_reclaim(paths, key, removed, planned[len(removed):])
             removed_rows.append({"key": key, "removed": removed})
         return {
             "schema": RESULT_SCHEMA,

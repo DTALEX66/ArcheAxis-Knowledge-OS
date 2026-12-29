@@ -157,6 +157,17 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_joint_qualification_20261229": {
+      "role": "SUPPLEMENTAL_CURRENT_SCOPE",
+      "decision_id": "OWNER-JOINT-QUALIFICATION-20261229",
+      "date": "2026-12-29",
+      "supersession": "SUP-052",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-joint-qualification-20261229",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#joint-qualification-20261229",
+      "candidate": "work/aaos-final-20261229",
+      "scope": "Frozen A/B integration, four audit corrections, joint regression, ordinary candidate push, one free full CI and recovery verification. Additional P03/P05 scroll check at 1600x900.",
+      "boundary": "No parallel development, main or authority promotion, version change, release, Green or real data changes, branch/tag/worktree removal, model change, paid work or actual cache reclamation."
+    },
     "owner_version_no_release_20261228": {
       "role": "SUPPLEMENTAL_CURRENT_SCOPE",
       "decision_id": "OWNER-VERSION-NO-RELEASE-20261228",
@@ -3530,6 +3541,7 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
+    "joint_qualification_ref": "#/execution_control/owner_joint_qualification_20261229",
     "version_release_boundary_ref": "#/execution_control/owner_version_no_release_20261228",
     "current_dialogue_reconciliation_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#owner-audit-reconciliation-20261228",
     "glass_polish_ref": "#/execution_control/owner_glass_polish_20261228",

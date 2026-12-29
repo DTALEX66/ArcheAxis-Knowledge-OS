@@ -1,5 +1,7 @@
 # AAOS 后端与集成交付（2026-12-29 · 独立工作树）
 
+> **分线历史回执**　原文存于 B 最终提交，当前投影隐去本机绝对路径。合流结果及对旧计数的复核见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#joint-qualification-20261229)。
+
 > 本文件是任务 B 的后端/数据与集成交付记录，不是发布许可，不替代唯一执行记录的主线验收。
 > 仅处理 AAOS；未修改 `frontend/` 或任务 A 工作树，未改主题/布局/导航/版本号，未晋升 `main`、未删远端 refs、未发版。
 
@@ -10,7 +12,7 @@
 | 远端开发权威基线 | `integration/aaos-current@348edf5fad6a219dd1829f081c17957fac5f37b7`，tree `b48c46fee5c31a431c2080631d19a3c0f0ea37f7` |
 | 旧冻结主线 | `main` / `release/aaos-authority-20261226` 同为 `d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0`（未移动） |
 | 历史归档（最新） | `archive/aaos-history@23b643b63ddf040e1ed057e96c491e7a41c90a22`（双亲合并：第一父 `2c5f6711`、第二父 `dot` 尖端 `ab181a3a`，tree 与原归档完全相同 `30308284a04c8c504a0898b1891f4996250deeb8`，普通快进非强推，文件树零混入 `dot` 诊断文件）；旧尖端 `2c5f6711`（三父 `7087a94e`/`01f0418b`/`7dcae29f`）为其第一父祖先 |
-| 任务 B 独立分支/工作树 | `work/aaos-backend-qualification`，目录 `D:/All projects/aaos-backend-qualification`；与任务 A 的 `.project-local/worktrees/ui-a`（`work/aaos-frontend-polish`）完全隔离 |
+| 任务 B 独立分支/工作树 | `work/aaos-backend-qualification`，目录 `<B-worktree>`；与任务 A 的 `.project-local/worktrees/ui-a`（`work/aaos-frontend-polish`）完全隔离 |
 | 任务 B 首轮 P15 提交 | `66c8a4dad7ba50aeae9c0e12a3078ba77251520f`，tree `971f8015656f86c8a9b286fb2edb4a3e1820e317` |
 | 任务 B 后续提交链（均已普通推送） | `f41ee041`（文档绑定）→ `4f526114`（file_lock/stager/mock 等）→ `d99d8183` → `9b0a2c0d`（CI `52349534494` 受测提交）→ `d5137d98` → `7da8eee0` → `b76cf935`（linked worktree `.project-local` 边界）→ `5db9ab60`（探针诊断回执 + ASR 体下载 300s 预算，tree `df46f79e5edf9a7c9d9a77e863bef80ee1f1765a`）→ `900fd45586e3a19010ac7ccbee87ccf5b79da695`（环境注册表 WinError 448 fail-closed 等，tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`）→ `d9f36459`（交付文档更新）→ `44ca0ffe`（H01 linked-worktree 受控证据根契约）→ `8e04b289`（能力族 5/5/6 自动计算、169 逐操作 method/path 符号解析、A 接线合同与字节级 `--check`）→ `c4f3f1443cdb7ae236a5b21bfb4791ff02af39b1`（ASR 单次阻塞读真实限时） |
 | 任务 B 全量 pytest 终态绑定提交 | 两轮全量（约 40 分钟/轮）均绑定干净提交 `900fd45586e3a19010ac7ccbee87ccf5b79da695`（tree `f35d14f3c54b58eb1841a56ff509e9e58bc2234c`）。其后代码改动仅限 `check_h01_source_trace.py`、`generate_backend_reconciliation.py`、`prepare_common_asr.py` 及各自测试文件（均跑完对应定向回归，未改其他模块代码，故按「不重跑未变已过测试」原则不重复烧 40 分钟全量，定向结果见 §9–§11） |
@@ -133,7 +135,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 ### 5.2 本机验证边界
 
 - Python 3.12.13（`pytest 9.1.1`）：早期全量曾中止于 71%（仅作历史局部运行，不作 PASS 依据）；本轮已在干净提交上完成**两轮跑到终态的全量 `pytest tests/`**（见下表），不删断言、不放宽阈值、不绕过 Windows 安全限制。
-- 本机 Python 调用方式（重要可复现说明）：`ci-venv`/`venv312`/`venv313` 的 `Scripts/python.exe` 是 uv trampoline，因软链接目标解析报 `entity not found (os error 2)` 无法启动；且 `ci-venv` 不含 `markdown_it`（直接用 base Python 会导致 33 个 exchange 模块收集失败）。两轮终态全量均使用项目独立运行时 `D:\All projects\ArcheAxis-Knowledge-OS\.project-local\rt\runtime\python.exe`（自带 `markdown_it`，Python 3.12.13），经脚本将 `ci-venv` 的 `Lib/site-packages` **追加**到 `sys.path` 末尾（不改动任何虚拟环境目录），仅设置 `AAOS_PROBE_SOURCE_REPO='D:\All projects\ArcheAxis-Knowledge-OS'`（供 jsdom）与 UTF-8 环境变量，**未导出** `TESSERACT_CMD`/`TESSDATA_PREFIX`/`FFMPEG_CMD`/PATH 覆盖，未加 worktree `--basetemp`。正式运行前 `--collect-only` 实测 **10,799 tests collected，0 收集错误，exit 0**。
+- 本机 Python 调用方式（重要可复现说明）：`ci-venv`/`venv312`/`venv313` 的 `Scripts/python.exe` 是 uv trampoline，因软链接目标解析报 `entity not found (os error 2)` 无法启动；且 `ci-venv` 不含 `markdown_it`（直接用 base Python 会导致 33 个 exchange 模块收集失败）。两轮终态全量均使用项目独立运行时 `<storage-owner>\.project-local\rt\runtime\python.exe`（自带 `markdown_it`，Python 3.12.13），经脚本将 `ci-venv` 的 `Lib/site-packages` **追加**到 `sys.path` 末尾（不改动任何虚拟环境目录），仅设置 `AAOS_PROBE_SOURCE_REPO='<storage-owner>'`（供 jsdom）与 UTF-8 环境变量，**未导出** `TESSERACT_CMD`/`TESSDATA_PREFIX`/`FFMPEG_CMD`/PATH 覆盖，未加 worktree `--basetemp`。正式运行前 `--collect-only` 实测 **10,799 tests collected，0 收集错误，exit 0**。
 
 | 轮次 | 精确提交 / tree / 启动状态 | 终态计数与耗时 | 退出码与证据文件（Git 忽略的 `.project-local/qa/` 本地回执） |
 | --- | --- | --- | --- |
@@ -153,10 +155,10 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 | 宿主工具不可达导致真实重测与已提交索引/探针断言不符 | 5 | `tests/workflow/test_environment_registry.py::test_the_real_manifest_reports_no_probe_failure_and_no_silent_substitution`；`tests/workflow/test_external_resources_index.py::test_declared_paths_resolve_on_this_host`、`test_a_green_index_cannot_certify_a_row_that_does_not_answer_again`、`test_the_index_and_the_runtime_resolver_agree_about_every_declared_path`、`test_the_index_and_the_runtime_agree_about_required_process_env` | 本批已修好「注册表遇 WinError 448 直接崩溃退出」的代码缺陷（builder 现在能完整产出 LF 报告）。剩余红是诚实业务断言：本沙箱内 `tesseract`/`tesseract-languages`/`python` 声明路径不可达，重测得 `unavailable`/`missing`，与此前在健康宿主生成的已提交 `external-resources-index.json` 中 `RESULT_VERIFIED`/`exists=true`/`TESSDATA_PREFIX` 不一致。未篡改已提交索引或测试断言去伪造一致。 |
 | 共享根布局历史残留（已清理并定向复验通过） | 1 | `tests/workflow/test_workspace_layout_contract.py::test_no_run_directory_sits_at_the_wrong_depth` | 全量测量到 `runs/` 根存在 `lnk-ctjdhg15`（内含 1 个 1 字节文件 `a`）。核查 mtime 为当日 02:24（早于两轮全量启动 03:58/04:42），且全仓无测试在 `runs` 根调用 `mkdtemp`，系此前一次手动链接测试的遗留垃圾目录。已核实内容后用非递归 `unlink`/`rmdir` 清除该单一目录；立即重跑该测试**通过**。 |
 | 共享根存储容量超既有预算（预存状态，需 Owner 决策） | 1 | `tests/workflow/test_workspace_layout_contract.py::test_growth_budgets_are_recorded_and_respected` | 共享主根 `build/`、`runs/` 超过 `config/runtime-storage-governance.json` 预算。测试文本本身声明「exceeding a budget needs a decision, not an automatic delete」；按规则不自动删除共享构建/运行证据，记为 Owner 容量决策待办。 |
-| 历史本地源字节缺失的按设计 fail-closed（ERROR at setup） | 14（ERROR） | `tests/workflow/test_h01_source_trace.py` 模块全部 14 项（`test_real_input_source_preservation_and_96_22_270_coverage`、`test_missing_historical_locator_cannot_hide_270_coverage`、`test_duplicate_namespace_locator_fails`、`test_original96_row_hash_tamper_fails`、`test_invented_target_or_erased_disposition_fails`、`test_missing_original_page_row_fails`、`test_missing_or_false_pass_child_fails`、`test_invented_independent_lexical_match_fails`、`test_source_container_hash_tamper_fails`、`test_97_table_never_claims_all_original_bodies_or_public_artifacts`、`test_wrong_current_authority_or_progress_db_fails`、`test_source_root_cannot_widen_project_boundary`、`test_retirement_never_exempts_a_missing_input`、`test_strict_check_requires_even_retired_outputs`） | 全部在同一个 module fixture `current_sources` 失败。`SOURCE-REGISTER.json` 登记的 `original96.file` 指向 `D:\All projects\ArcheAxis-Knowledge-OS\.project-local\task-runtime\aaos-task-planning-20261009\sources\...\04_需求与能力保留矩阵.csv`：在 B linked worktree 下不在 `scope` 子路径内；即使用主根 `validate` 验证，也实测抛 `FileNotFoundError`（该历史解包目录已不存在）。测试文件首行 docstring 明确规定「Missing local registered source bytes fail collection/setup honestly; this gate is not an automatically enabled cloud-CI gate」，云端 CI 中按 `CI` 环境跳过。未放宽 `safe_path` 的 `relative_to` 边界，保留 14 项 ERROR 诚实记录。 |
+| 历史本地源字节缺失的按设计 fail-closed（ERROR at setup） | 14（ERROR） | `tests/workflow/test_h01_source_trace.py` 模块全部 14 项（`test_real_input_source_preservation_and_96_22_270_coverage`、`test_missing_historical_locator_cannot_hide_270_coverage`、`test_duplicate_namespace_locator_fails`、`test_original96_row_hash_tamper_fails`、`test_invented_target_or_erased_disposition_fails`、`test_missing_original_page_row_fails`、`test_missing_or_false_pass_child_fails`、`test_invented_independent_lexical_match_fails`、`test_source_container_hash_tamper_fails`、`test_97_table_never_claims_all_original_bodies_or_public_artifacts`、`test_wrong_current_authority_or_progress_db_fails`、`test_source_root_cannot_widen_project_boundary`、`test_retirement_never_exempts_a_missing_input`、`test_strict_check_requires_even_retired_outputs`） | 全部在同一个 module fixture `current_sources` 失败。`SOURCE-REGISTER.json` 登记的 `original96.file` 指向 `<storage-owner>\.project-local\task-runtime\aaos-task-planning-20261009\sources\...\04_需求与能力保留矩阵.csv`：在 B linked worktree 下不在 `scope` 子路径内；即使用主根 `validate` 验证，也实测抛 `FileNotFoundError`（该历史解包目录已不存在）。测试文件首行 docstring 明确规定「Missing local registered source bytes fail collection/setup honestly; this gate is not an automatically enabled cloud-CI gate」，云端 CI 中按 `CI` 环境跳过。未放宽 `safe_path` 的 `relative_to` 边界，保留 14 项 ERROR 诚实记录。 |
 
 - 计数自洽：2 + 7 + 2 + 1 + 5 + 1 + 1 = **19 failed**，另 **14 errors**，合计 33 个非 PASS 项；其余 **10,202 passed、566 skipped**（跳过项主要为平台/可选引擎/云端标记分支）。第 1 轮多出的 `lnk-ctjdhg15` 之外的 3 个修复项均已逐一定向+全量双重确认转绿。
-- Rust 本机 `cargo test -p archeaxis-domain` 受阻：外部工具链 `D:/All projects/OS External Configuration/10-toolchains/msvc` 中存在 `cl.exe`/`vcvars64.bat`，但沙箱安全策略禁止 `reg.exe`，导致 `libsqlite3-sys` bundled sqlite3 编译无法完成；未绕过该限制，以云端 `rust-vnext` PASS 为当前 Rust 证据，本机未验项如实保留。
+- Rust 本机 `cargo test -p archeaxis-domain` 受阻：外部工具链 `<toolchain-root>/msvc` 中存在 `cl.exe`/`vcvars64.bat`，但沙箱安全策略禁止 `reg.exe`，导致 `libsqlite3-sys` bundled sqlite3 编译无法完成；未绕过该限制，以云端 `rust-vnext` PASS 为当前 Rust 证据，本机未验项如实保留。
 - 外部工具链限制：`OS External Configuration/.../scoop/apps/.../current` 为不可遍历装入点（`WinError 448`）；本地测试通过 `PATH`/`TESSERACT_CMD`/`TESSDATA_PREFIX` 指向非 junction 版本目录（ffmpeg 8.1.2、tesseract 5.5.0.20241111、tessdata 4.1.0）运行通过，未修改系统安装。
 - 边界区分：云端 `rust-vnext`/`workers-vnext`/`contracts-vnext`/`desktop-fast` 是真实 CI；`browser-smoke` 与视觉矩阵为合成 Core/浏览器，不是原生或真机；安装版仅完成构建与部分旅程，未通过完整安装/升级/卸载/冷启动/数据恢复门。
 
@@ -217,7 +219,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 ### 9.1 H01 证据恢复与受控路径契约（提交 `44ca0ffe`）
 
-- 三份原始 ZIP 在外部统一归档 `D:/All projects/Project Archiving/_资料库/`（只读来源）按精确字节与 SHA-256 找到并核对：
+- 三份原始 ZIP 在外部统一归档 `<archive-library>/`（只读来源）按精确字节与 SHA-256 找到并核对：
   - `AAOS_最后任务包_20261009.zip`（54,636 B，SHA-256 `38c3680b8d96668be9b601796dc0e8362bcde01aa1b036494c0142255cf2ca55`）
   - `AAOS_补齐材料与分析增量_20261009.zip`（201,472 B，SHA-256 `1f7f957835b721fc09a88864fa55d548a865887b591f03e87a0996d0762d0ebb`）
   - 及 `validate` 必需的第三包 `AAOS_UI_补交_01_核心文档原型与素材_20261009.zip`（23,394,671 B，`capability-details.json` 来源）
@@ -248,7 +250,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 ### 10.1 在不触发 `reg.exe` 前提下完成同源码编译
 
-- 先前本机 Rust 构建失败根因是 `vcvars64.bat` / `cc` 默认初始化调用被沙箱黑名单禁止的 `reg.exe`。本轮**不调用也不绕过 `reg.exe`**，直接用磁盘上真实存在的 MSVC `14.44.35207`（`10-toolchains/msvc/VC/Tools/MSVC/14.44.35207`）与 Windows SDK `10.0.28000.0`（`C:/Program Files (x86)/Windows Kits/10`）显式组装 `PATH`、`INCLUDE`、`LIB`、`LIBPATH`，并直接调用 rustup toolchain 目录中的 `cargo.exe`/`rustc.exe` 1.97.1（绕开 rustup 代理），`CARGO_HOME` 指向项目规范缓存 `.project-local/cache/cargo`（含锁定的 `serde_json 1.0.157`，`--locked --offline` 解析通过；旧 `10-toolchains/cargo` 缓存只有 1.0.151/149 不够）。B 专属 `CARGO_TARGET_DIR` 位于 B 自有 `.project-local/build/rust-same-source`。
+- 先前本机 Rust 构建失败根因是 `vcvars64.bat` / `cc` 默认初始化调用被沙箱黑名单禁止的 `reg.exe`。本轮**不调用也不绕过 `reg.exe`**，直接用磁盘上真实存在的 MSVC `14.44.35207`（`10-toolchains/msvc/VC/Tools/MSVC/14.44.35207`）与 Windows SDK `10.0.28000.0`（`<Windows-SDK>`）显式组装 `PATH`、`INCLUDE`、`LIB`、`LIBPATH`，并直接调用 rustup toolchain 目录中的 `cargo.exe`/`rustc.exe` 1.97.1（绕开 rustup 代理），`CARGO_HOME` 指向项目规范缓存 `.project-local/cache/cargo`（含锁定的 `serde_json 1.0.157`，`--locked --offline` 解析通过；旧 `10-toolchains/cargo` 缓存只有 1.0.151/149 不够）。B 专属 `CARGO_TARGET_DIR` 位于 B 自有 `.project-local/build/rust-same-source`。
 - 结果（在提交 `c4f3f144`、工作树无未提交受控改动时编译）：
   - `cargo check -p archeaxis-api --locked --offline`：**30.39s 通过**（仅 5 个既有 dead-code 警告）。
   - `cargo build -p archeaxis-api --bin archeaxis-api --locked --offline`：**1m20s 通过**，产出 `archeaxis-api.exe` 43,587,072 B，**SHA-256 `18ad123d763cfa73e11ba649c64c9f8cc734f135bfc7eff476b5ad7112454b72`**。
@@ -301,7 +303,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 | --- | ---: | --- | --- |
 | H01 历史源字节/路径 `ERROR` | 14 errors | **本地已转绿**：证据恢复 + `evidence_roots` 契约后 `test_h01_source_trace.py` 37 passed | 已在本机 B 工作树实测 PASS |
 | 错深度残留目录 `lnk-ctjdhg15` | 1 failed | **本地已转绿**：核实为早于两轮全量创建的 1 字节手动残留后非递归删除，`test_no_run_directory_sits_at_the_wrong_depth` PASS；`storage_report` 现报 `0 entries at the wrong depth` | 已在本机实测 PASS |
-| D: 卷 `st_nlink` 不递减影响硬链接测试 | 2 failed（CAS 原子索引、foreign-pair 链接角色） | **在 C: NTFS 环境复验转绿**：同一未改测试用 `--basetemp=C:/Users/ALEX/AppData/Local/Temp/aaos-red-recheck` 运行，两项均 PASS（最小复现已证 D: 卷 unlink 后 `st_nlink` 仍为 2，C: 正常 2→1→2） | 正常 NTFS `st_nlink` 语义环境（C: 或云 runner）；代码与安全断言未改 |
+| D: 卷 `st_nlink` 不递减影响硬链接测试 | 2 failed（CAS 原子索引、foreign-pair 链接角色） | **在 C: NTFS 环境复验转绿**：同一未改测试用 `--basetemp=<isolated-NTFS-test-root>` 运行，两项均 PASS（最小复现已证 D: 卷 unlink 后 `st_nlink` 仍为 2，C: 正常 2→1→2） | 正常 NTFS `st_nlink` 语义环境（C: 或云 runner）；代码与安全断言未改 |
 | ffmpeg/tesseract 经 `PATH` 解析到 `scoop/shims` 失败 | 4 failed（`test_media_extractor` 2 项 + `test_bulk_media` 2 项） | **在正确工具 PATH 下复验转绿**：将非 junction `ffmpeg/8.1.2/bin` 加入 `PATH` 后运行（含整个 `test_media_extractor` 与 `test_bulk_media` 文件）全部 PASS | 工具 PATH 指向真实非 junction 版本目录的正常主机/CI |
 | MSVC `vcvars` 测试 `test_official_msvc_discovers_sdk_despite_broken_inherited_path` | 2 failed | 仍受沙箱黑名单 `reg.exe` 阻断（`vcvars` 内部执行 `reg query` 查 SDK；按安全规则不重试不绕过）。注意：纯磁盘路径 `INCLUDE/LIB` 下 cargo 编译 Rust Core 与 C 依赖已在本机成功（见 §10.1），失败仅限测试 `vcvars` 的注册表查询路径 | 正常无 `reg.exe` 禁令的 Windows 主机或云端 `windows-2022` |
 | 沙箱 junction 解析返回 `Errno 22`：`test_storage_report_link_measurement` | 1 failed | 即使换到 C: `--basetemp` 运行，仍因沙箱内「经 junction 打开目标文件返回 `Errno 22`」失败（`big.js` 读不到）；测试断言未改 | 非沙箱正常 Windows / CI runner |
@@ -325,7 +327,7 @@ Windows 本机全量 pytest 收集阶段暴露外部工具链路径含不受信�
 
 - A 最新已推送：`origin/work/aaos-frontend-polish@5d61e301516e061f0bde55c2626a0a2074c779ae`，A 本地工作树干净且与远端一致（`GIT_OPTIONAL_LOCKS=0` 只读核实）。A 相对共同祖先 `348edf5f` 改动 172 个文件（`frontend/` 154、`mobile/` 13、`tests/` 1、`scripts/a0_browser_smoke.py` 1、`docs/current/` 3 个 UI 资产/权威清单）；`crates/`、`src-tauri/`、`services/`、`packages/` 与 `frontend/src/api/core.ts` **均未改动**。
 - B（`959e0d50`）相对 `348edf5f` 改动 38 个文件。双方改动路径交集为 **0**；`git merge-tree --write-tree` 退出 0、零冲突。A 的视觉与前端文件与 B 的业务/脚本/测试文件在文件级完全分离。
-- 已在**独立合流预检工作树**（`D:/All projects/aaos-integration-precheck`，detached HEAD，未推送、不改 A 或 B 工作树）完成本地整合核验：双亲 `B=959e0d5043d1a0ecf7a83ed01a5bd323354d1a20` 与 `A=5d61e301516e061f0bde55c2626a0a2074c779ae`，本地合并提交 **`8ed072b1405635f4d76cd461b1c9c585218206b8`**，合并树 **`73fe7db9360a20536ac8895fc54ce42f2b7d77a6`**（与 `git merge-tree --write-tree` 预期 tree 逐字节一致）：
+- 已在**独立合流预检工作树**（`<precheck-worktree>`，detached HEAD，未推送、不改 A 或 B 工作树）完成本地整合核验：双亲 `B=959e0d5043d1a0ecf7a83ed01a5bd323354d1a20` 与 `A=5d61e301516e061f0bde55c2626a0a2074c779ae`，本地合并提交 **`8ed072b1405635f4d76cd461b1c9c585218206b8`**，合并树 **`73fe7db9360a20536ac8895fc54ce42f2b7d77a6`**（与 `git merge-tree --write-tree` 预期 tree 逐字节一致）：
   - `git diff A M -- frontend/` 为 **0 行**（A 视觉/组件 100% 原字节保留）；合并树 `crates`（`bd9632e3…`）与 `services`（`f2097ab2…`）与 B 完全相同（B 后端业务与同源码 Rust 实证原样成立）；A 的 `personalResources.ts` 仅调整 organize 回读不一致时的 `ApiError(502, ..., 'incompatible')` 文案/抛出方式，不改变 B 的合同与 `revision+1` 预期。
   - 合并树上通过：`generate_backend_reconciliation.py --check`（字节一致）、`check_path_conventions.py`、`check_document_authority.py`、`verify_ui_authority.py`（SUP-044，`reference_integrity=PASS`）。
   - 合并树上交叉测试 **120 passed**（`test_backend_reconciliation.py` 8 passed、A 改动的 `test_a0_browser_smoke.py` 22 passed、`test_grouped_native_owner_probe.py` 90 passed + 244 subtests passed；DOM 测试通过 `AAOS_PROBE_SOURCE_REPO` 指向已安装 jsdom 的主仓执行）。

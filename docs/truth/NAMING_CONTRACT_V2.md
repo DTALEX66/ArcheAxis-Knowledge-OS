@@ -49,7 +49,11 @@ V1 由 Owner 决策（2026-08-12）降级为历史记录；历史文档保留旧
 
 <a id="active-vector-brand"></a>
 
-Owner 2026-11-28 指定 `D:/All projects/矢量LOGO` 中的文件为最新版。正式标题栏使用其中的横版 [AAOS-2.svg](../../frontend/src/assets/brand/AAOS-2.svg)，18,083 字节，SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`。矢量路径、字标和完整画幅保留原文件，暗黑用白色显示，纯白用黑色显示。竖版 `AAOS-1.svg` 属于同套品牌。上表规定独立的产品名称及可读标签。[现行决定](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128)
+2026-12-29，Owner 确认亲自修改的横版 [AAOS-2.svg](../../frontend/src/assets/brand/AAOS-2.svg) 为唯一现行横标原件，16,058 字节，SHA-256 `71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327`。保持矢量路径、颜色、字标、比例和完整画幅。上表规定独立的产品名称及可读标签。竖版 `AAOS-1.svg` 属于同套品牌。
+
+桌面两种主题和 PWA 使用同源透明玻璃衍生图。常规尺寸为 `AAOS-glass.png`（592 × 354），桌面自 3 dppx 起选用 `AAOS-glass-4K.png`（3840 × 2160 画布）。两图采用新版轮廓和既有玻璃素材，4K 指导出画布尺寸。精确字节与来源见[资产清单](../current/AAOS-UI-ASSET-MANIFEST-20261007.json)和[手机共享合同](../current/AAOS-MOBILE-ASSET-CONTRACT.md)。
+
+[2026-11-28 决定](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128)的旧导出仅供历史恢复。旧件 18,083 字节，SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`，保存在 Git 对象 `348edf5fad6a219dd1829f081c17957fac5f37b7:frontend/src/assets/brand/AAOS-2.svg`。不得以旧字节覆盖新版或作为第二有效指纹。
 
 ## 2. 技术身份（目标契约）
 

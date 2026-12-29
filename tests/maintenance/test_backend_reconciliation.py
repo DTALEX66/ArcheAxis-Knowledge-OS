@@ -72,6 +72,20 @@ def test_535_unique_ids_and_26_future_slots_inside_not_added(handoff: dict):
     assert set(handoff["future_slots"]["ids"]) <= {r["id"] for r in rows}
 
 
+def test_navigation_separates_the_handoff_dialog_from_the_settings_group(handoff: dict):
+    primary = handoff["primary_navigation_seven_entries"]
+    assert [n["label"] for n in primary] == ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI 库", "协作"]
+    assert [n["page_id"] for n in primary] == ["01", "23", "02", "06", "05", "13", None]
+    assert primary[-1]["global_tool"] == "GLOBAL-COLLAB" and not primary[-1]["page_ids"]
+    settings, = handoff["independent_tool_entries"]
+    assert (settings["label"], settings["page_id"]) == ("设置", "19")
+    assert set(settings["page_ids"]) == {"15", "17", "18", "19"}
+    pages = handoff["ui_pages_p01_to_p23"]
+    assert len(pages) == 23
+    assert {p["page_id"] for p in pages if p["is_primary_nav_target"]} == {n["page_id"] for n in primary[:-1]}
+    assert {p["page_id"] for p in pages if p["primary_nav_label"] is None} == set(settings["page_ids"])
+
+
 def test_interop_185_join_overlay_without_claiming_pass(handoff: dict):
     caps = [c for c in handoff["capability_mapping"] if c["source"] == "兼容方向"]
     assert len(caps) == 185 and len({c["id"] for c in caps}) == 185
