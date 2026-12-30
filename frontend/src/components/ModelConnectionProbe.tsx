@@ -5,8 +5,9 @@ import {ApiError} from "../api/client";
 import type {ModelConfiguration,ModelProbeRequest,ModelProbeReceipt,ModelProbeCancelReceipt} from "../api/generated/model-configuration-contract";
 
 /** Saved identity only. No endpoint, arbitrary prompt, or credential is sent by this panel. */
-export function ModelConnectionProbe({configuration,profileId,disabled}:{
+export function ModelConnectionProbe({configuration,profileId,disabled,onObservation}:{
  configuration:ModelConfiguration;profileId:string;disabled:boolean;
+ onObservation?:(operation:ModelProbeRequest["operation"], outcome:"passed"|"unknown")=>void;
 }){
  const profile=configuration.profiles[profileId];
  const options=configuration.options?.[profileId],provider=options&&configuration.providers?.[options.provider_id];
@@ -22,7 +23,7 @@ export function ModelConnectionProbe({configuration,profileId,disabled}:{
  async function start(operation:ModelProbeRequest["operation"]){
   if(unavailable||active.current||destination!=="local"&&!external||operation==="inference"&&!usage)return;
   const request:ModelProbeRequest={workspace_id:configuration.workspace_id,restore_epoch:configuration.restore_epoch,revision:configuration.revision,profile_id:profileId,operation,request_id:crypto.randomUUID(),external_confirmed:destination!=="local"&&external,usage_confirmed:operation==="inference"&&usage,...(operation==="inference"?{feature:"text" as const}:{})};
-  active.current=request;setRunning(request);setMessage("");setExternal(false);setUsage(false);
+  active.current=request;setRunning(request);setMessage("");onObservation?.(operation,"unknown");setExternal(false);setUsage(false);
   if(operation==="inventory"){setDirectory(null);setPage(0);setQuery("");}else setInference(null);
   const generation=epoch.current;
   try{
@@ -31,6 +32,7 @@ export function ModelConnectionProbe({configuration,profileId,disabled}:{
    if(reply.profile_id!==profileId||reply.revision!==request.revision||reply.operation!==operation||
       (operation==="inventory"?(reply.status!=="DIRECTORY_READ"||reply.observed_model!==null||reply.usage!==null):
        (reply.status!=="INFERENCE_PASSED"||reply.observed_model!==profile.model||reply.models.length!==0)))throw Error("probe identity mismatch");
+   onObservation?.(operation,"passed");
    if(operation==="inventory"){setDirectory(reply);setMessage("目录读取成功，不代表推理或业务能力已验证。");}
    else{setInference(reply);setMessage("固定合成文本推理通过；未验证其他能力或用户业务。");}
   }catch(error){if(generation===epoch.current&&active.current?.request_id===request.request_id)setMessage(error instanceof ApiError?error.message:"检测未通过或结果未知。不会自动重试；请检查连接与授权。");}

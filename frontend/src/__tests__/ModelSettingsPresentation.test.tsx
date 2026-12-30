@@ -132,3 +132,29 @@ it("future model seam observes saved response scope and exact revision only, not
  expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
  expect(core.mock.calls).toEqual([["model_configuration_get"]]);expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
 });
+
+it("shows binding, directory and fixed-text receipt independently of business evidence; draft never inherits a saved probe",async()=>{
+ const user=await open();
+ const bound=screen.getByLabelText("AI 回答 / 深度");
+ const missing=screen.getByLabelText("AI 回答 / 快速");
+ expect(bound).toHaveAccessibleDescription("已配置 · 目录未检测 · 文本未检测 · 本用途业务未核");
+ expect(missing).toHaveAccessibleDescription("未配置");
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+ core.mockImplementation(async(op,args)=>{
+   if(op==="model_configuration_probe")return {operation:args.body.operation,profile_id:"local",revision:3,
+     status:args.body.operation==="inventory"?"DIRECTORY_READ":"INFERENCE_PASSED",models:args.body.operation==="inventory"?["same-model"]:[],
+     observed_model:args.body.operation==="inventory"?null:"same-model",usage:null};
+   throw new Error("unexpected operation");
+ });
+ await user.click(screen.getByRole("button",{name:"读取已保存连接目录"}));
+ await screen.findByText(/目录读取成功/);
+ expect(bound).toHaveAccessibleDescription("已配置 · 目录已读 · 文本未检测 · 本用途业务未核");
+ await user.click(screen.getByLabelText(/允许本次固定合成文本推理/));
+ await user.click(screen.getByRole("button",{name:"验证固定文本推理"}));
+ await screen.findByText(/固定合成文本推理通过/);
+ expect(bound).toHaveAccessibleDescription("已配置 · 目录已读 · 固定文本检测通过 · 本用途业务未核");
+ await user.selectOptions(missing,"local");
+ expect(missing).toHaveAccessibleDescription("配置草稿 · 待保存");
+ expect(bound).toHaveAccessibleDescription("配置草稿 · 待保存");
+ expect(core.mock.calls.filter(([op])=>op==="model_configuration_probe")).toHaveLength(2);
+});

@@ -110,6 +110,7 @@
 .model-purpose-matrix th:first-child { width:27%; overflow-wrap:anywhere; }
 .model-purpose-matrix :is(th,td) > label { margin:0; }
 .model-purpose-matrix select { max-width:100%; min-width:0; }
+.model-purpose-matrix .model-purpose-status,.model-purpose-matrix th[scope="row"] > small { display:block; font-size:var(--ax-font-small,13px); font-weight:400; line-height:1.4; margin-block-start:4px; overflow-wrap:anywhere; color:var(--ax-fg-secondary); }
 .model-save-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 @container (max-width: 735px) {
  .model-settings-workbench { grid-template-columns:minmax(0,1fr); gap:14px; }

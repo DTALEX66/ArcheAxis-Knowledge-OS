@@ -26,6 +26,16 @@ function profileUses(bindings:ModelConfiguration["bindings"],profileId:string,sk
   !(row.purpose==="material"&&row.lane===skipMaterial))
   .map(row=>purposeNames[row.purpose]+(row.lane==="deep"?"（深度）":"（快速）")))];
 }
+// A receipt here is evidence of a saved connection probe only. Neither this
+// description nor a compatible binding proves that a business path has run.
+const purposeRoute: Record<ModelPurpose,string> = {
+ answer:"本机文本",retest:"本机文本",material:"本机 / 授权外部文本",companion:"本机 / 授权外部文本",
+ document_check:"授权云端专业核验",embedding:"本机向量",rerank:"本机重排",
+ speech_input:"独立本机组件",speech_output:"独立本机组件",vision:"本机视觉",ocr:"专用识别组件",
+ course:"本机文本",research:"授权科研文本",
+};
+type ProbeObservation = Partial<Record<"inventory"|"inference","passed"|"unknown">>;
+const probeKey=(config:ModelConfiguration,id:string)=>JSON.stringify([config.workspace_id,config.restore_epoch,config.revision,id]);
 const blank: ModelProfile = {endpoint:lmStudio.endpoint,protocol:lmStudio.protocol,model:"",credential_ref:null,max_tokens:LM_STUDIO_DEFAULT_MAX_TOKENS,timeout_s:120};
 type ConnectionStatus = {status:"idle"|"testing"|"success"|"error";message?:string;latency_ms?:number};
 // Match the v1 domain validator. Never send a pasted raw secret in model_configuration_put.
@@ -60,6 +70,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const [profileQuery,setProfileQuery]=useState("");
  const [profileScope,setProfileScope]=useState<"all"|"local"|"cloud">("all");
  const [snapshot,setSnapshot]=useState<ModelConfiguration|null>(null);
+ const [probeObservations,setProbeObservations]=useState<Record<string,ProbeObservation>>({});
  const [showStructured,setShowStructured]=useState(false);
  const [draftProviders,setDraftProviders]=useState<NonNullable<ModelConfiguration["providers"]>>({});
  const [draftOptions,setDraftOptions]=useState<NonNullable<ModelConfiguration["options"]>>({});
@@ -168,7 +179,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
    editProfile({...profile,credential_ref:reference});setMessage("凭证已存入本机安全存储；请保存配置以绑定引用。");
   }catch{setFailure({action:"凭证写入错误",origin:{operation:"model_credential_create",result:"unconfirmed"}});setMessage("安全存储写入失败，输入已清空。");}finally{setSecret("");setBusy(false);}
  }
- async function load(){setDirectory(null);clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setPreferences(value.routing);setSpeech(value.speech);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
+ async function load(){setProbeObservations({});setDirectory(null);clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setPreferences(value.routing);setSpeech(value.speech);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
  async function save(){if(!snapshot||!changed)return;if(invalidCredentials){setMessage(credentialWarning);return;}setDirectory(null);clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:saveProfiles,bindings:materializeRouting({...routing,profiles:saveProfiles}),...(preferences?{routing:preferences}:{}),...(Object.keys(draftProviders).length?{providers:draftProviders}:{}),...(Object.keys(draftOptions).length?{options:draftOptions}:{})};if(speech)configuration.speech=speech;else delete configuration.speech;const value=await saveConfiguration(configuration,snapshot.profiles);setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setPreferences(value.routing);setSpeech(value.speech);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
    const status=(error as {status?:unknown}|null)?.status;
    setFailure({action:"模型配置保存错误",origin:error});
@@ -362,7 +373,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
       </div>
      </section>
     </div>
-    <ModelConnectionProbe key={JSON.stringify([snapshot.workspace_id,snapshot.restore_epoch,snapshot.revision,profileId])} configuration={snapshot} profileId={profileId} disabled={busy||quickBusy||dirty}/>
+    <ModelConnectionProbe key={probeKey(snapshot,profileId)} configuration={snapshot} profileId={profileId} disabled={busy||quickBusy||dirty}
+     onObservation={(operation,outcome)=>{const key=probeKey(snapshot,profileId);setProbeObservations(old=>({...old,[key]:{...old[key],[operation]:outcome}}));}}/>
     {showStructured&&<StructuredModelConnection profiles={draft} providers={draftProviders} disabled={busy||quickBusy} onCancel={()=>setShowStructured(false)} onAdd={(id,next,providerId,provider,options)=>{
       editing();setDraftProfiles({...profilesWithEdit(),[id]:next});setProfileId(id);setProfile(next);setProfileEdited(false);
       setDraftProviders({...draftProviders,[providerId]:provider});setDraftOptions({...draftOptions,[id]:options});setShowStructured(false);
@@ -372,7 +384,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
     {directory?.draftOnly&&chooseLocal}
     <section className="model-purpose-section" aria-label="各用途使用的配置">
      <h3>各用途使用的配置</h3>
-     <p>按领域分配模型。已配置不代表已完成真实推理或业务验收；没有绑定的用途不会自动外发请求。</p>
+     <p>按领域分配模型。已配置不代表已完成真实推理或业务验收；没有绑定的用途不会自动外发请求。下方检测状态仅对应本次设置页读取的已保存连接回执，未在此页核验实际业务结果。</p>
      <p>图像描述使用视觉快速通道，视频帧描述使用深度通道。当前视觉仅接入声明了视觉能力的本机 OpenAI 兼容或 Ollama 服务；无绑定时仍可处理视频音频与解码。</p>
      <div className="model-main-assignment"><h4>主模型</h4><p>按快速、深度分别设置一个或多个主模型。按顺序在保存时为兼容用途分配模型，保留手动绑定和禁用项。运行失败不会自动换模型。</p>
       {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
@@ -389,18 +401,27 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
         <label>本机语音合成<select aria-label="本机语音合成" className="aaos-input" value={speech?.tts??""} onChange={e=>changeSpeech({asr:speech?.asr??"disabled",tts:(e.target.value||"disabled") as NonNullable<ModelConfiguration["speech"]>["tts"]},"speech_output")}>
          <option value="" disabled>未配置</option><option value="installed">使用已安装的本机语音组件</option><option value="kokoro-v1_1-zh:zf_001">Kokoro 中文</option><option value="disabled">禁用</option>
         </select></label>
+        <p className="model-purpose-status">语音识别：{!speech?.asr?"未配置":speech.asr==="disabled"?"已禁用":dirty?"待保存":"已配置 · 本页未核验组件"}；语音合成：{!speech?.tts?"未配置":speech.tts==="disabled"?"已禁用":dirty?"待保存":"已配置 · 本页未核验组件"}</p>
         <p>音频使用独立本机组件，快速与深度共用此选择。外部音频协议暂未接入；选择不代表模型已安装或通过验收。</p>
         {preferences?.rules.some(r=>r.assignment==="disabled"&&(r.purpose==="speech_input"||r.purpose==="speech_output"))&&<p>旧通道禁用仍生效；重新选择对应音频组件可替换该旧标记。</p>}
         {speech&&<AaosButton onClick={()=>changeSpeech(undefined)}>清除音频配置</AaosButton>}
-       </div></td></tr>:category.purposes.length===0?<tr><td colSpan={3}>已保留扩展位置；尚未接入执行器。</td></tr>:category.purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}{purpose==="document_check"&&<small>云端 OpenAI 兼容接口；本机暂未接线</small>}</th>{lanes.map(lane=>{
+       </div></td></tr>:category.purposes.length===0?<tr><td colSpan={3}>已保留扩展位置；尚未接入执行器。</td></tr>:category.purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}<small>{purposeRoute[purpose]}{purpose==="ocr"?"；模型绑定预留":purpose==="document_check"?"；本机暂未接线":""}</small></th>{lanes.map(lane=>{
        if(purpose==="document_check"&&lane==="fast")return <td key={lane}><small>预留；专业核验使用深度通道</small></td>;
        const boundId=materializeRouting(routing).find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??"";
        const options=ids.filter(id=>candidateForPurpose(routing,id,purpose)||id===boundId);
        const rule=ruleFor(routing,purpose,lane);
        const selection=rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
-       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
+       const observation=probeObservations[probeKey(snapshot,boundId)];
+       const textProbe=observation?.inference==="passed"?"固定文本检测通过":observation?.inference==="unknown"?"文本检测未确认":"文本未检测";
+       const directoryProbe=observation?.inventory==="passed"?"目录已读":observation?.inventory==="unknown"?"目录检测未确认":"目录未检测";
+       const status=rule?.assignment==="disabled"?(dirty?"禁用草稿 · 待保存":"已禁用"):
+        !boundId?(purpose==="ocr"?"模型绑定预留；独立组件另验":rule?.assignment==="inherit"?"无兼容主模型":options.length?"未配置":"无兼容配置"):
+        dirty?"配置草稿 · 待保存":!candidateForPurpose(routing,boundId,purpose)?"已保存 · 此路线未适配":
+        `已配置 · ${directoryProbe} · ${textProbe} · 本用途业务未核`;
+       const statusId=`${budgetScopeId}-${purpose}-${lane}-status`;
+       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} aria-describedby={statusId} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
         <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit">随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
-       </select></label></td>;})}</tr>)}
+       </select></label><small id={statusId} className="model-purpose-status">{status}</small></td>;})}</tr>)}
       </tbody>)}
      </table>
     </section>
