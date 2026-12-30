@@ -448,7 +448,10 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
     decoded = extract(path, out_dir, frame_interval_ms=interval, max_frames=3, deadline=deadline, known_duration_ms=duration)
     stages = {"decode": {"state": "partial" if decoded["frame_errors"] or decoded.get("decode_errors") or not decoded["frames"] else "succeeded"}}
     transcript = {"text": "", "cues": [], "raw_cues": [], "alignment_issues": [], "alignment_status": "unlocated", "loss_receipt": None}
-    if decoded["audio_wav"]:
+    asr_blocked = os.environ.get("ARCHEAXIS_ASR_BLOCKED", "").strip()
+    if asr_blocked:
+        stages["asr"] = {"state": "failed", "reason": asr_blocked}
+    elif decoded["audio_wav"]:
         asr_path, temporary_audio = _asr_audio_path(Path(decoded["audio_wav"]["path"]))
         try:
             transcript = _run_asr(str(asr_path), model_path, language, device, _remaining(deadline, 240))

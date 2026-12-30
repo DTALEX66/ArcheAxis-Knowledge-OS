@@ -10,6 +10,8 @@ mod model_inventory;
 mod openmaic_html_preview;
 #[cfg(windows)]
 mod ui_host_bridge;
+#[cfg(any(windows, test))]
+mod speech_policy;
 #[cfg(windows)]
 mod xiaoqi_voice;
 

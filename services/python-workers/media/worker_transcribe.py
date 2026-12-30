@@ -26,6 +26,7 @@ Output:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -156,6 +157,46 @@ def _model_identity(directory: Path) -> dict | None:
     return document if isinstance(document, dict) else None
 
 
+# Only the existing controlled faster-whisper resources and named bundled
+# identity records can be selected. No arbitrary model path or download.
+_DECLARED_ASR = ("faster-whisper-large-v3-turbo", "faster-whisper-base")
+_FIXED_SELECTION: tuple[str, Path, str] | None = None
+
+def _selected_model(selection: str) -> tuple[Path, str]:
+    global _FIXED_SELECTION
+    if _FIXED_SELECTION is not None and _FIXED_SELECTION[0] == selection:
+        return _FIXED_SELECTION[1:]
+    if selection == "disabled":
+        raise ValueError("MODEL_PURPOSE_DISABLED")
+    # Core clears the operator path; a directly launched fixed worker must not
+    # allow that unrelated override to masquerade as a declared resource.
+    if os.environ.get("ARCHEAXIS_ASR_MODEL_DIR", "").strip():
+        raise ValueError("MODEL_ASR_OVERRIDE_REFUSED")
+
+    bundled = _bundled_model_dirs()
+    allowed = []
+    for directory in bundled:
+        identity = _model_identity(directory)
+        if identity and identity.get("schema") == "archeaxis.asr-model/v1" and identity.get("engine") == "faster-whisper" and identity.get("name") == directory.name:
+            allowed.append(directory)
+    candidate = next((directory for directory in allowed if selection == "installed" or selection == directory.name), None)
+    source = "configured_bundled"
+    if candidate is None and (selection == "installed" or selection in _DECLARED_ASR):
+        names = _DECLARED_ASR if selection == "installed" else (selection,)
+        for name in names:
+            declared = _declared_path(name)
+            if declared:
+                path = Path(declared)
+                candidate = path.parent if path.name == "model.bin" else path
+                source = "configured_declared:" + name
+                break
+    if candidate is None:
+        raise ValueError("MODEL_ASR_RESOURCE_UNAVAILABLE")
+    result = _validate_model_assets(candidate, source)
+    _FIXED_SELECTION = (selection, *result)
+    return result
+
+
 def _resolve_model(path: str | None) -> tuple[Path, str]:
     """The model directory and where it came from.
 
@@ -164,6 +205,11 @@ def _resolve_model(path: str | None) -> tuple[Path, str]:
     model is tried before any machine-level declaration so an installed build does not depend
     on a shared library that belongs to the build host.
     """
+    if os.environ.get("ARCHEAXIS_ASR_BLOCKED", "").strip():
+        raise ValueError("MODEL_PURPOSE_UNBOUND_OR_DISABLED")
+    selection = os.environ.get("ARCHEAXIS_ASR_SELECTION", "").strip()
+    if selection:
+        return _selected_model(selection)
     candidate: Path | None = Path(path) if path else None
     source = "argument"
     if candidate is None:
@@ -187,6 +233,10 @@ def _resolve_model(path: str | None) -> tuple[Path, str]:
     if candidate is None:
         candidate = DEFAULT_MODEL_DIR
         source = "layout_default"
+    return _validate_model_assets(candidate, source)
+
+
+def _validate_model_assets(candidate: Path, source: str) -> tuple[Path, str]:
     if not candidate.is_dir():
         raise ValueError(
             f"ASR model directory not found: {candidate} (set --model-dir; product-local "
@@ -383,6 +433,7 @@ def extract(path: str, model_path: str | None, language: str, device: str,
             "params": {
                 "model": model_dir.name,
                 "model_source": model_source,
+                **({"model_selection": os.environ["ARCHEAXIS_ASR_SELECTION"]} if os.environ.get("ARCHEAXIS_ASR_SELECTION") else {}),
                 "model_identity": _model_identity(model_dir),
                 "language": language,
                 "device": device,
@@ -411,6 +462,30 @@ def _window_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _bound_asr_staging(staging: str | None, model_path: str | None) -> str | None:
+    """Don't mix earlier windows from another frozen configuration or asset."""
+    pin = os.environ.get("ARCHEAXIS_ASR_CONFIG_PIN", "").strip()
+    if pin and staging is not None:
+        if len(pin) != 64 or any(c not in "0123456789abcdef" for c in pin):
+            raise ValueError("MODEL_CONFIGURATION_INVALID")
+        resolved = _model_dir(model_path)
+        digest = hashlib.sha256()
+        for name in ("model.bin", "config.json", "tokenizer.json"):
+            digest.update(name.encode("ascii"))
+            with (resolved / name).open("rb") as handle:
+                for block in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(block)
+        original = Path(staging)
+        identity = hashlib.sha256((original.name + pin + digest.hexdigest()).encode("utf-8")).hexdigest()
+        # Core uses windows/<source SHA>. Keep its path length unchanged on Windows;
+        # a direct CLI caller with an ordinary directory keeps a nested namespace.
+        if len(original.name) == 64 and all(c in "0123456789abcdef" for c in original.name):
+            staging = str(original.parent / identity)
+        else:
+            staging = str(original / ("model-" + identity))
+    return staging
 
 
 def extract_windowed(path: str, model_path: str | None, language: str, device: str, plan: dict,
@@ -472,6 +547,7 @@ def extract_windowed(path: str, model_path: str | None, language: str, device: s
         return {"status": "succeeded", "cues": receipt["cues"], "text": receipt["text"],
                 "receipt": receipt, "window_decode": window_decode}
 
+    staging = _bound_asr_staging(staging, model_path)
     merged = windows.run_windows(plan, per_window, staging, budget_ms)
     produced = next((item for item in merged["windows_detail"] if item.get("receipt")), None) if \
         merged.get("windows_detail") else None

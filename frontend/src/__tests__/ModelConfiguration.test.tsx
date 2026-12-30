@@ -485,3 +485,25 @@ it("does not request resolve or inference when a saved answer purpose is disable
  await expect(resolveProductModel("answer","fast")).rejects.toThrow("当前用途已禁用");
  expect(bridge.call.mock.calls).toEqual([["model_configuration_get"]]);
 });
+
+it("persists independent speech configuration, replaces only selected legacy disable, and clears safely",async()=>{
+ const initial={...configuration,routing:{main_models:[],rules:[{purpose:"speech_input",lane:"fast",assignment:"disabled"},{purpose:"speech_output",lane:"deep",assignment:"disabled"},{purpose:"course",lane:"fast",assignment:"disabled"}]}};
+ let saved:any=initial;
+ bridge.call.mockImplementation(async(op:string,p:any)=>op==="model_configuration_get"?saved:(saved={...p.body.configuration,revision:p.body.expected_revision+1}));
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByText("读取模型配置"));
+ await user.selectOptions(screen.getByLabelText("本机语音识别"),"faster-whisper-base");
+ expect(screen.getByLabelText("本机语音合成")).toHaveValue("disabled");
+ await user.click(screen.getByText("保存配置与用途绑定"));
+ expect(saved.speech).toEqual({asr:"faster-whisper-base",tts:"disabled"});
+ expect(saved.routing.rules.map((r:any)=>r.purpose)).toEqual(["speech_output","course"]);
+ await user.selectOptions(screen.getByLabelText("本机语音合成"),"installed");
+ await user.click(screen.getByText("保存配置与用途绑定"));
+ expect(saved.speech).toEqual({asr:"faster-whisper-base",tts:"installed"});
+ expect(saved.routing.rules.map((r:any)=>r.purpose)).toEqual(["course"]);
+ await user.click(screen.getByText("清除音频配置"));
+ await user.click(screen.getByText("保存配置与用途绑定"));
+ expect(saved.speech).toBeUndefined();
+ expect(saved.routing.rules.map((r:any)=>r.purpose)).toEqual(["course"]);
+ expect(saved.bindings).toEqual(initial.bindings);
+});

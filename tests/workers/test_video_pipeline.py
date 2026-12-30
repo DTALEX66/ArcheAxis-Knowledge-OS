@@ -28,6 +28,7 @@ import pytest
         "sdk_missing_instance",
         "explicit_http",
         "disabled_by_settings",
+        "asr_disabled_by_settings",
         "fixed_ollama",
     ],
 )
@@ -79,6 +80,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     }
 
     def asr(*a):
+        assert mode != "asr_disabled_by_settings", "disabled ASR must not run"
         if mode == "asr_timeout":
             raise TimeoutError("controlled ASR timeout")
         return {
@@ -152,6 +154,8 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     monkeypatch.setenv(
         "ARCHEAXIS_CAPTION_MODEL", "" if mode == "no_model" else "requested-model"
     )
+    if mode == "asr_disabled_by_settings":
+        monkeypatch.setenv("ARCHEAXIS_ASR_BLOCKED","MODEL_PURPOSE_DISABLED")
     if mode == "disabled_by_settings":
         monkeypatch.setenv("ARCHEAXIS_CAPTION_BLOCKED","MODEL_PURPOSE_DISABLED")
     if mode == "fixed_ollama":
@@ -165,7 +169,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
             monkeypatch.delenv(key)
     result = worker.extract_job(source, tmp_path, None, "auto", "cpu")
     assert result["text"] == (
-        "" if mode in {"no_audio", "empty_asr", "asr_timeout"} else "ASR original"
+        "" if mode in {"no_audio", "empty_asr", "asr_timeout", "asr_disabled_by_settings"} else "ASR original"
     )
     assert result["source_sha256"] == worker._sha256(source)
     assert result["loss_receipt"]["params"]["sampling"]["continuous_coverage"] is False
@@ -183,6 +187,10 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         assert result["visual_results"][0]["engine_receipt"]["protocol"] == "lmstudio-sdk"
     else:
         assert result["pipeline_state"] == "partial"
+    if mode == "asr_disabled_by_settings":
+        assert result["stages"]["asr"]["reason"] == "MODEL_PURPOSE_DISABLED"
+        assert result["stages"]["visual"]["state"] == "succeeded"
+        assert caption_calls == [True]
     if mode == "disabled_by_settings":
         assert not sdk_calls and not caption_calls
         assert result["stages"]["visual"]["reason"] == "MODEL_PURPOSE_DISABLED"

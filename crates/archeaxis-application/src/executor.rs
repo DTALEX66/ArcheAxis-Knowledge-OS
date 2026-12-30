@@ -23,7 +23,9 @@ mod machine_failure;
 mod material_cloud;
 mod provider;
 pub use provider::{ModelPermit, provider_error_code};
+mod asr_binding;
 mod public_research;
+use asr_binding::AsrPolicy;
 mod vision_binding;
 use archeaxis_sidecar_protocol::worker::{
     MAX_FRAME_BYTES, Request, Response, decode_hello, decode_response,
@@ -1219,12 +1221,13 @@ impl Executor {
             .submit_wait(move |conn| {
                 attempts::claim_split(conn, &job, &id, deadline_ms, split, words).map(|req| {
                     let vision = VisionPolicy::capture(conn, &req.capability);
-                    (req, vision)
+                    let asr = AsrPolicy::capture(conn, &req.capability);
+                    (req, vision, asr)
                 })
             })
             .await
             .map_err(|e| StartError::Other(e.to_string()))?;
-        let (req, vision) = match claimed {
+        let (req, vision, asr) = match claimed {
             Ok(req) => req,
             Err(crate::jobs::JobError::CapabilityDisabled { capability, job }) => {
                 return Err(StartError::CapabilityDisabled { capability, job });
@@ -1253,17 +1256,28 @@ impl Executor {
             _ => (vision, None),
         };
         let selection = vision.clone();
-        let checked = if matches!(selection, VisionPolicy::Unrelated) {
+        let speech_selection = asr.clone();
+        let speech_capability = req.capability.clone();
+        let checked = if matches!(selection, VisionPolicy::Unrelated)
+            && matches!(speech_selection, AsrPolicy::Unrelated)
+        {
             Ok(())
         } else {
             self.store
-                .submit_wait(move |conn| selection.current(conn))
+                .submit_wait(move |conn| {
+                    selection
+                        .current(conn)
+                        .and_then(|_| speech_selection.current(conn, &speech_capability))
+                })
                 .await
                 .map_err(|e| StartError::Other(e.to_string()))?
         };
         let result = if let Err(reason) = checked {
             Err(Failure::Failed(reason.into()))
-        } else if let Some(reason) = vision.caption_block(&req.capability) {
+        } else if let Some(reason) = vision
+            .caption_block(&req.capability)
+            .or_else(|| asr.transcribe_block(&req.capability))
+        {
             Err(Failure::Failed(reason.into()))
         } else {
             match input {
@@ -1294,6 +1308,7 @@ impl Executor {
                         serde_json::from_str(&request).map_err(|e| e.to_string())?;
                     let cancel = cancel.clone();
                     let worker_vision = vision.clone();
+                    let worker_asr = asr.clone();
                     tokio::task::spawn_blocking(move || {
                         // The existing shared permit lives until the owned process is reaped.
                         let _permit = permit;
@@ -1307,6 +1322,7 @@ impl Executor {
                             &cancel,
                             allow_site,
                             &worker_vision,
+                            &worker_asr,
                         )
                     })
                     .await
@@ -1335,7 +1351,7 @@ impl Executor {
                         attempts::terminate(conn,&req,"cancelled","owner cancelled before commit").map_err(|e|e.to_string())?;
                         return Err("owner cancelled before commit".into());
                     }
-                    if let Err(reason) = vision.current(conn) {
+                    if let Err(reason) = vision.current(conn).and_then(|_|asr.current(conn,&req.capability)) {
                         attempts::terminate(conn,&req,"failed",reason).map_err(|e|e.to_string())?;
                         return Err(reason.into());
                     }
@@ -1556,6 +1572,7 @@ fn run_worker(
     cancel: &Cancellation,
     allow_site: bool,
     vision: &VisionPolicy,
+    asr: &AsrPolicy,
 ) -> Result<(Response, Vec<Vec<u8>>), Failure> {
     let deadline = Instant::now() + Duration::from_millis(req.deadline_ms);
     check(deadline, cancel)?;
@@ -1576,6 +1593,7 @@ fn run_worker(
     }
     command.arg(worker).arg("--staging-root").arg(dir.path());
     vision.configure(&mut command);
+    asr.configure(&mut command);
     // R15/F06: the attempt directory is temporary, so a worker that produces durable
     // transfer files (rendered PDF pages for the OCR route) is told where to put them;
     // the Core verifies those files later by digest. Only the routes that declare it

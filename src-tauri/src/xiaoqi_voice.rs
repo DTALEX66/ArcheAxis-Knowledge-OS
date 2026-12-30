@@ -5,8 +5,8 @@ use std::{
     path::PathBuf,
     process::{Command, Stdio},
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -53,6 +53,7 @@ pub fn stop_xiaoqi_voice(window: tauri::Window, id: String) -> Result<(), &'stat
 #[tauri::command]
 pub async fn xiaoqi_voice(
     window: tauri::Window,
+    state: tauri::State<'_, crate::DesktopBackend>,
     id: String,
     text: String,
 ) -> Result<tauri::ipc::Response, &'static str> {
@@ -71,13 +72,41 @@ pub async fn xiaoqi_voice(
         }
         *active = Some(run.clone());
     }
-    let worker = run.clone();
-    let result = tauri::async_runtime::spawn_blocking(move || synthesize(&worker, &text)).await;
+    // Reserve before the first await so a stop while the configuration is read
+    // cancels this request too, rather than accidentally starting it later.
+    let outcome = async {
+        let read = || crate::core_bridge::Request {
+            operation: crate::core_bridge::Operation::ModelConfigurationGet,
+            payload: serde_json::json!({}),
+        };
+        let before = crate::core_command(state.clone(), read())
+            .await
+            .map_err(|_| "xiaoqi_configuration_unavailable")?;
+        let pin = crate::speech_policy::speech_pin(before.status, &before.body)?;
+        if run.cancelled.load(Ordering::Acquire) {
+            return Err(CANCELLED);
+        }
+        let worker = run.clone();
+        let bytes = tauri::async_runtime::spawn_blocking(move || synthesize(&worker, &text))
+            .await
+            .map_err(|_| FAILED)??;
+        if run.cancelled.load(Ordering::Acquire) {
+            return Err(CANCELLED);
+        }
+        let after = crate::core_command(state, read())
+            .await
+            .map_err(|_| "xiaoqi_configuration_unavailable")?;
+        if crate::speech_policy::speech_pin(after.status, &after.body)? != pin {
+            return Err("xiaoqi_configuration_changed");
+        }
+        Ok(bytes)
+    }
+    .await;
     ACTIVE.lock().map_err(|_| FAILED)?.take();
     if run.cancelled.load(Ordering::Acquire) {
         return Err(CANCELLED);
     }
-    result.map_err(|_| FAILED)?.map(tauri::ipc::Response::new)
+    outcome.map(tauri::ipc::Response::new)
 }
 
 fn voice_dir() -> Result<PathBuf, &'static str> {
