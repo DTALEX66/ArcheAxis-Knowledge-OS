@@ -37,7 +37,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .per
   display:flex;gap:9px;align-items:center;min-width:min(195px,100%);flex:1 1 240px;
   padding-inline:12px;border:1px solid var(--res-line);border-radius:13px;background:var(--res-tint);
 }
-.resource-search:focus-within {box-shadow:0 0 0 2px var(--commercial-link)}
+.resource-search:focus-within {outline:2px solid var(--commercial-link);outline-offset:0}
 .resource-search svg {flex-shrink:0;color:var(--res-muted)}
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="23"] .resource-tools .resource-search input[type=search] {
   background:transparent;border:0;box-shadow:none;outline:none;padding:4px 0;
@@ -153,7 +153,11 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
     & button[aria-pressed=true] {background:var(--aaos-raised);color:var(--commercial-link)}
   }
   & .resource-search {background:color-mix(in srgb,var(--commercial-panel) 60%,transparent)}
-  & .resource-search > input[type=search] {background:none;box-shadow:none;border:0}
+  & .resource-search > input[type=search] {
+    background:none;box-shadow:none;border:0;
+    /* The visible focus target is the entire search field, including its icon. */
+    &:focus {outline:none;box-shadow:none}
+  }
 }
 .resource-card .resource-name,.resource-card .resource-name :is(strong,small) {
   text-align:start;justify-self:stretch;align-self:stretch;
@@ -204,7 +208,7 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
 .resource-organize .resource-memberships {margin-block-end:10px}
 .resource-name-form {align-items:end}
 .resource-meta {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,166px),1fr));gap:7px 14px;font-size:var(--ax-text-ui);line-height:1.45}
-.resource-meta > div {display:grid;grid-template-columns:4em minmax(0,1fr);align-items:baseline}
+.resource-meta > div {display:grid;grid-template-columns:4em minmax(0,1fr);column-gap:8px;align-items:baseline}
 .resource-meta .resource-meta-wide {grid-column:1/-1}
 .resource-meta dt {color:var(--res-muted)}
 .resource-meta dd {margin:0}

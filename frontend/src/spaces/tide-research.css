@@ -1,5 +1,4 @@
-/* SUP-042 current/src/workspace.js research(), base.css and glass.css.
-   Preserve the scoped original reader and the document write lease. */
+/* P05 topic, editor and reference surfaces share one document write lease. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .stitch-research-space.tide-study {
   --research-bg:var(--commercial-surface);--research-panel:var(--commercial-panel);--research-line:var(--commercial-edge);
   --research-muted:var(--commercial-muted);--research-inset:var(--commercial-subtle);
@@ -231,14 +230,32 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   gap:clamp(12px,2vh,20px);
   & > .aaos-empty {
     display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;align-self:center;justify-self:center;
-    width:100%;max-inline-size:42rem;min-block-size:0;gap:12px 16px;
+    inline-size:100%;max-inline-size:clamp(43rem,58vw,54rem);min-block-size:0;gap:18px 16px;
     padding:clamp(14px,2vw,30px) 0;
     background:transparent;border:0;box-shadow:none;
   }
-  & > .aaos-empty .aaos-empty-text {min-inline-size:0;}
-  & > .aaos-empty .aaos-empty-text > strong {font-size:clamp(18px,1.7vw,24px);line-height:1.4;}
-  & > .aaos-empty .aaos-empty-text > p {margin-block-start:8px;max-inline-size:48rem;}
-  & > .aaos-empty .aaos-empty-action {grid-column:2;margin-inline-start:0;min-inline-size:0;}
+  & > .aaos-empty .aaos-empty-mark {
+    inline-size:40px;block-size:40px;border-radius:14px;color:var(--ax-accent);background:var(--commercial-subtle);
+    & svg {inline-size:23px;block-size:23px}
+  }
+  & > .aaos-empty .aaos-empty-text {min-inline-size:0}
+  & > .aaos-empty .aaos-empty-text > strong {font-size:clamp(20px,1.7vw,25px);line-height:1.45}
+  & > .aaos-empty .aaos-empty-text > p {margin-block-start:6px;max-inline-size:48rem}
+  & > .aaos-empty .aaos-empty-action {
+    grid-column:2;display:grid;gap:16px;min-inline-size:0;margin:0;
+    & > [role="alert"] {color:var(--commercial-fg);overflow-wrap:anywhere}
+    & > .tide-study-actions {gap:10px}
+  }
+  & .research-question-start {
+    display:grid;gap:8px;min-inline-size:0;font-size:var(--ax-text-ui);font-weight:550;
+    & > textarea {
+      box-sizing:border-box;inline-size:100%;min-inline-size:0;min-block-size:clamp(116px,15vh,164px);
+      padding:14px 16px;border:1px solid var(--commercial-edge);border-radius:14px;
+      background:color-mix(in srgb,var(--commercial-panel) 52%,var(--sideglass-contained-panel,var(--commercial-panel)));
+      color:var(--commercial-fg);font:400 var(--ax-text-body)/1.7 var(--commercial-text);resize:vertical;
+    }
+  }
+  & .research-question-start > textarea:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
   @container tide-study (width <= 400px) {
     & > .aaos-empty {grid-template-columns:minmax(0,1fr);}
     & > .aaos-empty .aaos-empty-action {grid-column:1;}
@@ -297,8 +314,27 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & > p {flex:1 1 12rem;min-inline-size:0;line-height:1.5;overflow-wrap:anywhere}
   }
   & .research-save-bar > .research-footer-actions {min-inline-size:0;justify-content:flex-end;flex-wrap:wrap}
+  & :is(.research-note-section,.research-question-card,.research-evidence-detail) textarea {
+    font:400 var(--ax-text-body)/1.65 var(--commercial-text);padding:12px 14px;
+    border-radius:14px;background:var(--commercial-subtle);min-block-size:5.5rem;
+  }
+  & :is(.research-note-section[data-direct],.research-question-card) textarea {min-block-size:clamp(100px,13vh,148px)}
+  & .research-question-card label {gap:8px}
+  & .research-notes, & .research-evidence-section {gap:14px}
+  & .research-note-section > article {gap:10px}
+  & .research-note-section > article + article {border-block-start:1px solid var(--commercial-edge);padding-block-start:12px;border-radius:0}
+  & .research-note-section .research-reference-actions > button:last-child {margin-inline-start:auto}
   & .research-evidence-section > button {justify-self:start}
+  & .research-evidence-cards:empty {display:none}
   & .research-evidence-detail > button:last-child {justify-self:end}
+  & .research-results {display:grid;gap:12px;min-inline-size:0}
+  & .research-results-version {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  & .research-results > ul {
+    display:grid;gap:12px;margin:0;padding:0;list-style:none;
+    & > li {display:grid;gap:8px;padding-block-start:12px;border-top:1px solid var(--commercial-edge);min-inline-size:0}
+    & > li > p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+    & .research-reference-list {margin-block:6px 0}
+  }
   & .research-evidence-detail > .research-reference-list {
     margin:0;
     & > li {padding:6px 0;border:0;border-block-start:1px solid var(--commercial-edge);border-radius:0;background:transparent}
@@ -308,12 +344,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border:0;border-block-end:1px solid var(--commercial-edge);border-radius:0;background:transparent;box-shadow:none;
     & > header {align-items:center}
     & > :is(h3,p) {margin:0;min-inline-size:0;overflow-wrap:anywhere}
-    & > pre, & > section[aria-label] pre {
-      box-sizing:border-box;min-inline-size:0;margin:0;padding:12px 16px;
-      border:1px solid var(--commercial-edge);border-radius:10px;
-      background:var(--commercial-panel);color:var(--commercial-fg);line-height:1.6;
-      white-space:pre-wrap;overflow-wrap:anywhere;
-    }
+    /* Text and excerpt paper are shared with the fixed reader in business-glass.css. */
+    & > header :is(h5,h2) {font-size:var(--ax-text-body);line-height:1.5;margin:0}
   }
   @container tide-study (width <= 1130px) {
     & .research-save-bar {grid-template-columns:minmax(0,1fr)}
@@ -324,6 +356,18 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    object. A stable two-column list uses the same tracks in each row, including
    its existing portal, even when the current selection label wraps. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="05"] .stitch-research-space.tide-study,.fusion-reference .research-related-materials) {
+  & .tide-original-scroll:has(> .research-source-start) {
+    display:flex;flex-direction:column;
+    & > header {flex:none}
+  }
+  & .research-source-start {
+    display:grid;justify-items:center;gap:10px;flex:none;text-align:center;
+    margin:auto;min-inline-size:0;padding-block:24px;
+    & > svg {color:var(--ax-accent)}
+    & > strong {color:var(--commercial-fg);font-size:var(--ax-text-body);font-weight:600}
+    & > p {max-inline-size:23em;margin:0;line-height:1.65;font-size:var(--ax-text-ui);color:var(--commercial-muted);text-wrap:balance}
+    & > button {margin-block-start:6px}
+  }
   & .research-question-context-copy {min-inline-size:0;flex:1 1 12rem}
   & .research-question-context-heading {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-inline-size:0}
   & .research-question-excerpt-label {font-size:var(--ax-text-caption);font-weight:400;color:var(--commercial-muted)}

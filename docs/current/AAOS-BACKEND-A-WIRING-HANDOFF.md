@@ -1,11 +1,13 @@
-# AAOS 后端 → 任务 A 接口接线交付说明（正式冻结合同 v1）
+# AAOS 合流后的前后端接口接线说明（正式冻结合同 v1）
 
-配套机器可读文件：[AAOS-BACKEND-A-WIRING-HANDOFF.json](AAOS-BACKEND-A-WIRING-HANDOFF.json)；完整 169 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。本交付只冻结后端接口、状态与错误合同，**不代表视觉验收通过，也不修改 A 的任何组件、主题或导航代码**。
+执行范围和阶段顺序按 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)，界面业务沿用 [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。文件名及字段中的 A/B 仅为兼容历史记录，原分线任务和授权已作废。
+
+配套机器可读文件：[AAOS-BACKEND-A-WIRING-HANDOFF.json](AAOS-BACKEND-A-WIRING-HANDOFF.json)；完整 169 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。本交付只冻结后端接口、状态与错误合同，**不代表视觉验收通过**。
 
 ## 1. 调用入口与符号核对（重要）
 
-- A 指令中写的统一入口 `executeCoreCommand(operation, payload)`，在当前 `frontend/src/api/core.ts` 中对应的真实导出函数名为 **`coreCommand<T>(operation, payload = {})`**（`core.ts:145`）。`executeCoreCommand`（`core.ts:154`）是**同模块未导出**的内部函数，`coreCommand` 在其外层只做诊断观察记录后转调它。
-- 因此 A 代码中请 `import { coreCommand } from "../api/core"`（相对路径按所在目录调整），或优先使用现有封装模块：`personalResources.ts`（P23）、`uiHost.ts`（宿主）、`workspaceRestore.ts`（恢复预览）。
+- 历史任务 A 中的统一入口 `executeCoreCommand(operation, payload)`，在当前 `frontend/src/api/core.ts` 中对应的真实导出函数名为 **`coreCommand<T>(operation, payload = {})`**（`core.ts:145`）。`executeCoreCommand`（`core.ts:154`）是**同模块未导出**的内部函数，`coreCommand` 在其外层只做诊断观察记录后转调它。
+- 前端可用 `import { coreCommand } from "../api/core"`（相对路径按所在目录调整），或优先使用现有封装模块：`personalResources.ts`（P23）、`uiHost.ts`（宿主）、`workspaceRestore.ts`（恢复预览）。
 - 底层调用为 `invoke("core_command", { request: { operation, payload } })`；返回 `Reply{status, body}`，非 2xx 或桥字符串拒绝由 `core.ts` 统一转成 `ApiError`（见第 5 节），调用方用 `try/catch` 捕获 `ApiError`，不要把 reject 当普通业务返回值渲染成成功。
 
 ## 2. 数量与登记口径（逐项核实，不重复相加）
@@ -18,15 +20,18 @@
 
 ## 3. 535 项三桶映射与 26 未来槽
 
-| A 分类 | 数量 | 包含的真实 `backend_state` | A 应如何接线 |
+| 接线分类 | 数量 | 包含的真实 `backend_state` | 前端接线要求 |
 | --- | ---: | --- | --- |
-| 1. 真实后端已接通（接口就绪，叶级未核） | 235 | 已实现（接口就绪，叶级未核） | 可通过 `coreCommand` 绑定列出的接口就绪命令，但 UI 不得标为「叶级已验收」；逐条命令见 JSON `capability_mapping` |
+| 1. 真实后端已接通（接口就绪，叶级未核） | 235 | 已实现（接口就绪，叶级未核） | 按具体面板和对象核对操作与授权，不把页面背景命令绑定给叶项。逐条见 JSON `capability_mapping` |
 | 2. 需接线（历史互通方向） | 185 | 部分（互通方向登记） | 37 平台×5 方向登记：基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 `CURRENT_REAL_CORE_ROUNDTRIP`（受限非 PASS）/ 101 `PARTIAL_HISTORICAL` / 81 `NOT_EXECUTED`。只读目录未分配执行命令，不能当互通能力已实现 |
 | 3. 仅预留 | 115 | 69 族未实现 + 26 未来槽 + 20 调研登记 | 显示真实未接入/预留/研究状态，不伪造可执行按钮，不绑定页面级命令冒充该能力 |
+
+235 项的接口就绪只指页级背景。通用与外观（CAP-0120#2、CAP-0120#4、CAP-0120#7）本地外观偏好，由主题组件读取和保存，系统与诊断（CAP-0020#17、CAP-0120#1、CAP-0120#3）打开全局诊断中心，日志由共享诊断服务管理。这些条目仅引用 UI-19 的页级状态，面板不调用模型配置或备份。实际入口见 JSON 的 `panel_binding`，其他条目同样未获叶级资格。
 
 ### P23「我的资源」与 535 `landing_page` 的关系
 
 - P23（`my-assets`）聚合资料库、学习库、研究库和 AI库的本地索引，保留原件、派生和版本归属，不增加第五种业务存储。
+- CSV storage_business_library 与 JSON business_library 标识能力主责。P23 按 PersonalResourceItem.library 筛选，page 指关联页面，不改变索引归属，也不复制对象。 研究库索引下的纯关系图谱和表达画布可打开学习库 P04、P21 的固定文档，导入画布可打开资料库 P03 的固定文档。核对记录沿引用回看 P03 原文，转换画布投影只到 P21 页面。按 pin 类型、类别和页面区分，详见 `resource_index_contract.cross_library_objects`。
 - `FusionWorkspaceRail` 在六个 `UI_DAILY_ENTRY_POINTS` 之后挂载协作工具 `ProjectHandoffReader`（`GLOBAL-COLLAB`，仅本机固定引用预览）。设置 P19 和子页沿用独立分组 `independent_tool_entries`。
 - P23 由 `PersonalAssetsSpace → useResourceDirectory → personalResources` 调用 `ui_state_read` 与 `personal_resources_query / preview / organize`。按工作区和恢复代次分页，预览或返回原业务时固定类型、ID 和版本。集合只存引用。
 - P23 没有新增 ID。P16 被分配资源索引命令的条目为 **0**。P02、P16 和 P22 资料处理任务的 `useOriginalDirectory` 只借用范围读取和查询，单列在 `shared_context_operations`。完整调用链、版本、权限和失败处理见 JSON `resource_index_contract`。
@@ -55,7 +60,7 @@
 | `16` | 导入导出与互通 | 资料库 | 238 | 26 |
 | `17` | 全部能力与未来蓝图 | 子页/非一级 | 2 | 1 |
 | `18` | 能力详情 | 子页/非一级 | 1 | 1 |
-| `19` | 设置、权限与恢复 | 子页/非一级 | 25 | 5 |
+| `19` | 设置、权限与恢复 | 子页/非一级 | 25 | 4 |
 | `20` | 版本、来源与历史 | 资料库 | 6 | 47 |
 | `21` | 画布与视觉表达 | 学习库 | 28 | 13 |
 | `22` | 任务与记录 | AI库 | 8 | 8 |
@@ -89,7 +94,7 @@ JSON `fixtures` 提供固定 `{'workspace_id': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 ## 5. 空态、错误、权限、恢复代次、取消与重试
 
-- **空态**：`personal_resources_query` 空结果为 `total=0, items=[], next_cursor=null`（附 `collections/views/facets`），`documents_list` 空结果为 `{documents: [], next_cursor: null, snapshot_count: 0}`；A 应渲染真实空态而非报错或伪造示例卡。
+- **空态**：`personal_resources_query` 空结果为 `total=0, items=[], next_cursor=null`（附 `collections/views/facets`），`documents_list` 空结果为 `{documents: [], next_cursor: null, snapshot_count: 0}`。前端应渲染真实空态，不报错或伪造示例卡。
 - **权限**：P23 三命令要求人类 launch token：缺失 401、机器角色 403（已在 `personal_resources.rs` 测试断言）；普通资料/笔记保存不要求联网或人工事实审批；AI 上下文包/采纳/外发需显式授权、版本绑定、可撤回。
 - **错误码映射**：`ApiError.status` 保留 Core HTTP 状态；`code` 为 `'offline'`（无 Tauri，status 0）、`'incompatible'`（422 前端预检失败、502 DTO 回读失败等）、`'unauthorized'`（401/403）或 `'unavailable'`（其余含 409/500）。`document_get` 404 `AAK-DOC-002` 抛 `MissingDocument`（A 可用 `instanceof MissingDocument` 判断缺失对象）。
 - **能力禁用未受理（P15/P22 链）**：`job_execute` 在能力禁用且请求未受理时返回 409 `archeaxis.job-admission-refusal/v1`（`code='AAK-CAP-001'`, `admission_state='NOT_ADMITTED'`，`request_consumed/active_execution/enabled=false`，`same_request_retry_allowed=true`），`core.ts` 抛出携带 `jobAdmission` 的 `ApiError(409, ..., 'unavailable')`。UI 诊断按钮按当前前端真实组件为 `RawReceiptButton`（`data-diagnostic-label='未受理请求与能力记录'` 与恢复后的 `'上次处理请求详情'`，可见文字为「查看诊断」），不使用已移除的旧 `<details>`。
@@ -101,15 +106,15 @@ JSON `fixtures` 提供固定 `{'workspace_id': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 - OpenMAIC 适配操作 **6** 个、DeepTutor 适配操作 **8** 个，经桥 `providers.rs` 映射到真实 Core `/api/v1/courses/openmaic/*` 与 `/api/v1/learning/deeptutor/*` 路由（Core 内部再按受限 sidecar/worker 调用外部运行时）。桥层 `body` 严格唯一键，超时 30–830s 不等（见 `operations`）。
 - 这些是已实现的适配器调用路径与拒绝合同，**不等于**上游产品整包融合、全场景 PASS 或外部应用已启动验收；WeKnora 等未接入组件保持各自登记状态，不在本合同中冒充已集成。
 
-## 7. 主题、导航与视口边界（A 验收项，B 仅声明不代签）
+## 7. 主题、导航与视口边界
 
 - 两套主题（薄边毛玻璃 / 扁平卡片）共享同一 DOM/结构语义；默认白偏好，保留显式黑/白/系统选择。
 - 一级导航单行居中（工作台、我的资源、资料库、学习库、研究库、AI库、协作）。设置在工具区独立打开。
 - 桌面仅验 `1280×800` 与 `1920×1080`。移动端继承可用子集。按 SUP-053 使用 Codex 和 Open Design 辅助复核，接口登记不证明视觉验收。
 
-## 8. B 侧已实现但 A 仍待绑定/复验的事项（诚实清单）
+## 8. 既有证据与剩余门禁
 
 1. P15 能力禁用后 P23 返回标签/恢复在 CI `52349534494` 已实证持久化通过；但修复探针后的「启用前零自动执行 → 显式重试 → 同任务成功 → 转换 → AI 知识提炼 → 撤回」后半程尚未在真实 Windows 安装包重跑通过。
-2. `personal_resources_*`、文档/锚点、学习、研究 V1/V2/V3、AI 授权撤回等后端路由与测试存在，但 535 条全部 `leaf_runtime_qualified=false`，其中 A 尚未绑定的交互只能由 A 绑定后共同验收。
-3. 后端 Rust `crates/` 改动后的同源码二进制重建受本机沙箱限制（禁止 `reg.exe`），不能把预编译旧 Core 二进制的回执当作最新源码候选的回执。
-4. Pillow 13.0.0 正式 `pip-audit` 红保留；安装/升级/卸载/重装生命周期与三分支晋升未获授权前不执行。
+2. `personal_resources_*`、文档/锚点、学习、研究 V1/V2/V3、AI 授权撤回等后端路由与测试存在，但 535 条全部 `leaf_runtime_qualified=false`。验收以具体交互与同版证据为准，不再按原分线安排接线。
+3. 历史交接时，后端 Rust `crates/` 改动后的同源码二进制重建受本机沙箱限制（禁止 `reg.exe`），不能把预编译旧 Core 二进制的回执当作最新源码候选的回执。
+4. 保留 Pillow 13.0.0 正式 `pip-audit` 失败与原生安装未过记录。第一阶段完成定向修复和验证后，第二阶段按 SUP-054 上传、归档并正常同步。第三阶段再处理原生首启与安装、依赖等剩余门禁。实际进度见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230)。

@@ -19,6 +19,40 @@ class SideglassAuthorityTest(unittest.TestCase):
         self.assertEqual(result["future_slots"], 26)
         self.assertEqual(result["runtime_or_visual_acceptance"], "NOT_ASSERTED")
 
+    def test_execution_rejects_retired_overlay_extra_client_and_stale_entry(self):
+        from unittest.mock import patch
+
+        from scripts.maintenance.verify_ui_authority import verify_execution_scope
+
+        control = json.loads((ROOT / "docs/current/AAOS-ACTIVE-EXECUTION.json").read_text(encoding="utf-8"))
+        info = json.loads((ROOT / REGISTRY).read_text(encoding="utf-8"))
+        verify_execution_scope(ROOT, control, info)
+        retired = "execution_control.owner_ui_placement_20261229"
+        with (
+            patch.dict(control["owner_scope_current"], latest_execution_overlay=retired),
+            self.assertRaisesRegex(ValueError, "current integration decision"),
+        ):
+            verify_execution_scope(ROOT, control, info)
+        windows = control["native_window_policy"]["acceptance_viewports"]
+        with (
+            patch.dict(control["native_window_policy"], acceptance_viewports=[*windows, dict(windows[0])]),
+            self.assertRaisesRegex(ValueError, "two registered desktop clients"),
+        ):
+            verify_execution_scope(ROOT, control, info)
+        original = Path.read_text
+
+        def extra_requirement(path, *args, **kwargs):
+            text = original(path, *args, **kwargs)
+            if path.name == "PROJECT_CURRENT.md":
+                return text + "额外验收 " + str(windows[0]["width"] + 1) + "×800。"
+            return text
+
+        with (
+            patch.object(Path, "read_text", extra_requirement),
+            self.assertRaisesRegex(ValueError, "desktop scope in PROJECT_CURRENT"),
+        ):
+            verify_execution_scope(ROOT, control, info)
+
     def test_predecessor_is_rejected(self):
         info = json.loads((ROOT / REGISTRY).read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as folder:

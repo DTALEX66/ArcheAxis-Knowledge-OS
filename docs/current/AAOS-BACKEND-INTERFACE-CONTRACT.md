@@ -1,6 +1,6 @@
 # AAOS 后端接口合同（169 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）
 
-本文件由 `src-tauri/src/core_bridge.rs`（逐操作符号求值 `route` 分支，含 `providers.rs`）、`packages/contracts/v1/core-command.schema.json`、`crates/` Axum 路由与 `frontend/src/api/core.ts` 派生。任务 A 不得凭组内兄弟命令猜测 method/path；以下每行 method/path 均已在 Rust 路由核验。
+本文件由 `src-tauri/src/core_bridge.rs`（逐操作符号求值 `route` 分支，含 `providers.rs`）、`packages/contracts/v1/core-command.schema.json`、`crates/` Axum 路由与 `frontend/src/api/core.ts` 派生。前端不得凭同组其他命令猜测 method/path。以下每行 method/path 均已在 Rust 路由核验。
 
 ## 1. 调用与信封
 
@@ -189,7 +189,7 @@
 
 Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 169 个 `CoreOperation`）以及 21 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
 
-`workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，`core.ts` 的类型 `CoreOperation` 不含该值；A 应使用现有包装 `frontend/src/api/workspaceRestore.ts` 的专用 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`。
+`workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，`core.ts` 的类型 `CoreOperation` 不含该值。前端应使用现有包装 `frontend/src/api/workspaceRestore.ts` 的专用 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`。
 
 | 原生专用命令（不含 core_command） | Rust 参数签名 | 源码文件 |
 | --- | --- | --- |

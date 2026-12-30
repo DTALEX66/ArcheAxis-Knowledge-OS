@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { memo, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Clock3, Folders, Inbox, LayoutGrid, ScanSearch, Star, X } from "lucide-react";
 import { PageHeader, PageShell, SecondaryRail } from "../design-system/shell";
 import { AaosButton as Button } from "../design-system/AaosPrimitives";
@@ -45,6 +45,27 @@ function request(c:Criteria):ResourceQuery {
 
 const validSourceId=(value:unknown):value is string=>typeof value==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const validHash=(value:unknown):value is string=>typeof value==="string" && /^[a-f0-9]{64}$/.test(value);
+// Only label collisions in the loaded results. The ordinal is a reading aid;
+// selection, organization and reopening always use the full resource pin.
+function sourceLabels(rows:ResourceItem[]){
+  const names=new Map<string,string>(),sameName=new Map<string,ResourceItem[]>(),markers=new Map<string,string>();
+  for(const row of rows){
+    if(row.pin.kind!=="source")continue;
+    const title=itemTitle(row);
+    names.set(groupKey(row),title);
+    const group=sameName.get(title);
+    if(group)group.push(row);
+    else sameName.set(title,[row]);
+  }
+  for(const group of sameName.values()){
+    if(group.length<2)continue;
+    group.forEach((row,index)=>{
+      const version=validHash(row.pin.revision) ? "固定版本 "+row.pin.revision.slice(0,8) : "版本待核实";
+      markers.set(groupKey(row),`同名 ${index+1} · ${version}`);
+    });
+  }
+  return {names,markers};
+}
 function sourcePin(item:ResourceItem):SourceJourneyTarget|undefined {
   if(!validSourceId(item.source_id)||!validHash(item.source_revision))return;
   if(item.pin.kind==="source"&&(item.pin.id!==item.source_id||item.pin.revision!==item.source_revision))return;
@@ -113,6 +134,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   const waitingCollection=criteria.section==="collections" && !criteria.collection;
   const visible=waitingCollection?undefined:page;
   const rows=visible?.items??[];
+  const labels=useMemo(()=>sourceLabels(rows),[rows]);
   const text=criteria.filter.q??"";
   const batch=useResourceBatch({active,page,rows,error,waiting:writing||loading||search!==text,organizeMany:directory.organizeMany});
   useEffect(()=>{
@@ -129,6 +151,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   },[waitingCollection,page]);
 
   const selectedKey=selected && pinKey(selected);
+  const originKey=selectedKey && trail.length?pinKey(trail[0]):selectedKey;
   const routeIntent=useRef(0);
   useLayoutEffect(()=>{++routeIntent.current;return()=>{++routeIntent.current;};},[active,selectedKey,detail]);
   useLayoutEffect(()=>{
@@ -161,11 +184,14 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       }
       restoring.current=undefined;
       if(document.querySelector('[aria-modal="true"]'))return;
-      const row=host.querySelector<HTMLButtonElement>('.resource-open[aria-pressed="true"]');
+      // Related items can be outside the active search. Resolve the original
+      // row by its exact pin, even when its index changed during the visit.
+      const first=host.querySelector<HTMLButtonElement>('.resource-open[data-preview-origin]');
+      const row=host.querySelector<HTMLButtonElement>('.resource-open[aria-pressed="true"]')??first;
       if(pending.pin && !row)return;
       host.scrollTop=pending.top;
       if(!row)return;
-      origin.current=row;
+      origin.current=first??row;
       const focused=document.activeElement;
       if(keepRailFocus || (focused && focused!==document.body && focused!==heading.current))return;
       row.focus({preventScroll:true});
@@ -315,19 +341,13 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     criteria.section==="recent"?"打开资源预览后，会在这里留下记录。":
     "在资料库添加原件或保存笔记后，回到这里就能浏览。";
   const showEmpty=!loading && !error && page && (!page.total || waitingCollection && !page.collections.length);
-  const titles=new Map(rows.filter(r=>r.pin.kind==="source").map(r=>[groupKey(r),itemTitle(r)]));
   const displayGroup=(item:ResourceItem)=>item.source_id===null && item.source_revision===null ? "independent" : groupKey(item);
-  const sourceTitleGroups=new Map<string,string[]>();
-  for(const [key,name] of titles) sourceTitleGroups.set(name,[...(sourceTitleGroups.get(name)??[]),key]);
-  for(const keys of sourceTitleGroups.values())keys.sort();
   function groupTitle(item:ResourceItem){
-    const key=groupKey(item),name=titles.get(key);
-    if(name){
-      const same=sourceTitleGroups.get(name);
-      return same && same.length>1 ? `${name} · 同名 ${same.indexOf(key)+1} · 固定版本 ${item.source_revision?.slice(0,8)??"待核实"}` : name;
-    }
+    const key=groupKey(item),name=labels.names.get(key),marker=labels.markers.get(key);
+    if(name)return marker ? name+" · "+marker : name;
     return item.source_id ? "关联原件 · "+(item.source_revision ? "固定版本 "+item.source_revision.slice(0,8) : "版本待核实") : "独立资源";
   }
+  const previewEntry=detail && entry(detail.item);
   const dateColumn=criteria.sort==="viewed_desc"?"最近查看":criteria.sort==="created_desc"?"添加日期":"更新时间";
   return <PageShell label="个人资源中心" className="personal-assets" sideglassStage
     rail={<SecondaryRail title="我的资源" label="我的资源导航" className="tide-section-rail"
@@ -373,7 +393,8 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
               const showGroup=criteria.group && (i===0 || displayGroup(rows[i-1])!==displayGroup(item));
               const date=criteria.sort==="viewed_desc"?item.viewed_at:criteria.sort==="created_desc"?item.created_at:item.updated_at;
               return <ResourceRow key={id} item={item} grid={grid} dateColumn={dateColumn} date={date}
-                group={showGroup?groupTitle(item):undefined} selected={selectedKey===id}
+                group={showGroup?groupTitle(item):undefined} selected={selectedKey===id} origin={originKey===id}
+                marker={item.pin.kind==="source"?labels.markers.get(groupKey(item)):undefined}
                 picking={batch.picking} checked={batch.keys.has(id)} mark={batch.mark} select={select}
                 writing={writing} change={change}/>;
             })}
@@ -386,7 +407,8 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
         </div>
         {selected && (detail ?
           <ResourceInspector key={pinKey(detail.item.pin)} data={detail} collections={page?.collections??[]} save={change}
-            writing={writing} close={dismiss} recheck={recheck} entryLabel={entry(detail.item)?.label} previous={trail.length>0}
+            writing={writing} close={dismiss} recheck={recheck} entryLabel={previewEntry?.label} previous={trail.length>0}
+            pageOnly={previewEntry?.kind==="section" || previewEntry?.kind==="business" && previewEntry.landing.kind==="section"}
             select={pin=>{++routeIntent.current;setTrail(current=>[...current,selected]);choose(pin);}}
             goBack={()=>{const last=trail.at(-1);if(last){++routeIntent.current;setTrail(t=>t.slice(0,-1));choose(last);}}}
             open={(item,trigger)=>void open(item,trigger)}
@@ -402,24 +424,26 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
 
 // Keep an appended window cheap. Items from prior pages retain their identity.
 // Rapid check/uncheck and opening the inspector need only update affected rows.
-const ResourceRow=memo(function ResourceRow({item,grid,selected,checked,picking,group,date,dateColumn,select,mark,writing,change}:{
-  item:ResourceItem;grid:boolean;selected:boolean;checked:boolean;picking:boolean;group?:string;
+const ResourceRow=memo(function ResourceRow({item,grid,selected,origin,checked,picking,group,marker,date,dateColumn,select,mark,writing,change}:{
+  item:ResourceItem;grid:boolean;selected:boolean;origin:boolean;checked:boolean;picking:boolean;group?:string;marker?:string;
   date:string|null;dateColumn:string;select:(pin:ResourcePin,button:HTMLButtonElement)=>void;
   mark:(id:string,checked:boolean)=>void;writing:boolean;change:Save;
 }){
   const Icon=kindIcon(item.category);
   const caption=resourceCaption(item);
   const kind=kindLabel(item.category);
-  const secondary=!grid && caption===kind ? "" : !grid && caption.startsWith(kind+" · ") ? caption.slice(kind.length+3) : caption;
+  const summary=!grid && caption===kind ? "" : !grid && caption.startsWith(kind+" · ") ? caption.slice(kind.length+3) : caption;
+  const secondary=marker && !group ? [marker,summary].filter(Boolean).join(" · ") : summary;
+  const description=marker ? marker+" · "+caption : caption;
   return <li className="resource-unit" data-selected={selected} data-checked={checked}>
     {group && <div className="resource-group">{group}</div>}
     <div className="resource-card">
       {picking && <label className="resource-pick-slot">
-        {item.permissions.organize && <input type="checkbox" checked={checked} aria-label={"选择 "+itemTitle(item)}
+        {item.permissions.organize && <input type="checkbox" checked={checked} aria-label={"选择 "+itemTitle(item)} aria-description={marker}
           onChange={event=>mark(pinKey(item.pin),event.target.checked)}/>}
       </label>}
-      <button type="button" className="resource-open" aria-pressed={selected} title={itemTitle(item)+" · "+caption}
-        aria-label={"预览 "+itemTitle(item)} aria-description={[caption, "类型："+kind, "归属库："+libraries[item.library], "状态："+stateLabel(item.status), dateColumn+"："+dateText(date)].filter(Boolean).join("；")} onClick={e=>select(item.pin,e.currentTarget)}>
+      <button type="button" className="resource-open" aria-pressed={selected} data-preview-origin={origin||undefined} title={itemTitle(item)+" · "+description}
+        aria-label={"预览 "+itemTitle(item)} aria-description={[description, "类型："+kind, "归属库："+libraries[item.library], "状态："+stateLabel(item.status), dateColumn+"："+dateText(date)].filter(Boolean).join("；")} onClick={e=>select(item.pin,e.currentTarget)}>
         <span className="resource-glyph" data-library={item.library}><Icon aria-hidden size={grid?36:22} strokeWidth={1.6}/></span>
         <span className="resource-name"><strong>{itemTitle(item)}</strong>
           {secondary && <small>{secondary}</small>}</span>
@@ -429,7 +453,7 @@ const ResourceRow=memo(function ResourceRow({item,grid,selected,checked,picking,
         <span className="resource-date">{dateText(date)}</span>
       </button>
       {item.permissions.organize ? <button type="button" className="resource-star" aria-pressed={item.favorite}
-        aria-label={(item.favorite?"取消收藏 ":"收藏 ")+itemTitle(item)} title={item.favorite?"取消收藏":"收藏"}
+        aria-label={(item.favorite?"取消收藏 ":"收藏 ")+itemTitle(item)} aria-description={marker} title={item.favorite?"取消收藏":"收藏"}
         disabled={writing} onClick={()=>void change({action:item.favorite?"favorite_remove":"favorite_add",pin:item.pin})}>
         <Star size={17} fill={item.favorite?"currentColor":"none"} aria-hidden/>
       </button> : !grid ? <span aria-hidden="true" className="resource-star-spacer"/> : null}

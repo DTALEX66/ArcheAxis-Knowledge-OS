@@ -411,7 +411,8 @@ export function resourcePage(s,query={},options={}){
   const stamp=r=>resourceTime(r,q.sort)
   const list=localResources(s).filter(r=>{
     if(q.section==='stars'&&!r.star||q.section==='group'&&!members.has(r.key))return false
-    if(q.section==='recent'&&!stamp(r))return false
+    // Sorting by added or updated time must not count as opening this version.
+    if(q.section==='recent'&&!r.viewed)return false
     if(q.kind&&r.kind!==q.kind||q.form&&r.form!==q.form||q.stage&&r.stage!==q.stage)return false
     if(q.tag&&!r.tags.some(t=>normalizeSearch(t)===normalizeSearch(q.tag)))return false
     if(q.days&&(!stamp(r)||stamp(r)<now-q.days*86400000))return false

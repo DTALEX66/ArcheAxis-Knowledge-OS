@@ -11,12 +11,14 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   /* Fine physical boundary: one muted native border, one directional
      sub-pixel glint, and the existing sampled blur/refraction. Leave the
      semantic content edge and readable material fill independent. */
-  --sideglass-physical-edge:color-mix(in srgb,var(--commercial-edge) 76%,var(--aaos-control-border));
+  --sideglass-physical-edge:color-mix(in srgb,color-mix(in srgb,var(--commercial-edge) 76%,var(--aaos-control-border)) 64%,transparent);
+  --reader-sheet:color-mix(in srgb,var(--commercial-panel) 77%,var(--sideglass-cool));
+  --reader-paper:color-mix(in srgb,var(--reader-sheet) 84%,transparent);
   --sideglass-fine-rim-inset:0px;
-  --sideglass-fine-rim-width:.8px;
+  --sideglass-fine-rim-width:.7px;
   --sideglass-film-opacity:.56;
   --sideglass-pane-film-opacity:.44;
-  --sideglass-rim-light:linear-gradient(145deg,#ffffffb0 0%,#ffffff6e 19%,#ffffff2c 43%,#ffffff12 67%,#ffffff42 86%,#ffffff65 100%);
+  --sideglass-rim-light:linear-gradient(145deg,#ffffff85 0%,#ffffff58 19%,#ffffff23 43%,#ffffff0a 67%,#ffffff26 86%,#ffffff45 100%);
   --sideglass-directional-shadow:0 12px 28px -17px rgb(22 48 80 / calc(.37 * var(--sideglass-shadow-base) + .18 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(22 48 80 / calc(.18 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 2px #ffffff30;
   --sideglass-small-shadow:0 5px 15px -10px rgb(32 58 89 / calc(.31 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff35;
   --sideglass-selection-shadow:0 2px 6px -3px rgb(25 48 77 / calc(.22 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff4d;
@@ -33,7 +35,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   --business-glass-shadow:var(--sideglass-directional-shadow);
 }
 html[data-aaos-theme=black][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
-  --sideglass-rim-light:linear-gradient(145deg,#e5f2ff74 0%,#c6d9ed46 22%,#b5cbe323 44%,#b2cce211 68%,#c3dbf132 87%,#e0efff49 100%);
+  --sideglass-rim-light:linear-gradient(145deg,#e5f2ff61 0%,#c6d9ed38 22%,#b5cbe31b 44%,#b2cce20c 68%,#c3dbf128 87%,#e0efff3a 100%);
   --sideglass-directional-shadow:0 14px 30px -18px rgb(0 0 0 / calc(.65 * var(--sideglass-shadow-base) + .23 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(0 0 0 / calc(.32 * var(--sideglass-shadow-base) + .12 * var(--sideglass-shadow-boost))),inset 0 1px 2px #b9d8f023;
   --sideglass-small-shadow:0 6px 16px -10px rgb(0 0 0 / calc(.55 * var(--sideglass-shadow-base) + .22 * var(--sideglass-shadow-boost))),inset 0 1px 1px #c4d9ed21;
   --sideglass-selection-shadow:0 2px 6px -3px rgb(0 0 0 / calc(.41 * var(--sideglass-shadow-base) + .15 * var(--sideglass-shadow-boost))),inset 0 1px 1px #b8d8f033;
@@ -105,10 +107,11 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
       background:var(--sideglass-contained-panel,var(--commercial-panel));border-color:var(--sideglass-edge,var(--commercial-edge));box-shadow:none;
     }
   }
-  /* Both independent P03 business peers use the same readable glass.
+  /* Both reader columns use the same readable glass.
      Actual prose and original content keep a dedicated quiet plane. */
   & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
-    background:var(--sideglass-plane);
+    background:var(--business-plane);
+    border-color:var(--sideglass-physical-edge);
   }
   /* Shared idle P13 already owns a single outer surface; never double ring. */
   & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) .tide-ai-overview > :is(.tide-ai-asset-main,.tide-ai-asset-inspector) {
@@ -336,7 +339,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & dd {margin:0;overflow-wrap:anywhere}
     }
     & > .saved-document-metadata {margin-block:8px}
-    /* Only short empty states share a row. Real tags and citations keep
+    /* Only compact empty states share a row. Real tags and citations keep
        their full width, and enlarged text can wrap without clipping. */
     & > .saved-document-metadata:has(> .document-tag-chips > p:only-child),
     & > [data-section="anchors"]:has(> p.muted:last-child) {
@@ -528,8 +531,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 
-/* Only the actual chrome is glass. Original reference excerpt/pre remains
-   the unchanged solid reading paper. Overlay has a high-coverage tinted veil
+/* Fixed references use a single quiet surface behind prose. The header
+   stays independently legible. Overlay has a high-coverage tinted veil
    to prevent underlying toolbar/document text from competing with the reader. */
 @media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
   html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
@@ -544,7 +547,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     }
     &::before {display:none}
     &[data-workspace-reference-layout="overlay"] {
-      background:linear-gradient(145deg,color-mix(in srgb,var(--commercial-panel) 84%,transparent),color-mix(in srgb,var(--sideglass-cool) 76%,transparent)),var(--business-plane);
+      background:linear-gradient(145deg,color-mix(in srgb,var(--commercial-panel) 83%,transparent),color-mix(in srgb,var(--sideglass-cool) 76%,transparent)),var(--business-plane);
     }
     & > .ui-pinned-reference > header {
       background:var(--business-control-plane),color-mix(in srgb,var(--commercial-panel) 76%,transparent);
@@ -710,8 +713,24 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 
-/* Fixed-version text stays in the host's single scrolling column. */
-.fusion-reference[data-pinned-reference-host="true"] > .ui-pinned-reference {
+/* Fixed-version text stays in the same scrolling column. Use the same
+   retained-workspace scope as the host above, including for the excerpt. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+:is(.fusion-reference[data-pinned-reference-host="true"],.tide-original-scroll) > .ui-pinned-reference {
+  scroll-padding-block-start:64px;
+  & > h3 {font-size:var(--ax-text-body);margin-block:12px 6px;overflow-wrap:anywhere}
+  & > details {overflow-wrap:anywhere}
+  & > section[aria-label="固定标题区段"] > pre {
+    padding:0;margin:0 0 .95em;border:0;background:transparent;
+    white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.85;
+  }
+  & > pre, & > section[aria-label="引用片段"] > pre {
+    box-sizing:border-box;min-inline-size:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;
+    margin-block:12px;padding:clamp(14px,1.25vw,20px);
+    font:400 calc(16px * var(--aaos-advanced-reading-scale,1))/1.85 var(--reader-serif,"Noto Serif SC",SimSun,serif);
+    background:var(--reader-paper,var(--commercial-panel));color:var(--commercial-fg);
+    border-radius:14px;border:1px solid var(--sideglass-physical-edge,var(--commercial-edge));
+  }
   & .fixed-continuation {
     margin-block:10px 14px;padding:4px 0 0;min-width:0;
     background:transparent;box-shadow:none;border:0;color:var(--aaos-text);

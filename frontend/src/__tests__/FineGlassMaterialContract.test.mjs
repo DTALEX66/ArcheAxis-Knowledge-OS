@@ -66,6 +66,13 @@ describe("fine glass material authority",()=>{
   expect(reader).not.toContain("--business-scroll-padding:0px;");
   expect(reader).toContain("reader-business-context");
  });
+ it("keeps the managed rail out of the reading column for both split and stand-alone originals",()=>{
+  const rule=reader.match(/\.stitch-reader-page\[data-stitch-library\]\[data-sideglass-dock-frame\][^{]+\{[^}]+\}/)?.[0];
+  expect(rule).toContain('[data-reader-layout="split"]');
+  expect(rule).toContain('[data-reader-original]:has(> .p03-original-stage > .stitch-reader-source-tools > pre)');
+  expect(rule).toContain('align-items:stretch');
+  expect(rule).toMatch(/& > \[data-sideglass-managed-rail\]\s*\{\s*position:absolute/);
+ });
  it("retains the user-controlled translucent fill and reading-paper exclusions",()=>{
   for(const token of ["pane-a,79%","pane-b,53%","pane-c,53%","pane-d,69%"])expect(material).toContain(token);
   expect(material).toContain("var(--business-plane)");

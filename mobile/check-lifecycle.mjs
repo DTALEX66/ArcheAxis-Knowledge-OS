@@ -387,12 +387,21 @@ test('my resources keeps fixed versions independent and a revoked handoff histor
   assert.equal(resourcePage(state,{stage:'admitted'}).total,3)
   assert.equal(resourcePage(state,{form:'copy'}).total,2)
   assert.equal(resourcePage(state,{section:'stars'}).items[0].v,1)
+  const recent=sort=>resourcePage(state,{section:'recent',sort}).items.map(r=>r.key)
+  const sorts=['viewed','added','updated']
+  for(const sort of sorts)assert.deepEqual(recent(sort),[])
+  resourceShelf(state).opened[v1.key]=Date.now()
+  for(const sort of sorts){
+    assert.deepEqual(recent(sort),[v1.key])
+    assert.equal(resourcePage(state,{sort}).total,4)
+  }
   await receiveLocal(state,{format:'aaos.revoked/1',target:first})
   assert.equal(resourcePage(state,{stage:'admitted'}).total,0)
   assert.equal(resourcePage(state,{stage:'historical'}).total,3)
   assert.equal(resourcePage(state,{section:'stars'}).items[0].key,v1.key)
   op.copies=op.copies.filter(c=>c.version!==1)
   assert.equal(resourcePage(state,{section:'stars'}).total,0)
+  for(const sort of sorts)assert.deepEqual(recent(sort),[])
   assert.equal(resourcePage(state,{kind:'annotation'}).total,0)
   assert.equal(resourcePage(state,{form:'copy'}).items[0].v,2)
   op.items[0].content_base64=''

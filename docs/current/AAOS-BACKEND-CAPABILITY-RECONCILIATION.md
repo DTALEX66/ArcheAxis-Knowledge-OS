@@ -11,6 +11,8 @@
 - 能力族与 worker：`config/capability-map.v1.json` 实算 **16 族**（5 core_native / 5 worker_backed / 6 not_implemented），即 core_native 5、not_implemented 6、worker_backed 5；`services/python-workers/routes.json` 声明 **18** 条 worker 路由。族状态修正自旧文档误写的 8/5/5，不提升任何能力状态。
 - 页级覆盖 vs 能力资格：185 互通方向、69 未实现族、26 未来槽、20 调研行中，落点页 `page_core_commands` 只提供宿主上下文，185 个互通方向只读且未分配执行命令。P23 承担资源查询、预览和整理。P02、P16、P22 仅借用原件查询。P05、P06、P13 的记录摘要只借用固定资源预览。P06、P07 的学习文档在原页面核对固定版本。这些 `wired_core_commands` **只表示落点页有可调用的 Core 命令**，不表示该行能力本身已实现或已接通。
 - 叶级资格：535 条 `leaf_runtime_qualified=false` 全部保持，须逐项凭真实证据更新，不批量标绿。
+- 235 项的接口就绪只指页级背景。通用与外观（CAP-0120#2、CAP-0120#4、CAP-0120#7）本地外观偏好，由主题组件读取和保存，系统与诊断（CAP-0020#17、CAP-0120#1、CAP-0120#3）打开全局诊断中心，日志由共享诊断服务管理。这些条目仅引用 UI-19 的页级状态，面板不调用模型配置或备份。实际入口见 JSON 的 `panel_binding`，其他条目同样未获叶级资格。
+- CSV storage_business_library 与 JSON business_library 标识能力主责。P23 按 PersonalResourceItem.library 筛选，page 指关联页面，不改变索引归属，也不复制对象。 逐项对照见交接 JSON 的 `resource_index_contract.cross_library_objects`。
 - SUP-053 业务位置与接口见[逐条对账 CSV](AAOS-BACKEND-CAPABILITY-RECONCILIATION.csv)。每个 ID 保留具体容器、业务对象、来源版本、输入输出、权限、降级与显示状态。`registered_page` 指历史登记页，`landing_page` 指当前业务页。P13、P14、P22 分别按实际挂载的子组件记录命令与文件。历史证据列 `historical_status`、`historical_scope`、`historical_runs` 按相同 ID 引用[既有后端合同](AAOS-BACKEND-CAPABILITY-CONTRACT.json)，以其候选、范围及样本为限。235 个接口就绪的页面上下文包含平台参考与设计条目，不能据此把某项登记改成可运行。
 
 ## 2. 统计（真实派生，非人工估计）
@@ -18,7 +20,7 @@
 - 唯一权威 ID：**535**（26 个未来槽内含其中）；页级列出的 Core 命令中命中真实 Core 路由的去重操作：**111/169**。
 - 能力族行归属分布（`family_state` 列，349 行无单一族归属）：core_native 53、not_implemented 69、worker_backed 64。
 
-| 后端对账状态（互斥） | 条数 | A 接线三桶归类 |
+| 后端对账状态（互斥） | 条数 | 前端接线分类 |
 | --- | ---: | --- |
 | 已实现（接口就绪，叶级未核） | 235 | 真实后端已接通（接口就绪，叶级未核） |
 | 部分（互通方向登记） | 185 | 需接线（历史互通方向，非自有 Core 能力实现） |
@@ -26,7 +28,7 @@
 | 未来扩展（未接入） | 26 | 仅预留（能力族未实现/未来槽/调研登记） |
 | 未接入（研究登记） | 20 | 仅预留（能力族未实现/未来槽/调研登记） |
 
-| A 接线三桶（互斥，合计 535） | 条数 |
+| 前端接线分类（互斥，合计 535） | 条数 |
 | --- | ---: |
 | 真实后端已接通（接口就绪，叶级未核） | 235 |
 | 需接线（历史互通方向，非自有 Core 能力实现） | 185 |
@@ -60,11 +62,11 @@
 
 缓存、临时解析、模型下载、构建产物与工程日志按 `.project-local/` 与 `scripts/runtime/dev.py` 单独管理，不计入业务四库数据。
 
-## 4. 任务 A 应使用的接口与接线入口
+## 4. 合流后的接口与接线入口
 
-全部 169 个规范操作见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)；P01–P23、535 项与 26 未来槽的三桶映射、payload/body 规则、示例与固定夹具见 [A 接线交付说明](AAOS-BACKEND-A-WIRING-HANDOFF.md) 与 [机器可读 JSON](AAOS-BACKEND-A-WIRING-HANDOFF.json)。
+全部 169 个规范操作见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)；P01–P23、535 项与 26 未来槽的三桶映射、payload/body 规则、示例与固定夹具见 [接线说明](AAOS-BACKEND-A-WIRING-HANDOFF.md) 与 [机器可读 JSON](AAOS-BACKEND-A-WIRING-HANDOFF.json)。A/B 名称和字段仅保留历史对应关系，执行按 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)。
 
-- 前端真实导出符号：`frontend/src/api/core.ts` 导出 `coreCommand<T>(operation, payload)`，内部调用（同模块未导出）`executeCoreCommand<T>`；A 指令中的 `executeCoreCommand(operation, payload)` 指这条语义通道，代码调用请用已导出的 `coreCommand` 或既有 API 包装函数。
+- 前端真实导出符号：`frontend/src/api/core.ts` 导出 `coreCommand<T>(operation, payload)`，内部调用（同模块未导出）`executeCoreCommand<T>`。历史任务 A 中的 `executeCoreCommand(operation, payload)` 指这条语义通道，代码调用请用已导出的 `coreCommand` 或既有 API 包装函数。
 - F01–F26 没有可调用 Core 操作，按[未来扩展槽合同](AAOS-FUTURE-EXTENSION-SLOTS.md)保持 `PLANNED_NOT_INTEGRATED`。
 
 ## 5. 独立补充清单（互不混算）

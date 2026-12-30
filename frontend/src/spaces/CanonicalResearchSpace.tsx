@@ -165,10 +165,20 @@ const entryWorkspaces = [
   {pane:"notes", area:"research-plan", title:"假设与论证", keys:["hypotheses","counterevidence","unresolved"],
     hint:"记下待验证的假设，列出相反证据和仍未解决的问题。",slot:undefined},
   {pane:"methods", area:"analysis-methods", title:"方法与数据分析", keys:["methods"],
-    hint:"记录数据来源、分析方法、计算步骤和复现条件。用引用关联原始数据或固定版本的计算笔记。",slot:"research.methodRecord"},
+    hint:"记录分析方法，引用原始数据或固定版本的计算笔记。",slot:"research.methodRecord"},
   {pane:"experiments", area:"experiment-results", title:"实验记录与仿真结果", keys:["experiments"],
-    hint:"记录实验条件、参数、单位与结果。仿真由外部工具执行，可在这里引用保存的结果文件。",slot:"research.simulationAdapter"},
+    hint:"仿真由外部工具执行。在这里记录实验或引用已保存的仿真结果。",slot:"research.simulationAdapter"},
 ] as const;
+const materialPrompts:Record<string,[LucideIcon,string,string]>={
+  overview:[BookMarked,"选取研究材料","选择本地原件、文档或知识，保留引用时的来源和版本。"],
+  evidence:[Library,"回看原文与摘录","在文献与批注中添加材料后，可在这里核对出处。"],
+  notes:[Notebook,"对照不同观点","添加材料后，可在假设或反证中引用。"],
+  methods:[ChartNoAxesCombined,"复查分析过程","选取原始数据或计算笔记，对照分析步骤。"],
+  experiments:[FlaskConical,"对照实验结果","选取实验记录或已导入的仿真报告，核对参数和单位。"],
+  conversation:[MessageSquare,"选择对话材料","先添加文档，再选择本次对话要使用的版本。"],
+  conclusions:[Scale,"核对判断依据","将材料加入专题后，可选作结论的来源或依据。"],
+  log:[FileCheck2,"核对研究成果","选取原始记录，对照分析方法和实验结果。"],
+};
 const blank = (): ResearchValue => ({ schema: "archeaxis.research/v1", question: "", materials: [], hypotheses: [], methods: [], experiments: [], counterevidence: [], conclusions: [], unresolved: [] });
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 function object(v: unknown): v is Record<string, unknown> { return !!v && typeof v === "object" && !Array.isArray(v); }
@@ -254,6 +264,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   // reference pane can still host the same reader without making a copy.
   const relatedOutlet = startAtTopics && !outlet?.host ? null : outlet;
   const [topics,setTopics]=useState(startAtTopics);
+  // The starter edits the same protected buffer as the editor. Entering a
+  // question must not replace the field with the “continue” card mid-typing.
+  const [startingQuestion,setStartingQuestion]=useState(false);
   const wasTopics=useRef(topics);
   const originalRegion = useRef<HTMLElement>(null);
   const [, redraw]=useState(0); const [rows,setRows]=useState<DocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false);
@@ -428,6 +441,16 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   }
   function changeText(change:()=>ResearchValue,text:string){if(bytes(text)>16384){note("文字超过 16384 UTF-8 字节；未截断或覆盖原文。",true);return;}edit(change());}
   function addEntry(section:EntrySection){edit({...b.value,[section]:[...b.value[section],{id:crypto.randomUUID(),text:"",references:[]}]});}
+  function appendEntry(key:EntrySection,label:string) {
+    const owner=active.current, index=b.value[key].length;
+    addEntry(key);
+    const added=b.value[key][index];
+    if (!added) return;
+    requestAnimationFrame(()=>{
+      if(active.current!==owner || b.value[key][index]?.id!==added.id || workspaceDialogOpen())return;
+      focusResearchTarget(researchRegion.current?.querySelector('.research-notes:not([hidden]) textarea[aria-label="'+label+' '+(index+1)+'"]'));
+    });
+  }
   function recordDoubt() {
     if (readonly || busy || b.attempt || pending.current) return;
     const index=b.value.unresolved.length;
@@ -465,7 +488,8 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     try{const doc=await coreCommand<DocumentDto>("document_get",{document_id:key});
       if (request!==epoch.current||!mounted.current||(current && !current())) return;
       if (!matchesDocument(selected,doc)) {
-        note(current?"研究文档已变化，未替换为其他版本，请返回我的资源重新核对。":"所选文档的版本或内容已变化。未切换文档，请刷新列表后重新选择。",true);return;
+        const reason=current?"研究文档已变化，未替换为其他版本，请返回我的资源重新核对。":"所选文档的版本或内容已变化。未切换文档，请刷新列表后重新选择。";
+        note("研究读取失败。"+reason,true);return;
       }
       received=doc;const value=decode(doc);if(!value)throw new Error("unsupported");if(request!==epoch.current||!mounted.current)return;if(active.current!==old||buffers.current.get(old)?.serial!==serial||saving.current){note("读取期间新增编辑保留；请重新选择文档。",true);return;}buffers.current.set(key,{value:structuredClone(value),envelope:structuredClone(doc.editor_json as Record<string,unknown>),title:doc.title,base:futureHost.remember(doc,hostRead),serial:0,dirty:false});active.current=key;publish();if(documentTools.current)documentTools.current.open=false;note("作者记录，未采纳为已核验知识。");}
     catch{if(request===epoch.current&&mounted.current){if(received&&active.current===old&&buffers.current.get(old)?.serial===serial)setUnsupported(received);note("研究读取失败或格式不支持；当前草稿与原始完整文档保留，不转换或覆盖。",true);}}
@@ -925,6 +949,11 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   const currentMaterial = b.value.materials.find(item => item.id === selectedMaterialId);
   const presentedMaterialKind = pinnedRead?.kind ?? (sourceRead ? "source" : !shown ? currentMaterial?.reference.kind : undefined);
   const materialHeading = presentedMaterialKind==="source"?"固定原件":presentedMaterialKind==="document"?"固定文档":presentedMaterialKind==="knowledge"?"固定知识":"固定材料";
+  const noMaterial=!b.value.materials.length&&!sourceRead&&!pinnedRead;
+  const [MaterialIcon,materialTitle,materialHint]=materialPrompts[researchPane]??materialPrompts.overview;
+  const addMaterial=<button type="button" disabled={readonly||busy||!!b.attempt} onClick={()=>void beginPick({kind:"material"})}>
+    <Plus size={16} aria-hidden/>资料与证据
+  </button>;
   const relatedMaterials = <aside className="research-related-materials" data-business-glass-frame={relatedOutlet?undefined:"peer"} aria-label="相关资料"
     onKeyDown={event=>{
       // A React portal bubbles to the editor, bypassing the shell drawer's key handler.
@@ -963,7 +992,10 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         <button type="button" className="study-link" onClick={()=>void replayCitation(currentMaterial.citation!,currentMaterial.reference,true)}>展开原引文</button>
       </div>}
       {!sourceRead&&!pinnedRead&&currentMaterial?.reference.kind==="source"&&!currentMaterial.citation&&<p className="sideglass-object-guidance">尚未固定原文摘录；可预览原件，按需明确选择摘录位置。</p>}
-      <header><h3>相关资料 ({b.value.materials.length})</h3><span>{draftState}</span></header>
+      <header>
+        <h3>相关资料 ({b.value.materials.length})</h3>
+        {(b.dirty||b.attempt||readonly)?<span>{draftState}</span>:b.base?<span>研究基准 V{b.base.version}</span>:null}
+      </header>
       {currentMaterial?<section className="research-pinned-material" aria-label="选中的固定资料">
                 {currentMaterial.reference.kind==="source" && !matchedPreview && researchPane!=="evidence" && <button type="button"
           disabled={readonly||busy||!!b.attempt}
@@ -973,7 +1005,12 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         {currentMaterial.citation && researchPane!=="evidence" && (sourceRead||pinnedRead||currentMaterial.reference.kind!=="source") &&
           <EvidenceExcerpt key={currentMaterial.id} number={b.value.materials.indexOf(currentMaterial)+1} text={currentMaterial.citation.quote} quoted/>}
       </section>:null}
-      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul>:<p className="research-empty">从「资料与证据」选择原件或文档，随时可以补充。</p>}
+      {b.value.materials.length?<ul>{b.value.materials.map((m,i)=><li key={m.id} data-selected={selectedMaterialId===m.id}><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{selectMaterial(m.id);relatedOutlet?.onLocate();}} aria-label={`定位相关材料 ${i+1}`}><span className="research-related-label">材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":""}</span><strong className="research-related-note">{displayMaterialNote(m)||"尚未填写材料说明"}</strong><span className="research-related-source" data-source-name-pending={sourceNamePending(m.reference)||undefined}>{refName(m.reference)}</span><span className="research-related-location">{m.citation?"已固定引文快照；有效性需回读核对":"尚无摘录定位"}</span></button></li>)}</ul> : noMaterial ? <div className="research-source-start">
+        <MaterialIcon size={26} aria-hidden/>
+        <strong>{materialTitle}</strong>
+        <p>{materialHint}</p>
+        {researchPane!=="evidence"&&addMaterial}
+      </div> : null}
       </>}
       </div>
       {history && newerSheet && b.base && sourceRead && <div className="research-related-context">
@@ -985,7 +1022,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       </div>}
       {!shown&&<div className="research-related-context">
         <button type="button" onClick={()=>{focusResearchPane("conclusions");relatedOutlet?.onLocate();}}>查看结论与引用依据</button>
-        <button type="button" disabled={readonly||busy||!!b.attempt} onClick={()=>void beginPick({kind:"material"})}><Plus size={16}/>资料与证据</button>
+        {!noMaterial&&researchPane!=="evidence"&&addMaterial}
       </div>}
     </aside>;
   const comparing=researchPane==="overview" && !!saved?.materials.some(m=>m.reference.kind==="source");
@@ -1031,11 +1068,20 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     else if (!id && (hasDraft || b.base)) requestOpen("__new");
   }
   const openResearchDocuments = () => {
-    enterStudy(active.current);
+    if (pending.current || busy) return;
+    // Opening the local chooser is not a request to reopen a saved row.
+    // A new draft has no server ID, and the active version must stay pinned.
+    setTopics(false);
     setResearchPane("log");
-    requestAnimationFrame(() => { if (documentTools.current) documentTools.current.open = true; });
+    requestAnimationFrame(() => {
+      if (documentTools.current) {
+        documentTools.current.open = true;
+        focusResearchTarget(documentTools.current.querySelector("summary"));
+      }
+    });
   };
-  const topicsEmpty = !first && !hasDraft && !error && !loading && summaries.length===0 && !cursor;
+  const topicsEmpty = !first && !loading && !cursor && ((!hasDraft && !error) || (startingQuestion && !b.base));
+  const canStartHere=topicsEmpty&&!b.base;
   if (topics) return <section className="stitch-research-space tide-study" aria-label="研究专题内容">
     {relatedOutlet?.host&&createPortal(
       <div className="reference-start" role="status">
@@ -1052,7 +1098,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library" data-empty-topics={topicsEmpty||undefined}>
       <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究空间" title="研究库" actions={parentReturn} headingRef={researchHeading} headingProps={{tabIndex:-1}} />
-      {first||hasDraft ? <div className="tide-study-hero">
+      {first||(hasDraft&&!canStartHere) ? <div className="tide-study-hero">
         <div>
           <p>{hasDraft?"本次草稿":"已保存的研究"}</p>
           <h3>{hasDraft?b.title:first?.title||"新建研究专题"}</h3>
@@ -1065,7 +1111,24 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
           </div>
         </div>
       </div> : <EmptyState compact icon={Compass} title="从一个研究问题开始" description={topicsEmpty ? "当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。" : "从一个具体问题开始，添加资料与证据。"}
-        action={<div className="tide-study-actions"><Button variant="primary" onClick={()=>enterStudy()}><Plus size={16}/>新建研究问题</Button><Button variant="secondary" onClick={openResearchDocuments}>打开研究文档与版本</Button></div>}/>}
+        action={<>
+          {canStartHere&&<label className="research-question-start">
+            <span>研究问题</span>
+            <textarea rows={4} placeholder="想验证什么？可以先写下疑问，再补充材料。"
+              value={b.value.question} disabled={readonly||busy||!!b.attempt}
+              onChange={event=>{
+                const question=event.target.value;
+                setStartingQuestion(true);
+                changeText(()=>({...b.value,question}),question);
+              }}/>
+          </label>}
+          {canStartHere&&error&&<p role="alert">{message}</p>}
+          <div className="tide-study-actions">
+            <Button variant="primary" disabled={busy} onClick={()=>enterStudy(canStartHere&&hasDraft?active.current:undefined)}><Plus size={16}/>新建研究问题</Button>
+            <Button variant="secondary" disabled={busy} onClick={openResearchDocuments}><History size={16} aria-hidden/>打开研究文档与版本</Button>
+          </div>
+        </>}/>}
+
       {!topicsEmpty && <section className="tide-outcomes" aria-label="研究成果">
         <h3>研究成果</h3>
         {error?<StatusBanner tone="danger" title="文档列表读取失败。" action={<Button variant="secondary" disabled={loading} onClick={()=>void list(false)}>重试</Button>}/>:
@@ -1112,7 +1175,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
           title={shown?"历史研究":documentDisplayTitle(b.title)||"研究草稿"}
           actions={<>{parentReturn}<button className="tide-back" type="button" disabled={busy||pending.current} onClick={()=>{
             epoch.current++;historyGeneration.current++;
-            clearVersionPreview();setHistory(null);setUnsupported(null);setTopics(true);void list(false);
+            clearVersionPreview();setHistory(null);setUnsupported(null);setStartingQuestion(false);setTopics(true);void list(false);
           }}><ArrowLeft size={16}/>{shown?"返回研究库":"返回"}</button>
           {shown?<button type="button" className="tide-history-current" onClick={returnFromHistory}>返回当前研究草稿</button>:null}</>}
           headingRef={researchHeading} headingProps={{tabIndex:-1}} />
@@ -1132,11 +1195,25 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       <p role="status">此文档已有写入视图；研究记录只读，草稿保留。</p>
       {documentLease.canRevealOwner?<button type="button" onClick={documentLease.revealOwner}>打开文档写入视图</button>:null}
     </div>:null}
-      {!shown && researchPane==="log" && <section tabIndex={-1} data-research-pane="log">
-        <p>{b.base?"当前研究版本 V"+b.base.version:"尚未保存研究版本。"}</p>
-        {b.value.conclusions.map((c,i)=><p key={c.id}>判断 {i+1}　{c.text}</p>)}
-        {b.value.experiments.map((item,i)=><p key={item.id}>实验 {i+1}　{item.text}</p>)}
-        <button type="button" onClick={()=>{if(documentTools.current){documentTools.current.open=true;focusResearchTarget(documentTools.current.querySelector("summary"));}}}>查看文档和历史版本</button>
+      {!shown && researchPane==="log" && <section className="research-results" aria-label="专题成果" tabIndex={-1} data-research-pane="log">
+        <p className="research-results-version"><History size={17} aria-hidden/>
+          {b.base?"当前研究版本 V"+b.base.version:"尚未保存研究版本。"}
+          {hasDraft&&<span className="study-chip">{b.attempt?"待核对的草稿":"含未保存的修改"}</span>}
+        </p>
+        {!b.value.conclusions.length&&!b.value.experiments.length&&!b.value.methods.length
+          ? <p className="research-entry-guidance">这里汇集本专题的判断、分析方法和实验结果。</p>
+          : <ul>{([["conclusions","判断"],["methods","方法"],["experiments","实验"]] as const)
+              .flatMap(([key,label])=>b.value[key].map((item,i)=>
+                <li key={key+item.id}>
+                  <p>{label} {i+1}　{item.text||"尚未填写"}</p>
+                  {"references" in item
+                    ? item.references.length>0&&showRefs(item.references)
+                    : <>
+                      {item.sources.length>0&&<div>来源{showRefs(item.sources)}</div>}
+                      {item.basis.length>0&&<div>依据{showRefs(item.basis)}</div>}
+                    </>}
+                </li>))}
+            </ul>}
       </section>}
       {!shown && researchPane==="export" && <section tabIndex={-1} data-research-pane="export">
         <p>{b.base?b.base.title+" · 已保存版本 V"+b.base.version:"请先保存研究草稿。"}</p>
@@ -1184,12 +1261,16 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
           sourceRequest.current++;setReplaceFor(null);
           edit({...b.value,materials:b.value.materials.map(m=>m.id===undoExcerpt.id?{...m,citation:undoExcerpt.previous}:m)});
           setUndoExcerpt(null);note("已恢复之前的摘录。");
-        }}>撤销替换材料 {b.value.materials.findIndex(m=>m.id===undoExcerpt.id)+1} 的摘录</button>}{onReadSource&&(b.dirty||!!b.attempt||!b.base)?<p>保存后可在阅读页整理知识候选，仍需人工接纳。</p>:null}<button type="button" disabled={readonly} onClick={()=>void beginPick({kind:"material"})}>添加材料或待整理说明</button><ul className="research-evidence-cards">{b.value.materials.map((m,i)=><li key={m.id} tabIndex={-1} data-research-material={m.id} data-selected={selectedMaterialId===m.id}><div className="research-evidence-heading"><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{changeSelection(m.id);relatedOutlet?.onPreview?.();}}>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":" · 选择对照"}</button><span>{m.citation?"已有固定引文快照":"尚无摘录定位"}</span>
+        }}>撤销替换材料 {b.value.materials.findIndex(m=>m.id===undoExcerpt.id)+1} 的摘录</button>}
+      {onReadSource&&b.value.materials.some(m=>m.reference.kind==="source")&&(b.dirty||!!b.attempt||!b.base)?<p>保存后可在阅读页整理知识候选，仍需人工接纳。</p>:null}
+      {!b.value.materials.length&&<p className="research-entry-guidance">固定文档版本、摘录原件或引用知识。只有线索时，也可以先记录待整理说明。</p>}
+      <Button variant="secondary" disabled={readonly||busy||!!b.attempt} onClick={()=>void beginPick({kind:"material"})}><Plus size={16} aria-hidden/>添加材料或待整理说明</Button>
+      <ul className="research-evidence-cards">{b.value.materials.map((m,i)=><li key={m.id} tabIndex={-1} data-research-material={m.id} data-selected={selectedMaterialId===m.id}><div className="research-evidence-heading"><button type="button" aria-pressed={selectedMaterialId===m.id} onClick={()=>{changeSelection(m.id);relatedOutlet?.onPreview?.();}}>材料 {i+1}{selectedMaterialId===m.id?" · 当前选中":" · 选择对照"}</button><span>{m.citation?"已有固定引文快照":"尚无摘录定位"}</span>
               {selectedMaterialId===m.id && m.reference.kind==="source"?<button type="button" disabled={readonly||busy||!!b.attempt} onClick={()=>{if(m.reference.kind==="source")void readSource(m.reference,m.id);}}>摘录材料 {i+1}原文</button>:null}
             </div>
             {(selectedMaterialId!==m.id||!m.citation&&(displayMaterialNote(m)!==m.note||isLongEvidenceExcerpt(m.note)))&&
               <EvidenceExcerpt number={i+1} text={m.citation?.quote||displayMaterialNote(m)} quoted={!!m.citation?.quote}/>}
-            <div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea disabled={readonly} aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}<button type="button" disabled={readonly} onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div>{(selectedMaterialId!==m.id||onReadSource&&m.reference.kind==="source")&&<div className="research-evidence-source">{selectedMaterialId!==m.id&&<><span>{refName(m.reference)}</span><button type="button" onClick={()=>navigateRef(m.reference)}>查看出处原文</button></>}{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div>}</li>)}</ul>{b.value.materials.length===0?<p className="research-empty">请先添加文档、原件或知识引用。</p>:null}</section>
+            <div className="research-evidence-detail" hidden={selectedMaterialId!==m.id}><label>材料说明 {i+1}<textarea disabled={readonly} aria-label={`材料说明 ${i+1}`} value={m.note} onChange={e=>changeText(()=>({...b.value,materials:b.value.materials.map(v=>v.id===m.id?{...v,note:e.target.value}:v)}),e.target.value)}/></label>{showRefs([m.reference])}{showCitation(m.citation,m.reference)}<button type="button" disabled={readonly} onClick={()=>edit({...b.value,materials:b.value.materials.filter(v=>v.id!==m.id)})}>删除材料 {i+1}</button></div>{(selectedMaterialId!==m.id||onReadSource&&m.reference.kind==="source")&&<div className="research-evidence-source">{selectedMaterialId!==m.id&&<><span>{refName(m.reference)}</span><button type="button" onClick={()=>navigateRef(m.reference)}>查看出处原文</button></>}{onReadSource&&m.reference.kind==="source"?<button type="button" aria-label={`在阅读页整理材料 ${i+1}`} disabled={readonly||busy||sourceNavigationBusy||b.dirty||!!b.attempt||!b.base||pending.current} onClick={()=>{if(m.reference.kind==="source")void organizeSource(m.reference);}}>在阅读页整理此来源</button>:null}</div>}</li>)}</ul></section>
     </fieldset>
     <fieldset className="research-authoring" disabled={readonly} hidden={!!shown||(researchPane!=="conclusions"&&!entryWorkspaces.some(item=>item.pane===researchPane))}>
       {entryWorkspaces.map(({pane,area,title,keys,hint,slot})=>
@@ -1199,14 +1280,31 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
             active={futureHostActive&&researchPane===pane&&!shown&&!busy&&!b.dirty&&!b.attempt&&!unsupported}
             scope={futureHost.scope} object={fixedDocumentObject("research-topic",b.base)} objectScope={futureHost.scopeOf(b.base)}/>}
           <p className="research-entry-guidance">{hint}</p>
-          {sections.filter(([key])=>keys.some(candidate=>candidate===key)).map(([key,label])=>
-            <section className="research-note-section" key={key} aria-label={label}>
-              <header><h3>{label}</h3><Button variant="secondary" onClick={()=>addEntry(key)}><Plus size={16} aria-hidden/>添加{label}</Button></header>
-              {b.value[key].map((entry,i)=><article key={entry.id}><label>{label} {i+1}<textarea aria-label={`${label} ${i+1}`} value={entry.text} placeholder={key==="experiments"?"实验条件、参数与单位、测量或仿真结果":key==="methods"?"数据范围、计算步骤、复现条件":undefined} onChange={e=>changeText(()=>({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,text:e.target.value}:v)}),e.target.value)}/></label>
-              {showRefs(entry.references,index=>edit({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,references:v.references.filter((_,i)=>i!==index)}:v)}))}
-              <div className="research-reference-actions"><button type="button" onClick={()=>void beginPick({kind:key,id:entry.id})}>为{label} {i+1}添加引用</button><button type="button" onClick={()=>edit({...b.value,[key]:b.value[key].filter(v=>v.id!==entry.id)},key==="unresolved"?entry:undefined)}>删除{label} {i+1}</button></div>
-            </article>)}
-            </section>)}
+          {sections.filter(([key])=>keys.some(candidate=>candidate===key)).map(([key,label])=>{
+            const direct=key==="methods"||key==="experiments";
+            // Render a writable first line without inserting an empty record
+            // into a saved document. Keep its DOM identity through IME input.
+            const entries=direct&&!b.value[key].length ? [null] : b.value[key];
+            return <section className="research-note-section" key={key} aria-label={label} data-direct={direct||undefined}>
+              <header><h3>{label}</h3><Button variant="secondary" onClick={()=>appendEntry(key,label)}><Plus size={16} aria-hidden/>添加{label}</Button></header>
+              {entries.map((entry,i)=><article key={direct&&i===0?"initial":entry?.id}>
+                <label>{(!direct||entries.length>1)&&`${label} ${i+1}`}
+                  <textarea aria-label={`${label} ${i+1}`} value={entry?.text??""}
+                    placeholder={key==="experiments"?"实验条件、参数与单位、测量或仿真结果":key==="methods"?"数据范围、计算步骤、复现条件":undefined}
+                    onChange={e=>{
+                      const text=e.target.value;
+                      changeText(()=>({...b.value,[key]:entry
+                        ? b.value[key].map(v=>v.id===entry.id?{...v,text}:v)
+                        : [{id:crypto.randomUUID(),text,references:[]}]}),text);
+                    }}/>
+                </label>
+                {entry&&<>
+                  {showRefs(entry.references,index=>edit({...b.value,[key]:b.value[key].map(v=>v.id===entry.id?{...v,references:v.references.filter((_,i)=>i!==index)}:v)}))}
+                  <div className="research-reference-actions"><button type="button" onClick={()=>void beginPick({kind:key,id:entry.id})}>为{label} {i+1}添加引用</button><button type="button" onClick={()=>edit({...b.value,[key]:b.value[key].filter(v=>v.id!==entry.id)},key==="unresolved"?entry:undefined)}>删除{label} {i+1}</button></div>
+                </>}
+              </article>)}
+            </section>;
+          })}
         </div>)}
     <section hidden={researchPane!=="conclusions"} className="research-conclusion-section" data-research-pane="conclusions" tabIndex={-1} aria-label="结论"><h3>结论 · 作者记录</h3><button type="button" onClick={()=>edit({...b.value,conclusions:[...b.value.conclusions,{id:crypto.randomUUID(),text:"",sources:[],basis:[]}]})}>添加结论</button>{b.value.conclusions.map((c,i)=><article key={c.id}><label>结论 {i+1}<textarea aria-label={`结论 ${i+1}`} value={c.text} style={{width:"100%",boxSizing:"border-box"}} onChange={e=>changeText(()=>({...b.value,conclusions:b.value.conclusions.map(v=>v.id===c.id?{...v,text:e.target.value}:v)}),e.target.value)}/></label>{(["sources","basis"] as const).map(field=><section key={field} aria-label={`结论 ${i+1}${field==="sources"?"来源":"依据"}`}><h4>{field==="sources"?"来源／原文":"依据／论证引用"}</h4>{showRefs(c[field],index=>edit({...b.value,conclusions:b.value.conclusions.map(v=>v.id===c.id?{...v,[field]:v[field].filter((_,i)=>i!==index)}:v)}))}<button type="button" onClick={()=>void beginPick({kind:"conclusion",id:c.id,field})}>为结论 {i+1}添加{field==="sources"?"来源":"依据"}</button></section>)}{onReadSource&&c.text.trim()?<ConclusionCandidate key={JSON.stringify([b.base?.document_id,b.base?.version,c.id])}
         index={i+1} options={conclusionSources(c,b.value.materials)} refName={refName}

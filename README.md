@@ -1,18 +1,16 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
-## 分支说明（2026-12-29）
+## 分支说明（2026-12-30）
 
-**先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md) 并核对实际分支、提交、工作树及远端。** 本轮在合流候选 `work/aaos-final-20261229` 的本地开发分支 `work/aaos-ui-placement-20261229` 接续。受测范围见[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ui-placement-20261229)。后续本地提交不代表远端已更新。
+先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)，沿 [SUP-054](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230) 和[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 核对实际引用和未过门禁。以 GitHub 实际读回确定同步状态，不由分支名推定软件资格。
 
-| 分支 | 时间范围与内容 | 使用与状态 |
-| --- | --- | --- |
-| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 2026-12-26 由仍有失败项的冻结候选正常快进；旧 `main` `e094837a…` 保留为祖先。 | **受保护的旧冻结主线，非最新开发入口**。同一候选完成前后端、安全、原生、独立恢复、视觉及 `a0-gates` 后，按正常门禁与 Owner 授权晋升；不得强推或绕过。 |
-| [`release/aaos-authority-20261226` 冻结提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0) | 2026-12-26 CODEX 前端、DSH 后端/合同和治理合流的历史冻结候选；其原始提交与当时的 `main` 相同。 | **仅历史审计身份**，不代表最新候选或发布。旧引用退役后仍按固定 SHA 恢复。 |
-| [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 已核验的旧 `main`、旧分支/标签、DOT 脱敏项目记忆、治理快照及已保全独有成果。新增诊断证据、原件和退出引用按[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)核验。 | **仅历史保全**，不是当前规则、运行、构建或发布分支；不整体反向合入。 |
-| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 建立，12-26 原 `0c23b377…` 快照封存，12-27 重新启用同名集成线。 | [历史合流与受测身份](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228)，原唯一接手入口的要求作废。 |
-| [`work/aaos-final-20261229`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/work/aaos-final-20261229) | 当前 A/B 合流参考候选 `8460a08d`。 | 核对同版证据并保留原候选。本地归位开发见 [SUP-053](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。 |
+| 分支 | 目标职责 |
+| --- | --- |
+| [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 统一主线，遵守保护规则。 |
+| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 权威开发与恢复入口，迁移前先核实本轮候选。 |
+| [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史提交、旧主线和恢复索引。按原提交读取，禁止直接覆盖当前源码。 |
 
-[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 选择当前范围。[2026-12-26 仓库治理](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md) 保留原检查身份。最终主线、最新权威、历史归档三个角色的治理待正式验收和相应授权。不得自动晋升、删除分支或发布。
+[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 选择现行任务。[历史冻结提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0)与[原治理记录](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)仅供恢复。保留版本和发布冻结。
 
 云端分支、接手和归档：见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
 

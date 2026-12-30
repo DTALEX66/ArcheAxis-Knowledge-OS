@@ -2,7 +2,7 @@
 
 **SUP-053 业务归位 · 历史证据截至 2026-12-27 候选 `88593db3d84934e68e2ca112923f530370e81031` · 26 项全部 PLANNED_NOT_INTEGRATED。**
 
-本文件是既有 535 条中 26 个未来能力（F01–F26）的**规划合同**，不是已接入、已安装、已授权或已验收声明。不新增能力 ID、不新增一级导航、不新建第二套桌面壳、不在业务区堆放空占位或虚假可用按钮。现行决定见[SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)，历史依据见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 与[当前能力映射](AAOS-CAPABILITY-INTERFACE-MAP.md)；研究来源见[2026-12-25 未来蓝图](../../reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md)。
+本文件是既有 535 条中 26 个未来能力（F01–F26）的**规划合同**，不是已接入、已安装、已授权或已验收声明。不新增能力 ID、不新增一级导航、不新建第二套桌面壳、不在业务区堆放空占位或虚假可用按钮。执行范围见[SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)，业务归位见[SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)，历史依据见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 与[当前能力映射](AAOS-CAPABILITY-INTERFACE-MAP.md)；研究来源见[2026-12-25 未来蓝图](../../reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md)。
 
 ## 1. 总则（26 项共同遵守）
 
@@ -34,8 +34,8 @@
 | `F10` | Kiwix 离线检索、Webrecorder / ReplayWeb.page 网页快照、SearXNG 候选、Wikidata 仅线索 | P1 | P02 原件与转换 · 全部原件 / 离线快照，P03 阅读，P16 导入 | `library.snapshotReader` | P02/P16「离线快照/静态回放」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F11` | 外部模型/软件归纳经验知识、规则与技能、自动提炼候选及跨会话/客户端范围 | P0–P1 | P13 知识与记忆 · AI 资产候选 / 规则与技能，P14 纠正，P22 回执 | `ai.memoryAdapter` | P13 资产区「提炼候选/记忆适配器」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F12` | 跨项目范围、冲突/变化/失效线索、授权后真实采用影响 | P0–P1 | P13 知识与记忆 · AI 资产候选 / 冲突、适用范围与撤回，P14 盲测，P20 历史 | `ai.scopeConflictInspector` | P13 范围/冲突检视器；未接时不渲染 | `PLANNED_NOT_INTEGRATED` |
-| `F13` | 可选参数训练实验、资源及回滚 | P4 | P19 设置、权限与恢复 · 模型实验（独立选项） | `settings.trainingExperiment` | P19 模型实验区「参数训练实验」；默认关闭，未接时不显示 | `PLANNED_NOT_INTEGRATED` |
-| `F14` | 将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证 | P0–P1 | P19 设置 · 模型与匹配；P22 预算/任务 | `settings.providerBudget` | P19 模型配置「Provider/预算」；未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F13` | 可选参数训练实验、资源及回滚 | P4 | P19 设置 · 模型与匹配 / 参数训练实验与回滚（预留） | `settings.trainingExperiment` | 模型配置面板内预留参数训练实验，默认关闭，未接时不显示 | `PLANNED_NOT_INTEGRATED` |
+| `F14` | 将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证 | P0–P1 | P19 设置 · 模型与匹配 / 模型、用途与调用预算（预留），P22 仅关联任务回执 | `settings.providerBudget` | 模型配置面板内预留服务商与调用预算，未接时不显示 | `PLANNED_NOT_INTEGRATED` |
 | `F15` | 全局联网/外发/日志策略、数据出境和目的地、受控凭据引用 | P0 | P19 设置 · 隐私与权限；P13/P22 调用预览 | `settings.egressPolicy` | P19 隐私区「联网与数据出境策略」；默认拒绝 | `PLANNED_NOT_INTEGRATED` |
 | `F16` | 跨设备同步、协作、三方冲突、加密密钥恢复与移动适配 | P1 | 协作 · 共享交接 / 交接版本与差异（handoff.fixedReference） | `exchange.syncAdapter` | 协作交接中的固定引用只读预览，跨设备同步与三方冲突处理未接入时不显示执行控件 | `PLANNED_NOT_INTEGRATED` |
 | `F17` | 新增受限 Job 的主体与对象、预算、状态/检查点/回执和受限 runner | P2 | P22 任务与记录 · AI 任务记录 / 已核历史回执（ai.taskInspector） | `job.receiptView` | P22 历史回执详情，关联未来受限任务执行器，查看回执不触发任务 | `PLANNED_NOT_INTEGRATED` |
@@ -320,17 +320,17 @@
 ### F13 · 可选参数训练实验、资源及回滚
 
 - **优先级 / 状态**：P4；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P19 设置、权限与恢复 · 模型实验（独立选项）（P19 · 模型与匹配 / 参数训练实验与回滚）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示；对象上下文：基础模型、训练集和留出集。
+- **落点/容器**：P19 设置 · 模型与匹配 / 参数训练实验与回滚（预留）（P19 · 模型与匹配 / 参数训练实验与回滚）。落点宿主组件：`frontend/src/components/ModelConfigurationPanel.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：模型配置面板内预留参数训练实验，默认关闭，未接时不显示；对象上下文：基础模型、训练集和留出集。
 - **扩展槽 / 承载**：`settings.trainingExperiment`（扩展槽（规划；未接入）；kind=Worker/Plugin（拟））。
 - 当前技术宿主 `settings.models` 接受 workspace-settings，仅描述对象边界。
 - **数据对象**：授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚。
 - 以权重版本、样本摘要和环境版本定位。输入为授权样本、预算和回滚点，输出为独立实验产物及留出结果。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Plugin（拟）; allowedSlots=[settings.trainingExperiment]; objectTypes=[授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚]; refs=[F13]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：模型配置面板内预留参数训练实验，默认关闭，未接时不显示。
 - **版本兼容**：基础模型/训练器/数据版本固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：显式同意、逐用途授权；默认不训练；资源与回滚条件先行；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：模型配置面板内预留参数训练实验，默认关闭，未接时不显示 默认不渲染。
 - **失败降级**：无资源/未同意：默认关闭；不下载/不训练；保留计划；无静默成功、无假数据占位。
 - **卸载**：回滚权重与产物；保留训练记录与授权；不删基础模型；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：训练产物版本化；失败回滚；不覆盖旧权重；版本化、先备份/预检、未知字段保留、失败回滚。
@@ -342,17 +342,17 @@
 ### F14 · 将更多 Provider、FAST/DEEP、8GB 排队、预算/真实额度以及调用资格逐项取证
 
 - **优先级 / 状态**：P0–P1；`PLANNED_NOT_INTEGRATED`（未接入、未安装、未启用、未授权、不可执行）。
-- **落点/容器**：P19 设置 · 模型与匹配；P22 预算/任务（P19 · 模型与匹配 / 模型、用途与调用预算）。落点宿主组件：`frontend/src/spaces/StitchSettingsSpace.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
-- **工具栏/入口（拟）**：P19 模型配置「Provider/预算」；未接时不显示；对象上下文：模型配置、额度和调用条件。
+- **落点/容器**：P19 设置 · 模型与匹配 / 模型、用途与调用预算（预留），P22 仅关联任务回执（P19 · 模型与匹配 / 模型、用途与调用预算）。落点宿主组件：`frontend/src/components/ModelConfigurationPanel.tsx` → `frontend/src/spaces/SpaceView.tsx`；本项尚未接入该容器。
+- **工具栏/入口（拟）**：模型配置面板内预留服务商与调用预算，未接时不显示；对象上下文：模型配置、额度和调用条件。
 - **扩展槽 / 承载**：`settings.providerBudget`（扩展槽（规划；未接入）；kind=Provider/Adapter（拟））。
 - 当前技术宿主 `settings.models` 接受 workspace-settings，仅描述对象边界。
 - **数据对象**：Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执。
 - 以配置作用域、修订及适配版本定位。输入为模型、任务类型、资源与费用上限，输出为可用范围、匹配及预算状态。
 - **注册**：Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Provider/Adapter（拟）; allowedSlots=[settings.providerBudget]; objectTypes=[Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执]; refs=[F14]; 许可/来源须逐项核验。
-- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 模型配置「Provider/预算」；未接时不显示。
+- **入口合同**：仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：模型配置面板内预留服务商与调用预算，未接时不显示。
 - **版本兼容**：Provider/SDK 版本锁定；模型身份核对；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。
 - **权限**：密钥由 Owner 持有；不读取/不记录凭据；云调用另授权；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。
-- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P19 模型配置「Provider/预算」；未接时不显示 默认不渲染。
+- **启停**：默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：模型配置面板内预留服务商与调用预算，未接时不显示 默认不渲染。
 - **失败降级**：错模型/限额/内存不足/额度未知：显示真实不可用；不假报成功；无静默成功、无假数据占位。
 - **卸载**：移除 Provider 配置；保留用量回执；不删外部账；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。
 - **数据迁移**：配置版本化；不自动换模型/端点；回滚保留旧配置；版本化、先备份/预检、未知字段保留、失败回滚。

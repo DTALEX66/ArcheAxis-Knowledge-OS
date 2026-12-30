@@ -156,6 +156,68 @@ it("shows only the matching original version and explains that collection member
   expect(screen.getByText("集合只保存此版本的引用，不复制资源。")).toBeVisible();
   expect(writes().some(([,request])=>request.body.action==="collection_add")).toBe(false);
 });
+it("restores the filtered origin by full pin after visiting a related original outside the results",async()=>{
+  const pin={kind:"source",id:"source_test",revision:"b".repeat(64)};
+  const source={...row,pin,source_id:pin.id,source_revision:pin.revision,category:"original",title:"关联原件.txt",version:null,detail:"原件内容"};
+  const note={...row,source_id:pin.id,source_revision:pin.revision,detail:"笔记内容"};
+  const other={...note,pin:{...row.pin,revision:"2:"+"c".repeat(64)},version:2,title:"新版笔记"};
+  const initial=core.getMockImplementation()!;
+  let reordered=false;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,items:reordered?[other,note]:[note,other],total:2};
+    if(op==="personal_resources_preview")return request.body.pin.kind==="source" ? {...scope,revision,item:source,related:[]} :
+      {...scope,revision,item:note,related:[{relation:"original",pin,title:source.title,category:source.category,version:null}]};
+    return initial(op,request);
+  });
+  const read=vi.fn(()=>true),view=render(<PersonalAssetsSpace active onReadSource={read}/>);
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"笔记"}});
+  await waitFor(()=>expect(queries().at(-1)?.[1].body.filter.q).toBe("笔记"));
+  const list=screen.getByRole("region",{name:"资源浏览区"});
+  list.scrollTop=640;fireEvent.scroll(list);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  fireEvent.click(await screen.findByText("关联资源 · 1"));
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button",{name:/关联原件\.txt/}));
+  await waitFor(()=>expect(writes()).toHaveLength(2));
+  fireEvent.click(await screen.findByRole("button",{name:"阅读原件"}));
+  await waitFor(()=>expect(read).toHaveBeenCalledWith({source_id:pin.id,source_revision:pin.revision,sha256:pin.revision,originalOnly:true},expect.any(Function)));
+  view.rerender(<PersonalAssetsSpace active={false} onReadSource={read}/>);
+  list.scrollTop=0;reordered=true;
+  view.rerender(<PersonalAssetsSpace active onReadSource={read}/>);
+  expect(await screen.findByText("原件内容")).toBeVisible();
+  const originalRow=screen.getByRole("button",{name:"预览 旧笔记"});
+  await waitFor(()=>expect(originalRow).toHaveFocus());
+  expect(originalRow).toHaveAttribute("aria-pressed","false");
+  expect(list.scrollTop).toBe(640);
+  expect(screen.getByRole("searchbox")).toHaveValue("笔记");
+  expect(writes()).toHaveLength(2);
+});
+it.each(["favorites","collection"] as const)("closes only the removed row after a %s membership write",async view=>{
+  const collection="常读",item={...row,favorite:true,collections:[collection],detail:"已选内容"};
+  const initial=core.getMockImplementation()!;
+  const action=view==="favorites"?"favorite_remove":"collection_remove";
+  let removed=false;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,collections:[collection],items:removed?[]:[item],total:removed?0:1};
+    if(op==="personal_resources_preview")return {...scope,revision,item,related:[]};
+    if(op==="personal_resources_organize"&&request.body.action===action)removed=true;
+    return initial(op,request);
+  });
+  render(<PersonalAssetsSpace active/>);
+  await screen.findByRole("button",{name:"预览 旧笔记"});
+  fireEvent.click(screen.getByRole("button",{name:view==="favorites"?"我的收藏":"我的集合"}));
+  await waitFor(()=>expect(queries().at(-1)?.[1].body.view).toBe(view));
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  expect(await screen.findByText("已选内容")).toBeVisible();
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  if(view==="collection")fireEvent.click(screen.getByRole("button",{name:"管理集合"}));
+  fireEvent.click(screen.getByRole("button",{name:view==="favorites"?"取消收藏":"移出集合“常读”"}));
+  expect(await screen.findByText(view==="favorites"?"还没有收藏":"集合中还没有资源")).toBeVisible();
+  expect(screen.queryByLabelText("资源详情")).toBeNull();
+  expect(screen.queryByText("已选内容")).toBeNull();
+  expect(writes().map(([,request])=>[request.body.action,request.body.pin])).toEqual([["viewed",row.pin],[action,row.pin]]);
+  expect(core.mock.calls.filter(([op])=>op==="personal_resources_preview")).toHaveLength(1);
+});
 it("drops inaccessible rows and refuses a preview after an access change",async()=>{
   render(<PersonalAssetsSpace active/>);
   const show=await screen.findByRole("button",{name:"预览 旧笔记"});
@@ -179,6 +241,49 @@ it("sends search and favorites to Core, keeps the query across a retained panel 
   expect(writes()).toHaveLength(0);
 });
 
+it("clears a completed favorite notice when leaving its query",async()=>{
+  render(<PersonalAssetsSpace active/>);
+  fireEvent.click(await screen.findByRole("button",{name:"收藏 旧笔记"}));
+  expect(await screen.findByText("已收藏")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"最近使用"}));
+  await waitFor(()=>expect(queries().at(-1)?.[1].body.view).toBe("viewed"));
+  expect(screen.queryByText("已收藏")).toBeNull();
+  expect(writes()).toHaveLength(1);
+});
+it.each(["confirmed","rejected"] as const)("keeps the return version warning through a late %s favorite write",async outcome=>{
+  const initial=core.getMockImplementation()!;
+  const newer={...row,version:2,title:"修订笔记",pin:{...row.pin,revision:"2:"+"b".repeat(64)}};
+  let returned=false,release!:()=>void;
+  const reply=new Promise<void>(resolve=>{release=resolve;});
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query"&&returned)return {...page,revision,items:[newer]};
+    if(op==="personal_resources_organize"&&request.body.action==="favorite_add"){
+      await reply;
+      if(outcome==="rejected")throw new ApiError(403,"revoked");
+    }
+    return initial(op,request);
+  });
+  const view=render(<PersonalAssetsSpace active/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  await waitFor(()=>expect(writes()).toHaveLength(1));
+  const favorite=screen.getByRole("button",{name:"收藏 旧笔记"});
+  await waitFor(()=>expect(favorite).toBeEnabled());
+  fireEvent.click(favorite);
+  await waitFor(()=>expect(writes()).toHaveLength(2));
+  view.rerender(<PersonalAssetsSpace active={false}/>);
+  returned=true;
+  view.rerender(<PersonalAssetsSpace active/>);
+  expect(await screen.findByText(/所选资源的版本已变化/)).toBeVisible();
+  const before=queries().length;
+  release();
+  await waitFor(()=>expect(queries().length).toBeGreaterThan(before));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"收藏 修订笔记"})).toBeEnabled());
+  expect(screen.getByText(/所选资源的版本已变化/)).toBeVisible();
+  expect(screen.queryByText("已收藏")).toBeNull();
+  expect(screen.queryByText("当前没有访问权限。")).toBeNull();
+  expect(writes()).toHaveLength(2);
+  expect(core.mock.calls.filter(([op])=>op==="personal_resources_preview")).toHaveLength(1);
+});
 it("explains a replaced version after a P23 return without opening or marking its successor",async()=>{
   const view=render(<PersonalAssetsSpace active/>);
   fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
@@ -327,6 +432,18 @@ it("keeps exact source-revision grouping and one adjacent independent-resource h
   });
   const view=render(<PersonalAssetsSpace active/>);
   await screen.findByRole("button",{name:"预览 另一独立笔记"});
+  const versions=["同名 1 · 固定版本 aaaaaaaa","同名 2 · 固定版本 bbbbbbbb"];
+  for(const mode of ["列表","网格"]){
+    fireEvent.click(screen.getByRole("button",{name:mode}));
+    screen.getAllByRole("button",{name:"预览 同名原件"}).forEach((button,index)=>{
+      expect(button).toHaveTextContent(versions[index]);
+      expect(button.getAttribute("aria-description")).toContain(versions[index]);
+    });
+    expect(screen.getAllByRole("button",{name:"收藏 同名原件"}).map(control=>control.getAttribute("aria-description"))).toEqual(versions);
+  }
+  fireEvent.click(screen.getByRole("button",{name:"多选"}));
+  expect(screen.getAllByRole("checkbox",{name:"选择 同名原件"}).map(control=>control.getAttribute("aria-description"))).toEqual(versions);
+  fireEvent.click(screen.getByRole("button",{name:"退出多选"}));
   fireEvent.click(screen.getByRole("button",{name:"按来源"}));
   await waitFor(()=>expect(queries().at(-1)?.[1].body.group_by_source).toBe(true));
   await waitFor(()=>expect([...view.container.querySelectorAll(".resource-group")].map(node=>node.textContent)).toEqual(["同名原件 · 同名 1 · 固定版本 aaaaaaaa","同名原件 · 同名 2 · 固定版本 bbbbbbbb","独立资源"]));
@@ -334,6 +451,37 @@ it("keeps exact source-revision grouping and one adjacent independent-resource h
   expect(writes()).toHaveLength(0);
 });
 
+it.each([
+  ["04","graph","document","学习库 · 双链与图谱","进入双链与图谱"],
+  ["21","canvas","document","学习库 · 画布与视觉表达","进入画布与视觉表达"],
+  ["21","canvas","canvas","学习库 · 画布与视觉表达","查看画布与视觉表达页面（不定位本条）"],
+  ["03","canvas","document","资料库 · 阅读与编辑","打开编辑与导出"],
+  ["03","check","check","资料库 · 阅读与编辑",null],
+] as const)("keeps the research index separate from the P%s %s destination for kind %s",async(pageId,category,kind,destination,label)=>{
+  const item:ResourceItem={...row,library:"research",page:pageId,category,
+    pin:kind==="document"?row.pin:{kind,id:"projection",revision:"b".repeat(64)},version:kind==="canvas"?null:row.version};
+  const initial=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query")return {...page,revision,items:[item]};
+    if(op==="personal_resources_preview")return {...scope,revision,item,related:[]};
+    return initial(op,request);
+  });
+  const open=vi.fn(),edit=vi.fn();
+  render(<PersonalAssetsSpace active onOpenResource={open} onOpenDocument={edit}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"预览 旧笔记"}));
+  expect((await screen.findByText("索引归属")).nextElementSibling).toHaveTextContent("研究库");
+  const method=!label?"仅可预览本条":kind==="canvas"?"仅打开页面":"核对版本后定位";
+  expect(screen.getByText("关联页面").nextElementSibling).toHaveTextContent(destination+" · "+method);
+  if(label){
+    fireEvent.click(screen.getByRole("button",{name:label}));
+    if(pageId==="03")await waitFor(()=>expect(edit).toHaveBeenCalledWith(row.pin.id,expect.any(HTMLButtonElement),
+      expect.objectContaining({kind:"document",row:expect.objectContaining({version:1,content_sha256:"a".repeat(64)})})));
+    else await waitFor(()=>expect(open).toHaveBeenCalledWith(item,expect.any(Function)));
+  }else{
+    expect(screen.queryByRole("button",{name:"打开编辑与导出"})).toBeNull();
+    expect(open).not.toHaveBeenCalled();expect(edit).not.toHaveBeenCalled();
+  }
+});
 it.each(["transform","check","unsupported-anchor"] as const)("does not advertise a P03 object entrance without a locator (%s)",async kind=>{
   const item:ResourceItem={...row,pin:{kind:kind==="unsupported-anchor"?"anchor":kind,id:"derived-test",revision:"c".repeat(64)},title:"固定派生对象",category:kind==="unsupported-anchor"?"citation":"transform",source_id:"source_test",source_revision:"b".repeat(64),locator:kind==="unsupported-anchor"?{type:"epub",chapter:1}:null,version:null};
   core.mockImplementation(async(op,request)=>{

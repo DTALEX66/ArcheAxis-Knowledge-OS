@@ -1,7 +1,7 @@
 /* One visual authority: current desktop palette, surfaces and background
    painting; mobile retains its responsive geometry and real paper readers. */
 /* BEGIN GENERATED DESKTOP APPEARANCE */
-/* GENERATED desktop appearance authority appearance.ts:f82caafc79db899ad52b517053d81058cb2f09a4d07341c06dcd9b56c5326984 material.ts:7748cdb028e6eef9c898124076e5976f3ffa03a3258834a79dd762c09ca2d0aa surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:5db85688d815e14b17c9b7a402066db837639bc157cbc99a1d1c3a21588ce40e materialReadability.ts:5ce869288bb2726c35d19b806a69d84f5fc88f2174effe127eea6415c2363f51 theme.ts:d4bfdc980d323a8c299bc50d495a8a3fed92b8df8eb0ec510e13f5ca60e6a08a themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:c9727cb5b9adcee5963d8abafbd9db38ebb9e5d648aa491e0de0884f379c62e8 sideglass-authority.css:61a433058e09b8c6728ea11930582fb750c76f8c8f0e6e9e35bcc7bef791aded business-glass.css:666477b9f06f9e76a17bedf724634467c83a90416d26483209c804e328f3566c AppearanceEditor.tsx:1204b28fc652cf8fe376b484067da28dc1e43d5881a73dafe797d1edf17547bf MaterialControls.tsx:a148b763ddf9543a2669b01b9a829296cd9cd6df9a238b8691c5b7880836eeb2 */
+/* GENERATED desktop appearance authority appearance.ts:f82caafc79db899ad52b517053d81058cb2f09a4d07341c06dcd9b56c5326984 material.ts:7748cdb028e6eef9c898124076e5976f3ffa03a3258834a79dd762c09ca2d0aa surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:5db85688d815e14b17c9b7a402066db837639bc157cbc99a1d1c3a21588ce40e materialReadability.ts:5ce869288bb2726c35d19b806a69d84f5fc88f2174effe127eea6415c2363f51 theme.ts:d4bfdc980d323a8c299bc50d495a8a3fed92b8df8eb0ec510e13f5ca60e6a08a themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:c9727cb5b9adcee5963d8abafbd9db38ebb9e5d648aa491e0de0884f379c62e8 sideglass-authority.css:61a433058e09b8c6728ea11930582fb750c76f8c8f0e6e9e35bcc7bef791aded business-glass.css:d02003a3b22933751a248090f82457c165dbf789bf4553632e80792c3aa7a5b9 AppearanceEditor.tsx:1204b28fc652cf8fe376b484067da28dc1e43d5881a73dafe797d1edf17547bf MaterialControls.tsx:a148b763ddf9543a2669b01b9a829296cd9cd6df9a238b8691c5b7880836eeb2 */
 :root{
 --aaos-border: #d9d9d9;
 --sideglass-readable-muted:color-mix(in srgb,var(--aaos-text) 84%,var(--aaos-muted));
@@ -20,10 +20,10 @@
     color-mix(in srgb,var(--commercial-panel) var(--sideglass-control-d,70%),transparent) 100%);
 --sideglass-shadow-base:min(1,calc(var(--lens-shadow,.24) / .24));
 --sideglass-shadow-boost:max(0,calc((var(--lens-shadow,.24) - .24) / .76));
---sideglass-physical-edge:color-mix(in srgb,var(--commercial-edge) 76%,var(--aaos-control-border));
+--sideglass-physical-edge:color-mix(in srgb,color-mix(in srgb,var(--commercial-edge) 76%,var(--aaos-control-border)) 64%,transparent);
 --sideglass-fine-rim-inset:0px;
---sideglass-fine-rim-width:.8px;
---sideglass-rim-light:linear-gradient(145deg,#ffffffb0 0%,#ffffff6e 19%,#ffffff2c 43%,#ffffff12 67%,#ffffff42 86%,#ffffff65 100%);
+--sideglass-fine-rim-width:.7px;
+--sideglass-rim-light:linear-gradient(145deg,#ffffff85 0%,#ffffff58 19%,#ffffff23 43%,#ffffff0a 67%,#ffffff26 86%,#ffffff45 100%);
 --sideglass-directional-shadow:0 12px 28px -17px rgb(22 48 80 / calc(.37 * var(--sideglass-shadow-base) + .18 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(22 48 80 / calc(.18 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 2px #ffffff30;
 --sideglass-small-shadow:0 5px 15px -10px rgb(32 58 89 / calc(.31 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff35;
 --business-plane:linear-gradient(148deg,
@@ -41,7 +41,7 @@
 --aaos-border: #363636;
 --sideglass-cool:color-mix(in srgb,var(--commercial-panel) 87%,var(--aaos-primary));
 --sideglass-edge-base:color-mix(in srgb,var(--commercial-edge) 70%,transparent);
---sideglass-rim-light:linear-gradient(145deg,#e5f2ff74 0%,#c6d9ed46 22%,#b5cbe323 44%,#b2cce211 68%,#c3dbf132 87%,#e0efff49 100%);
+--sideglass-rim-light:linear-gradient(145deg,#e5f2ff61 0%,#c6d9ed38 22%,#b5cbe31b 44%,#b2cce20c 68%,#c3dbf128 87%,#e0efff3a 100%);
 --sideglass-directional-shadow:0 14px 30px -18px rgb(0 0 0 / calc(.65 * var(--sideglass-shadow-base) + .23 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(0 0 0 / calc(.32 * var(--sideglass-shadow-base) + .12 * var(--sideglass-shadow-boost))),inset 0 1px 2px #b9d8f023;
 --sideglass-small-shadow:0 6px 16px -10px rgb(0 0 0 / calc(.55 * var(--sideglass-shadow-base) + .22 * var(--sideglass-shadow-boost))),inset 0 1px 1px #c4d9ed21;
 --business-control-glint:inset 0 1px 1px #b8d8fa24,0 2px 5px -3px rgb(0 0 0 / calc(.28 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost)));

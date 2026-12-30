@@ -147,6 +147,8 @@ def test_capability_map_covers_all_535_positions_without_leaf_qualification() ->
             assert cid in {component["id"] for component in _read_json(ROOT / "docs/truth/SUPPLY_CHAIN_LEDGER.json")["components"]}
 
     markdown = CAP_MD.read_text(encoding="utf-8")
+    assert "已退役的历史验收范围为 1280×800 / 1600×900 / 1920×1080" in markdown
+    assert "现行桌面验收仅限 1280×800 默认窗口和 1920×1080 全屏" in markdown
     assert "leafExecutionQualifiedHere=0" in markdown
     assert "535 位置映射不等于 535 全通过" in markdown
     assert "RUNTIME_VERIFIED" in markdown and "AUTOMATED_FLOW_VERIFIED" in markdown
@@ -262,7 +264,7 @@ def test_settings_contract_distinguishes_catalog_writes_and_native_restore() -> 
     assert "模型配置" in settings["object_context"] and "备份" in settings["object_context"]
     assert "云端请求另行授权" in settings["permission"] and "明确确认" in settings["permission"]
     assert "未保存草稿" in settings["failure_fallback"]
-    assert {"model_configuration_get", "model_configuration_put", "workspace_backup", "workspace_backups"} <= set(
+    assert {"model_configuration_get", "model_configuration_put", "workspace_backup", "workspace_backups"} == set(
         settings["page_core_commands"].split(", "))
     assert "workspaceRestore.ts" in settings["host_evidence_files"]
     assert "workspace_restore_confirm" not in settings["page_core_commands"]
@@ -270,6 +272,14 @@ def test_settings_contract_distinguishes_catalog_writes_and_native_restore() -> 
     assert "不改用整库恢复" in rows["CAP-0140#3"]["failure_fallback"]
     for key in ("CAP-0140#2", "CAP-0140#3"):
         assert set(rows[key]["page_core_commands"].split(", ")) == {"workspace_backup", "workspace_backups"}
+    for row in rows.values():
+        if row["landing_page"] != "P19" or row["id"] == "UI-19":
+            continue
+        expected = {
+            "数据与备份": {"workspace_backup", "workspace_backups"},
+            "模型与匹配": {"model_configuration_get", "model_configuration_put"},
+        }.get(row["l2"], set())
+        assert set(filter(None, row["page_core_commands"].split(", "))) == expected, row["id"]
 
 
 def test_reserved_credential_and_adapter_contracts_match_their_visible_hosts() -> None:
@@ -308,6 +318,10 @@ def test_future_slots_match_host_objects_and_research_work_areas() -> None:
     for key, item in future.items():
         row = by_id[key]
         assert item["host_anchor"] and item["accepted_objects"]
+        host = item["host_component"]
+        assert host in row["host_evidence_files"].split(";")
+        boundary = f'<FutureHostBoundary page="{item["landing_page"]}" anchor="{item["host_anchor"]}"'
+        assert boundary in " ".join((ROOT / host).read_text(encoding="utf-8").split()), key
         assert item["display_context"] == f"{row['l2']} / {row['l3_position']}"
         for field in ("object_context", "source_version", "interface_input", "interface_output"):
             assert item[field] == row[field]
@@ -322,6 +336,14 @@ def test_future_slots_match_host_objects_and_research_work_areas() -> None:
         assert by_id[key]["l3_position"].startswith("AI 资产候选")
     assert by_id["CAP-0050#9"]["l3_position"].startswith("授权上下文")
     assert "知知" in future["F12"]["cross_entry_points"][0]
+    directory = "frontend/src/spaces/FullOriginalDirectory.tsx"
+    assert directory in by_id["F10"]["host_evidence_files"].split(";")
+    assert 'page="P02" anchor="library.originalInspector"' in (ROOT / directory).read_text(encoding="utf-8")
+    for key in ("F13", "F14"):
+        assert future[key]["host_component"].endswith("/ModelConfigurationPanel.tsx")
+        assert "模型与匹配" in future[key]["container"] and "独立选项" not in future[key]["container"]
+        assert set(by_id[key]["page_core_commands"].split(", ")) == {"model_configuration_get", "model_configuration_put"}
+    assert future["F15"]["host_anchor"] == "settings.privacy" and not by_id["F15"]["page_core_commands"]
     for key in ("F04", "F05", "F07", "F08"):
         assert "研究对话" in future[key]["container"] and future[key]["host_anchor"] == "research.tools"
     for key in ("F16", "F24"):

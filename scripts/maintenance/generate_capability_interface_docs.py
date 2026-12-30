@@ -77,7 +77,7 @@ RECEIPT = {
         "6 本地清理分类": "PASS（限定范围）",
     },
     "native_views": {"passed": 264, "total": 264,
-                     "scope": "1280×800 / 1600×900 / 1920×1080 × 白/黑 × 玻璃/扁平 × 22 页；活动页面、布局、可见提醒、底部可达性自动条件",
+                     "scope": "已退役的历史验收范围为 1280×800 / 1600×900 / 1920×1080 × 白/黑 × 玻璃/扁平 × 22 页；活动页面、布局、可见提醒、底部可达性自动条件。现行桌面验收仅限 1280×800 默认窗口和 1920×1080 全屏",
                      "state": "原生限定 PASS；非最终视觉签收"},
     "browser_views": {"passed": 264, "total": 264,
                       "scope": "正式 React 模拟桥路由视图；44 个滚动区域通过",
@@ -281,8 +281,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F13": {
         "slot": "settings.trainingExperiment", "kind": "Worker/Plugin（拟）",
-        "container": "P19 设置、权限与恢复 · 模型实验（独立选项）",
-        "toolbar": "P19 模型实验区「参数训练实验」；默认关闭，未接时不显示",
+        "container": "P19 设置 · 模型与匹配 / 参数训练实验与回滚（预留）",
+        "toolbar": "模型配置面板内预留参数训练实验，默认关闭，未接时不显示",
         "objects": "授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚",
         "version": "基础模型/训练器/数据版本固定",
         "permission": "显式同意、逐用途授权；默认不训练；资源与回滚条件先行",
@@ -293,8 +293,8 @@ FUTURE_DIFF: dict[str, dict[str, str]] = {
     },
     "F14": {
         "slot": "settings.providerBudget", "kind": "Provider/Adapter（拟）",
-        "container": "P19 设置 · 模型与匹配；P22 预算/任务",
-        "toolbar": "P19 模型配置「Provider/预算」；未接时不显示",
+        "container": "P19 设置 · 模型与匹配 / 模型、用途与调用预算（预留），P22 仅关联任务回执",
+        "toolbar": "模型配置面板内预留服务商与调用预算，未接时不显示",
         "objects": "Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执",
         "version": "Provider/SDK 版本锁定；模型身份核对",
         "permission": "密钥由 Owner 持有；不读取/不记录凭据；云调用另授权",
@@ -472,7 +472,7 @@ FUTURE_CONTRACT_TEMPLATE = {
     "not_claimed": [
         "F01–F26 全部仍为 PLANNED_NOT_INTEGRATED；没有安装、启用、授权、真实执行或验收声明。",
         "本文件中的槽名、工具栏位置、容器与错误类均为待实现合同，不是现有 slot registry 或可点击控件。",
-        "研究、候选、参考与许可比较不等于采用；真实接入仍按 SUP-045/046/047 与唯一执行记录逐项取证。",
+        "研究、候选、参考与许可比较不等于采用。按 SUP-054 确认执行范围，真实接入须在唯一执行记录逐项取证。",
     ],
 }
 
@@ -936,6 +936,10 @@ def load_page_evidence() -> dict[str, dict[str, Any]]:
             module_commands = ai_command_names(module, text) if page in AI_MOUNTS else set(CORE_COMMAND_RE.findall(text))
             if module == "frontend/src/api/personalResources.ts":
                 module_commands.clear()
+            if page == "P19" and module.endswith("/OrbitReading.tsx"):
+                # Settings imports WORKBENCH_ENTRIES for a preview, not the
+                # reading workspace that runs sources_list.
+                module_commands.clear()
             if relative == "frontend/src/spaces/CanonicalExchangeSpace.tsx":
                 # P16 passes readOnly to JobContent. The embedded teaching
                 # exchange has no authoring form or course/assessment editor.
@@ -1028,20 +1032,30 @@ def host_evidence(entry: dict[str, Any], evidence: dict[str, Any]) -> list[str]:
                     and (processing or not f.endswith("/BoundedJobPanel.tsx"))]
         if page == "P14":
             return [f for f in modules if Path(f).stem not in {"CharacterMemoryPanel", "characterMemory"}]
-    if key in {"UI-15", "UI-19", "CAP-0130#8", "CAP-0140#2", "CAP-0140#3", "CAP-0150#7"}:
+    if key == "F10":
+        # The compact inspector and the full directory are alternative views.
+        return [evidence["file"], "frontend/src/spaces/FullOriginalDirectory.tsx"]
+    if page == "P19" or key in {"UI-15", "CAP-0130#8"}:
         # Native restore and credential calls use invoke, outside the Core
         # command list. Link to their actual panels and wrapper separately.
-        if key == "CAP-0150#7":
-            paths = ["components/ModelConfigurationPanel.tsx"]
-        elif key == "CAP-0130#8":
+        if key == "CAP-0130#8":
             paths = ["spaces/futurePlanningPresentation.ts"]
         elif key == "UI-15":
             paths = ["templates/TemplateWorkspace.tsx", "templates/T3LifecycleControls.tsx",
                      "templates/templateLifecycle.ts", "api/capabilitySettings.ts"]
+        elif key == "UI-19":
+            paths = ["components/BackupPanel.tsx", "api/workspaceRestore.ts",
+                     "components/ModelConfigurationPanel.tsx", "components/WorkspaceStorage.tsx"]
         else:
-            paths = ["components/BackupPanel.tsx", "api/workspaceRestore.ts"]
-            if key == "UI-19":
-                paths.extend(["components/ModelConfigurationPanel.tsx", "components/WorkspaceStorage.tsx"])
+            paths = {
+                "模型与匹配": ["components/ModelConfigurationPanel.tsx"],
+                "数据与备份": ["components/BackupPanel.tsx", "api/workspaceRestore.ts"],
+                "通用与外观": ["components/ThemePicker.tsx", "components/AppearanceEditor.tsx",
+                           "components/SurfaceAppearanceEditor.tsx", "design-system/ThemeProvider.tsx",
+                           "design-system/theme.ts"],
+                "系统与诊断": ["components/DiagnosticConsole.tsx"],
+                "隐私与权限": [],  # The guidance and shortcut live in the settings shell.
+            }[position_for(entry).secondary]
         files = [evidence["file"], *("frontend/src/" + path for path in paths)]
         if not all((ROOT / f).is_file() for f in files):
             raise ValueError(f"Settings host missing: {key}")
@@ -1090,12 +1104,13 @@ def page_commands_text(entry: dict[str, Any], page_evidence: dict[str, dict[str,
         commands = sorted({name for file in hosts for name in evidence["component_commands"][file]})
     if entry["id"] in {"CAP-0100#8", "CAP-0100#9"}:
         commands = [item for item in commands if item.startswith("teaching_")]
-    if entry["id"] == "CAP-0150#7":
-        # The credential itself is stored through native invoke. Core only
-        # gets the model configuration with its credential reference.
-        commands = [item for item in commands if item in {"model_configuration_get", "model_configuration_put"}]
-    if entry["id"] in {"CAP-0140#2", "CAP-0140#3"}:
-        commands = [item for item in commands if item in {"workspace_backup", "workspace_backups"}]
+    if entry["landingPage"] == "P19" and entry["id"] != "UI-19":
+        # Project the mounted panel only. Local preferences, shared diagnostics
+        # and guidance have no panel-specific Core calls. Native invoke and
+        # global failure logging are outside this page command list.
+        hosts = host_evidence(entry, evidence)
+        calls = {op for file in hosts for op in CORE_COMMAND_RE.findall(_page_text(file))}
+        return ", ".join(sorted(calls.intersection(commands)))
     return ", ".join(commands) if commands else "未核到页面级 Core 命令（可能经本地存储或 API 模块）"
 
 
@@ -1342,6 +1357,12 @@ def build_capability_rows() -> tuple[list[dict[str, Any]], dict[str, Any]]:
         else:
             backend = "无（设计/调研参考；未核到接口）"
 
+        if page == "P19" and status == "UI_ENTRY_ONLY":
+            if position.secondary == "通用与外观":
+                backend += "；外观偏好在本地保存，无此面板专属 Core 命令"
+            elif position.secondary == "系统与诊断":
+                backend += "；打开共享诊断中心，日志由全局管理，无此面板专属 Core 命令"
+
         # --- data structure ----------------------------------------------
         if family and family in atlas:
             data_structure = "能力族对象（atlas）：" + "、".join(atlas[family].get("objects", []))
@@ -1470,9 +1491,10 @@ def build_future_items() -> dict[str, Any]:
             "landing_page": page,
             "landing_page_title": page_title,
             "host_component": {
-                "P13": "frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
-                "P22": "frontend/src/spaces/CanonicalMachineReceiptsSpace.tsx",
-            }.get(page, placement["sourcePlacementEvidence"]),
+                "ai.assetInspector": "frontend/src/spaces/CanonicalAiAssetsSpace.tsx",
+                "ai.taskInspector": "frontend/src/spaces/CanonicalMachineReceiptsSpace.tsx",
+                "settings.models": "frontend/src/components/ModelConfigurationPanel.tsx",
+            }.get(bindings[slot][0], placement["sourcePlacementEvidence"]),
             "dispatch": placement["sourcePlacementDispatch"],
             "display_context": f"{position.secondary} / {position.host}",
             "object_context": position.subject,
@@ -1538,7 +1560,7 @@ def build_future_items() -> dict[str, Any]:
             "未接时不显示虚假可用按钮；未安装/未知/未许可不冒执行；业务区不预留空占位墙。",
             "F01–F26 全部 current_state=PLANNED_NOT_INTEGRATED；研究/候选/许可比较不等于采用或集成。",
             "typed slot、工具栏位置与错误类均为待实现合同，不是现有 slot registry、已存在按钮或已实现 HTTP 码。",
-            "进入实现前须按 SUP-045/046/047 与唯一执行记录逐项取证；本文件只做规划合同与差异登记。",
+            "业务位置沿用 SUP-053，执行范围只认 SUP-054。SUP-045/046/047 保留历史证据，不恢复分线任务。本文件只做规划合同与差异登记。",
         ],
         "contract_template": FUTURE_CONTRACT_TEMPLATE,
         "items": items,
@@ -1888,7 +1910,7 @@ def render_future_md(future: dict[str, Any]) -> str:
         "",
         "本文件是既有 535 条中 26 个未来能力（F01–F26）的**规划合同**，不是已接入、已安装、已授权或已验收声明。"
         "不新增能力 ID、不新增一级导航、不新建第二套桌面壳、不在业务区堆放空占位或虚假可用按钮。"
-        "现行决定见[SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)，历史依据见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、"
+        "执行范围见[SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)，业务归位见[SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)，历史依据见[SUP-045 §40.3](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、"
         "[SUP-047](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-native-learning-20261226) 与"
         "[当前能力映射](AAOS-CAPABILITY-INTERFACE-MAP.md)；研究来源见[2026-12-25 未来蓝图](../../reports/history/aaos-research-20261225/05-当前业务与扩展规划/02-未来能力与前端扩展接入蓝图.md)。",
         "",

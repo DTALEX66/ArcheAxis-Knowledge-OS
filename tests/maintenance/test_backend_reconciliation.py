@@ -115,6 +115,48 @@ def test_personal_resources_are_owned_by_p23_with_read_only_consumer_context(han
     assert all((REPO / path).is_file() for path in resources["evidence"])
 
 
+def test_p23_index_library_and_object_destination_are_independent(handoff: dict):
+    resources = handoff["resource_index_contract"]
+    entries = resources["cross_library_objects"]
+    assert {row["library"] for row in entries} == {"research"}
+    assert len(entries) == 5
+    assert {(r["pin_kind"], r["category"], r["page"], r["page_business_library"], r["access"])
+            for r in entries} == {
+        ("document", "graph", "04", "learning", "fixed-document"),
+        ("document", "canvas", "21", "learning", "fixed-document"),
+        ("document", "canvas", "03", "materials", "fixed-document"),
+        ("check", "check", "03", "materials", "related-document"),
+        ("canvas", "canvas", "21", "learning", "page-only"),
+    }
+    assert all(row["source"] in handoff["source_binding"]["inputs"] for row in entries)
+    primary = [dict(item) for item in handoff["primary_navigation_seven_entries"]]
+    # Simulate an unregistered change of page owner without touching sources.
+    for item in primary:
+        if item["label"] == "学习库":
+            item["label"] = "资料库"
+    with pytest.raises(ValueError, match="Review cross-library resource"):
+        gen.cross_library_objects(primary)
+
+
+def test_p19_local_settings_and_shared_diagnostics_have_only_page_level_readiness(handoff: dict):
+    rows = {row["id"]: row for row in handoff["capability_mapping"]}
+    local = {"CAP-0120#7", "CAP-0120#2", "CAP-0120#4"}
+    shared = {"CAP-0020#17", "CAP-0120#1", "CAP-0120#3"}
+    assert {key for key, row in rows.items() if "panel_binding" in row} == local | shared
+    assert set(rows["UI-19"]["landing_page_wired_commands"]) == {
+        "model_configuration_get", "model_configuration_put", "workspace_backup", "workspace_backups",
+    }
+    for key in local | shared:
+        row = rows[key]
+        panel = row["panel_binding"]
+        assert panel["mode"] == ("local-preferences" if key in local else "shared-diagnostics")
+        assert panel["page_context_id"] == "UI-19" and row["page_interface_ready"]
+        assert panel["panel_core_commands"] == row["landing_page_wired_commands"] == []
+        assert not row["callable_as_capability"] and not row["leaf_runtime_qualified"]
+        assert any(path.endswith("ThemeProvider.tsx" if key in local else "DiagnosticConsole.tsx")
+                   for path in panel["files"])
+
+
 def test_p23_fixed_record_summaries_and_learning_documents_use_only_read_operations(handoff: dict):
     pages = {page["page_id"]: page for page in handoff["ui_pages_p01_to_p23"]}
     resources = handoff["resource_index_contract"]

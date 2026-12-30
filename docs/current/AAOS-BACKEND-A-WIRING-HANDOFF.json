@@ -14,6 +14,12 @@
       "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv",
       "docs/current/AAOS-BACKEND-CAPABILITY-CONTRACT.csv",
       "docs/current/AAOS-INTEROP-STATUS-20261227.csv",
+      "crates/archeaxis-domain/src/personal_resources/objects.rs",
+      "crates/archeaxis-domain/src/personal_resources/catalogue.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/documents.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/experiments.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/learning.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/materials.rs",
       "frontend/src/api/personalResources.ts",
       "frontend/src/components/BoundedJobPanel.tsx",
       "frontend/src/presentation/openMaicGeneration.ts",
@@ -250,7 +256,7 @@
     }
   ],
   "ui_constraints_for_a": {
-    "note": "SUP-053 沿用合流成果，仅在正式组件核对业务、布局和交互。",
+    "note": "合流后按 SUP-054 执行，按 SUP-053 核对正式组件的业务、布局和交互。A/B 标识仅保留历史字段兼容，不再分线执行。",
     "themes": [
       "薄边毛玻璃（默认白）",
       "扁平卡片（共享结构）"
@@ -304,7 +310,8 @@
       "primary_nav_label": "资料库",
       "landing_capability_count": 37,
       "host_evidence_files": [
-        "frontend/src/spaces/CanonicalLibrarySpace.tsx"
+        "frontend/src/spaces/CanonicalLibrarySpace.tsx",
+        "frontend/src/spaces/FullOriginalDirectory.tsx"
       ],
       "landing_backend_state_counts": {
         "已实现（接口就绪，叶级未核）": 34,
@@ -1130,9 +1137,15 @@
       "landing_capability_count": 25,
       "host_evidence_files": [
         "frontend/src/api/workspaceRestore.ts",
+        "frontend/src/components/AppearanceEditor.tsx",
         "frontend/src/components/BackupPanel.tsx",
+        "frontend/src/components/DiagnosticConsole.tsx",
         "frontend/src/components/ModelConfigurationPanel.tsx",
+        "frontend/src/components/SurfaceAppearanceEditor.tsx",
+        "frontend/src/components/ThemePicker.tsx",
         "frontend/src/components/WorkspaceStorage.tsx",
+        "frontend/src/design-system/ThemeProvider.tsx",
+        "frontend/src/design-system/theme.ts",
         "frontend/src/spaces/StitchSettingsSpace.tsx"
       ],
       "landing_backend_state_counts": {
@@ -1144,11 +1157,10 @@
       "page_wired_core_operations": [
         "model_configuration_get",
         "model_configuration_put",
-        "sources_list",
         "workspace_backup",
         "workspace_backups"
       ],
-      "page_wired_operation_count": 5,
+      "page_wired_operation_count": 4,
       "shared_context_operations": [],
       "note": "页级命令覆盖仅表示页面挂载的 Core 命令已接线路由，不等于落点能力叶级合格；P23 在 placement CSV 中 landing_page 计数为 0，实际前端页面 ID 为 '23'。"
     },
@@ -1475,6 +1487,72 @@
       "learning",
       "research",
       "ai"
+    ],
+    "ownership_rule": "CSV storage_business_library 与 JSON business_library 标识能力主责。P23 按 PersonalResourceItem.library 筛选，page 指关联页面，不改变索引归属，也不复制对象。",
+    "cross_library_objects": [
+      {
+        "pin_kind": "document",
+        "category": "canvas",
+        "selector": "archeaxis_expression 表达画布",
+        "library": "research",
+        "page": "21",
+        "page_business_library": "learning",
+        "access": "fixed-document",
+        "source": "crates/archeaxis-domain/src/personal_resources/objects/documents.rs"
+      },
+      {
+        "pin_kind": "document",
+        "category": "canvas",
+        "selector": "archeaxis_canvas_document 导入画布",
+        "library": "research",
+        "page": "03",
+        "page_business_library": "materials",
+        "access": "fixed-document",
+        "source": "crates/archeaxis-domain/src/personal_resources/objects/documents.rs"
+      },
+      {
+        "pin_kind": "document",
+        "category": "graph",
+        "selector": "archeaxis_relations 且正文为空的关系图谱",
+        "library": "research",
+        "page": "04",
+        "page_business_library": "learning",
+        "access": "fixed-document",
+        "source": "crates/archeaxis-domain/src/personal_resources/objects/documents.rs"
+      },
+      {
+        "pin_kind": "check",
+        "category": "check",
+        "selector": "核对记录",
+        "library": "research",
+        "page": "03",
+        "page_business_library": "materials",
+        "access": "related-document",
+        "source": "crates/archeaxis-domain/src/personal_resources/objects/documents.rs"
+      },
+      {
+        "pin_kind": "canvas",
+        "category": "canvas",
+        "selector": "转换画布投影",
+        "library": "research",
+        "page": "21",
+        "page_business_library": "learning",
+        "access": "page-only",
+        "source": "crates/archeaxis-domain/src/personal_resources/objects/materials.rs"
+      }
+    ],
+    "access_modes": {
+      "fixed-document": "核对文档 ID、版本与摘要后可在关联页打开该版。",
+      "related-document": "由核对记录中的固定引用回看原文，不把记录当成可直接打开的文档。",
+      "page-only": "仅前往关联页面，不能据此定位投影或替换为其他画布。"
+    },
+    "index_sources": [
+      "crates/archeaxis-domain/src/personal_resources/objects.rs",
+      "crates/archeaxis-domain/src/personal_resources/catalogue.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/documents.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/experiments.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/learning.rs",
+      "crates/archeaxis-domain/src/personal_resources/objects/materials.rs"
     ],
     "business_views": [
       "全部资源",
@@ -7325,13 +7403,21 @@
       "family_state": "core_native",
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
+      "panel_binding": {
+        "mode": "local-preferences",
+        "description": "本地外观偏好，由主题组件读取和保存",
+        "panel_core_commands": [],
+        "page_context_id": "UI-19",
+        "files": [
+          "frontend/src/spaces/StitchSettingsSpace.tsx",
+          "frontend/src/components/ThemePicker.tsx",
+          "frontend/src/components/AppearanceEditor.tsx",
+          "frontend/src/components/SurfaceAppearanceEditor.tsx",
+          "frontend/src/design-system/ThemeProvider.tsx",
+          "frontend/src/design-system/theme.ts"
+        ]
+      },
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
       "callable_as_capability": false,
@@ -26869,13 +26955,17 @@
       "family_state": "worker_backed",
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
+      "panel_binding": {
+        "mode": "shared-diagnostics",
+        "description": "打开全局诊断中心，日志由共享诊断服务管理",
+        "panel_core_commands": [],
+        "page_context_id": "UI-19",
+        "files": [
+          "frontend/src/spaces/StitchSettingsSpace.tsx",
+          "frontend/src/components/DiagnosticConsole.tsx"
+        ]
+      },
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
       "callable_as_capability": false,
@@ -26912,13 +27002,17 @@
       "family_state": "core_native",
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
+      "panel_binding": {
+        "mode": "shared-diagnostics",
+        "description": "打开全局诊断中心，日志由共享诊断服务管理",
+        "panel_core_commands": [],
+        "page_context_id": "UI-19",
+        "files": [
+          "frontend/src/spaces/StitchSettingsSpace.tsx",
+          "frontend/src/components/DiagnosticConsole.tsx"
+        ]
+      },
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
       "callable_as_capability": false,
@@ -26955,13 +27049,21 @@
       "family_state": "core_native",
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
+      "panel_binding": {
+        "mode": "local-preferences",
+        "description": "本地外观偏好，由主题组件读取和保存",
+        "panel_core_commands": [],
+        "page_context_id": "UI-19",
+        "files": [
+          "frontend/src/spaces/StitchSettingsSpace.tsx",
+          "frontend/src/components/ThemePicker.tsx",
+          "frontend/src/components/AppearanceEditor.tsx",
+          "frontend/src/components/SurfaceAppearanceEditor.tsx",
+          "frontend/src/design-system/ThemeProvider.tsx",
+          "frontend/src/design-system/theme.ts"
+        ]
+      },
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
       "callable_as_capability": false,
@@ -26998,13 +27100,17 @@
       "family_state": "core_native",
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
+      "panel_binding": {
+        "mode": "shared-diagnostics",
+        "description": "打开全局诊断中心，日志由共享诊断服务管理",
+        "panel_core_commands": [],
+        "page_context_id": "UI-19",
+        "files": [
+          "frontend/src/spaces/StitchSettingsSpace.tsx",
+          "frontend/src/components/DiagnosticConsole.tsx"
+        ]
+      },
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
       "callable_as_capability": false,
@@ -27041,13 +27147,21 @@
       "family_state": "core_native",
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
+      "panel_binding": {
+        "mode": "local-preferences",
+        "description": "本地外观偏好，由主题组件读取和保存",
+        "panel_core_commands": [],
+        "page_context_id": "UI-19",
+        "files": [
+          "frontend/src/spaces/StitchSettingsSpace.tsx",
+          "frontend/src/components/ThemePicker.tsx",
+          "frontend/src/components/AppearanceEditor.tsx",
+          "frontend/src/components/SurfaceAppearanceEditor.tsx",
+          "frontend/src/design-system/ThemeProvider.tsx",
+          "frontend/src/design-system/theme.ts"
+        ]
+      },
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
       "callable_as_capability": false,
@@ -27086,10 +27200,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": true,
@@ -27131,10 +27242,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27176,10 +27284,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27219,10 +27324,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27262,10 +27364,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27308,10 +27407,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27354,10 +27450,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27397,10 +27490,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27440,10 +27530,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27483,10 +27570,7 @@
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
         "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
+        "model_configuration_put"
       ],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
@@ -27524,13 +27608,7 @@
       "family_state": "not_implemented",
       "ui_registration_state": "NOT_IMPLEMENTED",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
       "callable_as_capability": false,
@@ -27607,13 +27685,7 @@
       "family_state": null,
       "ui_registration_state": "PLANNED",
       "leaf_runtime_qualified": false,
-      "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
-        "workspace_backup",
-        "workspace_backups"
-      ],
+      "landing_page_wired_commands": [],
       "commands_are_capability_qualified": false,
       "page_interface_ready": false,
       "callable_as_capability": false,
@@ -35656,9 +35728,6 @@
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
         "workspace_backup",
         "workspace_backups"
       ],
@@ -35699,9 +35768,6 @@
       "ui_registration_state": "UI_ENTRY_ONLY",
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
         "workspace_backup",
         "workspace_backups"
       ],
@@ -35747,7 +35813,6 @@
       "landing_page_wired_commands": [
         "model_configuration_get",
         "model_configuration_put",
-        "sources_list",
         "workspace_backup",
         "workspace_backups"
       ],
@@ -35790,9 +35855,6 @@
       "ui_registration_state": "DESIGN_INTENT_ONLY",
       "leaf_runtime_qualified": false,
       "landing_page_wired_commands": [
-        "model_configuration_get",
-        "model_configuration_put",
-        "sources_list",
         "workspace_backup",
         "workspace_backups"
       ],
@@ -35951,7 +36013,7 @@
     "count": 26,
     "included_in_535": true,
     "status": "PLANNED_NOT_INTEGRATED",
-    "call_rule": "无 Core 命令可调用；A 不得绑定页面级 wired_core_commands 冒充未来能力，不得显示可执行/已安装/已授权状态。"
+    "call_rule": "无 Core 命令可调用。前端不得绑定页面级 wired_core_commands 冒充未来能力，不得显示可执行/已安装/已授权状态。"
   },
   "fixtures": {
     "notice": "全部为确定性合同测试夹具（非真实用户数据、非线上执行回执）；键名与类型经 core-document.schema.json 校验。",

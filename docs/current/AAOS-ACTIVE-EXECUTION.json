@@ -29,10 +29,11 @@
     "latest_closed_loop_checkpoint": "docs/history/project-drift-audit-20261021/dual-loop-resume-20261024.json",
     "automatic_backlog_expansion": false,
     "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
-    "previous_closed_loop_checkpoint": "docs/history/project-drift-audit-20261021/cloud-execution-blocker-20261023.json"
+    "previous_closed_loop_checkpoint": "docs/history/project-drift-audit-20261021/cloud-execution-blocker-20261023.json",
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "selected_at": "2026-10-09",
-  "authorization": "Owner explicitly requested parallel handoff execution, new layout/architecture, palette preservation/uniformity, then G01 authority/index/description alignment; Owner explicitly prioritized G01; Owner requested comprehensive execution prioritizing governance and UI; Owner 2026-10-11 explicitly resumed complete core framework, common formats and shortest closed loop",
+  "authorization": "SUP-054 only. Earlier task selections, credentials, allowances and delivery grants are dated evidence.",
   "active_taskpack": "docs/taskpacks/aaos-ui-first-20261009",
   "plan_id": "AAOS-UI-FIRST-PLAN-20261009",
   "active_progress": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
@@ -40,14 +41,14 @@
     "docs/history/repository-consolidation-20261019/current/AAOS01-Q00-Q15-LEDGER-FINAL-20261005.md"
   ],
   "inherited_contract_package": "docs/authority/taskpack-1004-aaos01",
-  "selection_role": "OWNER_SELECTED_EXECUTION_OVERLAY; immutable planning package is a dated source, not a live implementation receipt",
+  "selection_role": "INHERITED_PLAN_IDENTITIES_ONLY. Resolve active work and permissions exclusively from owner_scope_current.",
   "window_review_override": {
     "supersession": "SUP-049",
     "targets": "#/native_window_policy/acceptance_viewports",
     "applies_to": "All selected tasks including UF01, UI-P06, group 19, handoffs, regressions and audit indexes.",
     "rule": "Use the two registered viewports only. Single row, seven visible primary controls. Historical failures, breakpoints and recovery exceptions cannot create work.",
     "restores": "SUP-043",
-    "overrides": "SUP-048_WINDOW_CLAUSE_ONLY"
+    "overrides": "ALL_OTHER_DESKTOP_REVIEW_CLAUSES_INCLUDING_SUP_048_AND_SUP_052"
   },
   "selected_tasks": [
     "UF00",
@@ -124,7 +125,7 @@
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228"
     },
     "first_release_scope_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
-    "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228",
+    "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230",
     "correction": "SUP-049",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
     "primary_navigation_rows": 1,
@@ -133,13 +134,16 @@
   "handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
   "drift_readback": "docs/history/repository-consolidation-20261019/current/AAOS-GOVERNANCE-ALIGNMENT-20261009.md",
   "permissions": {
-    "remote_description_update": "NOT_GRANTED_SUP_053",
-    "commit": "LOCAL_DEVELOPMENT_ONLY_SUP_053_EXPLICIT_REVIEWED_PATHS",
-    "push": "NOT_GRANTED_SUP_053",
-    "merge": "NOT_GRANTED_SUP_053",
-    "cloud_ci": "NOT_GRANTED_SUP_053",
+    "remote_description_update": "NOT_GRANTED",
+    "commit": "REVIEWED_AAOS_PATHS_ONLY",
+    "push": "SUP_054_PHASE_2_AND_3_NORMAL_SYNC",
+    "merge": "SUP_054_ARCHIVE_FIRST_PRESERVE_PROTECTION",
+    "cloud_ci": "NECESSARY_FREE_CHECKS_ONLY_WITHIN_CONFIRMED_ALLOWANCE",
     "release": "NOT_GRANTED",
-    "bulk_delete": "EXACT_PATH_GRANT_REQUIRED"
+    "bulk_delete": "NOT_GRANTED",
+    "retire_remote_refs": "ONLY_INACTIVE_VERIFIED_RECOVERABLE_RETIRED_BRANCHES_SUP_054",
+    "native_install": "PHASE_3_ISOLATED_ONLY",
+    "model_trial": "PHASE_3_EXISTING_LOCAL_27B_ONLY_NO_GLOBAL_CONFIG_CHANGE"
   },
   "priority_tasks": [
     "UF03",
@@ -157,10 +161,57 @@
     "docs/current/AAOS-UI-REFERENCE-DIRECTION-20261015.json"
   ],
   "execution_control": {
+    "owner_final_integration_20261230": {
+      "decision_id": "OWNER-FINAL-INTEGRATION-20261230",
+      "date": "2026-12-30",
+      "state": "RUNNING_BY_OWNER",
+      "supersession": "SUP-044",
+      "execution_supersession": "SUP-054",
+      "desktop_policy_ref": "#/execution_control/owner_desktop_correction_20261228",
+      "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230",
+      "design": "docs/current/AAOS-UI-AUTHORITY.json",
+      "navigation_increment": "SUP-048",
+      "navigation_ref": "docs/current/AAOS-UI-AUTHORITY.json#/navigation_increment",
+      "window_acceptance": "#/native_window_policy/acceptance_viewports",
+      "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230",
+      "matrix": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md#desktop-review-sup049",
+      "source": "integration/aaos-current",
+      "limits": "SUP-053 governs UI, workflow and 535 stable positions. Only the two registered client sizes. Keep the Owner logo. No release, version change, paid service, protection change, force push, unarchived deletion or real data overwrite.",
+      "whole_scope": "PARTIAL",
+      "previous": "#/execution_control/owner_ui_placement_20261229",
+      "base_candidate": "work/aaos-final-20261229",
+      "tooling": [
+        "Codex",
+        "Open Design"
+      ],
+      "retired_tooling": [
+        "Rive",
+        "OpenMotion"
+      ],
+      "source_record": "workspace/intake/20261230-final-integration/README.md",
+      "phase_order": [
+        "targeted_ui",
+        "archive_and_sync",
+        "remaining_gates"
+      ],
+      "long_term_refs": {
+        "main": "main",
+        "authority": "integration/aaos-current",
+        "archive": "archive/aaos-history"
+      },
+      "candidate_entry": "work/aaos-ui-placement-20261229",
+      "selection": "First read active_progress and actual refs. Use candidate_entry through initial upload. After verified migration resume from the authority ref and preserve newer legitimate work.",
+      "phase_constraints": {
+        "targeted_ui": "Authority, affected desktop UI and phone subset, business object and capability binding. Reuse valid receipts.",
+        "archive_and_sync": "Push reviewed source. Preserve full history and verify recovery before normal integration and main updates. Defer protected main if required. Retire only verified inactive archived remote refs.",
+        "remaining_gates": "Targeted Windows first launch and installation, patched stable Pillow if available, permissioned local 27B with deterministic checking, and unresolved Python or CI failures. Resync verified fixes normally."
+      }
+    },
     "owner_ui_placement_20261229": {
       "decision_id": "OWNER-UI-PLACEMENT-20261229",
       "date": "2026-12-29",
-      "state": "RUNNING_BY_OWNER",
+      "state": "SUPERSEDED_BY_SUP_054",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-053",
       "desktop_policy_ref": "#/execution_control/owner_desktop_correction_20261228",
@@ -173,7 +224,7 @@
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#ui-placement-20261229",
       "matrix": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md#desktop-review-sup049",
       "source": "work/aaos-ui-placement-20261229",
-      "limits": "P01–P23, 535 stable identities, four business libraries, P23 index only. Two desktop viewports only. Local development and scoped checks only. No new CI, native first launch, model or real workspace changes, push, main promotion, pruning or release.",
+      "limits": "P01–P23, 535 stable identities, four libraries, P23 index only. Two desktop viewports only. Execution permissions follow SUP-054.",
       "whole_scope": "PARTIAL",
       "previous": "#/execution_control/owner_joint_qualification_20261229",
       "base_candidate": "work/aaos-final-20261229",
@@ -185,7 +236,9 @@
         "Rive",
         "OpenMotion"
       ],
-      "source_record": "workspace/intake/20261229-ui-placement/README.md"
+      "source_record": "workspace/intake/20261229-ui-placement/README.md",
+      "role": "CURRENT_UI_RULES_ONLY_EXECUTION_SUPERSEDED",
+      "retired_by": "#/execution_control/owner_final_integration_20261230"
     },
     "owner_joint_qualification_20261229": {
       "role": "HISTORICAL_AB_INTEGRATION_ONLY",
@@ -195,8 +248,8 @@
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-joint-qualification-20261229",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#joint-qualification-20261229",
       "candidate": "work/aaos-final-20261229",
-      "scope": "Frozen A/B integration, four audit corrections, joint regression, ordinary candidate push, one free full CI and recovery verification. Additional P03/P05 scroll check at 1600x900.",
-      "boundary": "No parallel development, main or authority promotion, version change, release, Green or real data changes, branch/tag/worktree removal, model change, paid work or actual cache reclamation.",
+      "scope": "Historical A/B merge evidence and revised Owner wordmark. No execution grants or additional review sizes.",
+      "boundary": "Historical scope only. See owner_scope_current for active execution.",
       "retired_by": "#/execution_control/owner_ui_placement_20261229"
     },
     "owner_version_no_release_20261228": {
@@ -230,7 +283,7 @@
     "owner_desktop_correction_20261228": {
       "decision_id": "OWNER-DESKTOP-CORRECTION-20261228",
       "date": "2026-12-28",
-      "state": "RUNNING_BY_OWNER",
+      "state": "ACTIVE_WINDOW_RULE_ONLY",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-049",
       "brand_source": "docs/truth/NAMING_CONTRACT_V2.md#active-vector-brand",
@@ -242,9 +295,10 @@
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#integration-recovery-20261228",
       "matrix": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md#desktop-review-sup049",
       "source": "integration/aaos-current",
-      "limits": "Keep P01–P23 and the original 535 placements including F01–F26. Registered routes only. No legacy form fallback. No release, promotion, deletion or reactive use of historical task lists.",
+      "limits": "Two registered viewports and one primary row. No legacy form fallback. Execution scope and grants follow owner_scope_current.",
       "whole_scope": "PARTIAL",
-      "previous": "#/execution_control/owner_dot_frontend_isolation_20261227"
+      "previous": "#/execution_control/owner_dot_frontend_isolation_20261227",
+      "role": "SUPPLEMENTAL_CURRENT_SCOPE"
     },
     "owner_dot_frontend_isolation_20261227": {
       "role": "HISTORY_ONLY",
@@ -2625,7 +2679,7 @@
       "owner_authorization": "RETAINED; not an Owner pause",
       "monitor": "PAUSED_UNCHANGED"
     },
-    "instruction": "Follow owner_ui_placement_20261229 (SUP-053) on the integrated candidate only. Earlier task queues, viewport exceptions, separate A/B assignments, remote and release actions are inactive.",
+    "instruction": "Follow owner_final_integration_20261230 (SUP-054) in phase order. Preserve SUP-053 UI rules. Recheck affected scope only.",
     "instruction_before_resume_20261221": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
     "instruction_before_pause_20261220": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
     "historical_instruction_20261030": "Owner 2026-10-30 prioritizes project-local report/audit archival, reviewed storage cleanup, directory normalization and continued growth governance before existing finite backend qualification. Read owner_priority_20261030 and the sole progress record. UI implementation remains paused while Owner refines frontend layouts in cloud GPT; no agent upload or monitor operation. Preserve the <=10 percent allowance guard, local-only handoff, original evidence, frozen scope and distinct acceptance layers.",
@@ -2633,7 +2687,7 @@
     "owner_resume_record": "docs/current/AAOS-OWNER-RESUME-20261018.json",
     "previous_resume_record": "docs/current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json",
     "automatic_continuation": false,
-    "continuation_scope": "Owner-selected UI placement, shared controls, targeted defect fixes and affected evidence only. V3 remains the product definition. Windows first launch is deferred.",
+    "continuation_scope": "Read the latest completed phase and remaining issues from active_progress. Do not restart dated queues.",
     "previous_stop": {
       "state": "PAUSED_BY_OWNER",
       "stopped_after": "UF13 started local slice",
@@ -2801,7 +2855,8 @@
     "merge": "GRANTED_CURRENT_DELIVERY_SCOPE",
     "release_install": "GREEN_PROGRAM_UPDATE_GRANTED_ONLY_AT_EXACT_PATH; public release and real user data overwrite NOT_GRANTED; see green_update_authorization",
     "future_grants": "Recorded task scope only; new sessions must resolve their current request, not inherit unrestricted permissions",
-    "product_execution_ref": "#/execution_control"
+    "product_execution_ref": "#/execution_control",
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "delivery_readback": {
     "state": "MERGED_MAIN_BASELINE; current closure changes remain local until independently delivered",
@@ -2847,7 +2902,8 @@
     "state": "MERGED_MAIN_BASELINE; subsequent authority metadata tracked by actual HEAD",
     "status_record": "docs/history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md",
     "historical_readback": "delivery_history.governance_delivery",
-    "product_execution_ref": "#/execution_control"
+    "product_execution_ref": "#/execution_control",
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "delivery_history": {
     "delivery_authorization": {
@@ -2958,7 +3014,8 @@
     "remaining_receipt": "docs/history/repository-consolidation-20261019/current/receipts/AAOS-REMAINING-EXECUTION-20261013.json",
     "state": "HISTORICAL_SUPERSEDED_BY_SUP_053",
     "retired_by": "#/execution_control/owner_ui_placement_20261229",
-    "scope": "Supplement existing queue; not replacement or historical freeze activation"
+    "scope": "Supplement existing queue; not replacement or historical freeze activation",
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "frontend_execution_overlay": {
     "source": "https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/authority/taskpack-20261013-frontend-ui/01-Frontend-UI/",
@@ -3002,7 +3059,8 @@
     "delegated_tasks": {
       "FE18": "OWNER_SUPERSEDED_20261018: direct Xiaoqi/ASTRYN integration in AAOS; workspace/intake/20261018-xiaoqi-in-project.md"
     },
-    "implementation_standard": "Reference composition, materials and geometry; actual rendered comparisons; no palette-only completion claim."
+    "implementation_standard": "Reference composition, materials and geometry; actual rendered comparisons; no palette-only completion claim.",
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "project_source_closure": "docs/current/AAOS-PROJECT-CLOSURE-20261018.md",
   "backlog_source_index": "docs/current/AAOS-EXECUTION-BACKLOG-20261018.json",
@@ -3025,13 +3083,13 @@
     "history": "Inherited F16 and frozen evidence retained; current decision supersedes professional native-format scope"
   },
   "continuation_context": {
-    "latest_owner_discussion_archive": "docs/history/owner-dialogue-20261101-current-goals/README.md",
+    "latest_owner_discussion_archive": "workspace/intake/20261230-final-integration/README.md",
     "latest_execution_handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
-    "latest_design_correction_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229",
+    "latest_design_correction_ref": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230",
     "historical_execution_handoff_20261101": "workspace/intake/20261101-learning-platform-integration/新会话完整执行提示词.txt",
     "historical_design_correction_20261022": "docs/history/owner-dialogue-20261022-desktop-launcher/DESIGN.md",
     "purpose": "换 Agent 或新会话从根入口开始，读现行定义、选中的执行决定和唯一执行记录中的对账与对应证据。历史、权限与存储条款按当前任务涉及的条件读取。",
-    "current_progress_entry_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution",
+    "current_progress_entry_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230",
     "read_order": [
       "PROJECT_CURRENT.md",
       "AUTHORITY.md",
@@ -3040,6 +3098,7 @@
       "AGENTS.md",
       "docs/current/AAOS-ACTIVE-EXECUTION.json",
       "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md",
+      "workspace/intake/20261230-final-integration/README.md",
       "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
       "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
       "docs/history/owner-dialogue-20261101-current-goals/README.md"
@@ -3330,7 +3389,8 @@
       "target_program_sha256_before": "da8dc768925b86c018da558aac203fd07cba126c91d75d60368835355cadad06",
       "qualification_ref": "#/current_execution/latest_ui_product_repair_20261026",
       "next": "Normal authorized delivery; require exact CI artifact, isolated installation, hash rollback and data preservation before program update"
-    }
+    },
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "conversation_closeout": {
     "date": "2026-10-19",
@@ -3435,7 +3495,8 @@
       "native": "FAIL",
       "visual": "PARTIAL",
       "green": "NOT_UPDATED"
-    }
+    },
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "repository_convergence": {
     "owner_decided_at": "2026-10-19",
@@ -3448,15 +3509,15 @@
     "slices": "RC-P01..RC-P08; inherited G01/UF13/delivery, not a separate product queue",
     "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
     "execution_order": "Reviewed qualified merges and exact-object cleanup in bounded batches alongside parallel full Stitch UI/backend integration; repository organization must not replace product repairs. Never merge failing PRs.",
-    "boundary": "Preserve unknown dirty work, unique evidence, rollback and shared resources; no history rewrite, force push, real-data overwrite or release"
+    "boundary": "Preserve unknown dirty work, unique evidence, rollback and shared resources; no history rewrite, force push, real-data overwrite or release",
+    "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "current_delivery_request": {
-    "date": "2026-12-29",
-    "owner_request": "合流候选本地界面归位与针对性修复",
-    "scope": "#/execution_control/owner_ui_placement_20261229",
-    "commit": "LOCAL_DEVELOPMENT_ONLY",
-    "push": "NOT_GRANTED",
-    "merge_release": "NOT_GRANTED"
+    "date": "2026-12-30",
+    "owner_request": "按顺序完成界面与权威纠偏、云端三分支治理、剩余门禁定向收尾",
+    "scope": "#/execution_control/owner_final_integration_20261230",
+    "permissions": "#/permissions",
+    "release": "NOT_GRANTED"
   },
   "historical_delivery_request_20261022": {
     "retired_by": "#/execution_control/owner_ui_placement_20261229",
@@ -3581,20 +3642,13 @@
     "boundary": "This readback is saved in a follow-up documentation commit. Resolve its final SHA from Git/native ref; no self-referential SHA is invented."
   },
   "owner_scope_current": {
-    "joint_qualification_ref": "#/execution_control/owner_joint_qualification_20261229",
     "version_release_boundary_ref": "#/execution_control/owner_version_no_release_20261228",
-    "current_dialogue_reconciliation_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#owner-audit-reconciliation-20261228",
+    "current_dialogue_reconciliation_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230",
     "glass_polish_ref": "#/execution_control/owner_glass_polish_20261228",
     "resource_scale_ref": "#/execution_control/owner_resource_scale_20261228",
     "window_acceptance_ref": "#/native_window_policy",
-    "latest_execution_overlay": "execution_control.owner_ui_placement_20261229",
-    "execution_state_ref": "#/execution_control/owner_ui_placement_20261229",
-    "date": "2026-10-23",
-    "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
-    "owner_statements": [
-      "人类侧不冻结，还是按照闭环执行",
-      "最新讨论的都是人类侧 闭环应该还要包括AI侧啊"
-    ],
+    "latest_execution_overlay": "execution_control.owner_final_integration_20261230",
+    "execution_state_ref": "#/execution_control/owner_final_integration_20261230",
     "state": "RUNNING_BY_OWNER",
     "historical_state_20261023": "PAUSED_BY_OWNER",
     "overall": "PARTIAL",
@@ -3602,9 +3656,7 @@
     "ai_learning": "CONTINUE_EXISTING_CANDIDATE_GOVERNANCE_KNOWLEDGE_USE_CORRECTION_RETEST_LOOP",
     "bidirectional_connection": "PERMISSIONED_SHARED_KNOWLEDGE_EVIDENCE_VERSION_AND_RECOVERY",
     "external_raw_context": "EXTERNAL_CONTEXT_PROVIDER_NOT_CONNECTED",
-    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十二人类与ai双侧闭环继续交接时的最新范围2026-10-23",
     "loop_definition": "docs/truth/CLOSED_LOOP_DEFINITION.md",
-    "supersession": "SUP-028",
     "monitor": "PAUSED_UNCHANGED",
     "future_extensions": "DEFERRED_UNCHANGED",
     "historical_followup_20261101": "OWNER_RESUMED_SUCCESSOR_EXECUTION_AFTER_ALLOWANCE_THRESHOLD_20261101",
@@ -3684,7 +3736,23 @@
     "state": "OWNER_SELECTED; PARTIAL_BACKEND_SOURCE_INTEGRATION_IN_PROGRESS; QUALIFICATION_AND_REMAINING_SCOPE_IN_SOLE_EXECUTION_RECORD",
       "boundary": "Prior archive-only turn does not forbid this newly selected implementation. Preserve dirty work, v1 course compatibility, raw local-only archives and exact donor versions; no wholesale donor site/database replacement, global provider changes, automatic UI layout/monitor/resume/release/Green or real-data overwrite",
       "progress": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
-    }
+    },
+    "historical_joint_qualification_ref": "#/execution_control/owner_joint_qualification_20261229",
+    "superseded_scope_20261023": {
+      "date": "2026-10-23",
+      "id": "OWNER-HUMAN-AI-DUAL-LOOP-20261023",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十二人类与ai双侧闭环继续交接时的最新范围2026-10-23",
+      "supersession": "SUP-028",
+      "owner_statements": [
+        "人类侧不冻结，还是按照闭环执行",
+        "最新讨论的都是人类侧 闭环应该还要包括AI侧啊"
+      ]
+    },
+    "date": "2026-12-30",
+    "id": "OWNER-FINAL-INTEGRATION-20261230",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230",
+    "supersession": "SUP-054",
+    "ui_rules_ref": "#/execution_control/owner_ui_placement_20261229"
   },
   "thread_handoff": {
     "date": "2026-10-23",

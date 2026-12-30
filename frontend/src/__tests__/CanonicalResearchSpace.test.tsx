@@ -831,7 +831,7 @@ it.each(["version","digest"])("keeps a changed %s out of the research editor unt
  const changed={...dto("doc_b","B revised",version),content_sha256:(mismatch==="version"?"a":"b").repeat(64)};
  docs.set("doc_b",changed);
  fireEvent.click(screen.getByRole("button",{name:"doc_b · 版本 1"}));
- expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("未切换文档");
+ expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("研究读取失败。所选文档的版本或内容已变化。未切换文档，请刷新列表后重新选择。");
  expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("A");
  fireEvent.click(screen.getByRole("button",{name:"刷新文档列表"}));
  await screen.findByText("文档列表已更新。");
@@ -1044,6 +1044,58 @@ it("opens literature lookup without sending the current question or granting a s
  expect(await screen.findByRole("textbox",{name:"公开检索关键词"})).toHaveValue("");
  expect(screen.getByText("展开公开检索")).toHaveFocus();
  expect(bridge.call.mock.calls.some(([op])=>String(op).includes("public_research"))).toBe(false);
+ expect(requests).toHaveLength(0);
+});
+
+it("P05 direct notes keep their editor and add only the entries explicitly written",async()=>{
+ render(<CanonicalResearchSpace/>);await openA();
+ selectPane("methods");
+ const method=screen.getByRole("textbox",{name:"方法 1"});
+ expect(method).toHaveValue("");
+ expect(screen.queryByRole("button",{name:"删除方法 1"})).toBeNull();
+ selectPane("experiments");
+ const experiment=screen.getByRole("textbox",{name:"实验 1"});
+ expect(experiment).toHaveValue("");
+ expect(screen.getByRole("status",{name:"研究草稿状态"})).toHaveTextContent("已读取保存版本");
+ experiment.focus();
+ fireEvent.change(experiment,{target:{value:"步长 10 ms"}});
+ expect(screen.getByRole("textbox",{name:"实验 1"})).toBe(experiment);
+ expect(experiment).toHaveFocus();
+ expect(screen.getByRole("button",{name:"为实验 1添加引用"})).toBeEnabled();
+ selectPane("methods");
+ expect(screen.getByRole("textbox",{name:"方法 1"})).toBe(method);
+ fireEvent.change(method,{target:{value:"按时间排序"}});
+ expect(screen.getByRole("textbox",{name:"方法 1"})).toBe(method);
+ selectPane("log");
+ const results=within(screen.getByRole("region",{name:"专题成果"}));
+ expect(results.getByText(/方法 1.*按时间排序/)).toBeVisible();
+ expect(results.getByText(/实验 1.*步长 10 ms/)).toBeVisible();
+ expect(results.getByText("含未保存的修改")).toBeVisible();
+ expect(requests).toHaveLength(0);
+ await save();
+ const saved=requests[0].body.editor_json.attrs.archeaxis_research;
+ expect(saved.methods).toEqual([{id:expect.any(String),text:"按时间排序",references:[]}]);
+ expect(saved.experiments).toEqual([{id:expect.any(String),text:"步长 10 ms",references:[]}]);
+ expect(saved.methods[0].id).not.toBe(saved.experiments[0].id);
+});
+
+it("P05 results distinguish a conclusion source from its basis and preserve each fixed version",async()=>{
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ const source={kind:"document" as const,document_id:"doc_b",version:1};
+ const basis={kind:"document" as const,document_id:"doc_b",version:2};
+ research.conclusions=[{id:"result_a",text:"按条件比较",sources:[source],basis:[basis]}];
+ docs.set("doc_b",dto("doc_b","后续修订",3));
+ const open=vi.fn();
+ render(<CanonicalResearchSpace onOpenReference={open}/>);await openA();
+ selectPane("log");
+ const results=within(screen.getByRole("region",{name:"专题成果"}));
+ expect(results.getByText(/判断 1.*按条件比较/)).toBeVisible();
+ expect(results.getByText("来源")).toHaveTextContent("版本 1");
+ expect(results.getByText("依据")).toHaveTextContent("版本 2");
+ expect(open).not.toHaveBeenCalled();
+ fireEvent.click(within(results.getByText("来源")).getByRole("button",{name:"打开固定版本"}));
+ fireEvent.click(within(results.getByText("依据")).getByRole("button",{name:"打开固定版本"}));
+ expect(open.mock.calls).toEqual([[source],[basis]]);
  expect(requests).toHaveLength(0);
 });
 
@@ -1370,6 +1422,48 @@ it("shows a single visible task heading and the two real entry actions in a conf
  expect(requests).toHaveLength(0);
 });
 
+it("P05 starter keeps one protected question draft through entry, return and resume",async()=>{
+ docs.clear();
+ render(<CanonicalResearchSpace startAtTopics/>);
+ const starter=await screen.findByRole("textbox",{name:"研究问题"});
+ starter.focus();
+ fireEvent.change(starter,{target:{value:"同一地点"}});
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toBe(starter);
+ expect(starter).toHaveFocus();
+ const question="同一地点的两份观测为何不同？";
+ fireEvent.change(starter,{target:{value:question}});
+ fireEvent.click(screen.getByRole("button",{name:"新建研究问题"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue(question);
+ expect(screen.getByRole("status",{name:"研究草稿状态"})).toHaveTextContent("草稿有未保存修改");
+ expect(screen.getByRole("button",{name:"资料与证据"})).toBeEnabled();
+ selectPane("evidence");
+ expect(screen.getByRole("button",{name:"添加材料或待整理说明"})).toBeEnabled();
+ expect(screen.queryByRole("button",{name:"资料与证据"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"返回"}));
+ fireEvent.click(await screen.findByRole("button",{name:"继续研究草稿"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue(question);
+ expect(requests).toHaveLength(0);
+ await save();
+ expect(requests).toHaveLength(1);
+ expect(requests[0].body.editor_json.attrs.archeaxis_research).toEqual(value(question));
+});
+
+it.each(["","比较同一天的记录"])("P05 starter opens the document chooser without reading a transient draft ID (%s)",async question=>{
+ docs.clear();
+ render(<CanonicalResearchSpace startAtTopics/>);
+ const starter=await screen.findByRole("textbox",{name:"研究问题"});
+ if(question)fireEvent.change(starter,{target:{value:question}});
+ fireEvent.click(screen.getByRole("button",{name:"打开研究文档与版本"}));
+ const summary=screen.getByText("研究文档与版本",{selector:"summary"});
+ await waitFor(()=>expect(summary.parentElement).toHaveAttribute("open"));
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"查看文档和历史版本"})).toBeNull();
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["documents_list"]);
+ selectPane("overview");
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue(question);
+ expect(requests).toHaveLength(0);
+});
+
 it.each([false,true])("opens Tide topics from summaries only and rejects a changed document version (%s)",async changed=>{
  const current=docs.get("doc_a")!;
  const row={document_id:current.document_id,title:"潮位观测",version:current.version,content_sha256:current.content_sha256,
@@ -1385,7 +1479,7 @@ it.each([false,true])("opens Tide topics from summaries only and rejects a chang
  expect(bridge.call.mock.calls).toEqual([["documents_list",{include_research:true}],["documents_list",{include_research:true,cursor:"next"}]]);
  fireEvent.click(link);
  if(changed){
-  expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("研究读取失败");
+  expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("研究读取失败。所选文档的版本或内容已变化。未切换文档，请刷新列表后重新选择。");
   expect(screen.getByLabelText("研究问题")).toHaveValue("");
  }else{
   await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue((current.editor_json as J).attrs.archeaxis_research.question));

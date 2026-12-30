@@ -56,7 +56,7 @@
     "未接时不显示虚假可用按钮；未安装/未知/未许可不冒执行；业务区不预留空占位墙。",
     "F01–F26 全部 current_state=PLANNED_NOT_INTEGRATED；研究/候选/许可比较不等于采用或集成。",
     "typed slot、工具栏位置与错误类均为待实现合同，不是现有 slot registry、已存在按钮或已实现 HTTP 码。",
-    "进入实现前须按 SUP-045/046/047 与唯一执行记录逐项取证；本文件只做规划合同与差异登记。"
+    "业务位置沿用 SUP-053，执行范围只认 SUP-054。SUP-045/046/047 保留历史证据，不恢复分线任务。本文件只做规划合同与差异登记。"
   ],
   "contract_template": {
     "registration": "Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。",
@@ -66,7 +66,7 @@
     "not_claimed": [
       "F01–F26 全部仍为 PLANNED_NOT_INTEGRATED；没有安装、启用、授权、真实执行或验收声明。",
       "本文件中的槽名、工具栏位置、容器与错误类均为待实现合同，不是现有 slot registry 或可点击控件。",
-      "研究、候选、参考与许可比较不等于采用；真实接入仍按 SUP-045/046/047 与唯一执行记录逐项取证。"
+      "研究、候选、参考与许可比较不等于采用。按 SUP-054 确认执行范围，真实接入须在唯一执行记录逐项取证。"
     ]
   },
   "items": [
@@ -675,7 +675,7 @@
       "priority": "P4",
       "landing_page": "P19",
       "landing_page_title": "设置、权限与恢复",
-      "host_component": "frontend/src/spaces/StitchSettingsSpace.tsx",
+      "host_component": "frontend/src/components/ModelConfigurationPanel.tsx",
       "dispatch": "frontend/src/spaces/SpaceView.tsx",
       "display_context": "模型与匹配 / 参数训练实验与回滚",
       "object_context": "基础模型、训练集和留出集",
@@ -690,17 +690,17 @@
       ],
       "carrier": "扩展槽（规划；未接入）",
       "kind": "Worker/Plugin（拟）",
-      "container": "P19 设置、权限与恢复 · 模型实验（独立选项）",
-      "toolbar": "P19 模型实验区「参数训练实验」；默认关闭，未接时不显示",
+      "container": "P19 设置 · 模型与匹配 / 参数训练实验与回滚（预留）",
+      "toolbar": "模型配置面板内预留参数训练实验，默认关闭，未接时不显示",
       "objects": "授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚",
       "existing_refs": [
         "F13"
       ],
       "registration": "Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Worker/Plugin（拟）; allowedSlots=[settings.trainingExperiment]; objectTypes=[授权训练数据、冻结基础权重、样本 hash、预算、留出盲题、回滚]; refs=[F13]; 许可/来源须逐项核验。",
-      "entry": "仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示。",
+      "entry": "仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：模型配置面板内预留参数训练实验，默认关闭，未接时不显示。",
       "version_compat": "基础模型/训练器/数据版本固定；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。",
       "permission": "显式同意、逐用途授权；默认不训练；资源与回滚条件先行；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。",
-      "enable_disable": "默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P19 模型实验区「参数训练实验」；默认关闭，未接时不显示 默认不渲染。",
+      "enable_disable": "默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：模型配置面板内预留参数训练实验，默认关闭，未接时不显示 默认不渲染。",
       "failure_fallback": "无资源/未同意：默认关闭；不下载/不训练；保留计划；无静默成功、无假数据占位。",
       "uninstall": "回滚权重与产物；保留训练记录与授权；不删基础模型；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。",
       "data_migration": "训练产物版本化；失败回滚；不覆盖旧权重；版本化、先备份/预检、未知字段保留、失败回滚。",
@@ -722,7 +722,7 @@
       "priority": "P0–P1",
       "landing_page": "P19",
       "landing_page_title": "设置、权限与恢复",
-      "host_component": "frontend/src/spaces/StitchSettingsSpace.tsx",
+      "host_component": "frontend/src/components/ModelConfigurationPanel.tsx",
       "dispatch": "frontend/src/spaces/SpaceView.tsx",
       "display_context": "模型与匹配 / 模型、用途与调用预算",
       "object_context": "模型配置、额度和调用条件",
@@ -737,17 +737,17 @@
       ],
       "carrier": "扩展槽（规划；未接入）",
       "kind": "Provider/Adapter（拟）",
-      "container": "P19 设置 · 模型与匹配；P22 预算/任务",
-      "toolbar": "P19 模型配置「Provider/预算」；未接时不显示",
+      "container": "P19 设置 · 模型与匹配 / 模型、用途与调用预算（预留），P22 仅关联任务回执",
+      "toolbar": "模型配置面板内预留服务商与调用预算，未接时不显示",
       "objects": "Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执",
       "existing_refs": [
         "F14"
       ],
       "registration": "Core 校验 typed manifest：extensionId（复用既有 F 编号，不新增 ID）、kind、semver、publisher、source{repo,commit,digest}、SPDX/许可、apiRange、host{os,arch}、depends、refs、allowedSlots、objectTypes、actionSchemas、permissions、networkDestinations、resourceLimits、audit/testEvidence、fallbackRenderer、migrationRollback。重复/未登记/签名或许可不明/版本或宿主不匹配/未知 schema/冲突槽拒绝。 本项：kind=Provider/Adapter（拟）; allowedSlots=[settings.providerBudget]; objectTypes=[Provider、模型身份、能力、隐私、额度、并发、预算、取消、用量回执]; refs=[F14]; 许可/来源须逐项核验。",
-      "entry": "仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：P19 模型配置「Provider/预算」；未接时不显示。",
+      "entry": "仅当扩展已注册 + 已启用 + 已获对应的 Core grant + 对象/版本/槽匹配时，才在既有页面的对象级插槽渲染；未接时不渲染可执行按钮或空占位，仅在 P17 能力目录 / P15 资源扩展显示登记名称、未接状态与原因。不新增一级导航、不复制第二套桌面壳、不嵌入完整外部 UI 或网页冒充产品界面。 本项入口：模型配置面板内预留服务商与调用预算，未接时不显示。",
       "version_compat": "Provider/SDK 版本锁定；模型身份核对；宿主/apiRange 不匹配即拒绝，不得静默升级或替换来源；旧回执保留。",
       "permission": "密钥由 Owner 持有；不读取/不记录凭据；云调用另授权；未获 Core grant 不执行；授权范围含对象/用途/目的地/期限。",
-      "enable_disable": "默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：P19 模型配置「Provider/预算」；未接时不显示 默认不渲染。",
+      "enable_disable": "默认关闭；由 P15 维护启停。禁用后拒绝新任务/新调用；已在运行的任务按既有取消/停止合同处理并保留回执；启用不等于授权，不等于已安装，不等于真实执行。 本项：模型配置面板内预留服务商与调用预算，未接时不显示 默认不渲染。",
       "failure_fallback": "错模型/限额/内存不足/额度未知：显示真实不可用；不假报成功；无静默成功、无假数据占位。",
       "uninstall": "移除 Provider 配置；保留用量回执；不删外部账；卸载/禁用后拒绝新任务，历史回执只读，不删除 Core 业务数据。",
       "data_migration": "配置版本化；不自动换模型/端点；回滚保留旧配置；版本化、先备份/预检、未知字段保留、失败回滚。",

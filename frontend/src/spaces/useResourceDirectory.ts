@@ -55,6 +55,9 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
     setSelection(undefined);
     setDetail(undefined);
   },[]);
+  // A section switch can reuse the very same Core query (e.g. a custom view).
+  // Explicit navigation ends its feedback, unlike a same-view readback.
+  const leaveSelection=useCallback(()=>{close();setNotice("");},[close]);
   const reload=useCallback(()=>setRefresh(n=>n+1),[]);
   const choose=useCallback((pin:ResourcePin)=>{
     const target={pin,visit:++visit.current,explicit:true};
@@ -68,6 +71,7 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
 
   useLayoutEffect(()=>{
     queryRef.current=query;
+    if(current.current.key!==key || current.current.active!==active)setNotice("");
     current.current={active,key};
   });
 
@@ -132,7 +136,12 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
       previousWindow.current=undefined;
       setResult(found);
       const existing=selected.current;
-      if(existing && saved?.pin===pinKey(existing.pin) && !next.items.some(r=>pinKey(r.pin)===saved.pin)){
+      const existingKey=existing && pinKey(existing.pin);
+      // A membership write refreshes the active list without parking it.
+      // Retire a removed row, but keep independent related-resource previews.
+      const wasListed=existingKey && !append && (saved?.pin===existingKey ||
+        old?.page.items.some(row=>pinKey(row.pin)===existingKey));
+      if(existing && wasListed && !next.items.some(r=>pinKey(r.pin)===existingKey)){
         close();
         // Only mention a change if this window contains the same readable
         // object under another revision. A revoked or hidden row stays silent.
@@ -186,26 +195,31 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
     if(writeLock.current || !current.current.active || !scope.current) return false;
     const context=scope.current;
     const expected=revision.current;
+    const ticket=visit.current,key=current.current.key;
+    const ownsFeedback=()=>ticket===visit.current && current.current.active && key===current.current.key;
     writeLock.current=true;
     setWriting(true);
     try {
       const receipt=await organizeResource(context,expected,action);
       if(!scope.current || !sameScope(receipt,scope.current)) return false;
       revision.current=Math.max(revision.current,receipt.revision);
-      if(action.action!=="viewed"){
+      // A late receipt can change list membership, but must never replace a
+      // newer notice, cancel its preview or navigate back to a saved query.
+      const here=ownsFeedback();
+      if(here && action.action!=="viewed"){
         setNotice(action.action==="view_save"?"已保存智能视图":action.action==="view_remove"?"已移除智能视图":
           action.action==="collection_add"?"已加入集合":action.action==="collection_remove"?"已移出集合":
           action.action==="favorite_add"?"已收藏":"已取消收藏");
         if(selected.current)selected.current={...selected.current,explicit:false};
-        reload();
-      } else if(queryRef.current.sort==="viewed_desc" || queryRef.current.view==="viewed") {
-        reload();
       }
-      return true;
+      if(current.current.active && (action.action!=="viewed" || queryRef.current.sort==="viewed_desc" || queryRef.current.view==="viewed"))reload();
+      return here;
     } catch(reason){
-      if(scope.current && sameScope(context,scope.current)){
-        setNotice(action.action==="viewed"?"最近查看未记录。"+issue(reason):issue(reason));
-        close();
+      if(current.current.active && scope.current && sameScope(context,scope.current)){
+        if(ownsFeedback()){
+          setNotice(action.action==="viewed"?"最近查看未记录。"+issue(reason):issue(reason));
+          close();
+        }
         reload();
       }
       return false;
@@ -305,5 +319,5 @@ export function useResourceDirectory(active:boolean, query:ResourceQuery){
   const focusItem=(item:ResourceItem)=>choose(item.pin);
   const visible=active && selection && detail?.key===key && detail.visit===selection.visit ? detail.data:undefined;
   return {page,detail:visible,selected:selection?.pin,loading,error,notice,writing,
-    loadMore:()=>void load(true),reload:()=>{suspend();reload();},close,choose,focusItem,change,organizeMany,recheck};
+    loadMore:()=>void load(true),reload:()=>{suspend();reload();},close:leaveSelection,choose,focusItem,change,organizeMany,recheck};
 }

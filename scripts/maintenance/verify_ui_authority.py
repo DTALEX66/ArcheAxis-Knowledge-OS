@@ -260,6 +260,54 @@ def verify_final_visual_delivery(root, index, info):
             "mascot_asset_status":asset_status, "runtime_or_visual_acceptance":"NOT_ASSERTED"}
 
 
+def verify_execution_scope(root, control, info):
+    """Follow the selected overlay, including its inherited UI and desktop decisions."""
+    current = control["owner_scope_current"]
+    name = "owner_final_integration_20261230"
+    ref = "#/execution_control/" + name
+    execution = control["execution_control"][name]
+    placement = control["execution_control"]["owner_ui_placement_20261229"]
+    inherited = "#/execution_control/owner_ui_placement_20261229"
+    scope = info["execution_scope"]
+    require(current["latest_execution_overlay"] == "execution_control." + name
+            and current["execution_state_ref"] == control["current_delivery_request"]["scope"] == ref
+            and execution["previous"] == current["ui_rules_ref"] == inherited
+            and placement["retired_by"] == ref
+            and current["supersession"] == execution["execution_supersession"] == scope["decision"] == "SUP-054"
+            and execution["authority"] == current["authority"] == scope["authority"]
+            and execution["authority"].endswith("#owner-final-integration-20261230")
+            and execution["phase_order"] == ["targeted_ui", "archive_and_sync", "remaining_gates"]
+            and execution["progress_ref"] == control["active_progress"] + "#final-integration-20261230"
+            and scope["retired_tasks"] == "ARCHIVE_ONLY", "current integration decision")
+    require(placement["execution_supersession"] == scope["ui_rules"] == "SUP-053"
+            and placement["authority"].endswith("#owner-ui-placement-20261229")
+            and all(placement[k] == execution[k] for k in (
+                "design", "supersession", "navigation_ref", "navigation_increment", "brand_source",
+                "window_acceptance", "desktop_policy_ref", "tooling", "retired_tooling")),
+            "inherited UI placement execution scope")
+    policy = control["native_window_policy"]
+    override = control["window_review_override"]
+    require(current["window_acceptance_ref"] == "#/native_window_policy"
+            and override["targets"] == execution["window_acceptance"] == "#/native_window_policy/acceptance_viewports"
+            and scope["viewports"] == "docs/current/AAOS-ACTIVE-EXECUTION.json" + override["targets"]
+            and override["supersession"] == "SUP-049" and override["restores"] == "SUP-043"
+            and policy["acceptance_viewports"] == [
+                {"mode": "default", "width": 1280, "height": 800},
+                {"mode": "fullscreen", "width": 1920, "height": 1080}]
+            and all(type(row[key]) is int for row in policy["acceptance_viewports"] for key in ("width", "height")),
+            "only the two registered desktop clients")
+    # Entry pages are read without the archived receipts. Do not let a stale
+    # free-text exception silently add a viewport next to the correct pair.
+    for path in ("PROJECT_CURRENT.md", "AGENTS.md", "AUTHORITY.md", control["handoff"]):
+        text = local(root, path).read_text(encoding="utf-8")
+        require("SUP-054" in text and "1280×800" in text and "1920×1080" in text
+                and set(re.findall(r"(?<![0-9])(\d{3,4})\s*[×xX]\s*(\d{3,4})(?![0-9])", text))
+                <= {("1280", "800"), ("1920", "1080")}, f"desktop scope in {path}")
+    for path in (execution["authority"], placement["authority"], execution["progress_ref"]):
+        document, anchor = path.split("#")
+        require(f'id="{anchor}"' in local(root, document).read_text(encoding="utf-8"), path)
+
+
 def verify(root=ROOT, reference_only=False, history=False):
     root = root.resolve()
     info = read(local(root, REGISTRY))
@@ -326,10 +374,11 @@ def verify(root=ROOT, reference_only=False, history=False):
     execution = control["execution_control"][selected]
     # The current task inherits the two-window decision, not its old execution grant.
     window_scope = control["execution_control"]["owner_desktop_correction_20261228"]
-    require(execution.get("execution_supersession") == "SUP-053"
+    verify_execution_scope(root, control, info)
+    require(execution.get("execution_supersession") == "SUP-054"
             and control["owner_scope_current"]["execution_state_ref"] == "#/execution_control/" + selected
             and execution.get("desktop_policy_ref") == "#/execution_control/owner_desktop_correction_20261228"
-            and execution["authority"].endswith("#owner-ui-placement-20261229")
+            and execution["authority"].endswith("#owner-final-integration-20261230")
             and execution["window_acceptance"] == window_scope["window_acceptance"]
             and execution["navigation_ref"] == window_scope["navigation_ref"]
             and execution["brand_source"] == window_scope["brand_source"]

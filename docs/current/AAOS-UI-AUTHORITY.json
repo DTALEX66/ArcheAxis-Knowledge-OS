@@ -84,8 +84,8 @@
     },
     "future": {
       "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
-      "bytes": 130017,
-      "sha256": "35d04f3472f91ccdffdd59b78c7359fd1faa7ac47069a33bfdf3760986105e34"
+      "bytes": 130201,
+      "sha256": "a7b87d8c695ab88ade62b871a7a849e6df54b47c979e7d86a7583c0e014f4e10"
     },
     "placement_policy": "SUP-053 保留全部 535 个既有 ID（含 F01–F26）和历史证据。当前业务位置见 docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv 的 landing_page 与 l3_position。",
     "qualification": "PENDING_WINDOWS_AND_OWNER_REVIEW",
@@ -96,5 +96,12 @@
       "primary_rows": 1,
       "retired_forms": "ARCHIVE_ONLY"
     }
+  },
+  "execution_scope": {
+    "decision": "SUP-054",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230",
+    "ui_rules": "SUP-053",
+    "viewports": "docs/current/AAOS-ACTIVE-EXECUTION.json#/native_window_policy/acceptance_viewports",
+    "retired_tasks": "ARCHIVE_ONLY"
   }
 }

@@ -8,6 +8,7 @@ import { verifiedOriginal } from "../presentation/exchangeProof";
 import { pinKey, type ResourceDetail, type ResourceItem, type ResourcePin } from "../api/personalResources";
 import { categoryHint, dateText, grantLabel, itemTitle, kindIcon, kindLabel, libraries, scopeLabel, stateLabel } from "./resourceLabels";
 import { dedicatedRecord } from "../presentation/personalAssetVisit";
+import { findUiPage, uiEntryForPage } from "../presentation/uiPages";
 import type { Save } from "./ResourceTools";
 
 function useImage(item:ResourceItem){
@@ -62,11 +63,11 @@ export function Organization({item,collections,writing,save}:{
   </section>;
 }
 
-export function ResourceInspector({data,collections,save,writing,close,select,previous,goBack,open,readFixed,original,recheck,entryLabel}:{
+export function ResourceInspector({data,collections,save,writing,close,select,previous,goBack,open,readFixed,original,recheck,entryLabel,pageOnly}:{
   data:ResourceDetail;collections:string[];save:Save;writing:boolean;close:()=>void;select:(pin:ResourcePin)=>void;
   previous:boolean;goBack:()=>void;open:(item:ResourceItem,origin:HTMLButtonElement)=>void;
   readFixed?:(item:ResourceItem)=>void;original?:(item:ResourceItem)=>void;
-  recheck:(pin:ResourcePin)=>Promise<ResourceDetail|undefined>;entryLabel?:string;
+  recheck:(pin:ResourcePin)=>Promise<ResourceDetail|undefined>;entryLabel?:string;pageOnly?:boolean;
 }){
   const {item,related}=data;
   const [full,setFull]=useState(false);
@@ -84,6 +85,10 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
   const sourceVersion=item.source_revision && /^[a-f0-9]{64}$/.test(item.source_revision) ? item.source_revision:undefined;
   const source=sourceVersion && related.find(row=>row.relation==="original" && row.pin.kind==="source" &&
     row.pin.id===item.source_id && row.pin.revision===sourceVersion);
+  // Research indexes both documents and conversion output. The destination
+  // follows the existing navigation, while the directory keeps its owner.
+  const destination=uiEntryForPage(item.page),page=findUiPage(item.page);
+  const crossLibrary=destination && page && destination.label!==libraries[item.library]?.replaceAll(" ","");
   const content=(row:ResourceItem)=>{
     if(image.supported){
       if(image.error)return <p role="alert">{image.error}</p>;
@@ -125,8 +130,11 @@ export function ResourceInspector({data,collections,save,writing,close,select,pr
     {organize && <Organization item={item} collections={collections} writing={writing} save={save}/>}
     {!item.current && <p>这是保留的历史版本，不会自动切换到新版。</p>}
     <dl className="resource-meta">
-      <div><dt>归属</dt><dd>{libraries[item.library]}</dd></div>
+      <div><dt>{crossLibrary?"索引归属":"归属"}</dt><dd>{libraries[item.library]}</dd></div>
       <div><dt>状态</dt><dd>{stateLabel(item.status)}</dd></div>
+      {crossLibrary && <div className="resource-meta-wide"><dt>关联页面</dt><dd>
+        {destination.label} · {page.label} · {!entryLabel?"仅可预览本条":pageOnly?"仅打开页面":"核对版本后定位"}
+      </dd></div>}
       <div><dt>更新</dt><dd>{dateText(item.updated_at)}</dd></div>
       <div><dt>AI 使用</dt><dd>{grantLabel(item.ai_status)}{item.ai_scope && " · "+scopeLabel(item.ai_scope)}</dd></div>
       {item.source_id && <div className="resource-meta-wide"><dt>原件</dt><dd>
