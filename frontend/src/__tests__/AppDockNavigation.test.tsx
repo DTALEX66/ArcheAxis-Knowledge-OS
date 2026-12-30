@@ -266,10 +266,13 @@ it("explicit working recovery adopts its scene without overwriting a retained do
  await waitFor(()=>expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected","true"));expect(window.location.hash).toBe("#page=17");expect(object).toHaveAttribute("aria-label","draft-03");expect(object).toHaveValue("object A is not page17");
 });
 
-it("retains one Tide masthead and usable Dock controls across the six workspaces and the blueprint", async () => {
+it("retains one desktop sidebar, one context toolbar and usable Dock controls across workspaces", async () => {
   await start();
   const location = screen.getByLabelText("当前工作位置");
   const header = within(location.closest("header")!);
+  const sidebar=within(screen.getByRole("complementary",{name:"个人知识工作空间"}));
+  const rail=sidebar.getByRole("navigation",{name:"工作区入口"});
+  const productNav=within(rail).getByRole("button",{name:"全部页面，打开产品导航"});
   const tools = header.getByRole("group", { name: "搜索与工作空间工具" });
   const more = within(tools).getByTitle("更多");
   const command = within(tools).getByRole("button", { name: "打开全局命令" });
@@ -296,7 +299,12 @@ it("retains one Tide masthead and usable Dock controls across the six workspaces
     showTools();
     for (const entry of [views, layout]) expect(entry).toBeVisible();
     const menu = within(more.closest("details")!);
-    for (const name of ["全部页面，打开产品导航", "打开伴学", "导入", "使用引导", "系统与诊断", "界面与工具设置"]) {
+    expect(screen.getAllByRole("navigation",{name:"工作区入口"})).toEqual([rail]);
+    expect(screen.getByRole("button",{name:"全部页面，打开产品导航"})).toBe(productNav);
+    expect(productNav).toBeVisible();
+    expect(productNav).toBeEnabled();
+    expect(menu.queryByRole("button",{name:"全部页面，打开产品导航"})).toBeNull();
+    for (const name of ["打开伴学", "导入", "使用引导", "系统与诊断", "界面与工具设置"]) {
       const action = menu.getByRole("button", { name });
       expect(action).toBeVisible();
       expect(action).toBeEnabled();

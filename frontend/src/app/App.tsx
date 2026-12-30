@@ -1506,7 +1506,9 @@ function AppBody() {
     </>;
   }
   const shownPage = inClassroom && uiPageId==="03" ? "06" : uiPageId;
-  const rail=<FusionWorkspaceRail mast={compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
+  // Desktop shell migration candidate: reuse the existing canonical route and guards.
+  const sidebarLayout=!compactRail&&!learningFocus;
+  const rail=<FusionWorkspaceRail mast={sidebarLayout||compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
     const accepted=openPage(page,keepFocus);
     if(compactRail&&!keepFocus){
       drawerSelected.current=accepted&&page!==uiPageId;
@@ -1531,13 +1533,29 @@ function AppBody() {
   return (
     <MotionConfig reducedMotion="user">
     <StitchResearchOutlet.Provider value={researchReference ? { host: referenceOpen && referenceVisible && showResearchPreview ? researchMaterialsHost : null, onLocate: openResearchPreview, onPreview: openResearchPreview, onDismiss: closeReference } : null}>
-    <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-sideglass-authority="owner" data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
+    <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-sideglass-authority="owner" data-knowledge-sidebar={sidebarLayout?"true":undefined} data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
       ref={bindSideglass}>
       <OpticalWall/>
-      <header className="fusion-header">
-        <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg>
+      {sidebarLayout&&<aside className="fusion-knowledge-sidebar" aria-label="个人知识工作空间">
+        <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
+          <picture className="fusion-brand-art">
+            <source media="(min-resolution: 3dppx)" srcSet={brand4K} />
+            <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
+          </picture>
         </button>
+        <div className="fusion-sidebar-caption">个人工作空间</div>
+        {rail}
+        <div className="fusion-sidebar-context">
+          <span className="fusion-sidebar-caption">当前空间</span>
+          <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg><span>当前工作区目录</span>
+        </button>
+        </div>
+      </aside>}
+      <header className="fusion-header">
+        {!sidebarLayout && <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg>
+        </button>}
         {compactRail&&!learningFocus&&<AaosDialog material="floating" brief title="工作区导航" description="选择工作区域" open={drawerOpen}
           onOpenChange={setDrawerOpen} contentClassName="commercial-drawer"
           onCloseAutoFocus={event=>{if(drawerSelected.current)event.preventDefault();drawerSelected.current=false;}}
@@ -1545,14 +1563,14 @@ function AppBody() {
           <button type="button" onClick={()=>setDrawerOpen(false)}>关闭导航抽屉</button>
           {rail}
         </AaosDialog>}
-        <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
+        {!sidebarLayout && <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
           <picture className="fusion-brand-art">
             <source media="(min-resolution: 3dppx)" srcSet={brand4K} />
             <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
           </picture>
-        </button>
+        </button>}
         <div className="fusion-location" aria-label="当前工作位置"><span className="orbit-location-root">个人空间 <span aria-hidden="true">/</span></span> <strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
-        {!learningFocus && !compactRail ? rail : mast()}
+        {mast()}
       </header>
       {workspaceRestoring ? <div role="status" className="workspace-restore-overlay">正在恢复工作区，请等待读取完成…</div> : null}
 
