@@ -85,7 +85,7 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     render(<FirstUseGuide onPage={vi.fn()}/>); act(() => requestFirstUseGuide());
     expect(screen.getByRole("heading", { name: "发现全部能力与蓝图" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "完成引导" })).toBeDisabled();
-    expect(screen.getByText("1 / 10 步已手动记录")).toBeInTheDocument();
+    expect(screen.getByText("1 / 9 步已手动记录 · 蓝图可选")).toBeInTheDocument();
     fireEvent.keyDown(dialog(), { key: "Escape" }); await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -178,4 +178,22 @@ it("makes independent study and storage explicit without advancing the checklist
   expect(onPage).toHaveBeenCalledWith("06");
   expect(screen.queryByRole("dialog",{name:"首次使用引导"})).toBeNull();
   expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!)).toMatchObject({current:4,completed:[]});
+});
+
+it("finishes required steps without visiting or marking the optional capability blueprint, and retains explicit route",async()=>{
+ const completed=FIRST_USE_STEPS.filter(step=>step.id!=="discover").map(step=>step.id);
+ localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY,JSON.stringify({version:1,shown:true,current:8,completed}));
+ const onPage=vi.fn();
+ render(<FirstUseGuide onPage={onPage} autoOpen={false}/>);act(()=>requestFirstUseGuide());
+ expect(screen.getByText("9 / 9 步已手动记录 · 蓝图可选")).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"完成引导"}));
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual(completed);
+ act(()=>requestFirstUseGuide());
+ fireEvent.click(screen.getByRole("button",{name:"查看可选参考"}));
+ expect(screen.getByText("可选参考",{selector:".first-use-guide-eyebrow"})).toBeVisible();
+ expect(screen.getByRole("checkbox")).not.toBeChecked();
+ fireEvent.click(screen.getByRole("button",{name:"打开完整能力目录"}));
+ expect(onPage).toHaveBeenCalledWith("17");
+ expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual(completed);
 });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AaosButton, AaosDialog, AaosField } from "../design-system/AaosPrimitives";
 import { canNavigateToCapability, EFFECTIVE_NAVIGATION_ENTRIES, navigationEntryMatches, type EffectiveNavigationEntry } from "../presentation/navigation";
 import type { SpaceId } from "../spaces/spaces";
+import { UI_DAILY_ENTRY_POINTS, UI_FIXED_ENTRY_POINTS } from "../presentation/uiPages";
 import { GlobalObjectSearch } from "./GlobalObjectSearch";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { focusVisibleTarget, workspaceDialogOpen } from "../presentation/focus";
@@ -72,6 +73,12 @@ export function CommandPalette({ onNavigate, onOpenCapability, onOpenChange, onP
   }, [open]);
 
   const matches = useMemo(() => {
+    // The actual desktop shell renders a short high-frequency list before any
+    // search. Explicit search still uses the complete existing route projection.
+    if(onPage&&!query.trim()){
+      const daily=[...UI_DAILY_ENTRY_POINTS.map(entry=>entry.pageId),"16",...UI_FIXED_ENTRY_POINTS.map(entry=>entry.pageId)];
+      return daily.flatMap(id=>EFFECTIVE_NAVIGATION_ENTRIES.filter(entry=>entry.page?.id===id));
+    }
     return EFFECTIVE_NAVIGATION_ENTRIES.filter((entry) => (!onPage || !entry.space) && navigationEntryMatches(entry, query));
   }, [query, onPage]);
 

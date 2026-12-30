@@ -27,7 +27,7 @@ it("keeps the default workspace visible and opens guarded first-use routes from 
     ["学习、练习与复习", "打开学习库", "06"],
     ["审查 AI 经验与授权", "打开 AI 资产与上下文", "13"],
     ["纠正回答并复测", "打开纠正与复测", "14"],
-    ["连接本地 AI", "打开模型与连接", "19"],
+    ["连接 AI 模型", "打开模型与连接", "19"],
     ["重开、导出与恢复", "打开数据与备份", "19"],
   ]) {
     fireEvent.click(screen.getByRole("button", { name: "使用引导" }));

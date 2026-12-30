@@ -93,3 +93,18 @@ it("normalizes bare spaces, legacy aliases and route links before a panel can mo
   expect(resolveNavigationHash("#space=constructor")).toBeNull();
   expect(resolveNavigationHash("#page=03")).toMatchObject({spaceId:"library",pageId:"03"});
 });
+
+it("shows only high-frequency real pages on empty desktop command search and preserves explicit advanced routes",()=>{
+ const onPage=vi.fn(),onOpenCapability=vi.fn();
+ render(<CommandPalette onPage={onPage} onNavigate={vi.fn()} onOpenCapability={onOpenCapability}/>);
+ fireEvent.keyDown(window,{key:"k",ctrlKey:true});
+ const input=screen.getByRole("searchbox",{name:"搜索空间或命令"});
+ const ids=()=>screen.getAllByRole("option").map(x=>x.dataset.entryId);
+ expect(ids()).toEqual(["page:01","page:23","page:02","page:06","page:05","page:13","page:16","page:19"]);
+ expect(screen.queryByRole("group",{name:"能力说明"})).toBeNull();
+ fireEvent.change(input,{target:{value:"未来规划"}});expect(ids()).toContain("page:17");
+ fireEvent.change(input,{target:{value:"CAP-0070"}});expect(ids()).toContain("CAP-0070");
+ fireEvent.click(document.querySelector('[data-entry-id="CAP-0070"]')!);expect(onOpenCapability).toHaveBeenCalledWith("CAP-0070");
+ expect(onPage).not.toHaveBeenCalled();
+ fireEvent.keyDown(window,{key:"k",ctrlKey:true});expect(ids()).toHaveLength(8);
+});
