@@ -20,6 +20,7 @@ if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
 
 from shared.naming import NamingRegistry, NamingRegistryError  # noqa: E402
+from scripts.maintenance.archived_sources import LOCATOR, archived_bytes  # noqa: E402
 from scripts.runtime.dev import private_source_path, safe_path  # noqa: E402
 
 _BINARY_SUFFIXES = {
@@ -1181,13 +1182,14 @@ _ARCHIVED_PRESERVED_MANIFEST_PREFIXES = (
 def validate_preserved_manifests(
     contents: dict[str, bytes],
     *,
+    root: Path = _REPOSITORY_ROOT,
     registrations: dict | None = None,
     hash_only_sizes: dict | None = None,
 ) -> tuple[dict[str, tuple[int, str]], list[ConventionIssue]]:
-    """Validate only reviewed manifests, entirely inside one chosen Git snapshot.
+    """Validate reviewed manifests using the selected source and its pinned locator.
 
-    Any failure rejects the complete preservation projection. Ordinary scanners
-    still inspect every path; no directory or unregistered member is exempted.
+    Older snapshots without a locator still need all their own OSS members.
+    A failed registration invalidates every pin. No directory is exempted.
     """
     registrations = _PRESERVED_MANIFESTS if registrations is None else registrations
     hash_only_sizes = (
@@ -1195,6 +1197,21 @@ def validate_preserved_manifests(
     )
     pins: dict[str, tuple[int, str]] = {}
     issues: list[ConventionIssue] = []
+    archived: dict[str, bytes] = {}
+    if LOCATOR in contents:
+        try:
+            archived = archived_bytes(root, "oss", contents[LOCATOR])
+            if not archived:
+                raise ValueError("empty OSS archive group")
+        except ValueError as exc:
+            return {}, [ConventionIssue("preserved-manifest-mismatch", LOCATOR, str(exc))]
+        retired = {name.casefold() for name in archived}
+        for name in contents:
+            if name.casefold() in retired:
+                issues.append(ConventionIssue("preserved-manifest-mismatch", name,
+                                              "retired OSS member re-entered selected source"))
+        if issues:
+            return {}, sorted(issues)
     for manifest_path, registration in registrations.items():
         try:
             raw = contents.get(manifest_path)
@@ -1247,6 +1264,10 @@ def validate_preserved_manifests(
                     raise ValueError("invalid member size/SHA-256")
                 path = str(PurePosixPath(manifest_path).parent / local)
                 content = contents.get(path)
+                if path in archived:
+                    if registration != _PRESERVED_MANIFESTS.get(manifest_path):
+                        raise ValueError("unregistered manifest cannot claim archived evidence")
+                    content = archived[path]
                 if (content is None or len(content) != size
                         or hashlib.sha256(content).hexdigest() != digest):
                     raise ValueError(f"member absent or raw size/SHA-256 mismatch: {path}")
@@ -1257,6 +1278,9 @@ def validate_preserved_manifests(
             pins[manifest_path] = (len(raw), registration["sha256"])
         except (ValueError, TypeError, KeyError, UnicodeDecodeError) as exc:
             issues.append(ConventionIssue("preserved-manifest-mismatch", manifest_path, str(exc)))
+    if not issues and (unclaimed := archived.keys() - pins.keys()):
+        issues.append(ConventionIssue("preserved-manifest-mismatch", min(unclaimed),
+                                      "archived OSS member lacks a registered manifest"))
     return ({}, sorted(issues)) if issues else (pins, [])
 
 
@@ -1596,7 +1620,7 @@ def scan_git_repository(root: Path, *, source: str = "worktree") -> list[Convent
             blob_contents[path] = candidate.read_bytes()
     scanned = {path: content for path, content in blob_contents.items()
                if not _is_upstream_snapshot(path)}
-    preserved_pins, manifest_issues = validate_preserved_manifests(scanned)
+    preserved_pins, manifest_issues = validate_preserved_manifests(scanned, root=root)
     issues.extend(manifest_issues)
     for path, content in scanned.items():
         issues.extend(scan_text_bytes(path, content, preserved_pins=preserved_pins))

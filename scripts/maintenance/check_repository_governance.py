@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repository governance gate for the 2026-12-26 and 2026-12-28 archive moves.
+"""Repository governance gate for the 2026-12-26, 28 and 30 archive moves.
 
 Checks that the two retired payloads of the 2026-12-26 increment stay retired
 and that the retained upstream closure is exact:
@@ -14,7 +14,7 @@ and that the retained upstream closure is exact:
     every locator blob exists in the fixed archive snapshot with the same blob
     SHA and byte size.
 
-This gate never needs the archive branch to be present: without the archive
+The Dec 30 source commit must be readable offline. Without the older archive
 commit it verifies the current tree and the locator itself, and prints that the
 archive-content proof was skipped. Run it from any directory:
 
@@ -36,6 +36,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+if __package__:
+    from .archived_sources import verify_retirement
+else:
+    from archived_sources import verify_retirement
+
 MANIFEST = ROOT / "config/governance/repository-governance-20261226.json"
 LOCATOR = ROOT / "docs/current/AAOS-ARCHIVED-ASSET-LOCATORS-20261226.json"
 
@@ -143,6 +149,11 @@ def main(*, require_archive: bool = False) -> int:
         notes.append(check_historical_intake(tracked_set, require_archive=require_archive))
     except (OSError, KeyError, ValueError) as exc:
         failures.append(f"retired intake proof failed: {exc}")
+
+    try:
+        notes.append(verify_retirement(ROOT, tracked_set, require_archive=require_archive))
+    except (OSError, KeyError, ValueError) as exc:
+        failures.append(f"directory retirement proof failed: {exc}")
 
     # 1. retired prefixes must be absent from the tracked tree
     for retirement in manifest["retirements"]:

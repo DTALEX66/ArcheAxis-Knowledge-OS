@@ -467,8 +467,13 @@ risk_classes:
     gates: [static, lint]
 
   - id: legacy-root-scripts
-    description: Repository root launcher scripts and CLI shims
+    description: Compatibility launchers, retired root names and CLI shims
     paths:
+      - scripts/launch/run_all.bat
+      - scripts/launch/run_all.sh
+      - scripts/launch/run_windows.bat
+      - scripts/launch/run_windows.ps1
+      - scripts/launch/ecosystem.config.cjs
       - run_all.bat
       - run_all.sh
       - run_windows.bat

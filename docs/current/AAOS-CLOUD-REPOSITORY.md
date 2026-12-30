@@ -10,11 +10,11 @@
 
 | 分支 | 用途和范围 |
 | --- | --- |
-| `integration/aaos-current` | 迁移后的权威开发和恢复入口。首次同步前核对开发候选 `work/aaos-ui-placement-20261229`，其原合流基线为 `8460a08d`。 |
+| `integration/aaos-current` | 迁移后的权威开发和恢复入口。核对实际 HEAD 和未提交成果。历史起点 `8460a08d` 仅供追溯。 |
 | `main` | 统一主线。只通过正常合并或快进同步，经保护规则和预期文件树检查。 |
 | `archive/aaos-history` | 保留旧主线、旧权威、旧开发线原提交和恢复索引。禁止把归档文件树带回主线。 |
 
-仅在完整保全、实际恢复核查、无在途工作并逐一比对远端身份后，才退役旧远端分支。保留标签、本机工作树和唯一历史证据。私有恢复包、知识库、凭据、原始日志与构建缓存不进入 Git。旧授权和下方冻结记录仅供追溯。
+[历史分支恢复表](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/09ad69db3e36802748418df847841b95ca56d293/docs/history/retired-refs/BRANCH-RETIREMENT-20261230.md)和[目录恢复索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)分别记录提交与逐路径物证。不要重建旧远端分支。保留标签、本机工作树和唯一历史证据。私有恢复包、知识库、凭据、原始日志与构建缓存不进入 Git。旧授权和下方冻结记录仅供追溯。
 
 ## 2026-12-29 合流与恢复（历史）
 

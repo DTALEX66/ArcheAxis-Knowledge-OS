@@ -581,3 +581,37 @@ def test_manifest_cannot_request_private_or_outside_read(tmp_path, unsafe):
 
 def test_missing_manifest_is_a_failure(tmp_path):
     assert check_consolidation(tmp_path)
+
+
+def test_directory_retirement_resolves_from_the_pinned_parent_and_rejects_drift(tmp_path):
+    from scripts.maintenance.archived_sources import LOCATOR, archived_bytes, descriptor
+    root = Path(__file__).resolve().parents[2]
+    raw = (root / LOCATOR).read_bytes()
+    plan = descriptor(raw)
+    records = PreservedRecords(root)
+    for group, count in (("oss", 766), ("consolidation", 507), ("other", 171), ("launch", 5)):
+        retired = archived_bytes(root, group, raw)
+        assert len(retired) == count
+        assert not any((root / name).exists() for name in retired)
+        first = next(iter(retired))
+        assert records.read(first) == retired[first]
+        assert records.location(first)["source_commit"] == plan["source_commit"]
+        assert records.location(first)["archive_commit"] == plan["archive_commit"]
+    assert records.location("run_all.sh")["replacement"] == "scripts/launch/run_all.sh"
+    with pytest.raises(ValueError, match="locator identity"):
+        archived_bytes(root, "oss", raw + b" ")
+    with pytest.raises(ValueError, match="snapshot"):
+        archived_bytes(tmp_path, "oss", raw)
+
+
+def test_retired_names_cannot_reenter_by_case_or_displace_their_consumer():
+    import subprocess
+    from scripts.maintenance.archived_sources import verify_retirement
+    root = Path(__file__).resolve().parents[2]
+    paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+    tracked = set(paths.decode().strip("\0").split("\0"))
+    assert "1449" in verify_retirement(root, tracked, require_archive=False)
+    with pytest.raises(ValueError, match="reintroduced"):
+        verify_retirement(root, tracked | {"RUN_ALL.SH"}, require_archive=False)
+    with pytest.raises(ValueError, match="replacement"):
+        verify_retirement(root, tracked - {"scripts/launch/run_all.sh"}, require_archive=False)

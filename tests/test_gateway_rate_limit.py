@@ -378,7 +378,8 @@ def test_deployment_entrypoints_use_the_lease_aware_core_launcher():
     assert not (root / "Dockerfile").exists()
     assert not (root / "docker-compose.yml").exists()
 
-    ecosystem = (root / "ecosystem.config.cjs").read_text(encoding="utf-8")
+    launch = root / "scripts" / "launch"
+    ecosystem = (launch / "ecosystem.config.cjs").read_text(encoding="utf-8")
     assert "app.main:app" not in ecosystem
     assert "app.runtime_entrypoint core" in ecosystem
 
@@ -392,11 +393,12 @@ def test_deployment_entrypoints_use_the_lease_aware_core_launcher():
 
 def test_local_launchers_delegate_to_the_lease_aware_core_entrypoint(monkeypatch):
     root = Path(__file__).resolve().parents[1]
+    launch = root / "scripts" / "launch"
     launchers = (
-        root / "run_windows.bat",
-        root / "run_windows.ps1",
-        root / "run_all.bat",
-        root / "run_all.sh",
+        launch / "run_windows.bat",
+        launch / "run_windows.ps1",
+        launch / "run_all.bat",
+        launch / "run_all.sh",
     )
     for launcher in launchers:
         text = launcher.read_text(encoding="utf-8")

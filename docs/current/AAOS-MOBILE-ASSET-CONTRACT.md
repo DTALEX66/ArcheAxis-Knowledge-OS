@@ -5,7 +5,7 @@
 - Owner 决定：`OWNER-SIDEGLASS-AUTHORITY-20261225`（`SUP-044`）。
 - 唯一 UI 指针：[AAOS-UI-AUTHORITY.json](AAOS-UI-AUTHORITY.json)；视觉源清单：[AAOS-VISUAL-SOURCE-INDEX.json](AAOS-VISUAL-SOURCE-INDEX.json)；品牌：[NAMING_CONTRACT_V2.md](../truth/NAMING_CONTRACT_V2.md#active-vector-brand)。
 - 实现：[mobile/authority.mjs](../../mobile/authority.mjs)、[mobile/server.mjs](../../mobile/server.mjs)、[mobile/check-authority.mjs](../../mobile/check-authority.mjs)、[mobile/build-assets-manifest.mjs](../../mobile/build-assets-manifest.mjs)、[mobile/assets.manifest.json](../../mobile/assets.manifest.json)。
-- 接续说明：[mobile/DOT-20261225-SUP044.md](../../mobile/DOT-20261225-SUP044.md)；总入口见 [mobile/README.md](../../mobile/README.md)。
+- 手机能力和部署边界见 [mobile/README.md](../../mobile/README.md)。
 
 ## 最新 Owner 决定（2026-12-27 15:25 北京时间）
 

@@ -131,7 +131,7 @@
       "class": "historical-avalonia-donor-and-compatibility",
       "disposition": "legacy_reference",
       "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
-      "note": "apps/ArcheAxis.Desktop is the preserved Avalonia behavior/recovery donor under SUP-022, not current formal host. apps/.gitignore and apps/desktop/README.md have exact R5 ownership. Existing lane unchanged."
+      "note": "Avalonia build and recovery donor apps/ArcheAxis.Desktop. The former empty desktop placeholder is archived."
     },
     {
       "paths": [
@@ -267,7 +267,7 @@
       "class": "legacy-python-product",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "the legacy Green Python product: recovery and behaviour reference, maintenance-only lane",
+      "note": "Legacy FastAPI and mounted knowledge/research compatibility APIs. Retain live imports and packaging dependencies.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
@@ -277,7 +277,7 @@
       "class": "legacy-python-compatibility-and-worker-inputs",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "Preserved shared Python source includes actual formal-worker read-only inputs. Legacy maintenance lane unchanged; verify active runtime and donor consumers before migration; no blanket deletion.",
+      "note": "Shared contracts and HTTP safety helpers are live worker and staged-runtime inputs. Retain the compatibility subset.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
@@ -315,7 +315,7 @@
       "class": "legacy-desktop-product",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy desktop product: recovery reference, maintenance-only lane",
+      "note": "Includes active packaging, NSIS checks, bootstrap and the Tauri host bridge. Keep recovery-only paths separately classified.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
@@ -345,7 +345,7 @@
       "class": "legacy-intake-history",
       "disposition": "maintenance_only",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "legacy intake history: kept as history",
+      "note": "Retained source receipts, current decision intake and frozen evidence contracts. Earlier unused history resolves via the pinned archive.",
       "migration_status": "inventoried_not_semantically_reviewed"
     },
     {
@@ -412,26 +412,12 @@
     },
     {
       "paths": [
-        "run_all.bat",
-        "run_all.sh",
-        "run_windows.bat",
-        "run_windows.ps1",
-        "conftest.py",
-        "ecosystem.config.cjs"
+        "conftest.py"
       ],
       "class": "automation",
       "disposition": "active",
       "owner_doc": "DIRECTORY_AUTHORITY.yaml",
-      "note": "developer entry scripts and the pytest conftest"
-    },
-    {
-      "paths": [
-        "assets"
-      ],
-      "class": "bounded-astryn-donor-custody",
-      "disposition": "custody",
-      "owner_doc": "docs/history/repository-consolidation-20261019/current/AAOS-XIAOQI-MIGRATION-20261018.md",
-      "note": "Canonical preserved public donor source/assets remain under assets/astryn-full. The 126 hash-identical public paths formerly under assets/astryn are retired only with their same-relative canonical files and original-archive restore mapping retained. Private local state is outside this public normalization. Other assets require their own reviewed ownership. No donor execution, external source repository deletion or complete migration qualification."
+      "note": "Root pytest discovery and configuration."
     }
   ],
   "legacy_roots": [
@@ -481,64 +467,18 @@
   "legacy_manifest_total_entries": 410,
   "legacy_manifest_note": "2026-12-26 current gate view: LEGACY_MANIFEST.yaml holds the 410 entries for the six roots enforced by DIRECTORY_AUTHORITY.legacy_roots (app, shared, knowledge_base, frontend, src-tauri, desktop). The full 1,246-entry manifest is archived at archive/aaos-history commit 32d268680d359ecbe1ea754d81e3b11d80b4ac8f under docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/LEGACY_MANIFEST.yaml. Every entry is still INVENTORIED_NOT_SEMANTICALLY_REVIEWED; nothing may be read as absorbed capability. Bulk cleanup or moving directories is not semantic absorption.",
   "current_ownership": {
-    "unowned_paths": [
-      "mobile/ASSET-PROVENANCE.json",
-      "mobile/DOT-20261221.md",
-      "mobile/DOT-20261225-SUP044.md",
-      "mobile/DOT.md",
-      "mobile/README.md",
-      "mobile/app.css",
-      "mobile/app.js",
-      "mobile/app.webmanifest",
-      "mobile/assets.manifest.json",
-      "mobile/assets/arch.webp",
-      "mobile/assets/city.webp",
-      "mobile/assets/lake.webp",
-      "mobile/assets/leaf.webp",
-      "mobile/assets/night.webp",
-      "mobile/assets/sea.webp",
-      "mobile/assets/wave.webp",
-      "mobile/authority.mjs",
-      "mobile/build-assets-manifest.mjs",
-      "mobile/check-appearance-browser.mjs",
-      "mobile/check-authority.mjs",
-      "mobile/check-browser-only.mjs",
-      "mobile/check-desk.mjs",
-      "mobile/check-desktop-appearance-assets.py",
-      "mobile/check-env.mjs",
-      "mobile/check-lifecycle.mjs",
-      "mobile/check-portable.mjs",
-      "mobile/check-protocol.mjs",
-      "mobile/check.mjs",
-      "mobile/core.mjs",
-      "mobile/desk.mjs",
-      "mobile/desktop-appearance-assets.json",
-      "mobile/evidence/p0-linux.md",
-      "mobile/evidence/p0-windows.json",
-      "mobile/evidence/windows-dot-20261221.json",
-      "mobile/exchange.js",
-      "mobile/fixture.py",
-      "mobile/index.html",
-      "mobile/package-lock.json",
-      "mobile/package.json",
-      "mobile/portable.mjs",
-      "mobile/project-desktop-appearance.mjs",
-      "mobile/server.mjs",
-      "mobile/sw.js"
-    ],
-    "unowned_count": 43,
-    "unowned_by_root": {
-      "mobile": 43
-    },
-    "source_baseline": "aee3e741a0ef069dbf878e72f64f85a8f26c2da5",
+    "unowned_paths": [],
+    "unowned_count": 0,
+    "unowned_by_root": {},
+    "source_baseline": "5d9c5d88d2575825c46e3faafa262355d3621783",
     "authority": "DIRECTORY_AUTHORITY.yaml current classification; historical measurement remains bound to its original commit",
-    "note": "AAOS 2026-12-28 reviewed inventory. Mobile is active, without a write grant. Preserve the original measurement."
+    "note": "Mobile routes to frontend-host. Classification does not grant writes. The original historical measurement is unchanged."
   },
-  "current_finding": "At aee3e741a0ef069dbf878e72f64f85a8f26c2da5, 6512 tracked paths, 6469 owned, 43 mobile paths explicitly inventoried as unowned, 0 deny-commit tracked, 0 ambiguous. Metadata only. No grant, native verification or completion claim.",
+  "current_finding": "No unowned tracked path is expected. Check the actual index against DIRECTORY_AUTHORITY.yaml, including mobile and the relocated compatibility scripts.",
   "historical_source": "docs/authority/taskpack-0910-r3/R15-PATH-DISPOSITION.json",
   "retired_top_level_entries": {
     "source_commit": "aa64ee16b8374a4a9c0d49cb7df1efa23f05817e",
-    "note": "Historical classification of eight names no longer present in the current Git tree. This records past entries, not permission to recreate or to delete anything. Existing measured and legacy inventory records remain unchanged.",
+    "note": "Historical entries. Per-rule source takes precedence where specified. No automatic restoration or deletion.",
     "rules": [
       {
         "paths": [
@@ -588,6 +528,29 @@
         "disposition": "active",
         "owner_doc": "docs/DIRECTORY_AUTHORITY_INDEX.md",
         "note": "Public contribution guidance; does not replace current task and permission authority."
+      },
+      {
+        "paths": [
+          "run_all.bat",
+          "run_all.sh",
+          "run_windows.bat",
+          "run_windows.ps1",
+          "ecosystem.config.cjs"
+        ],
+        "class": "relocated-compatibility-launchers",
+        "disposition": "maintenance_only",
+        "owner_doc": "config/governance/directory-retirement-20261230.json",
+        "source_commit": "5d9c5d88d2575825c46e3faafa262355d3621783",
+        "note": "Launchers remain available under scripts/launch/. Original root entries resolve from the pinned parent."
+      },
+      {
+        "paths": [
+          "assets"
+        ],
+        "class": "retired-donor",
+        "disposition": "custody",
+        "owner_doc": "config/governance/repository-governance-20261226.json",
+        "note": "Previously retired ASTRYN roots remain denied."
       }
     ]
   }

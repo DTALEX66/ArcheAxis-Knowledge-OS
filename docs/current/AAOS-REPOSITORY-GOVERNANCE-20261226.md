@@ -205,7 +205,8 @@ git archive 32d268680d359ecbe1ea754d81e3b11d80b4ac8f docs/history/repository-gov
 | `docs/taskpacks/` | **CURRENT 活动任务包** | `docs/taskpacks/aaos-ui-first-20261009/**` 是 `active_taskpack`、冻结登记、H01 与能力目录的门禁输入；不得移出。 |
 | `reports/` | **CURRENT 证据/待治理** | `reports/current/README.md` 是现行证据入口；`reports/history/**` 仍被模型供应商许可证证据、审计引用等读取，待与对应消费者迁移；不是运行许可。 |
 | `workspace/` | **待后续治理** | `workspace/intake` 中有当前门禁/合同测试输入（例如 local pinned packaging、Sideglass authority 输入）；本轮未动，不对其做安全删除。 |
-| `.github/`、`.project/`、`.worklab/`、`.cargo/`、`.gitattributes`、`.gitignore`、`.gitleaks.toml`、`.ignore`、`.pre-commit-config.yaml`、`pyproject.toml`、`uv.lock`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`Directory.Build.props`、`ecosystem.config.cjs`、`conftest.py`、`requirements.txt`、`run_all.*`、`run_windows.*` | **CURRENT 构建/治理配置** | CI、锁文件、工具链与仓库门禁的真实输入；`.gitleaks.toml` 是安全配置，治理未放宽。 |
+| [scripts/launch/](../../scripts/launch/) | 兼容启动器 | 原根目录四个脚本和 PM2 配置按 [现行目录索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230) 迁移。 |
+| `.github/`、`.project/`、`.worklab/`、`.cargo/`、`.gitattributes`、`.gitignore`、`.gitleaks.toml`、`.ignore`、`.pre-commit-config.yaml`、`pyproject.toml`、`uv.lock`、`Cargo.toml`、`Cargo.lock`、`rust-toolchain.toml`、`Directory.Build.props`、`conftest.py`、`requirements.txt` | **CURRENT 构建/治理配置** | CI、锁文件、工具链与仓库门禁的真实输入；`.gitleaks.toml` 是安全配置，治理未放宽。 |
 | `README.md`、`AUTHORITY.md`、`PROJECT_CURRENT.md`、`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`DECISION_SUPERSESSION_LEDGER.yaml`、`DIRECTORY_AUTHORITY.yaml`、`PROJECT_CONTRACT.yaml`、`LEGACY_MANIFEST.yaml`、`THIRD_PARTY_NOTICES.md`、`SECURITY.md`、`LICENSE`、`CHANGELOG.md`、`AAOS-资料索引.md` | **CURRENT 入口/合同/许可/导航** | 入口与合同单一权威；`LEGACY_MANIFEST.yaml` 当前是六根门禁视图（见 §4.5），不是全量历史库存的替代；`AAOS-资料索引.md` 指向本地归档与外部原件。 |
 
 - 已从顶层移除的只有 `assets/`（其唯一内容 `assets/astryn-full/**` 已按 §4.1 退役）；正式前端与陪伴素材继续在 `frontend/src/assets/`、`frontend/src/companion/assets/` 的唯一位置，不能因资产根消失而丢失。

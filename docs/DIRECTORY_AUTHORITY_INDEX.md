@@ -11,6 +11,26 @@
 
 本机具体资源根以 [共享资源路径索引](SHARED_RESOURCE_PATH_INDEX.md) 为准：共用模型、外置工具、绿色软件、绿色版真实资料库、项目测试资料库分属不同职责。不得把真实资料库当测试目录或把共享库当本项目清理对象。
 
+<a id="directory-retirement-20261230"></a>
+## 目录收敛与原件恢复
+
+[路径清单](../config/governance/directory-retirement-20261230.json)记录原树、逐组成员与大小。目录组取原树前缀减去保留清单，其余组逐个列出。每组按原路径排序，以 UTF-8 编码的路径、Git blob、十进制字节数、原件 SHA-256 用 NUL 分隔，每行 LF，再对全组计算 SHA-256。旧目录中冻结的相对引用在原树中解释。目录清单不授权任何操作。
+
+历史分支 [归档提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/commit/09ad69db3e36802748418df847841b95ca56d293) 的第二父提交是 [迁移前原树](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783)。短历史检出须先取回该提交的 Git 对象。执行以下命令时将原路径替换为要核实的文件。可用 `git worktree add --detach <独立空目录> 5d9c5d88d2575825c46e3faafa262355d3621783` 只读查看完整原件，禁止向现行树批量还原。
+
+~~~sh
+git fetch --no-tags origin archive/aaos-history
+git rev-parse 09ad69db3e36802748418df847841b95ca56d293^2
+git ls-tree -rl 5d9c5d88d2575825c46e3faafa262355d3621783 -- <original-path>
+git show 5d9c5d88d2575825c46e3faafa262355d3621783:<original-path>
+python -B scripts/maintenance/authority_routes.py --resolve <original-path>
+python -B scripts/maintenance/check_repository_governance.py
+~~~
+
+- [开源吸收证据](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/history/oss-absorption-evidence/)与[旧归并资料](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/history/repository-consolidation-20261019/)由离线 Git 读取器按原清单逐字节还原。缺失、改写或重复引入均会阻断校验。
+- [旧交接](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/handoff/)、[方案](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/docs/architecture/imported-designs/)、[早期收件](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/5d9c5d88d2575825c46e3faafa262355d3621783/workspace/intake/)和旧报告只作历史凭据。原始设计交付、有效开源清单、任务包合同、535 项业务归位和 26 项预留仍可沿现行索引查阅。
+- 兼容启动器与 PM2 配置在 [scripts/launch/](../scripts/launch/)，不创建新根入口。工作树本地构建、临时证据和私有业务材料不参与此迁移。
+
 ## Authoritative topology
 
 Current task selection is resolved by the active-execution pointer; ownership reconciliation retains the R6/M0 preservation constraints, SUP-022 and this index;
@@ -22,13 +42,15 @@ denied for commit.
 
 | Path / surface | Class | Canonical role | Normalization rule |
 | --- | --- | --- | --- |
-| `app/`, `shared/`, `knowledge_base/`, `inspiration_research/` | `LEGACY_SOURCE` / `MIGRATION_DONOR` | Preserved Python-era product/domain implementation for Green compatibility, recovery and migration. It is not the formal vNext desktop/Core or isolated Python-worker boundary. Existing legacy aggregates keep their current single writer until a validated, aggregate-specific migration. | Inventory consumers and writer ownership before changing a module boundary. |
+| `app/`, `knowledge_base/`, `inspiration_research/` | `COMPATIBILITY_SHIM` | `app/main.py` mounts both APIs. Worker staging still uses selected app modules. | Keep the existing import graph. |
+| `Inspiration-Research/`, `archeaxis/` | `COMPATIBILITY_SHIM` | Dynamic facade and scheduler imports in `test_knowledge_research_facades.py`, `test_e2e_workflows.py` and legacy consumers. | Migrate these consumers before retiring paths. |
+| `shared/`, `shared-contracts/`, `contracts/` | `SOURCE` / `COMPATIBILITY_SHIM` | `stage_backend_runtime.py` packages adapters. The workspace and plugin validators load the two root schemas. | Keep independent of generated contracts in `packages/`. |
 | `apps/ArcheAxis.Desktop/` | `MIGRATION_DONOR` | Preserved Avalonia behavior and recovery reference under SUP-022 | Absorb qualified behavior into the formal host; retain old assets and do not claim installed takeover or Owner acceptance from this classification. |
 | `crates/`, `services/python-workers/`, `packages/contracts/` | `SOURCE` | Rust Core, isolated capabilities, shared contracts | One vNext writer; actual protocol output must be validated. |
 | `frontend/` | `SOURCE` | Formal React/TypeScript/Vite product UI under SUP-022 | Finite HostAdapter commands and generated contracts; no direct database, arbitrary file or Shell access. |
 | `src-tauri/` | `SOURCE` | Formal Tauri 2 host under SUP-022 | Own Core lifecycle and finite authenticated business bridge; Rust Core remains the sole canonical writer. |
 | `mobile/` | `LOCAL_COMPANION` | 纯本地手机伴侣、协议和离线包测试；不持有或写入业务主库 | Rust Core 仍为唯一写入方；手机目录内的运行证据与真实 Windows／手机验收分开。跟踪文件登记并不授予写入通道，未授权路径仍按目录规则默认拒绝。 |
-| `desktop/`, `desktop/bootstrap/` | `COMPATIBILITY_SHIM` | Separate recovery shell/fallback | Preserve until its production-use matrix and G1 gate close. |
+| `desktop/`, `desktop/bootstrap/` | `SOURCE` / `COMPATIBILITY_SHIM` | The formal Tauri host imports the bridge in `desktop/src-tauri/`. Packaging uses bootstrap and NSIS verification. | Preserve those live consumers and the recovery subset. |
 | `docs/current/`, `docs/truth/`, `docs/taskpacks/`, `docs/history/` | `CURRENT_RECORD`, `TRUTH_RECORD`, `PLAN`, `HISTORY` | Evidence, current records, plans and historical snapshots | Classify and link before archival; history is not deletion evidence. |
 | `.hermes/` | `LEGACY_MIXED_PRESERVE` | Historical mixed assets; regenerability unverified | No new development writes; no blanket deletion. |
 | `.project-local/` | `IGNORED_DEVELOPMENT` | Per-worktree/run state, caches and builds | Use `scripts/runtime/dev.py`; retained evidence is not disposable cache. |

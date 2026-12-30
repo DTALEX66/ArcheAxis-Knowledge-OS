@@ -53,7 +53,7 @@ node mobile/server.mjs
 现行 UI 权威已由 SUP-044 `OWNER-SIDEGLASS-AUTHORITY-20261225` 替代 SUP-042 `tide-liquid-r6`。手机服务改为校验 [现行 UI 登记](../docs/current/AAOS-UI-AUTHORITY.json)、其绑定视觉源清单、共享品牌 `AAOS-2.svg` 与 [手机共享资产合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md) 下的 [assets.manifest.json](assets.manifest.json)；旧 r6 归档 `.project-local/archives/frontend-ui/current/index.html` 不再被读取，也不作回退。
 
 - **当前结论：Provider 合同通过；手机视觉待 DOT/MUSE。** 清单 `visuals` 目前为空（0/6）。`node mobile/server.mjs` 与 `--portable` 均以退出码 1 输出 `MOBILE ASSETS UNVERIFIED [MOBILE_VISUALS_PENDING]`；这是有意的 fail-closed，不是视觉通过。补齐 6 个槽位后服务才会启动。
-- **所有权**：DSH 只维护权威/哈希校验与回环服务，不改 `frontend/src` 或手机布局；6 个手机视觉槽位（`sea`、`night`、`arch`、`wave`、`leaf`、`city`）及清单中的画面/字节哈希由 DOT/MUSE 交接。字段、URL 映射与步骤见 [合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md) 与 [SUP-044 接续说明](DOT-20261225-SUP044.md)。
+- **所有权**：DSH 只维护权威/哈希校验与回环服务，不改 `frontend/src` 或手机布局；6 个手机视觉槽位（`sea`、`night`、`arch`、`wave`、`leaf`、`city`）及清单中的画面/字节哈希由 DOT/MUSE 交接。字段、URL 映射与步骤见 [合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md)。
 - **协议修复**：已复核并入 DOT 工作树未提交手机 SRT 协议补丁（`.project-local/worktrees/dot-aaos-recovery-1223/mobile/` 只读来源）：BOM/头部缩进/空字幕保持原序号与正文空格、固定副本正文校验、窗口顺序/总数、5001 条长 SRT 分段窗口与拒绝跳段、PDF 路径/字符范围收紧、`commit()` 完成后再回写 `seq`。`check-lifecycle.mjs` 由 6 增至 15 用例；`check-protocol.mjs` 用真实 Core+Chromium 通过。
 - **DOT 资产清单工具**：`node mobile/build-assets-manifest.mjs` 只读取 `mobile/assets/<slot>.webp` 计算并写 `mobile/assets.manifest.json`；`--check` 只核不写。当前仓库无成品时退出 1（`PENDING_DOT_MUSE`）且不改清单；旧 r6/tide 原字节按精确 SHA-256 拒绝（`MANIFEST_VISUAL_RETIRED`）。`node mobile/check-authority.mjs` 现覆盖 25 个用例（含 helper 与退役字节）。
 - **新增验证**：`node mobile/check-authority.mjs` 覆盖 SUP-044 接受、缺失/坏哈希/未知或旧 r6 权威拒绝、隔离夹具下的服务与 portable 冒烟。非视觉回归 `check-lifecycle.mjs`（15/15）、`check-protocol.mjs`、`check-desk.mjs` 通过；`check.mjs` 与 `check-portable.mjs` 因 `MOBILE_VISUALS_PENDING` 被阻断，不能算通过。真实命令/退出码/日志在 `.project-local/runs/b07-mobile-sup044-20261225/` 与 `.project-local/runs/b07-task11-mobile-protocol-20261225/`（本机忽略目录，不随 Git 上传）。
@@ -67,7 +67,7 @@ node mobile/server.mjs
 
 - `AAOS-Mobile-P0-68c9d8ef.patch` 的 SHA-256 为 `95500f5af5a9988f60c7b9b99dc4ad5eff3ac7538aca81e1a2072a9742ab46bb`，随附 [Linux 非视觉记录](evidence/p0-linux.md) 的 SHA-256 为 `13330c52db14bd08e1e0222ede3aca4fe354a0e57fe45ceb408224fd732de6fe`。
 - Windows 已核 SUP-042 `20261221-tide-liquid-r6`，入口 SHA-256 为 `82d5a13b930343dfff69d036f4ca389b343edea3f2ea3e6ad715340bbb1d24d1`。沿父版复核 7 个登记版本和源码快照。r6 核对 21 个片段、6 张 WebP 及用户完整 AAOS-2.svg 后重新运行整页和离线单文件。手机 P0 未接入桌面小栖朗读。
-- 仓库内保留 [Windows 初版封签](evidence/p0-windows.json)、[初版交接记录](DOT.md) 和 [Linux 增量记录](evidence/p0-linux.md)。实际状态和阻断以本轮接续说明及复验为准。
+- 仓库内保留 [Windows 初版封签](evidence/p0-windows.json)、[初版交接记录](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/5d9c5d88d2575825c46e3faafa262355d3621783/mobile/DOT.md) 和 [Linux 增量记录](evidence/p0-linux.md)。实际状态和阻断以唯一执行记录及对应复验为准。
 
 ### Windows 本地证据
 
@@ -169,7 +169,7 @@ node mobile/check.mjs
 node mobile/check-portable.mjs
 ```
 
-需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认以本 `mobile/` 所属检出为设计根，校验 SUP-044 登记、品牌、底图与 `mobile/assets.manifest.json`；也可用 AAOS_DESIGN_ROOT 指向具备同一 pin 与清单的授权检出。**运行手机视觉服务须同时具备权威登记及 DOT/MUSE 已核实的七张清单视觉。** 现行交接见 [SUP-044 接续说明](DOT-20261225-SUP044.md)；[旧 DOT 提示](DOT.md) 仅作历史线索，不要用旧稿或空图替代。
+需要时将 ARCHEAXIS_MSVC_VCVARS 指向已核实的 vcvars64.bat。server.mjs 默认以本 `mobile/` 所属检出为设计根，校验 SUP-044 登记、品牌、底图与 `mobile/assets.manifest.json`；也可用 AAOS_DESIGN_ROOT 指向具备同一 pin 与清单的授权检出。**运行手机视觉服务须同时具备权威登记及 DOT/MUSE 已核实的七张清单视觉。** 现行交接见[共享资产合同](../docs/current/AAOS-MOBILE-ASSET-CONTRACT.md)。模型和运行时部署由桌面端或用户自管服务处理，手机只使用本机可用功能。
 
 ### 旧 Windows 环境与结果，仅供回查
 

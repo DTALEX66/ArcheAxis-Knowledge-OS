@@ -180,7 +180,6 @@
       "limits": "SUP-053 governs UI, workflow and 535 stable positions. Only the two registered client sizes. Keep the Owner logo. No release, version change, paid service, protection change, force push, unarchived deletion or real data overwrite.",
       "whole_scope": "PARTIAL",
       "previous": "#/execution_control/owner_ui_placement_20261229",
-      "base_candidate": "work/aaos-final-20261229",
       "tooling": [
         "Codex",
         "Open Design"
@@ -200,13 +199,16 @@
         "authority": "integration/aaos-current",
         "archive": "archive/aaos-history"
       },
-      "candidate_entry": "work/aaos-ui-placement-20261229",
-      "selection": "First read active_progress and actual refs. Use candidate_entry through initial upload. After verified migration resume from the authority ref and preserve newer legitimate work.",
+      "selection": "Read active_progress and live remote refs. Resume at integration/aaos-current with any newer verified local work. Historical starting refs are not active branches.",
       "phase_constraints": {
         "targeted_ui": "Authority, affected desktop UI and phone subset, business object and capability binding. Reuse valid receipts.",
-        "archive_and_sync": "Push reviewed source. Preserve full history and verify recovery before normal integration and main updates. Defer protected main if required. Retire only verified inactive archived remote refs.",
-        "remaining_gates": "Targeted Windows first launch and installation, patched stable Pillow if available, permissioned local 27B with deterministic checking, and unresolved Python or CI failures. Resync verified fixes normally."
-      }
+        "archive_and_sync": "Archive exact originals, migrate active consumers and compact the working tree before sync. Preserve the three long-term branches and the protected main gate. Never recreate retired remote heads.",
+        "remaining_gates": "Targeted Windows diagnostics, official Pillow fix when available, relevant Python and CI failures and user-selected model connectivity. Frozen 27B/4B scores are preserved evidence only. Do not repeat them or use them as a delivery gate."
+      },
+      "initial_candidate_at_intake": "work/aaos-ui-placement-20261229",
+      "original_base_at_intake": "work/aaos-final-20261229",
+      "directory_retirement": "config/governance/directory-retirement-20261230.json",
+      "model_configuration": "docs/current/AAOS-LOCAL-LLM-20261018.md"
     },
     "owner_ui_placement_20261229": {
       "decision_id": "OWNER-UI-PLACEMENT-20261229",

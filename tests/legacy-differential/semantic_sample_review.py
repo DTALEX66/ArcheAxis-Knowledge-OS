@@ -9,7 +9,7 @@ non-comment docstring/line) and records a recommendation mapping; it does
 NOT delete or move anything, and every entry stays
 INVENTORIED_NOT_SEMANTICALLY_REVIEWED until T13 closes it.
 
-Output: docs/authority/legacy/T17-semantic-review-samples-<date>.json
+Output: <run>/artifacts/legacy/T17-semantic-review-samples-<date>.json
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import json
 import subprocess
 import sys
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,13 +103,16 @@ def main() -> int:
         "note": "snippets are metadata evidence only; absorption decisions belong to T13",
         "samples": samples,
     }
-    out = ROOT / "docs" / "authority" / "legacy" / (
+    directory = (Path(os.environ["ARCHEAXIS_RUN_ROOT"]) / "artifacts" if os.environ.get("ARCHEAXIS_RUN_ROOT")
+                 else ROOT / ".project-local" / "task-runtime") / "legacy"
+    directory.mkdir(parents=True, exist_ok=True)
+    out = directory / (
         f"T17-semantic-review-samples-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}.json"
     )
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(payload, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
-    print(f"sampled {len(samples)} assets -> {out.relative_to(ROOT)}")
+    print(f"sampled {len(samples)} assets -> {out.name}")
     for sample in samples:
         print(f"  {sample['asset_id']} {sample['path']}")
     return 0

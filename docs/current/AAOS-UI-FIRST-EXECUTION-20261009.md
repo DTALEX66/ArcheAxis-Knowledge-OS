@@ -26,7 +26,18 @@
 
 - 对照 [Apple 预览](https://support.apple.com/en-au/guide/preview/prvw11470/mac)和 [Zotero 7](https://www.zotero.org/blog/zotero-7/) 的阅读、证据与资料组织。官方参考截图 `refs54a`、改前 `pre54b/pre54d/pre54e` 和本轮实际浏览器截图均留本机。原对照构建 `d04370f605d8`。增量构建依次为 `4753e53d66bd`、`b4bead055dd8`、`59c37b5371bc`、`ae534ed7e983`。后续三次只涉及独立原件抽屉、研究起始输入及固定引用样式，逐次复核受影响的宿主。正式编译通过，有既有大分块提示。浏览器连接隔离 Rust API，桌面 IPC 与恢复状态使用测试桥，缺少原生退出等待。截图不证明安装和正式发布资格。
 - `pt54a → pt54b` 纠正导航缺链，`vt54a/vt54b → vt54c` 修正玻璃材质约定及研究版本拒绝提示，`vt54d` 防止独立原件导航重占行。三个生成器只读核对、文档和 UI 权威检查通过。生成写入时指纹变化的记录不作通过证据。浏览器 `extras54a` 的 P17 选择器和 `evidence54a/b` 的预览选择器有误，以 `slots54a`、`evidence54c` 为准。早期取图失败只留实际已拍画面。六个变更 Python 文件的 CI Ruff 规则通过，额外默认规则仍报与接手时相同的 33 条，`lint54a → lint54b`。部分 Python 进程退出时有 pyreadline3 控制台析构警告。166 份历史本机回执、4 项仓外或私有输入未核。
-- Windows 首启、Pillow 正式门禁、27B 原冻结 0/6、旧 Python 存量失败与云端 CI 均不在此阶段签收。当前源码为开发基线，整体资格 PARTIAL。下一阶段先读远端保护、开放工作线和归档，再上传和保全。
+- Windows 首启、Pillow 正式门禁、27B 原冻结 0/6、旧 Python 存量失败与云端 CI 均不在此阶段签收。当前源码为开发基线，整体资格 PARTIAL。该回执的下一步已由下文接续。
+
+#### 第二阶段 · 分支与目录保全
+
+- 首次上传 `5d9c5d88d2575825c46e3faafa262355d3621783`。固定归档 `09ad69db3e36802748418df847841b95ca56d293` 保存旧主线、集成线和历史提交。19 个提交头完成恢复核对，16 个停用远端分支退役。保留旧主线 `d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0` 至受保护检查和期望树均满足。GitHub 强制状态为 `a0-gates`。
+- 迁移前 62 个根入口、6,565 个文件，含 1,673 个历史文件。原树 `5a34ad22a4d72e3c97cb7be6f0bba312a2643c38` 的全量非截断 GitHub 树与本地 Git 对象逐个匹配。原始字节 190,235,567。按[目录索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)先核实归档父提交与内容，再处理 766 项开源历史证据、507 项旧归并材料和 171 项交接、报告与历史收件记录。五个兼容入口迁至既有脚本目录。迁移清单 `dir54plan/migration.tsv` 摘要 `1600453ec55d2ae37d2572cdf0a8ea07c4dd3d8698f017caa1af479c57525090`。变更后根入口为 28 个目录、29 个文件，历史文件 400 个。有效合同和原件清单仍由对应的检查器消费。
+
+#### 第三阶段 · 变更相关结果
+
+- `38899003` 修正正常业务分屏与关系刷新状态。定位 1280×800 叠排中的高度分配冲突，修正前正文 8 px，修正后 526 px，原浏览器断言保留。运行记录 `split54pre`、`split54post` 为正式构建与隔离浏览器状态，`ui54ci` 覆盖三个先前失败项。Windows 首启诊断脚本只增加受限证据，既有时限不变。`win54diag1` 为脚本测试，未证明实际安装。
+- `23457aa7` 将授权规则下的整单预算校验与模型原答分开，未加入指定模型验收门槛。历史 4B 和 27B 各 0/6 保留。补充决定前有四份原答及一次辅助超时，均不计作纠错成功。取消后无重复模型作业。
+- 原 Python 471 项按原测试身份分类，当前 469 项有通过证据。无符号链接权限的一项和本机项目容量预算一项保持单列。Pillow 正式门禁及 Windows 安装仍须独立判断。
 
 <a id="ui-placement-20261229"></a>
 ### 2026-12-29 · 界面归位与定向复核
@@ -263,7 +274,7 @@
 
 - [SUP-046 左侧覆盖导航](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226)覆盖定稿中左轨占宽及重复标题的局部行为。主区不随开合伸缩。复用现有 Sideglass、React 和 Radix 入口，未引入第二套页面。以原始复跑包的采集器和脚本为输入，用 `scripts/ci/capture_overlay_motion.py` 补测抽屉展开、Esc 及业务命中，保留旧测量。再用 `scripts/ci/check_overlay_motion.py` 自同一帧序列验证新约束。全屏权限只限正式主窗口。
 - [SUP-044 设计清单](AAOS-SIDEGLASS-FINAL-DESIGN-MANIFEST.json)的 230 个状态是核对目标。R479 运行图只作缺陷基线。P01 与 P19 共用面板材质和边缘采样，停靠前挂载的面板只画边缘。P14 分开展示回答与复测授权、历史评阅和可选资产，待恢复任务保留核对入口。仍须逐状态比对定稿。
-- [R4.1 合同交接](AAOS-DSH-R41-P05-P19-HANDOFF.md)中前端待办为合流前记录。本候选用生成 DTO 对接公开检索单次授权、撤回及只读模型目录与计划。检索限显式授权的关键词和范围，过期或工作区变化时停止，历史回读不触发新检索。计划预览不授予执行权限。
+- [R4.1 合同交接](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/5d9c5d88d2575825c46e3faafa262355d3621783/docs/current/AAOS-DSH-R41-P05-P19-HANDOFF.md)中前端待办为合流前记录。本候选用生成 DTO 对接公开检索单次授权、撤回及只读模型目录与计划。检索限显式授权的关键词和范围，过期或工作区变化时停止，历史回读不触发新检索。计划预览不授予执行权限。
 - 隔离开发验证已使用原始合成 ODS 与 SRT 执行真实 Core、worker、冷重启及固定版本回读。复现入口为 `scripts/ci/real_core_fixed_reading_journey.py`。对照表由 `scripts/maintenance/audit_unified_coverage.py` 生成。通过 `scripts/runtime/dev.py` 在同一工作树重验，按各次 execution.json 的源身份、退出码及输出清单读取，变更期间失效的收据不移签。
 - 完整资格仍为 PARTIAL。窗口以默认与全屏为正式矩阵，补充中间尺寸。目录、合成浏览器、真实 Core、Windows 宿主、七类职业连续链及用户签收分别记录。没有真实资料、模型费用、推送、发布或 Green 替换授权。
 
@@ -275,7 +286,7 @@
 <a id="dot-handoff-1221"></a>
 **2026-12-21 DOT 接续与本轮收口**　[云端完整接手说明](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/README.md)和[原任务索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/ledger/README.md)承接本页。本轮状态 PARTIAL。Owner 明确授权本轮桌面支线、独立手机候选和公开整理的交接资料上传。无后续推送、主线合并、安装、模型调用或真实资料库操作授权。
 
-- 当期 SUP-042 沿唯一源 r3→r4→r5→r6 修订，以[历史登记](../history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json)为准（非现行界面权威）。r4 修正课堂、工具的旧项目名和讲解边界，r5 统一外部编排职责，r6 在原课堂控制条和小栖回答区加入同声朗读操作。七版原件与父子关系可[离线复原](../../workspace/intake/20261221-ui-authority/dot/README.md)。默认与全屏、黑白主题、535 锚点普通和空态复验。保留用户横标。题库、课堂、导入、历史生成标题、工作区、配置、诊断与原生预览改展示名，保留协议、资料正文、版权和脱敏原件。
+- 当期 SUP-042 沿唯一源 r3→r4→r5→r6 修订，以[历史登记](../history/20261225-sideglass-supersession/AAOS-UI-AUTHORITY-SUP-042.json)为准（非现行界面权威）。r4 修正课堂、工具的旧项目名和讲解边界，r5 统一外部编排职责，r6 在原课堂控制条和小栖回答区加入同声朗读操作。七版原件与父子关系可[离线复原](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/5d9c5d88d2575825c46e3faafa262355d3621783/workspace/intake/20261221-ui-authority/dot/README.md)。默认与全屏、黑白主题、535 锚点普通和空态复验。保留用户横标。题库、课堂、导入、历史生成标题、工作区、配置、诊断与原生预览改展示名，保留协议、资料正文、版权和脱敏原件。
 - [MINIMAX](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/minimax/README.md) 已按文件合入桌面支线。校验 28 项，纳入 10 项工具和测试，保留 18 项离线原件。修正阅读定位、写入错误、计数与引用核查。90 批 1,018 项分层保留。当前树行号核验的原失败和 28 个重新定位、257 条静态引用再核单列，未替代业务验收。
 - [小栖统一语音](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/VOICE.md)按本地开源中文候选固定同一音色。Tauri 主窗口、一次性工作进程、会话和课堂播放控制已接线。Windows 能枚举三种中文系统声音，均未代用。缺实际语音包、依赖鉴定、真实出声和听评。已有课件原声独立保留。
 - [可核回执](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/handoff/20261221-dot/evidence/checks.json)中 mf-self2 为 160 项、mf-vit2 为 48 文件 924 项，后续 mf-vit6 为 18 文件 352 项，覆盖有重合。mf-types6 和 mf-view6 通过，前端构建仍有大块提示。mf-voice-py2 为 39 项。mf-voice-native3 为 3 项，含 Rust 调用实际 Python 管道和替身生成器。初次 Python 夹具缺少生成器绑定，原生首轮有效测试因并行修改失效，都已纠正重跑。
@@ -10860,7 +10871,7 @@ R4 完成后合并已并入 cloud 的 `3064e70c`（能力聚焦与 AI 资产授�
 - **P05 合同边界**：`public-research-p05.schema.json` 与 `public-research-egress.schema.json` 的 query/purpose 控制符（C0/C1、lone surrogate、Unicode White_Space trim 等价）与 UTF-8 字节边界（query 4000 / purpose 128，schema 扩展 + 生成 TS validator 显式校验）修复；旧 `PublicResearchEgressRefusal` 由 19 码补为 grant create ∪ revoke ∪ search 的真实并集（34 码，仍为 49 码 `P05RefusalReasonCode` 的严格子集），read/list/cancel/materialize 拒绝只由 `P05Refusal` 覆盖。7 个 Tauri 命令名、payload 字段、HTTP 路由（190）与既有 403/404/409/422/503 映射不变；未改 UI。
 - **P19 只读与身份**：`model_provider_resolve` 改走只读配置读取——fresh empty DB 下 resolve 为 `503 MODEL_CONFIGURATION_UNAVAILABLE` 且零写入（不创建 `ui_workspace_identity_v1` 等），`model_providers_list` 不读 DB、200 零写；旧 v1 `GET model-configuration` 主动初始化行为不变。`EmbeddingIdentity` 仅在所有 lane 的每个 v1 embedding binding 都证明与固定本地索引身份（`text-embedding-qwen3-embedding-0.6b`、`lmstudio`/`openai`/本地固定 endpoint、无凭据）完全一致时才 `preserved=true`；同名异 protocol/endpoint/provider → `409 NEEDS_INDEX_REBUILD`；additive 字段（`index_persisted=false`、`dimension`/`model_version` unknown、`identity_basis`）以最终 schema/生成 DTO 为准。Cherry NOTICE 改为“上游原始 JSON 含历史公开价格/链接，运行时快照不采纳、非实时价、非凭据”。2 个 P19 命令路径/请求形状不变、响应 additive 兼容。
 - **provenance**：`config/provenance/oss-reuse-crosswalk.json` 的私有 intake/本机运行路径改为公开验收索引锚点与哈希标记（不发布原报告），同步生成目录/台账。
-- **公开索引与 DOT 交接**：清理旧 R4“进行中/未计入”冲突并新增公开索引 §9；新建 [R4.1 P05/P19 公开交接](AAOS-DSH-R41-P05-P19-HANDOFF.md)，列明 9 个有限命令的 payload/response schema/DTO、真实错误例、grant→search 顺序、旧历史只读、撤销/过期/迟回、fail-closed 与禁止绕过。**DOT 负责 P05 授权 UI（R457）、P19 目录/计划预览、22 页与视觉**；不声明 UI 已联动或真实模型已执行。
+- **公开索引与 DOT 交接**：清理旧 R4“进行中/未计入”冲突并新增公开索引 §9；新建 [R4.1 P05/P19 公开交接](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/5d9c5d88d2575825c46e3faafa262355d3621783/docs/current/AAOS-DSH-R41-P05-P19-HANDOFF.md)，列明 9 个有限命令的 payload/response schema/DTO、真实错误例、grant→search 顺序、旧历史只读、撤销/过期/迟回、fail-closed 与禁止绕过。**DOT 负责 P05 授权 UI（R457）、P19 目录/计划预览、22 页与视觉**；不声明 UI 已联动或真实模型已执行。
 - **边界**：R4.1 不改变 R2/R3/R4 历史回执绑定与封存；未改 UI、未调用真实模型/SDK/公网、未启动真实 Tauri 窗口、无安装态/云 CI/Owner 验收；未 push、未合 main、未发布。
 
 <a id="owner-personal-assets-20261228"></a>

@@ -7,12 +7,12 @@
 | 分支 | 目标职责 |
 | --- | --- |
 | [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 统一主线，遵守保护规则。 |
-| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 权威开发与恢复入口，迁移前先核实本轮候选。 |
+| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 权威开发与恢复入口，接续前核对实际 HEAD。 |
 | [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史提交、旧主线和恢复索引。按原提交读取，禁止直接覆盖当前源码。 |
 
 [活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 选择现行任务。[历史冻结提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0)与[原治理记录](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)仅供恢复。保留版本和发布冻结。
 
-云端分支、接手和归档：见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
+[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)记录分支与恢复入口。[目录权威索引](docs/DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)说明原件恢复和源码职责。兼容 Python 启动器已迁至 [scripts/launch/](scripts/launch/)，正式桌面入口仍为 React 与 Tauri。
 
 > **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。界面归位与扩展边界见 [SUP-053](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。
 

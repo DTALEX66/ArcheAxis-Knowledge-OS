@@ -324,5 +324,5 @@ decisions:
     status: effective
     supersedes: 'Earlier execution grants, native-launch deferral, upload and main timing, old lane assignments and retired task queues. Preserve SUP-053 business rules, SUP-044 design, SUP-049 desktop scope and the revised SUP-052 logo.'
     old_claim: 'Earlier UI-only work, full retesting or pre-upload release qualification still determines the execution order.'
-    replacement: 'First targeted UI and authority checks. Then normal candidate upload, recoverable history preservation and protected three-branch migration. Finally targeted qualification and normal sync of fixes. Preserve protection rules, real data, app versions and all evidence. No paid work, force push, unarchived deletion, tags or release.'
+    replacement: 'First targeted UI and authority checks. Then recoverable history preservation, verified path retirement and protected three-branch sync. Finally targeted qualification and opt-in model connectivity through existing Core and settings. Frozen model scores are historical evidence only. Preserve protection rules, real data, app versions and all evidence. No paid work, force push, unarchived deletion, tags or release.'
     reason: 'Owner 2026-12-30. See owner-final-integration-20261230 and workspace/intake/20261230-final-integration/README.md.'

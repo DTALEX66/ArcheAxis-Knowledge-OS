@@ -616,10 +616,9 @@ authorities:
     note: R5 exact-path ownership; changes still require the applicable owner scope.
     protected_resource: repository-metadata
   - path: apps/desktop/README.md
-    owner: legacy-compatibility
-    execution_lane: migration
-    write_mode: maintenance-only-task-envelope
-    note: R5 ownership registration only; legacy behavior is preserved, not declared migrated.
+    owner: none
+    write_mode: deny-commit
+    note: Retired path. See config/governance/directory-retirement-20261230.json.
   - path: archeaxis/__init__.py
     owner: legacy-compatibility
     execution_lane: migration
@@ -641,11 +640,15 @@ authorities:
     write_mode: serial-grant
     note: R5 exact-path ownership; changes still require the applicable owner scope.
     protected_resource: repository-metadata
-  - path: ecosystem.config.cjs
+  - path: scripts/launch/ecosystem.config.cjs
     owner: legacy-compatibility
     execution_lane: migration
     write_mode: maintenance-only-task-envelope
-    note: R5 ownership registration only; legacy behavior is preserved, not declared migrated.
+    note: Compatibility entry relocated from root. Preserve existing launch behavior.
+  - path: ecosystem.config.cjs
+    owner: none
+    write_mode: deny-commit
+    note: Retired path. See config/governance/directory-retirement-20261230.json.
   - path: pyproject.toml
     owner: repository-governance
     execution_lane: owner
@@ -658,26 +661,42 @@ authorities:
     write_mode: serial-grant
     note: R5 exact-path ownership; changes still require the applicable owner scope.
     protected_resource: repository-metadata
+  - path: scripts/launch/run_all.bat
+    owner: legacy-compatibility
+    execution_lane: migration
+    write_mode: maintenance-only-task-envelope
+    note: Compatibility entry relocated from root. Preserve existing launch behavior.
   - path: run_all.bat
+    owner: none
+    write_mode: deny-commit
+    note: Retired path. See config/governance/directory-retirement-20261230.json.
+  - path: scripts/launch/run_all.sh
     owner: legacy-compatibility
     execution_lane: migration
     write_mode: maintenance-only-task-envelope
-    note: R5 ownership registration only; legacy behavior is preserved, not declared migrated.
+    note: Compatibility entry relocated from root. Preserve existing launch behavior.
   - path: run_all.sh
+    owner: none
+    write_mode: deny-commit
+    note: Retired path. See config/governance/directory-retirement-20261230.json.
+  - path: scripts/launch/run_windows.bat
     owner: legacy-compatibility
     execution_lane: migration
     write_mode: maintenance-only-task-envelope
-    note: R5 ownership registration only; legacy behavior is preserved, not declared migrated.
+    note: Compatibility entry relocated from root. Preserve existing launch behavior.
   - path: run_windows.bat
+    owner: none
+    write_mode: deny-commit
+    note: Retired path. See config/governance/directory-retirement-20261230.json.
+  - path: scripts/launch/run_windows.ps1
     owner: legacy-compatibility
     execution_lane: migration
     write_mode: maintenance-only-task-envelope
-    note: R5 ownership registration only; legacy behavior is preserved, not declared migrated.
+    note: Compatibility entry relocated from root. Preserve existing launch behavior.
   - path: run_windows.ps1
-    owner: legacy-compatibility
-    execution_lane: migration
-    write_mode: maintenance-only-task-envelope
-    note: R5 ownership registration only; legacy behavior is preserved, not declared migrated.
+    owner: none
+    write_mode: deny-commit
+    note: Retired path. See config/governance/directory-retirement-20261230.json.
   - path: shared-contracts/**
     owner: legacy-shared-contracts
     execution_lane: migration
@@ -1074,6 +1093,11 @@ authorities:
     owner: legacy-python-product
     execution_lane: migration
     write_mode: maintenance-only-task-envelope
+  - path: mobile/**
+    owner: frontend-host
+    execution_lane: frontend-host
+    may_open_main_database: false
+    note: Desktop-derived phone companion. Local browser storage and explicit file handoff only.
   - path: frontend/**
     owner: frontend-host
     execution_lane: frontend-host
