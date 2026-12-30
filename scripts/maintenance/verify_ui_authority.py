@@ -296,6 +296,17 @@ def verify_execution_scope(root, control, info):
                 {"mode": "fullscreen", "width": 1920, "height": 1080}]
             and all(type(row[key]) is int for row in policy["acceptance_viewports"] for key in ("width", "height")),
             "only the two registered desktop clients")
+    shell = current["sidebar_shell_override"]
+    shell_registry = info["shell_override"]
+    require(shell["decision"] == shell_registry["decision"] == "SUP-055"
+            and shell["authority"] == shell_registry["authority"]
+            and shell["qualification"] == shell_registry["qualification"] == "ISOLATED_CANDIDATE_NOT_ACCEPTED_NO_NEW_GRANT"
+            and shell["orientation"] == policy["primary_navigation_orientation"] == "vertical_left"
+            and shell["columns"] == policy["primary_navigation_columns"] == 1
+            and shell_registry["active_pointer"] == "docs/current/AAOS-ACTIVE-EXECUTION.json" + policy["shell_override_ref"]
+            and policy["shell_override_ref"] == "#/owner_scope_current/sidebar_shell_override", "candidate shell scope")
+    document, anchor = shell["authority"].split("#")
+    require(f'id="{anchor}"' in local(root, document).read_text(encoding="utf-8"), "candidate shell authority anchor")
     # Entry pages are read without the archived receipts. Do not let a stale
     # free-text exception silently add a viewport next to the correct pair.
     for path in ("PROJECT_CURRENT.md", "AGENTS.md", "AUTHORITY.md", control["handoff"]):
@@ -331,6 +342,8 @@ def verify(root=ROOT, reference_only=False, history=False):
     require(index["primary_source"]["entry"] == info["entry"] == "frontend/src/main.tsx", "formal entry")
     source = index["primary_source"]
     require(index["primary_source"]["layout_style"] == contract["visualProjection"]["activeLayoutSource"], "layout routing")
+    require(source["shell_override_style"] == contract["visualProjection"]["activeShellOverrideSource"]
+            and contract["visualProjection"]["shellDecision"] == info["shell_override"]["decision"], "shell routing")
     require(source["approved_wallpaper"]["path"] == info["visual_input"]
             and source["approved_wallpaper"]["sha256"] == info["visual_input_sha256"]
             and source["approved_wallpaper"]["bytes"] == info["visual_input_bytes"], "visual input binding")
@@ -386,7 +399,9 @@ def verify(root=ROOT, reference_only=False, history=False):
             and execution["retired_tooling"] == ["Rive", "OpenMotion"], "UI placement execution scope")
     require(desktop.get("decision") == policy.get("correction") == window_scope.get("execution_supersession") == "SUP-049"
             and desktop.get("window_scope") == policy["acceptance_decision"] == "SUP-043"
-            and policy.get("primary_navigation_rows") == desktop.get("primary_rows") == 1
+            and policy.get("primary_navigation_orientation") == desktop.get("primary_navigation_orientation") == "vertical_left"
+            and policy.get("primary_navigation_columns") == desktop.get("primary_navigation_columns") == 1
+            and "primary_navigation_rows" not in policy and "primary_rows" not in desktop
             and desktop.get("retired_forms") == "ARCHIVE_ONLY"
             and desktop["authority"] == window_scope["authority"] == policy.get("authority")
             and execution.get("navigation_increment") == increment["decision"]
@@ -426,6 +441,8 @@ def verify(root=ROOT, reference_only=False, history=False):
         main = local(root, source["entry"]).read_text(encoding="utf-8")
         entry_rel = str(Path(source["layout_style"]).relative_to(Path(source["entry"]).parent)).replace("\\","/")
         require(has_static_side_effect_import(main, "./"+entry_rel), "Sideglass css has no real static side-effect import in formal entry")
+        shell_rel = str(Path(source["shell_override_style"]).relative_to(Path(source["entry"]).parent)).replace("\\", "/")
+        require(has_static_side_effect_import(main, "./"+shell_rel), "candidate left shell CSS is not imported")
         canonical_catalog = index["navigation"]["current_canonical_source"]
         require(git_blob(local(root, canonical_catalog["path"])) == canonical_catalog["git_blob"],
                 "formal capability source drift: re-audit and regenerate the placement projection")

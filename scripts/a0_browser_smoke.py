@@ -271,7 +271,8 @@ def navigate_ui_page(page, page_id: str) -> None:
         target = rail.locator(selector)
         drawer = page.get_by_role('dialog', name='产品导航', exact=True)
         if not target.count():
-            show_status_tools(page)
+            if not rail.get_by_role("button", name="全部页面，打开产品导航", exact=True).is_visible():
+                show_status_tools(page)
             rail.get_by_role('button', name='全部页面，打开产品导航', exact=True).click()
             drawer.wait_for(state='visible')
             pages = drawer.locator('details.fusion-all-pages')
@@ -1108,7 +1109,8 @@ def measure_geometry(page, bands: dict[str, str]) -> dict[str, object]:
             bodyPadding: (() => {const node=document.querySelector('.app-body');if(!node)return null;const s=getComputedStyle(node);
               return {left:parseFloat(s.paddingLeft),right:parseFloat(s.paddingRight),
                 top:parseFloat(s.paddingTop),bottom:parseFloat(s.paddingBottom),gap:parseFloat(s.columnGap)||0};})(),
-            sidebar: box('.navigation-sidebar'),
+            sidebar: box('.fusion-knowledge-sidebar'),
+            sidebarLayout: document.querySelector('.app-shell[data-knowledge-sidebar="true"]') !== null,
             header: box('.fusion-header'),
             applicationDock: box('.stitch-workspace-dock'),
             inspector: document.querySelectorAll('.inspector').length,
@@ -1141,8 +1143,15 @@ def check_geometry(
     assert geometry["dock"]["bottom"] <= height + 0.5, geometry
     main = geometry["main"]
     assert geometry["header"]["bottom"] <= main["y"] + 1, geometry
-    # The workspace navigation shares the Tide header at both accepted sizes.
-    assert geometry["rail"]["bottom"] <= main["y"] + 1, geometry
+    # SUP-055 ordinary desktop uses a real left column; legacy immersive
+    # journeys can still use their explicitly scoped header shell.
+    if geometry.get("sidebarLayout"):
+        side = geometry["sidebar"]
+        assert side and side["right"] <= main["x"] + 1, geometry
+        assert geometry["rail"]["right"] <= side["right"] + 1, geometry
+        assert geometry["rail"]["bottom"] <= height + 1, geometry
+    else:
+        assert geometry["rail"]["bottom"] <= main["y"] + 1, geometry
     assert main["width"] >= 280 and main["height"] > 100, geometry
     # The activity panel opens from the masthead. Its trigger stays above the
     # work area and its contents are checked separately while disclosed.
@@ -1756,7 +1765,7 @@ def check_top_navigation_actions(page, *, diagnostics_suspended: bool) -> None:
     tools = page.locator('.stitch-window-tools')
     menu = tools.locator('details.orbit-utilities')
     if menu.count():
-        direct=tools.get_by_role('button', name='设置', exact=True)
+        direct=page.get_by_role('button', name='设置', exact=True)
         assert direct.count()==1 and direct.is_visible() and direct.is_enabled()
         box=visible_control_box(direct)
         assert box['width']>=24 and box['height']>=24 and box['reachable'],box
@@ -1773,7 +1782,7 @@ def check_top_navigation_actions(page, *, diagnostics_suspended: bool) -> None:
             assert recheck.is_visible() and recheck.is_enabled(), 'diagnostic recheck unavailable'
         actions=[settings,recheck if diagnostics_suspended else diagnostic]
         if menu.count():
-            actions.append(tools.get_by_role("button",name="全部页面，打开产品导航",exact=True))
+            actions.append(page.get_by_role("button",name="全部页面，打开产品导航",exact=True))
         for action in actions:
             # A route change can still be returning focus from its dialog.
             # Require the disclosed control itself to receive a real trial click.
@@ -2531,6 +2540,51 @@ def serve_frontend(dist):
         assert files == fingerprints(), "Built frontend changed during qualification"
 
 
+def require_left_sidebar_geometry(geometry: dict) -> None:
+    assert geometry["primary_labels"] == ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"], geometry
+    assert geometry["visible_primary_count"] == 7 and geometry["primary_columns"] == 1, geometry
+    assert geometry["ordered_vertical"] and geometry["all_targets_in_view"] and geometry["all_targets_reachable"], geometry
+    assert geometry["header_primary_count"] == 0 and geometry["sidebar_count"] == 1, geometry
+    assert geometry["content_clear"] and geometry["no_root_overflow"], geometry
+    assert geometry["settings_count"] == 1 and geometry["collapse_count"] == 1 and geometry["settings_fold_aligned"], geometry
+
+
+def verify_secondary_overlay_identity(page) -> dict:
+    """Check existing business controls, not duplicate stand-ins or simulated navigation."""
+    directory = page.locator('.knowledge-current-directory .aaos-sidebar-rail-carrier')
+    if not directory.count():
+        return {"inline_secondary": False, "overlay_identity": "NOT_APPLICABLE_NO_INLINE_CARRIER"}
+    assert directory.count() == 1 and directory.is_visible(), "duplicate or invisible inline secondary carrier"
+    before = directory.element_handle()
+    assert before is not None
+    controls = before.query_selector_all('button,[role="tab"],a[href]')
+    assert controls, "inline directory has no real controls"
+    fold = page.locator('.knowledge-rail-collapse')
+    fold.click()
+    overlay = page.locator('.fusion-knowledge-sidebar .sideglass-dock-toggle:not([hidden])')
+    overlay.wait_for(state='visible')
+    assert overlay.get_attribute('aria-expanded') == 'false', "secondary overlay unexpectedly preopened"
+    main = page.locator('main[aria-label="当前空间内容"]')
+    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    collapsed_layout = main.bounding_box()
+    overlay.click()
+    page.wait_for_function("""carrier => carrier.isConnected && !carrier.closest('[inert],[hidden]') && !carrier.closest('.knowledge-current-directory') && carrier.checkVisibility()""", arg=before)
+    assert overlay.get_attribute('aria-expanded') == 'true'
+    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    opened_layout = main.bounding_box()
+    assert collapsed_layout and opened_layout
+    assert all(abs(collapsed_layout[k]-opened_layout[k])<=1 for k in ('x','width')), (collapsed_layout, opened_layout)
+    assert all(control.evaluate('(node,carrier)=>node.isConnected && carrier.contains(node)', before) for control in controls), "secondary controls remounted instead of transported"
+    assert before.evaluate("""node => Array.from(node.querySelectorAll('button,[role=tab],a[href]')).some(el=>!el.disabled && el.checkVisibility() && el.getBoundingClientRect().width>0)"""), "real overlay controls not reachable"
+    overlay.focus()
+    page.keyboard.press('Escape')
+    assert overlay.get_attribute('aria-expanded') == 'false' and overlay.evaluate('node=>node===document.activeElement'), "secondary overlay Escape did not restore its opener"
+    fold.click()
+    page.wait_for_function("carrier=>carrier.isConnected && !!carrier.closest('.knowledge-current-directory')", arg=before)
+    assert all(control.evaluate('(node,carrier)=>node.isConnected && carrier.contains(node)', before) for control in controls), "inline secondary control identity changed"
+    return {"inline_secondary": True, "overlay_identity": "SAME_DOM_CONTROLS", "content_before": collapsed_layout, "content_open": opened_layout, "focus_restored": True}
+
+
 def capture_page_layout_inventory(browser) -> dict:
     """Read-only visual inventory, separate from business-journey qualification."""
     inventory = []
@@ -2575,11 +2629,17 @@ def capture_page_layout_inventory(browser) -> dict:
                         page.evaluate("document.fonts.ready")
                         page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
                         geometry = page.evaluate("""() => {
-                          const nav = document.querySelector('.fusion-header .tide-areas');
-                          const tools = document.querySelector('.fusion-header .sideglass-mast-tools');
-                          const n = nav?.getBoundingClientRect(), t = tools?.getBoundingClientRect();
-                          const b = [...(nav?.querySelectorAll('button') || [])]
-                            .filter(e => e.checkVisibility()).map(e=>e.getBoundingClientRect());
+                          const side = document.querySelector('.fusion-knowledge-sidebar');
+                          const nav = side?.querySelector('.knowledge-primary-list');
+                          const visible = e => e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && !e.closest('[hidden],[inert]');
+                          const entries = [...(nav?.querySelectorAll('button[data-nav-kind=primary], section[aria-label="协作与交接"] > button') || [])].filter(visible);
+                          const b = entries.map(e=>e.getBoundingClientRect());
+                          const rect = node=>node?.getBoundingClientRect();
+                          const s=rect(side), m=rect(document.querySelector('main[aria-label="当前空间内容"]'));
+                          const settings=[...document.querySelectorAll('button[data-nav-kind=settings]')].filter(visible);
+                          const fold=[...document.querySelectorAll('button.knowledge-rail-collapse')].filter(visible);
+                          const st=rect(settings[0]), ft=rect(fold[0]);
+                          const hit=(e,r)=>{const a=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!a && (a===e||e.contains(a));};
                           const rims = [...document.querySelectorAll('[data-sideglass-rim] > .optical-film')]
                             .filter(f=>f.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))
                             .map(f=>{
@@ -2588,15 +2648,23 @@ def capture_page_layout_inventory(browser) -> dict:
                               const bytes=tiles.reduce((n,c)=>n+c.width*c.height*4,0);
                               return {w,h,mode:f.parentElement.dataset.sideglassRim,tiles:tiles.length,bytes};
                             }).filter(r=>r.w&&r.h);
-                          return {center_error:n ? Math.abs((n.left+n.right)/2-innerWidth/2) : null,
-                            nav_rows:new Set(b.map(r=>Math.round(r.top))).size,
-                            tool_right_gap:t ? innerWidth-t.right : null,
-                            navigation_width:n?.width ?? null,
+                          return {primary_labels:entries.map(e=>e.getAttribute('aria-label')||e.textContent.trim()),
+                            visible_primary_count:b.length,
+                            primary_columns:new Set(b.map(r=>Math.round(r.left))).size,
+                            ordered_vertical:b.every((r,i)=>i===0||r.top>=b[i-1].bottom-1),
+                            all_targets_in_view:!!s&&b.every(r=>r.width>=24&&r.height>=24&&r.left>=s.left-1&&r.right<=s.right+1&&r.top>=0&&r.bottom<=innerHeight+1),
+                            all_targets_reachable:entries.every((e,i)=>hit(e,b[i])),
+                            sidebar_count:document.querySelectorAll('.fusion-knowledge-sidebar').length,
+                            header_primary_count:[...document.querySelectorAll('.fusion-header .tide-areas button')].filter(visible).length,
+                            content_clear:!!s&&!!m&&s.right<=m.left+1,
+                            no_root_overflow:document.documentElement.scrollWidth<=innerWidth+1,
+                            settings_count:settings.length,collapse_count:fold.length,
+                            settings_fold_aligned:!!st&&!!ft&&Math.abs(st.top-ft.top)<=2&&ft.left>=st.right-1&&hit(settings[0],st)&&hit(fold[0],ft),
                             large_rims:rims.filter(r=>r.w*r.h>1300000),
                             bad_edge_rims:rims.filter(r=>r.mode==='edge'&&(r.tiles!==4||r.bytes>7200000))};
                         }""")
-                        if geometry["center_error"] is None or geometry["center_error"] > 2 or geometry["nav_rows"] != 1:
-                            issues.append(f"{label}/{theme}/P{page_id}: primary navigation geometry {geometry}")
+                        require_left_sidebar_geometry(geometry)
+                        entry["secondary_geometry"] = verify_secondary_overlay_identity(page)
                         if geometry["bad_edge_rims"] or any(r["mode"] != "edge" for r in geometry["large_rims"]):
                             issues.append(f"{label}/{theme}/P{page_id}: large optical rim degraded or exceeded bounds {geometry}")
                         target = ARTIFACTS / f"inventory-{label}-{theme}-P{page_id}.png"

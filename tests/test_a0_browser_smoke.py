@@ -512,3 +512,19 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
     assert len([entry for entry in actual["entries"] if "error" in entry]) == 4
     assert len([issue for issue in actual["issues"] if "large optical rim degraded" in issue]) == 4
     assert {entry["page"] for entry in actual["entries"]} == {f"{i:02d}" for i in range(1, 24)}
+
+
+def test_sidebar_geometry_rejects_horizontal_duplicates_clipping_and_fold():
+    gate = _load_smoke_module()
+    geometry = dict(primary_labels=["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"],
+                    visible_primary_count=7, primary_columns=1, ordered_vertical=True,
+                    all_targets_in_view=True, all_targets_reachable=True, header_primary_count=0,
+                    sidebar_count=1, content_clear=True, no_root_overflow=True, settings_count=1,
+                    collapse_count=1, settings_fold_aligned=True)
+    gate.require_left_sidebar_geometry(geometry)
+    for key, value in {"primary_columns": 2, "visible_primary_count": 8, "header_primary_count": 7,
+                       "sidebar_count": 2, "all_targets_in_view": False, "all_targets_reachable": False,
+                       "ordered_vertical": False, "content_clear": False, "no_root_overflow": False,
+                       "settings_count": 2, "collapse_count": 2, "settings_fold_aligned": False}.items():
+        with pytest.raises(AssertionError):
+            gate.require_left_sidebar_geometry({**geometry, key: value})

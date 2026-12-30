@@ -46,7 +46,7 @@
     "supersession": "SUP-049",
     "targets": "#/native_window_policy/acceptance_viewports",
     "applies_to": "All selected tasks including UF01, UI-P06, group 19, handoffs, regressions and audit indexes.",
-    "rule": "Use the two registered viewports only. Single row, seven visible primary controls. Historical failures, breakpoints and recovery exceptions cannot create work.",
+    "rule": "Use the two registered viewports only. Seven visible primary controls in one left vertical column (SUP-055 candidate only). Historical failures, breakpoints and recovery exceptions cannot create work.",
     "restores": "SUP-043",
     "overrides": "ALL_OTHER_DESKTOP_REVIEW_CLAUSES_INCLUDING_SUP_048_AND_SUP_052"
   },
@@ -92,7 +92,7 @@
       "black",
       "white"
     ],
-    "layout": "SUP-044 selects one layout for both themes. SUP-037 retains host and preference migration.",
+    "layout": "SUP-055 candidate shares one layout for glass and flat, both light and neutral charcoal dark; SUP-037 retains host and preference migration.",
     "colors": "Shared semantic palette and contrast across the selected theme, with owner-approved independently editable colors/background/appearance; white visual review priority, preserve saved preferences.",
     "preference": "Keep explicit black, white and system saved preferences on restart. New, invalid or legacy values default to white; no automatic migration to black is performed by the current reader.",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-p01-20261226"
@@ -115,7 +115,7 @@
     "measurement": "Logical client area. Record the actual native outer bounds, client area and DPI separately. Use one layout. Keep window constraints separate from review targets.",
     "other_size_acceptance": "RETIRED",
     "owner_date": "2026-12-28",
-    "owner_instruction": "恢复 SUP-043。一级导航固定单行，只调整导航字号、图标与间距。保留完整品牌、七个入口和工具。",
+    "owner_instruction": "恢复 SUP-043 两档窗口。SUP-055 候选七个入口左栏纵列、原二级控件迁左树，保留品牌与工具。",
     "startup": "Normal centered non-maximized window; existing host minimum retained, actual screen/work-area and DPI fit. 1280x800 is the reference default review size, not a hard size ceiling. One fluid layout, freely enlarge/restore; fullscreen review remains SUP-043.",
     "layout": "One layout for both materials. Do not wrap, hide primary entries or scale the document, canvas or workspace.",
     "latest_owner_clarification": {
@@ -128,7 +128,9 @@
     "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230",
     "correction": "SUP-049",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
-    "primary_navigation_rows": 1,
+    "primary_navigation_orientation": "vertical_left",
+    "primary_navigation_columns": 1,
+    "shell_override_ref": "#/owner_scope_current/sidebar_shell_override",
     "maximize_restore": "TRANSITION_ONLY"
   },
   "handoff": "docs/current/AAOS-AGENT-HANDOFF-CURRENT.md",
@@ -3755,7 +3757,17 @@
     "id": "OWNER-FINAL-INTEGRATION-20261230",
     "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230",
     "supersession": "SUP-054",
-    "ui_rules_ref": "#/execution_control/owner_ui_placement_20261229"
+    "ui_rules_ref": "#/execution_control/owner_ui_placement_20261229",
+    "sidebar_shell_override": {
+      "decision": "SUP-055",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sidebar-shell-20261230",
+      "qualification": "ISOLATED_CANDIDATE_NOT_ACCEPTED_NO_NEW_GRANT",
+      "orientation": "vertical_left",
+      "columns": 1,
+      "secondary": "ORIGINAL_CONTROLS_LEFT_TREE_COLLAPSED_OVERLAY_NO_CONTENT_SHIFT",
+      "tertiary": "SUBDRAWER_OR_OBJECT_NOT_BUSINESS_HEADER",
+      "materials": "SHARED_STRUCTURE_GLASS_FLAT_NEUTRAL_CHARCOAL_DARK"
+    }
   },
   "thread_handoff": {
     "date": "2026-10-23",

@@ -7,7 +7,7 @@
   "entry": "frontend/src/main.tsx",
   "source": "frontend/src",
   "source_index": "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
-  "source_index_sha256": "837e4f38392b9e6fb296816d0fe793f540fc83c20f4f3060e4c6df7a92fdc611",
+  "source_index_sha256": "3b74655d56567dbb7c0ba53624fc6cc3fd0f93c045eae48478f3d481d225ffbd",
   "visual_input": "frontend/src/assets/sideglass/approved-lake-orbit.png",
   "visual_input_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
   "visual_input_bytes": 1753871,
@@ -79,8 +79,8 @@
     },
     "mapping": {
       "path": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md",
-      "bytes": 20342,
-      "sha256": "1b130e175715ece7a304c9be02176f7b962d883bf1df1a62b8b029ddcc8f54a9"
+      "bytes": 20436,
+      "sha256": "09e59734b695165c56d143f903d8391c746d5e8018254880a91b7ddb6758ab8d"
     },
     "future": {
       "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
@@ -93,9 +93,16 @@
       "decision": "SUP-049",
       "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
       "window_scope": "SUP-043",
-      "primary_rows": 1,
+      "primary_navigation_orientation": "vertical_left",
+      "primary_navigation_columns": 1,
       "retired_forms": "ARCHIVE_ONLY"
     }
+  },
+  "shell_override": {
+    "decision": "SUP-055",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sidebar-shell-20261230",
+    "active_pointer": "docs/current/AAOS-ACTIVE-EXECUTION.json#/owner_scope_current/sidebar_shell_override",
+    "qualification": "ISOLATED_CANDIDATE_NOT_ACCEPTED_NO_NEW_GRANT"
   },
   "execution_scope": {
     "decision": "SUP-054",

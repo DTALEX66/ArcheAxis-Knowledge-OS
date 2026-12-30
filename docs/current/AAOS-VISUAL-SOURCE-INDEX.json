@@ -7,6 +7,7 @@
     "entry": "frontend/src/main.tsx",
     "app": "frontend/src/app/App.tsx",
     "layout_style": "frontend/src/styles/sideglass-authority.css",
+    "shell_override_style": "frontend/src/styles/knowledge-sidebar-migration.css",
     "router": "frontend/src/presentation/uiPages.ts",
     "workspace_rail": "frontend/src/components/FusionWorkspaceRail.tsx",
     "existing_brand": {

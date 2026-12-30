@@ -326,3 +326,10 @@ decisions:
     old_claim: 'Earlier UI-only work, full retesting or pre-upload release qualification still determines the execution order.'
     replacement: 'First targeted UI and authority checks. Then recoverable history preservation, verified path retirement and protected three-branch sync. Finally targeted qualification and opt-in model connectivity through existing Core and settings. Frozen model scores are historical evidence only. Preserve protection rules, real data, app versions and all evidence. No paid work, force push, unarchived deletion, tags or release.'
     reason: 'Owner 2026-12-30. See owner-final-integration-20261230 and workspace/intake/20261230-final-integration/README.md.'
+
+  - id: SUP-055
+    status: effective
+    supersedes: 'Conflicting horizontal primary layout, old secondary container and navigation geometry for the isolated sidebar candidate only; SUP-054 permissions and two viewport scope unchanged.'
+    old_claim: 'Seven primary entries must remain one centered horizontal top row.'
+    replacement: 'One left primary column, actual secondary controls in the left tree or overlay when collapsed; tertiary in subdrawer or object; shared materials and two unchanged viewports. Candidate only; no merge or release grant.'
+    reason: 'Owner 2026-12-30; see owner-sidebar-shell-20261230.'

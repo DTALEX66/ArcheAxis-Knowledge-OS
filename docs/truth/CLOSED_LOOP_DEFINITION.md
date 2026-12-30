@@ -94,7 +94,7 @@ Owner已排除PSD、Illustrator AI、CDR、CAD和3D专业源文件的直接解�
 | J5 扩展链 | 从现有能力中心发现实际能力→依赖／许可／权限准入→接入并服务J1—J4→停用／更新／回退／卸载→原对象仍可访问；所宣称支持的插件、技能、模板、MCP形态分别有真实消费者，不能只展示卡片。 |
 | J6 安装与可靠性链 | 合格构建→隔离安装／升级→上述业务链→错误／未知／冲突／离线→正常重启与恢复→核性能、窗口缩放、键盘和可访问性→验证数据保全和可回退。日常Green更新按独立精确路径授权执行。 |
 
-J6 窗口验收按 [SUP-049](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228) 与 [SUP-053](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 执行。桌面只验默认非最大化 1280×800 与全屏 1920×1080 的逻辑客户区。窗口最大化和还原只记操作。一级导航单行，空间不足仅调整导航字号、图标与间距，禁止整体缩放、裁切正文或改变业务布局。性能、键盘和可访问性独立取证。
+J6 窗口验收按 [SUP-049](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228) 与 [SUP-053](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 执行。桌面只验默认非最大化 1280×800 与全屏 1920×1080 的逻辑客户区。窗口最大化和还原只记操作。一级按 [SUP-055](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sidebar-shell-20261230) 左栏纵列，折叠后二级覆盖不得改变正文位置与宽度，禁止整体缩放、裁切正文或另建业务壳。性能、键盘和可访问性独立取证。
 
 完成判断：本期范围与全部必备矩阵条目已经明确；CL-01—CL-07无遗漏；J1—J6覆盖实际承诺且同候选通过；required失败／取消／缺失／跳过不当PASS；延期逐项明示；现行CI、安装运行与Owner验收分别记账。只完成工程链而缺独立质量验收时仍为PARTIAL。
 

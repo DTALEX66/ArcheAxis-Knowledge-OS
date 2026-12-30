@@ -2091,7 +2091,7 @@ def build_outputs() -> dict[Path, str]:
         "ui_constraints_for_a": {
             "note": "合流后按 SUP-054 执行，按 SUP-053 核对正式组件的业务、布局和交互。A/B 标识仅保留历史字段兼容，不再分线执行。",
             "themes": ["薄边毛玻璃（默认白）", "扁平卡片（共享结构）"],
-            "primary_nav_rule": "七项单行居中。协作打开全局交接面板，设置为独立工具入口。",
+            "primary_nav_rule": "七项左栏纵列（SUP-055 候选）。协作打开全局交接面板，设置独立且展开态同排右侧折叠。",
             "viewports": {
                 "primary_acceptance": ["1280x800", "1920x1080"],
                 "secondary_recheck": [],
@@ -2319,7 +2319,7 @@ def build_outputs() -> dict[Path, str]:
         "## 7. 主题、导航与视口边界",
         "",
         "- 两套主题（薄边毛玻璃 / 扁平卡片）共享同一 DOM/结构语义；默认白偏好，保留显式黑/白/系统选择。",
-        f"- 一级导航单行居中（{'、'.join(item['label'] for item in primary_nav)}）。设置在工具区独立打开。",
+        f"- 一级导航左栏纵列（{'、'.join(item['label'] for item in primary_nav)}）。设置独立且展开态同排右侧折叠（SUP-055 候选）。",
         "- 桌面仅验 `1280×800` 与 `1920×1080`。移动端继承可用子集。"
         "按 SUP-053 使用 Codex 和 Open Design 辅助复核，接口登记不证明视觉验收。",
         "",

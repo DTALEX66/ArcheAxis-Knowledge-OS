@@ -19,8 +19,10 @@ def _load_viewports() -> tuple[tuple[int, int], ...]:
     override = active["window_review_override"]
     if (override.get("supersession") != "SUP-049" or override.get("restores") != "SUP-043"
             or policy.get("correction") != "SUP-049" or policy.get("other_size_acceptance") != "RETIRED"
-            or policy.get("primary_navigation_rows") != 1 or "recovery_review_20261227" in policy):
-        raise ValueError("SUP-049 requires single-row navigation and only SUP-043 review targets")
+            or policy.get("primary_navigation_orientation") != "vertical_left"
+            or policy.get("primary_navigation_columns") != 1 or "primary_navigation_rows" in policy
+            or "recovery_review_20261227" in policy):
+        raise ValueError("SUP-049/SUP-055 require a single left primary column and only SUP-043 review targets")
     rows = policy["acceptance_viewports"]
     if policy["acceptance_decision"] != "SUP-043" or [row["mode"] for row in rows] != ["default", "fullscreen"]:
         raise ValueError("Expected only the default and fullscreen desktop review targets (SUP-043)")

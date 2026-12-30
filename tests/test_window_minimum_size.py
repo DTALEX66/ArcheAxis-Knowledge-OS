@@ -60,7 +60,9 @@ def test_browser_matrix_follows_the_active_desktop_policy() -> None:
 
 
 @pytest.mark.parametrize("drift", [
-    {"primary_navigation_rows": 2},
+    {"primary_navigation_rows": 1},
+    {"primary_navigation_orientation": "horizontal_top"},
+    {"primary_navigation_columns": 2},
     {"recovery_review_20261227": {"mode": "resized"}},
     {"other_size_acceptance": "PENDING"},
     {"correction": "SUP-048"},
