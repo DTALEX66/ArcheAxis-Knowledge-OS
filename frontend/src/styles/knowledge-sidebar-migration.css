@@ -253,3 +253,22 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-r
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:1;grid-row:2;width:100%}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:3}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll > .knowledge-primary-list {flex:0 0 auto}
+
+/* Inline secondary navigation is part of the primary sidebar material, not a
+ * second glass panel or a stack of legacy pill buttons. Geometry is shared
+ * by both appearances. The original aria/selection and drill events remain. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .knowledge-current-directory {
+  padding:0 3px;
+  & .aaos-secondary-rail {outline:none!important;box-sizing:border-box}
+  & .aaos-secondary-rail::before,& .aaos-secondary-rail::after,& .aaos-secondary-rail .aaos-nav-lens {display:none!important}
+  & :is(.aaos-rail-primary,.aaos-rail-subdrawer,.aaos-rail-list,.aaos-rail-group) {min-width:0;gap:3px}
+  & :is(.aaos-rail-title,.aaos-rail-group>strong) {display:block;margin:2px 7px 6px;font-size:12px;font-weight:550;color:var(--aaos-muted);line-height:1.45;text-wrap:pretty}
+  & :is(.aaos-rail-item,[role="tab"]) {min-width:0;width:100%;min-height:32px;height:auto;padding:5px 8px!important;gap:7px;justify-content:flex-start;align-items:center;font-size:12px;line-height:1.45;color:var(--commercial-fg);background:transparent!important;border:1px solid transparent!important;border-radius:7px!important;box-shadow:none!important;backdrop-filter:none!important;text-align:start}
+  & :is(.aaos-rail-item,[role="tab"])::before,& :is(.aaos-rail-item,[role="tab"])::after {display:none!important}
+  & :is(.aaos-rail-item,[role="tab"]) :is(svg) {flex:0 0 auto;width:16px;height:16px}
+  & :is(.aaos-rail-item,[role="tab"]) .aaos-rail-label {min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.45}
+  & :is(.aaos-rail-item,[role="tab"]):not(:disabled):hover {background:var(--ax-hover)!important}
+  & :is(.aaos-rail-item,[role="tab"]):is([aria-current="page"],[aria-selected="true"],[aria-pressed="true"],[data-state="active"]) {background:var(--aaos-raised)!important;color:var(--commercial-fg);box-shadow:inset 2px 0 var(--aaos-primary)!important;font-weight:600}
+  & :is(.aaos-rail-item,[role="tab"]):focus-visible {outline:2px solid var(--aaos-focus);outline-offset:-2px}
+  & :is(.aaos-rail-item,[role="tab"]):disabled {opacity:.55}
+}
