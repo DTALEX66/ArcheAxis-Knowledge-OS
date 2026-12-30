@@ -816,3 +816,79 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     inline-size:min(100%,var(--business-short-measure));margin-inline:auto;box-sizing:border-box;
   }
 }
+
+/* Content-driven panel extent. Short lists, selectors and unavailable work
+   have an intrinsic height; available space remains a ceiling, never an
+   artificial floor. The selected reader, research/relationship graph,
+   classroom and populated resource workspace are deliberately excluded.
+   The existing scroll owners retain their identity and can grow to the
+   same bounded viewport when additional data arrives. */
+@media (min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="02"] .stitch-library-browser[data-sideglass-dock-frame] .sideglass-library-body:has(> .stitch-library-results[aria-label="已保存内容列表"]):not(:has(> .space-card[aria-label="知识账本"]:not([hidden]))) {
+    --business-flow-density:compact;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+    & > .stitch-library-results {flex:0 1 auto;min-block-size:0;block-size:auto;}
+  }
+  & .space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page:has(> .stitch-reader-empty[data-glass-surface="pane"]) > .stitch-reader-empty[data-glass-surface="pane"] {
+    --business-flow-density:compact;
+    flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;
+    & > .reader-choice-scroll {flex:0 1 auto;min-block-size:0;block-size:auto;}
+  }
+  & .space-view[data-space-page="04"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser):not(:has(.stitch-relations-workspace)),
+  & .space-view[data-space-page="06"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-path-overview),
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-directory:not(:has(.stitch-learning-course-list > li))),
+  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start),
+  & .space-view[data-space-page="21"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-expression-workspace:not(:has(> .stitch-expression-stage))) {
+    --business-flow-density:compact;
+    flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;align-self:stretch;
+    & > div:not([hidden]) {flex:0 1 auto;block-size:auto;min-block-size:0;overflow:auto;}
+    & :is(.fusion-learning,.stitch-learning-stage-content,.stitch-learning-stage,.stitch-expression-page):not([hidden]) {
+      flex:0 1 auto;block-size:auto;min-block-size:0;
+    }
+  }
+  & .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching[data-sideglass-dock-frame] > .sideglass-teaching-body:has(> .sideglass-teaching-overview-scroll) {
+    --business-flow-density:compact;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+    & > .sideglass-teaching-overview-scroll {flex:0 1 auto;block-size:auto;min-block-size:0;}
+  }
+  & .space-view[data-space-page="22"] .stitch-ai-space > .sideglass-stage-body:not([hidden]):has(.machine-history-workspace:is([data-history-empty="true"],[data-history-unavailable="true"]):not([hidden])) {
+    --business-flow-density:compact;
+    min-block-size:0;block-size:auto;max-block-size:100%;align-self:start;
+    & .machine-history-workspace {block-size:auto;min-block-size:0;}
+  }
+  & .space-view[data-space-page="23"] .personal-assets .sideglass-stage-body:has(.resource-work .resource-feedback[role="alert"]):not(:has(.resource-scroll > ul)) {
+    --business-flow-density:compact;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+    & .resource-work,& .resource-stage,& .resource-scroll {flex:0 1 auto;block-size:auto;min-block-size:0;}
+  }
+}
+}
+
+/* Home peers should share one natural-height row. Only sparse, non-search
+   entry states are compact; the real search and larger queues retain their
+   original bounded full workbench. */
+@media (min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="01"] .orbit-workbench[data-tide-desk][data-sideglass-dock-frame]:not(:has(.home-search-results ul,.orbit-recent .orbit-file:nth-child(n+6),.tide-workbench-next .stitch-workbench-objects > li:nth-child(n+5))) {
+    grid-template-rows:clamp(32px,calc(30dvh - 204px),120px) max-content max-content minmax(0,max-content);
+    & > .tide-reading-column > .orbit-recent[data-view],& > aside.tide-workbench-next {
+      grid-template-rows:auto minmax(0,max-content);
+    }
+  }
+  /* P13 and P14 have genuinely empty/error entry states. The existing
+     visible-object and active-task selectors protect their full workspaces. */
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(.tide-ai-queue > .tide-asset-rows:empty):has(.tide-ai-selection > .tide-ai-empty):not(:has(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"])) {
+    align-self:start;min-block-size:0;block-size:auto;
+    & > .stitch-ai-asset-workspace:not([hidden]) {align-self:start;min-block-size:0;block-size:auto;grid-template-rows:minmax(0,max-content);}
+  }
+  & .space-view[data-space-page="14"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-stage:not([hidden]):has(.journey-step[data-list-unavailable="true"]):not(:has(details[open])) {
+    align-self:start;block-size:auto;min-block-size:0;grid-template-rows:minmax(0,max-content);
+    & > .stitch-ai-card {grid-template-rows:minmax(0,max-content);}
+    & [data-section="ai-journey"] {grid-template-rows:auto minmax(0,max-content);}
+  }
+  & .space-view[data-space-page="16"] #exchange-original > .exchange-columns:has(> .exchange-card[aria-label="原件及转换详情"][data-detail-state="directory-error"]:not([hidden])) > .exchange-card:has(> .exchange-object-list:empty) {
+    align-self:start;min-block-size:0;block-size:auto;
+  }
+}
+}

@@ -345,6 +345,22 @@ it("retains one desktop sidebar, one context toolbar and usable Dock controls ac
   expect(tab("全部能力与未来蓝图")).toHaveAttribute("aria-selected", "true");
 });
 
+it("collapses the one desktop rail without remounting a draft or duplicating route controls",async()=>{
+ await start();
+ const main=screen.getByLabelText("draft-01");
+ fireEvent.change(main,{target:{value:"retained in the current workspace"}});
+ const toggle=screen.getByRole("button",{name:"折叠主侧栏"});
+ const shell=toggle.closest("[data-knowledge-sidebar]")!;
+ fireEvent.click(toggle);
+ expect(shell).toHaveAttribute("data-knowledge-rail-collapsed","true");
+ expect(screen.getByRole("button",{name:"展开主侧栏"})).toBe(toggle);
+ expect(screen.getByLabelText("draft-01")).toBe(main);
+ expect(main).toHaveValue("retained in the current workspace");
+ expect(screen.getAllByRole("navigation",{name:"工作区入口"})).toHaveLength(1);
+ fireEvent.click(toggle);
+ expect(shell).not.toHaveAttribute("data-knowledge-rail-collapsed");
+ expect(screen.getByLabelText("draft-01")).toBe(main);
+});
 it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{
  localStorage.setItem("aaos.navigation-appearance.v1","sidebar");await start();
  expect(screen.getByRole("navigation",{name:"工作区入口"})).toBeInTheDocument();
