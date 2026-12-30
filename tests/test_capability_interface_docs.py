@@ -17,6 +17,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "scripts/maintenance/generate_capability_interface_docs.py"
 PLACEMENT = ROOT / "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json"
@@ -72,6 +74,39 @@ def test_page_component_projection_does_not_depend_on_git_history(monkeypatch) -
     assert set(evidence) == {row["landingPage"] for row in entries}
     assert all(evidence[row["landingPage"]]["file"] == row["sourcePlacementEvidence"] for row in entries)
     assert all((ROOT / file).is_file() for page in evidence.values() for file in page["mounted_files"])
+
+
+def test_local_imports_keep_code_and_exclude_static_assets(tmp_path, monkeypatch) -> None:
+    generator = _load_generator()
+    monkeypatch.setattr(generator, "ROOT", tmp_path)
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (tmp_path / "icon.svg").write_text('<svg>coreCommand("not_a_command")</svg>', encoding="utf-8")
+    (tmp_path / "view.tsx").write_text('coreCommand("document_get")', encoding="utf-8")
+    (tmp_path / "helper.js").write_text('coreCommand("sources_list")', encoding="utf-8")
+    (tmp_path / "folder" / "index.ts").write_text('coreCommand("document_version")', encoding="utf-8")
+    (tmp_path / "page.tsx").write_text(
+        'import logo from "./logo.png";\n'
+        'import icon from "./icon.svg";\n'
+        'import View from "./view";\n'
+        'import helper from "./helper.js";\n'
+        'import nested from "./folder";\n', encoding="utf-8",
+    )
+    assert generator._local_imports("page.tsx") == ["view.tsx", "helper.js", "folder/index.ts"]
+    assert {operation for path in generator._local_imports("page.tsx")
+            for operation in generator.CORE_COMMAND_RE.findall(generator._page_text(path))} == {
+        "document_get", "sources_list", "document_version",
+    }
+
+
+def test_local_source_imports_still_fail_for_invalid_utf8(tmp_path, monkeypatch) -> None:
+    generator = _load_generator()
+    monkeypatch.setattr(generator, "ROOT", tmp_path)
+    (tmp_path / "page.tsx").write_text('import Broken from "./broken.tsx";', encoding="utf-8")
+    (tmp_path / "broken.tsx").write_bytes(b"\x89PNG")
+    assert generator._local_imports("page.tsx") == ["broken.tsx"]
+    with pytest.raises(UnicodeDecodeError):
+        generator._page_text("broken.tsx")
 
 
 def test_generated_docs_are_byte_synchronised() -> None:

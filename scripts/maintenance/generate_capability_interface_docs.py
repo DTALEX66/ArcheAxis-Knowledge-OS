@@ -791,6 +791,7 @@ def first_sentence(value: str, limit: int = 160) -> str:
 
 CORE_COMMAND_RE = re.compile(r"\bcoreCommand(?:<[^;()\n]+>)?\(\s*[\"'`]([A-Za-z0-9_.:-]+)")
 IMPORT_RE = re.compile(r"from\s+[\"']([^\"']+)[\"']")
+SOURCE_MODULE_SUFFIXES = frozenset({".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"})
 
 def _page_text(relative: str) -> str:
     path = (ROOT / relative).resolve(strict=True)
@@ -806,7 +807,10 @@ def _resolve_import(module_relative: str, specifier: str) -> str | None:
         candidate = joined + suffix
         target = ROOT / candidate
         if target.resolve().is_relative_to(ROOT) and target.is_file():
-            return candidate
+            # Static asset imports (such as preview PNGs) are not executable
+            # source modules. Keep strict UTF-8 reads for actual code, rather
+            # than interpreting arbitrary asset bytes as command evidence.
+            return candidate if target.suffix.lower() in SOURCE_MODULE_SUFFIXES else None
     return None
 
 
