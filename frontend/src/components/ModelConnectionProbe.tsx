@@ -42,7 +42,7 @@ export function ModelConnectionProbe({configuration,profileId,disabled}:{
    if(generation!==epoch.current||active.current?.request_id!==request.request_id)return;
    if(reply.request_id!==request.request_id)throw Error("probe cancel identity");
    setMessage(reply.cancel_requested?"已请求停止；供应商实际停止状态未知。":"未确认停止；等待原检测结果。");
-  }catch{if(generation===epoch.current)setMessage("未确认取消，实际执行状态未知。");}
+  }catch{if(generation===epoch.current&&active.current?.request_id===request.request_id)setMessage("未确认取消，实际执行状态未知。");}
  }
  if(!profile||configuration.revision===0)return null;
  const matched=directory?.models.filter(m=>m.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))??[];

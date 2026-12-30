@@ -57,3 +57,23 @@ it("opens the real single-file import page from the actual empty reader", async 
   expect(window.location.hash).toBe("#page=16");
   expect(within(screen.getByRole("region", { name: "导入一份原件" })).getByLabelText("导入原件")).toHaveAttribute("type", "file");
 });
+
+
+it("opens the real personal resources page from the optional guide without marking the step complete",async()=>{
+  localStorage.clear(); history.replaceState(null,"","/#page=01");
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:false,status:503,json:async()=>({})}));
+  render(<App/>);
+  fireEvent.click(screen.getByRole("button",{name:"使用引导"}));
+  const guide=screen.getByRole("dialog",{name:"首次使用引导"});
+  const reference=within(guide).getByText("查看完整10步流程参考");
+  if(!reference.closest("details")?.open)fireEvent.click(reference);
+  fireEvent.click(within(guide).getByRole("button",{name:"整理为自己的知识"}));
+  const personal=within(guide).getByRole("button",{name:/打开我的资源/});
+  expect(personal).toBeEnabled();
+  expect(within(guide).getByRole("button",{name:/打开资料库/})).toBeEnabled();
+  fireEvent.click(personal);
+  await waitFor(()=>expect(document.querySelector('[data-current-page-id="23"]')).not.toBeNull());
+  expect(window.location.hash).toBe("#page=23");
+  expect(screen.queryByRole("dialog",{name:"首次使用引导"})).not.toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual([]);
+});

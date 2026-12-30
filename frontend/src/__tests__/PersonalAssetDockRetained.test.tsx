@@ -186,6 +186,29 @@ async function parkReader(){
   await waitFor(()=>expect(restored).toHaveFocus());
 }
 
+it("SIMULATED an empty P23 opens the actual reader to write a note without automatically creating a document",async()=>{
+  const serve=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op==="personal_resources_query")return {...directory,revision,total:0,items:[]};
+    if(op==="documents_list")return {documents:[],snapshot_count:0,next_cursor:null};
+    return serve(op,p);
+  });
+  render(<App/>);
+  await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="personal_resources_query")).toBe(true),{timeout:5000});
+  expect(await screen.findByText("还没有可浏览的资源",{},{timeout:5000})).toBeVisible();
+  expect(screen.getByRole("button",{name:"添加资料"})).toBeEnabled();
+  fireEvent.click(await screen.findByRole("button",{name:"打开阅读与编辑写笔记"},{timeout:5000}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
+  expect(await screen.findByRole("button",{name:"新建原创笔记"})).toBeEnabled();
+  expect(screen.getByRole("button",{name:"导入第一份资料"})).toBeEnabled();
+  expect(bridge.call.mock.calls.some(([op])=>/^(documents?_(draft|patch|save|create|restore|export|export_save)|source_(import|job_transform)|anchor_create|reading_place_write|job_(enqueue|execute)|personal_resources_organize)$/.test(op))).toBe(false);
+  expect(read.state.drafts).toEqual({});
+  expect(read.state.pending_original).toBeNull();
+  fireEvent.click(await screen.findByRole("button",{name:"返回我的资源"}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=23"));
+  expect(await screen.findByRole("button",{name:"打开阅读与编辑写笔记"})).toBeEnabled();
+},15000);
+
 it("SIMULATED P23 first fixed-document refusal remains closed through real Dock parking and native reactivation",async()=>{
   actual=newer;
   render(<App/>);

@@ -339,7 +339,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
     criteria.section==="favorites"?"在资源旁选中星标，就能在这里找到它。":
     criteria.section==="collections"?"预览一份资源，选择「加入集合」即可创建或整理集合。":
     criteria.section==="recent"?"打开资源预览后，会在这里留下记录。":
-    "在资料库添加原件或保存笔记后，回到这里就能浏览。";
+    "可以添加原件，也可以直接写下灵感、经验或笔记；保存后回到这里浏览。";
   const showEmpty=!loading && !error && page && (!page.total || waitingCollection && !page.collections.length);
   const displayGroup=(item:ResourceItem)=>item.source_id===null && item.source_revision===null ? "independent" : groupKey(item);
   function groupTitle(item:ResourceItem){
@@ -384,7 +384,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
             <Inbox size={34} aria-hidden/><h3>{empty}</h3><p>{emptyHelp}</p>
             {filtered?<Button onClick={()=>update({...criteria,filter:{},smart:""})}>清空搜索与筛选</Button>:
               criteria.section!=="all"?<Button onClick={()=>navigate("all")}>浏览全部资源</Button>:
-              onOpenPage && <Button onClick={()=>onOpenPage("16")}>添加资料</Button>}
+              onOpenPage && <><Button onClick={()=>onOpenPage("16")}>添加资料</Button><Button onClick={()=>onOpenPage("03")}>打开阅读与编辑写笔记</Button></>}
           </div>}
           {rows.length>0 && <ul aria-label="我的资源列表" className={grid?"resource-grid":"resource-list"}
             style={{"--resource-tile":size+"px"} as CSSProperties}>

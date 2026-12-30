@@ -407,6 +407,29 @@ it("labels actual list fields, preserves full descriptions, and keeps grid selec
   expect(screen.getByRole("group",{name:"资源列表列名"})).toBeInTheDocument();
   expect(writes()).toHaveLength(0);
 });
+it("offers import or a free note only for the actual empty directory and performs no automatic write",async()=>{
+  core.mockImplementation(async(op)=>{
+    if(op==="ui_state_read")return scope;
+    if(op==="personal_resources_query")return {...page,revision,total:0,items:[]};
+    throw new Error(op);
+  });
+  const openPage=vi.fn();
+  render(<PersonalAssetsSpace active onOpenPage={openPage}/>);
+  await screen.findByText("还没有可浏览的资源");
+  const importEntry=screen.getByRole("button",{name:"添加资料"});
+  const noteEntry=screen.getByRole("button",{name:"打开阅读与编辑写笔记"});
+  expect(importEntry).toBeEnabled();expect(noteEntry).toBeEnabled();expect(openPage).not.toHaveBeenCalled();
+  fireEvent.click(noteEntry);expect(openPage).toHaveBeenLastCalledWith("03");
+  fireEvent.click(importEntry);expect(openPage).toHaveBeenLastCalledWith("16");
+  expect(writes()).toHaveLength(0);
+  expect(core.mock.calls.every(([op])=>["ui_state_read","personal_resources_query"].includes(op))).toBe(true);
+  fireEvent.change(screen.getByRole("searchbox",{name:"搜索我的资源"}),{target:{value:"没有匹配"}});
+  await screen.findByRole("button",{name:"清空搜索与筛选"});
+  expect(screen.queryByRole("button",{name:"打开阅读与编辑写笔记"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"添加资料"})).toBeNull();
+  expect(writes()).toHaveLength(0);
+});
+
 it("distinguishes a genuine empty directory from a loaded subset",async()=>{
   core.mockImplementation(async(op)=>{
     if(op==="ui_state_read")return scope;
