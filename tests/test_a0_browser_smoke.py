@@ -479,8 +479,10 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
             return self
         def wait_for(self):
             pass
-        def evaluate(self, *_):
+        def wait_for_function(self, *_, **__):
             pass
+        def evaluate(self, *_):
+            return {"center_error": 0, "nav_rows": 1, "tool_right_gap": 24}
         def screenshot(self, *, path, **_):
             Path(path).write_bytes(b"synthetic bookkeeping only")
 

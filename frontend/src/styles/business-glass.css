@@ -15,10 +15,10 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   --reader-sheet:color-mix(in srgb,var(--commercial-panel) 77%,var(--sideglass-cool));
   --reader-paper:color-mix(in srgb,var(--reader-sheet) 84%,transparent);
   --sideglass-fine-rim-inset:0px;
-  --sideglass-fine-rim-width:.7px;
-  --sideglass-film-opacity:.56;
-  --sideglass-pane-film-opacity:.44;
-  --sideglass-rim-light:linear-gradient(145deg,#ffffff85 0%,#ffffff58 19%,#ffffff23 43%,#ffffff0a 67%,#ffffff26 86%,#ffffff45 100%);
+  --sideglass-fine-rim-width:.95px;
+  --sideglass-film-opacity:.62;
+  --sideglass-pane-film-opacity:.52;
+  --sideglass-rim-light:linear-gradient(145deg,#ffffffb0 0%,#ffffff68 19%,#ffffff30 43%,#ffffff0e 67%,#ffffff38 86%,#ffffff60 100%);
   --sideglass-directional-shadow:0 12px 28px -17px rgb(22 48 80 / calc(.37 * var(--sideglass-shadow-base) + .18 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(22 48 80 / calc(.18 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 2px #ffffff30;
   --sideglass-small-shadow:0 5px 15px -10px rgb(32 58 89 / calc(.31 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff35;
   --sideglass-selection-shadow:0 2px 6px -3px rgb(25 48 77 / calc(.22 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff4d;
@@ -35,7 +35,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   --business-glass-shadow:var(--sideglass-directional-shadow);
 }
 html[data-aaos-theme=black][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
-  --sideglass-rim-light:linear-gradient(145deg,#e5f2ff61 0%,#c6d9ed38 22%,#b5cbe31b 44%,#b2cce20c 68%,#c3dbf128 87%,#e0efff3a 100%);
+  --sideglass-rim-light:linear-gradient(145deg,#e5f2ff7c 0%,#c6d9ed48 22%,#b5cbe325 44%,#b2cce210 68%,#c3dbf135 87%,#e0efff50 100%);
   --sideglass-directional-shadow:0 14px 30px -18px rgb(0 0 0 / calc(.65 * var(--sideglass-shadow-base) + .23 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(0 0 0 / calc(.32 * var(--sideglass-shadow-base) + .12 * var(--sideglass-shadow-boost))),inset 0 1px 2px #b9d8f023;
   --sideglass-small-shadow:0 6px 16px -10px rgb(0 0 0 / calc(.55 * var(--sideglass-shadow-base) + .22 * var(--sideglass-shadow-boost))),inset 0 1px 1px #c4d9ed21;
   --sideglass-selection-shadow:0 2px 6px -3px rgb(0 0 0 / calc(.41 * var(--sideglass-shadow-base) + .15 * var(--sideglass-shadow-boost))),inset 0 1px 1px #b8d8f033;
@@ -746,4 +746,73 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .fixed-continuation summary {cursor:pointer;line-height:1.6;padding-block:8px;color:var(--aaos-primary);font-weight:600}
   & .fixed-continuation p {white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 .95em;font-size:1rem;line-height:1.8}
+}
+
+/* Stable business content measure: selection, settings and short task
+   flows are not full-width administrative tables. The outer pane stays
+   shared; rich lists, real graphs, long reading and editors keep their
+   existing scroll owner and available working area. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  --business-short-measure:76rem;
+  & .space-view[data-space-page="03"] .stitch-reader-spread[data-business-glass-frame="peer"] > .stitch-reader-body:has(> .stitch-reader-document > .document-editor) {
+    grid-template-rows:minmax(min-content,1fr);align-content:stretch;
+    & > .stitch-reader-document {
+      display:flex;flex-direction:column;min-inline-size:0;
+      & > .document-editor {
+        flex:1 0 auto;display:flex;flex-direction:column;min-inline-size:0;
+        & > .document-editor-input {
+          flex:1 0 auto;display:flex;flex-direction:column;
+          & > div:has(> .tiptap) {flex:1 0 auto;display:flex;flex-direction:column;}
+          & .tiptap {flex:1 0 auto;min-block-size:max(12rem,32dvh);}
+        }
+        & > nav,& > .document-save-status {flex:none}
+      }
+    }
+  }
+  & .space-view[data-space-page="04"] .stitch-relations-chooser,
+  & .space-view[data-space-page="06"] .learning-path-overview,
+  & .space-view[data-space-page="07"] .learning-directory:not(:has(.stitch-learning-course-list > li)),
+  & .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .sideglass-teaching-overview-scroll,
+  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .practice-start,
+  & .space-view[data-space-page="14"] .journey-workspace-content,
+  & .space-view:is([data-space-page="03"],[data-space-page="20"]) .reader-choice-scroll {
+    inline-size:min(100%,var(--business-short-measure));margin-inline:auto;box-sizing:border-box;
+  }
+  & .space-view[data-space-page="06"] .learning-path-overview[data-learning-path-state="recovery"] {max-inline-size:54rem;}
+  & .space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card[aria-label="原件及转换详情"][data-detail-state="directory-error"]:not([hidden]) {
+    align-self:start;min-block-size:0;block-size:auto;
+    & > p {margin-block:4px 10px}
+  }
+}
+/* The reference rail is not a white/black exception to the physical
+   business pane. Use the current shared fine rim, not another card. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority]
+  .fusion-desk[data-reference-layout] > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
+    border-color:var(--sideglass-physical-edge);
+    box-shadow:var(--sideglass-directional-shadow);
+    isolation:isolate;
+    &::after {
+      content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--sideglass-fine-rim-width);
+      background:var(--business-edge-shine);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+      pointer-events:none;
+    }
+  }
+}
+
+/* Match the bounded configuration workbench, not a separately offset
+   settings title. The top-level shell and navigation coordinates do not move. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="19"] .stitch-settings-models > :is([data-sideglass-stage-header],p,.model-settings-view,.settings-local-service-plan) {
+    inline-size:min(100%,70rem);margin-inline:auto;box-sizing:border-box;
+    & .aaos-page-title {text-align:start}
+  }
+  & .space-view[data-space-page="19"] .stitch-settings-models > p {text-align:start}
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(.tide-ai-queue > .tide-asset-rows:empty):has(.tide-ai-selection > .tide-ai-empty):not(:has(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-reading,.tide-packet-result,.tide-packet-controls)) .tide-ai-overview,
+  & .space-view[data-space-page="21"] .stitch-expression-workspace:not(:has(> .stitch-expression-stage)),
+  & .space-view[data-space-page="22"] .machine-history-workspace:is([data-history-empty="true"],[data-history-unavailable="true"]),
+  & .space-view[data-space-page="23"] .resource-work:has(.resource-feedback[role="alert"]):not(:has(.resource-scroll > ul)) {
+    inline-size:min(100%,var(--business-short-measure));margin-inline:auto;box-sizing:border-box;
+  }
 }

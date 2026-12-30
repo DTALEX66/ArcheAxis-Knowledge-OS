@@ -30,8 +30,8 @@ describe("fine glass material authority",()=>{
   expect(material).toContain("opacity:var(--sideglass-film-opacity)");
  });
  it("removes stacked decorative selection edges without touching real focus or reducing material film opacity",()=>{
-  expect(material).toContain("--sideglass-film-opacity:.56;");
-  expect(material).toContain("--sideglass-pane-film-opacity:.44;");
+  expect(material).toContain("--sideglass-film-opacity:.62;");
+  expect(material).toContain("--sideglass-pane-film-opacity:.52;");
   expect(material).toContain(".aaos-nav-lens[aria-hidden=true]:is([data-optic],[data-live-backdrop])");
   expect(material).toContain("outline:none;box-shadow:var(--sideglass-selection-shadow)");
   expect(material).toContain(".home-search-bar:not(:focus-within)");
@@ -72,6 +72,14 @@ describe("fine glass material authority",()=>{
   expect(rule).toContain('[data-reader-original]:has(> .p03-original-stage > .stitch-reader-source-tools > pre)');
   expect(rule).toContain('align-items:stretch');
   expect(rule).toMatch(/& > \[data-sideglass-managed-rail\]\s*\{\s*position:absolute/);
+ });
+ it("uses an actual shared optical reference pane and fills the live short-document editor",()=>{
+  expect(shell).toContain("background:var(--business-plane,var(--sideglass-plane));");
+  expect(shell).toContain("backdrop-filter:var(--workbench-filter);");
+  expect(material).toContain(".document-editor-input");
+  expect(material).toContain("grid-template-rows:minmax(min-content,1fr);align-content:stretch");
+  expect(material).toContain("min-block-size:max(12rem,32dvh)");
+  expect(material).toContain(".fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host])");
  });
  it("retains the user-controlled translucent fill and reading-paper exclusions",()=>{
   for(const token of ["pane-a,79%","pane-b,53%","pane-c,53%","pane-d,69%"])expect(material).toContain(token);

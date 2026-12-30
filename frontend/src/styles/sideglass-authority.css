@@ -88,7 +88,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .sideglass-mast-tools {display:contents}
   & .personal-asset-host:not([hidden]) {display:contents}
   & .personal-asset-host[hidden] {display:none}
-  /* Keep the 672px center at x464 on a 1600px window. Personal assets
+  /* Center the seven-entry capsule on the physical viewport. Personal assets
      gets one extra character, and collaboration remains in the same row. */
   @media(min-width:1240px) {
     & .fusion-header:has(> .fusion-rail > .sideglass-mast-tools) {
@@ -994,16 +994,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
 }
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
   html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout] > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
-    /* color-mix cannot take a gradient as a color. The former value
-       computed to transparent, so bright wallpaper flooded the inspector.
-       Keep a readable neutral glass plane with mild theme tint, no second
-       card or additional wallpaper layer. */
-    background:linear-gradient(148deg,
-      color-mix(in srgb,var(--commercial-panel) 90%,transparent),
-      color-mix(in srgb,var(--commercial-panel) 83%,transparent) 48%,
-      color-mix(in srgb,var(--commercial-panel) 89%,transparent));
-    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(95%);
+    /* A true side-by-side reference is a peer of the business pane,
+       not opaque paper. An overlay alone needs a modest extra veil so
+       text behind it cannot bleed through. The same palette/blur applies. */
+    background:var(--business-plane,var(--sideglass-plane));
+    backdrop-filter:var(--workbench-filter);
     box-shadow:var(--sideglass-directional-shadow);
+    &[data-workspace-reference-layout="overlay"] {
+      background:linear-gradient(color-mix(in srgb,var(--commercial-panel) 24%,transparent),color-mix(in srgb,var(--commercial-panel) 24%,transparent)),var(--business-plane,var(--sideglass-plane));
+    }
   }
 }
 

@@ -333,7 +333,7 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
       {journalPending.current&&onRetryWorkingState?<button type="button" onClick={()=>void retryJournal()}>仅核对工作草稿保全</button>:null}
       {onCreateReference ? <button type="button" data-context-command="cite" onClick={() => void cite()}>引用当前页</button> : null}
     </nav>
-    <div onCompositionStart={() => { composing.current = true; editor?.commands.setMeta("documentSelectionMenu","hide"); }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
+    <div className="document-editor-input" onCompositionStart={() => { composing.current = true; editor?.commands.setMeta("documentSelectionMenu","hide"); }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
       <EditorContent editor={editor} />
       {editor&&!writePaused?<BubbleMenu editor={editor} pluginKey="documentSelectionMenu" updateDelay={0}
         className="document-selection-actions" role="group" aria-label="选中文字操作"

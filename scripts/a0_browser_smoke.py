@@ -2035,12 +2035,20 @@ def read_semantic_reading(browser, viewport, problems, theme):
         # differ at the two approved desktop sizes.
         reference=page.locator('.fusion-reference:has(.inspector)')
         material=reference.evaluate("""el => ({image:getComputedStyle(el).backgroundImage,
-          color:getComputedStyle(el).backgroundColor, foreground:getComputedStyle(el).color})""")
+          color:getComputedStyle(el).backgroundColor, foreground:getComputedStyle(el).color,
+          backdrop:getComputedStyle(el).backdropFilter})""")
         assert material["image"] != "none" or material["color"] not in ("transparent", "rgba(0, 0, 0, 0)"), material
         actions=inspector.locator('.inspector-actions button')
         assert actions.count() > 0 and actions.evaluate_all("nodes => nodes.every(n => n.classList.contains('aaos-button'))")
         if page.locator("html").get_attribute("data-aaos-surface-style")=="sideglass":
             assert actions.evaluate_all("nodes=>nodes.every(n => parseFloat(getComputedStyle(n).borderTopLeftRadius)>=12)"), "reference actions missing shared control radius"
+            assert material["image"] != "none" and "blur(" in material["backdrop"], material
+        extent=editor.evaluate("""el => {
+          const r=el.getBoundingClientRect(), body=el.closest('.stitch-reader-body').getBoundingClientRect();
+          return {height:r.height, bodyHeight:body.height, viewport:innerHeight};
+        }""")
+        geometry["editor_extent"]=extent
+        assert extent["height"] >= min(extent["bodyHeight"]*.45,extent["viewport"]*.32)-2,extent
         geometry["reference_material"]=material
         reader_shot = ARTIFACTS / f"semantic-reader-{theme}-{label}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
@@ -2550,10 +2558,39 @@ def capture_page_layout_inventory(browser) -> dict:
                     try:
                         navigate_ui_page(page, page_id)
                         page.locator(f'[data-current-page-id="{page_id}"]').wait_for()
+                        # Navigation identity may commit before the actual lazy business page
+                        # paints. Reject blank wallpaper-only screenshots, even with a valid hash.
+                        page.wait_for_function("""id => {
+                          const visible = node => {
+                            const r = node.getBoundingClientRect();
+                            return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0
+                              && r.left < innerWidth && r.top < innerHeight
+                              && node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+                          };
+                          const views = Array.from(document.querySelectorAll(
+                            'main[aria-label="当前空间内容"] .space-view[data-space-page="' + id + '"]'));
+                          return views.some(view => visible(view)
+                            && Array.from(view.querySelectorAll('h1,h2,h3,button,input,[role="status"]')).some(visible));
+                        }""", arg=page_id)
                         page.evaluate("document.fonts.ready")
+                        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                        geometry = page.evaluate("""() => {
+                          const nav = document.querySelector('.fusion-header .tide-areas');
+                          const tools = document.querySelector('.fusion-header .sideglass-mast-tools');
+                          const n = nav?.getBoundingClientRect(), t = tools?.getBoundingClientRect();
+                          const b = [...(nav?.querySelectorAll('button') || [])]
+                            .filter(e => e.checkVisibility()).map(e=>e.getBoundingClientRect());
+                          return {center_error:n ? Math.abs((n.left+n.right)/2-innerWidth/2) : null,
+                            nav_rows:new Set(b.map(r=>Math.round(r.top))).size,
+                            tool_right_gap:t ? innerWidth-t.right : null,
+                            navigation_width:n?.width ?? null};
+                        }""")
+                        if geometry["center_error"] is None or geometry["center_error"] > 2 or geometry["nav_rows"] != 1:
+                            issues.append(f"{label}/{theme}/P{page_id}: primary navigation geometry {geometry}")
                         target = ARTIFACTS / f"inventory-{label}-{theme}-P{page_id}.png"
                         page.screenshot(path=str(target), full_page=False, animations="disabled")
-                        entry.update(file=_recorded(target), sha256=sha256(target.read_bytes()).hexdigest())
+                        entry.update(file=_recorded(target), sha256=sha256(target.read_bytes()).hexdigest(),
+                                     geometry=geometry)
                     except Exception as error:
                         entry["error"] = str(error)[:240]
                     inventory.append(entry)
