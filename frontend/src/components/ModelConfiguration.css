@@ -190,3 +190,40 @@
 .stitch-settings-models .model-purpose-matrix th[scope="row"] > small {
   display:block; line-height:1.45; font-weight:400; color:var(--ax-fg-secondary);
 }
+
+/* A settings editor has a readable measure, unlike a library or a canvas.
+   Keep the original business plane and controls; only constrain this content. */
+.stitch-settings-models > :is([data-sideglass-stage-header], p, .model-settings-view, .settings-local-service-plan) {
+  inline-size:min(100%,70rem); margin-inline:auto; box-sizing:border-box;
+}
+.stitch-settings-models .model-settings-view .mdl-start {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px 16px;
+}
+.stitch-settings-models .mdl-start .model-connect-actions {
+  display:flex; flex:initial; align-items:center; flex-wrap:wrap; gap:8px; justify-content:flex-end;
+}
+.stitch-settings-models .mdl-start .model-connect-actions .aaos-button:not(:last-child) {
+  background:var(--sideglass-control,var(--commercial-panel)); color:var(--ax-fg);
+  border-color:var(--commercial-edge,var(--ax-border));
+}
+.stitch-settings-models .model-settings-workbench {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.8fr); gap:24px;
+}
+.stitch-settings-models .model-main-assignment { padding-block:8px 16px; }
+.stitch-settings-models .model-purpose-matrix th:first-child { width:30%; }
+.stitch-settings-models .model-purpose-matrix .model-category-heading th {
+  padding:20px 10px 7px; background:transparent; border-bottom-color:var(--ax-border);
+}
+.stitch-settings-models .model-purpose-matrix td select { inline-size:100%; }
+.stitch-settings-models .model-purpose-matrix thead th {
+  background:transparent; border-bottom-color:var(--ax-border-strong);
+}
+@container content (max-width:735px) {
+  .stitch-settings-models .model-settings-view .mdl-start {
+    grid-template-columns:auto minmax(0,1fr);
+  }
+  .stitch-settings-models .mdl-start .model-connect-actions {
+    grid-column:1/-1; justify-content:flex-start;
+  }
+  .stitch-settings-models .model-settings-workbench {grid-template-columns:minmax(0,1fr); gap:14px;}
+}

@@ -2275,3 +2275,17 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     transition-property:none!important;
   }
 }
+
+/* Content measures are based on the real object state, not a separate shell.
+   No restriction on canvases, rich lists, saved templates or multi-pane tasks. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="02"] .sideglass-library-body > :is(.stitch-library-filters,.stitch-library-results[aria-label="已保存内容列表"]) {
+    inline-size:min(100%,91rem);margin-inline:auto;box-sizing:border-box;
+  }
+  & .space-view[data-space-page="06"] .sideglass-learning-body:has(.learning-path-overview[data-learning-path-state="recovery"]) .learning-path-overview[data-learning-path-state="recovery"] {
+    inline-size:min(100%,54rem);margin-inline:auto;align-self:start;min-block-size:0;
+  }
+  & .space-view[data-space-page="15"] .stitch-resources > [role="tabpanel"][data-state="active"]:not([hidden]) > div.template-launcher:has(> section[aria-label="学科模板工作区"] > nav[aria-label="已保存模板"] > p.template-list-state):not(:has(> section[aria-label="学科模板工作区"] > h3[tabindex="-1"], > section[aria-label="学科模板工作区"] > [aria-label="引用式画布"], > section[aria-label="学科模板工作区"] > nav[aria-label="已保存模板"] > button)) {
+    inline-size:min(100%,64rem);margin-inline:auto;box-sizing:border-box;
+  }
+}

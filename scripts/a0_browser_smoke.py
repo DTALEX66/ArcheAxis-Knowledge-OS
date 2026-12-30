@@ -2523,6 +2523,55 @@ def serve_frontend(dist):
         assert files == fingerprints(), "Built frontend changed during qualification"
 
 
+def capture_page_layout_inventory(browser) -> dict:
+    """Read-only visual inventory, separate from business-journey qualification."""
+    inventory = []
+    issues: list[str] = []
+    # Formal desktop page IDs and only the two approved window sizes.
+    page_ids = [f"{number:02d}" for number in range(1, 24)]
+    stub = host_bridge_stub(stateful_documents=True, learning_focus_fixture=True)
+    for viewport in DESKTOP_MATRIX:
+        label, *_ = viewport
+        for theme in AAOS_THEME_IDS:
+            context = browser.new_context(**viewport_options(viewport),
+                                          reduced_motion="reduce", service_workers="block")
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            page.on("pageerror", lambda error: issues.append(f"layout-pageerror:{error}"))
+            context.add_init_script(stub)
+            context.route("**/*", lambda route: route_fixture_request(route, issues))
+            context.route_web_socket("**/*", lambda websocket: None)
+            try:
+                page.goto(URL, wait_until="networkidle")
+                pause_first_use_guide(page)
+                select_ui_theme(page, theme)
+                for page_id in page_ids:
+                    entry = {"viewport": label, "theme": theme, "page": page_id}
+                    try:
+                        navigate_ui_page(page, page_id)
+                        page.locator(f'[data-current-page-id="{page_id}"]').wait_for()
+                        page.evaluate("document.fonts.ready")
+                        target = ARTIFACTS / f"inventory-{label}-{theme}-P{page_id}.png"
+                        page.screenshot(path=str(target), full_page=False, animations="disabled")
+                        entry.update(file=_recorded(target), sha256=sha256(target.read_bytes()).hexdigest())
+                    except Exception as error:
+                        entry["error"] = str(error)[:240]
+                    inventory.append(entry)
+            except Exception as error:
+                issues.append(f"{label}/{theme}: {str(error)[:240]}")
+            finally:
+                context.close()
+    expected = len(DESKTOP_MATRIX) * len(AAOS_THEME_IDS) * len(page_ids)
+    captured = sum("file" in entry for entry in inventory)
+    return {
+        "evidence": "SIMULATED_HOST_CORE_FIXTURE",
+        "scope": "visible route entry only; not all object states or functional qualification",
+        "expected": expected, "captured": captured,
+        "status": "CAPTURED" if captured == expected and not issues else "PARTIAL",
+        "entries": inventory, "issues": issues,
+    }
+
+
 def main(dist: Path | None = None) -> None:
     RUNTIME.mkdir(parents=True, exist_ok=True)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
@@ -2653,6 +2702,7 @@ def main(dist: Path | None = None) -> None:
             }
             context.close()
         canonical = canonical_host_surface(browser, canonical_problems)
+        layout_inventory = capture_page_layout_inventory(browser)
         browser.close()
 
     assert not errors, errors
@@ -2674,6 +2724,7 @@ def main(dist: Path | None = None) -> None:
         "themes": themes,
         "canonical_host_surface": canonical,
         "canonical_host_problems": canonical_problems,
+        "visual_route_inventory": layout_inventory,
     }
     output = ARTIFACTS / "canonical-browser-smoke.json"
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")

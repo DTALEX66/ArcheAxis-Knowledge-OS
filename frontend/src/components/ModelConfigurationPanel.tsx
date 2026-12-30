@@ -289,7 +289,10 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
     <div className="mdl-start">
      <span className="mdl-signal"><ScanSearch size={24} aria-hidden="true"/></span>
      <div><h3>自动查找本机模型</h3><p>读取 LM Studio、Ollama 和已保存的本机服务目录。只在点击后查找。</p></div>
-     <AaosButton variant="primary" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"处理中…":"一键查找"}</AaosButton>
+     <div className="model-connect-actions">
+      <AaosButton disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</AaosButton>
+      <AaosButton variant="primary" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"处理中…":"一键查找"}</AaosButton>
+     </div>
     </div>
     {!directory?.draftOnly&&chooseLocal}
     {quickMessage&&<p role="status">{quickMessage}{failureLink()}</p>}
@@ -299,7 +302,6 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
      <p>其他地址仅限已保存的本机 HTTP 回环服务。读取模型配置后可手动添加地址、协议和模型名称。</p>
     </details>
    </section>
-   <AaosButton disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</AaosButton>
    {snapshot&&<details className="model-advanced" open><summary>高级配置（协议、端点、凭据、用途绑定）</summary>
    <fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend>
     <div className="model-settings-workbench">

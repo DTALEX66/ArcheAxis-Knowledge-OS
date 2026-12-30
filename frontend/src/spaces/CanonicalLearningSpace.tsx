@@ -411,7 +411,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
   },[overviewVisible]);
   const projected=useLearningQueue(items,overviewVisible&&queueAllowed&&queueStatus==="ready",queueScope);
   if(overview&&!queueAllowed) {
-    return <section className="learning-path-overview" aria-label="学习路径总览">
+    return <section className="learning-path-overview" data-learning-path-state="recovery" aria-label="学习路径总览">
       <header className="learning-path-lead"><div><p className="learning-path-eyebrow">下一步</p>
         <h2>学习位置待确认</h2><p>当前工作区待核对，原学习位置和作答记录已保留。</p></div>
         <button type="button" className="learning-path-primary" disabled={!overview.saved||overview.checking} onClick={overview.onStart}>重新核对</button>

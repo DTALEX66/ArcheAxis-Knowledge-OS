@@ -453,3 +453,56 @@ assert.deepEqual(await read('a0_target_1'),first);console.log('SIMULATED_SPLIT_D
     result=subprocess.run([node,"--input-type=module"],input=script,text=True,capture_output=True,timeout=20,encoding="utf-8")
     assert result.returncode==0,result.stderr
     assert result.stdout.strip()=="SIMULATED_SPLIT_DOCK_FIXED_V1_PASS"
+
+
+def test_visual_inventory_records_missing_route_without_claiming_qualification(monkeypatch, tmp_path):
+    """Unit test of inventory bookkeeping, not browser rendering evidence."""
+    smoke = _load_smoke_module()
+    monkeypatch.setattr(smoke, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(smoke, "pause_first_use_guide", lambda page: None)
+    monkeypatch.setattr(smoke, "select_ui_theme", lambda page, theme: None)
+
+    def navigate(page, page_id):
+        if page_id == "18":
+            raise RuntimeError("fixture route not reachable")
+
+    monkeypatch.setattr(smoke, "navigate_ui_page", navigate)
+
+    class FakePage:
+        def set_default_timeout(self, *_):
+            pass
+        def on(self, *_):
+            pass
+        def goto(self, *_, **__):
+            pass
+        def locator(self, *_):
+            return self
+        def wait_for(self):
+            pass
+        def evaluate(self, *_):
+            pass
+        def screenshot(self, *, path, **_):
+            Path(path).write_bytes(b"synthetic bookkeeping only")
+
+    class FakeContext:
+        def new_page(self):
+            return FakePage()
+        def add_init_script(self, *_):
+            pass
+        def route(self, *_):
+            pass
+        def route_web_socket(self, *_):
+            pass
+        def close(self):
+            pass
+
+    class FakeBrowser:
+        def new_context(self, **_):
+            return FakeContext()
+
+    actual = smoke.capture_page_layout_inventory(FakeBrowser())
+    assert actual["expected"] == 92
+    assert actual["captured"] == 88
+    assert actual["status"] == "PARTIAL"
+    assert len([entry for entry in actual["entries"] if "error" in entry]) == 4
+    assert {entry["page"] for entry in actual["entries"]} == {f"{i:02d}" for i in range(1, 24)}
