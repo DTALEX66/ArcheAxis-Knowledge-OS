@@ -155,7 +155,6 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
   const [inventory, setInventory] = useState<MachineInventoryDto|null>(null);
   const [inventoryBusy, setInventoryBusy] = useState(false);
   const [lane,setLane]=useState<ModelLane>("fast");
-  const [selectedModel, setSelectedModel] = useState("");
   const [maxTokens, setMaxTokens] = useState<2048|4096>(2048);
   const inventoryPending = useRef(false);
   const alive = useRef(true);
@@ -196,7 +195,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     pendingAnswer.current=null;pendingRetest.current=null;setRestoredPending(false);setWithheldAudit(null);setSelectedJournal("");
     setRetestFailure(null);
     setAnswerFailure(null);
-    inventoryPending.current = false; setInventoryBusy(false); setInventory(null); setInventoryError(null); setSelectedModel(""); setMaxTokens(2048);
+    inventoryPending.current = false; setInventoryBusy(false); setInventory(null); setInventoryError(null); setMaxTokens(2048);
     setAnswer(null); setTask(null); setCorrection(null); setCandidate(null); setRetest(null); setRetestTask(null); resetRetestTarget();
     editedQuestion.current=false; setQuestion(""); setCorrected(""); setNote(""); setReviewNote(""); setReviewer(""); setCorrectionAuthor("");
     setHistory([]); setCursor(null); setBusy(false); setUncertain(false); setWithheld(false); setAdmissionRefusal(null); setMessage("");
@@ -211,7 +210,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     if(entry.operation==="answer"){pendingAnswer.current=structuredClone(entry);frozenAnswer.current=Object.freeze(structuredClone(entry.body));}
     else {pendingRetest.current=structuredClone(entry);frozenRetest.current=Object.freeze(structuredClone(entry.body));}
     if(!editedQuestion.current)setQuestion(entry.body.question);
-    setSelectedModel(entry.body.model??"");setMaxTokens(entry.body.max_tokens===4096?4096:2048);
+    setMaxTokens(entry.body.max_tokens===4096?4096:2048);
     setUncertain(true);setRestoredPending(true);setMessage("已恢复未确认的机器请求，请核对历史。");
   },[knowledgeId,working?.status,working?.state.pending_machine]);
   useEffect(()=>{
@@ -224,7 +223,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
       if(entry.operation==="answer"){pendingAnswer.current=structuredClone(entry);frozenAnswer.current=structuredClone(entry.body);}
       else {pendingRetest.current=structuredClone(entry);frozenRetest.current=structuredClone(entry.body);}
       if(!editedQuestion.current)setQuestion(String(entry.body.question));
-      setSelectedModel(String(entry.body.model??""));setMaxTokens(entry.body.max_tokens===4096?4096:2048);
+      setMaxTokens(entry.body.max_tokens===4096?4096:2048);
     }
     if(selectedJournal&&!entries.some(entry=>entry.journal_id===selectedJournal))setSelectedJournal("");
     if(entries.length===0&&restoredPending&&!withheldAudit){
@@ -247,7 +246,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     inventoryPending.current = true; setInventoryBusy(true); setInventory(null); setInventoryError(null);
     try {
       const value = await coreCommand<MachineInventoryDto>("machine_inventory");
-      if (requestLive(generation)) { setInventory(value); if(value.status!=="READ_VERIFIED"||!value.model_choices?.includes(selectedModel))setSelectedModel(""); }
+      if (requestLive(generation)) setInventory(value);
     } catch (error) {
       if (requestLive(generation)) { setInventory(null); setInventoryError(error); }
     } finally {
@@ -559,7 +558,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     if(!requestLive(generation))return;
     if(permission!==answerAccess.current){setBusy(false);setMessage("授权已变化，未发送问题。请重新核对授权。");return;}
     const request = frozenAnswer.current ?? Object.freeze({knowledge_id:knowledgeId,question:question.trim(),max_tokens:maxTokens,timeout_s:120,
-      ...(selectedModel ? {model:selectedModel} : {}), ...(contextGrant ? {context_grant:structuredClone(contextGrant)} : {}), ...(assetContextGrant ? {asset_context_grant:{...structuredClone(assetContextGrant),request_id:`assetanswer_${crypto.randomUUID()}`,consumer:"local-machine",operation:"answer"}} : {}), client_request_id:`machine_${crypto.randomUUID()}`, ...binding});
+      ...(contextGrant ? {context_grant:structuredClone(contextGrant)} : {}), ...(assetContextGrant ? {asset_context_grant:{...structuredClone(assetContextGrant),request_id:`assetanswer_${crypto.randomUUID()}`,consumer:"local-machine",operation:"answer"}} : {}), client_request_id:`machine_${crypto.randomUUID()}`, ...binding});
     frozenAnswer.current = request;
     setAnswerFailure(null);
     setBusy(true); setAnswer(null); setTask(null); setCorrection(null); setCandidate(null); setRetest(null); setRetestTask(null); resetRetestTarget();
@@ -730,7 +729,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     let binding: Awaited<ReturnType<typeof configuredRequest>> = {};
     if(!frozenRetest.current){try{binding=await configuredRequest("retest");}catch{if(requestLive(generation)){setMessage("复测配置不可用，请在设置中检查。");setBusy(false);}return;}if(!requestLive(generation))return;}
     if(permission!==retestAccess.current){setBusy(false);setMessage("授权已变化，未发送复测。请重新核对授权。");return;}
-    const request = frozenRetest.current ?? { retest_of: failedTaskId, knowledge_id: candidateId, question: originalQuestion, max_tokens: maxTokens, timeout_s: 120, ...(selectedModel ? {model:selectedModel} : typeof originalRequest.model === "string" ? {model:originalRequest.model} : {}), ...(retestContextGrant ? {context_grant:structuredClone(retestContextGrant)} : {}), ...(retestAssetContextGrant ? {asset_context_grant:{...structuredClone(retestAssetContextGrant),request_id:`assetretest_${crypto.randomUUID()}`,consumer:"local-machine",operation:"retest"}} : {}), ...(formatBinding.response_format ? {response_format:formatBinding.response_format} : {}), ...binding };
+    const request = frozenRetest.current ?? { retest_of: failedTaskId, knowledge_id: candidateId, question: originalQuestion, max_tokens: maxTokens, timeout_s: 120, ...(retestContextGrant ? {context_grant:structuredClone(retestContextGrant)} : {}), ...(retestAssetContextGrant ? {asset_context_grant:{...structuredClone(retestAssetContextGrant),request_id:`assetretest_${crypto.randomUUID()}`,consumer:"local-machine",operation:"retest"}} : {}), ...(formatBinding.response_format ? {response_format:formatBinding.response_format} : {}), ...binding };
     frozenRetest.current=request;
     setRetestFailure(null);
     setAnswerFailure(null);
@@ -832,7 +831,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
         pendingAnswer.current=entry.operation==="answer"?structuredClone(entry):null;pendingRetest.current=entry.operation==="retest"?structuredClone(entry):null;
         frozenAnswer.current=entry.operation==="answer"?Object.freeze(structuredClone(entry.body)):null;frozenRetest.current=entry.operation==="retest"?Object.freeze(structuredClone(entry.body)):null;
         if(!editedQuestion.current)setQuestion(entry.body.question);
-        setSelectedModel(entry.body.model??"");setMaxTokens(entry.body.max_tokens===4096?4096:2048);setRestoredPending(true);setUncertain(true);
+        setMaxTokens(entry.body.max_tokens===4096?4096:2048);setRestoredPending(true);setUncertain(true);
       }}><option value="">选择一条请求核对</option>{Object.values(working.state.pending_machine??{}).filter(entry=>entry.owner_knowledge_id===knowledgeId).map(entry=><option key={entry.journal_id} value={entry.journal_id}>{entry.operation==="answer"?"回答":"复测"} · {entry.body.question.slice(0,80)}</option>)}</select></label>:null}
     <button disabled={busy} onClick={() => void readHistory()}>查看回答与复测历史</button>
     <ul aria-label="已保存的回答与复测">{history.filter(row => ["runtime.answer","runtime.evaluation.failed","runtime.retest","runtime.execution.withheld"].includes(row.scope)).map(row => <li key={row.task_id} data-task-id={row.task_id}><span>{row.scope === "runtime.execution.withheld" ? "已执行但未发布" : row.scope === "runtime.evaluation.failed" ? "使用者纠正" : row.scope === "runtime.retest" ? "复测" : "回答"} · {row.scope === "runtime.evaluation.failed" ? "已记录" : row.outcome === "succeeded" ? "已完成" : row.outcome === "failed" ? "失败" : "未测评"} · {machineTime(row.recorded_at)}</span>{machineExcerpt(row)&&<p title={row.model_version}>{machineExcerpt(row)}</p>}<button disabled={busy} onClick={() => void restoreHistory(row)}>{row.scope === "runtime.execution.withheld" ? "查看未显示结果的请求" : row.scope === "runtime.evaluation.failed" ? "查看人工核对记录" : row.scope === "runtime.retest" ? "查看独立复测" : "查看原回答"}</button></li>)}</ul>
@@ -846,7 +845,7 @@ export function MachineAnswerPanel({ answerHold=false, retestHold=false, knowled
     <p aria-label="本地模型清单探测结果" aria-live="polite">{inventoryBusy ? "正在读取清单…" : inventoryError != null ? "清单读取失败，请重新探测。" : !inventory ? null : inventory.status === "READ_VERIFIED" ? `共 ${inventory.listed_model_count} 项，推理未验证。` : inventory.status === "DISABLED" ? "本地回答已停用。" : inventory.status === "BUSY" ? "模型服务正忙，请稍后重试。" : "清单读取失败，请重新探测。"}</p>
     {inventoryError!=null?<RawReceiptButton label="读取模型清单失败" payload={inventoryError}/>:inventory?<RawReceiptButton label="本地模型清单" payload={inventory}/>:null}
     <label>用途执行通道 <select value={lane} disabled={busy||uncertain||!!frozenRetest.current} onChange={e=>setLane(e.target.value as ModelLane)}><option value="fast">快速</option><option value="deep">深入</option></select></label>
-    <label>兼容模式本地回答模型 <select value={selectedModel} disabled={busy||uncertain||!!frozenRetest.current||inventoryBusy} onChange={event=>setSelectedModel(event.target.value)}><option value="">沿用本地启动配置</option>{selectedModel&&(inventory?.status!=="READ_VERIFIED"||!inventory.model_choices?.includes(selectedModel))?<option value={selectedModel}>{selectedModel}（此前选择，本次清单未确认）</option>:null}{inventory?.status==="READ_VERIFIED"?inventory.model_choices?.map(model=><option key={model} value={model}>{model}</option>):null}</select></label>
+    <p>模型统一由「设置 → 模型与连接」按用途配置，本页不临时指定或切换模型。尚未保存任何模型配置时，快速通道仅使用既有本机启动配置；没有可用模型请前往设置。</p>
     <label>本次输出预算 <select value={maxTokens} disabled={busy||uncertain||!!frozenRetest.current} onChange={event=>setMaxTokens(event.target.value==="4096"?4096:2048)}><option value="2048">2048 tokens</option><option value="4096">4096 tokens</option></select></label>
     <details><summary>查看说明</summary><p>探测只读取本机清单，实际回答可能加载所选模型，不自动转云。</p><p>选择仅用于本次回答和复测，重试沿用原选择。</p><p>推理和正文可能共用输出预算，最多等待 120 秒。</p></details>
     </details>
