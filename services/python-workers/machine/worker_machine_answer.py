@@ -750,11 +750,28 @@ def extract(path: str, question: str | None = None,
     if question is None:
         raise ValueError(
             "this route needs a question; a machine answer without one is not a task")
-    context = source.read_text(encoding="utf-8", errors="replace")
+    review = None
+    # A separate, explicitly requested grounded review. Never trigger on CSV
+    # snippets in ordinary conversation or change the original model answer.
+    if question.startswith("ArcheAxis approved whole orders v1\n"):
+        import hashlib
+        from machine import verified_dispatch
+        context = source.read_bytes().decode("utf-8")
+        review = verified_dispatch.read_review(context, question, answer_policy, response_format)
+        # Core retains the full wire request for replay. The local model only
+        # needs policy context and the bounded choices it is asked to explain.
+        question = verified_dispatch.review_prompt(review)
+    else:
+        context = source.read_text(encoding="utf-8", errors="replace")
     result = answer(context, question, model=model, max_tokens=max_tokens, timeout_s=timeout_s,
                     answer_policy=answer_policy, prompt_version=prompt_version,
                     **({"response_format": response_format} if response_format is not None else {}))
     return {
+        **({"verified_dispatch": verified_dispatch.receipt(context, review, result["answer"]),
+            "dispatch_implementation": {
+                "worker_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                "tool_sha256": hashlib.sha256(Path(verified_dispatch.__file__).read_bytes()).hexdigest(),
+            }} if review is not None else {}),
         **({"structured_transport": result["structured_transport"]} if "structured_transport" in result else {}),
         **({"reasoning_effort": result["reasoning_effort"]} if "reasoning_effort" in result else {}),
         **({k: result[k] for k in ("response_format", "response_format_sha256", "format_validation")}
