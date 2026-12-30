@@ -332,6 +332,9 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
   // Several positions must remain individual choices, never silently sorted.
   const singlePosition=positions.length===1 ? positions[0] : undefined;
   const emptyDirectory=complete&&!savedCount&&!positions.length;
+  const compactDirectory=directory && !start.visible && !start.opening && !answersDirty && !cannotLeave &&
+    ((complete && Boolean(start.catalog) && savedCount+positions.length<=3) ||
+      (!!directoryCatalogFailure && !loading && !cursor && !start.checking && !savedCount && !positions.length));
   const importActions=<div className="learning-course-files">
     <button type="button" onClick={event=>{remember(event.currentTarget);showLearningPane("imports");}}>
       <Presentation aria-hidden size={17}/>浏览已存课件
@@ -392,7 +395,7 @@ export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenRefer
     {failure && !directoryCatalogFailure && (!libraryTabs||!start.visible&&pageId==="07"&&(!courseId||learningPane==="sources")) ? <div className="stitch-learning-notice"><p role="alert">{failure.message}</p>{reason ? <p className="state-reason">{reason}</p> : null}<RawReceiptButton label={failure.label} payload={failure.cause}/></div> : null}
     <div className="stitch-learning-stage-content" ref={stageContent} hidden={start.visible}>
       <section tabIndex={-1} hidden={learningPane !== "courses"} className="stitch-learning-stage" aria-label="课程内容槽">
-        <section className="stitch-learning-glass learning-directory" aria-label="已保存课程" hidden={libraryTabs&&!directory}>
+        <section className="stitch-learning-glass learning-directory" data-compact-directory={compactDirectory?"true":undefined} aria-label="已保存课程" hidden={libraryTabs&&!directory}>
           <header className="stitch-learning-card-heading"><h2 ref={directoryHeading} tabIndex={-1}>已保存课程</h2>
             <button type="button" className={!libraryTabs || (complete && !positions.length && !savedCount) ? "learning-primary" : undefined}
               onClick={event=>{remember(event.currentTarget);if(libraryTabs)requestBuild(n=>n+1);showLearningPane("imports");}}>

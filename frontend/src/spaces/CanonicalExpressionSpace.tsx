@@ -124,6 +124,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
     const buffers = useRef(new Map<string, Buffer>()), active = useRef("new"), epoch = useRef(0), lock = useRef(false), listLock = useRef(false), mounted = useRef(true);
     if (!buffers.current.size)
         buffers.current.set("new", { value: blank(), base: null, envelope: { type: "doc", content: [] }, dirty: false, serial: 0 });
+    const [documentSnapshotCount,setDocumentSnapshotCount]=useState<number|null>(null);
     const [, redraw] = useState(0), [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState("读取已保存表达文档…"), [failed, setFailed] = useState(false), [pending, setPending] = useState<{ key: string; row?: DocumentSummaryDto } | null>(null), [history, setHistory] = useState<DocumentDto | null>(null), [unsupported, setUnsupported] = useState<DocumentDto | null>(null), [version, setVersion] = useState("1");
     const [checks,setChecks]=useState<Record<string,CheckState>>({});
     const [checking,setChecking]=useState(false);const checkLock=useRef(false);
@@ -177,6 +178,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
                 return;
             setRows(old => more ? [...old, ...result.documents.filter(v => !old.some(o => o.document_id === v.document_id))] : result.documents);
             setCursor(result.next_cursor);
+            setDocumentSnapshotCount(result.snapshot_count);
             note("文档列表已更新，打开时会核对表达格式。");
         }
         catch (cause) {
@@ -662,6 +664,8 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
     }
     const shown = history ? decode(history) : b.value;
     const showBoard = creatingBoard || !!b.base || !!history || b.dirty || boardPending;
+    const compactDirectory=!showBoard && !unsupported && !pending && !busy && !loading && !checking && !cursor &&
+      (documentSnapshotCount===rows.length && rows.length<=3 || failed && rows.length===0);
     useEffect(()=>setFocusedBoard(false),[active.current,history?.version]);
     const verifiedRows=rows.filter(row=>checkState(row)==="verified");
     const uncheckedRows=rows.filter(row=>checkState(row)!=="verified");
@@ -673,7 +677,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInPa
         <button type="button" disabled={busy || bindingPending || boardPending}
           title="恢复刚删除的节点和相关连线，继续编辑或保存后失效" onClick={undoRemoval}>撤销删除</button>}
       <button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>;
-    return <section ref={section} tabIndex={-1} className="stitch-expression-page" aria-label="表达工作区">
+    return <section ref={section} tabIndex={-1} className="stitch-expression-page" data-compact-directory={compactDirectory?"true":undefined} aria-label="表达工作区">
       {!headerInParent&&<PageHeader title="表达工作区" actions={expressionActions} />}
       <div className="stitch-expression-status-strip">
       {!documentLease.canWrite?<p role="status">此文档已有写入视图；画布只读，草稿保留。</p>:null}

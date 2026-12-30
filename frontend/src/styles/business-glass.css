@@ -835,11 +835,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;
     & > .reader-choice-scroll {flex:0 1 auto;min-block-size:0;block-size:auto;}
   }
-  & .space-view[data-space-page="04"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser):not(:has(.stitch-relations-workspace)),
+  & .space-view[data-space-page="04"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser[data-compact-directory="true"]),
   & .space-view[data-space-page="06"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-path-overview),
-  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-directory:not(:has(.stitch-learning-course-list > li))),
-  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start),
-  & .space-view[data-space-page="21"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-expression-workspace:not(:has(> .stitch-expression-stage))) {
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-directory[data-compact-directory="true"]:not([hidden])):not(:has(.learning-directory details[open])),
+  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start[data-compact-directory="true"]):not(:has(.practice-start details[open],[aria-label="同对象练习与复习"]:not([hidden]))),
+  & .space-view[data-space-page="21"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-expression-page[data-compact-directory="true"]) {
     --business-flow-density:compact;
     flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;align-self:stretch;
     & > div:not([hidden]) {flex:0 1 auto;block-size:auto;min-block-size:0;overflow:auto;}

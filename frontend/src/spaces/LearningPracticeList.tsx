@@ -26,7 +26,7 @@ export function LearningPracticeList({ current, open, courses, library, tools, r
     && working.status !== "blocked" && working.status !== "recovery");
   // A successful list belongs to the exact workspace and read attempt. Never
   // preview old IDs against a restored/new workspace while the next list loads.
-  const [receipt, setReceipt] = useState<{scope:string;revision:number;items?:LearningItemsDto["items"];failed?:true}>();
+  const [receipt, setReceipt] = useState<{scope:string;revision:number;items?:LearningItemsDto["items"];count?:number;failed?:true}>();
   const [revision, refresh] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
   const selection = useRef<HTMLButtonElement>(null);
@@ -39,10 +39,10 @@ export function LearningPracticeList({ current, open, courses, library, tools, r
     let live = true;
     setReceipt(undefined);
     if(!allowed)return;
-    void coreCommand<LearningItemsDto>("learning_items").then(({ items }) => {
+    void coreCommand<LearningItemsDto>("learning_items").then(({ items, count }) => {
       if (!Array.isArray(items) || items.some(i => !i.item_key || typeof i.item_key !== "string")
         || new Set(items.map(i => i.item_key)).size !== items.length) throw Error();
-      if (live) setReceipt({scope,revision,items});
+      if (live) setReceipt({scope,revision,items,count});
     }).catch(() => { if (live) setReceipt({scope,revision,failed:true}); });
     return () => { live = false; };
   }, [revision, scope, allowed]);
@@ -53,7 +53,9 @@ export function LearningPracticeList({ current, open, courses, library, tools, r
     if (current && title.current === document.activeElement) selection.current?.focus();
   }, [current, queue.access]);
 
-  return <section className="practice-start" aria-label="选择练习">
+  const compactDirectory=(phase==="ready" && currentReceipt?.count===rows.length && rows.length<=3 && !queue.checking && !queue.more) ||
+    phase==="failed" || phase==="waiting";
+  return <section className="practice-start" data-compact-directory={compactDirectory?"true":undefined} aria-label="选择练习">
     <h3 tabIndex={-1} ref={title}>{review?"复盘学习项目":"练习列表"}</h3>
     {review&&<p className="practice-list-hint">选择学习项目，查看已保存的作答或核对尚未确认的结果。</p>}
     {phase==="waiting"&&<p role="status">当前工作区待核对，学习记录已保留。请先恢复工作区。</p>}

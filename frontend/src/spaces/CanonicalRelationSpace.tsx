@@ -75,6 +75,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   const [kind, setKind] = useState<RelationDto["kind"]>("related"), [relationLabel, setRelationLabel] = useState(""), [targetKind, setTargetKind] = useState<ObjectReferenceDto["kind"]>("document"), [targetId, setTargetId] = useState(""), [targetVersion, setTargetVersion] = useState("1"), [block, setBlock] = useState(""), [sha, setSha] = useState("");
   const [collectionPending,setCollectionPending]=useState(false);
   const [documentListState,setDocumentListState]=useState<"loading"|"ready"|"error">("loading");
+  const [documentSnapshotCount,setDocumentSnapshotCount]=useState<number|null>(null);
   const [pickingTarget,setPickingTarget]=useState(false);
   const [directionFilter, setDirectionFilter] = useState("all"), [relationFilter, setRelationFilter] = useState("all"), [objectFilter, setObjectFilter] = useState("all");
   const [provenanceFilter,setProvenanceFilter]=useState<"all"|RelationProvenanceKind>("all");
@@ -124,6 +125,7 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
       if (!mounted.current) return;
       setRows(old => more ? [...old, ...r.documents.filter(x => !old.some(y => y.document_id === x.document_id))] : r.documents);
       setCursor(r.next_cursor);
+      setDocumentSnapshotCount(r.snapshot_count);
       setDocumentListState("ready");
       note(mode === "refresh" ? "文档列表已读取。请选择要核对的版本。" : "");
     } catch {
@@ -290,13 +292,16 @@ export function CanonicalRelationSpace({ onOpenReference, onOpenDocument, onOpen
   const visibleUnavailableCount=visibleNodes.filter(node=>node.status==="unavailable").length;
   const nodeIndex=<ul aria-label="关系节点">{visibleNodes.map(n=><li key={n.key}>{displayReference(n.reference)} · {n.status==="resolved"?"可读取":"目标不可用，未替换最新对象"}<button disabled={n.status!=="resolved"} onClick={()=>void follow(n.reference)}>打开节点 {nodeOrdinals.get(n.key)}：{displayReference(n.reference)}</button>{identityDetails(n.reference)}</li>)}</ul>;
   const objectChosen = !!b.base || active.current !== "new" || b.dirty || !!b.attempt || formDirty;
+  const compactChooser=!objectChosen && !busy && !pending && !cursor && (
+    (documentListState==="ready" && documentSnapshotCount===rows.length && rows.length<=3) ||
+    (documentListState==="error" && rows.length===0));
   const documentChoices = <ul aria-label="已保存文档">{rows.map(d => <li key={d.document_id}><button disabled={busy} onClick={event => requestOpen(d.document_id,event.currentTarget,d)}><strong>{documentDisplayTitle(d.title)}</strong>{" "}<span>· v{d.version}</span></button></li>)}</ul>;
   const graphActions=<div className="stitch-relations-view-tools"><button disabled={!b.base || graphBusy} onClick={() => b.base && void graph(history ?? b.base)}>刷新关系</button><button disabled={!projection || graphBusy} onClick={() => setListOnly(x => !x)}>{listOnly ? "显示关系图" : "只看列表"}</button><button type="button" className="stitch-relations-dock-jump" onClick={()=>jumpToPanel(relationTools.current)}>文档与编辑工具</button></div>;
   return <>
     <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="学习库" title="双链与关系工作区" actions={<><Toolbar label="关系操作" className="stitch-relations-actions"><button onClick={event => requestOpen("__new",event.currentTarget)} disabled={busy}>新关系草稿</button><button onClick={() => void list("refresh")} disabled={busy || documentListState==="loading"}>刷新文档</button>{objectChosen&&<><button disabled={busy || !documentLease.canWrite || b.unsupported || !!history || formDirty || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试本次保存" : "保存关系草稿"}</button><button onClick={() => void reconcile()} disabled={!b.base || busy}>核对最新版本（保留草稿）</button></>}</Toolbar>{parentReturn}</>} />
     <section ref={section} tabIndex={-1} aria-label="关系工作区" className="stitch-relations-page">
     {!objectChosen&&<p role={failed ? "alert" : "status"} className="stitch-relations-feedback" hidden={!message}>{message}</p>}
-    {!objectChosen ? <section className="stitch-relations-chooser" aria-label="选择文档核对双链">
+    {!objectChosen ? <section className="stitch-relations-chooser" data-compact-directory={compactChooser?"true":undefined} aria-label="选择文档核对双链">
       <header><h3>从已保存知识查看双链</h3><p>选择文档，查看这个版本的出链、反链与关联证据。</p></header>
       {documentListState==="loading"&&<p>正在读取文档列表…</p>}
       {documentListState==="error"&&<p>文档列表未能核对；可刷新文档重试，不能判定为空。</p>}

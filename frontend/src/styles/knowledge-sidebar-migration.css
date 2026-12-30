@@ -290,3 +290,59 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .reader-choice-scroll {flex:0 1 auto;block-size:max-content;min-block-size:0;overflow:auto}
 }
+
+/* Sidebar sparse entry surfaces: the application marks confirmed short
+ * directory snapshots, never guesses total from rendered DOM rows. Preserve
+ * full stages for chosen objects, open tools, incomplete pages and long sets. */
+@media (min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+  & .space-view[data-space-page="04"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser[data-compact-directory="true"]),
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) > .fusion-learning > .stitch-learning-stage-content:not([hidden]) > .stitch-learning-stage:not([hidden]) > .learning-directory[data-compact-directory="true"]:not([hidden])):not(:has(.learning-directory details[open])),
+  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start[data-compact-directory="true"]):not(:has(.practice-start details[open],[aria-label="同对象练习与复习"]:not([hidden]))) {
+    --business-flow-density:compact;--sideglass-paper-min:0px;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;flex:0 1 auto;
+    & > div:not([hidden]) {flex:0 1 auto;block-size:auto;min-block-size:0;overflow:auto;}
+    & :is(.fusion-learning,.stitch-learning-stage-content,.stitch-learning-stage,.practice-surface):not([hidden]) {
+      flex:0 1 auto;block-size:auto;min-block-size:0;
+    }
+  }
+  /* The outer shell, not only its inner content, had a fixed viewport track. */
+  & .space-view[data-space-page="18"] .aaos-page-shell.capability-detail-awaiting-selection[data-sideglass-dock-frame] {
+    block-size:auto;min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));grid-template-rows:auto;align-self:start;
+    & > .aaos-page-content {
+      block-size:auto;min-block-size:0;max-block-size:100%;
+      & > .sideglass-stage-body {
+        --sideglass-paper-min:0px;block-size:auto;min-block-size:0;
+        align-self:start;align-items:stretch;align-content:start;
+        & > .stitch-capability-space,
+        & > .stitch-capability-space > [role="tabpanel"]:not([hidden]),
+        & > .stitch-capability-space > [role="tabpanel"]:not([hidden]) > [data-section="details"] {
+          flex:0 1 auto;block-size:auto;min-block-size:0;align-content:start;justify-items:start;
+        }
+        & [data-section="details"] > .aaos-empty {
+          padding:14px 0;border:0;background:transparent;box-shadow:none;
+        }
+      }
+    }
+  }
+  & .space-view[data-space-page="22"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-receipts-header="true"]:has(> .sideglass-stage-body:not([hidden]) > .ui-machine-receipts > .machine-history-workspace:not([hidden]):is([data-history-empty="true"],[data-history-unavailable="true"])) {
+    block-size:auto;min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));grid-template-rows:auto;align-self:start;
+    & > .sideglass-stage-body:not([hidden]) {
+      --sideglass-paper-min:0px;block-size:auto;min-block-size:0;align-content:start;align-self:start;
+      grid-template-rows:max-content max-content minmax(0,max-content);
+      & > .ui-machine-receipts {align-self:start;grid-template-rows:auto;}
+      & .machine-history-workspace:not([hidden]) {align-self:start;min-block-size:0;block-size:auto;max-block-size:100%;}
+    }
+  }
+  & .space-view[data-space-page="21"] .aaos-learning-library-tabs[data-sideglass-dock-frame]:has(> [role="tabpanel"] > .sideglass-learning-body > div:not([hidden]) > .stitch-expression-page[data-compact-directory="true"]) {
+    block-size:auto;min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));grid-template-rows:auto;align-self:start;
+    & > [role="tabpanel"] > .sideglass-learning-body {
+      --sideglass-paper-min:0px;flex:0 1 auto;block-size:auto;min-block-size:0;
+      & > div:not([hidden]):has(> .stitch-expression-page[data-compact-directory="true"]),
+      & .stitch-expression-page[data-compact-directory="true"] {
+        flex:0 1 auto;block-size:auto;min-block-size:0;
+      }
+    }
+  }
+}
+}
