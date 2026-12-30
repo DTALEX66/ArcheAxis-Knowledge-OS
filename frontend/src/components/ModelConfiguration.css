@@ -140,3 +140,10 @@
 .model-main-list li { overflow-wrap:anywhere; }
 .model-main-list li > span { margin-inline-end:8px; }
 .model-main-lane > .aaos-button { justify-self:start; grid-column:1/-1; }
+
+/* The grouped controls use the same settings rhythm, without a nested panel. */
+.model-speech-selection { align-items:start; gap:12px; min-width:0; }
+.model-probe-section { padding-block:12px 4px; overflow-wrap:anywhere; }
+.model-preset-note { display:grid; gap:6px; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); line-height:1.55; overflow-wrap:anywhere; }
+.model-preset-note p { margin:0; }
+.model-preset-note a { color:var(--ax-accent); text-underline-offset:3px; }

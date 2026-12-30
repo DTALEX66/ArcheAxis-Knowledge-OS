@@ -1,3 +1,4 @@
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { Files } from "lucide-react";
 import { workspaceDialogOpen } from "../presentation/focus";
 import { MaterialDetails, type MaterialPin } from "./MaterialDetails";
@@ -54,7 +55,7 @@ export function Inspector({ target, onClose, onTasks }: { onTasks?:()=>void; tar
   if (target) {
     return (
       <aside className="inspector" aria-label="相关资料">
-        <div className="inspector-heading"><h2 className="inspector-title">条目详情</h2>{onClose ? <button type="button" aria-label="关闭相关资料" onClick={onClose}>×</button> : null}</div>
+        <div className="inspector-heading"><h2 className="inspector-title">条目详情</h2>{onClose ? <AaosButton variant="ghost" aria-label="关闭相关资料" onClick={onClose}>×</AaosButton> : null}</div>
         <dl className="inspector-details">
           <dt>条目</dt><dd>{displayTitle(target.title)}</dd>
           <dt>来源</dt><dd>{target.source}</dd>
@@ -72,16 +73,16 @@ export function Inspector({ target, onClose, onTasks }: { onTasks?:()=>void; tar
           ))}</dd></> : null}
           {target.detail ? <><dt>说明</dt><dd>{target.detail}</dd></> : null}
         </dl>
-        {target.actions?.map(action=><button type="button" key={action.label} onClick={()=>{onClose?.();action.run();}}>{action.label}</button>)}
+        {target.actions?.length?<div className="inspector-actions" role="group" aria-label="条目操作">{target.actions.map(action=><AaosButton key={action.label} onClick={()=>{onClose?.();action.run();}}>{action.label}</AaosButton>)}</div>:null}
         {target.material&&<MaterialDetails key={JSON.stringify(target.material)} pin={target.material} onOpen={target.openReference}/>}
-        {onTasks&&<button type="button" onClick={onTasks}>全部任务与 AI 记录</button>}
+        {onTasks&&<AaosButton onClick={onTasks}>全部任务与 AI 记录</AaosButton>}
         {target.identityDetails?<details><summary>系统与诊断</summary><RawReceiptButton label="条目来源详细信息" visibleLabel="查看来源详情" category="data" payload={target.identityDetails}/></details>:null}
       </aside>
     );
   }
   return (
     <aside className="inspector" aria-label="相关资料">
-      <div className="inspector-heading"><h2 className="inspector-title">来源、证据与版本</h2>{onClose ? <button type="button" className="inspector-empty-close" aria-label="关闭相关资料" onClick={onClose}>×</button> : null}</div>
+      <div className="inspector-heading"><h2 className="inspector-title">来源、证据与版本</h2>{onClose ? <AaosButton variant="ghost" className="inspector-empty-close" aria-label="关闭相关资料" onClick={onClose}>×</AaosButton> : null}</div>
       <div className="inspector-empty reference-start"><Files size={22} aria-hidden/><div>选择条目以查看来源、证据与版本</div></div>
     </aside>
   );

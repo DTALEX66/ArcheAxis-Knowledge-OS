@@ -304,3 +304,16 @@ html[data-aaos-theme] .reader-study-pane .reader-practice input:is([type="checkb
 .version-delta { padding: .75rem; border-inline-start: 3px solid var(--orbit-blue, var(--ax-accent)); }
 .version-delta p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .version-delta mark { color: inherit; background: color-mix(in srgb, var(--orbit-blue, var(--ax-accent)) 25%, transparent); }
+
+/* Inspector actions are regular business controls, not a second toolbar or
+   native form. Retain the existing overlay's scroll owner and card boundary. */
+.inspector-actions,.inspector .material-details > [role="group"] {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  min-inline-size:0; margin-block:10px;
+}
+.inspector-actions > .aaos-button,.inspector .material-details > [role="group"] > .aaos-button {
+  flex:1 1 11rem; min-width:0; min-height:36px;
+  white-space:normal; overflow-wrap:anywhere; text-align:start; margin:0;
+}
+.inspector .material-details > [role="group"] > [role="status"] { flex-basis:100%; }
+.inspector .material-details > p > .aaos-button { margin-inline-start:8px; }

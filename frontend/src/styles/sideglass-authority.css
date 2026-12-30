@@ -994,8 +994,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
 }
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
   html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout] > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
-    background:color-mix(in srgb,var(--sideglass-plane) 68%,var(--commercial-panel));
-    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(138%);
+    /* color-mix cannot take a gradient as a color. The former value
+       computed to transparent, so bright wallpaper flooded the inspector.
+       Keep a readable neutral glass plane with mild theme tint, no second
+       card or additional wallpaper layer. */
+    background:linear-gradient(148deg,
+      color-mix(in srgb,var(--commercial-panel) 94%,transparent),
+      color-mix(in srgb,var(--commercial-panel) 86%,transparent) 48%,
+      color-mix(in srgb,var(--commercial-panel) 92%,transparent));
+    backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(95%);
     box-shadow:var(--sideglass-directional-shadow);
   }
 }

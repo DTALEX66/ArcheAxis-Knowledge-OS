@@ -75,7 +75,8 @@ describe("OSUI v3 production contract", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "关闭全局命令" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("checkbox", { name: "使用本机分类重排" })).toHaveFocus();
+    expect(screen.queryByRole("checkbox", { name: /使用本机分类重排/ })).toBeNull();
+    expect(options[0]).toHaveFocus();
     await user.tab({shift:true});
     await user.tab({shift:true});
     expect(search).toHaveFocus();

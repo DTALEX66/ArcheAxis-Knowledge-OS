@@ -2030,6 +2030,16 @@ def read_semantic_reading(browser, viewport, problems, theme):
         inspector.wait_for(state="visible")
         dismiss_status_tools(page)
         assert "引用目标 1" in inspector.inner_text()
+        # Check the actual rendered reference plane and shared controls, not
+        # merely the existence of a CSS selector. The overlay/split owner may
+        # differ at the two approved desktop sizes.
+        reference=page.locator('.fusion-reference:has(.inspector)')
+        material=reference.evaluate("""el => ({image:getComputedStyle(el).backgroundImage,
+          color:getComputedStyle(el).backgroundColor, foreground:getComputedStyle(el).color})""")
+        assert material["image"] != "none" or material["color"] not in ("transparent", "rgba(0, 0, 0, 0)"), material
+        actions=inspector.locator('.inspector-actions button')
+        assert actions.count() > 0 and actions.evaluate_all("nodes => nodes.every(n => n.classList.contains('aaos-button'))")
+        geometry["reference_material"]=material
         reader_shot = ARTIFACTS / f"semantic-reader-{theme}-{label}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
         geometry["status_accessibility"] = check_status_accessibility(page)
@@ -2319,6 +2329,56 @@ def read_catalog_at_viewport(browser, viewport, problems):
         context.close()
 
 
+def read_model_settings_surface(browser, viewport, problems):
+    """Real P19 frontend with explicitly synthetic saved, non-executing profiles."""
+    label, *_ = viewport
+    model_config = {
+        "schema":"archeaxis.model-configuration/v1", "workspace_id":"a"*32,
+        "restore_epoch":"initial", "revision":7,
+        "profiles":{
+            "fixture-local":{"endpoint":"http://127.0.0.1:11434","protocol":"ollama",
+                "model":"fixture-local","credential_ref":None,"max_tokens":512,"timeout_s":20},
+            "fixture-cloud":{"endpoint":"https://fixture.invalid/v1","protocol":"openai-buffered",
+                "model":"fixture-cloud","credential_ref":None,"max_tokens":512,"timeout_s":30}
+        },
+        "bindings":[{"purpose":"course","lane":"deep","profile_id":"fixture-local"}]
+    }
+    stub=host_bridge_stub().replace("    learning_items:", "    model_configuration_get: "
+        +json.dumps(model_config)+",\n    learning_items:",1)
+    context,page=open_library_page(browser,problems,stub=stub,viewport=viewport)
+    try:
+        select_ui_theme(page,"white")
+        navigate_ui_page(page,"19")
+        page.get_by_role("button",name="呼出左侧导航",exact=True).click()
+        page.get_by_role("tab",name="模型与连接",exact=True).click()
+        settings=page.get_by_role("region",name="产品模型与用途绑定",exact=True)
+        settings.wait_for()
+        settings.get_by_role("button",name="读取模型配置",exact=True).click()
+        matrix=settings.get_by_role("table")
+        matrix.wait_for()
+        assert matrix.get_by_role("row").count()==20
+        assert settings.get_by_role("heading",name="主模型",exact=True).is_visible()
+        assert settings.get_by_role("button",name="保存配置与用途绑定",exact=True).is_disabled()
+        directory=ARTIFACTS / f"model-settings-directory-white-{label}.png"
+        settings.get_by_role("heading",name="配置目录",exact=True).scroll_into_view_if_needed()
+        page.screenshot(path=str(directory))
+        checks={}
+        for name in ("学习课程 / 深度","科研分析 / 深度","检索重排 / 快速","本机语音识别","本机语音合成"):
+            control=settings.get_by_label(name,exact=True)
+            control.scroll_into_view_if_needed()
+            box=visible_control_box(control)
+            assert box["reachable"] and box["height"] >= 24 and box["width"] >= 72, (name,box)
+            checks[name]=box
+        matrix_shot=ARTIFACTS / f"model-settings-matrix-white-{label}.png"
+        settings.get_by_role("heading",name="主模型",exact=True).scroll_into_view_if_needed()
+        page.screenshot(path=str(matrix_shot))
+        return {"evidence":"SIMULATED_HOST_CORE_FIXTURE","viewport":label,
+                "model_config_revision":7,"read_only":True,"controls":checks,
+                "directory":_recorded(directory),"matrix":_recorded(matrix_shot)}
+    finally:
+        context.close()
+
+
 def canonical_host_surface(browser, problems):
     context, page = open_library_page(browser, problems, stub=host_bridge_stub(stateful_documents=True,learning_focus_fixture=True),
                                       viewport=DESKTOP_MATRIX[0])
@@ -2404,7 +2464,8 @@ def canonical_host_surface(browser, problems):
                     for viewport in DESKTOP_MATRIX],
                 "template_roundtrip": [read_template_roundtrip(browser, viewport, problems, theme)
                     for viewport in DESKTOP_MATRIX for theme in AAOS_THEME_IDS],
-                "template_unreadable": read_template_failure(browser, problems)}
+                "template_unreadable": read_template_failure(browser, problems),
+                "model_settings": [read_model_settings_surface(browser, viewport, problems) for viewport in DESKTOP_MATRIX]}
     finally:
         context.close()
 

@@ -103,6 +103,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   }
   const [requirement, setRequirement] = useState(initialGoal);
   const [mode, setMode] = useState<OutlineMode>("lesson");
+  const [builderOpen,setBuilderOpen]=useState(Boolean(openRequest||pinnedMaterial));
   const [modelList,setModelList]=useState<ModelConfiguration|null>(null);
   const [modelReadState,setModelReadState]=useState<"reading"|"ready"|"missing"|"error">("reading");
   const courseScope=working?.server;
@@ -131,12 +132,12 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
     }catch {if(request===modelReadSequence.current)setModelReadState("error");}
   }
   useEffect(()=>{
-    if(!courseWorkspace||!courseEpoch)return;
+    if(!builderOpen||!courseWorkspace||!courseEpoch)return;
     void loadModels();
     const refresh=()=>void loadModels();
     window.addEventListener("archeaxis-model-configuration-saved",refresh);
     return()=>{modelReadSequence.current++;window.removeEventListener("archeaxis-model-configuration-saved",refresh);};
-  },[courseWorkspace,courseEpoch]);
+  },[builderOpen,courseWorkspace,courseEpoch]);
   const [applied, setApplied] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
   const promptTrigger = useRef<HTMLButtonElement>(null);
@@ -546,7 +547,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   }, [openedScene]);
   if(pinnedMaterial&&pending&&!sameValue(documentPin(pinnedMaterial),pending.material))
     return <p role="status">另一份材料有未确认的课件请求。请到课堂核对，当前输入已保留。</p>;
-  return <details className="lesson-builder" ref={editor} onKeyDown={event => {
+  return <details className="lesson-builder" ref={editor} onToggle={event=>setBuilderOpen(event.currentTarget.open)} onKeyDown={event => {
     if (!event.currentTarget.contains(event.target as Node) || event.key !== "Escape" || event.defaultPrevented || (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) || !event.currentTarget.open) return;
     event.stopPropagation();
     event.preventDefault();

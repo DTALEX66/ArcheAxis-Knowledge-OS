@@ -16,11 +16,17 @@ async function open(){
  const user=userEvent.setup();
  render(<ModelConfigurationPanel/>);await user.click(screen.getByRole("button",{name:"读取模型配置"}));return user;
 }
-it("real six-purpose two-lane table, filter preserves selection and never writes",async()=>{
+it("seven settings categories with real purpose bindings, filter preserves selection and never writes",async()=>{
  const user=await open();
  const matrix=screen.getByRole("table");
- expect(within(matrix).getAllByRole("row")).toHaveLength(7);
- for(const p of ["AI 回答","AI 复测","材料问答","日常陪伴","文档核验","向量嵌入"]){
+ expect(within(matrix).getAllByRole("row")).toHaveLength(20);
+ expect(screen.getByRole("heading",{name:"主模型"})).toBeVisible();
+ for(const category of ["语言","视觉","检索","音频","科研","生成扩展"]) expect(within(matrix).getByText(category,{exact:true})).toBeVisible();
+ expect(screen.getByLabelText("本机语音识别")).toBeEnabled();
+ expect(screen.getByLabelText("本机语音合成")).toBeEnabled();
+ expect(screen.queryByLabelText("文档核验 / 快速")).toBeNull();
+ expect(screen.getByLabelText("文档核验 / 深度")).toBeEnabled();
+ for(const p of ["AI 回答","AI 复测","材料问答","日常陪伴","学习课程","视觉理解","识别辅助","向量嵌入","检索重排","科研分析"]){
   for(const lane of ["快速","深度"])expect(screen.getByLabelText(p+" / "+lane)).toBeEnabled();
  }
  await chooseRadix(screen.getByRole("combobox",{name:"配置范围"}),"云端配置");
