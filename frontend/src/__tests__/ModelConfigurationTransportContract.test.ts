@@ -19,3 +19,10 @@ describe("configuration transport",()=>{
  });
  it("rejects unknown protocols and raw secret fields",()=>{const raw={...resolved,provider:{...provider,secret:"not-a-key"}};expect(()=>assertModelConfigurationDto("ResolvedModel",raw)).toThrow();expect(()=>assertMaterialQuestionDto("ResolvedModel",raw)).toThrow();expect(()=>assertModelConfigurationDto("ResolvedModel",{...resolved,profile:{...profile,protocol:"unsupported"}})).toThrow();});
 });
+
+it("accepts persisted main preferences and rejects malformed assignment metadata",()=>{
+ const config:ModelConfiguration={...identity,schema:"archeaxis.model-configuration/v1",revision:3,profiles:{synthetic:profile},bindings:[],routing:{main_models:[{lane:"deep",profile_id:"synthetic"}],rules:[{purpose:"research",lane:"deep",assignment:"disabled"}]}};
+ expect(assertModelConfigurationDto("ModelConfiguration",config)).toEqual(config);
+ expect(assertMaterialQuestionDto("ModelConfiguration",config)).toEqual(config);
+ expect(()=>assertModelConfigurationDto("ModelConfiguration",{...config,routing:{...config.routing,rules:[{purpose:"research",lane:"deep",assignment:"retry"}]}})).toThrow();
+});

@@ -456,3 +456,32 @@ it("adds custom supplier and model through the existing saved configuration",asy
  expect(saved.providers["sample-provider"]).toEqual({name:"Synthetic provider",destination:"cloud",protocol:"gemini",endpoint:"https://example.com",auth:"x-goog-api-key",credential_ref:"aak_cred_"+"a".repeat(32)});
  expect(saved.options["sample-model"].provider_id).toBe("sample-provider");expect(saved.bindings).toContainEqual({purpose:"research",lane:"deep",profile_id:"sample-model"});expect(saved.profiles.local).toEqual(profile);
 });
+
+it("saves and rereads ordered main models, manual binding and explicitly disabled purpose",async()=>{
+ let current={...configuration,profiles:{local:profile,second:{...profile,model:"second"}}};
+ bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_get"?current:(current={...p.body.configuration,revision:p.body.expected_revision+1}));
+ const user=userEvent.setup();render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByText("读取模型配置"));
+ await user.selectOptions(screen.getByLabelText("AI 复测 / 快速"),":disable");
+ await user.click(screen.getByText("加入当前模型至快速主模型"));
+ await user.selectOptions(screen.getByLabelText("选择配置"),"second");
+ await user.click(screen.getByText("加入当前模型至快速主模型"));
+ await user.click(screen.getByLabelText("快速设为首选 second"));
+ await user.click(screen.getByText("保存配置与用途绑定"));
+ const saved:any=current;
+ expect(saved.routing.main_models.map((m:any)=>m.profile_id)).toEqual(["second","local"]);
+ expect(saved.bindings.find((b:any)=>b.purpose==="answer"&&b.lane==="fast").profile_id).toBe("second");
+ expect(saved.bindings.find((b:any)=>b.purpose==="answer"&&b.lane==="deep").profile_id).toBe("local");
+ expect(saved.bindings.some((b:any)=>b.purpose==="retest"&&b.lane==="fast")).toBe(false);
+ await user.click(screen.getByText("读取模型配置"));
+ expect(screen.getByLabelText("AI 复测 / 快速")).toHaveValue(":disable");
+ expect(screen.getByLabelText("AI 回答 / 快速")).toHaveValue(":inherit");
+ expect(screen.getByLabelText("快速设为首选 second")).toBeDisabled();
+});
+
+it("does not request resolve or inference when a saved answer purpose is disabled",async()=>{
+ bridge.call.mockImplementation(async(op:string)=>{if(op==="model_configuration_get")return {...configuration,routing:{main_models:[{lane:"fast",profile_id:"local"}],rules:[{purpose:"answer",lane:"fast",assignment:"disabled"}]}};throw new Error("unexpected call "+op);});
+ const {resolveProductModel}=await import("../runtime/modelBinding");
+ await expect(resolveProductModel("answer","fast")).rejects.toThrow("当前用途已禁用");
+ expect(bridge.call.mock.calls).toEqual([["model_configuration_get"]]);
+});

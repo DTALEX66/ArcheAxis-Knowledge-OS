@@ -1,3 +1,4 @@
+import {ruleFor} from "./modelPurposeCategories";
 import type { ModelConfiguration, ModelLane, ModelProfile, ModelPurpose } from "../api/generated/model-configuration-contract";
 
 // Inventory is a list of choices. It does not encode priority or capability.
@@ -42,7 +43,7 @@ const lanes: ModelLane[] = ["fast", "deep"];
 
 export function missingLocalLanes(configuration: ModelConfiguration): ModelLane[] {
   return lanes.filter(lane => purposes.some(purpose =>
-    !configuration.bindings.some(binding => binding.purpose === purpose && binding.lane === lane)));
+    !ruleFor(configuration,purpose,lane) && !configuration.bindings.some(binding => binding.purpose === purpose && binding.lane === lane)));
 }
 
 /** Only explicitly selected identities can fill a gap. Never rewrite existing choices. */
@@ -71,7 +72,7 @@ export function fillLocalBindings(configuration: ModelConfiguration, inventory: 
   const profiles = { ...configuration.profiles };
   const bindings = [...configuration.bindings];
   for (const lane of lanes) {
-    const missing = purposes.filter(purpose => !bindings.some(binding => binding.purpose === purpose && binding.lane === lane));
+    const missing = purposes.filter(purpose => !ruleFor(configuration,purpose,lane) && !bindings.some(binding => binding.purpose === purpose && binding.lane === lane));
     if (!missing.length) continue;
     if (!models[lane]?.trim()) throw Error("请先为缺少的用途选择模型。");
     const option = inventory.find(item => item.key === models[lane]);

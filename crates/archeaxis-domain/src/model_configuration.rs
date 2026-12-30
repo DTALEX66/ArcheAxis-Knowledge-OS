@@ -68,6 +68,93 @@ impl SpeechSelection {
             )
     }
 }
+/// Save-time assignment metadata. The materialized bindings remain the only runtime routing authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct RoutingPreferences {
+    pub main_models: Vec<MainModel>,
+    pub rules: Vec<PurposeRule>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MainModel {
+    pub lane: Lane,
+    pub profile_id: String,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Assignment {
+    Inherit,
+    Disabled,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PurposeRule {
+    pub purpose: Purpose,
+    pub lane: Lane,
+    pub assignment: Assignment,
+}
+pub fn main_purpose(purpose: &Purpose) -> bool {
+    matches!(
+        purpose,
+        Purpose::Answer
+            | Purpose::Retest
+            | Purpose::Material
+            | Purpose::Companion
+            | Purpose::Course
+            | Purpose::Research
+    )
+}
+impl RoutingPreferences {
+    fn validate(&self, c: &Configuration) -> rusqlite::Result<()> {
+        if self.main_models.len() > 64 || self.rules.len() > 26 {
+            return Err(invalid());
+        }
+        for (i, entry) in self.main_models.iter().enumerate() {
+            if !c.profiles.contains_key(&entry.profile_id)
+                || self.main_models[..i].contains(entry)
+                || ![
+                    Purpose::Answer,
+                    Purpose::Retest,
+                    Purpose::Material,
+                    Purpose::Companion,
+                    Purpose::Course,
+                    Purpose::Research,
+                ]
+                .iter()
+                .any(|p| c.supports(&entry.profile_id, p))
+            {
+                return Err(invalid());
+            }
+        }
+        for (i, rule) in self.rules.iter().enumerate() {
+            if self.rules[..i]
+                .iter()
+                .any(|r| r.purpose == rule.purpose && r.lane == rule.lane)
+            {
+                return Err(invalid());
+            }
+            let expected = match rule.assignment {
+                Assignment::Disabled => None,
+                Assignment::Inherit if main_purpose(&rule.purpose) => self
+                    .main_models
+                    .iter()
+                    .find(|m| m.lane == rule.lane && c.supports(&m.profile_id, &rule.purpose))
+                    .map(|m| m.profile_id.as_str()),
+                Assignment::Inherit => return Err(invalid()),
+            };
+            let actual = c
+                .bindings
+                .iter()
+                .find(|b| b.purpose == rule.purpose && b.lane == rule.lane)
+                .map(|b| b.profile_id.as_str());
+            if actual != expected {
+                return Err(invalid());
+            }
+        }
+        Ok(())
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
@@ -83,6 +170,8 @@ pub struct Configuration {
     pub options: BTreeMap<String, ModelOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speech: Option<SpeechSelection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing: Option<RoutingPreferences>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -234,6 +323,9 @@ pub fn validate(c: &Configuration) -> rusqlite::Result<()> {
         return Err(invalid());
     }
     c.validate_connections()?;
+    if let Some(routing) = &c.routing {
+        routing.validate(c)?;
+    }
     for (i, b) in c.bindings.iter().enumerate() {
         if !c.supports(&b.profile_id, &b.purpose)
             || c.bindings[..i]
@@ -295,6 +387,7 @@ pub fn read(conn: &Connection) -> rusqlite::Result<Configuration> {
             providers: BTreeMap::new(),
             options: BTreeMap::new(),
             speech: None,
+            routing: None,
             bindings: vec![],
         },
     };
@@ -352,6 +445,16 @@ pub fn put(
 }
 pub fn resolve(conn: &Connection, purpose: Purpose, lane: Lane) -> rusqlite::Result<Resolved> {
     let c = read(conn)?;
+    if c.routing.as_ref().is_some_and(|routing| {
+        routing
+            .rules
+            .iter()
+            .any(|r| r.purpose == purpose && r.lane == lane && r.assignment == Assignment::Disabled)
+    }) {
+        return Err(rusqlite::Error::InvalidParameterName(
+            "MODEL_PURPOSE_DISABLED".into(),
+        ));
+    }
     let b = c
         .bindings
         .iter()

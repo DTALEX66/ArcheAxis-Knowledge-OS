@@ -1137,6 +1137,9 @@
         },
         "speech": {
           "$ref": "#/$defs/ModelSpeechSelection"
+        },
+        "routing": {
+          "$ref": "#/$defs/ModelRoutingPreferences"
         }
       },
       "required": [
@@ -1776,6 +1779,72 @@
       "required": [
         "asr",
         "tts"
+      ]
+    },
+    "ModelMainModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "$ref": "#/$defs/ModelLane"
+        },
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "required": [
+        "lane",
+        "profile_id"
+      ]
+    },
+    "ModelPurposeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "$ref": "#/$defs/ModelPurpose"
+        },
+        "lane": {
+          "$ref": "#/$defs/ModelLane"
+        },
+        "assignment": {
+          "enum": [
+            "inherit",
+            "disabled"
+          ]
+        }
+      },
+      "required": [
+        "purpose",
+        "lane",
+        "assignment"
+      ]
+    },
+    "ModelRoutingPreferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "main_models": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelMainModel"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 26,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelPurposeRule"
+          }
+        }
+      },
+      "required": [
+        "main_models",
+        "rules"
       ]
     }
   }

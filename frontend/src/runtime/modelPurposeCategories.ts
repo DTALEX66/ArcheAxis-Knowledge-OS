@@ -25,7 +25,46 @@ export function candidateForPurpose(config:RoutingConfig,id:string,purpose:Model
  if(purpose==="course"||purpose==="research")return localText;
  return ["answer","retest","material","companion","document_check","embedding"].includes(purpose);
 }
-export function fillMainModel(config:RoutingConfig,id:string,lane:ModelLane):ModelConfiguration["bindings"] {
- const covered:ModelPurpose[]=["answer","retest","material","companion","course","research"];
- return [...config.bindings,...covered.filter(p=>!config.bindings.some(b=>b.purpose===p&&b.lane===lane)&&candidateForPurpose(config,id,p)).map(p=>({purpose:p,lane,profile_id:id}))];
+export const mainPurposes: readonly ModelPurpose[] = ["answer","retest","material","companion","course","research"];
+export const emptyRouting = (): NonNullable<ModelConfiguration["routing"]> => ({main_models:[],rules:[]});
+type RoutingPreferences = NonNullable<ModelConfiguration["routing"]>;
+type ScopedRouting = RoutingConfig & {routing?:RoutingPreferences};
+export function ruleFor(config:ScopedRouting,purpose:ModelPurpose,lane:ModelLane){
+ return config.routing?.rules.find(r=>r.purpose===purpose&&r.lane===lane);
+}
+// Explicit settings changes materialize bindings; dispatch never traverses the priority list.
+export function materializeRouting(config:ScopedRouting):ModelConfiguration["bindings"]{
+ const routing=config.routing??emptyRouting();
+ const bindings=config.bindings.filter(b=>!ruleFor(config,b.purpose,b.lane));
+ for(const rule of routing.rules){
+  if(rule.assignment!=="inherit"||!mainPurposes.includes(rule.purpose))continue;
+  const model=routing.main_models.find(m=>m.lane===rule.lane&&candidateForPurpose(config,m.profile_id,rule.purpose));
+  if(model)bindings.push({purpose:rule.purpose,lane:rule.lane,profile_id:model.profile_id});
+ }
+ return bindings;
+}
+export function changeMainModel(config:ScopedRouting,id:string,lane:ModelLane,operation:"add"|"first"|"remove"){
+ const current=config.routing??emptyRouting();
+ if(operation!=="remove"&&!mainPurposes.some(p=>candidateForPurpose(config,id,p)))return {routing:current,bindings:config.bindings};
+ const matching=(m:RoutingPreferences["main_models"][number])=>m.lane===lane&&m.profile_id===id;
+ const remaining=current.main_models.filter(m=>!matching(m));
+ const entry={lane,profile_id:id};
+ const main_models=operation==="remove"?remaining:operation==="first"?[entry,...remaining]:current.main_models.some(matching)?current.main_models:[...remaining,entry];
+ const rules=[...current.rules];
+ if(operation!=="remove")for(const purpose of mainPurposes){
+  if(!ruleFor(config,purpose,lane)&&!config.bindings.some(b=>b.purpose===purpose&&b.lane===lane)&&candidateForPurpose(config,id,purpose))rules.push({purpose,lane,assignment:"inherit"});
+ }
+ const routing:RoutingPreferences={main_models,rules};
+ return {routing,bindings:materializeRouting({...config,routing})};
+}
+export function changePurposeAssignment(config:ScopedRouting,purpose:ModelPurpose,lane:ModelLane,selection:string){
+ const current=config.routing??emptyRouting();
+ const rules=current.rules.filter(r=>r.purpose!==purpose||r.lane!==lane);
+ const bindings=config.bindings.filter(b=>b.purpose!==purpose||b.lane!==lane);
+ if(selection===":disable"||selection===":inherit"){
+  if(selection===":inherit"&&!mainPurposes.includes(purpose))return {routing:current,bindings:config.bindings};
+  rules.push({purpose,lane,assignment:selection===":disable"?"disabled":"inherit"});
+ }else if(selection){bindings.push({purpose,lane,profile_id:selection});}
+ const routing:RoutingPreferences={...current,rules};
+ return {routing,bindings:materializeRouting({...config,routing,bindings})};
 }

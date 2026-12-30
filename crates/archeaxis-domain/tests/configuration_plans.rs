@@ -70,6 +70,7 @@ fn cloud_profiles_affect_the_saved_identity_but_never_create_local_plans() {
         providers: Default::default(),
         options: Default::default(),
         speech: None,
+        routing: None,
         profiles: Default::default(),
         bindings: vec![],
     };

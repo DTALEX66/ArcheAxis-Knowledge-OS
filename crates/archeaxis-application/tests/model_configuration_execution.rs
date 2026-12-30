@@ -96,6 +96,7 @@ async fn configured_deep_executes_exact_destination_and_rejects_changed_revision
         providers: Default::default(),
         options: Default::default(),
         speech: None,
+        routing: None,
         profiles: BTreeMap::from([(
             "deep".into(),
             Profile {

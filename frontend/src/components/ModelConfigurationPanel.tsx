@@ -14,7 +14,7 @@ import { ScanSearch } from "lucide-react";
 import { diagnoseModelConnection } from "../runtime/modelConnection";
 import { addLocalProfile, fillLocalBindings, localDirectoryBase, lmStudio, type LocalOption, type LocalChoices, LM_STUDIO_DEFAULT_MAX_TOKENS } from "../runtime/lmStudioPreset";
 import type { ModelConfiguration, ModelPurpose, ModelLane, ModelProfile } from "../api/generated/model-configuration-contract";
-import { modelCategories, candidateForPurpose, fillMainModel } from "../runtime/modelPurposeCategories";
+import { modelCategories, candidateForPurpose, mainPurposes, emptyRouting, changeMainModel, changePurposeAssignment, ruleFor, materializeRouting } from "../runtime/modelPurposeCategories";
 import "./ModelConfiguration.css";
 const lanes: ModelLane[] = ["fast","deep"];
 const purposeNames: Record<ModelPurpose,string> = {
@@ -66,6 +66,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const [draftProfiles,setDraftProfiles]=useState<ModelConfiguration["profiles"]>({});
  const [profileEdited,setProfileEdited]=useState(false);
  const [profileId,setProfileId]=useState("local"); const [profile,setProfile]=useState<ModelProfile>(blank);
+ const [preferences,setPreferences]=useState<ModelConfiguration["routing"]>();
  const [bindings,setBindings]=useState<ModelConfiguration["bindings"]>([]);const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);
  const [connectionStatus,setConnectionStatus]=useState<ConnectionStatus>({status:"idle"});
  const [failure,setFailure]=useState<{action:string;origin:unknown}|null>(null);
@@ -115,7 +116,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  function profilesWithEdit(){return {...draftProfiles,...(profileEdited||Object.hasOwn(draftProfiles,profileId)?{[profileId]:profile}:{})};}
  // Saving commits every edited profile, including those no longer selected.
  const draft=profilesWithEdit();
- const routing={profiles:draft,bindings,providers:draftProviders,options:draftOptions};
+ const routing={profiles:draft,bindings,providers:draftProviders,options:draftOptions,routing:preferences};
  const currentOption=draftOptions[profileId];const currentProvider=currentOption&&draftProviders[currentOption.provider_id];
  // The worker appends /models or /chat/completions directly to this address.
  // Show exactly what will be written, including edits on another draft tab.
@@ -131,7 +132,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const oldRoot=profile.protocol==="openai"&&snapshot?.profiles[profileId]?.protocol==="openai"&&
    snapshot.profiles[profileId].endpoint===profile.endpoint&&!profile.endpoint.endsWith("/v1")&&
    localDirectoryBase(profile.endpoint,profile.protocol);
- const changed=!!snapshot&&(!sameValue(snapshot.profiles,draft)||!sameValue(snapshot.bindings,bindings)||!sameValue(snapshot.providers??{},draftProviders)||!sameValue(snapshot.options??{},draftOptions));
+ const changed=!!snapshot&&(!sameValue(snapshot.profiles,draft)||!sameValue(snapshot.bindings,bindings)||!sameValue(snapshot.providers??{},draftProviders)||!sameValue(snapshot.options??{},draftOptions)||!sameValue(snapshot.routing??emptyRouting(),preferences??emptyRouting()));
  const invalidCredentials=!validConfigurationCredentials(saveProfiles,snapshot?.profiles??{});
  const dirty=changed||!!secret||showStructured;
  useEffect(()=>{
@@ -158,8 +159,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
    editProfile({...profile,credential_ref:reference});setMessage("凭证已存入本机安全存储；请保存配置以绑定引用。");
   }catch{setFailure({action:"凭证写入错误",origin:{operation:"model_credential_create",result:"unconfirmed"}});setMessage("安全存储写入失败，输入已清空。");}finally{setSecret("");setBusy(false);}
  }
- async function load(){setDirectory(null);clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
- async function save(){if(!snapshot||!changed)return;if(invalidCredentials){setMessage(credentialWarning);return;}setDirectory(null);clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:saveProfiles,bindings,...(Object.keys(draftProviders).length?{providers:draftProviders}:{}),...(Object.keys(draftOptions).length?{options:draftOptions}:{})};const value=await saveConfiguration(configuration,snapshot.profiles);setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
+ async function load(){setDirectory(null);clearFeedback();const request=++configurationRequest.current;setBusy(true);try{const value=await coreCommand<ModelConfiguration>("model_configuration_get");if(request!==configurationRequest.current)return;setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setPreferences(value.routing);const id=(materialBudgetLane?value.bindings.find(binding=>binding.purpose==="material"&&binding.lane===materialBudgetLane)?.profile_id:undefined)??(materialBudgetLane?"":Object.keys(value.profiles)[0]??"local");setProfileId(id);setProfile(Object.hasOwn(value.profiles,id)?value.profiles[id]:blank);setProfileEdited(false);setMessage(`已读取版本 ${value.revision}；保存后新请求使用用途绑定。`);}catch(error){if(request===configurationRequest.current){setFailure({action:"模型配置读取错误",origin:error});setMessage("配置读取失败，已保留草稿。");}}finally{if(request===configurationRequest.current)setBusy(false);}}
+ async function save(){if(!snapshot||!changed)return;if(invalidCredentials){setMessage(credentialWarning);return;}setDirectory(null);clearFeedback();setBusy(true);try{const configuration={...snapshot,profiles:saveProfiles,bindings:materializeRouting({...routing,profiles:saveProfiles}),...(preferences?{routing:preferences}:{}),...(Object.keys(draftProviders).length?{providers:draftProviders}:{}),...(Object.keys(draftOptions).length?{options:draftOptions}:{})};const value=await saveConfiguration(configuration,snapshot.profiles);setSnapshot(value);setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setPreferences(value.routing);setProfile(value.profiles[profileId]??profile);setProfileEdited(false);setMessage(materialBudgetLane?`已保存版本 ${value.revision}；请回到材料问答点击“预览材料提问”，核对后确认新请求。旧请求不会重试。`:`已保存版本 ${value.revision}，新请求生效。`);}catch(error){
    const status=(error as {status?:unknown}|null)?.status;
    setFailure({action:"模型配置保存错误",origin:error});
    setMessage(typeof status==="number"&&[400,401,403,409,422].includes(status)
@@ -179,7 +180,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
    const saved=draftOnly&&snapshot?snapshot:await coreCommand<ModelConfiguration>("model_configuration_get");
    if(request!==presetRequest.current)return;
    // Draft edits can be retained but never expand the list of contacted services.
-   const configuration=draftOnly?{...saved,profiles:profilesWithEdit(),bindings,...(Object.keys(draftProviders).length?{providers:draftProviders}:{}),...(Object.keys(draftOptions).length?{options:draftOptions}:{})}:saved;
+   const configuration=draftOnly?{...saved,profiles:profilesWithEdit(),bindings,...(preferences?{routing:preferences}:{}),...(Object.keys(draftProviders).length?{providers:draftProviders}:{}),...(Object.keys(draftOptions).length?{options:draftOptions}:{})}:saved;
    setDirectory({request,configuration,saved:saved.profiles,draftOnly});
   }catch(error){
    if(request===presetRequest.current)setQuickMessage(reportFailure(error,"模型配置读取错误"));
@@ -200,7 +201,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
    const value=draftMode?next:await saveConfiguration(next,current.profiles);
    if(request!==presetRequest.current)return;
    if(!draftOnly)setSnapshot(draftMode?current:value);
-   setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setProfileId(id);setProfile(value.profiles[id]??blank);setProfileEdited(false);
+   setDraftProviders(value.providers??{});setDraftOptions(value.options??{});setDraftProfiles(value.profiles);setBindings(value.bindings);setPreferences(value.routing);setProfileId(id);setProfile(value.profiles[id]??blank);setProfileEdited(false);
    if(single)setMessage("所选模型已在配置草稿中，用途保持不变。");
    else if(draftOnly)setMessage("已补齐缺失的用途绑定，保存后生效。");
    else setQuickMessage("已保存所选模型，新配置输出预算为 4096，已有配置与绑定保留。");
@@ -360,16 +361,20 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
     <section className="model-purpose-section" aria-label="各用途使用的配置">
      <h3>各用途使用的配置</h3>
      <p>按领域分配模型。已配置不代表已完成真实推理或业务验收；没有绑定的用途不会自动外发请求。</p>
-     <div className="model-main-assignment"><h4>主模型</h4><p>使用当前配置补齐兼容语言及科研链路，保留已有领域绑定。</p>
-      <div className="model-profile-actions">{lanes.map(lane=><AaosButton key={lane} disabled={!profileId||!Object.hasOwn(draft,profileId)} onClick={()=>{editing();setBindings(fillMainModel(routing,profileId,lane));}}>应用当前模型至未绑定{lane==="fast"?"快速":"深度"}链路</AaosButton>)}</div>
+     <div className="model-main-assignment"><h4>主模型</h4><p>按快速、深度分别设置一个或多个主模型。按顺序在保存时为兼容用途分配模型，保留手动绑定和禁用项。运行失败不会自动换模型。</p>
+      {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
+       {mains.length?<ol className="model-main-list">{mains.map((m,index)=><li key={m.profile_id}><span>{m.profile_id}</span><AaosButton variant="ghost" disabled={index===0} aria-label={label+"设为首选 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"first");setPreferences(next.routing);setBindings(next.bindings);}}>首选</AaosButton><AaosButton variant="ghost" aria-label={label+"移除主模型 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"remove");setPreferences(next.routing);setBindings(next.bindings);}}>移除</AaosButton></li>)}</ol>:<span>未设置主模型</span>}
+       <AaosButton disabled={!canAdd||mains.some(m=>m.profile_id===profileId)||((preferences?.main_models.length??0)>=64)} onClick={()=>{editing();const next=changeMainModel(routing,profileId,lane,"add");setPreferences(next.routing);setBindings(next.bindings);}}>加入当前模型至{label}主模型</AaosButton></div>;})}
      </div>
      <table className="model-purpose-matrix"><thead><tr><th scope="col">领域 / 用途</th><th scope="col">快速</th><th scope="col">深度</th></tr></thead>
       {modelCategories.map(category=><tbody key={category.name}><tr className="model-category-heading"><th colSpan={3} scope="rowgroup">{category.name}</th></tr>
        {category.purposes.length===0?<tr><td colSpan={3}>已保留扩展位置；尚未接入执行器。</td></tr>:category.purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}</th>{lanes.map(lane=>{
-       const boundId=bindings.find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??"";
+       const boundId=materializeRouting(routing).find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??"";
        const options=ids.filter(id=>candidateForPurpose(routing,id,purpose)||id===boundId);
-       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select className="aaos-input" value={boundId} onChange={e=>{editing();setBindings([...bindings.filter(b=>b.purpose!==purpose||b.lane!==lane),...(e.target.value?[{purpose,lane,profile_id:e.target.value}]:[])]);}}>
-        <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
+       const rule=ruleFor(routing,purpose,lane);
+       const selection=rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
+       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
+        <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit">随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
        </select></label></td>;})}</tr>)}
       </tbody>)}
      </table>

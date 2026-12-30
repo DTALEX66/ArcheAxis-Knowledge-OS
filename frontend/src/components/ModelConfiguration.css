@@ -134,3 +134,9 @@
 }
 .model-main-assignment { display:grid; gap:8px; padding-block:4px 12px; }
 .model-purpose-matrix .model-category-heading th { width:auto; padding-block:12px 6px; font-weight:600; color:var(--ax-fg); }
+.model-main-lane { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding-block:6px; border-bottom:1px solid var(--ax-border); }
+.model-main-lane > strong,.model-main-list { grid-column:1/-1; }
+.model-main-list { display:grid; gap:5px; margin:0; padding-inline-start:24px; }
+.model-main-list li { overflow-wrap:anywhere; }
+.model-main-list li > span { margin-inline-end:8px; }
+.model-main-lane > .aaos-button { justify-self:start; grid-column:1/-1; }

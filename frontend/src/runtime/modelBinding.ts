@@ -2,12 +2,15 @@ import { coreCommand } from "../api/core";
 import type { ModelConfiguration, ModelLane, ModelPurpose, ResolvedModel } from "../api/generated/model-configuration-contract";
 
 export class ModelBindingRequiredError extends Error {
-  constructor() { super("DEEP 尚未配置，请先在设置保存本地模型与用途绑定。"); }
+  constructor(message = "DEEP 尚未配置，请先在设置保存本地模型与用途绑定。") { super(message); }
 }
 
 /** Resolve once before preview/admission. Replays must use the frozen result. */
 export async function resolveProductModel(purpose: ModelPurpose, lane: ModelLane): Promise<ResolvedModel | null> {
   const configuration = await coreCommand<ModelConfiguration>("model_configuration_get");
+  if (configuration.routing?.rules.some(rule=>rule.purpose===purpose&&rule.lane===lane&&rule.assignment==="disabled")) {
+    throw new ModelBindingRequiredError("当前用途已禁用。可在设置 → 模型与连接中更改，不会自动切换模型。");
+  }
   if (configuration.revision === 0) {
     if (lane === "deep") throw new ModelBindingRequiredError();
     return null;

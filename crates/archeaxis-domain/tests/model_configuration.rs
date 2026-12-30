@@ -10,6 +10,7 @@ fn configuration() -> Configuration {
         providers: Default::default(),
         options: Default::default(),
         speech: None,
+        routing: None,
         profiles: BTreeMap::from([(
             "local".into(),
             Profile {
@@ -626,4 +627,88 @@ fn course_bound_deep_profile_cannot_be_replaced_with_other_local_profile() {
         ..pin
     };
     assert!(new_pin.resolve(&conn, "synthetic-model").is_err());
+}
+
+#[test]
+fn main_preferences_persist_and_validate_materialized_assignments_without_runtime_fallback() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("routing.sqlite");
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    let identity = read(&conn).unwrap();
+    let mut next = configuration();
+    next.workspace_id = identity.workspace_id;
+    next.restore_epoch = identity.restore_epoch;
+    let second = Profile {
+        model: "secondary".into(),
+        ..next.profiles["local"].clone()
+    };
+    next.profiles.insert("secondary".into(), second);
+    next.routing = Some(RoutingPreferences {
+        main_models: vec![
+            MainModel {
+                lane: Lane::Fast,
+                profile_id: "local".into(),
+            },
+            MainModel {
+                lane: Lane::Fast,
+                profile_id: "secondary".into(),
+            },
+        ],
+        rules: vec![
+            PurposeRule {
+                purpose: Purpose::Answer,
+                lane: Lane::Fast,
+                assignment: Assignment::Inherit,
+            },
+            PurposeRule {
+                purpose: Purpose::Material,
+                lane: Lane::Fast,
+                assignment: Assignment::Disabled,
+            },
+        ],
+    });
+    let saved = put(&mut conn, 0, next).unwrap();
+    assert_eq!(
+        resolve(&conn, Purpose::Answer, Lane::Fast)
+            .unwrap()
+            .profile_id,
+        "local"
+    );
+    assert!(
+        matches!(resolve(&conn, Purpose::Material, Lane::Fast), Err(rusqlite::Error::InvalidParameterName(reason)) if reason == "MODEL_PURPOSE_DISABLED")
+    );
+    drop(conn);
+    let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    assert_eq!(read(&conn).unwrap(), saved);
+    let mut forged = saved.clone();
+    forged.bindings[0].profile_id = "secondary".into();
+    assert!(put(&mut conn, saved.revision, forged).is_err());
+    let mut forged = saved.clone();
+    forged.bindings.push(Binding {
+        purpose: Purpose::Material,
+        lane: Lane::Fast,
+        profile_id: "local".into(),
+    });
+    assert!(put(&mut conn, saved.revision, forged).is_err());
+    let mut reordered = saved.clone();
+    reordered.routing.as_mut().unwrap().main_models.swap(0, 1);
+    assert!(put(&mut conn, saved.revision, reordered.clone()).is_err());
+    reordered.bindings[0].profile_id = "secondary".into();
+    let updated = put(&mut conn, saved.revision, reordered).unwrap();
+    assert_eq!(
+        resolve(&conn, Purpose::Answer, Lane::Fast)
+            .unwrap()
+            .profile_id,
+        "secondary"
+    );
+    assert_eq!(
+        resolve(&conn, Purpose::Retest, Lane::Deep)
+            .unwrap()
+            .profile_id,
+        "local"
+    );
+    assert!(
+        matches!(resolve(&conn, Purpose::Material, Lane::Fast), Err(rusqlite::Error::InvalidParameterName(reason)) if reason == "MODEL_PURPOSE_DISABLED")
+    );
+    assert_eq!(read(&conn).unwrap(), updated);
 }
