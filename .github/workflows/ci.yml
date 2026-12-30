@@ -343,8 +343,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked compatibility dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Compile and import compatibility surface
         run: |
           python -m compileall -q app shared knowledge_base scripts
@@ -378,8 +380,10 @@ jobs:
 
       - name: Install locked minimal lint dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
 
       - name: Validate repository naming and encoding conventions
         run: python scripts/check_repository_conventions.py --source head
@@ -434,8 +438,10 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
       - name: Build wheel from locked backend
         run: |
-          uv export --frozen --only-group build --no-emit-project --format requirements-txt --output-file locked-build.txt
-          python -m pip install --require-hashes -r locked-build.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group build --no-emit-project --format requirements-txt --output-file "$artifacts/locked-build.txt"
+          python -m pip install --require-hashes -r "$artifacts/locked-build.txt"
           uv build --python "$(command -v python)" --wheel --no-build-isolation --out-dir .project-local/task-runtime/wheel-smoke/dist
           python - <<'PY'
           from pathlib import Path
@@ -502,8 +508,10 @@ jobs:
           # so a stale or shadowing distribution can never silently win again.
           PYTHONPATH: ""
         run: |
-          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file locked-runtime.txt
-          python -m pip install --require-hashes -r locked-runtime.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file "$artifacts/locked-runtime.txt"
+          python -m pip install --require-hashes -r "$artifacts/locked-runtime.txt"
           python -m pip install --no-deps --force-reinstall .project-local/task-runtime/wheel-smoke/dist/*.whl
           python -m pip check
           python -m pip uninstall --yes setuptools wheel jaraco.context
@@ -739,10 +747,12 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked browser test dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
-          uv export --frozen --only-group browser --no-emit-project --format requirements-txt --output-file locked-browser.txt
-          uv pip install --system --require-hashes -r locked-browser.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
+          uv export --frozen --only-group browser --no-emit-project --format requirements-txt --output-file "$artifacts/locked-browser.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-browser.txt"
       - name: Prepare preinstalled Chromium in the project cache
         run: |
           python - <<'PY'
@@ -804,8 +814,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked minimal runtime smoke dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          $artifacts = Join-Path $env:ARCHEAXIS_RUN_ROOT 'artifacts'
+          New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Migrate fresh Windows runtime
         env:
           ARCHEAXIS_DATA_DIR: ${{ runner.temp }}\cognitive-windows-runtime
@@ -841,10 +853,12 @@ jobs:
       - name: Install locked scheduler runtime
         shell: bash
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
-          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file locked-ci-adapters.txt
-          uv pip install --system --require-hashes -r locked-ci-adapters.txt
+          artifacts="$(cygpath -u "$ARCHEAXIS_RUN_ROOT")/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
+          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci-adapters.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci-adapters.txt"
           # Bind worker tests to the interpreter that received the locked adapters,
           # after setup-python rather than the runner's initial Python.
           python -B scripts/runtime/dev.py --github-env
@@ -1052,8 +1066,10 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked contract check dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Run vNext contract structural gate
         run: python scripts/ci/check_vnext_contracts.py
       - name: Reject generated vocabulary drift
@@ -1086,12 +1102,16 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Install locked worker regression dependencies
         run: |
-          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file locked-ci.txt
-          uv pip install --system --require-hashes -r locked-ci.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci.txt"
       - name: Install locked adapter dependencies for worker regressions
         run: |
-          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file locked-ci-adapters.txt
-          uv pip install --system --require-hashes -r locked-ci-adapters.txt
+          artifacts="$ARCHEAXIS_RUN_ROOT/artifacts"
+          mkdir -p "$artifacts"
+          uv export --frozen --only-group ci-adapters --no-emit-project --format requirements-txt --output-file "$artifacts/locked-ci-adapters.txt"
+          uv pip install --system --require-hashes -r "$artifacts/locked-ci-adapters.txt"
       - name: Run byte-faithful worker regressions and actual report schema
         run: python -B -m unittest discover -s tests/workers -p "test_*.py"
 

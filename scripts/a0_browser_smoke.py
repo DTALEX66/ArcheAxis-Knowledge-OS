@@ -2365,18 +2365,36 @@ def read_model_settings_surface(browser, viewport, problems):
         settings.get_by_role("heading",name="配置目录",exact=True).scroll_into_view_if_needed()
         page.screenshot(path=str(directory))
         checks={}
+        consent=settings.get_by_role("checkbox",name="允许本次固定合成文本推理，可能存在未知用量或费用",exact=True)
+        consent.scroll_into_view_if_needed()
+        assert not consent.is_checked()
+        assert settings.get_by_role("button",name="验证固定文本推理",exact=True).is_disabled()
+        consent_layout=consent.evaluate("""el=>{const r=el.getBoundingClientRect();
+          const l=el.closest('label').getBoundingClientRect();
+          return {width:r.width,height:r.height,labelHeight:l.height,labelWidth:l.width,
+                  offset:r.left-l.left,topOffset:r.top-l.top};}""")
+        assert 16<=consent_layout["width"]<=24 and 16<=consent_layout["height"]<=24,consent_layout
+        assert consent_layout["labelHeight"]>=32 and consent_layout["offset"]<=12,consent_layout
+        checks["consent_layout"]=consent_layout
         for name in ("学习课程 / 深度","科研分析 / 深度","检索重排 / 快速","本机语音识别","本机语音合成"):
             control=settings.get_by_role("combobox",name=name,exact=True)
             control.scroll_into_view_if_needed()
             box=visible_control_box(control)
             assert box["reachable"] and box["height"] >= 24 and box["width"] >= 72, (name,box)
             checks[name]=box
+        main_shot=ARTIFACTS / f"model-settings-main-white-{label}.png"
+        settings.get_by_role("heading",name="主模型",exact=True).evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        page.screenshot(path=str(main_shot))
         matrix_shot=ARTIFACTS / f"model-settings-matrix-white-{label}.png"
-        settings.get_by_role("heading",name="主模型",exact=True).scroll_into_view_if_needed()
+        matrix.locator("thead").evaluate("el=>el.scrollIntoView({block:'start',behavior:'instant'})")
         page.screenshot(path=str(matrix_shot))
+        audio_shot=ARTIFACTS / f"model-settings-matrix-audio-white-{label}.png"
+        settings.get_by_role("combobox",name="本机语音识别",exact=True).evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        page.screenshot(path=str(audio_shot))
         return {"evidence":"SIMULATED_HOST_CORE_FIXTURE","viewport":label,
                 "model_config_revision":7,"read_only":True,"controls":checks,
-                "directory":_recorded(directory),"matrix":_recorded(matrix_shot)}
+                "directory":_recorded(directory),"main":_recorded(main_shot),
+                "matrix":_recorded(matrix_shot),"audio_matrix":_recorded(audio_shot)}
     finally:
         context.close()
 

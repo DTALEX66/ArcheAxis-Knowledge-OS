@@ -168,9 +168,50 @@ def test_ci_minimal_jobs_include_runtime_server_without_editable_install() -> No
     assert "uvicorn[standard]>=0.22" in ci_group
     assert "playwright>=1.61,<1.62" in ci_group
     assert "uv export --frozen --only-group ci" in test_job
-    assert "--require-hashes -r locked-ci.txt" in test_job
+    assert '--require-hashes -r "$artifacts/locked-ci.txt"' in test_job
     assert "uv pip install --system --no-deps -e ." not in test_job
     assert "fetch-depth: 0" in test_job
+
+
+def test_locked_dependency_exports_stay_out_of_source_identity() -> None:
+    """Temporary locked exports must not pollute the exact CI source tree."""
+    import re
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    exports = re.findall(r'uv export[^\n]*--output-file ([^\n]+)', workflow)
+    assert len(exports) >= 12
+    assert all(value.startswith('"$artifacts/locked-') for value in exports)
+    for value in exports:
+        assert '--require-hashes -r ' + value in workflow
+    scheduler = _job_section(workflow, "rust-vnext", "contracts-vnext")
+    assert 'artifacts="$(cygpath -u "$ARCHEAXIS_RUN_ROOT")/artifacts"' in scheduler
+    assert 'mkdir -p "$artifacts"' in scheduler
+    assert 'python -B scripts/runtime/dev.py --github-env' in scheduler
+
+
+def test_owned_run_exports_preserve_committed_source_identity(tmp_path: Path) -> None:
+    import subprocess
+    from scripts.runtime.dev import worktree_identity
+
+    def run(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    run("init", "-q")
+    run("config", "user.name", "CI fixture")
+    run("config", "user.email", "ci-fixture@example.invalid")
+    (tmp_path / ".gitignore").write_text(".project-local/\n", encoding="utf-8")
+    run("add", ".gitignore")
+    run("commit", "-qm", "tracked fixture")
+    clean = worktree_identity(tmp_path)
+    assert clean[0] is False
+    misplaced = tmp_path / "locked-ci.txt"
+    misplaced.write_text("synthetic locked export", encoding="utf-8")
+    assert worktree_identity(tmp_path)[0] is True
+    destination = tmp_path / ".project-local" / "runs" / "fixture" / "artifacts"
+    destination.mkdir(parents=True)
+    misplaced.rename(destination / "locked-ci.txt")
+    assert worktree_identity(tmp_path) == clean
+    (tmp_path / ".gitignore").write_text(".project-local/\nreal-source/\n", encoding="utf-8")
+    assert worktree_identity(tmp_path)[0] is True
 
 
 def test_desktop_runtime_declares_local_asr_dependency() -> None:

@@ -155,3 +155,38 @@
 .stitch-settings-models .model-settings-view p { margin-block:3px; }
 .stitch-settings-models .model-settings-view .model-quick-start .mdl-start { padding-block:8px; }
 .stitch-settings-models .model-settings-view .mdl-detail { margin-block-start:3px; padding-block-start:7px; }
+
+/* P19 form-control exception: the generic settings rule stretches every
+   input to full width, including checkboxes. A consent label is one compact,
+   click-friendly row; the native checkbox itself stays a normal control. */
+.stitch-settings-models .model-settings-view label:has(> input[type="checkbox"]) {
+  display:flex; align-items:center; gap:10px; min-height:36px; width:fit-content; max-width:100%;
+  cursor:pointer; line-height:1.5;
+}
+.stitch-settings-models .model-settings-view label > input[type="checkbox"] {
+  appearance:auto; flex:0 0 20px; width:20px; height:20px; min-height:20px; padding:0; margin:0;
+  accent-color:var(--aaos-primary); cursor:pointer;
+}
+.stitch-settings-models .model-settings-view label > input[type="checkbox"]:disabled { cursor:not-allowed; }
+.stitch-settings-models .model-settings-view .model-main-assignment {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 20px;
+}
+.stitch-settings-models .model-main-assignment > :is(h4,p) { grid-column:1/-1; }
+.stitch-settings-models .model-main-lane { min-inline-size:0; align-content:start; }
+@container content (max-width:735px) {
+  .stitch-settings-models .model-settings-view .model-main-assignment { grid-template-columns:minmax(0,1fr); }
+}
+/* Semantic table hierarchy, no embedded opaque admin-grid shell. */
+.stitch-settings-models .model-settings-view .model-purpose-matrix :is(th,td) {
+  padding:7px 10px; border-color:var(--ax-border-subtle);
+}
+.stitch-settings-models .model-purpose-matrix th[scope="row"] {
+  background:transparent; font-weight:500; color:var(--ax-fg);
+}
+.stitch-settings-models .model-purpose-matrix :is(thead th,.model-category-heading th) {
+  background:color-mix(in srgb,var(--commercial-panel) 50%,transparent);
+  font-weight:600; color:var(--ax-fg);
+}
+.stitch-settings-models .model-purpose-matrix th[scope="row"] > small {
+  display:block; line-height:1.45; font-weight:400; color:var(--ax-fg-secondary);
+}
