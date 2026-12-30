@@ -257,6 +257,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "cloud_unknown_cost_confirmed": {
+          "type": "boolean"
+        },
+        "cloud_upload_confirmed": {
+          "type": "boolean"
+        },
         "session_id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]+$",
@@ -402,6 +408,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
         "schema": {
           "const": "archeaxis.conversation-plan/v1"
         },
@@ -436,7 +446,7 @@
           "const": "BUFFERED"
         },
         "destination": {
-          "const": "LOCAL_LOOPBACK_ONLY"
+          "enum": ["LOCAL_LOOPBACK_ONLY","PRIVATE_NETWORK","PUBLIC_HTTPS"]
         },
         "destination_candidates": {
           "type": "array",
@@ -450,7 +460,8 @@
         "model_binding": {
           "enum": [
             "legacy_owned_local_probe",
-            "frozen_purpose_profile"
+            "frozen_purpose_profile",
+            "frozen_conversation_provider"
           ]
         },
         "usage": {
@@ -557,6 +568,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "external_context": {
+          "type": "string",
+          "maxLength": 128000
+        },
         "schema": {
           "const": "archeaxis.conversation-preview/v1"
         },
@@ -820,6 +835,22 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "external_consent": {
+          "type": "object",
+          "properties": {
+            "upload_confirmed": {
+              "type": "boolean"
+            },
+            "unknown_cost_confirmed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "upload_confirmed",
+            "unknown_cost_confirmed"
+          ],
+          "additionalProperties": false
+        },
         "request_id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]+$",

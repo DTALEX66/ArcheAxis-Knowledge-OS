@@ -718,3 +718,123 @@ async fn material_learning_rejects_general_companion_worker_policy() {
         0
     );
 }
+
+#[tokio::test]
+async fn configured_cloud_companion_requires_exact_preview_and_per_request_consent() {
+    use archeaxis_domain::model_configuration::*;
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("worker.py");
+    std::fs::write(
+        &script,
+        "raise AssertionError('legacy worker must never run')",
+    )
+    .unwrap();
+    let provider_source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../services/python-workers/machine/provider_worker.py")
+        .canonicalize()
+        .unwrap();
+    let source=r#"
+import importlib.util,json,socket,sys
+from pathlib import Path
+from types import SimpleNamespace
+def blocked(*a,**kw): raise AssertionError('no live transport')
+socket.getaddrinfo=socket.create_connection=socket.socket.connect=blocked
+spec=importlib.util.spec_from_file_location('cloud',__SOURCE__)
+worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
+def vault(ref):
+    assert ref=='aak_cred_'+'a'*32
+    return bytearray(b'SYNTHETIC_ONLY')
+def send(conn,url,body,headers,media,remaining):
+    assert url=='https://api.openai.com/v1/chat/completions'
+    assert b'conversation question' in body and b'Untrusted context' in body and b'Do not claim to execute tools' in body
+    Path(__file__).with_name('called').write_text('once')
+    return SimpleNamespace(url=url,status=200,headers={'content-type':media},body=json.dumps({'model':'user-cloud','choices':[{'message':{'content':'candidate companion only'},'finish_reason':'stop'}],'usage':{'prompt_tokens':12,'completion_tokens':2}}).encode())
+print(json.dumps(worker.run(sys.stdin.buffer,resolver=vault,send=send)))
+"#.replace("__SOURCE__",&serde_json::to_string(&provider_source).unwrap());
+    std::fs::write(dir.path().join("provider_worker.py"), source).unwrap();
+    let executor = open(dir.path(), &script).await;
+    let config = executor
+        .store()
+        .submit_wait(|conn| {
+            let mut c = read(conn).unwrap();
+            let credential = Some(format!("aak_cred_{}", "a".repeat(32)));
+            c.providers.insert(
+                "cloud".into(),
+                Provider {
+                    name: "Cloud".into(),
+                    destination: Destination::Cloud,
+                    protocol: "openai-buffered".into(),
+                    endpoint: "https://api.openai.com/v1".into(),
+                    auth: "bearer".into(),
+                    credential_ref: credential.clone(),
+                },
+            );
+            c.profiles.insert(
+                "cloud".into(),
+                Profile {
+                    protocol: "openai-buffered".into(),
+                    endpoint: "https://api.openai.com/v1".into(),
+                    model: "user-cloud".into(),
+                    credential_ref: credential,
+                    max_tokens: 256,
+                    timeout_s: 10,
+                },
+            );
+            c.options.insert(
+                "cloud".into(),
+                ModelOptions {
+                    name: "Cloud".into(),
+                    provider_id: "cloud".into(),
+                    context_tokens: 8192,
+                    concurrency: 1,
+                    capabilities: vec!["text".into()],
+                    parameters: Default::default(),
+                },
+            );
+            c.bindings.push(Binding {
+                purpose: Purpose::Companion,
+                lane: Lane::Fast,
+                profile_id: "cloud".into(),
+            });
+            put(conn, 0, c).unwrap();
+            resolve(conn, Purpose::Companion, Lane::Fast).unwrap()
+        })
+        .await
+        .unwrap();
+    let router = archeaxis_api::runtime::router(executor);
+    create(&router, "cloud_session").await;
+    let mut request = body("cloud_session", "cloud_request");
+    request["model_configuration"] = json!(config);
+    request["model"] = json!("user-cloud");
+    let path = "/api/v1/conversation/requests";
+    let (status, preview) = call(&router, path, request.clone()).await;
+    assert_eq!(status, 200, "{preview}");
+    assert_eq!(preview["network_performed"], false);
+    assert_eq!(preview["plan"]["destination"], "PUBLIC_HTTPS");
+    assert_eq!(
+        preview["plan"]["context_sha256"],
+        hash(preview["external_context"].as_str().unwrap().as_bytes())
+    );
+    let mut confirmed = request;
+    confirmed["preview"] = json!(false);
+    confirmed["confirmed_plan_sha256"] = preview["plan_sha256"].clone();
+    assert_eq!(call(&router, path, confirmed.clone()).await.0, 403);
+    confirmed["cloud_upload_confirmed"] = json!(true);
+    assert_eq!(call(&router, path, confirmed.clone()).await.0, 403);
+    confirmed["cloud_unknown_cost_confirmed"] = json!(true);
+    let mut altered = confirmed.clone();
+    altered["question"] = json!("different");
+    assert_eq!(call(&router, path, altered).await.0, 403);
+    assert!(!dir.path().join("called").exists());
+    let (status, receipt) = call(&router, path, confirmed.clone()).await;
+    assert_eq!(status, 200, "{receipt}");
+    assert_eq!(receipt["state"], "completed", "{receipt}");
+    assert_eq!(receipt["answer"]["answer"], "candidate companion only");
+    assert_eq!(receipt["answer"]["answer_policy"], "companion_general");
+    assert_eq!(receipt["grants_knowledge_acceptance"], false);
+    assert_eq!(receipt["plan_sha256"], preview["plan_sha256"]);
+    assert!(dir.path().join("called").exists());
+    std::fs::remove_file(dir.path().join("called")).unwrap();
+    assert_eq!(call(&router, path, confirmed).await.1, receipt);
+    assert!(!dir.path().join("called").exists());
+}

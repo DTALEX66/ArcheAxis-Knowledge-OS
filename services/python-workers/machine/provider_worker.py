@@ -185,6 +185,41 @@ def material(frame):
 
 
 
+def conversation(frame):
+    """Separate admission shape; an arbitrary material plan is not a conversation."""
+    keys(frame,"plan context provider external_consent")
+    plan=frame["plan"]
+    req=plan["request"]
+    keys(req,"session_id request_id purpose material selection question model model_configuration max_tokens timeout_s preview confirmed_plan_sha256")
+    config=req["model_configuration"]
+    keys(config,"schema workspace_id restore_epoch configuration_revision configuration_sha256 purpose lane profile_id profile","options provider")
+    scope_valid(config["workspace_id"],config["restore_epoch"],config["configuration_revision"],config["profile_id"],req["request_id"])
+    require(cloud._token(req["session_id"]) and config["schema"]=="archeaxis.resolved-model/v1" and cloud._sha(config["configuration_sha256"])
+            and config["lane"] in ("fast","deep") and config.get("provider")==frame["provider"])
+    purpose=req["purpose"]
+    require(purpose in ("companion","material_learning") and config["purpose"]==("companion" if purpose=="companion" else "material"))
+    policy="companion_general" if purpose=="companion" else "grounded"
+    require((purpose=="companion" and req["material"] is None and req["selection"] is None and plan["material_proof"] is None)
+            or (purpose=="material_learning" and isinstance(plan["material_proof"],dict) and plan["material_proof"]["material"]==req["material"]
+                and plan["material_proof"]["selection"]==req["selection"]))
+    conn=configuration(config["profile"],frame["provider"],config.get("options"))
+    require(not conn.legacy and conn.destination!="local" and "text" in conn.capabilities,"UNSUPPORTED")
+    context=frame["context"]
+    require(type(context) is str and 0<len(context.encode())<=128000 and hashlib.sha256(context.encode()).hexdigest()==plan["context_sha256"]
+            and type(req["question"]) is str and req["question"].strip() and len(req["question"].encode())<=8192)
+    require(plan["schema"]=="archeaxis.conversation-plan/v1" and plan["model_binding"]=="frozen_conversation_provider"
+            and plan["workspace_id"]==config["workspace_id"] and plan["restore_epoch"]==config["restore_epoch"]
+            and plan["destination"]==SCOPE[conn.destination] and plan["destination_candidates"]==[conn.profile["endpoint"]]
+            and plan["answer_policy"]==policy and req["preview"] is False and req["confirmed_plan_sha256"] is None
+            and req["model"]==conn.profile["model"] and cloud._integer(req["max_tokens"],128,conn.profile["max_tokens"])
+            and cloud._integer(req["timeout_s"],1,conn.profile["timeout_s"]))
+    consent=frame["external_consent"]
+    keys(consent,"upload_confirmed unknown_cost_confirmed")
+    authorize(conn,consent["upload_confirmed"],consent["unknown_cost_confirmed"],True)
+    prompt,version=cloud.machine.answer_prompt(context,req["question"],policy,plan["prompt_version"])
+    return conn,req,False,"text",prompt,req["max_tokens"],req["timeout_s"],policy,version
+
+
 def transport(conn, url, body, headers, media, remaining):
     """Public DNS uses the existing pinned, public-only SafeHTTP policy.
 
@@ -297,7 +332,11 @@ def run(stream, *, resolver=vault.read_product_credential, send=transport, cance
     frame = wire.parsed(raw, "INVALID_REQUEST")
     try:
         diagnostic = "schema" in frame
-        conn, req, inventory, feature, prompt, tokens, timeout = probe(frame) if diagnostic else material(frame)
+        conversation_route=not diagnostic and frame.get("plan",{}).get("schema")=="archeaxis.conversation-plan/v1"
+        if conversation_route:
+            conn,req,inventory,feature,prompt,tokens,timeout,policy,version=conversation(frame)
+        else:
+            conn, req, inventory, feature, prompt, tokens, timeout = probe(frame) if diagnostic else material(frame)
     except ProviderError:
         raise
     except Exception:
@@ -372,6 +411,8 @@ def run(stream, *, resolver=vault.read_product_credential, send=transport, cance
                        "finish_reason": reason, "truncated": reason == "length", "usage": usage,
                        "usage_status": "REPORTED" if usage else "UNKNOWN", "cost": None,
                        "cost_status": "UNKNOWN", "provider_stop_state": "UNKNOWN"}
+        if conversation_route:
+            receipt.update(answer_policy=policy,prompt_version=version)
         require(len(wire.encoded(receipt)) < MAX_REPLY, "RESPONSE_LIMIT")
         if secret is not None:
             forbidden = secret.decode("ascii")

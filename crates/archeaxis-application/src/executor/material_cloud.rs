@@ -136,6 +136,140 @@ impl Executor {
         Ok(result)
     }
 
+    /// External conversation uses its own admitted journal and exact preview.
+    /// Never treat a general machine-answer request as an egress authorization.
+    pub async fn conversation_provider_answer(
+        &self,
+        context: String,
+        plan: Value,
+        upload: bool,
+        cost: bool,
+        cancel: Cancellation,
+    ) -> Result<Value, MachineFailure> {
+        let request = &plan["request"];
+        let config: archeaxis_domain::model_configuration::Resolved =
+            serde_json::from_value(request["model_configuration"].clone())
+                .map_err(|_| "CONVERSATION_PROVIDER_INVALID_PLAN")?;
+        let expected = match request["purpose"].as_str() {
+            Some("companion") => Purpose::Companion,
+            Some("material_learning") => Purpose::Material,
+            _ => return Err("CONVERSATION_PROVIDER_INVALID_PLAN".into()),
+        };
+        let dest = config.destination();
+        if !config.supports_external_conversation()
+            || config.purpose != expected
+            || plan["schema"] != "archeaxis.conversation-plan/v1"
+            || plan["model_binding"] != "frozen_conversation_provider"
+            || plan["workspace_id"] != config.workspace_id
+            || plan["restore_epoch"] != config.restore_epoch
+            || plan["destination"] != dest.plan_name()
+            || plan["destination_candidates"] != json!([config.profile.endpoint])
+            || request["preview"] != false
+            || !request["confirmed_plan_sha256"].is_null()
+            || request["model"] != config.profile.model
+            || plan["context_sha256"]
+                != archeaxis_domain::material_question::hash(context.as_bytes())
+            || !upload
+            || dest == Destination::Cloud && !cost
+        {
+            return Err("CONVERSATION_PROVIDER_CONSENT_REQUIRED".into());
+        }
+        let max_tokens = request["max_tokens"]
+            .as_u64()
+            .filter(|n| (128..=config.profile.max_tokens).contains(n))
+            .ok_or("CONVERSATION_PROVIDER_BUDGET")?;
+        let timeout = Duration::from_secs(
+            request["timeout_s"]
+                .as_u64()
+                .filter(|n| (1..=config.profile.timeout_s).contains(n))
+                .ok_or("CONVERSATION_PROVIDER_BUDGET")?,
+        );
+        let permit = self.model_permit(&config.profile_id, config.options.as_ref())?;
+        let pinned = config.clone();
+        let frozen = plan.clone();
+        self.store
+            .submit_wait(move |conn| -> Result<(), String> {
+                archeaxis_domain::model_configuration::assert_current(conn, &pinned)
+                    .map_err(|_| "MODEL_CONFIGURATION_CHANGED")?;
+                archeaxis_domain::character_memory::assert_context_current(
+                    conn,
+                    &frozen["character_context"],
+                )
+                .map_err(|_| "CONVERSATION_CONTEXT_CHANGED")?;
+                let req = &frozen["request"];
+                let session = req["session_id"]
+                    .as_str()
+                    .ok_or("CONVERSATION_SESSION_MISSING")?;
+                let key = format!(
+                    "conversation_session_{}",
+                    archeaxis_domain::material_question::hash(session.as_bytes())
+                );
+                let raw: String = conn
+                    .query_row(
+                        "SELECT value FROM workspace_meta WHERE key=?1",
+                        [key],
+                        |r| r.get(0),
+                    )
+                    .map_err(|_| "CONVERSATION_NOT_ADMITTED")?;
+                let journal: Value =
+                    serde_json::from_str(&raw).map_err(|_| "CONVERSATION_NOT_ADMITTED")?;
+                let admitted = journal["requests"]
+                    .as_array()
+                    .and_then(|rows| rows.iter().find(|r| r["request_id"] == req["request_id"]));
+                if !admitted.is_some_and(|row| {
+                    row["state"] == "EXECUTING"
+                        && row["plan"] == frozen
+                        && row["external_consent"]
+                            == json!({"upload_confirmed":upload,"unknown_cost_confirmed":cost})
+                }) || journal["last_sequence"].as_u64()
+                    != frozen["session_sequence"]
+                        .as_u64()
+                        .and_then(|n| n.checked_add(1))
+                {
+                    return Err("CONVERSATION_ADMISSION_CHANGED".into());
+                }
+                if !req["material"].is_null() {
+                    let m = serde_json::from_value(req["material"].clone())
+                        .map_err(|_| "CONVERSATION_CONTEXT_CHANGED")?;
+                    let s: Option<archeaxis_domain::material_question::Selection> =
+                        serde_json::from_value(req["selection"].clone())
+                            .map_err(|_| "CONVERSATION_CONTEXT_CHANGED")?;
+                    let (_, proof) =
+                        archeaxis_domain::material_question::prepare(conn, &m, s.as_ref())?;
+                    if proof != frozen["material_proof"] {
+                        return Err("CONVERSATION_CONTEXT_CHANGED".into());
+                    }
+                }
+                Ok(())
+            })
+            .await
+            .map_err(|_| "CONVERSATION_FENCE_UNAVAILABLE")??;
+        let frame = json!({"plan":plan,"context":context,"provider":config.provider,"external_consent":{"upload_confirmed":upload,"unknown_cost_confirmed":cost}});
+        let call = Frame {
+            route: Route::Provider,
+            bytes: serde_json::to_vec(&frame).map_err(|_| "CONVERSATION_PROVIDER_INVALID_PLAN")?,
+            model: config.profile.model.clone(),
+            max_tokens,
+            timeout,
+            permit,
+        };
+        let mut result = self.run_provider(call, cancel).await?;
+        let r = result.as_object_mut().ok_or("PROVIDER_INVALID_RESPONSE")?;
+        let policy = r
+            .remove("answer_policy")
+            .ok_or("PROVIDER_INVALID_RESPONSE")?;
+        let version = r
+            .remove("prompt_version")
+            .ok_or("PROVIDER_INVALID_RESPONSE")?;
+        if policy != plan["answer_policy"] || version != plan["prompt_version"] {
+            return Err("PROVIDER_INVALID_RESPONSE".into());
+        }
+        provider::answer_receipt(&config, max_tokens, &result)?;
+        result["answer_policy"] = policy;
+        result["prompt_version"] = version;
+        Ok(result)
+    }
+
     pub async fn model_probe(
         &self,
         probe: &ModelProbe,

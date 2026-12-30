@@ -263,13 +263,20 @@ impl Resolved {
     /// OpenAI-compatible HTTPS chat completion via LiteLLM. Do not infer other
     /// SDK protocols from a connection preset.
     pub fn document_check_configuration(&self) -> Option<serde_json::Value> {
-        let options=self.options.as_ref()?;
-        let provider=self.provider.as_ref()?;
-        if self.purpose!=Purpose::DocumentCheck || self.lane!=super::Lane::Deep
-            || provider.destination!=Destination::Cloud || provider.protocol!="openai-buffered"
-            || provider.auth!="bearer" || !options.has("text") || !options.parameters.is_empty()
-            || self.profile.model.len()>249 || self.profile.model.starts_with("openai/")
-        { return None; }
+        let options = self.options.as_ref()?;
+        let provider = self.provider.as_ref()?;
+        if self.purpose != Purpose::DocumentCheck
+            || self.lane != super::Lane::Deep
+            || provider.destination != Destination::Cloud
+            || provider.protocol != "openai-buffered"
+            || provider.auth != "bearer"
+            || !options.has("text")
+            || !options.parameters.is_empty()
+            || self.profile.model.len() > 249
+            || self.profile.model.starts_with("openai/")
+        {
+            return None;
+        }
         Some(serde_json::json!({
             "provider":"openai","model":format!("openai/{}",self.profile.model),
             "credential_ref":self.profile.credential_ref.as_ref()?,
@@ -306,6 +313,12 @@ impl Resolved {
                 .is_none_or(|o| o.has("text") && o.parameters.is_empty())
     }
 
+    pub fn supports_external_conversation(&self) -> bool {
+        matches!(self.purpose, Purpose::Companion | Purpose::Material)
+            && self.destination() != Destination::Local
+            && self.options.as_ref().is_some_and(|o| o.has("text"))
+    }
+
     pub fn requires_authorized_bridge(&self) -> bool {
         self.purpose == Purpose::Research
             || self.purpose == Purpose::Material
@@ -339,10 +352,16 @@ impl Configuration {
         if let Some(options) = self.options.get(id) {
             return match purpose {
                 Purpose::Material | Purpose::Research => options.has("text"),
-                Purpose::DocumentCheck => self.provider(id).is_some_and(|p|
-                    p.destination==Destination::Cloud && p.protocol=="openai-buffered" && p.auth=="bearer"
-                    && profile.credential_ref.is_some() && options.has("text") && options.parameters.is_empty()
-                    && profile.model.len()<=249 && !profile.model.starts_with("openai/")) ,
+                Purpose::DocumentCheck => self.provider(id).is_some_and(|p| {
+                    p.destination == Destination::Cloud
+                        && p.protocol == "openai-buffered"
+                        && p.auth == "bearer"
+                        && profile.credential_ref.is_some()
+                        && options.has("text")
+                        && options.parameters.is_empty()
+                        && profile.model.len() <= 249
+                        && !profile.model.starts_with("openai/")
+                }),
                 Purpose::Vision => {
                     self.provider(id)
                         .is_some_and(|p| p.destination == Destination::Local)
@@ -353,9 +372,13 @@ impl Configuration {
                         .is_some_and(|p| p.destination == Destination::Local)
                         && profile.supports_semantic(options, purpose)
                 }
-                Purpose::Answer | Purpose::Retest | Purpose::Companion | Purpose::Course => {
+                Purpose::Companion => {
                     self.is_local_lane(id)
+                        || self.provider(id).is_some_and(|p| {
+                            p.destination != Destination::Local && options.has("text")
+                        })
                 }
+                Purpose::Answer | Purpose::Retest | Purpose::Course => self.is_local_lane(id),
                 _ => false,
             };
         }

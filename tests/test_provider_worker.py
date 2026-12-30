@@ -487,3 +487,36 @@ def test_conflicting_ollama_identity_does_not_authorize_prompt():
     with pytest.raises(worker.ProviderError,match="INVALID_DESTINATION"):
         exchange.run(frame("ollama"))
     assert exchange.calls==[]
+
+
+@pytest.mark.parametrize("purpose", ["companion", "material_learning"])
+def test_external_conversation_requires_bound_context_policy_and_per_request_consent(purpose):
+    original=material(research=False)
+    p=original["plan"]; req=p["request"]
+    material_proof=p.pop("context")
+    req.pop("execution_mode")
+    req.pop("cloud_upload_confirmed")
+    req.pop("cloud_unknown_cost_confirmed")
+    req["purpose"]=purpose
+    req["session_id"]="session1"
+    req["model_configuration"]["purpose"]="companion" if purpose=="companion" else "material"
+    if purpose=="companion":
+        req["material"]=None
+        material_proof=None
+    p.update(schema="archeaxis.conversation-plan/v1",model_binding="frozen_conversation_provider",
+             context_sha256=hashlib.sha256(original["context"].encode()).hexdigest(),
+             material_proof=material_proof,answer_policy="companion_general" if purpose=="companion" else "grounded",
+             prompt_version="archeaxis.companion/v1 2026-10-19" if purpose=="companion" else "archeaxis.vnext/v1 2026-10-02")
+    original["external_consent"]={"upload_confirmed":True,"unknown_cost_confirmed":True}
+    for change in ("context","policy","consent"):
+        rejected=copy.deepcopy(original)
+        if change=="context":rejected["context"]+="private suffix"
+        if change=="policy":rejected["plan"]["answer_policy"]="wrong"
+        if change=="consent":rejected["external_consent"]["unknown_cost_confirmed"]=False
+        ex=Exchange()
+        with pytest.raises(worker.ProviderError):ex.run(rejected)
+        assert not ex.calls and not ex.refs
+    ex=Exchange(response("openai-buffered",text="candidate"))
+    result=ex.run(original)
+    assert result["answer_policy"]==p["answer_policy"] and result["prompt_version"]==p["prompt_version"]
+    assert result["authority"]=="candidate" and not result["grants_knowledge_acceptance"] and len(ex.calls)==1

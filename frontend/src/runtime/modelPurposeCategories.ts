@@ -16,7 +16,7 @@ export function candidateForPurpose(config:RoutingConfig,id:string,purpose:Model
  const localText=localPath&&profile.credential_ref===null&&(!option||(provider?.destination==="local"&&option.capabilities.includes("text")&&Object.keys(option.parameters).length===0));
  if(option){
   if(!provider)return false;
-  if(purpose==="material"||purpose==="research")return option.capabilities.includes("text");
+  if(purpose==="material"||purpose==="research"||purpose==="companion"&&provider.destination!=="local")return option.capabilities.includes("text");
   if(purpose==="document_check")return provider.destination==="cloud"&&provider.protocol==="openai-buffered"&&provider.auth==="bearer"&&profile.credential_ref!==null&&option.capabilities.includes("text")&&Object.keys(option.parameters).length===0&&new TextEncoder().encode(profile.model).length<=249&&!profile.model.startsWith("openai/");
   if(purpose==="vision")return provider.destination==="local"&&localPath&&profile.credential_ref===null&&Object.keys(option.parameters).length===0&&option.capabilities.includes("vision")&&
    (profile.protocol==="openai"?profile.endpoint.endsWith("/v1"):!profile.endpoint.endsWith("/v1"));

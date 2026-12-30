@@ -1352,7 +1352,7 @@ pub fn preview_check_egress(
     config: &Value,
     selected_text: Option<&str>,
 ) -> Result<Value, Error> {
-    crate::model_configuration::assert_document_check_current(conn,config)
+    crate::model_configuration::assert_document_check_current(conn, config)
         .map_err(|_| Error::Invalid("model_configuration_changed"))?;
     let raw: String = conn.query_row(
         "SELECT receipt_json FROM document_checks WHERE document_id=?1 AND check_id=?2",
@@ -1420,9 +1420,13 @@ pub fn preview_check_egress(
             params![source_id, revision],
             |row| row.get(0),
         )?;
-        if let Some(pin)=config.get("model_selection") {
-            let lower=name.to_ascii_lowercase();
-            if [".png",".jpg",".jpeg",".pdf"].iter().any(|ext|lower.ends_with(ext)) && pin["vision"]!=true {
+        if let Some(pin) = config.get("model_selection") {
+            let lower = name.to_ascii_lowercase();
+            if [".png", ".jpg", ".jpeg", ".pdf"]
+                .iter()
+                .any(|ext| lower.ends_with(ext))
+                && pin["vision"] != true
+            {
                 return Err(Error::Invalid("document_check_vision_not_configured"));
             }
         }
@@ -1745,12 +1749,12 @@ pub fn finish_check(
         ));
     }
     if success {
-        if let Some(cfg)=running["egress_plan"].get("configuration") {
-            crate::model_configuration::assert_document_check_current(&tx,cfg)
+        if let Some(cfg) = running["egress_plan"].get("configuration") {
+            crate::model_configuration::assert_document_check_current(&tx, cfg)
                 .map_err(|_| Error::Invalid("model_configuration_changed"))?;
-            if let Some(pin)=cfg.get("model_selection") {
-                let actual=response["engine_receipt"]["model"].as_str().unwrap_or("");
-                if pin["model"].as_str()!=Some(actual) && cfg["model"].as_str()!=Some(actual) {
+            if let Some(pin) = cfg.get("model_selection") {
+                let actual = response["engine_receipt"]["model"].as_str().unwrap_or("");
+                if pin["model"].as_str() != Some(actual) && cfg["model"].as_str() != Some(actual) {
                     return Err(Error::Invalid("model_identity_mismatch"));
                 }
             }

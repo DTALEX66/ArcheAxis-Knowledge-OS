@@ -742,21 +742,43 @@ pub(crate) async fn execute_runtime_check(
     }
     // Saved P19 settings, not a task-supplied model or launch fallback, own
     // this execution. Keep legacy launch behavior only before first save.
-    let selected=match executor.store().submit_wait(|conn|archeaxis_domain::model_configuration::selected_document_check(conn)).await {
-        Ok(Ok(value))=>value,
-        Ok(Err(rusqlite::Error::InvalidParameterName(code)))=>return (StatusCode::CONFLICT,Json(json!({"error":code}))).into_response(),
-        _=>return (StatusCode::SERVICE_UNAVAILABLE,Json(json!({"error":"MODEL_CONFIGURATION_UNAVAILABLE"}))).into_response(),
+    let selected = match executor
+        .store()
+        .submit_wait(|conn| archeaxis_domain::model_configuration::selected_document_check(conn))
+        .await
+    {
+        Ok(Ok(value)) => value,
+        Ok(Err(rusqlite::Error::InvalidParameterName(code))) => {
+            return (StatusCode::CONFLICT, Json(json!({"error":code}))).into_response();
+        }
+        _ => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"error":"MODEL_CONFIGURATION_UNAVAILABLE"})),
+            )
+                .into_response();
+        }
     };
-    let configured=selected.as_ref().and_then(|resolved|resolved.document_check_configuration());
-    let configured_runtime=configured.as_ref().and_then(|value|{
-        let mut wire=value.clone();
+    let configured = selected
+        .as_ref()
+        .and_then(|resolved| resolved.document_check_configuration());
+    let configured_runtime = configured.as_ref().and_then(|value| {
+        let mut wire = value.clone();
         wire.as_object_mut()?.remove("model_selection");
         serde_json::from_value::<archeaxis_application::executor::DocumentCheckConfig>(wire).ok()
     });
     if selected.is_some() && configured_runtime.is_none() {
-        return (StatusCode::CONFLICT,Json(json!({"error":"MODEL_DOCUMENT_CHECK_UNSUPPORTED"}))).into_response();
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({"error":"MODEL_DOCUMENT_CHECK_UNSUPPORTED"})),
+        )
+            .into_response();
     }
-    let runtime_config=if selected.is_some(){configured_runtime}else{executor.document_check_config()};
+    let runtime_config = if selected.is_some() {
+        configured_runtime
+    } else {
+        executor.document_check_config()
+    };
     let Some(config) = runtime_config else {
         if body.preview == Some(true) {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -797,7 +819,7 @@ pub(crate) async fn execute_runtime_check(
         .await;
     };
     let document_id = id.clone();
-    let config_value=configured.unwrap_or_else(||serde_json::to_value(&config).unwrap());
+    let config_value = configured.unwrap_or_else(|| serde_json::to_value(&config).unwrap());
     if body.preview == Some(true) {
         let value = config_value.clone();
         return crate::with_store(executor.store().clone(), move |conn| {
@@ -815,7 +837,7 @@ pub(crate) async fn execute_runtime_check(
         })
         .await;
     }
-    let attempt_configuration=config_value.clone();
+    let attempt_configuration = config_value.clone();
     let attempt = executor
         .store()
         .submit_wait(move |conn| {
@@ -891,7 +913,14 @@ pub(crate) async fn execute_runtime_check(
             {
                 Ok(value) => Ok(value),
                 Err(document::Error::Invalid(reason)) => {
-                    let reason=if matches!(reason,"model_configuration_changed"|"model_identity_mismatch"){reason}else{"invalid_worker_response"};
+                    let reason = if matches!(
+                        reason,
+                        "model_configuration_changed" | "model_identity_mismatch"
+                    ) {
+                        reason
+                    } else {
+                        "invalid_worker_response"
+                    };
                     let failed = document::failed_check_response(&running, reason);
                     document::finish_check(conn, &running, &failed, &config.provider, &config.model)
                 }

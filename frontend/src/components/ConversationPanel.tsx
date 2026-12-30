@@ -32,6 +32,10 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
  const {sessions,current,question,lane,preview,result,message,busy,paused,active,outstandingId,confirmedReceipts}=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot);
  const verifyIdentity=useCompanionIdentityVerification();
  const view=useRef({});
+ const [uploadConfirmed,setUploadConfirmed]=useState(false),[costConfirmed,setCostConfirmed]=useState(false);
+ useEffect(()=>{setUploadConfirmed(false);setCostConfirmed(false);},[preview?.plan_sha256]);
+ const external=preview?.plan.destination==="PUBLIC_HTTPS"||preview?.plan.destination==="PRIVATE_NETWORK";
+ const cloud=preview?.plan.destination==="PUBLIC_HTTPS";
  const contextKey=JSON.stringify({material,selection});
  useEffect(()=>{session.contextChanged(view.current,contextKey);},[session,contextKey]);
  useEffect(()=>{
@@ -93,7 +97,7 @@ function ConversationView({material,materialTitle,selection,slot="full",session}
    <label>会话模型通道<select disabled={busy||paused||uncertain} value={lane} onChange={e=>{session.setLane(e.target.value as ModelLane);}}><option value="fast">快速</option><option value="deep">深度</option></select></label>
    <label>会话问题<textarea disabled={busy||paused} value={question} onChange={e=>{session.setQuestion(e.target.value);}}/></label>
    <button disabled={busy||paused||uncertain||!question.trim()} onClick={()=>void session.prepare({material,selection},view.current)}>预览会话请求</button>
-    {preview?<><FrozenRequestSummary request={preview.plan.request} materialPresentation={material&&materialTitle?{identity:material,title:materialTitle}:undefined} destinationCandidates={preview.plan.destination_candidates}/>{slot!=="sidebar"?previewDiagnostic:null}<button disabled={busy||paused||uncertain} onClick={()=>void session.execute()}>确认执行同一会话请求</button></>:null}
+    {preview?<><FrozenRequestSummary request={preview.plan.request} materialPresentation={material&&materialTitle?{identity:material,title:materialTitle}:undefined} destinationCandidates={preview.plan.destination_candidates}/>{slot!=="sidebar"?previewDiagnostic:null}{external&&<section aria-label="会话外发确认"><p>以下是本次会话实际发送的上下文（包括此前会话、已授权记忆及所选材料）。问题见上方，{cloud?"本次费用未知。":"自建服务仅限本次请求。"}{preview.plan.destination==="PRIVATE_NETWORK"&&preview.plan.destination_candidates[0]?.startsWith("http://")?"未加密 HTTP，仅在可信网络使用。":""}</p><details><summary>查看本次完整上下文</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{preview.external_context}</pre></details><label><input type="checkbox" checked={uploadConfirmed} onChange={e=>setUploadConfirmed(e.target.checked)}/>我确认向上述目的地发送本次会话与上下文</label>{cloud&&<label><input type="checkbox" checked={costConfirmed} onChange={e=>setCostConfirmed(e.target.checked)}/>我确认费用未知并继续本次请求</label>}</section>}<button disabled={busy||paused||uncertain||!!external&&(!uploadConfirmed||!!cloud&&!costConfirmed)} onClick={()=>void session.execute(external?{upload:uploadConfirmed,cost:costConfirmed}:undefined)}>{external?"确认发送本次会话":"确认执行同一会话请求"}</button></>:null}
    {busy&&active?<button onClick={()=>void session.cancel()}>取消会话请求</button>:null}
   </>:null}
   {uncertain&&outstandingId?<><p role="status">请求状态未确认，请查询原请求。</p><button disabled={busy||paused} onClick={()=>void session.readRequest(outstandingId)}>查询未确认请求</button></>:null}

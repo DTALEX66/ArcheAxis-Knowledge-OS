@@ -1,3 +1,5 @@
+import {sameValue,sha256} from "../presentation/exchangeProof";
+import {configuredDestination} from "../runtime/modelBinding";
 import {coreCommand} from "./core";
 import type {ConversationCatalogDto,ConversationCreateDto,ConversationEventDto,ConversationHistoryRequestDto,ConversationIdentityDto,ConversationPreviewDto,ConversationReceiptDto,ConversationRequestDto,ConversationSessionDto,ConversationStatusDto,ConversationCancelDto} from "./generated/conversation";
 export const conversationConsumer="archeaxis" as const;
@@ -8,7 +10,21 @@ function result(v:unknown,identity:ConversationIdentityDto):ConversationReceiptD
 export const conversation={
  async create(body:ConversationCreateDto){return session(await coreCommand("conversation_session_create",{body}),body.session_id);},
  async history(body:ConversationHistoryRequestDto){const value=await coreCommand("conversation_history",{body});if(body.session_id)return session(value,body.session_id);const r=object(value);if(r.schema!=="archeaxis.conversation-catalog/v1"||!Array.isArray(r.sessions)||r.sessions.some(s=>object(s).consumer!==conversationConsumer))throw new Error("conversation_catalog_mismatch");return r as ConversationCatalogDto;},
- async preview(body:ConversationRequestDto){const r=object(await coreCommand("conversation_request",{body:{...body,preview:true,confirmed_plan_sha256:null}}));if(r.schema!=="archeaxis.conversation-preview/v1"||typeof r.plan_sha256!=="string"||object(object(r.plan).request).session_id!==body.session_id||object(object(r.plan).request).request_id!==body.request_id)throw new Error("conversation_preview_identity_mismatch");return r as ConversationPreviewDto;},
+ async preview(body:ConversationRequestDto){const r=object(await coreCommand("conversation_request",{body:{...body,preview:true,confirmed_plan_sha256:null}}));if(r.schema!=="archeaxis.conversation-preview/v1"||typeof r.plan_sha256!=="string"||object(object(r.plan).request).session_id!==body.session_id||object(object(r.plan).request).request_id!==body.request_id)throw new Error("conversation_preview_identity_mismatch");
+  const preview=r as ConversationPreviewDto,plan=preview.plan,configuration=body.model_configuration;
+  const destination=configuredDestination(configuration);
+  if(destination!=="local"){
+    if(preview.network_performed!==false||!configuration||plan.model_binding!=="frozen_conversation_provider"||plan.destination!==(destination==="cloud"?"PUBLIC_HTTPS":"PRIVATE_NETWORK")
+      ||plan.workspace_id!==configuration.workspace_id||plan.restore_epoch!==configuration.restore_epoch
+      ||!sameValue(plan.destination_candidates,[configuration.profile.endpoint])
+      ||!sameValue(plan.request,{...body,preview:false,confirmed_plan_sha256:null})
+      ||typeof preview.external_context!=="string"||!preview.external_context.trim()
+      ||new TextEncoder().encode(preview.external_context).length>128000
+      ||await sha256(new TextEncoder().encode(preview.external_context))!==plan.context_sha256
+      ||await sha256(new TextEncoder().encode(JSON.stringify(plan)))!==preview.plan_sha256)
+      throw Error("conversation_external_preview_identity_mismatch");
+  }else if(plan.destination!=="LOCAL_LOOPBACK_ONLY"||preview.external_context!==undefined)throw Error("conversation_preview_identity_mismatch");
+  return preview;},
  async execute(body:ConversationRequestDto){return result(await coreCommand("conversation_request",{body:{...body,preview:false}}),body);},
  async status(body:ConversationIdentityDto){return result(await coreCommand("conversation_status",{body:{session_id:body.session_id,request_id:body.request_id}}),body);},
  async cancel(body:ConversationIdentityDto){const r=object(await coreCommand("conversation_cancel",{body:{session_id:body.session_id,request_id:body.request_id}}));if(r.session_id!==body.session_id||r.request_id!==body.request_id||typeof r.cancel_requested!=="boolean")throw new Error("conversation_cancel_identity_mismatch");return r as ConversationCancelDto;},

@@ -101,7 +101,7 @@ const REAL_PARSER_PREPARATION: &str = r#"def prepare_real_retrieval_parsers():
 
 #[tokio::test]
 async fn actual_check_worker_dispatches_only_exact_confirmed_material_with_synthetic_transports() {
-    for (tamper,configured) in [(false,false),(true,false),(false,true)] {
+    for (tamper, configured) in [(false, false), (true, false), (false, true)] {
         let dir = tempfile::tempdir().unwrap();
         let script = dir.path().join("worker.py");
         let events = dir.path().join("events.json");
@@ -169,9 +169,21 @@ raise SystemExit(run_with_diagnostics(worker.main))
             root = serde_json::to_string(&repo.to_string_lossy()).unwrap(),
             events = serde_json::to_string(&events.to_string_lossy()).unwrap(),
             tamper = if tamper { "True" } else { "False" },
-            requested_model=if configured {"\"openai/user-selected\""}else{"\"fixture/explicit\""},
-            actual_model=if configured {"\"user-selected\""}else{"\"SIMULATED-model\""},
-            requested_endpoint=if configured {"\"https://api.openai.com/v1\""}else{"\"https://fixture.invalid/v1\""}
+            requested_model = if configured {
+                "\"openai/user-selected\""
+            } else {
+                "\"fixture/explicit\""
+            },
+            actual_model = if configured {
+                "\"user-selected\""
+            } else {
+                "\"SIMULATED-model\""
+            },
+            requested_endpoint = if configured {
+                "\"https://api.openai.com/v1\""
+            } else {
+                "\"https://fixture.invalid/v1\""
+            }
         );
         std::fs::write(&script, source).unwrap();
         let python = std::path::PathBuf::from(std::env::var_os("ARCHEAXIS_PYTHON").unwrap());
@@ -196,15 +208,53 @@ raise SystemExit(run_with_diagnostics(worker.main))
         .unwrap();
         if configured {
             use archeaxis_domain::model_configuration::*;
-            executor.store().submit_wait(|conn|{
-                let mut c=read(conn).unwrap();
-                let credential=Some(format!("aak_cred_{}","b".repeat(32)));
-                c.providers.insert("chosen".into(),Provider{name:"Selected".into(),destination:Destination::Cloud,protocol:"openai-buffered".into(),endpoint:"https://api.openai.com/v1".into(),auth:"bearer".into(),credential_ref:credential.clone()});
-                c.profiles.insert("chosen".into(),Profile{protocol:"openai-buffered".into(),endpoint:"https://api.openai.com/v1".into(),model:"user-selected".into(),credential_ref:credential,max_tokens:128,timeout_s:30});
-                c.options.insert("chosen".into(),ModelOptions{name:"Selected".into(),provider_id:"chosen".into(),context_tokens:8192,concurrency:1,capabilities:vec!["text".into()],parameters:Default::default()});
-                c.bindings.push(Binding{purpose:Purpose::DocumentCheck,lane:Lane::Deep,profile_id:"chosen".into()});
-                put(conn,0,c).unwrap()
-            }).await.unwrap();
+            executor
+                .store()
+                .submit_wait(|conn| {
+                    let mut c = read(conn).unwrap();
+                    let credential = Some(format!("aak_cred_{}", "b".repeat(32)));
+                    c.providers.insert(
+                        "chosen".into(),
+                        Provider {
+                            name: "Selected".into(),
+                            destination: Destination::Cloud,
+                            protocol: "openai-buffered".into(),
+                            endpoint: "https://api.openai.com/v1".into(),
+                            auth: "bearer".into(),
+                            credential_ref: credential.clone(),
+                        },
+                    );
+                    c.profiles.insert(
+                        "chosen".into(),
+                        Profile {
+                            protocol: "openai-buffered".into(),
+                            endpoint: "https://api.openai.com/v1".into(),
+                            model: "user-selected".into(),
+                            credential_ref: credential,
+                            max_tokens: 128,
+                            timeout_s: 30,
+                        },
+                    );
+                    c.options.insert(
+                        "chosen".into(),
+                        ModelOptions {
+                            name: "Selected".into(),
+                            provider_id: "chosen".into(),
+                            context_tokens: 8192,
+                            concurrency: 1,
+                            capabilities: vec!["text".into()],
+                            parameters: Default::default(),
+                        },
+                    );
+                    c.bindings.push(Binding {
+                        purpose: Purpose::DocumentCheck,
+                        lane: Lane::Deep,
+                        profile_id: "chosen".into(),
+                    });
+                    put(conn, 0, c).unwrap()
+                })
+                .await
+                .unwrap();
         }
         let router = archeaxis_api::runtime::router(executor.clone());
         let (status,document)=call(&router,"POST","/api/v1/documents",json!({"title":"synthetic","editor_json":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"synthetic saved body"}]}]}}),"human").await;
@@ -225,17 +275,33 @@ raise SystemExit(run_with_diagnostics(worker.main))
         );
         assert!(!events.exists());
         if configured {
-            let mut preview=body.clone();preview["preview"]=json!(true);
-            let (status,plan)=raw_call(&router,"POST",&execute,preview,"human").await;
-            assert_eq!(status,200,"{plan}");
-            assert_eq!(plan["egress_plan"]["configuration"]["model_selection"]["profile_id"],"chosen");
-            assert_eq!(plan["egress_plan"]["configuration"]["model"],"openai/user-selected");
-            let mut stale=body.clone();stale["confirmed_egress_sha256"]=plan["egress_sha256"].clone();
-            executor.store().submit_wait(|conn| {
-                use archeaxis_domain::model_configuration::*;
-                let c=read(conn).unwrap();put(conn,c.revision,c).unwrap()
-            }).await.unwrap();
-            assert_eq!(raw_call(&router,"POST",&execute,stale,"human").await.0,400);
+            let mut preview = body.clone();
+            preview["preview"] = json!(true);
+            let (status, plan) = raw_call(&router, "POST", &execute, preview, "human").await;
+            assert_eq!(status, 200, "{plan}");
+            assert_eq!(
+                plan["egress_plan"]["configuration"]["model_selection"]["profile_id"],
+                "chosen"
+            );
+            assert_eq!(
+                plan["egress_plan"]["configuration"]["model"],
+                "openai/user-selected"
+            );
+            let mut stale = body.clone();
+            stale["confirmed_egress_sha256"] = plan["egress_sha256"].clone();
+            executor
+                .store()
+                .submit_wait(|conn| {
+                    use archeaxis_domain::model_configuration::*;
+                    let c = read(conn).unwrap();
+                    put(conn, c.revision, c).unwrap()
+                })
+                .await
+                .unwrap();
+            assert_eq!(
+                raw_call(&router, "POST", &execute, stale, "human").await.0,
+                400
+            );
             assert!(!events.exists());
         }
         let (status, result) = call(&router, "POST", &execute, body, "human").await;
@@ -287,7 +353,14 @@ raise SystemExit(run_with_diagnostics(worker.main))
                 "{}",
                 diagnostics()
             );
-            assert_eq!(result["engine_receipt"]["model"], if configured {"user-selected"}else{"SIMULATED-model"});
+            assert_eq!(
+                result["engine_receipt"]["model"],
+                if configured {
+                    "user-selected"
+                } else {
+                    "SIMULATED-model"
+                }
+            );
         }
     }
 }

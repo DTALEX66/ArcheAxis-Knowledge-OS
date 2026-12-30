@@ -1240,7 +1240,14 @@ print(json.dumps(worker.run(sys.stdin.buffer,resolver=vault,send=send)))
         let (status, preview) = call(&router, preview_path, body.clone()).await;
         assert_eq!(status, 200, "{preview}");
         assert_eq!(preview["plan"]["destination"], destination.plan_name());
-        assert_eq!(preview["plan"]["selection_policy"],if research {"frozen_research_purpose_profile"} else {"frozen_material_purpose_profile"});
+        assert_eq!(
+            preview["plan"]["selection_policy"],
+            if research {
+                "frozen_research_purpose_profile"
+            } else {
+                "frozen_material_purpose_profile"
+            }
+        );
         if destination == Destination::SelfHosted {
             assert_eq!(
                 preview["plan"]["network_scope"],
