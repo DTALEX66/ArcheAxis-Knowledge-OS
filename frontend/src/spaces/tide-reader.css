@@ -167,7 +167,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     min-block-size:100%;max-block-size:100%;
   }
   & > :not([data-sideglass-managed-rail],[hidden]) {margin-block-start:0}
-  & > .stitch-reader-workspace {flex:1 1 0;min-block-size:0;align-items:stretch;min-inline-size:0;}
+  /* stitch-library owns the flex basis. Stacked dock panes need the natural
+     height of both scroll frames, while side-by-side panes fill the host. */
+  & > .stitch-reader-workspace {align-items:stretch;min-inline-size:0;}
 }
 
 /* P20: keep the existing version reader and its two real scroll owners.

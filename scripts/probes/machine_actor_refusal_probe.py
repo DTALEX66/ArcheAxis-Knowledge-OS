@@ -13,7 +13,7 @@ import json, os, shutil, socket, subprocess, sys, time, urllib.error, urllib.req
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CORE = REPO / ".project-local" / "build" / "aaos01-core" / "debug" / "archeaxis-api.exe"
+DEFAULT_CORE = REPO / ".project-local" / "build" / "aaos01-core" / "debug" / "archeaxis-api.exe"
 REVIEWS = "api/v1/learning/reviews"
 VERSION = "api/v1/system/version"
 
@@ -26,6 +26,11 @@ def free_port():
 def run() -> dict:
     import importlib.util
     import uuid
+    selected = os.environ.get("ARCHEAXIS_CORE_BIN")
+    binary = DEFAULT_CORE if selected is None else Path(selected).resolve()
+    present = binary.is_file()
+    if selected is not None and not present:
+        raise FileNotFoundError("ARCHEAXIS_CORE_BIN must name an existing Core executable")
     spec = importlib.util.spec_from_file_location("owned_probe_launcher", REPO / "scripts/runtime/dev.py")
     launcher = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = launcher
@@ -37,15 +42,15 @@ def run() -> dict:
     token = "c" * 64
 
     receipt = {"scope": "machine_actor_refusal_probe", "launch_declared_actor": "machine",
-               "sent_human_declaration": False, "core_present": CORE.is_file()}
-    if not CORE.is_file():
+               "sent_human_declaration": False, "core_present": present}
+    if not present:
         receipt["ok"] = False; receipt["failed_step"] = "core_binary_missing"; return receipt
 
     launch = {"launch_token": token, "session_id": "d" * 32, "actor": "machine",
               "text_worker": {"python": sys.executable,
                               "script": str(REPO / "services/python-workers/transport/text_ndjson.py"),
                               "staging": str(work / "staging")}}
-    core = subprocess.Popen([str(CORE), str(database), "0"], stdin=subprocess.PIPE,
+    core = subprocess.Popen([str(binary), str(database), "0"], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                             encoding="utf-8")
     try:

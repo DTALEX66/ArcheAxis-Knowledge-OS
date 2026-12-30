@@ -1,3 +1,4 @@
+.stitch-exchange-workspace { min-inline-size: 0; min-block-size: 0; overflow-wrap: anywhere; }
 .stitch-exchange-page { min-width: 0; color: var(--ax-fg); }
 .stitch-exchange-page [hidden] { display: none !important; }
 .exchange-header, .exchange-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
