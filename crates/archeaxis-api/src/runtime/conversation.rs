@@ -175,6 +175,7 @@ fn prepare(conn: &rusqlite::Connection, body: &RequestBody) -> rusqlite::Result<
             .as_ref()
             .ok_or_else(|| error("MODEL_PURPOSE_BINDING_REQUIRED"))?;
         archeaxis_domain::model_configuration::assert_current(conn, frozen)?;
+        archeaxis_application::executor::require_material_local_transport(frozen).map_err(error)?;
         let purpose = match body.purpose {
             Purpose::Companion => archeaxis_domain::model_configuration::Purpose::Companion,
             Purpose::MaterialLearning => archeaxis_domain::model_configuration::Purpose::Material,

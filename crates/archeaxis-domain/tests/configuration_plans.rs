@@ -67,6 +67,9 @@ fn cloud_profiles_affect_the_saved_identity_but_never_create_local_plans() {
         restore_epoch: "initial".into(),
         schema: "archeaxis.model-configuration/v1".into(),
         revision: 4,
+        providers: Default::default(),
+        options: Default::default(),
+        speech: None,
         profiles: Default::default(),
         bindings: vec![],
     };
@@ -84,6 +87,14 @@ fn cloud_profiles_affect_the_saved_identity_but_never_create_local_plans() {
     let cloud = catalog(saved.clone(), vec![]).unwrap();
     assert!(cloud.plans.is_empty());
     assert_eq!(cloud.configuration_revision, 4);
+    let mut speech = saved.clone();
+    speech.speech = Some(model_configuration::SpeechSelection {
+        asr: "installed".into(),
+        tts: "disabled".into(),
+    });
+    let speech_only = catalog(speech, vec![]).unwrap();
+    assert!(speech_only.plans.is_empty());
+    assert_ne!(speech_only.configuration_sha256, cloud.configuration_sha256);
     saved.profiles.insert(
         "local".into(),
         Profile {

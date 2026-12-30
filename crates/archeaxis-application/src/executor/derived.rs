@@ -833,6 +833,7 @@ impl Executor {
         let capability = capability.to_owned();
         let runtime = tokio::runtime::Handle::current();
         let join_cancel = cancel.clone();
+        let model_executor = self.clone();
         let task = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             local_model_cancel::check(&cancel)?;
@@ -855,19 +856,22 @@ impl Executor {
             if !enabled {
                 return Err("derived capability was disabled before spawn".into());
             }
+            let mut _model_permit = None;
             let profile = if let Some(pin) = selected {
+                let profile_id = pin.profile_id.clone();
                 let model = request["model"].as_str().unwrap_or_default().to_owned();
-                let profile = runtime
+                let (profile, options) = runtime
                     .block_on(async {
                         tokio::time::timeout(
                             deadline.saturating_duration_since(Instant::now()),
-                            store.submit_wait(move |conn| pin.resolve(conn, &model)),
+                            store.submit_wait(move |conn| pin.resolve_with_options(conn, &model)),
                         )
                         .await
                     })
                     .map_err(|_| "derived worker timed out before spawn")?
                     .map_err(|_| "capability settings unavailable")?
                     .map_err(|_| "course model selection changed before spawn")?;
+                _model_permit = Some(model_executor.model_permit(&profile_id, options.as_ref())?);
                 request["max_tokens"] = json!(profile.max_tokens);
                 request["timeout_s"] = json!(
                     profile
@@ -879,7 +883,7 @@ impl Executor {
                 if bytes.len() > MAX_INPUT {
                     return Err("derived input exceeds bound".into());
                 }
-                Some(profile)
+                Some((profile, options.map(|o| o.context_tokens)))
             } else {
                 None
             };
@@ -975,7 +979,7 @@ impl Executor {
                         site,
                         Some(bytes),
                         timeout,
-                        profile.as_ref(),
+                        profile.as_ref().map(|(p, context)| (p, *context)),
                     )?
                 }
             } else {
@@ -1547,7 +1551,7 @@ fn run_local_model(
     site: bool,
     input: Option<Vec<u8>>,
     timeout: Duration,
-    profile: Option<&archeaxis_domain::model_configuration::Profile>,
+    profile: Option<(&archeaxis_domain::model_configuration::Profile, Option<u64>)>,
 ) -> Result<Value, String> {
     run_mode(
         staging,
@@ -1644,7 +1648,7 @@ pub(super) fn configured_inventory(
         DerivedMode::Python {
             site,
             inventory: true,
-            profile: Some(profile),
+            profile: Some((profile, None)),
             machine_env: false,
         },
     )
@@ -1654,7 +1658,10 @@ enum DerivedMode<'a> {
     Python {
         site: bool,
         inventory: bool,
-        profile: Option<&'a archeaxis_domain::model_configuration::Profile>,
+        profile: Option<(
+            &'a archeaxis_domain::model_configuration::Profile,
+            Option<u64>,
+        )>,
         /// Forward the operator's explicit local-model endpoint overrides.
         machine_env: bool,
     },
@@ -1698,7 +1705,10 @@ fn run_mode(
             }
         }
     }
-    if let Some(p) = profile {
+    if let Some((p, context)) = profile {
+        if let Some(tokens) = context {
+            command.env("ARCHEAXIS_MACHINE_CONTEXT_TOKENS", tokens.to_string());
+        }
         command
             .env("ARCHEAXIS_MACHINE_ENDPOINT", &p.endpoint)
             .env("ARCHEAXIS_MACHINE_MODEL", &p.model)

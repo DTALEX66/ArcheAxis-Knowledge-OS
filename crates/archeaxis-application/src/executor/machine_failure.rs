@@ -139,7 +139,8 @@ impl MachineFailure {
             | "machine worker returned invalid structured output"
             | "machine failure: INVALID_OUTPUT" => "INVALID_OUTPUT",
             "machine worker pipe drain unavailable" => "PIPE_DRAIN_FAILED",
-            _ => "WORKER_FAILED",
+            "machine failure: PROVIDER_CONTEXT_LIMIT" => "PROVIDER_CONTEXT_LIMIT",
+            _ => super::provider_error_code(self.message()).unwrap_or("WORKER_FAILED"),
         }
     }
     pub(super) fn from_worker(bytes: &[u8]) -> Self {
@@ -155,6 +156,7 @@ impl MachineFailure {
                     | "NO_FINAL_ANSWER"
                     | "EMPTY_ANSWER"
                     | "INVALID_OUTPUT"
+                    | "PROVIDER_CONTEXT_LIMIT"
             )
         });
         Self {

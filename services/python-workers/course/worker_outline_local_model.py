@@ -276,6 +276,11 @@ def process(request) -> dict:
         body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
     except (ValueError, UnicodeError):
         return _receipt("INVALID_MODEL_OUTPUT", "request body could not be encoded")
+    try:
+        machine.check_context_limit(len(body), max_tokens)
+    except machine.ContextLimitError as error:
+        return _receipt("INVALID_MODEL_OUTPUT", error.reason_code, model=model, requested_model=model,
+                        max_tokens=max_tokens, timeout_s=timeout_s, model_call="NOT_INVOKED")
     result = _dispatch(machine, endpoint, model, body, max_tokens, timeout_s, started)
     if request.get("task") == "openmaic_quiz":
         result["model_request_sha256"] = hashlib.sha256(body).hexdigest()
@@ -347,6 +352,11 @@ def _dispatch(machine, endpoint, model, body, max_tokens, timeout_s, started):
                         model=model, requested_model=model,
                         endpoint=endpoint["base"], protocol=endpoint["protocol"],
                         elapsed_ms=int(elapsed * 1000))
+    try:
+        machine.check_context_limit(0, max_tokens, machine.reported_usage(payload, endpoint["protocol"]))
+    except machine.ContextLimitError as error:
+        return _receipt("INVALID_MODEL_OUTPUT", error.reason_code, model=model, requested_model=model,
+                        network_performed=True, max_tokens=max_tokens, timeout_s=timeout_s)
     answer, reason, observed = _answer(payload, endpoint["protocol"])
     if answer is None:
         # Preserve bounded measurements even for reasoning-only output. Never

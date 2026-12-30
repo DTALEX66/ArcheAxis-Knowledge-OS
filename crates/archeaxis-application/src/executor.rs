@@ -21,6 +21,8 @@ mod health;
 mod inventory;
 mod machine_failure;
 mod material_cloud;
+mod provider;
+pub use provider::{ModelPermit, provider_error_code};
 mod public_research;
 use archeaxis_sidecar_protocol::worker::{
     MAX_FRAME_BYTES, Request, Response, decode_hello, decode_response,
@@ -127,9 +129,17 @@ pub fn require_material_local_transport(
     configuration: &archeaxis_domain::model_configuration::Resolved,
 ) -> Result<(), &'static str> {
     if configuration.purpose == archeaxis_domain::model_configuration::Purpose::Material
-        && configuration.profile.endpoint.starts_with("https://")
+        && (configuration.profile.endpoint.starts_with("https://")
+            || configuration.destination()
+                != archeaxis_domain::model_configuration::Destination::Local)
     {
         return Err("MATERIAL_CLOUD_NOT_ACTIVATED");
+    }
+    if configuration.profile.credential_ref.is_some() {
+        return Err("LOCAL_CREDENTIAL_NOT_SUPPORTED");
+    }
+    if !configuration.supports_generic_local() {
+        return Err("MODEL_PROVIDER_ROUTE_UNSUPPORTED");
     }
     Ok(())
 }
@@ -179,6 +189,7 @@ pub struct Executor {
     derived_slots: Arc<tokio::sync::Semaphore>,
     // Shared by all routers using this workspace executor. No response is cached.
     lesson_writes: Arc<tokio::sync::Mutex<LessonWrites>>,
+    model_slots: provider::ModelSlots,
 }
 impl Executor {
     /// Read launch policy only. No network, inventory probe or inference.
@@ -312,6 +323,7 @@ impl Executor {
             health_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             derived_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             lesson_writes: Default::default(),
+            model_slots: Default::default(),
         })
     }
 
@@ -573,10 +585,12 @@ impl Executor {
     ) -> Result<serde_json::Value, MachineFailure> {
         let response_format =
             archeaxis_domain::response_format::optional(response_format.as_ref())?;
+        let mut permit = None;
         if let Some(c) = &configuration {
             require_material_local_transport(c)?;
-            if c.profile.credential_ref.is_some() {
-                return Err("LOCAL_CREDENTIAL_NOT_SUPPORTED".into());
+            if response_format.is_some() && c.options.as_ref().is_some_and(|o| !o.has("structured"))
+            {
+                return Err("PROVIDER_UNSUPPORTED".into());
             }
             if model.as_deref() != Some(c.profile.model.as_str())
                 || max_tokens > c.profile.max_tokens
@@ -592,6 +606,7 @@ impl Executor {
                 .await
                 .map_err(|_| "MODEL_CONFIGURATION_UNAVAILABLE")?
                 .map_err(|_| "MODEL_CONFIGURATION_CHANGED")?;
+            permit = Some(self.model_permit(&c.profile_id, c.options.as_ref())?);
         }
         const MAX_CONTEXT: usize = 128_000;
         // Keep the existing --question argv protocol inside Windows command-line bounds.
@@ -644,6 +659,15 @@ impl Executor {
             }
             // 库存探测可能等待；期间被禁用后，不再准入新的回答worker。
             self.assert_machine_enabled(deadline, &cancel).await?;
+            if let Some(pinned) = configuration.clone() {
+                self.store
+                    .submit_wait(move |conn| {
+                        archeaxis_domain::model_configuration::assert_current(conn, &pinned)
+                    })
+                    .await
+                    .map_err(|_| "MODEL_CONFIGURATION_UNAVAILABLE")?
+                    .map_err(|_| "MODEL_CONFIGURATION_CHANGED")?;
+            }
         }
         let worker = self
             .worker_for("machine.answer")
@@ -652,6 +676,7 @@ impl Executor {
         let python = self.python.clone();
         let staging = self.staging.clone();
         tokio::task::spawn_blocking(move || -> Result<serde_json::Value, MachineFailure> {
+            let _permit = permit;
             if cancel.is_cancelled() {
                 return Err("machine worker cancelled".into());
             }
@@ -687,6 +712,12 @@ impl Executor {
                 command.env("ARCHEAXIS_MACHINE_ENDPOINT", &c.profile.endpoint);
                 command.env("ARCHEAXIS_MACHINE_MODEL", &c.profile.model);
                 command.env("ARCHEAXIS_MACHINE_PROTOCOL", &c.profile.protocol);
+                if let Some(options) = &c.options {
+                    command.env(
+                        "ARCHEAXIS_MACHINE_CONTEXT_TOKENS",
+                        options.context_tokens.to_string(),
+                    );
+                }
             } else if let Some(effort) = std::env::var_os("ARCHEAXIS_MACHINE_REASONING_EFFORT") {
                 // Local launch policy never overrides a saved model configuration.
                 command.env("ARCHEAXIS_MACHINE_REASONING_EFFORT", effort);

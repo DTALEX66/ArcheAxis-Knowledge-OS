@@ -164,7 +164,7 @@
     "owner_final_integration_20261230": {
       "decision_id": "OWNER-FINAL-INTEGRATION-20261230",
       "date": "2026-12-30",
-      "state": "RUNNING_BY_OWNER",
+      "state": "PAUSED_BY_OWNER",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-054",
       "desktop_policy_ref": "#/execution_control/owner_desktop_correction_20261228",
@@ -1619,7 +1619,7 @@
       "receipt": ".project-local/task-runtime/aaos01-light/50685e064dcc4c298fd8483d1c441c0f/receipt.json",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
     },
-    "state": "RUNNING_BY_OWNER",
+    "state": "PAUSED_BY_OWNER",
     "previous_pause_reason": "2026-11-01 official usage readback reached the Owner's remaining <=10 percent allowance threshold; Owner then explicitly requested continuation after seeing the reading",
     "owner_resume_after_threshold_20261101": {
       "owner_instruction": "继续",
@@ -3651,7 +3651,7 @@
     "window_acceptance_ref": "#/native_window_policy",
     "latest_execution_overlay": "execution_control.owner_final_integration_20261230",
     "execution_state_ref": "#/execution_control/owner_final_integration_20261230",
-    "state": "RUNNING_BY_OWNER",
+    "state": "PAUSED_BY_OWNER",
     "historical_state_20261023": "PAUSED_BY_OWNER",
     "overall": "PARTIAL",
     "human_learning": "CONTINUE_EXISTING_CLOSED_LOOP",

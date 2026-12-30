@@ -55,6 +55,29 @@ class ModelCallTimeout(ModelCallFailure):
     reason_code = "MODEL_CALL_TIMEOUT"
 
 
+class ContextLimitError(ModelCallFailure):
+    reason_code = "PROVIDER_CONTEXT_LIMIT"
+
+
+def check_context_limit(body_size, max_tokens, usage=None):
+    """Check the configured bound only on the opt-in Core-owned local lane.
+
+    Actual serialized bytes are a conservative preflight, not tokenizer output.
+    After a response, also enforce provider-reported consumption where present.
+    """
+    raw = os.environ.get("ARCHEAXIS_MACHINE_CONTEXT_TOKENS")
+    if raw is None:
+        return
+    if not re.fullmatch(r"[0-9]{1,7}", raw) or not 512 <= int(raw) <= 2097152:
+        raise ContextLimitError("invalid configured context limit")
+    bound = int(raw)
+    usage = usage or {}
+    output = usage.get("output_tokens", 0)
+    total = max(usage.get("total_tokens", 0), usage.get("input_tokens", 0) + output)
+    if body_size + max_tokens > bound or output > max_tokens or total > bound:
+        raise ContextLimitError("configured context limit exceeded")
+
+
 def read_model_json(response, measurements=None):
     """Bound both inventory and inference responses before decoding or parsing."""
     started = time.monotonic() if measurements is not None else None
@@ -133,7 +156,7 @@ def failure_diagnostics(raw) -> dict:
 
 def failure_receipt(error: Exception) -> dict:
     code = getattr(error, "reason_code", "WORKER_FAILED")
-    if not isinstance(code, str) or code not in {"MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT", "NO_FINAL_ANSWER", "EMPTY_ANSWER", "INVALID_OUTPUT"}:
+    if not isinstance(code, str) or code not in {"MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT", "NO_FINAL_ANSWER", "EMPTY_ANSWER", "INVALID_OUTPUT", "PROVIDER_CONTEXT_LIMIT"}:
         code = "WORKER_FAILED"
     receipt = {"schema": "archeaxis.machine-worker-failure/v1", "reason_code": code}
     diagnostics = failure_diagnostics(getattr(error, "diagnostics", None))
@@ -486,9 +509,11 @@ def _structured_sdk(endpoint, model, prompt, timeout_s, max_tokens, response_for
     arguments = [str(node), str(config.with_name("lmstudio_structured.mjs"))]
     if packaged:
         arguments.append("--packaged-fast-local")
+    serialized = json.dumps(data).encode("utf-8")
+    check_context_limit(len(serialized), max_tokens)
     try:
         command = subprocess.run(arguments,
-                                 input=json.dumps(data).encode("utf-8"), stdout=subprocess.PIPE,
+                                 input=serialized, stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, timeout=timeout_s, check=True,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired as error:
@@ -542,6 +567,7 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
     if response_format is not None:
         body["response_format"] = response_format
     serialized = json.dumps(body).encode("utf-8")
+    check_context_limit(len(serialized), max_tokens)
     measurements = {"prompt_utf8_bytes": len(prompt.encode("utf-8")),
                     "serialized_request_bytes": len(serialized), "request_phase": "http_open"}
     request = urllib.request.Request(
@@ -644,6 +670,9 @@ def answer(context: str, question: str, model: str | None = None,
             raise TimeoutError("machine response arrived after total budget")
         text, finish_reason, observed_model, answer_source = reply
         usage = getattr(reply, "usage", None)
+        check_context_limit(0, max_tokens, usage)
+    except ContextLimitError:
+        raise
     except Exception as exc:  # noqa: BLE001
         diagnostics.update(failure_diagnostics(getattr(exc, "request_measurements", None)))
         diagnostics.update(elapsed_s=round(time.monotonic() - started, 2), error_type=type(exc).__name__)

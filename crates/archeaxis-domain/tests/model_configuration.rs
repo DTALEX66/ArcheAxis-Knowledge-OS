@@ -7,6 +7,9 @@ fn configuration() -> Configuration {
         restore_epoch: "initial".into(),
         schema: "archeaxis.model-configuration/v1".into(),
         revision: 0,
+        providers: Default::default(),
+        options: Default::default(),
+        speech: None,
         profiles: BTreeMap::from([(
             "local".into(),
             Profile {
@@ -54,6 +57,7 @@ fn cas_restart_frozen_purpose_and_plain_secret_rejection() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("workspace.sqlite");
     let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+    assert!(!has_saved_configuration(&conn).unwrap());
     assert_eq!(read(&conn).unwrap().revision, 0);
     let mut initial = configuration();
     let identity = read(&conn).unwrap();
@@ -61,6 +65,7 @@ fn cas_restart_frozen_purpose_and_plain_secret_rejection() {
     initial.restore_epoch = identity.restore_epoch;
     let first = put(&mut conn, 0, initial).unwrap();
     assert_eq!(first.revision, 1);
+    assert!(has_saved_configuration(&conn).unwrap());
     assert!(put(&mut conn, 0, configuration()).is_err());
     let r = resolve(&conn, Purpose::Answer, Lane::Fast).unwrap();
     assert_current(&conn, &r).unwrap();
@@ -136,7 +141,7 @@ fn identity_restore_safe_integer_and_oversized_raw_never_write() {
     .unwrap();
     assert!(put(&mut a, MAX_REVISION, maximum).is_err());
     assert_eq!(read(&a).unwrap().revision, MAX_REVISION);
-    let raw = "x".repeat(65_537);
+    let raw = format!("{raw}{}", " ".repeat(512 * 1024));
     a.execute(
         "UPDATE workspace_meta SET value=?1 WHERE key='product_model_configuration_v1'",
         [&raw],
@@ -251,4 +256,335 @@ fn cloud_endpoint_rejects_private_and_ambiguous_authorities_without_loosening_lo
         p.protocol = protocol.into();
         assert!(validate(&c).is_err());
     }
+}
+
+fn provider_setup(destination: Destination) -> Configuration {
+    let mut c = configuration();
+    c.bindings = vec![Binding {
+        purpose: Purpose::Research,
+        lane: Lane::Deep,
+        profile_id: "local".into(),
+    }];
+    let (protocol, endpoint, auth) = match destination {
+        Destination::Local => ("openai", "http://127.0.0.1:1234/v1", "none"),
+        Destination::SelfHosted => ("ollama", "http://10.1.2.3:11434", "none"),
+        Destination::Cloud => ("anthropic", "https://api.anthropic.com", "x-api-key"),
+    };
+    let p = c.profiles.get_mut("local").unwrap();
+    p.endpoint = endpoint.into();
+    p.protocol = protocol.into();
+    p.timeout_s = 60;
+    p.credential_ref = (auth != "none").then(|| format!("aak_cred_{}", "d".repeat(32)));
+    c.providers.insert(
+        "provider".into(),
+        Provider {
+            name: "Independent provider".into(),
+            destination,
+            protocol: p.protocol.clone(),
+            endpoint: p.endpoint.clone(),
+            auth: auth.into(),
+            credential_ref: p.credential_ref.clone(),
+        },
+    );
+    c.options.insert(
+        "local".into(),
+        ModelOptions {
+            provider_id: "provider".into(),
+            name: "Model".into(),
+            context_tokens: 8192,
+            concurrency: 2,
+            capabilities: vec!["text".into(), "structured".into()],
+            parameters: Default::default(),
+        },
+    );
+    c
+}
+
+fn address(c: &mut Configuration, endpoint: &str) {
+    c.providers.get_mut("provider").unwrap().endpoint = endpoint.into();
+    c.profiles.get_mut("local").unwrap().endpoint = endpoint.into();
+}
+
+#[test]
+fn provider_profiles_preserve_legacy_identity_and_are_bounded_independently_of_presets() {
+    let legacy = configuration();
+    let json = serde_json::to_value(&legacy).unwrap();
+    assert!(
+        json.get("options").is_none()
+            && json.get("providers").is_none()
+            && json.get("speech").is_none()
+    );
+    assert_eq!(
+        serde_json::from_value::<Configuration>(json).unwrap(),
+        legacy
+    );
+    let mut c = provider_setup(Destination::Local);
+    for i in 1..256 {
+        c.profiles
+            .insert(format!("p{i}"), c.profiles["local"].clone());
+        c.options
+            .insert(format!("p{i}"), c.options["local"].clone());
+    }
+    validate(&c).unwrap();
+    c.profiles
+        .insert("extra".into(), c.profiles["local"].clone());
+    assert!(validate(&c).is_err());
+    c.profiles.remove("extra");
+    for i in 1..128 {
+        c.providers
+            .insert(format!("s{i}"), c.providers["provider"].clone());
+    }
+    validate(&c).unwrap();
+    c.providers
+        .insert("extra".into(), c.providers["provider"].clone());
+    assert!(validate(&c).is_err());
+}
+
+#[test]
+fn explicit_provider_protocol_destination_credential_and_budget_must_all_match() {
+    for (destination, valid, invalid) in [
+        (
+            Destination::Local,
+            "http://[::1]:1234/v1",
+            vec![
+                "http://127.0.0.2:1234",
+                "http://localhost:1234",
+                "http://10.1.2.3:1234",
+                "https://127.0.0.1:1234",
+                "http://[::1]:1234?secret=ignored",
+            ],
+        ),
+        (
+            Destination::SelfHosted,
+            "https://[fd00::2]:11434/api",
+            vec![
+                "http://127.0.0.1:11434",
+                "http://169.254.1.1:11434",
+                "https://10.1.2.3",
+                "http://[::ffff:10.1.2.3]:1234",
+                "http://10.0.0.1:0123",
+                "http://10.0.0.1:1234/../x",
+                "http://name.lan:1234",
+                "https://api.anthropic.com:443",
+            ],
+        ),
+        (
+            Destination::Cloud,
+            "https://api.anthropic.com:443/v1",
+            vec![
+                "http://api.anthropic.com",
+                "https://api.anthropic.com:8443",
+                "https://[fd00::2]:443",
+                "https://10.2.3.4",
+                "https://example.org",
+                "https://api.anthropic.com/v1#token",
+            ],
+        ),
+    ] {
+        let mut c = provider_setup(destination);
+        validate(&c).unwrap();
+        address(&mut c, valid);
+        validate(&c).unwrap();
+        for bad in invalid {
+            address(&mut c, bad);
+            assert!(validate(&c).is_err(), "{bad}");
+        }
+    }
+    let mut c = provider_setup(Destination::Cloud);
+    c.providers.get_mut("provider").unwrap().destination = Destination::SelfHosted;
+    address(&mut c, "https://172.16.2.3:443");
+    validate(&c).unwrap();
+    address(&mut c, "http://172.16.2.3:443");
+    assert!(validate(&c).is_err());
+    for (field, value) in [
+        ("context_tokens", serde_json::json!(4096)),
+        ("concurrency", serde_json::json!(9)),
+        ("provider_id", serde_json::json!("unknown")),
+        ("capabilities", serde_json::json!(["text", "text"])),
+        ("parameters", serde_json::json!({"temperature":1.01})),
+        (
+            "parameters",
+            serde_json::json!({"top_p":0.5,"temperature":0}),
+        ),
+        ("parameters", serde_json::json!({"unsupported_param":0})),
+    ] {
+        let mut json = serde_json::to_value(provider_setup(Destination::Cloud)).unwrap();
+        json["options"]["local"][field] = value;
+        let changed = serde_json::from_value(json).unwrap();
+        assert!(validate(&changed).is_err(), "{field}");
+    }
+    let mut c = provider_setup(Destination::Cloud);
+    c.profiles.get_mut("local").unwrap().endpoint = "https://other.vendor.net".into();
+    assert!(validate(&c).is_err());
+}
+
+#[test]
+fn credential_destination_cannot_be_reassigned_even_after_removal_and_restart() {
+    for legacy in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("model.db");
+        let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+        let mut c = provider_setup(Destination::Cloud);
+        c.workspace_id = read(&conn).unwrap().workspace_id;
+        if legacy {
+            c.providers.clear();
+            c.options.clear();
+            c.profiles.get_mut("local").unwrap().protocol = "openai-buffered".into();
+            c.bindings[0].purpose = Purpose::Material;
+        } else {
+            let mut duplicated = c.clone();
+            duplicated
+                .providers
+                .insert("other".into(), c.providers["provider"].clone());
+            assert!(validate(&duplicated).is_err());
+        }
+        let mut saved = put(&mut conn, 0, c).unwrap();
+        let pin = resolve(&conn, saved.bindings[0].purpose.clone(), Lane::Deep).unwrap();
+        assert_current(&conn, &pin).unwrap();
+        let mut cleared = saved.clone();
+        cleared.options.clear();
+        cleared.profiles.clear();
+        cleared.providers.clear();
+        cleared.bindings.clear();
+        put(&mut conn, 1, cleared).unwrap();
+        drop(conn);
+        let mut conn = init_workspace(path.to_str().unwrap()).unwrap();
+        saved.revision = 2;
+        if legacy {
+            saved.profiles.get_mut("local").unwrap().endpoint = "https://api.vendor.net".into();
+        } else {
+            address(&mut saved, "https://api.vendor.net");
+        }
+        let changed = put(&mut conn, 2, saved.clone()).unwrap_err();
+        assert!(
+            changed
+                .to_string()
+                .contains("MODEL_CREDENTIAL_REBIND_REQUIRED")
+        );
+        assert_eq!(read(&conn).unwrap().revision, 2);
+        let fresh = Some(format!("aak_cred_{}", "e".repeat(32)));
+        if let Some(p) = saved.providers.get_mut("provider") {
+            p.credential_ref = fresh.clone();
+        }
+        saved.profiles.get_mut("local").unwrap().credential_ref = fresh;
+        put(&mut conn, 2, saved).unwrap();
+        assert!(assert_current(&conn, &pin).is_err());
+    }
+}
+
+#[test]
+fn saved_profile_probes_require_matching_fences_declared_features_and_per_action_consent() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("model.db").to_str().unwrap()).unwrap();
+    let mut c = provider_setup(Destination::Cloud);
+    c.workspace_id = read(&conn).unwrap().workspace_id;
+    let mut saved = put(&mut conn, 0, c).unwrap();
+    let mut request = ProbeRequest {
+        workspace_id: saved.workspace_id.clone(),
+        restore_epoch: saved.restore_epoch.clone(),
+        revision: 1,
+        operation: "inventory".into(),
+        profile_id: "local".into(),
+        request_id: "probe".into(),
+        external_confirmed: false,
+        usage_confirmed: false,
+        feature: None,
+    };
+    assert!(ModelProbe::pin(&conn, request.clone()).is_err());
+    request.external_confirmed = true;
+    let pin = ModelProbe::pin(&conn, request.clone()).unwrap();
+    request.operation = "inference".into();
+    assert!(ModelProbe::pin(&conn, request.clone()).is_err());
+    request.usage_confirmed = true;
+    request.feature = Some("tools".into());
+    assert!(ModelProbe::pin(&conn, request.clone()).is_err());
+    request.feature = Some("structured".into());
+    ModelProbe::pin(&conn, request.clone()).unwrap();
+    saved.options.get_mut("local").unwrap().name = "Other name".into();
+    put(&mut conn, 1, saved).unwrap();
+    assert!(pin.assert_current(&conn).is_err());
+    assert!(ModelProbe::pin(&conn, request).is_err());
+}
+
+#[test]
+fn explicit_semantic_course_and_text_lanes_stay_local_and_match_declared_protocols() {
+    let mut c = provider_setup(Destination::Local);
+    assert!(c.supports("local", &Purpose::Course));
+    assert!(!c.supports("local", &Purpose::Rerank));
+    c.options.get_mut("local").unwrap().capabilities = vec!["embedding".into(), "rerank".into()];
+    assert!(!c.supports("local", &Purpose::Course));
+    assert!(!c.supports("local", &Purpose::Research));
+    for purpose in [Purpose::Embedding, Purpose::Rerank] {
+        c.bindings[0].purpose = purpose;
+        validate(&c).unwrap();
+    }
+    c.providers.get_mut("provider").unwrap().protocol = "ollama".into();
+    c.profiles.get_mut("local").unwrap().protocol = "ollama".into();
+    assert!(!c.supports("local", &Purpose::Embedding));
+    address(&mut c, "http://127.0.0.1:11434");
+    assert!(c.supports("local", &Purpose::Embedding));
+    assert!(!c.supports("local", &Purpose::Rerank));
+    let mut private = provider_setup(Destination::SelfHosted);
+    private
+        .options
+        .get_mut("local")
+        .unwrap()
+        .capabilities
+        .push("embedding".into());
+    assert!(!private.supports("local", &Purpose::Embedding));
+    assert!(!private.is_local_lane("local"));
+    assert!(private.supports("local", &Purpose::Research));
+    let mut local = provider_setup(Destination::Local);
+    local
+        .options
+        .get_mut("local")
+        .unwrap()
+        .parameters
+        .insert("top_p".into(), 1.into());
+    assert!(!local.supports("local", &Purpose::Answer));
+    assert!(!local.supports("local", &Purpose::Course));
+    assert!(local.supports("local", &Purpose::Material));
+}
+
+#[test]
+fn speech_selection_is_optional_local_only_and_never_a_text_model_override() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("speech.db");
+    let mut conn = init_workspace(db.to_str().unwrap()).unwrap();
+    let mut c = configuration();
+    c.workspace_id = read(&conn).unwrap().workspace_id;
+    for (asr, tts) in [
+        ("installed", "disabled"),
+        ("disabled", "installed"),
+        ("whisper_small-v3", "kokoro-v1_1-zh:zf_001"),
+    ] {
+        c.speech = Some(SpeechSelection {
+            asr: asr.into(),
+            tts: tts.into(),
+        });
+        validate(&c).unwrap();
+    }
+    let mut saved = put(&mut conn, 0, c).unwrap();
+    drop(conn);
+    let conn = init_workspace(db.to_str().unwrap()).unwrap();
+    assert_eq!(read(&conn).unwrap(), saved);
+    let r = resolve(&conn, Purpose::Answer, Lane::Fast).unwrap();
+    assert!(serde_json::to_value(r).unwrap().get("speech").is_none());
+    for asr in [
+        "",
+        "_private",
+        "name.with.dot",
+        "../outside",
+        "C:\\folder",
+        "remote:asr",
+        &"a".repeat(97),
+    ] {
+        saved.speech.as_mut().unwrap().asr = asr.into();
+        assert!(validate(&saved).is_err());
+    }
+    saved.speech = Some(SpeechSelection {
+        asr: "installed".into(),
+        tts: "arbitrary-provider".into(),
+    });
+    assert!(validate(&saved).is_err());
 }

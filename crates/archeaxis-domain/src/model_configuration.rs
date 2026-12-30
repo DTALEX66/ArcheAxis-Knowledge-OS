@@ -1,10 +1,14 @@
 //! Product configuration only. No secret, agent routing, or network side effects.
+mod connections;
+mod probe;
+pub use connections::{Destination, ModelOptions, Provider};
+pub use probe::{ModelProbe, ProbeRequest};
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 pub const MAX_REVISION: u64 = 9_007_199_254_740_991;
-const MAX_BYTES: usize = 65_536;
+const MAX_BYTES: usize = 512 * 1024;
 const KEY: &str = "product_model_configuration_v1";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -15,6 +19,13 @@ pub enum Purpose {
     Companion,
     DocumentCheck,
     Embedding,
+    Rerank,
+    SpeechInput,
+    SpeechOutput,
+    Vision,
+    Ocr,
+    Course,
+    Research,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -39,6 +50,21 @@ pub struct Binding {
     pub lane: Lane,
     pub profile_id: String,
 }
+/// Installed local speech components are separate from language-model credentials.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpeechSelection {
+    pub asr: String,
+    pub tts: String,
+}
+impl SpeechSelection {
+    fn valid(&self) -> bool {
+        token(&self.asr)
+            && self.asr.len() <= 96
+            && self.asr.as_bytes()[0].is_ascii_alphanumeric()
+            && matches!(self.tts.as_str(), "installed" | "disabled" | "kokoro-v1_1-zh:zf_001")
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
@@ -48,6 +74,12 @@ pub struct Configuration {
     pub revision: u64,
     pub profiles: BTreeMap<String, Profile>,
     pub bindings: Vec<Binding>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub providers: BTreeMap<String, Provider>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub options: BTreeMap<String, ModelOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speech: Option<SpeechSelection>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,6 +93,10 @@ pub struct Resolved {
     pub lane: Lane,
     pub profile_id: String,
     pub profile: Profile,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<Provider>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<ModelOptions>,
 }
 /// Public identity only. Never let a course request provide a transport URL or credential.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +109,15 @@ pub struct CourseProfile {
 }
 impl CourseProfile {
     pub fn resolve(&self, conn: &Connection, model: &str) -> rusqlite::Result<Profile> {
+        self.resolve_with_options(conn, model)
+            .map(|(profile, _)| profile)
+    }
+
+    pub fn resolve_with_options(
+        &self,
+        conn: &Connection,
+        model: &str,
+    ) -> rusqlite::Result<(Profile, Option<ModelOptions>)> {
         let config = read(conn)?;
         if config.workspace_id != self.workspace_id
             || config.restore_epoch != self.restore_epoch
@@ -83,12 +128,8 @@ impl CourseProfile {
         config
             .profiles
             .get(&self.profile_id)
-            .filter(|p| {
-                p.model == model
-                    && p.credential_ref.is_none()
-                    && matches!(p.protocol.as_str(), "openai" | "ollama")
-            })
-            .cloned()
+            .filter(|p| p.model == model && config.is_local_lane(&self.profile_id))
+            .map(|p| (p.clone(), config.options.get(&self.profile_id).cloned()))
             .ok_or_else(invalid)
     }
 }
@@ -178,52 +219,15 @@ pub fn validate(c: &Configuration) -> rusqlite::Result<()> {
                     .bytes()
                     .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))))
         || c.revision > MAX_REVISION
-        || c.profiles.len() > 32
-        || c.bindings.len() > 12
+        || c.profiles.len() > 256
+        || c.bindings.len() > 26
+        || c.speech.as_ref().is_some_and(|s| !s.valid())
     {
         return Err(invalid());
     }
-    for (id, p) in &c.profiles {
-        let cloud = p.protocol == "openai-buffered";
-        let endpoint_valid = if cloud {
-            public_https_endpoint(&p.endpoint) && p.credential_ref.is_some()
-        } else {
-            p.endpoint.strip_prefix("http://").is_some_and(|endpoint| {
-                let (authority, path) = endpoint.split_once('/').unwrap_or((endpoint, ""));
-                let port = authority
-                    .strip_prefix("127.0.0.1:")
-                    .or_else(|| authority.strip_prefix("[::1]:"));
-                port.is_some_and(|p| p.parse::<u16>().ok().is_some_and(|v| v > 0))
-                    && matches!(path, "" | "v1")
-                    && matches!(p.protocol.as_str(), "ollama" | "openai")
-            })
-        };
-        if !token(id)
-            || p.endpoint.len() > 256
-            || p.endpoint.ends_with('/')
-            || !endpoint_valid
-            || p.model.trim() != p.model
-            || p.model.is_empty()
-            || p.model.len() > 256
-            || p.model.chars().any(char::is_control)
-            || !(128..=4096).contains(&p.max_tokens)
-            || !(1..=if cloud { 60 } else { 120 }).contains(&p.timeout_s)
-            || p.credential_ref.as_ref().is_some_and(|r| {
-                !r.strip_prefix("aak_cred_").is_some_and(|s| {
-                    s.len() == 32
-                        && s.bytes()
-                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-                })
-            })
-        {
-            return Err(invalid());
-        }
-    }
+    c.validate_connections()?;
     for (i, b) in c.bindings.iter().enumerate() {
-        if c.profiles
-            .get(&b.profile_id)
-            .is_some_and(|p| p.protocol == "openai-buffered" && b.purpose != Purpose::Material)
-            || !c.profiles.contains_key(&b.profile_id)
+        if !c.supports(&b.profile_id, &b.purpose)
             || c.bindings[..i]
                 .iter()
                 .any(|v| v.purpose == b.purpose && v.lane == b.lane)
@@ -233,6 +237,15 @@ pub fn validate(c: &Configuration) -> rusqlite::Result<()> {
     }
     Ok(())
 }
+/// A legacy workspace without configuration must not acquire an identity on a read-only query.
+pub fn has_saved_configuration(conn: &Connection) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM workspace_meta WHERE key=?1)",
+        [KEY],
+        |r| r.get(0),
+    )
+}
+
 /// Read on the serialized Store connection without lazily creating workspace identity.
 pub fn read_only(conn: &Connection) -> rusqlite::Result<Configuration> {
     crate::ui_state::existing_workspace_id(conn)
@@ -271,10 +284,14 @@ pub fn read(conn: &Connection) -> rusqlite::Result<Configuration> {
             schema: "archeaxis.model-configuration/v1".into(),
             revision: 0,
             profiles: BTreeMap::new(),
+            providers: BTreeMap::new(),
+            options: BTreeMap::new(),
+            speech: None,
             bindings: vec![],
         },
     };
     validate(&c)?;
+    c.check_credentials(conn, false)?;
     c.workspace_id = crate::ui_state::workspace_id(conn).map_err(|_| invalid())?;
     c.restore_epoch = crate::ui_state::machine_execution_epoch(conn).map_err(|_| invalid())?;
     Ok(c)
@@ -304,6 +321,7 @@ pub fn put(
     {
         if !next.bindings.contains(b)
             || old.profiles.get(&b.profile_id) != next.profiles.get(&b.profile_id)
+            || old.options.get(&b.profile_id) != next.options.get(&b.profile_id)
         {
             return Err(rusqlite::Error::InvalidParameterName(
                 "NEEDS_INDEX_REBUILD".into(),
@@ -313,6 +331,8 @@ pub fn put(
     if expected >= MAX_REVISION {
         return Err(invalid());
     }
+    old.check_credentials(&tx, true)?;
+    next.check_credentials(&tx, true)?;
     next.revision = expected + 1;
     let raw = serde_json::to_string(&next).map_err(|_| invalid())?;
     if raw.len() > MAX_BYTES {
@@ -341,6 +361,8 @@ pub fn resolve(conn: &Connection, purpose: Purpose, lane: Lane) -> rusqlite::Res
         lane,
         profile_id: b.profile_id.clone(),
         profile: c.profiles[&b.profile_id].clone(),
+        provider: c.provider(&b.profile_id).cloned(),
+        options: c.options.get(&b.profile_id).cloned(),
     })
 }
 pub fn assert_current(conn: &Connection, r: &Resolved) -> rusqlite::Result<()> {

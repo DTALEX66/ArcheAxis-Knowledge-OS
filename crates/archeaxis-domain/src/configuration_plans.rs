@@ -50,7 +50,9 @@ pub fn catalog(configuration: Configuration, modules: Vec<Module>) -> rusqlite::
     for (profile_id, profile) in &configuration.profiles {
         // Keep the full saved configuration in the fingerprint. Only validated
         // loopback profiles have service or download rows in this catalog.
-        if !matches!(profile.protocol.as_str(), "openai" | "ollama") {
+        if profile.destination(configuration.provider(profile_id))
+            != model_configuration::Destination::Local
+        {
             continue;
         }
         for mode in ["existing_service", "local_download"] {

@@ -1108,6 +1108,166 @@ async fn asynchronous_terminal_replay_after_configuration_or_restore_is_historic
     }
 }
 
+/// Actual journal, frozen material and isolated Python adapter with an in-process
+/// synthetic provider. No network calls, paid requests or real credentials.
+#[tokio::test]
+async fn provider_research_and_material_require_distinct_pins_and_destinations_before_dispatch() {
+    use archeaxis_domain::model_configuration::*;
+    for destination in [
+        Destination::Local,
+        Destination::SelfHosted,
+        Destination::Cloud,
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (executor, router, mut body) = async_fixture(dir.path()).await;
+        let resolved = executor
+            .store()
+            .submit_wait(move |conn| {
+                let mut c = read(conn).unwrap();
+                let (protocol, endpoint) = match destination {
+                    Destination::Local => ("openai", "http://127.0.0.1:1234/v1"),
+                    Destination::SelfHosted => ("openai-buffered", "http://10.2.3.4:8000/v1"),
+                    Destination::Cloud => ("openai-buffered", "https://api.openai.com/v1"),
+                };
+                let credential = (destination == Destination::Cloud)
+                    .then(|| format!("aak_cred_{}", "a".repeat(32)));
+                c.profiles.insert(
+                    "model".into(),
+                    Profile {
+                        protocol: protocol.into(),
+                        endpoint: endpoint.into(),
+                        model: "synthetic-model".into(),
+                        credential_ref: credential.clone(),
+                        max_tokens: 256,
+                        timeout_s: 10,
+                    },
+                );
+                if destination != Destination::Local {
+                    c.providers.insert(
+                        "provider".into(),
+                        Provider {
+                            name: "Provider".into(),
+                            destination,
+                            protocol: protocol.into(),
+                            endpoint: endpoint.into(),
+                            auth: if credential.is_some() {
+                                "bearer"
+                            } else {
+                                "none"
+                            }
+                            .into(),
+                            credential_ref: credential,
+                        },
+                    );
+                    c.options.insert(
+                        "model".into(),
+                        ModelOptions {
+                            name: "Selected".into(),
+                            provider_id: "provider".into(),
+                            capabilities: vec!["text".into()],
+                            context_tokens: 8192,
+                            concurrency: 1,
+                            parameters: Default::default(),
+                        },
+                    );
+                }
+                let purpose = if destination == Destination::Cloud {
+                    Purpose::Material
+                } else {
+                    Purpose::Research
+                };
+                c.bindings.push(Binding {
+                    purpose: purpose.clone(),
+                    lane: Lane::Deep,
+                    profile_id: "model".into(),
+                });
+                put(conn, 0, c).unwrap();
+                resolve(conn, purpose, Lane::Deep).unwrap()
+            })
+            .await
+            .unwrap();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../services/python-workers/machine/provider_worker.py")
+            .canonicalize()
+            .unwrap();
+        let script = r#"
+import importlib.util,json,socket,sys
+from pathlib import Path
+from types import SimpleNamespace
+def blocked(*args, **kwargs):
+    raise AssertionError("no live transport")
+socket.getaddrinfo = socket.create_connection = socket.socket.connect = blocked
+spec=importlib.util.spec_from_file_location('provider_test',__SOURCE__)
+worker=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(worker)
+def vault(ref):
+    assert ref=='aak_cred_'+'a'*32
+    return bytearray(b'SYNTHETIC_TEST_ONLY')
+def send(conn,url,body,headers,media,remaining):
+    assert url==conn.profile['endpoint']+'/chat/completions'
+    assert ('Authorization' in headers)==(conn.destination=='cloud')
+    assert 'Bounded synthetic' in body.decode()
+    count=Path(__file__).with_name('count')
+    count.write_text('1' if not count.exists() else '2')
+    payload={'model':'synthetic-model','choices':[{'message':{'content':'candidate only'},'finish_reason':'stop'}],
+             'usage':{'prompt_tokens':11,'completion_tokens':2}}
+    return SimpleNamespace(url=url,status=200,headers={'content-type':media},body=json.dumps(payload).encode())
+print(json.dumps(worker.run(sys.stdin.buffer,resolver=vault,send=send)))
+"#.replace("__SOURCE__",&serde_json::to_string(&source).unwrap());
+        std::fs::write(dir.path().join("provider_worker.py"), script).unwrap();
+        body["model_configuration"] = json!(resolved);
+        body["model"] = json!("synthetic-model");
+        let preview_path = "/api/v1/material/questions";
+        let submit_path = "/api/v1/material/questions/submissions";
+        if destination != Destination::Cloud {
+            assert_eq!(
+                call(&router, preview_path, body.clone()).await.1["reason_code"],
+                "MODEL_PURPOSE_SELECTION_MISMATCH"
+            );
+            body["model_purpose"] = json!("research");
+        }
+        assert_eq!(call(&router, preview_path, body.clone()).await.0, 422);
+        body["execution_mode"] = json!("async");
+        if destination != Destination::Local {
+            assert_eq!(call(&router, preview_path, body.clone()).await.0, 422);
+            body["cloud_upload_confirmed"] = json!(true);
+        }
+        if destination == Destination::Cloud {
+            assert_eq!(call(&router, preview_path, body.clone()).await.0, 422);
+            body["cloud_unknown_cost_confirmed"] = json!(true);
+        }
+        let (status, preview) = call(&router, preview_path, body.clone()).await;
+        assert_eq!(status, 200, "{preview}");
+        assert_eq!(preview["plan"]["destination"], destination.plan_name());
+        if destination == Destination::SelfHosted {
+            assert_eq!(
+                preview["plan"]["network_scope"],
+                "single_confirmed_unencrypted_private_upload"
+            );
+        }
+        body["preview"] = json!(false);
+        body["confirmed_plan_sha256"] = preview["plan_sha256"].clone();
+        let mut changed = body.clone();
+        changed["question"] = json!("Unconfirmed change");
+        assert_eq!(call(&router, submit_path, changed).await.0, 403);
+        assert!(!dir.path().join("count").exists());
+        assert_eq!(call(&router, submit_path, body.clone()).await.0, 202);
+        let receipt = material_terminal(&router, "async_material").await;
+        assert_eq!(receipt["outcome"], "succeeded", "{receipt}");
+        assert_eq!(receipt["answer"]["authority"], "candidate");
+        assert_eq!(receipt["answer"]["answer"], "candidate only");
+        assert_eq!(receipt["answer"]["grants_knowledge_acceptance"], false);
+        assert_eq!(receipt["answer"]["usage"]["output_tokens"], 2);
+        assert_eq!(receipt["plan_sha256"], preview["plan_sha256"]);
+        assert!(!receipt.to_string().contains("SYNTHETIC_TEST_ONLY"));
+        assert_eq!(call(&router, submit_path, body).await.1, receipt);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("count")).unwrap(),
+            "1"
+        );
+    }
+}
+
 // SYNTHETIC: actual Core, private stdin, owned worker, MockVault and fake HTTP.
 #[tokio::test]
 async fn cloud_owned_worker_vault_transport_publication_cancel_and_replay() {
