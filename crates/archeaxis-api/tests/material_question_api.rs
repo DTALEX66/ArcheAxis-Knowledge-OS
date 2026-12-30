@@ -1113,10 +1113,11 @@ async fn asynchronous_terminal_replay_after_configuration_or_restore_is_historic
 #[tokio::test]
 async fn provider_research_and_material_require_distinct_pins_and_destinations_before_dispatch() {
     use archeaxis_domain::model_configuration::*;
-    for destination in [
-        Destination::Local,
-        Destination::SelfHosted,
-        Destination::Cloud,
+    for (destination, research) in [
+        (Destination::Local, true),
+        (Destination::SelfHosted, true),
+        (Destination::Cloud, false),
+        (Destination::Cloud, true),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let (executor, router, mut body) = async_fixture(dir.path()).await;
@@ -1171,10 +1172,10 @@ async fn provider_research_and_material_require_distinct_pins_and_destinations_b
                         },
                     );
                 }
-                let purpose = if destination == Destination::Cloud {
-                    Purpose::Material
-                } else {
+                let purpose = if research {
                     Purpose::Research
+                } else {
+                    Purpose::Material
                 };
                 c.bindings.push(Binding {
                     purpose: purpose.clone(),
@@ -1219,7 +1220,7 @@ print(json.dumps(worker.run(sys.stdin.buffer,resolver=vault,send=send)))
         body["model"] = json!("synthetic-model");
         let preview_path = "/api/v1/material/questions";
         let submit_path = "/api/v1/material/questions/submissions";
-        if destination != Destination::Cloud {
+        if research {
             assert_eq!(
                 call(&router, preview_path, body.clone()).await.1["reason_code"],
                 "MODEL_PURPOSE_SELECTION_MISMATCH"
@@ -1239,6 +1240,7 @@ print(json.dumps(worker.run(sys.stdin.buffer,resolver=vault,send=send)))
         let (status, preview) = call(&router, preview_path, body.clone()).await;
         assert_eq!(status, 200, "{preview}");
         assert_eq!(preview["plan"]["destination"], destination.plan_name());
+        assert_eq!(preview["plan"]["selection_policy"],if research {"frozen_research_purpose_profile"} else {"frozen_material_purpose_profile"});
         if destination == Destination::SelfHosted {
             assert_eq!(
                 preview["plan"]["network_scope"],

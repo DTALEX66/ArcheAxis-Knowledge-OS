@@ -139,6 +139,9 @@
           "minLength": 1,
           "maxLength": 1024
         },
+        "model_purpose": {
+          "const": "research"
+        },
         "model": {
           "type": [
             "string",
@@ -304,7 +307,8 @@
         "selection_policy": {
           "enum": [
             "existing_owned_local_worker_probe",
-            "frozen_material_purpose_profile"
+            "frozen_material_purpose_profile",
+            "frozen_research_purpose_profile"
           ]
         },
         "network_scope": {

@@ -1878,3 +1878,16 @@ it("puts the single editable research question before saved evidence without cha
  expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(1);
  expect(research).toEqual(stored);expect(requests).toHaveLength(0);
 });
+
+it("offers optional research analysis of the exact fixed document block, without a model call on read",async()=>{
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[{id:"fixed_evidence",note:"证据材料",reference:{kind:"document",document_id:"doc_b",version:2,block_id:"block_doc_b"}}];
+ render(<CanonicalResearchSpace/>);await openA();selectPane("conversation");
+ fireEvent.change(screen.getByLabelText("研究对话的固定文档"),{target:{value:"fixed_evidence"}});
+ fireEvent.click(screen.getByText("读取固定版本以对话"));
+ const disclosure=await screen.findByText("围绕此证据进行科研分析");fireEvent.click(disclosure);
+ const panel=screen.getByLabelText("固定版本科研分析");
+ expect(within(panel).getByLabelText("材料问答选区")).toHaveValue("body");
+ expect(bridge.call.mock.calls.filter(c=>c[0]==="material_question"||c[0]==="model_configuration_resolve")).toHaveLength(0);
+ expect(requests).toHaveLength(0);
+});

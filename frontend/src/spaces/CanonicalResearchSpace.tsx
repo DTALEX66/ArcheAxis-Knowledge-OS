@@ -21,6 +21,7 @@ import { OriginalTextCitation } from "../components/OriginalTextCitation";
 import { odsCellFromPosition, readOdsWindow, pdfPageFromPosition, type OdsCell, type OdsWindow } from "../presentation/readingPlace";
 import { StructureCitations } from "../components/StructureCitations";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
+import { MaterialQuestionPanel } from "../components/MaterialQuestionPanel";
 import { ConversationPanel } from "../components/ConversationPanel";
 import { CompanionSessionProvider } from "../companion/CompanionSessionProvider";
 import type { MaterialContextDto } from "../api/generated/conversation";
@@ -150,7 +151,7 @@ function StructuredMaterialCitation({sourceId, revision, ods=false, onAnchor}: {
 
 type ConversationBinding =
   | { state: "reading" | "failed" }
-  | { state: "ready"; title: string; material: Extract<MaterialContextDto, {kind: "document"}> };
+  | { state: "ready"; title: string; text: string; documentSource:{source_id:string|null;source_revision:string|null}; material: Extract<MaterialContextDto, {kind: "document"}> };
 type KnowledgeRead = {state:"not_read"}|{state:"reading"|"read"|"failed";query:string};
 const citationStatusText: Record<AnchorResolutionDto["status"],string> = {
   CURRENT:"引文定位仍有效；仅核对定位，不表示内容已证实。",
@@ -255,7 +256,7 @@ function ConclusionCandidate({index,options,disabled,refName,onOrganize}:{index:
   </div>;
 }
 
-export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOpenReference, onOpenDocument, onReadSource, onTrail, futureHostActive=false }: { parentReturn?:import("react").ReactNode; futureHostActive?:boolean; startAtTopics?:boolean; onOpenReference?: (reference: ObjectReference) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; onReadSource?: (target:SourceJourneyTarget)=>boolean|void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
+export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOpenReference, onOpenDocument, onReadSource, onTrail, onOpenModelSettings, futureHostActive=false }: { onOpenModelSettings?:()=>void; parentReturn?:import("react").ReactNode; futureHostActive?:boolean; startAtTopics?:boolean; onOpenReference?: (reference: ObjectReference) => void; onOpenDocument?: (id: string, version: number, block?: string) => void; onReadSource?: (target:SourceJourneyTarget)=>boolean|void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const futureHost=useFutureHostReadBasis();
   const buffers = useRef(new Map<string,Buffer>()); if (!buffers.current.size) buffers.current.set("new",{value:blank(),envelope:{type:"doc",content:[]},title:"研究草稿",base:null,serial:0,dirty:false});
   const active=useRef("new"), epoch=useRef(0), mounted=useRef(true), saving=useRef(false), listLock=useRef(false);
@@ -803,7 +804,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       if(doc.document_id!==document_id||doc.version!==version||typeof doc.title!=="string"
         ||typeof doc.content_sha256!=="string"||!/^[a-f0-9]{64}$/.test(doc.content_sha256)
         ||(block_id&&(!Array.isArray(doc.blocks)||!doc.blocks.some(block=>block.block_id===block_id))))throw Error("fixed context");
-      setConversationBinding({state:"ready",title:doc.title,material:{
+      const text=block_id?doc.blocks.find(block=>block.block_id===block_id)?.text_projection:doc.text_projection;
+      if(typeof text!=="string")throw Error("fixed context text");
+      setConversationBinding({state:"ready",title:doc.title,text,documentSource:{source_id:doc.source_id,source_revision:doc.source_revision},material:{
         kind:"document",document_id,version,block_id:block_id??null,content_sha256:doc.content_sha256,
       }});
     } catch {
@@ -1331,6 +1334,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       {conversationBinding?.state==="failed"?<p role="alert">固定版本或引文未确认，请核对材料后重试。</p>:null}
       {!shown&&conversationBinding?.state==="ready"?<>
         <p>{documentDisplayTitle(conversationBinding.title)} · 版本 {conversationBinding.material.version}{conversationBinding.material.block_id?" · 已固定片段":""}</p>
+        {conversationBinding.text.trim()&&<details className="reader-material-tools"><summary>围绕此证据进行科研分析</summary><MaterialQuestionPanel modelPurpose="research" onOpenModelSettings={onOpenModelSettings} key={JSON.stringify(conversationBinding.material)} material={conversationBinding.material} text={conversationBinding.text} materialTitle={documentDisplayTitle(conversationBinding.title)} documentSource={conversationBinding.documentSource}/></details>}
         <CompanionSessionProvider>
           <ConversationPanel material={conversationBinding.material} materialTitle={documentDisplayTitle(conversationBinding.title)}/>
         </CompanionSessionProvider>

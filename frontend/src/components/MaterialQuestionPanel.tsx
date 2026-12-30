@@ -17,12 +17,14 @@ import {boundMaterialPlan,boundMaterialStatus,checkedMaterialText,materialDigest
 type SavedQuestion={plan:MaterialQuestionPlanDto;digest:string};
 type MaterialHistory={verified:SavedQuestion[];unverified:number};
 type MaterialReadback="idle"|"reading"|"error"|{text:string};
-export function MaterialQuestionPanel({material,text,materialTitle,documentSource,onOpenModelSettings}:{material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource;onOpenModelSettings?:()=>void}){
- const [question,setQuestion]=useState(""),[purpose,setPurpose]=useState("理解当前材料"),[range,setRange]=useState({start:0,end:0}),[plan,setPlan]=useState<Record<string,unknown>|null>(null),[receipt,setReceipt]=useState<Record<string,unknown>|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
+export function MaterialQuestionPanel({material,text,materialTitle,documentSource,onOpenModelSettings,modelPurpose="material"}:{modelPurpose?:"material"|"research";material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource;onOpenModelSettings?:()=>void}){
+ const research=modelPurpose==="research";
+ const defaultPurpose=research?"围绕证据进行科研分析":"理解当前材料";
+ const [question,setQuestion]=useState(""),[purpose,setPurpose]=useState(defaultPurpose),[range,setRange]=useState({start:0,end:0}),[plan,setPlan]=useState<Record<string,unknown>|null>(null),[receipt,setReceipt]=useState<Record<string,unknown>|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [unconfirmedId,setUnconfirmedId]=useState<string|null>(null);
  const [lane,setLane]=useState<ModelLane>("fast");
  const [budgetNeedsPreview,setBudgetNeedsPreview]=useState(false);
- const [asynchronous,setAsynchronous]=useState(false);
+ const [asynchronous,setAsynchronous]=useState(research);
  const [cloudProfile,setCloudProfile]=useState<ResolvedModel|null>(null);
  const [cloudUpload,setCloudUpload]=useState(false),[cloudCost,setCloudCost]=useState(false);
  const frozen=useRef<MaterialQuestionRequestDto|null>(null),epoch=useRef(0),active=useRef<string|null>(null),admitted=useRef<string|null>(null),cancelRequest=useRef<string|null>(null);
@@ -30,7 +32,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const [invalidRange,setInvalidRange]=useState(false);
  const [restoreChoice,setRestoreChoice]=useState<SavedQuestion|null>(null);
  const [history,setHistory]=useState<MaterialHistory|null>(null);
- const contextKey=JSON.stringify([material,documentSource]);
+ const contextKey=JSON.stringify([material,documentSource,modelPurpose]);
  const checkEpoch=useRef(0);
  const selectionDetails=useRef<HTMLDetailsElement>(null);
  const companionDraft=useRef<string|null>(null);
@@ -72,8 +74,10 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  async function prepare(){if(unconfirmedId||invalidRange||busy)return;const e=epoch.current;
   invalidate(false);setBusy(true);try{
   const body:MaterialQuestionRequestDto={request_id:crypto.randomUUID(),material,selection:selected?await selectedRange():null,question,purpose,model:null,max_tokens:2048,timeout_s:120,preview:true,confirmed_plan_sha256:null,cloud_upload_confirmed:false,cloud_unknown_cost_confirmed:false};
-  if(asynchronous)body.execution_mode="async";
-  const resolved=await resolveProductModel("material",lane);if(e!==epoch.current)return;
+  if(research)body.model_purpose="research";
+  if(asynchronous||research)body.execution_mode="async";
+  const resolved=await resolveProductModel(modelPurpose,lane);if(e!==epoch.current)return;
+  if(research&&!resolved)throw new ModelBindingRequiredError("科研模型未配置，请在设置 → 模型与连接中绑定科研模型或兼容主模型。");
   if(materialNeedsAsync(resolved)){body.execution_mode="async";setAsynchronous(true);}
   if(resolved&&configuredDestination(resolved)!=="local"){
    body.execution_mode="async";setAsynchronous(true);
@@ -143,7 +147,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  // bounded Core journal instead of importing a conversation store or new model calls.
  async function activateSaved(chosen:SavedQuestion,e:number,confirmReplacement=false){
    if(e!==epoch.current)return;
-   if(!confirmReplacement && !finished && (question!=="" || purpose!=="理解当前材料" || selected || invalidRange || plan || lane!=="fast" || asynchronous || cloudProfile)){
+   if(!confirmReplacement && !finished && (question!=="" || purpose!==defaultPurpose || selected || invalidRange || plan || lane!=="fast" || asynchronous!==research || cloudProfile)){
      setRestoreChoice(chosen);return;
    }
    await restoreSaved(chosen,e);
@@ -153,8 +157,8 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
    const value=await coreCommand<unknown>("material_question_status",{body:{request_id:null}});if(e!==epoch.current)return;
    const journal=assertMaterialQuestionDto<MaterialQuestionJournalDto>("MaterialQuestionJournalDto",value);
    if(new Set(journal.plans.map(p=>p.request.request_id)).size!==journal.plans.length)throw Error("duplicate journal request");
-   const saved=journal.plans.filter(p=>sameValue(p.request.material,material));
-   if(!saved.length){setMessage("最近 16 个材料请求中没有当前版本；未创建新推理。");return;}
+   const saved=journal.plans.filter(p=>sameValue(p.request.material,material)&&(p.request.model_purpose??"material")===modelPurpose);
+   if(!saved.length){setMessage(research?"最近 16 个材料请求中没有本版科研分析记录；未创建新推理。":"最近 16 个材料请求中没有当前版本；未创建新推理。");return;}
    if(!showHistory){
      // The existing latest request action remains deterministic, including
      // cancelled/failed requests. A corrupt latest row never silently falls
@@ -199,8 +203,9 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
  const answer=receipt?.answer as Record<string,unknown>|undefined;
  const selected = range.end > range.start;
  const finished=receipt?.schema==="archeaxis.material-answer/v1" && (receipt.outcome==="succeeded"||receipt.outcome==="failed");
- return <section aria-label="固定版本材料问答" className="material-question">
-  <h4>材料问答</h4>
+ return <section aria-label={research?"固定版本科研分析":"固定版本材料问答"} className="material-question">
+  <h4>{research?"科研分析":"材料问答"}</h4>
+  {research&&<p>使用设置中的科研模型分析当前固定证据，回答仅供判断，不自动写入研究或知识库。</p>}
   <details ref={selectionDetails} className="material-question-range" hidden={companionConcealed} aria-hidden={companionConcealed||undefined}>
    <summary>选择问答片段</summary>
    <label>材料问答选区<textarea readOnly value={text.replace(/\r\n?/g,"\n")} disabled={busy||!!unconfirmedId||companionConcealed} onKeyDown={selectReadOnlyText} onSelect={e=>select(e.currentTarget)}/></label>
@@ -228,7 +233,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   <label>材料模型通道<select disabled={busy||!!unconfirmedId} value={lane} onChange={e=>{invalidate();setLane(e.target.value as ModelLane);}}>
     <option value="fast">快速</option><option value="deep">深度</option>
   </select></label>
-  <label className="material-check"><input type="checkbox" aria-label="离开此页后继续提问" checked={asynchronous} disabled={busy||!!unconfirmedId||!!cloudProfile}
+  <label className="material-check"><input type="checkbox" aria-label="离开此页后继续提问" checked={research||asynchronous} disabled={research||busy||!!unconfirmedId||!!cloudProfile}
     onChange={e=>{invalidate();setAsynchronous(e.target.checked);}}/>离开此页后继续提问（需保持程序运行）</label>
   <label>材料问题<input value={question} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();companionDraft.current=null;setQuestion(e.target.value);}}/></label>
   <label>提问用途<input value={purpose} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();setPurpose(e.target.value);}}/></label>
@@ -287,6 +292,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   </div>
   {finished&&receipt.outcome==="succeeded"&&typeof answer?.answer==="string"?<p style={{whiteSpace:"pre-wrap"}}>{answer.answer}</p>:null}
   {message?<p role="status">{message}</p>:null}
+  {research&&onOpenModelSettings&&<button type="button" disabled={busy||!!unconfirmedId} onClick={onOpenModelSettings}>前往科研模型设置</button>}
   {issue?<RawReceiptButton label={issue.label} failure={issue.origin} payload={{request_id:frozen.current?.request_id,stage:issue.label}}/>
     :receipt?<RawReceiptButton label="来源与实际模型回执" payload={{schema:receipt.schema,request_id:receipt.request_id,
       task_id:receipt.task_id,outcome:receipt.outcome,execution_state:receipt.execution_state,reason_code:receipt.reason_code,

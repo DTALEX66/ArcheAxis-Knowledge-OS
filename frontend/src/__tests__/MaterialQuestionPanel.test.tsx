@@ -434,17 +434,17 @@ it("SYNTHETIC async cancel remains explicit and keeps the provider state unknown
  expect(bridge.call.mock.calls.filter(([op])=>op==="material_question_submit")).toHaveLength(1);expect(bridge.call.mock.calls.find(([op])=>op==="material_question_cancel")![1].body).toEqual({request_id:id});
 });
 
-it("SYNTHETIC cloud consent precedes preview, is frozen for submit, and edits revoke consent",async()=>{
+it.each(["material","research"] as const)("SYNTHETIC cloud consent for %s precedes preview, is frozen for submit, and edits revoke consent",async(modelPurpose)=>{
  bridge.configuration={revision:1,workspace_id:"a".repeat(32),restore_epoch:"initial"};
- const resolved={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"c".repeat(64),purpose:"material",lane:"fast",profile_id:"cloud",profile:{endpoint:"https://api.openai.com/v1",protocol:"openai-buffered",model:"synthetic-cloud",credential_ref:"aak_cred_"+"a".repeat(32),max_tokens:512,timeout_s:9}};
+ const resolved={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"c".repeat(64),purpose:modelPurpose,lane:"fast",profile_id:"cloud",profile:{endpoint:"https://api.openai.com/v1",protocol:"openai-buffered",model:"synthetic-cloud",credential_ref:"aak_cred_"+"a".repeat(32),max_tokens:512,timeout_s:9}};
  bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_resolve"?resolved:p.body.preview?previewFor(p.body):answerFor(p.body.request_id,"SYNTHETIC cloud answer"));
- render(<MaterialQuestionPanel material={material} text="saved material" materialTitle="测试材料"/>);
+ render(<MaterialQuestionPanel modelPurpose={modelPurpose} material={material} text="saved material" materialTitle="测试材料"/>);
  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"cloud question"}});fireEvent.click(screen.getByText("预览材料提问"));
  await screen.findByRole("region",{name:"云端材料发送确认"});expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(0);
  expect(screen.getByText(/费用未知（unknown cost）/)).toBeInTheDocument();expect(screen.getByText(/PUBLIC_HTTPS/)).toHaveTextContent(resolved.profile.endpoint);
  fireEvent.click(screen.getByLabelText("我确认向上述云端目的地上传本次材料与问题"));fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("请先确认材料上传和未知费用。");expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(0);
  fireEvent.click(screen.getByLabelText("我确认费用未知并继续本次请求"));fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
- const preview=structuredClone(bridge.call.mock.calls.find(([op])=>op==="material_question")![1].body);expect(preview).toMatchObject({cloud_upload_confirmed:true,cloud_unknown_cost_confirmed:true,execution_mode:"async"});
+ const preview=structuredClone(bridge.call.mock.calls.find(([op])=>op==="material_question")![1].body);expect(preview).toMatchObject({cloud_upload_confirmed:true,cloud_unknown_cost_confirmed:true,execution_mode:"async"});expect(preview.model_purpose).toBe(modelPurpose==="research"?"research":undefined);
  fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC cloud answer");expect(bridge.call.mock.calls.at(-1)![1].body).toEqual({...preview,preview:false,confirmed_plan_sha256:previews.get(preview.request_id)!.plan_sha256});
  fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"changed question"}});expect(screen.queryByText("确认发送本次提问")).toBeNull();fireEvent.click(screen.getByText("预览材料提问"));await screen.findByRole("region",{name:"云端材料发送确认"});expect(screen.getByLabelText("我确认向上述云端目的地上传本次材料与问题")).not.toBeChecked();
 });
@@ -885,4 +885,46 @@ it.each(["cloud","self_hosted","local"] as const)("structured provider %s uses r
  const request=bridge.call.mock.calls.find(([op])=>op==="material_question")![1].body;
  expect(request).toMatchObject({execution_mode:"async",cloud_upload_confirmed:external,cloud_unknown_cost_confirmed:cloud,model_configuration:resolved});
  fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC structured answer");
+});
+
+it("research uses only its configured purpose and frozen async plan, with no automatic knowledge adoption",async()=>{
+ bridge.configuration={revision:1,workspace_id:"a".repeat(32),restore_epoch:"initial"};
+ const resolved={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"c".repeat(64),purpose:"research",lane:"fast",profile_id:"research",profile:{endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"fixed-research-model",credential_ref:null,max_tokens:512,timeout_s:9}};
+ bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_resolve"?resolved:p.body.preview?previewFor(p.body):answerFor(p.body.request_id,"SYNTHETIC research candidate"));
+ render(<MaterialQuestionPanel modelPurpose="research" material={material} text="saved material"/>);
+ expect(screen.getByLabelText("离开此页后继续提问")).toBeChecked();
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"证据如何验证？"}});
+ fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText("确认发送本次提问");
+ expect(bridge.call.mock.calls[0]).toEqual(["model_configuration_resolve",{body:{purpose:"research",lane:"fast"}}]);
+ expect(bridge.call.mock.calls[1][1].body).toMatchObject({model_purpose:"research",model_configuration:resolved,execution_mode:"async"});
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC research candidate");
+ expect(bridge.call.mock.calls.map(c=>c[0])).toEqual(["model_configuration_resolve","material_question","material_question_submit"]);
+});
+it("unconfigured research cannot fall back to the legacy worker",async()=>{
+ render(<MaterialQuestionPanel modelPurpose="research" material={material} text="saved material"/>);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"证据如何验证？"}});
+ fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText(/科研模型未配置/);
+ expect(bridge.call).not.toHaveBeenCalled();expect(screen.queryByText("确认发送本次提问")).toBeNull();
+});
+it("research history never restores the same version's generic material request",async()=>{
+ const base={request_id:"generic_only",material,selection:null,question:"generic only",purpose:"learning",model:null,max_tokens:128,timeout_s:5,preview:false,confirmed_plan_sha256:null};
+ bridge.call.mockResolvedValue(journalFor(base));
+ render(<MaterialQuestionPanel modelPurpose="research" material={material} text="saved material"/>);
+ fireEvent.click(screen.getByText("恢复本版材料的上次提问"));
+ await screen.findByText(/最近 16 个材料请求中没有本版科研分析记录/);
+ expect(bridge.call.mock.calls).toEqual([["material_question_status",{body:{request_id:null}}]]);
+});
+it("research rejects a returned material-purpose plan even when its digest is internally valid",async()=>{
+ bridge.configuration={revision:1,workspace_id:"a".repeat(32),restore_epoch:"initial"};
+ const resolved={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"c".repeat(64),purpose:"research",lane:"fast",profile_id:"research",profile:{endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"fixed-research-model",credential_ref:null,max_tokens:512,timeout_s:9}};
+ bridge.call.mockImplementation(async(op,p)=>{
+  if(op==="model_configuration_resolve")return resolved;
+  const preview=previewFor(p.body);
+  preview.plan.selection_policy="frozen_material_purpose_profile";
+  return {...preview,plan_sha256:digestText(JSON.stringify(preview.plan))};
+ });
+ render(<MaterialQuestionPanel modelPurpose="research" material={material} text="saved material"/>);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"证据如何验证？"}});
+ fireEvent.click(screen.getByText("预览材料提问"));await screen.findByText(/材料准备失败/);
+ expect(screen.queryByText("确认发送本次提问")).toBeNull();
 });
