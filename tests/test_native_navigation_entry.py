@@ -712,6 +712,60 @@ def test_library_object_navigation_rejects_unreachable_control_before_input(open
     assert clicks == []
 
 
+def direct_sidebar(*, hidden=False, disabled=False, duplicate_button=False, duplicate_rail=False):
+    """Current 1280/1920 sidebar: navigation is direct; status lives in the header."""
+    button = ('<button aria-label="全部页面，打开产品导航"' +
+              (' hidden' if hidden else '') + (' disabled' if disabled else '') + '>全部页面</button>')
+    rail = ('<nav class="fusion-rail knowledge-vertical-rail" aria-label="工作区入口">'
+            '<div class="knowledge-rail-utilities">' + button + (button if duplicate_button else '') +
+            '</div></nav>')
+    return ('<div class="app-shell fusion-workspace" data-fusion-workspace data-knowledge-sidebar="true">'
+            '<aside class="fusion-knowledge-sidebar">' + rail + (rail if duplicate_rail else '') + '</aside>'
+            '<header class="fusion-header"><details class="orbit-utilities" data-workspace-status-center>'
+            '<summary aria-keyshortcuts="Control+Alt+J">本机空间</summary></details></header></div>')
+
+
+def test_library_object_navigation_uses_direct_sidebar_control_without_mast():
+    open_scope = harness_helper('library_object_navigation_scope')
+    markup = direct_sidebar()
+    clicks = []
+
+    def click(selector):
+        nonlocal markup
+        assert evaluate("const n=document.evaluate(" + json.dumps(selector) +
+                        ",document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);"
+                        "return n.snapshotLength===1 && !!n.snapshotItem(0).getClientRects().length;", markup)
+        clicks.append(selector)
+        assert "not(ancestor::details)" in selector and "/summary" not in selector
+        markup += ('<section role="dialog" class="ui-navigation-drawer"><ul aria-label="资料库对象导航">' +
+                   '<li><button>对象</button></li>' * 4 + '</ul></section>')
+
+    def wait(script):
+        assert evaluate_mast(script, markup)
+
+    scope = open_scope(lambda script: evaluate_mast(script, markup), wait, pytest.fail, click_xpath=click)
+    assert len(clicks) == 1
+    assert scope.endswith("//ul[@aria-label='资料库对象导航']")
+
+
+@pytest.mark.parametrize("flags,geometry,reason", [
+    ({"hidden": True}, {}, "no visible"),
+    ({"disabled": True}, {}, "no visible"),
+    ({"duplicate_button": True}, {}, "no visible"),
+    ({"duplicate_rail": True}, {}, "no visible"),
+    ({}, {"button_x": 1300}, "not hit-reachable"),
+    ({}, {"occluded": True}, "not hit-reachable"),
+])
+def test_library_object_navigation_direct_sidebar_rejects_invalid_target(flags, geometry, reason):
+    open_scope = harness_helper('library_object_navigation_scope')
+    clicks = []
+    markup = direct_sidebar(**flags)
+    with pytest.raises(AssertionError, match=reason):
+        open_scope(lambda script: evaluate_mast(script, markup, **geometry),
+                   lambda script: None, pytest.fail, click_xpath=clicks.append)
+    assert clicks == []
+
+
 @pytest.mark.parametrize("width,height,work_width,work_height,expected", [
     (1280, 800, 1920, 1032, "PASS"),
     (1600, 900, 1920, 1032, "PASS"),

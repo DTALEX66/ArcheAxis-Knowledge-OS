@@ -780,18 +780,25 @@ const actionable=n=>{
  const hit=document.elementFromPoint(x,y);
  return !!hit&&(hit===n||n.contains(hit));
 };
-const fusion=document.querySelector('.app-shell[data-fusion-workspace]');
-if(!fusion)return {trigger:visible(document.querySelector('button[aria-label="全部页面，打开产品导航"]'))||
+const fusions=document.querySelectorAll('.app-shell[data-fusion-workspace]');
+if(!fusions.length)return {trigger:visible(document.querySelector('button[aria-label="全部页面，打开产品导航"]'))||
  visible(document.querySelector('button[aria-label="打开产品导航"]'))};
-const rails=fusion.querySelectorAll('nav.fusion-rail[aria-label="工作区入口"]');
-const rail=rails.length===1?rails[0]:null;
+const fusion=fusions.length===1?fusions[0]:null;
+const rails=fusion?.querySelectorAll('nav.fusion-rail[aria-label="工作区入口"]');
+const rail=rails?.length===1?rails[0]:null;
 const centers=rail?.querySelectorAll('details.orbit-utilities[data-workspace-status-center]');
 const center=centers?.length===1?centers[0]:null;
 const buttons=rail?.querySelectorAll('button[aria-label="全部页面，打开产品导航"]');
 const button=buttons?.length===1?buttons[0]:null;
-const summary=center?.querySelector(':scope > summary[aria-keyshortcuts="Control+Alt+J"]');
+const summaries=center?.querySelectorAll(':scope > summary[aria-keyshortcuts="Control+Alt+J"]');
+const summary=summaries?.length===1?summaries[0]:null;
+// The desktop sidebar keeps the real product-navigation button directly in
+// its rail; the independent workspace-status disclosure is in the header.
+const direct=visible(rail)&&!!button&&centers?.length===0&&!button.closest('details');
+if(direct)return {fusion:true,mode:'direct',opened:false,trigger:visible(button),
+ actionable:actionable(button),ready:actionable(button)};
 const owned=visible(rail)&&visible(summary)&&button?.closest('details')===center;
-return {fusion:true,opened:!!center?.open,trigger:!!owned&&(!center.open||visible(button)),
+return {fusion:true,mode:'disclosed',opened:!!center?.open,trigger:!!owned&&(!center.open||visible(button)),
  actionable:!!owned&&(center.open?actionable(button):actionable(summary)),
  ready:!!owned&&center.open&&actionable(button)&&!button.closest('details:not([open])')};
 """
@@ -805,12 +812,18 @@ return {fusion:true,opened:!!center?.open,trigger:!!owned&&(!center.open||visibl
         observed = js(observation)
         assert observed["trigger"] and observed["actionable"], "Product navigation control is not hit-reachable in the actual viewport"
         assert click_xpath is not None, "Native disclosure control unavailable"
-        owner = ("//*[@data-fusion-workspace]//nav[@aria-label='工作区入口']"
-                 "//details[@data-workspace-status-center]")
-        if not observed["opened"]:
-            click_xpath(owner + "[not(@open)]/summary[@aria-keyshortcuts='Control+Alt+J']")
-        wait("return (()=>{" + observation + "})().ready===true")
-        click_xpath(owner + "[@open]//button[@aria-label='全部页面，打开产品导航']")
+        rail = ("//*[@data-fusion-workspace and contains(concat(' ',normalize-space(@class),' '),' app-shell ')]"
+                "//nav[@aria-label='工作区入口' and contains(concat(' ',normalize-space(@class),' '),' fusion-rail ')]")
+        if observed["mode"] == "direct":
+            wait("const nav=(()=>{" + observation + "})();return nav.mode==='direct'&&nav.ready===true")
+            click_xpath(rail + "//button[@aria-label='全部页面，打开产品导航' and not(ancestor::details)]")
+        else:
+            assert observed["mode"] == "disclosed", "Unknown product navigation owner"
+            owner = rail + "//details[@data-workspace-status-center]"
+            if not observed["opened"]:
+                click_xpath(owner + "[not(@open)]/summary[@aria-keyshortcuts='Control+Alt+J']")
+            wait("const nav=(()=>{" + observation + "})();return nav.mode==='disclosed'&&nav.ready===true")
+            click_xpath(owner + "[@open]//button[@aria-label='全部页面，打开产品导航']")
     else:
         ui_click("全部页面")
     wait("""const drawer=document.querySelector('.ui-navigation-drawer');

@@ -125,15 +125,29 @@ describe("OSUI v3 production contract", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    const rail = screen.getByRole("navigation", { name: "工作区入口" });
-    for (const name of ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库"]) {
+    const sidebar = screen.getByRole("complementary", { name: "主侧栏" });
+    const rail = within(sidebar).getByRole("navigation", { name: "工作区入口" });
+    for (const name of ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"]) {
       expect(within(rail).getByRole("button", { name })).toBeVisible();
     }
     const workbench = within(rail).getByRole("button", { name: "工作台" });
     await user.click(workbench);
     expect(workbench).toHaveAttribute("aria-current", "page");
-    expect(within(screen.getByRole("button", {name:"星环知识系统 · 返回工作台"})).getByRole("img", { name: "星环知识系统" }))
-      .toHaveAttribute("src", expect.stringMatching(/AAOS-glass\.png$/));
+    const brand = within(sidebar).getByRole("button", { name: "星环知识系统 · 返回工作台" });
+    const mark = within(brand).getByRole("img", { name: "星环知识系统" });
+    expect(brand).toBeEnabled();
+    expect(document.querySelector(".fusion-header .fusion-brand")).toBeNull();
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/AAOS-glass-sidebar-full\.png$/));
+    expect(mark).toHaveAttribute("width", "3563");
+    expect(mark).toHaveAttribute("height", "912");
+    await user.click(within(sidebar).getByRole("button", { name: "折叠主侧栏" }));
+    expect(within(sidebar).getByRole("button", { name: "展开主侧栏" })).toHaveAttribute("aria-expanded", "false");
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/AAOS-glass-sidebar-symbol\.png$/));
+    expect(mark).toHaveAttribute("width", "1536");
+    expect(mark).toHaveAttribute("height", "1536");
+    await user.click(within(sidebar).getByRole("button", { name: "展开主侧栏" }));
+    expect(within(sidebar).getByRole("button", { name: "折叠主侧栏" })).toHaveAttribute("aria-expanded", "true");
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/AAOS-glass-sidebar-full\.png$/));
     expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();
   });

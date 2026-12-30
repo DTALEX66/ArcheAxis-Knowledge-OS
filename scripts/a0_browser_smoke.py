@@ -1486,6 +1486,7 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
         faults += (
             ("missing-sidebar-settings", '.fusion-knowledge-sidebar button[data-nav-kind=settings] {display:none!important}', lambda: check_status_accessibility(page)),
             ("compressed-sidebar-fold", '.fusion-knowledge-sidebar .knowledge-rail-collapse {max-width:13px!important;min-width:0!important}', lambda: check_status_accessibility(page)),
+            ("invisible-sidebar-fold-focus", '.fusion-knowledge-sidebar .knowledge-rail-collapse:focus-visible {outline:0!important;box-shadow:none!important}', lambda: check_status_accessibility(page)),
         )
     for name, fault, checker in faults:
         if name.endswith('child-overflow'):
