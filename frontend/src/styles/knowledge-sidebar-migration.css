@@ -346,3 +346,41 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 }
+
+/* Knowledge sidebar consumes the former section width. On the approved
+ * desktop viewport the active research editor still needs its real two peers
+ * even if the remaining content container is under the old 1131px breakpoint.
+ * The actual sidebar rail retains its carrier/selection; it occupies a zero
+ * track and never manufactures a first viewport-height row. */
+@media(min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="05"] .stitch-research-space.tide-study:has(> .research-editor.tide-study-wrap) {
+  min-block-size:0;block-size:100%;overflow:clip;
+  & > .research-editor.tide-study-wrap {
+    box-sizing:border-box;inline-size:100%;min-inline-size:0;max-inline-size:none;
+    min-block-size:0;block-size:100%;margin:0;
+    padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
+    display:grid;grid-template-rows:minmax(0,1fr);row-gap:0;align-content:stretch;
+    & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1}
+    & > .research-workspace-grid {
+      grid-column:1;grid-row:1;align-self:stretch;
+      display:grid;grid-template-rows:minmax(0,1fr);align-items:stretch;
+      min-block-size:0;block-size:100%;max-block-size:100%;margin:0;
+      & > :is(.research-main-column,.research-related-materials) {
+        position:relative;top:auto;align-self:stretch;inline-size:100%;min-inline-size:0;
+        min-block-size:0;block-size:100%;max-block-size:none;box-sizing:border-box;
+        display:flex;flex-direction:column;overflow:clip;
+      }
+      & :is(.research-stage-content,.tide-original-scroll) {
+        flex:1 1 0;min-block-size:0;min-inline-size:0;max-block-size:none;
+        overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+        scroll-padding:12px;padding-block-end:16px;overflow-wrap:anywhere;
+        & :is(summary,button,input,textarea,select) {scroll-margin-block:8px}
+      }
+    }
+    &[data-sideglass-dock-frame] > .research-workspace-grid {grid-column:2;}
+    & > .research-workspace-grid[data-related-external] {grid-template-columns:minmax(0,1fr);}
+    & > .research-workspace-grid:not([data-related-external]) {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);}
+    &:is([data-active-pane="overview"],[data-active-pane="evidence"]) > .research-workspace-grid:not([data-related-external]) {grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+}
+}
