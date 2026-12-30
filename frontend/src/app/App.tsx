@@ -1519,7 +1519,7 @@ function AppBody() {
     </button>
     <div className="knowledge-current-directory" ref={setDirectoryOutlet} hidden={knowledgeRailCollapsed||!sideglass.available}/>
   </div>;
-  const collapseControl=<button type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>setKnowledgeRailCollapsed(value=>!value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg><span>{knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"}</span></button>;
+  const collapseControl=<button type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>setKnowledgeRailCollapsed(value=>!value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg></button>;
   const rail=<FusionWorkspaceRail vertical={sidebarLayout} contextSlot={sidebarContext} utilitySlot={sidebarLayout?collapseControl:undefined} mast={sidebarLayout||compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
     const accepted=openPage(page,keepFocus);
     if(compactRail&&!keepFocus){

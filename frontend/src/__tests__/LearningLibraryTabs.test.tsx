@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
@@ -113,4 +113,24 @@ it.each(["04","06","21"])("learner content editing is optional and all existing 
  expect(onPage).toHaveBeenCalledTimes(3);fireEvent.click(within(group).getByRole("button",{name:"返回上一级，学习内容与进阶编辑"}));
  expect(trigger).toHaveAttribute("aria-expanded","false");expect(trigger).toHaveFocus();
  expect(within(rail).getByRole("tablist",{name:"学习库功能"})).toBeVisible();
+});
+
+it("uses the actual P06 tablist and branch in the expanded sidebar and the same controls in the collapsed overlay",async()=>{
+  const {SidebarDirectoryHarness}=await import("./sidebarDirectoryHarness");
+  const route=vi.fn();
+  render(<SidebarDirectoryHarness><LearningLibraryTabs page="06" active openPage={route}><textarea aria-label="真实原稿" defaultValue="保留原稿"/></LearningLibraryTabs></SidebarDirectoryHarness>);
+  const outlet=screen.getByTestId("actual-sidebar-directory");
+  const list=await within(outlet).findByRole("tablist",{name:"学习库功能"});
+  const continueTab=within(list).getByRole("tab",{name:"继续学习"});
+  expect(continueTab).toHaveAttribute("aria-selected","true");
+  const courses=within(list).getByRole("tab",{name:"课程"});
+  fireEvent.click(courses);expect(route).toHaveBeenLastCalledWith("07",false,expect.any(Function),expect.any(Function));
+  const branch=within(outlet).getByRole("button",{name:"学习内容与进阶编辑"});
+  fireEvent.click(branch);const choice=within(outlet).getByRole("button",{name:"学习目标与资料"});
+  fireEvent.click(choice);expect(route).toHaveBeenLastCalledWith("08");
+  fireEvent.keyDown(choice,{key:"Escape"});await waitFor(()=>expect(branch).toHaveFocus());
+  fireEvent.click(screen.getByRole("button",{name:"切换主栏"}));
+  fireEvent.click(await screen.findByRole("button",{name:"真实目录抽屉"}));
+  await waitFor(()=>expect(screen.getByRole("tab",{name:"继续学习"})).toBe(continueTab));
+  expect(screen.getByRole("textbox",{name:"真实原稿"})).toHaveValue("保留原稿");
 });

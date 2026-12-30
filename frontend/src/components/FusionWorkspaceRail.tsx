@@ -69,7 +69,7 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
       <ProjectHandoffReader/>
     </div>
     {contextSlot}</div>
-    <div className="knowledge-rail-utilities">{navigation}{settings}{utilitySlot}</div>
+    <div className="knowledge-rail-utilities">{navigation}{utilitySlot}{settings}</div>
   </nav>;
   return <nav className="fusion-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
     <GlassSurface className="tide-areas" material="track">

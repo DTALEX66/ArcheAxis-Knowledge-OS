@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "../design-system/ThemeProvider";
 import { WORKBENCH_ENTRIES } from "../spaces/OrbitReading";
@@ -128,4 +128,21 @@ it("future privacy seam appears only at existing privacy tab and never infers po
  expect(h.spy.mock.calls.at(-1)?.[1]).toMatchObject({page:"P19",anchor:"settings.privacy",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"workspace-settings",id:HOST_FIXTURE_SCOPE.workspaceId,version:{state:"not-read"}},permission:{state:"not-read"}});
  expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
  h.spy.mockClear();await user.click(screen.getByRole("tab",{name:"通用与外观"}));expect(h.spy).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
+});
+
+it("keeps the actual P19 Radix tab controls and mounted drafts when transported into the sidebar and collapsed overlay",async()=>{
+ const {SidebarDirectoryHarness}=await import("./sidebarDirectoryHarness");
+ const user=userEvent.setup();
+ render(<SidebarDirectoryHarness><StitchSettingsSpace entry={{section:"models"}}/></SidebarDirectoryHarness>);
+ const outlet=screen.getByTestId("actual-sidebar-directory");
+ const list=await within(outlet).findByRole("tablist",{name:"设置分组"});
+ const model=within(list).getByRole("tab",{name:"模型与连接"});
+ const materials=within(list).getByRole("tab",{name:"资料处理与连接"});
+ const draft=screen.getByRole("textbox",{name:"模型配置测试草稿"});await user.clear(draft);await user.type(draft,"保留P19模型草稿");
+ model.focus();await user.keyboard("{ArrowDown}");await waitFor(()=>expect(materials).toHaveFocus());expect(materials).toHaveAttribute("aria-selected","true");
+ fireEvent.click(screen.getByRole("button",{name:"切换主栏"}));
+ fireEvent.click(await screen.findByRole("button",{name:"真实目录抽屉"}));
+ await waitFor(()=>expect(screen.getByRole("tab",{name:"模型与连接"})).toBe(model));
+ await user.click(model);await waitFor(()=>expect(model).toHaveAttribute("aria-selected","true"));expect(screen.getByRole("textbox",{name:"模型配置测试草稿"})).toHaveValue("保留P19模型草稿");
+ expect(visits.models).toHaveBeenCalledTimes(1);expect(visits.modelsUnmount).not.toHaveBeenCalled();
 });

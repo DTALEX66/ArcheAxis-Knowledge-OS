@@ -243,5 +243,13 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledg
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .fusion-rail.knowledge-vertical-rail {overflow:hidden!important;min-block-size:0}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
 
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"]:not([data-knowledge-rail-collapsed="true"]) .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {justify-content:flex-start!important;gap:10px;padding-inline:10px}
+/* Expanded: settings left and the single collapse button directly to its right.
+   Collapsed: one column, toggle immediately above settings. */
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr) 36px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .fusion-navigation-trigger {grid-column:1/-1;grid-row:1}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:2}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:2;grid-row:2;justify-content:center!important;padding:0!important}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr)}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:1;grid-row:2;width:100%}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:3}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll > .knowledge-primary-list {flex:0 0 auto}
