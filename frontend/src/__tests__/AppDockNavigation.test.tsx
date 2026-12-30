@@ -270,7 +270,7 @@ it("retains one desktop sidebar, one context toolbar and usable Dock controls ac
   await start();
   const location = screen.getByLabelText("当前工作位置");
   const header = within(location.closest("header")!);
-  const sidebar=within(screen.getByRole("complementary",{name:"个人知识工作空间"}));
+  const sidebar=within(screen.getByRole("complementary",{name:"主侧栏"}));
   const rail=sidebar.getByRole("navigation",{name:"工作区入口"});
   const productNav=within(rail).getByRole("button",{name:"全部页面，打开产品导航"});
   const tools = header.getByRole("group", { name: "搜索与工作空间工具" });
@@ -351,6 +351,10 @@ it("collapses the one desktop rail without remounting a draft or duplicating rou
  fireEvent.change(main,{target:{value:"retained in the current workspace"}});
  const toggle=screen.getByRole("button",{name:"折叠主侧栏"});
  const shell=toggle.closest("[data-knowledge-sidebar]")!;
+ const sidebar=screen.getByRole("complementary",{name:"主侧栏"});
+ expect(sidebar).toContainElement(toggle);
+ expect(screen.queryByText("个人工作空间")).not.toBeInTheDocument();
+ expect(screen.queryByText("个人空间")).not.toBeInTheDocument();
  fireEvent.click(toggle);
  expect(shell).toHaveAttribute("data-knowledge-rail-collapsed","true");
  expect(screen.getByRole("button",{name:"展开主侧栏"})).toBe(toggle);

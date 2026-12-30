@@ -103,7 +103,15 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledg
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .fusion-location {position:relative!important;inset:auto!important;width:auto!important;height:auto!important;clip-path:none!important;display:flex!important;flex:1 1 auto;min-width:0;height:100%;font-size:13px;padding:0;align-self:center;align-items:center;background:none!important}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .tide-companion-trigger {order:2;margin:0!important}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .stitch-window-tools {order:3}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .knowledge-rail-collapse {order:-1;display:grid;place-items:center;width:36px;height:36px;flex:0 0 auto;border:1px solid var(--workspace-line);border-radius:8px;background:transparent;padding:0;margin:0}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row {display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 14px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand {flex:1 1 auto;min-width:0;min-height:44px;height:44px;margin:0}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand .fusion-brand-art {height:44px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand .aaos-brand-mark {object-fit:contain;object-position:left center}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .knowledge-rail-collapse {display:grid;place-items:center;width:32px;height:36px;flex:0 0 auto;border:1px solid var(--workspace-line);border-radius:8px;background:transparent;padding:0;margin:0;color:var(--commercial-fg)}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .knowledge-rail-collapse:focus-visible {outline:2px solid var(--aaos-accent);outline-offset:2px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row {flex-direction:column;gap:5px;margin-bottom:12px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .fusion-brand {width:100%;margin:0;flex:0 0 45px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .knowledge-rail-collapse {width:40px;height:36px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] {--knowledge-sidebar-width:64px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {padding:9px 6px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand {height:45px;min-height:45px;margin-bottom:14px;overflow:hidden}
@@ -125,8 +133,8 @@ html[data-aaos-theme="black"][data-aaos-surface-style="classic-flat"] .app-shell
    editable palette; accent is deliberately excluded from neutral surfaces. */
 html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-knowledge-sidebar="true"][data-sideglass-authority] {
   --commercial-panel:color-mix(in srgb,var(--aaos-surface) calc(100% - var(--aaos-ambient-strength,0)*100%),var(--aaos-ambient-tone,var(--aaos-surface)));
-  --knowledge-dark-raised:color-mix(in srgb,var(--commercial-panel) 92%,var(--aaos-text));
-  --knowledge-dark-ink:color-mix(in srgb,var(--commercial-panel) 98%,var(--aaos-text));
+  --knowledge-dark-raised:color-mix(in srgb,var(--commercial-panel) 97%,var(--aaos-text));
+  --knowledge-dark-ink:color-mix(in srgb,var(--commercial-panel) 75%,var(--aaos-background));
   --sideglass-cool:var(--knowledge-dark-raised);
   --sideglass-plane:linear-gradient(145deg,var(--knowledge-dark-raised),var(--knowledge-dark-ink));
   --sideglass-control:linear-gradient(150deg,var(--knowledge-dark-raised),var(--commercial-panel));
@@ -177,4 +185,30 @@ html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace]
 html[data-aaos-theme][data-aaos-surface-style="classic-flat"] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
   & > .fusion-header {background:var(--aaos-surface);backdrop-filter:none;box-shadow:none}
   & > .app-body {background:var(--aaos-background)}
+}
+
+/* Intrinsic short-state surfaces in the new workbench, not fixed-height
+ * empty panes. Active readers, editors and populated lists remain untouched. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+  & .space-view[data-space-page="05"] .stitch-research-space.tide-study .sideglass-research-library[data-empty-topics="true"] {
+    --sideglass-paper-min:0px;block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;align-content:start;grid-template-rows:auto auto;
+    & > .aaos-empty {max-inline-size:min(100%,47rem);align-self:start;justify-self:start;padding:16px 0 8px}
+  }
+  & .space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page:has(> .stitch-reader-empty[data-glass-surface="pane"]) {
+    block-size:auto;min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));align-self:start;
+    & > .stitch-reader-empty[data-glass-surface="pane"] {--sideglass-paper-min:0px;flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%}
+    & .reader-choice-scroll {flex:0 1 auto;block-size:auto;min-block-size:0;overflow:auto}
+  }
+  & .space-view[data-space-page="06"] .sideglass-learning-body:has(.stitch-learning-stage:not([hidden]) > .learning-path-overview) {
+    --sideglass-paper-min:0px;block-size:auto;min-block-size:0;align-self:start;flex:0 1 auto;
+    & :is(.learning-path-lead,.learning-path-queue) {align-self:start}
+  }
+  & .fusion-knowledge-sidebar .knowledge-brand-row .fusion-brand {overflow:hidden}
+  & .fusion-knowledge-sidebar .fusion-rail {overflow-x:hidden}
+}
+html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+  --sideglass-pane-film-opacity:0.13;
+  --sideglass-rim-light:linear-gradient(135deg,#ffffff40,#ffffff13 20%,#ffffff07 62%,#ffffff25 100%);
+  & :is(.sideglass-stage-body,[data-workbench-pane]) > .optical-film {filter:saturate(clamp(0,var(--aaos-ambient-strength,0) * 4,1))}
+  & .sideglass-stage-body::before {box-shadow:inset 0 1px 1px #ffffff31,inset 1px 2px 2px #0005,inset -1px -1px 2px #ffffff17}
 }
