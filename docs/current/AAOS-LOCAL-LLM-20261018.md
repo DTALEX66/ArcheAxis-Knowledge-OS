@@ -11,6 +11,11 @@
 - 主模型可按快速、深度分别保存一个或多个配置；顺序仅用于设置保存时挑选兼容身份，不是执行失败的重试或候补链。已有绑定默认保持手动分派。语言与科研已接入的兼容用途可明确随主模型，也可指定自己的配置、保持未绑定或禁用用途绑定。禁用在 Core 阻断已接入该绑定的用途；本机独立音频组件、视觉和其他尚未挂接的执行器不因此被宣称全局禁用。启用或改变 embedding 仍受索引迁移约束。持久化仍使用原 SQLite CAS 配置，新增可选 routing 元数据，Core 验证实际 bindings 必须符合保存的分派，执行器只使用固定 bindings，旧配置不改变。语言模型承担文本理解、讲解与推理。科研模型用于研究推理与证据分析。
 - 视觉模型要求真实图像能力，现有图像描述使用 `ARCHEAXIS_CAPTION_MODEL`。检索模型分别核对向量与重排身份。音频模型分别核对识别与合成的本地组件，设置到执行器的联动仍待验证。生成扩展模型仅在有实际执行器时开放对应业务。
 - 五种接入方式为标准 API Key 或官方 Token、官方账号授权、获准的订阅专用接口、本机及自建服务、官方允许程序调用的 CLI。账号、订阅和 CLI 须逐项确认官方许可和适配状态。登录与订阅不自动授予 API 或资料外发权限。
+  设置的同一供应商表单允许选择五类。当前 API 凭证与本机/自建可配置已实现协议；官方账号、订阅、CLI 明确标记待适配，没有输入凭证、启动 CLI 或保存可执行配置的入口。选择预留方式或转回实际模式不会携带原草稿凭证。许可、目的地和费用分别核对：
+  - [OpenAI API 官方 CLI 与 SDK](https://developers.openai.com/api/docs/libraries) 是直接 API 访问；Codex 的 [Agent SDK 或应用服务](https://developers.openai.com/blog/codex-as-a-platform) 属独立工作流，不把其登录态或代理复用成任意模型 API。
+  - [Gemini CLI 官方现行入口](https://geminicli.com/) 说明迁移与直连 API CLI；[条款](https://geminicli.com/docs/resources/tos-privacy/) 禁止第三方借用 Gemini CLI OAuth 后台凭证。只按公开允许的 API Key 或独立正式接口接入。
+  - [Claude Platform OAuth](https://platform.claude.com/docs/en/manage-claude/oauth-apps/overview) 的产品登录与 [Linked billing](https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing) 是不同资格；后者要求正式产品配置、审核及用户组织具备 API 计费资格，单独订阅不等同接口授权。[Claude 平台 CLI 鉴权](https://platform.claude.com/docs/en/manage-claude/authentication) 也须按官方接口资格处理。当前没有真实账户联调证据。
+  - 预留接口接入必须经过同一模型配置的用途与能力资格、工作区/恢复代次/版本冻结、独立权限与凭证存储、目的地和用量确认、取消及失败记录。不得引入第二套运行时选择、自动跨服务或付费。
 - 已保存连接的目录读取、固定合成文本推理和取消分别经有限 Core 命令执行；检测仅核对保存版本与模型身份，不发送用户材料。目录读取成功不等于推理成功；固定合成文本通过也不等于任意业务能力已验收。未知费用须单次确认，不自动重试。
 - Ollama 的回环服务可转发云模型。结构化供应商、旧本地答复（含课程模型）、检索与图像描述执行器在发送资料前，对原生 Ollama 与已知 Ollama 兼容端点检查当前模型的 `/api/tags` 元数据，拒绝已知云模型名、远端标记、缺失/不唯一的本地模型证据。此为特定协议校验，不是任意代理的离线证明；非标准端口上任意 OpenAI 兼容代理的真实推理位置仍不能据地址或合成回执证明；需要用户核对服务部署与授权。当前不将其宣称为离线验收，已知云模型名在非云端配置中拒绝执行。官方依据：[Ollama Quickstart](https://docs.ollama.com/quickstart)、[API 模型元数据](https://github.com/ollama/ollama/blob/main/docs/openapi.yaml)。
 - [41 项连接预设](../../frontend/src/api/generated/model-connection-presets.ts)逐项列出部署建议、协议、基址、鉴权和官方链接，包含本机 8 项、自建 2 项、云端 31 项。Azure OpenAI、AWS Bedrock、Vertex AI 仅登记。预设不占用户配置额度。[原目录](../../config/model-providers/registry.json)保留 6 个供应商、10 个模型的预览基线，详见[数据来源与许可](../../config/model-providers/NOTICE.md)。

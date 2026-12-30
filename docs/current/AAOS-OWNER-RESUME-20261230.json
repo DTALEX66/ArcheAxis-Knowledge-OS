@@ -1,0 +1,17 @@
+{
+  "schema": "archeaxis.owner-execution-resume/v1",
+  "decided_on": "2026-12-30",
+  "owner_instruction": "现在本地我停止了，转为云端执行。接手，不要漂移，不要忘记，开始执行。",
+  "resumes_product_execution": true,
+  "role": "OWNER_EXECUTION_OVERLAY_NOT_REPLACEMENT_TASKPACK",
+  "active_taskpack": "docs/taskpacks/aaos-ui-first-20261009",
+  "active_progress": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md",
+  "scope": "SUP-054 continues in cloud only, retaining SUP-053 and earlier accepted evidence. Exact current branch is integration/aaos-current; preserve main and archive/aaos-history. No local computer wake or modification.",
+  "constraints": {
+    "model": "User-selected local/cloud/self-hosted and permitted official adapters; no forced fixed 27B/4B quality target; retain original 0/6. Do not send private data or incur fees without action-specific authorization.",
+    "delivery": "Normal integration updates only after affected checks. No force push, new remote branch, release, version change, new full CI or protected main promotion until gates are satisfied.",
+    "visual": "Existing two materials, seven primary navigation items, overlay drawers, 1280×800 and 1920×1080 only, four libraries and P23 shared index; preserve user brand.",
+    "monitor": "No activation of retired repository monitors or local tasks; continuing the explicitly requested cloud work is distinct."
+  },
+  "acceptance": "Still PARTIAL; latest qualification and blockers in active_progress. No Windows, external credentials or owner visual acceptance inferred."
+}

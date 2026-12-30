@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {MODEL_CONNECTION_PRESETS,type ModelConnectionPreset} from "../api/generated/model-connection-presets";
+import {modelConnectionMethods,isConfigurableMethod,connectionMethodReferences,type ModelConnectionMethod} from "../runtime/modelConnectionMethods";
 import {AaosButton,AaosField} from "../design-system/AaosPrimitives";
 import type {ModelConfiguration,ModelProfile,ModelProviderConnection,ModelConnectionOptions} from "../api/generated/model-configuration-contract";
 type Destination=ModelProviderConnection["destination"];
@@ -15,6 +16,7 @@ export function StructuredModelConnection({profiles,providers,disabled,onAdd,onC
  profiles:ModelConfiguration["profiles"];providers:NonNullable<ModelConfiguration["providers"]>;disabled:boolean;
  onAdd:(id:string,profile:ModelProfile,providerId:string,provider:ModelProviderConnection,options:ModelConnectionOptions)=>void;onCancel:()=>void;
 }){
+ const [method,setMethod]=useState<ModelConnectionMethod>("api");
  const [destination,setDestination]=useState<Destination>("cloud"),[protocol,setProtocol]=useState<Protocol>("openai-buffered");
  const [presetId,setPresetId]=useState(""),[presetQuery,setPresetQuery]=useState("");
  const [existing,setExisting]=useState(""),[providerId,setProviderId]=useState(""),[name,setName]=useState(""),[endpoint,setEndpoint]=useState("");
@@ -26,27 +28,43 @@ export function StructuredModelConnection({profiles,providers,disabled,onAdd,onC
  const presetUnsupported=!!preset&&(preset.protocol==="unsupported"||preset.auth==="unsupported");
  const auth=selected?.auth??(destination==="cloud"||destination==="self_hosted"&&privateAuth?authFor(protocol):"none");
  const connection:ModelProviderConnection=selected??{name,destination,protocol,endpoint:endpoint.trim().replace(/\/+$/,""),auth,credential_ref:auth==="none"?null:credential};
- const valid=!presetUnsupported&&token(id)&&!Object.hasOwn(profiles,id)&&!!model.trim()&&!!displayName.trim()&&
+ const valid=isConfigurableMethod(method)&&!presetUnsupported&&token(id)&&!Object.hasOwn(profiles,id)&&!!model.trim()&&!!displayName.trim()&&
   (selected||token(providerId)&&!Object.hasOwn(providers,providerId)&&!!name.trim()&&!!connection.endpoint&&(auth==="none"||ref(credential)))&&caps.length>0&&Number.isSafeInteger(context)&&context>1024&&context<=2097152&&!secret;
  async function secureStore(){const value=secret;setSecret("");setBusy(true);setMessage("");
   try{const invoke=window.__TAURI__?.core?.invoke;if(!invoke)throw new Error();const result=await invoke("model_credential_create",{secret:value});if(typeof result!=="string"||!ref(result))throw new Error();setCredential(result);setMessage("凭证已保存为本机安全存储引用，尚未验证连接。");}
   catch{setMessage("未确认安全存储写入；密钥输入已清空。");}finally{setBusy(false);}
  }
  function resetSecret(){setCredential("");setSecret("");setMessage("");}
+ function changeMethod(next:ModelConnectionMethod){
+  setMethod(next);setExisting("");setPresetId("");setProviderId("");setName("");setEndpoint("");resetSecret();
+  setDestination(next==="local_service"?"local":"cloud");setProtocol(next==="local_service"?"openai":"openai-buffered");setPrivateAuth(false);
+ }
+ function selectExisting(value:string){
+  setExisting(value);setPresetId("");resetSecret();
+  const provider=providers[value];
+  if(provider){setMethod(provider.destination==="cloud"?"api":"local_service");}
+ }
  function applyPreset(id:string){
   setPresetId(id);resetSecret();setModel("");setDisplayName("");setCaps(["text"]);
   const item:ModelConnectionPreset|undefined=MODEL_CONNECTION_PRESETS.find(p=>p.id===id);
   if(!item){setProviderId("");setName("");setEndpoint("");return;}
   let key=item.id;for(let n=2;Object.hasOwn(providers,key);n++)key=item.id+"-"+n;
-  setProviderId(key);setName(item.name);setDestination(item.destination);setEndpoint(item.endpoint);
+  setProviderId(key);setName(item.name);setDestination(item.destination);setEndpoint(item.endpoint);setMethod(item.destination==="cloud"?"api":"local_service");
   if(item.protocol!=="unsupported")setProtocol(item.protocol);
   setPrivateAuth(item.destination==="self_hosted"&&item.auth!=="none"&&item.auth!=="unsupported");
  }
  const filteredPresets=MODEL_CONNECTION_PRESETS.filter(p=>p.id===presetId||!presetQuery.trim()||[p.name,p.id].some(v=>v.toLowerCase().includes(presetQuery.trim().toLowerCase())));
 
  return <section className="model-credential-section" aria-label="新增供应商与模型">
-  <h4>供应商与模型</h4><p>自定义供应商或复用已有连接。此处只保存声明及凭证引用，不调用模型；云端账户和 CLI 接入须使用各自官方授权方式。目录登记和本地地址均不能证明实际推理目的地。</p>
-  <label>连接方式 <select className="aaos-input" value={existing} onChange={e=>{setExisting(e.target.value);setPresetId("");resetSecret();}}><option value="">新建连接</option>{Object.entries(providers).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}</select></label>
+  <h4>供应商与模型</h4><p>自定义供应商或复用已有连接。此处只保存声明及凭证引用，不调用模型；能力和连接状态分别验证。</p>
+  <label>接入方式 <select className="aaos-input" value={method} disabled={disabled||busy} onChange={e=>changeMethod(e.target.value as ModelConnectionMethod)}>{modelConnectionMethods.map(item=><option key={item.id} value={item.id}>{item.label} · {item.status}</option>)}</select></label>
+  <p>{modelConnectionMethods.find(item=>item.id===method)?.description}</p>
+  {!isConfigurableMethod(method)?<div className="model-preset-note" aria-label="接入状态">
+    <p><strong>尚未接入执行器。</strong> 此入口只提供正式接入方式的说明，不能加入可调用配置。</p>
+    <ul>{connectionMethodReferences[method as keyof typeof connectionMethodReferences].map(item=><li key={item.url}><a href={item.url} target="_blank" rel="noreferrer">{item.label}</a></li>)}</ul>
+    <AaosButton disabled={busy} onClick={onCancel}>取消</AaosButton>
+  </div>:<>
+  <label>配置来源 <select className="aaos-input" value={existing} onChange={e=>selectExisting(e.target.value)}><option value="">新建连接</option>{Object.entries(providers).map(([key,item])=><option key={key} value={key}>{item.name}</option>)}</select></label>
   {!selected&&<>
    <div className="model-pairs">
     <AaosField label="筛选供应商预设" type="search" value={presetQuery} onChange={e=>setPresetQuery(e.target.value)}/>
@@ -56,7 +74,7 @@ export function StructuredModelConnection({profiles,providers,disabled,onAdd,onC
    </div>
    {preset&&<div className="model-preset-note"><p>{preset.setup}</p><p>{presetUnsupported?"尚未接入此服务的正式协议；不能将其保存为可调用配置。":"预设仅填写公开连接参数；模型 ID 与凭证由用户提供，不代表已连接。"}</p><a href={preset.source} target="_blank" rel="noreferrer">官方接入说明</a></div>}
    <div className="model-pairs"><AaosField label="供应商标识" value={providerId} onChange={e=>setProviderId(e.target.value)}/><AaosField label="供应商名称" value={name} onChange={e=>setName(e.target.value)}/></div>
-   <div className="model-pairs"><label>服务位置 <select className="aaos-input" value={destination} onChange={e=>{const next=e.target.value as Destination;setDestination(next);setProtocol(protocols[next][0]);setEndpoint("");resetSecret();}}><option value="local">本地</option><option value="self_hosted">自建服务</option><option value="cloud">云端</option></select></label>
+   <div className="model-pairs"><label>服务位置 <select className="aaos-input" value={destination} onChange={e=>{const next=e.target.value as Destination;setDestination(next);setMethod(next==="cloud"?"api":"local_service");setProtocol(protocols[next][0]);setEndpoint("");resetSecret();}}><option value="local">本地</option><option value="self_hosted">自建服务</option><option value="cloud">云端</option></select></label>
    <label>服务协议 <select className="aaos-input" value={protocol} onChange={e=>{setProtocol(e.target.value as Protocol);resetSecret();}}>{protocols[destination].map(p=><option key={p} value={p}>{protocolNames[p]}</option>)}</select></label></div>
    <AaosField label="服务端点" value={endpoint} onChange={e=>{setEndpoint(e.target.value);resetSecret();}}/>
    {destination==="self_hosted"&&<label><input type="checkbox" checked={privateAuth} onChange={e=>{setPrivateAuth(e.target.checked);resetSecret();}}/>使用此自建服务的授权凭证</label>}
@@ -67,5 +85,5 @@ export function StructuredModelConnection({profiles,providers,disabled,onAdd,onC
   <div className="model-profile-actions" aria-label="声明模型能力">{(Object.keys(capabilities) as Capability[]).map(cap=><label key={cap}><input type="checkbox" checked={caps.includes(cap)} onChange={e=>setCaps(old=>e.target.checked?[...old,cap]:old.filter(v=>v!==cap))}/>{capabilities[cap]}</label>)}</div>
   <p>能力声明不是验证结果。配置保存后，只有 Core 支持并获授权的链路可以执行。</p>{message&&<p role="status">{message}</p>}
   <div className="model-profile-actions"><AaosButton disabled={!valid||busy||disabled} variant="primary" onClick={()=>{const key=existing||providerId;onAdd(id,{endpoint:connection.endpoint,protocol:connection.protocol,credential_ref:connection.credential_ref,model:model.trim(),max_tokens:1024,timeout_s:60},key,connection,{provider_id:key,name:displayName.trim(),context_tokens:context,concurrency:1,capabilities:caps,parameters:{}});}}>加入配置草稿</AaosButton><AaosButton disabled={busy} onClick={onCancel}>取消</AaosButton></div>
- </section>;
+ </>}</section>;
 }

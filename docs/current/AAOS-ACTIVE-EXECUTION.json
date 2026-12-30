@@ -143,7 +143,7 @@
     "bulk_delete": "NOT_GRANTED",
     "retire_remote_refs": "ONLY_INACTIVE_VERIFIED_RECOVERABLE_RETIRED_BRANCHES_SUP_054",
     "native_install": "PHASE_3_ISOLATED_ONLY",
-    "model_trial": "PHASE_3_EXISTING_LOCAL_27B_ONLY_NO_GLOBAL_CONFIG_CHANGE"
+    "model_trial": "PHASE_3_USER_SELECTED_MODEL_ONLY; SYNTHETIC_ISOLATED_CHECKS; NO_EXTERNAL_DATA_OR_PAID_CALL_WITHOUT_SEPARATE_CONSENT; NO_GLOBAL_CONFIG_CHANGE"
   },
   "priority_tasks": [
     "UF03",
@@ -164,7 +164,7 @@
     "owner_final_integration_20261230": {
       "decision_id": "OWNER-FINAL-INTEGRATION-20261230",
       "date": "2026-12-30",
-      "state": "PAUSED_BY_OWNER",
+      "state": "RUNNING_BY_OWNER",
       "supersession": "SUP-044",
       "execution_supersession": "SUP-054",
       "desktop_policy_ref": "#/execution_control/owner_desktop_correction_20261228",
@@ -199,7 +199,8 @@
         "authority": "integration/aaos-current",
         "archive": "archive/aaos-history"
       },
-      "selection": "Read active_progress and live remote refs. Resume at integration/aaos-current with any newer verified local work. Historical starting refs are not active branches.",
+      "selection": "Read active_progress and live remote refs. Continue at integration/aaos-current on the cloud only. Historical starting refs are not active branches. Local CODEX remains stopped.",
+      "resume_record": "docs/current/AAOS-OWNER-RESUME-20261230.json",
       "phase_constraints": {
         "targeted_ui": "Authority, affected desktop UI and phone subset, business object and capability binding. Reuse valid receipts.",
         "archive_and_sync": "Archive exact originals, migrate active consumers and compact the working tree before sync. Preserve the three long-term branches and the protected main gate. Never recreate retired remote heads.",
@@ -1619,7 +1620,7 @@
       "receipt": ".project-local/task-runtime/aaos01-light/50685e064dcc4c298fd8483d1c441c0f/receipt.json",
       "progress_ref": "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
     },
-    "state": "PAUSED_BY_OWNER",
+    "state": "RUNNING_BY_OWNER",
     "previous_pause_reason": "2026-11-01 official usage readback reached the Owner's remaining <=10 percent allowance threshold; Owner then explicitly requested continuation after seeing the reading",
     "owner_resume_after_threshold_20261101": {
       "owner_instruction": "继续",
@@ -2681,12 +2682,12 @@
       "owner_authorization": "RETAINED; not an Owner pause",
       "monitor": "PAUSED_UNCHANGED"
     },
-    "instruction": "Follow owner_final_integration_20261230 (SUP-054) in phase order. Preserve SUP-053 UI rules. Recheck affected scope only.",
+    "instruction": "Follow owner_final_integration_20261230 (SUP-054) in phase order. Owner resumed cloud-only 2026-12-30 10:54. Preserve SUP-053 UI rules. Recheck affected scope only.",
     "instruction_before_resume_20261221": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
     "instruction_before_pause_20261220": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
     "historical_instruction_20261030": "Owner 2026-10-30 prioritizes project-local report/audit archival, reviewed storage cleanup, directory normalization and continued growth governance before existing finite backend qualification. Read owner_priority_20261030 and the sole progress record. UI implementation remains paused while Owner refines frontend layouts in cloud GPT; no agent upload or monitor operation. Preserve the <=10 percent allowance guard, local-only handoff, original evidence, frozen scope and distinct acceptance layers.",
     "whole_scope": "PARTIAL",
-    "owner_resume_record": "docs/current/AAOS-OWNER-RESUME-20261018.json",
+    "owner_resume_record": "docs/current/AAOS-OWNER-RESUME-20261230.json",
     "previous_resume_record": "docs/current/AAOS-CLOSED-LOOP-OWNER-RESUME-20261011.json",
     "automatic_continuation": false,
     "continuation_scope": "Read the latest completed phase and remaining issues from active_progress. Do not restart dated queues.",
@@ -3651,7 +3652,7 @@
     "window_acceptance_ref": "#/native_window_policy",
     "latest_execution_overlay": "execution_control.owner_final_integration_20261230",
     "execution_state_ref": "#/execution_control/owner_final_integration_20261230",
-    "state": "PAUSED_BY_OWNER",
+    "state": "RUNNING_BY_OWNER",
     "historical_state_20261023": "PAUSED_BY_OWNER",
     "overall": "PARTIAL",
     "human_learning": "CONTINUE_EXISTING_CLOSED_LOOP",

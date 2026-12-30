@@ -467,6 +467,10 @@
       "role": "OWNER_SCOPE_OVERLAY_NOT_REPLACEMENT_TASKPACK"
     },
     {
+      "path": "docs/current/AAOS-OWNER-RESUME-20261230.json",
+      "role": "OWNER_SCOPE_OVERLAY_NOT_REPLACEMENT_TASKPACK"
+    },
+    {
       "path": "docs/history/repository-consolidation-20261019/current/AAOS-REPOSITORY-CONTINUITY-20261012.md",
       "role": "HISTORICAL_SOURCE_OR_RECEIPT"
     },

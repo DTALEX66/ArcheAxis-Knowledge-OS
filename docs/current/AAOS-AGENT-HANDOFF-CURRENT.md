@@ -1,6 +1,6 @@
 # AAOS 新会话交接
 
-从 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)、[当前状态](../../PROJECT_CURRENT.md)、[权威入口](../../AUTHORITY.md)、[活动执行](AAOS-ACTIVE-EXECUTION.json)、[最新进度](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 和[替代台账](../../DECISION_SUPERSESSION_LEDGER.yaml)核对阶段。保留有效新提交和未提交成果。
+从 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)、[当前状态](../../PROJECT_CURRENT.md)、[权威入口](../../AUTHORITY.md)、[活动执行](AAOS-ACTIVE-EXECUTION.json)、[最新进度](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 和[替代台账](../../DECISION_SUPERSESSION_LEDGER.yaml)核对阶段。保留有效新提交和未提交成果。 2026-12-30 10:54 用户明确恢复仅云端接手；执行范围以[恢复记录](AAOS-OWNER-RESUME-20261230.json)为准，不启用本地 CODEX 和历史任务。
 
 <a id="new-chat-prompt"></a>
 ## 新会话可复制提示词
