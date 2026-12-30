@@ -712,3 +712,31 @@ fn main_preferences_persist_and_validate_materialized_assignments_without_runtim
     );
     assert_eq!(read(&conn).unwrap(), updated);
 }
+
+#[test]
+fn vision_requires_explicit_local_capability_and_exact_protocol() {
+    let mut local = provider_setup(Destination::Local);
+    local.bindings[0].purpose = Purpose::Vision;
+    assert!(validate(&local).is_err());
+    local
+        .options
+        .get_mut("local")
+        .unwrap()
+        .capabilities
+        .push("vision".into());
+    validate(&local).unwrap();
+    assert!(local.supports("local", &Purpose::Vision));
+    address(&mut local, "http://127.0.0.1:1234");
+    assert!(validate(&local).is_err());
+    let mut cloud = provider_setup(Destination::Cloud);
+    cloud.bindings[0].purpose = Purpose::Vision;
+    cloud
+        .options
+        .get_mut("local")
+        .unwrap()
+        .capabilities
+        .push("vision".into());
+    assert!(validate(&cloud).is_err());
+    let legacy = configuration();
+    assert!(!legacy.supports("local", &Purpose::Vision));
+}

@@ -217,6 +217,18 @@ impl Profile {
             }
     }
 
+    fn supports_vision(&self, options: &ModelOptions) -> bool {
+        self.local_path()
+            && self.credential_ref.is_none()
+            && options.parameters.is_empty()
+            && options.has("vision")
+            && match self.protocol.as_str() {
+                "openai" => self.endpoint.ends_with("/v1"),
+                "ollama" => !self.endpoint.ends_with("/v1"),
+                _ => false,
+            }
+    }
+
     fn valid(&self, provider: Option<&Provider>) -> bool {
         let cloud = self.destination(provider) == Destination::Cloud;
         self.endpoint.len() <= 256
@@ -245,6 +257,15 @@ impl Resolved {
                 .options
                 .as_ref()
                 .is_some_and(|o| self.profile.supports_semantic(o, &self.purpose))
+    }
+
+    pub fn supports_vision_local(&self) -> bool {
+        self.purpose == Purpose::Vision
+            && self.destination() == Destination::Local
+            && self
+                .options
+                .as_ref()
+                .is_some_and(|o| self.profile.supports_vision(o))
     }
 
     pub fn supports_generic_local(&self) -> bool {
@@ -293,6 +314,11 @@ impl Configuration {
         if let Some(options) = self.options.get(id) {
             return match purpose {
                 Purpose::Material | Purpose::Research => options.has("text"),
+                Purpose::Vision => {
+                    self.provider(id)
+                        .is_some_and(|p| p.destination == Destination::Local)
+                        && profile.supports_vision(options)
+                }
                 Purpose::Embedding | Purpose::Rerank => {
                     self.provider(id)
                         .is_some_and(|p| p.destination == Destination::Local)

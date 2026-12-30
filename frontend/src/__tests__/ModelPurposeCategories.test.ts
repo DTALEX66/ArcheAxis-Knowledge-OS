@@ -32,3 +32,12 @@ it("persists preference order, explicit override and disable, without filling a 
  const quick=fillLocalBindings(none,[option],{fast:option.key,deep:option.key},true);
  expect(quick.bindings.some(b=>b.purpose==="retest"&&b.lane==="fast")).toBe(false);
 });
+
+it("only compatible explicitly declared local vision profiles can inherit vision",()=>{
+ const profile={...local,model:"vision-model"};
+ const vision={...config,profiles:{...config.profiles,vision:profile},providers:{vision:{name:"Local",destination:"local" as const,protocol:"openai" as const,endpoint:profile.endpoint,auth:"none" as const,credential_ref:null}},options:{vision:{provider_id:"vision",name:"Vision",context_tokens:8192,concurrency:1,capabilities:["vision" as const],parameters:{}}}};
+ expect(candidateForPurpose(vision,"vision","vision")).toBe(true);
+ expect(candidateForPurpose(vision,"vision","answer")).toBe(false);
+ expect(changeMainModel(vision,"vision","deep","add").bindings).toContainEqual({purpose:"vision",lane:"deep",profile_id:"vision"});
+ expect(candidateForPurpose({...vision,profiles:{...vision.profiles,vision:{...profile,endpoint:profile.endpoint.replace("/v1","")}}},"vision","vision")).toBe(false);
+});

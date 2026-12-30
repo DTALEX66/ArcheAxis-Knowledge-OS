@@ -37,6 +37,8 @@ pub const ENGINE_PROFILES: &[(&str, &str)] = &[
     // Additive bounded MHTML MIME decoding; retain historical HTML receipts.
     ("python-worker-html", "0.1.1"),
     ("python-worker-caption", "0.1.0"),
+    // The existing caption worker reports 0.2.0; retain the prior accepted identity as well.
+    ("python-worker-caption", "0.2.0"),
     // The ASR engine. It was real and verified - 3,362 characters from a real Chinese
     // recording - but no route named it, so no job could reach it. A receipt may not report
     // this engine until the route below exists.

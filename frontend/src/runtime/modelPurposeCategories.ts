@@ -17,6 +17,8 @@ export function candidateForPurpose(config:RoutingConfig,id:string,purpose:Model
  if(option){
   if(!provider)return false;
   if(purpose==="material"||purpose==="research")return option.capabilities.includes("text");
+  if(purpose==="vision")return provider.destination==="local"&&localPath&&profile.credential_ref===null&&Object.keys(option.parameters).length===0&&option.capabilities.includes("vision")&&
+   (profile.protocol==="openai"?profile.endpoint.endsWith("/v1"):!profile.endpoint.endsWith("/v1"));
   if(purpose==="embedding"||purpose==="rerank")return provider.destination==="local"&&localPath&&profile.credential_ref===null&&Object.keys(option.parameters).length===0&&
    (purpose==="embedding"?option.capabilities.includes("embedding")&&(profile.protocol==="openai"||!profile.endpoint.endsWith("/v1")):option.capabilities.includes("rerank")&&profile.protocol==="openai");
   return ["answer","retest","companion","course"].includes(purpose)&&localText;
@@ -25,7 +27,7 @@ export function candidateForPurpose(config:RoutingConfig,id:string,purpose:Model
  if(purpose==="course"||purpose==="research")return localText;
  return ["answer","retest","material","companion","document_check","embedding"].includes(purpose);
 }
-export const mainPurposes: readonly ModelPurpose[] = ["answer","retest","material","companion","course","research"];
+export const mainPurposes: readonly ModelPurpose[] = ["answer","retest","material","companion","course","research","vision"];
 export const emptyRouting = (): NonNullable<ModelConfiguration["routing"]> => ({main_models:[],rules:[]});
 type RoutingPreferences = NonNullable<ModelConfiguration["routing"]>;
 type ScopedRouting = RoutingConfig & {routing?:RoutingPreferences};

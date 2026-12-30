@@ -24,6 +24,7 @@ mod material_cloud;
 mod provider;
 pub use provider::{ModelPermit, provider_error_code};
 mod public_research;
+mod vision_binding;
 use archeaxis_sidecar_protocol::worker::{
     MAX_FRAME_BYTES, Request, Response, decode_hello, decode_response,
 };
@@ -43,6 +44,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use vision_binding::VisionPolicy;
 
 /// Core根据用途选定的有限回答策略；不得以前端任意字符串放宽材料约束。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1215,11 +1217,14 @@ impl Executor {
         let claimed = self
             .store
             .submit_wait(move |conn| {
-                attempts::claim_split(conn, &job, &id, deadline_ms, split, words)
+                attempts::claim_split(conn, &job, &id, deadline_ms, split, words).map(|req| {
+                    let vision = VisionPolicy::capture(conn, &req.capability);
+                    (req, vision)
+                })
             })
             .await
             .map_err(|e| StartError::Other(e.to_string()))?;
-        let req = match claimed {
+        let (req, vision) = match claimed {
             Ok(req) => req,
             Err(crate::jobs::JobError::CapabilityDisabled { capability, job }) => {
                 return Err(StartError::CapabilityDisabled { capability, job });
@@ -1238,49 +1243,79 @@ impl Executor {
             .submit_wait(move |conn| raw_objects::read(conn, &digest))
             .await
             .map_err(|e| e.to_string())?;
-        let result = match input {
-            Ok(input) => {
-                // R08: dispatch by the capability the claimed request carries.
-                let (worker, allow_site) = match self.worker_for(&req.capability) {
-                    Some(route) => route,
-                    None => {
-                        return Err(format!(
-                            "no worker registered for capability {}",
-                            req.capability
-                        )
-                        .into());
-                    }
-                };
-                let artifact_root = if matches!(
-                    req.capability.as_str(),
-                    "archive.inventory" | "media.video" | "text.extract" | "office.structure",
-                ) {
-                    crate::container::attempt_root(&self.staging, &req.job_id, req.attempt)
-                } else {
-                    self.staging.clone()
-                };
-                let staging = self.staging.clone();
-                let python = self.python.clone();
-                let request = serde_json::to_string(&req).map_err(|e| e.to_string())?;
-                let req_copy: Request =
-                    serde_json::from_str(&request).map_err(|e| e.to_string())?;
-                let cancel = cancel.clone();
-                tokio::task::spawn_blocking(move || {
-                    run_worker(
-                        &staging,
-                        &artifact_root,
-                        &python,
-                        &worker,
-                        &req_copy,
-                        &input,
-                        &cancel,
-                        allow_site,
-                    )
-                })
-                .await
-                .unwrap_or_else(|_| Err(Failure::Failed("worker execution thread failed".into())))
+        let (vision, permit) = match &vision {
+            VisionPolicy::Bound(resolved) => {
+                match self.model_permit(&resolved.profile_id, resolved.options.as_ref()) {
+                    Ok(permit) => (vision, Some(permit)),
+                    Err(reason) => (VisionPolicy::Unavailable(reason), None),
+                }
             }
-            Err(e) => Err(Failure::Failed(format!("source validation: {e}"))),
+            _ => (vision, None),
+        };
+        let selection = vision.clone();
+        let checked = if matches!(selection, VisionPolicy::Unrelated) {
+            Ok(())
+        } else {
+            self.store
+                .submit_wait(move |conn| selection.current(conn))
+                .await
+                .map_err(|e| StartError::Other(e.to_string()))?
+        };
+        let result = if let Err(reason) = checked {
+            Err(Failure::Failed(reason.into()))
+        } else if let Some(reason) = vision.caption_block(&req.capability) {
+            Err(Failure::Failed(reason.into()))
+        } else {
+            match input {
+                Ok(input) => {
+                    // R08: dispatch by the capability the claimed request carries.
+                    let (worker, allow_site) = match self.worker_for(&req.capability) {
+                        Some(route) => route,
+                        None => {
+                            return Err(format!(
+                                "no worker registered for capability {}",
+                                req.capability
+                            )
+                            .into());
+                        }
+                    };
+                    let artifact_root = if matches!(
+                        req.capability.as_str(),
+                        "archive.inventory" | "media.video" | "text.extract" | "office.structure",
+                    ) {
+                        crate::container::attempt_root(&self.staging, &req.job_id, req.attempt)
+                    } else {
+                        self.staging.clone()
+                    };
+                    let staging = self.staging.clone();
+                    let python = self.python.clone();
+                    let request = serde_json::to_string(&req).map_err(|e| e.to_string())?;
+                    let req_copy: Request =
+                        serde_json::from_str(&request).map_err(|e| e.to_string())?;
+                    let cancel = cancel.clone();
+                    let worker_vision = vision.clone();
+                    tokio::task::spawn_blocking(move || {
+                        // The existing shared permit lives until the owned process is reaped.
+                        let _permit = permit;
+                        run_worker(
+                            &staging,
+                            &artifact_root,
+                            &python,
+                            &worker,
+                            &req_copy,
+                            &input,
+                            &cancel,
+                            allow_site,
+                            &worker_vision,
+                        )
+                    })
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(Failure::Failed("worker execution thread failed".into()))
+                    })
+                }
+                Err(e) => Err(Failure::Failed(format!("source validation: {e}"))),
+            }
         };
         match result {
             Ok((response, bytes)) => {
@@ -1299,6 +1334,10 @@ impl Executor {
                     if cancel.0.load(Ordering::Relaxed){
                         attempts::terminate(conn,&req,"cancelled","owner cancelled before commit").map_err(|e|e.to_string())?;
                         return Err("owner cancelled before commit".into());
+                    }
+                    if let Err(reason) = vision.current(conn) {
+                        attempts::terminate(conn,&req,"failed",reason).map_err(|e|e.to_string())?;
+                        return Err(reason.into());
                     }
                     let finished = if req.capability == "media.video" { attempts::finish_with_artifacts(conn,&req,&response,&bytes,&artifact_root) } else { attempts::finish(conn,&req,&response,&bytes) };
                     match finished {
@@ -1516,6 +1555,7 @@ fn run_worker(
     input: &[u8],
     cancel: &Cancellation,
     allow_site: bool,
+    vision: &VisionPolicy,
 ) -> Result<(Response, Vec<Vec<u8>>), Failure> {
     let deadline = Instant::now() + Duration::from_millis(req.deadline_ms);
     check(deadline, cancel)?;
@@ -1535,6 +1575,7 @@ fn run_worker(
         command.arg("-S");
     }
     command.arg(worker).arg("--staging-root").arg(dir.path());
+    vision.configure(&mut command);
     // R15/F06: the attempt directory is temporary, so a worker that produces durable
     // transfer files (rendered PDF pages for the OCR route) is told where to put them;
     // the Core verifies those files later by digest. Only the routes that declare it

@@ -361,6 +361,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
     <section className="model-purpose-section" aria-label="各用途使用的配置">
      <h3>各用途使用的配置</h3>
      <p>按领域分配模型。已配置不代表已完成真实推理或业务验收；没有绑定的用途不会自动外发请求。</p>
+     <p>图像描述使用视觉快速通道，视频帧描述使用深度通道。当前视觉仅接入声明了视觉能力的本机 OpenAI 兼容或 Ollama 服务；无绑定时仍可处理视频音频与解码。</p>
      <div className="model-main-assignment"><h4>主模型</h4><p>按快速、深度分别设置一个或多个主模型。按顺序在保存时为兼容用途分配模型，保留手动绑定和禁用项。运行失败不会自动换模型。</p>
       {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
        {mains.length?<ol className="model-main-list">{mains.map((m,index)=><li key={m.profile_id}><span>{m.profile_id}</span><AaosButton variant="ghost" disabled={index===0} aria-label={label+"设为首选 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"first");setPreferences(next.routing);setBindings(next.bindings);}}>首选</AaosButton><AaosButton variant="ghost" aria-label={label+"移除主模型 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"remove");setPreferences(next.routing);setBindings(next.bindings);}}>移除</AaosButton></li>)}</ol>:<span>未设置主模型</span>}

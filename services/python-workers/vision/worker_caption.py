@@ -185,11 +185,12 @@ def probe(model: str | None = None) -> dict:
 
 def _call(endpoint: dict, model: str, encoded: str, timeout_s: int, *, receipt: dict | None = None) -> str:
     """One vision request, in whichever protocol the endpoint speaks."""
+    max_tokens = min(400, int(_env("ARCHEAXIS_CAPTION_MAX_TOKENS") or 400)) if _env("ARCHEAXIS_CAPTION_FIXED") == "1" else 400
     if endpoint["protocol"] == "openai":
         url = f"{endpoint['base']}/chat/completions"
         body = {
             "model": model,
-            "max_tokens": 400,
+            "max_tokens": max_tokens,
             "messages": [{
                 "role": "user",
                 "content": [
@@ -206,7 +207,7 @@ def _call(endpoint: dict, model: str, encoded: str, timeout_s: int, *, receipt: 
             "prompt": PROMPT_TEMPLATE,
             "images": [encoded],
             "stream": False,
-            "options": {"num_predict": 400},
+            "options": {"num_predict": max_tokens},
         }
     started = time.monotonic()
     preflight_local_model(endpoint, model, timeout_s, opener=local_urlopen)
@@ -270,6 +271,10 @@ def describe(image: Path, model: str | None = None, timeout_s: int = 300, *, req
     model = model or endpoint["model"]
     if not model or not model.strip():
         raise CaptionError("model_not_selected", "Select a local vision model before describing an image")
+    fixed = _env("ARCHEAXIS_CAPTION_FIXED") == "1"
+    if fixed:
+        timeout_s = min(timeout_s, int(_env("ARCHEAXIS_CAPTION_TIMEOUT") or 120))
+        require_identity = True
     encoded = base64.b64encode(image.read_bytes()).decode("ascii")
     started = time.monotonic()
     trace = {"mime": mime}
@@ -291,6 +296,8 @@ def describe(image: Path, model: str | None = None, timeout_s: int = 300, *, req
         raise CaptionError("response_empty", "Vision model returned an empty description")
     if require_identity and (not isinstance(trace.get("actual_model"), str) or not trace["actual_model"].strip() or trace.get("finish_reason") not in {"stop", "length"}):
         raise CaptionError("response_identity_unverified", "Vision actual model/finish identity unverified")
+    if fixed and trace.get("actual_model") != model:
+        raise CaptionError("response_identity_unverified", "Vision response does not match the saved model")
     if require_identity:
         trace["completion_state"] = "complete" if trace["finish_reason"] == "stop" else "partial"
     return {
@@ -329,6 +336,9 @@ def extract(path: str, model: str | None = None) -> dict:
     measures quality, because description quality needs a human truth pair rather than a second
     model call.
     """
+    fixed = _env("ARCHEAXIS_CAPTION_FIXED") == "1"
+    if _env("ARCHEAXIS_CAPTION_BLOCKED"):
+        raise CaptionError("model_not_selected", "Visual model is disabled or unbound in settings")
     availability = probe(model)
     if not availability.get("capability"):
         raise ValueError(
@@ -340,7 +350,7 @@ def extract(path: str, model: str | None = None) -> dict:
                 else ""
             )
         )
-    result = describe(Path(path), availability["model"])
+    result = describe(Path(path), availability["model"], require_identity=True) if fixed else describe(Path(path), availability["model"])
     description = result["description"]
     receipt = dict(result["loss_receipt"])
     receipt["params"] = {
@@ -348,6 +358,7 @@ def extract(path: str, model: str | None = None) -> dict:
         "model": result["model"],
         "prompt_version": result["prompt_version"],
         "elapsed_s": result["elapsed_s"],
+        **({"engine_receipt": result["engine_receipt"]} if fixed else {}),
         "authority": "this text is a model description, not extracted content: it is a candidate",
     }
     receipt["loss_note"] = (

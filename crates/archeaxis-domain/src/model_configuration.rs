@@ -103,6 +103,7 @@ pub fn main_purpose(purpose: &Purpose) -> bool {
             | Purpose::Companion
             | Purpose::Course
             | Purpose::Research
+            | Purpose::Vision
     )
 }
 impl RoutingPreferences {
@@ -120,6 +121,7 @@ impl RoutingPreferences {
                     Purpose::Companion,
                     Purpose::Course,
                     Purpose::Research,
+                    Purpose::Vision,
                 ]
                 .iter()
                 .any(|p| c.supports(&entry.profile_id, p))

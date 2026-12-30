@@ -27,6 +27,8 @@ import pytest
         "sdk_failure",
         "sdk_missing_instance",
         "explicit_http",
+        "disabled_by_settings",
+        "fixed_ollama",
     ],
 )
 def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
@@ -92,6 +94,10 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
 
     def caption(*a, **k):
         caption_calls.append(True)
+        if mode == "fixed_ollama":
+            assert k["model"] == "requested-model"
+            assert k["endpoint_override"]["base"] == "http://127.0.0.1:1235"
+            assert k["endpoint_override"]["protocol"] == "ollama"
         if mode == "default_local":
             assert k["model"] == "requested-model"
             assert k["endpoint_override"]["base"] == "http://127.0.0.1:1234/v1"
@@ -146,6 +152,12 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     monkeypatch.setenv(
         "ARCHEAXIS_CAPTION_MODEL", "" if mode == "no_model" else "requested-model"
     )
+    if mode == "disabled_by_settings":
+        monkeypatch.setenv("ARCHEAXIS_CAPTION_BLOCKED","MODEL_PURPOSE_DISABLED")
+    if mode == "fixed_ollama":
+        monkeypatch.setenv("ARCHEAXIS_CAPTION_FIXED","1")
+        monkeypatch.setenv("ARCHEAXIS_CAPTION_ENDPOINT","http://127.0.0.1:1235")
+        monkeypatch.setenv("ARCHEAXIS_CAPTION_PROTOCOL","ollama")
     if mode == "not_configured":
         monkeypatch.setenv("ARCHEAXIS_CAPTION_ENDPOINT", "http://example.invalid/v1")
     if mode in {"default_local", "sdk_success", "sdk_failure", "sdk_missing_instance"}:
@@ -158,7 +170,7 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
     assert result["source_sha256"] == worker._sha256(source)
     assert result["loss_receipt"]["params"]["sampling"]["continuous_coverage"] is False
     assert result["loss_receipt"]["params"]["sampling"]["actual_pts_available"] is (frame_pts is not None)
-    if mode in {"success", "default_local", "explicit_http", "sdk_missing_instance"}:
+    if mode in {"success", "default_local", "explicit_http", "sdk_missing_instance", "fixed_ollama"}:
         assert result["pipeline_state"] == "succeeded"
         item = result["visual_results"][0]
         assert item["frame_sha256"] == sha and item["source_sha256"] == worker._sha256(source)
@@ -171,6 +183,13 @@ def test_video_stages_preserve_available_results(tmp_path, monkeypatch, mode):
         assert result["visual_results"][0]["engine_receipt"]["protocol"] == "lmstudio-sdk"
     else:
         assert result["pipeline_state"] == "partial"
+    if mode == "disabled_by_settings":
+        assert not sdk_calls and not caption_calls
+        assert result["stages"]["visual"]["reason"] == "MODEL_PURPOSE_DISABLED"
+        assert result["stages"]["asr"]["state"] == "succeeded"
+    if mode == "fixed_ollama":
+        assert caption_calls == [True] and not sdk_calls
+        assert result["visual_results"][0]["visual_transport"] == "ollama"
     if mode == "no_model":
         assert not sdk_calls and not caption_calls
         assert result["stages"]["visual"]["reason"] == "model_not_selected"
