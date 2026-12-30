@@ -70,7 +70,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   & .orbit-workbench[data-tide-desk] .sideglass-intent > .home-search-bar:not(:focus-within) {
     border-color:var(--sideglass-physical-edge);
   }
-  & .appearance-sample :is(.appearance-sample-nav,.appearance-sample-search) {
+  & .appearance-sample :is(.appearance-sample-sidebar,.appearance-sample-header,.appearance-sample-search) {
     border-color:var(--sideglass-physical-edge);
   }
   & .appearance-sample-rim {opacity:var(--sideglass-film-opacity)}

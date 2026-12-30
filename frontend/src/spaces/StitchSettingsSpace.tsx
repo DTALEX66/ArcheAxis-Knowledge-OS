@@ -1,11 +1,14 @@
 import { FutureHostBoundary, useFutureHostReadBasis, settingsHostObject } from "../components/FutureHostBoundary";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { WORKBENCH_ENTRIES } from "./OrbitReading";
-import { AAOS_THEME_REGISTRY } from "../design-system/theme";
+import { workspaceRailEntries } from "../components/FusionWorkspaceRail";
+import sidebarBrandFull from "../assets/brand/AAOS-glass-sidebar-full.png";
+import sidebarBrandSymbol from "../assets/brand/AAOS-glass-sidebar-symbol.png";
+import qiPortrait from "../assets/sideglass/qi-mascot-v1.png";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 import { GlassSurface } from "../design-system/GlassSurface";
 import { PageHeader, SecondaryRail } from "../design-system/shell";
-import { Palette, Cpu, Cable, Puzzle, Database, ShieldCheck, Activity } from "lucide-react";
+import { Palette, Cpu, Cable, Puzzle, Database, ShieldCheck, Activity, UsersRound, Moon, Sun } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MotionCue } from "../components/MotionCue";
 import { BackupPanel } from "../components/BackupPanel";
@@ -34,7 +37,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
   const futureHost=useFutureHostReadBasis();
   const [active, setActive] = useState<SettingsSection>(entry?.section ?? "general");
   useEffect(() => { setActive(entry?.section ?? "general"); }, [entry]);
-  const [sampleRail,setSampleRail]=useState(false);
+  const [sampleCollapsed,setSampleCollapsed]=useState(false);
   const { theme }=useAaosTheme();
   const [appearanceVisited, setAppearanceVisited] = useState(active === "general");
   useEffect(() => { if (active === "general") setAppearanceVisited(true); }, [active]);
@@ -48,26 +51,33 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
         <PageHeader sideglassStage sideglassCompact="navigation" eyebrow="设置" title={ORBIT_SETTINGS_SECTIONS[0].label}/>
         <div className="appearance-sample-heading">
           <h3 className="appearance-preview-heading" tabIndex={-1}>工作台预览</h3>
-          <button type="button" aria-pressed={sampleRail} onClick={()=>setSampleRail(value=>!value)}>
-            <MotionCue kind="panel" expanded={sampleRail}/>预览左侧导航
+          <button type="button" aria-pressed={sampleCollapsed} onClick={()=>setSampleCollapsed(value=>!value)}>
+            <MotionCue kind="panel" expanded={!sampleCollapsed}/>{sampleCollapsed?"预览展开主侧栏":"预览收起主侧栏"}
           </button>
         </div>
-        <div className="appearance-sample" data-sample-dock="overlay" role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
+        <div className="appearance-sample" data-sample-sidebar={sampleCollapsed?"collapsed":"expanded"} role="img" aria-label="工作台布局样板，跟随主题和真实背景，非业务记录或可操作控件">
           {active === "general" && <OpticalBackdropPreview/>}
           <div className="appearance-sample-shell" aria-hidden="true">
-            <span className="appearance-sample-brand" data-aaos-wall-readable="brand">
-              <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} width={592} height={354} alt=""/>
-            </span>
-            <div className="appearance-sample-nav"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><span>我的资源</span><span>资料库</span><span>学习库</span><span>研究库</span><span>AI库</span><span>协作</span></div>
-            <div className="appearance-sample-rail" hidden={!sampleRail}><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>工作台</strong><b>今日概览</b>{WORKBENCH_ENTRIES.map(([label])=><span key={label}>{label}</span>)}</div>
-            <div className="appearance-sample-hero"><strong data-aaos-wall-readable="">今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/><span>搜索本地知识与资料</span>
-              <span className="appearance-sample-import"><AaosIcon name="ImportDocument" size={13}/>导入资料</span>
-            </div></div>
-            <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span className="appearance-sample-plan-row"><AaosIcon name="Knowledge" size={13}/>继续阅读 · 样板</span><div className="appearance-sample-file-grid">{["SRT","ODS","TXT"].map(format=><div key={format} data-sample-format={format}><AaosIcon name="Source" size={14}/>{format}</div>)}</div></div>
-            <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排与待办</strong><span className="appearance-sample-plan-row"><AaosIcon name="Review" size={13}/>复习与学习 · 样板</span><span className="appearance-sample-plan-row"><AaosIcon name="Source" size={13}/>已保存文档 · 样板</span></div>
+            <div className="appearance-sample-sidebar">
+              <canvas className="appearance-sample-rim" aria-hidden="true"/>
+              <span className="appearance-sample-brand" data-aaos-wall-readable="brand">
+                <img className="aaos-brand-mark" src={sampleCollapsed?sidebarBrandSymbol:sidebarBrandFull} width={sampleCollapsed?1536:3563} height={sampleCollapsed?1536:912} alt=""/>
+              </span>
+              <div className="appearance-sample-primary">{workspaceRailEntries.filter(item=>item.kind==="primary").map(item=><span key={item.page} data-sample-page={item.page} data-sample-current={item.page==="01"||undefined}><AaosIcon name={item.icon} size={14}/><span>{item.label}</span></span>)}<span><UsersRound size={14} aria-hidden/><span>协作</span></span></div>
+              <div className="appearance-sample-rail" hidden={sampleCollapsed}><strong>工作台</strong><b><AaosIcon name="LayoutGrid" size={13}/>今日概览</b>{WORKBENCH_ENTRIES.map(([label,,Icon])=><span key={label}><Icon size={13} aria-hidden/>{label}</span>)}</div>
+              <div className="appearance-sample-utilities"><span className="appearance-sample-all"><AaosIcon name="Apps" size={13}/><span>全部页面</span></span><span className="appearance-sample-setting"><AaosIcon name="Settings" size={13}/><span>设置</span></span><span className="appearance-sample-collapse"><AaosIcon name="Panel" size={14}/></span></div>
+            </div>
+            <div className="appearance-sample-workspace">
+              <div className="appearance-sample-header"><canvas className="appearance-sample-rim" aria-hidden="true"/><b>工作台</b><div className="appearance-sample-tools"><span className="appearance-sample-qi"><img src={qiPortrait} alt="" width={1254} height={1254}/><span>知知</span></span><span><AaosIcon name="Search" size={12}/><span>全局命令</span></span><span>{theme==="black"?<Sun size={12}/>:<Moon size={12}/>}</span><span>本机空间 <AaosIcon name="Expand" size={10}/></span></div></div>
+              <div className="appearance-sample-hero"><strong data-aaos-wall-readable="">今天想探索什么？</strong><div className="appearance-sample-search"><canvas className="appearance-sample-rim" aria-hidden="true"/><AaosIcon name="Search" size={16}/><span>搜索本地知识与资料</span>
+                <span className="appearance-sample-import"><AaosIcon name="ImportDocument" size={13}/>导入资料</span>
+              </div></div>
+              <div className="appearance-sample-recent" data-workbench-pane="recent"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>最近资料</strong><span className="appearance-sample-plan-row"><AaosIcon name="Knowledge" size={13}/>继续阅读 · 样板</span><div className="appearance-sample-file-grid">{["SRT","ODS","TXT"].map(format=><div key={format} data-sample-format={format}><AaosIcon name="Source" size={14}/>{format}</div>)}</div></div>
+              <div className="appearance-sample-plan" data-workbench-pane="plan"><canvas className="appearance-sample-rim" aria-hidden="true"/><strong>今日安排与待办</strong><span className="appearance-sample-plan-row"><AaosIcon name="Review" size={13}/>复习与学习 · 样板</span><span className="appearance-sample-plan-row"><AaosIcon name="Source" size={13}/>已保存文档 · 样板</span></div>
+            </div>
           </div>
         </div>
-        <p>外观与当前窗口同步。左侧导航覆盖在内容上方，阅读区宽度保持不变。样板不读取个人记录。</p>
+        <p>外观与当前窗口同步。主侧栏可折叠，业务目录在同一侧栏；折叠后可呼出目录覆盖层。样板不读取个人记录。</p>
       </GlassSurface>
       <GlassSurface as="section" material="pane" lens={false} className="appearance-preference-controls sideglass-appearance-pane" aria-label="外观设置操作">
         <div className="appearance-preference-heading">

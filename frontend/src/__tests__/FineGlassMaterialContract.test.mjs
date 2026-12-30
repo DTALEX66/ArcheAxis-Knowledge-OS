@@ -35,7 +35,7 @@ describe("fine glass material authority",()=>{
   expect(material).toContain(".aaos-nav-lens[aria-hidden=true]:is([data-optic],[data-live-backdrop])");
   expect(material).toContain("outline:none;box-shadow:var(--sideglass-selection-shadow)");
   expect(material).toContain(".home-search-bar:not(:focus-within)");
-  expect(material).toContain(".appearance-sample :is(.appearance-sample-nav,.appearance-sample-search)");
+  expect(material).toContain(".appearance-sample :is(.appearance-sample-sidebar,.appearance-sample-header,.appearance-sample-search)");
   expect(material).toContain(":is(.aaos-gc-selected-lens,.aaos-gc-thumb)[data-sideglass-rim]::after {display:none}");
  });
  it("keeps fine tokens guarded from flat, explicit solid, forced colors and reduced transparency",()=>{
