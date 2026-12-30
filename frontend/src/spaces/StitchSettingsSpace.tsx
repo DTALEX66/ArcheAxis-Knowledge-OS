@@ -61,7 +61,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
             <div className="appearance-sample-sidebar">
               <canvas className="appearance-sample-rim" aria-hidden="true"/>
               <span className="appearance-sample-brand" data-aaos-wall-readable="brand">
-                <img className="aaos-brand-mark" src={sampleCollapsed?sidebarBrandSymbol:sidebarBrandFull} width={sampleCollapsed?1536:3563} height={sampleCollapsed?1536:912} alt=""/>
+                <img key={sampleCollapsed?"symbol":"full"} className="aaos-brand-mark" src={sampleCollapsed?sidebarBrandSymbol:sidebarBrandFull} width={sampleCollapsed?1536:3563} height={sampleCollapsed?1536:912} alt=""/>
               </span>
               <div className="appearance-sample-primary">{workspaceRailEntries.filter(item=>item.kind==="primary").map(item=><span key={item.page} data-sample-page={item.page} data-sample-current={item.page==="01"||undefined}><AaosIcon name={item.icon} size={14}/><span>{item.label}</span></span>)}<span><UsersRound size={14} aria-hidden/><span>协作</span></span></div>
               <div className="appearance-sample-rail" hidden={sampleCollapsed}><strong>工作台</strong><b><AaosIcon name="LayoutGrid" size={13}/>今日概览</b>{WORKBENCH_ENTRIES.map(([label,,Icon])=><span key={label}><Icon size={13} aria-hidden/>{label}</span>)}</div>
