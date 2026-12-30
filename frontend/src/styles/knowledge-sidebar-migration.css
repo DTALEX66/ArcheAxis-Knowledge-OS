@@ -116,7 +116,7 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-r
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {padding:9px 6px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand {height:45px;min-height:45px;margin-bottom:14px;overflow:hidden}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .fusion-brand-art {position:relative;width:45px;height:45px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .aaos-brand-mark {position:absolute;left:0;top:0;width:172px!important;height:45px!important;max-width:none!important;object-fit:cover;object-position:left center}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .aaos-brand-mark {position:static;width:100%;height:100%;object-fit:contain;object-position:center;transform:none}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar :is(.fusion-sidebar-caption,button>span) {display:none!important}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar :is(.knowledge-primary-list button,.knowledge-rail-utilities button,.sideglass-dock-toggle) {justify-content:center!important;padding:0!important;gap:0!important;margin:0!important}
 html[data-aaos-theme="black"] .app-shell[data-knowledge-sidebar="true"] {--commercial-panel:color-mix(in srgb,#232326 calc(100% - var(--aaos-ambient-strength,0)*100%),var(--aaos-ambient-tone,#232326));--sideglass-cool:#272729;--sideglass-edge-base:#ffffff22;--sideglass-edge:#ffffff28;--sideglass-plane:linear-gradient(145deg,#2a2a2ddd,#202023ea);--sideglass-control:linear-gradient(150deg,#313134,#252528);--sideglass-directional-shadow:0 8px 22px #0005,inset 0 1px #fff1;--sideglass-small-shadow:0 2px 8px #0004,inset 0 1px #fff2;--sideglass-rim-light:linear-gradient(140deg,#ffffff51,#ffffff18 30%,#ffffff07 70%,#ffffff33)}
@@ -211,4 +211,16 @@ html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace]
   --sideglass-rim-light:linear-gradient(135deg,#ffffff40,#ffffff13 20%,#ffffff07 62%,#ffffff25 100%);
   & :is(.sideglass-stage-body,[data-workbench-pane]) > .optical-film {filter:saturate(clamp(0,var(--aaos-ambient-strength,0) * 4,1))}
   & .sideglass-stage-body::before {box-shadow:inset 0 1px 1px #ffffff31,inset 1px 2px 2px #0005,inset -1px -1px 2px #ffffff17}
+}
+
+/* Brand derivatives are exact transparent subimages of current
+ * AAOS-glass-4K.png, not cropped through CSS and never regenerated. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
+  & .knowledge-brand-row > .fusion-brand {min-width:0;justify-content:center;overflow:visible}
+  & .knowledge-brand-row > .fusion-brand .fusion-brand-art {display:block;position:relative;flex:1 1 0;min-width:0;width:100%;height:44px;aspect-ratio:auto;overflow:visible}
+  & .knowledge-brand-row > .fusion-brand .aaos-brand-mark {position:static;display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;object-position:center;transform:none}
+  &[data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .fusion-brand .fusion-brand-art {width:44px;height:44px;flex:0 0 44px}
+}
+html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list button[aria-current="page"] {
+  background:color-mix(in srgb,var(--commercial-panel) 91%,var(--aaos-text));color:var(--commercial-fg);border-radius:8px;box-shadow:inset 2px 0 var(--aaos-primary);
 }

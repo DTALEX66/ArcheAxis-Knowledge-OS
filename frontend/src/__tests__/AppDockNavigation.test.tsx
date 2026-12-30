@@ -358,11 +358,13 @@ it("collapses the one desktop rail without remounting a draft or duplicating rou
  fireEvent.click(toggle);
  expect(shell).toHaveAttribute("data-knowledge-rail-collapsed","true");
  expect(screen.getByRole("button",{name:"展开主侧栏"})).toBe(toggle);
+ expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringContaining("sidebar-symbol"));
  expect(screen.getByLabelText("draft-01")).toBe(main);
  expect(main).toHaveValue("retained in the current workspace");
  expect(screen.getAllByRole("navigation",{name:"工作区入口"})).toHaveLength(1);
  fireEvent.click(toggle);
  expect(shell).not.toHaveAttribute("data-knowledge-rail-collapsed");
+ expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringContaining("sidebar-full"));
  expect(screen.getByLabelText("draft-01")).toBe(main);
 });
 it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{

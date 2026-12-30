@@ -22,6 +22,8 @@ import { coreCommand } from "../api/core";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, brand4K } from "../design-system/theme";
+import sidebarBrandFull from "../assets/brand/AAOS-glass-sidebar-full.png";
+import sidebarBrandSymbol from "../assets/brand/AAOS-glass-sidebar-symbol.png";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { usePinnedReferenceOutlet } from "../components/usePinnedReferenceOutlet";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -1546,8 +1548,7 @@ function AppBody() {
         <div className="knowledge-brand-row">
         <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
           <picture className="fusion-brand-art">
-            <source media="(min-resolution: 3dppx)" srcSet={brand4K} />
-            <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
+            <img className="aaos-brand-mark" src={knowledgeRailCollapsed?sidebarBrandSymbol:sidebarBrandFull} alt="星环知识系统" width={knowledgeRailCollapsed?1536:3563} height={knowledgeRailCollapsed?1536:912} />
           </picture>
         </button>
         <button type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>setKnowledgeRailCollapsed(value=>!value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg></button>
