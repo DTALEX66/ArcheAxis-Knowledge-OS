@@ -626,3 +626,25 @@ it("P23 keeps the research preview when the same knowledge ID now points to a di
   expect(await screen.findByText("原位置已更新，保留当前固定版本。")).toBeVisible();
   expect(open).not.toHaveBeenCalled();
 });
+
+it("compacts a confirmed filtered single match but not a one-row page with more results",async()=>{
+  const original=core.getMockImplementation()!;
+  core.mockImplementation(async(op,request)=>{
+    if(op==="personal_resources_query"&&request.body.filter.q==="many")
+      return {...page,revision,total:1200,next_cursor:"bound-next"};
+    return original(op,request);
+  });
+  const {container}=render(<PersonalAssetsSpace active/>);
+  await screen.findByRole("button",{name:"预览 旧笔记"});
+  const work=container.querySelector(".resource-work")!;
+  expect(work).not.toHaveAttribute("data-resource-compact");
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"only"}});
+  await waitFor(()=>expect(work).toHaveAttribute("data-resource-compact","single-filtered"));
+  fireEvent.click(screen.getByRole("button",{name:"预览 旧笔记"}));
+  await waitFor(()=>expect(work).not.toHaveAttribute("data-resource-compact"));
+  fireEvent.keyDown(work,{key:"Escape"});
+  await waitFor(()=>expect(work).toHaveAttribute("data-resource-compact","single-filtered"));
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"many"}});
+  await screen.findByRole("button",{name:"加载更多 · 1 / 1200"});
+  expect(work).not.toHaveAttribute("data-resource-compact");
+});

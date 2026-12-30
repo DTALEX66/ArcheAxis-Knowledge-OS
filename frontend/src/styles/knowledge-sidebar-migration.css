@@ -272,3 +272,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & :is(.aaos-rail-item,[role="tab"]):focus-visible {outline:2px solid var(--aaos-focus);outline-offset:-2px}
   & :is(.aaos-rail-item,[role="tab"]):disabled {opacity:.55}
 }
+
+/* P23 compact search result: transport-confirmed one match, no active
+ * inspector, batch, grid, loading, error or open filter panel. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="23"] .personal-assets .sideglass-stage-body:has(> .resource-work[data-resource-compact="single-filtered"]):not(:has(.resource-filters)) {
+  --business-flow-density:compact;--sideglass-paper-min:0px;block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+  & > .resource-work,& .resource-stage,& .resource-scroll {flex:0 1 auto;block-size:auto;min-block-size:0}
+  & .resource-stage {grid-template-rows:auto;align-items:start}
+}
