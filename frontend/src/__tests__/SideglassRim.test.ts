@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {describe,expect,it} from "vitest";
-import {MATERIAL_RIM_PROFILE,rasterizeSideglassRim,type RimGeometry} from "../design-system/sideglassRim";
+import {MATERIAL_RIM_PROFILE,rasterizeSideglassRim,rasterizeSideglassRimTiles,type RimGeometry} from "../design-system/sideglassRim";
 const w=160,h=100,source={width:w,height:h,data:new Uint8ClampedArray(w*h*4)};
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;source.data.set([x*1.5,y*2,(x+y)%255,255],i);}
 const g:RimGeometry={x:20,y:20,width:100,height:60,radius:20,viewportWidth:w,viewportHeight:h,dpr:1,refraction:28,light:65,dark:false};
@@ -85,5 +85,41 @@ describe("fine shared material profile",()=>{
   }
   expect(source.data).toEqual(original);
   expect(rasterizeSideglassRim(source,{...geometry,width:1872,height:960})).toBeNull();
+ });
+});
+
+describe("actual bounded perimeter rendering",()=>{
+ it.each([1,1.25,2])("preserves every existing pixel and all four disjoint strips at DPR %s",dpr=>{
+  const geometry={...g,width:1232,height:680,radius:29,dpr,viewportWidth:1280,viewportHeight:800,profile:MATERIAL_RIM_PROFILE};
+  const legacy=rasterizeSideglassRim(source,geometry)!;
+  const rim=rasterizeSideglassRimTiles(source,geometry)!;
+  const data=new Uint8ClampedArray(rim.width*rim.height*4);
+  for(const t of rim.tiles)for(let y=0;y<t.height;y++)data.set(t.data.subarray(y*t.width*4,(y+1)*t.width*4),((t.y+y)*rim.width+t.x)*4);
+  expect(Buffer.compare(Buffer.from(data),Buffer.from(legacy.data))).toBe(0);
+  expect(rim.tiles).toHaveLength(4);
+  expect(rim.tiles.reduce((n,t)=>n+t.data.length,0)).toBeLessThan(data.length*.25);
+ });
+ it.each([1,1.25,2])("full 1920 business area does not degrade to CSS at DPR %s",dpr=>{
+  const geometry={...g,x:24,y:94,width:1872,height:960,radius:29,dpr,viewportWidth:1920,viewportHeight:1080,profile:MATERIAL_RIM_PROFILE};
+  const original=source.data.slice(),rim=rasterizeSideglassRimTiles(source,geometry)!;
+  expect(rim).toBeTruthy();
+  expect(rim.width).toBe(Math.round(1872*dpr));
+  expect(rim.height).toBe(Math.round(960*dpr));
+  expect(rim.tiles).toHaveLength(4);
+  expect(rim.tiles.reduce((n,t)=>n+t.data.length,0)).toBeLessThan(3*1024*1024);
+  expect(rim.tiles.every(t=>t.data.length>0&&t.data.length===t.width*t.height*4)).toBe(true);
+  const pixel=(x:number,y:number)=>{
+    const t=rim.tiles.find(t=>x>=t.x&&x<t.x+t.width&&y>=t.y&&y<t.y+t.height);
+    if(!t)return [0,0,0,0];
+    const i=((y-t.y)*t.width+x-t.x)*4;return [...t.data.slice(i,i+4)];
+  };
+  const midX=Math.floor(rim.width/2),midY=Math.floor(rim.height/2);
+  for(const [x,y] of [[midX,1],[midX,rim.height-2],[1,midY],[rim.width-2,midY]])expect(pixel(x,y)[3]).toBeGreaterThan(20);
+  expect(pixel(midX,midY)).toEqual([0,0,0,0]);
+  expect(source.data).toEqual(original);
+ });
+ it("refuses invalid or unbounded geometry without painting",()=>{
+  expect(rasterizeSideglassRimTiles(source,{...g,width:Infinity})).toBeNull();
+  expect(rasterizeSideglassRimTiles(source,{...g,width:8000,height:8000})).toBeNull();
  });
 });

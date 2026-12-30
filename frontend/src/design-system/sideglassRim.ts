@@ -9,6 +9,8 @@ export type RimSource = {width:number;height:number;data:Uint8ClampedArray};
 export const MATERIAL_RIM_PROFILE="precision" as const;
 // Retain the earlier fine profile as an explicit reproducible baseline.
 export type RimGeometry = {profile?:"fine"|typeof MATERIAL_RIM_PROFILE;x:number;y:number;width:number;height:number;radius:number;viewportWidth:number;viewportHeight:number;dpr:number;refraction:number;light:number;dark:boolean};
+export type RimTile={x:number;y:number;width:number;height:number;data:Uint8ClampedArray};
+export type TiledRimRaster = {width:number;height:number;tiles:RimTile[];edgeWidth:number};
 export type RimRaster = {width:number;height:number;data:Uint8ClampedArray;edgeWidth:number};
 const clamp=(a:number,min:number,max:number)=>Math.min(Math.max(a,min),max);
 const gauss=(x:number,u:number,s:number)=>Math.exp(-(((x-u)/s)**2));
@@ -19,19 +21,27 @@ function sample(source:RimSource,x:number,y:number,channel:number) {
   const a=(ly*source.width+lx)*4+channel,b=(ly*source.width+hx)*4+channel,c=(hy*source.width+lx)*4+channel,d=(hy*source.width+hx)*4+channel;
   return (source.data[a]*(1-dx)+source.data[b]*dx)*(1-dy)+(source.data[c]*(1-dx)+source.data[d]*dx)*dy;
 }
-export function rasterizeSideglassRim(source:RimSource,geometry:RimGeometry):RimRaster|null {
+/** Bounded optical perimeter; no full-panel transparent backing buffer. */
+export function rasterizeSideglassRimTiles(source:RimSource,geometry:RimGeometry):TiledRimRaster|null {
   const {x,y,width:w,height:h,viewportWidth:vw,viewportHeight:vh,dark}=geometry;
   if(![x,y,w,h,vw,vh,geometry.radius,geometry.dpr,geometry.refraction,geometry.light].every(Number.isFinite)
     || Math.min(w,h,vw,vh,source.width,source.height)<1||source.data.length!==source.width*source.height*4
-    || w*h>1_300_000)return null;
+    || w>7680||h>4320)return null;
   const r=Math.min(geometry.radius,w/2,h/2);
   // The reference profile remains byte-identical when omitted; the actual
   // current glass uses a finer optical edge from the same SDF and RGB sampling.
   const t=geometry.profile===MATERIAL_RIM_PROFILE?Math.min(4.5,h*.10,r*.22):geometry.profile==="fine"?Math.min(8,h*.135,r*.30):Math.min(18,h*.175,r*.46);
   if(t<=0)return null;
-  const scale=Math.min(2,Math.max(1,geometry.dpr),Math.sqrt(1_800_000/(w*h)));
+  const scale=Math.min(2,Math.max(1,geometry.dpr),w*h<=1_300_000?Math.sqrt(1_800_000/(w*h)):2);
   const ww=Math.max(1,Math.round(w*scale)),hh=Math.max(1,Math.round(h*scale));
-  const bits=new Uint8ClampedArray(ww*hh*4);
+  const leftWidth=Math.min(Math.ceil(r*ww/w)+2,Math.ceil(ww/2));
+  const rightWidth=Math.min(leftWidth,ww-leftWidth);
+  const topHeight=Math.min(Math.ceil(r*hh/h)+2,Math.ceil(hh/2));
+  const bottomHeight=Math.min(topHeight,hh-topHeight);
+  const middleHeight=hh-topHeight-bottomHeight;
+  const specs=[[0,0,ww,topHeight],[0,hh-bottomHeight,ww,bottomHeight],[0,topHeight,leftWidth,middleHeight],[ww-rightWidth,topHeight,rightWidth,middleHeight]];
+  if(specs.reduce((total,tile)=>total+tile[2]*tile[3],0)>1_800_000)return null;
+  const tiles=specs.map(([x,y,width,height])=>({x,y,width,height,data:new Uint8ClampedArray(width*height*4)}));
   const lensScale=clamp(geometry.refraction/28,0,1.85),lightScale=clamp(geometry.light/65,0,1.54);
   const sourceScaleX=source.width/vw,sourceScaleY=source.height/vh;
   // Float64 caches only arithmetic already evaluated in the reference
@@ -74,7 +84,10 @@ export function rasterizeSideglassRim(source:RimSource,geometry:RimGeometry):Rim
       const lit=nx*(-.6)+ny*(-.8),spec=Math.abs(lit)**4,facet=.5+.5*Math.sin(.015*X+.027*Y+nx*2);
       const glint=(highlightD*(.49+.46*spec)+highlightU*(.2+.35*facet+.4*spec)+.15*u)*lightScale*(dark?.52:1);
       const shade=shadeU*(.28+.72*(1-spec))*(1-.6*facet);
-      const at=(py*ww+px)*4;
+      const tile=py<topHeight?tiles[0]:py>=hh-bottomHeight?tiles[1]:px<leftWidth?tiles[2]:px>=ww-rightWidth?tiles[3]:null;
+      if(!tile)continue;
+      const bits=tile.data;
+      const at=((py-tile.y)*tile.width+px-tile.x)*4;
       for(let m=0;m<3;m++){
         const shift=(m-1)*1.85*(1-u)*lensScale;
         const col=sample(source,(sx+shift*nx)*sourceScaleX,(sy+shift*ny)*sourceScaleY,m);
@@ -83,5 +96,18 @@ export function rasterizeSideglassRim(source:RimSource,geometry:RimGeometry):Rim
       bits[at+3]=255*opacity;
     }
   }
-  return {width:ww,height:hh,data:bits,edgeWidth:t};
+  return {width:ww,height:hh,tiles,edgeWidth:t};
+}
+
+// Small settings miniatures and numeric compatibility probes retain the legacy
+// contiguous raster shape. Real business surfaces use the bounded tiles above.
+export function rasterizeSideglassRim(source:RimSource,geometry:RimGeometry):RimRaster|null {
+  if(geometry.width*geometry.height>1_300_000)return null;
+  const rim=rasterizeSideglassRimTiles(source,geometry);
+  if(!rim)return null;
+  const data=new Uint8ClampedArray(rim.width*rim.height*4);
+  for(const tile of rim.tiles)for(let y=0;y<tile.height;y++){
+    data.set(tile.data.subarray(y*tile.width*4,(y+1)*tile.width*4),((tile.y+y)*rim.width+tile.x)*4);
+  }
+  return {width:rim.width,height:rim.height,edgeWidth:rim.edgeWidth,data};
 }

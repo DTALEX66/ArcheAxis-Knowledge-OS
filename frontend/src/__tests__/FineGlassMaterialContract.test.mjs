@@ -52,8 +52,10 @@ describe("fine glass material authority",()=>{
   expect(material).toContain("data-aaos-edge-clear=true");
  });
  it("uses the same bounded profile on both actual wallpaper renderer and live settings miniature",()=>{
-  expect(optical.match(/rasterizeSideglassRim\(pixels,\{profile:MATERIAL_RIM_PROFILE,x:/g)).toHaveLength(2);
-  expect(optical).toContain("w*h>1300000");
+  expect(optical.match(/rasterizeSideglassRim(?:Tiles)?\(pixels,\{profile:MATERIAL_RIM_PROFILE,x:/g)).toHaveLength(2);
+  expect(optical).toContain("(!edgeOnly&&w*h>1300000)");
+  expect(optical).toContain("rasterizeSideglassRimTiles(pixels");
+  expect(optical).toContain("surface.dataset.opticalRimTile");
   expect(optical).toContain("if(scene.surfaceStyle==='classic-flat')");
   expect(optical).toContain("if(solid.matches||f.solidControls)return fallback(true)");
  });

@@ -5,7 +5,7 @@ import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, 
 import { DEFAULT_PALETTES, PALETTE_FIELDS, type Palette } from './appearance';
 import { baseFinish } from './material';
 import { makeLens } from './liquidGeometry';
-import { MATERIAL_RIM_PROFILE, rasterizeSideglassRim } from './sideglassRim';
+import { MATERIAL_RIM_PROFILE, rasterizeSideglassRim, rasterizeSideglassRimTiles } from './sideglassRim';
 import type { AaosThemeId } from './theme';
 
 import { neutralTone, toneColor, type AmbientTone, type SurfaceStyle } from './surfaceAppearance';
@@ -306,6 +306,7 @@ export function OpticalLayer({role}:{role:Role}) {
     const solid=matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)');
     const still=matchMedia('(prefers-reduced-motion: reduce)');
     const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    const tiles=Array.from({length:4},()=>document.createElement('canvas'));
     if(!ctx)return;
     let frame=0,shift=0,previous='',previousPixels:ImageData|undefined;
     const dockMotion=new Map<Element,Set<string>>();
@@ -314,6 +315,7 @@ export function OpticalLayer({role}:{role:Role}) {
     const id='local-lens-'+(++serial);
     const fallback=(preferSolid=false)=>{
       layer.replaceChildren();previous='';previousPixels=undefined;
+      for(const tile of tiles){tile.width=0;tile.height=0;}
       const mode=opticalFallbackMode(edgeOnly,preferSolid);
       host.dataset.optic=mode;
       if(mode==='css')host.dataset.sideglassRim='css';
@@ -332,25 +334,33 @@ export function OpticalLayer({role}:{role:Role}) {
       // transition end/cancel schedules actual settled raster. Allow a newly
       // mounted layer without a bitmap to initialize and do not measure reflow
       // merely to return during a tracked transition.
-      if(moving()&&canvas.parentElement===layer)return;
+      if(moving()&&(canvas.parentElement===layer||tiles[0].parentElement===layer))return;
       const w=layer.clientWidth,h=layer.clientHeight;
-      if(!w||!h||w*h>1300000)return fallback();
+      if(!w||!h||(!edgeOnly&&w*h>1300000))return fallback();
       const radius=Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius)||18,w/2,h/2);
-      const dpr=Math.min(2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
+      const dpr=edgeOnly?Math.min(2,devicePixelRatio):Math.min(2,devicePixelRatio,Math.sqrt(1800000/(w*h)));
       if(edgeOnly){
         let pixels=rimSources.get(source);
         if(!pixels){const input=source.getContext('2d',{willReadFrequently:true});if(!input||!source.width||!source.height)return fallback();pixels=input.getImageData(0,0,source.width,source.height);rimSources.set(source,pixels);}
         const rect=layer.getBoundingClientRect();
         const key=[w,h,radius,dpr,rect.left,rect.top,source.width,source.height].join('/');
-        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===canvas)return;
-        const edge=rasterizeSideglassRim(pixels,{profile:MATERIAL_RIM_PROFILE,x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
+        if(previous===key&&previousPixels===pixels&&layer.firstElementChild===tiles[0])return;
+        const edge=rasterizeSideglassRimTiles(pixels,{profile:MATERIAL_RIM_PROFILE,x:rect.left,y:rect.top,width:w,height:h,radius,viewportWidth:innerWidth,viewportHeight:innerHeight,dpr,refraction:f.refraction,light:f.light,dark});
         if(!edge)return fallback();
-        if(canvas.width!==edge.width)canvas.width=edge.width;
-        if(canvas.height!==edge.height)canvas.height=edge.height;
-        canvas.style.filter='none';
-        if(layer.firstElementChild!==canvas)layer.replaceChildren(canvas);
-        previous=key;
-        const imageData=ctx.createImageData(edge.width,edge.height);imageData.data.set(edge.data);ctx.putImageData(imageData,0,0);previousPixels=pixels;
+        // Four disjoint canvas strips cover only the perimeter. Their parent
+        // retains the same opacity and clipping; content/center stays CSS.
+        for(let i=0;i<tiles.length;i++){
+          const tile=edge.tiles[i],surface=tiles[i];
+          surface.dataset.opticalRimTile=String(i);
+          surface.style.cssText=`position:absolute;left:${tile.x/edge.width*100}%;top:${tile.y/edge.height*100}%;width:${tile.width/edge.width*100}%;height:${tile.height/edge.height*100}%;border-radius:0;filter:none;pointer-events:none`;
+          if(surface.width!==tile.width)surface.width=tile.width;
+          if(surface.height!==tile.height)surface.height=tile.height;
+          if(!tile.width||!tile.height)continue;
+          const output=surface.getContext('2d');if(!output)return fallback();
+          const image=output.createImageData(tile.width,tile.height);image.data.set(tile.data);output.putImageData(image,0,0);
+        }
+        if(layer.firstElementChild!==tiles[0])layer.replaceChildren(...tiles);
+        previous=key;previousPixels=pixels;
         host.dataset.sideglassRim='edge';host.dataset.optic='lens';
         return;
       }
@@ -452,9 +462,9 @@ export function OpticalLayer({role}:{role:Role}) {
     source.addEventListener('paint',schedule);solid.addEventListener('change',reset);still.addEventListener('change',reset);
     target.addEventListener('pointermove',move,{passive:true});target.addEventListener('pointerleave',reset);
     const onContextLost=opticalContextLostHandler(fallback,()=>solid.matches||Boolean(f.solidControls));
-    canvas.addEventListener('contextlost',onContextLost);canvas.addEventListener('contextrestored',schedule);
+    for(const surface of [canvas,...tiles]){surface.addEventListener('contextlost',onContextLost);surface.addEventListener('contextrestored',schedule);}
     schedule();
-    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,schedule);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);canvas.removeEventListener('contextlost',onContextLost);canvas.removeEventListener('contextrestored',schedule);layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
+    return ()=>{document.removeEventListener('scroll',realign,true);document.removeEventListener('aaos-sideglass-dock-geometry',geometryChange,true);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,schedule);document.removeEventListener('transitionrun',transition,true);document.removeEventListener('transitionend',transition,true);document.removeEventListener('transitioncancel',transition,true);dockMotion.clear();host.removeEventListener('transitionend',settle);observer.disconnect();cancelAnimationFrame(frame);source.removeEventListener('paint',schedule);solid.removeEventListener('change',reset);still.removeEventListener('change',reset);target.removeEventListener('pointermove',move);target.removeEventListener('pointerleave',reset);for(const surface of [canvas,...tiles]){surface.removeEventListener('contextlost',onContextLost);surface.removeEventListener('contextrestored',schedule);}layer.replaceChildren();delete host.dataset.optic;delete host.dataset.sideglassRim;};
   },[scene,role]);
   return scene?<span className="optical-film" aria-hidden="true" ref={holder}/>:null;
 }

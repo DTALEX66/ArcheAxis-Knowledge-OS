@@ -463,6 +463,7 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
     monkeypatch.setattr(smoke, "select_ui_theme", lambda page, theme: None)
 
     def navigate(page, page_id):
+        page.page_id = page_id
         if page_id == "18":
             raise RuntimeError("fixture route not reachable")
 
@@ -482,7 +483,9 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
         def wait_for_function(self, *_, **__):
             pass
         def evaluate(self, *_):
-            return {"center_error": 0, "nav_rows": 1, "tool_right_gap": 24}
+            return {"center_error": 0, "nav_rows": 1, "tool_right_gap": 24,
+                    "large_rims": [{"w": 1872, "h": 960, "mode": "css", "tiles": 0, "bytes": 0}]
+                    if getattr(self, "page_id", "") == "03" else [], "bad_edge_rims": []}
         def screenshot(self, *, path, **_):
             Path(path).write_bytes(b"synthetic bookkeeping only")
 
@@ -507,4 +510,5 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
     assert actual["captured"] == 88
     assert actual["status"] == "PARTIAL"
     assert len([entry for entry in actual["entries"] if "error" in entry]) == 4
+    assert len([issue for issue in actual["issues"] if "large optical rim degraded" in issue]) == 4
     assert {entry["page"] for entry in actual["entries"]} == {f"{i:02d}" for i in range(1, 24)}

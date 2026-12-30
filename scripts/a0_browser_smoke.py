@@ -2580,13 +2580,25 @@ def capture_page_layout_inventory(browser) -> dict:
                           const n = nav?.getBoundingClientRect(), t = tools?.getBoundingClientRect();
                           const b = [...(nav?.querySelectorAll('button') || [])]
                             .filter(e => e.checkVisibility()).map(e=>e.getBoundingClientRect());
+                          const rims = [...document.querySelectorAll('[data-sideglass-rim] > .optical-film')]
+                            .filter(f=>f.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}))
+                            .map(f=>{
+                              const w=f.clientWidth,h=f.clientHeight;
+                              const tiles=[...f.querySelectorAll(':scope > canvas[data-optical-rim-tile]')];
+                              const bytes=tiles.reduce((n,c)=>n+c.width*c.height*4,0);
+                              return {w,h,mode:f.parentElement.dataset.sideglassRim,tiles:tiles.length,bytes};
+                            }).filter(r=>r.w&&r.h);
                           return {center_error:n ? Math.abs((n.left+n.right)/2-innerWidth/2) : null,
                             nav_rows:new Set(b.map(r=>Math.round(r.top))).size,
                             tool_right_gap:t ? innerWidth-t.right : null,
-                            navigation_width:n?.width ?? null};
+                            navigation_width:n?.width ?? null,
+                            large_rims:rims.filter(r=>r.w*r.h>1300000),
+                            bad_edge_rims:rims.filter(r=>r.mode==='edge'&&(r.tiles!==4||r.bytes>7200000))};
                         }""")
                         if geometry["center_error"] is None or geometry["center_error"] > 2 or geometry["nav_rows"] != 1:
                             issues.append(f"{label}/{theme}/P{page_id}: primary navigation geometry {geometry}")
+                        if geometry["bad_edge_rims"] or any(r["mode"] != "edge" for r in geometry["large_rims"]):
+                            issues.append(f"{label}/{theme}/P{page_id}: large optical rim degraded or exceeded bounds {geometry}")
                         target = ARTIFACTS / f"inventory-{label}-{theme}-P{page_id}.png"
                         page.screenshot(path=str(target), full_page=False, animations="disabled")
                         entry.update(file=_recorded(target), sha256=sha256(target.read_bytes()).hexdigest(),
