@@ -999,9 +999,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
        Keep a readable neutral glass plane with mild theme tint, no second
        card or additional wallpaper layer. */
     background:linear-gradient(148deg,
-      color-mix(in srgb,var(--commercial-panel) 94%,transparent),
-      color-mix(in srgb,var(--commercial-panel) 86%,transparent) 48%,
-      color-mix(in srgb,var(--commercial-panel) 92%,transparent));
+      color-mix(in srgb,var(--commercial-panel) 90%,transparent),
+      color-mix(in srgb,var(--commercial-panel) 83%,transparent) 48%,
+      color-mix(in srgb,var(--commercial-panel) 89%,transparent));
     backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(95%);
     box-shadow:var(--sideglass-directional-shadow);
   }

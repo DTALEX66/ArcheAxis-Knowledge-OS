@@ -2039,6 +2039,8 @@ def read_semantic_reading(browser, viewport, problems, theme):
         assert material["image"] != "none" or material["color"] not in ("transparent", "rgba(0, 0, 0, 0)"), material
         actions=inspector.locator('.inspector-actions button')
         assert actions.count() > 0 and actions.evaluate_all("nodes => nodes.every(n => n.classList.contains('aaos-button'))")
+        if page.locator("html").get_attribute("data-aaos-surface-style")=="sideglass":
+            assert actions.evaluate_all("nodes=>nodes.every(n => parseFloat(getComputedStyle(n).borderTopLeftRadius)>=12)"), "reference actions missing shared control radius"
         geometry["reference_material"]=material
         reader_shot = ARTIFACTS / f"semantic-reader-{theme}-{label}.png"
         page.screenshot(path=str(reader_shot), full_page=True)
@@ -2364,7 +2366,7 @@ def read_model_settings_surface(browser, viewport, problems):
         page.screenshot(path=str(directory))
         checks={}
         for name in ("学习课程 / 深度","科研分析 / 深度","检索重排 / 快速","本机语音识别","本机语音合成"):
-            control=settings.get_by_label(name,exact=True)
+            control=settings.get_by_role("combobox",name=name,exact=True)
             control.scroll_into_view_if_needed()
             box=visible_control_box(control)
             assert box["reachable"] and box["height"] >= 24 and box["width"] >= 72, (name,box)

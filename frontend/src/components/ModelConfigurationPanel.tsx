@@ -380,11 +380,11 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
      <table className="model-purpose-matrix"><thead><tr><th scope="col">领域 / 用途</th><th scope="col">快速</th><th scope="col">深度</th></tr></thead>
       {modelCategories.map(category=><tbody key={category.name}><tr className="model-category-heading"><th colSpan={3} scope="rowgroup">{category.name}</th></tr>
        {category.name==="音频"?<tr><td colSpan={3}><div className="model-pairs model-speech-selection">
-        <label>本机语音识别<select className="aaos-input" value={speech?.asr??""} onChange={e=>changeSpeech({asr:e.target.value||"disabled",tts:speech?.tts??"disabled"},"speech_input")}>
+        <label>本机语音识别<select aria-label="本机语音识别" className="aaos-input" value={speech?.asr??""} onChange={e=>changeSpeech({asr:e.target.value||"disabled",tts:speech?.tts??"disabled"},"speech_input")}>
          <option value="" disabled>未配置</option><option value="installed">使用已安装的本机转写组件</option><option value="faster-whisper-base">Whisper Base</option><option value="faster-whisper-large-v3-turbo">Whisper Large V3 Turbo</option><option value="disabled">禁用</option>
          {speech?.asr&&!["installed","disabled","faster-whisper-base","faster-whisper-large-v3-turbo"].includes(speech.asr)&&<option value={speech.asr}>{speech.asr}（已保存，需实际资源）</option>}
         </select></label>
-        <label>本机语音合成<select className="aaos-input" value={speech?.tts??""} onChange={e=>changeSpeech({asr:speech?.asr??"disabled",tts:(e.target.value||"disabled") as NonNullable<ModelConfiguration["speech"]>["tts"]},"speech_output")}>
+        <label>本机语音合成<select aria-label="本机语音合成" className="aaos-input" value={speech?.tts??""} onChange={e=>changeSpeech({asr:speech?.asr??"disabled",tts:(e.target.value||"disabled") as NonNullable<ModelConfiguration["speech"]>["tts"]},"speech_output")}>
          <option value="" disabled>未配置</option><option value="installed">使用已安装的本机语音组件</option><option value="kokoro-v1_1-zh:zf_001">Kokoro 中文</option><option value="disabled">禁用</option>
         </select></label>
         <p>音频使用独立本机组件，快速与深度共用此选择。外部音频协议暂未接入；选择不代表模型已安装或通过验收。</p>
@@ -396,7 +396,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
        const options=ids.filter(id=>candidateForPurpose(routing,id,purpose)||id===boundId);
        const rule=ruleFor(routing,purpose,lane);
        const selection=rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
-       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
+       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
         <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit">随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
        </select></label></td>;})}</tr>)}
       </tbody>)}

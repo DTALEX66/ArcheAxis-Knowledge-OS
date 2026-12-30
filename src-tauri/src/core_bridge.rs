@@ -719,18 +719,32 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
                 .and_then(Value::as_str)
                 .ok_or("CORE_COMMAND_SEMANTIC_PAYLOAD_INVALID")?;
             let valid_selection = |value: &Value| {
-                let Some(obj)=value.as_object() else { return false; };
-                let hex32=|v:&Value| v.as_str().is_some_and(public_research_hex32);
-                obj.len()==4
+                let Some(obj) = value.as_object() else {
+                    return false;
+                };
+                let hex32 = |v: &Value| v.as_str().is_some_and(public_research_hex32);
+                obj.len() == 4
                     && obj.get("workspace_id").is_some_and(hex32)
-                    && obj.get("restore_epoch").is_some_and(|v| v=="initial" || hex32(v))
-                    && obj.get("revision").and_then(Value::as_u64).is_some_and(|n| (1..=9007199254740991).contains(&n))
-                    && obj.get("lane").and_then(Value::as_str).is_some_and(|v| matches!(v,"fast"|"deep"))
+                    && obj
+                        .get("restore_epoch")
+                        .is_some_and(|v| v == "initial" || hex32(v))
+                    && obj
+                        .get("revision")
+                        .and_then(Value::as_u64)
+                        .is_some_and(|n| (1..=9007199254740991).contains(&n))
+                    && obj
+                        .get("lane")
+                        .and_then(Value::as_str)
+                        .is_some_and(|v| matches!(v, "fast" | "deep"))
             };
             if fields.len() != 1
-                || body.len() != 1 + usize::from(body.contains_key("reranker")) + usize::from(body.contains_key("model_selection"))
+                || body.len()
+                    != 1 + usize::from(body.contains_key("reranker"))
+                        + usize::from(body.contains_key("model_selection"))
                 || body.contains_key("reranker") && body.contains_key("model_selection")
-                || body.get("model_selection").is_some_and(|value| !valid_selection(value))
+                || body
+                    .get("model_selection")
+                    .is_some_and(|value| !valid_selection(value))
                 || body
                     .get("reranker")
                     .is_some_and(|value| value != "local-classifier")
@@ -4975,7 +4989,7 @@ mod tests {
 
     #[test]
     fn semantic_search_accepts_only_frozen_config_reference() {
-        let pin=serde_json::json!({"workspace_id":"a".repeat(32),"restore_epoch":"initial","revision":1,"lane":"fast"});
+        let pin = serde_json::json!({"workspace_id":"a".repeat(32),"restore_epoch":"initial","revision":1,"lane":"fast"});
         let request:Request=serde_json::from_value(serde_json::json!({"operation":"semantic_search","payload":{"body":{"q":"q","model_selection":pin}}})).unwrap();
         assert!(route(&request).is_ok());
         for body in [
@@ -4984,7 +4998,10 @@ mod tests {
             serde_json::json!({"q":"q","model_selection":{"workspace_id":"x","restore_epoch":"initial","revision":1,"lane":"fast"}}),
             serde_json::json!({"q":"q","model_selection":{"workspace_id":"a".repeat(32),"restore_epoch":"initial","revision":1,"lane":"fast","endpoint":"x"}}),
         ] {
-            let request:Request=serde_json::from_value(serde_json::json!({"operation":"semantic_search","payload":{"body":body}})).unwrap();
+            let request: Request = serde_json::from_value(
+                serde_json::json!({"operation":"semantic_search","payload":{"body":body}}),
+            )
+            .unwrap();
             assert!(route(&request).is_err());
         }
     }

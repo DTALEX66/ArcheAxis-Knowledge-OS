@@ -137,6 +137,15 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
     box-shadow:var(--business-control-glint);
     border-radius:max(12px,var(--aaos-radius-control,12px));
   }
+  /* Reference drawers are peers of the business workplane, outside
+     .space-view. Their ordinary AaosButton controls need the same material. */
+  & .fusion-reference > .inspector .aaos-button[data-variant=secondary] {
+    background:var(--business-control-plane);color:var(--commercial-fg);
+    border-color:var(--business-control-edge);box-shadow:var(--business-control-glint);
+    border-radius:max(12px,var(--aaos-radius-control,12px));
+  }
+  & .fusion-reference > .inspector .aaos-button[data-variant=secondary]:hover:not(:disabled),
+  & .fusion-reference > .inspector .aaos-button[data-variant=secondary]:focus-visible {border-color:var(--aaos-focus)}
   & .space-view[data-space-page] :is(.aaos-toolbar,.aaos-page-actions,.appearance-actions)
       button:not(:where(.primary,.tide-primary,.orbit-primary,.stitch-library-primary,.stitch-workbench-primary,
       .learning-primary,.learning-path-primary,.aaos-gc-segments *,.aaos-gc-segment,.tide-switch *,.stitch-ai-object-switcher [role=group] *,[data-variant=primary],[data-variant=danger],[data-variant=ghost],

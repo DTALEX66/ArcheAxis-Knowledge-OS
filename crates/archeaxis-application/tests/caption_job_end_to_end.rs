@@ -207,8 +207,16 @@ async fn saved_vision_binding_runs_exact_model_and_disabled_binding_never_dispat
                 std::thread::sleep(Duration::from_millis(10));
                 continue;
             };
+            // Windows accepted sockets may inherit the nonblocking listener.
+            // This fixture uses bounded blocking reads, like the other Core
+            // loopback fixtures; otherwise the first header read can race the
+            // Python worker and fail immediately with WSAEWOULDBLOCK.
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            stream
+                .set_write_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
             let mut buffer = Vec::new();
             let mut chunk = [0u8; 4096];

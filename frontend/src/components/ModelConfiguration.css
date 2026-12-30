@@ -147,3 +147,11 @@
 .model-preset-note { display:grid; gap:6px; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); line-height:1.55; overflow-wrap:anywhere; }
 .model-preset-note p { margin:0; }
 .model-preset-note a { color:var(--ax-accent); text-underline-offset:3px; }
+
+/* Settings headings and quick access remain in the same single workplane.
+   Keep short task text close to its actual controls instead of adding a card. */
+.stitch-settings-models .model-settings-view { gap:10px; }
+.stitch-settings-models .model-settings-view :is(h2,h3) { margin:0; padding-block-end:5px; }
+.stitch-settings-models .model-settings-view p { margin-block:3px; }
+.stitch-settings-models .model-settings-view .model-quick-start .mdl-start { padding-block:8px; }
+.stitch-settings-models .model-settings-view .mdl-detail { margin-block-start:3px; padding-block-start:7px; }
