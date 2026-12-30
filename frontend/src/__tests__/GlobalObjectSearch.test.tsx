@@ -6,6 +6,7 @@ import { CommandPalette } from "../components/CommandPalette";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 const sha="a".repeat(64);
+const legacyConfig={revision:0};
 const found={items:[{knowledge_id:"kn-fixed",status:"candidate",active:false,head:"中文知识"}],count:1,
   transforms:[{transform_id:7,source_id:"source-fixed",engine:"text",head:"中文提取"}],transform_count:1,
   documents:[{document_id:"document-fixed",title:"中文笔记",head:"内容",version:3,content_sha256:sha}],document_count:1};
@@ -78,6 +79,7 @@ const selectedKnowledge = {
 
 it("runs semantic query only by explicit click and opens its exact saved knowledge", async () => {
   bridge.call.mockImplementation(async(op:string) => {
+    if(op==="model_configuration_get")return legacyConfig;
     if(op==="semantic_search")return {...baseSemantic,status:"AVAILABLE",complete:true,
       embedding:{complete:true,rank:[semanticRank]},
       reranker:{complete:true,rank:[{...semanticRank,yes_logprob:-0.25,no_logprob:-2,reasoning_tokens:0}]}};
@@ -92,6 +94,7 @@ it("runs semantic query only by explicit click and opens its exact saved knowled
   fireEvent.click(screen.getByRole("button",{name:semanticCandidate.body}));
   await act(async()=>{});
   expect(bridge.call.mock.calls).toEqual([
+    ["model_configuration_get"],
     ["semantic_search",{body:{q:"温度"}}],
     ["knowledge_get",{id:semanticCandidate.knowledge_id}],
   ]);
@@ -99,7 +102,7 @@ it("runs semantic query only by explicit click and opens its exact saved knowled
 });
 
 it("labels partial vector ranking and refuses mismatched saved knowledge", async () => {
-  bridge.call.mockImplementation(async(op:string) => op==="semantic_search"
+  bridge.call.mockImplementation(async(op:string) => op==="model_configuration_get"?legacyConfig:op==="semantic_search"
     ? {...baseSemantic,status:"PARTIAL",complete:false,embedding:{complete:true,rank:[semanticRank]},reranker:noRank}
     : {...selectedKnowledge,anchor_id:"other_anchor"});
   const open = vi.fn();
@@ -111,30 +114,30 @@ it("labels partial vector ranking and refuses mismatched saved knowledge", async
   expect(open).not.toHaveBeenCalled();
 });
 
-it("uses the classifier only after an explicit choice and search", async () => {
-  bridge.call.mockResolvedValue({
+it("uses the classifier only after a verified legacy search and explicit choice", async () => {
+  bridge.call.mockImplementation(async(op)=>op==="model_configuration_get"?legacyConfig:{
     ...baseSemantic,status:"PARTIAL",complete:false,embedding:noRank,
     reranker:{complete:true,protocol:"qwen-classifier-pooled-yes/v1",
       rank:[{...semanticRank,score_kind:"qwen-classifier-pooled-yes/v1"}]},
   });
   render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
-  const classifier=screen.getByRole("checkbox",{name:"使用本机分类重排"});
-  expect(classifier).not.toBeChecked();
-  fireEvent.click(classifier);
-  expect(bridge.call).not.toHaveBeenCalled();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
-  expect(await screen.findByText("语义查询部分可用。按重排结果显示 1 / 1 条知识。")).toBeInTheDocument();
-  expect(bridge.call).toHaveBeenCalledTimes(1);
-  expect(bridge.call).toHaveBeenCalledWith("semantic_search",{
-    body:{q:"温度",reranker:"local-classifier"},
-  });
+  const classifier=await screen.findByRole("checkbox",{name:/使用本机分类重排/});
+  expect(classifier).not.toBeChecked();
+  await screen.findByText("语义查询部分可用。按重排结果显示 1 / 1 条知识。");
+  fireEvent.click(classifier);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  await screen.findByText("语义查询部分可用。按重排结果显示 1 / 1 条知识。");
+  expect(bridge.call).toHaveBeenCalledTimes(4);
+  expect(bridge.call).toHaveBeenLastCalledWith("semantic_search",{body:{q:"温度",reranker:"local-classifier"}});
 });
 
 it.each([
   ["UNAVAILABLE",baseSemantic,"本机语义模型或排序服务暂不可用。仍可按文字搜索。"],
   ["EMPTY",{...baseSemantic,candidate_count:0,candidates:[]},"工作区暂无已接受的知识。可以按文字搜索资料。"],
 ])("distinguishes %s and retains ordinary search", async (status,receipt,message) => {
-  bridge.call.mockImplementation(async(op:string) => op==="semantic_search"
+  bridge.call.mockImplementation(async(op:string) => op==="model_configuration_get"?legacyConfig:op==="semantic_search"
     ? {...receipt,status,complete:false,embedding:noRank,reranker:noRank}
     : found);
   render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
@@ -201,4 +204,37 @@ it("moves through live local results without changing the saved text or invoking
  await user.keyboard("{Home}{Enter}");
  expect(open).toHaveBeenCalledWith({kind:"document",document_id:"document-fixed",version:3},sha);
  expect(navigate).not.toHaveBeenCalled();
+});
+
+const configured={revision:2,workspace_id:"a".repeat(32),restore_epoch:"initial",
+  bindings:[{purpose:"embedding",lane:"fast",profile_id:"vector"},{purpose:"rerank",lane:"deep",profile_id:"ranking"}],
+  profiles:{vector:{model:"user-vector"},ranking:{model:"user-ranker"}}};
+const selection={workspace_id:configured.workspace_id,restore_epoch:"initial",revision:2,lane:"fast"};
+const modelBindings={embedding:{profile_id:"vector",model:"user-vector"},rerank:null};
+it("uses the saved quick retrieval lane and rejects legacy model selection",async()=>{
+  bridge.call.mockImplementation(async(op)=>op==="model_configuration_get"?configured:
+    {...baseSemantic,status:"PARTIAL",complete:false,embedding:{complete:true,rank:[semanticRank]},reranker:noRank,
+      model_selection:selection,model_bindings:modelBindings});
+  render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  await screen.findByText(/按向量相似度显示/);
+  expect(bridge.call.mock.calls).toEqual([["model_configuration_get"],["semantic_search",{body:{q:"温度",model_selection:selection}}]]);
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+});
+it.each([{...configured,bindings:[]},{...configured,routing:{main_models:[],rules:[{purpose:"embedding",lane:"fast",assignment:"disabled"}]}}])(
+  "does not run legacy search when configured retrieval is unbound or disabled",async cfg=>{
+  bridge.call.mockResolvedValue(cfg);
+  render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  await screen.findByText(/快速检索模型未配置或已禁用/);
+  expect(bridge.call.mock.calls).toEqual([["model_configuration_get"]]);
+});
+it("does not display mismatched configured search receipt",async()=>{
+  bridge.call.mockImplementation(async(op)=>op==="model_configuration_get"?configured:
+    {...baseSemantic,status:"PARTIAL",complete:false,embedding:{complete:true,rank:[semanticRank]},reranker:noRank,
+      model_selection:selection,model_bindings:{...modelBindings,embedding:{profile_id:"other",model:"other"}}});
+  render(<GlobalObjectSearch query="温度" onOpen={()=>{}}/>);
+  fireEvent.click(screen.getByRole("button",{name:"语义搜索已接受知识"}));
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button",{name:semanticCandidate.body})).not.toBeInTheDocument();
 });

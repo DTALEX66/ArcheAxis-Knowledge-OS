@@ -329,3 +329,16 @@ it.each(["exact", "different operation", "wrong stage", "wrong outcome", "differ
     expect(invoke).toHaveBeenCalledTimes(1);
   },
 );
+
+it("semantic configuration must be returned intact and unavailable legs cannot supply ranks",async()=>{
+ const pin={workspace_id:"a".repeat(32),restore_epoch:"initial",revision:1,lane:"fast"};
+ const bindings={embedding:{profile_id:"vector",model:"custom-vector"},rerank:null};
+ const body={...semanticFixture("PARTIAL"),model_selection:pin,model_bindings:bindings};
+ const invoke=vi.fn().mockResolvedValue({status:200,body});window.__TAURI__={core:{invoke}};
+ await expect(coreCommand("semantic_search",{body:{q:body.q,model_selection:pin}})).resolves.toEqual(body);
+ invoke.mockResolvedValue({status:200,body:{...body,model_selection:{...pin,revision:2}}});
+ await expect(coreCommand("semantic_search",{body:{q:body.q,model_selection:pin}})).rejects.toMatchObject({status:502});
+ invoke.mockResolvedValue({status:200,body:{...body,model_bindings:{embedding:null,rerank:{profile_id:"rank",model:"rank"}}}});
+ await expect(coreCommand("semantic_search",{body:{q:body.q,model_selection:pin}})).rejects.toMatchObject({status:502});
+ await expect(coreCommand("semantic_search",{body:{q:body.q,model_selection:pin,reranker:"local-classifier"}})).rejects.toMatchObject({status:422});
+});

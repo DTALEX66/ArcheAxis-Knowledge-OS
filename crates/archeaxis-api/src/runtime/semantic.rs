@@ -14,7 +14,7 @@ enum Reranker {
     Classifier,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct ModelSelection {
     workspace_id: String,
@@ -61,13 +61,14 @@ fn resolve_models(
     if !config::has_saved_configuration(conn).map_err(|_| CHANGED)? {
         return if selected.is_none() { Ok(None) } else { Err(CHANGED) };
     }
+    // Once a user saves settings, neither an omitted selection nor the old
+    // classifier route may silently invoke the bundled legacy model.
+    if classifier {
+        return Err("legacy classifier unavailable with saved search settings");
+    }
     let saved = config::read_only(conn).map_err(|_| CHANGED)?;
     let Some(selected) = selected else {
-        return if saved.bindings.iter().any(|b| matches!(b.purpose, Embedding | Rerank)) {
-            Err("select a configured search lane")
-        } else {
-            Ok(None)
-        };
+        return Err("select a configured search lane");
     };
     if saved.workspace_id != selected.workspace_id
         || saved.restore_epoch != selected.restore_epoch
@@ -86,7 +87,7 @@ fn resolve_models(
         Ok(Some(resolved))
     };
     let embedding = bind(Embedding)?;
-    let rerank = if classifier { None } else { bind(Rerank)? };
+    let rerank = bind(Rerank)?;
     if embedding.is_none() && rerank.is_none() {
         return Err("no search model bound for the selected lane");
     }
@@ -457,6 +458,19 @@ async fn run(
         Err(response) => return response,
     };
     let frame = models.as_ref().map(QueryModels::frame);
+    // This is a frozen selection receipt, not a claim that either leg ran.
+    let add_selection = |body: &mut Value| {
+        if let (Some(selection), Some(models)) = (&selection, &models) {
+            let identity = |model: &config::Resolved| json!({
+                "profile_id":model.profile_id,"model":model.profile.model
+            });
+            body["model_selection"] = json!(selection);
+            body["model_bindings"] = json!({
+                "embedding":models.embedding.as_ref().map(identity),
+                "rerank":models.rerank.as_ref().map(identity)
+            });
+        }
+    };
     let candidates = match current(&runtime).await {
         Ok(v) => v,
         Err(r) => return r,
@@ -466,8 +480,10 @@ async fn run(
         if requested.is_some() {
             reranker["protocol"] = classifier::PROTOCOL.into();
         }
-        return Json(json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":"EMPTY","complete":false,"candidate_count":0,
-        "candidates":[],"embedding":{"complete":false,"rank":[]},"reranker":reranker,"index_persisted":false})).into_response();
+        let mut reply=json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":"EMPTY","complete":false,"candidate_count":0,
+        "candidates":[],"embedding":{"complete":false,"rank":[]},"reranker":reranker,"index_persisted":false});
+        add_selection(&mut reply);
+        return Json(reply).into_response();
     }
     if candidates.iter().any(|c| {
         c["body"]
@@ -685,7 +701,9 @@ async fn run(
     if classifier_selected {
         reranker["protocol"] = classifier::PROTOCOL.into();
     }
-    Json(json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":status,"complete":complete,"candidate_count":candidates.len(),
+    let mut reply=json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":status,"complete":complete,"candidate_count":candidates.len(),
         "candidates":candidates,"embedding":{"complete":embedding_complete,"rank":embedding},"reranker":reranker,
-        "batches":batches,"index_persisted":false,"ranking_basis":"query-time worker responses over Core-owned current accepted knowledge; no persistent vector index"})).into_response()
+        "batches":batches,"index_persisted":false,"ranking_basis":"query-time worker responses over Core-owned current accepted knowledge; no persistent vector index"});
+    add_selection(&mut reply);
+    Json(reply).into_response()
 }

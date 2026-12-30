@@ -203,7 +203,7 @@ against what it launched; a mismatch means it is talking to a different Core.
 `runtime` and `contract` are hard-coded string literals, not derived from the crate
 version. Do not use them to infer a build.
 
-## 3. Route inventory (194 pairs in a `text_worker` launch)
+## 3. Route inventory (196 pairs in a `text_worker` launch)
 
 `PROD` identifies a route mounted in the current source for the specified production launch shape.
 Whether the UI can rely on it also depends on the applicable capability/provider availability,
@@ -334,7 +334,7 @@ The confirmed plan includes `retrieval_scope` (`public_search_results_only`, GET
 | # | Method + path | Auth | Notes |
 | --- | --- | --- | --- |
 | 21 | `GET /api/v1/search?q=&active_only=` | any token | Lexical **FTS5 only**. Returns `count`, `items[]`, `transforms[]`. `count=0` is a successful empty result. Each item carries `knowledge_id`, the persisted `status`, a 60-character `head`, and the separated use view `active`, `currentness` (`current`/`superseded`/`not_current`/`unavailable`), `superseded_by`, `successor_count` and `valid_to`: a hit is not automatically a current basis. `active_only=true` filters on `active`. This route itself uses no vector or reranker; the graded route is R15. |
-| R15 | `POST /api/v1/search/semantic` | any token | Body `{q}` only. Bounded query-time ranking over **accepted** canonical knowledge: no persisted index, at most 128 candidates, 90 s ceiling. Returns `schema: archeaxis.semantic-search/v1` with `status` (`AVAILABLE`/`EMPTY`/`PARTIAL`), `complete`, `candidate_count`, `candidates[]` and per-leg `embedding`/`reranker` completeness. `EMPTY` with `candidate_count=0` is the correct answer when nothing is accepted yet, not an error; `index_persisted` is always `false`, so this is not a full vector index. |
+| R15 | `POST /api/v1/search/semantic` | Legacy any token; explicit model/classifier selection human only | Strict body `{q,model_selection?}` or legacy `{q,reranker:"local-classifier"}`; they are mutually exclusive, only a workspace with no saved configuration permits legacy ranking. The saved selection pins workspace_id, restore_epoch, revision and lane; missing or mismatched selection, disabled/unbound legs or no valid configured retrieval model cannot silently select the legacy model. Bounded query-time ranking over **accepted** canonical knowledge in batches, 90 s ceiling; no persisted index. Returns `archeaxis.semantic-search/v1` with status, completeness, candidate identities, ranking provenance, and selected model_selection/model_bindings for configured requests (selection is not proof of actual execution); unbound legs cannot return rank. EMPTY means no accepted knowledge, not model success. User may independently choose ordinary text search. |
 
 ### Human learning
 
@@ -880,7 +880,7 @@ Before the fix this endpoint answered `500` with a raw FTS5 parser message for
 | Launch | Routes served | Consequence for the UI |
 | --- | --- | --- |
 | **no** `text_worker` | 114 addresses: 113 projection method/path pairs (97 unconditional mounts plus one session-control pair) | Production excludes manual legacy `/jobs/{id}/receipts`. Reading places, material reviews, batch operations and bounded problem-history metadata remain available. Lesson snapshots, public research, job execution and capability management require the runtime router. |
-| **with** `text_worker` | 194 addresses (112 base projection method/path pairs + 81 runtime method/path pairs on 76 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
+| **with** `text_worker` | 196 addresses (112 base projection method/path pairs + 83 runtime method/path pairs on 78 runtime mounts + one session-control pair) | Access depends on launch registration, authorization and each handler's availability checks. Worker qualification requires separate evidence. |
 
 The runtime router holds the executor and can inspect its registered capabilities.
 It supplies the document-check execution handler at the same method and path used by
@@ -1174,6 +1174,8 @@ The following 21 method/path pairs record the 2026-10-14 source reconciliation; 
 | 213 | `POST /api/v1/material/questions/cancel` | Existing handler guard; no inferred role permission | Current-source registration. Handler, canonical request DTO and response define the contract; runtime/installed qualification UNVERIFIED. |
 | 214 | `POST /api/v1/material/questions/status` | Existing handler guard; no inferred role permission | Current-source registration. Handler, canonical request DTO and response define the contract; runtime/installed qualification UNVERIFIED. |
 | 215 | `POST /api/v1/model-configuration/resolve` | Existing handler guard; no inferred role permission | Current-source registration. Handler, canonical request DTO and response define the contract; runtime/installed qualification UNVERIFIED. |
+| R282 | `POST /api/v1/model-configuration/probe` | human only | Strict ModelProbeRequest, frozen workspace/restore epoch/configuration revision/profile, single-use request ID; inventory or fixed synthetic inference, external destination and unknown usage confirmation as applicable. Requires machine.answer permission; no user material or automatic retry. Returns validated ModelProbeReceipt, directory does not prove inference. Stale/replayed admission 409, consent or permission rejected 403, invalid request 422, provider rate 429/timeout 504/unavailable 502 or 503. No private credential value in claim or receipt. |
+| R283 | `POST /api/v1/model-configuration/probe/cancel` | human only | Strict `{request_id}` for the same probe; returns ModelProbeCancelReceipt with request_id, cancel_requested, execution_state and provider_stop_state UNKNOWN. Cancellation does not assert external service stopped, does not start a new probe. Invalid ID 422, unauthorized 403. |
 | 216 | `POST /api/v1/operation-readiness` | Existing handler guard; no inferred role permission | Current-source registration. Handler, canonical request DTO and response define the contract; runtime/installed qualification UNVERIFIED. |
 | 217 | `POST /api/v1/workspace/layout/recover` | Existing handler guard; no inferred role permission | Current-source registration. Handler, canonical request DTO and response define the contract; runtime/installed qualification UNVERIFIED. |
 | 218 | `PUT /api/v1/model-configuration` | Existing handler guard; no inferred role permission | Current-source registration. Handler, canonical request DTO and response define the contract; runtime/installed qualification UNVERIFIED. |

@@ -73,6 +73,7 @@ it("invalidates a pending semantic result open on same-query composition; a fres
   const candidate={knowledge_id:"knowledge-fixed",knowledge_version:"knowledge-fixed",body:"温度校准知识",anchor_id:"anchor-fixed",source_id:"source-fixed",source_revision:hash};
   let resolveOld!:(value:unknown)=>void;let reads=0;
   bridge.call.mockImplementation((op:string)=>{
+    if(op==="model_configuration_get")return Promise.resolve({revision:0});
     if(op==="semantic_search")return Promise.resolve({status:"PARTIAL",candidate_count:1,candidates:[candidate],embedding:{complete:true,rank:[{knowledge_id:candidate.knowledge_id}]},reranker:{complete:false,rank:[]}});
     if(++reads===1)return new Promise(resolve=>{resolveOld=resolve;});
     return Promise.resolve(candidate);

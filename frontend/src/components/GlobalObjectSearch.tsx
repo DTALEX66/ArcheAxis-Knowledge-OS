@@ -2,12 +2,14 @@ import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
-import type { KnowledgeDto, OriginalDto, SearchDto, SemanticCandidateDto, SemanticSearchDto } from "../api/generated/core-contract";
+import type { KnowledgeDto, OriginalDto, SearchDto, SemanticCandidateDto, SemanticSearchDto, SemanticSearchInput } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
 import { readResourceScope, queryResources } from "../api/personalResources";
 import { originalDirectoryPin, originalDirectoryQuery, verifyOriginalDirectoryPage } from "../presentation/originalDirectory";
 import { describeKnowledge } from "../spaces/learningKnowledgeBrowse";
 import { SearchExcerpt } from "./SearchExcerpt";
+import type {ModelConfiguration} from "../api/generated/model-configuration-contract";
+import {sameValue} from "../presentation/exchangeProof";
 import { coreFailureReason } from "../presentation/labels";
 
 type Result = { key:string;label:string;detail:string;reference?:ObjectReference;sourceId?:string;contentSha?:string };
@@ -19,6 +21,7 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
   const [mode,setMode]=useState<"text"|"semantic">("text");
   const [semantic,setSemantic]=useState<SemanticSearchDto>();
   const [localClassifier,setLocalClassifier]=useState(false);
+  const [legacySearch,setLegacySearch]=useState(false);
   const epoch=useRef(0),composition=useRef(composing);composition.current=composing;
   useEffect(()=>{epoch.current++;setExpanded(undefined);setResults([]);setError("");setBusy(false);setSearched(false);setSemantic(undefined);},[query]);
   // Starting an IME session is a new editing intent even before the first
@@ -73,9 +76,35 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
     if(!q)return;
     setMode("semantic");setSemantic(undefined);setError("");setBusy(true);
     try {
-      const reply=await coreCommand<SemanticSearchDto>("semantic_search",{
-        body: localClassifier ? {q,reranker:"local-classifier"} : {q},
-      });
+      // The settings revision is read on explicit search, not cached as a
+      // mutable choice on this business page. A read failure cannot fall back.
+      const cfg=await coreCommand<ModelConfiguration>("model_configuration_get");
+      if(request!==epoch.current)return;
+      if(!Number.isSafeInteger(cfg.revision)||cfg.revision<0)throw Error("搜索模型设置无法确认。");
+      const legacy=cfg.revision===0;
+      setLegacySearch(legacy);
+      const body:SemanticSearchInput={q};
+      let expected:SemanticSearchDto["model_bindings"];
+      if(legacy) {
+        if(localClassifier)body.reranker="local-classifier";
+      } else {
+        if(localClassifier){setLocalClassifier(false);setError("检索设置已更改，请重新搜索以使用已保存模型。");return;}
+        if(!/^[a-f0-9]{32}$/.test(cfg.workspace_id)||!/^(initial|[a-f0-9]{32})$/.test(cfg.restore_epoch))throw Error("搜索模型设置无法确认。");
+        const selected=(purpose:"embedding"|"rerank")=>{
+          const binding=cfg.bindings.find(b=>b.purpose===purpose&&b.lane==="fast");
+          if(cfg.routing?.rules.some(rule=>rule.purpose===purpose&&rule.lane==="fast"&&rule.assignment==="disabled"))return null;
+          if(!binding)return null;
+          const profile=cfg.profiles[binding.profile_id];
+          if(!profile)throw Error("搜索模型身份无法确认。");
+          return {profile_id:binding.profile_id,model:profile.model};
+        };
+        expected={embedding:selected("embedding"),rerank:selected("rerank")};
+        if(!expected.embedding&&!expected.rerank){setError("快速检索模型未配置或已禁用，请在设置 → 模型与连接中更改，或按文字搜索。");return;}
+        body.model_selection={workspace_id:cfg.workspace_id,restore_epoch:cfg.restore_epoch,revision:cfg.revision,lane:"fast"};
+      }
+      const reply=await coreCommand<SemanticSearchDto>("semantic_search",{body});
+      if(request!==epoch.current)return;
+      if(body.model_selection && (!sameValue(reply.model_selection,body.model_selection)||!sameValue(reply.model_bindings,expected)))throw Error("检索结果与保存模型不一致。");
       if(request===epoch.current)setSemantic(reply);
     } catch(reason) {
       if(request!==epoch.current)return;
@@ -127,8 +156,8 @@ export function GlobalObjectSearch({query,composing=false,onOpen}:{query:string;
   return <section aria-label="全局本地对象搜索">
     <div className="command-local-options"><button type="button" data-search-local disabled={busy||composing||!query.trim()} onClick={()=>void search()}>搜索本地内容</button>
     <button type="button" disabled={busy||composing||!query.trim()} onClick={()=>void searchSemantic()}>语义搜索已接受知识</button>
-    <label><input type="checkbox" disabled={busy} checked={localClassifier}
-      onChange={event=>setLocalClassifier(event.currentTarget.checked)}/>使用本机分类重排</label></div>
+    {legacySearch&&<label><input type="checkbox" disabled={busy} checked={localClassifier}
+      onChange={event=>setLocalClassifier(event.currentTarget.checked)}/>使用本机分类重排（旧版未配置）</label>}</div>
     <p>按原件、文档、知识与提取文本查找，每类最多显示 20 项。语义搜索只排序已接受的知识。</p>
     {busy?<p role="status">{mode==="semantic"?"正在读取本地语义结果…":"正在读取本地对象…"}</p>:null}
     {error?<p role="alert">{error}</p>:null}

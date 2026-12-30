@@ -7,7 +7,7 @@ import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
 import { jobAdmissionRefusal } from "./jobAdmission";
 import { readMachineAdmissionRefusal } from "./machineAdmission";
-import { assertCoreDto, type CoreOperation, type DocumentDto, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto } from "./generated/core-contract";
+import { assertCoreDto, type CoreOperation, type DocumentDto, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto, type SemanticSearchInput } from "./generated/core-contract";
 import { assertAiAssetDto } from "./generated/ai-asset-contract";
 import { assertTeachingDto } from "./generated/teaching-contract";
 import { assertCollectionDto } from "./generated/collection-contract";
@@ -83,10 +83,18 @@ const responseSchemas: Partial<Record<CoreOperation, string>> = {
 };
 
 // This is a transport readback boundary, not a new ranking implementation.
-function checkSemanticReadback(value: unknown, request: { q: string; reranker?: "local-classifier" }): void {
+function checkSemanticReadback(value: unknown, request: SemanticSearchInput): void {
   const result = assertCoreDto<SemanticSearchDto>("SemanticSearchDto", value);
   const fail = () => { throw new Error("CORE_SEMANTIC_BINDING_INVALID"); };
   if (result.q !== request.q || result.candidate_count !== result.candidates.length) fail();
+  const pin = request.model_selection;
+  const actual = result.model_selection;
+  if (pin ? (!actual || pin.workspace_id!==actual.workspace_id || pin.restore_epoch!==actual.restore_epoch
+      || pin.revision!==actual.revision || pin.lane!==actual.lane || !result.model_bindings
+      || (!result.model_bindings.embedding && !result.model_bindings.rerank)
+      || (!result.model_bindings.embedding && (result.embedding.complete || result.embedding.rank.length>0))
+      || (!result.model_bindings.rerank && (result.reranker.complete || result.reranker.rank.length>0)))
+    : (actual!==undefined || result.model_bindings!==undefined)) fail();
   const classifier = request.reranker === "local-classifier";
   if (classifier !== (result.reranker.protocol === "qwen-classifier-pooled-yes/v1")
     || result.reranker.rank.some(row => ("score_kind" in row) !== classifier)) fail();
@@ -195,7 +203,8 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   if (operation === "semantic_search") {
     try {
       if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid payload");
-      assertCoreDto("SemanticSearchInput", payload.body);
+      const query = assertCoreDto<SemanticSearchInput>("SemanticSearchInput", payload.body);
+      if(query.model_selection && query.reranker) throw Error("mixed semantic selection");
     } catch { throw new ApiError(422, "语义查询输入无效；未发送请求。", "incompatible"); }
   }
   const invoke = window.__TAURI__?.core?.invoke;
@@ -443,7 +452,7 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     catch { throw new ApiError(502, "材料异步受理回执结构不兼容；保留原请求并查询。", "incompatible"); }
   }
   if (operation === "semantic_search") {
-    try { checkSemanticReadback(response.body, payload.body as {q:string;reranker?:"local-classifier"}); }
+    try { checkSemanticReadback(response.body, payload.body as SemanticSearchInput); }
     catch { throw new ApiError(502, "语义查询回读不完整或身份不一致。", "incompatible"); }
   }
   if (operation === "document_graph" && payload.provenance === true) {

@@ -7,6 +7,37 @@
     "SemanticSearchInput": {
       "type": "object",
       "properties": {
+        "model_selection": {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "restore_epoch": {
+              "type": "string",
+              "pattern": "^(initial|[a-f0-9]{32})$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lane": {
+              "enum": [
+                "fast",
+                "deep"
+              ]
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "revision",
+            "lane"
+          ],
+          "additionalProperties": false
+        },
         "q": {
           "type": "string",
           "minLength": 1,
@@ -74,6 +105,101 @@
     "SemanticSearchDto": {
       "type": "object",
       "properties": {
+        "model_selection": {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "restore_epoch": {
+              "type": "string",
+              "pattern": "^(initial|[a-f0-9]{32})$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lane": {
+              "enum": [
+                "fast",
+                "deep"
+              ]
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "revision",
+            "lane"
+          ],
+          "additionalProperties": false
+        },
+        "model_bindings": {
+          "type": "object",
+          "properties": {
+            "embedding": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "profile_id",
+                    "model"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rerank": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "profile_id",
+                    "model"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "embedding",
+            "rerank"
+          ],
+          "additionalProperties": false
+        },
         "schema": {
           "const": "archeaxis.semantic-search/v1"
         },
