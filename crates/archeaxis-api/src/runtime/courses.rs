@@ -579,7 +579,26 @@ async fn validate_course_profile(
 ) -> Result<(), Response> {
     review::admit(runtime, request, require_review, outline).await?;
     let Some(pin) = request.get("local_profile") else {
-        return Ok(());
+        // Only an untouched legacy workspace can use its externally installed local worker.
+        // A saved configuration with no course binding must never silently fall back.
+        let legacy = runtime
+            .executor
+            .store()
+            .submit_wait(|conn| {
+                archeaxis_domain::model_configuration::has_saved_configuration(conn)
+            })
+            .await;
+        return match legacy {
+            Ok(Ok(false)) if !require_review => Ok(()),
+            _ => Err((
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({
+                    "code":"AAK-VAL-001","stage":"model_selection","retryable":false,
+                    "message":"a saved course model binding is required"
+                })),
+            )
+                .into_response()),
+        };
     };
     let Ok(profile) = serde_json::from_value::<CourseProfile>(pin.clone()) else {
         return Err(error(

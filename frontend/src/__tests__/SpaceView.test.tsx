@@ -140,7 +140,7 @@ describe("SpaceView routing", () => {
     webMode();
     render(<SpaceView spaceId="settings" {...props} />);
     expect(screen.queryByText("WEB-settings")).not.toBeInTheDocument();
-    expect(screen.getByRole("tab",{name:"模型与匹配"})).toBeInTheDocument();
+    expect(screen.getByRole("tab",{name:"模型与连接"})).toBeInTheDocument();
   });
 
   it("routes library to the canonical library surface inside the Tauri shell", () => {
@@ -174,7 +174,7 @@ describe("SpaceView routing", () => {
     workspace.unmount();
 
     render(<SpaceView spaceId="settings" {...props} />);
-    expect(screen.getByRole("tab",{name:"模型与匹配"})).toBeInTheDocument();
+    expect(screen.getByRole("tab",{name:"模型与连接"})).toBeInTheDocument();
     expect(screen.queryByText("CANON-learning")).not.toBeInTheDocument();
   });
 });
@@ -183,7 +183,7 @@ describe("current settings plan route",()=>{
  it("mounts configuration and plans on page19 alongside existing recovery",async()=>{
   const user=userEvent.setup();
   render(<SpaceView spaceId="settings" uiPageId="19" {...props}/>);
-  const models=screen.getByRole("tab",{name:"模型与匹配"});
+  const models=screen.getByRole("tab",{name:"模型与连接"});
   await user.click(models);
   expect(models).toHaveAttribute("aria-selected","true");
   expect(screen.getByRole("button",{name:"读取模型配置"})).toBeInTheDocument();

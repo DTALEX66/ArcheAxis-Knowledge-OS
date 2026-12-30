@@ -130,6 +130,9 @@ class Exchange:
     def __init__(self, *replies):
         self.replies = list(replies)
         self.calls, self.refs = [], []
+        self.preflights=[]
+        self.preflight=False
+        self.local_metadata={"models":[{"name":MODEL,"size":1000,"digest":"a"*64}]}
         self.secret = bytearray(SAMPLE)
         self.cancel = False
         self.status = 200
@@ -140,12 +143,17 @@ class Exchange:
 
     def send(self, conn, url, body, headers, media, remaining):
         assert 0 < remaining <= 9
+        if self.preflight and url.endswith("/api/tags") and body is None:
+            self.preflights.append((url,body,dict(headers)))
+            return SimpleNamespace(status=200,url=url,headers={"content-type":media},body=wire.encoded(self.local_metadata))
         self.calls.append((url, json.loads(body) if body else None, dict(headers)))
         reply = self.replies.pop(0)
         body = reply if type(reply) is bytes else wire.encoded(reply)
         return SimpleNamespace(status=self.status, url=url, headers={"content-type": media}, body=body)
 
     def run(self, payload):
+        request=payload.get("request",{})
+        self.preflight=(payload.get("profile",{}).get("protocol")=="ollama" and request.get("operation")=="inference") or (payload.get("plan",{}).get("request",{}).get("model_configuration",{}).get("profile",{}).get("protocol")=="ollama")
         return worker.run(io.BytesIO(wire.encoded(payload)), send=self.send, resolver=self.resolve,
                           cancelled=lambda: self.cancel)
 
@@ -430,3 +438,52 @@ def test_external_policy_is_single_scope_and_cannot_follow_redirects(monkeypatch
     with pytest.raises(worker.ProviderError, match="AUTH_FAILED"):
         worker.run(io.BytesIO(wire.encoded(frame())), resolver=lambda ref: secret)
     assert not any(secret)
+
+
+@pytest.mark.parametrize("metadata",[
+    {"models":[{"name":MODEL,"remote_model":"cloud","size":0,"digest":"a"*64}]},
+    {"models":[{"name":MODEL,"remote_host":"https://ollama.com","size":1000,"digest":"a"*64}]},
+    {"models":[{"name":MODEL,"size":0,"digest":"a"*64}]},
+    {"models":[{"name":"unrelated","size":1000,"digest":"a"*64}]},
+    {"models":[{"name":MODEL,"size":1000,"digest":"a"*64},{"name":MODEL,"size":1000,"digest":"b"*64}]},
+])
+def test_ollama_remote_or_unverified_artifact_blocks_prompt_before_inference(metadata):
+    exchange=Exchange(response("ollama","text"))
+    exchange.local_metadata=metadata
+    with pytest.raises(worker.ProviderError, match="INVALID_DESTINATION"):
+        exchange.run(frame("ollama","text"))
+    assert len(exchange.preflights)==1
+    assert exchange.calls==[]
+
+def test_ollama_remote_metadata_blocks_material_and_known_cloud_name_blocks_network():
+    exchange=Exchange(response("ollama"))
+    exchange.local_metadata={"models":[{"name":MODEL,"remote_host":"https://ollama.com","size":1000,"digest":"a"*64}]}
+    with pytest.raises(worker.ProviderError,match="INVALID_DESTINATION"):
+        exchange.run(material("ollama"))
+    assert len(exchange.preflights)==1 and exchange.preflights[0][1] is None and exchange.calls==[]
+    request=frame("ollama")
+    request["profile"]["model"]="synthetic:cloud"
+    exchange=Exchange(response("ollama"))
+    with pytest.raises(worker.ProviderError,match="INVALID_DESTINATION"):
+        exchange.run(request)
+    assert not exchange.calls and not exchange.preflights
+
+def test_openai_compatible_ollama_port_checks_metadata_before_provider_prompt():
+    value=frame("openai")
+    value["profile"]["endpoint"]="http://127.0.0.1:11434/v1"
+    value["provider"]["endpoint"]=value["profile"]["endpoint"]
+    calls=[]
+    def send(conn,url,body,headers,media,remaining):
+        calls.append((url,body))
+        assert url=="http://127.0.0.1:11434/api/tags" and body is None
+        return SimpleNamespace(status=200,url=url,headers={"content-type":media},body=wire.encoded({"models":[{"name":MODEL,"remote_model":"remote","size":1000,"digest":"a"*64}]}))
+    with pytest.raises(worker.ProviderError,match="INVALID_DESTINATION"):
+        worker.run(io.BytesIO(wire.encoded(value)),send=send)
+    assert len(calls)==1
+
+def test_conflicting_ollama_identity_does_not_authorize_prompt():
+    exchange=Exchange(response("ollama"))
+    exchange.local_metadata={"models":[{"name":MODEL,"model":"remote:cloud","size":1000,"digest":"a"*64}]}
+    with pytest.raises(worker.ProviderError,match="INVALID_DESTINATION"):
+        exchange.run(frame("ollama"))
+    assert exchange.calls==[]

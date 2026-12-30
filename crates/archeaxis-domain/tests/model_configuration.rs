@@ -588,3 +588,42 @@ fn speech_selection_is_optional_local_only_and_never_a_text_model_override() {
     });
     assert!(validate(&saved).is_err());
 }
+
+#[test]
+fn course_bound_deep_profile_cannot_be_replaced_with_other_local_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("db").to_str().unwrap()).unwrap();
+    let initial = read(&conn).unwrap();
+    let mut cfg = configuration();
+    cfg.workspace_id = initial.workspace_id.clone();
+    cfg.restore_epoch = initial.restore_epoch.clone();
+    let other = cfg.profiles["local"].clone();
+    cfg.profiles.insert("other".into(), other);
+    cfg.bindings.push(Binding {
+        purpose: Purpose::Course,
+        lane: Lane::Deep,
+        profile_id: "local".into(),
+    });
+    let saved = put(&mut conn, 0, cfg).unwrap();
+    let pin = CourseProfile {
+        workspace_id: saved.workspace_id.clone(),
+        restore_epoch: saved.restore_epoch.clone(),
+        revision: saved.revision,
+        profile_id: "local".into(),
+    };
+    assert!(pin.resolve(&conn, "synthetic-model").is_ok());
+    let other_pin = CourseProfile {
+        profile_id: "other".into(),
+        ..pin.clone()
+    };
+    assert!(other_pin.resolve(&conn, "synthetic-model").is_err());
+    let mut cleared = saved.clone();
+    cleared.bindings.retain(|b| b.purpose != Purpose::Course);
+    let next = put(&mut conn, saved.revision, cleared).unwrap();
+    assert!(pin.resolve(&conn, "synthetic-model").is_err());
+    let new_pin = CourseProfile {
+        revision: next.revision,
+        ..pin
+    };
+    assert!(new_pin.resolve(&conn, "synthetic-model").is_err());
+}

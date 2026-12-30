@@ -1,3 +1,4 @@
+import {currentSettingsLabel} from "../presentation/settingsLabels";
 import {chooseRadix} from "../test/chooseRadix";
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -104,7 +105,7 @@ it("selects only the linked item and opens settings without probing models", asy
   rerender(<CanonicalCapabilitiesSpace {...props} catalogRequest={2} taskId="F14"/>);
   const target=await screen.findByText(/未来扩展 · F14/);
   await vi.waitFor(()=>expect(target.closest("[data-task-id]")).toHaveFocus());
-  fireEvent.click(screen.getByRole("button",{name:"相关页面 · 模型与匹配"}));
+  fireEvent.click(screen.getByRole("button",{name:"相关页面 · 模型与连接"}));
   expect(section).toHaveBeenCalledWith("models");
   expect(open).not.toHaveBeenCalled();
   expect(core).not.toHaveBeenCalled();
@@ -202,7 +203,7 @@ it("keeps real region counts, exact searched identity and original placement fac
   const row=region.querySelector('[data-task-id="F14"]')!;expect(row).toHaveTextContent("未来扩展 · F14");
   const place=capabilityPlacementFor("F14")!,disclosure=row.querySelector<HTMLDetailsElement>("details.org-entry-placement")!;
   const position=businessPositionFor("F14")!;
-  expect(disclosure.querySelector("[data-placement-summary]")).toHaveTextContent(`${position.businessOwner} / ${position.secondary} / ${position.host}`);
+  expect(disclosure.querySelector("[data-placement-summary]")).toHaveTextContent(`${position.businessOwner} / ${currentSettingsLabel(position.secondary)} / ${position.host}`);
   expect(disclosure.open).toBe(false);const summary=disclosure.querySelector("summary")!;
   await user.click(summary);expect(disclosure.open).toBe(true);expect(summary).toHaveFocus();
   expect(disclosure.querySelector(".org-registration dl")).toHaveTextContent(place.prerequisites);expect(disclosure.querySelector(".org-registration dl")).toHaveTextContent(place.ifUnavailable);

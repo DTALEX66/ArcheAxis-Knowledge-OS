@@ -100,6 +100,7 @@ pub(super) fn record_failure(conn: &Connection, id: &str, error: &str) -> rusqli
             | "machine worker model selection mismatch"
             | "machine failure: MODEL_CALL_FAILED"
             | "machine failure: PROVIDER_CONTEXT_LIMIT"
+            | "machine failure: PROVIDER_INVALID_DESTINATION"
             | "machine failure: MODEL_CALL_TIMEOUT"
             | "machine failure: NO_FINAL_ANSWER"
             | "machine failure: EMPTY_ANSWER"

@@ -152,6 +152,8 @@
         "model_configuration_get",
         "model_configuration_put",
         "model_configuration_resolve",
+        "model_configuration_probe",
+        "model_configuration_probe_cancel",
         "conversation_session_create",
         "conversation_history",
         "conversation_request",

@@ -365,13 +365,13 @@ COMPANION_IDENTITY_CHECKS: List[Dict[str, Any]] = [
 
 
 # ----------------------------------------------------- F 设置与模型发现
-SETTINGS_SECTIONS = ["通用与外观", "模型与匹配", "资料处理与连接", "扩展与插件",
+SETTINGS_SECTIONS = ["通用与外观", "模型与连接", "资料处理与连接", "扩展与插件",
                      "数据与备份", "隐私与权限", "系统与诊断"]
 # Prototype choices and persisted binding keys are distinct inventories.
 DEMO_TASKS = ["proof", "material", "course", "qi", "compare", "reply", "retest"]
 SETTINGS_PURPOSES = [
     {"id": purpose, "lanes": ["fast", "deep"]}
-    for purpose in ("answer", "retest", "material", "companion", "document_check", "embedding")
+    for purpose in ("answer", "retest", "material", "companion", "document_check", "embedding", "rerank", "speech_input", "speech_output", "vision", "ocr", "course", "research")
 ]
 
 # localDirectoryBase is specific to saved, local model discovery. A negative

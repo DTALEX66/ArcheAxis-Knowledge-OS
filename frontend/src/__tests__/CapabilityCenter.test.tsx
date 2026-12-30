@@ -128,10 +128,10 @@ describe("capability center uses existing identities without inventing runtime a
     expect(open.mock.calls).toEqual([["15"]]);
     expect(settings).not.toHaveBeenCalled();
     if (usesModel) {
-      await user.click(detail.getByRole("button", {name:"模型与匹配"}));
+      await user.click(detail.getByRole("button", {name:"模型与连接"}));
       expect(settings.mock.calls).toEqual([["models"]]);
     } else {
-      expect(detail.queryByRole("button", {name:"模型与匹配"})).toBeNull();
+      expect(detail.queryByRole("button", {name:"模型与连接"})).toBeNull();
     }
     expect(navigate).not.toHaveBeenCalled();
     expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["operation_readiness"]);

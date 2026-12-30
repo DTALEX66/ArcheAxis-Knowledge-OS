@@ -885,6 +885,24 @@ impl Executor {
                 }
                 Some((profile, options.map(|o| o.context_tokens)))
             } else {
+                if capability == "course.openmaic.outline-model" && cancel.is_none() {
+                    // A configuration may have been saved while the legacy
+                    // request was waiting for a worker. Never use the operator
+                    // default after explicit user configuration exists.
+                    let configured = runtime
+                        .block_on(tokio::time::timeout(
+                            deadline.saturating_duration_since(Instant::now()),
+                            store.submit_wait(|conn| {
+                                archeaxis_domain::model_configuration::has_saved_configuration(conn)
+                            }),
+                        ))
+                        .map_err(|_| "derived worker timed out before spawn")?
+                        .map_err(|_| "capability settings unavailable")?
+                        .map_err(|_| "course model selection changed before spawn")?;
+                    if configured {
+                        return Err("course model selection changed before spawn".into());
+                    }
+                }
                 None
             };
             if let Some(check) = review_check {

@@ -27,6 +27,7 @@ type Props = {
   initialGoal?:string;
   openRequest?: number;
   onGoalDirty?:(dirty:boolean)=>void;
+  onOpenModelSettings?:()=>void;
   blocked: boolean;
   openedScene?: DocumentPin;
   onBusy: (busy: boolean) => void;
@@ -49,7 +50,7 @@ const modelMessages: Record<NonNullable<ApiError["openMaicReason"]>, string> = {
   INVALID_OUTLINE: "大纲数量或结构不符合要求，未保存。",
   INVALID_SLIDE: "课件格式未通过检查，未保存本章。已保存的大纲仍可使用。",
   NO_FINAL_ANSWER: "模型没有返回最终内容。请先核对原结果。",
-  MODEL_SELECTION: "请在设置中保存本地模型，核对原结果后重新选择。",
+  MODEL_SELECTION: "请在模型与连接中保存课程深度模型，核对原结果后重新读取。",
   MODEL_TIMEOUT: "本地模型响应超时。请先核对原结果。",
   MODEL_REJECTED: "本地模型拒绝了请求。请检查模型设置。",
 };
@@ -64,7 +65,7 @@ function confirmedFailure(error: unknown): ObservedFailure | null {
   return null;
 }
 
-export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGoal="", onGoalDirty, blocked, onBusy, onOpen, openedScene }: Props) {
+export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGoal="", onGoalDirty, blocked, onBusy, onOpen, openedScene, onOpenModelSettings }: Props) {
   const id = useId();
   const working = useOptionalCoreWorkingState();
   const pending = working?.state.pending_openmaic;
@@ -76,7 +77,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   const [outline, setOutline] = useState<Outline | null>(null);
   const boundReview = outline && outlineReview(outline.doc);
   // The course directory's explicit creation path requires the reviewed
-  // source and a selected profile. Ordinary reading and legacy flows remain independent.
+  // source and a centrally bound course profile. Reading never starts model execution.
   const guided = !!openRequest;
   const requireReview = guided || !!boundReview || reviewName !== null;
   const [consent, setConsent] = useState<{material:DocumentPin; scope:OpenedIn; issue_id:string; revision:number; quote:string}|null>(null);
@@ -103,19 +104,39 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
   const [requirement, setRequirement] = useState(initialGoal);
   const [mode, setMode] = useState<OutlineMode>("lesson");
   const [modelList,setModelList]=useState<ModelConfiguration|null>(null);
-  const [modelId,setModelId]=useState("");
-  const needsModel = (guided || !!modelList) && !modelId;
-  const localProfiles=(config:ModelConfiguration)=>Object.entries(config.profiles).filter(([,p])=>
-    (p.protocol==="openai"||p.protocol==="ollama")&&!p.credential_ref);
-  function loadModels(){
-    void run(async current=>{
+  const [modelReadState,setModelReadState]=useState<"reading"|"ready"|"missing"|"error">("reading");
+  const courseScope=working?.server;
+  const courseWorkspace=courseScope?.workspace_id,courseEpoch=courseScope?.restore_epoch;
+  const modelReadSequence=useRef(0);
+  const boundCourse=(config:ModelConfiguration|null)=>{
+    const id=config?.bindings?.find(b=>b.purpose==="course"&&b.lane==="deep")?.profile_id;
+    const profile=id&&config?.profiles[id];
+    const options=id&&config?.options?.[id];
+    const provider=options&&config?.providers?.[options.provider_id];
+    if(!id||!profile||profile.credential_ref!==null||!["ollama","openai"].includes(profile.protocol)||
+       !/^http:\/\/(127\.0\.0\.1|\[::1\]):[1-9][0-9]{0,4}(\/v1)?$/.test(profile.endpoint)||
+       (options&&(!provider||provider.destination!=="local"||!options.capabilities.includes("text")||Object.keys(options.parameters).length!==0)))return null;
+    return {id,profile,options,provider};
+  };
+  const currentCourse=boundCourse(modelList);
+  const needsModel=!currentCourse||modelReadState!=="ready";
+  async function loadModels(){
+    const request=++modelReadSequence.current;
+    setModelList(null);setModelReadState("reading");
+    try {
       const list=await coreCommand<ModelConfiguration>("model_configuration_get");
-      if(!current())return;
-      setModelList(list);
-      setModelId("");
-      setStatus(localProfiles(list).length?"请选择本次使用的本地模型。":"请先在设置中保存本地模型。课堂不会使用云端配置。");
-    });
+      if(request!==modelReadSequence.current)return;
+      if(list.workspace_id!==courseWorkspace||list.restore_epoch!==courseEpoch)throw new Error("model workspace changed");
+      setModelList(list);setModelReadState(boundCourse(list)?"ready":"missing");
+    }catch {if(request===modelReadSequence.current)setModelReadState("error");}
   }
+  useEffect(()=>{
+    if(!courseWorkspace||!courseEpoch)return;
+    void loadModels();
+    const refresh=()=>void loadModels();
+    window.addEventListener("archeaxis-model-configuration-saved",refresh);
+    return()=>{modelReadSequence.current++;window.removeEventListener("archeaxis-model-configuration-saved",refresh);};
+  },[courseWorkspace,courseEpoch]);
   const [applied, setApplied] = useState<string | null>(null);
   const [comparing, setComparing] = useState(false);
   const promptTrigger = useRef<HTMLButtonElement>(null);
@@ -335,20 +356,17 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
             || !choice || !sameValue(stored.outline.choices[choice.index], choice)) throw new Error("章节不一致");
         } catch (cause) { if (current()) outlineError(cause); return; }
       }
-      let selected: LocalLessonModel | null=null;
-      if (guided && !modelList) throw new Error("请选择本次使用的本地模型。");
-      if(modelList){
-        const latest=await coreCommand<ModelConfiguration>("model_configuration_get");
-        if(!current())return;
-        const profile=localProfiles(latest).find(([id])=>id===modelId)?.[1];
-        if(!profile||latest.revision!==modelList.revision||latest.workspace_id!==server.workspace_id
-           ||latest.restore_epoch!==server.restore_epoch||latest.workspace_id!==modelList.workspace_id
-           ||latest.restore_epoch!==modelList.restore_epoch||!sameValue(profile,modelList.profiles[modelId])){
-          throw new Error("模型配置已变化，请重新读取并选择。未发送生成请求。");
-        }
-        selected={model:profile.model,local_profile:{workspace_id:latest.workspace_id,restore_epoch:latest.restore_epoch,
-          revision:latest.revision,profile_id:modelId}};
+      if(!modelList||!currentCourse)throw new Error("请先在模型与连接中保存课程深度模型。");
+      const latest=await coreCommand<ModelConfiguration>("model_configuration_get");
+      if(!current())return;
+      const latestCourse=boundCourse(latest);
+      if(!latestCourse||latest.revision!==modelList.revision||latest.workspace_id!==server.workspace_id||
+         latest.restore_epoch!==server.restore_epoch||latest.workspace_id!==modelList.workspace_id||
+         latest.restore_epoch!==modelList.restore_epoch||!sameValue(latestCourse,currentCourse)){
+        setModelList(null);setModelReadState("missing");
+        throw new Error("模型配置已变化，请重新读取。未发送生成请求。");
       }
+      const selected:LocalLessonModel={model:latestCourse.profile.model,local_profile:{workspace_id:latest.workspace_id,restore_epoch:latest.restore_epoch,revision:latest.revision,profile_id:latestCourse.id}};
       const request = await prepare();
       if (requireReview && (!consent || !reviewed)) {
         throw new Error("请先读取本版校对结果。未发送生成请求。");
@@ -541,7 +559,7 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
       {(!checking || material) && <>
         <div className="lesson-build-source">
           {pinnedMaterial&&<p>已固定《{documentDisplayTitle(pinnedMaterial.title)}》第 {pinnedMaterial.version} 版。先核对目标，再生成大纲。</p>}
-          {guided && <p>选择资料库中已确认的资料，读取本版校对结果，再选择本次使用的本地模型。阅读知识无需建课。</p>}
+          {guided && <p>选择资料库中已确认的资料，读取本版校对结果，再使用设置中已绑定的课程模型。阅读知识无需建课。</p>}
           <details><summary>生成前检查</summary><p>需要本机模型和课程组件。可到「设置 → 模型」检查服务。大纲、出题和讲解分别生成，某一步失败时保留已保存的内容。也可返回材料，用本地题库练习。</p></details>
           {!pinnedMaterial&&<><div className="lesson-build-intro">
             {hasMaterials ? <label htmlFor={id+"-material"}>用于生成的资料</label> : <p>在本机生成，内容由你核对。</p>}
@@ -599,14 +617,9 @@ export function OpenMaicLocalGeneration({ openRequest, pinnedMaterial, initialGo
         </div>
         {material && <div className="lesson-build-options">
           {!scene&&<div className="lesson-build-meta">
-            <button type="button" disabled={inputDisabled} onClick={loadModels}>{modelList?"重新读取模型":"选择已配置的本地模型"}</button>
-            {modelList?<><label htmlFor={id+"-model"}>生成模型</label>
-              <select id={id+"-model"} disabled={inputDisabled} value={modelId} onChange={event=>setModelId(event.target.value)}>
-                <option value="">请选择模型</option>
-                {localProfiles(modelList).map(([id,p])=><option key={id} value={id}>{id} · {p.model}</option>)}
-              </select>
-              {!guided && <button type="button" disabled={inputDisabled} onClick={()=>{setModelList(null);setModelId("");setStatus("");}}>使用服务端配置</button>}
-            </>:!guided && <span>沿用本地服务端已指定的模型</span>}
+            <span aria-live="polite">{modelReadState==="reading"?"正在读取课程模型…":currentCourse&&modelReadState==="ready"?`已绑定课程模型：${currentCourse.profile.model}（深度）`:modelReadState==="error"?"课程模型读取失败，请重新读取。":"尚未绑定可执行的课程深度模型，请在设置中配置。"}</span>
+            <button type="button" disabled={inputDisabled||modelReadState==="reading"} onClick={()=>void loadModels()}>重新读取课程模型</button>
+            {onOpenModelSettings&&<button type="button" disabled={inputDisabled} onClick={onOpenModelSettings}>前往模型与连接</button>}
           </div>}
           <label htmlFor={`${id}-mode`}><span>大纲类型</span>
             <select id={`${id}-mode`} value={mode} disabled={inputDisabled}

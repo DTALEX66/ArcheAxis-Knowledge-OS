@@ -438,3 +438,21 @@ it("SYNTHETIC prevents non-reference credential text crossing IPC, even from ano
  expect(body.expected_revision).toBe(3);expect(body.configuration.bindings).toEqual(initial.bindings);expect(body.configuration.profiles.cloud.credential_ref).toBe(legitimate);expect(body.configuration.profiles.local.model).toBe("edited-local");
  expect(JSON.stringify(writes)).not.toContain("SYNTHETIC_NOT_A_REFERENCE");expect(invoke).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("adds custom supplier and model through the existing saved configuration",async()=>{
+ const user=userEvent.setup();bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_get"?configuration:{...p.body.configuration,revision:4});
+ render(<ModelConfigurationPanel/>);
+ await user.click(screen.getByText("读取模型配置"));await user.click(screen.getByText("自定义供应商与模型"));
+ await user.type(screen.getByLabelText("供应商标识"),"sample-provider");await user.type(screen.getByLabelText("供应商名称"),"Synthetic provider");
+ await user.selectOptions(screen.getByLabelText("服务协议"),"gemini");await user.type(screen.getByLabelText("服务端点"),"https://example.com");
+ await user.type(screen.getByLabelText("安全凭证引用"),"aak_cred_"+"a".repeat(32));await user.type(screen.getByLabelText("模型配置标识"),"sample-model");
+ await user.type(screen.getByLabelText("模型显示名称"),"Synthetic model");await user.type(screen.getByLabelText("服务模型 ID"),"sample-model-v1");
+ await user.click(screen.getByText("加入配置草稿"));
+ expect(bridge.call.mock.calls.map(c=>c[0])).toEqual(["model_configuration_get"]);
+ await user.selectOptions(screen.getByLabelText("科研分析 / 深度"),"sample-model");
+ expect((screen.getByLabelText("AI 回答 / 深度") as HTMLSelectElement).querySelector('option[value="sample-model"]')).toBeNull();
+ await user.click(screen.getByText("保存配置与用途绑定"));await screen.findByText(/已保存版本 4/);
+ const saved=bridge.call.mock.calls.find(c=>c[0]==="model_configuration_put")![1].body.configuration;
+ expect(saved.providers["sample-provider"]).toEqual({name:"Synthetic provider",destination:"cloud",protocol:"gemini",endpoint:"https://example.com",auth:"x-goog-api-key",credential_ref:"aak_cred_"+"a".repeat(32)});
+ expect(saved.options["sample-model"].provider_id).toBe("sample-provider");expect(saved.bindings).toContainEqual({purpose:"research",lane:"deep",profile_id:"sample-model"});expect(saved.profiles.local).toEqual(profile);
+});

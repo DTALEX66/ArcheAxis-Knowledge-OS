@@ -344,4 +344,64 @@ async fn a_local_model_generates_a_candidate_and_every_failure_stays_named() {
     assert_eq!(read_back["worker_invoked"], false);
     assert_eq!(read_back["document"]["document_id"], candidate_id);
     assert_eq!(document_count(&reopened).await, 1);
+    drop(router);
+    drop(reopened);
+
+    // A saved course binding must reach its own worker destination, never the
+    // operator default used by the preceding legacy checks.
+    let (bound_port, _, bound_calls) = start_stub(model_content("SYNTHETIC_BOUND_TITLE"));
+    let bound_endpoint = format!("http://127.0.0.1:{bound_port}/v1");
+    let configured = Executor::open_routes(
+        &path,
+        &dir.path().join("staging"),
+        &python,
+        &text_worker(),
+        &[(CAPABILITY, model_worker())],
+    )
+    .await
+    .unwrap()
+    .with_openmaic_node(&node, &expected_sha, &outline_script())
+    .unwrap();
+    let saved = configured
+        .store()
+        .submit_wait(move |conn| {
+            use archeaxis_domain::model_configuration::*;
+            let mut config = read(conn).unwrap();
+            let profile = Profile {
+                endpoint: bound_endpoint,
+                protocol: "openai".into(),
+                model: MODEL.into(),
+                credential_ref: None,
+                max_tokens: 2048,
+                timeout_s: 30,
+            };
+            config.profiles.insert("bound".into(), profile.clone());
+            config.profiles.insert("other".into(), profile);
+            config.bindings.push(Binding {
+                purpose: Purpose::Course,
+                lane: Lane::Deep,
+                profile_id: "bound".into(),
+            });
+            put(conn, config.revision, config).unwrap()
+        })
+        .await
+        .unwrap();
+    let router = archeaxis_api::runtime::router(configured.clone());
+    let before = *calls.lock().unwrap();
+    let (status, refused) = call(&router, "human", &generate_body("unbound_default")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+    assert_eq!(refused["stage"], "model_selection");
+    let mut body = generate_body("bound_current");
+    body["model"] = json!(MODEL);
+    body["local_profile"] = json!({"workspace_id":saved.workspace_id,"restore_epoch":saved.restore_epoch,"revision":saved.revision,"profile_id":"other"});
+    let (status, refused) = call(&router, "human", &body).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+    assert_eq!(*bound_calls.lock().unwrap(), 0);
+    body["local_profile"]["profile_id"] = json!("bound");
+    let (status, reply) = call(&router, "human", &body).await;
+    assert_eq!(status, StatusCode::OK, "{reply}");
+    assert_eq!(reply["outlines"][0]["title"], "SYNTHETIC_BOUND_TITLE");
+    assert_eq!(*bound_calls.lock().unwrap(), 1);
+    assert_eq!(*calls.lock().unwrap(), before);
+    assert_eq!(document_count(&configured).await, 2);
 }

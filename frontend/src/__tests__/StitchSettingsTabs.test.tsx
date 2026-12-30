@@ -68,7 +68,7 @@ it("uses the actual controlled vertical Radix tablist, with automatic keyboard a
   render(<StitchSettingsSpace entry={{ section: "models" }} />);
   const list = screen.getByRole("tablist", { name: "设置分组" });
   expect(list).toHaveAttribute("aria-orientation", "vertical");
-  const model = screen.getByRole("tab", { name: "模型与匹配" });
+  const model = screen.getByRole("tab", { name: "模型与连接" });
   const materials = screen.getByRole("tab", { name: "资料处理与连接" });
   expect(screen.getAllByRole("tab")).toHaveLength(7);
   expect(model).toHaveAttribute("data-state", "active");
@@ -108,7 +108,7 @@ it("preserves mounted model and backup drafts across switches and a settings dee
   expect(backup.isConnected).toBe(true);
   expect(screen.queryByRole("textbox", { name: "模型配置测试草稿" })).toBeNull();
   expect(screen.queryByRole("textbox", { name: "备份测试草稿" })).toBeNull();
-  await user.click(screen.getByRole("tab", { name: "模型与匹配" }));
+  await user.click(screen.getByRole("tab", { name: "模型与连接" }));
   expect(screen.getByRole("textbox", {name:"模型配置测试草稿"})).toBe(model);
   expect(model).toHaveValue("待保存模型");
   await user.click(screen.getByRole("tab", { name: "数据与备份" }));

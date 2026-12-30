@@ -9,7 +9,8 @@ export function materialPreviewFixture(body:MaterialQuestionRequestDto,text:stri
  if(!request.cloud_unknown_cost_confirmed)delete request.cloud_unknown_cost_confirmed;
  if(!request.model_configuration)delete request.model_configuration;
  const {material,selection,model_configuration:config}=request;
- const cloud=config?.profile.protocol==="openai-buffered";
+ const destination=config?.provider?.destination??(config?.profile.protocol==="openai-buffered"?"cloud":"local");
+ const cloud=destination==="cloud",privateNetwork=destination==="self_hosted";
  const quote=selection?text.slice(selection.start_utf16,selection.end_utf16):text;
  const provenance=material.kind==="transform"?
   {source_id:material.source_id,source_revision:material.raw_sha256,job_id:material.job_id,transform_id:material.transform_id}:
@@ -17,10 +18,10 @@ export function materialPreviewFixture(body:MaterialQuestionRequestDto,text:stri
  const plan:MaterialQuestionPreviewDto["plan"]={
   schema:"archeaxis.material-question-plan/v1",request,
   context:{material,selection,provenance,context_sha256:digest(quote),bytes:new TextEncoder().encode(quote).length,authority:"unverified_material"},
-  destination:cloud?"PUBLIC_HTTPS":"LOCAL_LOOPBACK_ONLY",
+  destination:cloud?"PUBLIC_HTTPS":privateNetwork?"PRIVATE_NETWORK":"LOCAL_LOOPBACK_ONLY",
   destination_candidates:[config?.profile.endpoint??"http://127.0.0.1:1234/v1"],
   selection_policy:config?"frozen_material_purpose_profile":"existing_owned_local_worker_probe",
-  network_scope:cloud?"single_confirmed_material_upload":config?"configured_numeric_loopback_endpoint":"fixed_owned_local_worker",
+  network_scope:cloud?"single_confirmed_material_upload":privateNetwork?(config?.profile.endpoint.startsWith("http://")?"single_confirmed_unencrypted_private_upload":"single_confirmed_private_upload"):config?"configured_numeric_loopback_endpoint":"fixed_owned_local_worker",
   restore_epoch:config?.restore_epoch??"initial",usage:null,cost:null,
   ...(request.execution_mode==="async"?{workspace_id:config?.workspace_id??"a".repeat(32)}:{}),
   ...(cloud?{cost_status:"UNKNOWN_EXPLICITLY_ACCEPTED" as const}:{}),

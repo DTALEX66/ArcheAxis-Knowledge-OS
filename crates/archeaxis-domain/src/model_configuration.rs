@@ -62,7 +62,10 @@ impl SpeechSelection {
         token(&self.asr)
             && self.asr.len() <= 96
             && self.asr.as_bytes()[0].is_ascii_alphanumeric()
-            && matches!(self.tts.as_str(), "installed" | "disabled" | "kokoro-v1_1-zh:zf_001")
+            && matches!(
+                self.tts.as_str(),
+                "installed" | "disabled" | "kokoro-v1_1-zh:zf_001"
+            )
     }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +125,11 @@ impl CourseProfile {
         if config.workspace_id != self.workspace_id
             || config.restore_epoch != self.restore_epoch
             || config.revision != self.revision
+            || !config.bindings.iter().any(|b| {
+                b.purpose == Purpose::Course
+                    && b.lane == Lane::Deep
+                    && b.profile_id == self.profile_id
+            })
         {
             return Err(invalid());
         }

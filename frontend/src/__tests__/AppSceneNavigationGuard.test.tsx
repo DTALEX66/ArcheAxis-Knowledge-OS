@@ -228,6 +228,6 @@ it("Orbit 27 real App uses a single guarded shell for six areas and seven settin
   }
   const settings=await screen.findByRole("tablist",{name:"设置分组"});
   expect(within(settings).getAllByRole("tab").map(x=>x.textContent)).toEqual([
-    "通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断",
+    "通用与外观","模型与连接","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断",
   ]);
 });

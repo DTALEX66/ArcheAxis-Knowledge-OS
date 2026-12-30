@@ -160,6 +160,8 @@ pub enum Operation {
     ModelConfigurationGet,
     ModelConfigurationPut,
     ModelConfigurationResolve,
+    ModelConfigurationProbe,
+    ModelConfigurationProbeCancel,
     ConversationSessionCreate,
     ConversationHistory,
     ConversationRequest,
@@ -1406,6 +1408,78 @@ fn route(request: &Request) -> Result<(&'static str, String, Option<Value>), Str
             "/api/v1/model-configuration/resolve".into(),
             Some(body()?),
         ),
+        ModelConfigurationProbe | ModelConfigurationProbeCancel => {
+            let input = p
+                .as_object()
+                .filter(|v| v.len() == 1)
+                .and_then(|v| v.get("body"))
+                .and_then(Value::as_object)
+                .ok_or("CORE_COMMAND_MODEL_PROBE_PAYLOAD_INVALID")?;
+            let token = |key: &str| {
+                input.get(key).and_then(Value::as_str).is_some_and(|v| {
+                    !v.is_empty()
+                        && v.len() <= 128
+                        && v.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+                })
+            };
+            let hex32 = |v: &str| {
+                v.len() == 32
+                    && v.bytes()
+                        .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+            };
+            let valid = if matches!(request.operation, ModelConfigurationProbeCancel) {
+                input.len() == 1 && token("request_id")
+            } else {
+                let kind = input.get("operation").and_then(Value::as_str);
+                let feature = input.get("feature");
+                let fields = [
+                    "workspace_id",
+                    "restore_epoch",
+                    "revision",
+                    "profile_id",
+                    "operation",
+                    "request_id",
+                    "external_confirmed",
+                    "usage_confirmed",
+                ];
+                fields.iter().all(|k| input.contains_key(*k))
+                    && input
+                        .keys()
+                        .all(|k| fields.contains(&k.as_str()) || k == "feature")
+                    && input["workspace_id"].as_str().is_some_and(hex32)
+                    && input["restore_epoch"]
+                        .as_str()
+                        .is_some_and(|v| v == "initial" || hex32(v))
+                    && input["revision"]
+                        .as_u64()
+                        .is_some_and(|v| (1..=9_007_199_254_740_991).contains(&v))
+                    && token("request_id")
+                    && token("profile_id")
+                    && input["external_confirmed"].is_boolean()
+                    && input["usage_confirmed"].is_boolean()
+                    && match kind {
+                        Some("inventory") => feature.is_none(),
+                        Some("inference") => feature.is_none_or(|v| {
+                            matches!(v.as_str(), Some("text" | "stream" | "structured" | "tools"))
+                        }),
+                        _ => false,
+                    }
+            };
+            if !valid {
+                return Err("CORE_COMMAND_MODEL_PROBE_PAYLOAD_INVALID".into());
+            }
+            (
+                "POST",
+                if matches!(request.operation, ModelConfigurationProbeCancel) {
+                    "/api/v1/model-configuration/probe/cancel"
+                } else {
+                    "/api/v1/model-configuration/probe"
+                }
+                .into(),
+                Some(body()?),
+            )
+        }
         MachineConfiguration => {
             if !request
                 .payload
@@ -3856,7 +3930,7 @@ fn transport_timeout(operation: &Operation) -> std::time::Duration {
     std::time::Duration::from_secs(match operation {
         // The owned worker permits 120 seconds plus 20 seconds for bounded
         // transport cleanup; keep a finite margin for durable readback.
-        Operation::DocumentCheckExecute => 160,
+        Operation::DocumentCheckExecute | Operation::ModelConfigurationProbe => 160,
         Operation::MachineAnswer
         | Operation::MaterialQuestion
         | Operation::ConversationRequest
@@ -3906,6 +3980,11 @@ fn request_byte_limit(operation: &Operation) -> usize {
         8_192
     } else if matches!(operation, Operation::PublicResearchEgressRevoke) {
         2_048
+    } else if matches!(
+        operation,
+        Operation::ModelConfigurationProbe | Operation::ModelConfigurationProbeCancel
+    ) {
+        2048
     } else if matches!(operation, Operation::ModelProviderResolve) {
         // purpose/lane + model + at most eight bounded ModelIds: a strict 16 KiB envelope.
         16_384
@@ -3927,7 +4006,11 @@ fn request_byte_limit(operation: &Operation) -> usize {
     }
 }
 fn response_byte_limit(operation: &Operation) -> usize {
-    if matches!(operation, Operation::ProjectHandoffPreview) {
+    if matches!(operation, Operation::ModelConfigurationProbe) {
+        8 * 1024 * 1024
+    } else if matches!(operation, Operation::ModelConfigurationProbeCancel) {
+        4096
+    } else if matches!(operation, Operation::ProjectHandoffPreview) {
         65_536
     } else if matches!(operation, Operation::SourceOriginal) {
         90 * 1024 * 1024
@@ -4487,6 +4570,50 @@ mod deeptutor_generation_native_contract {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn model_probe_routes_are_saved_identity_only_and_cancel_independently() {
+        let probe = serde_json::json!({"workspace_id":"a".repeat(32),"restore_epoch":"initial","revision":1,"profile_id":"synthetic","operation":"inference","request_id":"req","external_confirmed":true,"usage_confirmed":true,"feature":"text"});
+        let parse = |op: &str, body: Value| {
+            serde_json::from_value::<Request>(
+                serde_json::json!({"operation":op,"payload":{"body":body}}),
+            )
+            .unwrap()
+        };
+        let request = parse("model_configuration_probe", probe.clone());
+        let result = route(&request).unwrap();
+        assert_eq!(
+            result,
+            (
+                "POST",
+                "/api/v1/model-configuration/probe".into(),
+                Some(probe.clone())
+            )
+        );
+        assert_eq!(transport_timeout(&request.operation).as_secs(), 160);
+        for key in ["endpoint", "credential_ref", "prompt", "model"] {
+            let mut invalid = probe.clone();
+            invalid[key] = serde_json::json!("not allowed");
+            assert!(route(&parse("model_configuration_probe", invalid)).is_err());
+        }
+        let mut inventory = probe;
+        inventory["operation"] = serde_json::json!("inventory");
+        assert!(route(&parse("model_configuration_probe", inventory)).is_err());
+        let cancel = serde_json::json!({"request_id":"req"});
+        assert_eq!(
+            route(&parse("model_configuration_probe_cancel", cancel.clone())).unwrap(),
+            (
+                "POST",
+                "/api/v1/model-configuration/probe/cancel".into(),
+                Some(cancel)
+            )
+        );
+        assert!(route(&parse(
+            "model_configuration_probe_cancel",
+            serde_json::json!({"request_id":"req","endpoint":"http://1.2.3.4"})
+        ))
+        .is_err());
+    }
+
     use super::*;
     #[test]
     fn provider_host_routes_are_fixed_and_require_one_object_body() {

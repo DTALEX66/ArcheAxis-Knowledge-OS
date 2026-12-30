@@ -13,6 +13,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 SCHEMA = "archeaxis.semantic-ranking/v1"
 ENGINE_VERSION = "0.2.0"
@@ -150,7 +151,12 @@ def bound_base(selection, name):
 
 def loaded_model(selection, call):
     """Inventory alone never permits a call that would implicitly load a model."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from local_http import reject_known_cloud_model, ollama_local_metadata, ollama_metadata_base
     expected = selection["model"]
+    reject_known_cloud_model(expected)
+    if ollama_metadata_base(selection["endpoint"], selection["protocol"]) is not None:
+        ollama_local_metadata(call("/api/tags"), expected)
     if selection["protocol"] == "ollama":
         entries = call("/api/ps").get("models")
         found = [row for row in entries or [] if isinstance(row, dict)

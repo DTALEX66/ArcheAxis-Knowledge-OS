@@ -110,6 +110,7 @@ fn model_failure(error: &str) -> &'static str {
             "material_model_timeout"
         }
         "machine failure: MODEL_CALL_FAILED" => "material_model_call_failed",
+        "machine failure: PROVIDER_INVALID_DESTINATION" => "PROVIDER_INVALID_DESTINATION",
         "machine failure: NO_FINAL_ANSWER" => "material_no_final_answer",
         "machine worker returned invalid JSON" => "material_model_invalid_response",
         _ => archeaxis_application::executor::provider_error_code(error)

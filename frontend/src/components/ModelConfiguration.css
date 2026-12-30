@@ -132,3 +132,5 @@
 .stitch-settings-models .model-settings-view .mdl-result > :is([aria-live],.model-filter-bar,.model-pairs) {
  grid-column:1/-1; justify-self:stretch; min-inline-size:0;
 }
+.model-main-assignment { display:grid; gap:8px; padding-block:4px 12px; }
+.model-purpose-matrix .model-category-heading th { width:auto; padding-block:12px 6px; font-weight:600; color:var(--ax-fg); }

@@ -46,7 +46,8 @@ function coursePage(value: unknown): { items: CourseRow[]; next: string | null }
 }
 
 /** One canonical course/learning journey shared by semantic pages 06 and 07. */
-export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, pageId = "06", libraryTabs = false, onOpenPage, onTrail, initialItemKey, onLearningItem, onResumePractice, onOpenPracticePreparation, onReadSource, sourceVisitActive, courseReturn, consumeCourseReturn, activationRevision, interactiveRequest }: {
+export function CanonicalLearningJourneySpace({ onOpenModelSettings, onOpenReference, reviewRequest, pageId = "06", libraryTabs = false, onOpenPage, onTrail, initialItemKey, onLearningItem, onResumePractice, onOpenPracticePreparation, onReadSource, sourceVisitActive, courseReturn, consumeCourseReturn, activationRevision, interactiveRequest }: {
+  onOpenModelSettings?:()=>void;
   onOpenReference?:(reference:ObjectReference,sha:string)=>void;
   reviewRequest?:number; pageId?: string; libraryTabs?: boolean; onOpenPage?: (id: string) => void; onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
   initialItemKey?: string; onLearningItem?:(key:string)=>void;
@@ -363,7 +364,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
     {start.current&&<section className="learning-saved-course imported-course-panel" aria-label="已打开的课程" hidden={!start.visible}>
       <Suspense fallback={<p role="status">正在打开课程…</p>}>
         {"scene" in start.current
-          ? <OpenMaicScenePanel key={JSON.stringify([start.current.scene.document_id,start.current.scene.version,start.current.scene.content_sha256])}
+          ? <OpenMaicScenePanel onOpenModelSettings={onOpenModelSettings} key={JSON.stringify([start.current.scene.document_id,start.current.scene.version,start.current.scene.content_sha256])}
               initialScene={start.current.scene} initialSourcePin={start.current.sourcePin} resume={start.current.resume}
               onLeaveState={setSceneState} onOpenPractice={onOpenPracticePreparation}/>
           : "visual" in start.current
@@ -512,7 +513,7 @@ export function CanonicalLearningJourneySpace({ onOpenReference, reviewRequest, 
       </section>
       <section tabIndex={-1} hidden={learningPane !== "imports"} className="stitch-learning-stage" aria-label="外部课程内容槽">
         {classroomVisited && <Suspense fallback={<p role="status">正在打开课堂…</p>}>
-          <OpenMaicScenePanel buildRequest={buildRequest} onLeaveState={setImportsSceneState} onOpenPractice={onOpenPracticePreparation ?? (onOpenPage ? () => onOpenPage("08") : undefined)} />
+          <OpenMaicScenePanel onOpenModelSettings={onOpenModelSettings} buildRequest={buildRequest} onLeaveState={setImportsSceneState} onOpenPractice={onOpenPracticePreparation ?? (onOpenPage ? () => onOpenPage("08") : undefined)} />
         </Suspense>}
         {!libraryTabs && <details className="fusion-course-import" onToggle={event => { if(event.currentTarget.open)setExternalCourseOpen(true); }}>
           <summary>导入或打开外部课程</summary>

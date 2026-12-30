@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from local_http import LocalModelDestinationUnverified, reject_known_cloud_model, ollama_local_metadata, ollama_metadata_base
 
 
 def sibling(name):
@@ -240,6 +242,17 @@ def request(conn, path, body, headers, media, remaining, send):
     return response.body
 
 
+def require_ollama_local_model(conn, remaining, send):
+    """Metadata only, before the material/prompt transmission."""
+    try:
+        reject_known_cloud_model(conn.profile["model"])
+        data = request(conn, "/api/tags", None, {"Accept": "application/json"},
+                       "application/json", remaining(), send)
+        ollama_local_metadata(wire.parsed(data), conn.profile["model"])
+    except LocalModelDestinationUnverified:
+        raise ProviderError("INVALID_DESTINATION") from None
+
+
 def collect(protocol, fetch, secret):
     models, cursors = set(), set()
     cursor, size = None, 0
@@ -326,6 +339,15 @@ def run(stream, *, resolver=vault.read_product_credential, send=transport, cance
         if inventory:
             models = collect(protocol, fetch, secret)
         else:
+            if conn.destination != "cloud":
+                try:
+                    reject_known_cloud_model(conn.profile["model"])
+                except LocalModelDestinationUnverified:
+                    raise ProviderError("INVALID_DESTINATION") from None
+                metadata_base = ollama_metadata_base(conn.profile["endpoint"], protocol)
+                if metadata_base is not None:
+                    metadata_conn = SimpleNamespace(**{**vars(conn), "base": metadata_base})
+                    require_ollama_local_model(metadata_conn, remaining, send)
             data = fetch(path)
             result = wire.decode_stream(protocol, data) if streaming else wire.decode(protocol, wire.parsed(data), feature)
             answer, reason, observed, usage = result

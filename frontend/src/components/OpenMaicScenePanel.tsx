@@ -255,7 +255,8 @@ function DiagramActivity({ diagram, steps, position, disabled, onStep }: {
 }
 
 /** A human-selected view of stored Core candidates. Reviewable HTML opens in a separate preview. */
-export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState, buildRequest, resume:sceneResume, initialScene, initialSourcePin }: {
+export function OpenMaicScenePanel({ onOpenModelSettings, onOpenPractice, readerSource, onLeaveState, buildRequest, resume:sceneResume, initialScene, initialSourcePin }: {
+  onOpenModelSettings?:()=>void;
   initialScene?: DocumentPin;
   initialSourcePin?: DocumentPin;
   resume?: SceneResume;
@@ -640,7 +641,7 @@ export function OpenMaicScenePanel({ onOpenPractice, readerSource, onLeaveState,
         }}
         onOpen={doc => void open(documentPin(doc), documentPin(readerSource))} />}
     {!studying && generate}
-    {workspaceScope && !initialScene && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration openRequest={buildRequest}
+    {workspaceScope && !initialScene && (!readerSource||activeBuilder) && <OpenMaicLocalGeneration onOpenModelSettings={onOpenModelSettings} openRequest={buildRequest}
       pinnedMaterial={activeBuilder?.doc} initialGoal={activeBuilder?.goal} onGoalDirty={setGoalDirty}
       key={workspaceScope+(activeBuilder?.doc.content_sha256??"")} onBusy={setGenerationBusy} openedScene={scene?.document}
       blocked={busy || dirty || answersDirty || companionDirty || Boolean(position.current?.unresolved)}

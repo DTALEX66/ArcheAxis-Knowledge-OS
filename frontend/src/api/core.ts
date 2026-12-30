@@ -1,6 +1,7 @@
 import {providerRefusal} from "./providerRefusal";
 import {assertReadingWrite} from "../presentation/coreReadingPlace";
 // Native finite business commands only. No URL, method or credential reaches UI.
+import { assertModelConfigurationDto } from "./generated/model-configuration-contract";
 import { assertMaterialQuestionDto } from "./generated/material-question";
 import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
@@ -184,6 +185,13 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       else {if(Object.keys(payload).length!==1||!("body" in payload))throw Error("invalid wrapper");assertReadingWrite(payload.body);}
     } catch {throw new ApiError(422,"阅读位置请求格式无效；未发送保存。","incompatible");}
   }
+  if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
+    try{
+      if(Object.keys(payload).length!==1||!("body" in payload))throw Error("invalid wrapper");
+      const request=assertModelConfigurationDto<{operation?:string;feature?:string}>(operation==="model_configuration_probe"?"ModelProbeRequest":"ModelProbeCancel",payload.body);
+      if(request.operation==="inventory"&&request.feature!==undefined)throw Error("invalid feature");
+    }catch{throw new ApiError(422,"连接检测请求无效，未发送。","incompatible");}
+  }
   if (operation === "semantic_search") {
     try {
       if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid payload");
@@ -222,6 +230,27 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
         "本次交接结果尚未确认。请保留文件，刷新收件箱后再试。"));
     }
     if (operation === "model_provider_resolve" || operation === "model_providers_list") throw providerRefusal(response.status, response.body);
+    if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
+      const code=(response.body as {error?:unknown}|null)?.error;
+      const messages:Record<string,string>={
+        PROVIDER_CONSENT_REQUIRED:"未获得本次连接或用量授权。请核对后重新确认。",
+        PROVIDER_CREDENTIAL_UNAVAILABLE:"已保存凭证不可用，请检查安全存储。",
+        PROVIDER_AUTH_FAILED:"服务拒绝凭证，请检查授权。",
+        PROVIDER_PAYMENT_REQUIRED:"服务要求付费，本次未自动购买或充值。",
+        PROVIDER_FORBIDDEN:"服务未授权此操作。",
+        PROVIDER_NOT_FOUND:"服务地址或模型不存在，请核对配置。",
+        PROVIDER_RATE_LIMITED:"供应商限制了请求速率或额度，不会自动重试。",
+        PROVIDER_TIMEOUT:"检测超时，实际执行结果未知。",
+        PROVIDER_CANCELLED:"检测已取消，供应商实际停止状态未知。",
+        PROVIDER_MODEL_MISMATCH:"响应模型身份与保存配置不一致。",
+        PROVIDER_INVALID_RESPONSE:"检测回执不能确认。",
+        PROVIDER_UNSUPPORTED:"该协议或模型能力未接入此检测。",
+        PROVIDER_BUSY:"模型正在处理其他请求，未自动排队。",
+        MODEL_CONFIGURATION_CHANGED:"模型配置已变化，请重新读取后确认。",
+        MODEL_PROBE_REQUEST_CONFLICT:"此检测已受理或结果未知，不会再次发送同一请求。",
+      };
+      throw new ApiError(response.status,typeof code==="string"&&Object.hasOwn(messages,code)?messages[code]:"检测未通过或结果未知。不会自动重试。");
+    }
     if (operation.startsWith("public_research_")) {
       const reason=(response.body as {reason_code?:unknown}|null)?.reason_code;
       throw Object.assign(new ApiError(response.status,"公开检索请求未完成。"),{
@@ -361,7 +390,7 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       && refusal.operation === (operation === "machine_answer" ? "answer" : "retest")
       && refusal.execution_state === "UNVERIFIED" && refusal.answer_published === false) {
       const reasons:Record<string,string> = {
-        MODEL_CALL_FAILED:"模型服务调用失败", MODEL_CALL_TIMEOUT:"模型服务调用超时", NO_FINAL_ANSWER:"模型未返回最终答案",
+        PROVIDER_INVALID_DESTINATION:"模型推理目的地无法核对", MODEL_CALL_FAILED:"模型服务调用失败", MODEL_CALL_TIMEOUT:"模型服务调用超时", NO_FINAL_ANSWER:"模型未返回最终答案",
         EMPTY_ANSWER:"模型答案为空", WORKER_TIMEOUT:"模型执行超时", OUTPUT_LIMIT:"模型输出超过限额",
         INVALID_OUTPUT:"模型输出格式无效", PIPE_DRAIN_FAILED:"模型进程输出收尾未确认", WORKER_FAILED:"模型执行失败",
       };
@@ -421,12 +450,16 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     try { checkRelationProvenance(response.body); return response.body as T; }
     catch { throw new ApiError(502, "关系来源回读格式不兼容。", "incompatible"); }
   }
+  if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
+    try{return assertModelConfigurationDto<T>(operation==="model_configuration_probe"?"ModelProbeReceipt":"ModelProbeCancelReceipt",response.body);}
+    catch{throw new ApiError(502,"检测回执格式不兼容，实际结果未知。","incompatible");}
+  }
   const schema = responseSchemas[operation];
   if (["ui_state_read", "ui_state_write", "ui_state_clear_saved", "ui_state_clear_job", "ui_state_clear_machine", "ui_state_recover"].includes(operation)) {
     try { return assertUiWorkingState<T>("Read", response.body); }
     catch { throw new ApiError(502, "工作草稿保全回读格式无效，当前编辑内容仍保留。", "incompatible"); }
   }
-  try { return operation === "ai_assets_list" || operation === "ai_asset_packet" ? assertAiAssetDto<T>(operation === "ai_assets_list" ? "AiAssetsPage" : "AssetPacketResponse",response.body) : operation === "collection_query" ? assertCollectionDto<T>("CollectionQueryDto",response.body) : teachingResponses[operation] ? assertTeachingDto<T>(teachingResponses[operation]!,response.body) : schema ? assertCoreDto<T>(schema, response.body) : response.body as T; }
+  try { return operation === "ai_assets_list" || operation === "ai_asset_packet" ? assertAiAssetDto<T>(operation === "ai_assets_list" ? "AiAssetsPage" : "AssetPacketResponse",response.body) : operation === "collection_query" ? assertCollectionDto<T>("CollectionQueryDto",response.body) : teachingResponses[operation] ? assertTeachingDto<T>(teachingResponses[operation]!,response.body) : (operation === "model_configuration_get" || operation === "model_configuration_put" || operation === "model_configuration_resolve") && schema ? assertModelConfigurationDto<T>(schema, response.body) : schema ? assertCoreDto<T>(schema, response.body) : response.body as T; }
   catch { throw new ApiError(502, "本地核心内容结构不兼容。", "incompatible"); }
 }
 

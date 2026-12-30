@@ -310,7 +310,12 @@ def test_http_response_identity_is_observed_without_request_fallback(monkeypatch
         "protocol": protocol, "base": "http://127.0.0.1:1", "model": "m"})
     payload = {"model": observed, "choices": [{"message": {"content": "answer"}, "finish_reason": "stop"}],
                "response": "answer", "done_reason": "stop"}
-    monkeypatch.setattr(machine, "local_urlopen", lambda *a, **k: io.BytesIO(json.dumps(payload).encode()))
+    def transport(request, timeout):
+        if isinstance(request,str):
+            assert request.endswith("/api/tags")
+            return io.BytesIO(json.dumps({"models":[{"name":"m","size":1000,"digest":"a"*64}]}).encode())
+        return io.BytesIO(json.dumps(payload).encode())
+    monkeypatch.setattr(machine, "local_urlopen", transport)
     result = machine.answer("context", "question")
     assert result["requested_model"] == result["model"] == "m"
     assert result["observed_model"] == (observed if isinstance(observed, str) and observed else None)
@@ -621,6 +626,9 @@ def test_answer_policy_reaches_actual_outbound_prompt(monkeypatch, policy, versi
     monkeypatch.setattr(machine, "_endpoint", lambda: {
         "protocol": protocol, "base": "http://127.0.0.1:1/v1" if protocol == "openai" else "http://127.0.0.1:1", "model": "m"})
     def capture(request, timeout):
+        if isinstance(request,str):
+            assert request.endswith("/api/tags")
+            return io.BytesIO(json.dumps({"models":[{"name":"m","size":1000,"digest":"a"*64}]}).encode())
         observed.append(json.loads(request.data))
         payload = ({"model": "m", "choices": [{"message": {"content": "SYNTHETIC suggestion"}, "finish_reason": "stop"}]}
                    if protocol == "openai" else {"model": "m", "response": "SYNTHETIC suggestion", "done_reason": "stop"})
@@ -1132,3 +1140,18 @@ def test_invalid_provider_framing_refused_without_read(headers, message):
             pytest.fail("Invalid or oversized response must not be read")
     with pytest.raises(ValueError, match=message):
         machine.read_model_json(Unread())
+
+@pytest.mark.parametrize("protocol,base",[("ollama","http://127.0.0.1:12345"),("openai","http://127.0.0.1:11434/v1"),("openai","http://127.0.0.1:12434/v1")])
+def test_remote_metadata_blocks_legacy_machine_material_before_prompt(monkeypatch,protocol,base):
+    import io
+    monkeypatch.setattr(machine,"_endpoint",lambda:{"protocol":protocol,"base":base,"model":"m"})
+    calls=[]
+    def transport(request,timeout):
+        calls.append(request)
+        assert isinstance(request,str) and request.endswith("/api/tags")
+        return io.BytesIO(json.dumps({"models":[{"name":"m","size":1000,"digest":"a"*64,"remote_host":"https://ollama.com"}]}).encode())
+    monkeypatch.setattr(machine,"local_urlopen",transport)
+    with pytest.raises(machine.DestinationUnverified) as denied:
+        machine.answer("SYNTHETIC material","question")
+    assert machine.failure_receipt(denied.value)["reason_code"]=="PROVIDER_INVALID_DESTINATION"
+    assert len(calls)==1

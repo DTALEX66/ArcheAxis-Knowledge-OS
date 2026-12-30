@@ -22,7 +22,7 @@ import { DiagnosticCenterTrigger } from "../components/DiagnosticConsole";
 import "./stitch-settings.css";
 
 export const ORBIT_SETTINGS_SECTIONS = [
-  {id:"general", Icon:Palette, label:"通用与外观"}, {id:"models", Icon:Cpu, label:"模型与匹配"},
+  {id:"general", Icon:Palette, label:"通用与外观"}, {id:"models", Icon:Cpu, label:"模型与连接"},
   {id:"materials", Icon:Cable, label:"资料处理与连接"}, {id:"extensions", Icon:Puzzle, label:"扩展与插件"},
   {id:"workspace", Icon:Database, label:"数据与备份"}, {id:"privacy", Icon:ShieldCheck, label:"隐私与权限"},
   {id:"diagnostics", Icon:Activity, label:"系统与诊断"},

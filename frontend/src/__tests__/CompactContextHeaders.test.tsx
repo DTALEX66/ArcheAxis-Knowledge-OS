@@ -16,7 +16,7 @@ function rect(element:HTMLElement){
 it("puts P19's destination heading inside the current business pane without duplicating its glass; every tab stays named",async()=>{
  const user=userEvent.setup();
  render(<StitchSettingsSpace/>);
- for(const name of ["通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"]){
+ for(const name of ["通用与外观","模型与连接","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"]){
    await user.click(screen.getByRole("tab",{name}));
    const pane=screen.getByRole("tabpanel",{name});
    const heading=within(pane).getByRole("heading",{name,level:2});

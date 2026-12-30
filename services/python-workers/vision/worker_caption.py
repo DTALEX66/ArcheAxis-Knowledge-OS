@@ -34,7 +34,7 @@ from http.client import HTTPException
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from local_http import MAX_MODEL_RESPONSE_BYTES, local_urlopen, read_identity_body
+from local_http import MAX_MODEL_RESPONSE_BYTES, local_urlopen, read_identity_body, preflight_local_model, LocalModelDestinationUnverified
 
 ENGINE = "python-worker-caption"
 ENGINE_VERSION = "0.2.0"
@@ -208,10 +208,15 @@ def _call(endpoint: dict, model: str, encoded: str, timeout_s: int, *, receipt: 
             "stream": False,
             "options": {"num_predict": 400},
         }
+    started = time.monotonic()
+    preflight_local_model(endpoint, model, timeout_s, opener=local_urlopen)
+    remaining = timeout_s - (time.monotonic()-started)
+    if remaining <= 0:
+        raise TimeoutError("local metadata consumed request budget")
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST")
-    with local_urlopen(request, timeout=timeout_s) as response:
+    with local_urlopen(request, timeout=remaining) as response:
         payload = json.loads(read_identity_body(response, MAX_MODEL_RESPONSE_BYTES).decode("utf-8"))
     if endpoint["protocol"] == "openai":
         message = (payload.get("choices") or [{}])[0].get("message", {})
@@ -275,6 +280,8 @@ def describe(image: Path, model: str | None = None, timeout_s: int = 300, *, req
                            http_status=exc.code) from exc
     except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
         raise _connection_failure(exc) from exc
+    except LocalModelDestinationUnverified as exc:
+        raise CaptionError("protocol_refused", "Local vision model destination not verified") from exc
     except (HTTPException, ValueError, TypeError, AttributeError, IndexError, KeyError) as exc:
         raise CaptionError("protocol_refused", "Local vision request or response violated the protocol") from exc
     except Exception as exc:  # noqa: BLE001

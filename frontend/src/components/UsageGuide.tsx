@@ -34,6 +34,6 @@ export function UsageGuidePanel({ scrollOwner }: { scrollOwner?: RefObject<HTMLE
       </li>)}
       </ol>
     </details>
-    <p className="usage-guide-note">可在「模型与匹配」配置本机模型，云端请求需逐次确认上传与费用。</p>
+    <p className="usage-guide-note">可在「模型与连接」配置本机模型，云端请求需逐次确认上传与费用。</p>
   </div>;
 }

@@ -1,7 +1,7 @@
 import {MaterialCompanion} from "./MaterialCompanion";
 import {materialModelFailureMessage} from "../api/machineFailure";
 import "./MaterialQuestionPanel.css";
-import {resolveProductModel,ModelBindingRequiredError} from "../runtime/modelBinding";
+import {configuredDestination,materialNeedsAsync,materialConsented,resolveProductModel,ModelBindingRequiredError} from "../runtime/modelBinding";
 import type {ModelLane,ResolvedModel} from "../api/generated/model-configuration-contract";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {coreCommand} from "../api/core";
@@ -9,7 +9,6 @@ import {assertMaterialQuestionDto} from "../api/generated/material-question";
 import type {MaterialContextDto,MaterialContextRequestDto,MaterialQuestionRequestDto,MaterialQuestionPreviewDto,MaterialQuestionPlanDto,MaterialQuestionJournalDto} from "../api/generated/material-question";
 import {RawReceiptButton} from "./DiagnosticConsole";
 import {FrozenRequestSummary} from "./FrozenRequestSummary";
-import {ModelConfigurationPanel} from "./ModelConfigurationPanel";
 import {AaosDialog} from "../design-system/AaosPrimitives";
 import {textareaOriginalRange,selectReadOnlyText} from "../presentation/originalTextSelection";
 import {sameValue} from "../presentation/exchangeProof";
@@ -18,11 +17,11 @@ import {boundMaterialPlan,boundMaterialStatus,checkedMaterialText,materialDigest
 type SavedQuestion={plan:MaterialQuestionPlanDto;digest:string};
 type MaterialHistory={verified:SavedQuestion[];unverified:number};
 type MaterialReadback="idle"|"reading"|"error"|{text:string};
-export function MaterialQuestionPanel({material,text,materialTitle,documentSource}:{material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource}){
+export function MaterialQuestionPanel({material,text,materialTitle,documentSource,onOpenModelSettings}:{material:MaterialContextDto;text:string;materialTitle?:string;documentSource?:DocumentSource;onOpenModelSettings?:()=>void}){
  const [question,setQuestion]=useState(""),[purpose,setPurpose]=useState("理解当前材料"),[range,setRange]=useState({start:0,end:0}),[plan,setPlan]=useState<Record<string,unknown>|null>(null),[receipt,setReceipt]=useState<Record<string,unknown>|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const [unconfirmedId,setUnconfirmedId]=useState<string|null>(null);
  const [lane,setLane]=useState<ModelLane>("fast");
- const [budgetEditorOpen,setBudgetEditorOpen]=useState(false),[budgetNeedsPreview,setBudgetNeedsPreview]=useState(false);
+ const [budgetNeedsPreview,setBudgetNeedsPreview]=useState(false);
  const [asynchronous,setAsynchronous]=useState(false);
  const [cloudProfile,setCloudProfile]=useState<ResolvedModel|null>(null);
  const [cloudUpload,setCloudUpload]=useState(false),[cloudCost,setCloudCost]=useState(false);
@@ -44,8 +43,8 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   if(autoDraft) setQuestion(value=>value===autoDraft?"":value);
   return ()=>{checkEpoch.current++;};
  },[contextKey,text,range.start,range.end,invalidRange]);
- useEffect(()=>{epoch.current++;setRestoreChoice(null);setHistory(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
- function invalidate(resetCloud=true){setRestoreChoice(null);setHistory(null);admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
+ useEffect(()=>{epoch.current++;setRestoreChoice(null);setHistory(null);admitted.current=null;frozen.current=null;setIssue(null);setInvalidRange(false);setPlan(null);setReceipt(null);setRange({start:0,end:0});setUnconfirmedId(null);setMessage("");setBusy(false);setBudgetNeedsPreview(false);setCloudProfile(null);setCloudUpload(false);setCloudCost(false);return()=>{epoch.current++;active.current=null;};},[contextKey,text]);
+ function invalidate(resetCloud=true){setRestoreChoice(null);setHistory(null);admitted.current=null;frozen.current=null;setIssue(null);setMessage("");setPlan(null);setReceipt(null);setBudgetNeedsPreview(false);if(resetCloud){setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}}
  function select(area:HTMLTextAreaElement){
   if(busy||unconfirmedId||active.current||companionConcealed)return;invalidate();setInvalidRange(false);
   if(area.selectionStart===area.selectionEnd){setRange({start:0,end:0});return;}
@@ -75,18 +74,19 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   const body:MaterialQuestionRequestDto={request_id:crypto.randomUUID(),material,selection:selected?await selectedRange():null,question,purpose,model:null,max_tokens:2048,timeout_s:120,preview:true,confirmed_plan_sha256:null,cloud_upload_confirmed:false,cloud_unknown_cost_confirmed:false};
   if(asynchronous)body.execution_mode="async";
   const resolved=await resolveProductModel("material",lane);if(e!==epoch.current)return;
-  if(resolved?.profile.protocol==="openai-buffered"){
+  if(materialNeedsAsync(resolved)){body.execution_mode="async";setAsynchronous(true);}
+  if(resolved&&configuredDestination(resolved)!=="local"){
    body.execution_mode="async";setAsynchronous(true);
-   if(JSON.stringify(cloudProfile)!==JSON.stringify(resolved)){setCloudProfile(resolved);setCloudUpload(false);setCloudCost(false);setMessage("请核对云端目的地和材料，并确认上传与未知费用后重新预览。");return;}
-   if(!cloudUpload||!cloudCost){setMessage("请先确认材料上传和未知费用。");return;}
-   body.cloud_upload_confirmed=true;body.cloud_unknown_cost_confirmed=true;
+   if(JSON.stringify(cloudProfile)!==JSON.stringify(resolved)){setCloudProfile(resolved);setCloudUpload(false);setCloudCost(false);setMessage(configuredDestination(resolved)==="cloud"?"请核对云端目的地和材料，并确认上传与未知费用后重新预览。":"请核对自建服务目的地与材料，确认上传后重新预览。");return;}
+   if(!materialConsented(resolved,cloudUpload,cloudCost)){setMessage(configuredDestination(resolved)==="cloud"?"请先确认材料上传和未知费用。":"请先确认材料上传至自建服务。");return;}
+   body.cloud_upload_confirmed=true;body.cloud_unknown_cost_confirmed=configuredDestination(resolved)==="cloud"&&cloudCost;
   }else{setCloudProfile(null);setCloudUpload(false);setCloudCost(false);}
   if(resolved){body.model_configuration=resolved;body.model=resolved.profile.model;body.max_tokens=resolved.profile.max_tokens;body.timeout_s=resolved.profile.timeout_s;}
   const result=await coreCommand<Record<string,unknown>>("material_question",{body});if(e!==epoch.current)return;
   const preview=assertMaterialQuestionDto<MaterialQuestionPreviewDto>("MaterialQuestionPreviewDto",result);
   if(await boundMaterialPlan(preview.plan,body,text,documentSource)!==preview.plan_sha256)throw Error("preview digest");
   if(e!==epoch.current)return;
-  frozen.current={...body,preview:false,confirmed_plan_sha256:preview.plan_sha256};setPlan(result);setBudgetEditorOpen(false);setBudgetNeedsPreview(false);setReceipt(null);setMessage("核对问题、范围、用途和模型目的地后确认提问。");
+  frozen.current={...body,preview:false,confirmed_plan_sha256:preview.plan_sha256};setPlan(result);setBudgetNeedsPreview(false);setReceipt(null);setMessage("核对问题、范围、用途和模型目的地后确认提问。");
  }catch(error){if(e===epoch.current){setIssue({origin:error,label:"材料提问准备失败"});setMessage(error instanceof ModelBindingRequiredError?error.message:"材料准备失败：请核对已保存版本、提取结果与模型配置。");}}finally{if(e===epoch.current)setBusy(false);}}
  async function receive(value:Record<string,unknown>,body:MaterialQuestionRequestDto,e:number,source:"submit"|"poll"|"manual"|"history"){
   const checked=await boundMaterialStatus(value,body);
@@ -124,7 +124,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
   }
   if(e===epoch.current&&active.current===body.request_id)setMessage("等待终态的时限已到；原请求保留，请显式查询，没有自动重试。");
  }
- async function execute(){const body=frozen.current;if(!body||busy||active.current||finished||invalidRange||unconfirmedId||budgetNeedsPreview||(body.model_configuration?.profile.protocol==="openai-buffered"&&(!body.cloud_upload_confirmed||!body.cloud_unknown_cost_confirmed)))return;const e=epoch.current;active.current=body.request_id;setRestoreChoice(null);setIssue(null);setUnconfirmedId(body.request_id);setBusy(true);try{
+ async function execute(){const body=frozen.current;if(!body||busy||active.current||finished||invalidRange||unconfirmedId||budgetNeedsPreview||!materialConsented(body.model_configuration,body.cloud_upload_confirmed,body.cloud_unknown_cost_confirmed))return;const e=epoch.current;active.current=body.request_id;setRestoreChoice(null);setIssue(null);setUnconfirmedId(body.request_id);setBusy(true);try{
   const result=await coreCommand<Record<string,unknown>>(body.execution_mode==="async"?"material_question_submit":"material_question",{body});if(e!==epoch.current)return;
   if(result.schema==="archeaxis.material-answer/v1"){await receive(result,body,e,"submit");return;}
   if(body.execution_mode!=="async")throw new Error("receipt");
@@ -178,8 +178,8 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
    const {request:body}=saved,selection=body.selection;
    ++checkEpoch.current;setReadback("idle");setCompanionConcealed(false);
    const recovered={...body,preview:false,confirmed_plan_sha256:digest};
-   setInvalidRange(false);frozen.current=recovered;setUnconfirmedId(body.request_id);setReceipt(null);setPlan({schema:"archeaxis.material-question-preview/v1",plan:saved,plan_sha256:digest});setQuestion(body.question);setPurpose(body.purpose);setLane(body.model_configuration?.lane??"fast");setAsynchronous(body.execution_mode==="async");setCloudProfile(body.model_configuration?.profile.protocol==="openai-buffered"?body.model_configuration:null);setCloudUpload(body.cloud_upload_confirmed===true);setCloudCost(body.cloud_unknown_cost_confirmed===true);setRange(selection?{start:selection.start_utf16,end:selection.end_utf16}:{start:0,end:0});
-   setBudgetEditorOpen(false);setBudgetNeedsPreview(false);
+   setInvalidRange(false);frozen.current=recovered;setUnconfirmedId(body.request_id);setReceipt(null);setPlan({schema:"archeaxis.material-question-preview/v1",plan:saved,plan_sha256:digest});setQuestion(body.question);setPurpose(body.purpose);setLane(body.model_configuration?.lane??"fast");setAsynchronous(body.execution_mode==="async");setCloudProfile(body.model_configuration&&configuredDestination(body.model_configuration)!=="local"?body.model_configuration:null);setCloudUpload(body.cloud_upload_confirmed===true);setCloudCost(body.cloud_unknown_cost_confirmed===true);setRange(selection?{start:selection.start_utf16,end:selection.end_utf16}:{start:0,end:0});
+   setBudgetNeedsPreview(false);
    await queryOriginal(recovered,e,"history");
  }
  async function queryOriginal(body:MaterialQuestionRequestDto,e:number,source:"history"|"manual"){
@@ -232,12 +232,13 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
     onChange={e=>{invalidate();setAsynchronous(e.target.checked);}}/>离开此页后继续提问（需保持程序运行）</label>
   <label>材料问题<input value={question} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();companionDraft.current=null;setQuestion(e.target.value);}}/></label>
   <label>提问用途<input value={purpose} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate();setPurpose(e.target.value);}}/></label>
-  {cloudProfile?<section aria-label="云端材料发送确认">
-    <p>目的地：{cloudProfile.profile.endpoint}（PUBLIC_HTTPS）</p>
+  {cloudProfile?<section aria-label={configuredDestination(cloudProfile)==="cloud"?"云端材料发送确认":"自建服务材料发送确认"}>
+    <p>目的地：{cloudProfile.profile.endpoint}（{configuredDestination(cloudProfile)==="cloud"?"PUBLIC_HTTPS":"PRIVATE_NETWORK"}）</p>
+    {configuredDestination(cloudProfile)==="self_hosted"&&cloudProfile.profile.endpoint.startsWith("http://")&&<p role="alert">此自建服务使用未加密 HTTP，请确认网络可信。</p>}
     <p>材料：{materialTitle||"当前已保存材料"}，{selected?"仅所选片段":"当前固定版本全文"}；同时发送问题与用途。</p>
-    <p>费用未知（unknown cost），暂无估算。</p>
-    <label className="material-check"><input type="checkbox" checked={cloudUpload} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate(false);setCloudUpload(e.target.checked);}}/>我确认向上述云端目的地上传本次材料与问题</label>
-    <label className="material-check"><input type="checkbox" checked={cloudCost} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate(false);setCloudCost(e.target.checked);}}/>我确认费用未知并继续本次请求</label>
+    {configuredDestination(cloudProfile)==="cloud"&&<p>费用未知（unknown cost），暂无估算。</p>}
+    <label className="material-check"><input type="checkbox" checked={cloudUpload} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate(false);setCloudUpload(e.target.checked);}}/>我确认向上述{configuredDestination(cloudProfile)==="cloud"?"云端目的地":"自建服务"}上传本次材料与问题</label>
+    {configuredDestination(cloudProfile)==="cloud"&&<label className="material-check"><input type="checkbox" checked={cloudCost} disabled={busy||!!unconfirmedId} onChange={e=>{invalidate(false);setCloudCost(e.target.checked);}}/>我确认费用未知并继续本次请求</label>}
   </section>:null}
   {invalidRange?<p role="alert">选区截断了字符，请重新选择完整的文字。</p>:
     !cloudProfile && !plan?<p className="material-scope">{selected?"提问范围 · 仅所选片段":"提问范围 · 固定版本全文"}</p>:null}
@@ -276,7 +277,7 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
         materialPresentation={materialTitle?{identity:material,title:materialTitle}:undefined}
         destinationCandidates={(plan.plan as {destination_candidates?:string[]}|undefined)?.destination_candidates}/>}
       <RawReceiptButton label="提问材料与目的地计划" payload={{schema:plan.schema,plan_sha256:plan.plan_sha256,request_id:frozen.current?.request_id}} category="runtime"/>
-      {(!finished||receipt.outcome==="failed") && <button disabled={busy||!!unconfirmedId||finished||budgetNeedsPreview||!!cloudProfile&&(!cloudUpload||!cloudCost)}
+      {(!finished||receipt.outcome==="failed") && <button disabled={busy||!!unconfirmedId||finished||budgetNeedsPreview||!!cloudProfile&&!materialConsented(cloudProfile,cloudUpload,cloudCost)}
         onClick={()=>void execute()}>确认发送本次提问</button>}
     </>}
     {busy&&active.current?<button onClick={()=>void cancel()}>取消材料提问</button>:null}
@@ -291,5 +292,5 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
       task_id:receipt.task_id,outcome:receipt.outcome,execution_state:receipt.execution_state,reason_code:receipt.reason_code,
       model:answer?.model??receipt.model,plan_sha256:receipt.plan_sha256,answer_sha256:receipt.answer_sha256,
       diagnostics:receipt.diagnostics,material}}/>:null}
-  {receipt?.outcome==="failed"&&receipt.reason_code==="material_no_final_answer"?<AaosDialog title="调整材料模型输出预算" description="保存后请重新预览并确认。原请求不会自动重试。" open={budgetEditorOpen} onOpenChange={open=>{setBudgetEditorOpen(open);if(open)setBudgetNeedsPreview(true);}} contentClassName="material-budget-dialog" trigger={<button type="button" disabled={busy||!!unconfirmedId}>调整材料模型输出预算</button>}><ModelConfigurationPanel key={frozen.current?.model_configuration?.lane??lane} materialBudgetLane={frozen.current?.model_configuration?.lane??lane}/><button type="button" onClick={()=>setBudgetEditorOpen(false)}>返回材料问答</button></AaosDialog>:null}</section>;
+  {receipt?.outcome==="failed"&&receipt.reason_code==="material_no_final_answer"?<div className="material-settings-guidance"><p>需要调整输出预算时，请在设置的模型与连接中修改已绑定的模型。原请求只读保留；修改后重新预览才会产生新请求。</p>{onOpenModelSettings&&<button type="button" disabled={busy||!!unconfirmedId} onClick={()=>{setBudgetNeedsPreview(true);onOpenModelSettings();}}>前往模型与连接</button>}</div>:null}</section>;
 }

@@ -1,3 +1,4 @@
+import { currentSettingsLabel } from "../presentation/settingsLabels";
 import {AaosSelect} from "../design-system/AaosSelect";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeftRight, BookOpen, ChevronRight, ClipboardList, Clock3, GitBranch, FileStack, FlaskConical, House, Layers, MapPin, Search, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
@@ -28,7 +29,7 @@ const sourceGlyphs: Readonly<Record<string,LucideIcon>> = {
   "蓝图交叉项":Layers, "调研补充":Search, "教学情境":BookOpen, "兼容方向":ArrowLeftRight,
 };
 const placementSettings: Readonly<Partial<Record<string, SettingsSection>>> = {
-  "通用与外观": "general", "模型与匹配": "models", "资料处理与连接": "materials",
+  "通用与外观": "general", "模型与匹配": "models", "模型与连接": "models", "资料处理与连接": "materials",
   "扩展与插件": "extensions", "数据与备份": "workspace", "隐私与权限": "privacy", "系统与诊断": "diagnostics",
 };
 
@@ -38,7 +39,7 @@ export function BusinessContract({id}:{id:string}) {
   const position=businessPositionFor(id);
   if (!position) return null;
   return <dl className="capability-business-contract" data-contract-id={id}>
-    <div><dt>业务位置</dt><dd>{position.businessOwner} / {position.secondary} / {position.host}</dd></div>
+    <div><dt>业务位置</dt><dd>{position.businessOwner} / {currentSettingsLabel(position.secondary)} / {position.host}</dd></div>
     <div><dt>可用范围</dt><dd>{position.status}</dd></div>
     <div><dt>业务对象</dt><dd>{position.object}</dd></div>
     <div><dt>来源与固定版本</dt><dd>{position.version}</dd></div>
@@ -82,7 +83,7 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
   const state = placement.recommendedDisplayState
     .replace("能力族声明 core_native", "所属能力声明：核心实现")
     .replace("能力族声明 worker_backed", "所属能力声明：工作器接入");
-  const location=`${position.businessOwner} / ${position.secondary} / ${position.host}`;
+  const location=`${position.businessOwner} / ${currentSettingsLabel(position.secondary)} / ${position.host}`;
   return <details className="org-entry-placement" data-planned-slot={future?.id}
     onToggle={event=>revealConditions(event.currentTarget)}
     onKeyDown={event=>{
@@ -109,7 +110,7 @@ function PlacementDisclosure({id, rowPageId, groupPageId, groupSection, onOpenPa
       ? <p className="org-future-status">计划位置已确定，接入、授权和运行验收完成后才提供操作入口。</p>
       : <p>目录只说明使用位置，不代表本项已接入、已授权或已独立通过运行验收。</p>}
     {settingsAction
-      ? <button type="button" onClick={()=>section && onSettingsSection?.(section)}>前往关联设置 · {position.secondary}</button>
+      ? <button type="button" onClick={()=>section && onSettingsSection?.(section)}>前往关联设置 · {currentSettingsLabel(position.secondary)}</button>
       : pageAction && target && <button type="button" onClick={()=>onOpenPage?.(target.id)}>前往关联页面 · {target.label}</button>}
   </details>;
 }
@@ -127,7 +128,7 @@ const notes: Record<string,string> = {
 
 // Keep discovery metadata separate from the formal runtime catalog and permissions.
 export const authoredTasks = taskGroups.map(({ area, step, relatedPage, items }) => {
-  const displayStep = area === "学习库" && step === "备课与课程生成" && relatedPage === "07" ? "学习素材与课程内容" : step;
+  const displayStep = area === "学习库" && step === "备课与课程生成" && relatedPage === "07" ? "学习素材与课程内容" : currentSettingsLabel(step);
   const authored = items.map(([id, source, title]) => ({ id, source, title, state: "" }));
   if (step === "知识库兼容性") authored.push(...directionTasks);
   const rows = authored.map(({ id, title, source, state }) => {
@@ -137,7 +138,7 @@ export const authoredTasks = taskGroups.map(({ area, step, relatedPage, items })
     const original = title || UI_CAPABILITY_INTENT[family]?.[Number(position) - 1] || id;
     const future = futureSlotFor(id);
     const label = future ? futureTitles[future.id] : capability ? capabilityDetailText(original) : original;
-    const aliases = step === "模型与匹配" ? "LM Studio Ollama" : "";
+    const aliases = step === "模型与匹配" ? "模型与连接 LM Studio Ollama" : "";
     const placement=capabilityPlacementFor(id);
     const business = businessPositionFor(id);
     const search = [id, original, label, source, area, step, displayStep, aliases, capability?.atlas.canonical_name,
@@ -160,7 +161,7 @@ function groupByBusiness() {
     const area=row.business?.businessOwner ?? authored.area;
     const step=row.business?.secondary ?? authored.displayStep;
     // Interoperability has 185 independent directions and its own evidence.
-    const displayStep=row.source==="兼容方向" ? "知识库兼容性" : step;
+    const displayStep=row.source==="兼容方向" ? "知识库兼容性" : currentSettingsLabel(step);
     const key=area+"/"+displayStep;
     const group=groups.get(key) ?? {area,step,displayStep,rows:[] as TaskRow[]};
     group.rows.push(row);
@@ -290,7 +291,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
   const common=pages.size===1 ? group.rows[0]?.business?.page : undefined;
   const page=common?.match(/^P[0-9]{2}$/) ? findUiPage(common.slice(1)) : undefined;
   const setting=page?.id==="19" ? placementSettings[group.step] : undefined;
-  const location=setting ? group.step : page?.label;
+  const location=setting ? currentSettingsLabel(group.step) : page?.label;
   const directions=page?.id==="16" && group.rows.every(row=>row.source==="兼容方向");
   const hosts=page?.id==="16" && !directions ? group.rows.map(row=>row.business?.host ?? "") : [];
   const exchangeSections=([
@@ -305,7 +306,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
     </summary>
     {group.area === "协作" && <p>从顶部「协作」查看本机交接与固定引用。跨端同步和外部审阅尚未接入。</p>}
     {setting && onSettingsSection
-      ? <button type="button" onClick={() => onSettingsSection(setting)}>相关页面 · {group.step}</button>
+      ? <button type="button" onClick={() => onSettingsSection(setting)}>相关页面 · {currentSettingsLabel(group.step)}</button>
       : directions && onOpenQualification ? null
       : (exchangeSections.length > 0 && onOpenExchangeSection) || (qualification && onOpenQualification) ? <>
         {onOpenExchangeSection && exchangeSections.map(([section,label])=>
@@ -326,7 +327,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
           <button type="button" onClick={()=>onOpenQualification(id)}>查看方向记录</button>}
         {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
         {rowPage?.implemented && !["17","18"].includes(rowPage.id) && onOpenPage && rowPage.id!==page?.id &&
-          <button type="button" onClick={() => rowSettingsSection&&onSettingsSection ? onSettingsSection(rowSettingsSection) : onOpenPage(rowPage.id)}>打开{rowSettingsSection&&onSettingsSection ? placement?.secondary : rowPage.label}</button>}
+          <button type="button" onClick={() => rowSettingsSection&&onSettingsSection ? onSettingsSection(rowSettingsSection) : onOpenPage(rowPage.id)}>打开{rowSettingsSection&&onSettingsSection ? currentSettingsLabel(placement?.secondary??"") : rowPage.label}</button>}
       </div>;
     })}
     {group.rows.length > size && <div className="org-pages">

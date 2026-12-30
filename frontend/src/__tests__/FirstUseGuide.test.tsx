@@ -128,11 +128,11 @@ it("keeps protected settings behind the navigation decision without completing a
   });
   render(<FirstUseGuide onPage={onPage} onSettingsSection={onSettingsSection} autoOpen={false} />);
   act(() => requestFirstUseGuide());
-  await user.click(within(dialog()).getByRole("button",{name:"打开模型与匹配"}));
+  await user.click(within(dialog()).getByRole("button",{name:"打开模型与连接"}));
   expect(dialog()).toBeVisible();
   expect(within(dialog()).getByText(/当前页面暂未切换/)).toBeVisible();
   mode="pending";
-  await user.click(within(dialog()).getByRole("button",{name:"打开模型与匹配"}));
+  await user.click(within(dialog()).getByRole("button",{name:"打开模型与连接"}));
   expect(onSettingsSection.mock.calls.at(-1)?.[0]).toBe("models");
   expect(dialog()).toBeVisible();
   act(() => accept?.());

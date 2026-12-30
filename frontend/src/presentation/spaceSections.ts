@@ -77,7 +77,7 @@ export const SPACE_SECTIONS: Readonly<Record<SpaceId, readonly SpaceSectionDef[]
   settings: [
     { id: "capabilities", label: "本机能力与健康", description: "打开能力目录并核对本机运行条件", state: "ready", route: {pageId:"17"} },
     { id: "details", label: "能力详情", description: "所选能力的前提、依赖与下一步", state: "ready", surface: "canonical_capabilities", region: "details" },
-    { id: "provider", label: "模型与匹配", description: "打开已有模型配置并分别核对连接与授权状态", state: "ready", route: {pageId:"19",settingsSection:"models"} },
+    { id: "provider", label: "模型与连接", description: "打开已有模型配置并分别核对连接与授权状态", state: "ready", route: {pageId:"19",settingsSection:"models"} },
   ],
 };
 

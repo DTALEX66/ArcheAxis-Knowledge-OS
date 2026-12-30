@@ -20,3 +20,15 @@ export async function resolveProductModel(purpose: ModelPurpose, lane: ModelLane
   }
   return resolved;
 }
+
+/** Transport protocol is not an authorization or proof of inference location. */
+export function configuredDestination(model: ResolvedModel | null | undefined): "local"|"self_hosted"|"cloud" {
+ return model?.provider?.destination??(model?.profile.protocol==="openai-buffered"?"cloud":"local");
+}
+export function materialNeedsAsync(model: ResolvedModel | null | undefined): boolean {
+ return !!model&&(!!model.options||configuredDestination(model)!=="local");
+}
+export function materialConsented(model:ResolvedModel|null|undefined, upload:boolean|undefined, cost:boolean|undefined):boolean {
+ const destination=configuredDestination(model);
+ return destination==="local"||!!upload&&(destination!=="cloud"||!!cost);
+}

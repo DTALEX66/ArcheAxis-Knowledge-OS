@@ -39,7 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from local_http import (  # noqa: E402
     MAX_MODEL_RESPONSE_BYTES, NoLocalRedirect as NoLocalRedirect,
-    local_urlopen, read_identity_body,
+    local_urlopen, read_identity_body, preflight_local_model, reject_known_cloud_model, LocalModelDestinationUnverified,
 )
 
 
@@ -53,6 +53,10 @@ class ModelCallFailure(RuntimeError):  # noqa: N818 - Preserve the existing impo
 
 class ModelCallTimeout(ModelCallFailure):
     reason_code = "MODEL_CALL_TIMEOUT"
+
+
+class DestinationUnverified(ModelCallFailure):
+    reason_code = "PROVIDER_INVALID_DESTINATION"
 
 
 class ContextLimitError(ModelCallFailure):
@@ -156,7 +160,7 @@ def failure_diagnostics(raw) -> dict:
 
 def failure_receipt(error: Exception) -> dict:
     code = getattr(error, "reason_code", "WORKER_FAILED")
-    if not isinstance(code, str) or code not in {"MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT", "NO_FINAL_ANSWER", "EMPTY_ANSWER", "INVALID_OUTPUT", "PROVIDER_CONTEXT_LIMIT"}:
+    if not isinstance(code, str) or code not in {"MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT", "NO_FINAL_ANSWER", "EMPTY_ANSWER", "INVALID_OUTPUT", "PROVIDER_CONTEXT_LIMIT", "PROVIDER_INVALID_DESTINATION"}:
         code = "WORKER_FAILED"
     receipt = {"schema": "archeaxis.machine-worker-failure/v1", "reason_code": code}
     diagnostics = failure_diagnostics(getattr(error, "diagnostics", None))
@@ -540,6 +544,7 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
     Returns text, finish reason, independently observed model identity and answer source.
     Missing response identity remains None; the request is never used as an observation.
     """
+    reject_known_cloud_model(model)
     if response_format is not None:
         response_format = normalize_response_format(response_format)
         if endpoint["protocol"] != "openai":
@@ -574,10 +579,15 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
         url, data=serialized, headers={"Content-Type": "application/json"}, method="POST")
     try:
         started = time.monotonic()
+        preflight_local_model(endpoint, model, timeout_s, opener=local_urlopen)
+        remaining = timeout_s - (time.monotonic()-started)
+        if remaining <= 0:
+            raise TimeoutError("local metadata consumed request budget")
+        started = time.monotonic()
         try:
             # open completes at response headers, NOT TTFT: connect/queue/prefill
             # and nonstream generation cannot be separated by this measurement.
-            response = local_urlopen(request, timeout=timeout_s)
+            response = local_urlopen(request, timeout=remaining)
         finally:
             measurements["http_open_elapsed_s"] = round(max(0, time.monotonic() - started), 4)
         with response:
@@ -673,6 +683,8 @@ def answer(context: str, question: str, model: str | None = None,
         check_context_limit(0, max_tokens, usage)
     except ContextLimitError:
         raise
+    except LocalModelDestinationUnverified as exc:
+        raise DestinationUnverified("Local model destination not verified", diagnostics) from exc
     except Exception as exc:  # noqa: BLE001
         diagnostics.update(failure_diagnostics(getattr(exc, "request_measurements", None)))
         diagnostics.update(elapsed_s=round(time.monotonic() - started, 2), error_type=type(exc).__name__)

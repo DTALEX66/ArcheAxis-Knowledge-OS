@@ -86,7 +86,11 @@ async fn machine_journal_clear_is_human_only_and_does_not_invoke_worker() {
 
 #[tokio::test]
 async fn actual_failure_status_and_clear_do_not_repeat_worker() {
-    for code in ["MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT"] {
+    for code in [
+        "MODEL_CALL_FAILED",
+        "MODEL_CALL_TIMEOUT",
+        "PROVIDER_INVALID_DESTINATION",
+    ] {
         let (dir, router, id) = fixture().await;
         std::fs::write(dir.path().join("answer.py"),"import json,sys\nfrom pathlib import Path\np=Path(__file__).with_suffix('.count')\np.write_text('1')\nprint(json.dumps({'schema':'archeaxis.machine-worker-failure/v1','reason_code':'REPLACE_REASON'}))\nsys.exit(1)\n".replace("REPLACE_REASON",code)).unwrap();
         let response = router

@@ -16,7 +16,7 @@ describe("Orbit27 formal settings assembly",()=>{
  it("has one default and seven tabs in order; each uses its matching panel",async()=>{
    const user=userEvent.setup();
    render(<StitchSettingsSpace hasUnsavedDrafts/>);
-   const labels=["通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"];
+   const labels=["通用与外观","模型与连接","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"];
    expect(within(screen.getByRole("tablist")).getAllByRole("tab").map(x=>x.textContent)).toEqual(labels);
    expect(screen.getByRole("tabpanel",{name:labels[0]})).toBeTruthy();
    for(const name of labels){await user.click(screen.getByRole("tab",{name}));expect(screen.getAllByRole("tabpanel")).toHaveLength(1);expect(screen.getByRole("tabpanel",{name})).toBeTruthy();}
@@ -38,7 +38,7 @@ describe("Orbit27 formal settings assembly",()=>{
  it("keeps model editing state, retains backup guard and has no fake policy or plugin toggles",async()=>{
    const user=userEvent.setup();
    render(<StitchSettingsSpace hasUnsavedDrafts/>);
-   await user.click(screen.getByRole("tab",{name:"模型与匹配"}));
+   await user.click(screen.getByRole("tab",{name:"模型与连接"}));
    const input=screen.getByRole("textbox",{name:"本地模型草稿"}) as HTMLInputElement;
    fireEvent.input(input,{target:{value:"草稿不会切页清除"}});
    await user.click(screen.getByRole("tab",{name:"数据与备份"}));
@@ -48,7 +48,7 @@ describe("Orbit27 formal settings assembly",()=>{
    expect(screen.getByRole("tabpanel")).toHaveTextContent(/登记的扩展可能尚未安装.*组件是否就绪.*当前工作区是否启用.*是否已授权本次操作/);
    await user.click(screen.getByRole("tab",{name:"隐私与权限"}));
    expect(within(screen.getByRole("tabpanel")).queryByRole("switch")).toBeNull();
-   await user.click(screen.getByRole("tab",{name:"模型与匹配"}));
+   await user.click(screen.getByRole("tab",{name:"模型与连接"}));
    expect(screen.getByRole("textbox")).toBe(input);
    expect(input.value).toBe("草稿不会切页清除");
  });
@@ -60,7 +60,7 @@ describe("Orbit27 formal settings assembly",()=>{
    await new Promise(resolve=>setTimeout(resolve,25));
    expect(start).toHaveFocus(); expect(start).toHaveAttribute("aria-selected","true");
    await user.keyboard("{ArrowDown}");
-   const models=screen.getByRole("tab",{name:"模型与匹配"}); await waitFor(()=>expect(models).toHaveFocus()); expect(models).toHaveAttribute("aria-selected","true");
+   const models=screen.getByRole("tab",{name:"模型与连接"}); await waitFor(()=>expect(models).toHaveFocus()); expect(models).toHaveAttribute("aria-selected","true");
    await user.keyboard("{End}");
    const end=screen.getByRole("tab",{name:"系统与诊断"}); await waitFor(()=>expect(end).toHaveFocus()); expect(end).toHaveAttribute("aria-selected","true");
    await user.keyboard("{Home}"); await waitFor(()=>expect(start).toHaveFocus()); expect(start).toHaveAttribute("aria-selected","true");
@@ -114,7 +114,7 @@ it("drops a palette preview when leaving General without changing other settings
  const field=screen.getByRole("textbox",{name:"强调色"});
  fireEvent.change(field,{target:{value:"#58408b"}});
  expect(document.documentElement.style.getPropertyValue("--appearance-accent")).toBe("#58408b");
- await user.click(screen.getByRole("tab",{name:"模型与匹配"}));
+ await user.click(screen.getByRole("tab",{name:"模型与连接"}));
  expect(document.documentElement.style.getPropertyValue("--appearance-accent")).toBe("");
  expect(field.isConnected).toBe(true);
  expect(screen.queryByRole("textbox",{name:"强调色"})).toBeNull();
@@ -131,8 +131,8 @@ it("drops a palette preview when leaving General without changing other settings
 it("keeps local model deployment plans in the model settings and leaves resource operations in the existing resource page",async()=>{
  const user=userEvent.setup(),open=vi.fn();
  render(<StitchSettingsSpace onOpenPage={open}/>);
- await user.click(screen.getByRole("tab",{name:"模型与匹配"}));
- const models=within(screen.getByRole("tabpanel",{name:"模型与匹配"}));
+ await user.click(screen.getByRole("tab",{name:"模型与连接"}));
+ const models=within(screen.getByRole("tabpanel",{name:"模型与连接"}));
  await user.click(models.getByText("本机服务与下载计划"));
  expect(models.getByText("已有配置计划")).toBeVisible();
  await user.click(screen.getByRole("tab",{name:"扩展与插件"}));

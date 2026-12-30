@@ -161,22 +161,16 @@ it.each([["fast",1024],["deep",2048]] as const)("SYNTHETIC recovers %s no-final-
   if(p.body.preview)return previewFor(p.body);
   return p.body.max_tokens===budget?answerFor(p.body.request_id,null,"material_no_final_answer",{finish_reason:"length"}):answerFor(p.body.request_id,"SYNTHETIC recovered final answer");
  });
- render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ const openSettings=vi.fn();render(<MaterialQuestionPanel material={material} text="saved material" onOpenModelSettings={openSettings}/>);
  fireEvent.change(screen.getByLabelText("材料模型通道"),{target:{value:lane}});fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"original question"}});fireEvent.click(screen.getByText("预览材料提问"));
  fireEvent.click(await screen.findByText("确认发送本次提问"));await screen.findByText(/模型在输出上限处停止/);
  const original=structuredClone(bridge.call.mock.calls.find(([op,p])=>op==="material_question"&&!p.body.preview)![1].body);
- fireEvent.click(screen.getByRole("button",{name:"调整材料模型输出预算"}));
- const dialog=screen.getByRole("dialog",{name:"调整材料模型输出预算"});
- expect(dialog).toHaveClass("material-budget-dialog");expect(within(dialog).getByRole("region",{name:"当前材料模型输出预算"})).toBeInTheDocument();
- expect(await screen.findByLabelText("最大输出 token")).toHaveValue(budget);
- expect(screen.getByText(new RegExp(`当前配置：chosen；模型：qwen3.5-4b；已保存预算：${budget}`))).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"前往模型与连接"}));
+ expect(openSettings).toHaveBeenCalledTimes(1);
+ expect(screen.queryByLabelText("最大输出 token")).toBeNull();
  expect(bridge.call.mock.calls.some(([op])=>op==="model_configuration_put")).toBe(false);
- fireEvent.change(screen.getByLabelText("最大输出 token"),{target:{value:"4096"}});fireEvent.click(screen.getByRole("button",{name:"保存材料输出预算"}));await screen.findByText(/请回到材料问答点击/);
- const saved=bridge.call.mock.calls.find(([op])=>op==="model_configuration_put")![1].body;
- expect(saved).toEqual({expected_revision:3,configuration:{...configuration,profiles:{...configuration.profiles,chosen:{...configuration.profiles.chosen,max_tokens:4096}}}});
- fireEvent.click(within(dialog).getByRole("button",{name:"返回材料问答"}));
- await waitFor(()=>expect(screen.queryByRole("dialog",{name:"调整材料模型输出预算"})).toBeNull());
- await waitFor(()=>expect(screen.getByRole("button",{name:"调整材料模型输出预算"})).toHaveFocus());
+ // Simulate the user's independent successful settings save; the business page itself cannot save any model.
+ bridge.configuration={...configuration,revision:4,profiles:{...configuration.profiles,chosen:{...configuration.profiles.chosen,max_tokens:4096}}};
  expect(screen.getByRole("region",{name:"原请求"})).toHaveTextContent(`最多 ${budget} token`);
  expect(screen.getByText("确认发送本次提问")).toBeDisabled();expect(screen.getByLabelText("材料问题")).toHaveValue("original question");
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="material_question"&&!p.body.preview)).toHaveLength(1);
@@ -190,21 +184,16 @@ it.each([["fast",1024],["deep",2048]] as const)("SYNTHETIC recovers %s no-final-
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="material_question"&&!p.body.preview)).toHaveLength(2);
 });
 
-it("SYNTHETIC Escape cancels an unsaved budget edit and returns focus without saving or repeating inference",async()=>{
+it("SYNTHETIC opening the central settings never edits or replays a recovered request",async()=>{
  const profile={endpoint:"http://127.0.0.1:1234/v1",protocol:"openai",model:"existing",credential_ref:null,max_tokens:2048,timeout_s:120};
  bridge.configuration={schema:"archeaxis.model-configuration/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",revision:1,profiles:{local:profile},bindings:[{purpose:"material",lane:"fast",profile_id:"local"}]};
  const request={request_id:"real-shape-failed",material,selection:null,question:"old question",purpose:"understand",model:"existing",max_tokens:2048,timeout_s:120,preview:false,confirmed_plan_sha256:null};
  bridge.call.mockImplementation(async(op,p)=>{expect(op).toBe("material_question_status");return p.body.request_id===null?journalFor(request):answerFor(request.request_id,null,"material_no_final_answer");});
- const user=userEvent.setup();render(<MaterialQuestionPanel material={material} text="saved material"/>);
- await user.click(screen.getByRole("button",{name:"恢复本版材料的上次提问"}));
- const opener=await screen.findByRole("button",{name:"调整材料模型输出预算"});await user.click(opener);
- const input=await screen.findByLabelText("最大输出 token");await user.clear(input);await user.type(input,"4096");
- expect(screen.queryByRole("region",{name:"原请求"})).toBeNull();
- await user.keyboard("{Escape}");await waitFor(()=>expect(screen.queryByRole("dialog",{name:"调整材料模型输出预算"})).toBeNull());
- await waitFor(()=>expect(opener).toHaveFocus());expect(profile.max_tokens).toBe(2048);
+ const openSettings=vi.fn();render(<MaterialQuestionPanel material={material} text="saved material" onOpenModelSettings={openSettings}/>);
+ fireEvent.click(screen.getByRole("button",{name:"恢复本版材料的上次提问"}));
+ fireEvent.click(await screen.findByRole("button",{name:"前往模型与连接"}));
+ expect(openSettings).toHaveBeenCalledTimes(1);expect(screen.queryByLabelText("最大输出 token")).toBeNull();
  expect(screen.getByRole("region",{name:"原请求"})).toHaveTextContent("最多 2048 token");
- await user.click(opener);expect(await screen.findByLabelText("最大输出 token")).toHaveValue(2048);
- await user.click(screen.getByRole("button",{name:"返回材料问答"}));
  expect(bridge.call.mock.calls.every(([op])=>op==="material_question_status")).toBe(true);
 });
 it.each(["length","stop"])("explains a missing final answer with finish reason %s without retrying or exposing reasoning",async finishReason=>{
@@ -871,4 +860,29 @@ it("does not resurrect a pending companion read when explicitly restoring a same
  expect(screen.queryByLabelText("片段伴读")).toBeNull();
  expect(screen.getByLabelText("材料问题")).toHaveValue("以前所选的问题");
  expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["material_context_prepare","material_question_status","material_question_status"]);
+});
+
+it.each(["cloud","self_hosted","local"] as const)("structured provider %s uses real destination and consent, not protocol",async destination=>{
+ const cloud=destination==="cloud",external=destination!=="local";
+ const endpoint=cloud?"https://example.com":destination==="self_hosted"?"http://192.168.1.9:1234/v1":"http://127.0.0.1:1234/v1";
+ const protocol=cloud?"gemini":destination==="self_hosted"?"openai-buffered":"openai";
+ const credential_ref=cloud?"aak_cred_"+"a".repeat(32):null;
+ const profile={endpoint,protocol,credential_ref,model:"synthetic-provider",max_tokens:512,timeout_s:9};
+ const resolved={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"c".repeat(64),purpose:"material",lane:"fast",profile_id:"configured",profile,
+ provider:{name:"Synthetic",destination,protocol,endpoint,auth:cloud?"x-goog-api-key":"none",credential_ref},options:{provider_id:"synthetic",name:"Synthetic",context_tokens:4096,concurrency:1,capabilities:["text"],parameters:{}}};
+ bridge.configuration={revision:1,workspace_id:resolved.workspace_id,restore_epoch:"initial"};
+ bridge.call.mockImplementation(async(op,p)=>op==="model_configuration_resolve"?resolved:p.body.preview?previewFor(p.body):answerFor(p.body.request_id,"SYNTHETIC structured answer"));
+ render(<MaterialQuestionPanel material={material} text="saved material"/>);
+ fireEvent.change(screen.getByLabelText("材料问题"),{target:{value:"structured question"}});fireEvent.click(screen.getByText("预览材料提问"));
+ if(external){
+  await screen.findByRole("region",{name:cloud?"云端材料发送确认":"自建服务材料发送确认"});
+  expect(bridge.call.mock.calls.filter(([op])=>op==="material_question")).toHaveLength(0);
+  fireEvent.click(screen.getByLabelText(cloud?"我确认向上述云端目的地上传本次材料与问题":"我确认向上述自建服务上传本次材料与问题"));
+  if(cloud){fireEvent.click(screen.getByLabelText("我确认费用未知并继续本次请求"));}else{expect(screen.queryByLabelText("我确认费用未知并继续本次请求")).toBeNull();}
+  fireEvent.click(screen.getByText("预览材料提问"));
+ }
+ await screen.findByText("确认发送本次提问");
+ const request=bridge.call.mock.calls.find(([op])=>op==="material_question")![1].body;
+ expect(request).toMatchObject({execution_mode:"async",cloud_upload_confirmed:external,cloud_unknown_cost_confirmed:cloud,model_configuration:resolved});
+ fireEvent.click(screen.getByText("确认发送本次提问"));await screen.findByText("SYNTHETIC structured answer");
 });

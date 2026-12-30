@@ -332,7 +332,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
       <div className="capability-detail-cta">
         {onOpenPage && <Button variant="secondary" onClick={()=>onOpenPage("15")}>接入来源与运行设置</Button>}
         {usesModelSettings && onSettingsSection &&
-          <Button variant="secondary" onClick={()=>onSettingsSection("models")}>模型与匹配</Button>}
+          <Button variant="secondary" onClick={()=>onSettingsSection("models")}>模型与连接</Button>}
       </div>
       <ul>{selected.implementation.runtime_capabilities.map(capability => {
         const row=live?.get(capability);
