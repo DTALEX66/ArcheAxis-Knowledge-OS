@@ -473,6 +473,16 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
     monkeypatch.setattr(smoke, "verify_secondary_overlay_identity",
                         lambda page: {"evidence": "SYNTHETIC_BOOKKEEPING_ONLY"})
 
+    # Synthetic rect observations exercise inventory bookkeeping only.
+    def short_geometry(page, page_id):
+        surfaces = ([{"owner": "fixture", "marker": "compact", "h": 400, "tail": 200, "items": 3}]
+                    if page_id == "02" else [])
+        return {"active_views": 1, "semantic_matches": len(surfaces),
+                "status": "MEASURED" if surfaces else "NOT_APPLICABLE_NO_SHORT_STATE",
+                "compact_surfaces": surfaces, "excluded_long_lists": []}
+
+    monkeypatch.setattr(smoke, "measure_short_surface_geometry", short_geometry)
+
     class FakePage:
         def set_default_timeout(self, *_):
             pass
@@ -520,6 +530,9 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
     assert actual["status"] == "PARTIAL"
     assert len([entry for entry in actual["entries"] if "error" in entry]) == 4
     assert len([issue for issue in actual["issues"] if "large optical rim degraded" in issue]) == 4
+    assert len([issue for issue in actual["issues"] if "compact surface retained empty tail" in issue]) == 4
+    nonshort = next(entry for entry in actual["entries"] if entry["page"] == "07")
+    assert nonshort["geometry"]["short_surface_observation"]["status"] == "NOT_APPLICABLE_NO_SHORT_STATE"
     assert {entry["page"] for entry in actual["entries"]} == {f"{i:02d}" for i in range(1, 24)}
 
 
@@ -537,3 +550,43 @@ def test_sidebar_geometry_rejects_horizontal_duplicates_clipping_and_fold():
                        "settings_count": 2, "collapse_count": 2, "settings_fold_aligned": False}.items():
         with pytest.raises(AssertionError):
             gate.require_left_sidebar_geometry({**geometry, key: value})
+
+
+
+def test_short_surface_geometry_preserves_quantity_and_rejects_bad_marker_or_blank_tail():
+    gate = _load_smoke_module()
+    surface = {"owner": "fixture short owner", "marker": "compact", "h": 400, "tail": 32, "items": 3}
+
+    def observe(item):
+        return {"active_views": 1, "semantic_matches": 1, "status": "MEASURED",
+                "compact_surfaces": [item], "excluded_long_lists": []}
+
+    assert gate.short_surface_issues(observe(surface)) == []
+    assert gate.short_surface_issues(observe({**surface, "tail": 96})) == []
+    assert gate.short_surface_issues(observe({**surface, "h": 1000, "tail": 110})) == []
+    for item in ({**surface, "tail": 97}, {**surface, "h": 1000, "tail": 111}):
+        assert any("retained empty tail" in x for x in gate.short_surface_issues(observe(item)))
+    assert any("no visible compact surface" in x for x in gate.short_surface_issues(observe({**surface, "marker": ""})))
+    for item in ({**surface, "items": 0}, {**surface, "h": 0}, {**surface, "tail": float("nan")}, {**surface, "tail": 401}):
+        assert any("no valid readable content" in x for x in gate.short_surface_issues(observe(item)))
+
+
+def test_short_surface_geometry_distinguishes_long_scroll_content_and_natural_background_without_passing_them():
+    gate = _load_smoke_module()
+    no_state = {"active_views": 1, "semantic_matches": 0, "status": "NOT_APPLICABLE_NO_SHORT_STATE",
+                "compact_surfaces": [], "excluded_long_lists": []}
+    assert gate.short_surface_issues(no_state) == []
+    assert gate.short_surface_issues({**no_state, "active_views": 0})
+    assert gate.short_surface_issues({**no_state, "semantic_matches": 1})
+    assert gate.short_surface_issues({**no_state, "status": "MEASURED"})
+    genuine_long = {"owner": "list", "scroll_owner": "real scroll area", "row_count": 1000,
+                    "outside_rows": 960, "scroll_overflow_px": 22000, "overflow_y": "auto"}
+    long_only = {"active_views": 1, "semantic_matches": 1, "status": "NOT_APPLICABLE_LONG_LIST",
+                 "compact_surfaces": [], "excluded_long_lists": [genuine_long]}
+    assert gate.short_surface_issues(long_only) == []
+    for invalid in ({"row_count": 2}, {"outside_rows": 0}, {"scroll_overflow_px": 0}, {"overflow_y": "hidden"}):
+        assert any("unsupported long-list exclusion" in x for x in gate.short_surface_issues({
+            **long_only, "excluded_long_lists": [{**genuine_long, **invalid}]}))
+    short = {"owner": "short peer", "marker": "compact", "h": 400, "tail": 200, "items": 2}
+    mixed = {**long_only, "status": "MEASURED", "semantic_matches": 2, "compact_surfaces": [short]}
+    assert any("retained empty tail" in x for x in gate.short_surface_issues(mixed))

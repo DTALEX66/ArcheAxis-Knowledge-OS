@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -2585,6 +2586,117 @@ def verify_secondary_overlay_identity(page) -> dict:
     return {"inline_secondary": True, "overlay_identity": "SAME_DOM_CONTROLS", "content_before": collapsed_layout, "content_open": opened_layout, "focus_restored": True}
 
 
+# Select the currently visible business owner independently of its CSS marker.
+# A lost compact rule must not silently turn a short state into a pass;
+# the unused natural background outside its owner is not a panel tail.
+SHORT_SURFACE_SELECTORS = {
+    "02": ['.stitch-library-browser[data-sideglass-dock-frame] .sideglass-library-body:has(> .stitch-library-results[aria-label="已保存内容列表"]):not(:has(> .space-card[aria-label="知识账本"]:not([hidden])))'],
+    "03": ['.stitch-reader-page[data-stitch-library="reader"][data-reader-choice-density="confirmed-short"] > .stitch-reader-empty[data-glass-surface="pane"]'],
+    "04": ['.sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser[data-compact-directory="true"])'],
+    "06": ['.sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-path-overview)'],
+    "07": ['.sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-directory[data-compact-directory="true"]:not([hidden])):not(:has(.learning-directory details[open]))'],
+    "08": ['.stitch-teaching[data-sideglass-dock-frame] > .sideglass-teaching-body:has(> .sideglass-teaching-overview-scroll)'],
+    "11": ['.sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start[data-compact-directory="true"]):not(:has(.practice-start details[open],[aria-label="同对象练习与复习"]:not([hidden])))'],
+    "21": ['.sideglass-learning-body:has(> div:not([hidden]) > .stitch-expression-page[data-compact-directory="true"])'],
+    "22": ['.stitch-ai-space > .sideglass-stage-body:not([hidden]):has(.machine-history-workspace:is([data-history-empty="true"],[data-history-unavailable="true"]):not([hidden]))'],
+    "23": [
+        '.personal-assets .sideglass-stage-body:has(.resource-work .resource-feedback[role="alert"]):not(:has(.resource-scroll > ul))',
+        '.personal-assets .sideglass-stage-body:has(> .resource-work[data-resource-compact="single-filtered"]):not(:has(.resource-filters))',
+    ],
+}
+SHORT_SURFACE_SELECTORS.update({k: SHORT_SURFACE_SELECTORS["08"] for k in ("09", "10")})
+SHORT_SURFACE_SELECTORS["12"] = SHORT_SURFACE_SELECTORS["11"]
+SHORT_SURFACE_SELECTORS["20"] = ['.stitch-reader-page[data-stitch-library="history"] > .stitch-reader-empty[data-glass-surface="pane"]']
+
+
+def measure_short_surface_geometry(page, page_id: str) -> dict:
+    """Observe the same restored, painted sidebar state as its screenshot."""
+    return page.evaluate("""({id, selectors}) => {
+        const present = node => {
+            const r = node.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 &&
+              node.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) &&
+              !node.closest('[hidden],[inert],[data-sideglass-active-view="false"]');
+        };
+        const visible = node => {
+            const r = node.getBoundingClientRect();
+            return present(node) && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+        };
+        const views = [...document.querySelectorAll(
+            'main[aria-label="当前空间内容"] .space-view[data-space-page="' + id + '"]')].filter(visible);
+        const owners = [...new Set(views.flatMap(view => selectors.flatMap(selector =>
+            [...view.querySelectorAll(selector)].filter(visible))))];
+        const compact_surfaces = [], excluded_long_lists = [];
+        for (const owner of owners) {
+            const r = owner.getBoundingClientRect(), name = owner.className;
+            // A populated list truly scrolling beyond its scrollport is not
+            // a short state. Overflow alone does not excuse a clipped small
+            // list or an empty panel.
+            const long = [owner,...owner.querySelectorAll('*')].filter(visible).map(scroll => {
+                const overflowY = getComputedStyle(scroll).overflowY;
+                const overflow = scroll.scrollHeight - scroll.clientHeight;
+                if (!['auto','scroll'].includes(overflowY) || scroll.clientHeight <= 0 || overflow <= 2)
+                    return null;
+                const rows = [...scroll.querySelectorAll('li,[role="row"],[role="listitem"]')]
+                    .filter(present).filter(row => !row.parentElement.closest('li,[role="row"],[role="listitem"]'));
+                const top = scroll.getBoundingClientRect().top + scroll.clientTop;
+                const bottom = top + scroll.clientHeight;
+                const outside = rows.filter(row => {
+                    const b = row.getBoundingClientRect();
+                    return b.top < top-2 || b.bottom > bottom+2;
+                }).length;
+                return rows.length >= 8 && outside > 0 ?
+                    {owner:name, scroll_owner:scroll.className, row_count:rows.length,
+                     scroll_overflow_px:overflow, outside_rows:outside, overflow_y:overflowY} : null;
+            }).find(Boolean);
+            if (long) { excluded_long_lists.push(long); continue; }
+            const items = [...owner.querySelectorAll('h1,h2,h3,h4,p,li,button,input,select,textarea,summary,[role="alert"],[role="status"]')]
+                .filter(visible).filter(item => {
+                    const b = item.getBoundingClientRect();
+                    return b.top >= r.top-2 && b.bottom <= r.bottom+2 &&
+                      b.right > r.left && b.left < r.right;
+                });
+            const last = Math.max(r.top,...items.map(item=>item.getBoundingClientRect().bottom));
+            compact_surfaces.push({owner:name, marker:getComputedStyle(owner).getPropertyValue('--business-flow-density').trim(),
+                                   h:r.height, tail:Math.max(0,r.bottom-last), items:items.length});
+        }
+        return {active_views:views.length, semantic_matches:owners.length,
+          status:compact_surfaces.length ? 'MEASURED' : owners.length ? 'NOT_APPLICABLE_LONG_LIST' : 'NOT_APPLICABLE_NO_SHORT_STATE',
+          compact_surfaces, excluded_long_lists};
+    }""", {"id": page_id, "selectors": SHORT_SURFACE_SELECTORS.get(page_id, [])})
+
+
+def short_surface_issues(observed: dict) -> list[str]:
+    """Retain the original tail threshold; N/A is recorded, never a short-state pass."""
+    issues = []
+    surfaces = observed["compact_surfaces"]
+    long_lists = observed["excluded_long_lists"]
+    if observed["active_views"] < 1:
+        issues.append("compact state observation had no visible active business view")
+    if observed["semantic_matches"] != len(surfaces) + len(long_lists):
+        issues.append("compact state owner has no geometry or supported exclusion")
+    status = "MEASURED" if surfaces else "NOT_APPLICABLE_LONG_LIST" if long_lists else "NOT_APPLICABLE_NO_SHORT_STATE"
+    if observed["status"] != status:
+        issues.append("compact state observation status disagrees with evidence")
+    for item in long_lists:
+        if not (type(item["row_count"]) is int and item["row_count"] >= 8
+                and type(item["outside_rows"]) is int and 0 < item["outside_rows"] <= item["row_count"]
+                and type(item["scroll_overflow_px"]) in (int, float) and math.isfinite(item["scroll_overflow_px"])
+                and item["scroll_overflow_px"] > 2 and item["overflow_y"] in ("auto", "scroll")):
+            issues.append(f"compact state unsupported long-list exclusion {item}")
+    for surface in surfaces:
+        h, tail, items = surface["h"], surface["tail"], surface["items"]
+        if surface["marker"] != "compact":
+            issues.append(f"compact state had no visible compact surface {surface}")
+        if not (type(h) in (int, float) and math.isfinite(h) and h > 0
+                and type(tail) in (int, float) and math.isfinite(tail) and 0 <= tail <= h
+                and type(items) is int and items > 0):
+            issues.append(f"compact surface had no valid readable content {surface}")
+        elif tail > max(96, 0.11 * h):
+            issues.append(f"compact surface retained empty tail {surface}")
+    return issues
+
+
 def capture_page_layout_inventory(browser) -> dict:
     """Read-only visual inventory, separate from business-journey qualification."""
     inventory = []
@@ -2665,6 +2777,12 @@ def capture_page_layout_inventory(browser) -> dict:
                         }""")
                         require_left_sidebar_geometry(geometry)
                         entry["secondary_geometry"] = verify_secondary_overlay_identity(page)
+                        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                        short = measure_short_surface_geometry(page, page_id)
+                        geometry["short_surface_observation"] = short
+                        geometry["compact_surfaces"] = short["compact_surfaces"]
+                        for issue in short_surface_issues(short):
+                            issues.append(f"{label}/{theme}/P{page_id}: {issue}")
                         if geometry["bad_edge_rims"] or any(r["mode"] != "edge" for r in geometry["large_rims"]):
                             issues.append(f"{label}/{theme}/P{page_id}: large optical rim degraded or exceeded bounds {geometry}")
                         target = ARTIFACTS / f"inventory-{label}-{theme}-P{page_id}.png"
