@@ -16,8 +16,8 @@ export function workspaceEntryLabel(pageId?:string) {
   return entries.find(entry=>entry.page===pageId)?.label;
 }
 
-export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast, vertical=false, contextSlot }: {
-  vertical?: boolean; contextSlot?: ReactNode;
+export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast, vertical=false, contextSlot, utilitySlot }: {
+  vertical?: boolean; contextSlot?: ReactNode; utilitySlot?: ReactNode;
   mast?: (settings:ReactNode, navigation:ReactNode) => ReactNode;
   viewTools?: ReactNode;
   pageId?: string;
@@ -64,12 +64,12 @@ export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, m
     <AaosIcon name="Apps" size={19} /><span>全部页面</span>
   </button>;
   if(vertical) return <nav className="fusion-rail knowledge-vertical-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
-    <div className="tide-areas knowledge-primary-list">
+    <div className="knowledge-rail-scroll"><div className="tide-areas knowledge-primary-list">
       {entries.filter(item => item.kind === "primary").map(entry)}
       <ProjectHandoffReader/>
     </div>
-    {contextSlot}
-    <div className="knowledge-rail-utilities">{navigation}{settings}</div>
+    {contextSlot}</div>
+    <div className="knowledge-rail-utilities">{navigation}{settings}{utilitySlot}</div>
   </nav>;
   return <nav className="fusion-rail" aria-label="工作区入口" onKeyDown={navigateByKey}>
     <GlassSurface className="tide-areas" material="track">

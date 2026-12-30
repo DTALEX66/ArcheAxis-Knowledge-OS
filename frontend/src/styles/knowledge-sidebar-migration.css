@@ -107,11 +107,11 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand {flex:1 1 auto;min-width:0;min-height:44px;height:44px;margin:0}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand .fusion-brand-art {height:44px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand .aaos-brand-mark {object-fit:contain;object-position:left center}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .knowledge-rail-collapse {display:grid;place-items:center;width:32px;height:36px;flex:0 0 auto;border:1px solid var(--workspace-line);border-radius:8px;background:transparent;padding:0;margin:0;color:var(--commercial-fg)}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .knowledge-rail-collapse:focus-visible {outline:2px solid var(--aaos-accent);outline-offset:2px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-rail-utilities > .knowledge-rail-collapse {display:grid;place-items:center;width:32px;height:36px;flex:0 0 auto;border:1px solid var(--workspace-line);border-radius:8px;background:transparent;padding:0;margin:0;color:var(--commercial-fg)}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-rail-utilities > .knowledge-rail-collapse:focus-visible {outline:2px solid var(--aaos-accent);outline-offset:2px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row {flex-direction:column;gap:5px;margin-bottom:12px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .fusion-brand {width:100%;margin:0;flex:0 0 45px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .knowledge-rail-collapse {width:40px;height:36px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-rail-utilities > .knowledge-rail-collapse {width:40px;height:36px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] {--knowledge-sidebar-width:64px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {padding:9px 6px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand {height:45px;min-height:45px;margin-bottom:14px;overflow:hidden}
@@ -224,3 +224,24 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list button[aria-current="page"] {
   background:color-mix(in srgb,var(--commercial-panel) 91%,var(--aaos-text));color:var(--commercial-fg);border-radius:8px;box-shadow:inset 2px 0 var(--aaos-primary);
 }
+/* SUP: the live business rail is reparented through one stable portal carrier.
+   Expanded directory uses the existing sidebar surface, not another glass card. */
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory[hidden]{display:none!important}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory{min-width:0;flex:0 0 auto;overflow:visible}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory [data-sidebar-rail-inline] > :is(.aaos-secondary-rail,.aaos-tabs-rail){width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;padding:2px 0!important;position:relative!important;inset:auto!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important;border-radius:0!important}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory :is(.aaos-secondary-rail,.aaos-tabs-rail)>.optical-film{display:none!important}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory .aaos-rail-item{min-height:32px!important;font-size:12px;white-space:normal;height:auto;padding:7px 8px!important}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] [data-aaos-sidebar-rail-anchor]{background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] [data-aaos-sidebar-rail-anchor] > .aaos-sidebar-rail-carrier > :is(.aaos-secondary-rail,.aaos-tabs-rail){width:100%!important;max-width:none!important}
+
+/* The single expand/collapse control is pinned in bottom utilities; logo alone
+   stays at the top. Contents can scroll independently of the controls. */
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {position:relative;flex:0 0 auto;z-index:5}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {display:flex;justify-content:center!important;align-items:center;width:100%;height:36px;margin:0;background:transparent}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-brand-row {justify-content:center}
+
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .fusion-rail.knowledge-vertical-rail {overflow:hidden!important;min-block-size:0}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
+
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"]:not([data-knowledge-rail-collapsed="true"]) .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {justify-content:flex-start!important;gap:10px;padding-inline:10px}
+html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll > .knowledge-primary-list {flex:0 0 auto}

@@ -1,5 +1,6 @@
 import {findPageFocusHeading} from "../design-system/shell";
 import { useSideglassDock } from '../design-system/useSideglassDock';
+import {SidebarRailTransportContext} from '../design-system/SidebarRailTransport';
 import { useReferenceWorkspaceLayout } from '../design-system/useReferenceWorkspaceLayout';
 import { OpticalLayer, OpticalWall } from '../design-system/OpticalLayer';
 import { ClassroomLocation } from "../spaces/ReaderClassroom";
@@ -301,7 +302,8 @@ function AppBody() {
   const [knowledgeRailCollapsed,setKnowledgeRailCollapsed]=useState(false);
   const [compactRail,setCompactRail]=useState(()=>window.matchMedia?.("(max-width: 720px)").matches??false);
   const [drawerOpen,setDrawerOpen]=useState(false);
-  const sideglass = useSideglassDock(sideglassLayout);
+  const [directoryOutlet,setDirectoryOutlet]=useState<HTMLDivElement|null>(null);
+  const sideglass = useSideglassDock(sideglassLayout,!knowledgeRailCollapsed?directoryOutlet:null);
   const bindSideglass = useCallback((element:HTMLDivElement|null)=>{
     sideglass.bind(element);
     if(element)element.inert=recoveryOverWorkspace;
@@ -1512,11 +1514,13 @@ function AppBody() {
   // Desktop shell migration candidate: reuse the existing canonical route and guards.
   const sidebarLayout=!compactRail&&!learningFocus;
   const sidebarContext=<div className="fusion-sidebar-context">
-    <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail} onClick={sideglass.toggle}>
+    <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail||!knowledgeRailCollapsed} onClick={sideglass.toggle}>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg><span>当前工作区目录</span>
     </button>
+    <div className="knowledge-current-directory" ref={setDirectoryOutlet} hidden={knowledgeRailCollapsed||!sideglass.available}/>
   </div>;
-  const rail=<FusionWorkspaceRail vertical={sidebarLayout} contextSlot={sidebarContext} mast={sidebarLayout||compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
+  const collapseControl=<button type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>setKnowledgeRailCollapsed(value=>!value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg><span>{knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"}</span></button>;
+  const rail=<FusionWorkspaceRail vertical={sidebarLayout} contextSlot={sidebarContext} utilitySlot={sidebarLayout?collapseControl:undefined} mast={sidebarLayout||compactRail?undefined:mast} pageId={shownPage} onPage={(page,keepFocus)=>{
     const accepted=openPage(page,keepFocus);
     if(compactRail&&!keepFocus){
       drawerSelected.current=accepted&&page!==uiPageId;
@@ -1540,6 +1544,7 @@ function AppBody() {
   </>;
   return (
     <MotionConfig reducedMotion="user">
+    <SidebarRailTransportContext.Provider value={sidebarLayout}>
     <StitchResearchOutlet.Provider value={researchReference ? { host: referenceOpen && referenceVisible && showResearchPreview ? researchMaterialsHost : null, onLocate: openResearchPreview, onPreview: openResearchPreview, onDismiss: closeReference } : null}>
     <div className="app-shell fusion-workspace" data-retained-workspace data-fusion-workspace="true" data-sideglass-authority="owner" data-knowledge-sidebar={sidebarLayout?"true":undefined} data-knowledge-rail-collapsed={sidebarLayout&&knowledgeRailCollapsed?"true":undefined} data-cabin-page={uiPageId ?? ""} aria-hidden={recoveryOverWorkspace || undefined}
       ref={bindSideglass}>
@@ -1551,7 +1556,7 @@ function AppBody() {
             <img className="aaos-brand-mark" src={knowledgeRailCollapsed?sidebarBrandSymbol:sidebarBrandFull} alt="星环知识系统" width={knowledgeRailCollapsed?1536:3563} height={knowledgeRailCollapsed?1536:912} />
           </picture>
         </button>
-        <button type="button" className="knowledge-rail-collapse" aria-label={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} aria-expanded={!knowledgeRailCollapsed} title={knowledgeRailCollapsed?"展开主侧栏":"折叠主侧栏"} onClick={()=>setKnowledgeRailCollapsed(value=>!value)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 6v12m6-9-3 3 3 3"/></svg></button>
+
         </div>
         {rail}
       </aside>}
@@ -1671,6 +1676,7 @@ function AppBody() {
       {recoveryContent}
     </AaosDialog> : null}
     </StitchResearchOutlet.Provider>
+    </SidebarRailTransportContext.Provider>
     </MotionConfig>
   );
 }

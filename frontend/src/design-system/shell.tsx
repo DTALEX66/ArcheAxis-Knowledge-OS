@@ -5,6 +5,7 @@ import { GlassSurface } from "./GlassSurface";
 import { OpticalLayer } from "./OpticalLayer";
 import { AaosButton, AaosField } from "./AaosPrimitives";
 import "./shell.css";
+import {SidebarRailTransport} from "./SidebarRailTransport";
 
 /* One page frame, one rail, one control language.
    These components adapt the existing design system and the glass renderer;
@@ -137,7 +138,8 @@ export function SecondaryRail({ title, items, groups, label, className, children
       <span className="aaos-rail-label">{item.label}</span>
     </button>;
   };
-  return <GlassSurface as="nav" material="sidebar" className={classes("aaos-secondary-rail", className)} aria-label={label ?? title}>
+  const railClass=classes("aaos-secondary-rail", className);
+  return <SidebarRailTransport classes={railClass}><GlassSurface as="nav" material="sidebar" className={railClass} aria-label={label ?? title}>
     <RailStackContext.Provider value={stack}>
     <div className="aaos-rail-primary" hidden={!!visit}>
     {title ? <strong className="aaos-rail-title">{title}</strong> : null}
@@ -150,7 +152,7 @@ export function SecondaryRail({ title, items, groups, label, className, children
     </div>
     <div ref={panel} className="aaos-rail-subdrawer" hidden={!visit} />
     </RailStackContext.Provider>
-  </GlassSurface>;
+  </GlassSurface></SidebarRailTransport>;
 }
 
 /** Prefer the object heading when the open drawer repeats the navigation title.
@@ -169,7 +171,7 @@ export function findPageFocusHeading(host: ParentNode | null | undefined, pageId
     const row=heading.closest("[data-sideglass-redundant-navigation]");
     if(!row)return false;
     const frame=row.closest("[data-sideglass-dock-frame]");
-    if(frame)return frame.getAttribute("data-sideglass-dock-frame")==="open";
+    if(frame)return frame.getAttribute("data-sideglass-dock-frame")==="open"||frame.getAttribute("data-sidebar-rail-inline")==="true";
     // A route can commit one frame before the retained dock observer applies
     // its open/closed marker. An already visible navigation rail is enough
     // to prefer the real work heading while the overlay is visible.

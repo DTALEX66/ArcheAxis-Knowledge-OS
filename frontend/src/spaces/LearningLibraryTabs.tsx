@@ -127,7 +127,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
           if (++checks < 32) requestAnimationFrame(move);
           return;
         }
-        if (current && current !== previous && current !== document.body && !current.closest("[data-learning-library-tabs]")) return;
+        if (current && current !== previous && current !== document.body && !current.closest("[data-learning-library-tabs]")&&!list.current?.contains(current)) return;
         if (current?.matches("[role=tab]") && current !== previous) return;
         const visible = [...document.querySelectorAll<HTMLButtonElement>('[data-learning-library-tab="' + tab.id + '"][aria-selected="true"]')]
           .find(button => button.getClientRects().length > 0 && !button.closest("[hidden], [inert], [aria-hidden=true]"));
