@@ -674,6 +674,36 @@ describe("canonical content sample", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["complete short list",1,null,1,true],
+    ["short page with next cursor",4,"more",1,false],
+    ["missing snapshot count",undefined,null,1,false],
+    ["incomplete snapshot",9,null,1,false],
+    ["complete larger list",5,null,5,false],
+  ] as const)("only compacts P03 chooser for %s",async(_name,snapshot,cursor,count,compact)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const docs=Array.from({length:count},(_,index)=>({...doc,document_id:`choice_${index}`,title:`Choice ${index}`}));
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{
+      documents:docs,next_cursor:cursor,...(snapshot!==undefined?{snapshot_count:snapshot}:{})
+    }:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="reader" onReadSource={()=>true}/>);
+    await screen.findByRole("button",{name:"打开文档 Choice 0"});
+    const root=view.container.querySelector('.stitch-reader-page[data-stitch-library="reader"]')!;
+    if(compact)expect(root).toHaveAttribute("data-reader-choice-density","confirmed-short");
+    else expect(root).not.toHaveAttribute("data-reader-choice-density");
+    if(cursor)expect(screen.getByRole("button",{name:"加载更多文档"})).toBeEnabled();
+    // The true choice list remains its original scroll region and all its real controls.
+    expect(screen.getByRole("region",{name:"可滚动阅读资料"})).toContainElement(screen.getByRole("button",{name:"打开文档 Choice 0"}));
+  });
+  it("never marks a selected fixed-version document as a compact chooser",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id} onReadSource={()=>true}/>);
+    await waitFor(()=>expect(view.container.querySelector(".stitch-reader-workspace")).not.toBeNull());
+    expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="reader"]')).not.toHaveAttribute("data-reader-choice-density");
+    expect(view.container.querySelector(".stitch-reader-empty")).toBeNull();
+  });
+
   it.each(["archeaxis_imported_course_position","archeaxis_scene_position","unknown-scene-version"] as const)("opens a reserved course position (%s) by envelope identity read-only without creating a false draft",async(namespace)=>{
     const previous=bridge.call.getMockImplementation()!,route=vi.fn(),dirty=vi.fn();
     const position={...doc,document_id:"position_record",title:"普通名称不用于分类",source_id:null,source_revision:null,editor_json:{type:"doc",content:[],attrs:namespace==="archeaxis_imported_course_position"?{archeaxis_imported_course_position:{schema:"archeaxis.imported-course-position/v1",workspace_id:"workspace",course:{document_id:"course",version:1,content_sha256:hash},scene_order:1,learning_evidence:"NONE"}}:{archeaxis_scene_position:{schema:namespace==="unknown-scene-version"?"archeaxis.scene-position/v999":"archeaxis.scene-position/v1",workspace_id:"workspace",scene:{document_id:"scene",version:1,content_sha256:hash},step:1,learning_evidence:"NONE"}}},text_projection:""};

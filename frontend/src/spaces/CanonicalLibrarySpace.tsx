@@ -1993,10 +1993,19 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   </>:null;
   const readerStart=readerChooser && readerEmptyActions && !listError && !refreshingLists &&
     (purpose==="history" || (!sources.length && !readerBatchTools));
+  // The reader's source query is bounded by the server at 500; below that
+  // boundary it is a complete result. The document query is cursor-paged, so
+  // a short loaded page is not a short collection without the snapshot proof.
+  // Never infer size from visible DOM rows or virtualized/filtered results.
+  const readerChoiceCount=documents.length+sources.length;
+  const readerChoiceCompact=purpose==="reader"&&readerChooser&&!readerBatchTools&&!hasFilters&&
+    listHasSnapshot.current&&!refreshingLists&&!loadingDocuments&&!listError&&!nextDocumentCursor&&
+    documentSnapshotCount.current===documents.length&&visibleOriginals.length===sources.length&&
+    sources.length<500&&readerChoiceCount>0&&readerChoiceCount<=4;
   const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar"
     eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
     meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
-  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
+  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-choice-density={readerChoiceCompact?"confirmed-short":undefined} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
     {readerNavigation}
     {!readerUsesBusinessContext&&readerPageHeading}
     {noteRecovery}
