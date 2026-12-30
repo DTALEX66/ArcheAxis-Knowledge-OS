@@ -332,7 +332,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--sideglass-plane);backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
     box-shadow:var(--sideglass-directional-shadow);
   }
-  & .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail]:is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail),
+  & .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail]:is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail):where(:not([data-aaos-sidebar-rail-anchor])),
   & .space-view[data-space-page] [data-sideglass-dock-frame] > .aaos-page-rail[data-sideglass-managed-rail] > .aaos-secondary-rail {
     background:var(--sideglass-plane);
     backdrop-filter:var(--workbench-filter);box-shadow:var(--sideglass-directional-shadow);
@@ -1538,7 +1538,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .fusion-header .sideglass-mast-tools :is(.commercial-theme,[data-nav-kind=settings]) {
       min-width:42px;inline-size:42px;padding-inline:0;justify-content:center
     }
-    & .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail]:is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail),
+    & .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail]:is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail):where(:not([data-aaos-sidebar-rail-anchor])),
     & .space-view[data-space-page] [data-sideglass-dock-frame] > .aaos-page-rail[data-sideglass-managed-rail] > .aaos-secondary-rail {
       background:var(--sideglass-plane);border:1px solid var(--sideglass-edge);
       box-shadow:var(--sideglass-directional-shadow);backdrop-filter:var(--workbench-filter);

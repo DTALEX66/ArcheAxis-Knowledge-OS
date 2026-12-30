@@ -6,7 +6,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-knowledge-sidebar="true"]
   --sideglass-shell-gutter:16px;
   --sideglass-page-gap:16px;
   --sideglass-content-end:16px;
-  position:relative;display:grid!important;
+  position:relative;display:grid;
   grid-template-columns:var(--knowledge-sidebar-width) minmax(0,1fr);
   grid-template-rows:60px minmax(0,1fr);
   gap:0 var(--knowledge-shell-gap);padding:8px;
@@ -50,35 +50,35 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledg
   display:flex;min-width:0;inline-size:100%;align-items:center;
 }
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar :is(.tide-areas button,.fusion-navigation-trigger,button[data-nav-kind=settings],.sideglass-dock-toggle) {
-  display:flex!important;justify-content:flex-start;align-items:center;gap:10px;
+  display:flex;justify-content:flex-start;align-items:center;gap:10px;
   height:37px;min-height:37px;min-width:0;width:100%;
   padding:0 10px;border:0;border-radius:8px;background:transparent;box-shadow:none;
   font-size:13px;white-space:nowrap;text-align:left;color:var(--commercial-fg);
 }
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar :is(.tide-areas button,.fusion-navigation-trigger,button[data-nav-kind=settings],.sideglass-dock-toggle)[hidden] {display:none!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button[aria-current="page"] {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button[aria-current="page"] {
   background:linear-gradient(135deg,#f8fbffe5,#c9def5bf);color:#1556a3;font-weight:700;
   box-shadow:inset 0 1px #fff,0 2px 5px #5479a822;
 }
-html[data-aaos-theme="black"] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button[aria-current="page"] {
+html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button[aria-current="page"] {
   background:linear-gradient(135deg,#355477,#294367);color:#e1edff;box-shadow:inset 0 1px #ffffff30;
 }
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button :is(svg,span) {flex:none}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button span {display:inline!important;overflow:hidden;text-overflow:ellipsis}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas .aaos-nav-lens {display:none!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas button span {display:inline;overflow:hidden;text-overflow:ellipsis}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .tide-areas .aaos-nav-lens {display:none}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar button[data-nav-kind=settings] {margin-top:auto}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-sidebar-context {margin-top:8px;border-top:1px solid var(--workspace-line);padding-top:9px;flex:0 0 auto}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header {
-  grid-column:2;grid-row:1;position:relative;display:flex!important;align-items:center;
+  grid-column:2;grid-row:1;position:relative;display:flex;align-items:center;
   justify-content:space-between;flex-wrap:nowrap;min-width:0;min-height:60px;height:60px;
   padding:0 16px;gap:8px;border-radius:15px 15px 0 0;
   background:rgb(246 249 253 / .92);border:1px solid #ffffffaa;border-bottom:1px solid var(--workspace-line);
   box-shadow:inset 0 1px #ffffff9e;backdrop-filter:blur(16px);
 }
 html[data-aaos-theme="black"] .app-shell[data-knowledge-sidebar="true"] > .fusion-header {background:#2c333de8;border-color:#c5d0e02c;box-shadow:inset 0 1px #ffffff20}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header .fusion-location {display:flex!important;align-items:center;flex:1 1 auto;min-width:0;gap:6px;overflow:hidden;white-space:nowrap}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] > .fusion-header .fusion-location {display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:6px;overflow:hidden;white-space:nowrap}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header .fusion-location strong {font-size:14px;overflow:hidden;text-overflow:ellipsis}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header .fusion-location .orbit-location-root {display:inline!important;margin:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] > .fusion-header .fusion-location .orbit-location-root {display:inline;margin:0}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header .stitch-window-tools {margin:0 0 0 auto;flex:none}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .app-body {
   grid-column:2;grid-row:2;display:flex;min-width:0;min-height:0;overflow:hidden;
@@ -92,16 +92,16 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .app-center {min
  html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] :is(.fusion-header,.fusion-knowledge-sidebar,.app-body) {backdrop-filter:none;background:var(--workspace-panel);box-shadow:none}
 }
 /* Native-like vertical control layer, without a floating navigation capsule. */
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list {border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important;isolation:auto!important;padding:0!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list > :is(button,section) {justify-content:flex-start!important;align-items:center!important;inline-size:100%!important;max-inline-size:none!important;margin:0!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list button {justify-content:flex-start!important;padding-inline:11px!important;gap:10px!important;min-inline-size:0!important;text-align:left!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list button:not([aria-current="page"]) {background:none!important;box-shadow:none!important;border:0!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list {border:0;background:transparent;box-shadow:none;backdrop-filter:none;border-radius:0;isolation:auto;padding:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list > :is(button,section) {justify-content:flex-start;align-items:center;inline-size:100%;max-inline-size:none;margin:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list button {justify-content:flex-start;padding-inline:11px;gap:10px;min-inline-size:0;text-align:left}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-primary-list button:not([aria-current="page"]) {background:none;box-shadow:none;border:0}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {margin-top:auto;display:grid;gap:4px;border-top:1px solid var(--workspace-line);padding-top:7px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > button {margin:0!important;justify-content:flex-start!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > button {margin:0;justify-content:flex-start}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .fusion-sidebar-context {margin:12px 0 5px;padding:9px 0 0;min-width:0}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .sideglass-dock-toggle {max-width:none!important;box-shadow:none!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .fusion-location {position:relative!important;inset:auto!important;width:auto!important;height:auto!important;clip-path:none!important;display:flex!important;flex:1 1 auto;min-width:0;height:100%;font-size:13px;padding:0;align-self:center;align-items:center;background:none!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .tide-companion-trigger {order:2;margin:0!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .sideglass-dock-toggle {max-width:none;box-shadow:none}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] > .fusion-header > .fusion-location {position:relative;inset:auto;width:auto;clip-path:none;display:flex;flex:1 1 auto;min-width:0;height:auto;font-size:13px;padding:0;align-self:center;align-items:center;background:none}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] > .fusion-header > .tide-companion-trigger {order:2;margin:0}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] > .fusion-header > .stitch-window-tools {order:3}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row {display:flex;align-items:center;gap:6px;min-width:0;margin:0 0 14px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand {flex:1 1 auto;min-width:0;min-height:44px;height:44px;margin:0}
@@ -109,16 +109,16 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-brand-row > .fusion-brand .aaos-brand-mark {object-fit:contain;object-position:left center}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-rail-utilities > .knowledge-rail-collapse {display:grid;place-items:center;width:32px;height:36px;flex:0 0 auto;border:1px solid var(--workspace-line);border-radius:8px;background:transparent;padding:0;margin:0;color:var(--commercial-fg)}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-rail-utilities > .knowledge-rail-collapse:focus-visible {outline:2px solid var(--aaos-accent);outline-offset:2px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row {flex-direction:column;gap:5px;margin-bottom:12px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .fusion-brand {width:100%;margin:0;flex:0 0 45px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-rail-utilities > .knowledge-rail-collapse {width:40px;height:36px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] {--knowledge-sidebar-width:64px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {padding:9px 6px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand {height:45px;min-height:45px;margin-bottom:14px;overflow:hidden}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .fusion-brand-art {position:relative;width:45px;height:45px}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .aaos-brand-mark {position:static;width:100%;height:100%;object-fit:contain;object-position:center;transform:none}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar :is(.fusion-sidebar-caption,button>span) {display:none!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar :is(.knowledge-primary-list button,.knowledge-rail-utilities button,.sideglass-dock-toggle) {justify-content:center!important;padding:0!important;gap:0!important;margin:0!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row {flex-direction:column;gap:5px;margin-bottom:12px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-brand-row > .fusion-brand {width:100%;margin:0;flex:0 0 45px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .knowledge-rail-utilities > .knowledge-rail-collapse {width:40px;height:36px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] {--knowledge-sidebar-width:64px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar {padding:9px 6px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand {height:45px;min-height:45px;margin-bottom:14px;overflow:hidden}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .fusion-brand-art {position:relative;width:45px;height:45px}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .fusion-brand .aaos-brand-mark {position:static;width:100%;height:100%;object-fit:contain;object-position:center;transform:none}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar :is(.fusion-sidebar-caption,button>span) {display:none}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar :is(.knowledge-primary-list button,.knowledge-rail-utilities button,.sideglass-dock-toggle) {justify-content:center;padding:0;gap:0;margin:0}
 html[data-aaos-theme="black"] .app-shell[data-knowledge-sidebar="true"] {--commercial-panel:color-mix(in srgb,#232326 calc(100% - var(--aaos-ambient-strength,0)*100%),var(--aaos-ambient-tone,#232326));--sideglass-cool:#272729;--sideglass-edge-base:#ffffff22;--sideglass-edge:#ffffff28;--sideglass-plane:linear-gradient(145deg,#2a2a2ddd,#202023ea);--sideglass-control:linear-gradient(150deg,#313134,#252528);--sideglass-directional-shadow:0 8px 22px #0005,inset 0 1px #fff1;--sideglass-small-shadow:0 2px 8px #0004,inset 0 1px #fff2;--sideglass-rim-light:linear-gradient(140deg,#ffffff51,#ffffff18 30%,#ffffff07 70%,#ffffff33)}
 html[data-aaos-theme="black"] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar {background:linear-gradient(160deg,#2b2b2de8,#222224ef);border-color:#ffffff2b}
 html[data-aaos-theme="black"] .app-shell[data-knowledge-sidebar="true"] > .fusion-header {background:#232325f5;border-color:#ffffff22}
@@ -226,21 +226,20 @@ html[data-aaos-theme="black"] .app-shell.fusion-workspace[data-fusion-workspace]
 }
 /* SUP: the live business rail is reparented through one stable portal carrier.
    Expanded directory uses the existing sidebar surface, not another glass card. */
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory[hidden]{display:none!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .knowledge-current-directory[hidden]{display:none!important}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory{min-width:0;flex:0 0 auto;overflow:visible}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory [data-sidebar-rail-inline] > :is(.aaos-secondary-rail,.aaos-tabs-rail){width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;padding:2px 0!important;position:relative!important;inset:auto!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;overflow:visible!important;border-radius:0!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory :is(.aaos-secondary-rail,.aaos-tabs-rail)>.optical-film{display:none!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .knowledge-current-directory .aaos-rail-item{min-height:32px!important;font-size:12px;white-space:normal;height:auto;padding:7px 8px!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] [data-aaos-sidebar-rail-anchor]{background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] [data-aaos-sidebar-rail-anchor] > .aaos-sidebar-rail-carrier > :is(.aaos-secondary-rail,.aaos-tabs-rail){width:100%!important;max-width:none!important}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-current-directory > .aaos-sidebar-rail-carrier[data-sidebar-rail-inline] > :is(.aaos-secondary-rail,.aaos-tabs-rail){width:100%;min-width:0;max-width:none;height:auto;min-height:0;max-height:none;padding:2px 0;position:relative;inset:auto;background:transparent;border:0;box-shadow:none;backdrop-filter:none;overflow:visible;border-radius:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .knowledge-current-directory :is(.aaos-secondary-rail,.aaos-tabs-rail)>.optical-film{display:none}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail][data-aaos-sidebar-rail-anchor]{background:transparent;box-shadow:none;border:0;padding:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] [data-aaos-sidebar-rail-anchor] > .aaos-sidebar-rail-carrier > :is(.aaos-secondary-rail,.aaos-tabs-rail){width:100%;max-width:none}
 
 /* The single expand/collapse control is pinned in bottom utilities; logo alone
    stays at the top. Contents can scroll independently of the controls. */
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {position:relative;flex:0 0 auto;z-index:5}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {display:flex;justify-content:center!important;align-items:center;width:100%;height:36px;margin:0;background:transparent}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {display:flex;justify-content:center;align-items:center;width:100%;height:36px;margin:0;background:transparent}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-brand-row {justify-content:center}
 
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .fusion-rail.knowledge-vertical-rail {overflow:hidden!important;min-block-size:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .fusion-rail.knowledge-vertical-rail {overflow:hidden;min-block-size:0}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
 
 /* Expanded: settings left and the single collapse button directly to its right.
@@ -248,10 +247,10 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledg
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr) 36px}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .fusion-navigation-trigger {grid-column:1/-1;grid-row:1}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:2}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:2;grid-row:2;justify-content:center!important;padding:0!important}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr)}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:1;grid-row:2;width:100%}
-html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:3}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:2;grid-row:2;justify-content:center;padding:0}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities {grid-template-columns:minmax(0,1fr)}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > .knowledge-rail-collapse {grid-column:1;grid-row:2;width:100%}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"][data-knowledge-rail-collapsed="true"] .fusion-knowledge-sidebar .knowledge-rail-utilities > [data-nav-kind=settings] {grid-column:1;grid-row:3}
 html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar .knowledge-rail-scroll > .knowledge-primary-list {flex:0 0 auto}
 
 /* Inline secondary navigation is part of the primary sidebar material, not a
@@ -259,16 +258,16 @@ html[data-aaos-theme] .app-shell[data-knowledge-sidebar="true"] .fusion-knowledg
  * by both appearances. The original aria/selection and drill events remain. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .knowledge-current-directory {
   padding:0 3px;
-  & .aaos-secondary-rail {outline:none!important;box-sizing:border-box}
-  & .aaos-secondary-rail::before,& .aaos-secondary-rail::after,& .aaos-secondary-rail .aaos-nav-lens {display:none!important}
+  & .aaos-secondary-rail {outline:none;box-sizing:border-box}
+  & .aaos-secondary-rail::before,& .aaos-secondary-rail::after,& .aaos-secondary-rail .aaos-nav-lens {display:none}
   & :is(.aaos-rail-primary,.aaos-rail-subdrawer,.aaos-rail-list,.aaos-rail-group) {min-width:0;gap:3px}
   & :is(.aaos-rail-title,.aaos-rail-group>strong) {display:block;margin:2px 7px 6px;font-size:12px;font-weight:550;color:var(--aaos-muted);line-height:1.45;text-wrap:pretty}
-  & :is(.aaos-rail-item,[role="tab"]) {min-width:0;width:100%;min-height:32px;height:auto;padding:5px 8px!important;gap:7px;justify-content:flex-start;align-items:center;font-size:12px;line-height:1.45;color:var(--commercial-fg);background:transparent!important;border:1px solid transparent!important;border-radius:7px!important;box-shadow:none!important;backdrop-filter:none!important;text-align:start}
-  & :is(.aaos-rail-item,[role="tab"])::before,& :is(.aaos-rail-item,[role="tab"])::after {display:none!important}
+  & :is(.aaos-rail-item,[role="tab"]) {min-width:0;width:100%;min-height:32px;height:auto;padding:5px 8px;gap:7px;justify-content:flex-start;align-items:center;font-size:12px;line-height:1.45;color:var(--commercial-fg);background:transparent;border:1px solid transparent;border-radius:7px;box-shadow:none;backdrop-filter:none;text-align:start}
+  & :is(.aaos-rail-item,[role="tab"])::before,& :is(.aaos-rail-item,[role="tab"])::after {display:none}
   & :is(.aaos-rail-item,[role="tab"]) :is(svg) {flex:0 0 auto;width:16px;height:16px}
   & :is(.aaos-rail-item,[role="tab"]) .aaos-rail-label {min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.45}
-  & :is(.aaos-rail-item,[role="tab"]):not(:disabled):hover {background:var(--ax-hover)!important}
-  & :is(.aaos-rail-item,[role="tab"]):is([aria-current="page"],[aria-selected="true"],[aria-pressed="true"],[data-state="active"]) {background:var(--aaos-raised)!important;color:var(--commercial-fg);box-shadow:inset 2px 0 var(--aaos-primary)!important;font-weight:600}
+  & :is(.aaos-rail-item,[role="tab"]):not(:disabled):hover {background:var(--ax-hover)}
+  & :is(.aaos-rail-item,[role="tab"]):is([aria-current="page"],[aria-selected="true"],[aria-pressed="true"],[data-state="active"]) {background:var(--aaos-raised);color:var(--commercial-fg);box-shadow:inset 2px 0 var(--aaos-primary);font-weight:600}
   & :is(.aaos-rail-item,[role="tab"]):focus-visible {outline:2px solid var(--aaos-focus);outline-offset:-2px}
   & :is(.aaos-rail-item,[role="tab"]):disabled {opacity:.55}
 }

@@ -183,12 +183,66 @@ def check_settings_menu(page) -> list[dict[str, object]]:
     return boxes
 
 
+def check_sidebar_brand_identity(page, node, theme, viewport):
+    """SUP-055 uses exact transparent derivatives, painted contain-fit, not the old header logo."""
+    shell=page.locator('.app-shell[data-knowledge-sidebar="true"]')
+    collapsed=shell.get_attribute("data-knowledge-rail-collapsed")=="true"
+    name="AAOS-glass-sidebar-symbol.png" if collapsed else "AAOS-glass-sidebar-full.png"
+    asset=BRAND_ASSET_DIR/"brand"/name
+    mark=node.evaluate("""async img=>{
+      await img.decode();const bytes=await (await fetch(img.currentSrc)).arrayBuffer();
+      const hash=await crypto.subtle.digest('SHA-256',bytes);
+      const r=img.getBoundingClientRect(),s=getComputedStyle(img),side=img.closest('.fusion-knowledge-sidebar').getBoundingClientRect();
+      const scale=Math.min(r.width/img.naturalWidth,r.height/img.naturalHeight);
+      const w=img.naturalWidth*scale,h=img.naturalHeight*scale,x=r.x+(r.width-w)/2,y=r.y+(r.height-h)/2;
+      const clip={x:Math.floor(x),y:Math.floor(y),width:Math.ceil(x+w)-Math.floor(x),height:Math.ceil(y+h)-Math.floor(y)};
+      const canvas=document.createElement('canvas');canvas.width=clip.width;canvas.height=clip.height;
+      const ctx=canvas.getContext('2d');ctx.drawImage(img,x-clip.x,y-clip.y,w,h);
+      return {sha256:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
+       decoded:[img.naturalWidth,img.naturalHeight],box:[r.width,r.height],fit:[w,h],clip,
+       alpha:[...ctx.getImageData(0,0,canvas.width,canvas.height).data].filter((_,i)=>i%4===3),
+       contained:s.objectFit==='contain'&&s.objectPosition==='50% 50%'&&x>=side.left&&x+w<=side.right&&y>=side.top&&y+h<=side.bottom};
+    }""")
+    assert mark["sha256"]==sha256(asset.read_bytes()).hexdigest(),mark["sha256"]
+    assert mark["decoded"]==([1536,1536] if collapsed else [3563,912]),mark["decoded"]
+    assert mark["contained"] and min(mark["fit"])>=35,(theme,viewport,mark["box"],mark["fit"])
+    alpha=mark.pop("alpha")
+    painted=Image.open(BytesIO(page.screenshot(clip=mark["clip"],scale="css"))).convert("RGB")
+    pixels=list(painted.getdata())
+    assert len(pixels)==len(alpha)
+    def luminance(rgb):
+        values=[v/255 for v in rgb]
+        linear=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in values]
+        return sum(v*w for v,w in zip(linear,(.2126,.7152,.0722),strict=True))
+    ink=[luminance(pixel) for pixel,opacity in zip(pixels,alpha,strict=True) if opacity>=200]
+    background=[luminance(pixel) for pixel,opacity in zip(pixels,alpha,strict=True) if opacity==0]
+    assert ink and background,"sidebar logo lacks opaque or transparent paint"
+    backdrop=median(background)
+    levels=sorted((median(ink),backdrop))
+    mark["paint_contrast"]=(levels[1]+.05)/(levels[0]+.05)
+    assert mark["paint_contrast"]>=3,(theme,viewport,mark)
+    regions=[("emblem",0,1,0,1)] if collapsed else [("emblem",0,.40,0,1),("english",.41,1,0,.55),("chinese",.41,1,.55,1)]
+    for name,left,right,top,bottom in regions:
+        expected=set();visible=set()
+        for i,(pixel,opacity) in enumerate(zip(pixels,alpha,strict=True)):
+            y,x=divmod(i,painted.width)
+            if opacity<160 or not left<=x/painted.width<=right or not top<=y/painted.height<=bottom:continue
+            expected.add(y)
+            level=luminance(pixel)
+            if (max(level,backdrop)+.05)/(min(level,backdrop)+.05)>=3:visible.add(y)
+        assert expected and len(visible)>=math.ceil(len(expected)*.75),("clipped "+name+" wordmark",len(visible),len(expected),mark)
+        mark[name+"_visible_rows"]=len(visible)
+    return {"sidebar_mark":mark,"top_mark":mark}
+
+
 def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     """Read served artwork bytes, intrinsic ratio and painted contrast in the title bar."""
     svg = BRAND_ASSET_DIR / "brand" / "AAOS-2.svg"
     viewbox = [float(value) for value in ET.fromstring(svg.read_bytes()).attrib['viewBox'].split()]
     node = page.locator(".fusion-brand img")
     assert node.count() == 1 and node.is_visible(), viewport
+    if page.locator('.app-shell[data-knowledge-sidebar="true"]').count():
+        return check_sidebar_brand_identity(page,node,theme,viewport)
     mark = node.evaluate("""async img => {
         await img.decode();
         const bytes = await (await fetch(img.currentSrc)).arrayBuffer();
@@ -1183,6 +1237,8 @@ def check_status_accessibility(page) -> dict[str, object]:
     """Rendered status text, targets and actual focus shadows, including alpha composition."""
     layout = page.evaluate("""() => {
       const bar = document.querySelector('.stitch-window-tools').getBoundingClientRect();
+      const sidebar = document.querySelector('.app-shell[data-knowledge-sidebar="true"] .fusion-knowledge-sidebar');
+      const utility = sidebar?.querySelector('.knowledge-rail-utilities');
       const pill = document.querySelector('details.orbit-utilities > summary') ?? document.querySelector('.stitch-connection-state');
       const rect = pill.getBoundingClientRect();
       const lines = [...pill.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE && node.textContent.trim()).flatMap(node=>{
@@ -1191,18 +1247,25 @@ def check_status_accessibility(page) -> dict[str, object]:
       return {lines: new Set(lines).size,
         spillsAboveBar: Math.max(0, bar.top - rect.top),
         spillsBelowBar: Math.max(0, rect.bottom - bar.bottom),
-        controls: [...document.querySelectorAll('.stitch-window-tools > button, .stitch-window-tools .stitch-window-tool-settings')]
+        controls: [...document.querySelectorAll('.stitch-window-tools > button, .stitch-window-tools .stitch-window-tool-settings, .fusion-knowledge-sidebar .knowledge-rail-utilities > button')]
           .filter(el => el.checkVisibility())
           .map(el => { const r = el.getBoundingClientRect();
             const hit = document.elementFromPoint(r.x + r.width/2, r.y + r.height/2);
-            return {label: el.getAttribute('aria-label'), width: r.width, height: r.height,
-              reachable: el.contains(hit), inBar: r.left >= bar.left && r.right <= bar.right
-                && r.top >= bar.top && r.bottom <= bar.bottom}; })};
+            const owner = utility?.contains(el) ? utility.getBoundingClientRect() : bar;
+            return {location:utility?.contains(el) ? 'sidebar-utilities' : 'header', label: el.getAttribute('aria-label'), width: r.width, height: r.height,
+              reachable: el.contains(hit), inBar: r.left >= owner.left && r.right <= owner.right
+                && r.top >= owner.top && r.bottom <= owner.bottom}; })};
     }""")
     layout["viewport"] = page.viewport_size
     labels = {c["label"] for c in layout["controls"]}
     fusion = bool(page.locator("[data-fusion-workspace]").count())
     assert {"打开全局命令", "设置" if fusion else "界面与工具设置"} <= labels, layout
+    sidebar = page.locator('.app-shell[data-knowledge-sidebar="true"]')
+    if sidebar.count():
+        assert [c["location"] for c in layout["controls"] if c["label"]=="设置"] == ["sidebar-utilities"], layout
+        fold_label="展开主侧栏" if sidebar.get_attribute("data-knowledge-rail-collapsed")=="true" else "折叠主侧栏"
+        assert len([c for c in layout["controls"] if c["label"]==fold_label]) == 1, layout
+        assert page.get_by_role("button", name="设置", exact=True).count()==1, layout
     assert layout["lines"] == 1, layout
     assert layout["spillsAboveBar"] == layout["spillsBelowBar"] == 0, layout
     assert all(c["width"] >= 24 and c["height"] >= 24 and c["reachable"] and c["inBar"]
@@ -1218,7 +1281,7 @@ def check_status_accessibility(page) -> dict[str, object]:
 
     focus = []
     page.keyboard.press("Tab")  # establish keyboard modality for :focus-visible
-    controls = page.locator('.stitch-window-tools > button, .stitch-window-tools .stitch-window-tool-settings')
+    controls = page.locator('.stitch-window-tools > button, .stitch-window-tools .stitch-window-tool-settings, .fusion-knowledge-sidebar .knowledge-rail-utilities > button')
     for index in range(controls.count()):
         control = controls.nth(index)
         # A quarantined diagnostic control is disabled and deliberately unreachable by
@@ -1247,7 +1310,7 @@ def check_status_accessibility(page) -> dict[str, object]:
         style = control.evaluate("""el => {
           const s = getComputedStyle(el);
           const barLayers=[];
-          for(let parent=el.closest('.stitch-window-tools');parent;parent=parent.parentElement)
+          for(let parent=el.parentElement;parent;parent=parent.parentElement)
             barLayers.push({color:getComputedStyle(parent).backgroundColor,image:getComputedStyle(parent).backgroundImage});
           return {shadow: s.boxShadow, background: s.backgroundColor, barLayers,
             outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1
@@ -1322,7 +1385,30 @@ def check_current_destination(page) -> dict[str, object]:
         low, high = sorted((luminance(a), luminance(b)))
         return (high + .05) / (low + .05)
 
-    if page.locator("[data-sideglass-authority]").count():
+    if page.locator('.app-shell[data-knowledge-sidebar="true"]').count():
+        assert current.count()==1 and current.get_attribute("data-nav-kind")=="primary", style
+        assert not rail.locator(".aaos-nav-lens:visible").count(), "obsolete header lens leaked into sidebar"
+        assert current.evaluate("el=>Number(getComputedStyle(el).fontWeight)") >= 600
+        box=current.bounding_box()
+        icon=current.locator("svg").first.bounding_box()
+        assert box and icon and min(icon["width"],icon["height"])>=16
+        shot=Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+        def rgb(x,y):
+            return "rgb(%d, %d, %d)" % shot.getpixel((round(x),round(y)))
+        x=box["x"]+box["width"]*.8
+        fill=rgb(x,box["y"]+box["height"]/2)
+        top=rgb(x,box["y"]+8)
+        text=min(ratio(style["text"],fill),ratio(style["text"],top))
+        icon_fill=rgb(icon["x"]+icon["width"]+2,icon["y"]+icon["height"]/2)
+        pixels=[rgb(x,y) for x in range(round(icon["x"]),round(icon["x"]+icon["width"]))
+                 for y in range(round(icon["y"]),round(icon["y"]+icon["height"]))]
+        edge=sorted((ratio(pixel,icon_fill) for pixel in pixels),reverse=True)[11]
+        other=rail.locator('.knowledge-primary-list button[data-nav-kind=primary]:not([aria-current="page"])').first
+        inactive=other.evaluate("el=>({weight:Number(getComputedStyle(el).fontWeight),background:getComputedStyle(el).backgroundImage,shadow:getComputedStyle(el).boxShadow})")
+        selected=current.evaluate("el=>({weight:Number(getComputedStyle(el).fontWeight),background:getComputedStyle(el).backgroundImage,shadow:getComputedStyle(el).boxShadow})")
+        assert selected["weight"]>inactive["weight"] and (selected["background"]!=inactive["background"] or selected["shadow"]!=inactive["shadow"]), (selected,inactive)
+        style.update({"surface":fill,"rendered_persistent_cue":"sidebar selected row, semibold label and icon"})
+    elif page.locator("[data-sideglass-authority]").count():
         # The current destination uses a shared sliding lens, coloured icon
         # and semibold label. The old per-button underline no longer exists.
         lens = rail.locator(".tide-areas > .aaos-nav-lens")
@@ -1396,6 +1482,11 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
         ("compressed-target", '.command-trigger {width:13px!important;min-width:13px!important;max-width:13px!important;flex:0 0 13px!important;padding:0!important;border:0!important;box-sizing:border-box!important}', lambda: check_status_accessibility(page)),
         ("invisible-focus", '.stitch-window-tools button:focus-visible {outline:0!important;box-shadow:none!important}', lambda: check_status_accessibility(page)),
     )
+    if page.locator('.app-shell[data-knowledge-sidebar="true"]').count():
+        faults += (
+            ("missing-sidebar-settings", '.fusion-knowledge-sidebar button[data-nav-kind=settings] {display:none!important}', lambda: check_status_accessibility(page)),
+            ("compressed-sidebar-fold", '.fusion-knowledge-sidebar .knowledge-rail-collapse {max-width:13px!important;min-width:0!important}', lambda: check_status_accessibility(page)),
+        )
     for name, fault, checker in faults:
         if name.endswith('child-overflow'):
             page.evaluate("""selector => {
@@ -1794,6 +1885,40 @@ def check_top_navigation_actions(page, *, diagnostics_suspended: bool) -> None:
     finally:
         if menu.count() and menu.evaluate("el=>el.open"):
             menu.locator(":scope > summary").click()
+
+
+def check_sidebar_settings_and_fold(page) -> dict:
+    """SUP-055: prove actual bottom route, single fold and existing live secondary overlay."""
+    shell=page.locator('.app-shell[data-knowledge-sidebar="true"]')
+    assert shell.count()==1
+    side=shell.locator('.fusion-knowledge-sidebar')
+    primary=side.locator('.knowledge-primary-list')
+    labels=primary.locator('button[data-nav-kind=primary],section[aria-label="协作与交接"] > button')
+    assert labels.count()==7 and labels.evaluate_all("es=>es.map(e=>e.getAttribute('aria-label')||e.textContent.trim())")==["工作台","我的资源","资料库","学习库","研究库","AI库","协作"]
+    assert shell.locator('.fusion-header button[data-nav-kind=primary]').count()==0
+    settings=side.locator('.knowledge-rail-utilities > button[data-nav-kind=settings]')
+    fold=side.locator('.knowledge-rail-utilities > button.knowledge-rail-collapse')
+    assert page.get_by_role('button',name='设置',exact=True).count()==settings.count()==fold.count()==1
+    assert settings.get_attribute('data-page-id')=='19'
+    sb,fb=settings.bounding_box(),fold.bounding_box()
+    assert sb and fb and abs(sb["y"]-fb["y"])<=2 and fb["x"]>=sb["x"]+sb["width"]-1,(sb,fb)
+    for target in (settings,fold):
+        target.click(trial=True)
+        box=visible_control_box(target)
+        assert box["reachable"] and min(box["width"],box["height"])>=24,box
+    prior=shell.get_attribute('data-cabin-page')
+    assert prior
+    settings.click()
+    shell.locator('[data-space-page="19"]').wait_for(state="visible")
+    assert shell.get_attribute('data-cabin-page')=="19"
+    navigate_ui_page(page,"02")
+    shell.locator('[data-space-page="02"]').wait_for(state="visible")
+    side.locator(".knowledge-current-directory .aaos-sidebar-rail-carrier").wait_for(state="visible")
+    secondary=verify_secondary_overlay_identity(page)
+    assert secondary.get("inline_secondary"),secondary
+    navigate_ui_page(page,prior)
+    shell.locator(f'[data-space-page="{prior}"]').wait_for(state="visible")
+    return {"settings_route":"19","primary_count":labels.count(),"secondary":secondary}
 
 
 def check_shell_pointer_targets(page, *, diagnostics_suspended: bool = False) -> list[dict[str, object]]:
@@ -2875,6 +3000,7 @@ def main(dist: Path | None = None) -> None:
                     shot = ARTIFACTS / f"canonical-theme-{theme}-{label}.png"
                     page.screenshot(path=str(shot))
                     themes[theme] = {"brand": brand_identity[theme], "screenshot": _recorded(shot)}
+            sidebar_behavior=check_sidebar_settings_and_fold(page) if page.locator('.app-shell[data-knowledge-sidebar="true"]').count() else None
             select_ui_theme(page, "black")
             faults = status_fault_selftest(page, width, height, scale) if viewport == DESKTOP_MATRIX[0] else []
 
@@ -2932,7 +3058,7 @@ def main(dist: Path | None = None) -> None:
                 "brand_identity": brand_identity,
                 "shell_targets": shell_targets,
                 "current_destination": current_destination,
-                "status_fault_selftest": faults,
+                "status_fault_selftest": faults,"sidebar_behavior":sidebar_behavior,
                 "screenshot": _recorded(screenshot),
             }
             context.close()
@@ -2947,7 +3073,7 @@ def main(dist: Path | None = None) -> None:
     report = {
         "schema": "archeaxis/canonical-browser-smoke/v7",
         "status": "PASS",
-        "layout_contract": "AAOS-FUSION-WORKSPACE-SUP-037/038",
+        "layout_contract": "AAOS-FUSION-WORKSPACE-SUP-037/038/055",
         "evidence": "SIMULATED_HOST_CORE_FIXTURE",
         "source_revision": revision,
         "source_before": revision_before,
