@@ -392,3 +392,23 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 }
+
+/* A fully read, short original TXT/Markdown has no reason to create a blank
+   paper canvas. Retain the same selectable text and existing scroll owners;
+   the marker never appears on a draft, media viewer or anchored resume. */
+@media (min-width:1240px) and (min-height:700px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-original][data-reader-original-density="confirmed-short"]:not(:has(.p03-reader-aux details[open],.p03-original-stage details[open])) {
+  --sideglass-paper-min:0px;
+  block-size:auto;min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));align-self:start;
+  & > .p03-original-stage {
+    flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;
+    & > .stitch-reader-source-tools {
+      flex:0 1 auto;min-block-size:0;block-size:auto;align-content:start;
+      & > pre {
+        flex:0 0 100%;block-size:auto;min-block-size:0;max-block-size:none;
+        inline-size:100%;margin:0;padding:14px 20px;
+      }
+    }
+  }
+}
+}

@@ -146,6 +146,10 @@ describe("canonical content sample", () => {
     const title=await screen.findByRole("heading",{name:"来源 "+source.original_name});
     expect(title).toHaveAttribute("aria-current","true");
     const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+    expect(page).toHaveAttribute("data-reader-original-density","confirmed-short");
+    expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原文样板");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"创建可编辑草稿"})).toBeEnabled();
     const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
     expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
     expect(context).not.toContainElement(title);
@@ -169,6 +173,36 @@ describe("canonical content sample", () => {
       expect.objectContaining({label:"来源原件"}),expect.objectContaining({label:source.original_name,detail:"已保存原件"}),
     ]);
     expect(view.container.querySelector(".canonical-sources")).toBeNull();
+  });
+  it.each([
+    ["long bytes","原文样板".repeat(100)],
+    ["many short lines",Array.from({length:9},(_,i)=>"原文样板 "+i).join("\n")],
+  ])("P03 retains the full original reading surface for verified %s",async(_kind,content)=>{
+    const actual=createHash("sha256").update(content).digest("hex");
+    const longSource={...source,source_revision:actual,sha256:actual};
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="source_get")return longSource;
+      if(op==="source_original")return {source_id:longSource.source_id,name:longSource.original_name,
+        media_type:"text/plain",sha256:actual,content_base64:Buffer.from(content).toString("base64")};
+      return previous(op,payload);
+    });
+    render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...longSource,originalOnly:true}}/>);
+    const body=await screen.findByLabelText("并排原件正文");
+    expect(body.textContent).toBe(content);
+    expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-original-density");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+  });
+  it("P03 refuses a changed pinned revision rather than marking the original compact",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const changed=createHash("sha256").update("修改后的原文").digest("hex");
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>
+      op==="source_get"?{...source,source_revision:changed,sha256:changed}:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}}/>);
+    expect(await screen.findByText("固定版本不可用，未切换到新版。")).toBeVisible();
+    expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-original-density");
+    expect(screen.queryByLabelText("并排原件正文")).not.toBeInTheDocument();
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
   });
   it("SIMULATED P16 opens import after a cold start with a remembered document and honors explicit export",async()=>{
     const props={spaceId:"exchange" as const,uiPageId:"16",initialDocumentId:doc.document_id,onInspect:vi.fn(),onNavigate:vi.fn()};
@@ -1033,6 +1067,7 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={route==="document"?doc.document_id:undefined}
       initialSourceTarget={route==="source"?source:undefined}/>);
     expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-original-density");
     const original=screen.getByRole("button",{name:"原件"});
     if(original.getAttribute("aria-pressed")!=="true")fireEvent.click(original);
     expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原文样板");

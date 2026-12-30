@@ -1831,6 +1831,15 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
     </>:null}
     <button ref={parseButton} aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>{subtitleDesk && <Layers size={16} aria-hidden/>}解析原件并整理为知识候选</button>
     {researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent onOpenModelSettings={onOpenModelSettings} key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onEpubSeek={position=>setEpubSeek({sourceId:source.source_id,position})} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
+  // The bytes have already passed the original identity/hash check in open().
+  // Compact only a small, complete standalone plain-text reading surface;
+  // never a converted preview, fixed-location resume, or editable document.
+  const compactPlainOriginal=Boolean(purpose==="reader" && !document && standaloneRawText &&
+    source && original && bytes && /^(text\/plain|text\/markdown|text\/x-markdown)(?:;|$)/i.test(original.media_type) &&
+    bytes.byteLength<=1024 && new TextDecoder().decode(bytes).split(/\r\n|\n|\r/).length<=8 &&
+    source.source_revision===source.sha256 && original.sha256===source.sha256 && original.source_id===source.source_id &&
+    !subtitleDesk && !candidateEditing && !courseSource && !researchOrigin && !initialSourceTarget?.resume &&
+    !verifiedPlace && !busy && !failure && !auxiliary?.anchorsUnavailable);
   const originalReadingSurface=sourceContent&&!document?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body p03-original-stage">{sourceContent}</GlassSurface>:sourceContent;
   const readerSourceTools=subtitleDesk?<div className="cue-desk p03-cue-desk">
     <GlassSurface as="aside" material="sidebar" lens={false} className="cue-index sideglass-stage-body p03-cue-index" aria-label="字幕定位索引">{backToLibrary}{citations}{listControls}</GlassSurface>
@@ -2005,7 +2014,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar"
     eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
     meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
-  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-choice-density={readerChoiceCompact?"confirmed-short":undefined} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
+  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-choice-density={readerChoiceCompact?"confirmed-short":undefined} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-original-density={compactPlainOriginal?"confirmed-short":undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
     {readerNavigation}
     {!readerUsesBusinessContext&&readerPageHeading}
     {noteRecovery}
