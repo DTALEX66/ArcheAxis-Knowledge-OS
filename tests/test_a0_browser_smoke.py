@@ -468,6 +468,10 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
             raise RuntimeError("fixture route not reachable")
 
     monkeypatch.setattr(smoke, "navigate_ui_page", navigate)
+    # This test intentionally exercises bookkeeping only. Browser interaction
+    # is checked separately by the real inventory, not fabricated by FakePage.
+    monkeypatch.setattr(smoke, "verify_secondary_overlay_identity",
+                        lambda page: {"evidence": "SYNTHETIC_BOOKKEEPING_ONLY"})
 
     class FakePage:
         def set_default_timeout(self, *_):
@@ -483,7 +487,12 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
         def wait_for_function(self, *_, **__):
             pass
         def evaluate(self, *_):
-            return {"center_error": 0, "nav_rows": 1, "tool_right_gap": 24,
+            return {"primary_labels": ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"],
+                    "visible_primary_count": 7, "primary_columns": 1, "ordered_vertical": True,
+                    "all_targets_in_view": True, "all_targets_reachable": True,
+                    "header_primary_count": 0, "sidebar_count": 1, "content_clear": True,
+                    "no_root_overflow": True, "settings_count": 1, "collapse_count": 1,
+                    "settings_fold_aligned": True,
                     "large_rims": [{"w": 1872, "h": 960, "mode": "css", "tiles": 0, "bytes": 0}]
                     if getattr(self, "page_id", "") == "03" else [], "bad_edge_rims": []}
         def screenshot(self, *, path, **_):

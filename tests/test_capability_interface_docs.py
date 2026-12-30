@@ -264,7 +264,8 @@ def test_settings_contract_distinguishes_catalog_writes_and_native_restore() -> 
     assert "模型配置" in settings["object_context"] and "备份" in settings["object_context"]
     assert "云端请求另行授权" in settings["permission"] and "明确确认" in settings["permission"]
     assert "未保存草稿" in settings["failure_fallback"]
-    assert {"model_configuration_get", "model_configuration_put", "workspace_backup", "workspace_backups"} == set(
+    assert {"model_configuration_get", "model_configuration_put", "model_configuration_probe",
+            "model_configuration_probe_cancel", "workspace_backup", "workspace_backups"} == set(
         settings["page_core_commands"].split(", "))
     assert "workspaceRestore.ts" in settings["host_evidence_files"]
     assert "workspace_restore_confirm" not in settings["page_core_commands"]
@@ -277,7 +278,8 @@ def test_settings_contract_distinguishes_catalog_writes_and_native_restore() -> 
             continue
         expected = {
             "数据与备份": {"workspace_backup", "workspace_backups"},
-            "模型与匹配": {"model_configuration_get", "model_configuration_put"},
+            "模型与匹配": {"model_configuration_get", "model_configuration_put",
+                         "model_configuration_probe", "model_configuration_probe_cancel"},
         }.get(row["l2"], set())
         assert set(filter(None, row["page_core_commands"].split(", "))) == expected, row["id"]
 
@@ -290,7 +292,12 @@ def test_reserved_credential_and_adapter_contracts_match_their_visible_hosts() -
     assert "云端凭证" in credential["l3_position"] and "安全存储" in credential["permission"]
     assert "不授权" in credential["permission"] and "重新绑定" in credential["failure_fallback"]
     assert "ModelConfigurationPanel.tsx" in credential["host_evidence_files"]
-    assert set(credential["page_core_commands"].split(", ")) == {"model_configuration_get", "model_configuration_put"}
+    assert set(credential["page_core_commands"].split(", ")) == {
+        "model_configuration_get", "model_configuration_put",
+        "model_configuration_probe", "model_configuration_probe_cancel",
+    }
+    assert "ModelConnectionProbe.tsx" in credential["host_evidence_files"]
+    assert credential["leaf_runtime_qualified"] == "false"
     assert rows["CAP-0150#6"]["l2"] == rows["F15"]["l2"] == "隐私与权限"
     assert adapters["landing_page"] == "P15" and not adapters["page_core_commands"]
     assert "futurePlanningPresentation.ts" in adapters["host_evidence_files"]
@@ -342,7 +349,13 @@ def test_future_slots_match_host_objects_and_research_work_areas() -> None:
     for key in ("F13", "F14"):
         assert future[key]["host_component"].endswith("/ModelConfigurationPanel.tsx")
         assert "模型与匹配" in future[key]["container"] and "独立选项" not in future[key]["container"]
-        assert set(by_id[key]["page_core_commands"].split(", ")) == {"model_configuration_get", "model_configuration_put"}
+        assert set(by_id[key]["page_core_commands"].split(", ")) == {
+            "model_configuration_get", "model_configuration_put",
+            "model_configuration_probe", "model_configuration_probe_cancel",
+        }
+        assert "ModelConnectionProbe.tsx" in by_id[key]["host_evidence_files"]
+        assert by_id[key]["state"] == "PLANNED" and by_id[key]["leaf_runtime_qualified"] == "false"
+        assert future[key]["integrated"] is False and future[key]["ui_action_allowed"] is False
     assert future["F15"]["host_anchor"] == "settings.privacy" and not by_id["F15"]["page_core_commands"]
     for key in ("F04", "F05", "F07", "F08"):
         assert "研究对话" in future[key]["container"] and future[key]["host_anchor"] == "research.tools"

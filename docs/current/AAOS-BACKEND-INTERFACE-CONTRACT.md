@@ -1,17 +1,17 @@
-# AAOS 后端接口合同（169 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）
+# AAOS 后端接口合同（171 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）
 
 本文件由 `src-tauri/src/core_bridge.rs`（逐操作符号求值 `route` 分支，含 `providers.rs`）、`packages/contracts/v1/core-command.schema.json`、`crates/` Axum 路由与 `frontend/src/api/core.ts` 派生。前端不得凭同组其他命令猜测 method/path。以下每行 method/path 均已在 Rust 路由核验。
 
 ## 1. 调用与信封
 
 - 前端代码入口：`import { coreCommand } from "./api/core"` → `coreCommand<T>(operation, payload = {})`。该导出函数内部调用同模块未导出的 `executeCoreCommand`，再执行 `window.__TAURI__.core.invoke("core_command", { request: { operation, payload } })`。
-- 前端响应断言覆盖：169 个规范操作中 **97** 个在 `core.ts` 有 DTO/专用回读断言；其余 **72** 个由 `core.ts` 直返 `response.body`（无前端 DTO 断言），A 消费这些命令时必须按 Core schema/类型自行防御式读取（清单见接线交付 JSON `canonical_operations_without_frontend_response_assertion`）。
+- 前端响应断言覆盖：171 个规范操作中 **99** 个在 `core.ts` 有 DTO/专用回读断言；其余 **72** 个由 `core.ts` 直返 `response.body`（无前端 DTO 断言），A 消费这些命令时必须按 Core schema/类型自行防御式读取（清单见接线交付 JSON `canonical_operations_without_frontend_response_assertion`）。
 - `payload` 必须是 JSON object（否则桥拒绝 `CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED`）。顶层放路径/查询参数；当桥要求 `body()` 时须携带唯一或要求的 `"body"` 对象键。部分命令严格要求 `payload` 只有 `{"body": ...}` 一个键（下表「仅 body」列标 `是`），多放顶层字段会在桥层被 `CORE_*_PAYLOAD_INVALID` 拒绝。
 - 对象身份：原件以 `(source_id, source_revision)` 与逐字节 SHA-256 固定；派生对象以 `(document_id, version, content_sha256)` 固定；锚点保存页/段/字幕时间/单元格坐标；「我的资源」以 `PersonalResourcePin{kind,id,revision}`（`revision = "<version>:<content_sha256>"`）与 `workspace_id + restore_epoch` 绑定。
 - 错误与拒绝：`core_command` Tauri 层字符串拒绝（如 `CORE_COMMAND_BODY_REQUIRED`、`CORE_*_PAYLOAD_INVALID`、`CORE_COMMAND_BODY_TOO_LARGE`）被 `core.ts` 捕获并映射为 `ApiError(502, ..., "unavailable")`（除模型预览与公开检索前缀特例映射 422 `"incompatible"`）；Core HTTP 非 2xx 返回 `Reply{status, body}`，一般映射 `401/403 → code="unauthorized"`、其余 `"unavailable"`，409 提示版本冲突，`job_execute` 409 满足 `jobAdmissionRefusal` 时附带 `jobAdmission` 回执。详见接线说明第 5 节。
 - 预算：下表「超时s / 请求B / 响应B」来自 `core_bridge.rs` 的 `transport_timeout`、`request_byte_limit`、`response_byte_limit`（作用在内部 JSON body 序列化字节上）。
 
-## 2. 169 个规范可用操作（逐一 method + path 核验）
+## 2. 171 个规范可用操作（逐一 method + path 核验）
 
 | 操作 | 方法 | 路径模板 | 顶层 payload 键（粗体=必填 body） | 仅 body | 响应校验 / DTO | 超时s | 请求B | 响应B |
 | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |
@@ -133,6 +133,8 @@
 | `material_review_record` | POST | `/api/v1/material-reviews/record` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 8388608 | 25165824 |
 | `mobile_materials` | POST | `/api/v1/mobile/materials` | **`body`** | 是 | `MobileMaterialResponse`（assertCoreDto） | 30 | 16781312 | 25165824 |
 | `model_configuration_get` | GET | `/api/v1/model-configuration` | `{}`（空对象） | 否 | `ModelConfiguration`（assertCoreDto） | 30 | 8388608 | 25165824 |
+| `model_configuration_probe` | POST | `/api/v1/model-configuration/probe` | **`body`** | 是 | 专用断言 `assertModelConfigurationDto("ModelProbeReceipt", response.body)` | 160 | 2048 | 8388608 |
+| `model_configuration_probe_cancel` | POST | `/api/v1/model-configuration/probe/cancel` | **`body`** | 是 | 专用断言 `assertModelConfigurationDto("ModelProbeCancelReceipt", response.body)` | 30 | 2048 | 4096 |
 | `model_configuration_put` | PUT | `/api/v1/model-configuration` | **`body`** | 否 | `ModelConfiguration`（assertCoreDto） | 30 | 8388608 | 25165824 |
 | `model_configuration_resolve` | POST | `/api/v1/model-configuration/resolve` | **`body`** | 否 | `ResolvedModel`（assertCoreDto） | 30 | 8388608 | 25165824 |
 | `model_provider_resolve` | POST | `/api/v1/model-providers/resolve` | **`body`** | 是 | 无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验） | 30 | 16384 | 25165824 |
@@ -187,7 +189,7 @@
 
 ### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）
 
-Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 169 个 `CoreOperation`）以及 21 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
+Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 171 个 `CoreOperation`）以及 21 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
 
 `workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，`core.ts` 的类型 `CoreOperation` 不含该值。前端应使用现有包装 `frontend/src/api/workspaceRestore.ts` 的专用 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`。
 
@@ -221,7 +223,7 @@ F01–F26 全部 `PLANNED_NOT_INTEGRATED`（已含于 535 个权威 ID 内，不
 
 ## 4. 边界与未夸大项
 
-- 169 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。
+- 171 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。
 - 原生 Windows 安装后第三条旅程后半段（拒绝恢复→转换→AI 提炼→撤回）与完整安装/卸载生命周期尚未在修复后安装包上重跑通过。
 - 27B 模型纠错真实通过率、真实外部软件互通全 PASS 不在本接口合同内宣称。
 - Pillow 13.0.0 / CVE-2026-137940 的正式 `pip-audit` 安全扫描仍为 FAIL（官方尚未发布 13.x 修复版），保留原始失败记录。

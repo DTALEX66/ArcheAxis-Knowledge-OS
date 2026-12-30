@@ -144,7 +144,8 @@ def test_p19_local_settings_and_shared_diagnostics_have_only_page_level_readines
     shared = {"CAP-0020#17", "CAP-0120#1", "CAP-0120#3"}
     assert {key for key, row in rows.items() if "panel_binding" in row} == local | shared
     assert set(rows["UI-19"]["landing_page_wired_commands"]) == {
-        "model_configuration_get", "model_configuration_put", "workspace_backup", "workspace_backups",
+        "model_configuration_get", "model_configuration_put", "model_configuration_probe",
+        "model_configuration_probe_cancel", "workspace_backup", "workspace_backups",
     }
     for key in local | shared:
         row = rows[key]
@@ -218,11 +219,15 @@ def test_interop_185_join_overlay_without_claiming_pass(handoff: dict):
     assert all(c["leaf_runtime_qualified"] is False for c in ready)
 
 
-def test_169_routes_exact_method_path_and_bridge_checks(handoff: dict):
+def test_all_schema_routes_exact_method_path_and_bridge_checks(handoff: dict):
     ops = handoff["operations"]
     canonical = [k for k, v in ops.items() if v["in_core_operation_schema"]]
-    assert len(canonical) == 169
-    assert len(ops) == 170
+    schema = json.loads(gen.SCHEMA.read_text(encoding="utf-8"))["properties"]["operation"]["enum"]
+    assert len(schema) == len(set(schema)) == len(canonical)
+    assert set(canonical) == set(schema)
+    assert set(ops) == set(schema) | {"workspace_restore_preview"}
+    assert handoff["counts"]["canonical_core_operations"] == len(schema)
+    assert handoff["counts"]["bridge_enum_operations"] == len(ops) == len(schema) + 1
     assert ops["workspace_restore_preview"]["in_core_operation_schema"] is False
 
     expected_samples = {
@@ -246,6 +251,8 @@ def test_169_routes_exact_method_path_and_bridge_checks(handoff: dict):
         "personal_resources_organize": ("POST", "/api/v1/personal-resources/organize"),
         "job_execute": ("POST", "/api/v1/jobs/{job_id}/executions"),
         "workspace_restore_preview": ("POST", "/api/v2/workspace/restore/preview"),
+        "model_configuration_probe": ("POST", "/api/v1/model-configuration/probe"),
+        "model_configuration_probe_cancel": ("POST", "/api/v1/model-configuration/probe/cancel"),
     }
     for op, (method, path) in expected_samples.items():
         assert (ops[op]["method"], ops[op]["path"]) == (method, path), op
@@ -284,8 +291,81 @@ def test_provider_operations_and_unasserted_response_list(handoff: dict):
         k for k, v in ops.items() if v["in_core_operation_schema"] and not v["response_validated_on_frontend"]
     ]
     assert unasserted == expected_unasserted
-    assert len(unasserted) == 72
-    assert handoff["counts"]["operations_with_frontend_response_assertion"] == 97
+    canonical = {k for k, v in ops.items() if v["in_core_operation_schema"]}
+    asserted = canonical & (set(gen.load_response_schemas()) | set(gen.SPECIAL_RESPONSE_ASSERTIONS))
+    assert set(unasserted) == canonical - asserted
+    assert handoff["counts"]["operations_with_frontend_response_assertion"] == len(asserted)
+    assert {"model_configuration_probe", "model_configuration_probe_cancel"} <= asserted
+
+
+def test_model_probe_exact_envelope_budget_v2_schema_and_scoped_p19_mount(handoff: dict):
+    schema = json.loads(gen.MODEL_CONFIG_SCHEMA.read_text(encoding="utf-8"))
+    ops = handoff["operations"]
+    for op, request, receipt, path, timeout, reply_limit in (
+        ("model_configuration_probe", "ModelProbeRequest", "ModelProbeReceipt",
+         "/api/v1/model-configuration/probe", 160, 8 * 1024 * 1024),
+        ("model_configuration_probe_cancel", "ModelProbeCancel", "ModelProbeCancelReceipt",
+         "/api/v1/model-configuration/probe/cancel", 30, 4096),
+    ):
+        record = ops[op]
+        assert record["method"] == "POST" and record["path"] == path
+        assert record["matched_rust_routes"] == [path]
+        assert record["body_required"] and record["body_only_strict"]
+        assert record["non_body_top_keys"] == [] and record["top_level_keys"] == ["body"]
+        assert record["input_dto_precheck"] == request
+        assert record["response_validated_on_frontend"]
+        assert record["special_response_assertion"] == f'assertModelConfigurationDto("{receipt}", response.body)'
+        assert record["transport_timeout_seconds"] == timeout
+        assert record["request_byte_limit"] == 2048 and record["response_byte_limit"] == reply_limit
+        assert receipt in schema["$defs"]
+        validator = jsonschema.Draft202012Validator(dict(schema, **{"$ref": "#/$defs/" + request}))
+        body = record["call_example"]["payload"]["body"]
+        validator.validate(body)
+        with pytest.raises(jsonschema.ValidationError):
+            validator.validate(dict(body, unexpected=True))
+    assert not ops["model_configuration_probe"]["call_example"]["payload"]["body"]["external_confirmed"]
+    assert not ops["model_configuration_probe"]["call_example"]["payload"]["body"]["usage_confirmed"]
+    ids = {"model_configuration_probe", "model_configuration_probe_cancel"}
+    pages = {page["page_id"]: page for page in handoff["ui_pages_p01_to_p23"]}
+    assert ids <= set(pages["19"]["page_wired_core_operations"])
+    assert "frontend/src/components/ModelConnectionProbe.tsx" in pages["19"]["host_evidence_files"]
+    assert all(not ids.intersection(page["page_wired_core_operations"])
+               for key, page in pages.items() if key != "19")
+    assert all(not row["leaf_runtime_qualified"] and not row["callable_as_capability"]
+               for row in handoff["capability_mapping"])
+    caps = {row["id"]: row for row in handoff["capability_mapping"]}
+    assert all(not ids.intersection(caps[key]["landing_page_wired_commands"])
+               for key in ("CAP-0120#7", "CAP-0120#2", "CAP-0120#4", "CAP-0020#17", "CAP-0120#1", "CAP-0120#3"))
+    for key in ("F13", "F14"):
+        assert caps[key]["a_wiring_class"] == gen.BUCKET_RESERVED
+        assert not caps[key]["callable_as_capability"]
+
+
+def test_nested_body_fields_never_become_outer_payload_keys():
+    actual = gen.BRIDGE.read_text(encoding="utf-8")
+    parsed = gen.parse_bridge_routes(actual)
+    for op in ("model_configuration_probe", "model_configuration_probe_cancel"):
+        assert parsed[op]["top_level_keys"] == ["body"] and parsed[op]["body_only_strict"]
+    sample = 'p.as_object().filter(|v| v.len() == 1).and_then(|v| v.get("body")).and_then(Value::as_object)'
+    assert gen.strict_root_body_chain(sample)
+    assert not gen.strict_root_body_chain(sample.replace("== 1", ">= 1"))
+    assert not gen.strict_root_body_chain(sample.replace('get("body")', 'get("payload")'))
+
+
+def test_schema_and_bridge_drift_is_rejected_without_hardcoded_count(tmp_path: Path, monkeypatch):
+    current = json.loads(gen.SCHEMA.read_text(encoding="utf-8"))
+    path = tmp_path / "core-command.schema.json"
+    monkeypatch.setattr(gen, "SCHEMA", path)
+    operations = current["properties"]["operation"]["enum"]
+    operations.append("model_configuration_probe")
+    path.write_text(json.dumps(current), encoding="utf-8")
+    with pytest.raises(AssertionError, match="duplicate canonical Core operation"):
+        gen.load_core_routes()
+    operations.pop()
+    operations.remove("model_configuration_probe_cancel")
+    path.write_text(json.dumps(current), encoding="utf-8")
+    with pytest.raises(AssertionError, match="bridge/schema disagreement"):
+        gen.load_core_routes()
 
 
 def test_fixtures_and_curated_bodies_validate_against_core_document_schema(handoff: dict):

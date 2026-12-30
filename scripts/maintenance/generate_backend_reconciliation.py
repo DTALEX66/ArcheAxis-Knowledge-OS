@@ -32,6 +32,7 @@ HANDOFF_MD_OUT = OUT_DIR / "AAOS-BACKEND-A-WIRING-HANDOFF.md"
 
 SCHEMA = ROOT / "packages/contracts/v1/core-command.schema.json"
 CORE_DOC_SCHEMA = ROOT / "packages/contracts/v1/core-document.schema.json"
+MODEL_CONFIG_SCHEMA = ROOT / "packages/contracts/v2/model-configuration.schema.json"
 BRIDGE = ROOT / "src-tauri/src/core_bridge.rs"
 PROVIDERS_RS = ROOT / "src-tauri/src/core_bridge/providers.rs"
 MAIN_RS = ROOT / "src-tauri/src/main.rs"
@@ -81,6 +82,8 @@ SPECIAL_RESPONSE_ASSERTIONS = {
     "ai_assets_list": 'assertAiAssetDto("AiAssetsPage")',
     "ai_asset_packet": 'assertAiAssetDto("AssetPacketResponse")',
     "collection_query": 'assertCollectionDto("CollectionQueryDto")',
+    "model_configuration_probe": 'assertModelConfigurationDto("ModelProbeReceipt", response.body)',
+    "model_configuration_probe_cancel": 'assertModelConfigurationDto("ModelProbeCancelReceipt", response.body)',
 }
 
 
@@ -642,6 +645,17 @@ def body_only_helper_names(src: str) -> set[str]:
     return strict
 
 
+def strict_root_body_chain(source: str) -> bool:
+    """Recognize a single-key outer payload followed by a nested body object."""
+    return re.search(
+        r"\b(?:p|request\s*\.\s*payload)\s*\.as_object\(\)"
+        r'\s*\.filter\(\s*\|(\w+)\|\s*\1\.len\(\)\s*==\s*1\s*\)'
+        r'\s*\.and_then\(\s*\|(\w+)\|\s*\2\.get\(\s*"body"\s*\)\s*\)'
+        r'\s*\.and_then\(Value::as_object\)',
+        source,
+    ) is not None
+
+
 def parse_bridge_routes(src: str) -> dict[str, dict]:
     start = src.index("fn route(request: &Request)")
     end = src.index("\n#[cfg(test)]", start)
@@ -737,7 +751,11 @@ def parse_bridge_routes(src: str) -> dict[str, dict]:
                     )
                     if prefix_m:
                         explicit_whitelist = sorted(re.findall(r'"([^"]+)"', inline_arr.group(1)))
-            if explicit_whitelist is not None:
+            # A nested body alias may read DTO fields: those are not outer payload keys.
+            strict_nested_body = body_required and strict_root_body_chain(scoped)
+            if strict_nested_body:
+                top_keys = ["body"]
+            elif explicit_whitelist is not None:
                 top_keys = explicit_whitelist
             else:
                 top = set(re.findall(r'\b(?:id|\w+_id)\(\s*p\s*,\s*"([^"]+)"\s*\)', scoped))
@@ -775,7 +793,8 @@ def parse_bridge_routes(src: str) -> dict[str, dict]:
             )
             via_helper = any(f"{h}(" in scoped for h in body_helpers)
             body_only_strict = body_required and len(top_keys) == 1 and (
-                (len_one and ("contains_key(\"body\")" in scoped or '["body"]' in scoped or '.get("body")' in scoped or "body()" in raw_body))
+                strict_nested_body
+                or (len_one and ("contains_key(\"body\")" in scoped or '["body"]' in scoped or '.get("body")' in scoped or "body()" in raw_body))
                 or provider_family is not None
                 or via_helper
                 or whitelist_guard
@@ -877,18 +896,21 @@ def load_native_tauri_commands() -> tuple[list[str], dict[str, dict]]:
 
 
 def load_core_routes() -> tuple[dict[str, dict], set[str]]:
-    """Return bridge operation contracts (170) and normalized Rust route path set."""
+    """Return all source-declared bridge operation contracts and normalized Rust route paths."""
     src = BRIDGE.read_text(encoding="utf-8")
     routes = parse_bridge_routes(src)
     rr_list = rust_routes_list()
     rust_paths = {norm_path(p) for _, p in rr_list}
     ops = _bridge_enum_ops(src)
-    canonical = set(
-        json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["operation"]["enum"]
+    canonical_enum = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["operation"]["enum"]
+    canonical = set(canonical_enum)
+    assert canonical and len(canonical_enum) == len(canonical), "duplicate canonical Core operation"
+    assert len(ops) == len(set(ops)), "duplicate bridge operation"
+    assert set(ops) == canonical | {"workspace_restore_preview"}, (
+        f"bridge/schema disagreement: missing={canonical - set(ops)}, "
+        f"unexpected={set(ops) - canonical - {'workspace_restore_preview'}}"
     )
-    assert len(ops) == len(set(ops)) == 170, f"bridge enum count {len(ops)}"
-    assert len(canonical) == 169, f"canonical count {len(canonical)}"
-    assert canonical <= set(ops) and set(ops) - canonical == {"workspace_restore_preview"}
+    assert "workspace_restore_preview" not in canonical, "dedicated preview is not a canonical operation"
     assert set(routes) == set(ops), f"unresolved bridge routes: {set(ops) ^ set(routes)}"
     for op, rec in routes.items():
         matches = sorted(
@@ -926,6 +948,8 @@ def load_input_dtos() -> dict[str, str]:
         "personal_resources_organize": "PersonalResourceOrganize",
         "mobile_materials": "MobileMaterialRequest",
         "semantic_search": "SemanticSearchInput",
+        "model_configuration_probe": "ModelProbeRequest",
+        "model_configuration_probe_cancel": "ModelProbeCancel",
     }
     for op, dto in out.items():
         assert dto in text and op in text, (op, dto)
@@ -1425,6 +1449,26 @@ def build_fixtures_and_examples(routes: dict[str, dict], input_dtos: dict[str, s
             "payload": {"body": {"purpose": "answer", "lane": "fast"}},
         },
     }
+    # Synthetic schema-only examples; these do not perform inventory/inference.
+    examples.update({
+        "model_configuration_probe": {
+            "operation": "model_configuration_probe",
+            "payload": {"body": {
+                "workspace_id": "0" * 32, "restore_epoch": "initial", "revision": 1,
+                "profile_id": "local", "operation": "inventory", "request_id": "probe_fixture",
+                "external_confirmed": False, "usage_confirmed": False,
+            }},
+        },
+        "model_configuration_probe_cancel": {
+            "operation": "model_configuration_probe_cancel",
+            "payload": {"body": {"request_id": "probe_fixture"}},
+        },
+    })
+    model_schema = json.loads(MODEL_CONFIG_SCHEMA.read_text(encoding="utf-8"))
+    for op in ("model_configuration_probe", "model_configuration_probe_cancel"):
+        schema = dict(model_schema)
+        schema["$ref"] = "#/$defs/" + input_dtos[op]
+        jsonschema.Draft202012Validator(schema).validate(examples[op]["payload"]["body"])
     # Verify model_provider_resolve body against bridge guard vocabulary.
     assert examples["model_provider_resolve"]["payload"]["body"]["lane"] in ("fast", "deep")
     for op, ex in examples.items():
@@ -1465,6 +1509,7 @@ def generic_shape_example(op: str, rec: dict) -> dict:
 
 def build_outputs() -> dict[Path, str]:
     routes, rust_routes = load_core_routes()
+    canonical_count = sum(rec["in_core_operation_schema"] for rec in routes.values())
     response_schemas = load_response_schemas()
     input_dtos = load_input_dtos()
     core_doc = json.loads(CORE_DOC_SCHEMA.read_text(encoding="utf-8"))
@@ -1680,10 +1725,10 @@ def build_outputs() -> dict[Path, str]:
         + " = 535**。",
         f"- 未来扩展 F01–F26 **已包含在这 535 个 ID 内**（占 26 条），绝不与 535 再相加；"
         "外部并列口径「535+26」只是强调另附未来槽合同，ID 总数仍是 535。",
-        "- 真实接口：`packages/contracts/v1/core-command.schema.json` 的 169 个规范操作经 "
+        f"- 真实接口：`packages/contracts/v1/core-command.schema.json` 的 {canonical_count} 个规范操作经 "
         "`src-tauri/src/core_bridge.rs` 逐操作解析（含组臂内 `match`/`if matches!` 分支与 `providers.rs` 分派），"
-        "全部 169 个 method+path 在 `crates/` Axum 路由中命中。",
-        f"- 原生桥枚举共 **{len(routes)}** 个变体：169 规范 Core 操作 + 1 个桥内附加项 "
+        f"全部 {canonical_count} 个 method+path 在 `crates/` Axum 路由中命中。",
+        f"- 原生桥枚举共 **{len(routes)}** 个变体：{canonical_count} 规范 Core 操作 + 1 个桥内附加项 "
         "`workspace_restore_preview`（`POST /api/v2/workspace/restore/preview`）。"
         f"Tauri `generate_handler!` 共注册 **{len(native_cmd_names)}** 个原生命令："
         f"`core_command` 统一桥 + **{len(native_cmd_names) - 1}** 个原生专用命令"
@@ -1709,7 +1754,7 @@ def build_outputs() -> dict[Path, str]:
         "## 2. 统计（真实派生，非人工估计）",
         "",
         f"- 唯一权威 ID：**{len(placements)}**（26 个未来槽内含其中）；"
-        f"页级列出的 Core 命令中命中真实 Core 路由的去重操作：**{len(wired_commands)}/169**。",
+        f"页级列出的 Core 命令中命中真实 Core 路由的去重操作：**{len(wired_commands)}/{canonical_count}**。",
         f"- 能力族行归属分布（`family_state` 列，349 行无单一族归属）："
         + "、".join(f"{k or '空'} {v}" for k, v in sorted(family_row_state_counts.items())) + "。",
         "",
@@ -1749,7 +1794,7 @@ def build_outputs() -> dict[Path, str]:
         "",
         "## 4. 合流后的接口与接线入口",
         "",
-        "全部 169 个规范操作见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)；"
+        f"全部 {canonical_count} 个规范操作见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)；"
         "P01–P23、535 项与 26 未来槽的三桶映射、payload/body 规则、示例与固定夹具见 "
         "[接线说明](AAOS-BACKEND-A-WIRING-HANDOFF.md) 与 [机器可读 JSON](AAOS-BACKEND-A-WIRING-HANDOFF.json)。"
         "A/B 名称和字段仅保留历史对应关系，执行按 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)。",
@@ -1763,7 +1808,7 @@ def build_outputs() -> dict[Path, str]:
         "",
         "| 清单 | 数量 | 口径 |",
         "| --- | ---: | --- |",
-        "| 规范 Core 操作 | 169 | 原生桥映射且 Rust method+路由命中，非叶级资格 |",
+        f"| 规范 Core 操作 | {canonical_count} | 原生桥映射且 Rust method+路由命中，非叶级资格 |",
         "| 桥枚举附加项 | 1 | `workspace_restore_preview`，不在 `CoreOperation` schema 内 |",
         "| Tauri 注册原生命令 | " + str(len(native_cmd_names)) + " | `core_command` 统一桥 + " + str(len(native_cmd_names) - 1) + " 个原生专用命令 |",
         f"| 能力族 | {fam_total} | {fam_dist_short}（自动派生） |",
@@ -1797,7 +1842,7 @@ def build_outputs() -> dict[Path, str]:
     ]
     md_text = "\n".join(md) + "\n"
 
-    # Interface contract markdown (169 canonical ops with exact per-op method/path)
+    # Interface contract markdown (all canonical ops with exact per-op method/path)
     def response_desc(op: str) -> str:
         if op in SPECIAL_RESPONSE_ASSERTIONS:
             return f"专用断言 `{SPECIAL_RESPONSE_ASSERTIONS[op]}`"
@@ -1805,7 +1850,7 @@ def build_outputs() -> dict[Path, str]:
         return f"`{dto}`（assertCoreDto）" if dto else "无前端 DTO 断言（直返 response.body，A 需按 Core schema 校验）"
 
     contract = [
-        "# AAOS 后端接口合同（169 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）",
+        f"# AAOS 后端接口合同（{canonical_count} 个规范 Core 操作 + 1 个桥附加项 + 26 个未来预留槽）",
         "",
         "本文件由 `src-tauri/src/core_bridge.rs`（逐操作符号求值 `route` 分支，含 `providers.rs`）、"
         "`packages/contracts/v1/core-command.schema.json`、`crates/` Axum 路由与 `frontend/src/api/core.ts` "
@@ -1816,7 +1861,7 @@ def build_outputs() -> dict[Path, str]:
         "- 前端代码入口：`import { coreCommand } from \"./api/core\"` → "
         "`coreCommand<T>(operation, payload = {})`。该导出函数内部调用同模块未导出的 `executeCoreCommand`，"
         "再执行 `window.__TAURI__.core.invoke(\"core_command\", { request: { operation, payload } })`。",
-        f"- 前端响应断言覆盖：169 个规范操作中 **{sum(1 for op, rec in routes.items() if rec['in_core_operation_schema'] and (op in response_schemas or op in SPECIAL_RESPONSE_ASSERTIONS))}** 个在 `core.ts` 有 DTO/专用回读断言；"
+        f"- 前端响应断言覆盖：{canonical_count} 个规范操作中 **{sum(1 for op, rec in routes.items() if rec['in_core_operation_schema'] and (op in response_schemas or op in SPECIAL_RESPONSE_ASSERTIONS))}** 个在 `core.ts` 有 DTO/专用回读断言；"
         f"其余 **{sum(1 for op, rec in routes.items() if rec['in_core_operation_schema'] and not (op in response_schemas or op in SPECIAL_RESPONSE_ASSERTIONS))}** 个由 `core.ts` 直返 `response.body`（无前端 DTO 断言），A 消费这些命令时必须按 Core schema/类型自行防御式读取（清单见接线交付 JSON `canonical_operations_without_frontend_response_assertion`）。",
         "- `payload` 必须是 JSON object（否则桥拒绝 `CORE_COMMAND_PAYLOAD_OBJECT_REQUIRED`）。"
         "顶层放路径/查询参数；当桥要求 `body()` 时须携带唯一或要求的 `\"body\"` 对象键。"
@@ -1834,7 +1879,7 @@ def build_outputs() -> dict[Path, str]:
         "- 预算：下表「超时s / 请求B / 响应B」来自 `core_bridge.rs` 的 `transport_timeout`、`request_byte_limit`、"
         "`response_byte_limit`（作用在内部 JSON body 序列化字节上）。",
         "",
-        "## 2. 169 个规范可用操作（逐一 method + path 核验）",
+        f"## 2. {canonical_count} 个规范可用操作（逐一 method + path 核验）",
         "",
         "| 操作 | 方法 | 路径模板 | 顶层 payload 键（粗体=必填 body） | 仅 body | 响应校验 / DTO | 超时s | 请求B | 响应B |",
         "| --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |",
@@ -1860,7 +1905,7 @@ def build_outputs() -> dict[Path, str]:
         "",
         "### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）",
         "",
-        "Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 169 个 `CoreOperation`）"
+        f"Tauri `generate_handler!` 共注册 {len(native_cmd_names)} 个命令：`core_command`（承载上表 {canonical_count} 个 `CoreOperation`）"
         f"以及 {len(native_cmd_names) - 1} 个原生专用命令。调用原生专用命令使用 "
         "`invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），"
         "其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。",
@@ -1889,7 +1934,7 @@ def build_outputs() -> dict[Path, str]:
         "",
         "## 4. 边界与未夸大项",
         "",
-        "- 169 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。",
+        f"- {canonical_count} 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。",
         "- 原生 Windows 安装后第三条旅程后半段（拒绝恢复→转换→AI 提炼→撤回）与完整安装/卸载生命周期尚未在修复后安装包上重跑通过。",
         "- 27B 模型纠错真实通过率、真实外部软件互通全 PASS 不在本接口合同内宣称。",
         "- Pillow 13.0.0 / CVE-2026-137940 的正式 `pip-audit` 安全扫描仍为 FAIL（官方尚未发布 13.x 修复版），保留原始失败记录。",
@@ -2024,6 +2069,7 @@ def build_outputs() -> dict[Path, str]:
                 "src-tauri/src/main.rs",
                 "packages/contracts/v1/core-command.schema.json",
                 "packages/contracts/v1/core-document.schema.json",
+                "packages/contracts/v2/model-configuration.schema.json",
                 "config/capability-map.v1.json",
                 "services/python-workers/routes.json",
                 "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv",
@@ -2034,6 +2080,8 @@ def build_outputs() -> dict[Path, str]:
                                              *resources["shared_record_summaries"].values(), *resources["learning_documents"].values()]
                          for path in chain["files"]}),
                 "frontend/src/api/core.ts",
+                "frontend/src/components/ModelConfigurationPanel.tsx",
+                "frontend/src/components/ModelConnectionProbe.tsx",
                 "frontend/src/presentation/uiPages.ts",
                 "frontend/src/components/FusionWorkspaceRail.tsx",
                 "frontend/src/components/ProjectHandoffReader.tsx",
@@ -2061,7 +2109,7 @@ def build_outputs() -> dict[Path, str]:
             },
         },
         "counts": {
-            "canonical_core_operations": 169,
+            "canonical_core_operations": canonical_count,
             "bridge_enum_operations": len(routes),
             "bridge_extra_outside_core_schema": ["workspace_restore_preview"],
             "tauri_registered_commands_total": len(native_cmd_names),
@@ -2106,7 +2154,7 @@ def build_outputs() -> dict[Path, str]:
         "native_dedicated_tauri_commands": native_dedicated,
         "error_permission_recovery_cancel_contract": {
             "api_error_mapping_in_core_ts": [
-                {"condition": "前端 payload 预校验失败（personal_resources/mobile/teaching/reading_place/semantic_search）", "api_error": "ApiError(422, ..., code='incompatible')"},
+                {"condition": "前端 payload 预校验失败（personal_resources/mobile/teaching/reading_place/model_configuration_probe(_cancel)/semantic_search）", "api_error": "ApiError(422, ..., code='incompatible')"},
                 {"condition": "无 window.__TAURI__.core.invoke", "api_error": "ApiError(0, '请在本地桌面应用打开此内容。', 'offline')"},
                 {"condition": "Tauri core_command reject 字符串（CORE_COMMAND_BODY_REQUIRED 等桥预检错误）", "api_error": "ApiError(502, ..., 'unavailable')；特例 model_provider_* 指定码、public_research_ 前缀为 422 'incompatible'"},
                 {"condition": "Core HTTP 401/403（非特例 schema）", "api_error": "ApiError(status, ..., 'unauthorized')"},
@@ -2157,6 +2205,7 @@ def build_outputs() -> dict[Path, str]:
                 "learning_provider_attempt_cancel": "取消学习活动作答 attempt",
                 "learning_deeptutor_question_turn_cancel": "DeepTutor 出题取消；409 prior_execution=UNVERIFIED 时返回 deeptutorReason（不自动重生成）",
                 "ui_state_cancel_machine": "取消本机任务（须 body 对象，仅 body 键）",
+                "model_configuration_probe_cancel": "取消同一 request_id 的模型连接检测；仅 body 对象；取消回执与实际第三方服务停止/模型能力资格分开。",
                 "retry_rule": "除能力未受理回执允许 same_request_retry_allowed 的同 request_id 显式重试外，超时/UNVERIFIED 状态一律先查询状态与回执（job_execution_status / material_question_status / conversation_status / learning_deeptutor_question_turn_status），不得盲目重发产生重复执行。",
             },
             "openmaic_and_deeptutor_adapters": {
@@ -2186,7 +2235,7 @@ def build_outputs() -> dict[Path, str]:
         "文件名及字段中的 A/B 仅为兼容历史记录，原分线任务和授权已作废。",
         "",
         "配套机器可读文件：[AAOS-BACKEND-A-WIRING-HANDOFF.json](AAOS-BACKEND-A-WIRING-HANDOFF.json)；"
-        "完整 169 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。"
+        f"完整 {canonical_count} 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。"
         "本交付只冻结后端接口、状态与错误合同，**不代表视觉验收通过**。",
         "",
         "## 1. 调用入口与符号核对（重要）",
@@ -2206,8 +2255,8 @@ def build_outputs() -> dict[Path, str]:
         "- 权威登记 **535 个唯一 ID**，互斥状态合计：`235 + 185 + 69 + 26 + 20 = 535`。"
         "**26 个未来槽 F01–F26 就在 535 内，不能再加一次得到 561。**",
         "- `leaf_runtime_qualified`：**535/535 全为 `false`**。接口已接通 ≠ 叶级运行合格。",
-        "- 169 个规范 `CoreOperation` + 1 个桥附加项（`workspace_restore_preview`）= 170 个桥变体，"
-        "每个的 `method`/`path` 均逐一从桥 Rust 源码求值并与 `crates/` Axum 路由核对（169/169 命中）。",
+        f"- {canonical_count} 个规范 `CoreOperation` + 1 个桥附加项（`workspace_restore_preview`）= {len(routes)} 个桥变体，"
+        f"每个的 `method`/`path` 均逐一从桥 Rust 源码求值并与 `crates/` Axum 路由核对（{canonical_count}/{canonical_count} 命中）。",
         f"- Tauri `generate_handler!` 共 {len(native_cmd_names)} 个原生命令：`core_command` + {len(native_cmd_names) - 1} 个专用命令。",
         "",
         "## 3. 535 项三桶映射与 26 未来槽",
@@ -2259,7 +2308,7 @@ def build_outputs() -> dict[Path, str]:
         "- `payload` 一律为 JSON object。路径参数如 `document_id`、`source_id` 放**顶层**（如 "
         "`coreCommand('document_get', { document_id })`）；`body_required=true` 的操作把业务体放在 `payload.body`；"
         "`body_only_strict=true` 的操作 `payload` **只能**有 `body` 一个键。",
-        "- 下表只列核心工作流；全部 169 个操作的精确 `method`、`path`（含 `{param}` 模板）、`top_level_keys`、"
+        f"- 下表只列核心工作流；全部 {canonical_count} 个操作的精确 `method`、`path`（含 `{{param}}` 模板）、`top_level_keys`、"
         "`body_only_strict`、`timeout`、请求/响应字节上限与 `call_example` 均在 JSON `operations` 中。",
         "",
         "| 操作 | HTTP（Core 侧） | 合法调用 payload |",
@@ -2269,6 +2318,7 @@ def build_outputs() -> dict[Path, str]:
         "ui_state_read", "personal_resources_query", "personal_resources_preview",
         "personal_resources_organize", "documents_list", "document_get", "document_create",
         "semantic_search", "job_execute", "model_provider_resolve",
+        "model_configuration_probe", "model_configuration_probe_cancel",
     ):
         ex = curated_examples[key]
         op_rec = ops_json[key]
@@ -2276,6 +2326,8 @@ def build_outputs() -> dict[Path, str]:
             f"| `{key}` | `{op_rec['method']} {op_rec['path']}` | `{json.dumps(ex['payload'], ensure_ascii=False)}` |"
         )
     hmd += [
+        "",
+        "模型连接检测示例仅验证 v2 model-configuration schema，不执行模型。真实 P19 的 ModelConnectionProbe 由保存配置及当前权限约束，取消只绑定同 request_id；外部凭据、推理、费用或生产资格不由登记推定。",
         "",
         "P23 推荐直接用现有 `personalResources.ts` 包装函数：`readResourceScope()`（内部 `coreCommand('ui_state_read')`）"
         "取 `{workspace_id, restore_epoch}`，再调 `queryResources` / `previewResource` / `organizeResource`。"

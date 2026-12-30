@@ -923,6 +923,15 @@ def load_page_evidence() -> dict[str, dict[str, Any]]:
             modules = ai_modules(page, relative)
         else:
             modules = list(dict.fromkeys([relative, *_local_imports(relative)]))
+            if page == "P19":
+                parent = "frontend/src/components/ModelConfigurationPanel.tsx"
+                probe = "frontend/src/components/ModelConnectionProbe.tsx"
+                # Only a verified mounted child of the real model panel, not
+                # a recursive import or a leaf capability qualification.
+                if (parent not in modules or probe not in _local_imports(parent)
+                        or not re.search(r"<ModelConnectionProbe\b", _page_text(parent))):
+                    raise ValueError("Missing mounted P19 ModelConnectionProbe")
+                modules.append(probe)
         commands: set[str] = set()
         component_commands: dict[str, set[str]] = {}
         local_components: set[str] = set()
@@ -1045,10 +1054,11 @@ def host_evidence(entry: dict[str, Any], evidence: dict[str, Any]) -> list[str]:
                      "templates/templateLifecycle.ts", "api/capabilitySettings.ts"]
         elif key == "UI-19":
             paths = ["components/BackupPanel.tsx", "api/workspaceRestore.ts",
-                     "components/ModelConfigurationPanel.tsx", "components/WorkspaceStorage.tsx"]
+                     "components/ModelConfigurationPanel.tsx", "components/ModelConnectionProbe.tsx",
+                     "components/WorkspaceStorage.tsx"]
         else:
             paths = {
-                "模型与匹配": ["components/ModelConfigurationPanel.tsx"],
+                "模型与匹配": ["components/ModelConfigurationPanel.tsx", "components/ModelConnectionProbe.tsx"],
                 "数据与备份": ["components/BackupPanel.tsx", "api/workspaceRestore.ts"],
                 "通用与外观": ["components/ThemePicker.tsx", "components/AppearanceEditor.tsx",
                            "components/SurfaceAppearanceEditor.tsx", "design-system/ThemeProvider.tsx",

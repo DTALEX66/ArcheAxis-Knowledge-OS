@@ -2,7 +2,7 @@
 
 执行范围和阶段顺序按 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)，界面业务沿用 [SUP-053](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。文件名及字段中的 A/B 仅为兼容历史记录，原分线任务和授权已作废。
 
-配套机器可读文件：[AAOS-BACKEND-A-WIRING-HANDOFF.json](AAOS-BACKEND-A-WIRING-HANDOFF.json)；完整 169 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。本交付只冻结后端接口、状态与错误合同，**不代表视觉验收通过**。
+配套机器可读文件：[AAOS-BACKEND-A-WIRING-HANDOFF.json](AAOS-BACKEND-A-WIRING-HANDOFF.json)；完整 171 操作逐行表见 [后端接口合同](AAOS-BACKEND-INTERFACE-CONTRACT.md)。本交付只冻结后端接口、状态与错误合同，**不代表视觉验收通过**。
 
 ## 1. 调用入口与符号核对（重要）
 
@@ -15,7 +15,7 @@
 - 能力族：**16 族** = **5 core_native / 5 worker_backed / 6 not_implemented**（旧报告误写 8/5/5，已改为从 `config/capability-map.v1.json` 自动计算）。
 - 权威登记 **535 个唯一 ID**，互斥状态合计：`235 + 185 + 69 + 26 + 20 = 535`。**26 个未来槽 F01–F26 就在 535 内，不能再加一次得到 561。**
 - `leaf_runtime_qualified`：**535/535 全为 `false`**。接口已接通 ≠ 叶级运行合格。
-- 169 个规范 `CoreOperation` + 1 个桥附加项（`workspace_restore_preview`）= 170 个桥变体，每个的 `method`/`path` 均逐一从桥 Rust 源码求值并与 `crates/` Axum 路由核对（169/169 命中）。
+- 171 个规范 `CoreOperation` + 1 个桥附加项（`workspace_restore_preview`）= 172 个桥变体，每个的 `method`/`path` 均逐一从桥 Rust 源码求值并与 `crates/` Axum 路由核对（171/171 命中）。
 - Tauri `generate_handler!` 共 22 个原生命令：`core_command` + 21 个专用命令。
 
 ## 3. 535 项三桶映射与 26 未来槽
@@ -46,7 +46,7 @@
 | `02` | 知识库 | 资料库 | 37 | 47 |
 | `03` | 阅读与编辑 | 资料库 | 21 | 47 |
 | `04` | 双链与图谱 | 学习库 | 10 | 13 |
-| `05` | 研究空间 | 研究库 | 44 | 24 |
+| `05` | 研究空间 | 研究库 | 44 | 28 |
 | `06` | 学习路径 | 学习库 | 12 | 23 |
 | `07` | 课程与视觉教学 | 学习库 | 23 | 22 |
 | `08` | 学习目标与资料 | 学习库 | 3 | 29 |
@@ -60,7 +60,7 @@
 | `16` | 导入导出与互通 | 资料库 | 238 | 26 |
 | `17` | 全部能力与未来蓝图 | 子页/非一级 | 2 | 1 |
 | `18` | 能力详情 | 子页/非一级 | 1 | 1 |
-| `19` | 设置、权限与恢复 | 子页/非一级 | 25 | 4 |
+| `19` | 设置、权限与恢复 | 子页/非一级 | 25 | 6 |
 | `20` | 版本、来源与历史 | 资料库 | 6 | 47 |
 | `21` | 画布与视觉表达 | 学习库 | 28 | 13 |
 | `22` | 任务与记录 | AI库 | 8 | 8 |
@@ -71,7 +71,7 @@
 ## 4. payload / body 规则与调用样例
 
 - `payload` 一律为 JSON object。路径参数如 `document_id`、`source_id` 放**顶层**（如 `coreCommand('document_get', { document_id })`）；`body_required=true` 的操作把业务体放在 `payload.body`；`body_only_strict=true` 的操作 `payload` **只能**有 `body` 一个键。
-- 下表只列核心工作流；全部 169 个操作的精确 `method`、`path`（含 `{param}` 模板）、`top_level_keys`、`body_only_strict`、`timeout`、请求/响应字节上限与 `call_example` 均在 JSON `operations` 中。
+- 下表只列核心工作流；全部 171 个操作的精确 `method`、`path`（含 `{param}` 模板）、`top_level_keys`、`body_only_strict`、`timeout`、请求/响应字节上限与 `call_example` 均在 JSON `operations` 中。
 
 | 操作 | HTTP（Core 侧） | 合法调用 payload |
 | --- | --- | --- |
@@ -85,6 +85,10 @@
 | `semantic_search` | `POST /api/v1/search/semantic` | `{"body": {"q": "固定版本锚点"}}` |
 | `job_execute` | `POST /api/v1/jobs/{job_id}/executions` | `{"job_id": "job_fixture_0001", "body": {"deadline_ms": 60000, "split": true, "words": true}}` |
 | `model_provider_resolve` | `POST /api/v1/model-providers/resolve` | `{"body": {"purpose": "answer", "lane": "fast"}}` |
+| `model_configuration_probe` | `POST /api/v1/model-configuration/probe` | `{"body": {"workspace_id": "00000000000000000000000000000000", "restore_epoch": "initial", "revision": 1, "profile_id": "local", "operation": "inventory", "request_id": "probe_fixture", "external_confirmed": false, "usage_confirmed": false}}` |
+| `model_configuration_probe_cancel` | `POST /api/v1/model-configuration/probe/cancel` | `{"body": {"request_id": "probe_fixture"}}` |
+
+模型连接检测示例仅验证 v2 model-configuration schema，不执行模型。真实 P19 的 ModelConnectionProbe 由保存配置及当前权限约束，取消只绑定同 request_id；外部凭据、推理、费用或生产资格不由登记推定。
 
 P23 推荐直接用现有 `personalResources.ts` 包装函数：`readResourceScope()`（内部 `coreCommand('ui_state_read')`）取 `{workspace_id, restore_epoch}`，再调 `queryResources` / `previewResource` / `organizeResource`。这些包装已内置 DTO 校验与 `sameScope`/版本一致性检查。
 
