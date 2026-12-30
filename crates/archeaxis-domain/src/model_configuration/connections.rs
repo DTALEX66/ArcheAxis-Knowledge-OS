@@ -259,6 +259,31 @@ impl Resolved {
                 .is_some_and(|o| self.profile.supports_semantic(o, &self.purpose))
     }
 
+    /// The existing professional checker executes an explicitly authorized
+    /// OpenAI-compatible HTTPS chat completion via LiteLLM. Do not infer other
+    /// SDK protocols from a connection preset.
+    pub fn document_check_configuration(&self) -> Option<serde_json::Value> {
+        let options=self.options.as_ref()?;
+        let provider=self.provider.as_ref()?;
+        if self.purpose!=Purpose::DocumentCheck || self.lane!=super::Lane::Deep
+            || provider.destination!=Destination::Cloud || provider.protocol!="openai-buffered"
+            || provider.auth!="bearer" || !options.has("text") || !options.parameters.is_empty()
+            || self.profile.model.len()>249 || self.profile.model.starts_with("openai/")
+        { return None; }
+        Some(serde_json::json!({
+            "provider":"openai","model":format!("openai/{}",self.profile.model),
+            "credential_ref":self.profile.credential_ref.as_ref()?,
+            "endpoint":self.profile.endpoint,"max_tokens":self.profile.max_tokens,
+            "timeout_seconds":self.profile.timeout_s,"search_limit":3,
+            "model_selection":{
+                "workspace_id":self.workspace_id,"restore_epoch":self.restore_epoch,
+                "revision":self.configuration_revision,"configuration_sha256":self.configuration_sha256,
+                "profile_id":self.profile_id,"purpose":"document_check","lane":"deep",
+                "model":self.profile.model,"vision":options.has("vision")
+            }
+        }))
+    }
+
     pub fn supports_vision_local(&self) -> bool {
         self.purpose == Purpose::Vision
             && self.destination() == Destination::Local
@@ -314,6 +339,10 @@ impl Configuration {
         if let Some(options) = self.options.get(id) {
             return match purpose {
                 Purpose::Material | Purpose::Research => options.has("text"),
+                Purpose::DocumentCheck => self.provider(id).is_some_and(|p|
+                    p.destination==Destination::Cloud && p.protocol=="openai-buffered" && p.auth=="bearer"
+                    && profile.credential_ref.is_some() && options.has("text") && options.parameters.is_empty()
+                    && profile.model.len()<=249 && !profile.model.starts_with("openai/")) ,
                 Purpose::Vision => {
                     self.provider(id)
                         .is_some_and(|p| p.destination == Destination::Local)

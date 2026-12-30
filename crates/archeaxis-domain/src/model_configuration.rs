@@ -104,6 +104,7 @@ pub fn main_purpose(purpose: &Purpose) -> bool {
             | Purpose::Course
             | Purpose::Research
             | Purpose::Vision
+            | Purpose::DocumentCheck
     )
 }
 impl RoutingPreferences {
@@ -122,6 +123,7 @@ impl RoutingPreferences {
                     Purpose::Course,
                     Purpose::Research,
                     Purpose::Vision,
+                    Purpose::DocumentCheck,
                 ]
                 .iter()
                 .any(|p| c.supports(&entry.profile_id, p))
@@ -138,10 +140,10 @@ impl RoutingPreferences {
             }
             let expected = match rule.assignment {
                 Assignment::Disabled => None,
-                Assignment::Inherit if main_purpose(&rule.purpose) => self
+                Assignment::Inherit if main_purpose(&rule.purpose) && (rule.purpose!=Purpose::DocumentCheck || rule.lane==Lane::Deep) => self
                     .main_models
                     .iter()
-                    .find(|m| m.lane == rule.lane && c.supports(&m.profile_id, &rule.purpose))
+                    .find(|m| m.lane == rule.lane && c.supports(&m.profile_id, &rule.purpose) && (rule.purpose!=Purpose::DocumentCheck || c.options.contains_key(&m.profile_id)))
                     .map(|m| m.profile_id.as_str()),
                 Assignment::Inherit => return Err(invalid()),
             };
@@ -485,4 +487,23 @@ pub fn assert_current(conn: &Connection, r: &Resolved) -> rusqlite::Result<()> {
         ));
     }
     Ok(())
+}
+
+/// A saved model configuration is authoritative for the existing professional
+/// document checker. Only a never-configured workspace may use the historic
+/// launch-owned checker; callers may not manufacture a selection pin.
+pub fn selected_document_check(conn:&Connection)->rusqlite::Result<Option<Resolved>> {
+    if !has_saved_configuration(conn)? {return Ok(None)}
+    let selected=resolve(conn,Purpose::DocumentCheck,Lane::Deep)?;
+    if selected.document_check_configuration().is_none(){
+        return Err(rusqlite::Error::InvalidParameterName("MODEL_DOCUMENT_CHECK_UNSUPPORTED".into()))
+    }
+    Ok(Some(selected))
+}
+pub fn assert_document_check_current(conn:&Connection,configuration:&serde_json::Value)->rusqlite::Result<()> {
+    match selected_document_check(conn)? {
+        None if configuration.get("model_selection").is_none()=>Ok(()),
+        Some(selected) if selected.document_check_configuration().as_ref()==Some(configuration)=>Ok(()),
+        _=>Err(rusqlite::Error::InvalidParameterName("MODEL_CONFIGURATION_CHANGED".into())),
+    }
 }

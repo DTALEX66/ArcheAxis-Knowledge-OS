@@ -41,3 +41,12 @@ it("only compatible explicitly declared local vision profiles can inherit vision
  expect(changeMainModel(vision,"vision","deep","add").bindings).toContainEqual({purpose:"vision",lane:"deep",profile_id:"vision"});
  expect(candidateForPurpose({...vision,profiles:{...vision.profiles,vision:{...profile,endpoint:profile.endpoint.replace("/v1","")}}},"vision","vision")).toBe(false);
 });
+
+it("inherits only the supported deep professional checker, not local or unsupported cloud protocols",()=>{
+ const cfg:ModelConfiguration={...config,providers:{cloud:{name:"Custom",destination:"cloud",protocol:"openai-buffered",endpoint:cloud.endpoint,auth:"bearer",credential_ref:cloud.credential_ref}},options:{cloud:{provider_id:"cloud",name:"Professional",context_tokens:8192,concurrency:1,capabilities:["text"],parameters:{}}}};
+ expect(candidateForPurpose(cfg,"cloud","document_check")).toBe(true);
+ expect(changeMainModel(cfg,"cloud","deep","add").bindings).toContainEqual({purpose:"document_check",lane:"deep",profile_id:"cloud"});
+ expect(changeMainModel(cfg,"cloud","fast","add").bindings.some(b=>b.purpose==="document_check")).toBe(false);
+ expect(candidateForPurpose({...cfg,options:{cloud:{...cfg.options!.cloud,parameters:{temperature:0.5}}}},"cloud","document_check")).toBe(false);
+ expect(changeMainModel(cfg,"local","deep","add").bindings.some(b=>b.purpose==="document_check")).toBe(false);
+});

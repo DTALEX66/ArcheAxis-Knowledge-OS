@@ -239,6 +239,16 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
         "本次交接结果尚未确认。请保留文件，刷新收件箱后再试。"));
     }
     if (operation === "model_provider_resolve" || operation === "model_providers_list") throw providerRefusal(response.status, response.body);
+    if(operation==="document_check_execute"){
+      const code=(response.body as {error?:unknown}|null)?.error;
+      const messages:Record<string,string>={
+        MODEL_PURPOSE_DISABLED:"文档核验模型已禁用，请在设置 → 模型与连接中调整。",
+        MODEL_PURPOSE_UNBOUND:"文档核验深度模型未绑定，请在设置 → 模型与连接中配置。",
+        MODEL_DOCUMENT_CHECK_UNSUPPORTED:"所选模型尚未接入专业核验；请在设置中选择支持的云端 OpenAI 兼容模型。",
+        MODEL_CONFIGURATION_UNAVAILABLE:"模型配置无法读取；没有开始核验。"
+      };
+      if(typeof code==="string"&&Object.hasOwn(messages,code))throw new ApiError(response.status,messages[code]);
+    }
     if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
       const code=(response.body as {error?:unknown}|null)?.error;
       const messages:Record<string,string>={

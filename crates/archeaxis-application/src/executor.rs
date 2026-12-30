@@ -1879,11 +1879,23 @@ impl Executor {
         &self,
         request: serde_json::Value,
     ) -> Result<serde_json::Value, String> {
-        let config = self.document_check_config().ok_or("not_configured")?;
+        let full_config=request["config"].clone();
+        let selection_config=full_config.clone();
+        let selected=self.store.submit_wait(move|conn|{
+            archeaxis_domain::model_configuration::assert_document_check_current(conn,&selection_config)?;
+            archeaxis_domain::model_configuration::selected_document_check(conn)
+        }).await.map_err(|_|"execution_unavailable")?.map_err(|_|"model_configuration_changed")?;
+        let mut worker_config=full_config.clone();
+        worker_config.as_object_mut().ok_or("invalid_config")?.remove("model_selection");
+        let config=if selected.is_some(){
+            serde_json::from_value::<DocumentCheckConfig>(worker_config.clone()).map_err(|_|"invalid_config")?
+        }else{
+            let legacy=self.document_check_config().ok_or("not_configured")?;
+            if full_config!=serde_json::to_value(&legacy).map_err(|_|"invalid_config")? {return Err("config_identity_mismatch".into())}
+            legacy
+        };
         config.validate().map_err(str::to_owned)?;
-        if request["config"] != serde_json::to_value(&config).map_err(|_| "invalid_config")? {
-            return Err("config_identity_mismatch".into());
-        }
+        let model_permit=selected.as_ref().map(|model|self.model_permit(&model.profile_id,model.options.as_ref())).transpose().map_err(|_|"provider_busy")?;
         let worker = self
             .worker_for("machine.answer")
             .map(|(path, _)| path)
@@ -1894,6 +1906,7 @@ impl Executor {
             .as_object_mut()
             .ok_or("invalid_request")?
             .remove("egress_sha256");
+        wire_request["config"]=worker_config;
         let bytes = serde_json::to_vec(&wire_request).map_err(|_| "invalid_request")?;
         if bytes.len() > 512000 {
             return Err("input_exceeds_bound".into());
@@ -1930,6 +1943,7 @@ impl Executor {
         let runtime = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
+            let _model_permit=model_permit;
             let deadline = Instant::now() + Duration::from_secs(config.timeout_seconds + 20);
             let revalidate = || -> Result<(), String> {
                 let pending = request.clone();

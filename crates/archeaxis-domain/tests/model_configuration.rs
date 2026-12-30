@@ -740,3 +740,22 @@ fn vision_requires_explicit_local_capability_and_exact_protocol() {
     let legacy = configuration();
     assert!(!legacy.supports("local", &Purpose::Vision));
 }
+
+#[test]
+fn saved_document_check_rejects_missing_disabled_and_legacy_local_model_without_fallback() {
+    let dir=tempfile::tempdir().unwrap();
+    let mut conn=init_workspace(dir.path().join("db").to_str().unwrap()).unwrap();
+    assert!(selected_document_check(&conn).unwrap().is_none());
+    let mut c=read(&conn).unwrap();
+    c.routing=Some(RoutingPreferences{main_models:vec![],rules:vec![PurposeRule{purpose:Purpose::DocumentCheck,lane:Lane::Deep,assignment:Assignment::Disabled}]});
+    let mut c=put(&mut conn,0,c).unwrap();
+    assert!(matches!(selected_document_check(&conn),Err(rusqlite::Error::InvalidParameterName(code)) if code=="MODEL_PURPOSE_DISABLED"));
+    assert!(assert_document_check_current(&conn,&serde_json::json!({"provider":"legacy"})).is_err());
+    c.routing=None;
+    let mut c=put(&mut conn,1,c).unwrap();
+    assert!(matches!(selected_document_check(&conn),Err(rusqlite::Error::InvalidParameterName(code)) if code=="MODEL_PURPOSE_UNBOUND"));
+    c.profiles.insert("legacy".into(),configuration().profiles.remove("local").unwrap());
+    c.bindings.push(Binding{purpose:Purpose::DocumentCheck,lane:Lane::Deep,profile_id:"legacy".into()});
+    put(&mut conn,2,c).unwrap();
+    assert!(matches!(selected_document_check(&conn),Err(rusqlite::Error::InvalidParameterName(code)) if code=="MODEL_DOCUMENT_CHECK_UNSUPPORTED"));
+}

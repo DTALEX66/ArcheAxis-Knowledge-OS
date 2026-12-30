@@ -390,7 +390,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
         <p>音频使用独立本机组件，快速与深度共用此选择。外部音频协议暂未接入；选择不代表模型已安装或通过验收。</p>
         {preferences?.rules.some(r=>r.assignment==="disabled"&&(r.purpose==="speech_input"||r.purpose==="speech_output"))&&<p>旧通道禁用仍生效；重新选择对应音频组件可替换该旧标记。</p>}
         {speech&&<AaosButton onClick={()=>changeSpeech(undefined)}>清除音频配置</AaosButton>}
-       </div></td></tr>:category.purposes.length===0?<tr><td colSpan={3}>已保留扩展位置；尚未接入执行器。</td></tr>:category.purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}</th>{lanes.map(lane=>{
+       </div></td></tr>:category.purposes.length===0?<tr><td colSpan={3}>已保留扩展位置；尚未接入执行器。</td></tr>:category.purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}{purpose==="document_check"&&<small>云端 OpenAI 兼容接口；本机暂未接线</small>}</th>{lanes.map(lane=>{
+       if(purpose==="document_check"&&lane==="fast")return <td key={lane}><small>预留；专业核验使用深度通道</small></td>;
        const boundId=materializeRouting(routing).find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??"";
        const options=ids.filter(id=>candidateForPurpose(routing,id,purpose)||id===boundId);
        const rule=ruleFor(routing,purpose,lane);
