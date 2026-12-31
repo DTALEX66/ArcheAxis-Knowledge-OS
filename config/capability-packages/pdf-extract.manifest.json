@@ -2,12 +2,14 @@
   "schema": "archeaxis.capability-package/v1",
   "declaration": "DECLARATION_ONLY",
   "package_id": "archeaxis.pdf-extract",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "capability_ids": [
     "CAP-0020"
   ],
   "resource_keys": [
-    "pymupdf"
+    "pypdfium2",
+    "pdfplumber",
+    "pdfminer-six"
   ],
   "contribution_points": [
     "format_conversion"
@@ -21,6 +23,10 @@
       {
         "path": "packages/contracts/v1/core-document.schema.json",
         "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
+      },
+      {
+        "path": "packages/contracts/v1/worker-protocol.schema.json",
+        "sha256": "5d11be05a3f0fec44214f11330658dbda084a6f0b6947bbf780d7bbab6a6f314"
       }
     ]
   },
@@ -44,7 +50,17 @@
   },
   "dependencies": [
     {
-      "resource_key": "pymupdf",
+      "resource_key": "pypdfium2",
+      "requirement": "required",
+      "version_range": null
+    },
+    {
+      "resource_key": "pdfplumber",
+      "requirement": "required",
+      "version_range": null
+    },
+    {
+      "resource_key": "pdfminer-six",
       "requirement": "required",
       "version_range": null
     }
@@ -52,7 +68,12 @@
   "license": {
     "expression": null,
     "review": "UNVERIFIED",
-    "notice_refs": []
+    "notice_refs": [
+      {
+        "path": "THIRD_PARTY_NOTICES.md",
+        "sha256": "0171f48bd54e0fa2bc19e11409e718569c5d8e3a4b6015800e372d9725fc8d2f"
+      }
+    ]
   },
   "inputs": [
     {

@@ -1,4 +1,4 @@
-"""Native PDF text worker (R08).
+"""PDFium + pdfplumber/PDFMiner v2 extraction for the Core PDF route.
 
 One job contract, native extraction first: this worker returns the same response
 shape as ``worker_text.py`` - ``{engine, engine_version, text, structure,
@@ -34,9 +34,16 @@ import re
 import sys
 from pathlib import Path
 
-ENGINE = "pymupdf-native-pdf"
+ENGINE = "pdfium-pdfplumber-geometry-v2"
+DEPENDENCY_NAME = "pypdfium2+pdfplumber+pdfminer-six"
+ENGINE_VERSION = "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"
+COORDINATE_SCHEMA = "aaos-pdf-crop-top-left-unrotated-v1"
+LOCKED_COMPONENTS = {
+    "pypdfium2": "5.12.1", "pdfplumber": "0.11.10",
+    "pdfminer-six": "20260107", "native_pdfium": "152.0.7947.0",
+}
 # R08: identity advertised in the sidecar handshake for this route.
-WORKER_IDENTITY = "python-worker-pdf-ndjson"
+WORKER_IDENTITY = "python-worker-pdfium-ndjson"
 
 # Cap the number of page-separated lines converted into anchors, mirroring the
 # text worker's 5000-line cap so both routes bound work identically.
@@ -63,7 +70,7 @@ READING_ORDER_MODEL = "one vertical gutter, then column by column, top to bottom
 
 
 def _render_ocr_candidates(
-    pages_without_text: list[int], document, out_dir: Path | None
+    pages_without_text: list[int], document, out_dir: Path | None, source_sha256: str
 ) -> tuple[list[dict], list[str]]:
     """Render the pages that need OCR and declare them, or explain why not.
 
@@ -78,12 +85,22 @@ def _render_ocr_candidates(
         return candidates, problems
     out_dir.mkdir(parents=True, exist_ok=True)
     for page_index in pages_without_text[:OCR_PAGE_CAP]:
-        name = f"page-{page_index}.png"
-        target = out_dir / name
         try:
             pixmap = document[page_index - 1].get_pixmap(dpi=OCR_DPI)
-            target.write_bytes(pixmap.tobytes("png"))
-            raw = target.read_bytes()
+            raw = pixmap.tobytes("png")
+            digest = hashlib.sha256(raw).hexdigest()
+            name = f"pdfium-v2-{source_sha256}-p{page_index}-{digest}.png"
+            target = out_dir / name
+            # A new projection must never overwrite legacy page-N.png or
+            # another fixed result. A repeated identical render may reuse it.
+            if target.exists():
+                if target.read_bytes() != raw:
+                    raise ValueError("existing PDF raster identity mismatch")
+            else:
+                with target.open("xb") as output:
+                    output.write(raw)
+            if target.read_bytes() != raw:
+                raise ValueError("PDF raster readback mismatch")
             candidates.append(
                 {
                     "page": page_index,
@@ -91,6 +108,7 @@ def _render_ocr_candidates(
                     "bytes": len(raw),
                     "sha256": hashlib.sha256(raw).hexdigest(),
                     "media_type": "image/png",
+                    "raster_geometry": pixmap.geometry,
                 }
             )
         except Exception as exc:  # noqa: BLE001 - a page that cannot be rendered is a fact
@@ -106,7 +124,7 @@ def _capture(callable_, sink: list[str]):
     """Run an engine call with stdout diverted.
 
     The sidecar protocol is one JSON envelope per stdout line, so ANY stray output
-    from the engine corrupts the stream (PyMuPDF's table finder prints a layout hint
+    from a dependency corrupts the stream (some table finders print a layout hint
     on first use). The text is captured rather than discarded and reported as a fact,
     so the protocol stays clean and nothing is silently dropped.
     """
@@ -175,43 +193,60 @@ def _embedded_annotations(page, page_index, result):
         result["incomplete_pages"].append(page_index)
 
 
+def _canonical_projection():
+    loader = Path(__file__).resolve().with_name("pdf_projection_loader.py")
+    spec = importlib.util.spec_from_file_location("aaos_pdf_projection_loader", loader)
+    if spec is None or spec.loader is None:
+        raise ImportError("PDF projection loader unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load_projection()
+
+
 def _runtime_dependency():
-    """Import only: no document, inference, installation or engine qualification."""
-    observation = {"name": "pymupdf", "status": "MISSING", "version": None}
-    for name in ("pymupdf", "fitz"):
-        try:
-            # Native import chatter must never become an NDJSON frame.
-            with contextlib.redirect_stdout(io.StringIO()):
-                module = __import__(name)
-        except ModuleNotFoundError as exc:
-            if exc.name == name:
-                continue
-            return None, {**observation, "status": "IMPORT_FAILED"}
-        except Exception:
-            return None, {**observation, "status": "IMPORT_FAILED"}
-        if not callable(getattr(module, "open", None)):
-            return None, {**observation, "status": "IMPORT_FAILED"}
-        # Observe the loaded module, not unrelated/stale distribution metadata.
-        for value in (getattr(module, "__version__", None), getattr(module, "VersionBind", None)):
-            if isinstance(value, str) and re.fullmatch(r"[0-9][0-9A-Za-z.+_-]{0,63}", value):
-                return module, {**observation, "status": "AVAILABLE", "version": value}
-        return module, {**observation, "status": "VERSION_UNKNOWN"}
-    return None, observation
+    observation = {"name": DEPENDENCY_NAME, "status": "MISSING", "version": None}
+    try:
+        from importlib.metadata import version
+
+        # Verify the loaded modules and metadata. Metadata alone cannot identify
+        # a different module earlier on the import path.
+        with contextlib.redirect_stdout(io.StringIO()):
+            module = _canonical_projection()
+            import pdfminer
+            import pdfplumber
+            import pypdfium2
+            from PIL import Image
+
+        if not all(callable(item) for item in (pypdfium2.PdfDocument, pdfplumber.open, Image.open)):
+            raise ImportError("PDF rendering or extraction API is missing")
+        observed = {name: version(name) for name in ("pypdfium2", "pdfplumber", "pdfminer-six")}
+        observed["native_pdfium"] = str(pypdfium2.PDFIUM_INFO)
+        loaded = {
+            "pypdfium2": str(pypdfium2.PYPDFIUM_INFO),
+            "pdfplumber": pdfplumber.__version__,
+            "pdfminer-six": pdfminer.__version__,
+            "native_pdfium": observed["native_pdfium"],
+        }
+    except ModuleNotFoundError:
+        return None, observation, None
+    except Exception:
+        return None, {**observation, "status": "IMPORT_FAILED"}, None
+    if observed != LOCKED_COMPONENTS or loaded != observed:
+        return None, {**observation, "status": "VERSION_UNKNOWN"}, None
+    return module, {**observation, "status": "AVAILABLE", "version": ENGINE_VERSION}, observed
 
 
 def _required_engine():
-    module, observation = _runtime_dependency()
+    module, observation, observed = _runtime_dependency()
     if observation["status"] != "AVAILABLE":
         raise RuntimeError("PDF_DEPENDENCY_" + observation["status"])
-    return module, observation
+    return module, observation, observed
 
 
-def _open_document(raw: bytes):
-    """Open a PDF in memory with the available native engine."""
-    module, _ = _required_engine()
+def _open_document(raw: bytes, module):
+    """Open PDFium/PDFMiner input bytes without a second engine observation."""
     try:
-        # `pymupdf.open` accepts a stream + filetype, same as the legacy alias.
-        return module.open(stream=raw, filetype="pdf")
+        return module.Document(raw)
     except Exception as exc:
         raise ValueError(f"unreadable PDF: {type(exc).__name__}") from exc
 
@@ -334,9 +369,16 @@ def _ordered_page_text(page, engine_text: str, engine_messages: list[str]) -> tu
 
 
 def extract(path: str, ocr_dir: Path | None = None) -> dict:
-    _, dependency = _required_engine()
+    module, dependency, observed = _required_engine()
     raw = Path(path).read_bytes()
-    document = _open_document(raw)
+    document = _open_document(raw, module)
+    try:
+        return _project_document(document, dependency, observed, hashlib.sha256(raw).hexdigest(), ocr_dir)
+    finally:
+        document.close()
+
+
+def _project_document(document, dependency, observed, source_sha256, ocr_dir):
     pages = list(document)
     if not pages:
         # Some engines accept arbitrary bytes as a zero-page document. That is not
@@ -357,7 +399,8 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
     tables: list[dict] = []
     annotations = {
         "scope": "Embedded PDF markup only; annotations kept solely in a Zotero library are unavailable.",
-        "coordinates": "Unrotated PyMuPDF page coordinates in points, origin at top-left.",
+        "coordinates": "Unrotated effective PDF CropBox-relative coordinates in points, origin at top-left; candidate, not historical MuPDF coordinates.",
+        "coordinate_schema": "aaos-pdf-crop-top-left-unrotated-v1",
         "items": [], "items_capped": False, "incomplete_pages": [],
     }
     image_references = 0
@@ -378,6 +421,8 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
         facts = _page_facts(page, engine_messages)
         if not annotations["items_capped"]:
             _embedded_annotations(page, page_index, annotations)
+        facts["projection_note"] = page.projection_note
+        facts["page_geometry"] = page.page_geometry.receipt()
         facts["chars"] = len(page_text)
         per_page.append(
             {
@@ -450,7 +495,8 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
         )
         offset += len(line)
 
-    losses: list[str] = []
+    losses: list[str] = ["candidate alternate engine; prior projections/anchors must not be overwritten or silently requalified"]
+    losses.extend(f"page {p['page']}: {p['projection_note']}" for p in per_page if p.get("projection_note"))
     if annotations["items_capped"]:
         losses.append(f"embedded PDF annotations listed only for the first {ANNOTATION_CAP} records")
     if annotations["incomplete_pages"]:
@@ -486,7 +532,7 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
     # R15/F06: the half of the OCR chain this worker owns - a real image for every
     # page that has no text, declared with its digest so the Core can verify it before
     # anything is enqueued. The worker never enqueues: it has no database handle.
-    candidates, render_problems = _render_ocr_candidates(empty_pages, document, ocr_dir)
+    candidates, render_problems = _render_ocr_candidates(empty_pages, document, ocr_dir, source_sha256)
     if render_problems:
         losses.append("OCR page rendering: " + "; ".join(render_problems))
     # Coverage is measured in the same unit as the anchors (lines) and supplied
@@ -499,6 +545,10 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
         "engine_version": dependency["version"],
         "params": {
             "runtime_dependency": dependency,
+            "runtime_components": observed,
+            "source_sha256": source_sha256,
+            "coordinate_schema": COORDINATE_SCHEMA,
+            "projection_identity_policy": "new revision only; historical pipeline engines, page coordinates and raster identities are immutable",
             "pages": len(pages),
             "cap_anchors": MAX_ANCHORS,
             "coverage_unit": "line anchors",
@@ -516,6 +566,7 @@ def extract(path: str, ocr_dir: Path | None = None) -> dict:
                 "table_count": len(tables),
                 "tables": tables,
                 "image_reference_count": image_references,
+                "image_reference_meaning": "pdfplumber observed page image occurrences; not proven equal to MuPDF resource-reference counts",
                 "table_detection": (
                     "detected by the engine's own table finder; a detection is a measurement, "
                     "not a guarantee that the region is a table"
@@ -607,7 +658,7 @@ def main() -> int:
         # attempt directory itself is temporary, so renders must not live there.
         parser.add_argument("--artifact-root", type=Path, default=None)
         args = parser.parse_args()
-        _, dependency = _runtime_dependency()
+        _, dependency, _ = _runtime_dependency()
         return transport.serve_stdio(WORKER_IDENTITY, ["pdf.extract"], args.staging_root, args.artifact_root,
                                      runtime_dependency=dependency)
 

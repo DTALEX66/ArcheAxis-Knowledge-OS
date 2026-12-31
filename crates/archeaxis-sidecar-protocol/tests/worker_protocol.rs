@@ -207,3 +207,65 @@ fn pdf_runtime_dependency_is_bounded_and_required_only_for_pdf_admission() {
         assert!(decode_hello(&value.to_string()).is_err(), "{value}");
     }
 }
+
+#[test]
+fn pdfium_hello_requires_the_exact_new_worker_dependency_and_version() {
+    use archeaxis_sidecar_protocol::worker::{
+        PDFIUM_DEPENDENCY_NAME, PDFIUM_ENGINE, PDFIUM_ENGINE_VERSION, PDFIUM_WORKER_IDENTITY,
+    };
+    let mut value = hello();
+    value["worker"]["name"] = json!(PDFIUM_WORKER_IDENTITY);
+    value["worker"]["version"] = json!("1");
+    value["capabilities"] = json!(["pdf.extract"]);
+    value["runtime_dependency"] =
+        json!({"name":PDFIUM_DEPENDENCY_NAME,"status":"AVAILABLE","version":PDFIUM_ENGINE_VERSION});
+    let decoded = decode_hello(&value.to_string()).unwrap();
+    assert!(decoded.require_runtime_dependency("pdf.extract").is_ok());
+    assert_eq!(
+        decoded.runtime_dependency.unwrap().pdf_engine(),
+        Some(PDFIUM_ENGINE)
+    );
+    for (name, version) in [("pymupdf", "1.28.2"), (PDFIUM_DEPENDENCY_NAME, "5.12.1")] {
+        let mut changed = value.clone();
+        changed["runtime_dependency"]["name"] = json!(name);
+        changed["runtime_dependency"]["version"] = json!(version);
+        assert!(decode_hello(&changed.to_string()).is_err());
+    }
+    let mut altered = value.clone();
+    altered["worker"]["name"] = json!("python-worker-pdf-ndjson");
+    assert!(decode_hello(&altered.to_string()).is_err());
+    altered = value.clone();
+    altered["capabilities"] = json!(["pdf.extract", "text.extract"]);
+    assert!(decode_hello(&altered.to_string()).is_err());
+    value["runtime_dependency"]["status"] = json!("VERSION_UNKNOWN");
+    value["runtime_dependency"]["version"] = Value::Null;
+    let decoded = decode_hello(&value.to_string()).unwrap();
+    assert_eq!(
+        decoded.require_runtime_dependency("pdf.extract"),
+        Err("PDF_DEPENDENCY_VERSION_UNKNOWN")
+    );
+}
+
+#[test]
+fn pdfium_requires_protocol_worker_v1_even_for_a_health_check() {
+    use archeaxis_sidecar_protocol::worker::{
+        PDFIUM_DEPENDENCY_NAME, PDFIUM_ENGINE_VERSION, PDFIUM_WORKER_IDENTITY,
+    };
+    let mut value = hello();
+    value["worker"] = json!({"name":PDFIUM_WORKER_IDENTITY,"version":"2"});
+    value["capabilities"] = json!(["pdf.extract"]);
+    value["runtime_dependency"] =
+        json!({"name":PDFIUM_DEPENDENCY_NAME,"status":"AVAILABLE","version":PDFIUM_ENGINE_VERSION});
+    assert!(decode_hello(&value.to_string()).is_err());
+}
+
+#[test]
+fn a_composite_pdfium_version_cannot_qualify_a_legacy_hello() {
+    use archeaxis_sidecar_protocol::worker::PDFIUM_ENGINE_VERSION;
+    let mut value = hello();
+    value["worker"] = json!({"name":"python-worker-pdf-ndjson","version":"1"});
+    value["capabilities"] = json!(["pdf.extract"]);
+    value["runtime_dependency"] =
+        json!({"name":"pymupdf","status":"AVAILABLE","version":PDFIUM_ENGINE_VERSION});
+    assert!(decode_hello(&value.to_string()).is_err());
+}

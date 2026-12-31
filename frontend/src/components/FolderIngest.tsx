@@ -1,3 +1,4 @@
+import { MacCustodyDirectory,useMacPickerStatus,pickerMessage } from "./MacCustodyPicker";
 import { isMobileTransfer } from "../presentation/mobileTransfer";
 import { relationSourcePath, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
@@ -175,7 +176,19 @@ function FileRows({ list, label, locked, children }: {
   </>;
 }
 
-export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }: {
+type FolderIngestProps = {
+  onOpenSource?: (sourceId: string, jobId?: string, revision?:string) => void;
+  onSelectRelations?:(selection:FolderMemberSelection)=>void;
+  requestedBatch?:FolderBatchSelection | FolderMemberSelection;
+};
+export function FolderIngest(props:FolderIngestProps) {
+  const mac=useMacPickerStatus();
+  if(mac==="OTHER")return <ExistingFolderIngest {...props}/>;
+  if(mac==="CHECKING")return <section aria-label="Mac 原件目录选择" role="status">正在确认本机原件接入能力…</section>;
+  if(mac==="UNAVAILABLE")return <section aria-label="Mac 原件目录选择" role="status">{pickerMessage.UNAVAILABLE}</section>;
+  return <MacCustodyDirectory onOpenSource={props.onOpenSource}/>;
+}
+function ExistingFolderIngest({ onOpenSource, onSelectRelations, requestedBatch }: {
   onOpenSource?: (sourceId: string, jobId?: string, revision?:string) => void;
   onSelectRelations?:(selection:FolderMemberSelection)=>void;
   requestedBatch?:FolderBatchSelection | FolderMemberSelection;

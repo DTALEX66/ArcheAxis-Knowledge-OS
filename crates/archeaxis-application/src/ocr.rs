@@ -183,7 +183,16 @@ pub fn enqueue_pages(
             [&job_id],
             |row| row.get(0),
         )?;
-        jobs::enqueue(conn, &job_id, "image", &source_id)?;
+        jobs::enqueue(conn, &job_id, "image", &source_id).map_err(|error| match error {
+            JobError::Conflict => JobError::UnverifiableInput {
+                job: pdf_job_id.to_string(),
+                reason: format!(
+                    "page {} conflicts with an existing child job",
+                    candidate.page
+                ),
+            },
+            other => other,
+        })?;
         if !existed {
             enqueued.push(job_id);
         }

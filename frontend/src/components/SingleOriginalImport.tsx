@@ -1,3 +1,5 @@
+import { pickerMessage,useMacPickerStatus } from "./MacCustodyPicker";
+import { planMacSelection } from "../presentation/macCustodySelection";
 import type { SourceDto } from "../api/generated/core-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { MotionCue } from "./MotionCue";
@@ -27,6 +29,8 @@ type ImportActions = {
 /** Preserve the selected bytes until canonical custody has been acknowledged. No conversion is started here. */
 export function SingleOriginalImport({ importRequest, practiceBank, onImported, onOpenSource, onReadSource, sources, onShowFolder, onShowMobile }: ImportActions) {
   const owner = useId();
+  const macPicker=useMacPickerStatus();
+  const macInput=useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [phase, setPhase] = useState<"reading"|"checking"|"saving">("reading");
   const [selected, setSelected] = useState<{name:string;bytes:number}|null>(null);
@@ -34,6 +38,7 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
   const [confirmed, setConfirmed] = useState<Confirmed | null>(null);
   const [message, setMessage] = useState("");
   const alive = useRef(true), flight = useRef(false), request = useRef<Attempt | null>(null);
+  useEffect(()=>{const input=macInput.current;if(macPicker!=="READY"||!input)return;const cancel=()=>{if(!request.current)setMessage(pickerMessage.CANCELLED)};input.addEventListener("cancel",cancel);return()=>input.removeEventListener("cancel",cancel)},[macPicker]);
   function publish() { window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: flight.current || !!request.current } })); }
   useEffect(() => { alive.current = true; return () => { alive.current = false; window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } })); }; }, [owner]);
 
@@ -60,6 +65,12 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
       return;
     }
     if(practiceBank&&!/\.(json|csv|tsv)$/i.test(file.name)){setMessage("请选择 JSON、CSV 或 TSV 题库。");return;}
+    if(macPicker!=="OTHER"){
+      if(macPicker!=="READY"){setMessage(pickerMessage.UNAVAILABLE);return}
+      const planned=planMacSelection([file],"file");
+      if(planned.outcome!=="PREVIEW"){setMessage(pickerMessage[planned.outcome]);return}
+      const refusal=planned.rows[0].refusal;if(refusal){setMessage(pickerMessage[refusal]);return}
+    }
     if (file.size > MAX_BYTES) { setMessage("文件超过 64 MiB 上限，未发起导入。请先选一份较小的资料。"); return; }
     flight.current = true; publish(); setBusy(true); setPhase("reading"); setSelected({name:file.name,bytes:file.size}); setMessage("");
     try {
@@ -74,8 +85,8 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
       const attempt = { name: file.name, bytes: bytes.length, expectedHash, body: { name: file.name, content_base64: btoa(binary) } };
       request.current = attempt; setPending(attempt); publish();
       await submit(attempt);
-    } catch {
-      if (alive.current) setMessage(request.current ? "导入结果尚未确认。已保留本次文件内容，请检查本地工作区连接，再重试这一次导入；不要改选文件。" : "文件暂时无法完整读取，未发起导入。请确认文件可打开，再重新选择。");
+    } catch (error) {
+      if (alive.current) setMessage(request.current ? "导入结果尚未确认。已保留本次文件内容，请检查本地工作区连接，再重试这一次导入；不要改选文件。" : macPicker==="READY"&&error instanceof DOMException&&["NotAllowedError","SecurityError","NotReadableError"].includes(error.name)?pickerMessage.READ_DENIED:"文件暂时无法完整读取，未发起导入。请确认文件可打开，再重新选择。");
     } finally { flight.current = false; if (alive.current) { setBusy(false); publish(); } }
   }
   async function retry() {
@@ -93,7 +104,7 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
       {(busy || confirmed || pending || message) && <MotionCue kind="feedback" phase={busy ? "working" : confirmed ? "confirmed" : "attention"}/>}
       支持 TXT、Markdown 或已有文档。原件上限 64 MiB，文字提取另有限制。原件和提取内容分别保留。
     </p>}
-    <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
+    <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending || macPicker==="CHECKING" || macPicker==="UNAVAILABLE"} ref={macInput} onChange={event => { if(macPicker==="READY"&&!event.target.files?.length)setMessage(pickerMessage.EMPTY);void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
     {busy ? <div className="exchange-import-progress" role="status"><strong>{phase === "reading" ? "正在读取文件" : phase === "checking" ? "正在计算文件指纹" : "正在等待本地保存确认"}…</strong><span>{selected?.name} · {selected?.bytes.toLocaleString()} 字节</span><small>请等待当前阶段结束；尚未确认保存，不会启动转换或要求重复导入。</small></div> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}
     {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><AaosButton variant="primary" onClick={() => void retry()}>重试这一次原件导入</AaosButton></div> : null}

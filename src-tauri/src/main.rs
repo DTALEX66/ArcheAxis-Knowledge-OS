@@ -2,17 +2,29 @@
 
 #[cfg(windows)]
 mod canvas_link;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod core_bridge;
 mod credentials;
 mod model_inventory;
+#[cfg(any(target_os = "macos", test))]
+mod macos_host_layout;
+#[cfg(target_os = "macos")]
+mod macos_host_session;
+#[cfg(target_os = "macos")]
+mod macos_host;
+#[cfg(target_os = "macos")]
+mod macos_material;
+#[cfg(target_os = "macos")]
+mod macos_notes;
+#[cfg(target_os = "macos")]
+mod mac_workspace_recovery;
 #[cfg(windows)]
 mod openmaic_html_preview;
 #[cfg(windows)]
 mod siwc_auth;
 #[cfg(any(windows, test))]
 mod speech_policy;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod ui_host_bridge;
 #[cfg(windows)]
 mod xiaoqi_voice;
@@ -2116,7 +2128,10 @@ fn main() {
     });
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn main() { macos_host::run(); }
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn main() {
     panic!("ArcheAxis Knowledge desktop shell is supported only on Windows");
 }

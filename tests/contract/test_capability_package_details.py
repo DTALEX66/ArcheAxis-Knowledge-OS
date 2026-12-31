@@ -40,8 +40,14 @@ def test_actual_builtin_bytes_are_consumed_as_identity_only():
     assert row["identity"]["sha256"] == hashlib.sha256((ROOT / DETAILS.BUILTIN_MANIFEST).read_bytes()).hexdigest()
     assert row["manifest"]["package_id"] == "archeaxis.pdf-extract"
     assert row["manifest"]["capability_ids"] == ["CAP-0020"]
-    assert row["manifest"]["resource_keys"] == ["pymupdf"]
-    assert row["manifest"]["license"] == {"expression": None, "review": "UNVERIFIED", "notice_refs": []}
+    assert row["manifest"]["version"] == "0.2.0"
+    assert row["manifest"]["resource_keys"] == ["pypdfium2", "pdfplumber", "pdfminer-six"]
+    assert row["manifest"]["license"] == {
+        "expression": None, "review": "UNVERIFIED", "notice_refs": [
+            {"path": "THIRD_PARTY_NOTICES.md",
+             "sha256": hashlib.sha256((ROOT / "THIRD_PARTY_NOTICES.md").read_bytes()).hexdigest()}
+        ]
+    }
     assert row["source_authenticity"] == "UNVERIFIED"
     assert row["qualification"] == row["runtime"] == "UNKNOWN"
     assert row["manifest"]["permissions"]["grants_execution"] is False
@@ -102,3 +108,25 @@ def test_node_guard_source_identity_is_bound_in_projection(local):
     assert {"path": name, "sha256": hashlib.sha256(before).hexdigest()} in DETAILS.build(local)["sources"]
     source.write_bytes(before + b"\n// synthetic changed guard\n")
     assert DETAILS.generate(local) != original
+
+
+@pytest.mark.parametrize("path", ["uv.lock", "pyproject.toml"])
+def test_pdf_requires_exact_direct_production_pins(local, path):
+    target = local / path
+    before = target.read_bytes()
+    changed = before.replace(b"5.12.1", b"5.12.0")
+    assert before != changed
+    target.write_bytes(changed)
+    with pytest.raises(DETAILS.ManifestValidationError, match="^MANIFEST_PDF_LOCK_DRIFT$"):
+        DETAILS.build(local)
+
+
+@pytest.mark.parametrize("change,code", [
+    (lambda m: m["dependencies"].pop(), "MANIFEST_DEPENDENCY_REFERENCE_INVALID"),
+    (lambda m: m["compatibility"]["contract_refs"].pop(), "MANIFEST_PDF_PROTOCOL_REQUIRED"),
+    (lambda m: m["resource_keys"].append("pymupdf"), "MANIFEST_DEPENDENCY_REFERENCE_INVALID"),
+])
+def test_no_extra_legacy_engine_or_incomplete_profile(local, change, code):
+    mutate(local, change)
+    with pytest.raises(DETAILS.ManifestValidationError, match="^" + code + "$"):
+        DETAILS.build(local)

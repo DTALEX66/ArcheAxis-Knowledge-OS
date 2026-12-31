@@ -28,7 +28,7 @@ mod public_research;
 use asr_binding::AsrPolicy;
 mod vision_binding;
 use archeaxis_sidecar_protocol::worker::{
-    MAX_FRAME_BYTES, Request, Response, decode_hello, decode_response,
+    MAX_FRAME_BYTES, PDFIUM_WORKER_IDENTITY, Request, Response, decode_hello, decode_response,
 };
 use archeaxis_store_sqlite::capability_settings;
 use archeaxis_store_sqlite::{raw_objects, writer::Store};
@@ -1393,7 +1393,7 @@ impl Executor {
                                         conditions:"automatic OCR chaining after a PDF job that declared text-less pages",
                                         knowledge_version:None,
                                         method_version:Some("ocr.enqueue_pages/v1"),
-                                        tool_version:Some("pymupdf"),
+                                        tool_version:Some("core"),
                                         model_version:"not-a-model: deterministic core chaining",
                                         scope:&req.job_id,
                                         outcome:"failed",
@@ -1529,6 +1529,7 @@ fn frame(
 pub const KNOWN_WORKER_IDENTITIES: &[&str] = &[
     "python-worker-text-ndjson",
     "python-worker-pdf-ndjson",
+    PDFIUM_WORKER_IDENTITY,
     "python-worker-ocr-ndjson",
     "python-worker-archive-ndjson",
     "python-worker-media-ndjson",
@@ -1750,11 +1751,25 @@ fn run_worker(
                 .find(|(output, _)| output.kind == "loss_report")
                 .and_then(|(_, wire)| serde_json::from_slice::<serde_json::Value>(wire).ok())
                 .ok_or_else(|| Failure::Failed("PDF_RUNTIME_RECEIPT_MISSING".into()))?;
-            let dependency = hello.runtime_dependency.as_ref().unwrap();
-            if receipt["engine"] != "pymupdf-native-pdf"
+            let dependency = hello
+                .runtime_dependency
+                .as_ref()
+                .ok_or_else(|| Failure::Failed("PDF_DEPENDENCY_UNOBSERVED".into()))?;
+            let engine = dependency
+                .pdf_engine()
+                .ok_or_else(|| Failure::Failed("PDF_RUNTIME_RECEIPT_IDENTITY_MISMATCH".into()))?;
+            if receipt["engine"].as_str() != Some(engine)
                 || receipt["engine_version"].as_str() != dependency.version.as_deref()
                 || receipt["params"]["runtime_dependency"]
                     != serde_json::to_value(dependency).unwrap()
+                || (attempts::is_pdfium_engine(engine)
+                    && (req.inputs.len() != 1
+                        || !attempts::pdfium_receipt_identity(
+                            engine,
+                            receipt["engine_version"].as_str().unwrap_or_default(),
+                            &receipt["params"],
+                            Some(req.inputs[0].sha256.as_str()),
+                        )))
             {
                 return Err(Failure::Failed(
                     "PDF_RUNTIME_RECEIPT_IDENTITY_MISMATCH".into(),

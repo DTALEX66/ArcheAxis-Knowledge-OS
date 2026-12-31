@@ -3,7 +3,7 @@ use super::*;
 use archeaxis_application::executor::{MachineFailure, provider_error_code};
 use archeaxis_domain::model_configuration::{ModelProbe, ProbeRequest};
 
-fn key(id: &str) -> String {
+pub(super) fn key(id: &str) -> String {
     format!("model_probe_{}", withheld::digest(id))
 }
 

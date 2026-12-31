@@ -482,6 +482,7 @@ function openAppearance(){
     const p=palettes[theme]??pcAppearance.DEFAULT_PALETTES[theme],f=p.finish??pcAppearance.baseFinish,t=surface.tones[theme]
     image=f.image;activeKind=f.kind
     dialog.innerHTML='<form id="appearance-form"><div class="between"><h2 id="appearance-title">外观</h2><button type="button" id="appearance-cancel" class="pill">取消</button></div>'+
+      '<small id="appearance-app-version">版本 · '+esc(document.querySelector('meta[name="application-version-label"]')?.content||'未标识')+'（内部测试版）</small>'+
       '<small>两种界面材质使用同一业务界面。调整时实时预览，保存后仅记于当前手机浏览器，不随交接包同步。</small>'+
       label('appearance-style','界面主题','<select id="appearance-style">'+options([['sideglass','苹果液态玻璃'],['classic-flat','扁平卡片']],surface.style)+'</select>')+
       label('appearance-mode','颜色方案','<select id="appearance-mode">'+options([['white','珍珠白'],['black','深邃黑'],['system','跟随系统']],mode)+'</select>')+
@@ -493,7 +494,7 @@ function openAppearance(){
       '<div id="appearance-image">'+label('appearance-fit','图片铺设','<select id="appearance-fit">'+options([['cover','填充'],['contain','适应'],['tile','平铺']],f.fit)+'</select>')+'</div>'+
       '<div id="appearance-veil-row">'+label('appearance-veil','遮罩 <output for="appearance-veil">'+f.veil+'%</output>','<input type="range" id="appearance-veil" min="0" max="'+pcAppearance.limits.veil+'" value="'+f.veil+'">')+'</div></details>'+
       '<details id="appearance-tones"><summary>背景环境色调</summary>'+Object.entries(pcAppearance.TONE_LIMITS).map(([key,max])=>label('appearance-tone-'+key,({hue:'色相',saturation:'饱和度',lightness:'明度',strength:'色调强度'})[key]+' <output for="appearance-tone-'+key+'">'+t[key]+(key==='hue'?'°':'%')+'</output>','<input type="range" id="appearance-tone-'+key+'" min="0" max="'+max+'" value="'+t[key]+'">')).join('')+'</details>'+
-      '<small>高级玻璃参数与桌面光学边缘渲染仍在电脑端设置。原件阅读内容不被背景替换。</small><p id="appearance-error" role="alert" hidden></p><div class="appearance-actions"><button type="button" id="appearance-reset">重置当前方案</button><button type="button" id="appearance-save" class="primary">保存外观</button></div></form>'
+      '<small>高级玻璃参数与桌面光学边缘渲染仍在电脑端设置。原件阅读内容不被背景替换。</small><button type="button" id="appearance-notice" aria-expanded="false" aria-controls="appearance-notice-text" class="wide">软件许可与第三方声明</button><pre id="appearance-notice-text" role="region" aria-label="软件许可与第三方声明" tabindex="0" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto"></pre><p id="appearance-error" role="alert" hidden></p><div class="appearance-actions"><button type="button" id="appearance-reset">重置当前方案</button><button type="button" id="appearance-save" class="primary">保存外观</button></div></form>'
     updateFields()
   }
   function updateFields(){
@@ -602,6 +603,15 @@ function openAppearance(){
   }
   dialog.onclick=e=>{
     const id=e.target.closest('button')?.id
+    if(id==='appearance-notice'){
+      const button=$('#appearance-notice'),output=$('#appearance-notice-text')
+      const opening=output.hidden
+      output.hidden=!opening;button.setAttribute('aria-expanded',String(opening))
+      if(opening){
+        output.textContent='正在读取本机软件许可…'
+        fetch(asset('NOTICE.txt')).then(response=>{if(!response.ok)throw Error('notice unavailable');return response.text()}).then(value=>{if(dialog.open&&output.isConnected)output.textContent=value}).catch(()=>{if(dialog.open&&output.isConnected)output.textContent='无法读取本机许可；请重新打开应用后重试。'})
+      }
+    }
     if(id==='appearance-save')persist()
     if(id==='appearance-restore-background')restoreBackground()
     if(id==='appearance-image-cancel')invalidateImageRead()

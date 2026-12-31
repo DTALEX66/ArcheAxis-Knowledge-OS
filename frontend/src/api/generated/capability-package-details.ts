@@ -11,12 +11,16 @@ export type CapabilityPackageDetailProjection = {
 export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
   "sources": [
     {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "0171f48bd54e0fa2bc19e11409e718569c5d8e3a4b6015800e372d9725fc8d2f"
+    },
+    {
       "path": "config/capability-map.v1.json",
       "sha256": "b2c4ea6002460dcc8ff769ecd4a753a3df770df8a8b011c8ebf2c3b5137a903b"
     },
     {
       "path": "config/capability-packages/pdf-extract.manifest.json",
-      "sha256": "ed7f51782693f6e381d4f5bb834ea75d0f09e4a9459c2edfd4d398e1f547b9dd"
+      "sha256": "8d2bc18ec2a9ff7be3db6df2dcc7c85f7e754a84bbc05c1976105c153b2749d0"
     },
     {
       "path": "crates/archeaxis-api/Cargo.toml",
@@ -31,24 +35,36 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
       "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
     },
     {
+      "path": "packages/contracts/v1/worker-protocol.schema.json",
+      "sha256": "5d11be05a3f0fec44214f11330658dbda084a6f0b6947bbf780d7bbab6a6f314"
+    },
+    {
       "path": "packages/contracts/v2/capability-package.schema.json",
       "sha256": "248b38fbaf6ce16b87e7acdd4395f4515ba082977da0d6538fe8c14f9ac02d2f"
     },
     {
+      "path": "pyproject.toml",
+      "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
+    },
+    {
       "path": "scripts/contracts/check_capability_package_details.mjs",
-      "sha256": "3411ea2086c532ab848f1d0e371177c01c759d9ba3f1511d2df92198825ee215"
+      "sha256": "6b7912de3a2e4a116cd07244f99a8b09527c4c465c82e75133648a194aeef2aa"
     },
     {
       "path": "scripts/contracts/generate_capability_package_details.py",
-      "sha256": "f71cfac89b083a8c668c8cbffb45a2d861e02f435e6b2d6a03a3334b84063a12"
+      "sha256": "2052cf501e2f0dff90afbb0f24386da07c7be93666761c4b363f927655866cf5"
     },
     {
       "path": "scripts/contracts/validate_capability_package.py",
-      "sha256": "7575d12775fbbec60b697da10cd53f003f177845c735b90f4d2afdc6093eaef1"
+      "sha256": "608a7b74f2958155a804ff487b830e86244d774626ccab0e9d186ca5eab89e79"
     },
     {
       "path": "services/python-workers/routes.json",
       "sha256": "8b7e1114290f3cc50e4dfa55fe6179404a47e16e1f897d8f9a38cdb497c4529e"
+    },
+    {
+      "path": "uv.lock",
+      "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
     }
   ],
   "entries": [
@@ -56,19 +72,21 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
       "identity": {
         "schema": "archeaxis.capability-package/v1",
         "package_id": "archeaxis.pdf-extract",
-        "version": "0.1.0",
-        "sha256": "ed7f51782693f6e381d4f5bb834ea75d0f09e4a9459c2edfd4d398e1f547b9dd"
+        "version": "0.2.0",
+        "sha256": "8d2bc18ec2a9ff7be3db6df2dcc7c85f7e754a84bbc05c1976105c153b2749d0"
       },
       "manifest": {
         "schema": "archeaxis.capability-package/v1",
         "declaration": "DECLARATION_ONLY",
         "package_id": "archeaxis.pdf-extract",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "capability_ids": [
           "CAP-0020"
         ],
         "resource_keys": [
-          "pymupdf"
+          "pypdfium2",
+          "pdfplumber",
+          "pdfminer-six"
         ],
         "contribution_points": [
           "format_conversion"
@@ -82,6 +100,10 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
             {
               "path": "packages/contracts/v1/core-document.schema.json",
               "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
+            },
+            {
+              "path": "packages/contracts/v1/worker-protocol.schema.json",
+              "sha256": "5d11be05a3f0fec44214f11330658dbda084a6f0b6947bbf780d7bbab6a6f314"
             }
           ]
         },
@@ -105,7 +127,17 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         },
         "dependencies": [
           {
-            "resource_key": "pymupdf",
+            "resource_key": "pypdfium2",
+            "requirement": "required",
+            "version_range": null
+          },
+          {
+            "resource_key": "pdfplumber",
+            "requirement": "required",
+            "version_range": null
+          },
+          {
+            "resource_key": "pdfminer-six",
             "requirement": "required",
             "version_range": null
           }
@@ -113,7 +145,12 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         "license": {
           "expression": null,
           "review": "UNVERIFIED",
-          "notice_refs": []
+          "notice_refs": [
+            {
+              "path": "THIRD_PARTY_NOTICES.md",
+              "sha256": "0171f48bd54e0fa2bc19e11409e718569c5d8e3a4b6015800e372d9725fc8d2f"
+            }
+          ]
         },
         "inputs": [
           {

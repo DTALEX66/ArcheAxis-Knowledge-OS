@@ -366,12 +366,7 @@ async fn static_unknown_pdf_can_execute_with_live_version_and_qualify_its_file()
     let d = tempfile::tempdir().unwrap();
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let python = PathBuf::from(std::env::var_os("ARCHEAXIS_PYTHON").expect("declared Python"));
-    let generated = std::process::Command::new(&python).args(["-B","-c",
-        "import pymupdf,sys;d=pymupdf.open();d.new_page().insert_text((72,100),'PDF qualification 6371 km');sys.stdout.buffer.write(d.tobytes())"]).output().unwrap();
-    assert!(
-        generated.status.success(),
-        "required project PDF dependency missing"
-    );
+    let pdf = include_bytes!("../../../tests/fixtures/golden/golden-journey-evidence.pdf");
     let e = archeaxis_application::executor::Executor::open_routes(
         &d.path().join("db"),
         &d.path().join("staging"),
@@ -396,7 +391,7 @@ async fn static_unknown_pdf_can_execute_with_live_version_and_qualify_its_file()
     archeaxis_api::runtime::readiness::require_execution_dependencies(&e, "pdf.extract")
         .await
         .unwrap();
-    let (status,import) = call(&app,"POST","/api/v1/imports",json!({"name":"controlled.pdf","content_base64":base64::engine::general_purpose::STANDARD.encode(generated.stdout)})).await;
+    let (status,import) = call(&app,"POST","/api/v1/imports",json!({"name":"controlled.pdf","content_base64":base64::engine::general_purpose::STANDARD.encode(pdf)})).await;
     assert_eq!(status, StatusCode::ACCEPTED, "{import}");
     let source = import["source_id"].as_str().unwrap();
     let (status, _) = call(
@@ -439,9 +434,11 @@ async fn static_unknown_pdf_can_execute_with_live_version_and_qualify_its_file()
         qualified["operations"]["extract"]["status"], "QUALIFIED",
         "{qualified}"
     );
-    assert!(archeaxis_application::attempts::pdf_engine_version(
-        qualified["engine_version"].as_str().unwrap()
-    ));
+    assert_eq!(qualified["engine"], "pdfium-pdfplumber-geometry-v2");
+    assert_eq!(
+        qualified["engine_version"],
+        "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"
+    );
     let saved: String = e
         .store()
         .submit_wait(|c| {

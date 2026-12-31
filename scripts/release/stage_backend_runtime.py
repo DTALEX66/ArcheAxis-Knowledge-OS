@@ -69,6 +69,13 @@ TEXT_WORKER_RELATIVE = "workers/transport/text_ndjson.py"
 SCHEDULER_WORKER_RELATIVE = "workers/learning/worker_schedule.py"
 ANKI_DONORS = ("shared/compat/__init__.py", "shared/compat/anki_package.py",
                "shared/compat/import_session.py")
+PDF_PROJECTION_DONORS = (
+    "app/__init__.py",
+    "app/ingestion/__init__.py",
+    "app/ingestion/pdf_geometry_contract.py",
+    "app/ingestion/pdfium_plumber_adapter.py",
+    "app/ingestion/pdf_ocr_projection.py",
+)
 COURSE_DONORS = ("app/contracts/courseware_v1.py", "app/contracts/general_learning_v1.py",
                 "shared/approved_paths.py", "shared/obsidian_projection.py",
                 "app/adapters/courseware_lesson.py")
@@ -257,6 +264,20 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def stage_pdf_projection(root: Path, sources: dict[str, Path], inputs: dict) -> None:
+    """Copy just the pinned PDF helpers, with the same checks in a focused stage."""
+    if sources and set(sources) != set(PDF_PROJECTION_DONORS):
+        raise ValueError("incomplete PDF projection support set")
+    for relative, donor in sources.items():
+        destination = root / "workers/document/pdf_support" / relative
+        if filesystem_path(destination).exists():
+            raise ValueError("refusing to overwrite staged PDF projection donor")
+        filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(donor, destination)
+        if growth.row(destination) != inputs[growth.plain(donor)] or growth.row(donor) != inputs[growth.plain(donor)]:
+            raise ValueError("PDF projection helper bytes differ from the planned donor")
 
 
 def present_worker_script(workers: Path, capability: str) -> Path | None:
@@ -1528,6 +1549,16 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
          validate=reject_reparse if in_place else None,
          interpreter_binding=args._interpreter_binding if in_place else None)
     tree(args.workers, shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+    args._pdf_projection_sources = {}
+    if (args.workers / "document/pdf_projection_loader.py").is_file():
+        if provider_repository is None:
+            raise ValueError("PDF projection needs the repository containing its canonical helpers")
+        if (args.workers / "document/pdf_support").exists():
+            raise ValueError("PDF projection staging donor must not have a preexisting support copy")
+        for relative in PDF_PROJECTION_DONORS:
+            donor = provider_repository / relative
+            add(donor)
+            args._pdf_projection_sources[relative] = donor
     if not in_place and (args.workers / DOCUMENT_CHECK_SCRIPT).is_file():
         locked = locked_document_check_packages(repository or DETECTOR_SOURCE, args.runtime)
         args.dep.extend(document_check_additions(locked, args.runtime, args.dep_source, args.dep))
@@ -1977,6 +2008,7 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     if prepared_files is not None and app_local_webview2:
         prepared_files.update(args._fixed_members)
     copy_tree(args.workers, root / "workers")
+    stage_pdf_projection(root, args._pdf_projection_sources, inputs)
     for relative, donor in args._course_sources.items():
         destination = root / "workers/course/donors" / relative
         filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)

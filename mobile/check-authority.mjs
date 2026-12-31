@@ -17,7 +17,7 @@ import {dirname, join, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {isDeepStrictEqual} from 'node:util'
 import {qaRoot} from './check-env.mjs'
-import {AssetContractError, EXPECTED, REQUIRED_VISUALS, VISUAL_SLOTS, buildRoutes, verifyAuthority, verifyManifest} from './authority.mjs'
+import {AssetContractError, EXPECTED, REQUIRED_VISUALS, DISTRIBUTED_VISUALS, VISUAL_SLOTS, buildRoutes, verifyAuthority, verifyManifest} from './authority.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const argv = process.argv.slice(2)
@@ -133,14 +133,14 @@ function makeFixture(name) {
   }
   const mobile = join(dir, 'mobile')
   mkdirSync(join(mobile, 'assets'), {recursive: true})
-  mkdirSync(join(mobile, 'node_modules', 'pdfjs-dist', 'build'), {recursive: true})
+  mkdirSync(join(mobile, 'node_modules', 'pdfjs-dist', 'legacy', 'build'), {recursive: true})
   // Same server/contract code and unchanged mobile application source; only the
   // PDF.js payloads are tiny stubs so this contract check needs no npm install.
-  for (const file of ['server.mjs', 'authority.mjs', 'portable.mjs', 'index.html', 'app.css', 'app.webmanifest', 'app.js', 'exchange.js', 'sw.js']) {
+  for (const file of ['server.mjs', 'authority.mjs', 'portable.mjs', 'index.html', 'app.css', 'app.webmanifest', 'app.js', 'exchange.js', 'sw.js', 'NOTICE.txt']) {
     copyFileSync(join(root, 'mobile', file), join(mobile, file))
   }
-  writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs'), '// contract fixture stub, not PDF.js\nexport const fixture = true\n')
-  writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs'), '// contract fixture stub, not the PDF.js worker\n')
+  writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs'), '// contract fixture stub, not PDF.js\nexport const fixture = true\n')
+  writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'), '// contract fixture stub, not the PDF.js worker\n')
   writeFileSync(join(mobile, 'node_modules', 'pdfjs-dist', 'LICENSE'), 'contract fixture stub license, not PDF.js\n')
 
   const brand = readFileSync(join(root, EXPECTED.brand))
@@ -209,7 +209,7 @@ function checkUnchangedAppMapping() {
   const cacheBlock = sw.match(/const cacheFiles=(\[[^\]]+\])/)
   assert.ok(cacheBlock, 'sw.js cacheFiles not found')
   const cacheFiles = JSON.parse(cacheBlock[1].replaceAll("'", '"'))
-  const expectedCache = ['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand-icon.png', '/brand-glass.png', ...REQUIRED_VISUALS.map(key => VISUAL_SLOTS[key].url), '/pdf.mjs', '/pdf.worker.mjs']
+  const expectedCache = ['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand-icon.png', '/brand-glass.png', ...DISTRIBUTED_VISUALS.map(key => VISUAL_SLOTS[key].url), '/pdf.mjs', '/pdf.worker.mjs', '/NOTICE.txt']
   assert.deepEqual([...cacheFiles].sort(), [...expectedCache].sort(), 'sw.js cache list must equal the fixed served app asset set')
 }
 
@@ -257,8 +257,15 @@ async function main() {
     const built = buildRoutes({designRoot: root, mobileDir: join(root, 'mobile')})
     assert.ok(built.routes.has('/brand-icon.png'))
     assert.ok(built.routes.has('/brand-glass.png'))
-    for (const key of REQUIRED_VISUALS) assert.ok(built.routes.has(VISUAL_SLOTS[key].url), `route missing for ${key}`)
+    for (const key of DISTRIBUTED_VISUALS) assert.ok(built.routes.has(VISUAL_SLOTS[key].url), `route missing for ${key}`)
+    for (const key of REQUIRED_VISUALS.filter(k=>!DISTRIBUTED_VISUALS.includes(k))) assert.ok(!built.routes.has(VISUAL_SLOTS[key].url), `retired visual must not be distributed: ${key}`)
     note('current manifest supplies all seven hash-verified DOT/MUSE visuals')
+    for (const file of ['pdf.mjs', 'pdf.worker.mjs']) {
+      const actual = built.routes.get('/' + file)[1]
+      assert.deepEqual(actual, readFileSync(join(root, 'mobile', 'node_modules', 'pdfjs-dist', 'legacy', 'build', file)))
+      assert.notDeepEqual(actual, readFileSync(join(root, 'mobile', 'node_modules', 'pdfjs-dist', 'build', file)), 'must use the upstream compatibility pair')
+    }
+    note('fixed PDF routes serve the locked upstream compatibility pair; current bytes verified')
   }
 
   // 3. Positive isolated fixture: same server code serves only verified routes.
@@ -270,8 +277,8 @@ async function main() {
   assert.deepEqual(fixtureManifest.missing, [])
   const built = buildRoutes({designRoot: complete.dir, mobileDir: complete.mobile})
   assert.match(built.build, /^aaos-mobile-[0-9a-f]{16}$/)
-  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/exchange.js', '/lake.webp', '/leaf.webp', '/night.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sea.webp', '/sw.js', '/wave.webp'])
-  note('complete fixture accepted; route table contains only brand + 7 manifest visuals + fixed mobile files', 'routes=' + built.routes.size + ' build=' + built.build)
+  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/NOTICE.txt', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/exchange.js', '/leaf.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sw.js', '/wave.webp'])
+  note('complete fixture accepted; route table contains only brand + 4 distributed visuals + fixed mobile files', 'routes=' + built.routes.size + ' build=' + built.build)
 
   await withFixtureServer(complete, async port => {
     const home = await get(port, '/')
@@ -299,14 +306,18 @@ async function main() {
 
     for (const visual of complete.visuals) {
       const response = await get(port, visual.url)
+      if(!DISTRIBUTED_VISUALS.includes(visual.key)){assert.equal(response.status,404,'retired visual must not be served');continue}
       assert.equal(response.status, 200, 'visual route should serve ' + visual.url)
       assert.equal(response.headers['content-type'], 'image/webp')
       assert.equal(response.body.length, visual.bytes)
       assert.equal(sha(response.body), visual.sha256, 'served bytes must match the manifest hash for ' + visual.key)
     }
-    for (const path of ['/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/pdf.mjs', '/pdf.worker.mjs']) {
+    for (const path of ['/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/pdf.mjs', '/pdf.worker.mjs', '/NOTICE.txt']) {
       assert.equal((await get(port, path)).status, 200, 'fixed app asset should serve: ' + path)
     }
+    const notice = await get(port, '/NOTICE.txt')
+    assert.equal(notice.headers['content-type'], 'text/plain; charset=utf-8')
+    assert.deepEqual(notice.body, readFileSync(join(complete.mobile, 'NOTICE.txt')))
     const sw = await get(port, '/sw.js')
     assert.equal(sw.status, 200)
     assert.equal(sw.headers['content-type'], 'text/javascript')
@@ -321,7 +332,7 @@ async function main() {
     assert.equal((await get(port, '/', {method: 'POST'})).status, 404)
     assert.equal((await get(port, '/', {host: 'localhost:' + port})).status, 200, 'localhost Host on the fixed loopback port remains allowed')
   })
-  note('fixture server serves verified brand + 7 visuals + app files with CSP/Host/GET/unknown-route rejection')
+  note('fixture server serves verified brand + 4 distributed visuals + app files with CSP/Host/GET/unknown-route rejection')
 
   // Portable single-file smoke on the isolated fixture (not check-portable acceptance).
   const portable = spawnSync(process.execPath, [join(complete.mobile, 'server.mjs'), '--portable'], {
@@ -334,7 +345,10 @@ async function main() {
   assert.ok(portableFile.startsWith(join(complete.dir, '.project-local', 'task-runtime', 'mobile', 'portable') + sep), 'portable output must stay inside the fixture run dir')
   const portableHtml = readFileSync(portableFile, 'utf8')
   assert.ok(portableHtml.includes('globalThis.AAOS_BUNDLE='), 'portable must inline the verified bundle')
-  for (const key of REQUIRED_VISUALS) assert.ok(portableHtml.includes('data:image/webp;base64,' + FIXTURE_WEBP[key]), 'portable must inline verified ' + key)
+  assert.ok(portableHtml.includes('data:text/plain; charset=utf-8;base64,' + readFileSync(join(complete.mobile,'NOTICE.txt')).toString('base64')), 'portable must inline the exact same notice')
+  const embedded=JSON.parse(portableHtml.match(/globalThis\.AAOS_BUNDLE=(\{[^\n]+\});/)[1])
+  for (const key of DISTRIBUTED_VISUALS) assert.equal(embedded[key+'.webp'],'data:image/webp;base64,'+FIXTURE_WEBP[key])
+  for (const key of REQUIRED_VISUALS.filter(k=>!DISTRIBUTED_VISUALS.includes(k))) assert.ok(!Object.hasOwn(embedded,key+'.webp'),'portable must not embed historical '+key)
   assert.ok(portableHtml.includes('data:image/png;base64,' + readFileSync(join(root, EXPECTED.brand)).toString('base64')), 'portable must inline the verified brand')
   assert.ok(portableHtml.includes('data:image/png;base64,' + readFileSync(join(root, EXPECTED.brandRender.path)).toString('base64')))
   note('portable --portable smoke on fixture inlines verified brand + visuals (fixture bytes only; not real offline acceptance)')
