@@ -265,6 +265,16 @@ def verify_worker_contract(root: Path, members: dict, backend: dict | None = Non
         identities = [(members[member].get("bytes"), members[member].get("sha256")) for member in copies]
         if any(identity != identities[0] for identity in identities[1:]):
             raise ValueError("App-local VC runtime copies differ from runtime donor")
+    expected = verify_worker_route_bindings(profile, routes, members, required)
+    if backend is not None:
+        automatic = backend.get("lmstudio_sdk", {}).get("default_machine_worker")
+        bundled = "workers/" + BUNDLED_MACHINE
+        if (expected.get("machine.answer") == bundled) != (automatic == bundled):
+            raise ValueError("Bundled machine route differs from SDK declaration")
+
+
+def verify_worker_route_bindings(profile: dict, routes: dict, members: dict, required: set[str]) -> dict:
+    """Share the installed route/profile/member identity check across platforms."""
     mapping = routes.get("routes")
     if not isinstance(mapping, dict) or not mapping:
         raise ValueError("Missing native worker routes")
@@ -282,11 +292,7 @@ def verify_worker_contract(root: Path, members: dict, backend: dict | None = Non
         observed[row["capability"]] = relative_path(row["script"])
     if observed != expected or not required.issubset(members):
         raise ValueError("Native/profile routes differ or worker input absent")
-    if backend is not None:
-        automatic = backend.get("lmstudio_sdk", {}).get("default_machine_worker")
-        bundled = "workers/" + BUNDLED_MACHINE
-        if (expected.get("machine.answer") == bundled) != (automatic == bundled):
-            raise ValueError("Bundled machine route differs from SDK declaration")
+    return expected
 
 
 def npm_tree_digest(rows: dict) -> str:
