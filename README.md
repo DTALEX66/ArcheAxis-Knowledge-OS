@@ -75,6 +75,8 @@
 | 运行与目录治理 | [交付索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md) · [目录索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/DIRECTORY_AUTHORITY_INDEX.md) |
 | 开发源码 | [前端](frontend/) · [宿主](src-tauri/) · [核心](crates/) · [Worker](services/python-workers/) |
 
+接手本分支的工程记录请先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)，文档身份与权威入口见 [AAOS-AUTHORITY-ROUTES.json](docs/current/AAOS-AUTHORITY-ROUTES.json)。最新开发范围仍以当前开发线为准。
+
 <details>
 <summary>仓库分支和历史记录</summary>
 
