@@ -27,7 +27,7 @@ const learningAnnouncement: NonNullable<ComponentProps<typeof DockviewReact>["ge
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
 export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId"|"sharedLibraryTool">&{panelId:string;capabilityTaskId?:string;placeSplit?:()=>boolean};
 export type LayoutStatusSummary={text:string;alert:boolean;urgent:boolean};
-type Props=ViewProps&{onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean;onLayoutStatus?:(value:LayoutStatusSummary|null)=>void};
+type Props=ViewProps&{shellRailCollapsed?:boolean;onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean;onLayoutStatus?:(value:LayoutStatusSummary|null)=>void};
 function AccessibleDockTab(props:IDockviewPanelHeaderProps){
  const middleDown=useRef(false);
  // 标签内部只保留标签内容；关闭操作放在 tablist 的同级区域。
@@ -50,7 +50,7 @@ export function DockWorkspace(props:Props){
 }
 function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const researchOutlet=useContext(StitchResearchOutlet);
- const {workspaceId,epoch,toolsHost,activePanelId,navigationRevision=0,onActivateView,onInitialLayoutSettled,onLayoutStatus,...incoming}=props;
+ const {workspaceId,epoch,toolsHost,activePanelId,shellRailCollapsed,navigationRevision=0,onActivateView,onInitialLayoutSettled,onLayoutStatus,...incoming}=props;
  const owner=resolveViewPage(incoming.spaceId,incoming.uiPageId,incoming.selectedCapabilityId);
  const view={...incoming,spaceId:owner.space,uiPageId:owner.id};
  const page=owner.id,id=activePanelId??businessPanelId(view.selectedCapabilityId?"17":page);
@@ -176,19 +176,48 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   const compact=width>0&&height>0&&!layoutFitsSurface(layout,width,height)&&tabbedLayout(layout)!==layout;
   hydrating.current=true;try{restoreLayout(api.current,compact?tabbedLayout(layout,active):layout,{workspaceId,epoch});responsiveLayout.current=compact?layout:null;setCompactFallback(compact);updateTitles();setPreset(layout.preset_id);setLocked(layout.schema_version===2?layout.locked??false:false);refresh(v=>v+1);}finally{hydrating.current=false;}if(notify)synchronize();
  };
- const fitWorkspace=()=>{
+ const fitWorkspace=(layoutBeforeResize?:typeof layoutPresets.default)=>{
   const dock=api.current,{width,height}=surfaceSize.current;if(!dock||hydrating.current||width<=0||height<=0)return;
   const previous=expandedPreference(),active=dock.activePanel?.id;
-  const layout=previous??captureLayout(dock,presetRef.current,{workspaceId,epoch,locked:lockedRef.current,viewPage});
+  const layout=previous??layoutBeforeResize??captureLayout(dock,presetRef.current,{workspaceId,epoch,locked:lockedRef.current,viewPage});
   if(!previous&&tabbedLayout(layout)===layout)return;
   if(previous?!layoutFitsSurface(previous,width,height):layoutFitsSurface(layout,width,height))return;
   apply(layout,false);if(active)open(active,undefined,false);
  };
  const fitCurrent=useRef(fitWorkspace);fitCurrent.current=fitWorkspace;
- useEffect(()=>{if(!ready||!surface.current)return;const observer=new ResizeObserver(entries=>{
-  const entry=entries[0];if(!entry)return;surfaceSize.current={width:entry.contentRect.width,height:entry.contentRect.height};
-  try{fitCurrent.current();}catch(error){reportLayoutError(error);}
- });observer.observe(surface.current);return()=>observer.disconnect();},[ready]);
+ // One size authority for both layout commits and real container resizes.
+ // Sidebar changes commit React's grid first; Dockview must receive the same
+ // width before painting, rather than briefly retaining the collapsed width.
+ const sizing=useRef(false);
+ const syncSurface=useRef<(observed?:{width:number;height:number})=>void>(()=>{});
+ syncSurface.current=observed=>{
+  const host=surface.current,dock=api.current;
+  if(!host||!dock||!mounted.current||sizing.current)return;
+  const width=observed?.width??host.clientWidth,height=observed?.height??host.clientHeight;
+  if(width<=0||height<=0)return;
+  if(surfaceSize.current.width===width&&surfaceSize.current.height===height&&dock.width===width&&dock.height===height)return;
+  sizing.current=true;
+  try{
+   // Preserve the expanded split proportions before Dockview enforces
+   // minimum group sizes against the smaller viewport. The compact
+   // projection never replaces the user's saved expanded geometry.
+   const before=expandedPreference()||!dock.panels.length?undefined:captureLayout(dock,presetRef.current,{workspaceId,epoch,locked:lockedRef.current,viewPage});
+   surfaceSize.current={width,height};
+   if(dock.width!==width||dock.height!==height)dock.layout(width,height);
+   fitCurrent.current(before);
+  }catch(error){reportLayoutError(error);}finally{sizing.current=false;}
+ };
+ useLayoutEffect(()=>{
+  if(!ready||!surface.current)return;
+  const host=surface.current;
+  syncSurface.current();
+  const observer=new ResizeObserver(entries=>{
+   const entry=entries[0];if(entry)syncSurface.current(entry.contentRect);
+  });
+  observer.observe(host);
+  return()=>observer.disconnect();
+ },[ready]);
+ useLayoutEffect(()=>{if(ready)syncSurface.current();},[ready,shellRailCollapsed]);
  const open=(panelId:string,direction?:"right"|"below",notify=true)=>{
   const dock=api.current;if(!dock)return;ensure(panelId);
    const existing=dock.getPanel(panelId);if(existing){const title=titleFor(panelId),changed=existing.title!==title;quiet(()=>{if(changed)existing.api.setTitle(title);if(direction){const target=dock.activeGroup===existing.group&&existing.group.panels.length===1?dock.groups.find(group=>group!==existing.group):dock.activeGroup;if(target){const options={group:target,position:direction==="below"?"bottom" as const:"right" as const};if(target!==existing.group)existing.group.api.moveTo(options);else existing.api.moveTo(options);}}existing.api.setActive();});if(changed||direction)refresh(v=>v+1);if(notify)synchronize();else acceptedPanel.current=panelId;return;}
@@ -328,7 +357,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  return <section className="dock-workspace" aria-label="自由布局工作区" data-layout-version={version} data-panel-count={api.current?.panels.length??1} data-compact-reader={compactReader||undefined} data-responsive-tabs={compactFallback||undefined}>
   {toolsHost?createPortal(controls,toolsHost):controls}
   {!onLayoutStatus&&layoutNotices}
-  <div className="dock-surface" ref={surface}><DockviewReact getAnnouncement={learningAnnouncement} components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
+  <div className="dock-surface" ref={surface}><DockviewReact disableAutoResizing getAnnouncement={learningAnnouncement} components={components} defaultTabComponent={AccessibleDockTab} rightHeaderActionsComponent={DockGroupActions} theme={themeDark} onReady={onReady} locked={locked} disableDnd={locked||compactFallback}/></div>
   <div hidden aria-hidden="true" ref={parking}/>
   {[...retained.current].map(([panelId,saved])=>createPortal(<DocumentBusinessProvider sessions={documentSessions} viewId={registry.key(panelId)} closed={ready && !!dock && !dock.getPanel(panelId)} revealOwner={owner=>{const ownerPanel=[...retained.current.keys()].find(candidate=>registry.key(candidate)===owner);if(ownerPanel)open(ownerPanel);}}><StitchResearchOutlet.Provider value={researchOutlet && !(panelId===id && api.current?.activePanel?.id===panelId && api.current.getPanel(panelId)?.api.isVisible) ? {...researchOutlet,host:null} : researchOutlet}><SpaceView {...saved} onOpenPinnedReference={pinFor(panelId,saved)} returnedCourse={panelId===businessPanelId("07") && saved.uiPageId==="07" ? returnedCourse : undefined} onReturnedCourse={setReturnedCourse} sourceVisitActive={panelId===id} onInspect={inspectFor(panelId)} navigation={panelId===id?view.navigation:saved.navigation} sourceJourney={{target:panelId==="03"?sourceTarget:undefined,onChange:changeSource}} activationRevision={activations.current.get(panelId)??0} onTrail={panelId===id?saved.onTrail:undefined}/></StitchResearchOutlet.Provider></DocumentBusinessProvider>,registry.host(panelId),registry.key(panelId)))}
  {closeOthersConfirm.dialog}

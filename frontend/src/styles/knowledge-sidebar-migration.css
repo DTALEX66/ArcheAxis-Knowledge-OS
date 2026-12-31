@@ -579,3 +579,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     &::before,&::after {display:none}
   }
 }
+
+/* The shell grid is layout, not decoration. Reduced-motion's global
+ * near-zero durations otherwise synthesize a grid transition event.
+ * Commit the geometry immediately; the Dockview size authority follows it. */
+@media(prefers-reduced-motion:reduce) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-knowledge-sidebar="true"] {transition-property:none}
+}
