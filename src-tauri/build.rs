@@ -20,7 +20,7 @@ fn mac_native_https(manifest:&Path) {
     println!("cargo:rustc-check-cfg=cfg(aaos_synthetic_tls)");
     if env::var("CARGO_CFG_TARGET_OS").as_deref()!=Ok("macos"){return}
     let arch=match env::var("CARGO_CFG_TARGET_ARCH").as_deref(){Ok("aarch64")=>"arm64",Ok("x86_64")=>"x86_64",_=>panic!("unsupported Mac transport architecture")};
-    let source=manifest.join("src/credentials/native_provider_transport.c");
+    let source=manifest.join("src/credential_backend/native_provider_transport.c");
     let out=std::path::PathBuf::from(env::var("OUT_DIR").unwrap());
     let object=out.join("aaos_native_https.o");
     let archive=out.join("libaaos_native_https.a");

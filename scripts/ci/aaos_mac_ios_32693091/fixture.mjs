@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const [repoArg,pdfArg]=process.argv.slice(2)
 assert.ok(repoArg&&pdfArg,'usage: node fixture.mjs <exact repo/git-dir> <existing pdfjs-dist root>')
 const repo=resolve(repoArg),pdf=resolve(pdfArg)
-const tree='8516a64b624f8165ff5a3af20dbde96e3dfe7898'
+const tree='f308b5ea79532ff81569cc5328dc4dd1271a7661'
 const run=(...args)=>execFileSync('git',['-C',repo,...args],{maxBuffer:20e6})
 const commit=run('rev-parse','HEAD').toString().trim()
 const identity=JSON.parse(execFileSync('python3',[resolve(repo,'scripts/ci/aaos_mac_ios_32693091/verify_identity.py')],{cwd:repo,encoding:'utf8'}))

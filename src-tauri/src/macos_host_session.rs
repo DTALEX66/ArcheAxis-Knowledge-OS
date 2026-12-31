@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, fs, io::{BufRead,BufReader,Read,Write}, net::Tc
     thread,time::{Duration,Instant}};
 use crate::macos_host_layout::{Observation,exact_regular_member};
 const ROUTES: &str = include_str!("../../services/python-workers/routes.json");
-const PROFILE_SCHEMA: &str = "archeaxis.macos-backend-runtime/v1";
+const PROFILE_SCHEMA: &str = "archeaxis.macos-backend-runtime/v2";
 const LIMIT: usize = 64*1024;
 const READY_TIMEOUT: Duration = Duration::from_secs(25);
 const STOP_TIMEOUT: Duration = Duration::from_secs(12);
@@ -55,10 +55,44 @@ fn authenticate_workspace(port:u16,token:&str)->Result<(String,String),String>{
     Ok((id.into(),epoch.into()))
 }
 fn valid_hex(s:&str,n:usize)->bool {s.len()==n&&s.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))}
+// v2 deliberately excludes the signed Host and the manifest itself from the
+// runtime bytes closure. Their final relationship belongs to the external
+// signed packaging receipt; the Host authenticates itself through Apple code
+// signing, the expected Team/product and the pinned manifest below.
+fn runtime_member_path(relative:&str)->bool{
+    if relative.is_empty()||relative.contains(['\\',':','\0'])||relative.split('/').any(|p|p.is_empty()||p=="."||p==".."){return false}
+    relative=="MacOS/archeaxis-api"||relative==GUARDIAN||
+        relative.starts_with("Frameworks/Python.framework/")||
+        relative.starts_with("Resources/workers/")||relative.starts_with("Resources/shared/")
+}
+fn validate_runtime_seal(seal:&Seal)->Result<(),String>{
+    if seal.schema!=PROFILE_SCHEMA||seal.files.is_empty()||seal.files.iter().any(|(path,proof)|
+        !runtime_member_path(path)||!valid_hex(&proof.sha256,64)||proof.bytes>512*1024*1024){return Err(REFUSED.into())}
+    Ok(())
+}
+fn runtime_regular_member(root:&Path,relative:&str)->Result<PathBuf,String>{
+    if !runtime_member_path(relative){return Err(REFUSED.into())}
+    let mut path=root.to_path_buf();
+    for part in relative.split('/'){
+        path.push(part);let meta=fs::symlink_metadata(&path).map_err(|_|REFUSED)?;
+        if meta.file_type().is_symlink(){return Err(REFUSED.into())}
+    }
+    let meta=fs::symlink_metadata(&path).map_err(|_|REFUSED)?;
+    if !meta.is_file()||path.canonicalize().map_err(|_|REFUSED)?!=path{return Err(REFUSED.into())}
+    Ok(path)
+}
+fn verify_declared_runtime_members(root:&Path,seal:&Seal)->Result<(),String>{
+    validate_runtime_seal(seal)?;
+    for relative in seal.files.keys(){
+        let path=runtime_regular_member(root,relative)?;
+        verify_member(root,&path,seal)?;
+    }
+    Ok(())
+}
 fn verify_member(root:&Path,path:&Path,seal:&Seal)->Result<(),String>{
     let relative=path.strip_prefix(root).map_err(|_|REFUSED)?.to_str().ok_or(REFUSED)?;
     let proof=seal.files.get(relative).ok_or(REFUSED)?;
-    if !valid_hex(&proof.sha256,64)||proof.bytes==0||proof.bytes>512*1024*1024 { return Err(REFUSED.into()); }
+    if !valid_hex(&proof.sha256,64)||proof.bytes>512*1024*1024 { return Err(REFUSED.into()); }
     let mut file=fs::File::open(path).map_err(|_|REFUSED)?; let meta=file.metadata().map_err(|_|REFUSED)?;
     if !meta.is_file()||meta.len()!=proof.bytes { return Err(REFUSED.into()); }
     let mut hash=Sha256::new(); let mut buf=[0u8;65536]; let mut total=0u64;
@@ -93,6 +127,7 @@ fn verify_signed_bundle(observation:&Observation)->Result<(),String>{
 impl BoundResources {
     pub(crate) fn verify(resources:&Path,data:&Path)->Result<Self,String>{
         let observation=Observation::from_bundle(resources,data).map_err(str::to_owned)?;
+        if std::env::current_exe().map_err(|_|REFUSED)?.canonicalize().map_err(|_|REFUSED)?!=observation.host{return Err("MAC_HOST_EXECUTABLE_IDENTITY_UNCONFIRMED".into());}
         verify_signed_bundle(&observation)?;
         // The path is selected by Tauri app_local_data_dir only; this phase does not
         // provision or migrate a data root. Guardian independently checks local ownership.
@@ -102,8 +137,10 @@ impl BoundResources {
         let mut bytes=Vec::new();fs::File::open(&observation.manifest).map_err(|_|REFUSED)?.take(16*1024*1024+1).read_to_end(&mut bytes).map_err(|_|REFUSED)?;
         if bytes.len()>16*1024*1024||format!("{:x}",Sha256::digest(&bytes))!=expected{return Err("MAC_BUNDLE_MANIFEST_IDENTITY_UNCONFIRMED".into());}
         let seal:Seal=serde_json::from_slice(&bytes).map_err(|_|REFUSED)?;
-        if seal.schema!=PROFILE_SCHEMA{return Err(REFUSED.into());}
-        for path in [&observation.host,&observation.core,&observation.python,&observation.routes,&observation.text_worker,&guardian] {verify_member(&observation.contents,path,&seal)?;}
+        verify_declared_runtime_members(&observation.contents,&seal)?;
+        // These existing required paths were already observed as nonempty,
+        // regular members; absence from the pinned v2 seal still refuses.
+        for path in [&observation.core,&observation.python,&observation.routes,&observation.text_worker,&guardian] {verify_member(&observation.contents,path,&seal)?;}
         let routes=exact_routes(&observation,&seal)?;
         let admission=prepare_data(&guardian,data)?;
         Ok(Self{observation,guardian,routes,admission})
@@ -215,4 +252,30 @@ fn actual_first_and_reopen_device_workspace_binding() {
     let admission=prepare_data(&guardian,&data).unwrap();match &admission{DataAdmission::Bound{device_id,workspace_id,restore_epoch}=>{assert_eq!(device_id,&device);assert_eq!((workspace_id.clone(),restore_epoch.clone()),first_identity)},_=>panic!("binding missing")};
     let observation=Observation::from_bundle(&resources,&data).unwrap();let mut second=Session::launch(BoundResources{observation,guardian,routes:vec![],admission}).unwrap();
     assert_eq!(authenticate_workspace(second.port,&second.token).unwrap(),first_identity);assert!(second.shutdown());
+}
+
+#[cfg(test)]
+#[test]
+fn v2_runtime_seal_refuses_self_reference_legacy_and_unrelated_paths(){
+    let member=||Member{bytes:1,sha256:"1".repeat(64)};
+    let mut seal=Seal{schema:PROFILE_SCHEMA.into(),files:BTreeMap::from([("MacOS/archeaxis-api".into(),member())])};
+    assert!(validate_runtime_seal(&seal).is_ok());
+    for path in ["MacOS/ArcheAxis","Resources/backend-runtime-manifest.json","Resources/workers/../bad","Resources/workers//bad","Frameworks/Python.framework/../other","MacOS/other","Resources/workers/a\\b"]{
+        seal.files.insert(path.into(),member());assert!(validate_runtime_seal(&seal).is_err());seal.files.remove(path);
+    }
+    seal.schema="archeaxis.macos-backend-runtime/v1".into();assert!(validate_runtime_seal(&seal).is_err());
+}
+
+#[cfg(test)]
+#[test]
+fn v2_runtime_seal_checks_all_declared_members_and_empty_regular_files(){
+    let temp=tempfile::tempdir().unwrap();let root=temp.path().canonicalize().unwrap();
+    fs::create_dir_all(root.join("Resources/shared")).unwrap();
+    fs::write(root.join("Resources/shared/empty.py"),[]).unwrap();
+    fs::write(root.join("Resources/shared/module.py"),b"exact").unwrap();
+    let files=BTreeMap::from([
+        ("Resources/shared/empty.py".into(),Member{bytes:0,sha256:format!("{:x}",Sha256::digest([]))}),
+        ("Resources/shared/module.py".into(),Member{bytes:5,sha256:format!("{:x}",Sha256::digest(b"exact"))})]);
+    let seal=Seal{schema:PROFILE_SCHEMA.into(),files};assert!(verify_declared_runtime_members(&root,&seal).is_ok());
+    fs::write(root.join("Resources/shared/module.py"),b"drift").unwrap();assert!(verify_declared_runtime_members(&root,&seal).is_err());
 }

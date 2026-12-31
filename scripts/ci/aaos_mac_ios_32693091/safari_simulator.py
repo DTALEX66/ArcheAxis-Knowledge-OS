@@ -13,19 +13,24 @@ import urllib.request
 import urllib.error
 from urllib.parse import quote
 p=argparse.ArgumentParser()
-p.add_argument('--repo',required=True,help='exact 32693091 source parent of diagnostic checkout')
+p.add_argument('--repo',required=True,help='exact post-Intel productive source tree behind diagnostic checkout')
 p.add_argument('--pdf-dir',required=True,help='existing locked pdfjs-dist package root')
 p.add_argument('--udid',required=True,help='explicit available iPhone/iPad Simulator UDID')
 p.add_argument('--out',required=True,help='private JSON receipt path')
 a=p.parse_args()
 out=pathlib.Path(a.out)
-receipt={'status':'NOT_RUN','scope':'iOS/iPadOS Simulator Safari only, fresh document with unavailable fixture origin, not OS airplane mode, physical hardware or installed PWA','events':[]}
+receipt={'status':'NOT_RUN','phase':'SIMULATOR_PREFLIGHT','boot_completed':False,'scope':'iOS/iPadOS Simulator Safari only, fresh document with unavailable fixture origin, not OS airplane mode, physical hardware or installed PWA','events':[]}
 proc=driver=None
 sid=None
 base=None
 http=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def persist():
+ tmp=out.with_suffix(out.suffix+'.tmp')
+ tmp.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+'\n')
+ tmp.replace(out)
 def event(name,**kw):
  receipt['events'].append({'step':name,**kw})
+ persist()
  print(json.dumps(receipt['events'][-1],ensure_ascii=False),flush=True)
 def command(*argv,timeout=90):
  return subprocess.check_output(argv,stderr=subprocess.STDOUT,text=True,timeout=timeout)
@@ -67,15 +72,20 @@ def not_listening(host,port):
 try:
  if platform.system()!='Darwin':raise RuntimeError('Mac Xcode Simulator environment unavailable')
  if not re.fullmatch('[0-9A-Fa-f-]{36}',a.udid):raise ValueError('explicit simulator UUID required')
- sim=json.loads(command('xcrun','simctl','list','devices','available','-j'))
+ sim=json.loads(command('xcrun','simctl','list','devices','available','-j',timeout=180))
  matches=[(runtime,d) for runtime,devices in sim['devices'].items() for d in devices if d.get('udid','').lower()==a.udid.lower() and d.get('isAvailable',True)]
  if len(matches)!=1:raise RuntimeError('requested available simulator not found')
  runtime,d=matches[0]
  if 'iOS' not in runtime or not d['name'].startswith(('iPhone','iPad')):raise RuntimeError('selected device is not an iPhone/iPad simulator')
  event('preflight',xcode=command('xcodebuild','-version').strip(),runtime=runtime,device=d['name'],udid=d['udid'],driver=command('/usr/bin/safaridriver','--version').strip())
+ receipt['phase']='SIMULATOR_BOOT'
+ event('boot_begin',timeout_seconds=300)
  if d['state']=='Shutdown':command('xcrun','simctl','boot',d['udid'],timeout=90)
  elif d['state']!='Booted':raise RuntimeError('simulator not ready: '+d['state'])
- command('xcrun','simctl','bootstatus',d['udid'],'-b',timeout=180)
+ boot_log=command('xcrun','simctl','bootstatus',d['udid'],'-b',timeout=300)
+ receipt['boot_completed']=True
+ receipt['phase']='SAFARI_PREPARATION'
+ event('boot_complete',output_tail=boot_log[-2000:])
  # Official openurl is a manual fallback only, not evidence from this run.
  # Explicit Safari WebDriver simulator capabilities below are the automated path.
  fixture=pathlib.Path(__file__).with_name('fixture.mjs')
@@ -99,6 +109,7 @@ try:
  assert c.get('safari:useSimulator') is True and c.get('safari:deviceUDID','').lower()==d['udid'].lower()
  event('simulator_Safari_verified',capabilities=c)
  receipt['status']='RUN_STARTED'
+ receipt['phase']='SAFARI_ORIGIN_TEST'
  req('POST',route('/timeouts'),{'implicit':0,'pageLoad':45000,'script':30000})
  navigate(start['url'])
  wait(lambda:js('return !!navigator.serviceWorker?.controller && navigator.serviceWorker.controller.state==="activated"'))
@@ -125,13 +136,22 @@ try:
  assert len(text.encode())==36158 and hashlib.sha256(text.encode()).hexdigest()==start['noticeSha']
  event('actual_origin_unavailable_fresh_Safari_document',version='0.1.0',channel='beta',noticeBytes=len(text.encode()),noticeSha=hashlib.sha256(text.encode()).hexdigest(),cache=start['cache'])
  receipt['status']='SIMULATOR_SAFARI_ORIGIN_UNAVAILABLE_TARGET_PASS'
+ receipt['phase']='COMPLETE'
 except Exception as e:
  receipt['status']='HOLD'
  receipt['error']=str(e)
+ receipt['error_type']=type(e).__name__
+ if isinstance(e,subprocess.TimeoutExpired):
+  tail=e.output or b''
+  receipt['simctl_or_process_output_tail']=(tail.decode(errors='replace') if isinstance(tail,bytes) else str(tail))[-2000:]
  raise
 finally:
  if sid and base:
   try:req('DELETE',route(''),timeout=15)
   except Exception:pass
- stop(driver);stop(proc)
- out.write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+'\n')
+ for name,child in [('safaridriver',driver),('fixture',proc)]:
+  try:stop(child)
+  except Exception as e:
+   receipt['status']='HOLD'
+   receipt.setdefault('cleanup_errors',[]).append({'child':name,'error_type':type(e).__name__})
+ persist()

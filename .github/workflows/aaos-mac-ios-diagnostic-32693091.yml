@@ -1,4 +1,4 @@
-name: AAOS isolated Mac and iOS exact 32693091 diagnostic
+name: AAOS isolated post-Intel Mac Host and iOS exact f308b5ea diagnostic
 on:
   push:
     branches: [diagnostic/aaos-mac-ios-32693091-once]
@@ -11,7 +11,7 @@ jobs:
   mac-native-compile:
     if: ${{ github.run_attempt == 1 }}
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -34,21 +34,6 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-      - name: Compile exact Core (locked, native SDK)
-        id: core
-        if: ${{ !cancelled() && steps.identity.outcome == 'success' }}
-        timeout-minutes: 20
-        run: cargo build --locked -p archeaxis-api --bin archeaxis-api
-      - name: Compile exact native POSIX supervisor (native SDK)
-        id: supervisor
-        if: ${{ !cancelled() && steps.identity.outcome == 'success' }}
-        timeout-minutes: 5
-        run: |
-          set -eu
-          d="$RUNNER_TEMP/aaos-supervisor"; mkdir -p "$d"
-          xcrun --sdk macosx clang -std=c11 -Werror=implicit-function-declaration -c scripts/runtime/macos_posix_supervisor/posix_wait.c -o "$d/posix_wait.o"
-          rustc --edition=2021 scripts/runtime/macos_posix_supervisor/main.rs -C "link-arg=$d/posix_wait.o" -o "$d/aaos-posix-supervisor"
-          file "$d/aaos-posix-supervisor"
       - name: Install locked frontend tooling
         id: npm
         if: ${{ !cancelled() && steps.identity.outcome == 'success' }}
@@ -75,15 +60,13 @@ jobs:
       - name: Report native diagnostic scope
         if: ${{ always() }}
         env:
-          CORE: ${{ steps.core.outcome }}
-          SUPERVISOR: ${{ steps.supervisor.outcome }}
           HOST: ${{ steps.host.outcome }}
         run: |
-          printf 'Core compile: %s\nSupervisor compile: %s\nTauri no-bundle diagnostic: %s\nFormal signed bundle, real Mac launch/Keychain/provider/runtime, notarization: HOLD / NOT_RUN.\n' "$CORE" "$SUPERVISOR" "$HOST" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Prior Intel Core/supervisor build evidence: run 52982941610 (historical source; not rerun here).\nTauri Host no-bundle diagnostic: %s\nFormal signed bundle, real Mac launch/Keychain/provider/runtime, notarization: HOLD / NOT_RUN.\n' "$HOST" >> "$GITHUB_STEP_SUMMARY"
   simulator-safari:
     if: ${{ github.run_attempt == 1 }}
     runs-on: macos-26-intel
-    timeout-minutes: 28
+    timeout-minutes: 46
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -104,8 +87,8 @@ jobs:
         timeout-minutes: 6
         run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
       - name: Actual iPhone and iPad Simulator Safari probe (one each)
-        timeout-minutes: 22
-        run: python3 scripts/ci/aaos_mac_ios_32693091/run_simulators.py "$RUNNER_TEMP/aaos-ios-receipts"
+        timeout-minutes: 40
+        run: python3 scripts/ci/aaos_mac_ios_32693091/run_simulators.py "$RUNNER_TEMP/aaos-ios-receipts" --runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 --target both
       - name: Report simulator scope
         if: ${{ always() }}
         run: |
