@@ -417,7 +417,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     <FutureHostBoundary page="P13" anchor="ai.assetInspector" active={futureHostActive&&!busy&&!current.dirty&&!attempt.current&&!unsupported}
       scope={futureHost.scope} object={fixedDocumentObject("ai-asset",selection)} objectScope={futureHost.scopeOf(selection)}/>
     {unsupported?<><h3>不兼容资产只读</h3><RawReceiptButton label="完整资产原文" payload={unsupported}/><button onClick={()=>setUnsupported(null)}>返回保留草稿</button>{feedback}</>:
-      !selection&&!editorOpen?<div className="tide-ai-empty"><strong>尚未选择资产</strong><p>选择左侧记录查看状态、来源与适用范围。未选择固定版本时不能新建使用授权。</p></div>:
+      !selection&&!editorOpen?<div className="tide-ai-empty"><strong>尚未选择资产</strong><p>选择一条资产记录，查看状态、来源与适用范围。未选择固定版本时不能新建使用授权。</p></div>:
       <>
        <div className="tide-fixed-title">
         <h3 ref={assetTitle} tabIndex={-1}>{recordLabel}</h3>

@@ -2769,6 +2769,15 @@ def require_left_sidebar_geometry(geometry: dict) -> None:
     assert geometry["header_primary_count"] == 0 and geometry["sidebar_count"] == 1, geometry
     assert geometry["content_clear"] and geometry["no_root_overflow"], geometry
     assert geometry["settings_count"] == 1 and geometry["collapse_count"] == 1 and geometry["settings_fold_aligned"], geometry
+    assert not geometry["blocked_asset_panes"], geometry["blocked_asset_panes"]
+    assert geometry["primary_scroll_range"] <= 1, geometry["primary_scroll_range"]
+    corners = geometry["outer_corners"]
+    assert len(corners) == 8 and min(corners) > 0 and max(corners) == min(corners), corners
+    # P17 is the bounded catalog. Short pages and scrollable documents
+    # intentionally have no bottom-alignment assertion.
+    if geometry["active_catalog"]:
+        gaps = geometry["catalog_gaps"]
+        assert len(gaps) == 4 and min(gaps) > 0 and max(gaps) - min(gaps) <= 1, gaps
 
 
 def verify_secondary_overlay_identity(page) -> dict:
@@ -2982,7 +2991,25 @@ def capture_page_layout_inventory(browser) -> dict:
                               const bytes=tiles.reduce((n,c)=>n+c.width*c.height*4,0);
                               return {w,h,mode:f.parentElement.dataset.sideglassRim,tiles:tiles.length,bytes};
                             }).filter(r=>r.w&&r.h);
+                          const primaryScroll=nav.closest('.knowledge-rail-scroll');
+                          const header=document.querySelector('.app-shell > .fusion-header');
+                          const body=document.querySelector('.app-shell > .app-body');
+                          const corners=(node,keys)=>node?keys.map(key=>parseFloat(getComputedStyle(node)['border'+key+'Radius'])):[];
+                          const top=['TopLeft','TopRight'], bottom=['BottomLeft','BottomRight'];
+                          const catalog=[...document.querySelectorAll('.space-view[data-space-page="17"]')].find(visible);
+                          const surface=rect(catalog?.querySelector('.aaos-page-content > .sideglass-stage-body'));
+                          const host=rect(catalog?.closest('.dock-business-host'));
                           return {primary_labels:entries.map(e=>e.getAttribute('aria-label')||e.textContent.trim()),
+                            outer_corners:[...corners(side,[...top,...bottom]),...corners(header,top),...corners(body,bottom)],
+                            primary_scroll_range:primaryScroll.scrollHeight-primaryScroll.clientHeight,
+                            blocked_asset_panes:[...document.querySelectorAll('[data-business-scroll-owner="ai-asset-pane"]')]
+                              .filter(visible).filter(pane=>{
+                                const parent=pane.closest('.dock-business-host'), style=getComputedStyle(pane);
+                                return parent && parent.scrollHeight>parent.clientHeight+1 && pane.scrollHeight<=pane.clientHeight+1 &&
+                                  ['auto','scroll'].includes(style.overflowY) && style.overscrollBehaviorY!=='auto';
+                              }).map(pane=>pane.getAttribute('aria-label')),
+                            active_catalog:!!catalog,
+                            catalog_gaps:surface&&host?[surface.left-host.left,surface.top-host.top,host.right-surface.right,host.bottom-surface.bottom]:[],
                             visible_primary_count:b.length,
                             primary_columns:new Set(b.map(r=>Math.round(r.left))).size,
                             ordered_vertical:b.every((r,i)=>i===0||r.top>=b[i-1].bottom-1),
@@ -3039,7 +3066,9 @@ def main(dist: Path | None = None) -> None:
     canonical_problems: list[str] = []
     canonical: dict[str, object] = {}
     with serve_frontend(dist) as frontend, sync_playwright() as playwright:
-        browser_options = {"headless":True}
+        # Show the same native scroll affordance as the desktop client in
+        # recorded evidence. Playwright hides it in headless mode by default.
+        browser_options = {"headless": True, "ignore_default_args": ["--hide-scrollbars"]}
         if os.name == "nt":
             chromium = _declared_tool("ext.toolchains.playwright-chromium","playwright-chromium")
             if not chromium:

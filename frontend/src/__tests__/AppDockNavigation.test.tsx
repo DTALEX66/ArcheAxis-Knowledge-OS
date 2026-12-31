@@ -282,8 +282,8 @@ it("retains one desktop sidebar, one context toolbar and usable Dock controls ac
   const routes = [
     ["01", "工作台", "今日工作台"], ["23", "我的资源", "我的资源"], ["02", "资料库", "知识库"],
     ["05", "研究库", "研究空间"], ["06", "学习库", "学习路径"],
-    ["07", "课程与视觉教学", "课程与视觉教学"], ["13", "AI库", "项目记忆与上下文"],
-    ["17", "全部能力与未来蓝图", "全部能力与未来蓝图"],
+    ["07", "学习库", "课程与视觉教学"], ["13", "AI库", "项目记忆与上下文"],
+    ["17", "设置", "全部能力与未来蓝图"],
   ];
   for (const [id, label, title] of routes) {
     if (id !== "01") await page(id);
@@ -358,13 +358,13 @@ it("collapses the one desktop rail without remounting a draft or duplicating rou
  fireEvent.click(toggle);
  expect(shell).toHaveAttribute("data-knowledge-rail-collapsed","true");
  expect(screen.getByRole("button",{name:"展开主侧栏"})).toBe(toggle);
- expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringContaining("sidebar-symbol"));
+ expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringMatching(/AAOS-Icon\.png$/));
  expect(screen.getByLabelText("draft-01")).toBe(main);
  expect(main).toHaveValue("retained in the current workspace");
  expect(screen.getAllByRole("navigation",{name:"工作区入口"})).toHaveLength(1);
  fireEvent.click(toggle);
  expect(shell).not.toHaveAttribute("data-knowledge-rail-collapsed");
- expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringContaining("sidebar-full"));
+ expect(sidebar.querySelector(".aaos-brand-mark")).toHaveAttribute("src",expect.stringMatching(/AAOS-Lockup\.png$/));
  expect(screen.getByLabelText("draft-01")).toBe(main);
 });
 it("uses the Fusion rail even when a retired sidebar preference is saved", async()=>{

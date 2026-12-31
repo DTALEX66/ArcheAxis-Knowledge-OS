@@ -267,7 +267,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
  * Actual long topic content retains the existing overflow owner. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study[data-sideglass-dock-frame]:has(> .tide-study-wrap:not(.research-editor) > .sideglass-research-library) {
   box-sizing:border-box;
-  padding-block:4px var(--sideglass-content-end);
+  padding-block:var(--sideglass-rail-start) var(--sideglass-content-end);
   & > .tide-study-wrap:not(.research-editor) {margin:0;padding:0;min-block-size:0;align-self:start;}
 }
 

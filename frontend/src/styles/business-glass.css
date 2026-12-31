@@ -326,6 +326,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       box-sizing:border-box;flex:1 1 auto;min-block-size:0;min-inline-size:0;max-block-size:100%;
       padding:var(--business-scroll-padding,clamp(12px,1.25vw,20px));overflow:auto;overscroll-behavior:contain;
       scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-block:16px;
+      /* The stacked AI panels share the outer vertical scroll. A short pane
+         must pass the wheel through, including when it has no overflow. */
+      @container content (max-width:1130px) {
+        &[data-business-scroll-owner="ai-asset-pane"] {overscroll-behavior-y:auto}
+      }
       /* During document conflict recovery, keep Tab and Shift+Tab between the
          sticky toolbar and the multi-line alert, including long document titles. */
       &[data-business-scroll-owner="reader-body"]:has(.document-editor > section + .document-save-status[role=alert]) {

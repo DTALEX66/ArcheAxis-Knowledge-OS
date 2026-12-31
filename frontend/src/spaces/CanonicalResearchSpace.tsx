@@ -1100,7 +1100,7 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       ]}/>
     <div className="tide-study-wrap" ref={researchRegion} tabIndex={-1} data-section="research">
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-research-library" data-empty-topics={topicsEmpty||undefined}>
-      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究空间" title="研究库" actions={parentReturn} headingRef={researchHeading} headingProps={{tabIndex:-1}} />
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究库" title="专题研究" actions={parentReturn} headingRef={researchHeading} headingProps={{tabIndex:-1}} />
       {first||(hasDraft&&!canStartHere) ? <div className="tide-study-hero">
         <div>
           <p>{hasDraft?"本次草稿":"已保存的研究"}</p>

@@ -225,14 +225,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     transition-delay:0s,0s,0s,var(--sideglass-dock-duration);
   }
   & .space-view[data-space-page]:has([data-sideglass-dock-frame]):not([data-space-page="01"],[data-space-page="05"]) {
-    padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
+    padding:var(--sideglass-rail-start) var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
   }
   & .space-view[data-space-page="05"]:has([data-sideglass-dock-frame],.research-editor.tide-study-wrap) {padding:0}
-  & .stitch-research-space[data-sideglass-dock-frame],& .research-editor[data-sideglass-dock-frame] {padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter)}
+  & .stitch-research-space[data-sideglass-dock-frame],& .research-editor[data-sideglass-dock-frame] {padding:var(--sideglass-rail-start) var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter)}
   /* Current and historical deep research use the same insets and peers.
      History intentionally has no managed rail. */
   & .space-view[data-space-page="05"] .research-editor.tide-study-wrap[data-history-view="true"] {
-    box-sizing:border-box;width:100%;margin:0;padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
+    box-sizing:border-box;width:100%;margin:0;padding:var(--sideglass-rail-start) var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);
     & > .research-workspace-grid {margin-block-start:0}
   }
   & .space-view[data-space-page] .aaos-page-shell[data-sideglass-dock-frame] {padding-block:0}
@@ -370,7 +370,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     display:grid;grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,clamp(286px,22vw,425px));
     grid-template-areas:"rail intro intro" "rail search search" "rail recent next";
     grid-template-rows:auto auto auto;gap:12px var(--sideglass-gap);
-    min-block-size:calc(100dvh - 90px - var(--sideglass-footer-height));padding:4px var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);align-items:start;align-content:start;
+    min-block-size:var(--aaos-host-block-size,var(--knowledge-body-size,calc(100dvh - 90px - var(--sideglass-footer-height))));padding:var(--sideglass-rail-start) var(--sideglass-inline-end,24px) var(--sideglass-content-end) var(--sideglass-shell-gutter);align-items:start;align-content:start;
   }
   & .orbit-workbench[data-tide-desk][data-sideglass-dock-frame] {
     --sideglass-track:0px;--sideglass-gap:0px;
@@ -839,7 +839,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
      toolbar above its surfaces, so its remaining row absorbs the height. */
   @media(min-width:1240px) {
     & [data-sideglass-dock-frame] {
-      --sideglass-work-min:max(0px,calc(100dvh - 94px - var(--sideglass-footer-height) - var(--sideglass-content-end)));
+      --sideglass-work-min:max(0px,calc(var(--aaos-host-block-size,var(--knowledge-body-size,calc(100dvh - 90px - var(--sideglass-footer-height)))) - var(--sideglass-rail-start) - var(--sideglass-content-end)));
     }
     & [data-sideglass-dock-frame] :is(.sideglass-stage-body:has(> [data-sideglass-compact-header]),.sideglass-learning-body,.sideglass-research-library) {
       --sideglass-paper-min:var(--sideglass-work-min);
@@ -888,7 +888,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
   position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="overlay"] > .fusion-reference[data-workspace-reference-layout="overlay"] {
-  position:absolute;inset-block:4px var(--sideglass-content-end,25px);inset-inline-start:auto;inset-inline-end:24px;
+  position:absolute;inset-block:var(--sideglass-rail-start,4px) var(--sideglass-content-end,25px);inset-inline-start:auto;inset-inline-end:var(--sideglass-shell-gutter,24px);
   width:var(--aaos-reference-width);max-width:calc(100% - 300px);min-width:0;min-height:0;box-sizing:border-box;margin:0;
   overflow:auto;overscroll-behavior:contain;z-index:5;border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
   /* Keep underlying text from bleeding into the temporarily overlaid reader. */
@@ -898,11 +898,11 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fus
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;overflow:auto;align-content:start;
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk[data-reference-layout="stacked"] > .fusion-reference[data-workspace-reference-layout="stacked"] {
-  position:relative;inset:auto;width:auto;max-height:none;overflow:visible;min-height:0;margin:4px 24px var(--sideglass-content-end,25px);align-self:start;
+  position:relative;inset:auto;width:auto;max-height:none;overflow:visible;min-height:0;margin:var(--sideglass-rail-start,4px) var(--sideglass-shell-gutter,24px) var(--sideglass-content-end,25px);align-self:start;
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-reference[data-pinned-reference-host="true"] {
   position:relative;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
-  margin:4px 24px var(--sideglass-content-end,25px) 0;
+  margin:var(--sideglass-rail-start,4px) var(--sideglass-shell-gutter,24px) var(--sideglass-content-end,25px) 0;
   background:var(--sideglass-plane);color:var(--commercial-fg);border:1px solid var(--sideglass-edge);
   border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));box-shadow:var(--sideglass-directional-shadow);
   backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);
@@ -952,7 +952,7 @@ html[data-aaos-theme][data-sideglass-solid=true] .app-shell.fusion-workspace[dat
 html[data-aaos-theme] .app-shell.fusion-workspace[data-sideglass-authority] .fusion-desk > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
   box-sizing:border-box;color:var(--commercial-fg);overscroll-behavior:contain;
   border:1px solid var(--sideglass-edge);border-radius:calc(29px + var(--aaos-advanced-stage-radius-delta,0px));
-  &[data-workspace-reference-layout="split"] {margin:4px 24px var(--sideglass-content-end,25px) 0;}
+  &[data-workspace-reference-layout="split"] {margin:var(--sideglass-rail-start,4px) var(--sideglass-shell-gutter,24px) var(--sideglass-content-end,25px) 0;}
   & > .inspector, & .fusion-panel-bar, & .research-related-materials {
     box-sizing:border-box;background:transparent;box-shadow:none;border:0;min-inline-size:0;color:inherit;
   }
@@ -1166,7 +1166,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   @media (min-height:640px) {
     @container content (min-width:1131px) {
       & .space-view[data-space-page="05"] .research-editor.tide-study-wrap:not([data-history-view="true"])[data-sideglass-dock-frame] {
-        box-sizing:border-box;width:100%;margin:0;height:100%;min-height:0;padding-block:4px var(--sideglass-content-end);
+        box-sizing:border-box;width:100%;margin:0;height:100%;min-height:0;padding-block:var(--sideglass-rail-start) var(--sideglass-content-end);
         display:grid;grid-template-rows:minmax(0,1fr);
         row-gap:0;align-content:stretch;
         & > [data-sideglass-managed-rail] {grid-column:1;grid-row:1}
@@ -1338,7 +1338,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     grid-template-columns:var(--sideglass-track) minmax(0,1fr) minmax(260px,min(29vw,425px));
     /* The greeting and search keep their natural height. Both working
        panes share the remaining row, right edge and the safe bottom. */
-    block-size:calc(100dvh - 90px - var(--sideglass-footer-height));
+    block-size:var(--aaos-host-block-size,var(--knowledge-body-size,calc(100dvh - 90px - var(--sideglass-footer-height))));
     box-sizing:border-box;
     grid-template-areas:"rail . ." "rail intro intro" "rail search search" "rail recent next";
     grid-template-rows:clamp(32px,calc(30dvh - 204px),120px) max-content max-content minmax(0,1fr);

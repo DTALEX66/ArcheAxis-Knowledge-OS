@@ -1412,7 +1412,7 @@ it("shows a single visible task heading and the two real entry actions in a conf
  const entry=await screen.findByText(/当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。/);
  const frame=view.container.querySelector(".sideglass-research-library")!;
  expect(frame).toHaveAttribute("data-empty-topics","true");
- expect(screen.getByRole("heading",{name:"研究库"})).toBeVisible();
+ expect(screen.getByRole("heading",{name:"专题研究"})).toBeVisible();
  expect(frame.querySelectorAll(":scope > .aaos-empty")).toHaveLength(1);
  expect(entry).toBeVisible();
  expect(screen.getByRole("button",{name:"新建研究问题"})).toBeEnabled();
@@ -1484,7 +1484,7 @@ it.each([false,true])("opens Tide topics from summaries only and rejects a chang
  }else{
   await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue((current.editor_json as J).attrs.archeaxis_research.question));
   fireEvent.click(screen.getByRole("button",{name:"返回"}));
-  expect(screen.getByRole("heading",{name:"研究库"})).toHaveFocus();
+  expect(screen.getByRole("heading",{name:"专题研究"})).toHaveFocus();
  }
  expect(requests).toHaveLength(0);
 });

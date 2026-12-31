@@ -42,6 +42,7 @@ describe("mounted App rail contract, Orbit 27",()=>{
       const active=container.querySelectorAll("[aria-current]");
       expect(active).toHaveLength(1);
       expect(active[0].getAttribute("data-page-id")).toBe(uiEntryForPage(id)?.pageId);
+      expect(workspaceEntryLabel(id)).toBe(uiEntryForPage(id)?.label);
     }
     expect(workspaceEntryLabel("23")).toBe("我的资源");
     expect(workspaceEntryLabel("19")).toBe("设置");

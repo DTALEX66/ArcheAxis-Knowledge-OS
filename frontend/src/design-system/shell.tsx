@@ -181,7 +181,11 @@ export function findPageFocusHeading(host: ParentNode | null | undefined, pageId
   return visible.find(el=>!repeatsVisibleNavigation(el)) ?? visible[0];
 }
 
+/** Suppress only the exact parent label already visible in the global toolbar. */
+export const WorkspaceLocation = React.createContext<string | undefined>(undefined);
+
 /** The page heading row. One level, one size, one place for actions. */
+
 export function PageHeader({ title, eyebrow, description, actions, meta, id, level = 2, className, headingRef, headingProps, sideglassStage=false, sideglassCompact }: {
   title: string;
   eyebrow?: React.ReactNode;
@@ -200,13 +204,14 @@ export function PageHeader({ title, eyebrow, description, actions, meta, id, lev
 }) {
   // A page title row is not a landmark: a <header> here would add a second
   // banner to the application shell.
+  const location = React.useContext(WorkspaceLocation);
   const redundant = sideglassStage && sideglassCompact === "navigation" && !actions && !meta && !description;
   return <div className={classes("aaos-page-header", className)} data-sideglass-stage-header={sideglassStage||undefined}
     data-sideglass-compact-header={sideglassStage ? sideglassCompact : undefined}
     data-sideglass-redundant-navigation={redundant||undefined}>
     {sideglassStage&&!sideglassCompact?<OpticalLayer role="pane"/>:null}
     <div className="aaos-page-heading">
-      {eyebrow ? <span className="aaos-page-eyebrow">{eyebrow}</span> : null}
+      {eyebrow && eyebrow !== location ? <span className="aaos-page-eyebrow">{eyebrow}</span> : null}
       {level === 1
         ? <h1 className="aaos-page-title" id={id} ref={headingRef} {...headingProps}>{title}</h1>
         : <h2 className="aaos-page-title" id={id} ref={headingRef} {...headingProps}>{title}</h2>}

@@ -1,4 +1,4 @@
-import {findPageFocusHeading} from "../design-system/shell";
+import {findPageFocusHeading, WorkspaceLocation} from "../design-system/shell";
 import { useSideglassDock } from '../design-system/useSideglassDock';
 import {SidebarRailTransportContext} from '../design-system/SidebarRailTransport';
 import { useReferenceWorkspaceLayout } from '../design-system/useReferenceWorkspaceLayout';
@@ -1515,6 +1515,7 @@ function AppBody() {
   const shownPage = inClassroom && uiPageId==="03" ? "06" : uiPageId;
   // Desktop shell migration candidate: reuse the existing canonical route and guards.
   const sidebarLayout=!compactRail&&!learningFocus;
+  const workspaceLocation=workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel;
   const sidebarContext=<div className="fusion-sidebar-context">
     <button ref={sideglass.trigger} className="sideglass-dock-toggle" type="button" aria-label={sideglass.open?"收起左侧导航":"呼出左侧导航"} aria-expanded={sideglass.open} aria-controls={sideglass.controls||undefined} hidden={!sideglass.available||learningFocus||compactRail||!knowledgeRailCollapsed} onClick={sideglass.toggle}>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 5v14M13 9l3 3-3 3"/></svg><span>当前工作区目录</span>
@@ -1578,7 +1579,7 @@ function AppBody() {
             <img className="aaos-brand-mark" {...brandArtwork(false)} alt="星环知识系统" />
           </picture>
         </button>}
-        <div className="fusion-location" aria-label="当前工作位置"><strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>
+        <div className="fusion-location" aria-label="当前工作位置"><strong>{workspaceLocation}</strong></div>
         {mast()}
       </header>
       {workspaceRestoring ? <div role="status" className="workspace-restore-overlay">正在恢复工作区，请等待读取完成…</div> : null}
@@ -1616,12 +1617,14 @@ function AppBody() {
       <div className="app-body" key={`workspace:${workspaceEpoch}`} aria-busy={workspaceRestoring}>
         <MaterialVisit><ClassroomLocation.Provider value={setInClassroom}><div ref={referenceWorkspace.bindDesk} className="fusion-desk" data-reference-layout={referenceVisible?referenceWorkspace.layout:undefined} data-side-by-side={referenceVisible&&referenceWorkspace.layout==="split"||undefined} data-research-workspace={researchReference || undefined} data-pinned-reference={Boolean(pinnedReference)||undefined}>
         <PersonalAssetVisit.Provider value={{visit:assetVisit,record:setAssetVisit}}>
+        <WorkspaceLocation.Provider value={sidebarLayout ? workspaceLocation : undefined}>
         <main className="app-center" role="main" aria-label="当前空间内容">
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           {fullscreenControl.notice && <p className="nav-trail-notice" role="alert">{fullscreenControl.notice} <button type="button" onClick={fullscreenControl.dismiss}>关闭全屏提示</button></p>}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
           {contentEntered?(desktop?<DockWorkspace onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} onLayoutStatus={setLayoutSummary} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference}/>:<SpaceView onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
+        </WorkspaceLocation.Provider>
         </PersonalAssetVisit.Provider>
         {referenceVisible && <div className="fusion-reference" data-workspace-reference-layout={referenceWorkspace.layout} data-pinned-reference-host={pinnedReference?"true":undefined} data-reference-sequence={pinnedReference?.sequence}
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target instanceof Element && event.target.closest('[role="dialog"],[role="alertdialog"]'))) { event.preventDefault(); closeReference(); } }}>

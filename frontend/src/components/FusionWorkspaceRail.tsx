@@ -13,7 +13,8 @@ export const workspaceRailEntries = [...UI_DAILY_ENTRY_POINTS, ...UI_FIXED_ENTRY
 }));
 
 export function workspaceEntryLabel(pageId?:string) {
-  return workspaceRailEntries.find(entry=>entry.page===pageId)?.label;
+  // The global location names the active library. The page owns its task title.
+  return uiEntryForPage(pageId ?? "")?.label;
 }
 
 export function FusionWorkspaceRail({ pageId, onPage, onNavigation, viewTools, mast, vertical=false, contextSlot, utilitySlot }: {

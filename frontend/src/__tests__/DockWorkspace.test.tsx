@@ -26,17 +26,23 @@ describe("actual Dockview retained business consumer",()=>{
  it("measures the current retained host gutter, including an overlay scrollbar, without displacing its draft",async()=>{
   const view=render(<DockWorkspace {...props}/>);const draft=await screen.findByLabelText("draft-03");
   const host=draft.closest<HTMLElement>(".dock-business-host")!;
-  expect(host).not.toBeNull();let clientWidth=1265;
+  expect(host).not.toBeNull();let clientWidth=1265,clientHeight=723;
+  Object.defineProperty(host,"clientHeight",{configurable:true,get:()=>clientHeight});
   Object.defineProperty(host,"offsetWidth",{configurable:true,get:()=>1280});
   Object.defineProperty(host,"clientWidth",{configurable:true,get:()=>clientWidth});
   const measured=[...observers].find(observer=>observer.targets.has(host))!;
   expect(measured).toBeDefined();
   const update=()=>act(()=>measured.callback([{target:host,contentRect:host.getBoundingClientRect(),borderBoxSize:[],contentBoxSize:[],devicePixelContentBoxSize:[]}],measured as unknown as ResizeObserver));
   update();expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("15px");
-  fireEvent.change(draft,{target:{value:"same retained draft"}});clientWidth=1280;update();
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("723px");
+  fireEvent.change(draft,{target:{value:"same retained draft"}});clientWidth=1280;clientHeight=0;update();
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("");
+  clientHeight=1003;update();
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("1003px");
   expect(host.style.getPropertyValue("--aaos-host-scrollbar-inline")).toBe("0px");
   expect(screen.getByLabelText("draft-03")).toBe(draft);expect(draft).toHaveValue("same retained draft");
   view.unmount();expect(measured.targets.has(host)).toBe(false);
+  expect(host.style.getPropertyValue("--aaos-host-block-size")).toBe("");
  });
  it("shows the actual object title and unsaved status in the searchable opened-view list without recreating its writer",async()=>{
   counters.working={server:{workspace_id:"unverified",restore_epoch:"initial"},state:{active_document:null,drafts:{"doc-a":{}}}};

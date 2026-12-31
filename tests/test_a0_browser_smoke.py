@@ -502,7 +502,8 @@ def test_visual_inventory_records_missing_route_without_claiming_qualification(m
                     "all_targets_in_view": True, "all_targets_reachable": True,
                     "header_primary_count": 0, "sidebar_count": 1, "content_clear": True,
                     "no_root_overflow": True, "settings_count": 1, "collapse_count": 1,
-                    "settings_fold_aligned": True,
+                    "settings_fold_aligned": True, "outer_corners": [15] * 8, "active_catalog": False,
+                    "blocked_asset_panes": [], "primary_scroll_range": 0,
                     "large_rims": [{"w": 1872, "h": 960, "mode": "css", "tiles": 0, "bytes": 0}]
                     if getattr(self, "page_id", "") == "03" else [], "bad_edge_rims": []}
         def screenshot(self, *, path, **_):
@@ -542,12 +543,15 @@ def test_sidebar_geometry_rejects_horizontal_duplicates_clipping_and_fold():
                     visible_primary_count=7, primary_columns=1, ordered_vertical=True,
                     all_targets_in_view=True, all_targets_reachable=True, header_primary_count=0,
                     sidebar_count=1, content_clear=True, no_root_overflow=True, settings_count=1,
-                    collapse_count=1, settings_fold_aligned=True)
+                    collapse_count=1, settings_fold_aligned=True, outer_corners=[15] * 8,
+                    active_catalog=True, catalog_gaps=[16] * 4, blocked_asset_panes=[], primary_scroll_range=0)
     gate.require_left_sidebar_geometry(geometry)
     for key, value in {"primary_columns": 2, "visible_primary_count": 8, "header_primary_count": 7,
                        "sidebar_count": 2, "all_targets_in_view": False, "all_targets_reachable": False,
                        "ordered_vertical": False, "content_clear": False, "no_root_overflow": False,
-                       "settings_count": 2, "collapse_count": 2, "settings_fold_aligned": False}.items():
+                       "settings_count": 2, "collapse_count": 2, "settings_fold_aligned": False,
+                       "blocked_asset_panes": ["固定版本与授权"], "primary_scroll_range": 11,
+                       "outer_corners": [0] * 4 + [15, 15, 0, 0], "catalog_gaps": [24, 4, 24, 38]}.items():
         with pytest.raises(AssertionError):
             gate.require_left_sidebar_geometry({**geometry, key: value})
 

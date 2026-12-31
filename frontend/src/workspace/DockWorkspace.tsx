@@ -120,11 +120,17 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   return()=>{window.removeEventListener("workspace-restore-start",clear);window.removeEventListener("workspace-invalidated",clear);};
  },[changeSource]);
  const components=useMemo(()=>({business:function BusinessSlot(panel:IDockviewPanelProps){const slot=useRef<HTMLDivElement>(null);const panelId=presentationPanelId(panel.api.id);useLayoutEffect(()=>{const container=slot.current;const host=registry.host(panelId);if(container)container.appendChild(host);
-  // This is the actual retained group's scroll owner. Measure its reserved
-  // inline gutter rather than assuming platform scrollbar width.
-  const measureGutter=()=>host.style.setProperty("--aaos-host-scrollbar-inline",`${Math.max(0,host.offsetWidth-host.clientWidth)}px`);
-  measureGutter();const gutterObserver=new ResizeObserver(measureGutter);gutterObserver.observe(host);
-  const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{gutterObserver.disconnect();host.style.removeProperty("--aaos-host-scrollbar-inline");visibility.dispose();if(parking.current&&host.parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
+  // Read the actual scroll owner, including tab strips and split panels.
+  // An inactive group must not leave a zero-height limit on reactivation.
+  const measureHost=()=>{
+    const gutter=Math.max(0,host.offsetWidth-host.clientWidth);
+    const height=host.clientHeight;
+    host.style.setProperty("--aaos-host-scrollbar-inline",`${gutter}px`);
+    if(height>0)host.style.setProperty("--aaos-host-block-size",`${height}px`);
+    else host.style.removeProperty("--aaos-host-block-size");
+  };
+  measureHost();const hostObserver=new ResizeObserver(measureHost);hostObserver.observe(host);
+  const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{hostObserver.disconnect();host.style.removeProperty("--aaos-host-scrollbar-inline");host.style.removeProperty("--aaos-host-block-size");visibility.dispose();if(parking.current&&host.parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
  const viewPage=(host:string)=>retained.current.get(host)?.uiPageId;
  const viewFor=(panelId:string,requested=panelId):ViewProps=>{
   const saved=retained.current.get(panelId);if(saved)return saved;
