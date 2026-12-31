@@ -116,7 +116,7 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 
 ## 4. 服务面与保留的安全属性
 
-完整清单通过后，`server.mjs` 只注册 17 条路由，含 `/`、`/app.css`、`/app.webmanifest`、`/app.js`、`/exchange.js`、`/sw.js`、`/pdf.mjs`、`/pdf.worker.mjs`、`/brand-icon.png`、`/brand-glass.png` 与 7 个视觉 URL。不挂载仓库、文档或 lab 目录。
+完整清单通过后，`server.mjs` 只注册 15 条路由，含 `/`、`/app.css`、`/app.webmanifest`、`/app.js`、`/exchange.js`、`/sw.js`、`/pdf.mjs`、`/pdf.worker.mjs`、`/NOTICE.txt`、`/brand-icon.png`、`/brand-glass.png` 与 4 个实际卡片视觉 URL（arch、wave、leaf、city）。三张已禁用背景不分发、不缓存、不内嵌，仍保留七张内部来源记录。不挂载仓库、文档或 lab 目录。
 
 - 只监听 `127.0.0.1`；仅接受 `GET`；`Host` 只允许 `localhost:<port>` 与 `127.0.0.1:<port>`；其它路径、查询串、方法、Host 一律 404 空响应。
 - 响应头保持 `Content-Type`、`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`、既有 CSP（`default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'`）、`Referrer-Policy: no-referrer`。
@@ -172,3 +172,11 @@ node mobile/server.mjs --portable       # 当前应退出 1（同上）
 node --test mobile/check-lifecycle.mjs
 node mobile/check-protocol.mjs          # 需真实 Core 二进制与 Chromium，见 mobile/README.md
 ```
+
+
+### 独立正式版候选：移动端许可载荷（非 BETA 合流或正式放行）
+
+`/NOTICE.txt` 是哈希固定且离线缓存的固定路由；单HTML与PWA读取完全同字节声明，设置→外观→软件许可与第三方声明可见。未分发的独立WASM、字体、CMaps和ICC，以及开发工具，不作为移动端实际载荷。已知嵌入库的完整许可文本随声明携带。独立生成器修订和资产权利仍待确认，正式发布状态保持 HOLD。原生真机与实际Core资格不因此改变。
+
+
+正式版权益最小化候选：历史 lake、sea、night 仍属内部来源权威/哈希审计，运行无引用或回退路径，移动产物禁止分发；CSS/JS不得重新引入其资源路径。共 15 路由/14 缓存，四张卡片、两张品牌及 NOTICE 保留。剩余六张图的权利链仍未核实，应以 [MOBILE-RIGHTS-LEDGER.json](../../mobile/MOBILE-RIGHTS-LEDGER.json) 逐项确认；此变更没有修改 BETA、桌面、源图片或许可证。

@@ -14,7 +14,9 @@ defusedxml>=0.7.1
 sqlite-vec>=0.1.6
 loguru>=0.7
 structlog>=24.0
-pymupdf>=1.24
+pypdfium2==5.12.1
+pdfplumber==0.11.10
+pdfminer-six==20260107
 openpyxl>=3.1
 python-pptx>=0.6
 xlrd>=2.0,<3

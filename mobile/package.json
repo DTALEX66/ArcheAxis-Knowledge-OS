@@ -8,7 +8,8 @@
     "portable": "node server.mjs --portable",
     "assets-manifest": "node build-assets-manifest.mjs",
     "check-authority": "node check-authority.mjs",
-    "check": "node check-authority.mjs && node check.mjs && node check-desk.mjs && node check-portable.mjs"
+    "check-notice": "node --test check-notice.mjs",
+    "check": "node --test check-notice.mjs && node check-authority.mjs && node check.mjs && node check-desk.mjs && node check-portable.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "6.4.299"

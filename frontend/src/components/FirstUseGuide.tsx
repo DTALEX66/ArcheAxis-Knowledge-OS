@@ -1,3 +1,4 @@
+import { productEdition } from "../presentation/productIdentity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, FileInput, House, Play, RotateCcw } from "lucide-react";
 import { focusVisibleTarget } from "../presentation/focus";
@@ -248,7 +249,7 @@ export function FirstUseGuide({ onPage, onVisit, onSettingsSection, page, inPrac
       </header>
       {mode === "welcome" ? <section className="guide-welcome" aria-label="快速开始">
         <div className="guide-greeting"><img src={qiPortrait} alt="" width={90} height={90}/>
-          <div><h3>欢迎使用星环知识系统</h3><p>读一份资料，写下第一个发现。</p></div>
+          <div><h3>欢迎使用星环知识系统</h3><small>{productEdition}</small><p>读一份资料，写下第一个发现。</p></div>
         </div>
         <AaosButton ref={startButton} variant="primary" onClick={()=>practice()} aria-label="带我体验">
           <BookOpen size={21} aria-hidden/><span>带我体验<small>约 3 分钟 · 演示资料与个人资料隔离</small></span><ArrowRight size={18} aria-hidden/>

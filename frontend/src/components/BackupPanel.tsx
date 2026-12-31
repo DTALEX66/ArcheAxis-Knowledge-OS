@@ -42,13 +42,15 @@ export function BackupPanel({hasUnsavedDrafts=false}:{hasUnsavedDrafts?:boolean}
   if(!start())return;
   setSelected(item);setPreview(null);
   try{
-   setPreview(await previewWorkspaceRestore(String(item.backup_id),String(item.sha256)));
-   setMessage("备份检查通过，尚未恢复。");
+   const checked=await previewWorkspaceRestore(String(item.backup_id),String(item.sha256));
+   setPreview(checked);
+   setMessage(checked.restore_available===false?"备份检查通过；当前宿主仅支持检查，尚不支持执行恢复。":"备份检查通过，尚未恢复。");
   }catch(error){fail("备份检查错误","备份检查失败，当前工作区未改变。",error);}
   finally{finish();}
  }
  async function restore(){
   if(draftDirty.current||hasUnsavedDrafts){setMessage("请先保存未完成的草稿。");return;}
+  if(preview?.restore_available===false){setMessage("当前宿主尚不支持执行恢复；当前工作区未改变。");return;}
   if(!selected||!preview||!start())return;
   window.dispatchEvent(new CustomEvent("workspace-restore-start"));
   let confirmed=false;
@@ -94,7 +96,7 @@ export function BackupPanel({hasUnsavedDrafts=false}:{hasUnsavedDrafts?:boolean}
   }
   catch(error){fail("备份列表读取错误","备份列表读取失败，原列表仍保留。",error);}finally{finish();}
  }
- return <><BackupStorageSummary busy={busy}/><section aria-label="一致备份"><h3>产品资料备份</h3><button disabled={busy} onClick={()=>void create()}>创建备份</button><button disabled={busy} onClick={()=>void refresh()}>刷新备份列表</button>{!listed&&<p>尚未读取完整备份列表；可刷新查看已保留的备份。</p>}{message?<p role={failure?"alert":"status"}>{message} {failure&&<RawReceiptButton label={failure.label} payload={failure.origin} category="data"/>}</p>:null}{selected&&preview?<div role="group" aria-label="确认恢复整个工作区"><p>恢复目标：{labelFor(String(selected.backup_id))} · {String(preview.source_count)} 个来源。会替换整个工作区，不是恢复单篇文档的旧版本。</p><p>当前资料和原件会先另行保留。原 AI 使用授权将失效，需要重新明确授权。</p>{unsaved||hasUnsavedDrafts?<p role="alert">草稿尚未保存，请先保存或保留文字。</p>:null}<button disabled={busy||unsaved||hasUnsavedDrafts} onClick={()=>void restore()}>确认恢复整个工作区</button><button disabled={busy} onClick={()=>{setSelected(null);setPreview(null);setMessage("已取消恢复，当前工作区未改变。");}}>取消恢复</button></div>:null}<ul>{items.map(item=><li key={String(item.backup_id)}><strong>{labelFor(String(item.backup_id))}</strong><button disabled={busy} onClick={()=>void select(item)}>检查此备份</button><RawReceiptButton label="备份详细信息" category="data" payload={{backup:item,...(selected?.backup_id===item.backup_id&&preview?{restore_preview:preview}:{})}} /></li>)}</ul>
+ return <><BackupStorageSummary busy={busy}/><section aria-label="一致备份"><h3>产品资料备份</h3><button disabled={busy} onClick={()=>void create()}>创建备份</button><button disabled={busy} onClick={()=>void refresh()}>刷新备份列表</button>{!listed&&<p>尚未读取完整备份列表；可刷新查看已保留的备份。</p>}{message?<p role={failure?"alert":"status"}>{message} {failure&&<RawReceiptButton label={failure.label} payload={failure.origin} category="data"/>}</p>:null}{selected&&preview?.restore_available===false?<div role="group" aria-label="只读备份检查结果"><p>备份已通过实际核心检查；此宿主尚不支持安全执行整个工作区恢复。当前工作区未改变。</p><button disabled={busy} onClick={()=>{setSelected(null);setPreview(null);setMessage("已取消检查，当前工作区未改变。");}}>取消检查</button></div>:null}{selected&&preview&&preview.restore_available!==false?<div role="group" aria-label="确认恢复整个工作区"><p>恢复目标：{labelFor(String(selected.backup_id))} · {String(preview.source_count)} 个来源。会替换整个工作区，不是恢复单篇文档的旧版本。</p><p>当前资料和原件会先另行保留。原 AI 使用授权将失效，需要重新明确授权。</p>{unsaved||hasUnsavedDrafts?<p role="alert">草稿尚未保存，请先保存或保留文字。</p>:null}<button disabled={busy||unsaved||hasUnsavedDrafts} onClick={()=>void restore()}>确认恢复整个工作区</button><button disabled={busy} onClick={()=>{setSelected(null);setPreview(null);setMessage("已取消恢复，当前工作区未改变。");}}>取消恢复</button></div>:null}<ul>{items.map(item=><li key={String(item.backup_id)}><strong>{labelFor(String(item.backup_id))}</strong><button disabled={busy} onClick={()=>void select(item)}>检查此备份</button><RawReceiptButton label="备份详细信息" category="data" payload={{backup:item,...(selected?.backup_id===item.backup_id&&preview?{restore_preview:preview}:{})}} /></li>)}</ul>
   {unavailable.length?<section aria-label="无法核验的备份"><p role="status">有 {unavailable.length} 份备份无法核验，已保留。</p><ul>{unavailable.map(item=><li key={item.backup_id}><strong>{labelFor(item.backup_id)}</strong><button disabled>此备份无法恢复</button><RawReceiptButton label="无法核验的备份详情" payload={item}/></li>)}</ul></section>:null}
  </section></>;
 }

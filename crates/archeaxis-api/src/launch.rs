@@ -510,6 +510,10 @@ mod tests {
         }
     }
 }
+#[cfg(target_os = "macos")]
+#[derive(Clone)]
+pub(crate) struct NativeHostAuthorization(());
+
 #[derive(Clone)]
 struct Session {
     store: Store,
@@ -584,6 +588,12 @@ async fn authenticate(State(session): State<Session>, request: Request, next: Ne
             "invalid launch credentials",
         );
     }
+    #[cfg(target_os = "macos")]
+    let private_native = request.uri().path().starts_with("/api/v1/native-host/model-probe/");
+    #[cfg(target_os = "macos")]
+    if private_native && (!primary || machine || observer.is_some() || session.launch.actor.as_deref() == Some("machine")) {
+        return error(StatusCode::FORBIDDEN, "AAK-AUTH-002", "native human session required");
+    }
     if let Some(grant) = observer {
         return crate::project_observer::serve(session.store.clone(), grant.clone(), request).await;
     }
@@ -603,6 +613,7 @@ async fn authenticate(State(session): State<Session>, request: Request, next: Ne
     }
     if request.method() == Method::GET && request.uri().path() == "/api/v1/system/version" {
         let mut version = serde_json::json!({"runtime":"archeaxis-api","contract":"0.1.0-outline",
+            "product":crate::product_identity(),
             "schema_version":archeaxis_store_sqlite::SCHEMA_VERSION,
             "sqlite_version":session.sqlite_version,
             "session_id":session.launch.session_id,"workspace_db":session.workspace_db});
@@ -615,6 +626,8 @@ async fn authenticate(State(session): State<Session>, request: Request, next: Ne
     // Overwrite self-reported identity with the role of the matched bootstrap
     // credential, including for machine requests to the same human-owned Core.
     let (mut parts, body) = request.into_parts();
+    #[cfg(target_os = "macos")]
+    if private_native { parts.extensions.insert(NativeHostAuthorization(())); }
     parts.headers.insert(
         "x-archeaxis-actor",
         axum::http::header::HeaderValue::from_static(if actor == "machine" {

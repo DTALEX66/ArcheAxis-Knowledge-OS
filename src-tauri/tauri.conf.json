@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ArcheAxis Knowledge",
-  "version": "0.6.14",
+  "version": "0.1.0",
   "identifier": "com.archeaxis.workspace",
   "build": {
     "beforeDevCommand": "npm --prefix ../frontend run dev",
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'sha256-nzTgYzXYDNe6BAHiiI7NNlfK8n/auuOAhh2t92YvuXo='; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'sha256-nzTgYzXYDNe6BAHiiI7NNlfK8n/auuOAhh2t92YvuXo=' 'sha256-441zG27rExd4/il+NvIqyL8zFx5XmyNQtE381kSkUJk='; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "capabilities": [
         {
           "identifier": "main-window",
@@ -27,7 +27,10 @@
   "bundle": {
     "active": true,
     "useLocalToolsDir": true,
+    "shortDescription": "星环知识系统 / ArcheAxis Knowledge · V0.1 BETA（内部测试版）",
+    "copyright": "V0.1 BETA（内部测试版） · Copyright (c) 2026 ArcheAxis Knowledge OS Contributors",
     "windows": {
+      "allowDowngrades": false,
       "webviewInstallMode": {
         "type": "skip"
       },

@@ -59,6 +59,7 @@ class ConversionRun:
     document: DerivedDocument
     loss_report: LossReport
     plugin_provenance: dict[str, str] | None = None
+    adapter_receipt: dict[str, Any] | None = None
 
     @property
     def blocks(self) -> list[DerivedBlock]:
@@ -75,6 +76,7 @@ def create_conversion_run(
     attempted_engines: list[str] | None = None,
     fallback_reason: str | None = None,
     plugin_provenance: dict[str, str] | None = None,
+    adapter_receipt: dict[str, Any] | None = None,
 ) -> ConversionRun:
     """Build a ConversionRun with stable IDs derived from content identity.
 
@@ -93,15 +95,23 @@ def create_conversion_run(
         if plugin_provenance is not None
         else None
     )
+    receipt = (json.loads(json.dumps(adapter_receipt, sort_keys=True, allow_nan=False))
+               if adapter_receipt is not None else None)
+    if receipt is not None and version < 2:
+        raise ValueError("adapter receipt requires a distinct conversion version")
     identity = (raw_sha256, source_name, engine, version)
     if attempted or fallback_reason is not None:
         identity += (attempted, fallback_reason)
     if provenance is not None:
         identity += (provenance,)
+    if receipt is not None:
+        identity += (receipt,)
     run_id = _stable_id("run", *identity)
     document_identity: tuple[object, ...] = (raw_sha256, engine, version)
     if provenance is not None:
         document_identity += (provenance,)
+    if receipt is not None:
+        document_identity += (receipt,)
     document_id = _stable_id("derived", *document_identity)
     derived_blocks: list[DerivedBlock] = []
     for i, b in enumerate(blocks):
@@ -133,6 +143,7 @@ def create_conversion_run(
             fallback_reason=fallback_reason,
         ),
         plugin_provenance=provenance,
+        adapter_receipt=receipt,
     )
 
 
@@ -175,6 +186,8 @@ def _document_payload(run: ConversionRun) -> str:
     }
     if run.plugin_provenance is not None:
         payload["plugin_provenance"] = run.plugin_provenance
+    if run.adapter_receipt is not None:
+        payload["adapter_receipt"] = run.adapter_receipt
     return json.dumps(payload, sort_keys=True)
 
 
@@ -326,6 +339,7 @@ def resolve_conversion_run(db: str | Path, run_id: str) -> ConversionRun | None:
                 attempted_engines=list(loss.get("attempted_engines") or []),
                 fallback_reason=loss.get("fallback_reason"),
             ),
+            adapter_receipt=doc.get("adapter_receipt"),
             plugin_provenance=(
                 {
                     "id": plugin_provenance["id"],

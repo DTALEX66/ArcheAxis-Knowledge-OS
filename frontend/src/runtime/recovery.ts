@@ -13,6 +13,8 @@ export interface RecoveryStatusDto {
   backend_available: boolean;
   message: string;
   backups: string[];
+  backups_listed?: boolean;
+  backup_restore_available?: boolean;
   external_dev: boolean;
 }
 
@@ -80,6 +82,8 @@ export function normalizeRecoveryStatus(value: unknown): RecoveryStatusDto {
     backend_available: source.backend_available === true,
     message: sanitizeRecoveryDisplayText(source.message, "恢复状态不可用"),
     backups,
+    ...(typeof source.backups_listed === "boolean" ? {backups_listed:source.backups_listed} : {}),
+    ...(typeof source.backup_restore_available === "boolean" ? {backup_restore_available:source.backup_restore_available} : {}),
     external_dev: source.external_dev === true,
   };
 }
@@ -113,6 +117,8 @@ export function failedRecoveryStatus(message: string, previous?: RecoveryStatusD
     backend_available: false,
     message,
     backups: previous?.backups ?? [],
+    ...(previous?.backups_listed === undefined ? {} : {backups_listed:previous.backups_listed}),
+    ...(previous?.backup_restore_available === undefined ? {} : {backup_restore_available:previous.backup_restore_available}),
     external_dev: previous?.external_dev ?? false,
   };
 }

@@ -3,21 +3,25 @@ import {writeFileSync,readFileSync,mkdirSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
+import {DISTRIBUTED_VISUALS} from './authority.mjs'
 
-export function bundle(routes){
+export function renderPortable(routes){
   const get=key=>routes.get('/'+key)[1].toString()
   const inline=key=>{
     const [type,data]=routes.get('/'+key)
     return 'data:'+type+';base64,'+data.toString('base64')
   }
-  const files=Object.fromEntries(['brand-icon.png','brand-glass.png','lake.webp','sea.webp','night.webp','wave.webp','arch.webp','city.webp','leaf.webp','pdf.mjs','pdf.worker.mjs'].map(k=>[k,inline(k)]))
-  const css=get('app.css').replaceAll(/url\(\/(lake|night|sea)\.webp\)/g,(_,name)=>'url('+inline(name+'.webp')+')')
+  const files=Object.fromEntries(['brand-icon.png','brand-glass.png',...DISTRIBUTED_VISUALS.map(k=>k+'.webp'),'pdf.mjs','pdf.worker.mjs','NOTICE.txt'].map(k=>[k,inline(k)]))
+  const css=get('app.css')
+  if(/(?:lake|night|sea)\.webp/i.test(css+get('app.js')))throw Error('Retired background reference in mobile runtime source')
   const script=get('app.js').replace("'./exchange.js'","'"+inline('exchange.js')+"'")
-  const license=readFileSync(new URL('./node_modules/pdfjs-dist/LICENSE',import.meta.url),'utf8')
-  const content=get('').replace(/<link [^>]*>\s*/g,'').replace('<script type="module" src="/app.js"></script>',()=>
+  return get('').replace(/<link [^>]*>\s*/g,'').replace('<script type="module" src="/app.js"></script>',()=>
     '<meta http-equiv="Content-Security-Policy" content="default-src '+ "'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' data: blob:; worker-src blob: data:; connect-src data: blob:; base-uri 'none'; form-action 'none'"+'">'+
-    '<style>'+css+'</style><script type="module">globalThis.AAOS_BUNDLE='+JSON.stringify(files)+';\n'+script+'</script>')+
-    '\n<!-- PDF.js (Mozilla), Apache-2.0\n'+license+'\n-->'
+    '<style>'+css+'</style><script type="module">globalThis.AAOS_BUNDLE='+JSON.stringify(files)+';\n'+script+'</script>')
+}
+
+export function bundle(routes){
+  const content=renderPortable(routes)
   const dir=fileURLToPath(new URL('../.project-local/task-runtime/mobile/portable/',import.meta.url))
   mkdirSync(dir,{recursive:true})
   const hash=createHash('sha256').update(content).digest('hex')

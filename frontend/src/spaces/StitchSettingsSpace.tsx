@@ -1,3 +1,4 @@
+import { productEdition, productName } from "../presentation/productIdentity";
 import { FutureHostBoundary, useFutureHostReadBasis, settingsHostObject } from "../components/FutureHostBoundary";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { WORKBENCH_ENTRIES } from "./OrbitReading";
@@ -114,7 +115,7 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
       scope={futureHost.scope} object={settingsHostObject(futureHost.scope)} objectScope={futureHost.scope}/>
       <p>全局联网、外发与日志策略的编辑入口尚未接入此分区。</p><p>进入 AI 库后，在左侧导航抽屉中依次选择「知识与记忆」和「授权上下文」。选择要授权的知识，指定用途、允许的操作和到期时间。草稿不会授权。</p>
       <div className="stitch-settings-shortcuts" role="group" aria-label="权限入口">{shortcut("13","前往 AI 库")}</div></>,
-    diagnostics: <><p>查看现有服务和工作区诊断，状态以实际回执为准。</p><DiagnosticCenterTrigger showLabel /></>,
+    diagnostics: <><p>{productName} · <strong>{productEdition}</strong></p><p>查看现有服务和工作区诊断，状态以实际回执为准。</p><DiagnosticCenterTrigger showLabel /></>,
   };
 
   return <section className="stitch-settings" aria-label="系统与可靠性" data-section="backup" tabIndex={-1}>

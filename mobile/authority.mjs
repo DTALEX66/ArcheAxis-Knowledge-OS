@@ -62,15 +62,28 @@ export const EXPECTED = Object.freeze({
 // names are legacy URL keys only: DOT/MUSE decides the Sideglass mobile visual
 // bytes, DSH only refuses to serve anything that is missing or unverified.
 export const VISUAL_SLOTS = Object.freeze({
-  lake: {url: '/lake.webp', role: 'shared current PC lake background, white/black liquid glass'},
-  sea: {url: '/sea.webp', role: 'current PC classic-flat white background'},
-  night: {url: '/night.webp', role: 'current PC classic-flat black background'},
+  lake: {url: '/lake.webp', role: 'historical source only; not distributed by mobile'},
+  sea: {url: '/sea.webp', role: 'historical source only; not distributed by mobile'},
+  night: {url: '/night.webp', role: 'historical source only; not distributed by mobile'},
   arch: {url: '/arch.webp', role: 'PDF row/card illustration (app.js art)'},
   wave: {url: '/wave.webp', role: 'subtitle row/card illustration (app.js art)'},
   leaf: {url: '/leaf.webp', role: 'note row/card illustration (app.js art)'},
   city: {url: '/city.webp', role: 'link row/card illustration (app.js art)'},
 })
 export const REQUIRED_VISUALS = Object.freeze(Object.keys(VISUAL_SLOTS))
+// The seven pinned source/authority records remain intact for historical review.
+// The actual mobile app only uses these four card arts. The three old default
+// backgrounds are intentionally absent from both offline distribution surfaces.
+export const DISTRIBUTED_VISUALS = Object.freeze(['arch','wave','leaf','city'])
+export function distributedVisualRoutes(manifest) {
+  return DISTRIBUTED_VISUALS.map(key => {
+    const visual=manifest.visuals.get(key)
+    if (!visual || !Buffer.isBuffer(visual.data) || visual.url !== VISUAL_SLOTS[key].url)
+      fail('MOBILE_VISUALS_PENDING','Distributed visual missing or invalid: '+key)
+    return [visual.url,[EXPECTED.visualMediaType,visual.data]]
+  })
+}
+
 
 // Exact retired SUP-042/r6 artwork bytes (the historical tide/*.webp images and
 // the r6-embedded wave.webp). Copying them into mobile/assets/ does not make
@@ -325,6 +338,12 @@ export function verifyManifest(designRoot, authority) {
  * shared brand, contract-listed visuals and fixed mobile application files are
  * ever placed in the table; requests for anything else get 404 from server.mjs.
  */
+export function verifiedNoticeRoute(data) {
+  if (!Buffer.isBuffer(data) || sha256(data)!=='a0c89e3ca485a98381817bc05bb4124bb28669ef700e547b0cb0e5314bf88bfe')
+    fail('MOBILE_NOTICE_HASH_MISMATCH','Mobile NOTICE.txt does not match the reviewed license digest.')
+  return ['text/plain; charset=utf-8', data]
+}
+
 export function buildRoutes({designRoot, mobileDir}) {
   if (!mobileDir) throw new Error('mobileDir is required')
   const root = resolve(designRoot ?? join(mobileDir, '..'))
@@ -340,10 +359,7 @@ export function buildRoutes({designRoot, mobileDir}) {
   const routes = new Map()
   routes.set(EXPECTED.brandUrl, [EXPECTED.brandMediaType, manifest.brand.data])
   routes.set(EXPECTED.brandRender.url, [EXPECTED.brandRender.media_type, manifest.brand.render.data])
-  for (const key of REQUIRED_VISUALS) {
-    const visual = manifest.visuals.get(key)
-    routes.set(visual.url, [EXPECTED.visualMediaType, visual.data])
-  }
+  for (const [url,asset] of distributedVisualRoutes(manifest))routes.set(url,asset)
   const readCode = (rel, what) => {
     try {
       const file = join(codeDir, rel)
@@ -360,10 +376,14 @@ export function buildRoutes({designRoot, mobileDir}) {
   add('/app.webmanifest', 'application/manifest+json', 'app.webmanifest')
   add('/app.js', 'text/javascript', 'app.js')
   add('/exchange.js', 'text/javascript', 'exchange.js')
+  routes.set('/NOTICE.txt', verifiedNoticeRoute(readCode('NOTICE.txt', '/NOTICE.txt')))
   const sw = readCode('sw.js', '/sw.js')
   routes.set('/sw.js', ['text/javascript', sw])
-  add('/pdf.mjs', 'text/javascript', 'node_modules/pdfjs-dist/build/pdf.mjs')
-  add('/pdf.worker.mjs', 'text/javascript', 'node_modules/pdfjs-dist/build/pdf.worker.mjs')
+  // Both desktop/worker use PDF.js's upstream compatibility build. The locked
+  // modern build requires Map.getOrInsertComputed, absent in Chromium 141.
+  // Keep fixed routes and cache hashing; no bespoke prototype shims.
+  add('/pdf.mjs', 'text/javascript', 'node_modules/pdfjs-dist/legacy/build/pdf.mjs')
+  add('/pdf.worker.mjs', 'text/javascript', 'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs')
 
   // Cache version follows every verified route byte (as before), so a changed
   // brand/visual/code asset invalidates the old service-worker cache.

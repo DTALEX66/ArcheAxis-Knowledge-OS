@@ -28,37 +28,20 @@ fn repo() -> PathBuf {
         .unwrap()
 }
 
-/// A PDF whose page holds a rendered image of text and no text layer at all.
-fn scanned_pdf_bytes(text: &str) -> Vec<u8> {
-    let script = "import io,sys,fitz\n\
-                  from PIL import Image,ImageDraw\n\
-                  img=Image.new('RGB',(520,120),'white')\n\
-                  ImageDraw.Draw(img).text((20,40),sys.argv[1],fill='black')\n\
-                  buf=io.BytesIO(); img.save(buf,'PNG')\n\
-                  d=fitz.open(); p=d.new_page(); p.insert_image(fitz.Rect(60,60,580,180),stream=buf.getvalue())\n\
-                  sys.stdout.buffer.write(d.tobytes())\n";
-    match std::process::Command::new(python())
-        .arg("-c")
-        .arg(script)
-        .arg(text)
+fn fixture(text: &str, scan: bool) -> Vec<u8> {
+    let script = "import sys; from tests.golden_pdf_fixture import build_text_pdf,build_scan_pdf; sys.stdout.buffer.write(build_scan_pdf(sys.argv[1]) if sys.argv[2]=='scan' else build_text_pdf([sys.argv[1]]))";
+    let out = std::process::Command::new(python())
+        .current_dir(repo())
+        .args(["-B", "-c", script, text, if scan { "scan" } else { "text" }])
         .output()
-    {
-        Ok(out) if out.status.success() => out.stdout,
-        _ => Vec::new(),
-    }
-}
-
-fn text_pdf_bytes(text: &str) -> Vec<u8> {
-    let script = "import fitz,sys;d=fitz.open();d.new_page().insert_text((72,100),sys.argv[1]);sys.stdout.buffer.write(d.tobytes())";
-    match std::process::Command::new(python())
-        .arg("-c")
-        .arg(script)
-        .arg(text)
-        .output()
-    {
-        Ok(out) if out.status.success() => out.stdout,
-        _ => Vec::new(),
-    }
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "fixture: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.stdout.starts_with(b"%PDF-"));
+    out.stdout
 }
 
 async fn open_executor(dir: &std::path::Path) -> Executor {
@@ -117,13 +100,6 @@ fn qualification_tessdata(
         None if legacy.is_file() => Ok(Some(legacy)),
         None => Ok(None),
     }
-}
-
-fn ocr_qualification_required() -> bool {
-    ["TESSDATA_PREFIX", "ARCHEAXIS_OCR_TESSDATA", "TESSERACT_CMD"]
-        .iter()
-        .any(|key| std::env::var_os(key).is_some_and(|value| !value.is_empty()))
-        || std::env::var("CI").is_ok_and(|value| value.eq_ignore_ascii_case("true"))
 }
 
 fn tessdata_available() -> bool {
@@ -229,15 +205,7 @@ async fn a_scanned_pdf_chains_into_a_real_ocr_job_and_its_text_is_stored() {
         );
         return;
     }
-    let pdf = scanned_pdf_bytes("scanned page 6371");
-    if pdf.is_empty() {
-        assert!(
-            !ocr_qualification_required(),
-            "declared OCR qualification cannot construct its actual PDF input"
-        );
-        eprintln!("skipping: PyMuPDF or PIL unavailable for building a sample");
-        return;
-    }
+    let pdf = fixture("scanned page 6371", true);
     let dir = tempfile::tempdir().unwrap();
     let executor = open_executor(dir.path()).await;
     let staging = dir.path().join("staging");
@@ -453,15 +421,7 @@ async fn a_scanned_pdf_chains_into_a_real_ocr_job_and_its_text_is_stored() {
 
 #[tokio::test]
 async fn a_pdf_with_text_chains_nothing_and_a_tampered_render_is_refused() {
-    let pdf = text_pdf_bytes("this page already has text");
-    if pdf.is_empty() {
-        assert!(
-            !ocr_qualification_required(),
-            "declared OCR qualification cannot construct its actual PDF input"
-        );
-        eprintln!("skipping: PyMuPDF unavailable for building a sample");
-        return;
-    }
+    let pdf = fixture("this page already has text", false);
     let dir = tempfile::tempdir().unwrap();
     let executor = open_executor(dir.path()).await;
     let staging = dir.path().join("staging");
@@ -503,10 +463,7 @@ async fn a_pdf_with_text_chains_nothing_and_a_tampered_render_is_refused() {
     assert!(enqueued.is_empty());
 
     // now a scanned page whose render is altered after the fact: refuse, never enqueue
-    let scanned = scanned_pdf_bytes("tamper target 6371");
-    if scanned.is_empty() {
-        return;
-    }
+    let scanned = fixture("tamper target 6371", true);
     let dir2 = tempfile::tempdir().unwrap();
     let executor2 = open_executor(dir2.path()).await;
     let staging2 = dir2.path().join("staging");
@@ -527,7 +484,18 @@ async fn a_pdf_with_text_chains_nothing_and_a_tampered_render_is_refused() {
         .await
         .unwrap();
 
-    let render = staging2.join("ocr").join("page-1.png");
+    let declared = executor2
+        .store()
+        .submit(|conn| ocr::candidates(conn, "job-tamper").unwrap())
+        .await
+        .unwrap();
+    assert_eq!(declared.len(), 1);
+    let name = &declared[0].file;
+    assert!(
+        name.starts_with("pdfium-v2-")
+            && name.ends_with(&format!("-p1-{}.png", declared[0].sha256))
+    );
+    let render = staging2.join("ocr").join(name);
     assert!(
         render.is_file(),
         "the render must be there before we tamper with it"
@@ -577,7 +545,7 @@ async fn a_pdf_with_text_chains_nothing_and_a_tampered_render_is_refused() {
         .unwrap();
     assert_eq!(kind, "image");
 
-    // a declared name that tries to escape the transfer area is refused as well
+    // Repeated processing must still refuse these changed bytes.
     let escape = executor2
         .store()
         .submit({
@@ -601,25 +569,11 @@ async fn a_chaining_failure_is_recorded_as_a_machine_receipt_and_the_pdf_job_sti
         );
         return;
     }
-    // A scanned PDF whose declared render is unreadable at completion time: the PDF
-    // job did its own work, so it stays succeeded, and the failure to chain is a fact
-    // a reader can find rather than a silence.
-    let pdf = scanned_pdf_bytes("chain failure 6371");
-    if pdf.is_empty() {
-        assert!(
-            !ocr_qualification_required(),
-            "declared OCR qualification cannot construct its actual PDF input"
-        );
-        eprintln!("skipping: PyMuPDF or PIL unavailable for building a sample");
-        return;
-    }
+    // A real conflict during chaining must be recorded, without repurposing an
+    // existing job or changing a successful extraction into a failed PDF.
+    let pdf = fixture("chain failure 6371", true);
     let dir = tempfile::tempdir().unwrap();
     let executor = open_executor(dir.path()).await;
-    let staging = dir.path().join("staging");
-
-    // make the artifact root read-only-ish by pre-creating the target as a directory,
-    // so the render cannot be written where it is declared
-    std::fs::create_dir_all(staging.join("ocr").join("page-1.png")).unwrap();
 
     executor
         .store()
@@ -628,6 +582,7 @@ async fn a_chaining_failure_is_recorded_as_a_machine_receipt_and_the_pdf_job_sti
                 ImportOutcome::Imported { source_id, .. } => source_id,
                 ImportOutcome::Duplicate { source_id, .. } => source_id,
             };
+            jobs::enqueue(conn, "job-blocked-page-1", "pdf", &source_id).unwrap();
             jobs::enqueue(conn, "job-blocked", "pdf", &source_id).unwrap();
         })
         .await
@@ -648,17 +603,17 @@ async fn a_chaining_failure_is_recorded_as_a_machine_receipt_and_the_pdf_job_sti
         })
         .await
         .unwrap();
-    match outcome {
-        // either the render failed and the receipt explains it, or the engine wrote a
-        // partial file and the chain refused it - both are honest, and neither is silent
-        Ok(()) => assert_eq!(state, "succeeded"),
-        Err(_) => assert_eq!(state, "failed"),
-    }
-    if let Some(receipt) = receipt {
+    outcome.unwrap();
+    assert_eq!(state, "succeeded");
+    {
+        let receipt = receipt.expect("the refused OCR chain must be recorded");
         assert_eq!(receipt.outcome, "failed");
         assert_eq!(receipt.scope, "job-blocked");
         assert!(
-            receipt.failure.unwrap_or_default().contains("page"),
+            receipt
+                .failure
+                .unwrap_or_default()
+                .contains("page 1 conflicts with an existing child job"),
             "the reason must name the page"
         );
         assert!(

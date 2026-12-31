@@ -270,6 +270,11 @@ impl Executor {
         Ok(result)
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn validate_native_probe_receipt(&self, probe: &ModelProbe, result: &Value) -> Result<(), MachineFailure> {
+        provider::probe_receipt(probe, result)
+    }
+
     pub async fn model_probe(
         &self,
         probe: &ModelProbe,

@@ -1,23 +1,123 @@
 //! Durable attempt identities and full text outputs, owned by the Core writer.
 //! Process IO and file reading belong outside this transaction boundary.
 use crate::jobs::{self, JobError, LossReceipt};
-use archeaxis_sidecar_protocol::worker::{Request, Response, decode_response};
+use archeaxis_sidecar_protocol::worker::{
+    PDFIUM_COORDINATE_SCHEMA, PDFIUM_DEPENDENCY_NAME, PDFIUM_ENGINE, PDFIUM_ENGINE_VERSION,
+    Request, Response, decode_response,
+};
 use archeaxis_store_sqlite::capability_settings;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-/// R08: engine identities a successful receipt may report, one per extraction
-/// route. The worker must name the engine it actually used; the Core no longer
-/// requires the text engine from every route.
-pub fn pdf_engine_version(version: &str) -> bool {
-    !version.is_empty()
-        && version.len() <= 64
-        && version.as_bytes()[0].is_ascii_digit()
-        && version
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b".+_-".contains(&b))
+pub use archeaxis_sidecar_protocol::worker::legacy_pdf_version as pdf_engine_version;
+
+/// Old receipts can predate dependency observations. If one exists, it must
+/// agree with the legacy engine. No historical rows are rewritten here.
+pub fn legacy_pdf_receipt(version: &str, params: &Value) -> bool {
+    pdf_engine_version(version)
+        && params.get("runtime_dependency").is_none_or(|observed| {
+            *observed
+                == serde_json::json!({"name":"pymupdf","status":"AVAILABLE","version":version})
+        })
+        && params["coordinate_schema"] != PDFIUM_COORDINATE_SCHEMA
+        && params.get("runtime_components").is_none()
+}
+
+mod pdfium;
+/// New PDF projections bind their receipt to the fixed original and the
+/// exact observed engine profile. Legacy receipts retain their existing IDs.
+pub fn pdfium_receipt_identity(
+    engine: &str,
+    version: &str,
+    params: &Value,
+    source_sha: Option<&str>,
+) -> bool {
+    let is_hash = |hash: &str| {
+        hash.len() == 64
+            && hash
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    };
+    let Some(hash) = params["source_sha256"].as_str() else {
+        return false;
+    };
+    if engine != PDFIUM_ENGINE
+        || version != PDFIUM_ENGINE_VERSION
+        || params["runtime_dependency"]
+            != serde_json::json!({
+                "name": PDFIUM_DEPENDENCY_NAME, "status": "AVAILABLE", "version": PDFIUM_ENGINE_VERSION
+            })
+        || params["runtime_components"]
+            != serde_json::json!({
+                "pypdfium2": "5.12.1", "pdfplumber": "0.11.10",
+                "pdfminer-six": "20260107", "native_pdfium": "152.0.7947.0"
+            })
+        || params["coordinate_schema"] != PDFIUM_COORDINATE_SCHEMA
+        || !is_hash(hash)
+        || source_sha.is_some_and(|expected| expected != hash)
+    {
+        return false;
+    }
+    let Some(pages) = params["pages"].as_u64().filter(|p| *p > 0) else {
+        return false;
+    };
+    let structure = &params["structure"];
+    let Some(facts) = structure["page_facts"].as_array() else {
+        return false;
+    };
+    let Some(empty_pages) = params["pages_without_text"].as_array() else {
+        return false;
+    };
+    let Some(candidates) = structure["ocr_candidates"].as_array() else {
+        return false;
+    };
+    if facts.len() as u64 != pages
+        || facts.iter().enumerate().any(|(i, row)| {
+            row["page"].as_u64() != Some(i as u64 + 1)
+                || row["page_geometry"]["schema"] != PDFIUM_COORDINATE_SCHEMA
+        })
+        || !pdfium::page_facts_valid(facts, empty_pages, &structure["embedded_annotations"])
+        || structure["embedded_annotations"]["coordinate_schema"] != PDFIUM_COORDINATE_SCHEMA
+        || candidates.len() > 20
+        || structure["ocr_candidate_count"].as_u64() != Some(candidates.len() as u64)
+        || structure["ocr_render"]["dpi"].as_u64() != Some(150)
+    {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    for candidate in candidates {
+        let Some(page) = candidate["page"].as_u64() else {
+            return false;
+        };
+        let Some(digest) = candidate["sha256"].as_str() else {
+            return false;
+        };
+        if !(1..=pages).contains(&page)
+            || !seen.insert(page)
+            || !empty_pages.iter().any(|p| p.as_u64() == Some(page))
+            || !is_hash(digest)
+            || candidate["file"].as_str()
+                != Some(format!("pdfium-v2-{hash}-p{page}-{digest}.png").as_str())
+            || candidate["media_type"] != "image/png"
+            || !candidate["bytes"].as_u64().is_some_and(|size| size > 0)
+            || candidate["raster_geometry"]["schema"] != "aaos-pdf-device-raster-v1"
+            || candidate["raster_geometry"]["coordinate_schema"] != PDFIUM_COORDINATE_SCHEMA
+            || candidate["raster_geometry"]["dpi"].as_u64() != Some(150)
+            || !pdfium::raster_valid(
+                &facts[page as usize - 1]["page_geometry"],
+                &candidate["raster_geometry"],
+            )
+        {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn is_pdfium_engine(engine: &str) -> bool {
+    engine == PDFIUM_ENGINE
 }
 
 pub const ENGINE_PROFILES: &[(&str, &str)] = &[
@@ -637,11 +737,22 @@ fn finish_inner(
     let loss = loss.ok_or(JobError::InvalidReceipt("missing loss receipt"))?;
     loss.validate().map_err(JobError::InvalidReceipt)?;
     let engine_valid = if loss.engine == "pymupdf-native-pdf" {
-        req.capability == "pdf.extract" && pdf_engine_version(&loss.engine_version)
+        req.capability == "pdf.extract" && legacy_pdf_receipt(&loss.engine_version, &loss.params)
+    } else if is_pdfium_engine(&loss.engine) {
+        req.capability == "pdf.extract"
+            && req.inputs.len() == 1
+            && pdfium_receipt_identity(
+                &loss.engine,
+                &loss.engine_version,
+                &loss.params,
+                Some(req.inputs[0].sha256.as_str()),
+            )
+            && pdfium::page_lines_valid(text, &structure, &loss.params)
     } else {
-        ENGINE_PROFILES
-            .iter()
-            .any(|(name, version)| loss.engine == *name && loss.engine_version == *version)
+        req.capability != "pdf.extract"
+            && ENGINE_PROFILES
+                .iter()
+                .any(|(name, version)| loss.engine == *name && loss.engine_version == *version)
     };
     if !engine_valid {
         return Err(JobError::InvalidReceipt(
@@ -856,4 +967,141 @@ pub fn recover_interrupted(conn: &mut Connection) -> Result<usize, JobError> {
     let count=tx.execute("UPDATE job_attempts SET state='failed',error='interrupted Core attempt',completed_at=datetime('now') WHERE state='running'",[])?;
     tx.commit()?;
     Ok(count)
+}
+
+#[cfg(test)]
+mod pdfium_profile_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn scan_params() -> Value {
+        let sha = "a".repeat(64);
+        let raster = "b".repeat(64);
+        json!({
+            "runtime_dependency": {"name": PDFIUM_DEPENDENCY_NAME, "status": "AVAILABLE", "version": PDFIUM_ENGINE_VERSION},
+            "runtime_components": {"pypdfium2":"5.12.1","pdfplumber":"0.11.10","pdfminer-six":"20260107","native_pdfium":"152.0.7947.0"},
+            "coordinate_schema": PDFIUM_COORDINATE_SCHEMA, "source_sha256": sha,
+            "pages": 1, "pages_without_text": [1],
+            "structure": {
+                "page_facts": [{"page":1,"chars":0,"page_geometry":{
+                    "schema":PDFIUM_COORDINATE_SCHEMA,"unit":"pdf-point-user-unit-1",
+                    "origin":"unrotated effective CropBox top-left",
+                    "media_box":[0,0,192,240],"declared_crop_box":[8,12,184,228],
+                    "effective_crop_box":[8,12,184,228],"rotation_clockwise_degrees":90,
+                    "unrotated_size_pt":[176,216],"display_size_pt":[216,176]
+                }}],
+                "embedded_annotations":{"coordinate_schema":PDFIUM_COORDINATE_SCHEMA,"items":[]},
+                "ocr_candidates":[{
+                    "page":1, "sha256": raster, "file":format!("pdfium-v2-{sha}-p1-{raster}.png"),
+                    "media_type":"image/png","bytes":42,
+                    "raster_geometry":{"schema":"aaos-pdf-device-raster-v1","coordinate_schema":PDFIUM_COORDINATE_SCHEMA,"dpi":150,
+                    "width_px":450,"height_px":367,"effective_scale_x":450.0 / 216.0,
+                    "effective_scale_y":367.0 / 176.0}
+                }], "ocr_candidate_count":1,"ocr_render":{"dpi":150}
+            }
+        })
+    }
+
+    #[test]
+    fn pdfium_rejects_inconsistent_geometry_and_empty_page_claims() {
+        let mut failures = Vec::new();
+        for (path, bad) in [
+            (
+                "/structure/page_facts/0/page_geometry/effective_crop_box",
+                json!([0, 0, 192, 240]),
+            ),
+            (
+                "/structure/page_facts/0/page_geometry/rotation_clockwise_degrees",
+                json!(0),
+            ),
+            (
+                "/structure/page_facts/0/page_geometry/display_size_pt",
+                json!([176, 216]),
+            ),
+            (
+                "/structure/page_facts/0/page_geometry/origin",
+                json!("legacy"),
+            ),
+            (
+                "/structure/page_facts/0/page_geometry/media_box",
+                json!([0, 0, 0, 0]),
+            ),
+            (
+                "/structure/ocr_candidates/0/raster_geometry/width_px",
+                json!(367),
+            ),
+            (
+                "/structure/ocr_candidates/0/raster_geometry/height_px",
+                json!(0),
+            ),
+            (
+                "/structure/ocr_candidates/0/raster_geometry/effective_scale_x",
+                json!(1.0),
+            ),
+            ("/pages_without_text", json!([1, 1])),
+            ("/pages_without_text", json!([1, 2])),
+            (
+                "/structure/embedded_annotations/items",
+                json!([{"page":2,"bbox":[1,2,3,4]}]),
+            ),
+        ] {
+            let mut params = scan_params();
+            *params.pointer_mut(path).unwrap() = bad;
+            if pdfium_receipt_identity(PDFIUM_ENGINE, PDFIUM_ENGINE_VERSION, &params, None) {
+                failures.push(path);
+            }
+        }
+        assert!(failures.is_empty(), "accepted mismatches: {failures:?}");
+    }
+
+    #[test]
+    fn pdfium_profile_binds_source_components_and_projection_but_keeps_legacy_version_rule() {
+        let sha = "a".repeat(64);
+        let params = scan_params();
+        assert!(pdfium_receipt_identity(
+            PDFIUM_ENGINE,
+            PDFIUM_ENGINE_VERSION,
+            &params,
+            Some(&sha)
+        ));
+        assert!(!pdfium_receipt_identity(
+            PDFIUM_ENGINE,
+            PDFIUM_ENGINE_VERSION,
+            &params,
+            Some(&"c".repeat(64))
+        ));
+        assert!(!pdfium_receipt_identity(
+            PDFIUM_ENGINE,
+            "5.12.1",
+            &params,
+            Some(&sha)
+        ));
+        assert!(!pdfium_receipt_identity(
+            "pymupdf-native-pdf",
+            PDFIUM_ENGINE_VERSION,
+            &params,
+            Some(&sha)
+        ));
+        for (pointer, value) in [
+            ("/runtime_components/pdfminer-six", json!("wrong")),
+            ("/coordinate_schema", json!("legacy")),
+            ("/structure/ocr_candidates/0/file", json!("page-1.png")),
+            ("/structure/page_facts/0/page", json!(2)),
+            (
+                "/structure/ocr_candidates/0/raster_geometry/dpi",
+                json!(300),
+            ),
+        ] {
+            let mut changed = params.clone();
+            *changed.pointer_mut(pointer).unwrap() = value;
+            assert!(!pdfium_receipt_identity(
+                PDFIUM_ENGINE,
+                PDFIUM_ENGINE_VERSION,
+                &changed,
+                Some(&sha)
+            ));
+        }
+        assert!(pdf_engine_version("1.28.2"));
+        assert!(!pdf_engine_version("pymupdf"));
+    }
 }

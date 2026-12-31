@@ -55,12 +55,42 @@ REQUIREMENTS: dict[str, dict[str, list[str]]] = {
         "modules": ["faster_whisper"],
         "model": ["faster-whisper model directory (ARCHEAXIS_ASR_MODEL_DIR)"],
     },
-    "office.structure": {"modules": ["openpyxl", "pptx", "pymupdf"]},
-    "pdf.extract": {"modules": ["pymupdf"]},
+    # The NDJSON office route has no application/pdf input. PDF is its own route.
+    "office.structure": {"modules": ["openpyxl", "pptx"]},
+    "pdf.extract": {"modules": ["pypdfium2", "pdfplumber", "pdfminer"]},
     "subtitles.structure": {},
 }
 
 TIMEOUT_SECONDS = 120
+PDF_COMPONENTS = {
+    "pypdfium2": "5.12.1",
+    "pdfplumber": "0.11.10",
+    "pdfminer-six": "20260107",
+    "native_pdfium": "152.0.7947.0",
+}
+PDF_VERSION = "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"
+PDF_DEPENDENCY = {
+    "name": "pypdfium2+pdfplumber+pdfminer-six",
+    "status": "AVAILABLE",
+    "version": PDF_VERSION,
+}
+
+
+def pdf_hello_matches(hello: dict) -> bool:
+    """Check the shipped PDF route, independently of historical Core read support."""
+    return (
+        set(hello) == {"schema", "type", "protocol", "worker", "capabilities", "schemas", "runtime_dependency"}
+        and hello.get("schema") == "archeaxis.worker-hello/v1"
+        and hello.get("type") == "hello"
+        and hello.get("protocol") == {"major": 1, "min_minor": 0, "max_minor": 0}
+        and all(type(value) is int for value in hello["protocol"].values())
+        and hello.get("worker") == {"name": "python-worker-pdfium-ndjson", "version": "1"}
+        and hello.get("capabilities") == ["pdf.extract"]
+        and hello.get("schemas") == [
+            "archeaxis.text/v1", "archeaxis.document-structure/v1", "archeaxis.loss-receipt/v1",
+        ]
+        and hello.get("runtime_dependency") == PDF_DEPENDENCY
+    )
 
 
 def manifest_path(staged_root: Path) -> Path:
@@ -69,7 +99,7 @@ def manifest_path(staged_root: Path) -> Path:
 
 
 def run(argv: list[str], *, staged_root: Path, env: dict[str, str], timeout: float) -> subprocess.CompletedProcess:
-    return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
+    return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                           errors="replace", cwd=str(staged_root), env=env,
                           timeout=timeout)
 
@@ -106,6 +136,14 @@ def check_launch(worker: Path, capability: str, interpreter: Path, staged_root: 
         result.update(ok=False, advertised=advertised,
                       reason=f"worker advertises {advertised}, not {capability}")
         return result
+    if capability == "pdf.extract":
+        result["runtime_dependency"] = hello.get("runtime_dependency")
+        # EOF intentionally elicits an empty-request rejection after the hello.
+        # Readiness validates that first frame, never claims job success from it.
+        if not pdf_hello_matches(hello) or (done.stdout or "").splitlines()[0] != line:
+            result.update(ok=False, advertised=advertised,
+                          reason="expected a first-frame PDFium v2 hello with the exact available runtime")
+            return result
     result.update(ok=True, advertised=advertised)
     return result
 
@@ -119,7 +157,35 @@ def check_engine(capability: str, interpreter: Path, staged_root: Path,
     models = needs.get("model", [])
     result: dict = {"ok": True, "modules": {}, "executables": {}}
 
-    if modules:
+    if capability == "pdf.extract":
+        # Probe the interpreter itself as well as the worker-provided identity.
+        script = (
+            "import importlib.metadata as md, json, pypdfium2, pdfplumber, pdfminer;"
+            "from pdfminer.layout import LTTextLine;"
+            "from PIL import Image;"
+            "versions={name:md.version(name) for name in ('pypdfium2','pdfplumber','pdfminer-six')};"
+            "versions['native_pdfium']=str(pypdfium2.PDFIUM_INFO);"
+            "import importlib.util as util;"
+            "legacy=[n for n in ('pymupdf','pymupdfb','fitz','mupdf','_fitz','_mupdf') if util.find_spec(n)];"
+            "print(json.dumps({'versions':versions,'legacy':legacy}))"
+        )
+        done = run([str(interpreter), "-B", "-c", script], staged_root=staged_root,
+                   env=env, timeout=TIMEOUT_SECONDS)
+        try:
+            observed = json.loads(done.stdout) if done.returncode == 0 else {}
+        except (TypeError, ValueError):
+            observed = {}
+        if not isinstance(observed, dict):
+            observed = {}
+        versions = observed.get("versions")
+        result["legacy_pdf_modules"] = observed.get("legacy")
+        ok = versions == PDF_COMPONENTS
+        result["modules"] = {
+            "required": modules, "ok": ok, "versions": versions, "expected": PDF_COMPONENTS,
+            "error": None if ok else (done.stderr or "").strip()[-300:] or "PDF component version mismatch",
+        }
+        result["ok"] = ok
+    elif modules:
         script = ";".join(
             f"import {name}" for name in modules
         ) + ";print('ok')"
@@ -218,6 +284,10 @@ def verify(staged_root: Path, interpreter: Path | None, manifest: Path | None,
             capability, interpreter, staged_root,
             {**env, "ARCHEAXIS_CAPABILITY_MANIFEST": str(manifest)})
         entry["ok"] = bool(entry["launch"].get("ok")) and bool(entry["engine"].get("ok"))
+        if capability == "pdf.extract" and entry["engine"].get("legacy_pdf_modules"):
+            # Historical development groups remain valid for rollback. A staged
+            # production profile must not also ship that interpreter's old engine.
+            entry.update(ok=False, reason="legacy PDF modules are visible in the production profile")
         report["capabilities"].append(entry)
 
     report["summary"] = {

@@ -122,7 +122,14 @@ async fn pdf_health_observes_actual_dependency_without_a_document() {
     let observed = executor.provider_health("pdf.extract", &pdf, true).await;
     assert_eq!(observed["status"], "handshake_ready", "{observed}");
     assert_eq!(observed["runtime_dependency"]["status"], "AVAILABLE");
-    assert_ne!(observed["runtime_dependency"]["version"], "pymupdf");
+    assert_eq!(
+        observed["runtime_dependency"]["name"],
+        "pypdfium2+pdfplumber+pdfminer-six"
+    );
+    assert_eq!(
+        observed["runtime_dependency"]["version"],
+        "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1"
+    );
     assert_eq!(observed["task_executed"], false);
     assert_eq!(
         std::fs::read_dir(dir.path().join("staging"))
@@ -222,8 +229,7 @@ async fn pdf_file_receipt_must_match_the_same_process_hello_version() {
     use archeaxis_application::{executor::Cancellation, jobs};
     use archeaxis_domain::source::{self, ImportOutcome};
     let d = tempfile::tempdir().unwrap();
-    let pdf = std::process::Command::new(python()).args(["-B","-c","import pymupdf,sys;d=pymupdf.open();d.new_page().insert_text((72,100),'runtime version identity');sys.stdout.buffer.write(d.tobytes())"]).output().unwrap();
-    assert!(pdf.status.success());
+    let pdf = include_bytes!("../../../tests/fixtures/golden/golden-journey-evidence.pdf");
     let script = d.path().join("mismatch.py");
     std::fs::write(
         &script,
@@ -231,12 +237,24 @@ async fn pdf_file_receipt_must_match_the_same_process_hello_version() {
             r#"import importlib.util,sys
 spec=importlib.util.spec_from_file_location('pdf_wrapper',{})
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
-real=m._runtime_dependency
-def wrong_hello():
-    engine,observed=real()
-    return engine,{{**observed,'version':'9.99.99'}}
-m._runtime_dependency=wrong_hello
-sys.exit(m.main())
+# Keep the real hello. Alter only the measured loss before transport
+# serialisation so output hashes are valid and the mismatch reaches Core.
+import argparse,pathlib
+path=pathlib.Path(m.__file__).parent.parent/'transport/text_ndjson.py'
+spec=importlib.util.spec_from_file_location('transport',path)
+t=importlib.util.module_from_spec(spec);spec.loader.exec_module(t)
+real=t._run_route
+def wrong_receipt(*args,**kwargs):
+    result=real(*args,**kwargs)
+    result['loss_receipt']['engine_version']='9.99.99'
+    return result
+t._run_route=wrong_receipt
+parser=argparse.ArgumentParser()
+parser.add_argument('--staging-root',type=pathlib.Path,required=True)
+parser.add_argument('--artifact-root',type=pathlib.Path)
+a=parser.parse_args()
+_,observed,_=m._runtime_dependency()
+sys.exit(t.serve_stdio(m.WORKER_IDENTITY,['pdf.extract'],a.staging_root,a.artifact_root,runtime_dependency=observed))
 "#,
             serde_json::to_string(&worker("document/worker_pdf.py").to_str().unwrap()).unwrap()
         ),
@@ -253,11 +271,10 @@ sys.exit(m.main())
     .unwrap();
     e.store()
         .submit_wait(move |c| {
-            let source =
-                match source::import_source(c, &pdf.stdout, "controlled.pdf", None).unwrap() {
-                    ImportOutcome::Imported { source_id, .. }
-                    | ImportOutcome::Duplicate { source_id, .. } => source_id,
-                };
+            let source = match source::import_source(c, pdf, "controlled.pdf", None).unwrap() {
+                ImportOutcome::Imported { source_id, .. }
+                | ImportOutcome::Duplicate { source_id, .. } => source_id,
+            };
             jobs::enqueue(c, "job", "pdf", &source).unwrap();
         })
         .await

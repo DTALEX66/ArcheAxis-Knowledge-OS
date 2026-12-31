@@ -104,17 +104,18 @@ def test_a_missing_worker_script_fails_by_name(tmp_path):
 
 
 def test_a_missing_engine_module_fails_that_route(tmp_path):
-    """pdf.extract needs pymupdf; the assertion is on the module check, not the engine."""
+    """A worker merely advertising pdf.extract cannot establish the active PDF identity."""
     module = load()
     root = build(tmp_path, [{"capability": "pdf.extract",
                              "script": "workers/document/worker_pdf.py"}],
                  worker_capability="pdf.extract")
     report = module.verify(root, None, None, None)
     entry = report["capabilities"][0]
-    assert entry["launch"]["ok"] is True, "the stub worker launches"
+    assert entry["launch"]["ok"] is False
+    assert "PDFium v2" in entry["launch"]["reason"]
     modules = entry["engine"]["modules"]
-    assert modules["required"] == ["pymupdf"]
-    assert entry["ok"] is modules["ok"]
+    assert modules["required"] == ["pypdfium2", "pdfplumber", "pdfminer"]
+    assert entry["ok"] is False
 
 
 def test_an_absent_profile_is_a_named_failure(tmp_path):
@@ -242,11 +243,14 @@ def test_every_requirement_is_an_import_the_worker_actually_makes(capability):
     worker = ROOT / "services" / "python-workers" / WORKER_FILES[capability]
     assert worker.is_file(), worker
     text = worker.read_text(encoding="utf-8")
+    if capability == "pdf.extract":
+        text += (ROOT / "app/ingestion/pdfium_plumber_adapter.py").read_text(encoding="utf-8")
     for name in module.REQUIREMENTS.get(capability, {}).get("modules", []):
         forms = (
-            f"import {name}",            # import pymupdf
+            f"import {name}",
+            f"from {name}.",
             f"from {name} import",       # from openpyxl import load_workbook
-            f"import {name} as",         # import pymupdf as fitz
+            f"import {name} as",
             f'"{name}"',                 # __import__(name) over a literal name list
             f"'{name}'",
         )
@@ -266,7 +270,7 @@ def test_the_check_can_state_its_own_requirements(tmp_path):
     module = load()
     listed = {entry["capability"]: entry for entry in module.requirements()}
     assert set(listed) == set(module.REQUIREMENTS)
-    assert listed["pdf.extract"]["python_modules"] == ["pymupdf"]
+    assert listed["pdf.extract"]["python_modules"] == ["pypdfium2", "pdfplumber", "pdfminer"]
     assert listed["image.ocr"]["declared_executables"] == ["tesseract", "tesseract-languages"]
     assert listed["image.caption"]["unverifiable_models"] == ["ollama vision model"]
     assert listed["canvas.structure"]["python_modules"] == []
@@ -291,8 +295,9 @@ def test_a_failing_route_names_the_module_that_is_missing(tmp_path):
     report = module.verify(root, None, None, None)
     entry = report["capabilities"][0]
     if entry["engine"]["modules"]["ok"]:
-        # pymupdf is installed in this environment, so the absence path cannot be shown
+        # The exact target is installed in this environment.
         assert report["missing"]["python_modules"] == []
         return
-    assert report["missing"]["python_modules"] == ["pymupdf"]
-    assert "pymupdf" in entry["engine"]["modules"]["error"]
+    assert report["missing"]["python_modules"] == ["pypdfium2", "pdfplumber", "pdfminer"]
+    assert entry["engine"]["modules"]["error"]
+    assert entry["engine"]["modules"]["versions"] != module.PDF_COMPONENTS

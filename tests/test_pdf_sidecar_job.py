@@ -13,20 +13,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
+from tests.golden_pdf_fixture import build_text_pdf
 
 REPO = Path(__file__).resolve().parents[1]
 WORKER = REPO / "services" / "python-workers" / "document" / "worker_pdf.py"
 
-fitz = pytest.importorskip("fitz", reason="native PDF engine required")
-
 
 def _pdf_bytes(text: str) -> bytes:
-    doc = fitz.open()
-    doc.new_page().insert_text((72, 100), text)
-    data = doc.tobytes()
-    doc.close()
-    return data
+    return build_text_pdf([text])
 
 
 def _run_sidecar(staging: Path, request: dict) -> tuple[dict, dict]:
@@ -71,7 +65,11 @@ def test_pdf_worker_speaks_the_sidecar_job_loop(tmp_path: Path) -> None:
     hello, response = _run_sidecar(staging, request)
 
     assert hello["type"] == "hello"
-    assert hello["worker"]["name"] == "python-worker-pdf-ndjson", hello["worker"]
+    assert hello["worker"] == {"name": "python-worker-pdfium-ndjson", "version": "1"}
+    assert hello["runtime_dependency"] == {
+        "name": "pypdfium2+pdfplumber+pdfminer-six", "status": "AVAILABLE",
+        "version": "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1",
+    }
     assert hello["capabilities"] == ["pdf.extract"]
     assert hello["protocol"]["major"] == 1
 

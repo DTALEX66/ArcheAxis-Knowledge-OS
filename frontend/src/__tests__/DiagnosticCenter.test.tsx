@@ -151,14 +151,15 @@ it("lets the reader check the running desktop commit without adding a navigation
   const user = userEvent.setup();
   const revision = "abcd1234".repeat(5);
   const identity = vi.spyOn(await import("../api/uiHost"), "readHostBuildIdentity")
-    .mockResolvedValueOnce({ host_version: "0.6.14", source_revision: revision })
-    .mockResolvedValueOnce({ host_version: "0.6.14", source_revision: null });
+    .mockResolvedValueOnce({ host_version: "0.1.0", source_revision: revision })
+    .mockResolvedValueOnce({ host_version: "0.1.0", source_revision: null });
   render(<><DiagnosticCenterTrigger/><DiagnosticCenter/></>);
   await user.click(screen.getByRole("button", {name:"系统与诊断"}));
   expect(identity).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("关于星环知识系统")).toHaveTextContent("星环知识系统 / ArcheAxis Knowledge · V0.1 BETA（内部测试版）");
   const read = screen.getByRole("button", {name:"核对本机版本"});
   await user.click(read);
-  expect(await screen.findByLabelText("本机版本")).toHaveTextContent("0.6.14 · 源码提交 " + revision);
+  expect(await screen.findByLabelText("本机版本")).toHaveTextContent("0.1.0 · 源码提交 " + revision);
   await user.click(read);
   expect(screen.getByLabelText("本机版本")).toHaveTextContent("未记录可核对的提交");
   expect(screen.getByLabelText("本机版本")).not.toHaveTextContent(revision);
@@ -168,7 +169,7 @@ it("opens the same diagnostic from settings and checks components or models only
   const {StitchSettingsSpace} = await import("../spaces/StitchSettingsSpace");
   bridge.call.mockImplementation(async (op:string) => {
     if(op==="machine_configuration") return {worker_registered:true};
-    if(op==="system_version") return {runtime:"archeaxis-api",contract:"example",schema_version:1,sqlite_version:"3.45"};
+    if(op==="system_version") return {runtime:"archeaxis-api",contract:"example",schema_version:1,sqlite_version:"3.45",product:{version:"0.1.0",channel:"beta"}};
     throw Error("unavailable");
   });
   const user=userEvent.setup();
@@ -183,6 +184,7 @@ it("opens the same diagnostic from settings and checks components or models only
   expect(probes()).toEqual([]);
   await user.click(dialog.getByRole("button",{name:"核对组件版本"}));
   expect(await dialog.findByText(/SQLite 3\.45/)).toBeVisible();
+  expect(dialog.getByText(/Core 已连接 · 0\.1\.0 BETA/)).toBeVisible();
   await user.click(dialog.getByRole("button",{name:"读取模型配置状态"}));
   expect(await dialog.findByText("已配置本地服务，未验证推理。")).toBeVisible();
   expect(probes()).toEqual(["system_version","machine_configuration"]);

@@ -228,6 +228,50 @@ Not bundled in this round: sherpa-onnx and the SenseVoice/segmentation/embedding
 diarization worker already reports the exact missing artefacts by name.
 
 
+## PDF extraction profile v2 — Windows x64 candidate
+
+The production PDF route uses `pdfium-pdfplumber-geometry-v2`. These are
+the exact components of the CPython 3.12 Windows x64 PDF wheel set. License
+labels below identify accompanying upstream material. This is a candidate
+inventory, with redistribution review still open.
+
+| Component | Version | Included upstream notice or license label |
+| --- | --- | --- |
+| pypdfium2 | 5.12.1 | BSD-3-Clause, Apache-2.0, CC-BY-4.0 texts and dependency notices |
+| PDFium in pypdfium2_raw/pdfium.dll | 152.0.7947.0 | PDFium, pdfium-binaries and build notices listed below |
+| pdfplumber | 0.11.10 | MIT |
+| pdfminer.six | 20260107 | MIT |
+| Pillow | 13.0.0 | MIT-CMU |
+| cryptography | 49.0.0 | Apache-2.0 OR BSD-3-Clause |
+| cffi | 2.1.0 | MIT-0 |
+| pycparser | 3.0 | BSD-3-Clause |
+| charset-normalizer | 3.4.9 | MIT |
+
+The Windows test profile also loads these OCR support packages from
+the same production lock. Keep their matching upstream texts with them.
+
+| OCR support | Version | Wheel license metadata |
+| --- | --- | --- |
+| PyYAML | 6.0.3 | MIT |
+| pytesseract | 0.3.13 | Apache License 2.0 |
+| packaging | 26.2 | Apache-2.0 OR BSD-2-Clause |
+
+Tesseract and its language data were supplied by the test host. Their
+redistribution is outside this wheel inventory.
+
+Preserve the complete license files from the matching wheels, including
+`pypdfium2-5.12.1.dist-info/licenses/LICENSES/` and
+`pypdfium2-5.12.1.dist-info/licenses/data/windows_x64/BUILD_LICENSES/`.
+The latter contains 16 texts covering abseil, agg23, fast_float, FreeType,
+ICU, lcms, libjpeg-turbo (two texts), libopenjpeg, libpng, libtiff, llvm-libc,
+pdfium-binaries, PDFium, simdutf and zlib. Retain the actual texts alongside
+the distribution. A component list alone does not replace those texts.
+
+The historical disclosure below applies to earlier builds. The locked
+browser and ci-adapters groups still reference PyMuPDF for historical
+fixtures. Keep those groups and any rollback runtime separate from the
+v2 production export. A source lock contains more packages than that export.
+
 ## 2026-10-25 PyMuPDF / MuPDF (AGPL) disclosure
 
 | Component | Version | License | Bundled location |

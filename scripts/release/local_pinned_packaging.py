@@ -287,6 +287,13 @@ def bundle_consumer_inventory(root: Path, node: Path) -> dict:
     require(not config.get("bundle", {}).get("externalBin"), "unbound external binaries")
     require(config.get("bundle", {}).get("useLocalToolsDir") is True, "project-local bundler tools required")
     windows = config.get("bundle", {}).get("windows", {})
+    require(windows.get("allowDowngrades") is False, "explicit Windows downgrade protection required")
+    manifest = json.loads((root / "app/release-manifest.json").read_text(encoding="utf-8"))
+    version, channel = manifest["product"]["version"], manifest["release"]["channel"]
+    require(config["version"] == version and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version),
+            "Tauri and packaged product versions must match")
+    require(manifest["release"]["status"] == "unreleased" and manifest["release"]["public"] is False,
+            "only private unreleased inputs are supported")
     require(windows.get("webviewInstallMode", {}).get("type") == "skip", "unexpected WebView downloader")
     require(not windows.get("signCommand") and not windows.get("nsis", {}).get("template")
             and not windows.get("nsis", {}).get("installerHooks"), "unbound signing/template/hooks")
@@ -296,6 +303,7 @@ def bundle_consumer_inventory(root: Path, node: Path) -> dict:
              "native_cli": root / "frontend/node_modules/@tauri-apps/cli-win32-x64-msvc",
              "nsis": candidate.project_local_root(root) / "build/tauri/.tauri/NSIS"}
     return {"schema": "local-pinned-bundle-consumers/v1", "config": file_row(config_path),
+            "product": {"version": version, "channel": channel},
             "icons": {name: file_row(source_path(root / "src-tauri", name)) for name in icons},
             "node": {"path": str(node), **file_row(node)},
             "tool_trees": {name: {"path": str(path), "files": tree_inventory(path)} for name, path in tools.items()},
@@ -442,8 +450,19 @@ def bundle(root: Path, request: dict, output: Path, node: Path, consumers: dict,
         installers = [candidate._plain_path(str(path)) for path in
                       Path(portable.native(release / "bundle/nsis")).glob("*.exe")]
         require(len(installers) == 1, "expected one new NSIS installer")
-        receipt.update(status="LOCAL_PACKAGING_PASS", stage="COMPLETE",
-                       installer={"path": str(installers[0]), **file_row(installers[0])})
+        installer = installers[0]
+        product = consumers["product"]
+        if product.get("channel") == "beta":
+            # Tauri keeps the registered app name and the numeric file version.
+            # Label the only new output before its path and hash are sealed.
+            version = product["version"]
+            require(installer.name == f"ArcheAxis Knowledge_{version}_x64-setup.exe", "unexpected beta output")
+            display = version.removesuffix(".0")
+            labelled = installer.with_name(f"ArcheAxis Knowledge_V{display} BETA（内部测试版）_{version}_x64-setup.exe")
+            require(not labelled.exists(), "beta output already exists")
+            installer = installer.rename(labelled)
+        receipt.update(status="LOCAL_PACKAGING_PASS", stage="COMPLETE", product=product,
+                       installer={"path": str(installer), **file_row(installer)})
         if state is not None:
             state["copy_outcome"] = "LOCAL_PACKAGING_PASS"
         return receipt

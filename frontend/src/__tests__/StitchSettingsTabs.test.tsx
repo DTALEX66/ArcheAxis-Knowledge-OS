@@ -109,6 +109,7 @@ it("uses the actual controlled vertical Radix tablist, with automatic keyboard a
   await user.keyboard("{End}");
   const diagnostic = screen.getByRole("tab", { name: "系统与诊断" });
   await waitFor(() => expect(diagnostic).toHaveFocus());
+  expect(screen.getByText("V0.1 BETA（内部测试版）")).toBeVisible();
   expect(diagnostic).toHaveAttribute("aria-selected", "true");
   await user.keyboard(" ");
   expect(diagnostic).toHaveAttribute("aria-selected", "true");

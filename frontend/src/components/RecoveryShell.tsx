@@ -1,3 +1,4 @@
+import { productEdition } from "../presentation/productIdentity";
 import { useEffect, useRef, useState } from "react";
 import {
   exitRecoveryApplication,
@@ -139,6 +140,7 @@ export function RecoveryShell({
 
   const restore = async () => {
     if (restoreStarted.current) return;
+    if (status.backup_restore_available === false) {setError("当前宿主尚不支持安全恢复，资料未改变。");return;}
     if (hasUnsavedDrafts) {
       setError("草稿尚未保存，请先保存或保留文字后恢复备份。");
       return;
@@ -221,7 +223,7 @@ export function RecoveryShell({
           <section className="recovery-state-panel" aria-label="恢复状态">
           <div className="recovery-heading">
             <div>
-              <p className="recovery-kicker">本地桌面恢复</p>
+              <p className="recovery-kicker">本地桌面恢复 · {productEdition}</p>
               <h1 id="recovery-title">恢复工作台</h1>
             </div>
             <AaosStatusBadge tone={unverifiedReady || restoreStatusUnknown ? "warning" : status.state === "ready" ? "success" : status.state === "failed" ? "danger" : "warning"}>
@@ -267,19 +269,20 @@ export function RecoveryShell({
                 setConfirmRestore(false);
               }}
             >
-              {status.backups.length === 0 ? <option value="">没有已验证备份</option> : null}
+              {status.backups.length === 0 ? <option value="">{status.backups_listed === false ? "备份清单尚未读取" : "没有已验证备份"}</option> : null}
               {status.backups.map((name) => <option key={name} value={name}>{backupLabel(name)}</option>)}
             </select>
             <button
               type="button"
-              disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts}
+              disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts || status.backup_restore_available === false}
               onClick={() => setConfirmRestore(true)}
             >
               恢复备份
             </button>
           </div>
 
-          {confirmRestore ? (
+          {status.backup_restore_available === false ? <p role="status">当前宿主尚不支持安全恢复；仅显示已核验的备份状态。</p> : null}
+          {confirmRestore && status.backup_restore_available !== false ? (
             <div className="recovery-confirm" role="group" aria-label="确认恢复备份">
               <p>在本地核心保持停止时恢复所选已验证备份？</p>
               <button type="button" className="danger" disabled={disabled || restoreLocked || hasUnsavedDrafts} onClick={() => void restore()}>确认恢复</button>

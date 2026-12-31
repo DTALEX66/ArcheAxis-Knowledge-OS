@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import os
 import hashlib
+import io
 import re
 import subprocess
 from pathlib import Path
@@ -171,114 +172,157 @@ def _quality(text: str) -> float:
     return round(non_space / len(text), 3)
 
 
-def _ocr_image(path: Path, lang: str) -> tuple[str, str]:
-    """OCR one image; returns (text, engine_label)."""
+# Expected source identity only. Runtime versions and any verified wheel
+# contents constitute separate observations and must not be inferred here.
+EXPECTED_OCR_LOCK_SHA256 = "5ddb467491540e4d7cea28572b3a08eb9adfd0fe7e8cecc24291c67a93a3439b"
+PDF_STRUCTURED_ENGINE = "ocr-adapter-pdfium-geometry-v2"
+IMAGE_STRUCTURED_ENGINE = "ocr-adapter-pillow-image-v2"
+
+
+def _ocr_pixels(image, lang: str) -> tuple[str, str]:
+    """Use the original pixels in memory; never write a sibling temporary file."""
     import pytesseract
+    from PIL import Image, ImageOps
+
+    with ImageOps.exif_transpose(image) as oriented:
+        if oriented.mode in {"RGBA", "LA"} or "transparency" in oriented.info:
+            with oriented.convert("RGBA") as rgba:
+                with Image.new("RGB", rgba.size, "white") as flattened:
+                    with rgba.getchannel("A") as alpha:
+                        flattened.paste(rgba, mask=alpha)
+                    text = pytesseract.image_to_string(flattened, lang=lang)
+        else:
+            with oriented.convert("RGB") as rgb:
+                text = pytesseract.image_to_string(rgb, lang=lang)
+    return (text or "").strip(), f"pytesseract({lang})"
+
+
+def _extract_pdf_pages(raw: bytes, lang: str):
+    from app.ingestion.pdf_ocr_projection import page_inputs
     from PIL import Image
 
-    text = pytesseract.image_to_string(Image.open(path), lang=lang)
-    return text or "", f"pytesseract({lang})"
-
-
-def _extract_pages(path: Path, lang: str) -> tuple[list[dict[str, Any]], list[str]]:
-    import fitz  # PyMuPDF
-
-    doc = fitz.open(str(path))
-    blocks: list[dict[str, Any]] = []
-    loss: list[str] = []
-
-    for page_idx in range(len(doc)):
-        page = doc[page_idx]
-        # Prefer the embedded text layer; fall back to OCR only when empty.
-        text = page.get_text().strip()
-        engine = "embedded-text"
-        if not text:
-            pix = page.get_pixmap(dpi=200)
-            tmp = path.with_suffix(f".p{page_idx}.png")
-            pix.save(str(tmp))
-            try:
-                text, engine = _ocr_image(tmp, lang)
-            finally:
-                with contextlib.suppress(OSError):
-                    Path(native_path(tmp)).unlink()
-            # An engine can return whitespace for a page it could not read. That is
-            # empty content, so it is recorded as a loss instead of becoming a
-            # successful block with blank text.
-            text = text.strip()
-            if not text:
-                loss.append(f"page {page_idx + 1}: OCR returned no text")
-                continue
-        blocks.append(
-            {
-                "kind": "page",
-                "text": text,
-                "anchor": {"page_index": page_idx, "page_number": page_idx + 1},
-                "metadata": {"engine": engine, "quality": _quality(text)},
+    with contextlib.closing(page_inputs(raw, 200, mode="embedded-first")) as pages:
+        for row in pages:
+            if row["embedded_text"] is not None:
+                text, engine = row["embedded_text"], "embedded-text"
+                raster_sha256 = None
+            else:
+                png = row["png"]
+                if not isinstance(png, bytes):
+                    raise ValueError("expected real rendered PDF page")
+                with Image.open(io.BytesIO(png)) as image:
+                    text, engine = _ocr_pixels(image, lang)
+                raster_sha256 = hashlib.sha256(png).hexdigest()
+            facts = {
+                "page_index": row["page_index"], "page_number": row["page_number"],
+                "page_geometry": row["page_geometry"], "raster_geometry": row.get("raster_geometry"),
+                "raster_sha256": raster_sha256, "pdf_renderer": row["engine_version"],
+                "reading_engine": engine, "text_chars": len(text),
             }
-        )
-    doc.close()
-    return blocks, loss
+            yield text, facts
+
+
+def _extract_image_frames(raw: bytes, lang: str):
+    from PIL import Image
+
+    with Image.open(io.BytesIO(raw)) as image:
+        for index in range(getattr(image, "n_frames", 1)):
+            image.seek(index)
+            text, engine = _ocr_pixels(image, lang)
+            yield text, {
+                "page_index": index, "page_number": index+1,
+                "image_size_px": list(image.size), "image_format": image.format,
+                "reading_engine": engine, "text_chars": len(text),
+            }
 
 
 def convert_ocr(file_path: str | Path, lang: str = "eng+chi_sim") -> AdapterResult:
-    """OCR a scanned PDF or image into per-page/region blocks."""
+    """Structured OCR for explicitly new, independent PDF and image projections."""
     path = Path(file_path)
     if not Path(native_path(path)).is_file():
         return AdapterResult(success=False, content="", engine="ocr-adapter", error="file not found")
-
+    engine = "ocr-adapter"
     try:
-        import fitz  # noqa: F401
-        import pytesseract  # noqa: F401
+        from importlib.metadata import version
+        import pytesseract
+        import PIL  # noqa: F401
+        raw = Path(native_path(path)).read_bytes()
+        is_pdf = path.suffix.casefold() == ".pdf" or b"%PDF-" in raw[:1024]
+        engine = PDF_STRUCTURED_ENGINE if is_pdf else IMAGE_STRUCTURED_ENGINE
+        deps = ["pytesseract", "pillow"]
+        if is_pdf:
+            deps.extend(("pypdfium2", "pdfplumber", "pdfminer-six"))
+        observed_versions = {name: version(name) for name in deps}
+        iterator = _extract_pdf_pages(raw, lang) if is_pdf else _extract_image_frames(raw, lang)
+        blocks, loss, page_facts = [], [], []
+        with contextlib.closing(iterator):
+            for text, facts in iterator:
+                page_facts.append(facts)
+                if not text:
+                    loss.append(f"page {facts['page_number']}: OCR returned no text")
+                    continue
+                blocks.append({
+                    "kind": "page", "text": text,
+                    "anchor": {"page_index": facts["page_index"], "page_number": facts["page_number"]},
+                    "metadata": {"engine": facts["reading_engine"], "quality": _quality(text)},
+                })
+        if not blocks:
+            return AdapterResult(success=False, content="", engine=engine,
+                                 error="OCR returned no content; treat as degraded.",
+                                 metadata={"loss_notes": loss, "pages": page_facts})
+        text = "\n\n".join(b["text"] for b in blocks)
+        # Tesseract is only an observed engine fact when at least one real OCR
+        # call produced/attempted text; embedded-layer-only PDFs are not OCR.
+        ocr_used = any(p["reading_engine"].startswith("pytesseract(") for p in page_facts)
+        tess_version = str(pytesseract.get_tesseract_version()) if ocr_used else None
+        model_hashes = {}
+        tessdata = os.environ.get("TESSDATA_PREFIX")
+        if ocr_used and tessdata:
+            for name in lang.split("+"):
+                # Do not treat arbitrary caller strings as paths.
+                if not re.fullmatch(r"[A-Za-z0-9_]+", name):
+                    continue
+                model = Path(native_path(Path(tessdata)/(name+".traineddata")))
+                if model.is_file():
+                    model_hashes[name] = _sha256(model)
+        receipt = {
+            "receipt_schema": "aaos-structured-ocr-v2",
+            "source_sha256": hashlib.sha256(raw).hexdigest(),
+            "content_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "page_count": len(page_facts), "pages": page_facts,
+            "dependency_version_observation": observed_versions,
+            "expected_lock_sha256": EXPECTED_OCR_LOCK_SHA256,
+            "lock_attestation": "VERSION_OBSERVATION_ONLY",
+            "language_requested": lang, "tesseract_version": tess_version,
+            "language_data_sha256": model_hashes,
+            "language_identity": ("EXPLICIT_FILE_HASHES" if ocr_used and set(model_hashes)==set(lang.split("+"))
+                                  else ("UNIDENTIFIED" if ocr_used else "NOT_USED")),
+            "recognition_accuracy": "UNMEASURED",
+            "historical_results": "UNCHANGED_NEW_FIXED_VERSION_ONLY",
+        }
+        return AdapterResult(success=True, content=text, engine=engine, metadata={
+            "char_count": len(text), "block_count": len(blocks),
+            "blocks": blocks, "loss_notes": loss, "languages": _detect_language(text),
+            "adapter_receipt": receipt,
+        })
     except ImportError:
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="ocr-adapter",
-            error="OCR requires pytesseract + PyMuPDF; install pymupdf and pytesseract.",
-        )
-
-    try:
-        blocks, loss = _extract_pages(path, lang)
-    except Exception as exc:  # pragma: no cover - host-tooling dependent
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="ocr-adapter",
-            error=f"OCR conversion failed: {exc}",
-        )
-
-    if not blocks:
-        return AdapterResult(
-            success=False,
-            content="",
-            engine="ocr-adapter",
-            error="OCR returned no content; treat as degraded.",
-        )
-
-    text = "\n\n".join(b["text"] for b in blocks)
-    languages = _detect_language(text)
-    return AdapterResult(
-        success=True,
-        content=text,
-        engine="ocr-adapter",
-        metadata={
-            "char_count": len(text),
-            "block_count": len(blocks),
-            "blocks": blocks,
-            "loss_notes": loss,
-            "languages": languages,
-        },
-    )
+        return AdapterResult(success=False, content="", engine=engine,
+                             error="Required OCR/image/PDF renderer dependency is unavailable.")
+    except Exception as exc:
+        return AdapterResult(success=False, content="", engine=engine,
+                             error=f"OCR conversion failed: {exc}")
 
 
 def convert_ocr_to_run(
     file_path: str | Path,
     db: str | Path,
     source_name: str | None = None,
-    version: int = 1,
+    version: int = 2,
     lang: str = "eng+chi_sim",
 ) -> dict[str, Any]:
-    """OCR a file and persist a ConversionRun; returns run metadata."""
+    """Persist a new structured OCR receipt without rewriting older runs."""
+    if version < 2:
+        raise ValueError("structured OCR candidate requires a new conversion version >=2")
     result = convert_ocr(file_path, lang=lang)
     if not result.success:
         raise RuntimeError(result.error or "OCR conversion failed")
@@ -286,6 +330,9 @@ def convert_ocr_to_run(
     from app.ingestion.conversion_run import create_conversion_run, store_conversion_run
 
     raw_sha = _sha256(file_path)
+    receipt = result.metadata["adapter_receipt"]
+    if receipt["source_sha256"] != raw_sha:
+        raise ValueError("OCR source changed before persistence")
     blocks: list[dict[str, Any]] = result.metadata.get("blocks") or []
     loss = result.metadata.get("loss_notes") or []
     run = create_conversion_run(
@@ -294,6 +341,8 @@ def convert_ocr_to_run(
         blocks=blocks,
         engine=result.engine,
         version=version,
+        loss_notes=loss,
+        adapter_receipt=receipt,
     )
     store_conversion_run(db, run)
     return {

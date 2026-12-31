@@ -31,6 +31,8 @@ mod machine_journal;
 mod material_questions;
 mod model_configuration;
 mod model_probe;
+#[cfg(target_os = "macos")]
+mod native_probe;
 mod model_providers;
 mod public_research;
 pub mod readiness;
@@ -124,6 +126,8 @@ mod machine_cancel_registry_tests {
             admission: Arc::new(Mutex::new(())),
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            #[cfg(target_os = "macos")]
+            native_probe_slots: Default::default(),
             question_turn_active: Default::default(),
             semantic_classifier: None,
             semantic_classifier_slot: Default::default(),
@@ -348,6 +352,8 @@ struct Runtime {
     admission: Arc<Mutex<()>>,
     colearning_admission: Arc<Mutex<()>>,
     machine_active: Arc<std::sync::Mutex<HashMap<String, MachineActive>>>,
+    #[cfg(target_os = "macos")]
+    native_probe_slots: native_probe::Registry,
     question_turn_active: deeptutor_question_turn::Registry,
     semantic_classifier: Option<crate::launch::SemanticClassifierProfile>,
     semantic_classifier_slot: Arc<Mutex<()>>,
@@ -361,7 +367,10 @@ pub fn router_with_semantic_classifier(
     semantic_classifier: Option<crate::launch::SemanticClassifierProfile>,
 ) -> Router {
     let projections = crate::projections_base(executor.store().clone(), false);
-    Router::new()
+    let router = Router::new();
+    #[cfg(target_os = "macos")]
+    let router = native_probe::mount(router);
+    router
         .route(
             "/api/v1/research/public/search",
             post(public_research::search),
@@ -657,6 +666,8 @@ pub fn router_with_semantic_classifier(
             admission: Arc::new(Mutex::new(())),
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            #[cfg(target_os = "macos")]
+            native_probe_slots: Default::default(),
             question_turn_active: Default::default(),
             semantic_classifier,
             semantic_classifier_slot: Default::default(),
@@ -1604,6 +1615,8 @@ mod cancel_terminal_tests {
             admission: Arc::new(Mutex::new(())),
             colearning_admission: Arc::new(Mutex::new(())),
             machine_active: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            #[cfg(target_os = "macos")]
+            native_probe_slots: Default::default(),
             question_turn_active: Default::default(),
             semantic_classifier: None,
             semantic_classifier_slot: Default::default(),

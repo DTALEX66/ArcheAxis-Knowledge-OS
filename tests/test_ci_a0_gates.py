@@ -378,8 +378,8 @@ def test_desktop_shell_uses_the_product_version_everywhere() -> None:
     }
 
 
-def test_v0_6_6_development_version_uses_one_version_everywhere() -> None:
-    expected_version = "0.6.14"
+def test_v0_1_beta_development_version_uses_one_version_everywhere() -> None:
+    expected_version = "0.1.0"
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     manifest = json.loads(
         (ROOT / "app/release-manifest.json").read_text(encoding="utf-8")
@@ -423,17 +423,18 @@ def test_v0_6_6_development_version_uses_one_version_everywhere() -> None:
     assert '--frontend "$env:ARCHEAXIS_FRONTEND_DIST"' in release_workflow
     assert f"--version {expected_version}" not in release_workflow
     assert (
-        'name = "archeaxis-workspace"\nversion = "0.6.14"\nsource = { editable = "." }'
+        'name = "archeaxis-workspace"\nversion = "0.1.0"\nsource = { editable = "." }'
         in (ROOT / "uv.lock").read_text(encoding="utf-8")
     )
-    for path in ("config/defaults.yaml", "app/main.py", "desktop/scripts/verify_nsis_install.ps1"):
+    assert 'load_release_manifest()["product"]["version"]' in (ROOT / "app/main.py").read_text(encoding="utf-8")
+    for path in ("config/defaults.yaml", "desktop/scripts/verify_nsis_install.ps1"):
         text = (ROOT / path).read_text(encoding="utf-8")
         assert expected_version in text
         assert "0.5.0" not in text
     lifecycle = (ROOT / "desktop/scripts/verify_nsis_install.ps1").read_text(
         encoding="utf-8"
     )
-    assert "v0.6.14" in lifecycle
+    assert "v0.1.0" in lifecycle
     assert "function Wait-ArcheAxisWindow" in lifecycle
     assert "$Shell.Refresh()" in lifecycle
     assert "class ArcheAxisWindow" in lifecycle

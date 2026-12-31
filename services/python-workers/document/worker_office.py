@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ArcheAxis vNext office/document engine worker (F05/F07/F08/F09 partial).
+"""Independent office PDF release feasibility candidate; no Core registration.
 
 Single worker entrypoint for structured office and PDF sources:
 
@@ -13,7 +13,7 @@ Single worker entrypoint for structured office and PDF sources:
         loss report of what the conversion cannot carry)
 - doc : antiword sidecar (external binary, probed and never assumed; the
         engine's own text output, with its version and licence state recorded)
-- pdf : PyMuPDF engine (page blocks in reading order, per-page anchors,
+- pdf : PDFium + PDFMiner versioned feasibility candidate (actual page blocks and anchors,
         image inventory; scanned pages reported, OCR is a separate lane)
 
 Isolation boundary: never opens the vNext database; every engine failure
@@ -54,13 +54,15 @@ W = lambda tag: f"{{{W_NS}}}{tag}"  # noqa: E731
 
 def probe() -> dict:
     engine_status: dict[str, tuple[bool, str]] = {"docx": (True, "stdlib-zip+xml")}
-    for module_name, format_name in (("pptx", "pptx"), ("openpyxl", "xlsx"), ("fitz", "pdf"),
-                                     ("xlrd", "xls")):
+    for module_name, format_name in (("pptx", "pptx"), ("openpyxl", "xlsx"), ("xlrd", "xls")):
         try:
             module = __import__(module_name)
             engine_status[format_name] = (True, getattr(module, "__version__", "unknown"))
         except ImportError:
             engine_status[format_name] = (False, "missing")
+    # Only probe shared candidate dependency identity; no PDF, download, or
+    # substitute old engine. Existing Office non-PDF probes are unchanged.
+    engine_status["pdf"] = _probe_pdf_geometry_candidate()
     # `.doc` has no in-process engine at all: it is read by an external sidecar that may or may
     # not be on this host, so the probe reports the resolution attempt rather than a guess.
     try:
@@ -706,51 +708,31 @@ def _xlsx_text(path: Path) -> dict:
     }
 
 
-def _pdf_text(path: Path) -> dict:
+def _canonical_projection():
+    loader = Path(__file__).resolve().with_name("pdf_projection_loader.py")
+    spec = importlib.util.spec_from_file_location("aaos_pdf_projection_loader", loader)
+    if spec is None or spec.loader is None:
+        raise ImportError("PDF projection loader unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load_projection()
+
+
+def _probe_pdf_geometry_candidate() -> tuple[bool, str]:
     try:
-        import pymupdf as fitz  # PyMuPDF >= 1.24 canonical import
-    except ImportError:
-        try:
-            import fitz  # legacy import name (deprecated)
-        except ImportError as exc:
-            raise RuntimeError("pdf engine missing (PyMuPDF not installed)") from exc
-    document = fitz.open(str(path))
-    text_parts: list[dict] = []
-    scanned_pages = 0
-    for page_index, page in enumerate(document, start=1):
-        blocks = page.get_text("blocks")
-        page_text = "\n".join(block[4].strip() for block in blocks if block[4].strip())
-        if not page_text.strip():
-            scanned_pages += 1
-        if page_text.strip():
-            text_parts.append({"kind": "pdf_page", "page": page_index, "text": page_text.strip()})
-    if not text_parts:
-        raise ValueError(f"pdf contains no text layer ({scanned_pages} scanned pages; OCR lane required)")
-    projection = "\n\n".join(part["text"] for part in text_parts)
-    structure = []
-    offset = 0
-    for index, part in enumerate(text_parts, start=1):
-        start = projection.find(part["text"], offset)
-        if start < 0:
-            start = offset
-        structure.append(
-            {"kind": "pdf_page", "path": [f"page-{part['page']}"], "char_start": start, "char_end": start + len(part["text"])}
-        )
-        offset = start + len(part["text"])
-    return {
-        "format": "pdf",
-        "text": projection,
-        "structure": structure,
-        "loss_receipt": {
-            "engine": ENGINE,
-            "engine_version": ENGINE_VERSION,
-            "params": {"pages": len(document), "scanned_pages_no_text_layer": scanned_pages, "engine": "PyMuPDF"},
-            "loss_note": (
-                "text blocks concatenated in page reading order; multi-column "
-                "order and scanned-page OCR are separate lanes"
-            ),
-        },
-    }
+        module = _canonical_projection()
+        return True, module._identity()
+    except Exception:
+        return False, "candidate PDF module missing or unavailable"
+
+
+def _pdf_text(path: Path) -> dict:
+    # Independent Office PDF CLI consumer replacement. A new projection
+    # identity accompanies every result; old historical PDF/Office receipts
+    # are not reinterpreted or overwritten. Core office.structure does not
+    # accept application/pdf; this candidate cannot register a sidecar.
+    return _canonical_projection().office_pdf_projection(path)
+
 
 XLS_SHEET_CAP = 32
 XLS_BYTES_CAP = 64 * 1024 * 1024
@@ -1358,8 +1340,14 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"error": str(exc)}, ensure_ascii=False))
         return 1
-    out["engine"] = ENGINE
-    out["engine_version"] = ENGINE_VERSION
+    if out.get("format") == "pdf":
+        # The old CLI forcibly used the generic Office version, masking the
+        # changed PDF projection. Retain the candidate's actual distinct receipt.
+        out["engine"] = out["loss_receipt"]["engine"]
+        out["engine_version"] = out["loss_receipt"]["engine_version"]
+    else:
+        out["engine"] = ENGINE
+        out["engine_version"] = ENGINE_VERSION
     print(json.dumps(out, ensure_ascii=False))
     return 0
 
