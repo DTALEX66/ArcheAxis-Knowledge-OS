@@ -30,6 +30,8 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
   it("keeps the guide open when guarded navigation rejects and never infers completion from visiting", async () => {
     const onPage = vi.fn<((page: string) => boolean)>().mockReturnValue(false), user = userEvent.setup();
     render(<FirstUseGuide onPage={onPage}/>);
+    await user.click(await screen.findByRole("button", {name:"直接进入工作台"}));
+    act(() => requestFirstUseGuide("center"));
     await user.click(await screen.findByText("查看完整10步流程参考"));
     await user.click(screen.getByRole("button", { name: "打开导入导出" }));
     expect(onPage).toHaveBeenCalledWith("16"); expect(dialog()).toBeInTheDocument(); expect(screen.getByRole("status")).toHaveTextContent("当前页面暂未切换");
@@ -74,6 +76,8 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
     render(<FirstUseGuide onPage={vi.fn()}/>);
     expect(await screen.findByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"直接进入工作台"}));
+    act(() => requestFirstUseGuide("center"));
     fireEvent.click(screen.getByText("查看完整10步流程参考"));
     fireEvent.click(screen.getByRole("checkbox")); expect(screen.getByRole("checkbox")).toBeChecked();
     expect(screen.getByText(/本机暂不能保存引导偏好/)).toBeInTheDocument();
@@ -92,10 +96,12 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
   it("explains concrete actions, saved locations, failure next steps and terms for every stage", async () => {
     const onPage = vi.fn(); render(<FirstUseGuide onPage={onPage}/>);
     await screen.findByRole("dialog", { name: "首次使用引导" });
+    fireEvent.click(screen.getByRole("button", {name:"直接进入工作台"}));
+    act(() => requestFirstUseGuide("center"));
+    fireEvent.click(screen.getByText("查看完整10步流程参考"));
     const start=within(screen.getByRole("region",{name:"先完成一次真实保存"}));
     expect(start.getByRole("button",{name:"带我操作：导入、阅读与保存"})).toBeEnabled();
     expect(start.getByText("离线也能用，请自行选择文件并保存；也可在资料库直接新建笔记。")).toBeVisible();
-    fireEvent.click(screen.getByText("查看完整10步流程参考"));
     for (const step of FIRST_USE_STEPS) {
       fireEvent.click(within(screen.getByRole("navigation", { name: "引导步骤" })).getByRole("button", { name: step.label }));
       expect(within(screen.getByRole("list", { name: "现在做什么" })).getAllByRole("listitem")).toHaveLength(2);

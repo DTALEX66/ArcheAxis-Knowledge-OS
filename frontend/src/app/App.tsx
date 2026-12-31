@@ -50,6 +50,7 @@ import { AaosIcon } from "../components/AaosIcon";
 import { FusionWorkspaceRail, workspaceEntryLabel } from "../components/FusionWorkspaceRail";
 import { WorkspaceContextMenu } from "../components/WorkspaceContextMenu";
 import { FirstUseGuide, requestFirstUseGuide } from "../components/FirstUseGuide";
+import type { PracticeVisit } from "../presentation/guideProgress";
 import { ContextNav } from "../components/ContextNav";
 import { NavTrail, type ObjectTrailLevel } from "../components/NavTrail";
 import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
@@ -180,8 +181,9 @@ function AppBody() {
   const companionOpener = useRef<HTMLElement | null>(null);
   const focusNextAuxiliary = useRef(false);
   const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? "01");
-  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;taskId?:string;qualification?:{directionId?:string};result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget}|undefined>(
+  const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;practice?:PracticeVisit;taskId?:string;qualification?:{directionId?:string};result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget}|undefined>(
     initialNavigation?.view==="index" ? {id:"17", sequence:1, taskId:initialNavigation.taskId} : undefined);
+  const inGuidePractice = uiPageId === "03" && !!pageRequest?.practice;
   const [receiptReturnPage,setReceiptReturnPage]=useState<"13"|"14">("13");
   const [inClassroom,setInClassroom] = useState(false);
   const [openedDocumentId,setOpenedDocumentId] = useState<string|undefined>();
@@ -553,6 +555,7 @@ function AppBody() {
       setWorkspaceEpoch(value => value + 1);
       setReceiptReturnPage("13");
       requestDockNavigation();
+      setPageRequest(last=>last?.practice ? undefined : last);
       setUiPageId("01"); setActiveSpace("workspace"); setOpenedDocumentId(undefined); setInitialLearningItemKey(undefined);
       setSelectedCapabilityId(null); setInspectionTarget(null); setObjectTrail([]);
       pinnedOutlet.dismiss(false);
@@ -611,6 +614,8 @@ function AppBody() {
 
   const enterSpace = useCallback((id: SpaceId, explicitPage?: string) => {
     const owner=findUiPage(explicitPage??"")??pageForSpace(id);
+    // The exercise belongs to one explicit visit, never a restored document, tab or deep link.
+    setPageRequest(last=>last?.practice ? undefined : last);
     requestDockNavigation();
     setRailKeyboardPage(null);
     setNavigationOpen(false);
@@ -656,8 +661,8 @@ function AppBody() {
       // A new explicit visit to Exchange must not replay an older object-tab request.
       if(id==="16")setSectionNavigation(previous=>({spaceId:"exchange",section:"",sequence:previous.sequence+1}));
       onAccepted?.();
-    },forceGuard || (!same && !retainedAiJourney && !returningToDraft));
-  },[enterSpace, guardTransition, uiPageId, activeSpace, selectedCapabilityId, requestDockNavigation, assetVisit]);
+    },forceGuard || inGuidePractice || (!same && !retainedAiJourney && !returningToDraft));
+  },[enterSpace, guardTransition, uiPageId, activeSpace, selectedCapabilityId, requestDockNavigation, assetVisit, inGuidePractice]);
   const navigate = useCallback((id:SpaceId)=>requestPage(pageForSpace(id).id)===true,[requestPage]);
   const openInteractiveScene = useCallback((target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) =>
     requestPage("07",false,()=>{setPageRequest(last=>last?.id==="07"?{...last,interactiveScene:target}:last);accepted();},stillCurrent,false,true),[requestPage]);
@@ -670,8 +675,8 @@ function AppBody() {
     requestPage("16",false,()=>setSectionNavigation(last=>({
       spaceId:"exchange",section,sequence:last.sequence+1
     }))),[requestPage]);
-  const requestSettingsSection = useCallback((section: SettingsSection, accepted?: () => void) =>
-    requestPage("19", false, () => { setSettingsEntry({section}); accepted?.(); }), [requestPage]);
+  const requestSettingsSection = useCallback((section: SettingsSection, accepted?: () => void, valid?: () => boolean) =>
+    requestPage("19", false, () => { setSettingsEntry({section}); accepted?.(); },valid), [requestPage]);
   const openPage=useCallback((id:string,keepRailFocus=false)=>requestPage(id,keepRailFocus)===true,[requestPage]);
   const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
     requestPage("08",false,()=>setInitialPracticePreparation(preparation));
@@ -695,6 +700,7 @@ function AppBody() {
         setAssetVisit(undefined);
       }
       setDocumentOpenRequest(undefined);
+      setPageRequest(last=>last?.practice ? undefined : last);
       setActiveDockPanelId(target.panelId);setUiPageId(page.id);setActiveSpace(target.spaceId);setSelectedCapabilityId(capability);
       if(reader)setOpenedDocumentId(target.initialDocumentId);
       setNavigationOpen(false);
@@ -702,8 +708,8 @@ function AppBody() {
       if(target.spaceId!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
       const hash=capability?`#capability/${encodeURIComponent(capability)}`:`#page=${encodeURIComponent(page.id)}`;
       window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);navigationHash.current=hash;
-    },Boolean(target.placeSplit) || (!same && !retainedAiJourney))===true;
-  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus,guardTransition,assetVisit]);
+    },inGuidePractice || Boolean(target.placeSplit) || (!same && !retainedAiJourney))===true;
+  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus,guardTransition,assetVisit,inGuidePractice]);
   const pendingReaderFocus=useRef<ReaderFocusRequest>();
   const [readerFocusRequest,setReaderFocusRequest]=useState<ReaderFocusRequest>();
   const cancelReaderFocus=useCallback(()=>pendingReaderFocus.current?.cancel(),[]);
@@ -800,6 +806,7 @@ function AppBody() {
         navigationHash.current = window.location.hash;
         requestDockNavigation();
         setRailKeyboardPage(null);
+        setPageRequest(last=>last?.practice ? undefined : last);
         if(target.pageId==="17") setPageRequest(last=>({id:"17",sequence:(last?.sequence??0)+1,taskId:target.taskId}));
         if(target.pageId==="19") setSettingsEntry(target.view==="models"?{section:"models"}:undefined);
         if(target.pageId==="22"&&uiPageId!=="22")setReceiptReturnPage(uiPageId==="14"?"14":"13");
@@ -1303,8 +1310,8 @@ function AppBody() {
   },[desktop,working.state,working.status,workspaceEpoch]);
   useEffect(()=>{
     if(!desktop||!workingEntered||adoptingWorkingScene.current||working.status==="blocked"||working.status==="recovery")return;
-    if(working.state.page_id!==(uiPageId??null))working.session.rememberScene(uiPageId??null);
-  },[desktop,workingEntered,uiPageId,working.session,working.state.page_id,working.status]);
+    if(!inGuidePractice && working.state.page_id!==(uiPageId??null))working.session.rememberScene(uiPageId??null);
+  },[desktop,workingEntered,uiPageId,working.session,working.state.page_id,working.status,inGuidePractice]);
   useEffect(()=>{
     if(!desktop||working.status!=="unsaved"||workspaceRestoring)return;
     const timer=window.setTimeout(()=>{void working.session.flush().catch(()=>{});},250);
@@ -1543,7 +1550,7 @@ function AppBody() {
   const auxiliaryActions = !learningFocus && <>
     <button type="button" className="fusion-companion-trigger" aria-label={companionVisible ? "收起伴学" : "打开伴学"} aria-expanded={companionVisible} title="伴学会话" onClick={event => toggleCompanion(event.currentTarget)}><AaosIcon name="HumanAi" size={17} />{companionVisible ? "收起伴学" : "打开伴学"}</button>
     <button type="button" onClick={()=>openPage("16")}><AaosIcon name="ImportDocument" size={17}/>导入</button>
-    <button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={requestFirstUseGuide}><AaosIcon name="Help" size={17}/>使用引导</button>
+    <button type="button" data-fusion-help="" aria-label="使用引导" title="使用引导" onClick={()=>requestFirstUseGuide("context")}><AaosIcon name="Help" size={17}/>使用引导</button>
   </>;
   return (
     <MotionConfig reducedMotion="user">
@@ -1634,14 +1641,21 @@ function AppBody() {
         {contentEntered && <aside className="fusion-reference fusion-companion sideglass-qi-window" data-glass-surface="floating" ref={companionPanel} tabIndex={-1} hidden={!companionVisible} aria-label="伴学会话"
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target instanceof Element && event.target.closest('[role="dialog"],[role="alertdialog"]'))) { event.preventDefault(); toggleCompanion(); } }}>
           <OpticalLayer role="floating"/>
-          <div className="fusion-panel-bar"><strong>知知 · 伴学助手</strong><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
+          <div className="fusion-panel-bar"><strong>知知 · 伴学助手</strong><button type="button" onClick={()=>{toggleCompanion();requestFirstUseGuide("context");}}>本页提示</button><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
           <ConversationPanel slot="sidebar" />
         </aside>}
         </div></ClassroomLocation.Provider></MaterialVisit>
       </div>
       {!learningFocus && <ActivityDock embedded host={activityHost} onSummary={setActivitySummary} onResult={result=>requestPage("16",false,()=>setPageRequest(last=>last?.id==="16"?{...last,result}:last))} onTasks={()=>openPage("22")} key={`activity:${workspaceEpoch}`} onInspect={inspect} commandPaletteOpen={commandPaletteOpen} />}
       <WorkspaceContextMenu onPage={openPage} onCompanion={toggleCompanion} onInspector={toggleInspector} companionOpen={companionVisible} inspectorOpen={referenceVisible} disabled={workspaceRestoring} workspaceActions={!learningFocus}/>
-      <FirstUseGuide onPage={openPage} onSettingsSection={requestSettingsSection} enabled={!workspaceRestoring && !recoveryOverWorkspace && contentEntered} autoOpen={false}/>
+      <FirstUseGuide key={workspaceEpoch} page={uiPageId} onPage={openPage} onSettingsSection={requestSettingsSection}
+        onVisit={(page, accepted, valid, practice, taskId) => requestPage(page, false, () => {
+          if (practice || taskId) setPageRequest(last => last?.id === page ? {...last, practice, taskId} : last);
+          accepted();
+        }, valid, false, !!practice)}
+        enabled={!workspaceRestoring && !recoveryOverWorkspace && contentEntered}
+        autoOpen={initialLayoutReady && !initialNavigation && uiPageId==="01" && !unsavedDrafts && !working.state.active_document}
+        inPractice={inGuidePractice}/>
     </div>
     {workingNotice&&<AaosDialog title="工作草稿与恢复" description="核对草稿和恢复状态；不会自动提交或覆盖原稿。" open={(workingDetailsOpen||forceWorkingDetails)&&!recoveryOverWorkspace&&!nativeClosePending}
       onOpenChange={open=>{if(!forceWorkingDetails)setWorkingDetailsOpen(open);}} onCloseAutoFocus={event=>{const target=workingDetailsOpener.current;workingDetailsOpener.current=null;if(target?.isConnected){event.preventDefault();const center=target.closest<HTMLDetailsElement>("details.orbit-utilities");(center?.open?target:center?.querySelector<HTMLElement>("summary")??target).focus();}}} contentClassName="workspace-working-dialog">
@@ -1652,6 +1666,7 @@ function AppBody() {
       onOpenChange={open=>{if(!open)settleLeave(false);}}
       onOpenAutoFocus={event=>{event.preventDefault();stayButton.current?.focus();}}>
       {askingToLeave&&<div className="draft-origins">
+        {inGuidePractice && <p>离开将丢弃未保存的演示文字，个人资料不受影响。</p>}
         {Array.from(new Set((recoverySources?.read()??[]).map(source=>source.label))).map(label=><p key={label}>未保存 · {label}</p>)}
         {Object.keys(working.state.pending_reviews??{}).length>0&&<p>资料审核 · 有待核对的决定</p>}
         {Object.entries(working.state.teaching_drafts??{}).filter(([,d])=>teachingDraftNeedsProtection(d)).map(([key,d])=>

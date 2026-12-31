@@ -61,8 +61,9 @@ it.each([true, false])("real Driver survives the history-to-reader remount and a
     await waitFor(() => expect(region!.querySelector(".ProseMirror")).toHaveTextContent(doc.text_projection));
     expect(temporaryEmpty!.isConnected).toBe(false);
     expect(document.querySelector('.stitch-reader-page[data-stitch-library="reader"]')).toBe(region);
+    await waitFor(() => expect(region!.querySelector(".ProseMirror")).toHaveClass("driver-active-element"));
     expect(document.querySelector(".driver-popover-title")).toHaveTextContent("2 / 3");
-    expect(region).toHaveClass("driver-active-element");
+    expect(document.querySelector(".driver-popover-description")).toHaveTextContent("正式编辑会自动保存");
   }
   fireEvent.click(screen.getByRole("button", { name: "看保存位置" }));
   await waitFor(() => expect(document.querySelector(".driver-popover-title")).toHaveTextContent("3 / 3"));

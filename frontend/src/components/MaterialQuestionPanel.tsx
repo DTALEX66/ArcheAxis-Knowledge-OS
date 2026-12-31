@@ -1,6 +1,7 @@
 import {MaterialCompanion} from "./MaterialCompanion";
 import {materialModelFailureMessage} from "../api/machineFailure";
 import "./MaterialQuestionPanel.css";
+import { reportGuideReceipt } from "../presentation/guideReceipts";
 import {configuredDestination,materialNeedsAsync,materialConsented,resolveProductModel,ModelBindingRequiredError} from "../runtime/modelBinding";
 import type {ModelLane,ResolvedModel} from "../api/generated/model-configuration-contract";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -100,6 +101,8 @@ export function MaterialQuestionPanel({material,text,materialTitle,documentSourc
    const success=history?"原请求历史回执已读回；没有再次推理。":manual?"原请求状态已读回，没有再次推理。":"回答已记录，仍是待判断的模型候选。";
    const failure=history?"原请求执行失败，历史回执已读回；没有再次推理。":manual?"原请求执行失败，状态已读回，没有再次推理。":"提问失败，原请求和材料保留。";
    setIssue(null);setReceipt(checked);setUnconfirmedId(null);
+   if (!history && !research) reportGuideReceipt({ kind:"ask", status:checked.outcome==="succeeded" ? "answered"
+     : checked.reason_code==="material_question_cancelled" ? "cancelled" : "failed" });
    setMessage(checked.outcome==="succeeded"?success:
      checked.reason_code==="material_question_cancelled"?"材料提问已取消，提供者是否停止尚未确认。":
      checked.reason_code==="material_destination_unverified"?"未能核对实际回答的模型或地址，未发布答案。原请求和材料保留。":

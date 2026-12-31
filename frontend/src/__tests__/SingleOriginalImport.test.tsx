@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coreCommand } from "../api/core";
 import { SingleOriginalImport } from "../components/SingleOriginalImport";
+import { observeGuideReceipts } from "../presentation/guideReceipts";
 vi.mock("../api/core", () => ({ coreCommand: vi.fn() }));
 const bytes = new TextEncoder().encode("第一份资料\n原件保留");
 let hash: string;
@@ -16,6 +17,20 @@ beforeEach(async () => { vi.stubGlobal("crypto", webcrypto); hash = Buffer.from(
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe("single original import — SIMULATED canonical custody", () => {
+  it("reports only a verified acknowledgement to help and passes no material identifiers",async()=>{
+    const report=vi.fn();
+    const unsubscribe=observeGuideReceipts(report);
+    try {
+      vi.mocked(coreCommand).mockResolvedValueOnce({source_id:"wrong",sha256:"f".repeat(64),duplicate:false});
+      render(<SingleOriginalImport/>);
+      pick();
+      await screen.findByRole("alert");
+      expect(report).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button",{name:"重试这一次原件导入"}));
+      await screen.findByText(/已确认原件：/);
+      expect(report.mock.calls).toEqual([[{kind:"import",duplicate:false}]]);
+    } finally { unsubscribe(); }
+  });
   it("submits exact file bytes and exposes an explicit next action only after its matching receipt", async () => {
     const imported = vi.fn(), open = vi.fn(); render(<SingleOriginalImport onImported={imported} onOpenSource={open} />); pick();
     await screen.findByText(/原件已保存在本地/);

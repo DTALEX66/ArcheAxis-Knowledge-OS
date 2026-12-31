@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { sha256 } from "../presentation/exchangeProof";
 import { confirmedImport, type ImportReceipt } from "../presentation/importReceipt";
+import { reportGuideReceipt } from "../presentation/guideReceipts";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 type Attempt = { name: string; bytes: number; expectedHash: string; body: { name: string; content_base64: string } };
@@ -44,6 +45,7 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
     setPhase("saving");
     const receipt = confirmedImport(await coreCommand("source_import", { body: attempt.body }), attempt.expectedHash);
     if (!alive.current) return;
+    if (!practiceBank) reportGuideReceipt({ kind: "import", duplicate: receipt.duplicate });
     request.current = null; setPending(null); setConfirmed({ name: attempt.name, bytes: attempt.bytes, receipt });
     setMessage(practiceBank?"已保存题库文件，请从题库列表选择文件和题目位置。":receipt.duplicate ? "这份原件已在本地，已确认对应记录。" : "原件已保存在本地。");
     try { onImported?.(receipt); }

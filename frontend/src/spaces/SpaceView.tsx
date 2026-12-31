@@ -1,4 +1,6 @@
 import { AaosButton } from "../design-system/AaosPrimitives";
+import { GuidePractice } from "../components/GuidePractice";
+import type { PracticeVisit } from "../presentation/guideProgress";
 import {CanonicalControlledAiSpace} from "./CanonicalControlledAiSpace";
 import { findUiPage, resolveViewPage, uiEntryForPage } from "../presentation/uiPages";
 import { CanonicalWorkspaceSpace } from "./CanonicalWorkspaceSpace";
@@ -110,7 +112,7 @@ export function SpaceView({
   initialPracticePreparation?: PblPracticeSnapshot;
   requestedBatch?:FolderBatchSelection; onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;
   onOpenPracticePreparation?: (preparation: PblPracticeSnapshot) => void;
-  pageRequest?:{id:string;sequence:number;taskId?:string;qualification?:{directionId?:string};result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget};
+  pageRequest?:{id:string;sequence:number;practice?:PracticeVisit;taskId?:string;qualification?:{directionId?:string};result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget};
   receiptReturnPage?: "13"|"14";
   activationRevision?: number;
   sourceVisitActive?: boolean;
@@ -308,6 +310,10 @@ export function SpaceView({
   // The global active document is retained across pages. Only an explicit
   // document-export action should use it to select the Exchange documents tab.
   const exportRequested = navigation?.spaceId==="exchange" && navigation.section==="export" && navigation.sequence>0;
+  const example = uiPageId==="03" && pageRequest?.id==="03" && pageRequest.practice;
+  if (example) return <div ref={view} className="space-view" data-space-page="03" data-sideglass-active-view={sourceVisitActive?"true":"false"}>
+    {sourceVisitActive && <GuidePractice key={pageRequest.sequence} visit={example} active={sourceVisitActive} exit={()=>onOpenPage?.("01")} openImport={()=>onOpenPage?.("16")}/>}
+  </div>;
   const content = (() => {
   if (ownsAssets) return null;
   if (selectedCapabilityId || uiPageId === "17" || uiPageId === "18") {

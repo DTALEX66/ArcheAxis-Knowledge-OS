@@ -112,8 +112,9 @@ export function encodeEditorContent(content: JSONContent): JSONContent {
   return { ...node, ...(Object.keys(merged).length ? { attrs: merged } : {}), ...(content.content ? { content: content.content.map(encodeEditorContent) } : {}) };
 }
 
-export function DocumentEditor({ content, version, documentTitle, writePaused, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate }: {
+export function DocumentEditor({ content, version, documentTitle, writePaused, manualSaveOnly = false, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate }: {
   content: JSONContent;
+  manualSaveOnly?: boolean;
   version: number;
   onSave: (content: JSONContent, expectedVersion: number) => Promise<{ content: JSONContent; version: number; workingStateConfirmed?:boolean }>;
   onRetryWorkingState?:()=>Promise<boolean>;
@@ -125,7 +126,7 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
   onCreateReference?: () => Promise<JSONContent>;
   onReferenceActivate?: (attributes: Record<string, unknown>) => void;
 }) {
-  const [status, setStatus] = useState("已保存");
+  const [status, setStatus] = useState(manualSaveOnly && version === 1 ? "演示样本，尚未保存" : "已保存");
   const [failure, setFailure] = useState(false);
   const [savePhase, setSavePhase] = useState<"rest"|"working"|"confirmed">("rest");
   const [changes, setChanges] = useState(0);
@@ -178,6 +179,9 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         callbacks.current.onReferenceActivate?.(node.attrs);
         return true;
       },
+    },
+    onCreate({ editor }) {
+      if (manualSaveOnly) editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     },
     onUpdate({ editor, transaction }) {
       // Tiptap's trailing-node/identity plugins may append document changes to a
@@ -309,12 +313,12 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
     finally { citing.current = false; }
   }
   useEffect(() => {
-    if (!changes) return;
+    if (!changes || manualSaveOnly) return;
     saveTimer.current = window.setTimeout(() => { saveTimer.current=null;if (!composing.current&&!blocked.current) void save(); }, 900);
     return () => {if(saveTimer.current!==null){window.clearTimeout(saveTimer.current);saveTimer.current=null;}};
     // Editor identity and callbacks are stable refs; updates debounce committed input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [changes]);
+  }, [changes, manualSaveOnly]);
   function formatSelected(mark:"bold"|"italic") {
     if (!editor || callbacks.current.writePaused || composing.current || saving.current
       || editor.state.selection.empty || editor.view.dom.closest('[hidden],[inert],[aria-hidden="true"]')) return;
@@ -361,7 +365,7 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
     <p className="document-save-status" role={failure ? "alert" : "status"}>
       正文{documentTitle && (blocked.current==="conflict" && onReadConflict
         ? <span className="aaos-sr-only">「{documentTitle}」</span>
-        : `「${documentTitle}」`)}：{status} · 当前已保存版本 {currentVersion.current}
+        : `「${documentTitle}」`)}：{status}{(!manualSaveOnly || currentVersion.current > 1) && <> · 当前已保存版本 {currentVersion.current}</>}
     </p>
   </section>;
 }

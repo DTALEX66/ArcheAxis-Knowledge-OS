@@ -1,3 +1,4 @@
+import { reportGuideReceipt } from "../presentation/guideReceipts";
 import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject } from "../components/FutureHostBoundary";
 import { OpticalLayer } from "../design-system/OpticalLayer";
@@ -506,6 +507,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
   function accept(cur:Buffer,attempt:Attempt,doc:DocumentDto){const expectedMetadata=object(attempt.editor.attrs)?attempt.editor.attrs.archeaxis_research:null;if(!decode(doc)||doc.version!==attempt.version||!same(decode(doc),expectedMetadata)||!preserved(attempt.editor,doc.editor_json))throw new Error("readback content");
     const previous=cur.base?decode(cur.base):null;
     cur.undoQuestion=previous && previous.question!==decode(doc)?.question ? previous.question : undefined;
+    if (mounted.current && cur.serial === attempt.serial && /^[a-f0-9]{64}$/.test(doc.content_sha256)) {
+      reportGuideReceipt({ kind:"research", version:doc.version });
+    }
     cur.base=doc;cur.envelope=structuredClone(doc.editor_json as Record<string,unknown>);cur.attempt=undefined;cur.dirty=cur.serial!==attempt.serial;if(!cur.dirty)cur.value=structuredClone(decode(doc)!);buffers.current.set(doc.document_id,cur);if(mounted.current)setRows(old=>[doc,...old.filter(r=>r.document_id!==doc.document_id)]);note(cur.dirty?"发送时的研究版本已读回；随后编辑仍未保存。":"研究草稿已保存并读回；未变为核验或采用状态。");}
   async function save(){try{await documentLease.write(saveResearch);}catch(error){note(documentWriteFailure(error),true);}}
   async function saveResearch(){const hostRead=futureHost.capture();if(saving.current)return;if(pending.current){note("先完成或取消引用选择；保存未发送，临时输入保留。",true);return;}if(unsupported||history){note("原始或历史文档只读；返回当前草稿后保存。",true);return;}historyGeneration.current++;const cur=buffers.current.get(active.current)!;const attempt=cur.attempt??makeAttempt(cur);cur.attempt=attempt;saving.current=true;setBusy(true);publish();

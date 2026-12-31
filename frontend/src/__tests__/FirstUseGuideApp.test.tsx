@@ -17,6 +17,7 @@ it("keeps the default workspace visible and opens guarded first-use routes from 
   expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
   expect(screen.getByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name:"查看完整10步流程参考"}));
   fireEvent.click(screen.getByRole("button", { name: "打开导入导出" }));
   await waitFor(() => expect(document.querySelector('[data-current-page-id="16"]')).not.toBeNull());
   expect(screen.queryByRole("dialog", { name: "首次使用引导" })).not.toBeInTheDocument();
@@ -32,6 +33,7 @@ it("keeps the default workspace visible and opens guarded first-use routes from 
   ]) {
     fireEvent.click(screen.getByRole("button", { name: "使用引导" }));
     const guide = screen.getByRole("dialog", { name: "首次使用引导" });
+    fireEvent.click(within(guide).getByRole("button", {name:"查看完整10步流程参考"}));
     fireEvent.click(within(guide).getByRole("button", { name: step }));
     fireEvent.click(within(guide).getByRole("button", { name: route }));
     await waitFor(() => expect(document.querySelector(`[data-current-page-id="${page}"]`)).not.toBeNull());

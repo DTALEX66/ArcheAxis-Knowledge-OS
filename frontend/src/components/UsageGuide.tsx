@@ -18,9 +18,10 @@ export function revealUsageGuideStart(owner: HTMLElement, details: HTMLDetailsEl
 /** Settings → 使用引导: the finite product loop without adding home-page chrome. */
 export function UsageGuidePanel({ scrollOwner }: { scrollOwner?: RefObject<HTMLElement | null> } = {}) {
   return <div className="usage-guide-panel">
-    <h3>首次使用引导</h3>
-    <p>导入、阅读和记笔记都不需要模型。</p>
-    <button className="usage-guide-resume" type="button" onClick={requestFirstUseGuide}>开始或继续首次使用引导</button>
+    <h3>使用引导</h3>
+    <p>按任务查找，或按 F1 查看本页提示。</p>
+    <button className="usage-guide-resume" type="button" onClick={()=>requestFirstUseGuide("center")}>开始或继续首次使用引导</button>
+    <button className="usage-guide-resume" type="button" onClick={()=>requestFirstUseGuide("welcome")}>重新体验</button>
     <details className="usage-guide-reference" onToggle={event => {
       const owner = scrollOwner?.current;
       if (owner) revealUsageGuideStart(owner, event.currentTarget);

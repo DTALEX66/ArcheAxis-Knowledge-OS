@@ -1,3 +1,5 @@
+import { ReaderContentModes } from "../components/ReaderContentModes";
+import { reportGuideReceipt } from "../presentation/guideReceipts";
 import { FutureHostBoundary, useFutureHostReadBasis, libraryDirectoryObject } from "../components/FutureHostBoundary";
 import { OpticalLayer } from "../design-system/OpticalLayer";
 import { Button, Field, PageHeader, RailBranch, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
@@ -1113,6 +1115,10 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       savedJournalPending.current.set(requestedDocumentId,{sent,version:saved.version});
       setMessage("正文版本已保存；工作草稿清理未确认，输入保留。请仅核对或重试工作状态，不要重复保存同一正文。");setFailure(true);
     }
+    if (!canvasWrite && workingStateConfirmed && currentDocument.current?.document_id === requestedDocumentId
+      && sameValue(saved.editor_json, payload) && /^[a-f0-9]{64}$/.test(saved.content_sha256)) {
+      reportGuideReceipt({ kind:"write", version:saved.version });
+    }
     return { content: saved.editor_json as JSONContent, version: saved.version, workingStateConfirmed };
   }
   async function readDocumentConflict(baseVersion:number) {
@@ -1828,7 +1834,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       <div className="cue-feedback">{feedback}</div>
     </> : sourcePreview}
     {originalTextCitation}
-    <button disabled={busy||canvasDraftBlocked||!!auxiliary?.linkedDocumentUnavailable} title={auxiliary?.linkedDocumentUnavailable?"关联草稿未核对，先重新读取":canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>{subtitleDesk && <PencilLine size={16} aria-hidden/>}创建可编辑草稿</button>
+    <button data-guide="reader-create-draft" disabled={busy||canvasDraftBlocked||!!auxiliary?.linkedDocumentUnavailable} title={auxiliary?.linkedDocumentUnavailable?"关联草稿未核对，先重新读取":canvasDraftBlocked?"工作区就绪后可创建画布草稿":undefined} onClick={()=>void singleWrite(create)}>{subtitleDesk && <PencilLine size={16} aria-hidden/>}创建可编辑草稿</button>
     </>:null}
     <button ref={parseButton} aria-pressed={candidateEditing} onClick={()=>setCandidateEditing(true)}>{subtitleDesk && <Layers size={16} aria-hidden/>}解析原件并整理为知识候选</button>
     {researchOrigin?<p>引用将关联到已存研究版本 {researchOrigin.version} 的所选结论。</p>:null}{candidateEditing?<JobContent onOpenModelSettings={onOpenModelSettings} key={`journey:${source.source_id}:${source.source_revision}:${JSON.stringify(researchOrigin??null)}`} researchOrigin={researchOrigin} sourceId={source.source_id} sourceRevision={source.source_revision} name={source.original_name} pinnedJobId={initialSourceTarget?.job_id} epubSeek={epubSeek?.sourceId===source.source_id?epubSeek.position:undefined} onEpubSeek={position=>setEpubSeek({sourceId:source.source_id,position})} onKnowledge={onKnowledge} onTimeSeek={readerMediaSeek} onDirtyChange={value=>{if(value)dirtyDocumentIds.current.add("source-candidate");else dirtyDocumentIds.current.delete("source-candidate");publishDirtyState();}} onAnchor={anchor=>setAnchors(previous=>[...previous.filter(a=>a.anchor_id!==anchor.anchor_id),anchor])}/>:null}</section>:null;
@@ -1986,8 +1992,10 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       </header>}
       <div className="stitch-reader-toolbar">
       <div className="stitch-reader-modes" role="group" aria-label="阅读辅助视图">
-        <button type="button" aria-pressed={purpose==="history"?undefined:!showSource&&!showVersions&&!showReaderDetails&&!learningPanelOpen} onClick={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}><FileText size={16} aria-hidden/>正文</button>
-        <button type="button" aria-pressed={showSource && !!document.source_id} disabled={!document.source_id} title={!document.source_id?"此笔记没有关联原件":undefined} onClick={()=>setShowSource(value=>!value)}><Files size={16} aria-hidden/>原件</button>
+        <ReaderContentModes body={purpose==="history"?undefined:!showSource&&!showVersions&&!showReaderDetails&&!learningPanelOpen}
+          linked={!!document.source_id} original={showSource && !!document.source_id}
+          onBody={()=>{if(purpose==="history"){focusHistory(historyBody.current);return;}setShowSource(false);setShowVersions(false);setShowReaderDetails(false);setShowReaderLearning(false);}}
+          onOriginal={()=>setShowSource(value=>!value)}/>
         <button ref={versionButton} type="button" aria-pressed={purpose==="history"?undefined:showVersions} onClick={event=>{if(purpose==="history"){focusHistory(versionNavigation.current);return;}readerPanelTrigger.current=event.currentTarget;setShowReaderDetails(false);setShowReaderLearning(false);setShowVersions(value=>!value);}}><History size={16} aria-hidden/>版本</button>
         <button ref={citationButton}
           data-section={purpose==="reader"&&linkedOriginal&&source?.source_id===document.source_id&&source?.source_revision===document.source_revision?"anchor-tools":undefined}

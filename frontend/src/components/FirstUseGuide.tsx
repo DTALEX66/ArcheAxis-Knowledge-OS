@@ -1,14 +1,19 @@
-import { focusVisibleTarget } from "../presentation/focus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AaosDialog } from "../design-system/AaosPrimitives";
-import { beginFirstUseTour } from "../presentation/firstUseTour";
+import { ArrowRight, BookOpen, FileInput, House, Play, RotateCcw } from "lucide-react";
+import { focusVisibleTarget } from "../presentation/focus";
+import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
+import { beginFirstUseTour, type GuideStage } from "../presentation/firstUseTour";
+import { GUIDE_TASKS, guidePath, guideTask, type GuideTask } from "../presentation/guideTasks";
+import { emptyProgress, FIRST_USE_GUIDE_STORAGE_KEY, OPEN_GUIDE_EVENT, RESUME_PRACTICE_EVENT, readProgress, recordTopic, type GuideEntry,
+  type GuideProgress, type PracticeStep, type PracticeVisit } from "../presentation/guideProgress";
+import { observeGuideReceipts, receiptLabel } from "../presentation/guideReceipts";
+import type { SettingsSection } from "../spaces/StitchSettingsSpace";
+import { GuideTopics } from "./GuideTopics";
+import qiPortrait from "../assets/sideglass/qi-mascot-v1.png";
 import "./FirstUseGuide.css";
 
-export type GuideSettingsSection = "models" | "workspace";
-
-const OPEN_EVENT = "archeaxis-open-first-use-guide";
-export const FIRST_USE_GUIDE_STORAGE_KEY = "archeaxis.first-use-guide.v1";
-export function requestFirstUseGuide() { window.dispatchEvent(new Event(OPEN_EVENT)); }
+export { FIRST_USE_GUIDE_STORAGE_KEY, requestFirstUseGuide } from "../presentation/guideProgress";
+export type GuideSettingsSection = SettingsSection;
 
 export const FIRST_USE_STEPS = [
   { id: "import", label: "带入第一份资料", description: "先选一份可测试的本地资料，保留原件，再查看处理结果。", check: "核对导入记录、原件名称和处理状态；失败时从同一任务重试，不把原件保存当成内容已识别。", routes: [{ page: "16", label: "打开导入导出" }] },
@@ -36,50 +41,69 @@ const STEP_HELP: Record<typeof FIRST_USE_STEPS[number]["id"], { todo: readonly s
   discover: { todo: ["打开完整目录，用想完成的事情搜索能力或具体子项。", "查看当前可用、接入条件和未来规划，再选择实际入口。"], where: "目录用于发现已有页面与蓝图；不会另外复制你的业务内容。", retry: "规划项或缺少依赖的能力先查看说明，返回已接通的页面继续当前任务。", terms: [["能力子项", "一个大类中更具体的功能。"], ["规划中", "保留在蓝图里，当前不能据此当作已实现。"]] },
 };
 
-type Progress = { version: 1; shown: boolean; current: number; completed: string[] };
-const blank = (): Progress => ({ version: 1, shown: false, current: 0, completed: [] });
-function readProgress(): Progress {
-  try {
-    const value = JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY) ?? "null") as Partial<Progress> | null;
-    if (!value || value.version !== 1 || typeof value.shown !== "boolean" || !Number.isInteger(value.current) || !Array.isArray(value.completed)) return blank();
-    return { version: 1, shown: value.shown, current: Math.max(0, Math.min(FIRST_USE_STEPS.length - 1, value.current!)), completed: FIRST_USE_STEPS.filter(step => value.completed!.includes(step.id)).map(step => step.id) };
-  } catch { return blank(); }
-}
+type GuideProps = {
+  onPage: (page: string) => boolean | void;
+  onSettingsSection?(section: GuideSettingsSection, accepted: () => void, valid?: () => boolean): boolean | "pending";
+  onVisit?: (page:string, accepted:()=>void, valid:()=>boolean, practice?:PracticeVisit, taskId?:string)=>boolean|"pending";
+  page?: string;
+  enabled?: boolean;
+  autoOpen?: boolean;
+  inPractice?: boolean;
+};
+type Mode = "welcome" | "reference" | "center" | "context";
+const modal = '.aaos-dialog-content,[role="alertdialog"],dialog[open]';
+const blockedMessage = "当前页面暂未切换，请先处理保留的草稿或当前操作，再继续引导。";
 
-/** UI-only checklist. It never infers business success, writes knowledge, or changes model settings. */
-export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoOpen = true }: { onPage: (page: string) => boolean | void; onSettingsSection?: (section: GuideSettingsSection, accepted: () => void) => boolean | "pending"; enabled?: boolean; autoOpen?: boolean }) {
-  const [progress, setProgress] = useState(readProgress);
+/** One guide owns startup, settings, F1 and the original reference. Only its
+ * preference is persistent. Activity observations expire with the workspace. */
+export function FirstUseGuide({ onPage, onVisit, onSettingsSection, page, inPractice, enabled = true, autoOpen = true }: GuideProps) {
+  const [progress, setProgress] = useState(() => readProgress(FIRST_USE_STEPS));
   const [open, setOpen] = useState(false);
-  const [referenceOpen,setReferenceOpen] = useState(progress.current>0||progress.completed.length>0);
+  const [mode, setMode] = useState<Mode>("welcome");
   const [notice, setNotice] = useState("");
+  const [waiting, setWaiting] = useState(false);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
-  const latest = useRef(progress); latest.current = progress;
+  const [receipts, setReceipts] = useState<Record<string,string>>({});
+  const latest = useRef(progress);
   const attempted = useRef(false);
   const closeTarget = useRef<HTMLElement | null>(null);
   const routeButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const chapter = useRef<HTMLElement>(null);
+  const navigating = useRef(false);
+  const generation = useRef(0);
+  const stopTour = useRef<(() => void) | undefined>();
+  const referenceOpen = mode === "reference";
+  const isCenter = mode === "center" || mode === "context";
   useLayoutEffect(() => {
     if (!open || !referenceOpen || !chapter.current) return;
     chapter.current.scrollTop = 0;
     const selected = chapter.current.previousElementSibling?.querySelector<HTMLElement>('[aria-current="step"]');
     selected?.scrollIntoView?.({ block: "nearest" });
   }, [open, referenceOpen, progress.current]);
-  const navigating = useRef(false);
-  const stopTour = useRef<(() => void) | undefined>();
-  useEffect(() => () => stopTour.current?.(), []);
-  function save(next: Progress) {
+  useEffect(() => () => { generation.current++; stopTour.current?.(); }, []);
+  function save(next: GuideProgress) {
     latest.current = next; setProgress(next);
-    try { localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY, JSON.stringify(next)); }
+    try { localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY, JSON.stringify(next)); setStorageUnavailable(false); }
     catch { setStorageUnavailable(true); }
+  }
+  useEffect(() => observeGuideReceipts(receipt => {
+    const key = receipt.kind === "research" ? "conclusion" : receipt.kind;
+    setReceipts(previous=>({...previous,[key]:receiptLabel(receipt)}));
+  }), []);
+  function reveal(entry: GuideEntry) {
+    generation.current++; stopTour.current?.();
+    closeTarget.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const next = latest.current;
+    setMode(entry==="resume" ? next.resume==="reference" ? "reference":"center" : entry);
+    save({...next,shown:true}); setNotice(""); setOpen(true);
   }
   useEffect(() => {
     if (!enabled || !autoOpen || attempted.current || latest.current.shown) return;
     const showWhenReady = () => {
-      if (attempted.current || latest.current.shown || document.querySelector('.aaos-dialog-content,[role="alertdialog"],dialog[open]')) return;
+      if (attempted.current || latest.current.shown || document.querySelector(modal)) return;
       attempted.current = true;
-      closeTarget.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      save({ ...latest.current, shown: true }); setOpen(true);
+      reveal("welcome");
     };
     showWhenReady();
     if (attempted.current) return;
@@ -88,53 +112,175 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
     return () => observer.disconnect();
   }, [enabled, autoOpen]);
   useEffect(() => {
-    const show = () => {
-      if (!enabled) return;
-      stopTour.current?.();
-      closeTarget.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      save({ ...latest.current, shown: true }); setNotice(""); setOpen(true);
+    const show = (event:Event) => {
+      if (!enabled || document.querySelector(modal)) return;
+      reveal((event as CustomEvent<GuideEntry>).detail || "context");
     };
-    window.addEventListener(OPEN_EVENT, show);
-    return () => window.removeEventListener(OPEN_EVENT, show);
+    const key = (event:KeyboardEvent) => {
+      if (!enabled || event.key !== "F1" || event.isComposing || event.defaultPrevented ||
+          event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || document.querySelector(modal)) return;
+      event.preventDefault(); reveal("context");
+    };
+    window.addEventListener(OPEN_GUIDE_EVENT, show);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener(OPEN_GUIDE_EVENT, show);window.removeEventListener("keydown",key); };
   }, [enabled]);
-  useEffect(() => { if (!enabled) { setOpen(false); stopTour.current?.(); } }, [enabled]);
+  useEffect(() => { if (!enabled) { generation.current++; setOpen(false); stopTour.current?.(); } }, [enabled]);
   const step = FIRST_USE_STEPS[progress.current];
   const help = STEP_HELP[step.id];
   const completed = progress.completed.includes(step.id);
   const requiredSteps = FIRST_USE_STEPS.filter(item=>item.id!=="discover");
   const requiredCompleted = requiredSteps.filter(item=>progress.completed.includes(item.id)).length;
   const allCompleted = requiredCompleted === requiredSteps.length;
-  function go(page: string, section?: GuideSettingsSection) {
-    if (section && onSettingsSection) {
-      try {
-        const result = onSettingsSection(section, () => { navigating.current = true; setOpen(false); setNotice(""); });
-        if (result === false) setNotice("当前页面暂未切换，请先处理保留的草稿或当前操作，再继续引导。");
-        else if (result === "pending") setNotice("");
-      } catch { setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
+
+  function close() { generation.current++; setOpen(false); }
+  function visit(id:string, section?:SettingsSection, then?:()=>void, practice?:PracticeVisit, taskId?:string) {
+    const token = ++generation.current;
+    const valid = () => generation.current === token;
+    const accepted = () => {
+      if (!valid()) return;
+      navigating.current = true;setOpen(false);setNotice("");
+      then?.();
+    };
+    try {
+      let result:boolean|"pending"|void;
+      if (section && onSettingsSection) result=onSettingsSection(section,accepted,valid);
+      else if (onVisit) result=onVisit(id,accepted,valid,practice,taskId);
+      else if (practice) result=false;
+      else { result=onPage(id); if(result!==false) accepted(); }
+      if (result === false) setNotice(blockedMessage);
+      if (result === "pending") setNotice("");
+    } catch { setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
+  }
+  function go(id:string,section?:GuideSettingsSection) {
+    save({...latest.current,resume:"reference"});visit(id,section);
+  }
+  function begin(stages?:GuideStage[], startAt = 0, alreadyAtStart = false) {
+    stopTour.current?.();
+    const token = ++generation.current;
+    const unavailable = (message:string) => {
+      if (generation.current!==token || document.querySelector('[role="alertdialog"]')) return;
+      navigating.current = false;setNotice(message);setMode("center");setOpen(true);
+    };
+    stopTour.current = beginFirstUseTour(id => {
+      if (onVisit) {
+        let pending = false;
+        const result = onVisit(id,()=>{
+          // A guarded "leave" can be confirmed well after Driver was paused.
+          if (pending && generation.current===token) begin(undefined, id==="16"?0:1, true);
+        },()=>generation.current===token);
+        pending = result === "pending";
+        return result;
+      }
+      return onPage(id);
+    }, unavailable, {
+      stages,startAt,alreadyAtStart,restore:closeTarget.current,
+      onWaiting:setWaiting,
+      onShown:index => {
+        if (!stages) save({...latest.current,tour:index,resume:"tour"});
+      },
+      onStop:finished => { if (!stages && finished) save({...latest.current,tour:undefined,resume:undefined}); },
+    });
+  }
+  function locate(task:GuideTask) {
+    const highlight = () => begin([{
+      page:task.page,targets:task.targets,title:task.title,whenReady:task.whenReady,
+      panel:task.section ? ".stitch-settings-" + task.section : undefined,
+      blocked:["08","09","10","11","12"].includes(task.page)
+        ? "学习编辑区暂不可用。请在桌面应用检查工作区与草稿状态，再到「" + guidePath(task) + "」继续。"
+        : undefined,
+      prepare:task.id==="import"||task.id==="convert" ? '[data-guide="import-originals-tab"]' : undefined,
+      description:task.action + " " + task.reason, next:"结束提示",path:guidePath(task),
+      focusTarget:task.id==="search" || task.id==="filter" || task.id==="organize",
+      details:{result:task.result,retry:task.retry},
+    }]);
+    if (task.page === "GLOBAL-COLLAB" || (!inPractice && !task.section && page === task.page)) {
+      navigating.current = true;setOpen(false);highlight();return;
+    }
+    visit(task.page,task.section,highlight);
+  }
+  function startTour(at = 0) {
+    visit(at === 0 ? "16" : "03", undefined, () => begin(undefined,at,true));
+  }
+  function practice(start:PracticeStep = "new") {
+    if (inPractice && start !== "new") {
+      close();
+      requestAnimationFrame(()=>window.dispatchEvent(new Event(RESUME_PRACTICE_EVENT)));
       return;
     }
-    navigating.current = true;
-    try {
-      if (onPage(page) === false) { navigating.current = false; setNotice("当前页面暂未切换，请先处理保留的草稿或当前操作，再继续引导。"); return; }
-      setOpen(false); setNotice("");
-    } catch { navigating.current = false; setNotice("页面未能打开，当前引导进度已保留，可稍后重试。"); }
+    const visitData:PracticeVisit = { start, onProgress: value => {
+      if (latest.current.practice === value && latest.current.resume === "practice") return;
+      save({...latest.current,practice:value,resume:"practice"});
+    }};
+    visit("03",undefined,()=>visitData.onProgress(start),visitData);
   }
-  return <AaosDialog open={open} onOpenChange={setOpen} title="首次使用引导" description="步骤按需选用，阅读、记录和搜索都可以直接开始。暂停后可在「使用引导」中继续。"
-    material="floating" contentClassName="first-use-guide" overlayClassName="first-use-guide-overlay"
-    onOpenAutoFocus={event => { event.preventDefault(); (referenceOpen?routeButton.current:startButton.current)?.focus(); }}
-    onCloseAutoFocus={event => {
-      event.preventDefault();
-      if (!navigating.current) focusVisibleTarget(closeTarget.current, null);
-      navigating.current = false;
-    }}>
-    <header className="first-use-guide-progress"><span>{requiredCompleted} / {requiredSteps.length} 步已手动记录 · 蓝图可选</span><button type="button" onClick={() => setOpen(false)} aria-label="暂时跳过，暂停并关闭首次使用引导">暂时跳过</button></header>
-    <section className="first-use-guide-quickstart" aria-label="先完成一次真实保存"><div><h3>用一份资料写笔记</h3></div>
-    <button ref={startButton} type="button" className="first-use-guide-start-tour" onClick={() => {
-      setOpen(false); navigating.current = true;
-      stopTour.current?.();
-      stopTour.current = beginFirstUseTour(onPage, message => { setNotice(message); setOpen(true); });
-    }}>带我操作：导入、阅读与保存</button><p className="first-use-guide-quickstart-note">离线也能用，请自行选择文件并保存；也可在资料库直接新建笔记。</p></section>
-    <details className="first-use-guide-reference" open={referenceOpen} onToggle={event=>setReferenceOpen(event.currentTarget.open)}><summary>查看完整10步流程参考</summary>
+  function reference() {
+    setNotice("");setMode("reference");save({...latest.current,resume:"reference"});
+    requestAnimationFrame(()=>routeButton.current?.focus());
+  }
+  function resume() {
+    if (progress.resume==="practice") practice(progress.practice);
+    else if (progress.resume==="tour") startTour(progress.tour);
+    else if (progress.resume==="reference") reference();
+    else if (progress.resume==="topic") locate(guideTask(progress.topic) ?? GUIDE_TASKS[0]);
+  }
+  const resumeName = progress.resume==="practice" ? progress.practice==="result"?"演示保存版":"隔离演示" :
+    progress.resume==="tour" ? "导入与阅读" : progress.resume==="reference" ? step.label : guideTask(progress.topic)?.title;
+
+  return <>
+    {waiting && <div role="status" className="guide-waiting">正在等待页面和控件…<AaosButton onClick={() => stopTour.current?.()}>暂停提示</AaosButton></div>}
+    <AaosDialog open={open} onOpenChange={value=>{if(!value)close();}} title="首次使用引导"
+      description="快速开始或按任务查找。本页提示可用 F1 打开，进度可在设置的使用引导中继续。" brief
+      material="floating" contentClassName={"first-use-guide guide-mode-" + mode} overlayClassName="first-use-guide-overlay"
+      onOpenAutoFocus={event => {
+        event.preventDefault();
+        if (isCenter) document.querySelector<HTMLInputElement>(".guide-search input")?.focus();
+        else (referenceOpen?routeButton.current:startButton.current)?.focus();
+      }}
+      onCloseAutoFocus={event => {
+        event.preventDefault();
+        if (!navigating.current) focusVisibleTarget(closeTarget.current, document.querySelector('.fusion-rail [aria-current="page"]'));
+        navigating.current = false;
+      }}>
+      <header className="first-use-guide-progress">
+        {referenceOpen && <span>{requiredCompleted} / {requiredSteps.length} 步已手动记录 · 蓝图可选</span>}
+        <AaosButton variant="ghost" onClick={close} aria-label="暂时跳过，暂停并关闭首次使用引导">暂时跳过</AaosButton>
+      </header>
+      {mode === "welcome" ? <section className="guide-welcome" aria-label="快速开始">
+        <div className="guide-greeting"><img src={qiPortrait} alt="" width={90} height={90}/>
+          <div><h3>欢迎使用星环知识系统</h3><p>读一份资料，写下第一个发现。</p></div>
+        </div>
+        <AaosButton ref={startButton} variant="primary" onClick={()=>practice()} aria-label="带我体验">
+          <BookOpen size={21} aria-hidden/><span>带我体验<small>约 3 分钟 · 演示资料与个人资料隔离</small></span><ArrowRight size={18} aria-hidden/>
+        </AaosButton>
+        <AaosButton onClick={()=>startTour()} aria-label="导入自己的资料">
+          <FileInput size={21} aria-hidden/><span>导入自己的资料<small>打开正式导入页，由你选择文件</small></span><ArrowRight size={18} aria-hidden/>
+        </AaosButton>
+        <AaosButton onClick={()=>page==="01" || !page ? close() : visit("01")} aria-label="直接进入工作台">
+          <House size={21} aria-hidden/><span>直接进入工作台<small>不需要登录或配置模型</small></span><ArrowRight size={18} aria-hidden/>
+        </AaosButton>
+        <p>按 F1 看本页提示，也可从「设置」重开使用引导。</p>
+      </section> : <>
+        <div className="guide-shortcuts">
+          {isCenter && progress.resume && resumeName && <AaosButton variant="primary" onClick={resume} title={resumeName}>
+            <Play size={15} aria-hidden/><span>继续 · {resumeName}</span>
+          </AaosButton>}
+          <AaosButton onClick={()=>{setNotice("");setMode("welcome");requestAnimationFrame(()=>startButton.current?.focus());}}>
+            <RotateCcw size={15} aria-hidden/>快速开始
+          </AaosButton>
+          {referenceOpen ? <AaosButton onClick={()=>{setMode("center");setNotice("");}}>按任务查找</AaosButton> :
+            <AaosButton onClick={reference}>查看完整10步流程参考</AaosButton>}
+        </div>
+        {isCenter && <GuideTopics page={page} contextual={mode==="context"} progress={progress}
+          receiptFor={id=>receipts[id]}
+          onRecord={(id,action)=>save(recordTopic(latest.current,id,action))}
+          onLocate={locate} onDetail={id=>visit("17",undefined,undefined,undefined,id)}
+          onReset={()=>{save({...emptyProgress(),shown:true});setReceipts({});setNotice("");}}/>}
+        {referenceOpen && <section className="first-use-guide-reference">
+          <section className="first-use-guide-quickstart" aria-label="先完成一次真实保存">
+            <p className="first-use-guide-quickstart-note">离线也能用，请自行选择文件并保存；也可在资料库直接新建笔记。</p>
+            <AaosButton variant="primary" onClick={()=>startTour()}>带我操作：导入、阅读与保存</AaosButton>
+          </section>
     <div className="first-use-guide-layout">
       <nav aria-label="引导步骤"><ol>{FIRST_USE_STEPS.map((entry, index) => <li key={entry.id}><button type="button" aria-current={progress.current === index ? "step" : undefined} onClick={() => { save({ ...progress, current: index }); setNotice(""); }}><span aria-hidden="true">{progress.completed.includes(entry.id) ? "✓" : index + 1}</span><span>{entry.label}</span>{entry.id==="discover"&&<small aria-hidden="true">可选</small>}{progress.completed.includes(entry.id) ? <span className="aaos-sr-only">已手动记录</span> : null}</button></li>)}</ol></nav>
       <section ref={chapter} tabIndex={0} className="first-use-guide-step" aria-labelledby="first-use-guide-step-title">
@@ -147,9 +293,11 @@ export function FirstUseGuide({ onPage, onSettingsSection, enabled = true, autoO
     </div>
     <footer className="first-use-guide-footer">
         <label className="first-use-guide-mark"><input type="checkbox" checked={completed} onChange={event => save({ ...progress, completed: event.target.checked ? [...progress.completed, step.id] : progress.completed.filter(id => id !== step.id) })}/>我已核对这一步（手动记录）</label>
-        <p>勾选只记录引导进度。</p><div><button type="button" disabled={progress.current === 0} onClick={() => save({ ...progress, current: progress.current - 1 })}>上一步</button>{progress.current < FIRST_USE_STEPS.length - 1 && <button type="button" onClick={() => save({ ...progress, current: progress.current + 1 })}>{progress.current===FIRST_USE_STEPS.length-2?"查看可选参考":"下一步"}</button>}{(allCompleted||progress.current===FIRST_USE_STEPS.length-1)&&<button type="button" disabled={!allCompleted} onClick={() => setOpen(false)}>完成引导</button>}</div></footer>
-    </details>
-    {notice ? <p role="status">{notice}</p> : null}
-    {storageUnavailable ? <p role="status">本机暂不能保存引导偏好，本次进度仅保留到窗口关闭。</p> : null}
-  </AaosDialog>;
+        <p>勾选只记录引导进度。</p><div><button type="button" disabled={progress.current === 0} onClick={() => save({ ...progress, current: progress.current - 1 })}>上一步</button>{progress.current < FIRST_USE_STEPS.length - 1 && <button type="button" onClick={() => save({ ...progress, current: progress.current + 1 })}>{progress.current===FIRST_USE_STEPS.length-2?"查看可选参考":"下一步"}</button>}{(allCompleted||progress.current===FIRST_USE_STEPS.length-1)&&<button type="button" disabled={!allCompleted} onClick={close}>完成引导</button>}</div></footer>
+        </section>}
+      </>}
+      {notice && <p className="guide-status" role="status">{notice}</p>}
+      {storageUnavailable && <p className="guide-status" role="status">本机暂不能保存引导偏好，本次进度仅保留到窗口关闭。</p>}
+    </AaosDialog>
+  </>;
 }
