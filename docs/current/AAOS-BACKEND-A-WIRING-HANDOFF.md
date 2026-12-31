@@ -16,7 +16,7 @@
 - 权威登记 **535 个唯一 ID**，互斥状态合计：`235 + 185 + 69 + 26 + 20 = 535`。**26 个未来槽 F01–F26 就在 535 内，不能再加一次得到 561。**
 - `leaf_runtime_qualified`：**535/535 全为 `false`**。接口已接通 ≠ 叶级运行合格。
 - 171 个规范 `CoreOperation` + 1 个桥附加项（`workspace_restore_preview`）= 172 个桥变体，每个的 `method`/`path` 均逐一从桥 Rust 源码求值并与 `crates/` Axum 路由核对（171/171 命中）。
-- Tauri `generate_handler!` 共 22 个原生命令：`core_command` + 21 个专用命令。
+- Tauri `generate_handler!` 共 23 个原生命令：`core_command` + 22 个专用命令。
 
 ## 3. 535 项三桶映射与 26 未来槽
 
@@ -118,7 +118,7 @@ JSON `fixtures` 提供固定 `{'workspace_id': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 ## 8. 既有证据与剩余门禁
 
-1. P15 能力禁用后 P23 返回标签/恢复在 CI `52349534494` 已实证持久化通过；但修复探针后的「启用前零自动执行 → 显式重试 → 同任务成功 → 转换 → AI 知识提炼 → 撤回」后半程尚未在真实 Windows 安装包重跑通过。
+1. P15 禁用后 P23 返回标签与恢复沿用 CI `52349534494`。Windows 内测验证了禁用拒绝、重启保留、启用不自动触发、同一请求显式重试与转换。该段没有实际执行模型提炼、纠错和复测。
 2. `personal_resources_*`、文档/锚点、学习、研究 V1/V2/V3、AI 授权撤回等后端路由与测试存在，但 535 条全部 `leaf_runtime_qualified=false`。验收以具体交互与同版证据为准，不再按原分线安排接线。
 3. 历史交接时，后端 Rust `crates/` 改动后的同源码二进制重建受本机沙箱限制（禁止 `reg.exe`），不能把预编译旧 Core 二进制的回执当作最新源码候选的回执。
-4. 保留 Pillow 13.0.0 正式 `pip-audit` 失败与原生安装未过记录。第一阶段完成定向修复和验证后，第二阶段按 SUP-054 上传、归档并正常同步。第三阶段再处理原生首启与安装、依赖等剩余门禁。实际进度见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230)。
+4. 旧原生首启失败保留。后续 Windows 内测已验证全新安装、重启、同版覆盖和卸载保留。Pillow 13.0.0 正式 `pip-audit` 失败保留，限可信材料隔离内测。实际进度见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230)。

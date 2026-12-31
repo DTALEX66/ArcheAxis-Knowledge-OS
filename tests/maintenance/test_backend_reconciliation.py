@@ -20,6 +20,47 @@ def handoff() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def test_native_commands_keep_all_caller_parameters_and_real_sources(handoff: dict):
+    names, details = gen.load_native_tauri_commands()
+    expected = {
+        "application_close_request": [],
+        "application_close_response": ["requestId", "dirty"],
+        "backend_info": [],
+        "chatgpt_account": ["request"],
+        "enter_safe_mode": [],
+        "exit_application": [],
+        "model_credential_create": ["secret"],
+        "model_credential_remove": ["reference"],
+        "model_inventory_read": ["request"],
+        "open_canvas_web_link": ["address"],
+        "open_openmaic_html_preview": ["html"],
+        "recovery_log_tail": [],
+        "recovery_status": [],
+        "restore_backup": ["name"],
+        "retry_backend": [],
+        "stop_xiaoqi_voice": ["id"],
+        "ui_host_command": ["request"],
+        "wait_for_core_exit": [],
+        "workspace_restore_confirm": ["backupId", "expectedSha256"],
+        "workspace_restore_preview": ["backupId", "expectedSha256"],
+        "workspace_storage": ["view"],
+        "xiaoqi_voice": ["id", "text"],
+    }
+    assert len(names) == len(set(names)) == len(expected) + 1
+    assert set(details) == set(names) == set(expected) | {"core_command"}
+    assert details["core_command"]["rust_arg_names"] == ["request"]
+    assert details["chatgpt_account"]["source_file"] == "src-tauri/src/siwc_auth.rs"
+    assert details["open_openmaic_html_preview"]["source_file"] == "src-tauri/src/openmaic_html_preview.rs"
+    rows = handoff["native_dedicated_tauri_commands"]
+    assert {row["command"]: row["invoke_args_camel_case"] for row in rows} == expected
+    for row in rows:
+        path = row["source_file"]
+        assert path in handoff["source_binding"]["inputs"]
+        assert "fn " + row["command"] + "(" in (REPO / path).read_text(encoding="utf-8")
+        assert row["signature_args"] == details[row["command"]]["signature_args"]
+        assert len(row["signature_args"]) == len(expected[row["command"]])
+
+
 def test_capability_family_counts_are_derived_from_real_config(handoff: dict, tmp_path: Path, monkeypatch):
     cap_data = json.loads(gen.CAP_MAP.read_text(encoding="utf-8"))["capabilities"]
     counts = {}

@@ -132,7 +132,7 @@ def find_matching(t: str, i: int, open_c: str = "{", close_c: str = "}") -> int:
     raise ValueError(f"unbalanced {open_c} at {i}")
 
 
-def split_top(s: str, sep: str = ",") -> list[str]:
+def split_top(s: str, sep: str = ",", *, rust_types: bool = False) -> list[str]:
     parts, start, d = [], 0, 0
     i = 0
     while i < len(s):
@@ -140,9 +140,9 @@ def split_top(s: str, sep: str = ",") -> list[str]:
         if ch == '"':
             i = skip_string(s, i)
             continue
-        if ch in "([{":
+        if ch in "([{" or (rust_types and ch == "<"):
             d += 1
-        elif ch in ")]}":
+        elif ch in ")]}" or (rust_types and ch == ">"):
             d -= 1
         elif ch == sep and d == 0:
             parts.append(s[start:i].strip())
@@ -867,31 +867,37 @@ def load_native_tauri_commands() -> tuple[list[str], dict[str, dict]]:
     assert m, "tauri::generate_handler! not found in main.rs"
     names = [x.strip() for x in m.group(1).split(",") if x.strip()]
     resolved = [n.split("::")[-1] for n in names]
+    assert len(set(resolved)) == len(resolved), "Duplicate Tauri command registration"
     details: dict[str, dict] = {}
     for f in (ROOT / "src-tauri/src").rglob("*.rs"):
         t = f.read_text(encoding="utf-8", errors="replace")
         for cm in re.finditer(
-            r"#\[tauri::command\][^\n]*\n\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*\(",
+            r"#\[tauri::command\]\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)\s*\(",
             t,
         ):
+            command = cm.group(1)
+            if command not in resolved:
+                continue
+            assert command not in details, f"Ambiguous Tauri command: {command}"
             open_paren = t.index("(", cm.end() - 1)
             close = find_matching(t, open_paren, "(", ")")
             raw_args = t[open_paren + 1 : close]
             args = []
-            for part in split_top(raw_args):
-                if not part or ":" not in part:
+            # State<'_, DesktopBackend> is one injected argument, not two parameters.
+            for part in split_top(raw_args, rust_types=True):
+                if not part:
                     continue
+                assert ":" in part, f"Unknown parameter in {command}: {part}"
                 aname, atype = part.split(":", 1)
-                aname = aname.strip()
-                if aname in ("app", "app_handle", "window", "state") or atype.strip().startswith(
-                    ("tauri::AppHandle", "AppHandle", "State<", "tauri::State", "Window")
-                ):
+                if re.match(r"^(?:tauri::)?(?:State|AppHandle|Window|WebviewWindow)\b", atype.strip()):
                     continue
-                details[cm.group(1)] = details.get(cm.group(1), {}) | {
-                    "rust_arg_names": [a.split(":")[0].strip() for a in args] + [aname],
-                    "signature_args": args + [aname + ": " + atype.strip()],
-                    "source_file": f.relative_to(ROOT).as_posix(),
-                }
+                args.append((aname.strip(), atype.strip()))
+            details[command] = {
+                "rust_arg_names": [name for name, _ in args],
+                "signature_args": [f"{name}: {kind}" for name, kind in args],
+                "source_file": f.relative_to(ROOT).as_posix(),
+            }
+    assert set(resolved) == set(details), f"Unresolved Tauri commands: {sorted(set(resolved) - set(details))}"
     return resolved, details
 
 
@@ -1915,13 +1921,13 @@ def build_outputs() -> dict[Path, str]:
         "`core.ts` 的类型 `CoreOperation` 不含该值。前端应使用现有包装 `frontend/src/api/workspaceRestore.ts` "
         "的专用 `invoke(\"workspace_restore_preview\", { backupId, expectedSha256 })`。",
         "",
-        "| 原生专用命令（不含 core_command） | Rust 参数签名 | 源码文件 |",
+        "| 原生专用命令（不含 core_command） | 调用方参数（Rust 命名，不含宿主注入项） | 源码文件 |",
         "| --- | --- | --- |",
     ]
     for name in sorted(n for n in native_cmd_names if n != "core_command"):
-        det = native_cmd_details.get(name)
-        sig = ", ".join(det["signature_args"]) if det else "见对应 Rust 模块（参数含 AppHandle 等宿主注入）"
-        sfile = det["source_file"] if det else "src-tauri/src/（模块子目录）"
+        det = native_cmd_details[name]
+        sig = ", ".join(det["signature_args"]) or "无调用方参数"
+        sfile = det["source_file"]
         contract.append(f"| `{name}` | `{sig}` | `{sfile}` |")
     contract += [
         "",
@@ -1935,9 +1941,9 @@ def build_outputs() -> dict[Path, str]:
         "## 4. 边界与未夸大项",
         "",
         f"- {canonical_count} 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。",
-        "- 原生 Windows 安装后第三条旅程后半段（拒绝恢复→转换→AI 提炼→撤回）与完整安装/卸载生命周期尚未在修复后安装包上重跑通过。",
+        "- Windows 内测包已验证安装、重启、同版覆盖、卸载保留与重装读回。禁用拒绝、启用不自动执行和同一请求显式重试已验证。模型提炼、纠错与独立复测未在这段实装流程中执行。",
         "- 27B 模型纠错真实通过率、真实外部软件互通全 PASS 不在本接口合同内宣称。",
-        "- Pillow 13.0.0 / CVE-2026-137940 的正式 `pip-audit` 安全扫描仍为 FAIL（官方尚未发布 13.x 修复版），保留原始失败记录。",
+        "- Pillow 13.0.0 的 `pip-audit` 失败保留。仅限可信材料、隔离内测。公开发布安全门未通过。",
     ]
     contract_text = "\n".join(contract) + "\n"
 
@@ -2043,16 +2049,16 @@ def build_outputs() -> dict[Path, str]:
 
     native_dedicated = []
     for name in sorted(n for n in native_cmd_names if n != "core_command"):
-        det = native_cmd_details.get(name, {})
-        rust_args = det.get("rust_arg_names", [])
+        det = native_cmd_details[name]
+        rust_args = det["rust_arg_names"]
         camel_args = [
             re.sub(r"_(.)", lambda m: m.group(1).upper(), a) for a in rust_args
         ]
         native_dedicated.append({
             "command": name,
             "invoke_args_camel_case": camel_args,
-            "signature_args": det.get("signature_args", []),
-            "source_file": det.get("source_file"),
+            "signature_args": det["signature_args"],
+            "source_file": det["source_file"],
             "note": (
                 "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
             ),
@@ -2066,7 +2072,7 @@ def build_outputs() -> dict[Path, str]:
             "inputs": [
                 "src-tauri/src/core_bridge.rs",
                 "src-tauri/src/core_bridge/providers.rs",
-                "src-tauri/src/main.rs",
+                *sorted({info["source_file"] for info in native_cmd_details.values()}),
                 "packages/contracts/v1/core-command.schema.json",
                 "packages/contracts/v1/core-document.schema.json",
                 "packages/contracts/v2/model-configuration.schema.json",
@@ -2377,14 +2383,14 @@ def build_outputs() -> dict[Path, str]:
         "",
         "## 8. 既有证据与剩余门禁",
         "",
-        "1. P15 能力禁用后 P23 返回标签/恢复在 CI `52349534494` 已实证持久化通过；但修复探针后的"
-        "「启用前零自动执行 → 显式重试 → 同任务成功 → 转换 → AI 知识提炼 → 撤回」后半程尚未在真实 Windows 安装包重跑通过。",
+        "1. P15 禁用后 P23 返回标签与恢复沿用 CI `52349534494`。Windows 内测验证了禁用拒绝、重启保留、启用不自动触发、"
+        "同一请求显式重试与转换。该段没有实际执行模型提炼、纠错和复测。",
         "2. `personal_resources_*`、文档/锚点、学习、研究 V1/V2/V3、AI 授权撤回等后端路由与测试存在，"
         "但 535 条全部 `leaf_runtime_qualified=false`。验收以具体交互与同版证据为准，不再按原分线安排接线。",
         "3. 历史交接时，后端 Rust `crates/` 改动后的同源码二进制重建受本机沙箱限制（禁止 `reg.exe`），"
         "不能把预编译旧 Core 二进制的回执当作最新源码候选的回执。",
-        "4. 保留 Pillow 13.0.0 正式 `pip-audit` 失败与原生安装未过记录。第一阶段完成定向修复和验证后，"
-        "第二阶段按 SUP-054 上传、归档并正常同步。第三阶段再处理原生首启与安装、依赖等剩余门禁。"
+        "4. 旧原生首启失败保留。后续 Windows 内测已验证全新安装、重启、同版覆盖和卸载保留。"
+        "Pillow 13.0.0 正式 `pip-audit` 失败保留，限可信材料隔离内测。"
         "实际进度见[唯一执行记录](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230)。",
     ]
     handoff_md_text = "\n".join(hmd) + "\n"

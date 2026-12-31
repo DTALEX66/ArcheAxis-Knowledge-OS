@@ -6,7 +6,11 @@
     "inputs": [
       "src-tauri/src/core_bridge.rs",
       "src-tauri/src/core_bridge/providers.rs",
+      "src-tauri/src/canvas_link.rs",
       "src-tauri/src/main.rs",
+      "src-tauri/src/openmaic_html_preview.rs",
+      "src-tauri/src/siwc_auth.rs",
+      "src-tauri/src/xiaoqi_voice.rs",
       "packages/contracts/v1/core-command.schema.json",
       "packages/contracts/v1/core-document.schema.json",
       "packages/contracts/v2/model-configuration.schema.json",
@@ -72,8 +76,8 @@
     "bridge_extra_outside_core_schema": [
       "workspace_restore_preview"
     ],
-    "tauri_registered_commands_total": 22,
-    "tauri_native_dedicated_commands_excluding_core_command": 21,
+    "tauri_registered_commands_total": 23,
+    "tauri_native_dedicated_commands_excluding_core_command": 22,
     "capability_families_total": 16,
     "capability_families_by_state": {
       "core_native": 5,
@@ -7159,15 +7163,17 @@
       "command": "application_close_request",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
       "command": "application_close_response",
       "invoke_args_camel_case": [
+        "requestId",
         "dirty"
       ],
       "signature_args": [
+        "request_id: String",
         "dirty: bool"
       ],
       "source_file": "src-tauri/src/main.rs",
@@ -7177,21 +7183,32 @@
       "command": "backend_info",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
+      "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
+    },
+    {
+      "command": "chatgpt_account",
+      "invoke_args_camel_case": [
+        "request"
+      ],
+      "signature_args": [
+        "request: Request"
+      ],
+      "source_file": "src-tauri/src/siwc_auth.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
       "command": "enter_safe_mode",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
       "command": "exit_application",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
@@ -7240,23 +7257,27 @@
     },
     {
       "command": "open_openmaic_html_preview",
-      "invoke_args_camel_case": [],
-      "signature_args": [],
-      "source_file": null,
+      "invoke_args_camel_case": [
+        "html"
+      ],
+      "signature_args": [
+        "html: String"
+      ],
+      "source_file": "src-tauri/src/openmaic_html_preview.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
       "command": "recovery_log_tail",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
       "command": "recovery_status",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
@@ -7274,7 +7295,7 @@
       "command": "retry_backend",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
@@ -7303,15 +7324,17 @@
       "command": "wait_for_core_exit",
       "invoke_args_camel_case": [],
       "signature_args": [],
-      "source_file": null,
+      "source_file": "src-tauri/src/main.rs",
       "note": "已有专用前端包装，优先复用；不经 coreCommand 的 Reply HTTP 信封"
     },
     {
       "command": "workspace_restore_confirm",
       "invoke_args_camel_case": [
+        "backupId",
         "expectedSha256"
       ],
       "signature_args": [
+        "backup_id: String",
         "expected_sha256: String"
       ],
       "source_file": "src-tauri/src/main.rs",
@@ -7320,9 +7343,11 @@
     {
       "command": "workspace_restore_preview",
       "invoke_args_camel_case": [
+        "backupId",
         "expectedSha256"
       ],
       "signature_args": [
+        "backup_id: String",
         "expected_sha256: String"
       ],
       "source_file": "src-tauri/src/main.rs",
@@ -7342,9 +7367,11 @@
     {
       "command": "xiaoqi_voice",
       "invoke_args_camel_case": [
+        "id",
         "text"
       ],
       "signature_args": [
+        "id: String",
         "text: String"
       ],
       "source_file": "src-tauri/src/xiaoqi_voice.rs",

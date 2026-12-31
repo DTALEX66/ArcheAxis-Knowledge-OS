@@ -189,33 +189,34 @@
 
 ### 2.1 原生专用命令与桥附加项（与 `core_command` 区分）
 
-Tauri `generate_handler!` 共注册 22 个命令：`core_command`（承载上表 171 个 `CoreOperation`）以及 21 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
+Tauri `generate_handler!` 共注册 23 个命令：`core_command`（承载上表 171 个 `CoreOperation`）以及 22 个原生专用命令。调用原生专用命令使用 `invoke(command_name, camelCaseArgs)`（Tauri 默认将 Rust `snake_case` 参数名转为 camelCase），其返回/错误不走 `coreCommand` 的 `Reply{status, body}` HTTP 信封。
 
 `workspace_restore_preview` 特殊在：桥枚举与 `route()` 也含它（`POST /api/v2/workspace/restore/preview`），但它不在 `CoreOperation` schema 内，`core.ts` 的类型 `CoreOperation` 不含该值。前端应使用现有包装 `frontend/src/api/workspaceRestore.ts` 的专用 `invoke("workspace_restore_preview", { backupId, expectedSha256 })`。
 
-| 原生专用命令（不含 core_command） | Rust 参数签名 | 源码文件 |
+| 原生专用命令（不含 core_command） | 调用方参数（Rust 命名，不含宿主注入项） | 源码文件 |
 | --- | --- | --- |
-| `application_close_request` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
-| `application_close_response` | `dirty: bool` | `src-tauri/src/main.rs` |
-| `backend_info` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
-| `enter_safe_mode` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
-| `exit_application` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `application_close_request` | `无调用方参数` | `src-tauri/src/main.rs` |
+| `application_close_response` | `request_id: String, dirty: bool` | `src-tauri/src/main.rs` |
+| `backend_info` | `无调用方参数` | `src-tauri/src/main.rs` |
+| `chatgpt_account` | `request: Request` | `src-tauri/src/siwc_auth.rs` |
+| `enter_safe_mode` | `无调用方参数` | `src-tauri/src/main.rs` |
+| `exit_application` | `无调用方参数` | `src-tauri/src/main.rs` |
 | `model_credential_create` | `secret: String` | `src-tauri/src/main.rs` |
 | `model_credential_remove` | `reference: String` | `src-tauri/src/main.rs` |
 | `model_inventory_read` | `request: model_inventory::Request` | `src-tauri/src/main.rs` |
 | `open_canvas_web_link` | `address: String` | `src-tauri/src/canvas_link.rs` |
-| `open_openmaic_html_preview` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
-| `recovery_log_tail` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
-| `recovery_status` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `open_openmaic_html_preview` | `html: String` | `src-tauri/src/openmaic_html_preview.rs` |
+| `recovery_log_tail` | `无调用方参数` | `src-tauri/src/main.rs` |
+| `recovery_status` | `无调用方参数` | `src-tauri/src/main.rs` |
 | `restore_backup` | `name: String` | `src-tauri/src/main.rs` |
-| `retry_backend` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
+| `retry_backend` | `无调用方参数` | `src-tauri/src/main.rs` |
 | `stop_xiaoqi_voice` | `id: String` | `src-tauri/src/xiaoqi_voice.rs` |
 | `ui_host_command` | `request: ui_host_bridge::contract::Request` | `src-tauri/src/main.rs` |
-| `wait_for_core_exit` | `见对应 Rust 模块（参数含 AppHandle 等宿主注入）` | `src-tauri/src/（模块子目录）` |
-| `workspace_restore_confirm` | `expected_sha256: String` | `src-tauri/src/main.rs` |
-| `workspace_restore_preview` | `expected_sha256: String` | `src-tauri/src/main.rs` |
+| `wait_for_core_exit` | `无调用方参数` | `src-tauri/src/main.rs` |
+| `workspace_restore_confirm` | `backup_id: String, expected_sha256: String` | `src-tauri/src/main.rs` |
+| `workspace_restore_preview` | `backup_id: String, expected_sha256: String` | `src-tauri/src/main.rs` |
 | `workspace_storage` | `view: StorageView` | `src-tauri/src/main.rs` |
-| `xiaoqi_voice` | `text: String` | `src-tauri/src/xiaoqi_voice.rs` |
+| `xiaoqi_voice` | `id: String, text: String` | `src-tauri/src/xiaoqi_voice.rs` |
 
 ## 3. 26 个未来预留槽（不可调用）
 
@@ -224,6 +225,6 @@ F01–F26 全部 `PLANNED_NOT_INTEGRATED`（已含于 535 个权威 ID 内，不
 ## 4. 边界与未夸大项
 
 - 171 个规范操作 + 原生专用命令为接口级可用；535 个权威登记的 `leaf_runtime_qualified` 全为 `false`（0 叶级验收通过）。
-- 原生 Windows 安装后第三条旅程后半段（拒绝恢复→转换→AI 提炼→撤回）与完整安装/卸载生命周期尚未在修复后安装包上重跑通过。
+- Windows 内测包已验证安装、重启、同版覆盖、卸载保留与重装读回。禁用拒绝、启用不自动执行和同一请求显式重试已验证。模型提炼、纠错与独立复测未在这段实装流程中执行。
 - 27B 模型纠错真实通过率、真实外部软件互通全 PASS 不在本接口合同内宣称。
-- Pillow 13.0.0 / CVE-2026-137940 的正式 `pip-audit` 安全扫描仍为 FAIL（官方尚未发布 13.x 修复版），保留原始失败记录。
+- Pillow 13.0.0 的 `pip-audit` 失败保留。仅限可信材料、隔离内测。公开发布安全门未通过。

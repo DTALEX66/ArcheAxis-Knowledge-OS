@@ -7,7 +7,7 @@
 - 权威登记：**535 个唯一 ID**（`AAOS-CAPABILITY-INTERFACE-MAP.csv`），`backend_state` 互斥计数合计 = **235 + 185 + 69 + 26 + 20 = 535**。
 - 未来扩展 F01–F26 **已包含在这 535 个 ID 内**（占 26 条），绝不与 535 再相加；外部并列口径「535+26」只是强调另附未来槽合同，ID 总数仍是 535。
 - 真实接口：`packages/contracts/v1/core-command.schema.json` 的 171 个规范操作经 `src-tauri/src/core_bridge.rs` 逐操作解析（含组臂内 `match`/`if matches!` 分支与 `providers.rs` 分派），全部 171 个 method+path 在 `crates/` Axum 路由中命中。
-- 原生桥枚举共 **172** 个变体：171 规范 Core 操作 + 1 个桥内附加项 `workspace_restore_preview`（`POST /api/v2/workspace/restore/preview`）。Tauri `generate_handler!` 共注册 **22** 个原生命令：`core_command` 统一桥 + **21** 个原生专用命令（其中 `workspace_restore_preview` 同时存在专用 `invoke("workspace_restore_preview")` 与桥内路由）。
+- 原生桥枚举共 **172** 个变体：171 规范 Core 操作 + 1 个桥内附加项 `workspace_restore_preview`（`POST /api/v2/workspace/restore/preview`）。Tauri `generate_handler!` 共注册 **23** 个原生命令：`core_command` 统一桥 + **22** 个原生专用命令（其中 `workspace_restore_preview` 同时存在专用 `invoke("workspace_restore_preview")` 与桥内路由）。
 - 能力族与 worker：`config/capability-map.v1.json` 实算 **16 族**（5 core_native / 5 worker_backed / 6 not_implemented），即 core_native 5、not_implemented 6、worker_backed 5；`services/python-workers/routes.json` 声明 **18** 条 worker 路由。族状态修正自旧文档误写的 8/5/5，不提升任何能力状态。
 - 页级覆盖 vs 能力资格：185 互通方向、69 未实现族、26 未来槽、20 调研行中，落点页 `page_core_commands` 只提供宿主上下文，185 个互通方向只读且未分配执行命令。P23 承担资源查询、预览和整理。P02、P16、P22 仅借用原件查询。P05、P06、P13 的记录摘要只借用固定资源预览。P06、P07 的学习文档在原页面核对固定版本。这些 `wired_core_commands` **只表示落点页有可调用的 Core 命令**，不表示该行能力本身已实现或已接通。
 - 叶级资格：535 条 `leaf_runtime_qualified=false` 全部保持，须逐项凭真实证据更新，不批量标绿。
@@ -75,7 +75,7 @@
 | --- | ---: | --- |
 | 规范 Core 操作 | 171 | 原生桥映射且 Rust method+路由命中，非叶级资格 |
 | 桥枚举附加项 | 1 | `workspace_restore_preview`，不在 `CoreOperation` schema 内 |
-| Tauri 注册原生命令 | 22 | `core_command` 统一桥 + 21 个原生专用命令 |
+| Tauri 注册原生命令 | 23 | `core_command` 统一桥 + 22 个原生专用命令 |
 | 能力族 | 16 | 5 core_native / 5 worker_backed / 6 not_implemented（自动派生） |
 | 声明 worker 路由 | 18 | 仅声明，实际运行按具体作业回执 |
 | 历史互通方向 | 185 | 基线 104 PARTIAL / 81 NOT_EXECUTED；overlay 3 roundtrip / 101 historical / 81 not_executed，均非 PASS |
