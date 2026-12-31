@@ -206,6 +206,8 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   const [,redraw]=useState(0),[rows,setRows]=useState<MachineDocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null),[listRevision,setListRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null),[message,setMessage]=useState("");
   const [editorOpen,setEditorOpen]=useState(false),[visibleCount,setVisibleCount]=useState(6);
   const [listing,setListing]=useState(true),[listFailure,setListFailure]=useState<{reason:unknown}|null>(null);
+  const [confirmedShortCount,setConfirmedShortCount]=useState<number|null>(null);
+  const [grantPendingView,setGrantPendingView]=useState(false);
   const editorId=useId(),assetTitle=useRef<HTMLHeadingElement>(null),editorTitle=useRef<HTMLHeadingElement>(null);
   const newCandidateButton=useRef<HTMLButtonElement>(null),grantPending=useRef(false),assetWorkspace=useRef<HTMLElement>(null);
   const editorReturnFocus=useRef<{opener:Element|null}|null>(null);
@@ -228,12 +230,15 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   const blocked=()=>{if(grantBlocked())return true;if(saving.current||draft.current.dirty||attempt.current||pickerRef.current||rawRef.current!==null||expiryRef.current!==null||reviewPending.current){setMessage("请先保存或取消当前编辑。");return true;}return false;};
   function readAsset(d:DocumentDto){const asset=parseAsset(object(object(d.editor_json).attrs).archeaxis_ai_asset);if(!asset)throw new Error("资产元数据不兼容；完整原文只读");return asset;}
   async function list(next?:string){
-    const seq=++listEpoch.current;setListing(true);setListFailure(null);
+    const seq=++listEpoch.current;setConfirmedShortCount(null);setListing(true);setListFailure(null);
     try{
       const page=await coreCommand<MachineDocumentsPageDto>("ai_assets_list",next?{cursor:next}:{});
       if(seq!==listEpoch.current||!mounted.current)return;
       setRows(old=>next?[...old,...page.items.filter(x=>!old.some(y=>x.document_id===y.document_id))]:page.items);
       if(!next)setVisibleCount(6);
+      // A complete *first* Core page can prove a small list. Never infer
+      // the total from a cursor continuation or a retained/error result.
+      if(next===undefined&&page.next_cursor===null&&page.items.length>0&&page.items.length<=4&&new Set(page.items.map(row=>row.document_id)).size===page.items.length)setConfirmedShortCount(page.items.length);
       setCursor(page.next_cursor);setListRevision(seq);
     }catch(reason){if(seq===listEpoch.current&&mounted.current)setListFailure({reason});}
     finally{if(seq===listEpoch.current&&mounted.current)setListing(false);}
@@ -346,7 +351,8 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
   },[editorOpen,selection?.document_id,selection?.version]);
   useEffect(()=>{if(selection&&!editorOpen)assetTitle.current?.focus();},[selection?.document_id,selection?.version]);
   useEffect(()=>{if(editorOpen)editorTitle.current?.focus();},[editorOpen]);
-  return <section ref={assetWorkspace} aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview">
+  const compactShort=confirmedShortCount!==null&&rows.length===confirmedShortCount&&visibleCount>=rows.length&&cursor===null&&listRevision>0&&!listing&&!listFailure&&!busy&&!selection&&!unsupported&&!editorOpen&&!current.dirty&&!attempt.current&&!saving.current&&!grantPendingView&&!grantPending.current&&!picker&&raw===null&&expiry===null&&!review&&!discardOpen&&error==null&&!message;
+  return <section ref={assetWorkspace} aria-label="AI 基础资产" className="tide-ai-pair tide-assets tide-ai-overview" data-ai-assets-density={compactShort?"confirmed-short":undefined}>
   <GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body tide-ai-asset-main">
   {workspaceHeader}
   <div data-business-scroll-owner="ai-asset-pane" className="tide-ai-peer-scroll" role="region" aria-label="资产与评审滚动区域" tabIndex={0}>
@@ -461,7 +467,7 @@ export function CanonicalAiAssetsSpace({parseAsset,onOpenReference,parseGrant,pa
     <AaosButton type="button" variant="secondary" onClick={()=>setDiscardOpen(false)}>继续编辑</AaosButton>
     <AaosButton type="button" variant="primary" onClick={confirmDiscard}>确认放弃</AaosButton>
   </AaosDialog>
-  <AiAssetPacketPanel actionHost={grantActionHost} draftHost={grantDraftHost} selectionBusy={busy} onPendingChange={pending=>{const previous=grantPending.current;grantPending.current=pending;if(previous&&!pending&&mounted.current)setMessage(message=>message===GRANT_PENDING_NOTICE?"":message);}} asset={current.dirty||attempt.current||unsupported||raw!==null||expiry!==null?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
+  <AiAssetPacketPanel actionHost={grantActionHost} draftHost={grantDraftHost} selectionBusy={busy} onPendingChange={pending=>{const previous=grantPending.current;grantPending.current=pending;if(previous!==pending&&mounted.current)setGrantPendingView(pending);if(previous&&!pending&&mounted.current)setMessage(message=>message===GRANT_PENDING_NOTICE?"":message);}} asset={current.dirty||attempt.current||unsupported||raw!==null||expiry!==null?null:current.base} parseAsset={parseAsset} parseGrant={parseGrant} packetCommand={packetCommand} onUse={onUseAsset}/>
   </div></GlassSurface>
   </section>;
 }
