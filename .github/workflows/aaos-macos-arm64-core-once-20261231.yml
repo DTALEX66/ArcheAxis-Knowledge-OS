@@ -1,0 +1,120 @@
+name: AAOS macOS arm64 Core once (reconstructed candidate)
+
+# This workflow is review-only until the owner separately approves the exact
+# candidate SHA and one ordinary creation of the specified new diagnostic ref.
+# No dispatch, pull request, release, artifact upload, signing, or Tauri build.
+on:
+  push:
+    branches: [work/aaos-macos-arm64-core-once-recovered-20261231]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaos-macos-arm64-core-once-recovered-20261231
+  cancel-in-progress: false
+
+jobs:
+  macos-arm64-core-once:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/work/aaos-macos-arm64-core-once-recovered-20261231' &&
+      github.event.ref == github.ref &&
+      github.event.created == true &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.workflow_sha == github.sha &&
+      github.run_attempt == '1' && github.run_number == '1'
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      MAC_ONEOFF_REF: refs/heads/work/aaos-macos-arm64-core-once-recovered-20261231
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      RUST_VERSION: 1.100.1-aarch64-apple-darwin
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_TERM_COLOR: never
+      PYTHONDONTWRITEBYTECODE: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Refuse any other event, attempt, host or Xcode
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import json, os
+          event = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
+          assert os.environ['GITHUB_REPOSITORY'] == 'DTALEX66/ArcheAxis-Knowledge-OS'
+          assert event['repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          assert event['repository']['private'] is False
+          assert os.environ['GITHUB_EVENT_NAME'] == 'push'
+          assert os.environ['GITHUB_REF'] == os.environ['MAC_ONEOFF_REF'] == event['ref']
+          assert event['created'] is True and event['deleted'] is False and event['forced'] is False
+          assert event['before'] == '0' * 40
+          assert event['after'] == os.environ['GITHUB_SHA'] == os.environ['GITHUB_WORKFLOW_SHA']
+          assert os.environ['GITHUB_RUN_ATTEMPT'] == os.environ['GITHUB_RUN_NUMBER'] == '1'
+          print('FIRST_PUBLIC_ORDINARY_REF_CREATION', os.environ['GITHUB_SHA'])
+          PY
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          test "${RUNNER_ARCH}" = ARM64
+          sw_vers -productVersion | grep -E '^15([.]|$)'
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version | tee "$RUNNER_TEMP/aaos-xcode-version.txt"
+          grep -Fx 'Xcode 16.4' "$RUNNER_TEMP/aaos-xcode-version.txt"
+          xcrun --sdk macosx --show-sdk-version
+      - name: Checkout exact ordinary creation SHA
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Verify checked out source identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD^{tree}
+      - name: Install exact Python arm64
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.10'
+          architecture: arm64
+          check-latest: false
+      - name: Verify installed Python and run 35 read-only Mac resource/path tests
+        run: |
+          set -euo pipefail
+          python -I -B - <<'PY'
+          import platform, sys
+          assert sys.version_info[:3] == (3, 12, 10)
+          assert platform.system() == 'Darwin' and platform.machine() == 'arm64'
+          print('PINNED_PYTHON', sys.version.split()[0], platform.machine())
+          PY
+          python -B -m unittest discover -v -s tests -p 'test_macos_*.py' 2>&1 | tee "$RUNNER_TEMP/aaos-macos-path-tests.txt"
+          grep -E '^Ran 35 tests in ' "$RUNNER_TEMP/aaos-macos-path-tests.txt"
+          grep -Fx 'OK' "$RUNNER_TEMP/aaos-macos-path-tests.txt"
+      - name: Install exact Rust arm64 toolchain without a fallback
+        run: |
+          set -euo pipefail
+          command -v rustup
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustc "+$RUST_VERSION" -vV | tee "$RUNNER_TEMP/aaos-rust-version.txt"
+          grep -E '^rustc 1[.]100[.]1 ' "$RUNNER_TEMP/aaos-rust-version.txt"
+          grep -Fx 'host: aarch64-apple-darwin' "$RUNNER_TEMP/aaos-rust-version.txt"
+      - name: Locked existing real Core launch and shutdown integration tests only
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/aaos-macos-core-once-target"
+          cargo "+$RUST_VERSION" test --locked --target aarch64-apple-darwin -p archeaxis-api --test launch_auth --test session_shutdown_process -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/aaos-macos-core-tests.txt"
+          grep -E '^test result: ok[.] 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$RUNNER_TEMP/aaos-macos-core-tests.txt"
+          grep -E '^test result: ok[.] 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;' "$RUNNER_TEMP/aaos-macos-core-tests.txt"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          printf '%s\n' 'CORE_TESTS_ONLY; APP_BUNDLE/TAURI/WORKER_RUNTIME/INSTALL/RELEASE=NOT_RUN'
