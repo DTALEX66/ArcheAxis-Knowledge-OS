@@ -1,0 +1,45 @@
+{
+ "schema": "archeaxis.history-archive-index/v1",
+ "archived_on": "2026-12-31",
+ "branch": "archive/aaos-history",
+ "branch_parent": "d8177681677b39ec057af78a9ae1731eeb9d8aa3",
+ "source_bundle": {
+  "name": "AAOS-private-dde911ca-to-5e5eecb-recovery-20261231.bundle",
+  "bytes": 70289184,
+  "sha256": "A7DA182615E2BE2CBF61E5D3A0715EA882EC31F6C2F9EF7460FBD749BC1D7ABE",
+  "bundle_ref": "refs/heads/recovered-private-5e5eecb"
+ },
+ "base": "dde911ca434743d0312481afa4bd377a9e2c3ef1",
+ "head": "5e5eecb913d3c819d5f15134b2d34eb9b771f2ae",
+ "tree": "23bf4266c8b2d060ef05c84d87b2690e40406192",
+ "commits": [
+  {
+   "sha": "a3cc5af43d24d4c13a15cb2b4ef1d5238334674b",
+   "date": "2026-12-31 13:00:19 +0800",
+   "author": "DTALEX66 <151195992+DTALEX66@users.noreply.github.com>",
+   "subject": "feat(onboarding): guide the first edit and contextual tasks across seven areas"
+  },
+  {
+   "sha": "cf1c49119ce012967167e1aa8a8317d5c9b62ea4",
+   "date": "2026-12-30 22:51:06 -0700",
+   "author": "AAOS isolated candidate <aaos@local.invalid>",
+   "subject": "Integrate private AAOS onboarding, workflow, material and wallpaper acceptance candidate"
+  },
+  {
+   "sha": "6ee651bac7d2f6155059a9655f7f75402b269f8f",
+   "date": "2026-12-30 23:18:06 -0700",
+   "author": "AAOS isolated candidate <aaos@local.invalid>",
+   "subject": "Set silver original wallpaper default and close targeted appearance regression gates"
+  },
+  {
+   "sha": "5e5eecb913d3c819d5f15134b2d34eb9b771f2ae",
+   "date": "2026-12-30 23:31:32 -0700",
+   "author": "Codex <codex@openai.com>",
+   "subject": "Compact confirmed complete short AI asset lists without compressing active workflows"
+  }
+ ],
+ "pending_unrelated": {
+  "note": "README 提及的 Windows/PDF 候选 50fbca9、eeb6b6b0、dd98b396 不在本恢复包内，也未在远端可见；仍待 W01/PDF 专线验收后归档。",
+  "candidates": ["50fbca958d54b4499df8a1a6f7b060d173ce3e4a", "eeb6b6b0ba2e4e9c225bf7d938d8847677519bee", "dd98b396"]
+ }
+}
