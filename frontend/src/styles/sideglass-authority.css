@@ -1910,6 +1910,19 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       & > [data-sideglass-managed-rail] {position:absolute;inset-block-start:0;inset-inline-start:0;grid-row:auto}
       & > .stitch-ai-context-layout:not([hidden]) {align-self:stretch;min-block-size:0;max-block-size:100%;grid-template-rows:minmax(0,1fr)}
     }
+    /* The existing empty/failure asset surface is content-sized even on a wide
+       desk. A saved/current selection, any dirty editor or retained grant/packet
+       stays in the full-height paired work row above. The rail stays managed. */
+    html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="13"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-assets-header="true"]:has(> .stitch-ai-context-layout:not([hidden]) > .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-context-layout:not([hidden]) > .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):has(> .stitch-ai-context-layout:not([hidden]) > .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-ai-empty, > .stitch-ai-context-layout:not([hidden]) > .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-queue-toolbar > .aaos-read-recovery[data-read-failed="true"]):not(:has(> .stitch-ai-context-layout:not([hidden]) > .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) {
+      block-size:auto;max-block-size:none;align-self:start;grid-template-rows:auto;
+      & > .stitch-ai-context-layout:not([hidden]) {
+        align-self:start;max-block-size:none;grid-template-rows:auto;
+        & > .stitch-ai-asset-workspace:not([hidden]) {
+          align-self:start;max-block-size:none;grid-template-rows:auto;overflow:visible;
+        }
+        & .tide-ai-overview {max-block-size:none;overflow:visible}
+      }
+    }
   }
 }
 @media (min-width:1240px) and (min-height:640px) {

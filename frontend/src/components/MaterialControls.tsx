@@ -12,6 +12,7 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
   const revision=useRef(0);
   const input=useRef<HTMLInputElement>(null);
   const videoInput=useRef<HTMLInputElement>(null);
+  const missingBuiltin=value.kind==='video'&&!!value.builtinWallpaper&&!builtinWallpaperAvailable(value.builtinWallpaper);
   const invalidate=()=>{revision.current++;setLoading(false);};
   useEffect(()=>{setLoading(false);return()=>{revision.current++;};},[value,section]);
   const update=(patch:Partial<Finish>)=>{
@@ -53,10 +54,10 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
   }
   return section==='背景'?<div className="finish-controls">
     <h4 className="aaos-background-heading">背景</h4>
-    <div className="finish-options aaos-background-kind"><GlassSegmentedControl ariaLabel="背景类型" options={[{value:'pearl',label:'默认背景'},{value:'solid',label:'纯色'},{value:'gradient',label:'渐变'}] as const} value={['image','video'].includes(value.kind)||(value.kind==='pearl'&&canvas.toLowerCase()!==defaultCanvas.toLowerCase())?undefined:value.kind as 'pearl'|'solid'|'gradient'} onValueChange={selectKind}/></div>
+    <div className="finish-options aaos-background-kind"><GlassSegmentedControl ariaLabel="背景类型" options={[{value:'pearl',label:'默认背景'},{value:'solid',label:'纯色'},{value:'gradient',label:'渐变'}] as const} value={value.kind==='video'&&value.builtinWallpaper==='silver'&&canvas.toLowerCase()===defaultCanvas.toLowerCase()?'pearl':value.kind==='solid'||value.kind==='gradient'?value.kind:undefined} onValueChange={selectKind}/></div>
     {builtinWallpaperOptions.some(item=>builtinWallpaperAvailable(item.value))&&<div className="aaos-background-file">
       <AaosSelect<BuiltinWallpaperId|''> label="内置动态背景" value={value.builtinWallpaper??''} options={[{value:'',label:'选择内置主题'},...builtinWallpaperOptions.filter(item=>builtinWallpaperAvailable(item.value))]} onValueChange={chooseBuiltin}/>
-      <small>原版银雾／杏光／碧流／暮紫 · 本机资源 · 静态封面随同主题</small>
+      <small>默认：银雾。其余为杏光、碧流、暮紫 · 本机原版 · 静态封面随同主题</small>
     </div>}
     <div className="aaos-background-file">
       <button type="button" className="aaos-background-file-button" onClick={()=>input.current?.click()}>{value.kind==='image'?'更换本机背景图':'选择本机背景图'}</button>
@@ -69,7 +70,7 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
       <button type="button" className="aaos-background-file-button" onClick={()=>videoInput.current?.click()}>{value.kind==='video'&&!value.builtinWallpaper?'更换本机动态背景':'选择本机动态背景'}</button>
       <input ref={videoInput} aria-label="本机动态背景文件" tabIndex={-1} type="file" hidden accept="video/mp4,video/webm,.mp4,.webm" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadVideo(file);}}/>
       <small>MP4/WebM · 本机静音循环 · 低硬件或系统减少动效时停在静态封面 · 动态玻璃使用轻量边缘</small>
-      {value.kind==='video'&&<button type="button" onClick={()=>update({videoPaused:!value.videoPaused})}>{value.videoPaused?'播放动态背景':'暂停动态背景'}</button>}
+      {value.kind==='video'&&!missingBuiltin&&<button type="button" onClick={()=>update({videoPaused:!value.videoPaused})}>{value.videoPaused?'播放动态背景':'暂停动态背景'}</button>}
     </div>
     {loading&&<div className="aaos-background-loading"><span role="status">正在读取本机背景…</span><button type="button" onClick={()=>{invalidate();setError('');}}>取消读取</button></div>}
     {(value.kind==='solid'||value.kind==='gradient')&&<div className="aaos-gradient-stop"><span>{value.kind==='solid'?'纯色背景':'渐变起点'} · {canvas}</span><ColorPickerTrigger label={value.kind==='solid'?'纯色背景':'渐变起点'} value={canvas} fallback={defaultCanvas} expanded={canvasPickerExpanded} onClick={event=>onPickCanvas(value.kind==='solid'?'纯色背景':'渐变起点',event)}/></div>}

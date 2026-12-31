@@ -471,21 +471,21 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
-    --aaos-backplate-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.76' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.026'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='96' height='96' fill='white' filter='url(%23n)'/%3E%3C/svg%3E");
-    --aaos-backplate-radiance:linear-gradient(164deg,#ffffff27 0%,#ffffff0a 19%,transparent 38%,transparent 80%,#ffffff13 100%);
-    --aaos-backplate-tint:linear-gradient(148deg,
+    --sideglass-backplate-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.76' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.026'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='96' height='96' fill='white' filter='url(%23n)'/%3E%3C/svg%3E");
+    --sideglass-backplate-radiance:linear-gradient(164deg,#ffffff27 0%,#ffffff0a 19%,transparent 38%,transparent 80%,#ffffff13 100%);
+    --sideglass-backplate-tint:linear-gradient(148deg,
       color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-a,79%) - 14%),100%),transparent) 0%,
       color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-b,53%) - 7%),100%),transparent) 34%,
       color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-c,53%) - 10%),100%),transparent) 65%,
       color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-d,69%) - 12%),100%),transparent) 100%);
-    --business-plane:var(--aaos-backplate-grain),var(--aaos-backplate-radiance),var(--aaos-backplate-tint);
+    --business-plane:var(--sideglass-backplate-grain),var(--sideglass-backplate-radiance),var(--sideglass-backplate-tint);
     --business-edge-shine:linear-gradient(141deg,#ffffffd2 0%,#ffffffa0 14%,#ffffff34 33%,#ffffff14 61%,#ffffff76 85%,#ffffffb0 100%);
     --sideglass-pane-film-opacity:.68;
   }
   html[data-aaos-theme="black"]:is([data-aaos-neutral-dark-business],:not([data-aaos-neutral-dark-business]))[data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
-    --aaos-backplate-radiance:linear-gradient(159deg,#ffffff0d 0%,#ffffff07 18%,transparent 41%,transparent 81%,#ffffff09 100%);
-    --business-plane:var(--aaos-backplate-grain),var(--aaos-backplate-radiance),var(--aaos-backplate-tint);
+    --sideglass-backplate-radiance:linear-gradient(159deg,#ffffff0d 0%,#ffffff07 18%,transparent 41%,transparent 81%,#ffffff09 100%);
+    --business-plane:var(--sideglass-backplate-grain),var(--sideglass-backplate-radiance),var(--sideglass-backplate-tint);
     --business-edge-shine:linear-gradient(140deg,#ffffff69 0%,#ffffff35 14%,#ffffff12 40%,#ffffff08 65%,#ffffff2f 87%,#ffffff53 100%);
     --sideglass-pane-film-opacity:.28;
   }
@@ -511,30 +511,55 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 
 /* Conservative opaque fallback for engines where the transparency media
-   feature is genuinely unknown. Never infer a user preference from that. */
+   feature is genuinely unknown. Never infer a user preference from that.
+   The material values are shared by peers and the two existing outer owners
+   (selected history and idle AI assets). Keep their selector lists separate:
+   nesting the high-specificity idle selector with generic peers could make
+   nested pseudo-elements override an intentionally transparent inner peer. */
 @media (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
+    --sideglass-compat-color:color-mix(in srgb,var(--commercial-panel) 68%,#d3d6db);
+    --sideglass-compat-fill:linear-gradient(151deg,color-mix(in srgb,var(--commercial-panel) 76%,#d4d6db),color-mix(in srgb,var(--commercial-panel) 68%,#d3d6db) 42%,color-mix(in srgb,var(--commercial-panel) 64%,#d1d5dc) 100%);
+    --sideglass-compat-shadow:inset 0 1px 1px #ffffff40,inset 0 -1px 1px #00000015;
+    --sideglass-compat-rim:linear-gradient(139deg,#ffffff9d 0%,#ffffff2c 24%,#ffffff0b 59%,#ffffff54 88%,#ffffff14 100%);
+  }
+  html[data-aaos-theme="black"][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
+    --sideglass-compat-color:var(--commercial-panel);
+    --sideglass-compat-fill:linear-gradient(151deg,color-mix(in srgb,var(--commercial-panel) 97%,#fff),var(--commercial-panel) 42%,color-mix(in srgb,var(--commercial-panel) 98%,#000) 100%);
+    --sideglass-compat-shadow:inset 0 1px 1px #ffffff25,inset 0 -1px 1px #00000040;
+    --sideglass-compat-rim:linear-gradient(139deg,#ffffff65 0%,#ffffff1f 24%,#ffffff05 59%,#ffffff39 88%,#ffffff10 100%);
+  }
   html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page]
   [data-business-glass-frame="peer"]:not(.stitch-settings-general,[hidden]) {
-    /* Pearl-gray, fully opaque neutral matte. Avoid a featureless white board. */
-    background-color:color-mix(in srgb,var(--commercial-panel) 68%,#d3d6db);
-    background-image:linear-gradient(151deg,color-mix(in srgb,var(--commercial-panel) 76%,#d4d6db),color-mix(in srgb,var(--commercial-panel) 68%,#d3d6db) 42%,color-mix(in srgb,var(--commercial-panel) 64%,#d1d5dc) 100%);
+    background-color:var(--sideglass-compat-color);
+    background-image:var(--sideglass-compat-fill);
     backdrop-filter:none;
     border-color:var(--commercial-edge);
-    box-shadow:inset 0 1px 1px #ffffff40,inset 0 -1px 1px #00000015;
+    box-shadow:var(--sideglass-compat-shadow);
     & > .optical-film {visibility:hidden}
     &::before {display:none}
     &::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:.95px;
-      background:linear-gradient(139deg,#ffffff9d 0%,#ffffff2c 24%,#ffffff0b 59%,#ffffff54 88%,#ffffff14 100%);
+      background:var(--sideglass-compat-rim);
       mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;}
   }
-  html[data-aaos-theme="black"][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
-  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page]
-  [data-business-glass-frame="peer"]:not(.stitch-settings-general,[hidden]) {
-    background-color:var(--commercial-panel);
-    background-image:linear-gradient(151deg,color-mix(in srgb,var(--commercial-panel) 97%,#fff),var(--commercial-panel) 42%,color-mix(in srgb,var(--commercial-panel) 98%,#000) 100%);
-    box-shadow:inset 0 1px 1px #ffffff25,inset 0 -1px 1px #00000040;
-    &::after {background:linear-gradient(139deg,#ffffff65 0%,#ffffff1f 24%,#ffffff05 59%,#ffffff39 88%,#ffffff10 100%)}
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"]:not([hidden]),
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) > .stitch-ai-asset-workspace:not([hidden]) {
+    position:relative;isolation:isolate;
+    background-color:var(--sideglass-compat-color);
+    background-image:var(--sideglass-compat-fill);
+    backdrop-filter:none;
+    border-color:var(--commercial-edge);
+    box-shadow:var(--sideglass-compat-shadow);
+    & > .optical-film {visibility:hidden}
+    &::before {display:none}
+    &::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:.95px;
+      background:var(--sideglass-compat-rim);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;}
   }
 }
 /* Actual preference overrides the fallback even if a previously installed
@@ -543,6 +568,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page]
   [data-business-glass-frame="peer"]:not(.stitch-settings-general,[hidden]) {
+    background-image:none;backdrop-filter:none;box-shadow:none;
+    &::before,&::after {display:none}
+  }
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"]:not([hidden]),
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) > .stitch-ai-asset-workspace:not([hidden]) {
     background-image:none;backdrop-filter:none;box-shadow:none;
     &::before,&::after {display:none}
   }

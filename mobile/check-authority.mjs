@@ -177,15 +177,21 @@ function writeFixtureJson(fixtureDir, rel, value) {
   writeJson(join(fixtureDir, rel), value)
 }
 
-// Static guard that the fixed URL slots really are the ones the unchanged
-// mobile P0 interface requests, and that sw.js caches exactly the served set.
+// Static guard for active artwork, retired automatic wallpaper exclusion,
+// and the exact retained historical cache/route set.
 function checkUnchangedAppMapping() {
   const css = readFileSync(join(root, 'mobile', 'app.css'), 'utf8')
   const js = readFileSync(join(root, 'mobile', 'app.js'), 'utf8')
   const sw = readFileSync(join(root, 'mobile', 'sw.js'), 'utf8')
-  assert.match(css, /--hero:url\(\/lake\.webp\)/, 'app.css glass hero must be /lake.webp')
-  assert.match(css, /data-aaos-surface-style=classic-flat\].*--hero:url\(\/sea\.webp\)/, 'app.css white flat hero must be /sea.webp')
-  assert.match(css, /--hero:url\(\/night\.webp\)/, 'app.css dark hero must be /night.webp')
+  // The owner retired the old automatic wallpaper. Keep the original seven
+  // assets in the manifest, route table and cache gate below, while denying
+  // any active default/fallback reference to the three historical images.
+  const runtimeJs=js.slice(js.indexOf('// END GENERATED DESKTOP APPEARANCE'))
+  assert.ok(runtimeJs.startsWith('// END GENERATED DESKTOP APPEARANCE'))
+  assert.match(css,/html\[data-mobile-wallpaper-ready=false\] #appearance-wall\{background:var\(--bg\)\}/,'mobile neutral loading fallback required')
+  assert.doesNotMatch(css,/url\(\/(?:lake|sea|night)\.webp\)/,'retired automatic mobile wallpaper CSS must not return')
+  assert.doesNotMatch(runtimeJs,/(?:lake|sea|night)\.webp|usesApprovedSideglass/,'retired automatic mobile wallpaper runtime must not return')
+  assert.match(runtimeJs,/const src=f\.kind==='image'&&f\.image\?f\.image:undefined/,'explicit local image remains the only media source')
   const artBlock = js.match(/const art=i=>\(\{([^}]+)\}\[i\.kind\]\)/)
   assert.ok(artBlock, 'app.js art(kind) mapping not found; recheck VISUAL_SLOTS before changing the contract')
   const pairs = [...artBlock[1].matchAll(/(\w+):'(\w+)'/g)]
@@ -197,8 +203,8 @@ function checkUnchangedAppMapping() {
   referenced.add('/brand-icon.png')
   assert.ok(js.includes("asset('brand-glass.png')"))
   referenced.add('/brand-glass.png')
-  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/lake.webp', '/leaf.webp', '/night.webp', '/sea.webp', '/wave.webp'].sort(),
-    'mobile visual source references image URLs outside the fixed contract table')
+  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/leaf.webp', '/wave.webp'].sort(),
+    'mobile active business art must stay on four declared visual slots and brand files')
   assert.match(sw, /const version='aaos-mobile-v1'/, 'sw.js must keep the placeholder version replaced by the route build digest')
   const cacheBlock = sw.match(/const cacheFiles=(\[[^\]]+\])/)
   assert.ok(cacheBlock, 'sw.js cacheFiles not found')
@@ -221,7 +227,7 @@ async function main() {
   note('current SUP-044 authority accepted (decision/supersession/visual_input+brand hashes)', authority.decision + ' · ' + authority.version)
 
   checkUnchangedAppMapping()
-  note('unchanged mobile app image slots match the fixed contract table and sw.js cache set')
+  note('neutral mobile default and unchanged active business art verified; all seven historical visual cache slots retained')
 
   // 2. Current manifest: brand must verify; missing DOT/MUSE visuals fail closed.
   const manifest = verifyManifest(root, authority)

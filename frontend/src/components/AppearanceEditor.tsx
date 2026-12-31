@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { DEFAULT_PALETTES, encodePalette, HEX_COLOR, MAX_PALETTE_JSON, paletteError, PALETTE_FIELDS, parsePalette, type Palette } from "../design-system/appearance";
+import { DEFAULT_PALETTES, encodePalette, HEX_COLOR, MAX_PALETTE_JSON, paletteError, restoreDefaultBackgroundPalette, PALETTE_FIELDS, parsePalette, type Palette } from "../design-system/appearance";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 
 import { useOpticalImageFailure } from '../design-system/OpticalLayer';
+import { builtinWallpaperAvailable } from '../design-system/builtinWallpapers';
 import { deleteStagedWallpaperVideo } from '../design-system/wallpaperAssets';
-import { baseFinish } from '../design-system/material';
+import { baseFinish, defaultWallpaperFinish } from '../design-system/material';
 import { MaterialControls } from './MaterialControls';
 import { GlassSegmentedControl } from '../design-system/GlassControls';
 import { ColorPickerTrigger, SharedColorPicker } from './SharedColorPicker';
@@ -46,6 +47,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
   const importInput = useRef<HTMLInputElement>(null);
   const edited = draft?.palette ?? saved ?? base;
   const error = draft ? paletteError(edited, theme) : null;
+  const builtinMissing=edited.finish?.kind==='video'&&!!edited.finish.builtinWallpaper&&!builtinWallpaperAvailable(edited.finish.builtinWallpaper);
   useEffect(() => () => { importRevision.current++; setPreview(theme); }, [setPreview, theme]);
   // Retained settings tabs keep local edits, not an invisible global preview.
   useEffect(() => { setPreview(theme, active ? draft?.palette : undefined); }, [active, draft, setPreview, theme]);
@@ -65,14 +67,14 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
     setDraft({ palette: named, reset });
     setMessage("");
   };
-  const colorValue = (key: PickerKey) => key === "stop" ? (edited.finish ?? baseFinish).stop : edited[key];
+  const colorValue = (key: PickerKey) => key === "stop" ? (edited.finish ?? defaultWallpaperFinish).stop : edited[key];
   const showPicker = (key: PickerKey, label: string, fallback: string, event: MouseEvent<HTMLButtonElement>) => {
     pickerTrigger.current = event.currentTarget;
     setPicker({key,label,fallback,previous:colorValue(key),previousReset:draft?.reset??false,wasEditing:!!draft,serial:++pickerSerial.current});
     setPickerOpen(true);
   };
   const setColor = (key:PickerKey,next:string,reset=false) => {
-    if(key==="stop") preview({...edited,finish:{...(edited.finish??baseFinish),stop:next}},reset);
+    if(key==="stop") preview({...edited,finish:{...(edited.finish??defaultWallpaperFinish),stop:next}},reset);
     else preview({...edited,[key]:next},reset);
   };
   const finishPicker = (keep:boolean) => {
@@ -102,10 +104,8 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
     toggle.current?.focus();
   };
   function restoreDefaultBackground(){
-    // Stock wallpaper requires both pearl mode and theme-default canvas.
-    // Restore only background, preserving other palette and material fields.
-    const {image:_image,videoId:_id,videoPoster:_poster,videoPaused:_pause,builtinWallpaper:_builtin,...finish}=edited.finish??baseFinish;
-    preview({...edited,canvas:base.canvas,finish:{...finish,kind:'pearl'}});
+    // Only restore the background; preserve other palette/material fields.
+    preview(restoreDefaultBackgroundPalette(edited,theme));
   }
   async function importFile(file?: File) {
     if (!file) return;
@@ -137,7 +137,8 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
         {draft ? "关闭并取消调色" : "编辑配色"}
       </button>
     </header>
-    {(imageFailed || backgroundRecovered) && <p className="appearance-warning" role="alert">背景资源无法读取，已使用静态封面或当前配色底色。可重新选择本机背景。</p>}
+    {builtinMissing&&<p className="appearance-warning">内置动态背景原版未安装，当前使用主题纯色底色。</p>}
+    {((imageFailed&&!builtinMissing) || backgroundRecovered) && <p className="appearance-warning" role="alert">背景资源无法读取，已使用静态封面或当前配色底色。可重新选择本机背景。</p>}
     <div id={id + "-controls"} className="appearance-direct-controls">
         <GlassSegmentedControl ariaLabel="外观项目" className="finish-options" options={['背景','颜色','玻璃'] as const} value={section} onValueChange={setSection}/>
         {section==='颜色'?<>
@@ -151,7 +152,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
               aria-invalid={!HEX_COLOR.test(edited[key])} onChange={event => preview({ ...edited, [key]: event.target.value })} />
           </div>)}
         </div>
-        </>:<MaterialControls key={materialEpoch} value={edited.finish ?? baseFinish} section={section} change={finish=>preview({...edited,finish})}
+        </>:<MaterialControls key={materialEpoch} value={edited.finish ?? defaultWallpaperFinish} section={section} change={finish=>preview({...edited,finish})}
           canvas={edited.canvas} defaultCanvas={base.canvas} onRestoreDefault={restoreDefaultBackground}
           canvasPickerExpanded={pickerOpen&&picker?.key==="canvas"}
           onPickCanvas={(label,event)=>showPicker("canvas",label,base.canvas,event)}

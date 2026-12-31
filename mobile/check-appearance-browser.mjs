@@ -105,13 +105,12 @@ async function choose(style,mode,modify){
  await p.locator('#appearance-dialog').waitFor({state:'hidden'})
  await ready()
 }
-// Independent oracle from the current approved PC default paint contract.
+// Independent oracle for the owner-approved mobile neutral static default.
+// No old desktop wallpaper or user-owned dynamic PNG is loaded to construct it.
 async function stockPixels(style,mode){
- const res=await p.evaluate(async({style,mode})=>{
- const c=document.querySelector('#appearance-wall'),w=c.width,h=c.height,other=document.createElement('canvas');other.width=w;other.height=h;const x=other.getContext('2d',{willReadFrequently:true}),im=new Image()
- im.src=style==='classic-flat'?(mode==='black'?'/night.webp':'/sea.webp'):'/lake.webp';await im.decode()
- const scale=Math.max(w/im.naturalWidth,h/im.naturalHeight);x.drawImage(im,(w-im.naturalWidth*scale)/2,(h-im.naturalHeight*scale)/2,im.naturalWidth*scale,im.naturalHeight*scale)
- if(mode==='black'&&style==='sideglass'){x.fillStyle='#050b17';x.globalAlpha=.68;x.fillRect(0,0,w,h)}
+ const res=await p.evaluate(({mode})=>{
+ const c=document.querySelector('#appearance-wall'),w=c.width,h=c.height,other=document.createElement('canvas');other.width=w;other.height=h;const x=other.getContext('2d')
+ x.fillStyle=mode==='black'?'#101012':'#f5f5f7';x.fillRect(0,0,w,h)
  const a=c.getContext('2d').getImageData(0,0,w,h).data,b=x.getImageData(0,0,w,h).data;let differing=0,max=0
  for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d)differing++;if(d>max)max=d}
  return {w,h,differing,max}
@@ -136,6 +135,16 @@ try{
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);await ready()
  assert.equal(await p.locator('html').getAttribute('data-aaos-theme'),'white')
  assert.equal(await p.locator('html').getAttribute('data-aaos-surface-style'),'sideglass')
+ const storedBeforeLegacy=await prefs()
+ const legacyRaw=await p.evaluate(()=>{
+   const raw=JSON.stringify({version:1,white:{name:'历史默认样本',canvas:'#f5f5f7',panel:'#ffffff',text:'#1d1d1f',muted:'#505056',accent:'#0066cc',outline:'#85858a',finish:{kind:'pearl',stop:'#adbddd',angle:125,fit:'cover',x:50,y:50,size:100,veil:75,transparency:42,blur:2,refraction:28,light:65,shadow:24,motion:45,solidControls:false}}})
+   localStorage.setItem('aaos.ui.appearance.v1',raw);return raw
+ })
+ await p.reload();await ready();assert.equal(await p.locator('html').getAttribute('data-mobile-backdrop'),'solid')
+ assert.equal((await prefs())['aaos.ui.appearance.v1'],legacyRaw)
+ record('legacy desktop stock reads as neutral static without rewriting preference',await stockPixels('sideglass','white'))
+ await p.evaluate(saved=>{saved===null?localStorage.removeItem('aaos.ui.appearance.v1'):localStorage.setItem('aaos.ui.appearance.v1',saved)},storedBeforeLegacy['aaos.ui.appearance.v1'])
+ await p.reload();await ready()
  await fixture();const noWrites=await snapshot()
  const names=await p.locator('.card strong').allTextContents()
  for(const [style,mode] of [['sideglass','white'],['sideglass','black'],['classic-flat','white'],['classic-flat','black']]){
@@ -143,7 +152,7 @@ try{
   for(const w of [390,320,540]){
     const g=await shot('AFTER-'+style+'-'+mode+'-'+w,w)
     assert.equal(g.style,style);assert.equal(g.theme,mode==='black'?'dark':'light')
-    assert.equal(g.source,style==='sideglass'?'lake':mode==='black'?'night':'sea')
+    assert.equal(g.source,'solid')
     assert.deepEqual(g.cardNames,names);assert.match(g.resume,/第 2 页/)
     if(style==='sideglass'){
       assert.match(g.frame.background,/linear-gradient/);assert.notEqual(g.frame.edge,'none')
@@ -154,7 +163,7 @@ try{
       assert.equal((g.frame.boxShadow.match(/\binset\b/g)||[]).length,1)
     }
     else {assert.equal(g.frame.background,'none');assert.equal(g.frame.boxShadow,'none');assert.equal(g.frame.blur,'none');assert.equal(g.frame.edge,'none');assert.ok(['none','normal'].includes(g.frame.edgeContent))}
-    if(w===390)record('desktop exact stock wallpaper '+style+' '+mode,await stockPixels(style,mode))
+    if(w===390)record('mobile neutral static default '+style+' '+mode,await stockPixels(style,mode))
   }
   assert.deepEqual(await snapshot(),noWrites)
  }
@@ -194,11 +203,11 @@ try{
  const replaced=JSON.parse((await prefs())['aaos.ui.appearance.v1']).white
  assert.equal(replaced.finish.veil,0)
  await choose('sideglass','white',async()=>{
-  await p.locator('#appearance-background summary').click();await p.locator('#appearance-restore-background').click();await p.waitForFunction(()=>document.documentElement.dataset.mobileBackdrop==='lake')
-  assert.equal(await p.locator('#appearance-background-kind').inputValue(),'pearl')
+  await p.locator('#appearance-background summary').click();await p.locator('#appearance-restore-background').click();await p.waitForFunction(()=>document.documentElement.dataset.mobileBackdrop==='solid')
+  assert.equal(await p.locator('#appearance-background-kind').inputValue(),'solid')
  })
  const restored=JSON.parse((await prefs())['aaos.ui.appearance.v1']).white
- assert.equal(restored.canvas,'#f5f5f7');assert.equal(restored.accent,replaced.accent);assert.equal(restored.panel,replaced.panel);assert.equal(restored.finish.kind,'pearl');assert.equal(restored.finish.veil,0);assert.equal(Object.hasOwn(restored.finish,'image'),false)
+ assert.equal(restored.canvas,'#f5f5f7');assert.equal(restored.accent,replaced.accent);assert.equal(restored.panel,replaced.panel);assert.equal(restored.finish.kind,'solid');assert.equal(restored.finish.veil,0);assert.equal(Object.hasOwn(restored.finish,'image'),false)
  assert.deepEqual(await snapshot(),noWrites);record('default wallpaper restore keeps actual other palette, veil, tone and business state',restored)
  // Explicit adversarial late real decode. Cancel through the real visible
  // control, change background, release native result and await actual close.

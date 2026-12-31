@@ -37,9 +37,11 @@ describe("owner-approved Sideglass presentation",()=>{
   afterEach(()=>{Object.defineProperty(window,"innerWidth",{configurable:true,value:original});});
   it("uses one viewport cover crop without stretching or replacing custom backgrounds",()=>{
     expect(coverImageRect(1536,840,1672,941)).toEqual({x:0,y:(840-941*1536/1672)/2,width:1536,height:941*1536/1672});
-    expect(usesApprovedSideglass(DEFAULT_PALETTES.white,false)).toBe(true);
-    expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,accent:"#225599"},false)).toBe(true);
-    expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,canvas:"#eeeeee"},false)).toBe(false);
+    expect(usesApprovedSideglass(DEFAULT_PALETTES.white,false)).toBe(false);
+    expect(DEFAULT_PALETTES.white.finish).toMatchObject({kind:"video",builtinWallpaper:"silver"});
+    expect(DEFAULT_PALETTES.black.finish).toMatchObject({kind:"video",builtinWallpaper:"silver"});
+    expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,finish:baseFinish},false)).toBe(true); // legacy recognition only; no old media import
+    expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,finish:baseFinish,canvas:"#eeeeee"},false)).toBe(false);
     expect(usesApprovedSideglass({...DEFAULT_PALETTES.white,finish:{...baseFinish,kind:"solid"}},false)).toBe(false);
   });
   it("dismisses on outside input, Escape and navigation, preserving keyboard access",async()=>{

@@ -47,8 +47,8 @@ describe("formal local appearance", () => {
       expect(parsePalette(encodePalette(theme, palette), theme)).toEqual(palette);
       expect(parsePalette(encodePalette(theme, { ...palette, accent: palette.panel }), theme)).toBeNull();
       expect(parsePalette(encodePalette(theme, { ...palette, canvas: "url(https://example.invalid)" }), theme)).toBeNull();
-      expect(parsePalette(encodePalette(theme, palette).replace('"version": 1', '"version": 2'), theme)).toBeNull();
-      expect(parsePalette(encodePalette(theme, palette).replace('"version": 1', '"version": 1, "extra": true'), theme)).toBeNull();
+      expect(parsePalette(encodePalette(theme, palette).replace('"version": 2', '"version": 1'), theme)).toBeNull();
+      expect(parsePalette(encodePalette(theme, palette).replace('"version": 2', '"version": 2, "extra": true'), theme)).toBeNull();
     }
     expect(parsePalette(encodePalette("white", DEFAULT_PALETTES.white), "black")).toBeNull();
   });
@@ -92,7 +92,7 @@ describe("formal local appearance", () => {
     render(tree);
     expect(root.dataset.aaosTheme).toBe("white");
     button("编辑配色"); setAccent("#58408b");
-    await chooseRadix(screen.getByRole("combobox"),"跟随系统");
+    await chooseRadix(screen.getByRole("combobox",{name:"颜色方案"}),"跟随系统");
     expect(root.dataset.aaosTheme).toBe("black");
     expect(accent()).toBe("");
     expect(localStorage.getItem("aaos.ui.theme.v1")).toBe("system");

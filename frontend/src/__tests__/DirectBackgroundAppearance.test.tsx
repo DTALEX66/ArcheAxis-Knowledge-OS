@@ -70,10 +70,10 @@ describe("direct production background entry",()=>{
     expect(readPalettes()).toEqual({});press("保存配色");
     expect(readPalettes().white).toMatchObject({canvas:"#f0f5ff",finish:{kind:"gradient",stop:"#224466",veil:35}});
   });
-  it("default background restores canvas and pearl preserving material/other fields",()=>{
+  it("default background restores canvas and silver preserving material/other fields",()=>{
     savePalettes({white:{...DEFAULT_PALETTES.white,canvas:"#f0f5ff",accent:"#58408b",name:"保留方案",finish:{...baseFinish,kind:"gradient",stop:"#224466",refraction:41,veil:17}}});
     render(tree);press("默认背景");expect(readPalettes().white?.finish?.kind).toBe("gradient");
-    press("保存配色");expect(readPalettes().white).toMatchObject({name:"保留方案",canvas:DEFAULT_PALETTES.white.canvas,accent:"#58408b",finish:{kind:"pearl",refraction:41,veil:17}});
+    press("保存配色");expect(readPalettes().white).toMatchObject({name:"保留方案",canvas:DEFAULT_PALETTES.white.canvas,accent:"#58408b",finish:{kind:"video",builtinWallpaper:"silver",videoPaused:false,refraction:41,veil:17}});
   });
   it("canceling first picker on saved pure background leaves no new draft",async()=>{
     savePalettes({white:{...DEFAULT_PALETTES.white,finish:{...baseFinish,kind:"solid"}}});

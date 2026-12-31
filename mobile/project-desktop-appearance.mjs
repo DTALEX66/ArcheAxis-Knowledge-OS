@@ -24,7 +24,8 @@ const desktopPaint=slice(optical,'export function usesApprovedSideglass','const 
 // never its video decoder, playback, or binary store. Fail if the explicit
 // dynamic branch is moved/changed rather than silently carrying it across.
 const dynamicPaint=slice(desktopPaint,"  } else if(f.kind==='video' && (video||image)) {","  } else if(image && f.kind==='image') {")
-const paint=desktopPaint.replace(dynamicPaint,'')
+const legacySelector=slice(desktopPaint,'export function usesApprovedSideglass','export function coverImageRect')
+const paint=desktopPaint.replace(dynamicPaint,'').replace(legacySelector,'')
   .replace(',video?:HTMLVideoElement','')
   .replace("if(f.kind==='gradient'||f.kind==='image'||f.kind==='video') {","if(f.kind==='gradient'||f.kind==='image') {")
   .replace('  rimSources.delete(source);\n','')
@@ -37,8 +38,10 @@ const editor=read(join(components,'AppearanceEditor.tsx'))
 const finishPatch=controls.split('\n').find(line=>line.includes("update({kind,...(kind==="))?.trim().replace(/;$/, '')??''
 const localPatch=slice(controls,"update({kind:'image',image,...","}); }")+'})'
 const mergeFinish=slice(controls,'    const next={...value,...patch};','    change(next);')
-const restore=slice(editor,'    const {image:_image,videoId:_id,videoPoster:_poster,videoPaused:_pause,builtinWallpaper:_builtin,...finish}=edited.finish??baseFinish;','\n  }').replace('preview(', 'return (')
-if(!finishPatch.includes('Math.min(value.veil,35)')||!localPatch.includes('Math.min(value.veil,35)')||!restore.includes('canvas:base.canvas')||!restore.includes('videoPoster:_poster')||!restore.includes('builtinWallpaper:_builtin'))throw Error('Desktop direct-background transitions changed')
+const appearanceSource=read(join(design,'appearance.ts'))
+if(!editor.includes('preview(restoreDefaultBackgroundPalette(edited,theme));')||
+   !appearanceSource.includes('restoreDefaultWallpaperFinish(palette.finish)'))throw Error('Desktop default background reset changed')
+if(!finishPatch.includes('Math.min(value.veil,35)')||!localPatch.includes('Math.min(value.veil,35)'))throw Error('Desktop direct-background transitions changed')
 // Reuse the exact PC conservative local wallpaper/material readability
 // algorithms. Only existing phone owner selectors and centered canvas viewport
 // coordinate origin differ; no alternate palette, luminance or optical formula.
@@ -60,16 +63,27 @@ const mobileBuiltinIds=builtinOptions+builtinValidator
 if(builtinIds.length!==4||new Set(builtinIds).size!==4||mobileBuiltinIds.includes('import.meta')||
    mobileBuiltinIds.includes('assets/')||!builtinValidator.includes('builtinWallpaperOptions.some'))throw Error('Desktop built-in wallpaper ID projection changed')
 // The shared wallpaper reader accepts the real canvas viewport directly.
-const entry=`import {DEFAULT_PALETTES,PALETTE_FIELDS,paletteError as desktopPaletteError,readPalettes as desktopReadPalettes,savePalettes as desktopSavePalettes,type Palette} from "./appearance";
+const entry=`import {DEFAULT_PALETTES as DESKTOP_DEFAULT_PALETTES,PALETTE_FIELDS,paletteError as desktopPaletteError,readPalettes as desktopReadPalettes,savePalettes as desktopSavePalettes,restoreDefaultBackgroundPalette as desktopRestoreDefaultBackgroundPalette,type Palette} from "./appearance";
 import {baseFinish,validFinish as desktopValidFinish,type Finish} from "./material";
 import {toneColor,type AmbientTone,type SurfaceStyle} from "./surfaceAppearance";
 type Scene={colors:Palette;dark:boolean;source:HTMLCanvasElement;surfaceStyle:SurfaceStyle;ambientTone:AmbientTone};
+// Mobile's neutral static background is a deliberate projection boundary,
+// not the original desktop video's still image or a separately painted theme.
+function staticPalette(palette:Palette):Palette {
+ if(palette.finish?.kind!=="video")return palette;
+ const {videoId,videoPoster,videoPaused,builtinWallpaper,...finish}=palette.finish;
+ return {...palette,finish:{...finish,kind:"solid"}};
+}
+export const DEFAULT_PALETTES={
+ white:staticPalette(DESKTOP_DEFAULT_PALETTES.white),
+ black:staticPalette(DESKTOP_DEFAULT_PALETTES.black),
+};
 ${paint}
 export {paint};
 function mergedFinish(value:Finish,patch:Partial<Finish>){${mergeFinish}return next;}
 export function chooseBackgroundKind(value:Finish,kind:'solid'|'gradient'){const update=(patch:Partial<Finish>)=>mergedFinish(value,patch);return ${finishPatch.trim()};}
 export function chooseLocalImage(value:Finish,image:string){const update=(patch:Partial<Finish>)=>mergedFinish(value,patch);return ${localPatch.trim()};}
-export function restoreDefaultBackgroundPalette(edited:Palette,theme:'white'|'black'){const base=DEFAULT_PALETTES[theme];${restore}}
+export function restoreDefaultBackgroundPalette(edited:Palette,theme:'white'|'black'){return staticPalette(desktopRestoreDefaultBackgroundPalette(edited,theme));}
 export {mountWallpaperReadability} from "./wallReadability";
 export {mountMaterialReadability} from "./mobile-material-readability-projection";
 export function applyMaterial(scene:Scene,root:HTMLElement,image?:HTMLImageElement){ const f=scene.colors.finish??baseFinish;
@@ -82,10 +96,7 @@ export function readPalettes(...args:Parameters<typeof desktopReadPalettes>){
  const values=desktopReadPalettes(...args);
  for(const theme of ["white","black"] as const){
   const palette=values[theme];
-  if(palette?.finish?.kind==="video"){
-   const {videoId,videoPoster,videoPaused,builtinWallpaper,...finish}=palette.finish;
-   values[theme]={...palette,finish:{...finish,kind:"solid"}};
-  }
+  if(palette)values[theme]=staticPalette(palette);
  }
  return values;
 }
@@ -95,7 +106,7 @@ export function savePalettes(...args:Parameters<typeof desktopSavePalettes>){
 }
 export function validFinish(value:unknown,local=false):value is Finish{return desktopValidFinish(value,local)&&value.kind!=="video";}
 export function paletteError(palette:Palette,theme:"white"|"black"){return palette.finish?.kind==="video"?"动态背景仅在桌面可用。":desktopPaletteError(palette,theme);}
-export {DEFAULT_PALETTES,PALETTE_FIELDS,applyPalette,accentInk} from "./appearance";
+export {PALETTE_FIELDS,applyPalette,accentInk} from "./appearance";
 export {baseFinish,limits,localBackground} from "./material";
 export {readSurfaceAppearance,persistSurfaceAppearance,applySurfaceAppearance,TONE_LIMITS,neutralTone,validAmbientTone} from "./surfaceAppearance";
 export {readThemeMode,resolveTheme,writeThemePreference,SYSTEM_THEME_QUERY} from "./theme";`
@@ -136,9 +147,27 @@ for(const id of builtinIds){
    contract.savePalettes({black:{...staticPalette,finish:{...staticPalette.finish,builtinWallpaper:id}}},store)||
    stored!==original||!contract.savePalettes({black:staticPalette},store))throw Error('Mobile built-in static appearance boundary changed: '+id)
 }
+// Default on a fresh install, restored defaults and legacy desktop stock
+// both use the mobile neutral fill; preserving explicit user history remains
+// a separate invariant (including the original image bytes).
+for(const theme of ['white','black']){
+ const palette=contract.DEFAULT_PALETTES[theme]
+ const rawLegacy=JSON.stringify({version:1,[theme]:{...palette,finish:{...contract.baseFinish}}})
+ stored=rawLegacy
+ const migrated=contract.readPalettes(store)[theme]
+ const custom={...palette,canvas:theme==='white'?'#f0f5ff':'#111214',finish:{...contract.baseFinish,kind:'image',image:'data:image/jpeg;base64,/9j/AAAA',veil:17}}
+ const rawCustom=JSON.stringify({version:1,[theme]:custom})
+ stored=rawCustom
+ const explicit=contract.readPalettes(store)[theme]
+ const reset=contract.restoreDefaultBackgroundPalette({...custom,accent:palette.accent},theme)
+ if(palette.finish?.kind!=='solid'||!contract.validFinish(palette.finish,true)||
+   migrated?.finish?.kind!=='solid'||explicit?.finish?.kind!=='image'||explicit.finish.image!==custom.finish.image||explicit.canvas!==custom.canvas||
+   stored!==rawCustom||reset.canvas!==palette.canvas||reset.finish?.kind!=='solid'||reset.finish.veil!==17||
+   ['videoId','videoPoster','videoPaused','builtinWallpaper','image'].some(k=>Object.hasOwn(reset.finish,k)))throw Error('Mobile neutral default or explicit image migration changed: '+theme)
+}
 const generatedJs=result.outputFiles[0].text
 if(generatedJs.includes('builtin-wallpapers/')||generatedJs.includes('sourceArchiveSha256')||
-   generatedJs.includes('import.meta.glob')||generatedJs.includes('HTMLVideoElement'))throw Error('Mobile projection contains desktop media implementation')
+   generatedJs.includes('import.meta.glob')||generatedJs.includes('HTMLVideoElement')||generatedJs.includes('usesApprovedSideglass'))throw Error('Mobile projection contains desktop media implementation')
 console.log('Desktop local video and all four built-in wallpaper preferences are read as static mobile color only; mobile writes reject dynamic media.')
 const cssAuthority=read(join(styles,'sideglass-authority.css'))
 const businessAuthority=read(join(styles,'business-glass.css'))

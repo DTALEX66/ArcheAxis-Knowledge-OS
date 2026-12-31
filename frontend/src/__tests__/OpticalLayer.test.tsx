@@ -1,7 +1,7 @@
 import {afterEach,expect,it} from 'vitest';
 import {cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {displacementMap} from '../design-system/liquidGeometry';
-import {baseFinish,validFinish,localBackground} from '../design-system/material';
+import {baseFinish,defaultWallpaperFinish,validFinish,localBackground} from '../design-system/material';
 import {DEFAULT_PALETTES,encodePalette,parsePalette,readPalettes} from '../design-system/appearance';
 import {ThemeProvider} from '../design-system/ThemeProvider';
 import {AppearanceEditor} from '../components/AppearanceEditor';
@@ -43,7 +43,7 @@ it('warps the rim inward on both axes, leaves the center neutral',()=>{
 it('round trips v2 glass on both bases and rejects unknown fields, URLs and out-of-range parameters',()=>{
  for(const theme of ['white','black'] as const){
   const palette={...DEFAULT_PALETTES[theme],finish:baseFinish};
-  expect(parsePalette(encodePalette(theme,palette),theme)).toEqual(palette);
+  expect(parsePalette(encodePalette(theme,palette),theme)).toEqual({...palette,finish:defaultWallpaperFinish});
   for(const patch of [{blur:13},{refraction:-2},{stop:'url(https://example.invalid)'},{unknown:true},{image:'file:///bad'},{kind:'image',image:'data:image/jpeg;base64,/9j/AAAA'}]){
    expect(parsePalette(JSON.stringify({version:2,theme,palette:{...palette,finish:{...baseFinish,...patch}}}),theme)).toBeNull();
   }

@@ -17,13 +17,13 @@ describe('SIMULATED local codec/store, actual appearance draft transaction',()=>
   it('keeps draft local until save, discards staged blob on cancel, preserves business element',async()=>{
     vi.mocked(importWallpaperVideo).mockResolvedValue(asset);
     render(view);const draft=screen.getByLabelText('业务输入');choose();
-    await screen.findByRole('button',{name:'暂停动态背景'});expect(readPalettes()).toEqual({});
+    await screen.findByRole('button',{name:'更换本机动态背景'});expect(readPalettes()).toEqual({});
     press('取消');expect(readPalettes()).toEqual({});expect(deleteStagedWallpaperVideo).toHaveBeenCalledWith(asset.videoId);
     expect(screen.getByLabelText('业务输入')).toBe(draft);expect(draft).toHaveValue('固定草稿');
   });
   it('saved ID and pause preference survive remount; missing media cannot report playback',async()=>{
     vi.mocked(importWallpaperVideo).mockResolvedValue(asset);
-    const first=render(view);choose();await screen.findByRole('button',{name:'暂停动态背景'});
+    const first=render(view);choose();await screen.findByRole('button',{name:'更换本机动态背景'});
     press('暂停动态背景');press('保存配色');
     expect(Object.values(readPalettes())[0]?.finish).toMatchObject({kind:'video',videoId:asset.videoId,videoPaused:true});
     first.unmount();render(view);expect(screen.getByRole('button',{name:'播放动态背景'})).toBeVisible();

@@ -1,7 +1,7 @@
 /* One visual authority: current desktop palette, surfaces and background
    painting; mobile retains its responsive geometry and real paper readers. */
 /* BEGIN GENERATED DESKTOP APPEARANCE */
-/* GENERATED desktop appearance authority appearance.ts:d3b78f82e88598267a481a4d932534b6b9b0dd292f1e15ecdbbc9652d178a2e6 material.ts:b90a1e8e05b1692ce75b57d00538b4d6c2c0313b7ea12f095efee3565a423e15 surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:904e698298ef1566d3d139d4c92a49fc5216127c3934e2ba10ef1d31b237747b materialReadability.ts:52032060d708bf9172e4e8f44ea641216978ce59d76e53111692a0614b401a5e theme.ts:27cb8d1884936237823dc04d69840a6d6f281499558e39fabe856177d56c9fcf themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:298c5108f9c5f74ce4634df360d1de70320d5af14fb9a0f45555475d49f1d028 builtinWallpapers.ts:d9ae159eedc3ba75bd3005ffe3cb26cec33d4b42238c6f7db2eee20b8f8d2065 sideglass-authority.css:837bcf397421385b63656f0a1cdee6e6242db18d71d7265805cbc5a8e6b1452f business-glass.css:73d5b9add9a00af6f28a5e4fb0b5f5d557c8723403872acba58c3e3646f44b48 AppearanceEditor.tsx:beb77f66d7e5d4e273d85eb23c1c0bdd281cba349de118780b394c97abf9bbf7 MaterialControls.tsx:6ba62485456bda36e215f322e87e5d845dd31e5c8da82103bf5dbc9be791600d */
+/* GENERATED desktop appearance authority appearance.ts:91f9c24213fd7174cce7f10347b87aaa140dd4314eb996733800552f264df61e material.ts:09b112c4e9954aeab48ca06d4f0c546e79ec772e94d6e9e0e65cf7c0b9415cf2 surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:904e698298ef1566d3d139d4c92a49fc5216127c3934e2ba10ef1d31b237747b materialReadability.ts:52032060d708bf9172e4e8f44ea641216978ce59d76e53111692a0614b401a5e theme.ts:27cb8d1884936237823dc04d69840a6d6f281499558e39fabe856177d56c9fcf themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:2526853aac2006950169360e3b1090a8eb9d0f667c5ec16d40d4371366329ed5 builtinWallpapers.ts:d9ae159eedc3ba75bd3005ffe3cb26cec33d4b42238c6f7db2eee20b8f8d2065 sideglass-authority.css:4ce9b8c78f746e155b82e29cd4f7a3396ac473eaa46a9eaecb353613cc33251f business-glass.css:73d5b9add9a00af6f28a5e4fb0b5f5d557c8723403872acba58c3e3646f44b48 AppearanceEditor.tsx:04b5c802cdda6d9d689d894ad182cd26906c40e89913cf6f4b29a46075215745 MaterialControls.tsx:fe33eeb2f2d7df3261cd22306a8eb3a134cc7a351827b88913a556487b4f2908 */
 :root{
 --aaos-border: #d9d9d9;
 --sideglass-readable-muted:color-mix(in srgb,var(--aaos-text) 84%,var(--aaos-muted));
@@ -59,12 +59,11 @@
  --depth:var(--business-glass-shadow);--bevel:var(--business-control-glint);
  --filled:var(--aaos-primary);--filled-ink:var(--appearance-on-accent,var(--palette-default-ink,HighlightText));
  --solid-plane:var(--commercial-panel);--solid-rail:var(--commercial-panel);--solid-contained:color-mix(in srgb,var(--commercial-panel) 94%,var(--aaos-primary));
- --hero:url(/lake.webp);--serif:"Noto Serif SC","Songti SC",SimSun,serif;color-scheme:light;
+ --serif:"Noto Serif SC","Songti SC",SimSun,serif;color-scheme:light;
  font:15px/1.55 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
 }
 :root[data-aaos-theme=black]{color-scheme:dark}
-:root[data-aaos-surface-style=classic-flat]{--hero:url(/sea.webp);--plane:var(--solid-plane);--rail:var(--solid-rail);--contained:var(--solid-contained);--field:var(--solid-plane);--line:var(--commercial-edge);--sub:var(--aaos-muted);--depth:none;--bevel:none}
-:root[data-aaos-surface-style=classic-flat][data-aaos-theme=black]{--hero:url(/night.webp)}
+:root[data-aaos-surface-style=classic-flat]{--plane:var(--solid-plane);--rail:var(--solid-rail);--contained:var(--solid-contained);--field:var(--solid-plane);--line:var(--commercial-edge);--sub:var(--aaos-muted);--depth:none;--bevel:none}
 *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 html{background:var(--bg);height:100%}
 body{background:var(--bg);color:var(--ink);margin:auto;max-width:540px;position:relative;isolation:isolate;
@@ -341,7 +340,7 @@ input::placeholder,textarea::placeholder{color:var(--sub);opacity:1}
 
 /* The independent shared desktop backdrop painter is never a document/canvas reader. */
 #appearance-wall{position:fixed;z-index:-1;inset:0 auto 0 50%;width:min(100vw,540px);height:100dvh;transform:translateX(-50%);margin:0;pointer-events:none}
-html[data-mobile-wallpaper-ready=false] #appearance-wall{background:var(--hero) center/cover no-repeat}
+html[data-mobile-wallpaper-ready=false] #appearance-wall{background:var(--bg)}
 :root[data-aaos-surface-style=sideglass] :is(.panel,.hero,article,.empty,#capture,#appearance-dialog){box-shadow:var(--depth)}
 :root[data-aaos-surface-style=sideglass] :is(.panel,.hero,article,.empty,#capture,#appearance-dialog,.row.panel){backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
 :root[data-aaos-surface-style=classic-flat] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){backdrop-filter:none;box-shadow:none}

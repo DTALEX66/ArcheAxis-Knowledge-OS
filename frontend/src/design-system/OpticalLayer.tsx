@@ -1,8 +1,5 @@
-import approvedLakeOrbit from '../assets/sideglass/approved-lake-orbit.png';
-import classicSea from '../assets/tide/sea.webp';
-import classicNight from '../assets/tide/night.webp';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_PALETTES, PALETTE_FIELDS, type Palette } from './appearance';
+import { DEFAULT_PALETTES, PALETTE_FIELDS, resolvePaletteWallpaper, type Palette } from './appearance';
 import { baseFinish } from './material';
 import { builtinWallpaper, wallpaperVariant, shouldPlayWallpaper } from './builtinWallpapers';
 import { getWallpaperVideo, wallpaperVideoType, revokeWallpaperVideoUrl } from './wallpaperAssets';
@@ -26,9 +23,9 @@ export function useLiveNavBackdropSettings(){
 }
 let serial=0;
 const rimSources=new WeakMap<HTMLCanvasElement,ImageData>();
-/** Owner-selected independent lake/planet image, not a raster UI.
- * Only the original stock Pearl canvas uses it. Local images, gradients, solid
- * fills and custom canvas colors continue to own their independent settings. */
+/** Legacy stock identification retained for the static projection boundary.
+ * The desktop now resolves every old stock preference before painting and
+ * never imports or paints the retired lake/sea/night image resources. */
 export function usesApprovedSideglass(colors:Palette,dark:boolean) {
   return (colors.finish??baseFinish).kind==='pearl' &&
     colors.canvas.toLowerCase()===DEFAULT_PALETTES[dark?'black':'white'].canvas.toLowerCase();
@@ -43,7 +40,7 @@ function stockPearl(colors:Palette,dark:boolean) {
 }
 
 // A private paint surface shared by all lenses. Never draws an application node, document or desktop.
-function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLImageElement,video?:HTMLVideoElement) {
+function paint({source,colors,dark,ambientTone}:Scene,image?:HTMLImageElement,video?:HTMLVideoElement) {
   const f=colors.finish??baseFinish;
   rimSources.delete(source);
   const scale=Math.min(devicePixelRatio,1920/innerWidth,1200/innerHeight);
@@ -71,10 +68,6 @@ function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLIm
       const pattern=ctx.createPattern(image,'repeat');
       if(pattern){pattern.setTransform(new DOMMatrix().translate(x,y).scale(ratio));ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);}
     } else ctx.drawImage(image,x,y,iw,ih);
-  } else if(image && usesApprovedSideglass(colors,dark)) {
-    const area=coverImageRect(w,h,image.naturalWidth||image.width,image.naturalHeight||image.height);
-    ctx.drawImage(image,area.x,area.y,area.width,area.height);
-    if(dark&&surfaceStyle==='sideglass'){ctx.fillStyle='#050b17';ctx.globalAlpha=.68;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
   } else if(f.kind==='pearl') {
     // Use the user's exact custom canvas. Only stock Pearl gets a subdued neutral atmosphere.
     const stockCanvas=stockPearl(colors,dark);
@@ -145,7 +138,7 @@ function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLIm
 
 const NEUTRAL_AMBIENT_TONE=neutralTone();
 export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass',ambientTone=NEUTRAL_AMBIENT_TONE}:{theme:AaosThemeId;palette?:Palette;children:ReactNode;surfaceStyle?:SurfaceStyle;ambientTone?:AmbientTone}) {
-  const scene=useMemo(()=>({colors:palette??DEFAULT_PALETTES[theme],dark:theme==='black',source:document.createElement('canvas'),surfaceStyle,ambientTone}),[theme,palette,surfaceStyle,ambientTone]);
+  const scene=useMemo(()=>({colors:resolvePaletteWallpaper(palette??DEFAULT_PALETTES[theme],theme),dark:theme==='black',source:document.createElement('canvas'),surfaceStyle,ambientTone}),[theme,palette,surfaceStyle,ambientTone]);
   const [failedScene,setFailedScene]=useState<Scene|null>(null);
   const builtinId=scene.colors.finish?.builtinWallpaper;
   const [variant,setVariant]=useState(()=>wallpaperVariant(innerWidth,innerHeight));
@@ -171,7 +164,7 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
       root.style.setProperty('--lens-shadow',String(f.shadow/100));
       root.dataset.finish=f.kind;
       if(stockPearl(scene.colors,scene.dark))root.dataset.pearlStock='true';else delete root.dataset.pearlStock;
-      if(usesApprovedSideglass(scene.colors,scene.dark)&&image)root.dataset.sideglassBackdrop=scene.surfaceStyle==='classic-flat'?'classic':'approved';else delete root.dataset.sideglassBackdrop;
+      delete root.dataset.sideglassBackdrop;
       root.dataset.opticalMotion=f.motion?'on':'off';
       root.dataset.sideglassSolid=f.solidControls?'true':'false';
       root.style.setProperty('--sideglass-plane-density',String(Math.max(74,100-f.transparency*.38))+'%');
@@ -188,7 +181,7 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
     };
     const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(refresh);};
     const builtin=builtinId?builtinWallpaper(builtinId,variant):undefined;
-    const imageSource=dynamic?(builtinId?builtin?.poster:f.videoPoster):f.kind==='image'&&f.image ? f.image : usesApprovedSideglass(scene.colors,scene.dark)?(scene.surfaceStyle==='classic-flat'?(scene.dark?classicNight:classicSea):approvedLakeOrbit):undefined;
+    const imageSource=dynamic?(builtinId?builtin?.poster:f.videoPoster):f.kind==='image'?f.image:undefined;
     if(imageSource){const img=new Image();img.onload=()=>{if(disposed)return;image=img;delete root.dataset.imageError;resize();};img.onerror=()=>{if(!disposed){root.dataset.imageError='true';setFailedScene(scene);resize();}};img.src=imageSource;}
     let video:HTMLVideoElement|undefined,videoUrl:string|undefined,videoFrame=0,loadTimeout=0,playing=false,failedVideo=false,playEpoch=0,lastFrame=0;
     const still=window.matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
