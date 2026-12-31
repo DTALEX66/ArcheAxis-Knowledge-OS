@@ -192,6 +192,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & > .sideglass-teaching-body > .sideglass-teaching-overview-scroll {
     display:flex;flex-direction:column;gap:12px;min-width:0;min-block-size:0;
   }
+  & .stitch-teaching-selected > article > h3 {scroll-margin-block-start:14px;}
+  /* Keep the empty document picker at its own height beside a long history. */
+  @container content (width > 760px) {
+    & .stitch-teaching-layout:not(:has(> .stitch-teaching-current)) > .stitch-teaching-support {
+      align-items:start;
+      & > .stitch-teaching-preparations:not(:has(li)) {position:sticky;inset-block-start:2px;}
+    }
+  }
   &[data-sideglass-dock-frame] > .sideglass-teaching-body {
     min-block-size:var(--sideglass-work-min,var(--sideglass-paper-min));
   }

@@ -174,6 +174,37 @@ it.each(["09","10","11","12"])("SIMULATED %s opens parent details on keyboard su
  expect(screen.queryByText(/操作未确认完成|上次写入尚未确认/)).not.toBeInTheDocument();
  expect(bridge.call.mock.calls.some(([op])=>op==="teaching_create")).toBe(false);
 });
+it.each([["08","requirement","需求"],["09","proposal","表达方案"],["10","delivery","交付"]])(
+ "shows and focuses the record opened from the end of the %s history",async(page,kind,label)=>{
+  records=Array.from({length:16},(_,i)=>record("history_"+(i+1),kind));
+  const user=userEvent.setup();
+  renderUi(<Harness initial={page}/>);
+  const last=await screen.findByRole("button",{name:label+" · 目的 history_16"});
+  last.focus();
+  await user.keyboard("{Enter}");
+  const article=await screen.findByRole("article",{name:"已保存内容记录"});
+  expect(article).toHaveTextContent("正文 history_16");
+  expect(within(article).getByRole("heading",{name:label+" · 目的 history_16"})).toHaveFocus();
+  expect(bridge.call).toHaveBeenCalledWith("teaching_get",{record_id:"history_16"});
+ }
+);
+
+it("keeps the user's new focus when a history read finishes late",async()=>{
+ records=[record("slow")];
+ renderUi(<><Harness/><button type="button">其他工作</button></>);
+ const trigger=await screen.findByRole("button",{name:"需求 · 目的 slow"});
+ let resolve!:(item:Json)=>void;
+ const reply=new Promise<Json>(done=>{resolve=done;});
+ bridge.call.mockReturnValueOnce(reply);
+ trigger.focus();
+ fireEvent.click(trigger);
+ const other=screen.getByRole("button",{name:"其他工作"});
+ other.focus();
+ resolve(view(records[0]));
+ expect(await screen.findByRole("article",{name:"已保存内容记录"})).toHaveTextContent("正文 slow");
+ expect(other).toHaveFocus();
+});
+
 it("SIMULATED 08 focuses a missing source, purpose, body and byte overflow in turn and keeps the draft editable",async()=>{
  const user=userEvent.setup();render(<Harness/>);await screen.findByText(/本页尚无已保存记录/);
  const submit=screen.getByRole("button",{name:"保存内容记录"});
