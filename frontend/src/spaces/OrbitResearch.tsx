@@ -292,7 +292,7 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
   children?:ReactNode;
   doc:DocumentDto;value:ResearchDocument;
   decode:(d:DocumentDto)=>ResearchDocument|null;
-  open:(material:Material)=>void;opened?:Original;failed?:readonly Original[];history:(version:number,expectedSha:string)=>void;
+  open:(material:Material,opener:HTMLButtonElement)=>void;opened?:Original;failed?:readonly Original[];history:(version:number,expectedSha:string)=>void;
 }) {
   const [names,setNames]=useState(new Map<string,string>());
   const [seen,setSeen]=useState<string[]>([]);
@@ -343,7 +343,7 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
     {claim?<><div className="orbit-claim">
       <div><small>{claim.publicInfo?.lead?"固定来源":boundQuote(claim)?"原文引文":"原件说明"}</small>{status(claim.reference)}</div>
       <h3>{excerpt(claim)}</h3>
-      <button onClick={()=>open(claim)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · {unreadable(claim.reference)?"重试原文":"打开原文"}</button>
+      <button onClick={event=>open(claim,event.currentTarget)}><Link2 size={16}/>{name(claim.reference)} · 固定原件 · {unreadable(claim.reference)?"重试原文":"打开原文"}</button>
     </div>
     <header className="source-comparison-heading">
       <h3>对照来源</h3>
@@ -357,7 +357,7 @@ export function OrbitResearch({doc,value,decode,open,opened,failed=[],history,ch
     <div className="orbit-pair source-comparison" data-stacked={stacked}>{sources.map((m,i)=>
       <article key={m.id} data-opened={opened && key(opened)===key(m.reference)}
         data-checked={!unreadable(m.reference) && checked.includes(key(m.reference))}>
-        <button onClick={()=>open(m)} aria-label={(unreadable(m.reference)?"重试来源 ":"打开来源 ")+(i+1)+" 原文"}>
+        <button onClick={event=>open(m,event.currentTarget)} aria-label={(unreadable(m.reference)?"重试来源 ":"打开来源 ")+(i+1)+" 原文"}>
           <i><FileText size={16}/></i><span><b title={name(m.reference)}>{i===0?"A · ":"B · "}{m.publicInfo?.title||name(m.reference)}</b>
           <small>{m.publicInfo?.version && m.publicInfo.version+" · "}{m.publicInfo?"派生快照":"固定原件"}</small></span>
           <span className="source-open-label">{unreadable(m.reference)?"重试原文":"打开原文"}<ChevronRight size={14} aria-hidden="true"/></span>

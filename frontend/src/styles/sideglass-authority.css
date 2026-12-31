@@ -2151,7 +2151,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    Keep the user's body palette and wallpaper untouched. Only mixed texture
    requiring a backing gets a low-glow local treatment, not a new panel. */
 @media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
-  html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image])
+  html[data-aaos-theme]:is([data-finish=gradient],[data-finish=image],[data-finish=video])
   .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
     & .appearance-sample [data-aaos-wall-readable][data-aaos-backdrop-guard=true] {
       --guard-feather-x:10px;--guard-feather-y:6px;
@@ -2233,7 +2233,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    original content and semantic status badge colors remain untouched. */
 @media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
  html[data-aaos-theme=white][data-aaos-surface-style=sideglass] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority],
- html[data-aaos-theme][data-aaos-surface-style=sideglass]:is([data-finish=gradient],[data-finish=image]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+ html[data-aaos-theme][data-aaos-surface-style=sideglass]:is([data-finish=gradient],[data-finish=image],[data-finish=video]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   --commercial-link:var(--aaos-readable-link-ink,var(--aaos-primary));
   /* The previous appearance editor used raw muted ink on transparent
      surfaces. Reuse the existing shared sideglass readable-muted role. */
@@ -2246,7 +2246,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    receives the same foreground semantic aliases; untouched dialogs retain
    their existing colors and native/forced/flat behavior. */
 @media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
- html[data-aaos-theme][data-aaos-surface-style=sideglass]:is([data-finish=gradient],[data-finish=image])
+ html[data-aaos-theme][data-aaos-surface-style=sideglass]:is([data-finish=gradient],[data-finish=image],[data-finish=video])
  .aaos-dialog-content[data-glass-surface="floating"][data-aaos-material-guard] {
   --commercial-link:var(--aaos-readable-link-ink,var(--aaos-primary));
   --commercial-muted:var(--sideglass-readable-muted,var(--aaos-muted));
@@ -2257,7 +2257,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    wallpaper. Preserve the approved elevation, press and icon transitions;
    never interpolate a prior scene's background into the current base. */
 @media (prefers-reduced-motion:no-preference) and (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-  html:is([data-finish=image],[data-finish=gradient])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
+  html:is([data-finish=image],[data-finish=gradient],[data-finish=video])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
     transition:box-shadow .22s,scale .25s cubic-bezier(.25,1.55,.4,1);
   }
 }
@@ -2267,7 +2267,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    mast surfaces, including the temporary removal of their safety underlay
    before measuring the authored hover/focus background. */
 @media (prefers-reduced-motion:reduce) and (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-  html:is([data-finish=image],[data-finish=gradient])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
+  html:is([data-finish=image],[data-finish=gradient],[data-finish=video])[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .fusion-header :is(.sideglass-dock-toggle,.tide-companion-trigger,.sideglass-mast-tools :is(.command-trigger,.commercial-theme,[data-nav-kind=settings],.stitch-window-tool-settings,.stitch-window-icon)) {
     transition-property:none!important;
   }
 }

@@ -4,6 +4,8 @@ import classicNight from '../assets/tide/night.webp';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_PALETTES, PALETTE_FIELDS, type Palette } from './appearance';
 import { baseFinish } from './material';
+import { builtinWallpaper, wallpaperVariant, shouldPlayWallpaper } from './builtinWallpapers';
+import { getWallpaperVideo, wallpaperVideoType, revokeWallpaperVideoUrl } from './wallpaperAssets';
 import { makeLens } from './liquidGeometry';
 import { MATERIAL_RIM_PROFILE, rasterizeSideglassRim, rasterizeSideglassRimTiles } from './sideglassRim';
 import type { AaosThemeId } from './theme';
@@ -41,11 +43,12 @@ function stockPearl(colors:Palette,dark:boolean) {
 }
 
 // A private paint surface shared by all lenses. Never draws an application node, document or desktop.
-function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLImageElement) {
+function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLImageElement,video?:HTMLVideoElement) {
   const f=colors.finish??baseFinish;
   rimSources.delete(source);
   const scale=Math.min(devicePixelRatio,1920/innerWidth,1200/innerHeight);
-  source.width=Math.round(innerWidth*scale);source.height=Math.round(innerHeight*scale);
+  const width=Math.round(innerWidth*scale),height=Math.round(innerHeight*scale);
+  if(source.width!==width)source.width=width;if(source.height!==height)source.height=height;
   const ctx=source.getContext('2d',{willReadFrequently:true});if(!ctx)return;
   const w=source.width,h=source.height;
   ctx.fillStyle=colors.canvas;ctx.fillRect(0,0,w,h);
@@ -53,6 +56,14 @@ function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLIm
     const a=(f.angle-90)*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),r=(Math.abs(w*dx)+Math.abs(h*dy))/2;
     const grad=ctx.createLinearGradient(w/2-r*dx,h/2-r*dy,w/2+r*dx,h/2+r*dy);
     grad.addColorStop(0,colors.canvas);grad.addColorStop(1,f.stop);ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+  } else if(f.kind==='video' && (video||image)) {
+    const visual=video??image!;
+    const vw=video?.videoWidth??image!.naturalWidth,vh=video?.videoHeight??image!.naturalHeight;
+    if(vw>0&&vh>0){
+      const ratio=f.size/100*(f.fit==='contain'?Math.min:Math.max)(w/vw,h/vh);
+      const iw=vw*ratio,ih=vh*ratio;
+      ctx.drawImage(visual,(w-iw)*f.x/100,(h-ih)*f.y/100,iw,ih);
+    }
   } else if(image && f.kind==='image') {
     const ratio=f.size/100*(f.fit==='tile'?scale:(f.fit==='cover'?Math.max:Math.min)(w/image.width,h/image.height));
     const iw=image.width*ratio,ih=image.height*ratio,x=(w-iw)*f.x/100,y=(h-ih)*f.y/100;
@@ -126,7 +137,7 @@ function paint({source,colors,dark,surfaceStyle,ambientTone}:Scene,image?:HTMLIm
     }
     ctx.globalAlpha=1;
   }
-  if(f.kind==='gradient'||f.kind==='image') {
+  if(f.kind==='gradient'||f.kind==='image'||f.kind==='video') {
     ctx.globalAlpha=f.veil/100;ctx.fillStyle=colors.canvas;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
   }
   if(ambientTone.strength>0){ctx.globalAlpha=ambientTone.strength/100;ctx.fillStyle=toneColor(ambientTone);ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;}
@@ -136,13 +147,23 @@ const NEUTRAL_AMBIENT_TONE=neutralTone();
 export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass',ambientTone=NEUTRAL_AMBIENT_TONE}:{theme:AaosThemeId;palette?:Palette;children:ReactNode;surfaceStyle?:SurfaceStyle;ambientTone?:AmbientTone}) {
   const scene=useMemo(()=>({colors:palette??DEFAULT_PALETTES[theme],dark:theme==='black',source:document.createElement('canvas'),surfaceStyle,ambientTone}),[theme,palette,surfaceStyle,ambientTone]);
   const [failedScene,setFailedScene]=useState<Scene|null>(null);
+  const builtinId=scene.colors.finish?.builtinWallpaper;
+  const [variant,setVariant]=useState(()=>wallpaperVariant(innerWidth,innerHeight));
+  useLayoutEffect(()=>{
+    if(!builtinId)return;
+    const size=()=>setVariant(wallpaperVariant(innerWidth,innerHeight));
+    size();window.addEventListener('resize',size);
+    return ()=>window.removeEventListener('resize',size);
+  },[builtinId]);
   useLayoutEffect(()=>{
     if(!window.ResizeObserver||!window.matchMedia)return;
     const f=scene.colors.finish??baseFinish;
     const root=document.documentElement;
     let disposed=false,frame=0,image:HTMLImageElement|undefined;
-    const readability=mountWallpaperReadability(scene.source,scene.colors,f.kind==='gradient'||f.kind==='image',scene.surfaceStyle==='classic-flat');
-    const materialReadability=mountMaterialReadability(scene.source,scene.colors,scene.dark,(f.kind==='gradient'||f.kind==='image')&&scene.surfaceStyle==='sideglass'&&!f.solidControls);
+    const dynamic=f.kind==='video';
+    const custom=f.kind==='gradient'||f.kind==='image'||dynamic;
+    const readability=mountWallpaperReadability(scene.source,scene.colors,custom,scene.surfaceStyle==='classic-flat',"window",dynamic);
+    const materialReadability=mountMaterialReadability(scene.source,scene.colors,scene.dark,custom&&scene.surfaceStyle==='sideglass'&&!f.solidControls,dynamic);
     const refresh=()=>{
       if(disposed)return;
       paint(scene,image);
@@ -166,11 +187,87 @@ export function OpticalProvider({theme,palette,children,surfaceStyle='sideglass'
       materialReadability.refresh();
     };
     const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(refresh);};
-    const imageSource=f.kind==='image'&&f.image ? f.image : usesApprovedSideglass(scene.colors,scene.dark)?(scene.surfaceStyle==='classic-flat'?(scene.dark?classicNight:classicSea):approvedLakeOrbit):undefined;
-    if(imageSource){const img=new Image();img.onload=()=>{if(disposed)return;image=img;resize();};img.onerror=()=>{if(!disposed){root.dataset.imageError='true';setFailedScene(scene);resize();}};img.src=imageSource;}
+    const builtin=builtinId?builtinWallpaper(builtinId,variant):undefined;
+    const imageSource=dynamic?(builtinId?builtin?.poster:f.videoPoster):f.kind==='image'&&f.image ? f.image : usesApprovedSideglass(scene.colors,scene.dark)?(scene.surfaceStyle==='classic-flat'?(scene.dark?classicNight:classicSea):approvedLakeOrbit):undefined;
+    if(imageSource){const img=new Image();img.onload=()=>{if(disposed)return;image=img;delete root.dataset.imageError;resize();};img.onerror=()=>{if(!disposed){root.dataset.imageError='true';setFailedScene(scene);resize();}};img.src=imageSource;}
+    let video:HTMLVideoElement|undefined,videoUrl:string|undefined,videoFrame=0,loadTimeout=0,playing=false,failedVideo=false,playEpoch=0,lastFrame=0;
+    const still=window.matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)');
+    const canPlay=()=>!disposed&&!failedVideo&&shouldPlayWallpaper({
+      paused:!!f.videoPaused,reduced:still.matches,hidden:document.visibilityState==='hidden',motion:f.motion,
+      cores:navigator.hardwareConcurrency,memory:(navigator as Navigator & {deviceMemory?:number}).deviceMemory
+    });
+    const stopVideo=()=>{
+      playEpoch++;playing=false;cancelAnimationFrame(videoFrame);videoFrame=0;video?.pause();
+      if(dynamic&&!disposed){root.dataset.wallpaperVideoState='paused';refresh();}
+    };
+    const failVideo=()=>{
+      if(disposed)return;
+      failedVideo=true;stopVideo();root.dataset.wallpaperVideoState='fallback';if(!imageSource)root.dataset.imageError='true';setFailedScene(scene);
+    };
+    const tick=(now:number)=>{
+      if(!playing||!video||!canPlay())return;
+      if(now-lastFrame>=1000/12&&video.readyState>=2){
+        lastFrame=now;
+        try{paint(scene,image,video);scene.source.dispatchEvent(new Event('wall-frame'));}catch{failVideo();return;}
+      }
+      videoFrame=requestAnimationFrame(tick);
+    };
+    const resume=()=>{
+      if(!dynamic||failedVideo)return;
+      if(!canPlay()){stopVideo();return;}
+      if(!video){startVideo();return;}
+      if(video.readyState<2)return;
+      if(playing)return;
+      const epoch=++playEpoch;
+      void video.play().then(()=>{
+        if(epoch!==playEpoch||!canPlay())return;
+        playing=true;root.dataset.wallpaperVideoState='playing';videoFrame=requestAnimationFrame(tick);
+      }).catch(()=>{if(epoch===playEpoch)failVideo();});
+    };
+    let opening=false;
+    const startVideo=()=>{
+      if(opening||video||disposed||failedVideo)return;
+      opening=true;root.dataset.wallpaperVideoState='loading';
+      void (async()=>{
+        let mediaSource:string;
+        if(builtinId){
+          if(!builtin?.video)throw Error('missing built-in asset');
+          mediaSource=builtin.video;
+        }else{
+          const blob=await getWallpaperVideo(f.videoId??'');
+          if(!blob||await wallpaperVideoType(blob)!==blob.type)throw Error('asset');
+          if(disposed)return;
+          videoUrl=URL.createObjectURL(blob); mediaSource=videoUrl;
+        }
+        if(disposed)return;
+        video=document.createElement('video');
+        video.muted=true;video.disableRemotePlayback=true;video.loop=true;video.playsInline=true;video.preload='auto';
+        video.onerror=()=>{window.clearTimeout(loadTimeout);failVideo();};
+        loadTimeout=window.setTimeout(failVideo,10000);
+        video.onloadeddata=()=>{
+          window.clearTimeout(loadTimeout);
+          if(disposed||!video)return;
+          if(!Number.isFinite(video.duration)||video.duration<=0||video.duration>120||
+            !video.videoWidth||!video.videoHeight||video.videoWidth*video.videoHeight>3840*2160||Math.max(video.videoWidth,video.videoHeight)>3840){failVideo();return;}
+          if(builtinId){
+            const [w,h]=variant.split('x').map(Number);
+            if(video.videoWidth!==w||video.videoHeight!==h||Math.abs(video.duration-24)>.05){failVideo();return;}
+          }
+          resume();
+        };video.src=mediaSource;
+      })().catch(failVideo);
+    };
+    if(dynamic){
+      document.addEventListener('visibilitychange',resume);still.addEventListener('change',resume);
+      if(builtinId&&!builtin?.video){failVideo();}
+      else if(builtinId&&!canPlay()){stopVideo();}
+      else startVideo();
+    }
     refresh(); window.addEventListener('resize',resize);
-    return ()=>{disposed=true;readability.dispose();materialReadability.dispose();window.removeEventListener('resize',resize);cancelAnimationFrame(frame);scene.source.remove();delete root.dataset.finish;delete root.dataset.pearlStock;delete root.dataset.opticalMotion;delete root.dataset.imageError;delete root.dataset.sideglassBackdrop;delete root.dataset.sideglassSolid;root.style.removeProperty('--sideglass-plane-density');root.style.removeProperty('--sideglass-control-density');for(const key of ['pane-a','pane-b','pane-c','pane-d','control-a','control-b','control-c','control-d','pane-blur','control-blur'])root.style.removeProperty('--sideglass-'+key);root.style.removeProperty('--lens-shadow');};
-  },[scene]);
+    return ()=>{disposed=true;window.clearTimeout(loadTimeout);stopVideo();if(video){video.onerror=null;video.onloadeddata=null;video.removeAttribute('src');video.load();}if(videoUrl)revokeWallpaperVideoUrl(videoUrl);
+      if(dynamic){still.removeEventListener('change',resume);document.removeEventListener('visibilitychange',resume);delete root.dataset.wallpaperVideoState;}
+      readability.dispose();materialReadability.dispose();window.removeEventListener('resize',resize);cancelAnimationFrame(frame);scene.source.remove();delete root.dataset.finish;delete root.dataset.pearlStock;delete root.dataset.opticalMotion;delete root.dataset.imageError;delete root.dataset.sideglassBackdrop;delete root.dataset.sideglassSolid;root.style.removeProperty('--sideglass-plane-density');root.style.removeProperty('--sideglass-control-density');for(const key of ['pane-a','pane-b','pane-c','pane-d','control-a','control-b','control-c','control-d','pane-blur','control-blur'])root.style.removeProperty('--sideglass-'+key);root.style.removeProperty('--lens-shadow');};
+  },[scene,builtinId,builtinId?variant:undefined]);
   return <SceneContext.Provider value={scene}><ImageFailureContext.Provider value={failedScene===scene}>{children}</ImageFailureContext.Provider></SceneContext.Provider>;
 }
 
@@ -193,21 +290,22 @@ export function OpticalBackdropPreview() {
     const canvas=target.current;if(!scene||!canvas)return;
     const sample=canvas.parentElement;
     const finish=scene.colors.finish??baseFinish;
-    const readability=sample && (finish.kind==='gradient'||finish.kind==='image')
-      ? mountWallpaperReadability(canvas,scene.colors,true,scene.surfaceStyle==='classic-flat',sample)
+    const dynamic=finish.kind==='video';
+    const readability=sample && (finish.kind==='gradient'||finish.kind==='image'||dynamic)
+      ? mountWallpaperReadability(canvas,scene.colors,true,scene.surfaceStyle==='classic-flat',sample,dynamic)
       : undefined;
     const rims=Array.from(sample?.querySelectorAll<HTMLCanvasElement>(".appearance-sample-rim")??[]);
     const solid=window.matchMedia?.('(prefers-reduced-transparency: reduce), (forced-colors: active)');
     const clearRims=()=>{for(const rim of rims){rim.width=0;rim.height=0;}};
-    const draw=()=>{
+    const draw=(motionFrame?:Event)=>{
       if(!scene.source.width||!scene.source.height||!canvas.clientWidth||!canvas.clientHeight)return;
       const width=Math.min(768,Math.round(canvas.clientWidth*Math.min(2,window.devicePixelRatio||1))),height=Math.max(1,Math.round(width*canvas.clientHeight/canvas.clientWidth));
       if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
       const ctx=canvas.getContext('2d');if(!ctx)return;
       const cover=coverImageRect(width,height,scene.source.width,scene.source.height);
       ctx.clearRect(0,0,width,height);ctx.drawImage(scene.source,cover.x,cover.y,cover.width,cover.height);
-      readability?.refresh();
-      if(scene.surfaceStyle==='classic-flat'||finish.solidControls||solid?.matches){clearRims();return;}
+      if(motionFrame?.type!=='wall-frame')readability?.refresh();
+      if(dynamic||scene.surfaceStyle==='classic-flat'||finish.solidControls||solid?.matches){clearRims();return;}
       // Same bounded edge engine as real navigation; the sample source is
       // ONLY its own wallpaper canvas, and its miniature labels stay HTML.
       const bounds=canvas.getBoundingClientRect();
@@ -238,9 +336,9 @@ export function OpticalBackdropPreview() {
     const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(settlePreview):undefined;resize?.observe(canvas);
     for(const rim of rims)if(rim.parentElement)resize?.observe(rim.parentElement);
     solid?.addEventListener?.('change',draw);
-    scene.source.addEventListener('paint',draw);
+    scene.source.addEventListener('paint',draw);if(dynamic)scene.source.addEventListener('wall-frame',draw);
     document.addEventListener(ADVANCED_GEOMETRY_EVENT,draw);draw();
-    return ()=>{readability?.dispose();window.clearTimeout(resizeTimer);resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
+    return ()=>{readability?.dispose();window.clearTimeout(resizeTimer);resize?.disconnect();solid?.removeEventListener?.('change',draw);scene.source.removeEventListener('paint',draw);scene.source.removeEventListener('wall-frame',draw);document.removeEventListener(ADVANCED_GEOMETRY_EVENT,draw);clearRims();};
   },[scene]);
   return <canvas ref={target} aria-hidden="true" className="appearance-sample-wall"/>;
 }
@@ -294,6 +392,13 @@ export function OpticalLayer({role}:{role:Role}) {
     if(scene.surfaceStyle==='classic-flat'){
       layer.replaceChildren();host.dataset.optic='solid';delete host.dataset.sideglassRim;
       return ()=>{delete host.dataset.optic;delete host.dataset.sideglassRim;};
+    }
+    if(scene.colors.finish?.kind==='video'){
+      const accessibility=window.matchMedia?.('(prefers-reduced-transparency: reduce), (forced-colors: active)');
+      const apply=()=>{layer.replaceChildren();const solid=scene.colors.finish?.solidControls||accessibility?.matches;
+        host.dataset.optic=solid?'solid':'css';if(solid)delete host.dataset.sideglassRim;else host.dataset.sideglassRim='css';};
+      apply();accessibility?.addEventListener('change',apply);
+      return ()=>{accessibility?.removeEventListener('change',apply);delete host.dataset.optic;delete host.dataset.sideglassRim;};
     }
     if(!window.ResizeObserver||!window.matchMedia)return;
     const {source,colors,dark}=scene,f=colors.finish??baseFinish;

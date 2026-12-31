@@ -152,7 +152,8 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
           onOpenReference?.({kind:"document",document_id,version},content_sha256);
         }
       }:undefined;
-      return {heading:"学习位置待确认",hint:problem||"请先核对当前工作区。",startLabel:"重新核对",onStart:reload,saved:true,onOpenFixed};
+      return {heading:"学习位置待确认",hint:problem||"请先核对当前工作区。",startLabel:"重新核对",onStart:reload,saved:true,onOpenFixed,
+        onStartNew:allowed&&working.status!=="loading"&&working.status!=="recovery"&&onOpenPage?()=>onOpenPage("02"):undefined};
     }
     if (allowed && (!catalog || opening || reading?.phase === "checking" || reading?.phase === "saving"))
       return { startLabel:"正在核对…", onStart:()=>{}, checking:true };

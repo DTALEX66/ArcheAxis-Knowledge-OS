@@ -110,8 +110,8 @@ describe("App shell", () => {
     expect(screen.getByRole("main")).toBe(main);
   });
   it.each([
-    ["workspace","01","今日工作台内容"], ["library","02","知识库文档视图"], ["intake","16","导入、导出与互通"],
-    ["vault","02","知识库文档视图"], ["evidence","20","文档版本视图"], ["ai-assets","13","AI 受控工作区"],
+    ["workspace","01","今日工作台内容"], ["library","02","资料库文档视图"], ["intake","16","导入、导出与互通"],
+    ["vault","02","资料库文档视图"], ["evidence","20","文档版本视图"], ["ai-assets","13","AI 受控工作区"],
     ["learning","06","练习与复习"], ["exchange","16","导入、导出与互通"], ["settings","19","系统与可靠性"],
   ] as [SpaceId,string,string][])("routes native %s to the registered page without the obsolete form",async(spaceId,id,heading)=>{
     const invoke=vi.fn(async(command:string,_args?:Record<string,unknown>)=>{

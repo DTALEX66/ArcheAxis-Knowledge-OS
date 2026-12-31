@@ -208,9 +208,10 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* Intrinsic short-state surfaces in the new workbench, not fixed-height
  * empty panes. Active readers, editors and populated lists remain untouched. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] {
-  & .space-view[data-space-page="05"] .stitch-research-space.tide-study .sideglass-research-library[data-empty-topics="true"] {
+  & .space-view[data-space-page="05"] .stitch-research-space.tide-study .sideglass-research-library[data-compact-directory="true"] {
     --sideglass-paper-min:0px;block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;align-content:start;grid-template-rows:auto auto;
     & > .aaos-empty {max-inline-size:min(100%,47rem);align-self:start;justify-self:start;padding:16px 0 8px}
+    & > :is(.tide-outcomes,.tide-study-hero) {align-self:start;min-block-size:0;block-size:auto;}
   }
   & .space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page:has(> .stitch-reader-empty[data-glass-surface="pane"]) {
     block-size:auto;min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));align-self:start;
@@ -322,6 +323,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start[data-compact-directory="true"]):not(:has(.practice-start details[open],[aria-label="同对象练习与复习"]:not([hidden]))) {
     --business-flow-density:compact;--sideglass-paper-min:0px;
     block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;flex:0 1 auto;
+    & .stitch-relations-page:has(> .stitch-relations-chooser[data-compact-directory="true"]),
+    & .stitch-relations-page > .stitch-relations-chooser[data-compact-directory="true"] {flex:0 1 auto;block-size:auto;min-block-size:0;align-self:stretch;}
     & > div:not([hidden]) {flex:0 1 auto;block-size:auto;min-block-size:0;overflow:auto;}
     & :is(.fusion-learning,.stitch-learning-stage-content,.stitch-learning-stage,.practice-surface):not([hidden]) {
       flex:0 1 auto;block-size:auto;min-block-size:0;
@@ -449,5 +452,98 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       color-mix(in srgb,var(--sideglass-cool) max(22%,calc(var(--sideglass-pane-d,69%) - 11%)),transparent) 100%);
     --business-edge-shine:var(--sideglass-rim-light);
     --business-glass-shadow:var(--sideglass-directional-shadow);
+  }
+}
+
+/* Isolated material candidate: large business backplates only. The shared
+   optical perimeter, actual content surfaces, semantic controls, navigation,
+   layout, custom colors, and flat/reduced-transparency modes stay unchanged. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  /* The desktop well already provides a second opaque substrate. Only the
+     sideglass mode opens it enough for the single existing wallpaper layer. */
+  html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] > .app-body {
+    background:color-mix(in srgb,var(--aaos-background) 74%,transparent);
+  }
+  html[data-aaos-theme="black"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] > .app-body {
+    background:color-mix(in srgb,var(--aaos-background) 82%,transparent);
+  }
+  html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
+    --aaos-backplate-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.76' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.026'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='96' height='96' fill='white' filter='url(%23n)'/%3E%3C/svg%3E");
+    --aaos-backplate-radiance:linear-gradient(164deg,#ffffff27 0%,#ffffff0a 19%,transparent 38%,transparent 80%,#ffffff13 100%);
+    --aaos-backplate-tint:linear-gradient(148deg,
+      color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-a,79%) - 14%),100%),transparent) 0%,
+      color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-b,53%) - 7%),100%),transparent) 34%,
+      color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-c,53%) - 10%),100%),transparent) 65%,
+      color-mix(in srgb,var(--commercial-panel) clamp(22%,calc(var(--sideglass-pane-d,69%) - 12%),100%),transparent) 100%);
+    --business-plane:var(--aaos-backplate-grain),var(--aaos-backplate-radiance),var(--aaos-backplate-tint);
+    --business-edge-shine:linear-gradient(141deg,#ffffffd2 0%,#ffffffa0 14%,#ffffff34 33%,#ffffff14 61%,#ffffff76 85%,#ffffffb0 100%);
+    --sideglass-pane-film-opacity:.68;
+  }
+  html[data-aaos-theme="black"]:is([data-aaos-neutral-dark-business],:not([data-aaos-neutral-dark-business]))[data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
+    --aaos-backplate-radiance:linear-gradient(159deg,#ffffff0d 0%,#ffffff07 18%,transparent 41%,transparent 81%,#ffffff09 100%);
+    --business-plane:var(--aaos-backplate-grain),var(--aaos-backplate-radiance),var(--aaos-backplate-tint);
+    --business-edge-shine:linear-gradient(140deg,#ffffff69 0%,#ffffff35 14%,#ffffff12 40%,#ffffff08 65%,#ffffff2f 87%,#ffffff53 100%);
+    --sideglass-pane-film-opacity:.28;
+  }
+}
+
+/* Crystal-edge comparison candidate II. The same four sampled strips remain
+   underneath one narrow directional highlight; no extra frame, no glow
+   around text, no new shader, and no request for continuous animation. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
+    --business-edge-shine:radial-gradient(ellipse at 0% 0%,#ffffffed 0%,#ffffff92 8%,transparent 23%),radial-gradient(ellipse at 100% 100%,#ffffffb2 0%,#ffffff45 11%,transparent 27%),linear-gradient(137deg,#ffffff76 0%,#ffffff29 19%,#ffffff07 39%,#ffffff34 57%,#ffffff0b 72%,#ffffff7c 87%,#ffffff35 100%);
+    --business-glass-shadow:var(--sideglass-directional-shadow),inset 0 1px 1px #ffffff45,inset 1px 0 1px #ffffff25,inset 0 -1px 1px #20202020;
+    --sideglass-pane-film-opacity:.84;
+  }
+  html[data-aaos-theme="black"]:is([data-aaos-neutral-dark-business],:not([data-aaos-neutral-dark-business]))[data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page] {
+    --business-edge-shine:radial-gradient(ellipse at 0% 0%,#ffffff83 0%,#ffffff43 8%,transparent 25%),radial-gradient(ellipse at 100% 100%,#ffffff63 0%,#ffffff29 11%,transparent 27%),linear-gradient(137deg,#ffffff3d 0%,#ffffff15 19%,#ffffff05 39%,#ffffff1c 57%,#ffffff07 72%,#ffffff43 87%,#ffffff1d 100%);
+    --business-glass-shadow:var(--sideglass-directional-shadow),inset 0 1px 1px #ffffff2b,inset 1px 0 1px #ffffff16,inset 0 -1px 1px #00000050;
+    --sideglass-pane-film-opacity:.43;
+    & :is([data-business-glass-frame="peer"],.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane) > .optical-film {filter:saturate(clamp(0,var(--aaos-ambient-strength,0) * 4,1))}
+  }
+}
+
+/* Conservative opaque fallback for engines where the transparency media
+   feature is genuinely unknown. Never infer a user preference from that. */
+@media (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page]
+  [data-business-glass-frame="peer"]:not(.stitch-settings-general,[hidden]) {
+    /* Pearl-gray, fully opaque neutral matte. Avoid a featureless white board. */
+    background-color:color-mix(in srgb,var(--commercial-panel) 68%,#d3d6db);
+    background-image:linear-gradient(151deg,color-mix(in srgb,var(--commercial-panel) 76%,#d4d6db),color-mix(in srgb,var(--commercial-panel) 68%,#d3d6db) 42%,color-mix(in srgb,var(--commercial-panel) 64%,#d1d5dc) 100%);
+    backdrop-filter:none;
+    border-color:var(--commercial-edge);
+    box-shadow:inset 0 1px 1px #ffffff40,inset 0 -1px 1px #00000015;
+    & > .optical-film {visibility:hidden}
+    &::before {display:none}
+    &::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:.95px;
+      background:linear-gradient(139deg,#ffffff9d 0%,#ffffff2c 24%,#ffffff0b 59%,#ffffff54 88%,#ffffff14 100%);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;}
+  }
+  html[data-aaos-theme="black"][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]:not([data-sideglass-solid="true"])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page]
+  [data-business-glass-frame="peer"]:not(.stitch-settings-general,[hidden]) {
+    background-color:var(--commercial-panel);
+    background-image:linear-gradient(151deg,color-mix(in srgb,var(--commercial-panel) 97%,#fff),var(--commercial-panel) 42%,color-mix(in srgb,var(--commercial-panel) 98%,#000) 100%);
+    box-shadow:inset 0 1px 1px #ffffff25,inset 0 -1px 1px #00000040;
+    &::after {background:linear-gradient(139deg,#ffffff65 0%,#ffffff1f 24%,#ffffff05 59%,#ffffff39 88%,#ffffff10 100%)}
+  }
+}
+/* Actual preference overrides the fallback even if a previously installed
+   unknown marker still exists during browser preference-change delivery. */
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  html[data-aaos-theme][data-aaos-glass-compat="opaque"][data-aaos-surface-style="sideglass"]
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority][data-knowledge-sidebar="true"] .space-view[data-space-page]
+  [data-business-glass-frame="peer"]:not(.stitch-settings-general,[hidden]) {
+    background-image:none;backdrop-filter:none;box-shadow:none;
+    &::before,&::after {display:none}
   }
 }

@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { applyTheme, readThemeMode, resolveTheme, SYSTEM_THEME_QUERY, writeThemePreference, type AaosThemeId, type ThemePreference } from "./theme";
 import {readSideglassLayout,persistSideglassLayout,type SideglassLayoutPreference} from "./sideglassLayoutPreference";
+import { deleteStagedWallpaperVideo } from './wallpaperAssets';
 import { OpticalProvider } from './OpticalLayer';
+import { watchGlassTransparency } from "./glassTransparency";
 import { applyPalette, paletteError, readAppearanceState, savePalettes, type Palette } from "./appearance";
 import { applySurfaceAppearance, defaultSurfaceAppearance, persistSurfaceAppearance, readSurfaceAppearance, validSurfaceAppearance, type SurfaceAppearance } from "./surfaceAppearance";
 
@@ -65,10 +67,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (next) updated[target] = next;
     else delete updated[target];
     if (!savePalettes(updated)) return false;
+    const previousVideo=palettes[target]?.finish?.videoId;
+    if(previousVideo && !Object.values(updated).some(value=>value?.finish?.videoId===previousVideo))
+      void deleteStagedWallpaperVideo(previousVideo).catch(()=>{});
     setAppearance({palettes:updated,recovered:{...recovered,[target]:false}});
     setPreviewState(undefined);
     return true;
   }, [palettes,recovered]);
+  useLayoutEffect(() => watchGlassTransparency(document.documentElement, globalThis.matchMedia?.bind(globalThis)), []);
   const effectivePalette = preview?.theme === theme ? preview.palette : palette;
   useLayoutEffect(() => {
     applyTheme(theme);

@@ -159,3 +159,9 @@ it("P06 does not resurrect pre-blocked rows when the same workspace becomes avai
   await act(async()=>reload(list([row("fresh","核对后的复习")])));
   expect(await screen.findByText("核对后的复习")).toBeVisible();onlyReads();
 });
+
+it("P06 keeps a new learning exit independent of the saved retry",async()=>{
+ const openLibrary=vi.fn();render(<CanonicalLearningSpace overview={{saved:true,heading:"学习位置待确认",startLabel:"重新核对",onStart:io.start,onStartNew:openLibrary,onPractice:io.practice,onReview:io.review}}/>);
+ const exit=await screen.findByRole("button",{name:"从资料库开始新学习（保留原位置）"});fireEvent.click(exit);expect(openLibrary).toHaveBeenCalledOnce();expect(io.start).not.toHaveBeenCalled();expect(io.practice).not.toHaveBeenCalled();
+ expect(screen.getByRole("button",{name:"重新核对"})).toBeVisible();onlyReads();
+});

@@ -157,6 +157,7 @@ export function ProjectHandoffReader() {
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
       <div className="handoff-content" tabIndex={0} role="region" aria-label="交接提案与引用">
         {!preview && <p>先核对交接提案中的用途和版本，再决定是否打开本机原文。跨端同步、共同审阅和发送尚未接入。</p>}
+        <details><summary>协作与交接帮助</summary><p>先选择或粘贴自己收到的 JSON 提案，再预览用途与固定引用。预览不等于授权：仅当原文身份核对成功且明确选择后才可本机读取。本页不会发送或执行提案，不会改动知识库。</p></details>
         <details className="tide-handoff-proposal" open={proposalOpen} onToggle={event => setProposalOpen(event.currentTarget.open)}>
           <summary>{preview ? "查看或更换提案" : "输入交接提案"}</summary>
           <div className="handoff-file">

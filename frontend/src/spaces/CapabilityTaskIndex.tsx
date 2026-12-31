@@ -194,7 +194,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
   fixedSource?: "未来扩展";
   onDiscoveryFilterChange?: () => void;
   linkedId?: string;
-  query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void;
+  query: string; onOpenPage?: (id:string) => void; onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement, taskId?:string) => void;
 }) {
   const [selectedSource, setSource] = useState("");
   const source = fixedSource ?? selectedSource;
@@ -269,7 +269,7 @@ export function CapabilityTaskIndex({ linkedId, query, onOpenPage, onDetails, on
 
 function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettingsSection, onOpenQualification, onOpenExchangeSection }: SettingsLink & {
   group: typeof capabilityTasks[number]; onOpenPage?: (id:string) => void;
-  onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement) => void; expand:boolean;showIdentity:boolean;
+  onDetails: (entry:CapabilityCatalogEntry, opener:HTMLElement, taskId?:string) => void; expand:boolean;showIdentity:boolean;
 }) {
   const [pageIndex, setPageIndex] = useState(0);
   const step=useRef<HTMLDetailsElement>(null);
@@ -325,7 +325,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
             onOpenPage={onOpenPage} onSettingsSection={onSettingsSection}/></div>
         {source==="兼容方向" && onOpenQualification &&
           <button type="button" onClick={()=>onOpenQualification(id)}>查看方向记录</button>}
-        {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget)}>查看所属能力</button>}
+        {capability && <button type="button" onClick={event=>onDetails(capability,event.currentTarget,id)}>查看所属能力</button>}
         {rowPage?.implemented && !["17","18"].includes(rowPage.id) && onOpenPage && rowPage.id!==page?.id &&
           <button type="button" onClick={() => rowSettingsSection&&onSettingsSection ? onSettingsSection(rowSettingsSection) : onOpenPage(rowPage.id)}>打开{rowSettingsSection&&onSettingsSection ? currentSettingsLabel(placement?.secondary??"") : rowPage.label}</button>}
       </div>;

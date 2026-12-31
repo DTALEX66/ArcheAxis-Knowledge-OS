@@ -99,7 +99,30 @@
   },
   "note": "Four independent generated assets retain original and compact intermediate hashes. The raw originals are not in this tree. The three current desktop derivatives are lake (approved wallpaper), sea and night (classic backgrounds). The replaced mobile crops below are historical only.",
   "authority": "SUP-044 / OWNER-MOBILE-FROM-DESKTOP-20261227",
-  "manifest_sha256": "9838f24614b85222b58d693bcd26e5953c3c6451be653aa0f482d63be23d8284",
+  "manifest_sha256": "36c28cd2206ab9739a3705620673e9ac0c48a8473bd62210f7e69061f6938e24",
+  "manifest_association_reconciliation": {
+    "scope": "Historical manifest association only; the seven asset provenance records and source approval are unchanged. No new generation or source attestation.",
+    "previous_valid_manifest": {
+      "commit": "cdca40ad638563fda542e20bc0cfaed7c82636e2",
+      "sha256": "9838f24614b85222b58d693bcd26e5953c3c6451be653aa0f482d63be23d8284",
+      "previous_provenance_sha256": "f02cb815ed8fbcfd5d81733fa73d485ac0802ed505438ed3667f07cd9eae6f2d"
+    },
+    "verified_brand_only_manifest_revisions": [
+      {
+        "commit": "198d0098f386e7ee379add76308a70a8f885cd84",
+        "sha256": "e93f66243dfad15e3d0861c464df1597d2adb2df86d649dcae1912cdf6e24176"
+      },
+      {
+        "commit": "10ac3540777c749d5efaa6035f5431eeeca675e8",
+        "sha256": "ac7c912939b0002642bec97901af7e33c7a07c72949b86ff8b8f45b2d7598958"
+      },
+      {
+        "commit": "81abf277d8f43ce20da002995455bc03e5ea50f7",
+        "sha256": "36c28cd2206ab9739a3705620673e9ac0c48a8473bd62210f7e69061f6938e24"
+      }
+    ],
+    "verification": "Compared exact public commit manifest bytes: every non-brand field (including all seven visual records and authority) matches the previous valid manifest. Current two brand artifacts matched their declared bytes and hashes on the a3cc5af4 source. No visual asset was replaced or re-signed."
+  },
   "previous_recorded_manifest_sha256": "74f698910f7cdcde6ec393d3b28edb9d899b6d568b0be275b200a5869d4284ff",
   "replaced_mobile_wallpaper_history": {
     "sea": {

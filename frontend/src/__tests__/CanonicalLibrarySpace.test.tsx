@@ -273,6 +273,19 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op])=>["document_draft","document_create","source_import","reading_place_write"].includes(op))).toBe(false);
   });
 
+  it("P02 no loaded match offers server all-original search without creating or opening another record",async()=>{
+    const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    const older={...source,source_id:"older-only",original_name:"唯一定向文件.pdf"};
+    bridge.call.mockImplementation(async(op,p)=>op==="ui_state_read"?ORIGINAL_TEST_SCOPE:op==="personal_resources_query"?directoryFixture([older],p):previous(op,p));
+    render(<MaterialVisit><CanonicalLibrarySpace purpose="library" onReadSource={read}/></MaterialVisit>);
+    await screen.findByRole("button",{name:/打开文档/});
+    fireEvent.change(screen.getByLabelText("筛选已加载文档标题与来源"),{target:{value:"唯一定向"}});
+    fireEvent.click(await screen.findByRole("button",{name:"搜索全部原件"}));
+    await screen.findByRole("button",{name:/打开原件 唯一定向文件.pdf/});
+    expect(screen.getByLabelText("搜索全部原件")).toHaveValue("唯一定向");
+    expect(read).not.toHaveBeenCalled();
+    expect(bridge.call.mock.calls.some(([op])=>["source_get","source_original","document_create","source_import"].includes(op))).toBe(false);
+  });
   it("P02 all-originals view locates the 501st saved original by server search and cursor without replacing loaded document relationships",async()=>{
     const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
     const digest="d".repeat(64);
@@ -752,7 +765,7 @@ describe("canonical content sample", () => {
       documents:docs,next_cursor:cursor,...(snapshot!==undefined?{snapshot_count:snapshot}:{})
     }:previous(op,payload));
     const view=render(<CanonicalLibrarySpace purpose="history"/>);
-    const first=await screen.findByRole("button",{name:"打开文档 History Choice 0"});
+    const first=await screen.findByRole("button",{name:"查看版本历史 History Choice 0"});
     const root=view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')!;
     expect(root.hasAttribute("data-reader-choice-complete")).toBe(snapshot===count&&!cursor);
     if(compact)expect(root).toHaveAttribute("data-reader-choice-density","confirmed-short");

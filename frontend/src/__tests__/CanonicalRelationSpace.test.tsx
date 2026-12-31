@@ -500,3 +500,19 @@ it('choosing a saved document exposes fixed relationship evidence and provenance
  expect(screen.getByText(/^编辑当前对象关系/,{selector:'summary'}).parentElement).not.toHaveAttribute('open');
  expect(writes).toHaveLength(0);
 });
+
+it.each([["confirmed",2,null,true],["partial count",3,null,false],["paged",2,"next",false],["failure",2,null,false]] as const)("P04 compacts only confirmed complete unselected list: %s",async(name,count,cursor,compact)=>{
+ const previous=bridge.call.getMockImplementation()!;
+ bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?name==="failure"?Promise.reject(Error("offline")):{documents:[...docs.values()],snapshot_count:count,next_cursor:cursor}:previous(op,p));
+ render(<CanonicalRelationSpace/>);const region=screen.getByRole("region",{name:"选择文档核对双链"});
+ if(name==="failure")await screen.findByText(/文档列表未能核对/);else await screen.findByRole("button",{name:"doc_a · v1"});
+ expect(region.hasAttribute("data-compact-directory")).toBe(compact);
+ if(cursor)expect(screen.getByRole("button",{name:"加载更多文档"})).toBeVisible();
+});
+
+it("P04 incomplete empty page offers pagination instead of claiming an empty library",async()=>{
+ const previous=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[],snapshot_count:2,next_cursor:"next"}:previous(op,p));
+ render(<CanonicalRelationSpace/>);await screen.findByText("当前页没有文档，完整列表尚待核对。");
+ expect(screen.getByRole("button",{name:"加载更多文档"})).toBeEnabled();
+ expect(screen.queryByText("当前资料库还没有可供核对关系的文档。")).toBeNull();
+});

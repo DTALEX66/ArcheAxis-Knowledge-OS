@@ -25,7 +25,7 @@ const learningAnnouncement: NonNullable<ComponentProps<typeof DockviewReact>["ge
   return actions[kind] + (panel.title || findUiPage(panel.id)?.label || "学习库");
 };
 const layoutPresetLabels:Record<keyof typeof layoutPresets,string>={default:"默认",reading:"阅读",research:"研究",learning:"学习"};
-export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId">&{panelId:string;placeSplit?:()=>boolean};
+export type DockNavigationTarget=Pick<ViewProps,"uiPageId"|"spaceId"|"initialDocumentId"|"selectedCapabilityId"|"sharedLibraryTool">&{panelId:string;capabilityTaskId?:string;placeSplit?:()=>boolean};
 export type LayoutStatusSummary={text:string;alert:boolean;urgent:boolean};
 type Props=ViewProps&{onInitialLayoutSettled?:()=>void;toolsHost?:HTMLDivElement|null;activePanelId?:string;navigationRevision?:number;onActivateView?:(target:DockNavigationTarget)=>boolean;onLayoutStatus?:(value:LayoutStatusSummary|null)=>void};
 function AccessibleDockTab(props:IDockviewPanelHeaderProps){
@@ -110,9 +110,9 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  useEffect(()=>{if(pendingSource){if(page==="03"&&pendingSource.documentId===view.initialDocumentId)setSourceTarget(pendingSource.target);setPendingSource(undefined);}},[pendingSource,page,view.initialDocumentId]);
  useLayoutEffect(()=>{setPendingSource(undefined);setSourceTarget(undefined);},[view.initialDocumentId]);
  useEffect(()=>{
-  if(page!=="03"&&sourceTarget?.courseOrigin)setSourceTarget(undefined);
+  if(page!=="03"&&sourceTarget?.courseOrigin&&!(view.sharedLibraryTool?.origin==="03"&&view.sharedLibraryTool.target===page))setSourceTarget(undefined);
   if(page!=="07"&&returnedCourse)setReturnedCourse(undefined);
- },[page,sourceTarget,returnedCourse]);
+ },[page,sourceTarget,returnedCourse,view.sharedLibraryTool]);
  useEffect(()=>{
   const clear=()=>{changeSource(undefined);setReturnedCourse(undefined);};
   window.addEventListener("workspace-restore-start",clear);
@@ -139,7 +139,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   // a retained reader establishes an actual object for the reading page.
   const pageId=objectId?"03":requested==="03"?"02":requested;
   const definition=findUiPage(pageId);
-  return {...current.current,uiPageId:pageId,spaceId:definition?.space??"workspace",selectedCapabilityId:null,initialDocumentId:objectId,navigation:undefined,onTrail:undefined};
+  return {...current.current,uiPageId:pageId,spaceId:definition?.space??"workspace",selectedCapabilityId:null,initialDocumentId:objectId,sharedLibraryTool:undefined,navigation:undefined,onTrail:undefined};
  };
  const ensure=(panelId:string,requested=panelId)=>{if(!retained.current.has(panelId))retained.current.set(panelId,viewFor(panelId,requested));registry.host(panelId);};
  // 宿主身份只决定保留的业务会话；标签使用该宿主最后获准展示的页面。
@@ -206,7 +206,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   const saved=retained.current.get(panel.id);if(!saved)return;
   interaction.current++;
   const previous=acceptedPanel.current;
-  const accepted=acceptance.current?.({panelId:panel.id,uiPageId:saved.uiPageId,spaceId:saved.spaceId,initialDocumentId:saved.initialDocumentId,selectedCapabilityId:saved.selectedCapabilityId})!==false;
+  const accepted=acceptance.current?.({panelId:panel.id,uiPageId:saved.uiPageId,spaceId:saved.spaceId,initialDocumentId:saved.initialDocumentId,selectedCapabilityId:saved.selectedCapabilityId,sharedLibraryTool:saved.sharedLibraryTool,capabilityTaskId:saved.pageRequest?.id==="18"?saved.pageRequest.taskId:undefined})!==false;
   if(accepted)acceptedPanel.current=panel.id;
   else{
    // 原生关闭已移除标签时恢复同一保留宿主；不会丢弃草稿或重新挂载业务。
@@ -232,7 +232,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  const requestSplit=(panelId:string,direction:"right"|"below")=>{
   const owner=api.current,from=acceptedPanel.current,started=interaction.current;
   if(!owner||lockedRef.current)return;
-  const {uiPageId,spaceId,initialDocumentId,selectedCapabilityId}=viewFor(panelId);
+  const {uiPageId,spaceId,initialDocumentId,selectedCapabilityId,pageRequest,sharedLibraryTool}=viewFor(panelId);
   const fit=!documentObjectId(panelId);
   let attempted=false;
   const placeSplit=()=>{
@@ -247,7 +247,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   };
   const opener=document.activeElement;
   if(current.current.hasUnsavedDrafts&&toolsHost?.contains(opener))opener?.closest(".dock-layout-options")?.querySelector("summary")?.focus();
-  const accepted=acceptance.current?.({panelId,uiPageId,spaceId,initialDocumentId,selectedCapabilityId,placeSplit});
+  const accepted=acceptance.current?.({panelId,uiPageId,spaceId,initialDocumentId,selectedCapabilityId,sharedLibraryTool,capabilityTaskId:pageRequest?.id==="18"?pageRequest.taskId:undefined,placeSplit});
   if(accepted!==false&&!attempted)placeSplit();
  };
  const split=(direction:"right"|"below")=>action(()=>requestSplit(id==="17"?"03":"17",direction));

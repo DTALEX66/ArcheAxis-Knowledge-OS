@@ -48,7 +48,7 @@ it.each(["direct reader","registered library to reader"] as const)("SYNTHETIC %s
   if(route==="direct reader")render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={target(0)}/>);
   else {
     render(<RegisteredPageFlow/>);
-    expect(await screen.findByRole("region",{name:"知识库文档视图"})).toBeVisible();
+    expect(await screen.findByRole("region",{name:"资料库文档视图"})).toBeVisible();
     fireEvent.click(await screen.findByRole("button",{name:`打开原件 scan.png · ${fixtures[0].sha.slice(0,12)}`}));
     expect(open).toHaveBeenCalledExactlyOnceWith(target(0));
     expect(await screen.findByRole("region",{name:"阅读与编辑文档视图"})).toBeVisible();

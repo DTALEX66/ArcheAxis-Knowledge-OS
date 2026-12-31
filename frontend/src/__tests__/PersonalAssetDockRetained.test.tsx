@@ -268,7 +268,7 @@ it.each(["reader-current","library-current","library-other"] as const)("SIMULATE
   if(mode!=="reader-current"){
     fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料库"}));
     await waitFor(()=>expect(window.location.hash).toBe("#page=02"));
-    host=await screen.findByRole("region",{name:"知识库文档视图"});
+    host=await screen.findByRole("region",{name:"资料库文档视图"});
   }
   const selected=mode==="library-other"?another:newer;
   const open=await (host?within(host):screen).findByRole("button",{name:"打开文档 "+selected.title});
@@ -333,4 +333,121 @@ it.each(["verified","changed","missing"] as const)("SIMULATED P23 opens the real
  expect(bridge.call.mock.calls.filter(([op])=>op==="personal_resources_organize")).toHaveLength(1);
  expect(bridge.call.mock.calls.some(([op])=>/^(machine_rubric_create|machine_evaluation_create|document_create|document_draft|machine_answer|machine_retest)$/.test(op))).toBe(false);
  expect(read.state.drafts).toEqual({});expect(read.state.pending_original).toBeNull();
+},15000);
+
+async function selectLibraryTool(label:string){
+  // The refused guard can retain the already-open existing rail level.
+  const retained=screen.queryByRole("button",{name:label});
+  if(retained){fireEvent.click(retained);return;}
+  const branch=await screen.findByRole("button",{name:"关系与来源"},{timeout:5000});
+  if(branch.getAttribute("aria-expanded")==="false")fireEvent.click(branch);
+  fireEvent.click(await screen.findByRole("button",{name:label},{timeout:5000}));
+}
+async function startExactLibrary(){
+  window.history.replaceState(null,"","#page=02");
+  read={...read,state:{...read.state,page_id:"02"}};
+  render(<App/>);
+  await screen.findByRole("button",{name:"打开文档 "+pinned.title},{timeout:5000});
+}
+async function acceptCurrentLeave(){
+  const dialog=await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button",{name:"仍然离开"}));
+}
+it.each([["04","双链与图谱"],["21","画布与表达"]])("SIMULATED shared P%s returns the exact library selection and filter",async(page,label)=>{
+  await startExactLibrary();
+  const query=await screen.findByLabelText("筛选已加载文档标题与来源");
+  fireEvent.change(query,{target:{value:"原资源固定"}});
+  expect(screen.getByRole("button",{name:"打开文档 "+pinned.title})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"打开文档 "+another.title})).toBeNull();
+  await selectLibraryTool(label);
+  await waitFor(()=>expect(window.location.hash).toBe("#page="+page));
+  expect(screen.getByRole("navigation",{name:"工作区入口"}).querySelector('[aria-current="page"]')).toHaveAttribute("data-page-id","02");
+  fireEvent.click(screen.getByRole("button",{name:"返回资料库"}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=02"));
+  expect(screen.getByLabelText("筛选已加载文档标题与来源")).toBe(query);
+  expect(query).toHaveValue("原资源固定");
+  expect(screen.getByRole("button",{name:"打开文档 "+pinned.title})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"打开文档 "+another.title})).toBeNull();
+  expect(bridge.call.mock.calls.some(([op])=>op==="document_draft"||op==="document_create")).toBe(false);
+},20000);
+it("SIMULATED only the accepted library visit owns the shared graph and canvas, then ordinary learning is independent",async()=>{
+  await startExactLibrary();
+  const query=await screen.findByLabelText("筛选已加载文档标题与来源");
+  fireEvent.change(query,{target:{value:"原资源固定"}});
+  await selectLibraryTool("双链与图谱");
+  await waitFor(()=>expect(window.location.hash).toBe("#page=04"));
+  expect(await screen.findByRole("button",{name:"返回资料库"})).toBeVisible();
+  expect(screen.queryByRole("tablist",{name:"学习库功能"})).not.toBeInTheDocument();
+  await selectLibraryTool("画布与表达");
+  await waitFor(()=>expect(window.location.hash).toBe("#page=21"));
+  expect(screen.getByRole("navigation",{name:"工作区入口"}).querySelector('[aria-current="page"]')).toHaveAttribute("data-page-id","02");
+  fireEvent.click(screen.getByRole("button",{name:"返回资料库"}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=02"));
+  expect(screen.getByLabelText("筛选已加载文档标题与来源")).toBe(query);
+  expect(query).toHaveValue("原资源固定");
+  fireEvent.click(screen.getByRole("button",{name:"学习库"}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=06"));
+  fireEvent.click(await screen.findByRole("tab",{name:"双链与图谱"},{timeout:5000}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=04"));
+  expect(await screen.findByRole("button",{name:"返回学习库"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"返回资料库"})).not.toBeInTheDocument();
+  expect(bridge.call.mock.calls.some(([op])=>op==="document_draft"||op==="document_create")).toBe(false);
+},20000);
+it("SIMULATED shared graph returns the exact retained dirty document and fixed version after deliberate guard decisions",async()=>{
+  await startExactLibrary();
+  const since=bridge.call.mock.calls.length;
+  fireEvent.click(await screen.findByRole("button",{name:"打开文档 "+pinned.title},{timeout:5000}));
+  await expectFixedDocumentRead(since);
+  const editor=await expectEditableDocument(pinnedText);
+  // jsdom supplies no layout dimensions; exercise the actual sidebar transport.
+  const width=Object.getOwnPropertyDescriptor(HTMLElement.prototype,"clientWidth")?.get;
+  vi.spyOn(HTMLElement.prototype,"clientWidth","get").mockImplementation(function(this:HTMLElement){
+    return this.matches(".app-center,.stitch-reader-page,.stitch-library-browser,.aaos-learning-library-tabs")?1000:width?.call(this)??0;
+  });
+  window.dispatchEvent(new Event("resize"));
+  const text=" 保留关联草稿";
+  act(()=>{(editor as HTMLElement&{editor:Editor}).editor.commands.insertContent(text);});
+  await waitFor(()=>expect(editor).toHaveTextContent("保留关联草稿"));
+  await selectLibraryTool("双链与图谱");
+  let dialog=await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button",{name:"留在本页"}));
+  expect(window.location.hash).toBe("#page=03");
+  expect(editor).toHaveTextContent("保留关联草稿");
+  await selectLibraryTool("双链与图谱");await acceptCurrentLeave();
+  await waitFor(()=>expect(window.location.hash).toBe("#page=04"));
+  actual=newer;
+  fireEvent.click(screen.getByRole("button",{name:"返回资料库 · 阅读与编辑"}));
+  await acceptCurrentLeave();
+  await waitFor(()=>expect(window.location.hash).toBe("#page=03"));
+  const resumed=await screen.findByRole("textbox",{name:"文档草稿"},{timeout:5000});
+  expect(resumed).toBe(editor);
+  expect(resumed).toHaveTextContent(pinnedText);
+  expect(resumed).toHaveTextContent("保留关联草稿");
+  expect(resumed).not.toHaveTextContent(otherText);
+  expect(bridge.call.mock.calls.some(([op])=>op==="document_draft"||op==="document_create")).toBe(false);
+},20000);
+it.each(["04","21"])("SIMULATED ordinary direct P%s still belongs to learning without a library visit",async(page)=>{
+  window.history.replaceState(null,"","#page="+page);
+  read={...read,state:{...read.state,page_id:page}};
+  render(<App/>);
+  expect(await screen.findByRole("button",{name:"返回学习库"},{timeout:5000})).toBeVisible();
+  expect(screen.getByRole("navigation",{name:"工作区入口"}).querySelector('[aria-current="page"]')).toHaveAttribute("data-page-id","06");
+  expect(screen.queryByRole("button",{name:"返回资料库"})).toBeNull();
+},15000);
+it("SIMULATED actual App and retained Dock preserve the selected capability leaf and its directory opener",async()=>{
+  window.history.replaceState(null,"","#page=17");
+  read={...read,state:{...read.state,page_id:"17"}};
+  render(<App/>);
+  const search=await screen.findByRole("textbox",{name:"查找能力"},{timeout:5000});
+  fireEvent.change(search,{target:{value:"CAP-0080#1"}});
+  const row=document.querySelector<HTMLElement>('[data-task-id="CAP-0080#1"]')!;
+  const opener=within(row).getByRole("button",{name:"查看所属能力"});
+  fireEvent.click(opener);
+  await waitFor(()=>expect(window.location.hash).toBe("#capability/CAP-0080/entry/CAP-0080%231"));
+  expect(await screen.findByRole("region",{name:"已选能力细项"})).toHaveAttribute("data-selected-task-id","CAP-0080#1");
+  fireEvent.click(screen.getByRole("button",{name:"返回能力目录"}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=17"));
+  expect(screen.getByRole("textbox",{name:"查找能力"})).toBe(search);
+  expect(search).toHaveValue("CAP-0080#1");
+  expect(within(row).getByRole("button",{name:"查看所属能力"})).toBe(opener);
 },15000);

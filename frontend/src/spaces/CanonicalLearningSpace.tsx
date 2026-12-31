@@ -53,7 +53,7 @@ function historySummary(history: unknown): string {
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
 
 export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void;
-  onExplore?:(page:"07"|"08")=>void; firstMaterial?:boolean };
+  onExplore?:(page:"07"|"08")=>void; onStartNew?:()=>void; firstMaterial?:boolean };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 const emptyLearningItems: LearningItemsDto["items"] = [];
 // Keep native disclosure keyboard activation. Its closed content remains
@@ -534,6 +534,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
           <h2 title={title}>{title}</h2>
           {hint&&<p aria-live="polite">{hint}</p>}
           {resume&&overview.onOpenFixed?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>打开固定版本（不恢复原位置）</AaosButton>:null}
+          {resume&&!hasIndependentPosition&&overview.onStartNew?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onStartNew}>从资料库开始新学习（保留原位置）</AaosButton>:null}
         </div>
         <button type="button" className="learning-path-primary" ref={nextAction} onClick={chooseNext}
           aria-disabled={waiting} aria-busy={picking||loading} aria-label={needsCheck?"重新核对学习项目":undefined}>
@@ -616,7 +617,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
       </details>)}
     </section>}
     {!expectedJourney&&<>
-    {pendingReviews.length>1?<section className="stitch-learning-glass" aria-label="未确认复习请求"><p>有多个未确认的复习请求，请明确选择；其他请求仍保留。</p>{pendingReviews.map(entry=><button key={entry.client_event_id} disabled={busy} onClick={()=>void open(entry.item_key)}>恢复复习请求 {entry.item_key}</button>)}</section>:null}
+    {pendingReviews.length>1?<section className="stitch-learning-glass" aria-label="未确认复习请求"><p>有多个未确认的复习请求，请明确选择；其他请求仍保留。</p>{pendingReviews.map((entry,index)=><div key={entry.client_event_id}><button disabled={busy} onClick={()=>void open(entry.item_key)}>恢复复习请求 {index+1} · {learningTitle(items.find(item=>item.item_key===entry.item_key)?.display_title,"学习项目（标题待核对）")}</button><details><summary>请求身份详情</summary><p>学习项目键 {entry.item_key}</p></details></div>)}</section>:null}
     <section className="stitch-learning-glass" aria-label="学习项目目录"><header className="stitch-learning-card-heading"><h3>学习队列</h3><span>当前已读 {items.length} 项</span></header>{queue}</section>
     </>}
     <details className="stitch-learning-locator" aria-label="按键定位学习项目"><summary>按学习项目键定位</summary><form onSubmit={event=>{event.preventDefault();void open(itemKey);}}><label>学习项目键 <input value={itemKey} readOnly={!!expectedJourney} disabled={busy||reviewPending||!!refused} onChange={event=>{epoch.current+=1;setItemKey(event.target.value);setState(null);setReadIssue(null);setMessage("");setFailureDetails(null);setFailureReason(null);}} /></label><button disabled={!itemKey.trim()||busy} title={!itemKey.trim()?"需要先输入学习项目键":undefined}>读取项目</button></form></details>

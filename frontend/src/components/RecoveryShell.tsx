@@ -6,6 +6,8 @@ import {
 import type { RecoveryStatusDto } from "../runtime/recovery";
 import { stateLabel } from "../presentation/labels";
 import { AaosStatusBadge } from "./AaosStatusBadge";
+import { brandArtwork } from "../design-system/theme";
+import "./RecoveryShell.css";
 
 interface RecoveryShellProps {
   status: RecoveryStatusDto;
@@ -210,11 +212,13 @@ export function RecoveryShell({
   return (
     <div className="recovery-page">
       <header className="recovery-header">
-        <span className="recovery-brand">星环知识系统</span>
+        <span className="recovery-brand"><img {...brandArtwork(false)} alt="星环知识系统" /></span>
+        <span className="recovery-header-caption">本地恢复与诊断</span>
         {status.external_dev ? <span className="dev-marker">开发</span> : null}
       </header>
       <main className="recovery-shell" role="main" aria-label="恢复工作台">
         <section className="recovery-card" aria-labelledby="recovery-title">
+          <section className="recovery-state-panel" aria-label="恢复状态">
           <div className="recovery-heading">
             <div>
               <p className="recovery-kicker">本地桌面恢复</p>
@@ -226,19 +230,16 @@ export function RecoveryShell({
           </div>
           <p className="recovery-message" aria-live="polite">{primaryMessage}</p>
           {diagnostic ? <p className="recovery-diagnostic">诊断：{diagnostic}</p> : null}
-          {hasUnsavedDrafts ? <p role="alert">草稿尚未保存，请先保存或保留文字后恢复备份。</p> : null}
+          {hasUnsavedDrafts ? <p role="alert" className="recovery-unsaved">草稿尚未保存，请先保存或保留文字后恢复备份。</p> : null}
 
+          </section>
+          <section className="recovery-operation-panel" aria-labelledby="recovery-operations-title">
+          <h2 id="recovery-operations-title">本地核心与诊断</h2>
           <div className="recovery-actions" aria-label="恢复操作">
             <button type="button" className="primary" disabled={disabled || restoreUnconfirmed} onClick={() => void perform("retry", onRetry, "本地核心已就绪。")}>重试启动</button>
             <button type="button" disabled={disabled} onClick={() => void showLogs()}>安全诊断</button>
             <button type="button" disabled={disabled || restoreUnconfirmed || status.safe_mode} onClick={() => void enterSafeMode()}>安全模式</button>
-            <button
-              type="button"
-              disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts}
-              onClick={() => setConfirmRestore(true)}
-            >
-              恢复备份
-            </button>
+
             {status.external_dev ? (
               <button
                 type="button"
@@ -248,9 +249,13 @@ export function RecoveryShell({
                 重新加载当前核心
               </button>
             ) : null}
-            <button type="button" disabled={disabled} onClick={() => void perform("exit", exitRecoveryApplication, "正在退出…")}>退出</button>
+
           </div>
 
+          </section>
+          <section className="recovery-backup-panel" aria-labelledby="recovery-backup-title">
+          <h2 id="recovery-backup-title">历史备份</h2>
+          <p className="recovery-section-hint">恢复只采用明确选择的已验证备份；不会自动执行。</p>
           <div className="recovery-field">
             <label htmlFor="recovery-backup">可用备份</label>
             <select
@@ -265,6 +270,13 @@ export function RecoveryShell({
               {status.backups.length === 0 ? <option value="">没有已验证备份</option> : null}
               {status.backups.map((name) => <option key={name} value={name}>{backupLabel(name)}</option>)}
             </select>
+            <button
+              type="button"
+              disabled={disabled || restoreLocked || !selectedBackup || hasUnsavedDrafts}
+              onClick={() => setConfirmRestore(true)}
+            >
+              恢复备份
+            </button>
           </div>
 
           {confirmRestore ? (
@@ -274,6 +286,8 @@ export function RecoveryShell({
               <button type="button" disabled={disabled} onClick={() => setConfirmRestore(false)}>取消</button>
             </div>
           ) : null}
+
+          </section>
 
           {busy ? <p className="recovery-progress" role="status" aria-live="polite">{PROGRESS[busy]}</p> : null}
           <div ref={feedbackRef} tabIndex={-1} className="recovery-feedback">
@@ -289,6 +303,7 @@ export function RecoveryShell({
               )}
             </section>
           ) : null}
+          <footer className="recovery-footer"><p>本地恢复 · 操作由用户确认</p>            <button type="button" disabled={disabled} onClick={() => void perform("exit", exitRecoveryApplication, "正在退出…")}>退出</button></footer>
         </section>
       </main>
     </div>

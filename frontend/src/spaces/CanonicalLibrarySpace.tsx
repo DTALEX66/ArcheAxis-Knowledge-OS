@@ -217,36 +217,36 @@ function SavedParagraph({doc}:{doc:DocumentDto}) {
 export type ReaderFocusRequest={documentId:string;claim:()=>boolean;cancel:()=>void};
 type LibraryProps = {onOpenModelSettings?:()=>void;futureHostActive?:boolean;originalDirectoryActive?:boolean;parentReturn?:ReactNode;onReturnLibrary?:()=>void;activationRevision?:number;initialSourceTarget?:SourceJourneyTarget;onReadSource?:(target:SourceJourneyTarget)=>boolean;onReturnToCourse?:()=>void;purpose?:"library"|"reader"|"history";onOpenDocument?:(id:string,trigger?:HTMLButtonElement)=>void;onOpenListedDocument?:(row:DocumentSummaryDto,trigger?:HTMLButtonElement)=>void;onOpenImport?:()=>void;onOpenFolderBatch?:(selection:FolderBatchSelection)=>void;onLibraryView?:(page:string)=>void;onKnowledge?:(target?:CandidateJourneyTarget)=>void;initialDocumentId?:string;documentOpenRequest?:number;readerActive?:boolean;expectedInitialDocument?:Pick<DocumentSummaryDto,"document_id"|"version"|"content_sha256">;readerFocusRequest?:ReaderFocusRequest;onDirtyChange?:(dirty:boolean)=>void;onInspect?:InspectionHandler;onOpenCapability?:(id:string)=>void;navigation?:{section:string;sequence:number;explicit?:boolean};onTrail?:(levels:readonly ObjectTrailLevel[])=>void;onOpenReference?:(reference:import("../api/generated/core-contract").ObjectReferenceDto)=>void;knowledgeLedger?:{expanded:boolean;onToggle:()=>void;panel:ReactNode}};
 
-type LibraryNavigationProps = Pick<LibraryProps,"purpose"|"onLibraryView">;
+type LibraryNavigationProps = Pick<LibraryProps,"purpose"|"onLibraryView"> & {toolPage?:string;className?:string};
 
-function LibraryToolGroup({purpose,onLibraryView}:LibraryNavigationProps) {
+function LibraryToolGroup({purpose,onLibraryView,toolPage}:LibraryNavigationProps) {
   if(!onLibraryView)return null;
   const libraryTool = (item: RailItem) => <button key={item.key} type="button" className="aaos-rail-item"
     aria-current={item.current ? "page" : undefined} onClick={item.onSelect} title={item.label}>
     {item.icon ? <item.icon size={18} aria-hidden/> : null}<span className="aaos-rail-label">{item.label}</span>
   </button>;
   return <>
-    {purpose!=="library" && libraryTool({key:"02",label:"资料与知识",icon:Library,onSelect:()=>onLibraryView("02")})}
-    <RailBranch label="阅读与校对" icon={BookOpen} current={purpose==="reader"||purpose==="history"}>
+    {(purpose!=="library"||!!toolPage) && libraryTool({key:"02",label:"资料与知识",icon:Library,onSelect:()=>onLibraryView("02")})}
+    <RailBranch label="阅读与校对" icon={BookOpen} current={!toolPage&&(purpose==="reader"||purpose==="history")}>
       <div className="aaos-rail-list">
-        {libraryTool({key:"03",label:"阅读与编辑",icon:BookOpen,current:purpose==="reader",onSelect:()=>onLibraryView("03")})}
-        {libraryTool({key:"20",label:"版本与历史",icon:History,current:purpose==="history",onSelect:()=>onLibraryView("20")})}
+        {libraryTool({key:"03",label:"阅读与编辑",icon:BookOpen,current:!toolPage&&purpose==="reader",onSelect:()=>onLibraryView("03")})}
+        {libraryTool({key:"20",label:"版本与历史",icon:History,current:!toolPage&&purpose==="history",onSelect:()=>onLibraryView("20")})}
       </div>
     </RailBranch>
-    <RailBranch label="关系与来源" icon={Network}>
+    <RailBranch label="关系与来源" icon={Network} current={!!toolPage}>
       <div className="aaos-rail-list">
-        {libraryTool({key:"04",label:"双链与图谱",icon:Network,onSelect:()=>onLibraryView("04")})}
-        {libraryTool({key:"21",label:"画布与表达",icon:PanelsTopLeft,onSelect:()=>onLibraryView("21")})}
+        {libraryTool({key:"04",label:"双链与图谱",icon:Network,current:toolPage==="04",onSelect:()=>onLibraryView("04")})}
+        {libraryTool({key:"21",label:"画布与表达",icon:PanelsTopLeft,current:toolPage==="21",onSelect:()=>onLibraryView("21")})}
       </div>
     </RailBranch>
     {libraryTool({key:"16",label:"导入导出与互通",icon:ArrowLeftRight,onSelect:()=>onLibraryView("16")})}
   </>;
 }
 
-export function LibraryReaderNavigation({purpose,onLibraryView}:LibraryNavigationProps) {
+export function LibraryReaderNavigation({purpose,onLibraryView,toolPage,className}:LibraryNavigationProps) {
   if(!onLibraryView)return null;
-  return <SecondaryRail className="tide-section-rail" title="资料库" label="资料导航">
-    <LibraryToolGroup purpose={purpose} onLibraryView={onLibraryView}/>
+  return <SecondaryRail className={className??"tide-section-rail"} title="资料库" label="资料导航">
+    <LibraryToolGroup purpose={purpose} onLibraryView={onLibraryView} toolPage={toolPage}/>
   </SecondaryRail>;
 }
 
@@ -1622,7 +1622,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
             <span className="stitch-document-kind" aria-hidden="true">{item.has_collection === true ? "集合" : "文档"}</span>
             <div className="stitch-document-card-copy"><h4>{documentDisplayTitle(item.title)}</h4><p>{documentSequence(item)?`同名 ${documentSequence(item)} · `:""}{item.source_id ? "关联原件文档" : "独立文档"}{item.source_id ? <> · {sourceFor(item)?.original_name ?? "已绑定来源（版本待核对）"}</> : null}</p>{item.has_collection===true?<small>含保存版集合</small>:null}</div>
             <span className="stitch-document-version">v{item.version}</span>
-            <button type="button" data-open-row="" onFocus={()=>setSelectedRow(item.document_id)} data-context-command="read" onClick={event=>selectForReading(item,event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)} aria-label={`打开文档 ${documentDisplayTitle(item.title)}${documentSequence(item)?` · 同名 ${documentSequence(item)}`:""}`}>打开文档</button>
+            <button type="button" data-open-row="" onFocus={()=>setSelectedRow(item.document_id)} data-context-command="read" onClick={event=>selectForReading(item,event.detail===0&&event.nativeEvent.isTrusted?event.currentTarget:undefined)} aria-label={`${purpose==="history"?"查看版本历史":"打开文档"} ${documentDisplayTitle(item.title)}${documentSequence(item)?` · 同名 ${documentSequence(item)}`:""}`}>{purpose==="history"?"查看版本历史":"打开文档"}</button>
           </article>
         </li>)}
       </ul>
@@ -1661,7 +1661,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
     }
   },[showVersions,learningPanelOpen,readerPanelOpen,readerDetailsId,document?.document_id]);
   const libraryDirectoryRow=purpose==="library"?(visibleOriginals.find(row=>sourceKey(row)===selectedRow)??filteredDocuments.find(row=>row.document_id===selectedRow)):undefined;
-  if(purpose === "library") return <section className="stitch-library-page" aria-label="知识库文档视图" data-stitch-library="library">
+  if(purpose === "library") return <section className="stitch-library-page" aria-label="资料库文档视图" data-stitch-library="library">
     <div className="stitch-library-browser">
       <SecondaryRail className="tide-section-rail" title="资料库" label="内容与视图">
         <RailBranch label="资料与知识" icon={Library} current={!fullOriginalView && contentFilter!=="linked"}>
@@ -1720,6 +1720,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
           </span>
         </header>
         {sources.length>=500?<p role="status">总览仅显示最近 500 份原件。要搜索所有原件，请打开左侧「原件与转换」下的「全部原件」。</p>:null}
+        {hasFilters&&!listError&&!listFailure&&!refreshingLists&&!visibleOriginals.length&&!filteredDocuments.length?<div role="status"><p>这里仅筛选已加载资料；未匹配不代表全库无原件。</p><Button variant="secondary" onClick={()=>{setOriginalQuery(documentSearch.trim());setContentFilter("sources");}}>搜索全部原件</Button></div>:null}
         {formatFilter&&!listError&&!refreshingLists&&!visibleOriginals.length&&!filteredDocuments.length?<p role="status">已加载资料中未找到同时匹配所选格式及其它筛选条件的内容；尚未核对的来源不计为匹配。</p>:null}
         {navigation?.section==="anchors" && <section ref={anchorNavigation} data-section="anchors" tabIndex={-1} aria-label="来源锚点">
           <p>请先选择实际来源原件，再查看该版本的引文。未关联原件的文档可以没有来源锚点。</p>

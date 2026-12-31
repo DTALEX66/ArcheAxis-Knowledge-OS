@@ -387,7 +387,7 @@ it("keeps the Wikipedia lead separate from full replay, manual review and both s
  expect(trigger).toHaveTextContent("维基修订 81");
  expect(area.getByRole("button",{name:"打开来源 2 原文"})).toBeVisible();
  fireEvent.click(trigger);
- expect(open).toHaveBeenCalledWith(expect.objectContaining({reference,citation}));
+ expect(open).toHaveBeenCalledWith(expect.objectContaining({reference,citation}),trigger);
  expect(area.queryByRole("checkbox")).toBeNull();
  rendered.rerender(<OrbitResearch {...props} opened={reference}/>);
  const box=await area.findByRole("checkbox",{name:/已打开原文/});
@@ -1890,4 +1890,13 @@ it("offers optional research analysis of the exact fixed document block, without
  expect(within(panel).getByLabelText("材料问答选区")).toHaveValue("body");
  expect(bridge.call.mock.calls.filter(c=>c[0]==="material_question"||c[0]==="model_configuration_resolve")).toHaveLength(0);
  expect(requests).toHaveLength(0);
+});
+
+it.each([["complete",2,null,true],["partial count",4,null,false],["paged",2,"next",false],["failure",2,null,false]] as const)("P05 compacts only confirmed complete unselected research directory: %s",async(name,count,cursor,compact)=>{
+ const summaries=[...docs.values()].map(row=>({...row,research_summary:{schema:"archeaxis.research/v1",question_preview:"合成研究"}}));
+ bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?name==="failure"?Promise.reject(Error("offline")):{documents:summaries,snapshot_count:count,next_cursor:cursor}:original(op,p));
+ const view=render(<CanonicalResearchSpace startAtTopics/>);const region=view.container.querySelector(".sideglass-research-library")!;
+ if(name==="failure")await screen.findByText("文档列表读取失败。");else await screen.findByRole("heading",{name:"研究成果"});
+ await waitFor(()=>expect(region.hasAttribute("data-compact-directory")).toBe(compact));
+ if(cursor)expect(screen.getByRole("button",{name:"继续查找专题"})).toBeVisible();
 });

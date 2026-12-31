@@ -48,7 +48,7 @@ export function wallpaperTextPlan(low:Rgb,high:Rgb,panel:Rgb,ink:Rgb,threshold=4
   const compatible=alternatives.find(candidate=>(luminance(candidate.backing)>.5)===(luminance(panel)>.5))!;
   return compatible.alpha+.03<original.alpha?compatible:original;
 }
-export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false,surface:"window"|"canvas"|HTMLElement="window"){
+export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palette,enabled:boolean,flat=false,surface:"window"|"canvas"|HTMLElement="window",dynamic=false){
   // Desktop's wall spans the window. The phone canvas is centred with a
   // width cap. Settings previews own both their local canvas and refreshes.
   const preview=typeof surface==="string" ? undefined : surface;
@@ -89,7 +89,8 @@ export function mountWallpaperReadability(source:HTMLCanvasElement,palette:Palet
       lastMeasure.set(el,key);
       let plan:WallpaperTextPlan={backing:panel,alpha:1};
       try{
-        if(context){
+        if(dynamic){plan=wallpaperTextPlan([0,0,0],[255,255,255],panel,role==='muted'?mutedInk:text,role==='large'?3.1:4.6);}
+        else if(context){
           const pixels=context.getImageData(x,y,right-x,bottom-y).data;
           const low:[number,number,number]=[255,255,255],high:[number,number,number]=[0,0,0];
           for(let i=0;i<pixels.length;i+=4)for(let c=0;c<3;c++){

@@ -179,6 +179,14 @@ export function validateNavigationProjection(): string[] {
 }
 
 
+// A design leaf is a read-only discovery identity, not an execution grant.
+export function resolveCapabilityTask(family:string,taskId?:string):string|undefined {
+  return taskId?.startsWith(family+"#") && resolveTaskLink("entry="+encodeURIComponent(taskId))===taskId ? taskId : undefined;
+}
+export function capabilityDetailHash(family:string,taskId?:string):string {
+  const exact=resolveCapabilityTask(family,taskId);
+  return "#capability/"+encodeURIComponent(family)+(exact?"/entry/"+encodeURIComponent(exact):"");
+}
 export type ResolvedNavigationHash = { spaceId: SpaceId; capabilityId: string | null; pageId?: string; taskId?:string; view?:"models"|"index" };
 
 export function resolveNavigationHash(hash: string): ResolvedNavigationHash | null {
@@ -189,6 +197,14 @@ export function resolveNavigationHash(hash: string): ResolvedNavigationHash | nu
   const taskId=resolveTaskLink(value);
   if (taskId) return {spaceId:"settings", capabilityId:null, pageId:"17", view:"index", taskId};
   if (value.startsWith("page=")) { const page = findUiPage(value.slice(5)); return page ? {spaceId:page.space, capabilityId:null, pageId:page.id} : null; }
+  const detail=/^capability\/([^/]+)\/entry\/([^/]+)$/.exec(value);
+  if(detail){
+    try {
+      const capability=resolveCapabilityEntry(detail[1]),taskId=decodeURIComponent(detail[2]);
+      const family=capability?.atlas.capability_id;
+      return family&&resolveCapabilityTask(family,taskId)?{spaceId:"settings",capabilityId:family,pageId:"18",taskId}:null;
+    } catch {return null;}
+  }
   const capabilityValue = value.startsWith("capability=") ? value.slice("capability=".length)
     : value.startsWith("capability/") ? value.slice("capability/".length) : null;
   if (capabilityValue !== null) {

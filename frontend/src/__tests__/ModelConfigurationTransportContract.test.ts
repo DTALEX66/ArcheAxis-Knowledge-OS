@@ -26,3 +26,40 @@ it("accepts persisted main preferences and rejects malformed assignment metadata
  expect(assertMaterialQuestionDto("ModelConfiguration",config)).toEqual(config);
  expect(()=>assertModelConfigurationDto("ModelConfiguration",{...config,routing:{...config.routing,rules:[{purpose:"research",lane:"deep",assignment:"retry"}]}})).toThrow();
 });
+
+
+// JSON Schema uniqueItems is structural, regardless of key ordering in transport JSON.
+it("enforces semantic uniqueness in both current model routing DTO validators",()=>{
+ const checks=[assertModelConfigurationDto,assertMaterialQuestionDto];
+ const config={...identity,schema:"archeaxis.model-configuration/v1",revision:3,profiles:{synthetic:profile},bindings:[]};
+ function permutations(entries: [string,string][]): Record<string,string>[] {
+  if(entries.length===0)return [{}];
+  return entries.flatMap(([k,v],i)=>permutations(entries.filter((_,j)=>j!==i)).map(rest=>({[k]:v,...rest})));
+ }
+ for(const [key,entry] of Object.entries({
+  main_models:{lane:"deep",profile_id:"synthetic"},
+  rules:{purpose:"research",lane:"deep",assignment:"disabled"}
+ })){
+  const orders=permutations(Object.entries(entry));
+  for(const name of ["ModelRoutingPreferences","ModelConfiguration"]){
+   const dto=(items:Record<string,string>[])=>{
+    const routing={main_models:[],rules:[],[key]:items};
+    return name==="ModelConfiguration"?{...config,routing}:routing;
+   };
+   for(const check of checks){
+    for(const first of orders){
+     expect(check(name,dto([first]))).toEqual(dto([first]));
+     for(const second of orders)expect(()=>check(name,dto([first,second]))).toThrow();
+    }
+   }
+  }
+ }
+ const distinct={main_models:[{lane:"deep",profile_id:"synthetic"},{profile_id:"synthetic",lane:"fast"}],
+  rules:[{purpose:"research",lane:"deep",assignment:"disabled"},{assignment:"disabled",purpose:"research",lane:"fast"}]};
+ for(const check of checks){
+  expect(check("ModelRoutingPreferences",distinct)).toEqual(distinct);
+  expect(check("ModelConfiguration",{...config,routing:distinct})).toEqual({...config,routing:distinct});
+  expect(()=>check("ResolvedModel",{...resolved,options:{...resolved.options!,capabilities:["text","text"]}})).toThrow();
+  expect(check("ResolvedModel",resolved)).toEqual(resolved);
+ }
+});

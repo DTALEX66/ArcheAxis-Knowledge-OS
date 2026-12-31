@@ -63,9 +63,9 @@ function decodePalette(value: unknown, theme: AaosThemeId, local = false): Palet
   const result = { name: value.name.trim() } as Palette;
   if (Object.hasOwn(value,'finish')) {
     if (validFinish(value.finish,local)) result.finish = value.finish;
-    else if (local && record(value.finish) && value.finish.kind === 'image') {
+    else if (local && record(value.finish) && ['image','video'].includes(String(value.finish.kind))) {
       // A missing/corrupt local raster must not discard the user's otherwise valid colors.
-      const { image: _image, ...finish } = value.finish;
+      const { image: _image, videoId: _videoId, videoPoster: _videoPoster, videoPaused: _videoPaused, builtinWallpaper: _builtin, ...finish } = value.finish;
       const fallback = { ...finish, kind: 'solid' };
       if (!validFinish(fallback, true)) return null;
       result.finish = fallback;
@@ -91,7 +91,7 @@ export function readAppearanceState(storage?: Pick<Storage, "getItem">): Appeara
       const palette = decodePalette(stored, theme, true);
       if (!palette) continue;
       result.palettes[theme] = palette;
-      if (record(stored) && record(stored.finish) && stored.finish.kind === 'image' && palette.finish?.kind === 'solid') {
+      if (record(stored) && record(stored.finish) && ['image','video'].includes(String(stored.finish.kind)) && palette.finish?.kind === 'solid') {
         result.recovered[theme] = true;
       }
     }
@@ -109,9 +109,10 @@ export function savePalettes(palettes: Palettes, storage?: Pick<Storage, "setIte
 }
 export function encodePalette(theme: AaosThemeId, palette: Palette): string {
   const portable = { ...palette };
-  if (portable.finish?.kind === 'image') {
+  if (portable.finish && (portable.finish.kind==='image'||(portable.finish.kind==='video'&&!portable.finish.builtinWallpaper))) {
     portable.finish = { ...portable.finish, kind: 'solid' };
     delete portable.finish.image;
+    delete portable.finish.videoId; delete portable.finish.videoPoster; delete portable.finish.videoPaused;
   }
   return JSON.stringify({ version: portable.finish ? 2 : 1, theme, palette: portable }, null, 2);
 }

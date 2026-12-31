@@ -247,8 +247,8 @@ describe("finite knowledge and learning commands",()=>{
   });
   render(<CoreWorkingStateProvider session={session}><CanonicalLearningSpace/></CoreWorkingStateProvider>);const user=userEvent.setup();
   await findLearningItemButton("a2");expect(bridge.call.mock.calls.filter(([op])=>op==="learning_state")).toHaveLength(0);
-  await user.click(screen.getByRole("button",{name:"恢复复习请求 a2"}));await waitFor(()=>expect(screen.getByLabelText("本次答案")).toHaveValue("answer_a2"));expect(screen.getByLabelText("本次答案")).toBeDisabled();
-  await user.click(screen.getByRole("button",{name:"恢复复习请求 a1"}));await waitFor(()=>expect(screen.getByLabelText("本次答案")).toHaveValue("answer_a1"));
+  await user.click(screen.getByRole("button",{name:/^恢复复习请求 2 · /}));await waitFor(()=>expect(screen.getByLabelText("本次答案")).toHaveValue("answer_a2"));expect(screen.getByLabelText("本次答案")).toBeDisabled();
+  await user.click(screen.getByRole("button",{name:/^恢复复习请求 1 · /}));await waitFor(()=>expect(screen.getByLabelText("本次答案")).toHaveValue("answer_a1"));
   expect(session.getSnapshot().state.pending_reviews).toEqual(server.state.pending_reviews);expect(write).not.toHaveBeenCalled();expect(bridge.call.mock.calls.filter(([op])=>op==="learning_review")).toHaveLength(0);
   await user.click(screen.getByRole("button",{name:"记录复习结果"}));await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("learning_review",{body:a.body}));expect(session.getSnapshot().state.pending_reviews?.event_a2).toEqual(b);
  });

@@ -1,6 +1,6 @@
 import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { ProjectHandoffReader } from "../components/ProjectHandoffReader";
@@ -230,4 +230,10 @@ it.each(["edit","close","invalidate"])("ignores a late file read after %s",async
   await act(async()=>finish(new TextEncoder().encode("old").buffer));
   expect(screen.getByRole("textbox")).toHaveValue(action==="edit"?"新提案":"");
   expect(bridge.call).not.toHaveBeenCalled();
+});
+
+it("collaboration help expands in the same modal without a proposal read or another dialog",async()=>{
+ render(<ProjectHandoffReader/>);await userEvent.setup().click(screen.getByRole("button",{name:"协作"}));
+ const dialog=screen.getByRole("dialog");fireEvent.click(within(dialog).getByText("协作与交接帮助"));
+ expect(screen.getAllByRole("dialog")).toHaveLength(1);expect(within(dialog).getByText(/预览不等于授权/)).toBeVisible();expect(bridge.call).not.toHaveBeenCalled();
 });

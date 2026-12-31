@@ -38,7 +38,7 @@ export function isLearningLibraryPage(page?: string): boolean {
   return page === "21" || page === "04" || page === "06" || page === "07" || page === "11" || page === "12";
 }
 
-export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, onPractice, parentReturn, contentOwnsHeader=false, children }: {
+export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, onPractice, parentReturn, contentOwnsHeader=false, workspaceLabel="学习库", contextRail, children }: {
   page: string;
   active: boolean;
   activationRevision?: number;
@@ -46,6 +46,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
   onPractice?: (key:string)=>void;
   parentReturn?: ReactNode;
+  workspaceLabel?:string; contextRail?:ReactNode;
   /** Content supplies the real header; local learning tabs still own the wrapper header. */
   contentOwnsHeader?: boolean;
   children: ReactNode;
@@ -142,8 +143,8 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
     openPage?.(tab.page, false, focus, () => transition.current === ticket);
   }
 
-  return <section className="aaos-learning-library-tabs" aria-label="学习库内容" data-learning-library-tabs>
-    <SecondaryRail className="aaos-learning-rail" title="学习库" label="学习库导航">
+  return <section className="aaos-learning-library-tabs" aria-label={workspaceLabel+"内容"} data-learning-library-tabs>
+    {contextRail??<SecondaryRail className="aaos-learning-rail" title="学习库" label="学习库导航">
     <div className="aaos-learning-tablist" role="tablist" aria-orientation="vertical" aria-label="学习库功能" ref={list}
       onBlur={event => { if (!list.current?.contains(event.relatedTarget)) setFocusable(null); }}>
       {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={id + "-" + tab.id}
@@ -159,15 +160,15 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         <button type="button" className="aaos-rail-item" onClick={()=>openPage("10")}><PackageCheck size={18} aria-hidden/><span className="aaos-rail-label">学习内容与版本</span></button>
         </div>
       </RailBranch>}
-    </SecondaryRail>
-    <div ref={panel} role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}
+    </SecondaryRail>}
+    <div ref={panel} role="tabpanel" id={id + "-panel"} aria-labelledby={contextRail?undefined:id + "-" + selected} aria-label={contextRail?pageTitles[page]:undefined} tabIndex={0}
       onKeyDown={event=>{
         if(!active||!fromPractice||event.key!=="Escape"||event.defaultPrevented||event.nativeEvent.isComposing||
           (event.target as HTMLElement).closest("dialog,[role=dialog],input,textarea,select,[contenteditable]"))return;
         event.stopPropagation();event.preventDefault();returnToPractice();
       }}>
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-learning-body">
-      {(!contentOwnsHeader||localTab)&&<PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"}
+      {(!contentOwnsHeader||localTab)&&<PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow={workspaceLabel} title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"}
         actions={fromPractice && active ? <>
           <button type="button" ref={practiceBack} className="learning-back" onClick={returnToPractice}>
             <span aria-hidden>‹</span> {page==="12"?"返回反馈与修订":"返回练习与复盘"}

@@ -4,6 +4,7 @@ import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {chooseRadix} from '../test/chooseRadix';
 import {CanonicalCapabilitiesSpace} from '../spaces/CanonicalCapabilitiesSpace';
+import {resolveNavigationHash} from '../presentation/navigation';
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock('../api/core',()=>({coreCommand:bridge.call}));
 describe('formal capability detail navigation',()=>{
  it("keeps a user's new focus when the detail or catalog frame is still pending",async()=>{
@@ -217,4 +218,29 @@ describe("P17/P18 coherent work surfaces",()=>{
   expect(document.querySelector(".capability-detail-inspector")).toBeNull();
   await user.click(screen.getByRole("button",{name:"返回能力目录"}));expect(onReturn).toHaveBeenCalledOnce();
  });
+});
+
+it('keeps the selected registered leaf in detail instead of silently jumping to its family',async()=>{
+  const user=userEvent.setup();
+  render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={vi.fn()}/>);
+  const input=screen.getByRole('textbox',{name:'查找能力'});
+  fireEvent.change(input,{target:{value:'CAP-0080#1'}});
+  const row=document.querySelector<HTMLElement>('[data-task-id="CAP-0080#1"]')!;
+  const opener=within(row).getByRole('button',{name:'查看所属能力'});
+  await user.click(opener);
+  const selected=screen.getByRole('region',{name:'已选能力细项'});
+  expect(selected).toHaveAttribute('data-selected-task-id','CAP-0080#1');
+  expect(selected.querySelector('[data-contract-id="CAP-0080#1"]')).toBeVisible();
+  expect(selected).toHaveTextContent('独立运行资格未核验');
+  expect(screen.queryByRole('button',{name:'打开所属能力的已有入口'})).toBeNull();
+  await user.click(screen.getByRole('button',{name:'返回能力目录'}));
+  expect(input).toHaveValue('CAP-0080#1');
+  expect(within(row).getByRole('button',{name:'查看所属能力'})).toBe(opener);
+  await waitFor(()=>expect(opener).toHaveFocus());
+});
+it('resolves an exact registered detail leaf without turning a future design slot or wrong family into execution',()=>{
+  expect(resolveNavigationHash('#capability/CAP-0080/entry/CAP-0080%231')).toEqual({spaceId:'settings',capabilityId:'CAP-0080',pageId:'18',taskId:'CAP-0080#1'});
+  expect(resolveNavigationHash('#capability/CAP-0050/entry/CAP-0080%231')).toBeNull();
+  expect(resolveNavigationHash('#capability/CAP-0080/entry/F14')).toBeNull();
+  expect(resolveNavigationHash('#capability/CAP-0080')).toEqual({spaceId:'settings',capabilityId:'CAP-0080'});
 });

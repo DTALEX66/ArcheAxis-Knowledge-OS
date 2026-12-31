@@ -124,7 +124,7 @@ export function materialInteractionOwner(target:EventTarget|null,other:EventTarg
  if(other instanceof Node&&owner.contains(other))return;
  return owner;
 }
-export function mountMaterialReadability(source:HTMLCanvasElement,palette:Palette,dark:boolean,enabled:boolean){
+export function mountMaterialReadability(source:HTMLCanvasElement,palette:Palette,dark:boolean,enabled:boolean,dynamic=false){
  const root=document.documentElement,panel=rgb(palette.panel),text=rgb(palette.text),muted=rgb(palette.muted);
  const inks=[text,muted];
  const marks=new Set<HTMLElement>(),last=new WeakMap<HTMLElement,string>(),known=new WeakSet<HTMLElement>();
@@ -181,18 +181,18 @@ export function mountMaterialReadability(source:HTMLCanvasElement,palette:Palett
    const stops=computedMaterialStops(image,panel).map(stop=>composeMaterial(stop,base));
    let plan:{alpha:number;solid:boolean}={alpha:1,solid:false};
    try{
-    if(tileRevision!==paintRevision){
+    if(!dynamic&&tileRevision!==paintRevision){
      // Cache failure as well: a tainted/unavailable source never causes
      // every pane to retry a whole-wall read during the same frame/revision.
      tileRevision=paintRevision;tiles=undefined;
      const ctx=source.getContext('2d',{willReadFrequently:true});
      if(ctx)tiles=buildWallTiles(ctx.getImageData(0,0,source.width,source.height).data,source.width,source.height);
     }
-    if(tiles){
+    if(dynamic||tiles){
      // Mast controls have independently rendered ink. Do not rely on an
      // unrelated ancestor's safe material; check the actual button ink too.
      const required=mast?[...inks,computedColour(actual.color,panel).rgb]:inks;
-     plan=materialUnderlay(saturatedBounds(wallTileBounds(tiles,x,y,right,bottom)),stops,panel,required);
+     plan=materialUnderlay(dynamic?{low:[0,0,0],high:[255,255,255]}:saturatedBounds(wallTileBounds(tiles!,x,y,right,bottom)),stops,panel,required);
     }
    }catch{/* genuine local solid underlay if wallpaper read fails */}
    if(plan.alpha>0){

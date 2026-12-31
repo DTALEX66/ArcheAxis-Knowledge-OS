@@ -33,6 +33,15 @@ def generate(source=SOURCE,target=TARGET,check=False):
     if schema.get("$id") == "archeaxis/model-configuration/v1":
         result += "const definitions: Record<string, any> = " + json.dumps(schema["$defs"], ensure_ascii=False) + ";\n"
         result += r"""
+const own = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v,i) => sameJson(v,b[i]));
+  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
+    const keys=Object.keys(a); return keys.length===Object.keys(b).length && keys.every(k=>own(b,k)&&sameJson((a as Record<string,unknown>)[k],(b as Record<string,unknown>)[k]));
+  }
+  return false;
+}
 function valid(node: any, value: unknown): boolean {
   if (node.$ref) return valid(definitions[node.$ref.split('/').pop()], value);
   if ('const' in node) return value === node.const;
@@ -48,7 +57,7 @@ function valid(node: any, value: unknown): boolean {
     case 'boolean': return typeof value === 'boolean';
     case 'null': return value === null;
     case 'array': return Array.isArray(value) && (node.minItems === undefined || value.length >= node.minItems)
-      && (node.maxItems === undefined || value.length <= node.maxItems) && (!node.uniqueItems || new Set(value.map(v => JSON.stringify(v))).size === value.length) && value.every(v => valid(node.items, v));
+      && (node.maxItems === undefined || value.length <= node.maxItems) && (!node.uniqueItems || !value.some((v,i)=>value.slice(0,i).some(p=>sameJson(v,p)))) && value.every(v => valid(node.items, v));
     case 'object': {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
       const r = value as Record<string, unknown>;

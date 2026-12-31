@@ -13,7 +13,7 @@ it.each([false,true])("SIMULATED missing library purpose stays on P02 after the 
     throw new Error(operation);
   });
   const {container}=render(<CanonicalLibrarySpace/>);
-  const library=screen.getByRole("region",{name:"知识库文档视图"});
+  const library=screen.getByRole("region",{name:"资料库文档视图"});
   expect(library).toHaveAttribute("data-stitch-library","library");
   expect(within(library).getByRole("searchbox",{name:"筛选已加载文档标题与来源"})).toBeInTheDocument();
   if(failed)expect(await within(library).findByText("读取未确认")).toBeVisible();

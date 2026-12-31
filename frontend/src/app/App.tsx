@@ -41,7 +41,7 @@ import { MotionConfig } from "motion/react";
 import { ActivityDock, type ActivityStatusSummary } from "../components/ActivityDock";
 import { Inspector, type InspectionTarget } from "../components/Inspector";
 import type { SettingsEntry, SettingsSection } from "../spaces/StitchSettingsSpace";
-import { SpaceView, canonicalSurface, type DocumentOpenRequest } from "../spaces/SpaceView";
+import { SpaceView, canonicalSurface, type DocumentOpenRequest, type SharedLibraryToolVisit } from "../spaces/SpaceView";
 import { PersonalAssetVisit, type AssetVisit } from "../presentation/personalAssetVisit";
 import type {ReaderFocusRequest} from "../spaces/CanonicalLibrarySpace";
 import { DockWorkspace, type DockNavigationTarget, type LayoutStatusSummary } from "../workspace/DockWorkspace";
@@ -55,7 +55,7 @@ import { ContextNav } from "../components/ContextNav";
 import { NavTrail, type ObjectTrailLevel } from "../components/NavTrail";
 import { StitchResearchOutlet } from "../components/StitchWorkspaceChrome";
 import { focusSpaceSection, spaceSectionsFor, type SpaceSectionDef } from "../presentation/spaceSections";
-import { EFFECTIVE_NAVIGATION_ENTRIES, resolveNavigationHash } from "../presentation/navigation";
+import { EFFECTIVE_NAVIGATION_ENTRIES, resolveNavigationHash, resolveCapabilityTask, capabilityDetailHash } from "../presentation/navigation";
 import {
   enterRecoverySafeMode,
   getRecoveryStatus,
@@ -182,7 +182,7 @@ function AppBody() {
   const focusNextAuxiliary = useRef(false);
   const [uiPageId,setUiPageId] = useState<string|undefined>(initialNavigation?.capabilityId ? "18" : initialNavigation?.pageId ?? "01");
   const [pageRequest,setPageRequest]=useState<{id:string; sequence:number;practice?:PracticeVisit;taskId?:string;qualification?:{directionId?:string};result?:{source_id:string;sha256:string;jobId:string};interactiveScene?:InteractiveSceneTarget}|undefined>(
-    initialNavigation?.view==="index" ? {id:"17", sequence:1, taskId:initialNavigation.taskId} : undefined);
+    initialNavigation?.view==="index" ? {id:"17", sequence:1, taskId:initialNavigation.taskId} : initialNavigation?.capabilityId&&initialNavigation.taskId ? {id:"18",sequence:1,taskId:initialNavigation.taskId} : undefined);
   const inGuidePractice = uiPageId === "03" && !!pageRequest?.practice;
   const [receiptReturnPage,setReceiptReturnPage]=useState<"13"|"14">("13");
   const [inClassroom,setInClassroom] = useState(false);
@@ -193,9 +193,11 @@ function AppBody() {
   const [dockNavigationRevision,setDockNavigationRevision] = useState(0);
   const [railKeyboardPage, setRailKeyboardPage] = useState<string | null>(null);
   const [assetVisit, setAssetVisit] = useState<AssetVisit>();
+  const [sharedLibraryTool,setSharedLibraryTool]=useState<SharedLibraryToolVisit>();
   const assetFocus = useRef<HTMLElement | null>(null);
   const requestDockNavigation = useCallback(() => {
     setAssetVisit(undefined);
+    setSharedLibraryTool(undefined);
     setDocumentOpenRequest(undefined);
     assetFocus.current=null;
     setActiveDockPanelId(undefined);
@@ -250,6 +252,8 @@ function AppBody() {
   const restoringRef = useRef(false);
   const [restoreNotice, setRestoreNotice] = useState<{confirmed:boolean;message:string;receipt?:unknown}|null>(null);
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
+  const libraryVisitScope=JSON.stringify([working.server?.workspace_id,working.server?.restore_epoch,workspaceEpoch]);
+  const scopedLibraryTool=sharedLibraryTool?.scope===libraryVisitScope?sharedLibraryTool:undefined;
   const [folderBatch, setFolderBatch] = useState<{selection:FolderBatchSelection;workspaceEpoch:number}>();
   useEffect(()=>{if(uiPageId!=="16")setFolderBatch(undefined);},[uiPageId]);
   const requestedBatch=folderBatch?.workspaceEpoch===workspaceEpoch?folderBatch.selection:undefined;
@@ -437,9 +441,9 @@ function AppBody() {
   },[uiPageId,railKeyboardPage,drawerOpen,navigationOpen,initialLayoutReady,contentEntered,pageRequest,requestedBatch]);
   const [researchMaterialsHost, setResearchMaterialsHost] = useState<HTMLDivElement | null>(null);
   const inspectorOrigin=useRef<{element:HTMLElement;view:Element|null;route:string}|null>(null);
-  const rememberInspectorOrigin=useCallback(()=>{
-    const element=document.activeElement;
-    if(!(element instanceof HTMLElement)||element===document.body||element.closest(".fusion-reference,[hidden],[inert],[aria-hidden=true]"))return;
+  const rememberInspectorOrigin=useCallback((trigger?:HTMLElement)=>{
+    const element=trigger??document.activeElement;
+    if(!(element instanceof HTMLElement)||!element.isConnected||element===document.body||element.closest(".fusion-reference,[hidden],[inert],[aria-hidden=true]"))return;
     inspectorOrigin.current={element,view:document.querySelector(".space-view[data-sideglass-active-view=true]"),route:window.location.hash};
   },[]);
   const closeReference = useCallback(() => {
@@ -454,14 +458,15 @@ function AppBody() {
     if (showResearchPreview) setResearchPreviewOpen(false);
     else setInspectorOpen(false);
   }, [showResearchPreview,pinnedReference,pinnedOutlet.dismiss]);
-  const openResearchPreview = useCallback(() => {
+  const openResearchPreview = useCallback((trigger?:HTMLElement) => {
     if (!restoringRef.current && !recoveryBarrier.current) {
+      rememberInspectorOrigin(trigger);
       pinnedOutlet.dismiss(false);
       setCompanionOpen(false);
       setInspectorOpen(false);
       setResearchPreviewOpen(true);
     }
-  }, [pinnedOutlet.dismiss]);
+  }, [pinnedOutlet.dismiss,rememberInspectorOrigin]);
   const navigationHash = useRef(window.location.hash);
   // A pending choice owns only this transition. Never grant the next click a bypass.
   const pendingLeave = useRef<{from:string; commit:()=>void}>();
@@ -678,6 +683,29 @@ function AppBody() {
   const requestSettingsSection = useCallback((section: SettingsSection, accepted?: () => void, valid?: () => boolean) =>
     requestPage("19", false, () => { setSettingsEntry({section}); accepted?.(); },valid), [requestPage]);
   const openPage=useCallback((id:string,keepRailFocus=false)=>requestPage(id,keepRailFocus)===true,[requestPage]);
+  // Shared tools retain only an explicitly accepted visit from the library.
+  // Restore the actual prior host/section, rather than navigate to a default
+  // page or construct a new document identity.
+  const openLibraryTool=useCallback((target:string)=>{
+    if(target!=="04"&&target!=="21")return false;
+    const previous=scopedLibraryTool?.target===uiPageId?scopedLibraryTool:undefined;
+    if(previous?.target===target)return true;
+    const origin=previous??(["02","03","20"].includes(uiPageId??"")?{
+      origin:uiPageId as SharedLibraryToolVisit["origin"],panelId:activeDockPanelId,
+      documentId:openedDocumentId,section:sectionNavigation,scope:libraryVisitScope
+    }:undefined);
+    if(!origin)return false;
+    return requestPage(target,false,()=>setSharedLibraryTool({...origin,target}));
+  },[uiPageId,activeDockPanelId,openedDocumentId,sectionNavigation,scopedLibraryTool,libraryVisitScope,requestPage]);
+  const returnLibraryTool=useCallback(()=>{
+    if(!scopedLibraryTool||scopedLibraryTool.target!==uiPageId)return false;
+    const origin=scopedLibraryTool;
+    return requestPage(origin.origin,false,()=>{
+      setActiveDockPanelId(origin.panelId);
+      setOpenedDocumentId(origin.documentId);
+      setSectionNavigation(origin.section);
+    });
+  },[scopedLibraryTool,uiPageId,requestPage]);
   const openPracticePreparation = useCallback((preparation: PblPracticeSnapshot) => {
     requestPage("08",false,()=>setInitialPracticePreparation(preparation));
   }, [requestPage]);
@@ -688,8 +716,9 @@ function AppBody() {
     if(restoringRef.current||recoveryBarrier.current||composing.current)return false;
     const page=findUiPage(target.uiPageId??"");if(!page)return false;
     const capability=target.selectedCapabilityId??null;
+    const capabilityTask=capability?resolveCapabilityTask(capability,target.capabilityTaskId):undefined;
     const reader=["02","03","20"].includes(page.id);
-    const same=uiPageId===page.id&&activeSpace===target.spaceId&&selectedCapabilityId===capability&&(!reader||openedDocumentId===target.initialDocumentId);
+    const same=uiPageId===page.id&&activeSpace===target.spaceId&&selectedCapabilityId===capability&&(!capability||pageRequest?.taskId===capabilityTask)&&(!reader||openedDocumentId===target.initialDocumentId);
     const retainedAiJourney=uiPageId!==undefined&&["13","14","22"].includes(uiPageId)&&["13","14","22"].includes(page.id)&&activeSpace==="ai-assets"&&target.spaceId==="ai-assets"&&!selectedCapabilityId&&!capability;
     return guardTransition(()=>{
       // A split must not add or move any view before this exact transition is accepted.
@@ -698,18 +727,19 @@ function AppBody() {
       if (!same) {
         assetFocus.current=page.id==="23" && assetVisit?.destination===uiPageId ? assetVisit?.trigger??null : null;
         setAssetVisit(undefined);
+        setSharedLibraryTool(target.sharedLibraryTool?.scope===libraryVisitScope&&target.sharedLibraryTool.target===page.id?target.sharedLibraryTool:undefined);
       }
       setDocumentOpenRequest(undefined);
-      setPageRequest(last=>last?.practice ? undefined : last);
+      setPageRequest(last=>capability?{id:"18",sequence:(last?.sequence??0)+1,taskId:capabilityTask}:last?.practice ? undefined : last);
       setActiveDockPanelId(target.panelId);setUiPageId(page.id);setActiveSpace(target.spaceId);setSelectedCapabilityId(capability);
       if(reader)setOpenedDocumentId(target.initialDocumentId);
       setNavigationOpen(false);
       if(!same){setInspectionTarget(null);setObjectTrail([]);setSectionNotice(null);}
       if(target.spaceId!=="learning"&&learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
-      const hash=capability?`#capability/${encodeURIComponent(capability)}`:`#page=${encodeURIComponent(page.id)}`;
+      const hash=capability?capabilityDetailHash(capability,capabilityTask):`#page=${encodeURIComponent(page.id)}`;
       window.history.replaceState(null,"",`${window.location.pathname}${window.location.search}${hash}`);navigationHash.current=hash;
     },inGuidePractice || Boolean(target.placeSplit) || (!same && !retainedAiJourney))===true;
-  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus,guardTransition,assetVisit,inGuidePractice]);
+  },[uiPageId,activeSpace,selectedCapabilityId,openedDocumentId,learningFocus,guardTransition,assetVisit,inGuidePractice,pageRequest?.taskId,libraryVisitScope]);
   const pendingReaderFocus=useRef<ReaderFocusRequest>();
   const [readerFocusRequest,setReaderFocusRequest]=useState<ReaderFocusRequest>();
   const cancelReaderFocus=useCallback(()=>pendingReaderFocus.current?.cancel(),[]);
@@ -766,10 +796,10 @@ function AppBody() {
     }
     requestPage("06",false,()=>setInitialLearningItemKey(itemKey));
   }, [requestPage, uiPageId, activeSpace, selectedCapabilityId, working.session]);
-  const openCapability = useCallback((id: string) => {
+  const openCapability = useCallback((id: string,taskId?:string) => {
     if(restoringRef.current || recoveryBarrier.current || composing.current)return false;
     const entry = EFFECTIVE_NAVIGATION_ENTRIES.find((item) => item.entry_id === id && item.capability);
-    if (!entry?.capability) return false;
+    if (!entry?.capability || (taskId&&!resolveCapabilityTask(id,taskId))) return false;
     return guardTransition(()=>{
       requestDockNavigation();
       setNavigationOpen(false);
@@ -777,10 +807,11 @@ function AppBody() {
       setActiveSpace("settings");
       if(learningFocus){setLearningFocus(false);window.dispatchEvent(new CustomEvent("archeaxis-learning-focus",{detail:false}));}
       setSelectedCapabilityId(id);
+      setPageRequest(last=>({id:"18",sequence:(last?.sequence??0)+1,taskId}));
       setInspectionTarget(null);
       setObjectTrail([]);
       setSectionNotice(null);
-      const nextHash = `#capability/${encodeURIComponent(id)}`;
+      const nextHash = capabilityDetailHash(id,taskId);
       if (window.location.hash !== nextHash) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
       navigationHash.current = nextHash;
     })===true;
@@ -808,6 +839,7 @@ function AppBody() {
         setRailKeyboardPage(null);
         setPageRequest(last=>last?.practice ? undefined : last);
         if(target.pageId==="17") setPageRequest(last=>({id:"17",sequence:(last?.sequence??0)+1,taskId:target.taskId}));
+        if(target.capabilityId) setPageRequest(last=>({id:"18",sequence:(last?.sequence??0)+1,taskId:target.taskId}));
         if(target.pageId==="19") setSettingsEntry(target.view==="models"?{section:"models"}:undefined);
         if(target.pageId==="22"&&uiPageId!=="22")setReceiptReturnPage(uiPageId==="14"?"14":"13");
         if(target.pageId==="16"){
@@ -1470,7 +1502,8 @@ function AppBody() {
 
   if (recoveryContent && !workspaceMounted.current) return recoveryContent;
 
-  const currentSpaceLabel = uiEntryForPage(uiPageId ?? "")?.label ?? SPACES.find((space) => space.id === activeSpace)?.label ?? "";
+  const sharedToolInLibrary=!!scopedLibraryTool&&scopedLibraryTool.target===uiPageId;
+  const currentSpaceLabel = uiEntryForPage(sharedToolInLibrary?"02":uiPageId ?? "")?.label ?? SPACES.find((space) => space.id === activeSpace)?.label ?? "";
   const firstReadyRegion = sections.find((section) => section.state === "ready" && section.region)?.region;
   const trailLevels: readonly ObjectTrailLevel[] = objectTrail.length === 0 ? [] : [
     { id: `space:${activeSpace}`, label: currentSpaceLabel, ...(firstReadyRegion ? { region: firstReadyRegion } : {}) },
@@ -1519,7 +1552,7 @@ function AppBody() {
       />
     </>;
   }
-  const shownPage = inClassroom && uiPageId==="03" ? "06" : uiPageId;
+  const shownPage = sharedToolInLibrary?"02":inClassroom && uiPageId==="03" ? "06" : uiPageId;
   // Desktop shell migration candidate: reuse the existing canonical route and guards.
   const sidebarLayout=!compactRail&&!learningFocus;
   const workspaceLocation=workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel;
@@ -1629,7 +1662,7 @@ function AppBody() {
           {sectionNotice ? <p className="nav-trail-notice" role="status">{sectionNotice}</p> : null}
           {fullscreenControl.notice && <p className="nav-trail-notice" role="alert">{fullscreenControl.notice} <button type="button" onClick={fullscreenControl.dismiss}>关闭全屏提示</button></p>}
           <div className="sr-only" data-current-page-id={uiPageId ?? ""}><h1>{findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</h1></div>
-          {contentEntered?(desktop?<DockWorkspace onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} onLayoutStatus={setLayoutSummary} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference}/>:<SpaceView onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
+          {contentEntered?(desktop?<DockWorkspace sharedLibraryTool={scopedLibraryTool} onOpenLibraryTool={openLibraryTool} onReturnLibraryTool={returnLibraryTool} onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onInitialLayoutSettled={layoutSettled} toolsHost={dockToolsHost} onLayoutStatus={setLayoutSummary} activePanelId={activeDockPanelId} navigationRevision={dockNavigationRevision} onActivateView={activateDockView} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference}/>:<SpaceView sharedLibraryTool={scopedLibraryTool} onOpenLibraryTool={openLibraryTool} onReturnLibraryTool={returnLibraryTool} onOpenExchangeSection={requestExchangeSection} onOpenQualification={requestQualification} onSettingsSection={requestSettingsSection} onOpenInteractiveScene={openInteractiveScene} initialLearningItemKey={initialLearningItemKey} initialPracticePreparation={initialPracticePreparation} onOpenPracticePreparation={openPracticePreparation} requestedBatch={requestedBatch} onOpenFolderBatch={openFolderBatch} onReviewItem={openReviewItem} pageRequest={pageRequest} onOpenPage={requestPage} receiptReturnPage={receiptReturnPage} hasUnsavedDrafts={unsavedDrafts} settingsEntry={settingsEntry} uiPageId={uiPageId} keepRailFocus={uiPageId === railKeyboardPage} initialDocumentId={openedDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openDocument} spaceId={activeSpace} onInspect={inspect} onNavigate={navigate} onOpenCapability={openCapability} navigation={sectionNavigation} selectedCapabilityId={selectedCapabilityId} onTrail={setObjectTrail} onOpenPinnedReference={openPinnedReference} />):sceneOnly && working.server?.recovery_requires_confirmation ? null : <p role="status">尚未确认草稿状态；请先重新读取或选择恢复方式。</p>}
         </main>
         </WorkspaceLocation.Provider>
         </PersonalAssetVisit.Provider>

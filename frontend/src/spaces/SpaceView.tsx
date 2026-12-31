@@ -63,6 +63,7 @@ import type { SourceJourneyTarget, CandidateJourneyTarget, CourseSourceOrigin } 
 import type { PblPracticeSnapshot } from "../api/generated/teaching-contract";
 import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 
+export type SharedLibraryToolVisit = {origin:"02"|"03"|"20";target:"04"|"21";scope:string;panelId?:string;documentId?:string;section:SpaceNavigation};
 export type SpaceNavigation = { spaceId: SpaceId; section: string; sequence: number };
 
 function navigationFor(spaceId: SpaceId, navigation?: SpaceNavigation) {
@@ -91,12 +92,12 @@ export function SpaceView({
   selectedCapabilityId, uiPageId: requestedPage, initialDocumentId, documentOpenRequest, readerFocusRequest, onOpenDocument, hasUnsavedDrafts, settingsEntry, onSettingsSection, onOpenQualification, onOpenExchangeSection,
   onTrail,
   initialLearningItemKey, onReviewItem, initialPracticePreparation, onOpenPracticePreparation, requestedBatch, onOpenFolderBatch,
-  activationRevision, sourceJourney, pageRequest, receiptReturnPage, sourceVisitActive = true, returnedCourse, onReturnedCourse, onOpenPinnedReference,
+  activationRevision, sourceJourney, pageRequest, receiptReturnPage, sharedLibraryTool, onOpenLibraryTool, onReturnLibraryTool, sourceVisitActive = true, returnedCourse, onReturnedCourse, onOpenPinnedReference,
 }: {
   spaceId: SpaceId;
   onInspect: InspectionHandler;
   onNavigate: (id: SpaceId) => void;
-  onOpenCapability?: (id: string) => void; onOpenPage?: (id:string, keepRailFocus?:boolean, onAccepted?:()=>void, stillCurrent?:()=>boolean)=>boolean|void|"pending";
+  onOpenCapability?: (id: string,taskId?:string) => void; onOpenPage?: (id:string, keepRailFocus?:boolean, onAccepted?:()=>void, stillCurrent?:()=>boolean)=>boolean|void|"pending";
   onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
   navigation?: SpaceNavigation;
   keepRailFocus?: boolean;
@@ -116,6 +117,9 @@ export function SpaceView({
   receiptReturnPage?: "13"|"14";
   activationRevision?: number;
   sourceVisitActive?: boolean;
+  sharedLibraryTool?:SharedLibraryToolVisit;
+  onOpenLibraryTool?:(id:string)=>boolean|void|"pending";
+  onReturnLibraryTool?:()=>boolean|void|"pending";
   onOpenPinnedReference?: OpenPinnedReference;
   returnedCourse?: CourseSourceOrigin;
   onReturnedCourse?: (value?: CourseSourceOrigin) => void;
@@ -143,9 +147,9 @@ export function SpaceView({
     routeVisit.current={target:sourceTarget,scope:reviewScope,page:uiPageId,active:sourceVisitActive,token:routeVisit.current.token+1};
   useEffect(()=>{
     if(sourceJourney)return;
-    if(uiPageId!=="03" && localSourceTarget?.courseOrigin)setLocalSourceTarget(undefined);
+    if(uiPageId!=="03" && localSourceTarget?.courseOrigin&&!(sharedLibraryTool?.origin==="03"&&sharedLibraryTool.target===uiPageId))setLocalSourceTarget(undefined);
     if(uiPageId!=="07" && localReturn)setLocalReturn(undefined);
-  },[uiPageId,sourceJourney,localSourceTarget,localReturn]);
+  },[uiPageId,sourceJourney,localSourceTarget,localReturn,sharedLibraryTool]);
   const previousVisitScope=useRef(reviewScope);
   useEffect(()=>{
     if(previousVisitScope.current!==reviewScope){
@@ -295,14 +299,20 @@ export function SpaceView({
   const openAssetSource=(target:SourceJourneyTarget,current?:()=>boolean) => openAssetPage("03",false,()=>{
     setSourceTarget(target);setCandidateTarget(undefined);
   },current)!==false;
+  const libraryToolVisit=sourceVisitActive&&sharedLibraryTool?.target===uiPageId?sharedLibraryTool:undefined;
+  const visitLibraryTool=(id:string)=>{
+    if((id==="04"||id==="21")&&onOpenLibraryTool)return sourceVisitActive?onOpenLibraryTool(id):false;
+    if(libraryToolVisit?.origin===id&&onReturnLibraryTool)return onReturnLibraryTool();
+    return onOpenPage?.(id);
+  };
   const learningLibrary = Boolean(onOpenPage) && !selectedCapabilityId && isLearningLibraryPage(uiPageId);
   const contentOwnsParentReturn = learningLibrary || fromAssets && ["05","13"].includes(uiPageId??"") || !!uiPageId && ["03","08","09","10","14","15","16","17","18","20","22"].includes(uiPageId);
   const parentEntry = uiPageId ? uiEntryForPage(uiPageId) : undefined;
-  const parent = fromAssets ? uiEntryForPage("23") : parentEntry?.pageId !== uiPageId ? parentEntry : undefined;
+  const parent = fromAssets ? uiEntryForPage("23") : libraryToolVisit ? uiEntryForPage("02") : parentEntry?.pageId !== uiPageId ? parentEntry : undefined;
   const parentReturn = parent && onOpenPage ? <>{landing?.kind==="section" &&
     <span role="status" className="asset-location-status">已进入原页面。这里暂不能定位这条资源，请返回查看固定版本。</span>}
-    <AaosButton variant="secondary" className="tide-parent-return" onClick={()=>onOpenPage(parent.pageId)}>
-    <span aria-hidden="true">←</span> 返回{parent.label}
+    <AaosButton variant="secondary" className="tide-parent-return" onClick={()=>libraryToolVisit&&onReturnLibraryTool?onReturnLibraryTool():onOpenPage(parent.pageId)}>
+    <span aria-hidden="true">←</span> 返回{parent.label}{libraryToolVisit?.origin==="03"?" · 阅读与编辑":libraryToolVisit?.origin==="20"?" · 版本与历史":""}
   </AaosButton></> : undefined;
   const libraryGroup = uiPageId==="02" && sourceVisitActive && !keepRailFocus &&
     navigation?.spaceId==="library" && navigation.sequence>0 &&
@@ -319,22 +329,22 @@ export function SpaceView({
   if (selectedCapabilityId || uiPageId === "17" || uiPageId === "18") {
     return <CanonicalCapabilitiesSpace onOpenExchangeSection={onOpenExchangeSection} onOpenQualification={onOpenQualification} parentReturn={uiPageId==="18" || selectedCapabilityId ? undefined : parentReturn} onSettingsSection={onSettingsSection}
       detailLanding={uiPageId==="18" || Boolean(selectedCapabilityId)} selectedCapabilityId={selectedCapabilityId}
-      taskId={pageRequest?.id==="17"?pageRequest.taskId:undefined} catalogRequest={pageRequest?.id==="17"?pageRequest.sequence:undefined}
+      taskId={pageRequest?.id==="17"?pageRequest.taskId:undefined} detailTaskId={pageRequest?.id==="18"?pageRequest.taskId:undefined} catalogRequest={pageRequest?.id==="17"?pageRequest.sequence:undefined}
       onNavigate={onNavigate} onOpenPage={onOpenPage} onCapabilityRoute={onOpenCapability}
       onCatalogRoute={onOpenPage?()=>onOpenPage("17"):undefined} onEmptyDetailRoute={onOpenPage?()=>onOpenPage("18"):undefined}
       navigation={navigationFor(spaceId,navigation)} onTrail={onTrail}/>;
   }
   if(uiPageId==="03" && sourceTarget?.courseOrigin && sourceTarget.extracted) return <FixedTransformReader
-    navigation={<LibraryReaderNavigation purpose="reader" onLibraryView={onOpenPage}/>}
+    navigation={<LibraryReaderNavigation purpose="reader" onLibraryView={onOpenPage?visitLibraryTool:undefined}/>}
     target={sourceTarget} active={sourceVisitActive} onReturn={sourceVisitActive?returnToCourse:undefined} />;
-  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenModelSettings={onSettingsSection?()=>onSettingsSection("models"):undefined} futureHostActive={uiPageId==="02"&&sourceVisitActive} parentReturn={uiPageId==="03"?parentReturn:undefined} onReturnLibrary={onOpenPage?()=>onOpenPage("02"):undefined} onReadSource={readSourceJourney} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} onReturnToCourse={uiPageId==="03"&&returnCourseOrigin&&sourceVisitActive?returnToCourse:undefined} initialDocumentId={initialDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest?.sequence:undefined} readerActive={uiPageId!=="03"||sourceVisitActive} expectedInitialDocument={uiPageId==="03"&&expectedDocument?.document_id===initialDocumentId?expectedDocument:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openJourneyDocument} onOpenListedDocument={openListedDocument} onLibraryView={onOpenPage} onOpenFolderBatch={onOpenFolderBatch} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : libraryGroup ? {...libraryGroup,explicit:true} : {section:"documents",sequence:1}} originalDirectoryActive={uiPageId==="02"&&sourceVisitActive} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
+  if (uiPageId === "02" || uiPageId === "03") return <CanonicalLibrarySpace onOpenModelSettings={onSettingsSection?()=>onSettingsSection("models"):undefined} futureHostActive={uiPageId==="02"&&sourceVisitActive} parentReturn={uiPageId==="03"?parentReturn:undefined} onReturnLibrary={onOpenPage?()=>onOpenPage("02"):undefined} onReadSource={readSourceJourney} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose={uiPageId === "02" ? "library" : "reader"} initialSourceTarget={uiPageId==="03"?sourceTarget:undefined} onReturnToCourse={uiPageId==="03"&&returnCourseOrigin&&sourceVisitActive?returnToCourse:undefined} initialDocumentId={initialDocumentId} documentOpenRequest={uiPageId==="03"?documentOpenRequest?.sequence:undefined} readerActive={uiPageId!=="03"||sourceVisitActive} expectedInitialDocument={uiPageId==="03"&&expectedDocument?.document_id===initialDocumentId?expectedDocument:undefined} readerFocusRequest={uiPageId==="03"?readerFocusRequest:undefined} onOpenDocument={openJourneyDocument} onOpenListedDocument={openListedDocument} onLibraryView={onOpenPage?visitLibraryTool:undefined} onOpenFolderBatch={onOpenFolderBatch} onOpenImport={()=>onOpenPage ? onOpenPage("16") : onNavigate("intake")} onKnowledge={candidateReview} onInspect={onInspect} onOpenCapability={onOpenCapability} navigation={uiPageId === "02" && keepRailFocus ? undefined : libraryGroup ? {...libraryGroup,explicit:true} : {section:"documents",sequence:1}} originalDirectoryActive={uiPageId==="02"&&sourceVisitActive} onTrail={onTrail} knowledgeLedger={uiPageId === "02" ? {
     expanded: knowledgeLedger === "open",
     onToggle: () => setKnowledgeLedger(mode => mode === "open" ? "closed" : "open"),
     panel: knowledgeLedger !== "new" && <CanonicalKnowledgeSpace resourceRequest={knowledgeRequest} embeddedLedgerOpen={knowledgeLedger === "open"} onOpenListedDocument={openListedDocument}
       onLearning={key => { if (key) onReviewItem?.(key); else onOpenPage?.("06"); }} />,
   } : undefined}/>;
   if (uiPageId === "21") return <CanonicalExpressionSpace headerInParent={learningLibrary} onTrail={onTrail} onOpenCapability={onOpenCapability}/>;
-  if (uiPageId === "04") return <CanonicalRelationSpace parentReturn={learningLibrary?parentReturn:undefined} onOpenReference={setPinnedReference} onOpenLibrary={()=>onOpenPage?onOpenPage("02"):onNavigate("vault")} onOpenImport={()=>onOpenPage?onOpenPage("16"):onNavigate("intake")} renderCollection={(document,envelope,change,pending,readOnly)=>{
+  if (uiPageId === "04") return <CanonicalRelationSpace libraryOrigin={!!libraryToolVisit} parentReturn={learningLibrary?parentReturn:undefined} onOpenReference={setPinnedReference} onOpenLibrary={()=>onOpenPage?onOpenPage("02"):onNavigate("vault")} onOpenImport={()=>onOpenPage?onOpenPage("16"):onNavigate("intake")} renderCollection={(document,envelope,change,pending,readOnly)=>{
     const attrs=envelope.attrs && typeof envelope.attrs==="object" && !Array.isArray(envelope.attrs) ? envelope.attrs as Record<string,unknown> : {};
     return <CollectionPanel document={document} value={attrs.archeaxis_collection} readOnly={readOnly} onPendingEditChange={pending} onOpenReference={setPinnedReference} onChange={value=>change({...envelope,attrs:{...attrs,archeaxis_collection:value}})}/>;
   }}/>;
@@ -354,7 +364,7 @@ export function SpaceView({
     else onNavigate(id);
   }} onOpenDocument={onOpenDocument} onOpenListedDocument={openListedDocument} onOpenReference={setPinnedReference} onReviewItem={onReviewItem}/>;
   if (uiPageId === "19") return <StitchSettingsSpace futureHostActive={sourceVisitActive} hasUnsavedDrafts={hasUnsavedDrafts} entry={settingsEntry} onOpenPage={onOpenPage} />;
-  if (uiPageId === "20") return <section className="stitch-history-page" aria-label="历史与来源"><CanonicalLibrarySpace onOpenModelSettings={onSettingsSection?()=>onSettingsSection("models"):undefined} parentReturn={parentReturn} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose="history" onLibraryView={onOpenPage} initialDocumentId={initialDocumentId} onInspect={onInspect} navigation={{section:"versions",sequence:1}} onTrail={onTrail} /></section>;
+  if (uiPageId === "20") return <section className="stitch-history-page" aria-label="历史与来源"><CanonicalLibrarySpace onOpenModelSettings={onSettingsSection?()=>onSettingsSection("models"):undefined} parentReturn={parentReturn} onOpenReference={setPinnedReference} activationRevision={activationRevision} purpose="history" onLibraryView={onOpenPage?visitLibraryTool:undefined} initialDocumentId={initialDocumentId} onInspect={onInspect} navigation={{section:"versions",sequence:1}} onTrail={onTrail} /></section>;
   // Never mount an untyped compatibility form behind a formal panel.
   return <div role="alert">页面未登记。<AaosButton onClick={()=>onNavigate("workspace")}>返回工作台</AaosButton></div>;
   })();
@@ -375,6 +385,6 @@ export function SpaceView({
     {uiPageId==="05" && landing?.kind==="research-result" && onOpenPage &&
       <ResearchResultDialog request={landing} onReturn={()=>onOpenPage("23")}/>}
     {learningLibrary
-    ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} onPractice={onReviewItem?key=>onReviewItem(key,"11"):undefined} parentReturn={parentReturn} contentOwnsHeader={uiPageId==="04"}>{content}</LearningLibraryTabs>
+    ? <LearningLibraryTabs page={uiPageId!} active={sourceVisitActive} activationRevision={activationRevision} openPage={onOpenPage} onOpenInteractiveScene={onOpenInteractiveScene} onPractice={onReviewItem?key=>onReviewItem(key,"11"):undefined} parentReturn={parentReturn} contentOwnsHeader={uiPageId==="04"} workspaceLabel={libraryToolVisit?"资料库":undefined} contextRail={libraryToolVisit?<LibraryReaderNavigation purpose="library" className="aaos-learning-rail" toolPage={uiPageId} onLibraryView={visitLibraryTool}/>:undefined}>{content}</LearningLibraryTabs>
     : content}{candidateTarget?<section ref={reviewRegion} tabIndex={-1} aria-label="同源候选审核"><button onClick={()=>setCandidateTarget(undefined)}>关闭候选审核</button><CanonicalKnowledgeSpace key={candidateTarget.knowledge_id} initialCandidate={candidateTarget} showMachine={false} onLearning={key=>{if(key)onReviewItem?.(key);else onOpenPage?.("06");}}/></section>:null}{!onOpenPinnedReference && pinned && <PinnedReferencePanel reference={pinned.reference} expectedDocumentSha={pinned.expectedDocumentSha} onClose={()=>setPinnedReference(null)} onOpenReference={setPinnedReference}/>}</div>;
 }

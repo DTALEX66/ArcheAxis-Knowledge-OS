@@ -182,3 +182,10 @@ it.each(["loading","recovery","blocked"])("P06 fixed-only action stays unavailab
  expect(screen.queryByRole("button",{name:fixedLabel})).toBeNull();
  expect(io.route).not.toHaveBeenCalled();noFixedWrites();view.unmount();
 });
+
+it("P06 verified workspace with failed position offers new library navigation without replacing the old pin",async()=>{
+ fixedScope();const snapshot=scopedReading("fixed_only",fixedSource);serveFixed(snapshot);io.route.mockReturnValue(true);
+ render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ const btn=await screen.findByRole("button",{name:"从资料库开始新学习（保留原位置）"});fireEvent.click(btn);
+ expect(io.route).toHaveBeenCalledWith("02");expect(screen.getByRole("button",{name:"重新核对"})).toBeVisible();expect(snapshot.place).toEqual(fixedSource);noFixedWrites();
+});

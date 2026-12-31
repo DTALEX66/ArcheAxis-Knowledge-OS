@@ -86,11 +86,11 @@ describe("semantic 02 and 03 layouts",()=>{
     const shortcuts=within(screen.getByRole("navigation",{name:"工作台常用入口"}));
     expect(shortcuts.queryByRole("button",{name:/知识笔记|课堂/})).not.toBeInTheDocument();
     await user.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料库"}));
-    expect(screen.getByRole("region",{name:"知识库文档视图"})).toBeInTheDocument();
+    expect(screen.getByRole("region",{name:"资料库文档视图"})).toBeInTheDocument();
     expect(window.location.hash).toBe("#page=02");
     view.unmount();window.history.replaceState(null,"","#space=library");
     render(<App/>);
-    const restored=screen.getByRole("region",{name:"知识库文档视图"});
+    const restored=screen.getByRole("region",{name:"资料库文档视图"});
     expect(restored.closest(".space-view")).toHaveAttribute("data-space-page","02");
     expect(restored.querySelector('input[type="file"]')).toBeNull();
     await user.click(within(restored).getByRole("button",{name:"导入原件"}));
@@ -100,7 +100,7 @@ describe("semantic 02 and 03 layouts",()=>{
   });
   it("SIMULATED: 02 opens the actual Core document ID in 03 and keeps tools on their intended surfaces",async()=>{
     const user=userEvent.setup();render(<App/>);
-    const library=screen.getByRole("region",{name:"知识库文档视图"});
+    const library=screen.getByRole("region",{name:"资料库文档视图"});
     await user.click(await within(library).findByRole("button",{name:"打开文档 中文普通笔记"}));
     const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
     expect(await within(reader).findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("真实返回正文");

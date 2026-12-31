@@ -3,6 +3,7 @@ import { DEFAULT_PALETTES, encodePalette, HEX_COLOR, MAX_PALETTE_JSON, paletteEr
 import { useAaosTheme } from "../design-system/ThemeProvider";
 
 import { useOpticalImageFailure } from '../design-system/OpticalLayer';
+import { deleteStagedWallpaperVideo } from '../design-system/wallpaperAssets';
 import { baseFinish } from '../design-system/material';
 import { MaterialControls } from './MaterialControls';
 import { GlassSegmentedControl } from '../design-system/GlassControls';
@@ -41,6 +42,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
   const pickerTrigger = useRef<HTMLButtonElement | null>(null);
   const pickerSerial = useRef(0);
   const importRevision = useRef(0);
+  const stagedVideo = useRef<string>();
   const importInput = useRef<HTMLInputElement>(null);
   const edited = draft?.palette ?? saved ?? base;
   const error = draft ? paletteError(edited, theme) : null;
@@ -48,7 +50,15 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
   // Retained settings tabs keep local edits, not an invisible global preview.
   useEffect(() => { setPreview(theme, active ? draft?.palette : undefined); }, [active, draft, setPreview, theme]);
 
+  const discardStaged = () => {
+    const id=stagedVideo.current;stagedVideo.current=undefined;
+    if(id)void deleteStagedWallpaperVideo(id).catch(()=>{});
+  };
+  useEffect(()=>()=>{const id=stagedVideo.current;if(id)void deleteStagedWallpaperVideo(id).catch(()=>{});},[]);
   const preview = (next: Palette, reset = false) => {
+    const videoId=next.finish?.kind==='video'?next.finish.videoId:undefined;
+    if(stagedVideo.current!==videoId)discardStaged();
+    if(videoId&&videoId!==saved?.finish?.videoId)stagedVideo.current=videoId;
     importRevision.current++;
     // First direct background action enters the existing draft, not storage.
     const named = !draft && !saved && !reset && next.name===base.name ? {...next,name:`${base.name}副本`} : next;
@@ -81,6 +91,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
     if(active && pickerTrigger.current?.isConnected) pickerTrigger.current.focus();
   };
   const close = (result: string) => {
+    discardStaged();
     importRevision.current++;
     setPreview(theme);
     setDraft(undefined);
@@ -93,7 +104,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
   function restoreDefaultBackground(){
     // Stock wallpaper requires both pearl mode and theme-default canvas.
     // Restore only background, preserving other palette and material fields.
-    const {image:_image,...finish}=edited.finish??baseFinish;
+    const {image:_image,videoId:_id,videoPoster:_poster,videoPaused:_pause,builtinWallpaper:_builtin,...finish}=edited.finish??baseFinish;
     preview({...edited,canvas:base.canvas,finish:{...finish,kind:'pearl'}});
   }
   async function importFile(file?: File) {
@@ -126,7 +137,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
         {draft ? "关闭并取消调色" : "编辑配色"}
       </button>
     </header>
-    {(imageFailed || backgroundRecovered) && <p className="appearance-warning" role="alert">背景图片无法读取，已显示当前配色的纯色背景。可重新选择本机图片或保存纯色背景。</p>}
+    {(imageFailed || backgroundRecovered) && <p className="appearance-warning" role="alert">背景资源无法读取，已使用静态封面或当前配色底色。可重新选择本机背景。</p>}
     <div id={id + "-controls"} className="appearance-direct-controls">
         <GlassSegmentedControl ariaLabel="外观项目" className="finish-options" options={['背景','颜色','玻璃'] as const} value={section} onValueChange={setSection}/>
         {section==='颜色'?<>
@@ -152,7 +163,7 @@ function PaletteEditor({ active, theme, saved, backgroundRecovered, classicFlat,
         <div className="appearance-actions">
           <button className="primary" type="button" disabled={!draft||!!error} onClick={() => {
             if (!draft)return;
-            if (savePalette(theme, draft.reset ? undefined : { ...edited, name: edited.name.trim() })) close(draft.reset ? "已恢复默认配色。" : "配色已保存到本机。");
+            if (savePalette(theme, draft.reset ? undefined : { ...edited, name: edited.name.trim() })) {stagedVideo.current=undefined;close(draft.reset ? "已恢复默认配色。" : "配色已保存到本机。");}
             else setMessage("本机存储不可用，尚未保存配色。");
           }}>保存配色</button>
           <button type="button" disabled={!draft} onClick={() => close("已取消，恢复上次保存的外观配置。")}>取消</button>
