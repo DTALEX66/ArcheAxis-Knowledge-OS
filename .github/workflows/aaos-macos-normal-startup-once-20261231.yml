@@ -1,0 +1,144 @@
+name: AAOS macOS arm64 ordinary startup once (review candidate)
+
+# Review only. Requires separate owner approval of the exact commit and one
+# ordinary creation of this distinct new public diagnostic ref. No rerun,
+# dispatch, PR, release, upload, signing, Tauri build or private material.
+on:
+  push:
+    branches: [work/aaos-macos-normal-startup-once-20261231]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaos-macos-normal-startup-once-20261231
+  cancel-in-progress: false
+
+jobs:
+  macos-normal-startup-once:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/work/aaos-macos-normal-startup-once-20261231' &&
+      github.event.ref == github.ref &&
+      github.event.created == true &&
+      github.event.deleted == false &&
+      github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.workflow_sha == github.sha &&
+      github.run_attempt == '1' && github.run_number == '1'
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      MAC_ONEOFF_REF: refs/heads/work/aaos-macos-normal-startup-once-20261231
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      RUST_VERSION: 1.100.1-aarch64-apple-darwin
+      CARGO_INCREMENTAL: '0'
+      CARGO_BUILD_JOBS: '2'
+      CARGO_TERM_COLOR: never
+      PYTHONDONTWRITEBYTECODE: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Refuse any other event, attempt, host or Xcode
+        run: |
+          set -euo pipefail
+          python3 -I -B - <<'PY'
+          import json, os
+          event = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
+          assert os.environ['GITHUB_REPOSITORY'] == 'DTALEX66/ArcheAxis-Knowledge-OS'
+          assert event['repository']['full_name'] == os.environ['GITHUB_REPOSITORY']
+          assert event['repository']['private'] is False
+          assert os.environ['GITHUB_EVENT_NAME'] == 'push'
+          assert os.environ['GITHUB_REF'] == os.environ['MAC_ONEOFF_REF'] == event['ref']
+          assert event['created'] is True and event['deleted'] is False and event['forced'] is False
+          assert event['before'] == '0' * 40
+          assert event['after'] == os.environ['GITHUB_SHA'] == os.environ['GITHUB_WORKFLOW_SHA']
+          assert os.environ['GITHUB_RUN_ATTEMPT'] == os.environ['GITHUB_RUN_NUMBER'] == '1'
+          print('FIRST_PUBLIC_ORDINARY_REF_CREATION', os.environ['GITHUB_SHA'])
+          PY
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          test "${RUNNER_ARCH}" = ARM64
+          sw_vers -productVersion | grep -E '^15([.]|$)'
+          test -d "$DEVELOPER_DIR"
+          xcodebuild -version | tee "$RUNNER_TEMP/aaos-normal-xcode-version.txt"
+          grep -Fx 'Xcode 16.4' "$RUNNER_TEMP/aaos-normal-xcode-version.txt"
+          xcrun --sdk macosx --show-sdk-version
+      - name: Checkout exact ordinary creation SHA
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Verify checked out source identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD^{tree}
+      - name: Install exact Python arm64
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.10'
+          architecture: arm64
+          check-latest: false
+      - name: Validate ordinary startup preconditions and prepare isolated runner temp
+        run: |
+          set -euo pipefail
+          python -I -B scripts/runtime/macos_ci_startup_preflight.py check
+          python -I -B scripts/runtime/macos_ci_startup_preflight.py prepare
+      - name: Verify bound interpreter and the controlled temp directory
+        run: |
+          set -euo pipefail
+          "$ARCHEAXIS_PYTHON" -I -B - <<'PY'
+          import os, platform, stat, sys, tempfile
+          from pathlib import Path
+          python = Path(os.environ['ARCHEAXIS_PYTHON'])
+          temp = Path(os.environ['TMPDIR'])
+          runner = Path(os.environ['RUNNER_TEMP'])
+          assert sys.version_info[:3] == (3, 12, 10)
+          assert platform.system() == 'Darwin' and platform.machine() == 'arm64'
+          assert Path(sys.executable).resolve(strict=True) == python
+          assert temp.parent == runner and Path(tempfile.gettempdir()) == temp
+          assert stat.S_IMODE(temp.stat().st_mode) == 0o700
+          assert not any(p.is_symlink() for p in (temp, *temp.parents))
+          print('PINNED_INTERPRETER_AND_PRIVATE_TEMP_VERIFIED')
+          PY
+      - name: Install exact Rust arm64 toolchain without a fallback
+        run: |
+          set -euo pipefail
+          command -v rustup
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustc "+$RUST_VERSION" -vV | tee "$TMPDIR/aaos-normal-rust-version.txt"
+          grep -E '^rustc 1[.]100[.]1 ' "$TMPDIR/aaos-normal-rust-version.txt"
+          grep -Fx 'host: aarch64-apple-darwin' "$TMPDIR/aaos-normal-rust-version.txt"
+      - name: Compile the existing ordinary Core session test only
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$TMPDIR/cargo-target"
+          if cargo "+$RUST_VERSION" test --locked --target aarch64-apple-darwin -p archeaxis-api --test session_shutdown_process --no-run > "$TMPDIR/core-build.log" 2>&1; then
+            printf '%s\n' 'ORDINARY_CORE_BUILD_PASSED'
+          else
+            status=$?
+            printf 'ORDINARY_CORE_BUILD_FAILED exit=%s\n' "$status"
+            exit "$status"
+          fi
+      - name: One ordinary real Core readiness, clean exit and minimal restart readback
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$TMPDIR/cargo-target"
+          # The original test performs two real process starts, normal
+          # synthetic document/source readback, and asserts two clean exits.
+          # No launch-auth/adversarial cases, no other test, no raw log output.
+          status=0
+          cargo "+$RUST_VERSION" test --locked --target aarch64-apple-darwin -p archeaxis-api --test session_shutdown_process acknowledged_objects_survive_response_then_normal_exit_and_reopen -- --exact --test-threads=1 > "$TMPDIR/core-normal.log" 2>&1 || status=$?
+          "$ARCHEAXIS_PYTHON" -B -m scripts.runtime.macos_normal_ci_result --exit-code "$status" --log "$TMPDIR/core-normal.log"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          printf '%s\n' 'ORDINARY_CORE_ONLY; WORKER_RUNTIME/APP_BUNDLE/TAURI/INSTALL/RELEASE=NOT_RUN'
