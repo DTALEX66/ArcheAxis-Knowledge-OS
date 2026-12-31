@@ -139,11 +139,11 @@
     "remote_description_update": "NOT_GRANTED",
     "commit": "REVIEWED_AAOS_PATHS_ONLY",
     "push": "SUP_054_PHASE_2_AND_3_NORMAL_SYNC",
-    "merge": "SUP_054_ARCHIVE_FIRST_PRESERVE_PROTECTION",
+    "merge": "REVIEWED_CHANGES_IN_INTEGRATION_ONLY_NO_MAIN",
     "cloud_ci": "NECESSARY_FREE_CHECKS_ONLY_WITHIN_CONFIRMED_ALLOWANCE",
     "release": "NOT_GRANTED",
     "bulk_delete": "NOT_GRANTED",
-    "retire_remote_refs": "ONLY_INACTIVE_VERIFIED_RECOVERABLE_RETIRED_BRANCHES_SUP_054",
+    "retire_remote_refs": "NOT_GRANTED_FOR_THIS_BETA",
     "native_install": "PHASE_3_ISOLATED_ONLY",
     "model_trial": "PHASE_3_USER_SELECTED_MODEL_ONLY; SYNTHETIC_ISOLATED_CHECKS; NO_EXTERNAL_DATA_OR_PAID_CALL_WITHOUT_SEPARATE_CONSENT; NO_GLOBAL_CONFIG_CHANGE"
   },
@@ -201,12 +201,12 @@
         "authority": "integration/aaos-current",
         "archive": "archive/aaos-history"
       },
-      "selection": "Read active_progress and live remote refs. Continue locally in an isolated worktree from integration/aaos-current per the 22:09 handoff and later Owner clarifications. No remote operations beyond readback.",
+      "selection": "Read active_progress and live remote refs. Continue the isolated V0.1 BETA worktree from integration/aaos-current. The 2026-12-31 instruction permits reviewed commits and a normal fast-forward of that development branch only after fresh remote verification.",
       "resume_record": "docs/current/AAOS-OWNER-RESUME-20261230.json",
       "local_qualification": "workspace/intake/20261230-final-integration/README.md#local-continuation",
       "phase_constraints": {
-        "targeted_ui": "Authority, affected desktop UI and phone subset, business object and capability binding. Reuse valid receipts.",
-        "archive_and_sync": "Retain originals and evidence locally. Keep main, integration and archive intact. No synchronization or new CI in this session.",
+        "targeted_ui": "Only the two registered desktop sizes. Review affected layouts, reachable scroll ends, settings and business bindings. Reuse unaffected evidence.",
+        "archive_and_sync": "Preserve all branches and private evidence. Exclude personal data, temporary artifacts and caches from sync. Only relevant gates and the necessary internal installer may be checked. No force push, change to main or archive, new paid work, release or version change.",
         "remaining_gates": "V0.1 BETA internal testing only. Verify the affected desktop UI, installed Windows lifecycle, relevant local checks and the selected local model. 2026-10-09 H01 原件追溯：用户明确取消该历史验收项。Do not search, recreate, count as passed or block on these originals. Owner excluded the Pillow 13.0.0 fix from this internal scope only. Preserve the failing audit and release restrictions. Frozen 27B/4B scores are preserved evidence only. Do not repeat them or use them as a delivery gate."
       },
       "initial_candidate_at_intake": "work/aaos-ui-placement-20261229",
@@ -3519,8 +3519,8 @@
     "execution_role": "HISTORICAL_ONLY_NO_ACTIVE_GRANT"
   },
   "current_delivery_request": {
-    "date": "2026-12-30",
-    "owner_request": "按顺序完成界面与权威纠偏、云端三分支治理、剩余门禁定向收尾",
+    "date": "2026-12-31",
+    "owner_request": "沿用既有工作树和证据完成 V0.1 BETA 内测收尾，核实受影响界面、能力、接口和安装包，只同步已复核的开发分支变更",
     "scope": "#/execution_control/owner_final_integration_20261230",
     "permissions": "#/permissions",
     "release": "NOT_GRANTED"
