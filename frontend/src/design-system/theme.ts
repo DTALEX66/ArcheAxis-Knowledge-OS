@@ -31,9 +31,14 @@ export function readThemeMode(storage?: Pick<Storage, "getItem">): ThemePreferen
   try {
     const stored = (storage ?? globalThis.localStorage)?.getItem(PREFERENCE_KEY);
     if (stored === "black" || stored === "system") return stored;
+    if (stored === "white") return stored;
   } catch {
     // Private browsing and embedded WebViews may reject localStorage access.
   }
+  // Windows desktop starts with the selected charcoal glass and silver palette.
+  // Never write a default back to the profile or change the web/mobile fallback.
+  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window &&
+      /\bWindows\b/i.test(window.navigator.userAgent)) return "black";
   return "white";
 }
 

@@ -848,18 +848,18 @@ def test_installed_viewports_require_actual_fullscreen_and_reversible_geometry(p
 
 
 @pytest.mark.parametrize("change", [
-    {}, {"theme": "black"}, {"collapsed": True}, {"natural": [639, 545]}, {"fit": "cover"},
+    {}, {"theme": "white"}, {"collapsed": True}, {"natural": [639, 545]}, {"fit": "cover"},
     {"visible": False}, {"decoded": False}, {"asset": "AAOS-glass.png"}, {"client": [800, 600]},
     {"page": "02"}, {"button": "展开主侧栏"}, {"size": [0, 0]},
     {"paint": ["brightness(0.5)", "1", "normal"]}, {"paint": ["none", "0.6", "normal"]},
     {"paint": ["none", "1", "multiply"]}, {"paint": None}, {"transparent": False}, {"transparent": None},
 ])
-def test_installed_brand_requires_two_assets_and_fresh_white_default(change):
+def test_installed_brand_requires_two_assets_and_fresh_windows_black_default(change):
     verify = harness_helper("verify_installed_brand")
     window = {"client": [1280, 800], "page": "01"}
     clicks, shots, states = [], [], []
-    for theme, compact in [("white", False), ("white", True), ("black", True),
-                           ("black", False), ("white", False)]:
+    for theme, compact in [("black", False), ("black", True), ("white", True),
+                           ("white", False), ("black", False)]:
         states.append(dict(window, theme=theme, collapsed=compact, fit="contain", visible=True, decoded=True,
                            paint=["none", "1", "normal"], transparent=True,
                            size=[44, 44] if compact else [160, 56], natural=[639, 545] if compact else [1772, 557],
@@ -881,7 +881,7 @@ def test_installed_brand_requires_two_assets_and_fresh_white_default(change):
     rows = verify(*args)
     assert len(rows) == 5 and rows[0] == rows[-1]
     assert clicks == [f"//button[@aria-label='{label}']" for label in
-                      ["折叠主侧栏", "切换到暗黑主题", "展开主侧栏", "切换到纯白主题"]]
+                      ["折叠主侧栏", "切换到纯白主题", "展开主侧栏", "切换到暗黑主题"]]
     assert shots[0] == "installed-default-1280x800.png" and len(set(shots)) == len(shots) == 4
 
 

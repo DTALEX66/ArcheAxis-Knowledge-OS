@@ -639,9 +639,9 @@ return {theme:document.documentElement.dataset.aaosTheme,collapsed,visible,trans
  client:[innerWidth,innerHeight],page:shell.dataset.cabinPage};
 """
     rows = []
-    for theme, collapsed, trigger in (("white", False, None), ("white", True, "折叠主侧栏"),
-                                      ("black", True, "切换到暗黑主题"), ("black", False, "展开主侧栏"),
-                                      ("white", False, "切换到纯白主题")):
+    for theme, collapsed, trigger in (("black", False, None), ("black", True, "折叠主侧栏"),
+                                      ("white", True, "切换到纯白主题"), ("white", False, "展开主侧栏"),
+                                      ("black", False, "切换到暗黑主题")):
         if trigger:
             click(f"//button[@aria-label='{trigger}']")
         expected = [639, 545] if collapsed else [1772, 557]
