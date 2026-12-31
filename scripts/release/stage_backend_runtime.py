@@ -446,7 +446,7 @@ APP_LOCAL_VC_RUNTIME: dict[str, tuple[dict[str, object], ...]] = {
 FIXED_WEBVIEW2 = {
     "version": "156.0.4314.42", "architecture": "x64",
     "cab_sha256": "cb4612ce79a62a0be094301a72f73cf91bb250f5e83dc51886f66a083fc0694f",
-    "manifest_sha256": "d465623969d3ba9ac271deb6fb81865007261e20c93dd723ff65c38144bc89f7",
+    "manifest_sha256": "0c13ae51078ed46fb68008a28cd35c0f65e1f51a8197e42cbc668abfb370c573",
 }
 
 
@@ -1732,8 +1732,14 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         for member in (ordinary_path(path) for path in filesystem_path(args.asr_model).iterdir()):
             if filesystem_path(member).is_file():
                 add(member, upstream=True)
+    if bool(args.webview2_runtime) != bool(getattr(args, "webview2_manifest", None)):
+        raise ValueError("fixed WebView2 requires both the runtime and its pinned manifest")
+    args._fixed_members = {}
     if args.webview2_runtime:
-        validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
+        members = validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
+        args._fixed_members = {f"webview2/{name}": row for name, row in members.items()}
+        args._fixed_members["webview2/aaos-fixed-runtime-manifest.json"] = {
+            "bytes": args.webview2_manifest.stat().st_size, "sha256": FIXED_WEBVIEW2["manifest_sha256"]}
         tree(args.webview2_runtime, None)
         if args.webview2_manifest.absolute() != args.webview2_runtime.absolute() / "aaos-fixed-runtime-manifest.json":
             add(args.webview2_manifest)
@@ -1908,8 +1914,8 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     prepared_files = None
     prepared_owner = None
     if _runtime_preparer is not None:
-        if (args.vc_runtime is None or args.dep or args.webview2_runtime or args.archive):
-            raise ValueError("in-place producer supports explicit VC and optional ASR/OpenMAIC inputs")
+        if args.vc_runtime is None or args.dep or args.archive:
+            raise ValueError("in-place producer supports explicit VC and optional ASR/OpenMAIC/fixed WebView2 inputs")
         root = args.out.absolute()
         prepared_owner = prepared_context(root, args.runtime, _runtime_environment)
         if root.exists():
@@ -1968,6 +1974,8 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
                                    for name, identity in classifier["files"].items()})
     app_local_webview2 = (stage_fixed_webview2(args.webview2_runtime.absolute(),
                          args.webview2_manifest.absolute(), root) if args.webview2_runtime else None)
+    if prepared_files is not None and app_local_webview2:
+        prepared_files.update(args._fixed_members)
     copy_tree(args.workers, root / "workers")
     for relative, donor in args._course_sources.items():
         destination = root / "workers/course/donors" / relative
@@ -2142,6 +2150,8 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     for path in sorted(ordinary_path(p) for p in filesystem_path(root).rglob("*") if p.is_file()):
         relative = path.relative_to(root).as_posix()
         files[relative] = {"bytes": filesystem_path(path).stat().st_size, "sha256": sha256(path)}
+    if any(files.get("runtime/" + name) != row for name, row in args._fixed_members.items()):
+        raise ValueError("fixed WebView2 staged manifest mismatch")
     if detector_plan is not None and (
         detector_source_rows() != detector_plan or any(files.get(name) != row for name, row in detector_plan.items())
     ):

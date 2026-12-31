@@ -184,29 +184,44 @@ def check_settings_menu(page) -> list[dict[str, object]]:
 
 
 def check_sidebar_brand_identity(page, node, theme, viewport):
-    """SUP-055 uses exact transparent derivatives, painted contain-fit, not the old header logo."""
+    """Verify both owner PNGs by bytes, decoded geometry and visible paint."""
     shell=page.locator('.app-shell[data-knowledge-sidebar="true"]')
-    collapsed=shell.get_attribute("data-knowledge-rail-collapsed")=="true"
-    name="AAOS-glass-sidebar-symbol.png" if collapsed else "AAOS-glass-sidebar-full.png"
+    sidebar=bool(shell.count())
+    collapsed=sidebar and shell.get_attribute("data-knowledge-rail-collapsed")=="true"
+    name="AAOS-Icon.png" if collapsed else "AAOS-Lockup.png"
     asset=BRAND_ASSET_DIR/"brand"/name
     mark=node.evaluate("""async img=>{
       await img.decode();const bytes=await (await fetch(img.currentSrc)).arrayBuffer();
       const hash=await crypto.subtle.digest('SHA-256',bytes);
-      const r=img.getBoundingClientRect(),s=getComputedStyle(img),side=img.closest('.fusion-knowledge-sidebar').getBoundingClientRect();
+      const r=img.getBoundingClientRect(),s=getComputedStyle(img),side=img.closest('.fusion-knowledge-sidebar, .fusion-header').getBoundingClientRect();
       const scale=Math.min(r.width/img.naturalWidth,r.height/img.naturalHeight);
       const w=img.naturalWidth*scale,h=img.naturalHeight*scale,x=r.x+(r.width-w)/2,y=r.y+(r.height-h)/2;
       const clip={x:Math.floor(x),y:Math.floor(y),width:Math.ceil(x+w)-Math.floor(x),height:Math.ceil(y+h)-Math.floor(y)};
       const canvas=document.createElement('canvas');canvas.width=clip.width;canvas.height=clip.height;
       const ctx=canvas.getContext('2d');ctx.drawImage(img,x-clip.x,y-clip.y,w,h);
-      return {sha256:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
+      const layers=[img,img.parentElement,img.closest('button')].map(el=>{
+        const css=getComputedStyle(el);
+        return {background:css.backgroundColor,image:css.backgroundImage,shadow:css.boxShadow,
+          filter:css.filter,opacity:css.opacity,blend:css.mixBlendMode,clip:css.clipPath,
+          guarded:el.hasAttribute('data-aaos-backdrop-guard')||el.hasAttribute('data-aaos-wall-readable')};
+      });
+      return {layers,sha256:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
        decoded:[img.naturalWidth,img.naturalHeight],box:[r.width,r.height],fit:[w,h],clip,
-       alpha:[...ctx.getImageData(0,0,canvas.width,canvas.height).data].filter((_,i)=>i%4===3),
+       paint:[s.filter,s.opacity,s.mixBlendMode],
+       reference:[...ctx.getImageData(0,0,canvas.width,canvas.height).data],
        contained:s.objectFit==='contain'&&s.objectPosition==='50% 50%'&&x>=side.left&&x+w<=side.right&&y>=side.top&&y+h<=side.bottom};
     }""")
     assert mark["sha256"]==sha256(asset.read_bytes()).hexdigest(),mark["sha256"]
-    assert mark["decoded"]==([1536,1536] if collapsed else [3563,912]),mark["decoded"]
+    assert mark["decoded"]==([639,545] if collapsed else [1772,557]),mark["decoded"]
+    assert mark["paint"]==["none","1","normal"],("altered silver artwork",theme,viewport,mark["paint"])
     assert mark["contained"] and min(mark["fit"])>=35,(theme,viewport,mark["box"],mark["fit"])
-    alpha=mark.pop("alpha")
+    # The owner chose the supplied transparent logo on the unmodified panel.
+    # A colored backing or a theme filter must fail even if it improves contrast.
+    clear={"background":"rgba(0, 0, 0, 0)","image":"none","shadow":"none","filter":"none",
+           "opacity":"1","blend":"normal","clip":"none","guarded":False}
+    assert mark["layers"]==[clear]*3,("brand layer altered",theme,viewport,mark["layers"])
+    reference=mark.pop("reference")
+    alpha=reference[3::4]
     painted=Image.open(BytesIO(page.screenshot(clip=mark["clip"],scale="css"))).convert("RGB")
     pixels=list(painted.getdata())
     assert len(pixels)==len(alpha)
@@ -220,8 +235,12 @@ def check_sidebar_brand_identity(page, node, theme, viewport):
     backdrop=median(background)
     levels=sorted((median(ink),backdrop))
     mark["paint_contrast"]=(levels[1]+.05)/(levels[0]+.05)
-    assert mark["paint_contrast"]>=3,(theme,viewport,mark)
-    regions=[("emblem",0,1,0,1)] if collapsed else [("emblem",0,.40,0,1),("english",.41,1,0,.55),("chinese",.41,1,.55,1)]
+    # Keep the previous mark-only measurements, including any unmet thresholds.
+    # Ordinary text and controls still use their existing contrast gates.
+    mark["legacy_contrast_met"]=mark["paint_contrast"]>=3
+    mark["legacy_region_rows_met"]={}
+    mark["opaque_color_error"]={}
+    regions=[("emblem",0,1,0,1)] if collapsed else [("emblem",0,.36,0,1),("english",.38,1,0,.46),("chinese",.38,1,.46,1)]
     for name,left,right,top,bottom in regions:
         expected=set();visible=set()
         for i,(pixel,opacity) in enumerate(zip(pixels,alpha,strict=True)):
@@ -230,9 +249,22 @@ def check_sidebar_brand_identity(page, node, theme, viewport):
             expected.add(y)
             level=luminance(pixel)
             if (max(level,backdrop)+.05)/(min(level,backdrop)+.05)>=3:visible.add(y)
-        assert expected and len(visible)>=math.ceil(len(expected)*.75),("clipped "+name+" wordmark",len(visible),len(expected),mark)
+        assert expected,("missing "+name+" artwork",theme,viewport)
+        mark["legacy_region_rows_met"][name]=len(visible)>=math.ceil(len(expected)*.75)
         mark[name+"_visible_rows"]=len(visible)
-    return {"sidebar_mark":mark,"top_mark":mark}
+        mark[name+"_expected_rows"]=len(expected)
+        # Compare actual high-alpha pixels with the original PNG painted at its
+        # contained size. Ignore the panel contribution near the soft edges.
+        differences=[]
+        for i,(pixel,opacity) in enumerate(zip(pixels,alpha,strict=True)):
+            y,x=divmod(i,painted.width)
+            if opacity>=240 and left<=x/painted.width<=right and top<=y/painted.height<=bottom:
+                differences.append(max(abs(pixel[k]-reference[i*4+k]) for k in range(3)))
+        assert differences,("no high-alpha "+name+" pixels",theme,viewport)
+        mark["opaque_color_error"][name]=median(differences)
+        assert median(differences)<=32,("altered or occluded "+name,theme,viewport,mark["opaque_color_error"])
+    mark["legacy_mark_thresholds_met"]=mark["legacy_contrast_met"] and all(mark["legacy_region_rows_met"].values())
+    return {"sidebar_mark":mark,"top_mark":mark} if sidebar else {"top_mark":mark}
 
 
 def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
@@ -241,8 +273,9 @@ def check_brand_identity(page, theme: str, viewport) -> dict[str, object]:
     viewbox = [float(value) for value in ET.fromstring(svg.read_bytes()).attrib['viewBox'].split()]
     node = page.locator(".fusion-brand img")
     assert node.count() == 1 and node.is_visible(), viewport
-    if page.locator('.app-shell[data-knowledge-sidebar="true"]').count():
+    if page.locator('.app-shell[data-fusion-workspace]').count():
         return check_sidebar_brand_identity(page,node,theme,viewport)
+    # Standalone legacy fixture checks the preserved vector and derivatives.
     mark = node.evaluate("""async img => {
         await img.decode();
         const bytes = await (await fetch(img.currentSrc)).arrayBuffer();
@@ -1359,14 +1392,31 @@ def check_status_accessibility(page) -> dict[str, object]:
 def check_current_destination(page) -> dict[str, object]:
     """Distinguish current destination from hover and keyboard focus in actual paint styles."""
     rail = page.get_by_role("navigation", name="工作区入口", exact=True)
-    current = rail.locator('button[aria-current="page"]')
-    current.wait_for()
+    sidebar = page.locator('.app-shell[data-knowledge-sidebar="true"]')
+    all_current = rail.locator('button[aria-current="page"]')
+    if sidebar.count():
+        # In SUP-055 the real secondary directory is transported into the
+        # primary rail. Its selected business object is independently current.
+        # This gate runs on the workbench: both levels must be uniquely current.
+        assert sidebar.get_attribute("data-cabin-page") == "01"
+        current = rail.locator('.knowledge-primary-list button[data-nav-kind="primary"][aria-current="page"]')
+        secondary = rail.locator('.knowledge-current-directory .aaos-sidebar-rail-carrier button[aria-current="page"]')
+        current.wait_for()
+        secondary.wait_for()
+        assert current.count() == secondary.count() == 1 and all_current.count() == 2
+        assert current.get_attribute("data-page-id") == "01"
+        assert secondary.get_attribute("title") == "今日概览"
+        secondary_target = visible_control_box(secondary)
+        assert secondary_target["reachable"] and min(secondary_target["width"], secondary_target["height"]) >= 24, secondary_target
+    else:
+        current = all_current
+        current.wait_for()
+        assert current.count() == 1
     page.mouse.move(page.viewport_size["width"] - 2, page.viewport_size["height"] // 2)
     page.evaluate("document.activeElement.blur()")
-    page.wait_for_function("""() => {
-        const el = document.querySelector('.fusion-rail button[aria-current="page"]');
-        return el && !el.matches(':hover,:focus') && el.getAnimations().every(animation => animation.playState !== 'running');
-    }""")
+    page.wait_for_function("""el => {
+        return el.isConnected && !el.matches(':hover,:focus') && el.getAnimations().every(animation => animation.playState !== 'running');
+    }""", arg=current.element_handle())
     style = current.evaluate("""el => {
       const s = getComputedStyle(el);
       return {text: s.color, surface: s.backgroundColor, edge: s.borderTopColor,
@@ -1535,6 +1585,44 @@ def status_fault_selftest(page, width: int, height: int, scale: float) -> list[d
     return results
 
 
+def open_secondary_overlay_for_probe(page):
+    """Use the actual secondary overlay on both shells without leaving SUP-055 folded."""
+    shell = page.locator('.app-shell[data-knowledge-sidebar="true"]')
+    restore_expanded = bool(shell.count() and shell.get_attribute("data-knowledge-rail-collapsed") != "true")
+    if restore_expanded:
+        carrier = shell.locator('.knowledge-current-directory .aaos-sidebar-rail-carrier')
+        carrier.wait_for(state="visible")
+        assert carrier.count() == 1
+        fold = shell.get_by_role("button", name="折叠主侧栏", exact=True)
+        assert fold.count() == 1
+        fold.click()
+    trigger = page.get_by_role("button", name="呼出左侧导航", exact=True)
+    trigger.wait_for(state="visible")
+    assert trigger.count() == 1 and trigger.get_attribute("aria-expanded") == "false"
+    trigger.click()
+    close = page.get_by_role("button", name="收起左侧导航", exact=True)
+    close.wait_for(state="visible")
+    assert close.count() == 1 and close.get_attribute("aria-expanded") == "true"
+    return trigger, restore_expanded
+
+
+def restore_secondary_probe_shell(page, restore_expanded):
+    if not restore_expanded:
+        return
+    # A selected tab or explicit close must have closed the real overlay before
+    # restoring its original expanded rail; later business checks use normal geometry.
+    trigger = page.get_by_role("button", name="呼出左侧导航", exact=True)
+    trigger.wait_for(state="visible")
+    assert trigger.get_attribute("aria-expanded") == "false"
+    shell = page.locator('.app-shell[data-knowledge-sidebar="true"]')
+    expand = shell.get_by_role("button", name="展开主侧栏", exact=True)
+    assert expand.count() == 1
+    expand.click()
+    carrier = shell.locator('.knowledge-current-directory .aaos-sidebar-rail-carrier')
+    carrier.wait_for(state="visible")
+    assert carrier.count() == 1 and not trigger.is_visible()
+
+
 def open_library_page(
     browser,
     problems: list[str],
@@ -1569,20 +1657,19 @@ def open_library_page(
     page.goto(URL, wait_until="networkidle")
     pause_first_use_guide(page)
     navigate_ui_page(page, "15")
-    trigger = page.get_by_role("button", name="呼出左侧导航", exact=True)
-    trigger.click()
+    trigger, restore_expanded = open_secondary_overlay_for_probe(page)
     tabs = page.get_by_role("tablist", name="资源与模板工作区", exact=True)
     assert tabs.get_by_role("tab", name="接入来源与运行设置", exact=True).get_attribute("aria-selected") == "true"
     tabs.get_by_role("tab", name="学科模板", exact=True).click()
     page.locator(TEMPLATE_SECTION_SELECTOR).wait_for()
     trigger.wait_for(state="visible")
+    restore_secondary_probe_shell(page, restore_expanded)
     return context, page
 
 
 def read_template_surface(page, label: str) -> dict[str, object]:
     disciplines, templates = template_catalog()
-    trigger = page.get_by_role("button", name="呼出左侧导航", exact=True)
-    trigger.click()
+    trigger, restore_expanded = open_secondary_overlay_for_probe(page)
     tab = page.get_by_role("tab", name="学科模板", exact=True)
     assert tab.get_attribute("aria-selected") == "true"
     tab.focus()
@@ -1590,6 +1677,8 @@ def read_template_surface(page, label: str) -> dict[str, object]:
     other = page.get_by_role("tab", name="接入来源与运行设置", exact=True)
     page.wait_for_function("document.activeElement?.getAttribute('role') === 'tab' && document.activeElement?.textContent.includes('接入来源')")
     page.keyboard.press("Enter")
+    if restore_expanded:
+        trigger.wait_for(state="visible")
     if trigger.is_visible():
         trigger.click()
         other.focus()
@@ -1597,12 +1686,15 @@ def read_template_surface(page, label: str) -> dict[str, object]:
     page.keyboard.press("ArrowUp")
     page.wait_for_function("document.activeElement?.textContent === '学科模板'")
     page.keyboard.press("Enter")
+    if restore_expanded:
+        trigger.wait_for(state="visible")
     if trigger.is_visible():
         trigger.click()
     assert tab.get_attribute("aria-selected") == "true"
     box = visible_control_box(tab)
     assert box["reachable"] and box["height"] >= 24, box
     page.get_by_role("button", name="收起左侧导航", exact=True).click()
+    restore_secondary_probe_shell(page, restore_expanded)
     section = page.locator(TEMPLATE_SECTION_SELECTOR)
     section.first.wait_for(state="attached")
     assert section.count() == 1, section.count()
@@ -1721,11 +1813,13 @@ def read_template_roundtrip(browser, viewport, problems, theme="black") -> dict:
         aside = section.locator('[aria-label="引用原文"]')
         aside.get_by_text("绑定历史正文 1 v1", exact=True).wait_for()
         assert "当前新正文" not in aside.inner_text(), aside.inner_text()
-        page.get_by_role("button", name="呼出左侧导航", exact=True).click()
+        _, restore_expanded = open_secondary_overlay_for_probe(page)
         page.get_by_role("tab", name="接入来源与运行设置").click()
         section.wait_for(state="hidden")
-        page.get_by_role("button", name="呼出左侧导航", exact=True).click()
+        restore_secondary_probe_shell(page, restore_expanded)
+        _, restore_expanded = open_secondary_overlay_for_probe(page)
         page.get_by_role("tab", name="学科模板").click()
+        restore_secondary_probe_shell(page, restore_expanded)
         page.locator("nav[aria-label='已保存模板'] button").filter(has_text="· v2").click()
         page.wait_for_function("() => document.querySelector('[aria-label=局部图谱]').children.length === 3")
         reloaded=check_cards("reloaded")
@@ -2495,10 +2589,11 @@ def read_model_settings_surface(browser, viewport, problems):
     try:
         select_ui_theme(page,"white")
         navigate_ui_page(page,"19")
-        page.get_by_role("button",name="呼出左侧导航",exact=True).click()
+        _, restore_expanded = open_secondary_overlay_for_probe(page)
         page.get_by_role("tab",name="模型与连接",exact=True).click()
         settings=page.get_by_role("region",name="产品模型与用途绑定",exact=True)
         settings.wait_for()
+        restore_secondary_probe_shell(page, restore_expanded)
         settings.get_by_role("button",name="读取模型配置",exact=True).click()
         matrix=settings.get_by_role("table")
         matrix.wait_for()
@@ -2717,7 +2812,7 @@ def verify_secondary_overlay_identity(page) -> dict:
 # the unused natural background outside its owner is not a panel tail.
 SHORT_SURFACE_SELECTORS = {
     "02": ['.stitch-library-browser[data-sideglass-dock-frame] .sideglass-library-body:has(> .stitch-library-results[aria-label="已保存内容列表"]):not(:has(> .space-card[aria-label="知识账本"]:not([hidden])))'],
-    "03": ['.stitch-reader-page[data-stitch-library="reader"][data-reader-choice-density="confirmed-short"] > .stitch-reader-empty[data-glass-surface="pane"]'],
+    "03": ['.stitch-reader-page[data-stitch-library="reader"]:is([data-reader-choice-density="confirmed-short"],[data-reader-choice-complete="true"]) > .stitch-reader-empty[data-glass-surface="pane"]'],
     "04": ['.sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser[data-compact-directory="true"])'],
     "06": ['.sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-path-overview)'],
     "07": ['.sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-directory[data-compact-directory="true"]:not([hidden])):not(:has(.learning-directory details[open]))'],
@@ -2727,6 +2822,7 @@ SHORT_SURFACE_SELECTORS = {
     "22": ['.stitch-ai-space > .sideglass-stage-body:not([hidden]):has(.machine-history-workspace:is([data-history-empty="true"],[data-history-unavailable="true"]):not([hidden]))'],
     "23": [
         '.personal-assets .sideglass-stage-body:has(.resource-work .resource-feedback[role="alert"]):not(:has(.resource-scroll > ul))',
+        '.personal-assets .sideglass-stage-body:has(.resource-scroll > .resource-empty):not(:has(.resource-filters))',
         '.personal-assets .sideglass-stage-body:has(> .resource-work[data-resource-compact="single-filtered"]):not(:has(.resource-filters))',
     ],
 }
@@ -3037,8 +3133,28 @@ def main(dist: Path | None = None) -> None:
             journey = page.locator('.space-view[data-space-page="06"]')
             journey.get_by_role("heading", name="学习路径", exact=True).first.wait_for()
             journey.get_by_role("region", name="学习路径内容", exact=True).wait_for()
-            journey.get_by_role("tabpanel", name="继续学习", exact=True).wait_for()
-            assert journey.locator('[data-learning-library-tab="continue"][aria-selected="true"]').count() == 1
+            learning_panel = journey.get_by_role("tabpanel", name="继续学习", exact=True)
+            learning_panel.wait_for()
+            if page.locator('.app-shell[data-knowledge-sidebar="true"]').count():
+                # SUP-055 transports the existing learning tabs into the current
+                # sidebar directory. The business panel stays in the journey.
+                carrier = page.locator('.fusion-knowledge-sidebar .knowledge-current-directory .aaos-sidebar-rail-carrier')
+                carrier.wait_for(state="visible")
+                assert carrier.count() == 1
+                current_tab = carrier.get_by_role("tab", name="继续学习", exact=True)
+                current_tab.wait_for()
+                assert current_tab.count() == 1 and learning_panel.count() == 1
+                assert current_tab.get_attribute("data-learning-library-tab") == "continue"
+                assert current_tab.get_attribute("aria-selected") == "true"
+                tablist = current_tab.locator('xpath=ancestor::*[@role="tablist"][1]')
+                assert tablist.locator('[role="tab"][aria-selected="true"]').count() == 1
+                assert current_tab.get_attribute("aria-controls") == learning_panel.get_attribute("id")
+                assert learning_panel.get_attribute("aria-labelledby") == current_tab.get_attribute("id")
+                target = visible_control_box(current_tab)
+                assert target["reachable"] and min(target["width"],target["height"]) >= 24, target
+                assert journey.locator('[data-learning-library-tab="continue"][aria-selected="true"]').count() == 0
+            else:
+                assert journey.locator('[data-learning-library-tab="continue"][aria-selected="true"]').count() == 1
             assert page.get_by_role("button", name="视觉课件").count() == 0
             assert page.get_by_role("button", name="空间记忆").count() == 0
             activity = show_status_tools(page).get_by_role("region", name="活动与发送状态")

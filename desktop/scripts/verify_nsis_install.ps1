@@ -13,6 +13,7 @@ param(
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedCoreSha256,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedRuntimeManifestSha256,
     [switch]$GroupedOwnerLoop,
+    [switch]$VerifyInstalledViewports,
     [switch]$GroupedRunAi,
     [switch]$GroupedAuthoredIntervention,
     [switch]$RequireActualAiLoop,
@@ -20,6 +21,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($VerifyInstalledViewports -and (-not $RequireLocalPinnedIdentity -or -not $GroupedOwnerLoop -or -not $NativeToolsReceipt)) {
+    throw 'installed viewport verification requires local pinned identity and the grouped native driver journey'
+}
 if (($GroupedRunAi -or $GroupedAuthoredIntervention -or $RequireActualAiLoop) -and -not $GroupedOwnerLoop) {
     throw 'AI qualification switches require GroupedOwnerLoop'
 }
@@ -206,6 +210,27 @@ function Assert-LocalInstallerBinding {
         $null = Assert-LocalPinnedFile -Path $Installer -Sha256 $ExpectedInstallerSha256 -Bytes $localPinned.receipt.installer.bytes
         $null = Assert-LocalPinnedFile -Path $LocalPinnedIdentityReceipt -Sha256 $ExpectedLocalPinnedIdentitySha256
         $null = Assert-LocalPinnedFile -Path $localPinned.identity_path -Sha256 $localPinned.receipt.identity.sha256 -Bytes $localPinned.receipt.identity.bytes
+    }
+}
+
+function Read-InstalledWebViewIdentity {
+    param([System.Diagnostics.Process]$Shell)
+    $member = 'runtime/webview2/msedgewebview2.exe'
+    $binding = $localPinned.members[$member]
+    if (-not $binding) { throw 'fixed WebView2 absent from the pinned package' }
+    $expected = Assert-LocalPinnedFile -Path (Join-Path $installRoot $member) -Sha256 $binding.sha256 -Bytes $binding.bytes
+    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($Shell.Id) AND Name = 'msedgewebview2.exe'")
+    if ($Shell.HasExited -or $children.Count -ne 1 -or $children[0].ExecutablePath -ine $expected -or
+        $children[0].CreationDate -lt $Shell.StartTime) {
+        throw 'installed shell did not start its pinned WebView2 runtime'
+    }
+    return [ordered]@{
+        status = 'PASS'
+        host_pid = $Shell.Id
+        webview_pid = $children[0].ProcessId
+        member = $member
+        sha256 = $binding.sha256
+        version = [Diagnostics.FileVersionInfo]::GetVersionInfo($expected).ProductVersion
     }
 }
 
@@ -756,6 +781,11 @@ try {
         $windowHandle = Wait-ArcheAxisWindow -Shell $activeShell
         $startup.phase = 'frontend_ready'
         Wait-ArcheAxisFrontend -Shell $activeShell -Port $startupPort -Executable $executable -Receipt (Join-Path $evidenceDirectory 'frontend-startup/receipt.json')
+        if ($VerifyInstalledViewports) {
+            $startup.phase = 'fixed_webview_readback'
+            Read-InstalledWebViewIdentity -Shell $activeShell | ConvertTo-Json -Depth 4 |
+                Set-Content -LiteralPath (Join-Path $evidenceDirectory 'fixed-webview-identity.json') -Encoding utf8
+        }
     } catch {
         try { Write-ArcheAxisStartupFailure -Observation $startup }
         catch { Write-Warning 'Unable to persist installed startup failure diagnostics' }
@@ -809,6 +839,7 @@ try {
             # A separate fresh owned data root exercises the current grouped UI.
             # The probe retains explicit missing AI/Owner qualification; no bridge writes.
             $groupedAiArguments = @()
+            if ($VerifyInstalledViewports) { $groupedAiArguments += '--verify-installed-viewports' }
             if ($GroupedRunAi) { $groupedAiArguments += '--actual-model' }
             if ($GroupedAuthoredIntervention) { $groupedAiArguments += '--grouped-authored-intervention' }
             if ($RequireActualAiLoop) { $groupedAiArguments += '--require-actual-ai-loop' }
@@ -821,7 +852,12 @@ try {
         # Core/Node and a loopback stub, then read its saved scenes in the installed UI.
         if (-not $nativeTools -or -not $evidenceDirectory) { throw 'installed OpenMAIC UI requires the native driver and lifecycle evidence' }
         $probeReceipt = Join-Path $evidenceDirectory 'openmaic-installed.json'
-        python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --installed-openmaic-ui-receipt $probeReceipt
+        $sourceBinding = @()
+        if ($RequireLocalPinnedIdentity) {
+            Assert-LocalInstallerBinding
+            $sourceBinding = @('--installed-source-binding', $localPinned.identity_path, $localPinned.receipt.identity.sha256)
+        }
+        python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --installed-openmaic-ui-receipt $probeReceipt @sourceBinding
         if ($LASTEXITCODE -ne 0) { throw 'installed OpenMAIC generation, native scene reading and cold replay failed' }
     }
     $initialProof = Read-CoreCandidateProof -Mode seed

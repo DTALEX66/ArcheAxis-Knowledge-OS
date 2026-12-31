@@ -55,14 +55,15 @@ def test_the_theme_registry_imports_exactly_the_brand_assets_the_manifest_certif
     assert imports == certified, (sorted(imports), sorted(certified))
 
 
-def test_mobile_and_desktop_renders_share_the_current_vector_source() -> None:
+def test_silver_brand_and_earlier_vector_have_separate_traceable_sources() -> None:
     items = {item["path"]: item for item in manifest()["items"]}
     source = json.loads((MANIFEST.parent / "AAOS-VISUAL-SOURCE-INDEX.json").read_bytes())
     vector = source["primary_source"]["existing_brand"]
     mobile = json.loads((ROOT / "mobile/assets.manifest.json").read_bytes())["brand"]
     master = items[vector["path"]]
     for key in ("path", "sha256", "bytes"):
-        assert master[key] == mobile[key] == vector[key]
+        assert master[key] == vector[key]
+    assert master['status'] == 'HISTORICAL_ONLY'
     assert master["supersedes"]["status"] == "HISTORICAL_ONLY"
     assert master["supersedes"]["sha256"] != master["sha256"]
     for filename in ("AAOS-glass.png", "AAOS-glass-4K.png"):
@@ -72,9 +73,24 @@ def test_mobile_and_desktop_renders_share_the_current_vector_source() -> None:
         with Image.open(ROOT / item["path"]) as image:
             assert list(image.size) == item["canvas"]
             assert image.mode == "RGBA"
-    render = mobile["render"]
-    for key in ("bytes", "sha256"):
-        assert items[render["path"]][key] == render[key]
+    brand = source["primary_source"]["silver_brand"]
+    assert brand["source_zip_sha256"] == manifest()["logo_master"]["sha256"]
+    for kind, expected in (("lockup", (1772, 557)), ("symbol", (639, 545)), ("app_icon", (639, 639))):
+        descriptor = brand[kind]
+        item = items[descriptor["path"]]
+        assert all(item[key] == descriptor[key] for key in ("bytes", "sha256"))
+        with Image.open(ROOT / item["path"]) as image:
+            assert image.size == expected and image.mode == "RGBA"
+        if kind != "app_icon":
+            assert item["source_sha256"] == brand["source_zip_sha256"]
+            assert "frontend/src/design-system/theme.ts" in item["referenced_by"]
+    for descriptor, published in ((brand["app_icon"], mobile), (brand["lockup"], mobile["render"])):
+        assert all(published[key] == descriptor[key] for key in ("path", "bytes", "sha256"))
+        assert published["media_type"] == "image/png"
+    with Image.open(ROOT / brand["symbol"]["path"]) as symbol, Image.open(ROOT / brand["app_icon"]["path"]) as app:
+        assert app.crop((0, 47, 639, 592)).tobytes() == symbol.tobytes()
+        assert app.crop((0, 0, 639, 47)).getbbox() is None
+        assert app.crop((0, 592, 639, 639)).getbbox() is None
 
 
 def test_a_superseded_asset_is_not_still_referenced_by_the_product() -> None:
@@ -92,8 +108,7 @@ def test_a_superseded_asset_is_not_still_referenced_by_the_product() -> None:
 
 
 def test_the_logo_master_is_recorded_by_hash_because_the_file_is_not_repo_owned() -> None:
-    """The owner's 4K sheet is a personal asset outside the repository, so the manifest certifies
-    which bytes the cut-out came from without importing them - and this test refuses a blank."""
+    """The owner archive stays external. Only selected members are application inputs."""
     master = manifest().get("logo_master")
     assert isinstance(master, dict), "the manifest does not say which master the marks were cut from"
     assert re.fullmatch(r"[0-9a-f]{64}", master["sha256"]), master

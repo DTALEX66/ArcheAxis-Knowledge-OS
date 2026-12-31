@@ -201,12 +201,13 @@
         "authority": "integration/aaos-current",
         "archive": "archive/aaos-history"
       },
-      "selection": "Read active_progress and live remote refs. Continue at integration/aaos-current on the cloud only. Historical starting refs are not active branches. Local CODEX remains stopped.",
+      "selection": "Read active_progress and live remote refs. Continue locally in an isolated worktree from integration/aaos-current per the 22:09 handoff and later Owner clarifications. No remote operations beyond readback.",
       "resume_record": "docs/current/AAOS-OWNER-RESUME-20261230.json",
+      "local_qualification": "workspace/intake/20261230-final-integration/README.md#local-continuation",
       "phase_constraints": {
         "targeted_ui": "Authority, affected desktop UI and phone subset, business object and capability binding. Reuse valid receipts.",
-        "archive_and_sync": "Archive exact originals, migrate active consumers and compact the working tree before sync. Preserve the three long-term branches and the protected main gate. Never recreate retired remote heads.",
-        "remaining_gates": "Targeted Windows diagnostics, official Pillow fix when available, relevant Python and CI failures and user-selected model connectivity. Frozen 27B/4B scores are preserved evidence only. Do not repeat them or use them as a delivery gate."
+        "archive_and_sync": "Retain originals and evidence locally. Keep main, integration and archive intact. No synchronization or new CI in this session.",
+        "remaining_gates": "V0.1 BETA internal testing only. Verify the affected desktop UI, installed Windows lifecycle, relevant local checks and the selected local model. 2026-10-09 H01 原件追溯：用户明确取消该历史验收项。Do not search, recreate, count as passed or block on these originals. Owner excluded the Pillow 13.0.0 fix from this internal scope only. Preserve the failing audit and release restrictions. Frozen 27B/4B scores are preserved evidence only. Do not repeat them or use them as a delivery gate."
       },
       "initial_candidate_at_intake": "work/aaos-ui-placement-20261229",
       "original_base_at_intake": "work/aaos-final-20261229",
@@ -2684,7 +2685,7 @@
       "owner_authorization": "RETAINED; not an Owner pause",
       "monitor": "PAUSED_UNCHANGED"
     },
-    "instruction": "Follow owner_final_integration_20261230 (SUP-054) in phase order. Owner resumed cloud-only 2026-12-30 10:54. Preserve SUP-053 UI rules. Recheck affected scope only.",
+    "instruction": "Continue owner_final_integration_20261230 (SUP-054) locally, with the SUP-055 sidebar and latest Owner artwork. Recheck only changed or unverified scope. The current resume record supersedes the earlier cloud-only session.",
     "instruction_before_resume_20261221": "Product work is paused by the Owner. Keep the handoff and evidence intact. Resume only on a new Owner instruction. Resolve current scope before any action.",
     "instruction_before_pause_20261220": "Resolve the current Owner execution state and interface from owner_scope_current. Continue local V3 closure with the backend-first ordering selected on 2026-11-21 and the formal fused workbench selected on 2026-11-28. Follow native_window_policy.first_release_scope_ref for the window acceptance scope. Reuse applicable evidence, verify concrete gaps, and record results only in active_progress. Apply resource, authority and delivery checks to the operations they govern.",
     "historical_instruction_20261030": "Owner 2026-10-30 prioritizes project-local report/audit archival, reviewed storage cleanup, directory normalization and continued growth governance before existing finite backend qualification. Read owner_priority_20261030 and the sole progress record. UI implementation remains paused while Owner refines frontend layouts in cloud GPT; no agent upload or monitor operation. Preserve the <=10 percent allowance guard, local-only handoff, original evidence, frozen scope and distinct acceptance layers.",

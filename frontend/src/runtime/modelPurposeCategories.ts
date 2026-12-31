@@ -12,10 +12,12 @@ type RoutingConfig = Pick<ModelConfiguration,"profiles"|"providers"|"options"|"b
 export function candidateForPurpose(config:RoutingConfig,id:string,purpose:ModelPurpose):boolean {
  const profile=config.profiles[id];if(!profile)return false;
  const option=config.options?.[id],provider=option&&config.providers?.[option.provider_id];
- const localPath=/^http:\/\/(?:127\.0\.0\.1|\[::1\]):[1-9]\d{0,4}(?:\/v1)?$/.test(profile.endpoint)&&["openai","ollama"].includes(profile.protocol);
+ const localPort=/^http:\/\/(?:127\.0\.0\.1|\[::1\]):([1-9]\d{0,4})(?:\/v1)?$/.exec(profile.endpoint)?.[1];
+ const localPath=!!localPort&&Number(localPort)<=65535&&["openai","ollama"].includes(profile.protocol);
  const localText=localPath&&profile.credential_ref===null&&(!option||(provider?.destination==="local"&&option.capabilities.includes("text")&&Object.keys(option.parameters).length===0));
  if(option){
-  if(!provider)return false;
+  if(!provider||provider.protocol!==profile.protocol||provider.endpoint!==profile.endpoint||provider.credential_ref!==profile.credential_ref||
+   provider.destination==="local"&&provider.auth!=="none")return false;
   if(purpose==="material"||purpose==="research"||purpose==="companion"&&provider.destination!=="local")return option.capabilities.includes("text");
   if(purpose==="document_check")return provider.destination==="cloud"&&provider.protocol==="openai-buffered"&&provider.auth==="bearer"&&profile.credential_ref!==null&&option.capabilities.includes("text")&&Object.keys(option.parameters).length===0&&new TextEncoder().encode(profile.model).length<=249&&!profile.model.startsWith("openai/");
   if(purpose==="vision")return provider.destination==="local"&&localPath&&profile.credential_ref===null&&Object.keys(option.parameters).length===0&&option.capabilities.includes("vision")&&
@@ -26,7 +28,9 @@ export function candidateForPurpose(config:RoutingConfig,id:string,purpose:Model
  }
  if(profile.protocol==="openai-buffered")return purpose==="material";
  if(purpose==="course"||purpose==="research")return localText;
- return ["answer","retest","material","companion","embedding"].includes(purpose);
+ // Core can read legacy embedding bindings. Semantic search still requires
+ // explicit capabilities, so never offer new bindings to a legacy profile.
+ return ["answer","retest","material","companion"].includes(purpose);
 }
 export const mainPurposes: readonly ModelPurpose[] = ["answer","retest","material","companion","course","research","vision","document_check"];
 export const emptyRouting = (): NonNullable<ModelConfiguration["routing"]> => ({main_models:[],rules:[]});

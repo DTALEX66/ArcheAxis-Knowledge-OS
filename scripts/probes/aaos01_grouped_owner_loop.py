@@ -113,18 +113,23 @@ const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hi
 const pages=[...document.querySelectorAll('[data-current-page-id]')];
 const resources=[...document.querySelectorAll('section[aria-label="资源与扩展内容"]')].filter(visible);
 const root=resources.length===1?resources[0]:null;
-const tabs=[...(root?.querySelectorAll('button[role="tab"]')??[])].filter(n=>n.textContent.trim()==='接入来源与运行设置');
+const sidebar=root?.closest('.app-shell[data-knowledge-sidebar="true"]');
+const rails=sidebar?.querySelectorAll('.knowledge-current-directory .aaos-sidebar-rail-carrier nav[aria-label="资源与扩展"] [role="tablist"][aria-label="资源与模板工作区"]');
+const owner=sidebar?(rails.length===1?rails[0]:null):root;
+const tabs=[...(owner?.querySelectorAll('button[role="tab"]')??[])].filter(n=>n.textContent.trim()==='接入来源与运行设置');
 const tab=tabs.length===1?tabs[0]:null;
 const controls=tab?.getAttribute('aria-controls')||'';
 const panel=controls?document.getElementById(controls):null;
 const panel_unique=!!panel&&panel.getAttribute('role')==='tabpanel'&&[...document.querySelectorAll('[role="tabpanel"]')].filter(n=>n.id===controls).length===1;
-const panel_visible=panel_unique&&visible(panel)&&!!root?.contains(panel);
+const panel_visible=panel_unique&&visible(panel)&&!!root?.contains(panel)&&
+ (!sidebar||visible(tab)&&!!tab.id&&panel.getAttribute('aria-labelledby')===tab.id&&
+  owner.querySelectorAll('[role="tab"][aria-selected="true"]').length===1);
 const settings=panel_visible?[...panel.querySelectorAll('section[aria-label="工作区能力设置与连接"]')].filter(visible):[];
 const refresh=settings.length===1?[...settings[0].querySelectorAll('button')].filter(n=>visible(n)&&n.textContent.trim()==='刷新工作区能力设置'):[];
 const alerts=settings.length===1?[...settings[0].querySelectorAll('[role="alert"]')].filter(visible).map(n=>n.textContent.trim()):[];
-const toggle=document.querySelector('.sideglass-dock-toggle');
+const toggle=sidebar?null:document.querySelector('.sideglass-dock-toggle');
 return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
- resource_count:resources.length,tab_count:tabs.length,tab_visible:visible(tab),
+ resource_count:resources.length,sidebar:!!sidebar,tab_count:tabs.length,tab_visible:visible(tab),
  tab_enabled:!!tab&&!tab.matches(':disabled'),
  selected:tab?.getAttribute('aria-selected')==='true',
  panel_id:controls,panel_unique:panel_unique,panel_visible:panel_visible,
@@ -158,7 +163,12 @@ def open_resource_settings(ui, js, wait):
             ui.click_selector('.sideglass-dock-toggle[aria-expanded="false"]', "css selector")
             expanded_by_probe = True
             wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.toggle_expanded==='true'&&view.tab_visible;")
-        ui.click_revealed_selector("//section[@aria-label='资源与扩展内容' and not(ancestor-or-self::*[@hidden])]//button[@role='tab' and normalize-space(.)='接入来源与运行设置']")
+        if observed["sidebar"]:
+            wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.sidebar&&view.tab_visible;")
+            owner = "//*[@data-knowledge-sidebar='true']//nav[@aria-label='资源与扩展']//*[@role='tablist' and @aria-label='资源与模板工作区']"
+        else:
+            owner = "//section[@aria-label='资源与扩展内容' and not(ancestor-or-self::*[@hidden])]"
+        ui.click_revealed_selector(owner + "//button[@role='tab' and normalize-space(.)='接入来源与运行设置']")
         wait(RESOURCE_SETTINGS_READY)
         if expanded_by_probe:
             ui.click_selector('.sideglass-dock-toggle[aria-expanded="true"]', "css selector")
@@ -825,6 +835,9 @@ for(const a of scroll){let b=a.getBoundingClientRect(),l=Math.max(0,b.left),t=Ma
  // edge. The final hit test above is unchanged; only real wheel placement moves.
  let dy=/auto|scroll/.test(style.overflowY)?(py>=bb-4?240:py<=t+4?-240:0):0;
  let dx=/auto|scroll/.test(style.overflowX)?(px>=rr-4?240:px<=l+4?-240:0):0;
+ if(!dy && hit?.closest?.('.document-save-status') && !n.contains(hit) && /auto|scroll/.test(style.overflowY)){
+   dy=Math.max(-240,Math.min(240,Math.round(py-(t+bb)/2)));
+ }
  if((dy>0&&a.scrollTop+a.clientHeight>=a.scrollHeight-1)||(dy<0&&a.scrollTop<=0))dy=0;
  if((dx>0&&a.scrollLeft+a.clientWidth>=a.scrollWidth-1)||(dx<0&&a.scrollLeft<=0))dx=0;
  if((!dx&&!dy)||bb<=t||rr<=l)continue;
@@ -1439,6 +1452,29 @@ def open_backup_settings(ui):
     toggle = ".sideglass-dock-toggle"
     selected = '.space-view[data-sideglass-active-view="true"] .stitch-settings'
     ready = VISIBLE_NAVIGATION_JS + "const root=document.querySelector(" + json.dumps(selected) + ");"
+    if ui.js("return !!document.querySelector('.app-shell[data-knowledge-sidebar=true]')"):
+        # The active tablist moves into the sidebar. The panel remains in P19.
+        # Match both sides of Radix's association rather than a global text hit.
+        view = ready + r"""
+const shell=root?.closest('.app-shell[data-knowledge-sidebar="true"][data-cabin-page="19"]');
+const groups=shell?.querySelectorAll('.knowledge-current-directory .aaos-sidebar-rail-carrier nav[aria-label="设置导航"] [role="tablist"][aria-label="设置分组"]');
+const group=groups?.length===1?groups[0]:null;
+const tabs=[...(group?.querySelectorAll('button[role="tab"]')??[])].filter(n=>n.textContent.trim()==='数据与备份');
+const tab=tabs.length===1?tabs[0]:null;
+const panels=[...(root?.querySelectorAll('[role="tabpanel"]')??[])].filter(n=>n.id===tab?.getAttribute('aria-controls'));
+const panel=panels.length===1?panels[0]:null;
+const valid=visible(root)&&visible(group)&&visible(tab)&&!tab.disabled&&!!tab.id&&
+ !!panel&&panel.getAttribute('aria-labelledby')===tab.id&&document.getElementById(panel.id)===panel;
+"""
+        ui.wait(view + "return valid;")
+        ui.click_revealed_selector("//*[@data-knowledge-sidebar='true' and @data-cabin-page='19']"
+            "//nav[@aria-label='设置导航']//*[@role='tablist' and @aria-label='设置分组']"
+            "//button[@role='tab' and normalize-space(.)='数据与备份']")
+        ui.wait(view + r"""
+return valid&&tab.getAttribute('aria-selected')==='true'&&group.querySelectorAll('[role="tab"][aria-selected="true"]').length===1&&
+ visible(panel)&&[...root.querySelectorAll('[role="tabpanel"]')].filter(visible).length===1&&
+ [...panel.querySelectorAll('section[aria-label="一致备份"]')].filter(visible).length===1;""")
+        return
     ui.wait(ready + "return visible(root)&&visible(document.querySelector('.sideglass-dock-toggle'));")
     if ui.js("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='false'"):
         ui.click_selector(toggle + '[aria-expanded="false"]', "css selector")
@@ -1505,6 +1541,15 @@ return roots.length===1&&inputs.length===1?inputs[0].value:null;"""
 REVIEW_LIST_SCOPE = "//section[@aria-label='选择练习' and not(ancestor-or-self::*[@hidden or @aria-hidden='true' or @inert])]"
 
 
+PINNED_QUESTION_JS = r"""
+const questionText=row=>{
+ const cues=[...row.children];
+ if(cues.length>1||cues.some(n=>!n.matches('span.practice-save-cue[aria-hidden=true]')))return null;
+ return [...row.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.data).join('');
+};
+"""
+
+
 def verify_current_review_list_title(ui, read, js, wait, key, title_row, assessment, history):
     """Use the real P12 return-to-list surface, not the retired unpinned queue."""
     route = "//section[@aria-label='同对象练习与复习' and not(ancestor-or-self::*[@hidden])]"
@@ -1529,9 +1574,9 @@ return {page:pages.length===1?pages[0].dataset.currentPageId:null,lists:lists.le
     # Return to the exact review object after measuring the real list. This is
     # a navigation/readback, not a new answer or review action.
     ui.click_revealed_selector(selector)
-    wait("return location.hash==='#page=12'&&(()=>{" + VISIBLE_NAVIGATION_JS +
+    wait("return location.hash==='#page=12'&&(()=>{" + VISIBLE_NAVIGATION_JS + PINNED_QUESTION_JS +
          "const rows=[...document.querySelectorAll('section[aria-label=\"同对象练习与复习\"] p.learning-question')].filter(visible);"
-         "return rows.length===1&&rows[0].innerText===" + json.dumps(assessment["question"]) + ";})()")
+         "return rows.length===1&&questionText(rows[0])===" + json.dumps(assessment["question"]) + ";})()")
     assert read("assessment_get", {"item_key": key}) == assessment
     assert read("learning_history", {"item_key": key}) == history
     return title_layout
@@ -2941,11 +2986,12 @@ def restored_learning_view(ui, read, js, wait, key, assessment, *, page_id="06",
     pinned = page_id == "12"
     assert pinned or page_id == "06"
     if pinned:
-        observation = VISIBLE_NAVIGATION_JS + r"""
+        observation = VISIBLE_NAVIGATION_JS + PINNED_QUESTION_JS + r"""
 const pages=[...document.querySelectorAll('[data-current-page-id]')];
 const articles=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"] > article')].filter(visible);
+const rows=articles.length===1?[...articles[0].parentElement.querySelectorAll(':scope > p.learning-question')].filter(visible):[];
 return {page:pages.length===1?pages[0].dataset.currentPageId:null,count:articles.length,
- paragraphs:articles.length===1?[...articles[0].querySelectorAll(':scope > p.learning-question')].filter(visible).map(n=>n.innerText):[]};"""
+ paragraphs:rows.length===1?[questionText(rows[0])]:[]};"""
         label = "同对象学习身份"
     else:
         observation = LEARNING_RESTORE_OBSERVATION
@@ -3233,12 +3279,20 @@ def capability_refusal_recovery(
     )
     result["enabled"] = capability_permission(read, True)
     after_enable = frozen_conversion_view(js)
+    result["after_enable"] = after_enable
+    # The explicit disabled retry above produced a fresh refusal, replacing the
+    # provisional restore receipt. Enabling must retain this exact request.
     assert (
         after_enable["page"] == view["page"]
         and after_enable["retained"] == view["retained"]
-        and after_enable["receipt_buttons"] == ["上次处理请求详情"]
-        and after_enable["retry_count"] == 1
+        and after_enable["receipt_buttons"] == view["receipt_buttons"] == ["未受理请求与能力记录"]
+        and after_enable["retry_count"] == 1 and after_enable["retry_enabled"]
     )
+    repeated = open_conversion_receipt(ui, js, wait, "未受理请求与能力记录")
+    assert repeated["proof"] == proof, "Enabling changed the frozen admission refusal"
+    for field in ("request_id", "job_id", "source_id", "source_revision", "kind"):
+        assert repeated["attempt"][field] == attempt[field], "Enabling changed the frozen " + field
+    result["after_enable_refusal"] = repeated
     assert read("job_execution_status", {"job_id": job_id}) == refused, (
         "Capability enable automatically admitted/executed the frozen request"
     )

@@ -519,6 +519,14 @@ console.log(JSON.stringify({scroll,hidden}));
         self.assertEqual(proof["scroll"]["wheel"]["deltaY"], 0)
         self.assertNotIn("wheel", proof["hidden"])
 
+    def test_pinned_question_separates_exact_text_from_one_identified_status_cue(self):
+        script = "const Node=document.defaultView.Node;" + load_probe().PINNED_QUESTION_JS
+        script += "return [...document.querySelectorAll('p')].map(questionText);"
+        cue = '<span class="practice-save-cue" aria-hidden="true">已保存</span>'
+        observed = evaluate(script, f'<p>原题</p><p>原题{cue}</p><p>原题{cue}{cue}</p>'
+                            '<p>原题<span>相似提示</span></p><p>原题已保存</p>')
+        self.assertEqual(observed, ["原题", "原题", None, None, "原题已保存"])
+
     def test_reveal_fractional_clip_edge_uses_real_wheel_and_keeps_hit_requirement(self):
         probe = load_probe()
         scripts = []
@@ -527,8 +535,8 @@ console.log(JSON.stringify({scroll,hidden}));
         harness = r"""
 const observe=new Function('document','XPathResult','innerWidth','innerHeight','getComputedStyle',SOURCE);
 const result={};
-for(const scene of ['bottom','top','blocked','at-end','hidden','disabled','hit']){
- let cy=scene==='top'?181.3:scene==='blocked'?600:957.1;
+for(const scene of ['bottom','top','blocked','at-end','hidden','disabled','hit','sticky']){
+ let cy=scene==='top'?181.3:scene==='blocked'?600:scene==='sticky'?900:957.1;
  const panel={parentElement:null,clientLeft:0,clientTop:0,clientWidth:1171,clientHeight:776,
   scrollWidth:1171,scrollHeight:2000,scrollLeft:0,scrollTop:scene==='at-end'?1224:400,
   getBoundingClientRect:()=>({left:82,right:1253,top:181.2,bottom:957.2})};
@@ -537,6 +545,7 @@ for(const scene of ['bottom','top','blocked','at-end','hidden','disabled','hit']
  panel.contains=n=>n===panel||n===target;
  const main={};
  const document={evaluate:()=>({singleNodeValue:target}),elementFromPoint:(x,y)=>{
+  if(scene==='sticky'&&y>880)return {closest:s=>s==='.document-save-status'?main:null};
   if(x===175&&Math.abs(y-cy)<1e-6)return scene==='hit'||(scene!=='blocked'&&cy>182.2&&cy<956.2)?target:main;
   return y>181.2&&y<957.2?panel:main;
  }};
@@ -550,7 +559,7 @@ console.log(JSON.stringify(result));
 """.replace("SOURCE", json.dumps(scripts[0]))
         result = subprocess.run([shutil.which("node") or "node", "-e", harness], capture_output=True, text=True, check=True)
         proof = json.loads(result.stdout)
-        for scene, direction in (("bottom", 240), ("top", -240)):
+        for scene, direction in (("bottom", 240), ("top", -240), ("sticky", 240)):
             self.assertFalse(proof[scene]["before"]["ready"])
             self.assertEqual(proof[scene]["before"]["wheel"]["deltaY"], direction)
             self.assertTrue(proof[scene]["after"]["ready"])
@@ -2221,6 +2230,9 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
 
     def test_simulated_native_capability_controls_recover_exact_frozen_request(self):
         result, actions, restarts = self.exercise_capability_probe()
+        self.assertEqual(result["after_enable"]["receipt_buttons"], ["未受理请求与能力记录"])
+        self.assertEqual(result["after_enable_refusal"]["proof"]["admission_state"], "NOT_ADMITTED")
+        self.assertEqual(result["after_enable_refusal"]["attempt"]["request_id"], result["frozen"]["request_id"])
         self.assertEqual(
             [
                 result[key]
@@ -2400,7 +2412,10 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                     state["diagnostic_label"] = "文档与来源详细信息"
                 elif "data-diagnostic-label='未受理请求与能力记录'" in selector:
                     self_test.assertIsNotNone(state["journal"])
-                    self_test.assertFalse(state["enabled"], "Refusal recovery panel requires disabled capability")
+                    self_test.assertTrue(
+                        state.get("refreshed_refusal") if state["hydrated"] else not state["enabled"],
+                        "Refusal recovery panel requires actual refusal of an explicit request",
+                    )
                     state["diagnostic"] = True
                     state["diagnostic_label"] = "未受理请求与能力记录"
                 elif "data-diagnostic-label='上次处理请求详情'" in selector:
@@ -2449,6 +2464,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                     self_test.assertTrue(state["hydrated"], "retry needs explicit restored scene")
                     if not state["enabled"]:
                         self_test.assertEqual(state["status"], refused)
+                        state["refreshed_refusal"] = True
                         return  # Fresh bound NOT_ADMITTED, still no durable attempt.
                     state["status"] = copy.deepcopy(succeeded)
                     if wrong_budget:
@@ -2538,7 +2554,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             if state["journal"] is not None and not state["finished"]:
                 markup += '<p>已保留本次处理请求；单次处理上限 约 1 分 0 秒。检查或重试时沿用已保存的请求信息。</p>'
                 markup += '<button>重试上次处理</button>'
-                if not state["hydrated"]:
+                if not state["hydrated"] or state.get("refreshed_refusal"):
                     refusal_button = '<button data-diagnostic-label="未受理请求与能力记录" aria-label="查看诊断：未受理请求与能力记录">查看诊断</button>'
                     if duplicate_refusal_button:
                         refusal_button += refusal_button

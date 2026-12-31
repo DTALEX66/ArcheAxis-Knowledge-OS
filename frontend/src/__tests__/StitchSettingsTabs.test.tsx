@@ -34,9 +34,12 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 it("keeps the home preview's search and import together without duplicate shortcuts", () => {
   render(<StitchSettingsSpace />);
   const sample = screen.getByRole("img", { name: /工作台布局样板/ });
-  const brand=sample.querySelector('[data-aaos-wall-readable="brand"] img');
+  const brand=sample.querySelector(".appearance-sample-brand img");
+  expect(brand?.parentElement).not.toHaveAttribute("data-aaos-wall-readable");
   expect(brand).toHaveAttribute("alt","");
-  expect(brand?.getAttribute("src")).toContain("AAOS-glass-sidebar-full.png");
+  expect(brand?.getAttribute("src")).toContain("AAOS-Lockup.png");
+  expect(brand).toHaveAttribute("width", "1772");
+  expect(brand).toHaveAttribute("height", "557");
   expect(sample.querySelector(".appearance-sample-nav")).toBeNull();
   expect(sample.querySelector(".appearance-sample-header")).toHaveTextContent("全局命令");
   expect(sample.querySelector(".appearance-sample-primary")?.textContent).toBe("工作台我的资源资料库学习库研究库AI库协作");
@@ -66,8 +69,11 @@ it("shows the same rail labels and puts the reading-resume sample in recent mate
   expect(sample).toHaveAttribute("data-sample-sidebar","collapsed");
   expect(sample.querySelector(".appearance-sample-primary")).toBe(originalPrimary);
   const collapsedBrand=sample.querySelector(".appearance-sample-brand img");
-  expect(collapsedBrand?.getAttribute("src")).toContain("AAOS-glass-sidebar-symbol.png");
+  expect(collapsedBrand?.getAttribute("src")).toContain("AAOS-Icon.png");
+  expect(collapsedBrand).toHaveAttribute("width", "639");
+  expect(collapsedBrand).toHaveAttribute("height", "545");
   expect(collapsedBrand).not.toBe(expandedBrand);
+  expect(collapsedBrand?.parentElement).not.toHaveAttribute("data-aaos-wall-readable");
   await user.click(screen.getByRole("button",{name:"预览展开主侧栏"}));
   expect(rail).toBeVisible();
   expect(sample).toHaveAttribute("data-sample-sidebar","expanded");

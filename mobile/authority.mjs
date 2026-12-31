@@ -38,22 +38,22 @@ export const EXPECTED = Object.freeze({
   visualInputSha256: 'a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778',
   visualInputWidth: 1672,
   visualInputHeight: 941,
-  brand: 'frontend/src/assets/brand/AAOS-2.svg',
-  brandBytes: 16058,
-  brandSha256: '71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327',
+  brand: 'src-tauri/icons/icon.png',
+  brandBytes: 667368,
+  brandSha256: '8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480',
   sourceIndex: 'docs/current/AAOS-VISUAL-SOURCE-INDEX.json',
-  sourceIndexSha256: '837e4f38392b9e6fb296816d0fe793f540fc83c20f4f3060e4c6df7a92fdc611',
+  sourceIndexSha256: '81d2559d5fa945bd900f3bdacbf8171e2eec9aaa261f9c0f4e0617cf3a9f70a5',
   baselineCommit: 'c367786f73b24e6843622601f8d027109e6ae30d',
   manifest: 'mobile/assets.manifest.json',
   manifestSchema: 'aaos.mobile-assets/v1',
   contract: 'docs/current/AAOS-MOBILE-ASSET-CONTRACT.md',
-  brandUrl: '/brand.svg',
+  brandUrl: '/brand-icon.png',
   brandRender: Object.freeze({
-    url: '/brand-glass.png', path: 'frontend/src/assets/brand/AAOS-glass.png',
-    bytes: 50917, sha256: '8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176',
+    url: '/brand-glass.png', path: 'frontend/src/assets/brand/AAOS-Lockup.png',
+    bytes: 1619139, sha256: '605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f',
     media_type: 'image/png',
   }),
-  brandMediaType: 'image/svg+xml',
+  brandMediaType: 'image/png',
   visualPrefix: 'mobile/assets/',
   visualMediaType: 'image/webp',
 })
@@ -207,9 +207,13 @@ export function verifyAuthority(designRoot) {
   }
 
   // Shared brand: index descriptor, pinned hash and actual bytes must agree.
-  const brandDescriptor = source.existing_brand ?? {}
+  const lockup = source.silver_brand?.lockup ?? {}
+  if (['path', 'bytes', 'sha256'].some(key => lockup[key] !== EXPECTED.brandRender[key])) {
+    fail('BRAND_MISMATCH', 'The visual source index must identify the supplied silver lockup.')
+  }
+  const brandDescriptor = source.silver_brand?.app_icon ?? {}
   if (brandDescriptor.path !== EXPECTED.brand || brandDescriptor.bytes !== EXPECTED.brandBytes || brandDescriptor.sha256 !== EXPECTED.brandSha256) {
-    fail('BRAND_MISMATCH', `Visual source index existing_brand must be ${EXPECTED.brand} (${EXPECTED.brandBytes} bytes, SHA-256 ${EXPECTED.brandSha256}).`)
+    fail('BRAND_MISMATCH', `Visual source index silver_brand.app_icon must be ${EXPECTED.brand} (${EXPECTED.brandBytes} bytes, SHA-256 ${EXPECTED.brandSha256}).`)
   }
   const brand = readPinned(root, EXPECTED.brand, {what: 'approved shared brand mark', invalidCode: 'BRAND_MISMATCH', missingCode: 'BRAND_MISMATCH'})
   if (brand.length !== EXPECTED.brandBytes || sha256(brand) !== EXPECTED.brandSha256) {

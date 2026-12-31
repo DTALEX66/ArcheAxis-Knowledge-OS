@@ -68,6 +68,11 @@ describe("fine glass material authority",()=>{
   expect(reader).not.toContain("--business-scroll-padding:0px;");
   expect(reader).toContain("reader-business-context");
  });
+ it("reserves both sticky edges only during P03 document conflict recovery",()=>{
+  const selector='&[data-business-scroll-owner="reader-body"]:has(.document-editor > section + .document-save-status[role=alert])';
+  const rule=material.split(selector)[1]?.split("}")[0];
+  expect(rule).toContain("scroll-padding-block:64px calc(3lh + 24px);");
+ });
  it("keeps the managed rail out of the reading column for both split and stand-alone originals",()=>{
   const rule=reader.match(/\.stitch-reader-page\[data-stitch-library\]\[data-sideglass-dock-frame\][^{]+\{[^}]+\}/)?.[0];
   expect(rule).toContain('[data-reader-layout="split"]');

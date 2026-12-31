@@ -92,9 +92,8 @@ svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .brand,.ib,.row,.link,nav button{padding:0;border:none;background:transparent}
 .brand{font-size:20px;gap:6px;font-weight:750;min-height:44px}
-/* The 592 × 354 master includes blank space above and below the artwork.
-   Frame the original paths (y=103…236) including both lines of the mark. */
-.brand img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:592/174;object-fit:cover;object-position:50% 46%;background:none;border-radius:0;padding:0}
+/* Keep both lines of the supplied lockup visible at every size. */
+.brand img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:1772/557;object-fit:contain;object-position:center;background:none;border-radius:0;padding:0}
 .tools{margin-left:auto;gap:3px;flex-shrink:0}
 .ib{width:44px;min-width:44px;min-height:44px;border-radius:50%;background:var(--rail);border:1px solid var(--line);box-shadow:var(--bevel)}
 .link,.pill{font-size:13px;color:var(--accent);gap:5px;min-height:44px}
@@ -352,8 +351,8 @@ html[data-mobile-wallpaper-ready=false] #appearance-wall{background:var(--hero) 
 main>.link:where([data-aaos-wall-readable]){color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 :root[data-aaos-surface-style=sideglass][data-pearl-stock=true][data-aaos-theme=white] :is(.home-peer-heading>.link,.home-resume-text .kicker){color:color-mix(in srgb,var(--accent) 65%,var(--ink))}
 [data-aaos-wall-readable][data-aaos-wall-ink]{color:var(--aaos-wall-readable-ink);text-shadow:none}
-.brand[data-aaos-wall-ink=dark] .aaos-brand-mark{filter:contrast(1.16)!important}
-.brand[data-aaos-wall-ink=light] .aaos-brand-mark{filter:invert(1) contrast(1.16)!important}
+.brand .aaos-brand-mark{filter:none;mix-blend-mode:normal}
+header .brand:has(>.aaos-brand-mark){background:none;box-shadow:none}
 [data-aaos-wall-readable][data-aaos-backdrop-guard=true]{background-color:var(--aaos-wall-readable-fill);border-radius:6px}
 .home-orbit-intro>:is(.home-greeting,h1)[data-aaos-backdrop-guard=true]{border-radius:clamp(4px,.3em,8px)}
 #appearance-dialog{box-sizing:border-box;width:min(calc(100vw - 24px),460px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:24px;padding:16px;color:var(--ink);background:var(--solid-plane);box-shadow:var(--depth)}

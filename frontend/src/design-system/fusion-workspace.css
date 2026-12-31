@@ -27,11 +27,15 @@
 
 .fusion-brand { display: flex; align-items: center; }
 .fusion-brand img { display: block; flex: none; width: 148px; height: auto; }
-/* Preserve the highlights and alpha of the shared PNG. Pure brightness(0)
-   would discard the transparent glass detail and flatten the entire mark. */
+/* Keep the supplied silver artwork in its original colors across themes. */
 .fusion-brand-art { display: contents; }
-.aaos-brand-mark { filter: contrast(1.16); }
-:root[data-aaos-theme="black"] .aaos-brand-mark { filter: invert(1) contrast(1.16); }
+.aaos-brand-mark { filter: none; mix-blend-mode: normal; }
+/* The panel itself must show through the original PNG. Keep the keyboard outline. */
+:root[data-aaos-theme] .app-shell button.fusion-brand::before { content: none; background: none; }
+:root[data-aaos-theme] .app-shell :is(button.fusion-brand, .fusion-brand-art, .appearance-sample-brand, .aaos-brand-mark) {
+  background: none;
+  box-shadow: none;
+}
 @media (forced-colors: active) {
   .aaos-brand-mark { forced-color-adjust: none; }
 }

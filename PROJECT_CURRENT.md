@@ -1,6 +1,6 @@
 # AAOS 当前状态与执行入口
 
-**2026-12-30 用户已明确恢复，仅在云端继续开发。** 以[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)及[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230)核实当前候选和待验项；本地 CODEX 停止，旧暂停快照保留只供恢复追溯。整体仍未验收。
+**2026-12-30 用户已交回本地独立工作树继续，整体验收未完成。** 沿[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)、[本次范围](workspace/intake/20261230-final-integration/README.md#local-continuation)和[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230)核实现状。保留当天早先的云端交接与暂停记录。
 
 **接手入口**按 [SUP-054](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)、[范围与替代关系](workspace/intake/20261230-final-integration/README.md)和[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 确认当前阶段与实际提交。从 `integration/aaos-current` 核实实际分支，保留已复核的更新本地工作。第二阶段包括[目录迁移与恢复](docs/DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)。第三阶段按同日补充接通用户自选模型，保留历史纠错记录，取消指定型号门槛。原分线与历史任务不再生效。
 

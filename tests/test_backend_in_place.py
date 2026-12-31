@@ -355,6 +355,38 @@ def test_producer_prepares_one_final_runtime_and_real_stager_keeps_formal_contra
         assert stager.filesystem_path(c["output"] / "runtime" / name).read_bytes() == stager.filesystem_path(c["vc"] / name).read_bytes()
 
 
+@pytest.mark.parametrize("drift", [False, True])
+def test_in_place_fixed_browser_is_a_pinned_part_of_the_runtime(prepared, tmp_path, monkeypatch, drift):
+    from tests.test_stage_backend_runtime_routes import fixed_webview_fixture
+    source, manifest = fixed_webview_fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(stager, "FIXED_WEBVIEW2", {"version": "synthetic", "architecture": "x64",
+                        "manifest_sha256": stager.sha256(manifest), "cab_sha256": "a" * 64})
+    c = prepared
+    kwargs = dict(repository=c["repo"], destination=c["output"], core=c["core"],
+                  storage_context=c["context"], storage_generated_bytes=256,
+                  webview2_runtime=source, webview2_manifest=manifest)
+    if drift:
+        stage = stager.stage_fixed_webview2
+
+        def altered(source, manifest, root):
+            result = stage(source, manifest, root)
+            stager.filesystem_path(root / "runtime/webview2/msedge.dll").write_bytes(b"drift")
+            return result
+
+        monkeypatch.setattr(stager, "stage_fixed_webview2", altered)
+        with pytest.raises(ValueError, match="runtime changed"):
+            producer.prepare_backend_candidate(**kwargs)
+        assert not (c["output"] / "backend-runtime-manifest.json").exists()
+        return
+    producer.prepare_backend_candidate(**kwargs)
+    output = stager.filesystem_path(c["output"])
+    receipt = json.loads((output / "backend-runtime-manifest.json").read_text(encoding="utf-8"))
+    assert receipt["app_local_webview2"]["manifest_sha256"] == stager.sha256(manifest)
+    for row in json.loads(manifest.read_text(encoding="utf-8"))["files"]:
+        assert receipt["files"]["runtime/webview2/" + row["path"]]["sha256"] == row["sha256"]
+    assert not (source / "aaos-fixed-runtime-manifest.json").exists()
+
+
 def test_default_cli_mode_still_copies_and_does_not_consume_donor(prepared):
     c = prepared
     donor = c["repo"] / ".project-local/default-donor"

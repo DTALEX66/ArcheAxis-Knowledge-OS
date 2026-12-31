@@ -302,8 +302,11 @@ def assert_comparison_snapshot(ui, js, wait, label, content):
     # This fixture deliberately has one paragraph; a correct raw receipt cannot
     # substitute for a wrong or missing human-readable comparison.
     assert text == content["content"][0]["content"][0]["text"], "Comparison preview mismatch: " + label
-    button = scope + ' button[data-diagnostic-label="' + label + '结构记录"]'
-    ui.click_selector(button, "css selector")
+    # A sticky save status can cover the structure button after automatic scrolling.
+    # Use genuine wheel input, wait for a stable elementFromPoint hit, then click.
+    button = ("//*[@aria-label='文档版本冲突恢复']//section[@aria-label='" + label +
+              "']//button[@data-diagnostic-label='" + label + "结构记录']")
+    ui.click_revealed_selector(button)
     # 原始结构仍在统一诊断中逐字比较，不恢复正文中的工程数据。
     assert selected_diagnostic_payload(js, wait, label + "结构记录") == content, "Comparison identity/content mismatch: " + label
     close_diagnostic(ui, wait)
@@ -397,7 +400,7 @@ def run_ui(fixture, *, ui, bridge, js, wait, navigate, accept_navigation_alert, 
     for label, content in expected.items():
         assert_comparison_snapshot(ui, js, wait, label, content)
     screenshot("installed-document-three-way-conflict.png")
-    ui.click("明确保留本稿并按已比较版本保存")
+    ui.click_revealed("明确保留本稿并按已比较版本保存")
     remaining = {b["document_id"]: fixture["drafts"][b["document_id"]]}
     journal = poll(read, "ui_state_read", {}, lambda value: set(value["state"]["drafts"]) == {b["document_id"]})
     assert_journal(journal, remaining, fixture["workspace_id"], recovered["restore_epoch"])

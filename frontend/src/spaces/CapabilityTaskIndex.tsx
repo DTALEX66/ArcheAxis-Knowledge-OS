@@ -304,7 +304,7 @@ function TaskStep({ group, onOpenPage, onDetails, expand, showIdentity, onSettin
       {group.displayStep} · {group.rows.length}
       {location && location!==group.displayStep && <small className="org-step-link"><MapPin size={14} aria-hidden="true"/>{location}</small>}
     </summary>
-    {group.area === "协作" && <p>从顶部「协作」查看本机交接与固定引用。跨端同步和外部审阅尚未接入。</p>}
+    {group.area === "协作" && <p>从左侧导航「协作」查看本机交接与固定引用。跨端同步和外部审阅尚未接入。</p>}
     {setting && onSettingsSection
       ? <button type="button" onClick={() => onSettingsSection(setting)}>相关页面 · {currentSettingsLabel(group.step)}</button>
       : directions && onOpenQualification ? null

@@ -174,6 +174,13 @@ it("future collaboration seam binds only the exact locally verified snapshot in 
  const recent=h.spy.mock.calls.slice(-3);expect(recent.map(([id])=>id)).toEqual(["exchange.syncAdapter","content.staticRenderer","exchange.orchestrationHandoff"]);
  expect(recent.every(([,c])=>c.scope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.objectScope?.restoreEpoch===HOST_FIXTURE_SCOPE.restoreEpoch&&c.object?.id===data.snapshot.reference.document_id&&c.object.version.state==="fixed")).toBe(true);
  expect(h.spy.mock.results.slice(-3).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ const summary=screen.getByText("预留能力（未接入） · 3 项");
+ await user.click(summary);
+ expect(summary.closest("details")).toHaveAttribute("open");
+ await user.keyboard("{Escape}");
+ expect(summary.closest("details")).not.toHaveAttribute("open");
+ expect(summary).toHaveFocus();
+ expect(screen.getByRole("dialog",{name:"跨项目固定引用阅读"})).toBeVisible();
  const before=bridge.call.mock.calls.length;h.spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"关闭并返回"}));expect(h.spy).not.toHaveBeenCalled();expect(bridge.call.mock.calls.length).toBe(before);expect(h.call).toHaveBeenCalledTimes(1);
 });
 

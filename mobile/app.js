@@ -431,7 +431,7 @@ function refreshWall(){
 }
 let wallReadability,materialReadability
 function markWallText(){
-  document.querySelectorAll('header .brand,main>h1,main>p,main>ol,main>.link,main>h2,main>h3,main>small,main>.between>h1,main>.between>h2,main>.between>small,main>.controls>b,main>label,.home-orbit-intro>h1,.home-orbit-intro>p').forEach(e=>{e.dataset.aaosWallReadable=e.matches('h1')?'large':e.matches('p,ol,small')?'muted':'text'})
+  document.querySelectorAll('main>h1,main>p,main>ol,main>.link,main>h2,main>h3,main>small,main>.between>h1,main>.between>h2,main>.between>small,main>.controls>b,main>label,.home-orbit-intro>h1,.home-orbit-intro>p').forEach(e=>{e.dataset.aaosWallReadable=e.matches('h1')?'large':e.matches('p,ol,small')?'muted':'text'})
   wallReadability?.refresh()
 }
 function applyTheme(){
@@ -443,7 +443,6 @@ function applyTheme(){
   root.dataset.theme=dark?'dark':'light'
   pcAppearance.applyPalette(current.palettes[theme]);pcAppearance.applySurfaceAppearance(current.surface,theme)
   $('meta[name="theme-color"]').content=colors.canvas
-  const mark=$('header .aaos-brand-mark');if(mark)mark.style.filter=dark?'invert(1) contrast(1.16)':'contrast(1.16)'
   const signature=JSON.stringify([theme,colors,current.surface])
   if(wallSignature===signature){markWallText();return}
   wallSignature=signature;wallImage=undefined
@@ -962,7 +961,7 @@ function show(route,returning=false,focusAction=null){
   if(page==='reader'&&route!=='reader'){dispose();readerOrigin=null}
   document.body.dataset.page=route
   page=route
-  const mark='<img class="aaos-brand-mark" src="'+asset('brand-glass.png')+'" alt="星环知识系统" width="592" height="354">'
+  const mark='<img class="aaos-brand-mark" src="'+asset('brand-glass.png')+'" alt="星环知识系统" width="1772" height="557">'
   $('header').innerHTML=(['reader','device','queue','search'].includes(route)?ib('back','back','返回'):'')+
     btn('home',mark,'brand','style="flex:1 1 0;min-width:0;max-width:192px"')+
     '<div class="tools">'+(['home','search','resources'].includes(route)?'':ib('search','search','搜索'))+btn('theme',icon('palette'),'ib','aria-label="外观设置" aria-haspopup="dialog" aria-controls="appearance-dialog"')+(['home','queue','device'].includes(route)?'':ib('device','pc','桌面交接'))+'</div>'

@@ -320,6 +320,8 @@ def harness_helper(name):
     source = (ROOT / 'scripts/probes/aaos01_tauri_webdriver_loop.py').read_text()
     tree = ast.parse(source)
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name]
+    if name == "verify_installed_viewports":
+        nodes += [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "verify_installed_brand"]
     # The exit helper reads a module-level floor, so the executed subset carries it.
     nodes += [node for node in tree.body if isinstance(node, ast.Assign)
               and any(getattr(target, 'id', None) == 'MIN_EXIT_OBSERVATION_SECONDS'
@@ -804,6 +806,83 @@ def test_installed_default_viewport_uses_actual_measurement_without_input(
     assert evidence["measurement"]["logical_client"] == {"width": width, "height": height}
     assert evidence["required_startup_work_area"] == {"width":1344,"height":896}
     assert evidence["measurement"]["available_screen_css"] == {"width": work_width, "height": work_height}
+
+
+@pytest.mark.parametrize("phase,change", [
+    (None, {}), (0, {"maximized": True}), (1, {"full": False}),
+    (1, {"client": [1280, 800]}), (1, {"physical": [1280, 800]}),
+    (1, {"dpr": 1.25}), (1, {"page": "04"}), (2, {"position": [0, 0]}),
+])
+def test_installed_viewports_require_actual_fullscreen_and_reversible_geometry(phase, change):
+    verify = harness_helper("verify_installed_viewports")
+    policy = SimpleNamespace(DEFAULT_VIEWPORT=(1280, 800), FULLSCREEN_VIEWPORT=(1920, 1080))
+    normal = dict(full=False, maximized=False, minimized=False, visible=True, page="01",
+                  dpr=1, scale=1, position=[120, 80], physical=[1280, 800],
+                  client=[1280, 800], screen=[1920, 1080])
+    windows = [normal.copy(), dict(normal, full=True, position=[0, 0],
+                                  physical=[1920, 1080], client=[1920, 1080]), normal.copy()]
+    if phase is not None:
+        windows[phase].update(change)
+    clicks, shots, attempt = [], [], {}
+
+    def observe(script):
+        assert "w.isFullscreen()" in script and "w.innerSize()" in script
+        assert "setFullscreen" not in script
+        return windows.pop(0)
+
+    # This test isolates window geometry. Logo evidence is tested independently.
+    brand = Mock(return_value=[{"proof": True}])
+    verify.__globals__["verify_installed_brand"] = brand
+    args = (observe, Mock(), clicks.append, shots.append, attempt, policy)
+    if phase is not None:
+        with pytest.raises(RuntimeError):
+            verify(*args)
+        assert attempt["installed_viewports"]["status"] == "INCOMPLETE"
+        return
+    verify(*args)
+    assert attempt["installed_viewports"]["status"] == "PASS"
+    assert clicks == ["//button[@aria-label='进入全屏']", "//button[@aria-label='退出全屏']"]
+    assert [c.args[-2] for c in brand.call_args_list] == ["default", "fullscreen"]
+    assert [row.get("brand") for row in attempt["installed_viewports"]["observations"]] == [
+        brand.return_value, brand.return_value, None]
+
+
+@pytest.mark.parametrize("change", [
+    {}, {"theme": "black"}, {"collapsed": True}, {"natural": [639, 545]}, {"fit": "cover"},
+    {"visible": False}, {"decoded": False}, {"asset": "AAOS-glass.png"}, {"client": [800, 600]},
+    {"page": "02"}, {"button": "展开主侧栏"}, {"size": [0, 0]},
+    {"paint": ["brightness(0.5)", "1", "normal"]}, {"paint": ["none", "0.6", "normal"]},
+    {"paint": ["none", "1", "multiply"]}, {"paint": None}, {"transparent": False}, {"transparent": None},
+])
+def test_installed_brand_requires_two_assets_and_fresh_white_default(change):
+    verify = harness_helper("verify_installed_brand")
+    window = {"client": [1280, 800], "page": "01"}
+    clicks, shots, states = [], [], []
+    for theme, compact in [("white", False), ("white", True), ("black", True),
+                           ("black", False), ("white", False)]:
+        states.append(dict(window, theme=theme, collapsed=compact, fit="contain", visible=True, decoded=True,
+                           paint=["none", "1", "normal"], transparent=True,
+                           size=[44, 44] if compact else [160, 56], natural=[639, 545] if compact else [1772, 557],
+                           asset=("AAOS-Icon" if compact else "AAOS-Lockup") + "-Um9_P.png",
+                           button="展开主侧栏" if compact else "折叠主侧栏"))
+    states[0].update(change)
+
+    def observe(script):
+        assert "elementFromPoint" in script and "naturalWidth" in script and "getBoundingClientRect" in script
+        assert ".click()" not in script and "setAttribute" not in script
+        return states.pop(0)
+
+    args = (observe, Mock(), clicks.append, shots.append, "default", window)
+    if change:
+        with pytest.raises(RuntimeError):
+            verify(*args)
+        assert not clicks and not shots
+        return
+    rows = verify(*args)
+    assert len(rows) == 5 and rows[0] == rows[-1]
+    assert clicks == [f"//button[@aria-label='{label}']" for label in
+                      ["折叠主侧栏", "切换到暗黑主题", "展开主侧栏", "切换到纯白主题"]]
+    assert shots[0] == "installed-default-1280x800.png" and len(set(shots)) == len(shots) == 4
 
 
 def test_activity_shortcut_checks_the_unique_visible_center_and_real_embedded_owner():

@@ -1,7 +1,8 @@
 import {chooseRadix} from "../test/chooseRadix";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { ThemeProvider } from "../design-system/ThemeProvider";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { ThemeProvider, useAaosTheme } from "../design-system/ThemeProvider";
+import { DEFAULT_PALETTES } from "../design-system/appearance";
 import { ThemePicker } from "../components/ThemePicker";
 import { SurfaceAppearanceEditor } from "../components/SurfaceAppearanceEditor";
 import { SURFACE_APPEARANCE_KEY, readSurfaceAppearance } from "../design-system/surfaceAppearance";
@@ -13,6 +14,42 @@ const button = (name: RegExp|string) => fireEvent.click(screen.getByRole("button
 const tree = <ThemeProvider><ThemePicker/><SurfaceAppearanceEditor/><input aria-label="当前固定读位"/><textarea aria-label="业务草稿"/></ThemeProvider>;
 afterEach(()=>{cleanup();localStorage.clear();root.removeAttribute("style");delete root.dataset.aaosTheme;delete root.dataset.aaosSurfaceStyle;vi.restoreAllMocks();});
 describe("single-tree appearance preferences",()=>{
+  it("limits neutral business glass to default dark surfaces, respecting previews, explicit palettes and remount",()=>{
+    const marker="data-aaos-neutral-dark-business";
+    const {result, unmount}=renderHook(useAaosTheme,{wrapper:ThemeProvider});
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>result.current.setTheme("black"));
+    expect(root).toHaveAttribute(marker);
+    const saved=result.current.surfaceSaved;
+    act(()=>result.current.previewSurface({...saved,style:"classic-flat"}));
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>result.current.previewSurface());
+    expect(root).toHaveAttribute(marker);
+    act(()=>result.current.previewSurface({...saved,tones:{...saved.tones,black:{...saved.tones.black,strength:1}}}));
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>result.current.previewSurface());
+    expect(root).toHaveAttribute(marker);
+    const custom={...DEFAULT_PALETTES.black,name:"手动配色",accent:"#55aaff"};
+    act(()=>result.current.setPreview("black",custom));
+    expect(root).not.toHaveAttribute(marker);
+    expect(root.style.getPropertyValue("--appearance-accent")).toBe(custom.accent);
+    act(()=>result.current.setPreview("black"));
+    expect(root).toHaveAttribute(marker);
+    act(()=>{expect(result.current.savePalette("black",custom)).toBe(true);});
+    expect(root).not.toHaveAttribute(marker);
+    unmount();
+    const restored=renderHook(useAaosTheme,{wrapper:ThemeProvider});
+    expect(restored.result.current.palette).toEqual(custom);
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>{expect(restored.result.current.savePalette("black")).toBe(true);});
+    expect(root).toHaveAttribute(marker);
+    act(()=>restored.result.current.setTheme("white"));
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>restored.result.current.setTheme("black"));
+    expect(root).toHaveAttribute(marker);
+    restored.unmount();
+    expect(root).not.toHaveAttribute(marker);
+  });
   it("previews style immediately, cancel restores it, and both business input element identities survive",()=>{
     localStorage.setItem("aaos.ui.theme.v1","white");
     render(tree);

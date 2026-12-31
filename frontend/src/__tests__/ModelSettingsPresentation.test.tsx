@@ -130,6 +130,13 @@ it("future model seam observes saved response scope and exact revision only, not
  await waitFor(()=>expect(h.spy.mock.calls.at(-1)?.[1].object?.version.state).toBe("fixed"));
  const calls=h.spy.mock.calls.slice(-2);expect(calls.every(([,c])=>c.scope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.objectScope?.restoreEpoch===HOST_FIXTURE_SCOPE.restoreEpoch&&c.object?.version.state==="fixed"&&c.object.version.revision==="3")).toBe(true);
  expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ expect(document.querySelectorAll("[data-future-host-plan]")).toHaveLength(2);
+ await user.click(screen.getByRole("button",{name:"自定义供应商与模型"}));
+ expect(document.querySelector(".future-host-plans")).toBeNull();
+ await user.click(screen.getByRole("button",{name:"取消"}));
+ expect(document.querySelectorAll("[data-future-host-plan]")).toHaveLength(2);
+ await user.type(screen.getByLabelText("模型名称")," changed");
+ expect(document.querySelector(".future-host-plans")).toBeNull();
  expect(core.mock.calls).toEqual([["model_configuration_get"]]);expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
 });
 

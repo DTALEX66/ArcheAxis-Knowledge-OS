@@ -8,6 +8,8 @@ mod credentials;
 mod model_inventory;
 #[cfg(windows)]
 mod openmaic_html_preview;
+#[cfg(windows)]
+mod siwc_auth;
 #[cfg(any(windows, test))]
 mod speech_policy;
 #[cfg(windows)]
@@ -1900,6 +1902,7 @@ fn main() {
             model_credential_create,
             model_credential_remove,
             model_inventory_read,
+            siwc_auth::chatgpt_account,
             xiaoqi_voice::xiaoqi_voice,
             xiaoqi_voice::stop_xiaoqi_voice,
             backend_info,

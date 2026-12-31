@@ -45,13 +45,17 @@ V1 由 Owner 决策（2026-08-12）降级为历史记录；历史文档保留旧
 | 项目状态 | `Personal Research Project / 个人研究项目` | 不等同于许可证；许可证独立声明 |
 | 固定口号 | `同一份可信知识，人学得更深，AI 用得更准。` | 不允许被旧宣传语替代 |
 
-### 现行品牌矢量源
+### 当前品牌图像及历史矢量源
 
 <a id="active-vector-brand"></a>
 
-2026-12-29，Owner 确认亲自修改的横版 [AAOS-2.svg](../../frontend/src/assets/brand/AAOS-2.svg) 为唯一现行横标原件，16,058 字节，SHA-256 `71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327`。保持矢量路径、颜色、字标、比例和完整画幅。上表规定独立的产品名称及可读标签。竖版 `AAOS-1.svg` 属于同套品牌。
+2026-12-30，Owner 指定使用 `AAOS-Silver-Glass-Assets.zip`。展开栏、P19 展开预览及手机伴侣使用[完整双语原图](../../frontend/src/assets/brand/AAOS-Lockup.png)（1772 × 557）。折叠栏和折叠预览使用[符号原图](../../frontend/src/assets/brand/AAOS-Icon.png)（639 × 545）。保留全部画幅，居中等比显示。按 2026-12-31 用户对浅色侧栏的原色纠正，两种主题、两种材质、折叠状态及设置预览均显示原稿颜色。禁止按主题、壁纸或背景亮度为图像添加调色滤镜、降低透明度或使用混合模式。用户明确选择原图透明叠在现有面板上。各处均不得另铺底色、衬板、渐变或阴影，品牌区域退出壁纸文字衬底逻辑。保留原图自身的光影及透明度，原有标志对比度与行数检查原值另记，避免为达到旧指标重新调色。普通文字与操作控件的可读性要求不变。原生应用和 PWA 的方图标沿用符号全部像素，上下各补 47 行透明边距。Windows ICO 以方图标编码七个规格。
 
-桌面两种主题和 PWA 使用同源透明玻璃衍生图。常规尺寸为 `AAOS-glass.png`（592 × 354），桌面自 3 dppx 起选用 `AAOS-glass-4K.png`（3840 × 2160 画布）。两图采用新版轮廓和既有玻璃素材，4K 指导出画布尺寸。精确字节与来源见[资产清单](../current/AAOS-UI-ASSET-MANIFEST-20261007.json)和[手机共享合同](../current/AAOS-MOBILE-ASSET-CONTRACT.md)。
+这次替换只改变品牌资源，产品名称、当前壁纸和导航沿用现行决定。原包指纹与逐项来源见[资产清单](../current/AAOS-UI-ASSET-MANIFEST-20261007.json)和[手机共享合同](../current/AAOS-MOBILE-ASSET-CONTRACT.md)。
+
+下列记录仅供回溯。2026-12-29，Owner 确认亲自修改的横版 [AAOS-2.svg](../../frontend/src/assets/brand/AAOS-2.svg) 为当时的横标原件，16,058 字节，SHA-256 `71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327`。保持矢量路径、颜色、字标、比例和完整画幅。上表规定独立的产品名称及可读标签。竖版 `AAOS-1.svg` 属于同套品牌。
+
+当时桌面两种主题和 PWA 使用同源透明玻璃衍生图。常规尺寸为 `AAOS-glass.png`（592 × 354），桌面自 3 dppx 起选用 `AAOS-glass-4K.png`（3840 × 2160 画布）。两图采用新版轮廓和既有玻璃素材，4K 指导出画布尺寸。精确字节与来源见[资产清单](../current/AAOS-UI-ASSET-MANIFEST-20261007.json)和[手机共享合同](../current/AAOS-MOBILE-ASSET-CONTRACT.md)。
 
 [2026-11-28 决定](../current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-vector-brand-20261128)的旧导出仅供历史恢复。旧件 18,083 字节，SHA-256 `07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb`，保存在 Git 对象 `348edf5fad6a219dd1829f081c17957fac5f37b7:frontend/src/assets/brand/AAOS-2.svg`。不得以旧字节覆盖新版或作为第二有效指纹。
 

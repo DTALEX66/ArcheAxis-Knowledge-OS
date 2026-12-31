@@ -69,13 +69,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setPreviewState(undefined);
     return true;
   }, [palettes,recovered]);
+  const effectivePalette = preview?.theme === theme ? preview.palette : palette;
   useLayoutEffect(() => {
     applyTheme(theme);
-    applyPalette(preview?.theme === theme ? preview.palette : palette);
+    applyPalette(effectivePalette);
     applySurfaceAppearance(surfaceAppearance, theme);
-  }, [theme, palette, preview, surfaceAppearance]);
+    const root = document.documentElement;
+    root.toggleAttribute("data-aaos-neutral-dark-business", theme === "black" &&
+      surfaceAppearance.style === "sideglass" && effectivePalette === undefined &&
+      surfaceAppearance.tones.black.strength === 0);
+    return () => root.removeAttribute("data-aaos-neutral-dark-business");
+  }, [theme, effectivePalette, surfaceAppearance]);
   const value = useMemo(() => ({ sideglassLayout,saveSideglassLayout,theme, mode, setTheme, palette, backgroundRecovered:recovered[theme], setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface }), [sideglassLayout,saveSideglassLayout,theme, mode, setTheme, palette, recovered, setPreview, savePalette, surfaceSaved, surfaceAppearance, previewSurface, saveSurface]);
-  return <ThemeContext.Provider value={value}><OpticalProvider theme={theme} palette={preview?.theme === theme ? preview.palette : palette} surfaceStyle={surfaceAppearance.style} ambientTone={surfaceAppearance.tones[theme]}>{children}</OpticalProvider></ThemeContext.Provider>;
+  return <ThemeContext.Provider value={value}><OpticalProvider theme={theme} palette={effectivePalette} surfaceStyle={surfaceAppearance.style} ambientTone={surfaceAppearance.tones[theme]}>{children}</OpticalProvider></ThemeContext.Provider>;
 }
 
 export function useAaosTheme(): ThemeContextValue {

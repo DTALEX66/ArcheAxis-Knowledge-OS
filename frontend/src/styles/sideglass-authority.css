@@ -55,14 +55,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     padding:0;border:0;min-width:0;align-self:center;
     color:var(--commercial-fg);
   }
-  /* Render the glass mark at navigation scale. Only the 4K source above
-     2× density omits the outer transparent 10.5 units of the SVG. */
+  /* The focus header keeps the complete silver lockup within its slot. */
   & .fusion-brand .fusion-brand-art {
     position:relative;display:block;flex:none;width:clamp(236px,17vw,272px);
     aspect-ratio:592/158;
   }
   & .fusion-brand .aaos-brand-mark {
-    width:100%;height:100%;max-height:none;max-width:none;object-fit:cover;object-position:50% 46%;
+    width:100%;height:100%;max-height:none;max-width:none;object-fit:contain;object-position:center;
   }
   /* Keep the open status menu above the reader reference overlay (level 5). */
   & .fusion-header:has(.orbit-utilities[open]) {z-index:6}
@@ -2158,8 +2157,6 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       --guard-feather-x:10px;--guard-feather-y:6px;
     }
     & [data-aaos-wall-readable][data-aaos-wall-ink] {color:var(--aaos-wall-readable-ink);text-shadow:none}
-    & [data-aaos-wall-readable=brand][data-aaos-wall-ink=light] .aaos-brand-mark {filter:invert(1) contrast(1.24)}
-    & [data-aaos-wall-readable=brand][data-aaos-wall-ink=dark] .aaos-brand-mark {filter:contrast(1.24)}
     & :is([data-aaos-wall-readable]:not([data-aaos-wall-readable=large])[data-aaos-backdrop-guard=true],
           [data-aaos-wall-readable=large][data-aaos-backdrop-guard=true] > span) {
       /* Preserve the measured contrast underneath the entire text box.

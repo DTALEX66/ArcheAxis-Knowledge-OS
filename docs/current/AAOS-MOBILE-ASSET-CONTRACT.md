@@ -41,11 +41,11 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 | --- | --- | --- |
 | `schema=aaos.ui-authority/v2`、`decision=OWNER-SIDEGLASS-AUTHORITY-20261225`、`supersession=SUP-044`、`version=20261225-sideglass-owner`、`entry=frontend/src/main.tsx` | `docs/current/AAOS-UI-AUTHORITY.json` | `AUTHORITY_NOT_SUP_044`（旧 SUP-042/r6、未知或未来权威均拒绝） |
 | 现行选择仍指向该登记：`AAOS-ACTIVE-EXECUTION.json` 的 `ui_design_authority`、所选 `execution_control` 的 `supersession`/`design`，以及 `config/product/UI_CONTRACT_V2.json` 的 `uiDesignAuthority` | 活动执行指针、UI 合同 | `AUTHORITY_ROUTING_MISMATCH` |
-| 视觉源清单 SHA-256 = `837e4f38392b9e6fb296816d0fe793f540fc83c20f4f3060e4c6df7a92fdc611`；`schema=aaos.visual-source-index/v1`、`decision=SUP-044`、基线 `c367786f73b24e6843622601f8d027109e6ae30d`；`approved_wallpaper`/`existing_brand` 与权威登记一致 | `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `SOURCE_INDEX_MISMATCH` |
+| 视觉源清单 SHA-256 = `81d2559d5fa945bd900f3bdacbf8171e2eec9aaa261f9c0f4e0617cf3a9f70a5`；`schema=aaos.visual-source-index/v1`、`decision=SUP-044`、基线 `c367786f73b24e6843622601f8d027109e6ae30d`；`approved_wallpaper`/`silver_brand.app_icon` 与权威登记一致 | `docs/current/AAOS-VISUAL-SOURCE-INDEX.json` | `SOURCE_INDEX_MISMATCH` |
 | 唯一批准底图 `frontend/src/assets/sideglass/approved-lake-orbit.png`：1,753,871 字节、SHA-256 `a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778`、PNG 1672×941 | 权威 `visual_input` | `VISUAL_INPUT_MISMATCH` |
-| 共享横标 `frontend/src/assets/brand/AAOS-2.svg`，16,058 字节、SHA-256 `71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327`，采用 [Owner 2026-12-29 新版及旧版追溯关系](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) | 权威 `existing_brand` + 清单 `brand` | `BRAND_MISMATCH` |
+| 共享应用图标 `src-tauri/icons/icon.png`，667,368 字节、SHA-256 `8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480`，采用 [Owner 银色玻璃图标及旧版追溯关系](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) | 权威 `silver_brand.app_icon` + 清单 `brand` | `BRAND_MISMATCH` |
 | 清单固定 schema/合同路径、`authority` pin 与现行权威完全一致 | `mobile/assets.manifest.json` | `MANIFEST_SCHEMA_INVALID` / `MANIFEST_AUTHORITY_MISMATCH` |
-| 清单 `brand` 必须等于上述共享横标；文件字节与哈希再核 | 清单 `brand` | `MANIFEST_BRAND_MISMATCH` |
+| 清单 `brand` 必须等于上述共享应用图标；文件字节与哈希再核 | 清单 `brand` | `MANIFEST_BRAND_MISMATCH` |
 | `visuals` 中每个条目的 `key`/`url`/`media_type`/`path`/`bytes`/`sha256`，文件字节数、SHA-256、RIFF/WEBP 标记，且不是已退役 r6/tide 原字节 | 清单 `visuals` | `MANIFEST_VISUAL_INVALID` / `MANIFEST_VISUAL_PATH_INVALID` / `MANIFEST_VISUAL_MISSING` / `MANIFEST_VISUAL_SIZE_MISMATCH` / `MANIFEST_VISUAL_HASH_MISMATCH` / `MANIFEST_VISUAL_RETIRED` / `MANIFEST_VISUAL_FORMAT_INVALID` |
 | 7 个必需槽位全部存在 | 清单 `visuals` | `MOBILE_VISUALS_PENDING`（列出缺失槽位） |
 
@@ -68,16 +68,16 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
     "version": "20261225-sideglass-owner"
   },
   "brand": {
-    "url": "/brand.svg",
-    "path": "frontend/src/assets/brand/AAOS-2.svg",
-    "bytes": 16058,
-    "sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327",
-    "media_type": "image/svg+xml",
+    "url": "/brand-icon.png",
+    "path": "src-tauri/icons/icon.png",
+    "bytes": 667368,
+    "sha256": "8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480",
+    "media_type": "image/png",
     "render": {
       "url": "/brand-glass.png",
-      "path": "frontend/src/assets/brand/AAOS-glass.png",
-      "bytes": 50917,
-      "sha256": "8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176",
+      "path": "frontend/src/assets/brand/AAOS-Lockup.png",
+      "bytes": 1619139,
+      "sha256": "605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f",
       "media_type": "image/png"
     }
   },
@@ -109,14 +109,14 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 | `wave` | `/wave.webp` | `app.js` 字幕行/卡片插图 | DOT/MUSE |
 | `leaf` | `/leaf.webp` | `app.js` 说明行/卡片插图 | DOT/MUSE |
 | `city` | `/city.webp` | `app.js` 链接行/卡片插图 | DOT/MUSE |
-| `brand` | `/brand.svg` | 桌面与移动端共享的新版 AAOS-2 原件 | Provider（SUP-044 共享） |
-| `brand.render` | `/brand-glass.png` | 顶栏亮暗共用透明玻璃衍生图，桌面高密度版本另见[资产清单](AAOS-UI-ASSET-MANIFEST-20261007.json) | Provider（SUP-044 共享） |
+| `brand` | `/brand-icon.png` | 桌面与移动端共享的银色玻璃应用图标 | Provider（SUP-044 共享） |
+| `brand.render` | `/brand-glass.png` | 顶栏亮暗共用双语原图，来源见[资产清单](AAOS-UI-ASSET-MANIFEST-20261007.json) | Provider（SUP-044 共享） |
 
 现行七个视觉槽位使用固定 URL。`lake`、`sea`、`night` 按 12-27 桌面派生合同核对解码像素，另四项保留独立来源记录。手机服务仅提供清单内的派生文件。批准底图本身仍是 SUP-044 校验输入。
 
 ## 4. 服务面与保留的安全属性
 
-完整清单通过后，`server.mjs` 只注册 17 条路由，含 `/`、`/app.css`、`/app.webmanifest`、`/app.js`、`/exchange.js`、`/sw.js`、`/pdf.mjs`、`/pdf.worker.mjs`、`/brand.svg`、`/brand-glass.png` 与 7 个视觉 URL。不挂载仓库、文档或 lab 目录。
+完整清单通过后，`server.mjs` 只注册 17 条路由，含 `/`、`/app.css`、`/app.webmanifest`、`/app.js`、`/exchange.js`、`/sw.js`、`/pdf.mjs`、`/pdf.worker.mjs`、`/brand-icon.png`、`/brand-glass.png` 与 7 个视觉 URL。不挂载仓库、文档或 lab 目录。
 
 - 只监听 `127.0.0.1`；仅接受 `GET`；`Host` 只允许 `localhost:<port>` 与 `127.0.0.1:<port>`；其它路径、查询串、方法、Host 一律 404 空响应。
 - 响应头保持 `Content-Type`、`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`、既有 CSP（`default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'`）、`Referrer-Policy: no-referrer`。
@@ -126,7 +126,7 @@ Owner 16:58–16:59：不得独立设计手机深蓝等额外风格。液态玻�
 
 ## 5. DOT/MUSE 交接步骤
 
-1. 读 [SUP-044 决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225) 与 [sideglass intake](../../workspace/intake/20261225-sideglass-authority/README.md)，按 12-27 同源决定核对 7 个视觉槽位，共享横标保持不变。
+1. 读 [SUP-044 决定](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sideglass-authority-20261225) 与 [sideglass intake](../../workspace/intake/20261225-sideglass-authority/README.md)，按 12-27 同源决定核对 7 个视觉槽位，共享应用图标保持不变。
 2. 将 7 张真实 WebP 成品写入 `mobile/assets/<key>.webp`（`lake,sea,night,arch,wave,leaf,city`；固定 URL 不变）。不要复制旧 r6/tide 图；旧原字节会被 `MANIFEST_VISUAL_RETIRED` 拒绝。
 3. 运行一步命令（只读取上述 7 个文件并计算 `key/url/path/bytes/sha256/media_type`；不生成、不选择、不复制画面）：
 

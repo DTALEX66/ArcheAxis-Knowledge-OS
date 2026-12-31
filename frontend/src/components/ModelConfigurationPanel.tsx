@@ -12,7 +12,8 @@ import { StructuredModelConnection } from "./StructuredModelConnection";
 import { ModelDirectory } from "./ModelDirectory";
 import { ScanSearch } from "lucide-react";
 import { diagnoseModelConnection } from "../runtime/modelConnection";
-import { addLocalProfile, fillLocalBindings, localDirectoryBase, lmStudio, type LocalOption, type LocalChoices, LM_STUDIO_DEFAULT_MAX_TOKENS } from "../runtime/lmStudioPreset";
+import { validConfigurationCredentials, validCredentialReference, validLegacyCredential } from "../runtime/modelConnectionPolicy";
+import { addLocalProfile, fillLocalBindings, IncompatibleLocalModel, localDirectoryBase, lmStudio, type LocalOption, type LocalChoices, LM_STUDIO_DEFAULT_MAX_TOKENS } from "../runtime/lmStudioPreset";
 import type { ModelConfiguration, ModelPurpose, ModelLane, ModelProfile } from "../api/generated/model-configuration-contract";
 import { modelCategories, candidateForPurpose, mainPurposes, emptyRouting, changeMainModel, changePurposeAssignment, ruleFor, materializeRouting } from "../runtime/modelPurposeCategories";
 import "./ModelConfiguration.css";
@@ -30,34 +31,25 @@ function profileUses(bindings:ModelConfiguration["bindings"],profileId:string,sk
 // description nor a compatible binding proves that a business path has run.
 const purposeRoute: Record<ModelPurpose,string> = {
  answer:"本机文本",retest:"本机文本",material:"本机 / 授权外部文本",companion:"本机 / 授权外部文本",
- document_check:"授权云端专业核验",embedding:"本机向量",rerank:"本机重排",
+ document_check:"授权云端 OpenAI 兼容接口",embedding:"本机向量 · 单独绑定",rerank:"本机重排 · 单独绑定",
  speech_input:"独立本机组件",speech_output:"独立本机组件",vision:"本机视觉",ocr:"专用识别组件",
- course:"本机文本",research:"授权科研文本",
+ course:"本机课程生成",research:"本机 / 授权外部文本",
 };
+// The settings contract can retain both lanes. The current course and global
+// search interfaces each consume one fixed lane, independently of what is saved.
+function configurationOnly(purpose:ModelPurpose,lane:ModelLane){
+ if(purpose==="course"&&lane==="fast")return "仅保存，课程生成使用深度通道";
+ if((purpose==="embedding"||purpose==="rerank")&&lane==="deep")return "仅保存，全局语义搜索使用快速通道";
+ return "";
+}
 type ProbeObservation = Partial<Record<"inventory"|"inference","passed"|"unknown">>;
 const probeKey=(config:ModelConfiguration,id:string)=>JSON.stringify([config.workspace_id,config.restore_epoch,config.revision,id]);
 const blank: ModelProfile = {endpoint:lmStudio.endpoint,protocol:lmStudio.protocol,model:"",credential_ref:null,max_tokens:LM_STUDIO_DEFAULT_MAX_TOKENS,timeout_s:120};
 type ConnectionStatus = {status:"idle"|"testing"|"success"|"error";message?:string;latency_ms?:number};
-// Match the v1 domain validator. Never send a pasted raw secret in model_configuration_put.
-// This shared guard includes saves initiated by directory selection.
-function validCredentialReference(value:unknown):value is string{
- return typeof value==="string"&&value.length===41&&/^aak_cred_[a-f0-9]{32}$/.test(value);
-}
-function validProfileCredential(profile:ModelProfile):boolean{
- return profile.credential_ref===null?profile.protocol!=="openai-buffered":validCredentialReference(profile.credential_ref);
-}
-function validConfigurationCredentials(profiles:ModelConfiguration["profiles"], previous:ModelConfiguration["profiles"]):boolean{
- return Object.entries(profiles).every(([id,profile])=>
-  validProfileCredential(profile)||
-  // A retained null reference cannot expose a secret. Preserve an unchanged
-  // legacy profile for authoritative Core validation; reject new/edited cloud
-  // profiles without an opaque reference.
-  (profile.credential_ref===null&&Object.hasOwn(previous,id)&&sameValue(profile,previous[id])));
-}
-const credentialWarning="尚未保存：请核对所有配置的凭证引用。云端配置必须绑定本机安全存储返回的凭证引用；请勿粘贴密钥。";
+const credentialWarning="尚未保存：请核对所有配置的凭证引用。云端配置必须绑定本机安全存储返回的凭证引用。请勿粘贴密钥。自建服务需使用私网 IP 和端口，携带凭证时须使用 HTTPS。";
 class InvalidConfigurationCredential extends Error {}
 async function saveConfiguration(configuration:ModelConfiguration, previous:ModelConfiguration["profiles"]){
- if(!validConfigurationCredentials(configuration.profiles,previous))throw new InvalidConfigurationCredential(credentialWarning);
+ if(!validConfigurationCredentials(configuration,previous))throw new InvalidConfigurationCredential(credentialWarning);
  const saved=await coreCommand<ModelConfiguration>("model_configuration_put",{body:{expected_revision:configuration.revision,configuration}});
  window.dispatchEvent(new Event("archeaxis-model-configuration-saved"));
  return saved;
@@ -68,7 +60,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const replace=useAaosConfirm(),draftOwner=useDraftOwner("model-configuration");
  const [secret,setSecret]=useState("");
  const [profileQuery,setProfileQuery]=useState("");
- const [profileScope,setProfileScope]=useState<"all"|"local"|"cloud">("all");
+ const [profileScope,setProfileScope]=useState<"all"|"local"|"self_hosted"|"cloud">("all");
  const [snapshot,setSnapshot]=useState<ModelConfiguration|null>(null);
  const [probeObservations,setProbeObservations]=useState<Record<string,ProbeObservation>>({});
  const [showStructured,setShowStructured]=useState(false);
@@ -153,7 +145,17 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
    snapshot.profiles[profileId].endpoint===profile.endpoint&&!profile.endpoint.endsWith("/v1")&&
    localDirectoryBase(profile.endpoint,profile.protocol);
  const changed=!!snapshot&&(!sameValue(snapshot.profiles,draft)||!sameValue(snapshot.bindings,bindings)||!sameValue(snapshot.providers??{},draftProviders)||!sameValue(snapshot.options??{},draftOptions)||!sameValue(snapshot.routing??emptyRouting(),preferences??emptyRouting())||!sameValue(snapshot.speech??null,speech??null));
- const invalidCredentials=!validConfigurationCredentials(saveProfiles,snapshot?.profiles??{});
+ const invalidCredentials=!validConfigurationCredentials({...routing,profiles:saveProfiles},snapshot?.profiles??{});
+ function speechStatus(direction:"speech_input"|"speech_output"){
+  const input=direction==="speech_input";
+  const choice=input?speech?.asr:speech?.tts;
+  const blocked=lanes.filter(lane=>ruleFor(routing,direction,lane)?.assignment==="disabled");
+  if(choice==="disabled"||blocked.length>=(input?2:1))return dirty?"禁用草稿 · 待保存":"已禁用";
+  const status=!choice?"未配置":dirty?"待保存":"已配置 · 本页未核验组件";
+  return !blocked.length?status:status+(blocked[0]==="fast"?" · 音频转写已禁用":" · 视频转写已禁用");
+ }
+ const indexProfile=!!snapshot?.bindings.some(b=>b.purpose==="embedding"&&b.profile_id===profileId);
+ const indexNotice=indexProfile?<p>此配置已绑定向量嵌入。更换模型或修改参数需要单独迁移索引，当前设置保留原配置。</p>:null;
  const dirty=changed||!!secret||showStructured;
  useEffect(()=>{
   window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:draftOwner,dirty}}));
@@ -229,7 +231,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
   }catch(error){
    if(request!==presetRequest.current)return;
    if(!submitted){
-    setQuickMessage(error instanceof Error&&error.message.includes("32 个模型")?error.message:"请重新查找并选择本机目录中的模型。");
+    setQuickMessage(error instanceof IncompatibleLocalModel||error instanceof Error&&error.message.includes("32 个模型")?error.message:"请重新查找并选择本机目录中的模型。");
     return;
    }
    if(error instanceof InvalidConfigurationCredential){setQuickMessage(credentialWarning);return;}
@@ -259,8 +261,10 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
    {replace.dialog}<h4>材料{materialBudgetLane==="deep"?"深度":"快速"}通道的输出预算</h4>
    {bound&&snapshot?<><p>当前配置：{profileId}；模型：{profile.model}；已保存预算：{snapshot.profiles[profileId].max_tokens} token。</p>
     <details><summary>查看说明</summary><p>若模型耗尽输出预算，可调至 4096。保存不会重试旧请求。</p></details>
-    {profile.protocol==="openai-buffered"?<p>这是云端配置；更高预算可能增加费用。保存设置不会发送材料。</p>:null}
-    <fieldset disabled={busy||quickBusy}><legend>配置版本 {snapshot.revision}</legend>
+    {currentProvider?.destination==="self_hosted"?<p>这是自建服务。保存设置不会发送材料。</p>:
+     (currentProvider?.destination==="cloud"||profile.protocol==="openai-buffered")?<p>这是云端配置；更高预算可能增加费用。保存设置不会发送材料。</p>:null}
+    {indexNotice}
+    <fieldset disabled={busy||quickBusy||indexProfile}><legend>配置版本 {snapshot.revision}</legend>
      <p id={budgetScopeId}>{otherUses.length
       ? "共用配置，保存后也影响"+otherUses.join("、")+"的新请求。"
       : "仅影响本通道的新请求。"}</p>
@@ -277,8 +281,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const profileMatches=ids.filter(id=>{
   const item=id===profileId?profile:draftProfiles[id];
   const option=draftOptions[id];const provider=option&&draftProviders[option.provider_id];
-  const cloud=provider?provider.destination==="cloud":item?.protocol==="openai-buffered";
-  return (profileScope==="all"||(profileScope==="cloud"?cloud:!cloud)) &&
+  const destination=provider?.destination??(item?.protocol==="openai-buffered"?"cloud":"local");
+  return (profileScope==="all"||profileScope===destination) &&
     (!profileQuery.trim()||[id,item?.model??"",item?.endpoint??""].some(v=>v.toLocaleLowerCase().includes(profileQuery.trim().toLocaleLowerCase())));
  });
  const visibleProfileIds=ids.filter(id=>profileMatches.includes(id)||id===profileId);
@@ -293,7 +297,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
  const otherScope=otherShared.length?budgetScopeId+"-remaining":undefined;
  const saveScope=[sharedScope,otherScope].filter(Boolean).join(" ")||undefined;
  return <section className="model-settings-view" aria-label="产品模型与用途绑定">{replace.dialog}
-  <FutureHostBoundary page="P19" anchor="settings.models" active={futureHostActive&&!busy&&!quickBusy&&!failure}
+  <FutureHostBoundary page="P19" anchor="settings.models" active={futureHostActive&&!busy&&!quickBusy&&!failure&&!dirty}
     scope={futureHost.scope} object={settingsHostObject(responseWorkspace(snapshot),snapshot?.revision)} objectScope={responseWorkspace(snapshot)}/>
   <header className="model-settings-heading"><h2>产品模型与用途绑定</h2>{draftNotice}</header>
   <section className="model-quick-start" aria-label="快速连接本机模型">
@@ -301,10 +305,11 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
      <span className="mdl-signal"><ScanSearch size={24} aria-hidden="true"/></span>
      <div><h3>自动查找本机模型</h3><p>读取 LM Studio、Ollama 和已保存的本机服务目录。只在点击后查找。</p></div>
      <div className="model-connect-actions">
-      <AaosButton disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</AaosButton>
+      <AaosButton aria-describedby={!snapshot?budgetScopeId+"-account":undefined} disabled={busy||quickBusy} onClick={()=>void replaceDraft("read")}>读取模型配置</AaosButton>
       <AaosButton variant="primary" disabled={busy||quickBusy} onClick={()=>void replaceDraft("connect")}>{quickBusy?"处理中…":"一键查找"}</AaosButton>
      </div>
     </div>
+    {!snapshot&&<p id={budgetScopeId+"-account"}>登录或断开 ChatGPT 请先读取模型配置，再选择「自定义供应商与模型」中的「官方账号授权」。</p>}
     {!directory?.draftOnly&&chooseLocal}
     {quickMessage&&<p role="status">{quickMessage}{failureLink()}</p>}
     <details className="mdl-detail"><summary>查找哪些服务</summary>
@@ -323,8 +328,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
        <AaosField label="查找配置" type="search" value={profileQuery} onChange={event=>setProfileQuery(event.currentTarget.value)}/>
        {profileQuery&&<AaosButton variant="ghost" aria-label="清空配置搜索" onClick={()=>setProfileQuery("")}>清空</AaosButton>}
       </div>
-      <AaosSelect<"all"|"local"|"cloud"> label="配置范围" value={profileScope} disabled={busy||quickBusy} onValueChange={setProfileScope}
-       options={[{value:"all",label:"全部配置"},{value:"local",label:"本地配置"},{value:"cloud",label:"云端配置"}]}/>
+      <AaosSelect<"all"|"local"|"self_hosted"|"cloud"> label="配置范围" value={profileScope} disabled={busy||quickBusy} onValueChange={setProfileScope}
+       options={[{value:"all",label:"全部配置"},{value:"local",label:"本地配置"},{value:"self_hosted",label:"自建配置"},{value:"cloud",label:"云端配置"}]}/>
       <label>选择配置 <select className="aaos-input" value={profileId} onChange={e=>selectProfile(e.target.value)}>
        {visibleProfileIds.map(id=><option key={id} value={id}>{id}</option>)}
       </select></label>
@@ -332,26 +337,28 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
       <div className="model-profile-actions">
        <AaosButton onClick={()=>newProfile("openai")}>新增本地配置</AaosButton>
        <AaosButton onClick={()=>newProfile("openai-buffered")}>新增云端配置</AaosButton>
-       <AaosButton onClick={()=>setShowStructured(v=>!v)}>自定义供应商与模型</AaosButton>
+       <AaosButton aria-expanded={showStructured} aria-describedby={budgetScopeId+"-account"} onClick={()=>setShowStructured(v=>!v)}>自定义供应商与模型</AaosButton>
        <AaosButton onClick={()=>void quickConnect(true)}>从本机目录选择模型</AaosButton>
       </div>
+      <p id={budgetScopeId+"-account"}>在「自定义供应商与模型」的接入方式中选择「官方账号授权」，可登录或断开 ChatGPT。</p>
      </section>
      <section className="model-settings-inspector" aria-label="当前配置详情">
       <div className="model-settings-inspector-title"><h3>当前配置</h3>
        <span className="model-source-tag">{currentProvider?({local:"本地",self_hosted:"自建",cloud:"云端"}[currentProvider.destination])+" · "+currentProvider.name:profile.protocol==="openai-buffered"?"云端 · 仅材料问答":"本地服务"}</span></div>
       <div className="model-pairs">
        <AaosField label="配置名称" value={profileId} aria-describedby={budgetScopeId+"-profile-name"} onChange={e=>selectProfile(e.target.value)}/>
-       <label>协议 <select disabled={!!currentProvider} className="aaos-input" value={profile.protocol} onChange={e=>switchProtocol(e.target.value as ModelProfile["protocol"])}><option value="openai">本地 OpenAI 兼容</option><option value="ollama">本地 Ollama</option><option value="openai-buffered">云端 OpenAI 兼容（仅材料问答）</option>{currentProvider&&!["openai","ollama","openai-buffered"].includes(profile.protocol)&&<option value={profile.protocol}>{profile.protocol}</option>}</select></label>
+       <label>协议 <select disabled={!!currentProvider||indexProfile} className="aaos-input" value={profile.protocol} onChange={e=>switchProtocol(e.target.value as ModelProfile["protocol"])}><option value="openai">本地 OpenAI 兼容</option><option value="ollama">{currentProvider?.destination==="self_hosted"?"自建 Ollama":"本地 Ollama"}</option><option value="openai-buffered">{currentProvider?"OpenAI Chat Completions":"云端 OpenAI 兼容（仅材料问答）"}</option>{currentProvider&&!["openai","ollama","openai-buffered"].includes(profile.protocol)&&<option value={profile.protocol}>{profile.protocol}</option>}</select></label>
       </div>
       <p id={budgetScopeId+"-profile-name"}>按名称定位或新建配置，不会重命名原配置或更改已有用途绑定。</p>
-      <AaosField readOnly={!!currentProvider} label={currentProvider?"供应商服务地址":profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址":"本地服务地址"} value={profile.endpoint} onChange={e=>{
+      {indexNotice}
+      <AaosField readOnly={!!currentProvider||indexProfile} label={currentProvider?"供应商服务地址":profile.protocol==="openai-buffered"?"云端 HTTPS 服务地址":"本地服务地址"} value={profile.endpoint} onChange={e=>{
        const endpoint=e.target.value;
        if(profile.protocol==="openai-buffered"){setSecret("");editProfile({...profile,endpoint,credential_ref:null});}
        else editProfile({...profile,endpoint});
       }}/>
       {oldRoot&&<p>已保留原服务地址。测试连接只读取 {oldRoot}/models，实际请求仍使用原地址。若服务要求 /v1，请手动补全并保存。</p>}
       {addressChanges.map(({id,endpoint})=><p key={id}>{id} 将保存为 {endpoint}</p>)}
-      <AaosField label="模型名称" value={profile.model} onChange={e=>editProfile({...profile,model:e.target.value})}/>
+      <AaosField label="模型名称" readOnly={indexProfile} value={profile.model} onChange={e=>editProfile({...profile,model:e.target.value})}/>
       <div className="model-test-row">
        <AaosButton disabled={!!currentProvider||profile.protocol==="openai-buffered"||connectionStatus.status==="testing"||!profile.endpoint} onClick={()=>void testConnection()}>{connectionStatus.status==="testing"?"测试中...":"测试连接"}</AaosButton>
        <p>目录与模型名称检查，不验证推理、加载状态或回答质量。</p>
@@ -360,7 +367,7 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
       {connectionStatus.status==="error"&&<p role="alert">{connectionStatus.message} {failureLink()}</p>}
       {!currentProvider&&profile.protocol==="openai-buffered"?<section className="model-credential-section" aria-label="云端凭证">
        <h4>云端凭证</h4><p>更换地址后需重新绑定凭证。仅支持公网 HTTPS 域名。每次材料请求单独确认上传及未知费用。</p>
-       <AaosField label="凭证引用" autoComplete="off" spellCheck={false} aria-invalid={!validProfileCredential(profile)} placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/>
+       <AaosField label="凭证引用" autoComplete="off" spellCheck={false} aria-invalid={!validLegacyCredential(profile)} placeholder="aak_cred_ + 32 位小写十六进制" value={profile.credential_ref??""} onChange={e=>editProfile({...profile,credential_ref:e.target.value||null})}/>
        <p>仅填凭证引用，请勿填密钥。</p>
        <AaosField label="新增云端密钥" type="password" autoComplete="off" maxLength={2560} value={secret} onChange={e=>{editing();setSecret(e.target.value);}}/>
        <div className="model-profile-actions"><AaosButton disabled={!secret||busy} onClick={()=>void storeCredential()}>存入本机安全存储</AaosButton><AaosButton disabled={!secret} onClick={()=>setSecret("")}>清空密钥输入</AaosButton></div>
@@ -368,8 +375,8 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
       </section>:null}
       {sharedScope?<p id={sharedScope}>按当前绑定，共用配置的用途为{draftUses.join("、")}。保存后对新请求生效。</p>:null}
       <div className="model-pairs model-budget-row">
-       <AaosField label="最大输出 token" aria-describedby={sharedScope} type="number" min="128" max="4096" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/>
-       <AaosField label="超时秒数" type="number" min="1" max={profile.protocol==="openai-buffered"?60:120} value={profile.timeout_s} onChange={e=>editProfile({...profile,timeout_s:Number(e.target.value)})}/>
+       <AaosField label="最大输出 token" readOnly={indexProfile} aria-describedby={sharedScope} type="number" min="128" max="4096" value={profile.max_tokens} onChange={e=>editProfile({...profile,max_tokens:Number(e.target.value)})}/>
+       <AaosField label="超时秒数" readOnly={indexProfile} type="number" min="1" max={(currentProvider?currentProvider.destination==="cloud":profile.protocol==="openai-buffered")?60:120} value={profile.timeout_s} onChange={e=>editProfile({...profile,timeout_s:Number(e.target.value)})}/>
       </div>
      </section>
     </div>
@@ -384,8 +391,9 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
     {directory?.draftOnly&&chooseLocal}
     <section className="model-purpose-section" aria-label="各用途使用的配置">
      <h3>各用途使用的配置</h3>
-     <p>按领域分配模型。已配置不代表已完成真实推理或业务验收；没有绑定的用途不会自动外发请求。下方检测状态仅对应本次设置页读取的已保存连接回执，未在此页核验实际业务结果。</p>
-     <p>图像描述使用视觉快速通道，视频帧描述使用深度通道。当前视觉仅接入声明了视觉能力的本机 OpenAI 兼容或 Ollama 服务；无绑定时仍可处理视频音频与解码。</p>
+     <p>回答、复测、材料问答、陪伴和科研分析默认使用快速通道。向自建或云端服务发送内容需逐次确认。检测回执只说明本次连接检测结果，实际业务另验。</p>
+     {snapshot.revision===0&&<p>首次保存后，未绑定的用途不会再使用原来的本机启动配置。请一并核对检索、视觉和音频设置。</p>}
+     <p>图像描述使用视觉快速通道，视频帧描述使用深度通道。仅支持声明视觉能力的本机 OpenAI 兼容或 Ollama 服务。未绑定时仍可处理视频音频与解码。</p>
      <div className="model-main-assignment"><h4>主模型</h4><p>按快速、深度分别设置一个或多个主模型。按顺序在保存时为兼容用途分配模型，保留手动绑定和禁用项。运行失败不会自动换模型。</p>
       {lanes.map(lane=>{const mains=(preferences?.main_models??[]).filter(m=>m.lane===lane);const label=lane==="fast"?"快速":"深度";const canAdd=mainPurposes.some(p=>candidateForPurpose(routing,profileId,p));return <div className="model-main-lane" key={lane}><strong>{label}主模型</strong>
        {mains.length?<ol className="model-main-list">{mains.map((m,index)=><li key={m.profile_id}><span>{m.profile_id}</span><AaosButton variant="ghost" disabled={index===0} aria-label={label+"设为首选 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"first");setPreferences(next.routing);setBindings(next.bindings);}}>首选</AaosButton><AaosButton variant="ghost" aria-label={label+"移除主模型 "+m.profile_id} onClick={()=>{editing();const next=changeMainModel(routing,m.profile_id,lane,"remove");setPreferences(next.routing);setBindings(next.bindings);}}>移除</AaosButton></li>)}</ol>:<span>未设置主模型</span>}
@@ -401,27 +409,31 @@ export function ModelConfigurationPanel({materialBudgetLane,futureHostActive=fal
         <label>本机语音合成<select aria-label="本机语音合成" className="aaos-input" value={speech?.tts??""} onChange={e=>changeSpeech({asr:speech?.asr??"disabled",tts:(e.target.value||"disabled") as NonNullable<ModelConfiguration["speech"]>["tts"]},"speech_output")}>
          <option value="" disabled>未配置</option><option value="installed">使用已安装的本机语音组件</option><option value="kokoro-v1_1-zh:zf_001">Kokoro 中文</option><option value="disabled">禁用</option>
         </select></label>
-        <p className="model-purpose-status">语音识别：{!speech?.asr?"未配置":speech.asr==="disabled"?"已禁用":dirty?"待保存":"已配置 · 本页未核验组件"}；语音合成：{!speech?.tts?"未配置":speech.tts==="disabled"?"已禁用":dirty?"待保存":"已配置 · 本页未核验组件"}</p>
-        <p>音频使用独立本机组件，快速与深度共用此选择。外部音频协议暂未接入；选择不代表模型已安装或通过验收。</p>
+        <p className="model-purpose-status">语音识别 · {speechStatus("speech_input")}。语音合成 · {speechStatus("speech_output")}。</p>
+        <p>音频转写和视频转写共用本机识别组件，回答朗读使用本机语音合成。外部音频协议暂未接入。选择后仍需核实组件和资源。</p>
         {preferences?.rules.some(r=>r.assignment==="disabled"&&(r.purpose==="speech_input"||r.purpose==="speech_output"))&&<p>旧通道禁用仍生效；重新选择对应音频组件可替换该旧标记。</p>}
         {speech&&<AaosButton onClick={()=>changeSpeech(undefined)}>清除音频配置</AaosButton>}
        </div></td></tr>:category.purposes.length===0?<tr><td colSpan={3}>已保留扩展位置；尚未接入执行器。</td></tr>:category.purposes.map(purpose=><tr key={purpose}><th scope="row">{purposeNames[purpose]}<small>{purposeRoute[purpose]}{purpose==="ocr"?"；模型绑定预留":purpose==="document_check"?"；本机暂未接线":""}</small></th>{lanes.map(lane=>{
        if(purpose==="document_check"&&lane==="fast")return <td key={lane}><small>预留；专业核验使用深度通道</small></td>;
        const boundId=materializeRouting(routing).find(b=>b.purpose===purpose&&b.lane===lane)?.profile_id??"";
+       const lockedIndex=purpose==="embedding"&&snapshot.bindings.some(b=>b.purpose==="embedding"&&b.lane===lane);
        const options=ids.filter(id=>candidateForPurpose(routing,id,purpose)||id===boundId);
        const rule=ruleFor(routing,purpose,lane);
        const selection=rule?.assignment==="disabled"?":disable":rule?.assignment==="inherit"?":inherit":boundId;
        const observation=probeObservations[probeKey(snapshot,boundId)];
-       const textProbe=observation?.inference==="passed"?"固定文本检测通过":observation?.inference==="unknown"?"文本检测未确认":"文本未检测";
+       const purposeProbe=purpose==="vision"?"视觉推理未核":purpose==="embedding"?"向量计算未核":purpose==="rerank"?"重排未核":
+        observation?.inference==="passed"?"固定文本检测通过":observation?.inference==="unknown"?"文本检测未确认":"文本未检测";
        const directoryProbe=observation?.inventory==="passed"?"目录已读":observation?.inventory==="unknown"?"目录检测未确认":"目录未检测";
-       const status=rule?.assignment==="disabled"?(dirty?"禁用草稿 · 待保存":"已禁用"):
-        !boundId?(purpose==="ocr"?"模型绑定预留；独立组件另验":rule?.assignment==="inherit"?"无兼容主模型":options.length?"未配置":"无兼容配置"):
+       const storageNote=configurationOnly(purpose,lane);
+       const status=purpose==="ocr"?(rule?.assignment==="disabled"?(dirty?"禁用预留绑定待保存":"已禁用预留绑定")+"，独立识别不受影响":"模型绑定预留，独立组件另验"):
+        rule?.assignment==="disabled"?(dirty?"禁用草稿 · 待保存":"已禁用"):
+        !boundId?(rule?.assignment==="inherit"?"无兼容主模型":options.length?"未配置":"无兼容配置"):
         dirty?"配置草稿 · 待保存":!candidateForPurpose(routing,boundId,purpose)?"已保存 · 此路线未适配":
-        `已配置 · ${directoryProbe} · ${textProbe} · 本用途业务未核`;
+        storageNote?"已配置":`已配置 · ${directoryProbe} · ${purposeProbe} · 本用途业务未核`;
        const statusId=`${budgetScopeId}-${purpose}-${lane}-status`;
-       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} aria-describedby={statusId} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
+       return <td key={lane}><label><span className="aaos-sr-only">{purposeNames[purpose]} / {lane==="fast"?"快速":"深度"}</span><select aria-label={purposeNames[purpose]+" / "+(lane==="fast"?"快速":"深度")} aria-describedby={statusId} disabled={lockedIndex} className="aaos-input" value={selection} onChange={e=>{editing();const next=changePurposeAssignment(routing,purpose,lane,e.target.value);setPreferences(next.routing);setBindings(next.bindings);}}>
         <option value="">{options.length?"未绑定":"尚无可配置模型"}</option>{mainPurposes.includes(purpose)&&<option value=":inherit">随主模型{rule?.assignment==="inherit"?(boundId?" · "+boundId:" · 无兼容模型"):""}</option>}<option value=":disable">禁用用途绑定</option>{options.map(id=><option key={id} value={id}>{id}</option>)}
-       </select></label><small id={statusId} className="model-purpose-status">{status}</small></td>;})}</tr>)}
+       </select></label><small id={statusId} className="model-purpose-status">{status}{storageNote&&" · "+storageNote}{lockedIndex?" · 变更需迁移索引":purpose==="embedding"&&boundId?" · 保存后变更需迁移索引":""}</small></td>;})}</tr>)}
       </tbody>)}
      </table>
     </section>

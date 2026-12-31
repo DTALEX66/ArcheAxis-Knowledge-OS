@@ -15,6 +15,24 @@
       "bytes": 16058,
       "sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327"
     },
+    "silver_brand": {
+      "source_zip_sha256": "56078b639b2b72cb8f57fa0cfd5dfa950e074fc208ade5cfe985556ebcb7b61a",
+      "symbol": {
+        "path": "frontend/src/assets/brand/AAOS-Icon.png",
+        "bytes": 650096,
+        "sha256": "a4d24711064c0739ff8a0aec79d6fcb8a648867ace7c5e26ebb89eb0fd57fbc2"
+      },
+      "lockup": {
+        "path": "frontend/src/assets/brand/AAOS-Lockup.png",
+        "bytes": 1619139,
+        "sha256": "605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f"
+      },
+      "app_icon": {
+        "path": "src-tauri/icons/icon.png",
+        "bytes": 667368,
+        "sha256": "8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480"
+      }
+    },
     "approved_wallpaper": {
       "path": "frontend/src/assets/sideglass/approved-lake-orbit.png",
       "bytes": 1753871,

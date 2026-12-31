@@ -1,4 +1,4 @@
-import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject } from "./FutureHostBoundary";
+import { FutureHostBoundary, useFutureHostReadBasis, fixedDocumentObject, closeFutureHostPlans } from "./FutureHostBoundary";
 import { FileUp, UsersRound } from 'lucide-react';
 import { Component, useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
@@ -152,6 +152,7 @@ export function ProjectHandoffReader() {
   }
   return <section ref={root} tabIndex={-1} aria-label="协作与交接">
     <AaosDialog contentClassName="tide-handoff" title="跨项目固定引用阅读" description="仅在本机阅读，不会执行提案或入库。"
+      onEscapeKeyDown={closeFutureHostPlans}
       open={open} onOpenChange={changeOpen} material="floating" trigger={<button ref={trigger} type="button"><UsersRound size={18} aria-hidden/><span>协作</span></button>}
       onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(trigger.current, root.current); }}>
       <div className="handoff-content" tabIndex={0} role="region" aria-label="交接提案与引用">

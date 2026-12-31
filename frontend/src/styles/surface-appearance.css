@@ -67,7 +67,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .appearance-sample-sidebar {display:flex;flex-direction:column;padding:6% 7%;gap:.6em}
   & .appearance-sample-brand {display:grid;place-items:center;width:100%;min-height:12%;flex:0 0 auto}
-  & .appearance-sample-brand > img {display:block;width:100%;max-height:2.8em;object-fit:contain}
+  & .appearance-sample-brand > img {display:block;width:100%;height:auto;max-height:3.4em;object-fit:contain;object-position:center}
   & .appearance-sample-primary,& .appearance-sample-rail {display:grid;align-content:start;gap:.3em;min-width:0;font-size:.9em}
   & .appearance-sample-primary > span,& .appearance-sample-rail > :is(b,span),& .appearance-sample-utilities > span {display:flex;gap:.5em;align-items:center;min-width:0;white-space:nowrap;padding:.24em .36em;border-radius:4px}
   & .appearance-sample-primary svg,& .appearance-sample-rail svg,& .appearance-sample-utilities svg,& .appearance-sample-tools svg {width:1.35em;height:1.35em;flex:none}

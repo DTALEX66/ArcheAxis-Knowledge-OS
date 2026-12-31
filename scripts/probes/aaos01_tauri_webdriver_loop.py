@@ -609,6 +609,106 @@ return {
     return evidence
 
 
+def verify_installed_brand(js, wait, click, screenshot, phase, window):
+    """Check the shipped lockup and symbol by real rail/theme clicks, then restore the initial state."""
+    sample = r"""
+const shell=document.querySelector('.app-shell[data-knowledge-sidebar="true"]');
+const rail=shell?.querySelector('aside.fusion-knowledge-sidebar[aria-label="主侧栏"]');
+const images=rail?.querySelectorAll('.knowledge-brand-row > button.fusion-brand picture img.aaos-brand-mark');
+const img=images?.length===1?images[0]:null;
+const control=rail?.querySelector('button.knowledge-rail-collapse');
+if(!img||!control||!img.currentSrc)return null;
+const button=img.closest('button'), r=img.getBoundingClientRect(), box=rail.getBoundingClientRect();
+const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+const visible=button.contains(hit)&&r.left>=Math.max(0,box.left)-0.5&&r.top>=Math.max(0,box.top)-0.5&&
+ r.right<=Math.min(innerWidth,box.right)+0.5&&r.bottom<=Math.min(innerHeight,box.bottom)+0.5&&
+ img.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&!img.closest('[hidden],[inert],[aria-hidden="true"]');
+const collapsed=shell.dataset.knowledgeRailCollapsed==='true';
+const style=getComputedStyle(img);
+const transparent=[img,img.parentElement,button].every(el=>{
+ const s=getComputedStyle(el);
+ return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'&&s.boxShadow==='none'&&
+   s.filter==='none'&&s.opacity==='1'&&s.mixBlendMode==='normal'&&s.clipPath==='none'&&
+   !el.hasAttribute('data-aaos-wall-readable')&&!el.hasAttribute('data-aaos-backdrop-guard');
+});
+return {theme:document.documentElement.dataset.aaosTheme,collapsed,visible,transparent,fit:style.objectFit,
+ paint:[style.filter,style.opacity,style.mixBlendMode],
+ button:!control.disabled&&control.getAttribute('aria-expanded')===String(!collapsed)?control.getAttribute('aria-label'):null,
+ decoded:img.complete&&img.naturalWidth>0&&img.naturalHeight>0,natural:[img.naturalWidth,img.naturalHeight],
+ asset:new URL(img.currentSrc).pathname.split('/').pop(),size:[r.width,r.height],position:[r.x,r.y],
+ client:[innerWidth,innerHeight],page:shell.dataset.cabinPage};
+"""
+    rows = []
+    for theme, collapsed, trigger in (("white", False, None), ("white", True, "折叠主侧栏"),
+                                      ("black", True, "切换到暗黑主题"), ("black", False, "展开主侧栏"),
+                                      ("white", False, "切换到纯白主题")):
+        if trigger:
+            click(f"//button[@aria-label='{trigger}']")
+        expected = [639, 545] if collapsed else [1772, 557]
+        asset = "AAOS-Icon" if collapsed else "AAOS-Lockup"
+        wait("const s=(()=>{" + sample + "})();return !!s&&s.visible&&s.decoded&&s.theme===" +
+             json.dumps(theme) + "&&s.collapsed===" + json.dumps(collapsed) +
+             "&&s.natural[0]===" + str(expected[0]) + "&&s.natural[1]===" + str(expected[1]) + ";")
+        value = js(sample)
+        if not (value and value["theme"] == theme and value["collapsed"] is collapsed
+                and value["button"] == ("展开主侧栏" if collapsed else "折叠主侧栏")
+                and value["decoded"] is True and value["visible"] is True and value["fit"] == "contain"
+                and value.get("paint") == ["none", "1", "normal"] and value.get("transparent") is True
+                and value["natural"] == expected and min(value["size"]) > 0
+                and re.fullmatch(asset + r"(?:-[\w-]+)?\.png", value["asset"])
+                and value["client"] == window["client"] and value["page"] == window["page"]):
+            raise RuntimeError(f"Installed sidebar mark mismatch: {phase} {theme} {asset}: {value}")
+        rows.append(value)
+        if len(rows) <= 4:
+            width, height = window["client"]
+            suffix = "" if len(rows) == 1 else f"-{theme}-{asset}"
+            screenshot(f"installed-{phase}-{width}x{height}{suffix}.png")
+    return rows
+
+
+def verify_installed_viewports(js, wait, click, screenshot, launch_attempt, authority):
+    """Drive the product's own fullscreen control and read back the real native window."""
+    evidence = {"status": "INCOMPLETE", "observations": []}
+    launch_attempt["installed_viewports"] = evidence
+    for phase, fullscreen in (("default", False), ("fullscreen", True), ("restored", False)):
+        width, height = authority.FULLSCREEN_VIEWPORT if fullscreen else authority.DEFAULT_VIEWPORT
+        expected_label = "退出全屏" if fullscreen else "进入全屏"
+        if phase != "default":
+            trigger = "进入全屏" if fullscreen else "退出全屏"
+            click(f"//button[@aria-label='{trigger}']")
+        wait(f"""
+const buttons=document.querySelectorAll('button[aria-label="{expected_label}"]');
+const b=buttons[0],r=b?.getBoundingClientRect();
+return buttons.length===1&&!b.disabled&&r.width>0&&r.height>0&&
+  b.getAttribute('aria-pressed')==='{str(fullscreen).lower()}'&&
+  innerWidth==={width}&&innerHeight==={height};
+""")
+        observed = js(r"""
+const w=window.__TAURI__.window.getCurrentWindow();
+return Promise.all([w.isFullscreen(),w.isMaximized(),w.isMinimized(),w.isVisible(),
+  w.innerSize(),w.scaleFactor(),w.outerPosition()]).then(([full,maximized,minimized,visible,size,scale,pos])=>({
+  full,maximized,minimized,visible,scale,position:[pos.x,pos.y],physical:[size.width,size.height],
+  screen:[screen.width,screen.height],client:[innerWidth,innerHeight],dpr:devicePixelRatio,
+  page:document.querySelector('main[aria-label="当前空间内容"] > [data-current-page-id]')?.dataset.currentPageId
+}));
+""")
+        evidence["observations"].append({"phase": phase, "window": observed})
+        if not (observed["full"] is fullscreen and observed["visible"] is True
+                and observed["minimized"] is False and (fullscreen or observed["maximized"] is False)
+                and observed["screen"] == list(authority.FULLSCREEN_VIEWPORT)
+                and observed["client"] == [width, height] and observed["dpr"] == observed["scale"] > 0
+                and observed["physical"] == [round(n * observed["scale"]) for n in (width, height)]
+                and observed.get("page") and observed["page"] == evidence["observations"][0]["window"]["page"]):
+            raise RuntimeError(f"Installed {phase} window failed native/CSS readback")
+        if phase == "restored":
+            if observed["position"] != evidence["observations"][0]["window"]["position"]:
+                raise RuntimeError("Fullscreen exit did not restore the installed window position")
+        else:
+            evidence["observations"][-1]["brand"] = verify_installed_brand(
+                js, wait, click, screenshot, phase, observed)
+    evidence["status"] = "PASS"
+
+
 def compatible_edge_versions(driver_version: str, runtime_version: str) -> bool:
     """Microsoft requires matching major/minor/build; patch updates are compatible.
 
@@ -1978,8 +2078,12 @@ def main():
     parser.add_argument("--ui-original-text-citations", action="store_true", help="Actual TXT/MD original Ctrl+A selection, byte range and restart resolution")
     parser.add_argument("--installed-openmaic-ui-receipt", type=Path,
                         help="Independent installed OpenMAIC loopback generation, native fixed scene reading, position and quiz submission with cold reopening")
+    parser.add_argument("--installed-source-binding", nargs=2, metavar=("IDENTITY", "SHA256"),
+                        help="Local pinned installer identity for the installed build readback")
     parser.add_argument("--installed-draft-conflict-loop", action="store_true", help="Independent installed synthetic initialization + trusted UI 409 recovery; no Owner qualification")
     parser.add_argument("--grouped-common-owner-loop", action="store_true", help="Current grouped UI authored TXT/MD journey; bridge reads only, no Owner signoff")
+    parser.add_argument("--verify-installed-viewports", action="store_true",
+                        help="Verify the installed default, real fullscreen and restored window")
     parser.add_argument("--grouped-pointer-navigation", action="store_true", help="Observe one native pointer navigation after restart, without keyboard substitution")
     parser.add_argument("--grouped-review-ack-loss", action="store_true", help="Synthetic ACK loss after real review persistence, with two cold restarts")
     parser.add_argument("--grouped-multi-review-ack-loss", action="store_true", help="Two native UI review journals, explicit selection and independent exact-body recovery")
@@ -2018,6 +2122,8 @@ def main():
     parser.add_argument("--material-companion-actual-model", action="store_true", help="Explicit actual model opt-in only for an independent material/companion mode")
     parser.add_argument("--material-companion-model", help="Explicit authorized local model for independent material/companion; no global provider changes")
     args = parser.parse_args()
+    if args.verify_installed_viewports and not (args.installer and args.grouped_common_owner_loop):
+        parser.error("installed viewport checks require the installed grouped journey")
     if bool(args.v3_seed_receipt) != bool(args.v3_seed_receipt_sha256):
         parser.error("V3 seed receipt and its explicit SHA-256 are required together")
     if args.v3_seed_receipt and not args.v3_consumer_loop:
@@ -2031,8 +2137,11 @@ def main():
             parser.error("V3 consumers require an exact candidate --build-receipt")
         if any(os.environ.get(key) == "1" for key in ("AAOS01_TEACHING_DRAFT_ONLY", "AAOS01_LEARNING_DRAFT_ONLY")):
             parser.error("V3 consumers cannot mix inherited draft isolation modes")
+    if args.installed_source_binding and not args.installed_openmaic_ui_receipt:
+        parser.error("source binding requires the installed OpenMAIC journey")
     if args.installed_openmaic_ui_receipt:
-        common = {"host", "driver", "native_driver", "session_timeout", "installer", "installed_openmaic_ui_receipt"}
+        common = {"host", "driver", "native_driver", "session_timeout", "installer",
+                  "installed_openmaic_ui_receipt", "installed_source_binding"}
         if not args.installer or any(value for key, value in vars(args).items() if key not in common):
             parser.error("installed OpenMAIC UI must bind the installer and cannot mix other journeys or model options")
         if any(os.environ.get(key) == "1" for key in ("AAOS01_TEACHING_DRAFT_ONLY", "AAOS01_LEARNING_DRAFT_ONLY")):
@@ -2415,6 +2524,9 @@ def main():
         version = bridge("system_version")
         assert isinstance(version, dict)
         receipt["system_version"] = version
+        if args.verify_installed_viewports and len(receipt["launches"]) == 1:
+            verify_installed_viewports(js, wait, ui_click_xpath, screenshot,
+                                       receipt["launch_attempts"][-1], window_authority)
         owned_host_records.extend(owned_process_rows(native_process_rows(), owned_host.pid))
         receipt.setdefault("windows", []).append(js("return {title:document.title,url:location.href,text:document.body.innerText}"))
 
@@ -2553,7 +2665,8 @@ def main():
             v3.installed_classroom(journey, seeds)
             v3.installed_reading(journey, seeds)
             # Distinguish candidates sharing a product version from the running host.
-            v3.installed_build_identity(journey, env["ARCHEAXIS_SOURCE_COMMIT"])
+            source = v3.installed_source_binding(host, env, *args.installed_source_binding) if args.installed_source_binding else None
+            v3.installed_build_identity(journey, env["ARCHEAXIS_SOURCE_COMMIT"], source=source)
             close_session()
             section.update(status="PASS", source=seeds["material"], fixed_scenes=seeds["scenes"],
                 generation_scope="INSTALLED_CORE_NODE_SYNTHETIC_LOOPBACK",

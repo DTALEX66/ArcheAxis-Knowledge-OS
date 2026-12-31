@@ -194,16 +194,16 @@ function checkUnchangedAppMapping() {
   assert.ok(js.includes("asset(art(i)+'.webp')"), 'app.js row/card image lookup changed')
   const referenced = new Set([...css.matchAll(/url\(\/([a-z0-9-]+\.webp)\)/g)].map(match => '/' + match[1]))
   for (const name of pairs.map(match => match[2])) referenced.add('/' + name + '.webp')
-  referenced.add('/brand.svg')
+  referenced.add('/brand-icon.png')
   assert.ok(js.includes("asset('brand-glass.png')"))
   referenced.add('/brand-glass.png')
-  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand-glass.png', '/brand.svg', '/city.webp', '/lake.webp', '/leaf.webp', '/night.webp', '/sea.webp', '/wave.webp'].sort(),
+  assert.deepEqual([...referenced].sort(), ['/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/lake.webp', '/leaf.webp', '/night.webp', '/sea.webp', '/wave.webp'].sort(),
     'mobile visual source references image URLs outside the fixed contract table')
   assert.match(sw, /const version='aaos-mobile-v1'/, 'sw.js must keep the placeholder version replaced by the route build digest')
   const cacheBlock = sw.match(/const cacheFiles=(\[[^\]]+\])/)
   assert.ok(cacheBlock, 'sw.js cacheFiles not found')
   const cacheFiles = JSON.parse(cacheBlock[1].replaceAll("'", '"'))
-  const expectedCache = ['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand.svg', '/brand-glass.png', ...REQUIRED_VISUALS.map(key => VISUAL_SLOTS[key].url), '/pdf.mjs', '/pdf.worker.mjs']
+  const expectedCache = ['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand-icon.png', '/brand-glass.png', ...REQUIRED_VISUALS.map(key => VISUAL_SLOTS[key].url), '/pdf.mjs', '/pdf.worker.mjs']
   assert.deepEqual([...cacheFiles].sort(), [...expectedCache].sort(), 'sw.js cache list must equal the fixed served app asset set')
 }
 
@@ -249,7 +249,7 @@ async function main() {
   } else {
     currentState = 'DOT_MUSE_VISUALS_PRESENT'
     const built = buildRoutes({designRoot: root, mobileDir: join(root, 'mobile')})
-    assert.ok(built.routes.has('/brand.svg'))
+    assert.ok(built.routes.has('/brand-icon.png'))
     assert.ok(built.routes.has('/brand-glass.png'))
     for (const key of REQUIRED_VISUALS) assert.ok(built.routes.has(VISUAL_SLOTS[key].url), `route missing for ${key}`)
     note('current manifest supplies all seven hash-verified DOT/MUSE visuals')
@@ -264,7 +264,7 @@ async function main() {
   assert.deepEqual(fixtureManifest.missing, [])
   const built = buildRoutes({designRoot: complete.dir, mobileDir: complete.mobile})
   assert.match(built.build, /^aaos-mobile-[0-9a-f]{16}$/)
-  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand-glass.png', '/brand.svg', '/city.webp', '/exchange.js', '/lake.webp', '/leaf.webp', '/night.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sea.webp', '/sw.js', '/wave.webp'])
+  assert.deepEqual([...built.routes.keys()].sort(), ['/', '/app.css', '/app.js', '/app.webmanifest', '/arch.webp', '/brand-glass.png', '/brand-icon.png', '/city.webp', '/exchange.js', '/lake.webp', '/leaf.webp', '/night.webp', '/pdf.mjs', '/pdf.worker.mjs', '/sea.webp', '/sw.js', '/wave.webp'])
   note('complete fixture accepted; route table contains only brand + 7 manifest visuals + fixed mobile files', 'routes=' + built.routes.size + ' build=' + built.build)
 
   await withFixtureServer(complete, async port => {
@@ -285,11 +285,11 @@ async function main() {
     assert.equal(glass.status, 200)
     assert.equal(glass.headers['content-type'], 'image/png')
     assert.equal(sha(glass.body), EXPECTED.brandRender.sha256)
-    assert.deepEqual([glass.body.readUInt32BE(16), glass.body.readUInt32BE(20), glass.body[25]], [592, 354, 6])
-    const brand = await get(port, '/brand.svg')
+    assert.deepEqual([glass.body.readUInt32BE(16), glass.body.readUInt32BE(20), glass.body[25]], [1772, 557, 6])
+    const brand = await get(port, '/brand-icon.png')
     assert.equal(brand.status, 200)
-    assert.equal(brand.headers['content-type'], 'image/svg+xml')
-    assert.equal(sha(brand.body), EXPECTED.brandSha256, 'served brand must be the authority-pinned AAOS-2.svg bytes')
+    assert.equal(brand.headers['content-type'], 'image/png')
+    assert.equal(sha(brand.body), EXPECTED.brandSha256, 'served brand must be the authority-pinned icon.png bytes')
 
     for (const visual of complete.visuals) {
       const response = await get(port, visual.url)
@@ -329,7 +329,7 @@ async function main() {
   const portableHtml = readFileSync(portableFile, 'utf8')
   assert.ok(portableHtml.includes('globalThis.AAOS_BUNDLE='), 'portable must inline the verified bundle')
   for (const key of REQUIRED_VISUALS) assert.ok(portableHtml.includes('data:image/webp;base64,' + FIXTURE_WEBP[key]), 'portable must inline verified ' + key)
-  assert.ok(portableHtml.includes('data:image/svg+xml;base64,' + readFileSync(join(root, EXPECTED.brand)).toString('base64')), 'portable must inline the verified brand')
+  assert.ok(portableHtml.includes('data:image/png;base64,' + readFileSync(join(root, EXPECTED.brand)).toString('base64')), 'portable must inline the verified brand')
   assert.ok(portableHtml.includes('data:image/png;base64,' + readFileSync(join(root, EXPECTED.brandRender.path)).toString('base64')))
   note('portable --portable smoke on fixture inlines verified brand + visuals (fixture bytes only; not real offline acceptance)')
 

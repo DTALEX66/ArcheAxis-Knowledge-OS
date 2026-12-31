@@ -2,8 +2,7 @@ import { FutureHostBoundary, useFutureHostReadBasis, settingsHostObject } from "
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { WORKBENCH_ENTRIES } from "./OrbitReading";
 import { workspaceRailEntries } from "../components/FusionWorkspaceRail";
-import sidebarBrandFull from "../assets/brand/AAOS-glass-sidebar-full.png";
-import sidebarBrandSymbol from "../assets/brand/AAOS-glass-sidebar-symbol.png";
+import { brandArtwork } from "../design-system/theme";
 import qiPortrait from "../assets/sideglass/qi-mascot-v1.png";
 import { useAaosTheme } from "../design-system/ThemeProvider";
 import { GlassSurface } from "../design-system/GlassSurface";
@@ -60,8 +59,8 @@ export function StitchSettingsSpace({ hasUnsavedDrafts = false, entry, onOpenPag
           <div className="appearance-sample-shell" aria-hidden="true">
             <div className="appearance-sample-sidebar">
               <canvas className="appearance-sample-rim" aria-hidden="true"/>
-              <span className="appearance-sample-brand" data-aaos-wall-readable="brand">
-                <img key={sampleCollapsed?"symbol":"full"} className="aaos-brand-mark" src={sampleCollapsed?sidebarBrandSymbol:sidebarBrandFull} width={sampleCollapsed?1536:3563} height={sampleCollapsed?1536:912} alt=""/>
+              <span className="appearance-sample-brand">
+                <img key={sampleCollapsed?"symbol":"full"} className="aaos-brand-mark" {...brandArtwork(sampleCollapsed)} alt=""/>
               </span>
               <div className="appearance-sample-primary">{workspaceRailEntries.filter(item=>item.kind==="primary").map(item=><span key={item.page} data-sample-page={item.page} data-sample-current={item.page==="01"||undefined}><AaosIcon name={item.icon} size={14}/><span>{item.label}</span></span>)}<span><UsersRound size={14} aria-hidden/><span>协作</span></span></div>
               <div className="appearance-sample-rail" hidden={sampleCollapsed}><strong>工作台</strong><b><AaosIcon name="LayoutGrid" size={13}/>今日概览</b>{WORKBENCH_ENTRIES.map(([label,,Icon])=><span key={label}><Icon size={13} aria-hidden/>{label}</span>)}</div>

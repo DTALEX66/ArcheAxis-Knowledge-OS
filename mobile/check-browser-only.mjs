@@ -138,7 +138,7 @@ async function shot(name,width=390){
  const logo=await p.locator('header .brand .aaos-brand-mark').evaluate(async img=>{
   const rect=img.getBoundingClientRect(),tools=document.querySelector('.tools').getBoundingClientRect(),head=document.querySelector('header').getBoundingClientRect(),back=document.querySelector('header [data-a="back"]')?.getBoundingClientRect()
   const buf=await(await fetch(img.src)).arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('')
-  return {hash,theme:document.documentElement.dataset.theme,width:rect.width,height:rect.height,fits:rect.left>=(back?.right??head.left)-.5&&rect.right<=tools.left+.5&&rect.top>=head.top-.5&&rect.bottom<=head.bottom+.5,filter:getComputedStyle(img).filter}
+  return {hash,theme:document.documentElement.dataset.theme,width:rect.width,height:rect.height,fits:rect.left>=(back?.right??head.left)-.5&&rect.right<=tools.left+.5&&rect.top>=head.top-.5&&rect.bottom<=head.bottom+.5,filter:getComputedStyle(img).filter,clear:[img,img.parentElement].every(el=>{const s=getComputedStyle(el);return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'&&s.boxShadow==='none'&&!el.hasAttribute('data-aaos-wall-readable')})}
  })
  const g=await p.evaluate(()=>{
   const r=e=>e.getBoundingClientRect(),shown=e=>{const s=getComputedStyle(e),a=r(e);return !!e.getClientRects().length&&a.width>0&&a.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none'}
@@ -152,7 +152,7 @@ async function shot(name,width=390){
  const equalCards=g.cards.length!==2||g.cards[0].every((y,i)=>Math.abs(y-g.cards[1][i])<=.5)
  const nAction=a=>g.actions.filter(x=>x.a===a).length
  const uniqueEntrances=nAction('search')<=1&&nAction('device')<=1&&(g.page!=='home'||(nAction('search')===1&&nAction('device')===1))
- const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1,themeFilter:logo.filter===(logo.theme==='dark'?'invert(1) contrast(1.16)':'contrast(1.16)'),noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
+ const checks={fourTabs:JSON.stringify(g.tabs)===JSON.stringify([['home','工作台'],['resources','我的资源'],['learn','资料库'],['collect','收集']]),samePageSearchDeviceUnique:uniqueEntrances,sameBrand:logo.hash==='605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f',brandGeometry:logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*557/1772)<1,themeFilter:logo.filter==='none',transparentLogo:logo.clear,noHorizontalOverflow:g.viewport[0]===width&&g.scrollWidth===width,all44px:small.length===0,onlySupportedActions:unknown.length===0,equalCards}
  const notice=await noticeGeometry()
  checks.liveNoticeNoOverlap=noticeFlow(notice)
  const png=await p.screenshot({path:join(out,name+'.png'),animations:'disabled'})

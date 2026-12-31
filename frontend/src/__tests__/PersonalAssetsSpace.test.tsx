@@ -414,8 +414,10 @@ it("offers import or a free note only for the actual empty directory and perform
     throw new Error(op);
   });
   const openPage=vi.fn();
-  render(<PersonalAssetsSpace active onOpenPage={openPage}/>);
+  const {container}=render(<PersonalAssetsSpace active onOpenPage={openPage}/>);
   await screen.findByText("还没有可浏览的资源");
+  const work=container.querySelector(".resource-work");
+  expect(work).toHaveAttribute("data-resource-compact","empty");
   const importEntry=screen.getByRole("button",{name:"添加资料"});
   const noteEntry=screen.getByRole("button",{name:"打开阅读与编辑写笔记"});
   expect(importEntry).toBeEnabled();expect(noteEntry).toBeEnabled();expect(openPage).not.toHaveBeenCalled();
@@ -425,6 +427,7 @@ it("offers import or a free note only for the actual empty directory and perform
   expect(core.mock.calls.every(([op])=>["ui_state_read","personal_resources_query"].includes(op))).toBe(true);
   fireEvent.change(screen.getByRole("searchbox",{name:"搜索我的资源"}),{target:{value:"没有匹配"}});
   await screen.findByRole("button",{name:"清空搜索与筛选"});
+  await waitFor(()=>expect(work).toHaveAttribute("data-resource-compact","empty"));
   expect(screen.queryByRole("button",{name:"打开阅读与编辑写笔记"})).toBeNull();
   expect(screen.queryByRole("button",{name:"添加资料"})).toBeNull();
   expect(writes()).toHaveLength(0);
@@ -440,6 +443,7 @@ it("distinguishes a genuine empty directory from a loaded subset",async()=>{
   await screen.findByRole("button",{name:"预览 旧笔记"});
   expect(screen.getByText(/1,200 项 · 已显示 1 项/)).toBeVisible();
   expect(screen.queryByText("还没有可浏览的资源")).not.toBeInTheDocument();
+  expect(screen.getByRole("searchbox").closest(".resource-work")).not.toHaveAttribute("data-resource-compact");
   expect(screen.getByRole("button",{name:"加载更多 · 1 / 1200"})).toBeInTheDocument();
   expect(writes()).toHaveLength(0);
 });

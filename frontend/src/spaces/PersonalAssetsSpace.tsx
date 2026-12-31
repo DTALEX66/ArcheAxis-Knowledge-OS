@@ -332,13 +332,14 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
   }
 
   const filtered=Object.values(criteria.filter).some(Boolean);
-  // Only an authoritative, completed single-result query may compact the
-  // surface. A page with one loaded row can still represent thousands.
-  const compactSingleResult=Boolean(active && filtered && search===text &&
+  // A short first page can still represent thousands of rows. Only compact
+  // a completed empty result or the existing single filtered list result.
+  const completeResult=active && search===text &&
     !waitingCollection && !loading && !writing && !error && !routeError &&
-    !selected && !grid && !batch.picking &&
-    visible && visible.total===1 && visible.next_cursor===null &&
-    visible.items.length===visible.total);
+    !selected && !batch.picking && visible && visible.next_cursor===null &&
+    visible.items.length===visible.total;
+  const compactResult=!completeResult ? undefined : visible.total===0 ? "empty" :
+    filtered && !grid && visible.total===1 ? "single-filtered" : undefined;
   const empty=filtered?"没有符合条件的资源":criteria.section==="favorites"?"还没有收藏":
     criteria.section==="collections"?"集合中还没有资源":criteria.section==="recent"?
       "还没有查看记录":"还没有可浏览的资源";
@@ -361,7 +362,7 @@ export function PersonalAssetsSpace({active,keepRailFocus,onOpenPage,onOpenDocum
       items={sections.map(s=>({...s,current:criteria.section===s.key,onSelect:()=>navigate(s.key)}))}/>}>
     <PageHeader sideglassStage sideglassCompact="toolbar" headingRef={heading} headingProps={{tabIndex:-1}}
       eyebrow="我的资源" title={title} meta={visible ? <span aria-live="polite">{visible.total.toLocaleString("zh-CN")} 项{visible.next_cursor ? ` · 已显示 ${rows.length.toLocaleString("zh-CN")} 项` : ""}</span>:null}/>
-    <div className="resource-work" data-resource-compact={compactSingleResult?"single-filtered":undefined} onKeyDown={e=>{
+    <div className="resource-work" data-resource-compact={compactResult} onKeyDown={e=>{
       if(e.key==="Escape" && !e.nativeEvent.isComposing && !e.defaultPrevented && (selected || batch.picking) &&
         !document.querySelector('[aria-modal="true"],[role="listbox"]')){e.preventDefault();if(selected)dismiss();else batch.exit();}
     }}>

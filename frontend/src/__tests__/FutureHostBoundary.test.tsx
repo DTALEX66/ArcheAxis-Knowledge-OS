@@ -41,7 +41,7 @@ it("narrows a shared research host to one matching reservation without accepting
  expect(bridge.call).not.toHaveBeenCalled();
 });
 
-it("actual null React boundaries reach all 26 exact reservations once per active canonical anchor, never hidden/foreign anchors",()=>{
+it("empty React boundaries reach all 26 exact reservations once per active canonical anchor, never hidden/foreign anchors",()=>{
  const spy=vi.spyOn(contract,"reserveFutureHostSlot");
  const anchors=new Map(FUTURE_SLOTS.map(plan=>{const anchor=contract.futureHostContract(plan.slot)!.binding.anchor;return [plan.landing_page+":"+anchor,{page:plan.landing_page,anchor}];}));
  const {container,rerender}=render(<>{[...anchors.values()].map(p=><FutureHostBoundary key={p.anchor} {...p} active scope={scope} object={null} objectScope={null}/>)}</>);
@@ -52,6 +52,68 @@ it("actual null React boundaries reach all 26 exact reservations once per active
  rerender(<>{[...anchors.values()].map(p=><FutureHostBoundary key={p.anchor} {...p} active={false} scope={scope} object={null} objectScope={null}/>)}</>);
  expect(spy).not.toHaveBeenCalled();expect(container.childNodes).toHaveLength(0);
  expect(resolveFutureHostBoundary({page:"P17",anchor:"research.tools",active:true,scope,object:null,objectScope:null},100)).toEqual([]);
+});
+it("exposes only matching read-only plans, keeps all 26 reservations inert, and never duplicates the P15 or privacy plans",()=>{
+ const base={page:"P05",anchor:"research.notes",active:true,scope,object:fixedDocumentObject("research-topic",fixed),objectScope:scope} as const;
+ const {container,rerender}=render(<FutureHostBoundary {...base} slot="research.methodRecord"/>);
+ const disclosure=container.querySelector<HTMLDetailsElement>("details.future-host-plans")!;
+ expect(disclosure).not.toBeNull();
+ expect(disclosure.open).toBe(false);
+ expect(within(disclosure).getByText("预留能力（未接入） · 1 项")).toBeVisible();
+ expect(container.querySelectorAll("[data-future-host-plan]")).toHaveLength(1);
+ expect(container.querySelector('[data-future-host-plan="F02"]')).toHaveTextContent("实验方法、结果与研发版本");
+ disclosure.open=true;
+ const summary=disclosure.querySelector("summary")!;
+ fireEvent.keyDown(summary,{key:"Escape"});
+ expect(disclosure.open).toBe(false);expect(summary).toHaveFocus();
+ expect(container.querySelector("button,a,input,select,textarea")).toBeNull();
+ expect(resolveFutureHostBoundary(base,0).every(r=>!r.authorized&&!r.renderSlot&&!r.uiActionAllowed)).toBe(true);
+ for(const invalid of [
+  {...base,objectScope:{...scope,restoreEpoch:"old"}},
+  {...base,objectScope:null},
+  {...base,object:null},
+  {...base,active:false},
+  {...base,object:fixedDocumentObject("ai-asset",fixed)},
+ ]){
+  rerender(<FutureHostBoundary {...invalid}/>);expect(container.childNodes).toHaveLength(0);
+ }
+ const source=libraryDirectoryObject({source_id:"source-a",source_revision:"b".repeat(64),sha256:"b".repeat(64)});
+ rerender(<FutureHostBoundary page="P02" anchor="library.originalInspector" active scope={scope} objectScope={scope} object={source}/>);
+ expect(container.querySelector('[data-future-host-plan="F10"]')).toHaveTextContent("离线知识与网页快照");
+ expect(source?.version.state).toBe("not-read");
+ rerender(<FutureHostBoundary page="P15" anchor="settings.resourceInspector" active scope={scope} objectScope={scope}
+  object={{kind:"resource-entry",id:"resource",version:{state:"fixed",revision:"1"}}}/>);
+ expect(container.childNodes).toHaveLength(0);
+ rerender(<FutureHostBoundary page="P19" anchor="settings.privacy" active scope={scope} objectScope={scope} object={settingsHostObject(scope,1)}/>);
+ expect(container.childNodes).toHaveLength(0);expect(bridge.call).not.toHaveBeenCalled();
+});
+it("lists precisely the 19 new object-local plans once, suppressing stale and versionless objects",()=>{
+ const document=fixedDocumentObject("research-topic",fixed)!;
+ const hosts=[
+  ...(["research.publicLookup","research.evidence","research.tools"] as const).map(anchor=>({page:"P05",anchor,object:document})),
+  ...(["research.methodRecord","research.simulationAdapter"] as const).map(slot=>({page:"P05",anchor:"research.notes" as const,slot,object:document})),
+  {page:"P02",anchor:"library.originalInspector",object:libraryDirectoryObject({...fixed,title:"目录",source_id:null,source_revision:null})!},
+  {page:"P13",anchor:"ai.assetInspector",object:fixedDocumentObject("ai-asset",fixed)!},
+  {page:"P19",anchor:"settings.models",object:settingsHostObject(scope,0)!},
+  {page:"GLOBAL-COLLAB",anchor:"handoff.fixedReference",object:fixedDocumentObject("handoff-reference",fixed)!},
+  {page:"P22",anchor:"ai.taskInspector",object:receiptHostObject({state:"historical",taskId:"r",currentAuthorization:"not-read",outcome:"unmeasured",
+    versions:{knowledge_version:"1",model_version:"model",method_version:null,tool_version:null,retest_of:null}})!},
+  {page:"P16",anchor:"exchange.directionInspector",object:fixedDocumentObject("document",fixed)!},
+ ] as const;
+ const scene=(objectScope:contract.HostScope,version?:contract.HostVersionObservation)=><>{hosts.map((host,index)=>
+   <FutureHostBoundary key={index} {...host} active scope={scope} objectScope={objectScope}
+    object={version?{...host.object,version,readFacts:undefined}:host.object}/>)}</>;
+ const {container,rerender}=render(scene(scope));
+ const expected=FUTURE_SLOTS.filter(s=>s.landing_page!=="P15"&&s.id!=="F15").map(s=>s.id).sort();
+ expect(expected).toHaveLength(19);
+ expect([...container.querySelectorAll("[data-future-host-plan]")].map(e=>e.getAttribute("data-future-host-plan")).sort()).toEqual(expected);
+ expect(container.querySelectorAll("details:not([open])")).toHaveLength(hosts.length);
+ expect(container.querySelector("button,a,input,select,textarea,[role=button]")).toBeNull();
+ rerender(scene({...scope,restoreEpoch:"other"}));expect(container.childNodes).toHaveLength(0);
+ for(const state of ["stale","unavailable","not-read"] as const){
+   rerender(scene(scope,{state}));expect(container.childNodes).toHaveLength(0);
+ }
+ expect(bridge.call).not.toHaveBeenCalled();
 });
 it("preserves object read scope independently of current workspace and rejects stale late completions",async()=>{
  const {state,get}=await session();const {result}=renderHook(useFutureHostReadBasis,{wrapper:wrap(state)});
@@ -97,7 +159,7 @@ it("P15 actual selected source changes reservation targets, readback switch rema
  view.rerender(tree(true));spy.mockClear();await user.click(screen.getByRole("tab",{name:"学科模板"}));
  expect(spy).not.toHaveBeenCalled();await waitFor(()=>expect(bridge.call.mock.calls).toEqual([["capabilities_list"],["documents_list",{}],["capabilities_list"]]));expect(get).toHaveBeenCalledTimes(1);
 });
-it("P22 actual receipt select/switch/close uses original read-only proof and adds no DOM, commands or current grants",async()=>{
+it("P22 actual receipt select/switch/close keeps one read-only plan and adds no commands or current grants",async()=>{
  const {state,get}=await session();const spy=vi.spyOn(contract,"reserveFutureHostSlot");
  bridge.call.mockImplementation(async(op,p)=> (op==="machine_tasks_list"?{items:[row("a"),row("b")],next_cursor:null}:op==="machine_task_get"?row((p as {task_id:string}).task_id):Promise.reject(new Error(op))) as never);
  const tree=(active:boolean)=><CoreWorkingStateProvider session={state}><CanonicalMachineReceiptsSpace futureHostActive={active}/></CoreWorkingStateProvider>;
@@ -108,8 +170,12 @@ it("P22 actual receipt select/switch/close uses original read-only proof and add
  expect(spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
  fireEvent.click(screen.getByRole("button",{name:"AI 回答 2 · 未测评"}));
  await waitFor(()=>expect(spy.mock.calls.at(-1)?.[1].object?.id).toBe("b"));
- const before=view.container.innerHTML;spy.mockClear();view.rerender(tree(false));
- expect(spy).not.toHaveBeenCalled();expect(view.container.innerHTML).toBe(before);
+ expect(view.container.querySelectorAll('[data-future-host-plan="F17"]')).toHaveLength(1);
+ const businessMarkup=()=>{const copy=view.container.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".future-host-plans").forEach(item=>item.remove());return copy.innerHTML;};
+ const before=businessMarkup();spy.mockClear();view.rerender(tree(false));
+ expect(spy).not.toHaveBeenCalled();expect(view.container.querySelector(".future-host-plans")).toBeNull();
+ expect(businessMarkup()).toBe(before);
  view.rerender(tree(true));spy.mockClear();fireEvent.click(screen.getByRole("button",{name:"关闭任务详情"}));
  expect(spy).not.toHaveBeenCalled();
  // Reading AI receipts must not fetch the processing tab's source directory.

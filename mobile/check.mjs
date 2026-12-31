@@ -59,11 +59,15 @@ async function shot(name,width=390){
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
     return {hash,theme:document.documentElement.dataset.theme,width:rect.width,height:rect.height,
       fits:rect.left>=(back?.right??head.left)&&rect.right<=tools.left&&rect.top>=head.top&&rect.bottom<=head.bottom,
-      filter:getComputedStyle(img).filter}
+      filter:getComputedStyle(img).filter,clear:[img,img.parentElement].every(el=>{
+        const s=getComputedStyle(el)
+        return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'&&s.boxShadow==='none'&&!el.hasAttribute('data-aaos-wall-readable')
+      })}
   })
-  assert.equal(logo.hash,'8d2a45b99d019372392c191102c97735eeac7ca9476e664f939492e8804e5176')
-  assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1)
-  assert.equal(logo.filter,logo.theme==='dark'?'invert(1) contrast(1.16)':'contrast(1.16)')
+  assert.equal(logo.hash,'605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f')
+  assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*557/1772)<1)
+  assert.equal(logo.filter,'none')
+  assert.equal(logo.clear,true)
   const cards=await p.locator('.cards .card').evaluateAll(buttons=>buttons.map(button=>{
     const rect=tag=>button.querySelector(tag).getBoundingClientRect()
     return [button.getBoundingClientRect().bottom,rect('img').top,rect('strong').top,rect('small').bottom]

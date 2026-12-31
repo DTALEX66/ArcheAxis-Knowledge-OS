@@ -178,6 +178,12 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
                     'editor_json':copy.deepcopy(comparisons['我的草稿'])}
                 del observed['state']['drafts'][a['document_id']]
                 del observed['draft_digests'][a['document_id']]
+        def click_revealed_selector(self, selector):
+            actions.append(('revealed_structure', selector))
+            self.click_selector(selector, 'xpath')
+        def click_revealed(self, label):
+            actions.append(('revealed_save', label))
+            self.click(label)
         def click_selector(self, selector, using):
             actions.append(('trusted_element_contract', selector, using))
             if selector == probe.RESTORE_CENTER + ' > summary':
@@ -242,6 +248,11 @@ def test_simulated_ui_adapter_preserves_B_and_separates_fixture_from_real_UI_evi
     assert ('trusted_element_contract', exact_row + "//button[@data-diagnostic-label='备份详细信息']", 'xpath') in actions
     assert labels.index('保留恢复候选') < labels.index('保存草稿') < labels.index('读取当前版本并比较（保留草稿）')
     assert labels.count('明确保留本稿并按已比较版本保存')==1
+    assert actions.count(('revealed_save', '明确保留本稿并按已比较版本保存')) == 1
+    assert [action[1] for action in actions if action[0]=='revealed_structure'] == [
+        f"//*[@aria-label='文档版本冲突恢复']//section[@aria-label='{label}']//button[@data-diagnostic-label='{label}结构记录']"
+        for label in comparisons
+    ]
     assert actions.count(('trusted_element_contract','.diagnostic-center button[aria-label="关闭系统与诊断"]','css selector')) == 5
     assert actions.count(('trusted_element_contract',probe.RESTORE_CENTER + ' > summary','css selector')) == 2
     assert not center['open']
@@ -413,6 +424,7 @@ def test_comparison_diagnostics_refuses_wrong_or_ambiguous_payload(fault):
             return ['not JSON']
         return [json.dumps(probe.editor('wrong content', 'other-block'))]
     ui = SimpleNamespace(click_selector=lambda *args: clicks.append(args),
+                         click_revealed_selector=lambda selector: clicks.append(selector),
                          click=lambda label: clicks.append(label))
     with pytest.raises((AssertionError, json.JSONDecodeError)):
         probe.assert_comparison_snapshot(ui, js, lambda script: None, '原基准', content)

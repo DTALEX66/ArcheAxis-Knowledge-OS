@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import type { WorkingView } from "../presentation/coreWorkingState";
 import { useOptionalCoreWorkingStateSession } from "../presentation/useCoreWorkingState";
 import type { DocumentDto, DocumentSummaryDto, SourceDto } from "../api/generated/core-contract";
 import type { ResourceReadSlot, ReceiptReadSlot, WorkspaceSettingObservation } from "../presentation/existingExtensionReadSlot";
 import { futureHostSlotsAt, reserveFutureHostSlot, type FutureHostAnchor, type FutureSlotKey, type FutureHostContext, type FutureHostObject, type HostScope, type FutureHostObjectKind } from "../presentation/futureHostSlot";
+import { futureTitles } from "../spaces/futurePlanningPresentation";
+import "./FutureHostBoundary.css";
 
 const nonempty=(x:unknown):x is string=>typeof x==="string"&&x.trim().length>0;
 const digest=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
@@ -93,7 +95,7 @@ export type FutureHostBoundaryProps=Readonly<{
   workspaceSetting?:WorkspaceSettingObservation;
 }>;
 /** The canonical rendering seam. Currently all reserved slots are planned,
- * not integrated. No extension loading, registration, grant, UI or requests.
+ * not integrated. No extension loading, registration, grant or requests.
  * A future reviewed implementation must use this same contextual boundary;
  * it has no authority to turn a permission observation into a grant. */
 export function resolveFutureHostBoundary(props:FutureHostBoundaryProps,observedAtMs:number){
@@ -104,8 +106,43 @@ export function resolveFutureHostBoundary(props:FutureHostBoundaryProps,observed
     .filter(({plan})=>props.slot===undefined||props.slot===plan.slot)
     .map(({plan})=>reserveFutureHostSlot(plan.slot,context)!);
 }
+/** Dialogs receive Escape during capture, before the focused disclosure bubbles. */
+export function closeFutureHostPlans(event:KeyboardEvent|ReactKeyboardEvent<HTMLDetailsElement>){
+  const key="nativeEvent" in event?event.nativeEvent:event;
+  if(key.key!=="Escape"||key.isComposing||key.keyCode===229||event.defaultPrevented)return;
+  const details=event.target instanceof Element?event.target.closest<HTMLDetailsElement>("details.future-host-plans[open]"):null;
+  if(!details)return;
+  event.preventDefault();event.stopPropagation();details.open=false;
+  details.querySelector("summary")?.focus();
+}
+function revealDirectoryPlans(event:MouseEvent<HTMLElement>){
+  const details=event.currentTarget.closest("details");
+  if(!details||details.open||event.defaultPrevented)return;
+  // Wait for the native summary toggle. Focus and selection stay on the trigger.
+  requestAnimationFrame(()=>{
+    const list=details.closest(".stitch-library-results");
+    if(!details.isConnected||!details.open||!list)return;
+    const rect=details.getBoundingClientRect(),bounds=list.getBoundingClientRect();
+    if(rect.bottom>Math.min(bounds.bottom,window.innerHeight)||rect.top<Math.max(bounds.top,0))
+      details.scrollIntoView({block:"nearest",inline:"nearest"});
+  });
+}
+/** Display only public planning names at an already read, matching object.
+ * The original reservation remains non-executable; unverified directory/receipt
+ * versions are not upgraded or treated as fixed. P15 and the P19 privacy panel
+ * already present the corresponding read-only plans in their own UI. */
 export function FutureHostBoundary(props:FutureHostBoundaryProps){
-  // Even a bound slot is planned. There is deliberately no rendering branch.
-  resolveFutureHostBoundary(props,Date.now());
-  return null;
+  const reservations=resolveFutureHostBoundary(props,Date.now());
+  if(props.page==="P15"||props.anchor==="settings.privacy")return null;
+  const plans=reservations.filter(r=>r.contextState==="fixed-object"||
+    (r.contextState==="version-unknown"&&props.object?.version.state==="not-read"&&
+      ((props.page==="P02"&&props.object.readFacts?.kind==="directory")||
+       (props.page==="P22"&&props.object.readFacts?.kind==="historical-receipt"))));
+  if(!plans.length)return null;
+  return <details className="future-host-plans" key={JSON.stringify([props.scope,props.object?.kind,props.object?.id,props.object?.version,props.anchor,props.slot])}
+    onKeyDown={closeFutureHostPlans}>
+    <summary onClick={props.page==="P02"?revealDirectoryPlans:undefined}>预留能力（未接入） · {plans.length} 项</summary>
+    <ul>{plans.map(({contract})=><li key={contract.plan.id} data-future-host-plan={contract.plan.id}>{futureTitles[contract.plan.id]}</li>)}</ul>
+    <p>此处仅说明计划位置。当前未接入、未授权、不可执行；接入条件请查看能力目录的未来规划。</p>
+  </details>;
 }

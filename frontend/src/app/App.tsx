@@ -22,9 +22,7 @@ import type {JSONContent} from "@tiptap/core";
 import { coreCommand } from "../api/core";
 import { AaosButton, AaosDialog } from "../design-system/AaosPrimitives";
 import { useAaosTheme } from "../design-system/ThemeProvider";
-import { AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, brand4K } from "../design-system/theme";
-import sidebarBrandFull from "../assets/brand/AAOS-glass-sidebar-full.png";
-import sidebarBrandSymbol from "../assets/brand/AAOS-glass-sidebar-symbol.png";
+import { brandArtwork } from "../design-system/theme";
 import { PinnedReferencePanel } from "../components/PinnedReferencePanel";
 import { usePinnedReferenceOutlet } from "../components/usePinnedReferenceOutlet";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -722,8 +720,12 @@ function AppBody() {
       const cancel=()=>{listener.abort();if(pendingReaderFocus.current===request)pendingReaderFocus.current=undefined;};
       const request:ReaderFocusRequest={documentId:id,cancel,claim:()=>{
         const active=document.activeElement;
+        // The shell may have focused its own page heading before the document
+        // finished loading. A newer physical gesture still cancels this request.
+        const autoHeading=active?.matches('.aaos-page-title')&&
+          active===findPageFocusHeading(document.querySelector(".app-shell .fusion-desk main"),"03");
         const accepted=pendingReaderFocus.current===request&&window.location.hash==="#page=03"&&
-          (active===document.body||active===keyboardTrigger||!active?.isConnected);
+          (active===document.body||active===keyboardTrigger||!active?.isConnected||!!autoHeading);
         cancel(); return accepted;
       }};
       const withdraw=(event:Event)=>{if(event.isTrusted)cancel();};
@@ -1551,9 +1553,9 @@ function AppBody() {
       <OpticalWall/>
       {sidebarLayout&&<aside className="fusion-knowledge-sidebar" aria-label="主侧栏">
         <div className="knowledge-brand-row">
-        <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
+        <button type="button" className="fusion-brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
           <picture className="fusion-brand-art">
-            <img className="aaos-brand-mark" src={knowledgeRailCollapsed?sidebarBrandSymbol:sidebarBrandFull} alt="星环知识系统" width={knowledgeRailCollapsed?1536:3563} height={knowledgeRailCollapsed?1536:912} />
+            <img className="aaos-brand-mark" {...brandArtwork(knowledgeRailCollapsed)} alt="星环知识系统" />
           </picture>
         </button>
 
@@ -1571,10 +1573,9 @@ function AppBody() {
           <button type="button" onClick={()=>setDrawerOpen(false)}>关闭导航抽屉</button>
           {rail}
         </AaosDialog>}
-        {!sidebarLayout && <button type="button" className="fusion-brand" data-aaos-wall-readable="brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
+        {!sidebarLayout && <button type="button" className="fusion-brand" title="星环知识系统 · 返回工作台" aria-label="星环知识系统 · 返回工作台" onClick={()=>openPage("01")}>
           <picture className="fusion-brand-art">
-            <source media="(min-resolution: 3dppx)" srcSet={brand4K} />
-            <img className="aaos-brand-mark" src={AAOS_THEME_REGISTRY[theme].brandMark} alt="星环知识系统" width={BRAND_MARK_SLOT.width} height={BRAND_MARK_SLOT.height} />
+            <img className="aaos-brand-mark" {...brandArtwork(false)} alt="星环知识系统" />
           </picture>
         </button>}
         <div className="fusion-location" aria-label="当前工作位置"><strong>{workspaceEntryLabel(shownPage) ?? findUiPage(uiPageId ?? "")?.label ?? currentSpaceLabel}</strong></div>

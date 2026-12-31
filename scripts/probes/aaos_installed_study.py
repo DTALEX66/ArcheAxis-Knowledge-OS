@@ -26,7 +26,7 @@ def run(j, seeds, stage):
     j.text("围绕材料学习与练习", f"第 {source['version']} 版")
     j.enabled(field)
     if initial:
-        j.text("围绕材料学习与练习", "本版本尚无学习记录")
+        j.text("围绕材料学习与练习", "本版暂无记录，请填写学习目标。")
         j.click("加入本次学习目标", pane)
     else:
         j.text("围绕材料学习与练习", "已读取此材料的学习记录")

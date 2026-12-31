@@ -1677,8 +1677,6 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       </SecondaryRail>
       <div className="library-content">
     <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-library-body">
-    {!fullOriginalView&&<FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
-      scope={futureHost.scope} object={libraryDirectoryObject(libraryDirectoryRow)} objectScope={futureHost.scopeOf(libraryDirectoryRow)}/>}
     <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="资料与知识" actions={
       <Toolbar label="资料库操作" className="stitch-library-actions">
         {!fullOriginalView&&refreshListButton}
@@ -1722,6 +1720,9 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
         </section>}
         {originalsList}
         {documentList}
+        {/* Focusing a row must not insert content above the pending pointer click. */}
+        <FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
+          scope={futureHost.scope} object={libraryDirectoryObject(libraryDirectoryRow)} objectScope={futureHost.scopeOf(libraryDirectoryRow)}/>
         <p className="library-guide">灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程。{knowledgeLedger&&<>可在「浏览知识账本」查找已接纳知识，按需引用、研究或学习；AI 使用另需明确授权。</>}</p>
       </section></>}
       </GlassSurface>
@@ -2006,15 +2007,19 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   // boundary it is a complete result. The document query is cursor-paged, so
   // a short loaded page is not a short collection without the snapshot proof.
   // Never infer size from visible DOM rows or virtualized/filtered results.
-  const readerChoiceCount=documents.length+sources.length;
-  const readerChoiceCompact=purpose==="reader"&&readerChooser&&!readerBatchTools&&!hasFilters&&
+  // History only displays saved documents; unrelated originals must not inflate
+  // its confirmed short chooser or let a partially loaded document page qualify.
+  const readerChoiceCount=documents.length+(purpose==="reader"?sources.length:0);
+  const readerChoiceComplete=(purpose==="reader"||purpose==="history")&&readerChooser&&!readerBatchTools&&!hasFilters&&
     listHasSnapshot.current&&!refreshingLists&&!loadingDocuments&&!listError&&!nextDocumentCursor&&
-    documentSnapshotCount.current===documents.length&&visibleOriginals.length===sources.length&&
-    sources.length<500&&readerChoiceCount>0&&readerChoiceCount<=4;
+    documentSnapshotCount.current===documents.length&&
+    (purpose==="history"||(visibleOriginals.length===sources.length&&sources.length<500))&&
+    readerChoiceCount>0;
+  const readerChoiceCompact=readerChoiceComplete&&readerChoiceCount<=4;
   const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar"
     eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
     meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
-  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-choice-density={readerChoiceCompact?"confirmed-short":undefined} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-original-density={compactPlainOriginal?"confirmed-short":undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
+  if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-choice-complete={readerChoiceComplete||undefined} data-reader-choice-density={readerChoiceCompact?"confirmed-short":undefined} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-original-density={compactPlainOriginal?"confirmed-short":undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
     {readerNavigation}
     {!readerUsesBusinessContext&&readerPageHeading}
     {noteRecovery}

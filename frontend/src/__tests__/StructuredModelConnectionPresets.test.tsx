@@ -24,6 +24,12 @@ it("separates five connection methods and never accepts credentials or runnable 
  for(const value of ["account","subscription","official_cli"]){
   fireEvent.change(method,{target:{value}});
   expect(screen.getByText("尚未接入执行器。")).toBeInTheDocument();
+  const account=screen.queryByRole("region",{name:"ChatGPT 官方连接"});
+  if(value==="account"){
+    expect(account).toBeVisible();
+    expect(account).toHaveTextContent("未启用业务推理");
+    expect(screen.getByRole("link",{name:"ChatGPT 开源应用登录与授权"})).toHaveAttribute("href","https://developers.openai.com/siwc/token-sharing-open-source/sign-in");
+  }else expect(account).toBeNull();
   expect(screen.queryByLabelText("写入新密钥")).not.toBeInTheDocument();
   expect(screen.queryByText("加入配置草稿")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("服务模型 ID")).not.toBeInTheDocument();

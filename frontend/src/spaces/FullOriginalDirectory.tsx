@@ -84,9 +84,6 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
   }
   const disabled=directory.busy||!!directory.error||opening;
   return <>
-    <FutureHostBoundary page="P02" anchor="library.originalInspector" active={active&&futureHostActive&&!directory.busy&&!directory.error}
-      scope={hostScope} object={libraryDirectoryObject(selected?originalDirectoryPin(selected):null)}
-      objectScope={responseWorkspace(page??null)}/>
     <header><h3>全部原件</h3><span className="stitch-library-loaded-count" aria-live="polite">
       {page?`${pageIndicator}${query?"匹配":"已保存"} ${page.total} 份原件${directory.error?"（上次读取）":""}`:"原件总数待核对"}
     </span></header>
@@ -123,6 +120,9 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
         </article></li>;
       })}
     </ul>
+    <FutureHostBoundary page="P02" anchor="library.originalInspector" active={active&&futureHostActive&&!directory.busy&&!directory.error}
+      scope={hostScope} object={libraryDirectoryObject(selected?originalDirectoryPin(selected):null)}
+      objectScope={responseWorkspace(page??null)}/>
     {page && pageCount>1?<div className="exchange-result-actions" role="group" aria-label="原件目录分页">
       <Button type="button" variant="secondary" disabled={disabled||directory.index===0} onClick={event=>{focusNext.current=event.detail===0;directory.previous();}}>上一页</Button>
       <Button type="button" variant="secondary" disabled={disabled||!page.next_cursor} onClick={event=>{focusNext.current=event.detail===0;directory.next();}}>下一页</Button>

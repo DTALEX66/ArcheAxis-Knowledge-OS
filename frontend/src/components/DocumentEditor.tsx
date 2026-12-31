@@ -358,6 +358,10 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         <button type="button" onClick={()=>void save(comparison.current.version)}>{mergeMode?"明确采用合并稿并按已比较版本保存":"明确保留本稿并按已比较版本保存"}</button>
       </>:null}
     </section>:null}
-    <p className="document-save-status" role={failure ? "alert" : "status"}>正文{documentTitle ? `「${documentTitle}」` : ""}：{status} · 当前已保存版本 {currentVersion.current}</p>
+    <p className="document-save-status" role={failure ? "alert" : "status"}>
+      正文{documentTitle && (blocked.current==="conflict" && onReadConflict
+        ? <span className="aaos-sr-only">「{documentTitle}」</span>
+        : `「${documentTitle}」`)}：{status} · 当前已保存版本 {currentVersion.current}
+    </p>
   </section>;
 }

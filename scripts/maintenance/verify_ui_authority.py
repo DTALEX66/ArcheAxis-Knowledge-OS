@@ -353,7 +353,13 @@ def verify(root=ROOT, reference_only=False, history=False):
     require(header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR"
             and struct.unpack(">II", header[16:24]) ==
                 (source["approved_wallpaper"]["width"], source["approved_wallpaper"]["height"]) == (1672, 941), "exact wallpaper dimensions")
-    exact(root, source["existing_brand"])
+    exact(root, source["existing_brand"])  # historical vector, retained unmodified
+    for role, size in (("symbol", (639, 545)), ("lockup", (1772, 557)), ("app_icon", (639, 639))):
+        png = exact(root, source["silver_brand"][role])
+        with png.open("rb") as stream:
+            header = stream.read(26)
+        require(header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR"
+                and struct.unpack(">II", header[16:24]) == size and header[25] == 6, f"silver brand {role}")
     final_delivery=verify_final_visual_delivery(root,index,info)
     for item in index["reference_inputs"]:
         require(item["role"] == "EXACT_OWNER_VISUAL_SOURCE_REFERENCE_ONLY_NOT_RUNTIME_IMPORT", "donor reference boundary")

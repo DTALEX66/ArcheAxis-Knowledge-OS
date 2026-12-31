@@ -723,6 +723,7 @@ describe("canonical content sample", () => {
     const view=render(<CanonicalLibrarySpace purpose="reader" onReadSource={()=>true}/>);
     await screen.findByRole("button",{name:"打开文档 Choice 0"});
     const root=view.container.querySelector('.stitch-reader-page[data-stitch-library="reader"]')!;
+    expect(root.hasAttribute("data-reader-choice-complete")).toBe(snapshot===count&&!cursor);
     if(compact)expect(root).toHaveAttribute("data-reader-choice-density","confirmed-short");
     else expect(root).not.toHaveAttribute("data-reader-choice-density");
     if(cursor)expect(screen.getByRole("button",{name:"加载更多文档"})).toBeEnabled();
@@ -736,6 +737,65 @@ describe("canonical content sample", () => {
     await waitFor(()=>expect(view.container.querySelector(".stitch-reader-workspace")).not.toBeNull());
     expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="reader"]')).not.toHaveAttribute("data-reader-choice-density");
     expect(view.container.querySelector(".stitch-reader-empty")).toBeNull();
+  });
+
+  it.each([
+    ["complete short history",4,null,4,true],
+    ["short page with next cursor",4,"more",1,false],
+    ["missing snapshot count",undefined,null,1,false],
+    ["incomplete snapshot",9,null,1,false],
+    ["complete larger history",5,null,5,false],
+  ] as const)("only compacts P20 chooser for %s",async(_name,snapshot,cursor,count,compact)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const docs=Array.from({length:count},(_,index)=>({...doc,document_id:`history_choice_${index}`,title:`History Choice ${index}`}));
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{
+      documents:docs,next_cursor:cursor,...(snapshot!==undefined?{snapshot_count:snapshot}:{})
+    }:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="history"/>);
+    const first=await screen.findByRole("button",{name:"打开文档 History Choice 0"});
+    const root=view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')!;
+    expect(root.hasAttribute("data-reader-choice-complete")).toBe(snapshot===count&&!cursor);
+    if(compact)expect(root).toHaveAttribute("data-reader-choice-density","confirmed-short");
+    else expect(root).not.toHaveAttribute("data-reader-choice-density");
+    if(cursor)expect(screen.getByRole("button",{name:"加载更多文档"})).toBeEnabled();
+    expect(screen.getByRole("region",{name:"可滚动历史文档"})).toContainElement(first);
+  });
+  it("never marks selected P20 history as a compact chooser",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="history" initialDocumentId={doc.document_id}/>);
+    await waitFor(()=>expect(view.container.querySelector(".stitch-reader-workspace")).not.toBeNull());
+    expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')).not.toHaveAttribute("data-reader-choice-density");
+    expect(view.container.querySelector(".stitch-reader-empty")).toBeNull();
+  });
+  it("does not compact P20 while refreshing or after a failed document-list refresh",async()=>{
+    const previous=bridge.call.getMockImplementation()!;let refresh=false,rejectRefresh:(error:Error)=>void=()=>{};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="documents_list"){
+        if(refresh)return new Promise((_resolve,reject)=>{rejectRefresh=reject;});
+        return {documents:[doc],next_cursor:null,snapshot_count:1};
+      }
+      return previous(op,payload);
+    });
+    const view=render(<CanonicalLibrarySpace purpose="history"/>);
+    const root=()=>view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]');
+    await waitFor(()=>expect(root()).toHaveAttribute("data-reader-choice-density","confirmed-short"));
+    refresh=true;fireEvent.click(screen.getByRole("button",{name:"刷新资料列表"}));
+    await waitFor(()=>expect(root()).not.toHaveAttribute("data-reader-choice-density"));
+    await act(async()=>{rejectRefresh(new Error("History refresh failed"));});
+    await waitFor(()=>expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(root()).not.toHaveAttribute("data-reader-choice-density");
+  });
+  it("does not compact a P20 chooser while an existing library filter is active",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="library"/>);
+    const search=await screen.findByRole("searchbox",{name:"筛选已加载文档标题与来源"});
+    fireEvent.change(search,{target:{value:"样板"}});
+    expect(search).toHaveValue("样板");
+    view.rerender(<CanonicalLibrarySpace purpose="history"/>);
+    await screen.findByRole("heading",{name:"文档历史",level:2});
+    expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')).not.toHaveAttribute("data-reader-choice-density");
   });
 
   it.each(["archeaxis_imported_course_position","archeaxis_scene_position","unknown-scene-version"] as const)("opens a reserved course position (%s) by envelope identity read-only without creating a false draft",async(namespace)=>{
@@ -1865,6 +1925,9 @@ it("future library seam observes actual directory focus without claiming fixed-b
  render(h.wrap(<MaterialVisit><CanonicalLibrarySpace purpose="library" futureHostActive onReadSource={read}/></MaterialVisit>));
  const original=await screen.findByRole("button",{name:/^打开原件 样板.txt/});
  h.spy.mockClear();fireEvent.focus(original);
+ const summary=document.querySelector("details.future-host-plans");
+ expect(summary?.parentElement).toBe(screen.getByRole("region",{name:"已保存内容列表"}));
+ expect(original.compareDocumentPosition(summary!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
  const c=h.spy.mock.calls.at(-1)![1];expect(c).toMatchObject({page:"P02",anchor:"library.originalInspector",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"source",id:source.source_id,version:{state:"not-read"},readFacts:{declaredRevision:source.source_revision}}});
  expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
  expect(read).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);expect(bridge.call.mock.calls.map(([op])=>op).sort()).toEqual(["documents_list","sources_list"]);
@@ -1881,6 +1944,9 @@ it("future P02 full-source seam uses the actual scoped catalogue pin as director
  fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
  const original=await screen.findByRole("button",{name:/^打开原件 样板.txt/});
  h.spy.mockClear();fireEvent.focus(original);
+ const summary=document.querySelector("details.future-host-plans");
+ expect(summary?.parentElement).toBe(screen.getByRole("region",{name:"全部原件"}));
+ expect(original.compareDocumentPosition(summary!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
  const value=h.spy.mock.calls.at(-1)![1];
  expect(value).toMatchObject({page:"P02",anchor:"library.originalInspector",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"source",id:source.source_id,version:{state:"not-read"},readFacts:{declaredRevision:source.source_revision}}});
  expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});

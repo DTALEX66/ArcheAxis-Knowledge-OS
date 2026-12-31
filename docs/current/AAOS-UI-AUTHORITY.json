@@ -7,7 +7,7 @@
   "entry": "frontend/src/main.tsx",
   "source": "frontend/src",
   "source_index": "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
-  "source_index_sha256": "3b74655d56567dbb7c0ba53624fc6cc3fd0f93c045eae48478f3d481d225ffbd",
+  "source_index_sha256": "81d2559d5fa945bd900f3bdacbf8171e2eec9aaa261f9c0f4e0617cf3a9f70a5",
   "visual_input": "frontend/src/assets/sideglass/approved-lake-orbit.png",
   "visual_input_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
   "visual_input_bytes": 1753871,

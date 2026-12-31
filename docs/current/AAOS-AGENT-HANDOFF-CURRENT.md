@@ -1,15 +1,15 @@
 # AAOS 新会话交接
 
-从 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)、[当前状态](../../PROJECT_CURRENT.md)、[权威入口](../../AUTHORITY.md)、[活动执行](AAOS-ACTIVE-EXECUTION.json)、[最新进度](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 和[替代台账](../../DECISION_SUPERSESSION_LEDGER.yaml)核对阶段。保留有效新提交和未提交成果。 2026-12-30 10:54 用户明确恢复仅云端接手；执行范围以[恢复记录](AAOS-OWNER-RESUME-20261230.json)为准，不启用本地 CODEX 和历史任务。
+从 [SUP-054](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)、[当前状态](../../PROJECT_CURRENT.md)、[权威入口](../../AUTHORITY.md)、[活动执行](AAOS-ACTIVE-EXECUTION.json)、[最新进度](AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 和[替代台账](../../DECISION_SUPERSESSION_LEDGER.yaml)核对阶段。保留有效新提交和未提交成果。 2026-12-30 晚间交回本地独立工作树。[恢复记录](AAOS-OWNER-RESUME-20261230.json)保留早先的云端范围，当前只推进本地定向验收。
 
 <a id="new-chat-prompt"></a>
 ## 新会话可复制提示词
 
 ```text
-只做 AAOS。先核对本地 HEAD、工作树、在途进程和远端。沿 PROJECT_CURRENT.md、AUTHORITY.md、活动指针与唯一执行记录进入 SUP-054 对应阶段。1 沿用 SUP-053 和 Open Design 证据定向修界面，2 上传候选、归档可恢复历史、按保护规则同步三分支，3 定向修复真实门禁并同步。以 integration/aaos-current 与已核实的后继本地工作接续。历史原件沿[目录恢复索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)查阅。模型按用户自选与逐次授权接入，不重跑固定型号纠错。旧岗位、旧任务和额外全量检查均作废。
+只做 AAOS。先核对本地 HEAD、工作树、在途进程和远端。沿 PROJECT_CURRENT.md、AUTHORITY.md、活动指针与唯一执行记录进入 SUP-054 对应阶段。按当晚交接推进受影响界面、Windows 安装生命周期、本机模型和真实门禁。保留本地回执和三分支现状，不上传、不触发 CI。以 integration/aaos-current 与已核实的后继本地工作接续。历史原件沿[目录恢复索引](../DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)查阅。模型按用户自选与逐次授权接入，不重跑固定型号纠错。旧岗位、旧任务和额外全量检查均作废。
 SUP-049 优先于 SUP-048 的窗口要求，恢复 SUP-043。桌面只验默认非最大化 1280×800 和全屏 1920×1080，附加尺寸复核作废。最大化、还原和退出全屏按操作记录。SUP-055 独立左栏候选：工作台、我的资源、资料库、学习库、研究库、AI库、协作左栏纵列；真实二级控件迁左树，折叠后二级覆盖不右移正文，三级仅子抽屉/对象；设置同行右侧唯一折叠，取消个人空间。两种材质同结构、黑色中性炭黑，保留完整品牌和工具。不合流、不发布，不覆盖本体。
 保留 P01–P23、四库、535 项能力位置及其中的 F01–F26。按正式职责解析页面、命令、旧链接、Dock 和恢复。资料库 P02、阅读 P03、导入 P16、历史 P20、我的资源 P23。失效目标明示，禁止挂载旧整页表单。旧计划、截图、失败及附加尺寸均不产生任务。
-只按[现行版本与发布边界](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-version-and-no-release-20261228)及当前授权继续：未来 V0.1 仅规划；本轮不发布、不建发布标签、不改实际版本号。原生操作、真实 Core、模型纠错、移动端、安装、正式安全和人工验收分别记录。不得因既有回执而推定发布、清理或合并许可。
+只按[现行版本与发布边界](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-version-and-no-release-20261228)及当前授权继续：V0.1 BETA 仅作内部测试标识；本轮不发布、不建发布标签、不改实际版本号。原生操作、真实 Core、模型纠错、移动端、安装、正式安全和人工验收分别记录。不得因既有回执而推定发布、清理或合并许可。
 ```
 
 ## 有效索引
