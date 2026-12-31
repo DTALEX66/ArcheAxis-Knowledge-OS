@@ -12,12 +12,13 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import subprocess
-import tomllib
+
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from app.release import load_release_manifest
 from app.workspace.router import _require_desktop_write_request, _require_local_request
 from app.workspace.supervisor import BackendSupervisorState, supervisor
 from shared.config import resolve_runtime_path
@@ -33,11 +34,11 @@ API_CONTRACT = "1.x"
 
 
 def _backend_version() -> str:
-    """Read the version from pyproject.toml (single source of truth)."""
+    """Read the validated packaged product version, including installed wheels."""
     try:
-        with open(_PROJECT_ROOT / "pyproject.toml", "rb") as f:
-            return str(tomllib.load(f)["project"]["version"])
-    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return str(load_release_manifest()["product"]["version"])
+
+    except (OSError, KeyError, RuntimeError, ValueError):
         return "unknown"
 
 

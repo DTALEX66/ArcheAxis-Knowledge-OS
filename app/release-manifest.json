@@ -6,7 +6,7 @@
     "english_name": "ArcheAxis Knowledge",
     "workspace_name": "ArcheAxis Learning Workspace",
     "workspace_english_name": "Human–AI Learning Workspace",
-    "version": "0.6.14",
+    "version": "0.1.0",
     "requires_python": ">=3.11.5"
   },
   "release": {
@@ -24,7 +24,7 @@
   "dependency_lock": {
     "path": "uv.lock",
     "algorithm": "sha256",
-    "digest": "62f11e228fadbdc1693ec3757ccb20aa581e5c1f8941f732f2ee7809d08ac37b",
+    "digest": "a94404abb3282f34e91d584596a8e8359b041f847c282a4a35138a435445cecd",
     "format_version": 1,
     "revision": 14
   },

@@ -54,7 +54,7 @@ def runtime_proof(tmp_path):
     release_file.write_text("# SYNTHETIC: never imported\n", encoding="utf-8")
     manifest = app / "release-manifest.json"
     frozen = {"release": {"status": "unreleased", "channel": "development", "public": False},
-              "product": {"version": "0.6.14"}, "source": {"commit": "unavailable"},
+              "product": {"version": "0.1.0"}, "source": {"commit": "unavailable"},
               "capabilities": {"public_installer": "not_implemented", "local_feature": "available"}}
     raw = json.dumps(frozen).encode()
     manifest.write_bytes(raw)
@@ -65,7 +65,7 @@ def runtime_proof(tmp_path):
     identity_path.write_bytes(identity_raw)
     scope = {"requirement": "local-pinned", "root": root, "Path": Path, "json": json, "hashlib": hashlib,
              "release": SimpleNamespace(__file__=str(release_file), load_artifact_release_identity=lambda: None),
-             "summary": {"status": "unreleased", "version": "0.6.14", "channel": "development",
+             "summary": {"status": "unreleased", "version": "0.1.0", "channel": "development",
                          "public": False, "source_commit": "unavailable"},
              "capabilities": copy.deepcopy(frozen["capabilities"]),
              "sys": SimpleNamespace(argv=["probe", str(root), "synthetic-data", "seed", "local-pinned",
@@ -132,7 +132,7 @@ def test_existing_ci_and_release_requirements_remain_enforced(requirement):
     probe = embedded_probe()
     validation = "summary, capabilities = " + probe.split("summary, capabilities = ", 1)[1].split("record_path = ", 1)[0]
     code = compile(validation, str(VERIFIER) + "::existing-requirements", "exec")
-    expected = {"version": "0.6.14", "tag": "v0.6.14", "source_commit": "a" * 40,
+    expected = {"version": "0.1.0", "tag": "v0.1.0", "source_commit": "a" * 40,
                 "status": "qualified" if requirement == "candidate" else "released", "public": requirement == "release"}
     capability = "available" if requirement == "release" else "unavailable"
     def validate(summary, state=capability, sha="a" * 40):
