@@ -53,7 +53,7 @@ def runtime_proof(tmp_path):
     release_file = app / "release.py"
     release_file.write_text("# SYNTHETIC: never imported\n", encoding="utf-8")
     manifest = app / "release-manifest.json"
-    frozen = {"release": {"status": "unreleased", "channel": "development", "public": False},
+    frozen = {"release": {"status": "unreleased", "channel": "beta", "public": False},
               "product": {"version": "0.1.0"}, "source": {"commit": "unavailable"},
               "capabilities": {"public_installer": "not_implemented", "local_feature": "available"}}
     raw = json.dumps(frozen).encode()
@@ -65,7 +65,7 @@ def runtime_proof(tmp_path):
     identity_path.write_bytes(identity_raw)
     scope = {"requirement": "local-pinned", "root": root, "Path": Path, "json": json, "hashlib": hashlib,
              "release": SimpleNamespace(__file__=str(release_file), load_artifact_release_identity=lambda: None),
-             "summary": {"status": "unreleased", "version": "0.1.0", "channel": "development",
+             "summary": {"status": "unreleased", "version": "0.1.0", "channel": "beta",
                          "public": False, "source_commit": "unavailable"},
              "capabilities": copy.deepcopy(frozen["capabilities"]),
              "sys": SimpleNamespace(argv=["probe", str(root), "synthetic-data", "seed", "local-pinned",

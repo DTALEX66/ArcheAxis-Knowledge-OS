@@ -456,7 +456,8 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
     put(tmp_path / "src-tauri/tauri.conf.json", b'{"bundle":{"resources":{"old-runtime":"runtime"}}}')
     nsis_root = tmp_path / "source-nsis"
     nsis_row = put(nsis_root / "makensis.exe")
-    consumers = {"tool_trees": {"nsis": {"path": str(nsis_root), "files": {"makensis.exe": nsis_row}}}}
+    consumers = {"product": {"version": "0.1.0", "channel": "beta"},
+                 "tool_trees": {"nsis": {"path": str(nsis_root), "files": {"makensis.exe": nsis_row}}}}
     monkeypatch.setattr(local, "bundle_consumer_inventory", lambda *args:
                         {} if failure == "consumer" and calls else copy.deepcopy(consumers))
     output, context, report, measures, pointer, baseline = pinned_growth_fixture(tmp_path, monkeypatch)
@@ -492,7 +493,7 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
         assert overlay["bundle"]["resources"]["old-runtime"] is None
         assert kwargs["env"]["CARGO_TARGET_DIR"] == str(output / "target")
         assert kwargs["cwd"] == tmp_path / "src-tauri"
-        put(output / "target/release/bundle/nsis/new.exe")
+        put(output / "target/release/bundle/nsis/ArcheAxis Knowledge_0.1.0_x64-setup.exe")
         if failure == "patch":
             put(output / "target/release/ArcheAxis.exe", b"patched")
         if reuse:
@@ -586,6 +587,11 @@ def test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkey
     receipt = json.loads((output / "packaging-receipt.json").read_text())
     assert receipt["installed_qualification"] == "NOT_RUN"
     assert receipt["status"] == ("FAIL" if failure else "LOCAL_PACKAGING_PASS")
+    if not failure:
+        expected_name = "ArcheAxis Knowledge_V0.1 BETA（内部测试版）_0.1.0_x64-setup.exe"
+        labelled = Path(receipt["installer"]["path"])
+        assert labelled.name == expected_name and list(labelled.parent.glob("*.exe")) == [labelled]
+        assert receipt["product"] == {"version": "0.1.0", "channel": "beta"}
     if failure in {"precopy", "growth", "short"}:
         assert calls == [] and receipt["cli_started"] is False and receipt["exit_code"] is None
         assert receipt["stage"] == "PAYLOAD_COPY" and receipt["error_type"] == "ValueError"
@@ -664,10 +670,14 @@ def test_windows_real_long_directory_payload_copy(tmp_path, monkeypatch):
     test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkeypatch, None)
 
 
-@pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external"])
+@pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external", "implicit", "downgrade", "version"])
 def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mutation):
-    config = {"build": {"frontendDist": "not-present"}, "bundle": {"icon": ["icons/icon.ico"],
-              "useLocalToolsDir": True, "windows": {"webviewInstallMode": {"type": "skip"}}}}
+    config = {"version": "0.1.0", "build": {"frontendDist": "not-present"}, "bundle": {"icon": ["icons/icon.ico"],
+              "useLocalToolsDir": True, "windows": {"allowDowngrades": False, "webviewInstallMode": {"type": "skip"}}}}
+    put(tmp_path / "app/release-manifest.json", json.dumps({
+        "product": {"version": "0.1.0"},
+        "release": {"channel": "beta", "public": False, "status": "unreleased"},
+    }).encode())
     config_path = tmp_path / "src-tauri/tauri.conf.json"
     icon = tmp_path / "src-tauri/icons/icon.ico"
     put(icon)
@@ -687,7 +697,13 @@ def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mu
         config["build"]["beforeBundleCommand"] = "forbidden"
     elif mutation == "external":
         config["bundle"]["externalBin"] = ["unbound"]
-    if mutation in {"hook", "external"}:
+    elif mutation == "implicit":
+        del config["bundle"]["windows"]["allowDowngrades"]
+    elif mutation == "downgrade":
+        config["bundle"]["windows"]["allowDowngrades"] = True
+    elif mutation == "version":
+        config["version"] = "0.1.1"
+    if mutation in {"hook", "external", "implicit", "downgrade", "version"}:
         put(config_path, json.dumps(config).encode())
         with pytest.raises(ValueError):
             local.bundle_consumer_inventory(tmp_path, node)

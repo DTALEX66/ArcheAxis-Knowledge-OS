@@ -600,6 +600,7 @@ if requirement == "local-pinned":
                         "channel": frozen["release"]["channel"], "public": frozen["release"]["public"],
                         "source_commit": frozen["source"]["commit"]}
     assert summary == expected_summary and summary["public"] is False, "local runtime summary changed"
+    assert summary["status"] == "unreleased" and summary["channel"] == "beta", "expected a private beta"
     assert capabilities == frozen["capabilities"] and capabilities["public_installer"] != "available"
 elif requirement == "candidate":
     assert summary["status"] == "qualified" and summary["tag"] == "v0.1.0" and summary["public"] is False
@@ -619,6 +620,9 @@ try:
         return body
     version = call("GET", "/api/v1/system/version")
     assert version["runtime"] == "archeaxis-api" and version["contract"] == "0.1.0-outline"
+    assert version["product"]["version"] == summary["version"], "Core product version mismatch"
+    if summary["status"] == "unreleased":
+        assert version["product"]["channel"] == summary["channel"], "Core and Worker channels differ"
     assert type(version["schema_version"]) is int and version["schema_version"] > 0
     assert version["launch_protocol"] == "archeaxis.desktop-launch/v2" and version["actor"] == "human"
     assert Path(version["workspace_db"]).samefile(data / "archeaxis.sqlite"), "Core version workspace_db does not identify the installed user database"
@@ -652,7 +656,7 @@ try:
         record_path.write_text(json.dumps(current, ensure_ascii=False), encoding="utf-8")
     else:
         assert current == saved, "installed Core persistent readback changed"
-    result = {"product_version": summary["version"], "runtime": version["runtime"], "schema_version": version["schema_version"],
+    result = {"product_version": summary["version"], "core_product": version["product"], "runtime": version["runtime"], "schema_version": version["schema_version"],
               "job_id": job, "mode": mode, "imports": modules, "profile_python": str(profile["python"]), "release": summary}
 finally:
     if child is not None:
@@ -996,6 +1000,8 @@ try {
         core_sha256 = $initialIdentity.core_sha256
         runtime_manifest_sha256 = $initialIdentity.runtime_manifest_sha256
         product_version = $initialProof.product_version
+        product_channel = $initialProof.release.channel
+        core_product = $initialProof.core_product
         core_schema_version = $initialProof.schema_version
         persisted_job = $initialProof.job_id
         graceful_shutdown = $true

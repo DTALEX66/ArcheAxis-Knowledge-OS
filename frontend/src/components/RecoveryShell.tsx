@@ -1,3 +1,4 @@
+import { productEdition } from "../presentation/productIdentity";
 import { useEffect, useRef, useState } from "react";
 import {
   exitRecoveryApplication,
@@ -221,7 +222,7 @@ export function RecoveryShell({
           <section className="recovery-state-panel" aria-label="恢复状态">
           <div className="recovery-heading">
             <div>
-              <p className="recovery-kicker">本地桌面恢复</p>
+              <p className="recovery-kicker">本地桌面恢复 · {productEdition}</p>
               <h1 id="recovery-title">恢复工作台</h1>
             </div>
             <AaosStatusBadge tone={unverifiedReady || restoreStatusUnknown ? "warning" : status.state === "ready" ? "success" : status.state === "failed" ? "danger" : "warning"}>

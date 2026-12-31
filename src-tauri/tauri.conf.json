@@ -27,6 +27,8 @@
   "bundle": {
     "active": true,
     "useLocalToolsDir": true,
+    "shortDescription": "星环知识系统 / ArcheAxis Knowledge · V0.1 BETA（内部测试版）",
+    "copyright": "V0.1 BETA（内部测试版） · Copyright (c) 2026 ArcheAxis Knowledge OS Contributors",
     "windows": {
       "allowDowngrades": false,
       "webviewInstallMode": {

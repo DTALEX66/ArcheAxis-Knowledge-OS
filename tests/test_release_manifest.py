@@ -29,7 +29,7 @@ def test_release_manifest_is_packaged_truth_and_matches_dependency_lock() -> Non
     assert load_release_manifest() == manifest
     assert manifest["release"] == {
         "status": "unreleased",
-        "channel": "development",
+        "channel": "beta",
         "public": False,
     }
     assert manifest["product"]["version"] == "0.1.0"
@@ -66,7 +66,7 @@ def test_release_manifest_is_packaged_truth_and_matches_dependency_lock() -> Non
     assert safe_release_summary() == {
         "status": "unreleased",
         "version": "0.1.0",
-        "channel": "development",
+        "channel": "beta",
         "public": False,
         "source_commit": "unavailable",
     }
@@ -652,7 +652,7 @@ def test_release_truth_documents_preserve_historical_and_source_manifest_truth()
     # concise navigation or historical prose about older public releases.
     manifest = json.loads((root / "app/release-manifest.json").read_text(encoding="utf-8"))
     assert manifest["release"] == {
-        "status": "unreleased", "channel": "development", "public": False,
+        "status": "unreleased", "channel": "beta", "public": False,
     }
     assert manifest["source"]["commit"] == "unavailable"
     assert manifest["source"]["tree"] == "unavailable"

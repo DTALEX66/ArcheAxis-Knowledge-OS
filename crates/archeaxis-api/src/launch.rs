@@ -603,6 +603,7 @@ async fn authenticate(State(session): State<Session>, request: Request, next: Ne
     }
     if request.method() == Method::GET && request.uri().path() == "/api/v1/system/version" {
         let mut version = serde_json::json!({"runtime":"archeaxis-api","contract":"0.1.0-outline",
+            "product":crate::product_identity(),
             "schema_version":archeaxis_store_sqlite::SCHEMA_VERSION,
             "sqlite_version":session.sqlite_version,
             "session_id":session.launch.session_id,"workspace_db":session.workspace_db});

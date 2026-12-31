@@ -391,6 +391,7 @@ def health():
         "status": "ok",
         "system": "ArcheAxis-Knowledge-OS",
         "version": str(load_release_manifest()["product"]["version"]),
+        "channel": load_release_manifest()["release"]["channel"],
         "endpoints": _http_route_counts(),
         "stats": {
             "documents": _c("kb_documents"),
@@ -678,6 +679,7 @@ graph TB
     Search-->SQLite; Search-->VecDB; Garden-->GraphDB; Review-->SQLite; SQLite-->Backup
 ```""",
         "version": str(load_release_manifest()["product"]["version"]),
+        "channel": load_release_manifest()["release"]["channel"],
         "measurement_note": "Module and test counts are intentionally not embedded.",
     }
 

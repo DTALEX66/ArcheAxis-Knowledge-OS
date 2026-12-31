@@ -1,3 +1,4 @@
+import { productEdition } from "../presentation/productIdentity";
 import { UiHostContractPanel } from "../components/UiHostContractPanel";
 import { LayoutPreferencesPanel } from "../components/LayoutPreferencesPanel";
 import { ModelConfigurationPanel } from "../components/ModelConfigurationPanel";
@@ -242,6 +243,7 @@ export function SettingsSpace() {
         {stage === "welcome" && (
           <div className="setup-card">
             <h4>欢迎使用星环知识系统</h4>
+            <p>{productEdition}</p>
             <p className="muted" style={{ marginBottom: 16 }}>先选择四库的位置，系统会在创建前检查路径可写性与可用空间。</p>
             <button type="button" className="primary" onClick={() => setStage("mode")}>开始设置</button>
           </div>

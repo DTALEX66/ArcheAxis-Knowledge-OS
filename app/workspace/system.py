@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import subprocess
-
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -37,7 +36,6 @@ def _backend_version() -> str:
     """Read the validated packaged product version, including installed wheels."""
     try:
         return str(load_release_manifest()["product"]["version"])
-
     except (OSError, KeyError, RuntimeError, ValueError):
         return "unknown"
 

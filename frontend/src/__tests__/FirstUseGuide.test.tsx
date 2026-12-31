@@ -19,6 +19,7 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     view.rerender(<FirstUseGuide onPage={onPage} enabled autoOpen/>);
     expect(await screen.findByRole("dialog", { name: "首次使用引导" })).toBeInTheDocument();
+    expect(screen.getByText("V0.1 BETA（内部测试版）")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "暂时跳过，暂停并关闭首次使用引导" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     view.rerender(<FirstUseGuide onPage={onPage} enabled={false}/>); view.rerender(<FirstUseGuide onPage={onPage} enabled/>);

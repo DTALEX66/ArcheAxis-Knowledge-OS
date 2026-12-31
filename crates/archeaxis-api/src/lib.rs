@@ -449,6 +449,21 @@ async fn with_store(
     }
 }
 
+// Product metadata comes from the same manifest shipped in the Python wheel.
+// It is independent of the HTTP contract and the database schema.
+fn product_identity() -> &'static serde_json::Value {
+    static PRODUCT: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
+        let manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../../../app/release-manifest.json"))
+                .expect("invalid bundled product manifest");
+        serde_json::json!({
+            "version": manifest["product"]["version"],
+            "channel": manifest["release"]["channel"],
+        })
+    });
+    &PRODUCT
+}
+
 async fn system_version(State(state): State<AppState>) -> axum::response::Response {
     with_store(state, |conn| {
         let sqlite_version: String =
@@ -461,6 +476,7 @@ async fn system_version(State(state): State<AppState>) -> axum::response::Respon
         Json(serde_json::json!({
             "runtime": "archeaxis-api",
             "contract": "0.1.0-outline",
+            "product": product_identity(),
             "schema_version": archeaxis_store_sqlite::SCHEMA_VERSION,
             "sqlite_version":sqlite_version,
         }))
