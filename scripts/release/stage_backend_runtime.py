@@ -1900,10 +1900,10 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
         total += generated
     with growth.batch(args.out.absolute(), inputs, total, context, unknown_output=_runtime_preparer is not None,
                       interpreter_binding=getattr(args, "_interpreter_binding", None)):
-        return _stage(args, _runtime_preparer=_runtime_preparer, _runtime_environment=_runtime_environment)
+        return _stage(args, inputs=inputs, _runtime_preparer=_runtime_preparer, _runtime_environment=_runtime_environment)
 
 
-def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
+def _stage(args, *, inputs: dict, _runtime_preparer=None, _runtime_environment=None):
     detector_plan = getattr(args, "_detector_plan", None)
     practice_plan = getattr(args, "_practice_plan", None)
     openmaic_plan = getattr(args, "_openmaic_plan", None)
