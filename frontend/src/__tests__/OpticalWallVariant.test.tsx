@@ -41,7 +41,7 @@ describe("built-in dynamic wallpaper DOM ownership across real React effects",()
     vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockImplementation(function(this:HTMLCanvasElement) {
       if(!contexts.has(this))contexts.set(this,{fillRect:vi.fn(),drawImage});
       return contexts.get(this) as unknown as CanvasRenderingContext2D;
-    } as typeof HTMLCanvasElement.prototype.getContext);
+    });
     vi.spyOn(HTMLMediaElement.prototype,"play").mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype,"pause").mockImplementation(()=>{});
     vi.spyOn(HTMLMediaElement.prototype,"load").mockImplementation(()=>{});
