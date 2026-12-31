@@ -10,7 +10,7 @@ concurrency:
 jobs:
   mac-native-compile:
     if: ${{ github.run_attempt == 1 }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -82,7 +82,7 @@ jobs:
           printf 'Core compile: %s\nSupervisor compile: %s\nTauri no-bundle diagnostic: %s\nFormal signed bundle, real Mac launch/Keychain/provider/runtime, notarization: HOLD / NOT_RUN.\n' "$CORE" "$SUPERVISOR" "$HOST" >> "$GITHUB_STEP_SUMMARY"
   simulator-safari:
     if: ${{ github.run_attempt == 1 }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 28
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
