@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const [repoArg,pdfArg]=process.argv.slice(2)
 assert.ok(repoArg&&pdfArg,'usage: node fixture.mjs <exact repo/git-dir> <existing pdfjs-dist root>')
 const repo=resolve(repoArg),pdf=resolve(pdfArg)
-const tree='885f06da0fb9661957638d68f8a7566d7a849f46'
+const tree='26ec4a11f8d2077f5fcbca6e90702f8c1481801e'
 const stage=name=>console.error(JSON.stringify({fixture_stage:name,at:new Date().toISOString()}))
 const run=(...args)=>execFileSync('git',['-C',repo,...args],{maxBuffer:20e6,timeout:60000})
 stage('resolve_commit')

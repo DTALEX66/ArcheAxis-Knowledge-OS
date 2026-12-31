@@ -1,4 +1,4 @@
-name: AAOS isolated post-Intel Mac Host and iOS exact f308b5ea diagnostic
+name: AAOS isolated Mac Host compile-only exact 26ec4a11 diagnostic
 on:
   push:
     branches: [diagnostic/aaos-mac-ios-32693091-once]
@@ -11,7 +11,7 @@ jobs:
   mac-native-compile:
     if: ${{ github.run_attempt == 1 }}
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -49,48 +49,17 @@ jobs:
           items=["native/archeaxis-api","native/aaos-posix-supervisor","Frameworks/Python.framework","workers","shared","backend-runtime-manifest.json"]
           print(json.dumps({"resourcePresenceOnly":{x:(root/x).exists() for x in items},"productionStage":"HOLD_NO_VERIFIED_MAC_STAGING_AND_SIGNING","signedBundle":"NOT_RUN","note":"Windows staging contract is not a Mac runtime producer."}))
           PY_INNER
-      - name: Existing Tauri Host native no-bundle diagnostic (no install, signing or package)
+      - name: Native Host compile-only diagnostic (real frontend, no runtime, signing or package)
         id: host
         if: ${{ !cancelled() && steps.identity.outcome == 'success' && steps.npm.outcome == 'success' }}
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           set -eu
           unset ARCHEAXIS_MAC_SIGNING_TEAM_ID ARCHEAXIS_MAC_RUNTIME_MANIFEST_SHA256 AAOS_MAC_KEYCHAIN_ACCESS_GROUP
-          npm --prefix frontend run tauri -- build --no-bundle -- --locked
+          python3 scripts/ci/aaos_mac_ios_32693091/compile_host_only.py
       - name: Report native diagnostic scope
         if: ${{ always() }}
         env:
           HOST: ${{ steps.host.outcome }}
         run: |
-          printf 'Prior Intel Core/supervisor build evidence: run 52982941610 (historical source; not rerun here).\nTauri Host no-bundle diagnostic: %s\nFormal signed bundle, real Mac launch/Keychain/provider/runtime, notarization: HOLD / NOT_RUN.\n' "$HOST" >> "$GITHUB_STEP_SUMMARY"
-  simulator-safari:
-    if: ${{ github.run_attempt == 1 }}
-    runs-on: macos-26-intel
-    timeout-minutes: 46
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
-        with:
-          node-version: "22"
-          package-manager-cache: false
-      - name: Verify exact source and preinstalled tools
-        run: |
-          set -eu
-          python3 scripts/ci/aaos_mac_ios_32693091/verify_identity.py
-          xcodebuild -version
-          /usr/bin/safaridriver --version
-          xcrun simctl list devices available
-      - name: Install locked PDF.js and frontend dependencies
-        timeout-minutes: 6
-        run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
-      - name: Actual iPhone and iPad Simulator Safari probe (one each)
-        timeout-minutes: 40
-        run: python3 scripts/ci/aaos_mac_ios_32693091/run_simulators.py "$RUNNER_TEMP/aaos-ios-receipts" --runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 --target both
-      - name: Report simulator scope
-        if: ${{ always() }}
-        run: |
-          printf 'Simulator Safari only; synthetic visuals. No physical device, installed PWA or full mobile release claim. Missing automation permission/runtime is HOLD.\n' >> "$GITHUB_STEP_SUMMARY"
-          if test -f "$RUNNER_TEMP/aaos-ios-receipts/summary.json"; then cat "$RUNNER_TEMP/aaos-ios-receipts/summary.json" >> "$GITHUB_STEP_SUMMARY"; fi
+          printf 'Prior Intel Core/supervisor build evidence: run 52982941610 (historical source; not rerun here).\nTauri Host compile-only diagnostic: %s\nFormal signed bundle, real Mac launch/Keychain/provider/runtime, notarization: HOLD / NOT_RUN.\n' "$HOST" >> "$GITHUB_STEP_SUMMARY"

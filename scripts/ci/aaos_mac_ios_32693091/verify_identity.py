@@ -1,12 +1,12 @@
 """Verify exact one-run source identity without printing any environment secrets."""
 import hashlib,json,pathlib,subprocess,os,tempfile
-base="56a9ed33462954d316b21382a5fc4d2f0f02b57b"
-tree="885f06da0fb9661957638d68f8a7566d7a849f46"
+base="8d8ecf9939a98e87794ddfd5fcd400830f5403c9"
+tree="26ec4a11f8d2077f5fcbca6e90702f8c1481801e"
 p="scripts/ci/aaos_mac_ios_32693091/"
-expected={".github/workflows/aaos-mac-ios-diagnostic-32693091.yml", *(p+n for n in ("fixture.mjs","safari_simulator.py","verify_identity.py","run_simulators.py"))}
+expected={".github/workflows/aaos-mac-ios-diagnostic-32693091.yml", *(p+n for n in ("fixture.mjs","safari_simulator.py","verify_identity.py","run_simulators.py","compile_host_only.py"))}
 def git(*args):return subprocess.check_output(["git",*args],text=True).strip()
 # The GitData API may assign different commit metadata while preserving the
-# exact authorized production tree. Independently strip only these five
+# exact authorized production tree. Independently strip only these six
 # diagnostic files in a private temporary index and verify the entire tree.
 assert all(git("ls-files","--",name)==name for name in expected)
 with tempfile.TemporaryDirectory() as tmp:

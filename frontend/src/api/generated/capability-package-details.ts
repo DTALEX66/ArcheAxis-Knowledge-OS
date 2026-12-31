@@ -44,7 +44,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "pyproject.toml",
-      "sha256": "169e052277b59a2418e6231808a66c4374296293781aa6553a94db617abfced6"
+      "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
     },
     {
       "path": "scripts/contracts/check_capability_package_details.mjs",
@@ -64,7 +64,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "uv.lock",
-      "sha256": "5ddb467491540e4d7cea28572b3a08eb9adfd0fe7e8cecc24291c67a93a3439b"
+      "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
     }
   ],
   "entries": [
