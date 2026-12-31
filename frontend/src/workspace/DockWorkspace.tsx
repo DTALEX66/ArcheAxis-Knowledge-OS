@@ -17,6 +17,24 @@ import { DocumentBusinessSessions,DocumentBusinessProvider } from "./documentSes
 import { WorkspaceController,layoutPresets } from "./WorkspaceController";
 import { desktopLayoutTransport } from "./layoutPort";
 import { captureLayout,restoreLayout,layoutFitsSurface,tabbedLayout } from "./dockLayout";
+// WebView2 reports an intermediate size while entering fullscreen. Dockview
+// writes to descendants, so never do that in the ResizeObserver delivery loop.
+// Read the live box once per frame to avoid replaying an old rail width.
+function observeDockBox(element:HTMLElement,measure:()=>void) {
+ let frame:number|undefined;
+ const observer=new ResizeObserver(()=>{
+  if(frame!==undefined)return;
+  frame=requestAnimationFrame(()=>{
+   frame=undefined;
+   if(element.isConnected)measure();
+  });
+ });
+ observer.observe(element);
+ return ()=>{
+  observer.disconnect();
+  if(frame!==undefined)cancelAnimationFrame(frame);
+ };
+}
 type ViewProps=ComponentProps<typeof SpaceView>;
 const learningAnnouncement: NonNullable<ComponentProps<typeof DockviewReact>["getAnnouncement"]> = ({panel,kind}) => {
   if (!["06","07","11","12"].includes(panel.id)) return undefined;
@@ -129,8 +147,8 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
     if(height>0)host.style.setProperty("--aaos-host-block-size",`${height}px`);
     else host.style.removeProperty("--aaos-host-block-size");
   };
-  measureHost();const hostObserver=new ResizeObserver(measureHost);hostObserver.observe(host);
-  const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{hostObserver.disconnect();host.style.removeProperty("--aaos-host-scrollbar-inline");host.style.removeProperty("--aaos-host-block-size");visibility.dispose();if(parking.current&&host.parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
+  measureHost();const stopMeasuring=observeDockBox(host,measureHost);
+  const activate=()=>{activations.current.set(panelId,(activations.current.get(panelId)??0)+1);refresh(v=>v+1);};const visibility=panel.api.onDidVisibilityChange(event=>{if(event.isVisible)activate();else refresh(v=>v+1);});if(panel.api.isVisible)activate();return()=>{stopMeasuring();host.style.removeProperty("--aaos-host-scrollbar-inline");host.style.removeProperty("--aaos-host-block-size");visibility.dispose();if(parking.current&&host.parentElement===container)registry.park(panelId,parking.current);};},[panelId]);return <div className="dock-slot" ref={slot}/>;}}),[registry]);
  const viewPage=(host:string)=>retained.current.get(host)?.uiPageId;
  const viewFor=(panelId:string,requested=panelId):ViewProps=>{
   const saved=retained.current.get(panelId);if(saved)return saved;
@@ -189,11 +207,11 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
  // Sidebar changes commit React's grid first; Dockview must receive the same
  // width before painting, rather than briefly retaining the collapsed width.
  const sizing=useRef(false);
- const syncSurface=useRef<(observed?:{width:number;height:number})=>void>(()=>{});
- syncSurface.current=observed=>{
+ const syncSurface=useRef<()=>void>(()=>{});
+ syncSurface.current=()=>{
   const host=surface.current,dock=api.current;
   if(!host||!dock||!mounted.current||sizing.current)return;
-  const width=observed?.width??host.clientWidth,height=observed?.height??host.clientHeight;
+  const width=host.clientWidth,height=host.clientHeight;
   if(width<=0||height<=0)return;
   if(surfaceSize.current.width===width&&surfaceSize.current.height===height&&dock.width===width&&dock.height===height)return;
   sizing.current=true;
@@ -211,11 +229,7 @@ function WorkspaceDockSession(props:Props&{workspaceId:string;epoch:string}){
   if(!ready||!surface.current)return;
   const host=surface.current;
   syncSurface.current();
-  const observer=new ResizeObserver(entries=>{
-   const entry=entries[0];if(entry)syncSurface.current(entry.contentRect);
-  });
-  observer.observe(host);
-  return()=>observer.disconnect();
+  return observeDockBox(host,()=>syncSurface.current());
  },[ready]);
  useLayoutEffect(()=>{if(ready)syncSurface.current();},[ready,shellRailCollapsed]);
  const open=(panelId:string,direction?:"right"|"below",notify=true)=>{
