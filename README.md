@@ -1,84 +1,107 @@
-# 星环知识系统 | ArcheAxis Knowledge
+<div align="center">
 
-**V0.1 BETA · 内测版筹备中 / Coming soon**
+<img src="./docs/assets/aaos-beta-banner.svg" alt="ArcheAxis Knowledge · V0.1 BETA · Coming soon" width="100%">
 
-> 为个人学习、知识管理与研究而设计的本地优先开源工作台。首个内测版正在进行安装、业务和数据可靠性验收，尚未公开发布。
+# 星环知识系统
 
-星环知识系统（AAOS）希望让人和 AI 在同一套可信的知识材料上双向学习：让人更好地整理、理解、研究和复习，让 AI 在用户授权下复用经过核对的知识，并通过反馈持续纠正。
+**让知识不止于收藏，而是成为可以持续学习、研究与复用的能力。**
 
-## 产品特点
+本地优先 · 人机双向学习 · 自由研究 · 开源
 
-- **本地优先**：资料、笔记和知识对象以本地管理为基础；普通内容操作不要求联网或配置云端模型。
-- **原件与版本**：保留资料原件、来源、固定版本及精确位置，支持回查、对照与修订。
-- **自由学习与研究**：学习、研究和知识复用可独立进行，不强制每份资料经过固定流程。
-- **模型由用户选择**：目标是支持本地、云端、自托管模型与合法的供应商接入；各类真实模型能力按独立验证结果开放。
-- **开放与可持续**：社区源码采用 MIT 许可，第三方组件、字体、运行时与素材按各自许可证和分发条件管理。
+`V0.1 BETA`　·　**内测版筹备中 / Coming soon**
 
-## 工作空间
+[项目定位](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/truth/PRODUCT_IDENTITY_V2.md)　·　[当前开发](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current)　·　[反馈与建议](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/issues)　·　[MIT License](LICENSE)
 
-| 入口 | 产品职责 |
-| --- | --- |
-| 工作台 | 最近使用、续读与个人学习计划 |
-| 我的资源 | 跨库统一索引、收藏与共性管理 |
-| 资料库 | 原件、阅读与整理、版本、来源和引用 |
-| 学习库 | 学习讲解、课件、练习、反馈与复习 |
-| 研究库 | 研究材料、主张、证据核对与关联 |
-| AI 库 | 知识候选、授权采用、实际使用与纠正 |
-| 协作 | 协作与成果交接的能力入口 |
-
-资料库、学习库、研究库与 AI 库是四个主要业务库。工作台和我的资源用于组织与聚合，并非额外的独立知识库。上表介绍产品设计范围，不代表每项能力已通过发布验收。
-
-## V0.1 BETA 发布计划
-
-| 平台 | 当前状态 |
-| --- | --- |
-| Windows | 首个内测目标；已进行真实安装、数据保存与重启读回验证，最新修复候选仍在构建与原生复验。 |
-| macOS | 原生宿主及跨平台依赖适配进行中；尚未建立完整安装版资格。 |
-| 手机与平板 | 移动 PWA/便携伴侣候选验证中；原生设备与离线行为按平台分别验收。 |
-
-**当前没有公开内测安装包。** 内测交付以实际验收、已知限制和官方发布说明为准；历史构建、标签或发布记录不代表 V0.1 BETA 已发布。安全、版权、第三方分发许可及可信发行链尚在核验，请勿将内部候选用于不可信资料或正式生产。
-
-公开发布后，安装入口、适用平台及校验信息将明确公布于此仓库。欢迎关注项目进展与反馈。
-
-## 架构与开发
-
-```
-React / TypeScript / Vite
-           ↓
-     Tauri 2 宿主
-           ↓
- Rust Core（SQLite / CAS）
-           ↓
-隔离 Python Workers 与适配服务
-```
-
-- [当前开发线](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current)
-- [项目接手及权威入口](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/PROJECT_CURRENT.md)
-- [产品定位](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/truth/PRODUCT_IDENTITY_V2.md) · [能力蓝图](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/current/AAOS-CAPABILITY-BLUEPRINT.md)
-- [运行和交付索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md) · [目录权威索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/DIRECTORY_AUTHORITY_INDEX.md)
-- [前端](frontend/) · [原生宿主](src-tauri/) · [Rust Core](crates/) · [Python Workers](services/python-workers/)
-
-## 仓库治理
-
-| 分支 | 作用 |
-| --- | --- |
-| [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 受保护的公共主线与正式发行入口。当前尚未发布 V0.1 BETA。 |
-| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 当前开发、整合及恢复入口；候选仍需独立验证。 |
-| [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史保全与恢复，不作为当前开发或发布依据。 |
-
-[旧版 README（2026-12-26 冻结记录）](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0/README.md) 保留此前技术说明、历史路径及验收入口，不在此重复。
-
-## 参与贡献
-
-欢迎通过 [Issues](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/issues) 提出意见、反馈问题或参与讨论。贡献前请阅读 [贡献指南](docs/CONTRIBUTING.md) 与 [安全政策](SECURITY.md)。
-
-## 开源许可
-
-本项目社区源码采用 [MIT License](LICENSE)。第三方组成部分遵守各自许可证及声明，详见 [第三方声明](THIRD_PARTY_NOTICES.md)；源码许可不自动涵盖第三方模型、素材、运行时或商标的权利。
+</div>
 
 ---
 
-**星环知识系统 · ArcheAxis Knowledge**  
+## 一个人，也拥有一套持续成长的知识系统
+
+星环知识系统 **ArcheAxis Knowledge（AAOS）**，面向个人学习者、研究者与知识工作者。它以本地资料为基础，将整理、阅读、学习、研究和 AI 知识复用放入同一个有据可查的工作环境。
+
+不是让每一份资料都被迫走完一套流程，而是把选择权还给使用者。
+
+<table>
+<tr>
+<td width="33%"><h3>01　知识由你掌握</h3><p>以本地数据为基础，保留原件、固定版本与精确位置。随时追溯知识从何而来。</p></td>
+<td width="33%"><h3>02　学习与研究自由进行</h3><p>从阅读、复习到自主研究，在需要时连接资料、主张、证据和结论。</p></td>
+<td width="33%"><h3>03　人与 AI 共同学习</h3><p>用户授权后让 AI 复用可信知识，模型由用户选择，支持持续反馈与纠正的设计方向。</p></td>
+</tr>
+</table>
+
+## 一套工作空间 · 四个业务库
+
+| 功能入口 | 设计目标 |
+| :--- | :--- |
+| **工作台** | 最近使用、续读与个人学习计划 |
+| **我的资源** | 跨库统一索引、收藏和共性管理 |
+| **资料库** | 原件、阅读编辑、版本、来源与引用 |
+| **学习库** | 学习讲解、课件、练习、反馈与复习 |
+| **研究库** | 研究材料、主张、证据核对与关联 |
+| **AI 库** | 知识候选、授权采用、实际使用与纠正 |
+| **协作** | 协作与成果交接的能力入口 |
+
+四个主要业务库为资料库、学习库、研究库与 AI 库；工作台、我的资源承担组织与聚合职责。以上为产品设计范围，不表示所有细项已通过发行验收。
+
+---
+
+## V0.1 BETA · 首次内测
+
+> **即将推出，尚未公开发布。** 此版本以真实安装、业务闭环与数据可靠性为验收目标，发行以正式公告及实际通过的验证范围为准。
+
+| 平台 | 进度 |
+| :--- | :--- |
+| **Windows** | 内测首发目标 · 最新候选正在构建与原生复验 |
+| **macOS** | 原生宿主及依赖适配中 · 尚未取得完整安装版资格 |
+| **手机 / 平板** | PWA 与移动伴侣候选验证中 · 按平台独立验收 |
+
+当前无公开内测下载。安全、版权、第三方分发许可与可信发行链正在核验；内部候选不应用于不可信资料或正式生产。历史构建和标签不等于 V0.1 BETA 已发布。安装入口、支持平台与校验信息将在正式公布时提供。
+
+## 技术与开放性
+
+<div align="center">
+
+**React · TypeScript · Vite　│　Tauri 2 · Rust　│　SQLite · Python Workers**
+
+</div>
+
+以独立宿主、数据核心和适配服务构建本地优先的知识工作台。模型接入目标包括本地、云端与自托管服务，真实能力按独立验证开放；不绑定单一模型供应商。
+
+| 项目资料 | 入口 |
+| :--- | :--- |
+| 产品定位与能力蓝图 | [产品定位](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/truth/PRODUCT_IDENTITY_V2.md) · [能力蓝图](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/current/AAOS-CAPABILITY-BLUEPRINT.md) |
+| 当前开发与接手 | [开发线](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) · [PROJECT_CURRENT](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/PROJECT_CURRENT.md) |
+| 运行与目录治理 | [交付索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md) · [目录索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/DIRECTORY_AUTHORITY_INDEX.md) |
+| 开发源码 | [前端](frontend/) · [宿主](src-tauri/) · [核心](crates/) · [Worker](services/python-workers/) |
+
+<details>
+<summary>仓库分支和历史记录</summary>
+
+| 分支 | 作用 |
+| :--- | :--- |
+| [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 受保护的公共主线与正式发行入口，V0.1 BETA 尚未发布。 |
+| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 当前开发、整合及恢复入口；候选需独立验证。 |
+| [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史保全与恢复，不作为当前发布依据。 |
+
+[此前技术说明与验收入口（冻结 README）](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0/README.md)。
+
+</details>
+
+---
+
+## 一起完善星环
+
+欢迎在 [Issues](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/issues) 分享使用需求、想法与问题。参与前请阅读 [贡献指南](docs/CONTRIBUTING.md) 和 [安全政策](SECURITY.md)。
+
+社区源码采用 [MIT License](LICENSE)。第三方组成部分遵守各自许可证、版权声明和分发条件，见 [第三方声明](THIRD_PARTY_NOTICES.md)；源码许可不自动涵盖第三方模型、素材、运行时及商标。
+
+<div align="center">
+
+**ArcheAxis Knowledge　/　星环知识系统**
+
 让知识持续积累、追溯、学习与生长。
 
-*README 更新于 2026-12-31｜内测版筹备，未公开发布。*
+<sub>DT ALEX · V0.1 BETA 筹备中 · 2026-12-31</sub>
+
+</div>
