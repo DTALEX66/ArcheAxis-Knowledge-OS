@@ -376,6 +376,103 @@ def pytest_basetemp(paths: dict[str, Path]) -> Path:
     return paths["dev"] / "task-runtime" / "pytest-tmp" / f"basetemp-{paths['run'].name}"
 
 
+def _framework_alias_target(executable: Path, framework: Path, version: str) -> Path:
+    """Resolve only known aliases of our already-running framework interpreter.
+
+    The production caller fixes the versioned framework root. This helper
+    never accepts a user-supplied search path or arbitrary environment value.
+    """
+    bin_dir = framework / "bin"
+    leaf = framework / "Resources/Python.app/Contents/MacOS/Python"
+    aliases = {bin_dir / name for name in ("python", "python3", f"python{version}")}
+    allowed = aliases | {leaf}
+    if executable not in aliases:
+        raise ValueError("unexpected framework Python alias")
+    seen = set()
+    target = executable
+    while True:
+        safe_path(target.parent)
+        if target in seen or target not in allowed:
+            raise ValueError("framework Python alias escaped or looped")
+        seen.add(target)
+        if not target.is_symlink():
+            break
+        link = target.readlink()
+        if link.is_absolute():
+            candidate = link
+        elif target.parent == bin_dir and link.as_posix() in {
+            "python", "python3", f"python{version}",
+            "../Resources/Python.app/Contents/MacOS/Python",
+        }:
+            candidate = Path(os.path.abspath(target.parent / link))
+        else:
+            raise ValueError("unexpected framework Python link target")
+        if candidate not in allowed:
+            raise ValueError("framework Python link escaped versioned root")
+        target = candidate
+    target = safe_path(target)
+    if not target.is_file() or not os.access(target, os.X_OK) or not os.path.samefile(executable, target):
+        raise ValueError("framework Python target is not the running executable")
+    return target
+
+
+_FRONTEND_PYTHON_IDENTITY_CODE = (
+    "import json,os,sys,sysconfig;"
+    "print(json.dumps({'executable':sys.executable,'version':list(sys.version_info),"
+    "'implementation':sys.implementation.name,'cache_tag':sys.implementation.cache_tag,"
+    "'abiflags':getattr(sys,'abiflags',''),'machine':os.uname().machine,"
+    "'prefix':sys.prefix,'base_prefix':sys.base_prefix,'exec_prefix':sys.exec_prefix,"
+    "'base_exec_prefix':sys.base_exec_prefix,'paths':{k:sysconfig.get_path(k)"
+    " for k in ('stdlib','platstdlib','purelib','platlib','scripts')}}))"
+)
+
+
+def _framework_python_identity(target: Path) -> None:
+    """Refuse a canonical spelling if it changes the launched Python context."""
+    import sysconfig
+
+    expected = {
+        "executable": str(target), "version": list(sys.version_info),
+        "implementation": sys.implementation.name,
+        "cache_tag": sys.implementation.cache_tag,
+        "abiflags": getattr(sys, "abiflags", ""), "machine": os.uname().machine,
+        "prefix": sys.prefix, "base_prefix": sys.base_prefix,
+        "exec_prefix": sys.exec_prefix, "base_exec_prefix": sys.base_exec_prefix,
+        "paths": {k: sysconfig.get_path(k)
+                  for k in ("stdlib", "platstdlib", "purelib", "platlib", "scripts")},
+    }
+    try:
+        actual = json.loads(subprocess.check_output(
+            [str(target), "-I", "-B", "-c", _FRONTEND_PYTHON_IDENTITY_CODE],
+            text=True, encoding="utf8", timeout=15, stderr=subprocess.DEVNULL))
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        raise ValueError("canonical framework Python identity unavailable") from error
+    if actual != expected:
+        raise ValueError("canonical framework Python changed interpreter identity")
+
+
+def frontend_python_executable() -> str:
+    # Never flatten venv links: invoking their base Python can change installed
+    # dependency resolution. Non-framework and other OS paths also keep the
+    # original behavior; Node's strict path validation remains unchanged.
+    executable = sys.executable
+    if (sys.platform != "darwin" or sys.prefix != sys.base_prefix
+            or sys.implementation.name != "cpython"):
+        return executable
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    framework = Path("/Library/Frameworks/Python.framework/Versions") / version
+    raw = Path(executable)
+    if (Path(sys.base_prefix) != framework or raw.parent != framework / "bin"
+            or raw.name not in {"python", "python3", f"python{version}"}):
+        return executable
+    safe_path(raw.parent)
+    if not raw.is_symlink():
+        return executable
+    physical = _framework_alias_target(raw, framework, version)
+    _framework_python_identity(physical)
+    return str(physical)
+
+
 def environment(paths: dict[str, Path]) -> dict[str, str]:
     cache, build = paths["cache"], paths["build"]
     dirty, patch_sha256 = worktree_identity(paths["root"])
@@ -392,7 +489,7 @@ def environment(paths: dict[str, Path]) -> dict[str, str]:
         "ARCHEAXIS_SOURCE_OWNER": str(paths.get("source_owner", paths["root"])),
         "ARCHEAXIS_STORAGE_OWNER": str(paths.get("storage_owner", paths["root"])),
         "ARCHEAXIS_RUN_ID": paths["run"].name,
-        "ARCHEAXIS_PYTHON": sys.executable,
+        "ARCHEAXIS_PYTHON": frontend_python_executable(),
         "VNEXT_RECEIPT_OUT": str(paths["artifacts"] / "vnext-journey.json"),
         "ARCHEAXIS_BUILD_ROOT": str(build),
         "ARCHEAXIS_FRONTEND_DIST": str(paths["frontend_dist"]),

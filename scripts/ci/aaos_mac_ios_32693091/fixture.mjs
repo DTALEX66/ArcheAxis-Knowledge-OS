@@ -9,11 +9,15 @@ import assert from 'node:assert/strict'
 const [repoArg,pdfArg]=process.argv.slice(2)
 assert.ok(repoArg&&pdfArg,'usage: node fixture.mjs <exact repo/git-dir> <existing pdfjs-dist root>')
 const repo=resolve(repoArg),pdf=resolve(pdfArg)
-const tree='f308b5ea79532ff81569cc5328dc4dd1271a7661'
-const run=(...args)=>execFileSync('git',['-C',repo,...args],{maxBuffer:20e6})
+const tree='885f06da0fb9661957638d68f8a7566d7a849f46'
+const stage=name=>console.error(JSON.stringify({fixture_stage:name,at:new Date().toISOString()}))
+const run=(...args)=>execFileSync('git',['-C',repo,...args],{maxBuffer:20e6,timeout:60000})
+stage('resolve_commit')
 const commit=run('rev-parse','HEAD').toString().trim()
-const identity=JSON.parse(execFileSync('python3',[resolve(repo,'scripts/ci/aaos_mac_ios_32693091/verify_identity.py')],{cwd:repo,encoding:'utf8'}))
+stage('verify_source_identity')
+const identity=JSON.parse(execFileSync('python3',[resolve(repo,'scripts/ci/aaos_mac_ios_32693091/verify_identity.py')],{cwd:repo,encoding:'utf8',timeout:120000}))
 assert.equal(identity.source_tree,tree);assert.equal(identity.diagnostic_sha,commit)
+stage('read_locked_mobile_blobs')
 const read=f=>run('show',commit+':mobile/'+f)
 const {verifiedNoticeRoute,DISTRIBUTED_VISUALS}=await import('data:text/javascript;base64,'+read('authority.mjs').toString('base64'))
 const sha=x=>createHash('sha256').update(x).digest('hex')
@@ -26,6 +30,7 @@ for(const [u,f,t] of [['/','index.html','text/html; charset=utf-8'],['/app.css',
 routes.set('/NOTICE.txt',verifiedNoticeRoute(read('NOTICE.txt')))
 routes.set('/sw.js',['text/javascript',read('sw.js')])
 const hashes={'pdf.mjs':'bc51f4874a66e3853189cb5d50aba4b3096afa83ed433b885d293a3d94583cdc','pdf.worker.mjs':'bb422f60804477de4a0b09091d8347a916a387755ed1cbad24ccaec1d09c78bf'}
+stage('verify_locked_pdf_assets')
 assert.equal(JSON.parse(readFileSync(resolve(pdf,'package.json'))).version,'6.4.299')
 for(const [f,h] of Object.entries(hashes)){const bytes=readFileSync(resolve(pdf,'legacy/build',f));assert.equal(sha(bytes),h);routes.set('/'+f,['text/javascript',bytes])}
 const h=createHash('sha256');for(const [,b] of routes.values())h.update(b)
@@ -39,4 +44,5 @@ const server=createServer((req,res)=>{
  if(req.method!=='GET'||!a||!['127.0.0.1:'+port,'localhost:'+port].includes(req.headers.host)){res.writeHead(404);return res.end()}
  res.writeHead(200,{'Content-Type':a[0],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'"});res.end(a[1])
 })
-server.listen(0,'127.0.0.1',()=>{port=server.address().port;console.log(JSON.stringify({url:'http://127.0.0.1:'+port+'/',port,commit,tree,cache,noticeSha,scope:'six synthetic visual placeholders only'}))})
+stage('listen_loopback')
+server.listen(0,'127.0.0.1',()=>{port=server.address().port;stage('ready');console.log(JSON.stringify({url:'http://127.0.0.1:'+port+'/',port,commit,tree,cache,noticeSha,scope:'six synthetic visual placeholders only'}))})

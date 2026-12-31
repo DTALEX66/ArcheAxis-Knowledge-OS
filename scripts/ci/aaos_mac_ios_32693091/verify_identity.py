@@ -1,7 +1,7 @@
 """Verify exact one-run source identity without printing any environment secrets."""
 import hashlib,json,pathlib,subprocess,os,tempfile
-base="b1e744de8aa0ae9fecef60710b2428a472ef9607"
-tree="f308b5ea79532ff81569cc5328dc4dd1271a7661"
+base="56a9ed33462954d316b21382a5fc4d2f0f02b57b"
+tree="885f06da0fb9661957638d68f8a7566d7a849f46"
 p="scripts/ci/aaos_mac_ios_32693091/"
 expected={".github/workflows/aaos-mac-ios-diagnostic-32693091.yml", *(p+n for n in ("fixture.mjs","safari_simulator.py","verify_identity.py","run_simulators.py"))}
 def git(*args):return subprocess.check_output(["git",*args],text=True).strip()

@@ -64,10 +64,8 @@ for target in targets:
         if stop_reason:
             results[target]["status"]="HOLD"
             results[target]["cleanup"]["reason"]=stop_reason
-        # Failed boot on a healthy-cleaned runner is still an infrastructure HOLD:
-        # do not consume another device attempt after that primary prerequisite fails.
-        if not evidence.get("boot_completed",False):
-            stop_reason=stop_reason or "previous simulator did not complete boot"
+        # Device-specific boot failure is HOLD, but a separately selected device may
+        # proceed only when previous exact shutdown was independently confirmed.
         persist()
 print(json.dumps(results))
 raise SystemExit(0 if all(results.get(t,{}).get("status")==PASS for t in targets) else 1)

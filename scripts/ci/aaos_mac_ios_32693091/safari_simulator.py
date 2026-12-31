@@ -23,6 +23,7 @@ receipt={'status':'NOT_RUN','phase':'SIMULATOR_PREFLIGHT','boot_completed':False
 proc=driver=None
 sid=None
 base=None
+fixture_stderr=out.with_name(out.stem+'-fixture-stderr.log')
 http=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def persist():
  tmp=out.with_suffix(out.suffix+'.tmp')
@@ -65,6 +66,21 @@ def stop(proc):
  proc.terminate()
  try:proc.wait(timeout=10)
  except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=5)
+def terminal_boot_ok(log):
+ # simctl bootstatus can exit zero even after terminal Data Migration Failed.
+ terminals=re.findall(r'Status=(\d+),\s*isTerminal=YES[^\n]*\n[^\S\n]*([^\n]+)',log)
+ return bool(terminals and terminals[-1]==('4294967295','Finished') and not any('Failed' in reason for _,reason in terminals))
+def fixture_ready(proc,timeout=180):
+ if not select.select([proc.stdout],[],[],timeout)[0]:
+  raise TimeoutError('fixture ready not emitted within '+str(timeout)+'s')
+ line=proc.stdout.readline()
+ if not line:raise RuntimeError('fixture exited before ready; exit='+str(proc.poll()))
+ start=json.loads(line)
+ port=start.get('port')
+ if not isinstance(port,int) or not 1<=port<=65535 or start.get('url')!='http://127.0.0.1:'+str(port)+'/':
+  raise RuntimeError('fixture ready has invalid loopback identity')
+ if proc.poll() is not None:raise RuntimeError('fixture exited after ready')
+ return start
 def not_listening(host,port):
  try:
   with socket.create_connection((host,port),timeout=2):return False
@@ -78,21 +94,33 @@ try:
  runtime,d=matches[0]
  if 'iOS' not in runtime or not d['name'].startswith(('iPhone','iPad')):raise RuntimeError('selected device is not an iPhone/iPad simulator')
  event('preflight',xcode=command('xcodebuild','-version').strip(),runtime=runtime,device=d['name'],udid=d['udid'],driver=command('/usr/bin/safaridriver','--version').strip())
+ receipt['phase']='HOST_FIXTURE_PREPARATION'
+ event('fixture_start_begin',timeout_seconds=180)
+ fixture=pathlib.Path(__file__).with_name('fixture.mjs')
+ with fixture_stderr.open('w') as stderr:
+  proc=subprocess.Popen(['node',str(fixture),a.repo,a.pdf_dir],stdout=subprocess.PIPE,stderr=stderr,text=True)
+  start=fixture_ready(proc)
+ with http.open(start['url'],timeout=15) as response:
+  if response.status!=200:raise RuntimeError('host fixture HTTP not ready')
+ event('fixture',**start)
  receipt['phase']='SIMULATOR_BOOT'
  event('boot_begin',timeout_seconds=300)
  if d['state']=='Shutdown':command('xcrun','simctl','boot',d['udid'],timeout=90)
  elif d['state']!='Booted':raise RuntimeError('simulator not ready: '+d['state'])
  boot_log=command('xcrun','simctl','bootstatus',d['udid'],'-b',timeout=300)
+ receipt['boot_terminal_output_tail']=boot_log[-2000:]
+ if not terminal_boot_ok(boot_log):raise RuntimeError('simctl terminal bootstatus did not confirm Finished')
+ state=json.loads(command('xcrun','simctl','list','devices','available','-j',timeout=180))
+ states=[v['state'] for values in state['devices'].values() for v in values if v.get('udid')==d['udid']]
+ if states!=['Booted']:raise RuntimeError('exact Simulator Booted state not confirmed')
  receipt['boot_completed']=True
  receipt['phase']='SAFARI_PREPARATION'
  event('boot_complete',output_tail=boot_log[-2000:])
  # Official openurl is a manual fallback only, not evidence from this run.
  # Explicit Safari WebDriver simulator capabilities below are the automated path.
- fixture=pathlib.Path(__file__).with_name('fixture.mjs')
- proc=subprocess.Popen(['node',str(fixture),a.repo,a.pdf_dir],stdout=subprocess.PIPE,text=True)
- if not select.select([proc.stdout],[],[],45)[0]:raise TimeoutError('fixture startup timeout')
- start=json.loads(proc.stdout.readline())
- event('fixture',**start)
+ if proc.poll() is not None:raise RuntimeError('verified host fixture process exited during boot')
+ with http.open(start['url'],timeout=15) as response:
+  if response.status!=200:raise RuntimeError('verified host fixture no longer ready')
  with socket.socket() as sock:
   sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
  base='http://127.0.0.1:'+str(port)
@@ -154,4 +182,6 @@ finally:
   except Exception as e:
    receipt['status']='HOLD'
    receipt.setdefault('cleanup_errors',[]).append({'child':name,'error_type':type(e).__name__})
+ if fixture_stderr.is_file():
+  receipt['fixture_stderr_tail']=fixture_stderr.read_text(errors='replace')[-6000:]
  persist()
