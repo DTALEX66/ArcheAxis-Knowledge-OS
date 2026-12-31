@@ -12,6 +12,26 @@
 .imported-visual-pptx-slide table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
 .imported-visual-pptx-slide td { border:1px solid currentColor; padding:.15em .35em; }
 
+/* Visual PPTX uses the same fitted slide and the same scroll owner as text courses. */
+.visual-pptx-player .visual-pptx-actions,
+.imported-course-panel .visual-pptx-player nav[aria-label="课程场景"] {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;
+}
+.visual-pptx-player .course-player-side > h5 {font-size:16px;font-weight:650;margin:0}
+.visual-pptx-player .course-player-side > h5:not(:first-child) {
+  padding-block-start:12px;border-block-start:1px solid var(--sideglass-edge,var(--ax-border));
+}
+.visual-pptx-player .course-player-head h4 {overflow-wrap:anywhere}
+.imported-course-player.visual-pptx-player[data-course-workbench] .course-player-main {
+  padding:0;background:transparent;border:0;border-radius:0;
+}
+.visual-pptx-player .imported-visual-pptx-slide {
+  margin-inline:auto;container-type:inline-size;
+  border-color:var(--sideglass-edge,var(--commercial-edge,var(--ax-border)));
+  background:color-mix(in srgb,var(--commercial-panel,var(--ax-panel)) 84%,transparent);
+}
+.visual-pptx-player .imported-course-slide-text {font-size:clamp(12px,2cqw,1.15rem)}
+.visual-pptx-player .course-player-main > details {margin-block-start:8px}
 /* Shared by saved scenes and imported courses, including the narrow reader pane. */
 .course-question {
   min-inline-size: 0;
@@ -48,6 +68,19 @@
 .course-attempt-history li p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .course-attempt-history li > p { margin-top: 6px; }
 .course-attempt-history li > button { margin-top: 8px; }
+.course-list-filter { display:grid;gap:4px;min-inline-size:0;max-inline-size:100%;font-size:.9rem;font-weight:600; }
+.course-list-filter select { box-sizing:border-box;width:100%;min-inline-size:0;max-inline-size:100%;min-block-size:36px; }
+.course-list-count { margin-block:4px;min-inline-size:0;overflow-wrap:anywhere;font-size:.9rem;font-variant-numeric:tabular-nums; }
+.course-list-actions { display:flex;flex-wrap:wrap;gap:8px;min-inline-size:0; }
+.course-list-actions > button { min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere; }
+.course-history-answer { margin-block:6px;min-inline-size:0; }
+.course-history-answer > summary { cursor:pointer;padding-block:5px; }
+.course-history-answer > p { overflow-wrap:anywhere;white-space:pre-wrap; }
+.course-question:focus-visible {
+  outline:2px solid var(--aaos-focus,var(--ax-focus-ring));outline-offset:2px;scroll-margin-block:10px;
+}
+.course-question-number { font-size:.85rem;margin:0 0 8px;color:var(--commercial-muted,var(--ax-fg-secondary)); }
+.course-question-directory { max-inline-size:54rem; }
 
 /* Keep conversion notes readable without introducing a nested scroll region. */
 .course-original-info { min-width: 0; overflow-wrap: anywhere; }
@@ -66,6 +99,18 @@
 .course-review-counts > li { display: inline-flex; align-items: baseline; gap: 8px; }
 .course-review-panel > [role="group"] { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
 .course-review-panel > [role="group"] > button { max-inline-size: 100%; white-space: normal; }
+.course-review-heading { display:grid;gap:8px;min-inline-size:0; }
+.course-review-heading > h5 { margin:0; }
+.course-review-heading > [role="group"] { display:flex;flex-wrap:wrap;gap:7px;min-inline-size:0; }
+.course-review-heading > [role="group"] > button { min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere; }
+.course-review-questions { min-inline-size:0;border-block-start:1px solid var(--commercial-edge,var(--ax-border));padding-block-start:6px; }
+.course-review-questions > summary { padding-block:7px;cursor:pointer; }
+.course-review-question-list { list-style:none;display:grid;gap:6px;margin:8px 0;padding:0; }
+.course-review-question-list > li { display:grid;gap:4px;min-inline-size:0;padding-block:9px;border-block-start:1px solid var(--commercial-edge,var(--ax-border)); }
+.course-review-question-list > li > p { margin:0;white-space:pre-wrap;overflow-wrap:anywhere; }
+.course-review-question-location { font-size:.85rem;color:var(--commercial-muted,var(--ax-fg-secondary)); }
+.course-review-status { width:fit-content;max-width:100%;font-size:.9rem;font-weight:600;overflow-wrap:anywhere; }
+.course-review-question-list > li > button { width:fit-content;max-inline-size:100%;white-space:normal; }
 
 .course-review-panel[hidden] { display: none; }
 
@@ -80,6 +125,12 @@
 }
 [data-course-panel-workbench] .course-file-control p {flex:1 1 18rem;max-width:70ch}
 [data-course-panel-workbench] .course-file-native[hidden] {display:none}
+.imported-course-panel .course-selection {margin-block:12px 0;font-weight:600;overflow-wrap:anywhere}
+.imported-course-panel .course-import-actions {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-block:10px 12px;
+}
+[data-course-panel-workbench]:not([data-course-loaded]) > [role="alert"] {margin-block:8px}
+[data-course-panel-workbench]:not([data-course-loaded]) > .course-management-actions {margin-block-start:14px}
 [data-course-panel-workbench] .course-import-status {
   color:var(--commercial-muted,var(--ax-fg-secondary));font-size:13px;overflow-wrap:anywhere;
 }
@@ -149,12 +200,16 @@ html[data-aaos-theme] .app-shell .imported-course-player[data-course-workbench] 
   border:1px solid var(--commercial-edge,var(--ax-border));border-radius:9px;padding:8px 10px;
 }
 .imported-course-player[data-course-workbench] .course-player-side {display:grid;gap:12px;align-content:start}
+.imported-course-player[data-course-workbench] .course-player-side > details > ul {
+  margin:6px 0 0;padding-inline-start:1.4em;line-height:1.65;
+}
 .imported-course-player[data-course-workbench] .course-player-side > .learning-scene-directory > summary {
   font-size:16px;font-weight:650;cursor:pointer;
 }
 .imported-course-player[data-course-workbench] .learning-scene-directory > ol {
   display:grid;gap:7px;padding-inline-start:20px;margin:6px 0 0;
 }
+.imported-course-player[data-course-workbench] .course-directory-actions { display:grid;gap:5px;margin-block:5px 9px; }
 .imported-course-player[data-course-workbench] .learning-scene-directory li > button {
   width:100%;text-align:start;white-space:normal;
 }
@@ -187,6 +242,8 @@ html[data-aaos-theme] .app-shell .imported-course-player[data-course-workbench] 
 }
 @media(max-width:1239px) {
   .imported-course-player[data-course-workbench] .course-player-body {grid-template-columns:minmax(0,1fr)}
+  .imported-course-player[data-course-workbench] .course-player-head nav {width:100%;justify-content:flex-start}
+  .imported-course-player[data-course-workbench] .course-player-main > section:not([hidden]) {min-width:0}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active) {
   .imported-course-player[data-course-workbench] :is(.course-player-main,.course-player-side,.course-question,.course-review-counts > li) {
@@ -215,9 +272,27 @@ html[data-sideglass-solid="true"] .imported-course-player[data-course-workbench]
       width:min(100%,1000px,calc(max(180px,100cqh - var(--course-fit-safe)) * var(--course-slide-ratio,1.7778)));
       margin-inline:auto;justify-self:center;
     }
+    .imported-course-player.visual-pptx-player[data-course-workbench] .course-player-main[data-slide-fit="window"]:not(:has(> details)) .imported-visual-pptx-slide:not([data-reflow]) {
+      --course-fit-safe:4px;
+    }
     .imported-course-player[data-course-workbench] .course-player-main[data-slide-fit="window"]:has(> p[role="status"],> p[role="alert"]) .imported-course-slide:not([data-reflow]) {--course-fit-safe:84px}
   }
 }
 @media(max-width:1239px),(max-height:639px) {
   .imported-course-player[data-course-workbench] [data-course-fit-toggle] {display:none}
+}
+
+/* P07 review density: keep the actual fixed-version review, its two action
+   rows and the conversion notes summary fully visible in the existing side
+   scroller at desktop heights. Longer histories still scroll in the same
+   owner (overflow:auto is unchanged); the bottom keeps its normal padding. */
+@media(min-width:1240px) and (min-height:640px) {
+  .imported-course-player[data-course-workbench] .course-player-side {gap:8px;scroll-padding-block:10px}
+  .imported-course-player[data-course-workbench] .course-player-side .course-review-panel:not([hidden]) {gap:7px;padding-block-start:8px}
+  .imported-course-player[data-course-workbench] .course-player-side .course-review-panel h5 {font-size:clamp(16px,1.15vw,19px)}
+  .imported-course-player[data-course-workbench] .course-review-counts {gap:5px}
+  .imported-course-player[data-course-workbench] .course-review-counts > li {gap:1px;padding:6px 9px}
+  .imported-course-player[data-course-workbench] .course-review-counts strong {font-size:19px;line-height:1.2}
+  .imported-course-player[data-course-workbench] .course-player-side > .course-original-info > summary {min-height:0;padding-block:5px}
+  .imported-course-player[data-course-workbench] .course-review-panel > p {line-height:1.45}
 }

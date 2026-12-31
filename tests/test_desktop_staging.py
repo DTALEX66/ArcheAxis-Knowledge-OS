@@ -49,7 +49,10 @@ def test_runtime_builds_share_owner_cache_but_isolate_wheel_environments(runtime
 def test_runtime_preparation_reuses_only_its_allocated_run(runtime_repository, monkeypatch):
     first = runtime_build_environment(runtime_repository)
     for name, value in first.items():
-        monkeypatch.setenv(name, value)
+        # Reassigning an unchanged empty variable drops it from the Windows
+        # child environment (in particular paired GIT_CONFIG_VALUE_n entries).
+        if os.environ.get(name) != value:
+            monkeypatch.setenv(name, value)
     second = runtime_build_environment(runtime_repository)
     assert first["ARCHEAXIS_RUN_ROOT"] == second["ARCHEAXIS_RUN_ROOT"]
     assert first["UV_PROJECT_ENVIRONMENT"] == second["UV_PROJECT_ENVIRONMENT"]

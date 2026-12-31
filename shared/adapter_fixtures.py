@@ -69,7 +69,13 @@ def _resolve_ffmpeg_tool(tool_name: str) -> str | None:
         if normalized in seen:
             continue
         seen.add(normalized)
-        if Path(candidate).is_file() and _is_usable_ffmpeg_tool(candidate, tool_name):
+        try:
+            present = Path(candidate).is_file()
+        except OSError:
+            # Windows untrusted mount points (WinError 448) make a candidate
+            # unusable; continue probing the remaining candidates.
+            continue
+        if present and _is_usable_ffmpeg_tool(candidate, tool_name):
             return candidate
     return None
 
@@ -84,7 +90,10 @@ def _tesseract_available() -> bool:
     if shutil.which("tesseract"):
         return True
     windows_default = Path("/c/Program Files/Tesseract-OCR/tesseract.exe")
-    return windows_default.is_file()
+    try:
+        return windows_default.is_file()
+    except OSError:
+        return False
 
 
 def _pytesseract_importable() -> bool:

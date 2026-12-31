@@ -39,6 +39,33 @@ assert.equal(unsupported.status,409);console.log('SIMULATED_JOURNAL_FIXTURE_PASS
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "SIMULATED_JOURNAL_FIXTURE_PASS"
 
+
+def test_declared_p16_empty_history_preserves_scope_and_fixed_document():
+    """Execute real host-stub JS; never confuse an empty fixture with Core history."""
+    smoke = _load_smoke_module()
+    node = shutil.which("node")
+    assert node is not None
+    script = "import {webcrypto} from 'node:crypto'; import assert from 'node:assert/strict'; globalThis.window={}; if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});\n"
+    script += smoke.host_bridge_stub(stateful_documents=True)
+    script += """
+const call=(operation,payload={})=>window.__TAURI__.core.invoke('core_command',{request:{operation,payload}});
+const scope=await call('ui_state_read');
+const before=await call('document_get',{document_id:'a0_target_1'});
+const result=await call('ingest_batches_list');
+assert.equal(result.status,200);
+assert.deepEqual(result.body,{schema:'archeaxis.ingest-batches/v1',workspace_id:scope.body.workspace_id,restore_epoch:scope.body.restore_epoch,batches:[],next_cursor:null});
+assert.deepEqual(window.__A0_FOLDER_HISTORY_READS__,[{}]);
+assert.equal((await call('ingest_batches_list',{cursor:'not-modeled'})).status,409);
+assert.equal(window.__A0_FOLDER_HISTORY_READS__.length,1);
+assert.deepEqual(await call('document_get',{document_id:'a0_target_1'}),before);
+assert.equal(window.__A0_DOCUMENT_FIXTURE__.calls.filter(c=>['document_create','document_draft','source_import','ingest_member_relations_apply'].includes(c.operation)).length,0);
+console.log('SIMULATED_P16_HISTORY_SCOPE_PASS');
+"""
+    result = subprocess.run([node, "--input-type=module"], input=script, text=True,
+                            capture_output=True, timeout=20, encoding="utf-8")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "SIMULATED_P16_HISTORY_SCOPE_PASS"
+
 def _load_smoke_module():
     path = Path(__file__).resolve().parents[1] / "scripts" / "a0_browser_smoke.py"
     spec = importlib.util.spec_from_file_location("a0_browser_smoke_under_test", path)
@@ -52,32 +79,37 @@ def _load_smoke_module():
     (False, '#111318', True, None),
     (False, '#fff', False, None),
     (False, '#fff', False, 'clipped Chinese wordmark'),
+    (False, '#fff', False, 'clipped English wordmark'),
+    (False, '#fff', False, 'clipped Emblem wordmark'),
     (False, '#fff', True, 'paint_contrast'),
     (True, '#111318', False, 'sha256'),
 ])
-def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
+def test_real_brand_paint_gate_rejects_wrong_or_invisible_glass_png(
     empty, background, filtered, rejected,
 ):
     """A decoded file is insufficient. Verify actual paint with fractional CSS bounds."""
     smoke = _load_smoke_module()
-    asset = smoke.BRAND_ASSET_DIR / 'brand' / 'AAOS-2.svg'
+    asset = smoke.BRAND_ASSET_DIR / 'brand' / 'AAOS-glass.png'
     viewport = smoke.DESKTOP_MATRIX[0 if filtered or empty else 1]
     width, height = (236, 72) if viewport[1] == 1280 else (272, 84)
-    # Clip only the Chinese name, leaving the emblem and English line visible.
-    clip = ('clip-path:polygon(0 0,100% 0,100% 60%,43% 60%,43% 100%,0 100%);'
-            if rejected == 'clipped Chinese wordmark' else '')
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 174"/>'
+    # Negative controls clip each region separately, without replacing the file.
+    clip = {
+        'clipped Chinese wordmark': 'clip-path:polygon(0 0,100% 0,100% 55%,40% 55%,40% 100%,0 100%);',
+        'clipped English wordmark': 'clip-path:polygon(0 0,40% 0,40% 55%,100% 55%,100% 100%,0 100%);',
+        'clipped Emblem wordmark': 'clip-path:inset(0 0 0 40%);',
+    }.get(rejected, '')
+    content = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 592 354"/>'
            if empty else asset.read_bytes())
     html = f'''<style>
       :root {{--ax-brand-glow:#fff}}
       body {{margin:0;background:{background}}}
       .fusion-brand {{display:flex;align-items:center;border:0;background:transparent;
         padding:0 8px;height:{height}px;font-size:14px}}
-      .aaos-brand-mark {{height:auto;width:{width}px;object-fit:contain;{clip}transform:translateY(.5px);
+      .aaos-brand-mark {{height:auto;width:{width}px;aspect-ratio:592/158;object-fit:cover;object-position:50% 46%;{clip}transform:translateY(.5px);
         filter:{'brightness(0) invert(1)' if filtered else 'brightness(0)'}}}
       .status-bar-brand {{display:none}}
       </style><button class="fusion-brand" aria-label="ArcheAxis Knowledge 今日工作台">
-      <img class="aaos-brand-mark" src="/brand/AAOS-2.svg" alt=""></button>
+      <img class="aaos-brand-mark" src="/brand/AAOS-glass.png" alt=""></button>
 '''
     with smoke.sync_playwright() as playwright:
         options = {'headless': True}
@@ -89,8 +121,8 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
         try:
             page = browser.new_page(**smoke.viewport_options(viewport))
             def fixture(route):
-                if route.request.url.endswith('/brand/AAOS-2.svg'):
-                    route.fulfill(content_type='image/svg+xml', body=svg)
+                if route.request.url.endswith('/brand/AAOS-glass.png'):
+                    route.fulfill(content_type='image/svg+xml' if empty else 'image/png', body=content)
                 else:
                     route.fulfill(content_type='text/html', body=html)
             page.route('**/*', fixture)
@@ -101,7 +133,7 @@ def test_real_brand_paint_gate_rejects_decoded_empty_or_invisible_svg(
             else:
                 result = smoke.check_brand_identity(page, 'white' if filtered else 'black', viewport[0])
                 assert result['top_mark']['paint_contrast'] >= 3
-                assert result['top_mark']['box'][1] == pytest.approx(width * 174 / 592, abs=.1)
+                assert result['top_mark']['box'][1] == pytest.approx(width * 158 / 592, abs=.1)
                 assert result["top_mark"]["chinese_visible_rows"] >= (11 if width == 236 else 13)
         finally:
             browser.close()
@@ -356,3 +388,209 @@ def test_visible_control_box_counts_paint_containment_even_with_visible_overflow
             assert box['reachable'] is True, box  # Center hit alone must not qualify a 24px target.
         finally:
             browser.close()
+
+def test_split_dock_geometry_rejects_erased_inset_clipping_and_lost_stacked_track():
+    import copy
+    smoke = _load_smoke_module()
+    def metric(width, *, x=24, y=120, bottom=500, padding=0, scrollbar=0,
+               scroll_height=None, scroll_top=0, overflow="auto"):
+        content_width=width-2*padding-scrollbar
+        return dict(width=width,x=x,right=x+width,y=y,bottom=bottom,height=bottom-y,
+                    paddingLeft=padding,paddingRight=padding,contentLeft=x+padding,
+                    contentRight=x+padding+content_width,contentWidth=content_width,
+                    clientWidth=width-scrollbar,scrollWidth=width-scrollbar,clientHeight=bottom-y,
+                    scrollHeight=bottom-y if scroll_height is None else scroll_height,
+                    scrollTop=scroll_top,overflowY=overflow)
+    # The raw fixed V1 content extends beyond the inspector's y, but its visible body
+    # is independently scrollable and clipped by the reading peer.
+    proof=dict(windowWidth=1280,peerCount=2,track="592px",reader=metric(592),
+        workspace=metric(592),spread=metric(592,padding=16,overflow="clip"),
+        body=metric(560,x=40,y=136,bottom=484,scrollbar=8,scroll_height=1510),
+        document=metric(552,x=40,y=136,bottom=1636,overflow="visible"),
+        details=metric(592,y=520,bottom=800,padding=16,overflow="clip"),
+        inspector=metric(560,x=40,y=540,bottom=780,scrollbar=8),
+        host=metric(640,y=90,bottom=800,scroll_height=1200))
+    smoke.assert_split_dock_reader_geometry(proof,1280)
+    for path, key, value in [
+        ("spread","paddingLeft",0),("details","paddingRight",0),
+        ("document","right",550),("document","width",500),("body","scrollWidth",700),
+        ("details","y",430),("workspace","contentWidth",570),
+        ("body","overflowY","visible"),("body","overflowY","hidden"),
+        ("spread","overflowY","visible"),("body","bottom",560),
+        ("body","scrollHeight",348),("document","bottom",2000),
+        ("document","height",2000),("inspector","overflowY","visible"),
+        ("inspector","bottom",840),("host","overflowY","hidden"),
+        ("host","scrollHeight",710),("body","scrollTop",1200),
+        (None,"track","280px 280px"),(None,"body",None),(None,"peerCount",1),
+    ]:
+        wrong=copy.deepcopy(proof)
+        if path is None: wrong[key]=value
+        else:wrong[path][key]=value
+        try:smoke.assert_split_dock_reader_geometry(wrong,1280)
+        except AssertionError:pass
+        else:raise AssertionError((path,key,value))
+
+
+def test_split_dock_fixture_keeps_original_identity_and_adds_long_exact_content_only_for_target():
+    smoke = _load_smoke_module()
+    node = shutil.which("node")
+    assert node is not None
+    script = "import {webcrypto} from 'node:crypto'; import assert from 'node:assert/strict'; globalThis.window={}; if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});\n"
+    script += smoke.split_dock_reader_stub()
+    script += """
+const read=(id)=>window.__TAURI__.core.invoke('core_command',{request:{operation:'document_get',payload:{document_id:id}}});
+const first=await read('a0_target_1'), second=await read('a0_target_2');
+assert.equal(first.status,200);assert.equal(first.body.document_id,'a0_target_1');assert.equal(first.body.version,1);
+assert.equal(first.body.source_id,null);assert.equal(first.body.editor_json.content[0].content[0].text,'绑定历史正文 1 v1');
+assert.equal(first.body.editor_json.content.at(-1).content[0].text,'分屏固定正文末尾 · V1');
+assert.equal(first.body.editor_json.content.length,16);assert.match(first.body.content_sha256,/^[a-f0-9]{64}$/);
+const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(first.body.editor_json)));
+assert.equal([...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join(''),first.body.content_sha256);
+assert.equal(second.body.editor_json.content.length,1);assert.equal(second.body.text_projection,'绑定历史正文 2 v1');
+assert.equal(window.__A0_DOCUMENT_FIXTURE__.calls.filter(c=>c.operation==='document_draft').length,0);
+assert.deepEqual(await read('a0_target_1'),first);console.log('SIMULATED_SPLIT_DOCK_FIXED_V1_PASS');
+"""
+    result=subprocess.run([node,"--input-type=module"],input=script,text=True,capture_output=True,timeout=20,encoding="utf-8")
+    assert result.returncode==0,result.stderr
+    assert result.stdout.strip()=="SIMULATED_SPLIT_DOCK_FIXED_V1_PASS"
+
+
+def test_visual_inventory_records_missing_route_without_claiming_qualification(monkeypatch, tmp_path):
+    """Unit test of inventory bookkeeping, not browser rendering evidence."""
+    smoke = _load_smoke_module()
+    monkeypatch.setattr(smoke, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(smoke, "pause_first_use_guide", lambda page: None)
+    monkeypatch.setattr(smoke, "select_ui_theme", lambda page, theme: None)
+
+    def navigate(page, page_id):
+        page.page_id = page_id
+        if page_id == "18":
+            raise RuntimeError("fixture route not reachable")
+
+    monkeypatch.setattr(smoke, "navigate_ui_page", navigate)
+    # This test intentionally exercises bookkeeping only. Browser interaction
+    # is checked separately by the real inventory, not fabricated by FakePage.
+    monkeypatch.setattr(smoke, "verify_secondary_overlay_identity",
+                        lambda page: {"evidence": "SYNTHETIC_BOOKKEEPING_ONLY"})
+
+    # Synthetic rect observations exercise inventory bookkeeping only.
+    def short_geometry(page, page_id):
+        surfaces = ([{"owner": "fixture", "marker": "compact", "h": 400, "tail": 200, "items": 3}]
+                    if page_id == "02" else [])
+        return {"active_views": 1, "semantic_matches": len(surfaces),
+                "status": "MEASURED" if surfaces else "NOT_APPLICABLE_NO_SHORT_STATE",
+                "compact_surfaces": surfaces, "excluded_long_lists": []}
+
+    monkeypatch.setattr(smoke, "measure_short_surface_geometry", short_geometry)
+
+    class FakePage:
+        def set_default_timeout(self, *_):
+            pass
+        def on(self, *_):
+            pass
+        def goto(self, *_, **__):
+            pass
+        def locator(self, *_):
+            return self
+        def wait_for(self):
+            pass
+        def wait_for_function(self, *_, **__):
+            pass
+        def evaluate(self, *_):
+            return {"primary_labels": ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"],
+                    "visible_primary_count": 7, "primary_columns": 1, "ordered_vertical": True,
+                    "all_targets_in_view": True, "all_targets_reachable": True,
+                    "header_primary_count": 0, "sidebar_count": 1, "content_clear": True,
+                    "no_root_overflow": True, "settings_count": 1, "collapse_count": 1,
+                    "settings_fold_aligned": True, "outer_corners": [15] * 8, "active_catalog": False,
+                    "blocked_asset_panes": [], "primary_scroll_range": 0,
+                    "large_rims": [{"w": 1872, "h": 960, "mode": "css", "tiles": 0, "bytes": 0}]
+                    if getattr(self, "page_id", "") == "03" else [], "bad_edge_rims": []}
+        def screenshot(self, *, path, **_):
+            Path(path).write_bytes(b"synthetic bookkeeping only")
+
+    class FakeContext:
+        def new_page(self):
+            return FakePage()
+        def add_init_script(self, *_):
+            pass
+        def route(self, *_):
+            pass
+        def route_web_socket(self, *_):
+            pass
+        def close(self):
+            pass
+
+    class FakeBrowser:
+        def new_context(self, **_):
+            return FakeContext()
+
+    actual = smoke.capture_page_layout_inventory(FakeBrowser())
+    assert actual["expected"] == 92
+    assert actual["captured"] == 88
+    assert actual["status"] == "PARTIAL"
+    assert len([entry for entry in actual["entries"] if "error" in entry]) == 4
+    assert len([issue for issue in actual["issues"] if "large optical rim degraded" in issue]) == 4
+    assert len([issue for issue in actual["issues"] if "compact surface retained empty tail" in issue]) == 4
+    nonshort = next(entry for entry in actual["entries"] if entry["page"] == "07")
+    assert nonshort["geometry"]["short_surface_observation"]["status"] == "NOT_APPLICABLE_NO_SHORT_STATE"
+    assert {entry["page"] for entry in actual["entries"]} == {f"{i:02d}" for i in range(1, 24)}
+
+
+def test_sidebar_geometry_rejects_horizontal_duplicates_clipping_and_fold():
+    gate = _load_smoke_module()
+    geometry = dict(primary_labels=["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"],
+                    visible_primary_count=7, primary_columns=1, ordered_vertical=True,
+                    all_targets_in_view=True, all_targets_reachable=True, header_primary_count=0,
+                    sidebar_count=1, content_clear=True, no_root_overflow=True, settings_count=1,
+                    collapse_count=1, settings_fold_aligned=True, outer_corners=[15] * 8,
+                    active_catalog=True, catalog_gaps=[16] * 4, blocked_asset_panes=[], primary_scroll_range=0)
+    gate.require_left_sidebar_geometry(geometry)
+    for key, value in {"primary_columns": 2, "visible_primary_count": 8, "header_primary_count": 7,
+                       "sidebar_count": 2, "all_targets_in_view": False, "all_targets_reachable": False,
+                       "ordered_vertical": False, "content_clear": False, "no_root_overflow": False,
+                       "settings_count": 2, "collapse_count": 2, "settings_fold_aligned": False,
+                       "blocked_asset_panes": ["固定版本与授权"], "primary_scroll_range": 11,
+                       "outer_corners": [0] * 4 + [15, 15, 0, 0], "catalog_gaps": [24, 4, 24, 38]}.items():
+        with pytest.raises(AssertionError):
+            gate.require_left_sidebar_geometry({**geometry, key: value})
+
+
+
+def test_short_surface_geometry_preserves_quantity_and_rejects_bad_marker_or_blank_tail():
+    gate = _load_smoke_module()
+    surface = {"owner": "fixture short owner", "marker": "compact", "h": 400, "tail": 32, "items": 3}
+
+    def observe(item):
+        return {"active_views": 1, "semantic_matches": 1, "status": "MEASURED",
+                "compact_surfaces": [item], "excluded_long_lists": []}
+
+    assert gate.short_surface_issues(observe(surface)) == []
+    assert gate.short_surface_issues(observe({**surface, "tail": 96})) == []
+    assert gate.short_surface_issues(observe({**surface, "h": 1000, "tail": 110})) == []
+    for item in ({**surface, "tail": 97}, {**surface, "h": 1000, "tail": 111}):
+        assert any("retained empty tail" in x for x in gate.short_surface_issues(observe(item)))
+    assert any("no visible compact surface" in x for x in gate.short_surface_issues(observe({**surface, "marker": ""})))
+    for item in ({**surface, "items": 0}, {**surface, "h": 0}, {**surface, "tail": float("nan")}, {**surface, "tail": 401}):
+        assert any("no valid readable content" in x for x in gate.short_surface_issues(observe(item)))
+
+
+def test_short_surface_geometry_distinguishes_long_scroll_content_and_natural_background_without_passing_them():
+    gate = _load_smoke_module()
+    no_state = {"active_views": 1, "semantic_matches": 0, "status": "NOT_APPLICABLE_NO_SHORT_STATE",
+                "compact_surfaces": [], "excluded_long_lists": []}
+    assert gate.short_surface_issues(no_state) == []
+    assert gate.short_surface_issues({**no_state, "active_views": 0})
+    assert gate.short_surface_issues({**no_state, "semantic_matches": 1})
+    assert gate.short_surface_issues({**no_state, "status": "MEASURED"})
+    genuine_long = {"owner": "list", "scroll_owner": "real scroll area", "row_count": 1000,
+                    "outside_rows": 960, "scroll_overflow_px": 22000, "overflow_y": "auto"}
+    long_only = {"active_views": 1, "semantic_matches": 1, "status": "NOT_APPLICABLE_LONG_LIST",
+                 "compact_surfaces": [], "excluded_long_lists": [genuine_long]}
+    assert gate.short_surface_issues(long_only) == []
+    for invalid in ({"row_count": 2}, {"outside_rows": 0}, {"scroll_overflow_px": 0}, {"overflow_y": "hidden"}):
+        assert any("unsupported long-list exclusion" in x for x in gate.short_surface_issues({
+            **long_only, "excluded_long_lists": [{**genuine_long, **invalid}]}))
+    short = {"owner": "short peer", "marker": "compact", "h": 400, "tail": 200, "items": 2}
+    mixed = {**long_only, "status": "MEASURED", "semantic_matches": 2, "compact_surfaces": [short]}
+    assert any("retained empty tail" in x for x in gate.short_surface_issues(mixed))

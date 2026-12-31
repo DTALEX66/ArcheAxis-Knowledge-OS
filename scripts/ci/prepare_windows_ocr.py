@@ -3,13 +3,18 @@
 from __future__ import annotations
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import stat
 import subprocess
-import urllib.request
+
+# Both direct invocation and importlib-based probes load this exact sibling.
+_http_spec = importlib.util.spec_from_file_location("pinned_http", Path(__file__).with_name("pinned_http.py"))
+_http = importlib.util.module_from_spec(_http_spec)
+_http_spec.loader.exec_module(_http)
 
 PIN = json.loads(Path(__file__).with_name("windows_ocr.lock.json").read_text(encoding="utf8"))
 FIXTURE_SHA = "050538c71fc63ee2d0e8327f2fbdffad6f8cab135d35069aa86dc371300f68c8"
@@ -32,8 +37,7 @@ def no_link(path):
 
 
 def download(url, path, expected, maximum):
-    request = urllib.request.Request(url, headers={"User-Agent": "ArcheAxis-CI-OCR/1"})
-    with urllib.request.urlopen(request, timeout=60) as response, path.open("xb") as output:
+    with _http.open_pinned(url, "ArcheAxis-CI-OCR/1") as response, path.open("xb") as output:
         final = response.geturl()
         if not final.startswith(
             (

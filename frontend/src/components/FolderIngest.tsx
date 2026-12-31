@@ -1,9 +1,11 @@
+import { isMobileTransfer } from "../presentation/mobileTransfer";
 import { relationSourcePath, type FolderBatchSelection, type FolderMemberSelection } from "../presentation/ingestRelations";
 import { useJobJournal, JobJournalRecovery } from "../presentation/useJobJournal";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { coreCommand } from "../api/core";
-import type { IngestBatchDto, IngestBatchesDto, IngestBatchSummaryDto } from "../api/generated/core-contract";
+import type { IngestBatchDto, IngestBatchesDto } from "../api/generated/core-contract";
 import { ApiError, type JobAdmissionRefusal } from "../api/client";
+import { FolderBatchTasks } from "./FolderBatchTasks";
 import { FrozenCapabilityRecovery } from "./FrozenCapabilityRecovery";
 import { recoverableJobRefusal } from "../api/jobAdmission";
 import { conversionKindFor } from "../api/conversionKinds";
@@ -26,14 +28,14 @@ const PRIVATE_STATE = new Set([".zcode", ".codex", ".hermes", ".openhuman", ".gi
 
 type RefusalState = "跳过：隐藏路径" | "跳过：排除目录" | "未导入：超过大小上限";
 type Refusal = { relative: string; bytes: number; state: RefusalState; detail: string };
-type RowState = JobState | RefusalState | "UNKNOWN" | "ORIGINAL_ONLY" | "IMPORT_FAILED" | "ENQUEUE_FAILED" | "IDENTITY_CONFLICT";
+type RowState = "WAIT_FILE" | JobState | RefusalState | "UNKNOWN" | "ORIGINAL_ONLY" | "IMPORT_FAILED" | "ENQUEUE_FAILED" | "IDENTITY_CONFLICT";
 type Row = { key: string; batch_id: string; relative: string; bytes: number; state: RowState; detail: string; last_error_message?: string;
   source_id?: string; sha256?: string; job_id?: string; kind?: string; status?: JobStatus;
   attempt?: FolderAttempt; cancelPending?: boolean; executionRefused?: boolean; admissionProof?:JobAdmissionRefusal; capabilityBusy?:boolean };
 const LABEL: Record<RowState, string> = {
   queued:"已入队", pending:"已入队", running:"作业运行中", leased:"作业运行中", starting:"作业运行中",
   succeeded:"已成功", failed:"失败待处理", cancelled:"已取消", rejected:"已拒绝",
-  UNKNOWN:"处理结果待确认", ORIGINAL_ONLY:"原件已保管，无转换通路", IMPORT_FAILED:"原件导入未确认",
+  WAIT_FILE:"未上传", UNKNOWN:"处理结果待确认", ORIGINAL_ONLY:"仅保管原件", IMPORT_FAILED:"原件导入未确认",
   ENQUEUE_FAILED:"转换未入队", IDENTITY_CONFLICT:"作业身份冲突",
   "跳过：隐藏路径":"跳过：隐藏路径", "跳过：排除目录":"跳过：排除目录", "未导入：超过大小上限":"未导入：超过大小上限",
 };
@@ -114,6 +116,65 @@ function refuseBeforeUpload(relative: string, bytes: number): Refusal | null {
   return null;
 }
 
+const FILES_PER_PAGE = 24;
+
+function folderTally(list: Row[]) {
+  const counts = new Map<RowState, number>();
+  let retained = 0;
+  for (const row of list) {
+    counts.set(row.state, (counts.get(row.state) ?? 0) + 1);
+    if (row.source_id) retained++;
+  }
+  const count = (...states: RowState[]) => states.reduce((n, state) => n + (counts.get(state) ?? 0), 0);
+  const results: [string, number][] = [
+    ["已入队", count("queued", "pending")], ["运行中", count("running", "leased", "starting")],
+    ["已成功", count("succeeded")], ["失败待处理", count("failed")], ["已取消", count("cancelled")],
+    ["已拒绝", count("rejected")], ["仅保管", count("ORIGINAL_ONLY")], ["处理结果待确认", count("UNKNOWN")],
+    ["冲突", count("IDENTITY_CONFLICT")], ["未入队", count("ENQUEUE_FAILED")],
+    ["原件导入未确认", count("IMPORT_FAILED")], ["未上传", count("WAIT_FILE")],
+    ["跳过", count("跳过：隐藏路径", "跳过：排除目录", "未导入：超过大小上限")],
+  ];
+  return ["原件已保管 " + retained, ...results.filter(([, n]) => n > 0).map(([name, n]) => name + " " + n)].join(" · ");
+}
+
+// Only the visible rows mount diagnostic and recovery controls. Execution and
+// cancellation keep the full, ordered selection and the original request IDs.
+function FileRows({ list, label, locked, children }: {
+  list: Row[]; label: string; locked: boolean; children: (row: Row) => ReactNode;
+}) {
+  const [index, setIndex] = useState(0);
+  const viewport = useRef<HTMLDivElement>(null);
+  const total = Math.ceil(list.length / FILES_PER_PAGE);
+  const page = Math.min(index, total - 1);
+  const start = page * FILES_PER_PAGE;
+  const pending = list.findIndex(row => row.attempt || row.cancelPending);
+  function turn(next: number) {
+    setIndex(next);
+    if (!viewport.current) return;
+    viewport.current.scrollTop = 0;
+    viewport.current.scrollLeft = 0;
+    viewport.current.focus({preventScroll: true});
+  }
+  return <>
+    {total > 1 && <div className="folder-row-pages" role="group" aria-label={label + "分页"}>
+      <span aria-live="polite">第 {start + 1}–{Math.min(start + FILES_PER_PAGE, list.length)} 项，共 {list.length} 项</span>
+      {pending >= 0 && Math.floor(pending / FILES_PER_PAGE) !== page &&
+        <button type="button" disabled={locked} onClick={() => turn(Math.floor(pending / FILES_PER_PAGE))}>定位待确认文件</button>}
+      <button type="button" aria-label="第一页文件" disabled={locked || page === 0} onClick={() => turn(0)}>首页</button>
+      <button type="button" aria-label="上一页文件" disabled={locked || page === 0} onClick={() => turn(page - 1)}>上一页</button>
+      <span>{page + 1} / {total}</span>
+      <button type="button" aria-label="下一页文件" disabled={locked || page + 1 === total} onClick={() => turn(page + 1)}>下一页</button>
+      <button type="button" aria-label="最后一页文件" disabled={locked || page + 1 === total} onClick={() => turn(total - 1)}>末页</button>
+    </div>}
+    <div ref={viewport} className="folder-ingest-table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table className="data-table">
+        <thead><tr>{["文件夹内路径","字节","原件","转换结果","说明","操作"].map(name => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+        <tbody>{list.slice(start, start + FILES_PER_PAGE).map(children)}</tbody>
+      </table>
+    </div>
+  </>;
+}
+
 export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }: {
   onOpenSource?: (sourceId: string, jobId?: string, revision?:string) => void;
   onSelectRelations?:(selection:FolderMemberSelection)=>void;
@@ -122,6 +183,9 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
   const journal=useJobJournal("folder");
   const [rows, setRows] = useState<Row[]>([]), [folder, setFolder] = useState<string | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null), [message, setMessage] = useState("");
+  const [step, setStep] = useState<"register" | "import" | "convert" | "inspect">("inspect");
+  const startButton = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false), [remaining, setRemaining] = useState(0), [cancelBusy, setCancelBusy] = useState(false);
   const rowsRef = useRef<Row[]>([]), queue = useRef(new Map<string, File>()), handled = useRef(new Set<string>());
   const folderRef = useRef<string | null>(null), batchRef = useRef<string | null>(null);
@@ -135,18 +199,10 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
   useEffect(()=>{setFailure(null);},[batchId]);
   function reportFailure(error:unknown){setFailure(error instanceof Error?{name:error.name,message:error.message}:error);return failureMessage(error);}
   const ordinals = useRef(new Map<string, number>());
-  const [history,setHistory]=useState<IngestBatchSummaryDto[]>([]),[historyCursor,setHistoryCursor]=useState<string|null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const historyButton = useRef<HTMLButtonElement>(null);
   const [needsFiles,setNeedsFiles]=useState(false),[manifestPending,setManifestPending]=useState(false);
   const registration=useRef<Record<string,unknown>[]|null>(null);
-  async function historyPage(cursor?:string){
-    const generation=lock();if(generation===null)return;
-    try{
-      const page=await coreCommand<IngestBatchesDto>("ingest_batches_list",cursor?{cursor}:{});
-      if(!current(generation))return;
-      setHistory(old=>cursor?[...old,...page.batches]:page.batches);setHistoryCursor(page.next_cursor);
-    }catch(error){if(current(generation))setMessage(`历史批次未读回：${reportFailure(error)}`);}
-    finally{unlock(generation);}
-  }
   async function restoreBatch(batch:string,pin?:FolderBatchSelection | FolderMemberSelection){
     const generation=lock();if(generation===null)return;
     try{
@@ -171,25 +227,29 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
           throw new Error("批次里的原件或版本已变化，请重新选择。");
         }
       }
+      setShowHistory(false);
+      followAction.current = true;
       durable.current={...head,members};registration.current=null;setManifestPending(false);
       batchRef.current=batch;folderRef.current=head.folder_label;setBatchId(batch);setFolder(head.folder_label);
       queue.current.clear();handled.current.clear();ordinals.current.clear();setRemaining(0);
+      const restored: Row[] = [];
       for(const m of members){
         ordinals.current.set(m.relative_path,m.ordinal);
         const refusal=refuseBeforeUpload(m.relative_path,m.byte_length);
-        replace({key:`${batch}:${m.relative_path}`,batch_id:batch,relative:m.relative_path,bytes:m.byte_length,
+        restored.push({key:`${batch}:${m.relative_path}`,batch_id:batch,relative:m.relative_path,bytes:m.byte_length,
           source_id:m.source_id??undefined,sha256:m.source_revision??undefined,job_id:m.job_id??undefined,kind:m.kind??undefined,
-          state:refusal?.state??(m.job_id?jobState(m.job_state):m.source_id?"ORIGINAL_ONLY":"IMPORT_FAILED"),
+          state:refusal?.state??(m.job_id?jobState(m.job_state):m.source_id?"ORIGINAL_ONLY":"WAIT_FILE"),
           detail:refusal?.detail??(m.source_id?"已读取保存的原件和处理状态；未自动执行。":"原文件内容未上传；需重新选择文件夹。")});
         if(m.source_id||refusal)handled.current.add(m.relative_path);
       }
+      update(old => [...old.filter(row => row.batch_id !== batch), ...restored]);
       setNeedsFiles(members.some(m=>!m.source_id&&m.disposition==="pending")||!head.complete);
-      setMessage("历史成员、来源与作业已读取；浏览器文件句柄不能重启恢复，未上传内容需重新选择。读取不会执行。");
+      setMessage("已读取历史批次。未上传的文件需重新选择，没有启动转换。");
     }catch(error){if(current(generation))setMessage(`批次未完整读回：${reportFailure(error)}`);}
     finally{unlock(generation);}
   }
   async function registerSelection(){
-    const generation=lock();if(generation===null)return;
+    const generation=lock("register");if(generation===null)return;
     let ready=false;
     try{
       if(!registration.current){
@@ -259,13 +319,6 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
     mounted.current = false; epoch.current++; for (const [timer, resolve] of timers.current) { window.clearTimeout(timer); resolve(); } timers.current.clear();
     window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty", { detail: { owner, dirty: false } }));
   }; }, [owner]);
-  function tally(list: Row[]) {
-    const count = (...states: RowState[]) => list.filter(row => states.includes(row.state)).length;
-    return `原件已保管 ${list.filter(row => !!row.source_id).length} · 已入队 ${count("queued", "pending")} · 运行中 ${count("running", "leased", "starting")}`
-      + ` · 已成功 ${count("succeeded")} · 失败待处理 ${count("failed")} · 已取消 ${count("cancelled")} · 已拒绝 ${count("rejected")}`
-      + ` · 仅保管 ${count("ORIGINAL_ONLY")} · 处理结果待确认 ${count("UNKNOWN")} · 冲突 ${count("IDENTITY_CONFLICT")}`
-      + ` · 未入队 ${count("ENQUEUE_FAILED")} · 原件导入未确认 ${count("IMPORT_FAILED")} · 跳过 ${count("跳过：隐藏路径", "跳过：排除目录", "未导入：超过大小上限")}`;
-  }
   async function processFile(file: File, relative: string, batch: string, generation: number): Promise<Row | null> {
     const base = { key: `${batch}:${relative}`, batch_id: batch, relative, bytes: file.size };
     const refusal = refuseBeforeUpload(relative, file.size);
@@ -313,27 +366,29 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
         detail: error instanceof ApiError && error.status === 409 ? `同一作业标识持有不同的 ${kind} 参数，需人工核对。` : `原件已保留，${kind} 入队未确认；请查看处理进度，不会自动执行。` };
     }
   }
-  function lock(): number | null {
-    if (capabilityFlight.current || running.current) return null; running.current = true; stopAfter.current = false; setBusy(true); publish(); return epoch.current;
+  function lock(operation: typeof step = "inspect"): number | null {
+    if (capabilityFlight.current || running.current) return null;
+    running.current = true; stopAfter.current = false;
+    setStep(operation); setMessage(""); setBusy(true); publish();
+    return epoch.current;
   }
   function unlock(generation: number) { if (!current(generation)) return; running.current = false; setBusy(false); active.current = null; publish(); }
   async function runBatch() {
-    const generation = lock(); if (generation === null) return;
+    const generation = lock("import"); if (generation === null) return;
     const batch = batchRef.current!;
-    const currentFolder = folderRef.current;
-    if (currentFolder && folderRef.current !== currentFolder) {
-      handled.current.clear();
-    }
     const next = [...queue.current.keys()].filter(relative => !handled.current.has(relative)).sort((a, b) => a.localeCompare(b)).slice(0, MAX_FILES);
-    let processed = 0;
     try {
       for (const relative of next) {
         if (!current(generation) || stopAfter.current) break;
         const row = await processFile(queue.current.get(relative)!, relative, batch, generation);
-        if (!current(generation)) return; if (row) { replace(row); processed++; }
+        if (!current(generation)) return; if (row) replace(row);
       }
       const left = [...queue.current.keys()].filter(relative => !handled.current.has(relative)).length;
-      if (current(generation)) { setRemaining(left); setMessage(`文件夹「${folderRef.current}」批次处理：本次 ${processed} 项 · ${tally(rowsRef.current)} · ${left ? `剩余 ${left} 项待下一批（已成功或排除的项不重复计入本批上限）` : "全部处理完毕"}${stopAfter.current ? " · 已停止后续导入；当前任务的处理记录已保留" : ""}`); window.dispatchEvent(new Event("archeaxis-job-changed")); }
+      if (current(generation)) {
+        setRemaining(left);
+        setMessage([stopAfter.current ? "已停止后续导入" : "", left ? "剩余 " + left + " 项待下一批" : ""].filter(Boolean).join(" · "));
+        window.dispatchEvent(new Event("archeaxis-job-changed"));
+      }
     } finally { unlock(generation); }
   }
   function statusPatch(key: string, status: JobStatus) {
@@ -342,7 +397,7 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       void journal.clear(frozen.request_id).then(()=>{if(mounted.current&&rowsRef.current.some(row=>row.key===key&&row.attempt?.request_id===frozen.request_id))patch(key,{attempt:undefined,cancelPending:false,executionRefused:false,admissionProof:undefined});}).catch(()=>{if(mounted.current&&rowsRef.current.some(row=>row.key===key&&row.attempt?.request_id===frozen.request_id))patch(key,{detail:"处理结果已记录，但待处理记录尚未确认清理；本次处理记录仍保留，请再核对状态。"});});
     }
     const terminal = terminalJobState(status.state);
-    patch(key, { status, state: jobState(status.state), detail: status.state === "failed" ? `原件已保留；${folderFailureSummary(status)}` : terminal ? `转换状态：${LABEL[jobState(status.state)]}；原件已保留，成功产物可按所选来源查看。${status.error ? ` ${status.error}` : ""}` : `转换状态：${LABEL[jobState(status.state)]}；最终结果尚未确认。`,
+    patch(key, { status, state: jobState(status.state), detail: status.state === "failed" ? `原件已保留；${folderFailureSummary(status)}` : terminal ? `转换状态：${LABEL[jobState(status.state)]}；原件已保留。${status.error ? ` ${status.error}` : ""}` : `转换状态：${LABEL[jobState(status.state)]}；最终结果尚未确认。`,
       ...(terminal && !journal.available ? { attempt: undefined, cancelPending: false, executionRefused: false, admissionProof:undefined, capabilityBusy:false } : {}) });
   }
   async function executeOne(key: string, mode: "queued" | "fresh" | "same", generation: number) {
@@ -353,7 +408,9 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
         const checked = await readFolderStatus(folderCommand, row.job_id, row.source_id);
         if (!current(generation)) return; statusPatch(key, checked);
         if (mode === "fresh" ? !freshAttemptEligible(checked) : !["queued", "pending"].includes(checked.state)) {
-          setMessage("本地服务尚未确认能否重新处理；原件、历史与错误保留，不会自动再次执行。"); return;
+          // Another path may point to the very same completed conversion.
+          if (mode === "fresh") setMessage("暂时不能重新处理，原件、历史与错误记录已保留。");
+          return;
         }
       } catch (error) {
         if (current(generation)) { patch(key, { state:"UNKNOWN", last_error_message:error instanceof Error?error.message:String(error), detail:`执行前状态未确认：${failureMessage(error)}；未创建执行请求。` }); stopAfter.current = true; }
@@ -386,11 +443,11 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
     } finally { if (active.current?.attempt.request_id === attempt.request_id) active.current = null; }
   }
   async function executeBatch() {
-    const generation = lock(); if (generation === null) return;
+    const generation = lock("convert"); if (generation === null) return;
     try {
       const keys = rowsRef.current.filter(row => row.batch_id===batchRef.current && ["queued", "pending"].includes(row.state) && row.job_id && !row.attempt).map(row => row.key);
       for (const key of keys) { if (!current(generation) || stopAfter.current) break; await executeOne(key, "queued", generation); }
-      if (current(generation)) setMessage(`本批次转换：${tally(rowsRef.current)}${stopAfter.current ? " · 后续转换未开始，当前回执保留" : ""}。`);
+      if (current(generation) && stopAfter.current) setMessage("已停止后续转换，当前文件的处理记录已保留。");
     } finally { unlock(generation); }
   }
   async function rowAction(key: string, mode: "fresh" | "same" | "read") {
@@ -434,12 +491,45 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
     onSelectRelations?.({batch_id:row.batch_id,ordinal,workspace_id:saved.workspace_id,restore_epoch:saved.restore_epoch,source_id:row.source_id,source_revision:row.sha256});
   }
   const capabilityBusy = rows.some(row=>row.capabilityBusy);
-  return <section aria-label="文件夹导入"><h4>文件夹导入</h4><JobJournalRecovery entries={journal.entries} disabled={busy||cancelBusy||capabilityFlight.current||journal.blocked} onRestore={entry=>{const key=`recovered:${entry.request_id}`;replace({key,batch_id:"recovered",relative:entry.relative??entry.source_id,bytes:0,source_id:entry.source_id,sha256:entry.source_revision,job_id:entry.job_id,kind:entry.kind,attempt:{job_id:entry.job_id,request_id:entry.request_id,body:entry.body},state:"UNKNOWN",detail:"待确认任务已找回；本地待处理文件列表未恢复。请先检查状态，不会自动再次执行。"});}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");update(old=>old.filter(row=>row.attempt?.request_id!==entry.request_id));}}/>
-    <label className="content-import">选择一个文件夹<input type="file" aria-label="选择文件夹" disabled={busy || rows.some(row => !!row.attempt)} {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} multiple onChange={event => {
+  const hasAttempt = rows.some(row => !!row.attempt || row.cancelPending);
+  const selected = rows.filter(row => row.batch_id === batchId);
+  const prior = rows.filter(row => row.batch_id !== batchId && row.batch_id !== "recovered");
+  const recovered = rows.filter(row => row.batch_id === "recovered");
+  const queued = selected.some(row => row.state === "queued" || row.state === "pending");
+  const followAction = useRef(false);
+  useEffect(() => {
+    if (busy || !followAction.current) return;
+    followAction.current = false;
+    // A disabled or removed trigger may leave focus on the document. Respect
+    // any explicit focus change made while Core was processing the selection.
+    if (document.activeElement === document.body) {
+      (startButton.current ?? summary.current)?.focus({ preventScroll: true });
+    }
+  }, [busy, batchId]);
+  const renderRow = (row: Row) => <tr key={row.key}>
+      <td>{row.relative}</td><td>{row.bytes}</td><td>{row.source_id ? <span>原件已保存</span> : "原件未确认"}</td><td>{LABEL[row.state]}{row.cancelPending ? " · 取消待确认" : ""}</td>
+      <td>{row.detail}<ConversionRecoveryNotice status={row.status}/>{row.source_id || row.job_id || row.attempt || row.status || row.last_error_message ? <RawReceiptButton label="此文件导入与转换详细信息" category="data" payload={{source_id:row.source_id,sha256:row.sha256,job_id:row.job_id,attempt:row.attempt,status:row.status,last_error_message:row.last_error_message}}/> : null}</td>
+      <td><div className="folder-row-actions">{row.job_id ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"read")}>{row.attempt ? "检查上次处理结果" : "查看处理进度"}</button> : null}
+        {row.batch_id===batchId&&!row.source_id&&row.state==="IMPORT_FAILED"?<button disabled={busy||capabilityBusy} onClick={()=>void retryImport(row.key)}>重试导入此文件</button>:null}
+        {row.batch_id===batchId&&row.source_id&&(!row.job_id||row.state==="ENQUEUE_FAILED")&&conversionKindFor(row.relative)?<button disabled={busy||capabilityBusy} onClick={()=>void enqueueRetained(row.key)}>继续处理此文件</button>:null}
+        {row.attempt && row.state === "UNKNOWN" && !row.executionRefused ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"same")}>重试上次处理</button> : null}
+        {row.attempt&&row.admissionProof&&row.source_id?<FrozenCapabilityRecovery key={row.attempt.request_id} proof={row.admissionProof} attempt={row.attempt} source={row.source_id} kind={row.kind} disabled={busy||cancelBusy||capabilityBusy} current={()=>mounted.current&&!running.current&&!cancelFlight.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)} onBusyChange={value=>{if(mounted.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)){capabilityFlight.current=value;patch(row.key,{capabilityBusy:value});}}}/>:null}{!row.attempt && row.status && freshAttemptEligible(row.status) ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"fresh")}>重新处理失败文件</button> : null}
+        {row.attempt ? <button disabled={cancelBusy||capabilityBusy} onClick={() => void cancel(row.key)}>请求取消当前转换</button> : null}
+        {onSelectRelations&&row.source_id&&row.sha256&&row.batch_id===batchId&&relationSourcePath(row.relative)?<button disabled={busy||hasAttempt} onClick={()=>selectRelations(row)}>映射此原件中的链接</button>:null}
+        {row.source_id && onOpenSource ? <button disabled={busy || hasAttempt} onClick={() => open(row)}>{row.state === "succeeded" ? "打开成功产物与来源" : "打开保留原件"}</button> : null}</div></td>
+    </tr>;
+  return <section aria-label="文件夹导入" className="folder-ingest">
+    <JobJournalRecovery entries={journal.entries} disabled={busy||cancelBusy||capabilityFlight.current||journal.blocked} onRestore={entry=>{const key=`recovered:${entry.request_id}`;replace({key,batch_id:"recovered",relative:entry.relative??entry.source_id,bytes:0,source_id:entry.source_id,sha256:entry.source_revision,job_id:entry.job_id,kind:entry.kind,attempt:{job_id:entry.job_id,request_id:entry.request_id,body:entry.body},state:"UNKNOWN",detail:"待确认任务已找回；本地待处理文件列表未恢复。请先检查状态，不会自动再次执行。"});}} onAbandon={async entry=>{await journal.clear(entry.request_id,"abandon_unadmitted");update(old=>old.filter(row=>row.attempt?.request_id!==entry.request_id));}}/>
+    <div className="folder-selection">
+    <label className="exchange-choose-file" data-disabled={busy || hasAttempt}><span>选择一个文件夹</span><input type="file" aria-label="选择文件夹" disabled={busy || hasAttempt} {...({ webkitdirectory: "", directory: "" } as Record<string, string>)} multiple onChange={event => {
       if (capabilityFlight.current || running.current || rowsRef.current.some(row => !!row.attempt)) return;
       const files = Array.from(event.target.files ?? []); event.target.value = "";
       if (!files.length) { setMessage("没有收到任何文件；浏览器可能拒绝了此选择。"); return; }
       const root = folderOf(files); if (!root) { setMessage("所选内容不像是同一个文件夹，未开始导入。"); return; }
+      if (files.some(file => isMobileTransfer(file.name))) {
+        setMessage("文件夹含有手机交接文件，未登记或上传。请将交接文件单独放好，再用“手机收件”核对。");
+        return;
+      }
       const privates = files.map(privateVisibleSegment).filter((p): p is string => p !== null);
       if (privates.length) { setMessage(`整个文件夹被拒绝：${privates.length} 条路径落在私有状态目录里（如 ${privates[0]}），未导入任何文件。请重新选择或明确缩小范围。`); return; }
       if(root.startsWith(".")||EXCLUDED_DIRS.has(root.toLowerCase())){setMessage("选中的根目录属于排除目录；未登记或导入，原批次保留。");return;}
@@ -447,17 +537,23 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       // identify the same disk folder or the same content revision. Preserve rows
       // and frozen-request guards; Core job identity remains content-addressed.
       if(files.length>10000||new Set(files.map(relativeOf)).size!==files.length){setMessage("清单超过 10000 项或相对路径重复；未登记或上传。");return;}
+      setShowHistory(false);
       epoch.current++; handled.current.clear(); queue.current.clear();durable.current=null;registration.current=null;ordinals.current.clear();
       setNeedsFiles(false);setManifestPending(false);folderRef.current = root; batchRef.current = crypto.randomUUID(); setFolder(root); setBatchId(batchRef.current); setRemaining(0);
-      for (const file of files) queue.current.set(relativeOf(file), file); void registerSelection();
+      for (const file of files) queue.current.set(relativeOf(file), file);
+      followAction.current = true;
+      void registerSelection();
     }}/></label>
-    {requestedBatch?<button type="button" disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>{"ordinal" in requestedBatch?"读取当前原件所在批次":"读取从任务记录选定的批次"}</button>:null}
-    <button disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void historyPage()}>读取历史批次</button>
-    {history.map(item=><button key={item.batch_id} disabled={busy||rows.some(row=>!!row.attempt)} onClick={()=>void restoreBatch(item.batch_id)}>查看批次 {item.folder_label}</button>)}
-    {historyCursor?<button disabled={busy} onClick={()=>void historyPage(historyCursor)}>更多历史批次</button>:null}
-    {needsFiles?<label>继续未上传成员<input type="file" aria-label="重新选择此批次文件夹" disabled={busy} multiple {...({webkitdirectory:"",directory:""} as Record<string,string>)} onChange={event=>{
+    {requestedBatch?<button type="button" data-folder-batch-trigger="true" className="tide-primary" disabled={busy||hasAttempt} onClick={()=>void restoreBatch(requestedBatch.batch_id,requestedBatch)}>{"ordinal" in requestedBatch?"读取当前原件所在批次":"读取从任务记录选定的批次"}</button>:null}
+    <button type="button" ref={historyButton} disabled={busy || hasAttempt} aria-expanded={showHistory}
+      onClick={() => setShowHistory(open => !open)}>读取历史批次</button>
+    {needsFiles?<label className="exchange-choose-file" data-disabled={busy}><span>继续未上传成员</span><input type="file" aria-label="重新选择此批次文件夹" disabled={busy} multiple {...({webkitdirectory:"",directory:""} as Record<string,string>)} onChange={event=>{
       const files=Array.from(event.target.files??[]);event.target.value="";const saved=durable.current;
       if(!saved||running.current)return;
+      if (files.some(file => isMobileTransfer(file.name))) {
+        setMessage("文件夹中有手机交接文件，未上传。请使用“手机收件”。");
+        return;
+      }
       if(saved.folder_label.startsWith(".")||EXCLUDED_DIRS.has(saved.folder_label.toLowerCase())){setMessage("选中的根目录属于排除目录；历史批次仍可读取，未继续登记或导入。");return;}
       const sorted=files.sort((a,b)=>relativeOf(a)<relativeOf(b)?-1:relativeOf(a)>relativeOf(b)?1:0);
       if(folderOf(files)!==saved.folder_label||files.length!==saved.expected_members||new Set(files.map(relativeOf)).size!==files.length
@@ -467,28 +563,43 @@ export function FolderIngest({ onOpenSource, onSelectRelations, requestedBatch }
       queue.current.clear();for(const file of files)queue.current.set(relativeOf(file),file);
       registration.current=null;void registerSelection();
     }}/></label>:null}
-    {folder ? <p>当前批次「{folder}」。继续处理当前选择请用“下一批”；关闭应用后，未上传的文件需要重新选择。</p> : null}
-    <p>“停止”只停止后续文件。正在转换的文件需单独请求取消，最长等待 90 秒；结果未确认时请先检查，不会自动重试。</p>
-    <details><summary>导入与恢复说明</summary><p>原件保存与内容转换分别记录；已经接收的文件仍会核对实际结果。没有正在处理的批次时，“停止”不可用。</p>
+    </div>
+    {showHistory && <FolderBatchTasks disabled={busy || hasAttempt}
+      onOpen={pin => void restoreBatch(pin.batch_id, pin)}
+      onClose={() => { setShowHistory(false); historyButton.current?.focus(); }}/>}
+    <details><summary>导入与恢复说明</summary><p>原件和转换结果分别保留。停止后续文件后，当前转换会继续，可单独请求取消。每次最多等 90 秒，结果待确认时请先检查，不会自动重试。</p>
       <p>每次选择文件夹都会建立新批次，系统保存完整相对路径、原件与处理记录的关联。重新打开应用后，历史记录仍可读取；尚未上传的文件需要重新选择。</p>
       <p>重新选择时会核对文件路径、数量和大小，但这不代表文件内容完全相同；你重新选择的实际内容将作为本次提交的内容。应用不会保存可在重启后直接读取文件的句柄，也无法从浏览器取得磁盘绝对路径。</p>
+      <p>转换完成后，从 Markdown 或 JSON Canvas 所在行点“映射此原件中的链接”，在阅读页选择本批笔记和附件。</p>
     </details>
-    <div>{remaining > 0 ? <button disabled={busy || rows.some(row => !!row.attempt)} onClick={() => void runBatch()}>下一批（剩余 {remaining}）</button> : null}
-      {manifestPending?<button disabled={busy} onClick={()=>void registerSelection()}>重试准备此批次</button>:null}
-      {rows.some(row => row.batch_id===batchId && ["queued", "pending"].includes(row.state)) ? <button disabled={busy || rows.some(row => !!row.attempt)} onClick={() => void executeBatch()}>开始处理本批文件</button> : null}
-      <button disabled={!busy} title={!busy?"当前没有正在处理的导入任务":undefined} onClick={() => { stopAfter.current = true; setMessage("已请求停止后续处理；当前受理项仍须读回真实状态。"); }}>停止</button>
-    </div>{message ? <p role="status">{message}</p> : null}{failure!==null?<RawReceiptButton label="最近文件夹处理错误详细信息" payload={failure}/>:null}
-    {rows.length ? <><p aria-label="批次真实统计">{tally(rows)}</p><p>表格可横向滚动查看操作列。</p><div className="folder-ingest-table-scroll" role="region" aria-label="批次明细与操作，可横向滚动" tabIndex={0}><table className="data-table"><thead><tr>{["文件夹内路径","字节","原件","转换结果","说明","操作"].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.key}>
-      <td>{row.relative}</td><td>{row.bytes}</td><td>{row.source_id ? <span>原件已保存</span> : "原件未确认保管"}</td><td>{LABEL[row.state]}{row.cancelPending ? " · 取消待确认" : ""}</td>
-      <td>{row.detail}<ConversionRecoveryNotice status={row.status}/>{row.source_id || row.job_id || row.attempt || row.status || row.last_error_message ? <RawReceiptButton label="此文件导入与转换详细信息" category="data" payload={{source_id:row.source_id,sha256:row.sha256,job_id:row.job_id,attempt:row.attempt,status:row.status,last_error_message:row.last_error_message}}/> : null}</td>
-      <td><div>{row.job_id ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"read")}>{row.attempt ? "检查上次处理结果" : "查看处理进度"}</button> : null}
-        {row.batch_id===batchId&&!row.source_id&&row.state==="IMPORT_FAILED"?<button disabled={busy||capabilityBusy} onClick={()=>void retryImport(row.key)}>重试导入此文件</button>:null}
-        {row.batch_id===batchId&&row.source_id&&(!row.job_id||row.state==="ENQUEUE_FAILED")&&conversionKindFor(row.relative)?<button disabled={busy||capabilityBusy} onClick={()=>void enqueueRetained(row.key)}>继续处理此文件</button>:null}
-        {row.attempt && row.state === "UNKNOWN" && !row.executionRefused ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"same")}>重试上次处理</button> : null}
-        {row.attempt&&row.admissionProof&&row.source_id?<FrozenCapabilityRecovery key={row.attempt.request_id} proof={row.admissionProof} attempt={row.attempt} source={row.source_id} kind={row.kind} disabled={busy||cancelBusy||capabilityBusy} current={()=>mounted.current&&!running.current&&!cancelFlight.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)} onBusyChange={value=>{if(mounted.current&&rowsRef.current.some(item=>item.key===row.key&&item.attempt?.request_id===row.attempt?.request_id)){capabilityFlight.current=value;patch(row.key,{capabilityBusy:value});}}}/>:null}{!row.attempt && row.status && freshAttemptEligible(row.status) ? <button disabled={busy||capabilityBusy} onClick={() => void rowAction(row.key,"fresh")}>重新处理失败文件</button> : null}
-        {row.attempt ? <button disabled={cancelBusy||capabilityBusy} onClick={() => void cancel(row.key)}>请求取消当前转换</button> : null}
-        {onSelectRelations&&row.source_id&&row.sha256&&row.batch_id===batchId&&relationSourcePath(row.relative)?<button disabled={busy||rows.some(item=>!!item.attempt)} onClick={()=>selectRelations(row)}>映射此原件中的链接</button>:null}
-        {row.source_id && onOpenSource ? <button disabled={busy || rows.some(item => !!item.attempt)} onClick={() => open(row)}>{row.state === "succeeded" ? "打开成功产物与来源" : "打开保留原件"}</button> : null}</div></td>
-    </tr>)}</tbody></table></div><p>任务完成后仍需核对识别内容和专业依据。成功结果可从对应文件的已保存记录中打开。</p></> : null}
+    {folder || message || busy ? <div className="folder-progress">
+      <div ref={summary} role="status" tabIndex={-1} aria-atomic="true">
+        {folder && <strong>当前批次「{folder}」</strong>}
+        {busy && <span>{{register:"正在登记文件清单…",import:"正在保存原件…",convert:"正在转换，停止后续文件不会取消当前转换。",inspect:"正在核对处理记录…"}[step]}</span>}
+        {selected.length > 0 && <span aria-label="批次真实统计">{folderTally(selected)}</span>}
+        {message && <span>{message}</span>}
+      </div>
+      <div className="folder-batch-actions">
+        {remaining > 0 && <button disabled={busy || hasAttempt} onClick={() => { followAction.current = true; void runBatch(); }}>下一批（剩余 {remaining}）</button>}
+        {manifestPending && <button disabled={busy} onClick={() => void registerSelection()}>重试准备此批次</button>}
+        {queued && <button className="tide-primary" ref={startButton} disabled={busy || hasAttempt}
+          onClick={() => { followAction.current = true; void executeBatch(); }}>开始处理本批文件</button>}
+        {busy && step !== "inspect" && <button disabled={stopAfter.current} onClick={() => {
+          stopAfter.current = true;
+          setMessage("已请求停止后续文件，正在核对当前结果。");
+        }}>停止</button>}
+      </div>
+    </div> : null}
+    {failure !== null && <RawReceiptButton label="最近文件夹处理错误详细信息" payload={failure}/>}
+    {recovered.length > 0 && <><h4>找回的处理记录</h4>
+      <FileRows list={recovered} label="找回的处理记录" locked={capabilityBusy}>{renderRow}</FileRows></>}
+    {selected.length > 0 && <>
+      <FileRows key={batchId} list={selected} label="批次明细与操作，可横向滚动" locked={capabilityBusy}>{renderRow}</FileRows>
+      <p>转换结果可从对应文件打开，识别内容和专业依据仍需核对。</p>
+    </>}
+    {prior.length > 0 && <details open={prior.some(row => !!row.attempt) || undefined}>
+      <summary>此前选择的文件（{prior.length}）</summary>
+      <FileRows list={prior} label="此前选择的文件" locked={capabilityBusy}>{renderRow}</FileRows>
+    </details>}
   </section>;
 }

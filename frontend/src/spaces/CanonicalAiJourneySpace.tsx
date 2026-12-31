@@ -12,10 +12,15 @@ import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { expiryDescription } from "../presentation/localExpiry";
 import { compactIdentity, contextRowLabels } from "../presentation/display";
 import { ContextSnapshotMismatch, verifyContextSnapshot } from "../presentation/contextSnapshot";
-import { useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
+import { subscribeGrantWrites, useRetainedGrant, type GrantWrite } from "../presentation/useRetainedGrant";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
+import type { RubricResourceLanding } from "../presentation/personalAssetVisit";
+import type { ObjectReference } from "../api/generated/research-contract";
 
 type Selection = { document: DocumentDto; grant: ContextGrantDto; snapshot: ContextConsumptionDto; current: boolean;knowledge?:Record<string,unknown> };
+type GrantSlot = "original" | "corrected";
+export type ContextSelectionRequest = { slot: GrantSlot; sequence: number; snapshot: ContextConsumptionDto };
+const unverified = (prior: Selection | null) => prior ? {...prior,current:false} : null;
 type CorrectionSelection = { candidateId: string | null; successorId: string | null };
 const record = (value: unknown): Record<string,unknown> => { if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("上下文格式不兼容"); return value as Record<string,unknown>; };
 function readGrant(document: DocumentDto): ContextGrantDto { return assertCoreDto<ContextGrantDto>("ContextGrantDto",record(record(document.editor_json).attrs).archeaxis_context_grant); }
@@ -35,15 +40,17 @@ function eligible(selection: Selection | null, operation: "answer"|"retest", kno
 }
 
 /** No inferred knowledge/permission/model: only exact persisted consumption snapshots. */
-export function CanonicalAiJourneySpace({ returnAction, supplementalContent, active=true, grantWrite, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
+export function CanonicalAiJourneySpace({ returnAction, supplementalContent, resourceRubric, onOpenReference, active=true, grantWrite, contextSelection, initialConsumption, initialRetestConsumption, initialAssetConsumption, onTask, onCandidate, onOpenContext, onOpenReceipts }: {
   returnAction?: React.ReactNode;
-  supplementalContent?: React.ReactNode;
-  active?: boolean; grantWrite?: GrantWrite;
+  supplementalContent?: React.ReactNode; resourceRubric?: RubricResourceLanding; onOpenReference?:(reference:ObjectReference)=>void;
+  active?: boolean; grantWrite?: GrantWrite; contextSelection?: ContextSelectionRequest;
   initialConsumption?: ContextConsumptionDto;initialRetestConsumption?:ContextConsumptionDto; initialAssetConsumption?:AssetPacketRequest; onTask?: (id:string)=>void; onCandidate?: (id:string)=>void;
   onOpenContext?: (slot?:"original"|"corrected",knowledgeId?:string)=>void;onOpenReceipts?:(taskId:string)=>void;
 }) {
   const [rows,setRows]=useState<MachineDocumentSummaryDto[]>([]),[cursor,setCursor]=useState<string|null>(null);
-  const [loaded,setLoaded]=useState(false),[listing,setListing]=useState(false),[reading,setReading]=useState(false);
+  const [loaded,setLoaded]=useState(false),[listing,setListing]=useState(false);
+  const [readingSlot,setReadingSlot]=useState<GrantSlot|null>(null);
+  const reading=readingSlot!==null;
   const [listFailure,setListFailure]=useState<{reason:unknown}|null>(null);
   const [error,setError]=useState<unknown>(null),[message,setMessage]=useState("");
   const [original,setOriginal]=useState<Selection|null>(null),[corrected,setCorrected]=useState<Selection|null>(null);
@@ -51,6 +58,20 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
   const [chooseOriginal,setChooseOriginal]=useState(false);
   const correctionRef=useRef(correction),correctedEpoch=useRef(0);
   const [latestTask,setLatestTask]=useState<string>();
+  const evaluationDisclosure=useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(()=>{
+    if(!active||!resourceRubric)return;
+    const disclosure=evaluationDisclosure.current;
+    if(!disclosure)return;
+    disclosure.open=true;
+    const section=disclosure.querySelector<HTMLElement>('[aria-label="固定评测准则"]');
+    const scroller=disclosure.closest<HTMLElement>(".journey-workspace-content");
+    if(section&&scroller){
+      scroller.scrollTop+=section.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+      section.focus({preventScroll:true});
+    }
+  },[active,resourceRubric]);
+  const [assetHold,setAssetHold]=useState({answer:false,retest:false});
   const [assetAnswer,setAssetAnswer]=useState<AssetConsumption|null>(null),[assetRetest,setAssetRetest]=useState<AssetConsumption|null>(null);
   const mounted=useRef(true),listEpoch=useRef(0),readEpoch=useRef(0),dirty=useRef(new Set<string>());
   const working=useOptionalCoreWorkingState(),session=working?.session,ownerEpoch=useRef(0);
@@ -86,10 +107,10 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
     } catch(reason) {if(mounted.current && seq===listEpoch.current)setListFailure({reason});}
     finally {if(mounted.current && seq===listEpoch.current)setListing(false);}
   }
-  async function select(which:"original"|"corrected",expected:MachineDocumentSummaryDto|ContextConsumptionDto,refresh=false) {
+  async function select(which:GrantSlot,expected:MachineDocumentSummaryDto|ContextConsumptionDto,refresh=false) {
     const id=expected.document_id;
     if(!refresh && blocked())return;
-    const seq=++readEpoch.current;setReading(true);setError(null);setMessage("");
+    const seq=++readEpoch.current;setReadingSlot(which);setError(null);setMessage("");
     const targetEpoch=correctedEpoch.current,owner=ownerEpoch.current,identity=ownerIdentity();
     const live=()=>mounted.current&&seq===readEpoch.current&&owner===ownerEpoch.current&&identity===ownerIdentity()&&(which==="original"||targetEpoch===correctedEpoch.current);
     try {
@@ -112,20 +133,41 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
     } catch(reason) {
       if(!live())return;
       setError(reason);
+      // Preserve history and unfinished work, never the old slot's permission.
+      // A mismatched snapshot also invalidates a shared or dependent grant.
+      if(which==="original")setOriginal(unverified);
+      else setCorrected(unverified);
       if(reason instanceof ContextSnapshotMismatch){
-        // Keep history readable, but do not leave the replaced slot armed after an unsuccessful switch.
-        setOriginal(old=>old&&(which==="original"||old.document.document_id===id)?{...old,current:false}:old);
-        setCorrected(old=>old?{...old,current:false}:old);
-      }else if(which==="original")setOriginal(old=>old?.document.document_id===id?{...old,current:false}:old);
-      else setCorrected(old=>old?.document.document_id===id?{...old,current:false}:old);
-    } finally {if(mounted.current && seq===readEpoch.current)setReading(false);}
+        if(which==="original")setCorrected(unverified);
+        else setOriginal(old=>old?.document.document_id===id?unverified(old):old);
+      }
+    } finally {if(mounted.current && seq===readEpoch.current)setReadingSlot(null);}
   }
   useEffect(()=>{
-    mounted.current=true;void list();
+    mounted.current=true;
     const listener=(event:Event)=>{const value=(event as CustomEvent<{owner?:string;dirty?:boolean}>).detail;if(!value?.owner)return;if(value.dirty)dirty.current.add(value.owner);else dirty.current.delete(value.owner);};
     window.addEventListener("archeaxis-draft-dirty",listener);
     return ()=>{mounted.current=false;listEpoch.current++;readEpoch.current++;window.removeEventListener("archeaxis-draft-dirty",listener);};
   },[]);
+  // The context editor may replace the current version while this page is
+  // retained. Refresh only the selector. The pinned history is independent.
+  useEffect(()=>{
+    if(!active)return;
+    void list();
+    const unsubscribe=subscribeGrantWrites(change=>{
+      if(change.state==="settled")void list();
+    });
+    return ()=>{ listEpoch.current++; unsubscribe(); };
+  },[active,session,working?.server?.workspace_id,working?.server?.restore_epoch]);
+  useLayoutEffect(()=>{
+    if(!contextSelection)return;
+    // A direct choice in P13 supersedes the selected slot before paint. Do not
+    // replay the original grant when the user only asked to bind a retest.
+    const {slot,snapshot}=contextSelection;
+    if(slot==="original")setOriginal(unverified);
+    else setCorrected(unverified);
+    void select(slot,snapshot);
+  },[contextSelection?.sequence]);
   useEffect(()=>{
     if(initialRetestOwner.current.retestKey!==retestKey)initialRetestOwner.current={retestKey,initialKey};
     let alive=true;
@@ -149,8 +191,12 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
   },[nextExpiry,expiryTick]);
   const answerHold=useRetainedGrant(active,original?.grant.state==="granted"?original.document:null,grantWrite,true);
   const retestHold=useRetainedGrant(active,corrected?.grant.state==="granted"?corrected.document:null,grantWrite,true);
-  const answerPermission=!answerHold&&eligible(original,"answer",knowledgeId,now)?original!.snapshot:undefined;
-  const retestPermission=!retestHold&&eligible(corrected,"retest",retestKnowledgeId,now)?corrected!.snapshot:undefined;
+  const assetPending=assetHold.answer||assetHold.retest;
+  // Dock can park this page without changing its page ID or unmounting a pending request.
+  const answerBlocked=!active||!!answerHold||readingSlot==="original"||original?.current===false;
+  const retestBlocked=!active||!!retestHold||readingSlot==="corrected"||corrected?.current===false;
+  const answerPermission=!answerBlocked&&eligible(original,"answer",knowledgeId,now)?original!.snapshot:undefined;
+  const retestPermission=!retestBlocked&&eligible(corrected,"retest",retestKnowledgeId,now)?corrected!.snapshot:undefined;
   function receiveCandidate(id:string){
     if(correctionRef.current.candidateId!==id)changeCorrection({candidateId:id,successorId:null});
     onCandidate?.(id);
@@ -170,33 +216,44 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
   return <section aria-label="纠正、评测与复测内容" data-section="ai-journey">
     <header className="journey-workspace-header">
       <div className="journey-title-row"><h2>回答质量与反馈</h2>{returnAction}</div>
-      <ol className="journey-progress" aria-label="当前任务进度">
+      <div className="journey-progress-caption"><span>当前回答任务进度</span><ol className="journey-progress" aria-label="当前任务进度">
         <li aria-current={!latestTask&&!retestKnowledgeId?"step":undefined}>准备回答</li>
         <li aria-current={latestTask&&!retestKnowledgeId?"step":undefined}>人工评阅</li>
         <li aria-current={retestKnowledgeId?"step":undefined}>独立复测</li>
-      </ol>
+      </ol></div>
     </header>
     <div className="journey-workspace-content" aria-label="回答与评阅任务内容" role="region" tabIndex={0}>
-    <section className="journey-step" aria-label="实际上下文授权">
+    <section className="journey-step" aria-label="实际上下文授权" data-list-unavailable={!!listFailure&&!rows.length&&!original&&!corrected||undefined}>
       <h3>{selectionSlot==="corrected"?(retestPermission?"已选复测授权":"选择复测授权"):answerPermission?original?.document.title:emptyList?"选择要用于回答的知识":"选择已保存授权"}</h3>
-      <p>{emptyList&&!original?"请先在项目记忆页授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择一条知识用于本次回答，或从历史中继续评阅。"}</p>
+      <p>{emptyList&&!original?"先在「授权上下文」选择知识，确认用途和使用范围。只保存草稿不会授权。":selectionSlot==="original"&&answerPermission?"核对当前知识后，输入要回答的问题。":selectionSlot==="corrected"?(correction.successorId?"为已选后继知识选择独立复测授权。":"为当前纠正候选选择独立复测授权。"):"选择记录后核对当前授权，也可以从历史中继续评阅。"}</p>
       {retestKnowledgeId?<div className="ai-grant-actions">
         {chooseOriginal?<><p role="status">改选其他原知识会切换当前旅程并解除此纠正复测绑定；已保存记录仍可从历史读取。</p><button disabled={reading} onClick={()=>setChooseOriginal(false)}>取消更换原知识授权</button></>:<button disabled={reading} onClick={()=>{if(!blocked())setChooseOriginal(true);}}>更换原知识授权</button>}
       </div>:null}
       <details><summary>查看授权说明</summary><p>回答和复测分别授权，纠正后需绑定对应知识。</p><p>使用时会再次核对，运行完成不代表评测通过。</p></details>
-      <div className="ai-grant-actions">
+      <div className="ai-grant-toolbar">
+      <div className="ai-grant-actions" role="group" aria-label="授权与任务操作">
     {onOpenContext?<AaosButton variant={!listFailure&&!rows.length&&!original?"primary":"secondary"} onClick={()=>onOpenContext("original",knowledgeId??undefined)}>管理本次知识授权</AaosButton>:null}
     {retestKnowledgeId&&onOpenContext?<button onClick={()=>onOpenContext("corrected",retestKnowledgeId)}>{correction.successorId?"为所选纠正后继建立独立复测授权":"为此纠正知识建立独立复测授权"}</button>:null}
     {latestTask&&onOpenReceipts?<button onClick={()=>onOpenReceipts(latestTask)}>查看本次运行详细记录</button>:null}
-      {listFailure?<span className="journey-load-error" role="alert">授权列表读取失败，请刷新。</span>:null}
+      </div>
+      <div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复授权列表">
+      {listFailure?<p role="alert">授权列表读取失败，请刷新。</p>:null}
       <AaosButton variant={listFailure?"primary":"secondary"} disabled={listing} onClick={()=>void list()}>刷新上下文列表</AaosButton>
-      {listFailure?<RawReceiptButton iconOnly label="授权列表读取失败" payload={listFailure.reason}/>:null}
+      {listFailure?<RawReceiptButton label="授权列表读取失败" payload={listFailure.reason}/>:null}
+      </div>
       </div>
       {listing?<p role="status">正在读取授权…</p>:null}
-      {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=><li key={row.document_id}>
-        <span>{rowLabels[index]} · v{row.version}</span>
-        <button aria-label={`${rowAction} ${rowLabels[index]}`} disabled={reading} onClick={()=>void select(selectionSlot,row)}>{rowAction}</button>
-      </li>)}</ul>:null}
+      {rows.length?<ul className="ai-grant-rows">{rows.map((row,index)=>{
+        const selected=selectionSlot==="corrected"?corrected:original;
+        const hold=selectionSlot==="corrected"?retestHold:answerHold;
+        const sameRecord=selected?.document.document_id===row.document_id;
+        const changed=sameRecord&&(selected.document.version!==row.version||selected.document.content_sha256!==row.content_sha256);
+        const revoked=sameRecord&&!changed&&(hold?.revoked||selected.grant.state==="revoked");
+        const action=changed?"核对当前版本":revoked?"查看撤回记录":rowAction;
+        return <li key={row.document_id}>
+        <span>{rowLabels[index]} · 第 {row.version} 版{changed?" · 与已选版本不同":revoked?" · 已撤回":""}</span>
+        <button aria-label={`${action} ${rowLabels[index]}`} disabled={reading||listing} onClick={()=>void select(selectionSlot,row)}>{action}</button>
+      </li>})}</ul>:null}
       {cursor?<button disabled={listing} onClick={()=>void list(cursor)}>读取更多上下文</button>:null}
     </section>
     {error!=null?<><p role="alert">{error instanceof ContextSnapshotMismatch?error.message:failureMessage(error)}</p><RawReceiptButton label="授权读取失败" payload={error}/></>:message?<p role="status">{message}</p>:null}
@@ -211,14 +268,15 @@ export function CanonicalAiJourneySpace({ returnAction, supplementalContent, act
         <RawReceiptButton label={index===0?"原知识授权详细信息":"纠正候选授权详细信息"} payload={selection}/>
     </section>:null)}</div>:null}
     {!corrected&&retestKnowledgeId?<p>请选择对应的复测授权。</p>:null}
-    {knowledgeId?<MachineAnswerPanel answerHold={!!answerHold} retestHold={!!retestHold} knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer} retestAssetScoped={!!assetRetest} assetContextGrant={assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:null}
-    <details className="journey-option" open={!!latestTask}>
-      <summary>{latestTask?"评阅本次回答":"找回历史回答与人工评测"}</summary>
-      <MachineEvaluationPanel taskId={latestTask}/>
+    <details className="journey-option" open={assetPending||!!initialAssetConsumption||!!assetAnswer||!!assetRetest}>
+      <summary>附加 AI 资产授权{assetPending?" · 待核对":assetAnswer||assetRetest?" · 已选择":"（可选）"}</summary>
+      <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}
+        onHoldChange={(op,held)=>setAssetHold(old=>old[op]===held?old:{...old,[op]:held})}/>
     </details>
-    <details className="journey-option" open={!!initialAssetConsumption||!!assetAnswer||!!assetRetest}>
-      <summary>附加 AI 资产授权{assetAnswer||assetRetest?" · 已选择":"（可选）"}</summary>
-      <AssetMachineSlots initial={initialAssetConsumption} onAnswer={setAssetAnswer} onRetest={setAssetRetest} blocked={blocked}/>
+    {knowledgeId?<MachineAnswerPanel answerHold={answerBlocked||assetHold.answer} retestHold={retestBlocked||assetHold.retest} knowledgeId={knowledgeId} scoped contextGrant={answerPermission} retestContextGrant={retestPermission} retestGrantKnowledgeId={retestPermission?retestKnowledgeId??undefined:undefined} assetScoped={!!assetAnswer||assetHold.answer} retestAssetScoped={!!assetRetest||assetHold.retest} assetContextGrant={!assetHold.answer&&assetAnswer?.current?assetAnswer.request:undefined} retestAssetContextGrant={!assetHold.retest&&assetRetest?.current?assetRetest.request:undefined} onTask={receiveTask} onCandidate={receiveCandidate} onRetestTarget={receiveRetestTarget}/>:null}
+    <details ref={evaluationDisclosure} className="journey-option" open={!!latestTask}>
+      <summary>{latestTask?"评阅本次回答":"找回历史回答与人工评测"}</summary>
+      <MachineEvaluationPanel taskId={latestTask} resourceRubric={active?resourceRubric:undefined} onOpenReference={onOpenReference}/>
     </details>
     {supplementalContent}
     </div>

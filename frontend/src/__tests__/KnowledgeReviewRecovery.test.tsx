@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));

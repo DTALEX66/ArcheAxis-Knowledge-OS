@@ -39,7 +39,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from local_http import (  # noqa: E402
     MAX_MODEL_RESPONSE_BYTES, NoLocalRedirect as NoLocalRedirect,
-    local_urlopen, read_identity_body,
+    local_urlopen, read_identity_body, preflight_local_model, reject_known_cloud_model, LocalModelDestinationUnverified,
 )
 
 
@@ -53,6 +53,33 @@ class ModelCallFailure(RuntimeError):  # noqa: N818 - Preserve the existing impo
 
 class ModelCallTimeout(ModelCallFailure):
     reason_code = "MODEL_CALL_TIMEOUT"
+
+
+class DestinationUnverified(ModelCallFailure):
+    reason_code = "PROVIDER_INVALID_DESTINATION"
+
+
+class ContextLimitError(ModelCallFailure):
+    reason_code = "PROVIDER_CONTEXT_LIMIT"
+
+
+def check_context_limit(body_size, max_tokens, usage=None):
+    """Check the configured bound only on the opt-in Core-owned local lane.
+
+    Actual serialized bytes are a conservative preflight, not tokenizer output.
+    After a response, also enforce provider-reported consumption where present.
+    """
+    raw = os.environ.get("ARCHEAXIS_MACHINE_CONTEXT_TOKENS")
+    if raw is None:
+        return
+    if not re.fullmatch(r"[0-9]{1,7}", raw) or not 512 <= int(raw) <= 2097152:
+        raise ContextLimitError("invalid configured context limit")
+    bound = int(raw)
+    usage = usage or {}
+    output = usage.get("output_tokens", 0)
+    total = max(usage.get("total_tokens", 0), usage.get("input_tokens", 0) + output)
+    if body_size + max_tokens > bound or output > max_tokens or total > bound:
+        raise ContextLimitError("configured context limit exceeded")
 
 
 def read_model_json(response, measurements=None):
@@ -133,7 +160,7 @@ def failure_diagnostics(raw) -> dict:
 
 def failure_receipt(error: Exception) -> dict:
     code = getattr(error, "reason_code", "WORKER_FAILED")
-    if not isinstance(code, str) or code not in {"MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT", "NO_FINAL_ANSWER", "EMPTY_ANSWER", "INVALID_OUTPUT"}:
+    if not isinstance(code, str) or code not in {"MODEL_CALL_FAILED", "MODEL_CALL_TIMEOUT", "NO_FINAL_ANSWER", "EMPTY_ANSWER", "INVALID_OUTPUT", "PROVIDER_CONTEXT_LIMIT", "PROVIDER_INVALID_DESTINATION"}:
         code = "WORKER_FAILED"
     receipt = {"schema": "archeaxis.machine-worker-failure/v1", "reason_code": code}
     diagnostics = failure_diagnostics(getattr(error, "diagnostics", None))
@@ -477,6 +504,8 @@ def _structured_sdk(endpoint, model, prompt, timeout_s, max_tokens, response_for
         if model != runtime["model"]:
             return None
         node = Path(runtime["node"])
+    if "reasoning_effort" in endpoint:
+        raise ValueError("explicit HTTP reasoning effort is unsupported by the structured SDK lane")
     if not node.is_absolute() or not node.is_file():
         raise ValueError("configured Node runtime is unavailable")
     data = {"model": model, "prompt": prompt, "schema": response_format["json_schema"]["schema"],
@@ -484,9 +513,11 @@ def _structured_sdk(endpoint, model, prompt, timeout_s, max_tokens, response_for
     arguments = [str(node), str(config.with_name("lmstudio_structured.mjs"))]
     if packaged:
         arguments.append("--packaged-fast-local")
+    serialized = json.dumps(data).encode("utf-8")
+    check_context_limit(len(serialized), max_tokens)
     try:
         command = subprocess.run(arguments,
-                                 input=json.dumps(data).encode("utf-8"), stdout=subprocess.PIPE,
+                                 input=serialized, stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, timeout=timeout_s, check=True,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired as error:
@@ -513,6 +544,7 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
     Returns text, finish reason, independently observed model identity and answer source.
     Missing response identity remains None; the request is never used as an observation.
     """
+    reject_known_cloud_model(model)
     if response_format is not None:
         response_format = normalize_response_format(response_format)
         if endpoint["protocol"] != "openai":
@@ -527,6 +559,8 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
         }
+        if "reasoning_effort" in endpoint:
+            body["reasoning_effort"] = endpoint["reasoning_effort"]
     else:
         url = f"{endpoint['base']}/api/generate"
         body = {
@@ -538,16 +572,22 @@ def _call(endpoint: dict, model: str, prompt: str, timeout_s: int,
     if response_format is not None:
         body["response_format"] = response_format
     serialized = json.dumps(body).encode("utf-8")
+    check_context_limit(len(serialized), max_tokens)
     measurements = {"prompt_utf8_bytes": len(prompt.encode("utf-8")),
                     "serialized_request_bytes": len(serialized), "request_phase": "http_open"}
     request = urllib.request.Request(
         url, data=serialized, headers={"Content-Type": "application/json"}, method="POST")
     try:
         started = time.monotonic()
+        preflight_local_model(endpoint, model, timeout_s, opener=local_urlopen)
+        remaining = timeout_s - (time.monotonic()-started)
+        if remaining <= 0:
+            raise TimeoutError("local metadata consumed request budget")
+        started = time.monotonic()
         try:
             # open completes at response headers, NOT TTFT: connect/queue/prefill
             # and nonstream generation cannot be separated by this measurement.
-            response = local_urlopen(request, timeout=timeout_s)
+            response = local_urlopen(request, timeout=remaining)
         finally:
             measurements["http_open_elapsed_s"] = round(max(0, time.monotonic() - started), 4)
         with response:
@@ -619,6 +659,12 @@ def answer(context: str, question: str, model: str | None = None,
                 or len(model) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in model)):
             raise ValueError("MODEL_SELECTION_REQUIRED")
         diagnostics["requested_model"] = model
+        effort = _env("ARCHEAXIS_MACHINE_REASONING_EFFORT")
+        if effort:
+            if (effort != "none" or endpoint["protocol"] != "openai"
+                    or endpoint["base"].rstrip("/") != OPENAI_BASE):
+                raise ValueError("unsupported reasoning effort for the selected local text lane")
+            endpoint = {**endpoint, "reasoning_effort": effort}
         # 发现服务消耗同一预算；过期后不再发起推理。Core另有严格进程总时限。
         remaining = timeout_s - (time.monotonic() - started)
         if remaining <= 0:
@@ -634,6 +680,11 @@ def answer(context: str, question: str, model: str | None = None,
             raise TimeoutError("machine response arrived after total budget")
         text, finish_reason, observed_model, answer_source = reply
         usage = getattr(reply, "usage", None)
+        check_context_limit(0, max_tokens, usage)
+    except ContextLimitError:
+        raise
+    except LocalModelDestinationUnverified as exc:
+        raise DestinationUnverified("Local model destination not verified", diagnostics) from exc
     except Exception as exc:  # noqa: BLE001
         diagnostics.update(failure_diagnostics(getattr(exc, "request_measurements", None)))
         diagnostics.update(elapsed_s=round(time.monotonic() - started, 2), error_type=type(exc).__name__)
@@ -678,6 +729,8 @@ def answer(context: str, question: str, model: str | None = None,
     connection = ({"endpoint": transport["endpoint"], "protocol": transport["protocol"],
                    "structured_transport": transport} if transport else
                   {"endpoint": endpoint["base"], "protocol": endpoint["protocol"]})
+    if effort:
+        connection["reasoning_effort"] = effort
     return {
         **format_receipt,
         "engine": ENGINE,
@@ -738,12 +791,30 @@ def extract(path: str, question: str | None = None,
     if question is None:
         raise ValueError(
             "this route needs a question; a machine answer without one is not a task")
-    context = source.read_text(encoding="utf-8", errors="replace")
+    review = None
+    # A separate, explicitly requested grounded review. Never trigger on CSV
+    # snippets in ordinary conversation or change the original model answer.
+    if question.startswith("ArcheAxis approved whole orders v1\n"):
+        import hashlib
+        from machine import verified_dispatch
+        context = source.read_bytes().decode("utf-8")
+        review = verified_dispatch.read_review(context, question, answer_policy, response_format)
+        # Core retains the full wire request for replay. The local model only
+        # needs policy context and the bounded choices it is asked to explain.
+        question = verified_dispatch.review_prompt(review)
+    else:
+        context = source.read_text(encoding="utf-8", errors="replace")
     result = answer(context, question, model=model, max_tokens=max_tokens, timeout_s=timeout_s,
                     answer_policy=answer_policy, prompt_version=prompt_version,
                     **({"response_format": response_format} if response_format is not None else {}))
     return {
+        **({"verified_dispatch": verified_dispatch.receipt(context, review, result["answer"]),
+            "dispatch_implementation": {
+                "worker_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                "tool_sha256": hashlib.sha256(Path(verified_dispatch.__file__).read_bytes()).hexdigest(),
+            }} if review is not None else {}),
         **({"structured_transport": result["structured_transport"]} if "structured_transport" in result else {}),
+        **({"reasoning_effort": result["reasoning_effort"]} if "reasoning_effort" in result else {}),
         **({k: result[k] for k in ("response_format", "response_format_sha256", "format_validation")}
            if response_format is not None else {}),
         "engine": ENGINE,

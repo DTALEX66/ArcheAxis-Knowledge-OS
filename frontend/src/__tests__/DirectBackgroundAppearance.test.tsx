@@ -23,9 +23,9 @@ const pngFile=()=>{
   Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes.buffer});return file;
 };
 const chooseFile=(file:File)=>fireEvent.change(screen.getByLabelText("本机背景图文件"),{target:{files:[file]}});
-const bitmap=()=>({width:96,height:64,close:vi.fn()});
+const bitmap=()=>Object.assign(document.createElement("canvas"), {width:96,height:64,close:vi.fn()});
 const canvas=()=>{
-  vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockImplementation(()=>({fillStyle:"",fillRect:vi.fn(),drawImage:vi.fn()}) as unknown as CanvasRenderingContext2D);
+  // Exercise the real 2D context, including the optical wall. Only encoding is simulated.
   vi.spyOn(HTMLCanvasElement.prototype,"toDataURL").mockReturnValue(JPEG);
 };
 afterEach(()=>{cleanup();localStorage.clear();document.documentElement.removeAttribute("style");vi.restoreAllMocks();vi.unstubAllGlobals();});

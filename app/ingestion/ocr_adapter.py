@@ -68,7 +68,13 @@ def _resolve_tesseract() -> str:
         if normalized in seen:
             continue
         seen.add(normalized)
-        if Path(native_path(candidate)).is_file() and _is_usable_tesseract(candidate):
+        try:
+            present = Path(native_path(candidate)).is_file()
+        except OSError:
+            # Windows untrusted mount points / stale junctions raise WinError 448
+            # while traversing a candidate; treat them as unusable and continue.
+            continue
+        if present and _is_usable_tesseract(candidate):
             return candidate
     return ""
 
@@ -87,7 +93,11 @@ def configure_tesseract() -> tuple[str, str]:
     binary = _resolve_tesseract()
 
     def valid_tessdata(candidate: Path) -> bool:
-        return Path(native_path(candidate)).is_dir() and any(Path(native_path(candidate)).glob("*.traineddata"))
+        try:
+            resolved = Path(native_path(candidate))
+            return resolved.is_dir() and any(resolved.glob("*.traineddata"))
+        except OSError:
+            return False
 
     tessdata = ""
     env_prefix = os.environ.get("TESSDATA_PREFIX", "")

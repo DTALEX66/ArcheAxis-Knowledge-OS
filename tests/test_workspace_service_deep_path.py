@@ -23,6 +23,20 @@ CREATABLE_DIRECTORY_LIMIT = 251
 TARGET_DIRECTORY = 248
 
 
+def _long_paths_enabled() -> bool | None:
+    """The Windows host opt-in for long paths, or None when it cannot be read."""
+    import winreg
+
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem"
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
+    except OSError:
+        return None
+    return value == 1
+
+
 def _deep_database(tmp_path: Path) -> Path:
     """A database whose directory a plain call creates and whose plain name the API refuses."""
     node = tmp_path / "workspace"
@@ -55,6 +69,22 @@ def _migrated(tmp_path: Path) -> Path:
     return database
 
 
+def _host_accepts_unprefixed_database(database: Path) -> bool:
+    """Measure whether SQLite can open this deep database through the plain name.
+
+    Only a measured refusal makes the legacy negative control reproducible. A host
+    that accepts the plain name must also report the opt-in: the tests assert that
+    separately instead of treating the registry value as the measurement.
+    """
+    assert len(str(database)) >= 261, "the probe must sit past the legacy Win32 limit"
+    try:
+        with sqlite3.connect(str(database)) as connection:
+            connection.execute("SELECT 1").fetchone()
+    except sqlite3.OperationalError:
+        return False
+    return True
+
+
 def test_the_service_reads_a_migrated_workspace_at_the_host_depth(tmp_path: Path) -> None:
     service = importlib.import_module("app.workspace.service")
     database = _migrated(tmp_path)
@@ -84,12 +114,47 @@ def test_the_service_writes_through_the_same_name(tmp_path: Path, monkeypatch) -
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the refusal being guarded against is Windows-only")
 def test_the_depth_alone_is_what_lost_the_database_without_the_prefix(tmp_path: Path, monkeypatch) -> None:
-    """Disable the prefix and require the old failure back, or the tests above prove nothing."""
+    """Disable the prefix and require the old failure back, or the tests above prove nothing.
+
+    A Windows host with LongPathsEnabled=1 opens the plain >260-character SQLite name,
+    so the old failure cannot be reproduced there. The skip requires that measured
+    acceptance and the registry opt-in, and still requires the prefixed production
+    call to answer at this depth. Where the plain name is refused, the original
+    negative control runs.
+    """
     service = importlib.import_module("app.workspace.service")
     paths = importlib.import_module("shared.paths")
     database = _migrated(tmp_path)
+    if _host_accepts_unprefixed_database(database):
+        assert _long_paths_enabled() is True, (
+            "SQLite opened an unprefixed >260-character database although LongPathsEnabled is not 1; "
+            "the negative control's premise would be unexplained, not excused"
+        )
+        assert service.workspace_jobs(db_path=database)["jobs"] == []
+        pytest.skip(
+            "host long paths enabled (LongPathsEnabled=1): SQLite opened the unprefixed "
+            ">260-character database natively, so the legacy-host negative control is not reproducible"
+        )
     monkeypatch.setattr(service, "native_path", lambda path: str(path))
     with pytest.raises(sqlite3.OperationalError):
         service.workspace_jobs(db_path=database)
     monkeypatch.setattr(service, "native_path", paths.native_path)
     assert service.workspace_jobs(db_path=database)["jobs"] == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the long-path host setting is a Windows fact")
+def test_the_host_long_path_fact_behind_the_negative_control_is_measured(tmp_path: Path) -> None:
+    """Pin the host fact that decides whether the unprefixed negative control applies.
+
+    On a host where the plain >260-character SQLite name opens, the registry must say
+    the long-path opt-in is enabled; otherwise the negative control's premise would
+    be unexplained. On a legacy host the plain open is refused and the negative
+    control above has a subject.
+    """
+    database = _migrated(tmp_path)
+    accepted = _host_accepts_unprefixed_database(database)
+    if accepted:
+        assert _long_paths_enabled() is True, (
+            "SQLite opened an unprefixed >260-character database although LongPathsEnabled is not 1; "
+            "the negative control's premise would be unexplained, not excused"
+        )

@@ -7,16 +7,19 @@ import type { DocumentDto } from "../api/generated/core-contract";
 import { sceneView, readSceneCandidate, ScenePosition, whiteboardAt } from "../presentation/openMaicSceneReader";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
 import { CanonicalLearningJourneySpace } from "../spaces/CanonicalLearningJourneySpace";
+import { PersonalAssetVisit, type ResourceLanding } from "../presentation/personalAssetVisit";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 // Preload the real lazy editor in collection; this test measures the classroom journey, not Vite cold transforms.
 import "../components/DocumentEditor";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import { sha256 } from "../presentation/exchangeProof";
 import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
-import officialInteractiveSource from "../../../services/learning-providers/openmaic/upstream/OpenMAIC-1.3.0/e2e/fixtures/interactive-state.ts?raw";
+import { readRepositoryFixture } from "../test/repositoryFixture";
+
+const officialInteractiveSource = readRepositoryFixture("openMaicInteractive");
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
-const working = vi.hoisted(() => ({ status: "ready", server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));
+const working = vi.hoisted(() => ({ pendingMaterial: null as null | {document_id:string;version:number;content_sha256:string}, status: "ready", server: { workspace_id: "workspace_1", restore_epoch: "epoch_1", recovery_requires_confirmation: false } }));
 vi.mock("../api/core", () => ({
   coreCommand: bridge.call,
   async readInitialScenePosition(document_id: string) {
@@ -24,7 +27,10 @@ vi.mock("../api/core", () => ({
     catch (e) { if (e instanceof ApiError && e.status === 404 && e.message === "missing") return null; throw e; }
   },
 }));
-vi.mock("../presentation/useCoreWorkingState", () => ({ useOptionalCoreWorkingState: () => ({ status: working.status, server: working.server, state: {} }) }));
+vi.mock("../presentation/useCoreWorkingState", async importOriginal => ({
+  ...await importOriginal<typeof import("../presentation/useCoreWorkingState")>(),
+  useOptionalCoreWorkingState: () => ({ status: working.status, server: working.server, state: working.pendingMaterial ? {pending_openmaic:{material:working.pendingMaterial}} : {} }),
+}));
 const source = { document_id: "material_1", version: 1, content_sha256: "c".repeat(64) };
 const makeDoc = (id: string, version: number, editor: unknown): DocumentDto => ({ document_id: id, version, content_sha256: String(version).repeat(64),
   title: "候选课件", editor_json: editor, text_projection: "候选课件", blocks: [], source_id: null, source_revision: null });
@@ -401,11 +407,12 @@ it("opens the fixed PBL project and prepares a local L0 document without submitt
   fireEvent.click(screen.getByRole("button", { name: "浏览课件" }));
   fireEvent.click(await screen.findByRole("button", { name: "打开场景 候选课件" }));
   const project = await screen.findByRole("region", { name: "项目实践" });
+  expect(within(project).getByRole("heading", {level:4})).toBeVisible();
   expect(project).toHaveTextContent(/比较资料.*记录关键差异.*写下发现/);
   expect(project).not.toHaveTextContent("不应投影的角色指令");
   expect(bridge.call.mock.calls).toContainEqual(["document_version", { document_id: source.document_id, version: 1 }]);
   fireEvent.click(within(project).getByRole("button", { name: "为「比较资料」保存实践准备正文" }));
-  fireEvent.click(await within(project).findByRole("button", { name: "前往教学需求" }));
+  fireEvent.click(await within(project).findByRole("button", { name: "前往学习目标与资料" }));
   expect(onOpenPractice).toHaveBeenCalledTimes(1);
   expect(onOpenPractice).toHaveBeenCalledWith({
     document_id: prepared?.document_id, version: 1, content_sha256: prepared?.content_sha256,
@@ -593,6 +600,7 @@ it("keeps a saved diagram inert with duplicate JSON, unresolved edges, or a miss
 beforeEach(() => {
   bridge.call.mockReset();
   working.status = "ready";
+  working.pendingMaterial = null;
   working.server.recovery_requires_confirmation = false;
   working.server.restore_epoch = "epoch_1";
 });
@@ -1148,6 +1156,40 @@ it("replays donor whiteboard shapes and a dashed arrow from the saved step", asy
     .toEqual(["白板矩形", "白板圆形", "白板三角形", "白板箭头"]);
 });
 
+it.each(["fixed","changed","wrong-deck"])("P23 rechecks a P07 document absent from the first catalog page (%s)",async fault=>{
+  const f=fixture();
+  serveSlider(f);
+  const original=bridge.call.getMockImplementation()!;
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op==="course_list")return {items:[],next_cursor:null};
+    if(op==="documents_list")return {documents:[],next_cursor:"more"};
+    if(op==="document_get"&&p.document_id===f.doc.document_id)return {...f.doc,version:2};
+    return original(op,p);
+  });
+  const row=fault==="changed"?{...f.doc,content_sha256:"a".repeat(64)}:f.doc;
+  const landing:ResourceLanding={kind:"document",page:"07",category:fault==="wrong-deck"?"courseware":"classroom",row};
+  render(<PersonalAssetVisit.Provider value={{record:vi.fn(),visit:{destination:"07",trigger:null,landing}}}>
+    <CanonicalLearningJourneySpace pageId="07" libraryTabs onOpenPage={vi.fn()}/>
+  </PersonalAssetVisit.Provider>);
+  if(fault==="wrong-deck"){
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法核对所选课件的版本");
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:f.doc.document_id});
+    expect(bridge.call).not.toHaveBeenCalledWith("course_openmaic_package_projection",expect.anything());
+    return;
+  }
+  if(fault==="fixed"){
+    expect(await screen.findByRole("article",{name:"固定版本课件"})).toBeVisible();
+    expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:f.doc.document_id,version:f.doc.version});
+    fireEvent.click(screen.getByRole("button",{name:"返回课程目录"}));
+    expect(await screen.findByRole("region",{name:"已保存课程"})).toBeVisible();
+  }else{
+    expect(await screen.findByRole("alert")).toHaveTextContent(/核对|版本/);
+    expect(screen.queryByRole("article",{name:"固定版本课件"})).toBeNull();
+    expect(bridge.call).not.toHaveBeenCalledWith("document_version",expect.anything());
+  }
+  expect(bridge.call).toHaveBeenCalledWith("course_openmaic_package_projection",{body:{document_ids:[f.doc.document_id]}});
+  expect(bridge.call).not.toHaveBeenCalledWith("document_get",{document_id:f.doc.document_id});
+});
 it.each(["current", "changed", "wrong-workspace", "missing-source", "wrong-source"])("resumes a scene via the course directory and checks the saved position again (%s)", async fault => {
   const f = fixture();
   const position = await ScenePosition.open(sceneView(f.doc, f.row), working.server.workspace_id);
@@ -1575,4 +1617,17 @@ it("filters only revealed incoming and outgoing relations, without changing the 
   fireEvent.click(screen.getByRole("button", { name: "收起上一个节点" }));
   expect(screen.queryByText("Branch → Leaf")).toBeNull();
   expect(document.querySelector("iframe, script")).toBeNull();
+});
+
+it("guides a different-material pending request to the real course tools without generating again",async()=>{
+  working.pendingMaterial={document_id:"other_material",version:1,content_sha256:"d".repeat(64)};
+  bridge.call.mockImplementation(async(op)=>{
+    if(op==="documents_list")return {documents:[],next_cursor:null,snapshot_count:0};
+    throw new Error("unexpected command "+op);
+  });
+  render(<OpenMaicScenePanel readerSource={source}/>);
+  expect(await screen.findByText(/学习库 → 课程 → 课程工具 → 浏览已存课件/)).toBeVisible();
+  expect(screen.queryByRole("button",{name:"用此材料生成课件"})).toBeNull();
+  expect(screen.queryByText(/学习与表达 → 课堂与外部课程/)).toBeNull();
+  expect(bridge.call.mock.calls.some(([op])=>!["documents_list","course_openmaic_package_projection"].includes(op))).toBe(false);
 });

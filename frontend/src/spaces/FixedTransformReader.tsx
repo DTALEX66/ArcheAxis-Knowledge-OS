@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { AnchorResolutionDto } from "../api/generated/core-contract";
-import { visibleCitation } from "../presentation/citationVisibility";
+import { OpticalLayer } from "../design-system/OpticalLayer";
+import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
+import { revealCitation, visibleCitation } from "../presentation/citationVisibility";
 import { readPinnedSource } from "../presentation/readingPlace";
 import { transformSelection, verifyFixedTransformReadback } from "../presentation/fixedTransformExcerpt";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 
 type Excerpt=Awaited<ReturnType<typeof verifyFixedTransformReadback>>;
 
-export function FixedTransformReader({target,active,onReturn}:{
-  target:SourceJourneyTarget;active:boolean;onReturn?:()=>void;
+export function FixedTransformReader({target,active,onReturn,navigation}:{
+  target:SourceJourneyTarget;active:boolean;onReturn?:()=>void;navigation?:React.ReactNode;
 }) {
-  const [result,setResult]=useState<{target:SourceJourneyTarget;excerpt?:Excerpt;error?:string}>();
+  const [read, retry] = useState(0);
+  const [result,setResult]=useState<{target:SourceJourneyTarget;read:number;title?:string;excerpt?:Excerpt;error?:string}>();
+  const currentResult=active && result?.target===target && result.read===read ? result : undefined;
   const marker=useRef<HTMLElement>(null);
   const [shown,setShown]=useState(false);
-  const excerpt=result?.target===target ? result.excerpt : undefined;
-  const failure=result?.target===target ? result.error : undefined;
+  const excerpt=currentResult?.excerpt;
+  const failure=currentResult?.error;
   useEffect(()=>{
     setShown(false);
     setResult(undefined);
@@ -47,36 +51,53 @@ export function FixedTransformReader({target,active,onReturn}:{
         if(!current)return;
         const checked=await verifyFixedTransformReadback({source:target,anchorId:anchor_id,
           anchorBefore,anchorAfter,jobBefore,jobAfter,transform,output});
-        if(current)setResult({target,excerpt:checked});
+        if(current)setResult({target,read,title:source.source.original_name,excerpt:checked});
       }catch{
-        if(current)setResult({target,error:"固定提取正文的位置未能核对。不会改读原文件或最新产物。"});
+        if(current)setResult({target,read,error:"暂时无法核对这份固定正文。不会改读原文件或最新产物。"});
       }
     }
     void load();
     return()=>{current=false;};
-  },[target,active]);
+  },[target,active,read]);
+
+  function locate(quote:string) {
+    const mark=marker.current;
+    if(!mark?.isConnected || mark.closest("[hidden],[inert],[aria-hidden='true']"))return;
+    const range=mark.ownerDocument.createRange();
+    range.selectNodeContents(mark);
+    revealCitation(mark,range);
+    const displayed=visibleCitation(mark,range,quote);
+    if(displayed)mark.focus({preventScroll:true});
+    setShown(displayed && mark.ownerDocument.activeElement===mark);
+  }
   useEffect(()=>{
     if(!active || !excerpt)return;
-    const frame=requestAnimationFrame(()=>{
-      const mark=marker.current;
-      if(!mark?.isConnected || mark.closest("[hidden],[inert],[aria-hidden='true']"))return;
-      mark.scrollIntoView?.({block:"center",inline:"nearest",behavior:"instant"});
-      const range=mark.ownerDocument.createRange();
-      range.selectNodeContents(mark);
-      const displayed=visibleCitation(mark,range,excerpt.quote);
-      if(displayed)mark.focus({preventScroll:true});
-      setShown(displayed && mark.ownerDocument.activeElement===mark);
-    });
+    const frame=requestAnimationFrame(()=>locate(excerpt.quote));
     return()=>cancelAnimationFrame(frame);
   },[excerpt,active]);
-  return <section className="stitch-reader-page" aria-label="固定提取正文">
-    <h2>固定提取正文</h2>
-    <p>这是已保存的转换产物，不是原文件的位置。</p>
-    {onReturn&&<button type="button" onClick={onReturn}>返回同一课时</button>}
-    {failure?<p role="alert">{failure}</p>:!excerpt?<p role="status">正在核对固定提取正文…</p>:<>
-      <p>转换版本 {excerpt.transformId} · 任务尝试 {excerpt.attempt}</p>
-      <p role="status">{shown?"已定位固定提取正文引文。":"固定引文已核对。高亮是否可见尚未确认。"}</p>
-      <pre aria-label="已核对的提取正文">{excerpt.before}<mark ref={marker} tabIndex={-1} aria-label="固定引文">{excerpt.quote}</mark>{excerpt.after}</pre>
+
+  return <section className="stitch-reader-page fixed-transform-reader" data-business-glass-frame="peer" aria-label="固定提取正文">
+    <OpticalLayer role="pane"/>
+    {navigation}
+    <header>
+      <div>
+        <h2>{currentResult?.title ? documentDisplayTitle(currentResult.title) : "课时引文"}</h2>
+        <p>引文来自已保存的提取正文。标记位置仅对应这一版正文。</p>
+      </div>
+      <div role="group" aria-label="引文操作">
+        {onReturn&&<button type="button" onClick={onReturn}>返回同一课时</button>}
+        {excerpt&&<button type="button" className="tide-primary" onClick={()=>locate(excerpt.quote)}>回到引文</button>}
+      </div>
+    </header>
+    {failure?<div className="fixed-transform-notice">
+      <p role="alert">{failure}</p>
+      <button type="button" onClick={()=>retry(n=>n+1)}>重试此版本</button>
+    </div>:!excerpt?<p role="status">正在核对固定提取正文…</p>:<>
+      <pre aria-label="已核对的提取正文" tabIndex={0}>{excerpt.before}<mark ref={marker} tabIndex={-1} aria-label="固定引文">{excerpt.quote}</mark>{excerpt.after}</pre>
+      <footer>
+        <p role="status">{shown?"已定位固定提取正文引文。":"已核对引文，可点“回到引文”重新定位。"}</p>
+        <details><summary>版本详情</summary><p>转换记录 {excerpt.transformId} · 第 {excerpt.attempt} 次处理</p></details>
+      </footer>
     </>}
   </section>;
 }

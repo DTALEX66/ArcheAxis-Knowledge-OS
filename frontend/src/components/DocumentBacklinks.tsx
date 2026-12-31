@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
+import { RawReceiptButton } from "./DiagnosticConsole";
 import type { DocumentDto, ObjectReferenceDto, RelationEdgeDto, RelationNodeDto, RelationProjectionDto } from "../api/generated/core-contract";
 import "./document-backlinks.css";
 
@@ -7,13 +8,6 @@ type SavedCenter = Pick<DocumentDto, "document_id" | "version" | "content_sha256
 type Backlink = { edge: RelationEdgeDto; source: ObjectReferenceDto | null; title?: string };
 const kindLabels = { related: "相关", supports: "支持", contradicts: "矛盾", depends_on: "依赖" } as const;
 const EDGE_LIMIT = 1000;
-
-// 按钮文案承担来源身份核对职责，保留完整标识，避免用户无法确认打开的是哪个对象。
-function referenceLabel(reference: ObjectReferenceDto): string {
-  if (reference.kind === "document") return `${reference.document_id} · v${reference.version}${reference.block_id ? ` · ${reference.block_id}` : ""}`;
-  if (reference.kind === "source") return `${reference.source_id} · ${reference.sha256}`;
-  return reference.knowledge_id;
-}
 
 /** The resolved source of an incoming edge, never a substitute for it. */
 function sourceReference(edge: RelationEdgeDto, nodes: RelationNodeDto[]): ObjectReferenceDto | null {
@@ -101,15 +95,16 @@ export function DocumentBacklinks({ document, onOpenReference, historical = fals
       {coverage.limited ? <p role="alert">已达到 {EDGE_LIMIT} 条反链的显示上限，还有反链未列出。</p> : null}
       {coverage.truncated ? <p role="alert">{projection.projection_truncated ? `这一页达到 ${EDGE_LIMIT} 条关系上限，另有 ${projection.omitted_edges ?? 0} 条未显示；当前反链只是部分投影。` : "已读取的页面中有关系超过单页上限，返回的投影不完整。"}</p> : null}
       {coverage.unsupported ? <p role="status">{projection.unsupported_sources.length ? `有 ${projection.unsupported_sources.length} 个来源的关系或集合元数据暂不支持，未当作无反链。` : "已读取的来源中有暂不支持的关系或集合元数据，部分反链可能未列出。"}</p> : null}
-      {backlinks.length ? <ul aria-label="反向链接列表">{backlinks.map(({ edge, source, title }) => (
+      {backlinks.length ? <ul aria-label="反向链接列表">{backlinks.map(({ edge, source, title },index) => {
+        const name=`${index+1} · ${title||"名称待核对"} · 第 ${edge.source_snapshot.version} 版`;
+        return (
         <li key={edge.id}>
           <p>{kindLabels[edge.relation.kind]} · {edge.relation.label || "未填写说明"}{edge.origin === "collection_property" ? " · 来自集合记录" : ""}</p>
-          {title ? <details><summary>来源身份</summary><p>{edge.source_snapshot.document_id} · v{edge.source_snapshot.version}</p>
-            <p>{edge.source_snapshot.content_sha256}</p></details> : <p>来源 {edge.source_snapshot.document_id} · v{edge.source_snapshot.version}</p>}
-          {source ? <button type="button" title={referenceLabel(source)} disabled={!onOpenReference} onClick={() => onOpenReference?.(source)}>打开来源固定版本 {title ? `${title} · v${edge.source_snapshot.version}` : referenceLabel(source)}</button>
-            : <p role="status">来源对象不可用或身份不符；未替换为最新对象。</p>}
+          {source ? <button type="button" aria-label={`打开来源固定版本 ${name}`} disabled={!onOpenReference} onClick={() => onOpenReference?.(source)}>来源 {name}</button>
+            : <><p>来源 {name}</p><p role="status">来源对象不可用或身份不符；未替换为最新对象。</p></>}
+          <RawReceiptButton iconOnly category="data" label={`反链来源 ${index+1} 的原始身份`} payload={{snapshot:edge.source_snapshot,reference:source}}/>
         </li>
-      ))}</ul> : <p>{partial ? "当前结果未列出反链。" : projection.scan.complete ? "这一范围扫描完成，没有反链记录。" : "此页没有反链记录；扫描未完成。"}</p>}
+      );})}</ul> : <p>{partial ? "当前结果未列出反链。" : projection.scan.complete ? "这一范围扫描完成，没有反链记录。" : "此页没有反链记录；扫描未完成。"}</p>}
       {projection.scan.next_cursor ? <button type="button" disabled={busy} onClick={() => void load(projection.scan.next_cursor ?? undefined)}>读取下一页反链</button> : null}
     </> : null}
   </section>;

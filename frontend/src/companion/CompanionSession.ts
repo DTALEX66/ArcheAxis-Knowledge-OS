@@ -1,7 +1,7 @@
 import {conversation, conversationConsumer, mergeConversationEvents} from "../api/conversation";
 import type {ConversationSessionDto, ConversationSummaryDto, ConversationRequestDto, ConversationPreviewDto, ConversationReceiptDto, ConversationStatusDto, MaterialContextDto, MaterialSelectionDto} from "../api/generated/conversation";
 import type {ModelLane} from "../api/generated/model-configuration-contract";
-import {resolveProductModel, ModelBindingRequiredError} from "../runtime/modelBinding";
+import {resolveProductModel, ModelBindingRequiredError,configuredDestination} from "../runtime/modelBinding";
 import {modelTimeoutMessage} from "../api/machineFailure";
 
 type Result = ConversationReceiptDto | ConversationStatusDto;
@@ -163,12 +163,15 @@ export class CompanionSession {
       this.frozen = {...body, preview: false, confirmed_plan_sha256: preview.plan_sha256};
       // A completed previous request no longer owns the next explicit preview.
       this.pending.delete(current.session_id);
-      this.publish({preview, result: null, message: "核对当前会话、问题、历史上下文和本地目的地后确认。"});
+      this.publish({preview, result: null, message: preview.plan.destination==="LOCAL_LOOPBACK_ONLY"?"核对当前会话、问题、历史上下文和本地目的地后确认。":"请核对将发送的会话上下文和实际目的地，再逐次确认。" });
     } catch (error) {if (this.valid(generation)) this.publish({message: error instanceof ModelBindingRequiredError ? error.message : "请求预览失败：可能有未确认的旧请求或材料版本不符。"});}
     finally {this.finish(generation);}
   }
-  async execute() {
-    const body = this.frozen;
+  async execute(consent?:{upload:boolean;cost:boolean}) {
+    const frozen = this.frozen;
+    const destination=configuredDestination(frozen?.model_configuration);
+    if(destination!=="local"&&(!consent?.upload||destination==="cloud"&&!consent.cost))return;
+    const body=frozen&&destination!=="local"?{...frozen,cloud_upload_confirmed:true,cloud_unknown_cost_confirmed:destination==="cloud"&&consent?.cost===true}:frozen;
     if (!body || this.pending.get(body.session_id) === body.request_id || this.uncertain()) return;
     const generation = this.begin(); if (generation === null) return;
     this.pending.set(body.session_id, body.request_id);

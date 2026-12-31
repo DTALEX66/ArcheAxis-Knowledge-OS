@@ -14,23 +14,31 @@ export function layoutFitsSurface(layout:LayoutLayout,width:number,height:number
 export function tabbedLayout(layout:LayoutLayout,active?:string):LayoutLayout{
  if(!layout.registered_panels.length)return layout;
  if(layout.dock_tree.kind!=="split"&&!Object.keys(layout.floating_bounds).length&&!(layout.schema_version===2&&layout.floating_groups?.length))return layout;
- const dock_tree={kind:"tabs" as const,panels:[...layout.registered_panels],active:active&&layout.registered_panels.includes(active)?active:layout.registered_panels[0]};
+ const dock_tree={kind:"tabs" as const,panels:[...layout.registered_panels],active:layout.registered_panels.find(id=>presentationPanelId(id)===active)??layout.registered_panels[0]};
  return layout.schema_version===2?{...layout,dock_tree,floating_bounds:{},floating_groups:[]}:{...layout,dock_tree,floating_bounds:{}};
 }
 /** Only the finite Core tree is persisted, never arbitrary Dockview components or params. */
-export function captureLayout(api:DockviewApi,preset_id:LayoutLayout["preset_id"],identity?:{workspaceId:string;epoch:string;locked:boolean}):LayoutLayout{
+export function captureLayout(api:DockviewApi,preset_id:LayoutLayout["preset_id"],identity?:{workspaceId:string;epoch:string;locked:boolean;viewPage?:(host:string)=>string|undefined}):LayoutLayout{
+ // A singleton host may show several distinct pages. Persist the selected
+ // registered page, never transient component state or another family's page.
+ const savedId=(id:string)=>{
+  const host=presentationPanelId(id);
+  if(documentObjectId(host))return host;
+  const page=identity?.viewPage?.(host);
+  return page && findUiPage(page) && businessPanelId(page)===host ? page : host;
+ };
  const json=api.toJSON();
  if(Object.entries(json.panels).some(([id,panel])=>(!findUiPage(id)&&!documentObjectId(id))||panel.contentComponent!=="business"))throw new Error("布局含未知面板组件；当前视图保留");
  if(json.popoutGroups?.length||json.edgeGroups)throw new Error("此布局包含暂不支持保存的窗口；当前视图已保留");
  const walk=(node:Node,orientation:Orientation):LayoutDock=>{
-  if(node.type==="leaf"){const panels=(node.data.views as string[]).map(presentationPanelId);if(!panels.length)throw new Error("空布局不能保存；请重新打开页面");return {kind:"tabs",panels,active:presentationPanelId(node.data.activeView??panels[0])};}
+  if(node.type==="leaf"){const panels=(node.data.views as string[]).map(savedId);if(!panels.length)throw new Error("空布局不能保存；请重新打开页面");return {kind:"tabs",panels,active:savedId(node.data.activeView??panels[0])};}
   const children=node.data as Node[];if(!children.length)return {kind:"empty"};
   const fold=(index:number):LayoutDock=>{const first=walk(children[index],other(orientation));if(index===children.length-1)return first;const total=children.slice(index).reduce((sum,n)=>sum+(n.size??1),0);return {kind:"split",axis:axis(orientation),ratio:Math.max(0.1,Math.min(0.9,(children[index].size??1)/total)),first,second:fold(index+1)};};
   return fold(0);
  };
  const dock_tree=walk(json.grid.root,json.grid.orientation),floating_bounds:LayoutLayout["floating_bounds"]={};
- const floating_groups=(json.floatingGroups??[]).map(group=>{if(!group.data||group.grid)throw new Error("嵌套浮动网格暂不可保存");const p=group.position;return {tree:{kind:"tabs" as const,panels:group.data.views.map(presentationPanelId),active:presentationPanelId(group.data.activeView??group.data.views[0])},bounds:{x:Math.max(0,"left" in p?p.left:api.width-p.right-p.width),y:Math.max(0,"top" in p?p.top:api.height-p.bottom-p.height),width:p.width,height:p.height}};});
- const ids=api.panels.map(p=>presentationPanelId(p.id));
+ const floating_groups=(json.floatingGroups??[]).map(group=>{if(!group.data||group.grid)throw new Error("嵌套浮动网格暂不可保存");const p=group.position;return {tree:{kind:"tabs" as const,panels:group.data.views.map(savedId),active:savedId(group.data.activeView??group.data.views[0])},bounds:{x:Math.max(0,"left" in p?p.left:api.width-p.right-p.width),y:Math.max(0,"top" in p?p.top:api.height-p.bottom-p.height),width:p.width,height:p.height}};});
+ const ids=api.panels.map(p=>savedId(p.id));
  const instance_bindings:Record<string,{page_id:"03";object_id:string;session_key:string}>={};
  for(const id of ids){const object_id=documentObjectId(id);if(object_id){if(!identity||identity.workspaceId==="unverified")throw new Error("对象布局需真实工作区身份");instance_bindings[id]={page_id:"03",object_id,session_key:`${identity.workspaceId}:${identity.epoch}:document:${object_id}`};}}
  const layout={schema_version:2,preset_id,registered_panels:ids,dock_tree,floating_bounds,instance_bindings,floating_groups,locked:identity?.locked??false};

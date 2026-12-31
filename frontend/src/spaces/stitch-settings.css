@@ -16,8 +16,10 @@
 .stitch-settings button[role="tab"][aria-selected="true"] { color: var(--ax-accent); border-color: var(--ax-accent); background: var(--ax-accent-soft); }
 .stitch-settings button { transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease; }
 .stitch-settings-plans details { margin-block: 10px; padding: 10px 12px; border: 1px solid var(--ax-border); border-radius: 6px; }
-.stitch-settings-plans summary { cursor: pointer; color: var(--ax-fg-secondary); min-height: 24px; }
-.stitch-settings-plans summary:focus-visible { outline: 2px solid var(--ax-focus-ring); outline-offset: 3px; }
+.settings-local-service-plan { min-width: 0; overflow-wrap: anywhere; }
+.settings-local-service-plan[open] > summary { margin-bottom: 12px; }
+.settings-local-service-plan > summary, .stitch-settings-plans summary { cursor: pointer; color: var(--ax-fg-secondary); min-height: 24px; }
+.settings-local-service-plan > summary:focus-visible, .stitch-settings-plans summary:focus-visible { outline: 2px solid var(--ax-focus-ring); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .stitch-settings button { transition: none; } }
 .stitch-settings :is(button,input,select,[role="tabpanel"]):focus-visible { outline: 2px solid var(--ax-focus-ring); outline-offset: 2px; }
 .stitch-settings-intro { padding: 10px 12px; border: 1px solid var(--ax-border-strong); border-radius: 6px; background: var(--ax-raised); color: var(--ax-fg-secondary); }
@@ -38,7 +40,7 @@
 .stitch-settings-notice p { margin: 0; }
 .stitch-settings-notice p + p { margin-top: 6px; }
 .stitch-settings-workspace > section > button + button { margin-left: 6px; }
-.stitch-settings-workspace [role="group"] { border: 1px solid var(--ax-border-strong); border-radius: 6px; padding: 12px; margin-top: 12px; background: var(--ax-raised); }
+.stitch-settings-workspace [role="group"]:not(.stitch-settings-shortcuts) { border: 1px solid var(--ax-border-strong); border-radius: 6px; padding: 12px; margin-top: 12px; background: var(--ax-raised); }
 .stitch-settings-pane ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
 .stitch-settings-pane li, .stitch-settings-plans article { min-width: 0; padding: 12px; border: 1px solid var(--ax-border); border-radius: 6px; background: var(--ax-raised); }
 .stitch-settings-workspace li > strong { display: block; margin-bottom: 8px; }
@@ -87,3 +89,15 @@
 .appearance-editor .appearance-import input { color:var(--ax-fg); }
 .appearance-editor .appearance-warning { border-inline-start:3px solid var(--ax-focus-ring); padding-inline-start:9px; }
 .appearance-editor .appearance-status:empty { margin:0; }
+
+/* Compact content ownership and read-only storage facts; shared material only. */
+.stitch-storage-summary {margin-block-end:20px;}
+.stitch-storage-libraries,.stitch-storage-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:8px 18px;margin-block:10px;}
+:is(.stitch-storage-libraries,.stitch-storage-facts)>div {min-width:0;}
+:is(.stitch-storage-libraries,.stitch-storage-facts) dt {color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);font-weight:600;}
+:is(.stitch-storage-libraries,.stitch-storage-facts) dd {margin:4px 0 0;color:var(--ax-fg);overflow-wrap:anywhere;}
+.stitch-storage-summary summary {cursor:pointer;width:fit-content;max-width:100%;}
+.workspace-usage .stitch-storage-facts dd {font-variant-numeric:tabular-nums;}
+.workspace-usage .stitch-storage-facts strong {color:var(--ax-accent);}
+.workspace-usage .stitch-settings-shortcuts {padding:4px 0;}
+.workspace-usage button[aria-disabled="true"] {cursor:wait;opacity:.7;}

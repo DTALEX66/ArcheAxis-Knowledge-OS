@@ -1,7 +1,9 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { documentWriteFailure, useDocumentWriteLease } from "../workspace/documentSessions";
 import { useDraftOwner } from "../workspace/draftProtection";
 import { useDraftRecoverySource } from "../workspace/draftRecovery";
+import { focusVisibleTarget } from "../presentation/focus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, DocumentExportDto, SourcesListDto, SourceDto, OriginalDto, SearchDto, KnowledgeDto } from "../api/generated/core-contract";
@@ -104,11 +106,13 @@ function CasMedia({ media }: {
     return failure ? <span role="status">{failure}</span> : url ? <img src={url} alt="本地保存的原件" style={{ maxWidth: "100%", maxHeight: "100%" }}/> : bytes ? <MediaReader bytes={bytes} mediaType={media.media_type}/> : <span>读取本地原件…</span>;
 }
 /** Canonical Document persistence; editing a board never grants an engine capability. */
-export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
+export function CanonicalExpressionSpace({ onTrail, onOpenCapability, headerInParent=false }: {
+    /** The retained learning page supplies the single fixed page heading. */
+    headerInParent?: boolean;
     onTrail?: (levels: readonly ObjectTrailLevel[]) => void;
     onOpenCapability?: (id: string) => void;
 }) {
-    const section = useRef<HTMLElement>(null), pendingBoard = useRef(false);
+    const section = useRef<HTMLElement>(null), pendingBoard = useRef(false), switchOpener=useRef<HTMLElement|null>(null);
     const historyEpoch = useRef(0);
     // Separate intent clocks: multiple reads can target the same canvas and draft serial.
     const searchIntent=useRef(0), choiceIntent=useRef(0), bindingIntent=useRef(0);
@@ -120,6 +124,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     const buffers = useRef(new Map<string, Buffer>()), active = useRef("new"), epoch = useRef(0), lock = useRef(false), listLock = useRef(false), mounted = useRef(true);
     if (!buffers.current.size)
         buffers.current.set("new", { value: blank(), base: null, envelope: { type: "doc", content: [] }, dirty: false, serial: 0 });
+    const [documentSnapshotCount,setDocumentSnapshotCount]=useState<number|null>(null);
     const [, redraw] = useState(0), [rows, setRows] = useState<DocumentSummaryDto[]>([]), [cursor, setCursor] = useState<string | null>(null), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState("读取已保存表达文档…"), [failed, setFailed] = useState(false), [pending, setPending] = useState<{ key: string; row?: DocumentSummaryDto } | null>(null), [history, setHistory] = useState<DocumentDto | null>(null), [unsupported, setUnsupported] = useState<DocumentDto | null>(null), [version, setVersion] = useState("1");
     const [checks,setChecks]=useState<Record<string,CheckState>>({});
     const [checking,setChecking]=useState(false);const checkLock=useRef(false);
@@ -131,6 +136,13 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     const [searching,setSearching]=useState(false), [loadingChoices,setLoadingChoices]=useState(false), [bindingPending,setBindingPending]=useState(false);
     const b = buffers.current.get(active.current)!;
     const documentLease=useDocumentWriteLease(b.base?.document_id);
+    // Keep only the latest removal, scoped to the exact unsaved buffer.
+    const removal=useRef<{owner:Buffer; serial:number; after:ExpressionDocument; before:ExpressionDocument; dirty:boolean} | null>(null);
+    useEffect(()=>{
+        const last=removal.current;
+        if (last && (last.owner!==b || last.serial!==b.serial || b.value!==last.after ||
+            !documentLease.canWrite || history || b.attempt || !b.dirty)) removal.current=null;
+    },[b,b.serial,b.value,documentLease.canWrite,history,b.attempt,b.dirty]);
     const contextEditable=useRef(false);
     contextEditable.current=!history&&!busy&&documentLease.canWrite;
     const dirtyOwner=useDraftOwner("expression");
@@ -166,6 +178,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
                 return;
             setRows(old => more ? [...old, ...result.documents.filter(v => !old.some(o => o.document_id === v.document_id))] : result.documents);
             setCursor(result.next_cursor);
+            setDocumentSnapshotCount(result.snapshot_count);
             note("文档列表已更新，打开时会核对表达格式。");
         }
         catch (cause) {
@@ -199,7 +212,34 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             }
         } finally {checkLock.current=false;if(mounted.current)setChecking(false);}
     }
-    function change(v: ExpressionDocument) {if(!documentLease.canWrite)return; const current = buffers.current.get(active.current)!; current.value = structuredClone(v); current.dirty = true; current.serial++; historyEpoch.current++; setHistory(null); publish(); }
+    function change(v:ExpressionDocument) {
+        if (!documentLease.canWrite) return;
+        const current=buffers.current.get(active.current)!;
+        const before=current.value,dirty=current.dirty;
+        const removing=before.nodes.length>v.nodes.length || before.edges.length>v.edges.length;
+        current.value=structuredClone(v);
+        current.dirty=true;
+        current.serial++;
+        removal.current=removing && !current.attempt && !lock.current
+            ? {owner:current,serial:current.serial,before,after:current.value,dirty} : null;
+        historyEpoch.current++;
+        setHistory(null);
+        publish();
+    }
+    function undoRemoval() {
+        const last=removal.current;
+        if (!last || !documentLease.canWrite || busy || lock.current || history || pendingBoard.current ||
+            bindingPending || b.attempt || buffers.current.get(active.current)!==last.owner ||
+            last.owner!==b || b.value!==last.after || b.serial!==last.serial) return;
+        removal.current=null;
+        b.value=last.before;
+        b.dirty=last.dirty;
+        b.serial++;
+        historyEpoch.current++;
+        publish();
+        note("已撤销删除，画布已回到删除前的状态。");
+        section.current?.querySelector<HTMLElement>(".expression-viewport")?.focus({preventScroll:true});
+    }
     function capabilityNote(field: "animation_note" | "simulation_note" | "spatial_note", text: string) {
         if (new TextEncoder().encode(text).length > 4096) {
             note("能力说明超出 4096 UTF-8 字节；原说明与其他能力数据保留。", true);
@@ -224,7 +264,19 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         setSearching(false);setLoadingChoices(false);
         setKnowledgeRows([]);setCourses([]);setProposals([]);
     }
-    async function open(key: string, row?: DocumentSummaryDto) {
+    const assetRequest=useResourceLanding("21");
+    useEffect(()=>{
+        if (assetRequest?.kind!=="document") return;
+        const {row}=assetRequest, retained=buffers.current.get(row.document_id);
+        if (b.dirty || b.attempt || pendingBoard.current || lock.current || retained?.dirty || retained?.attempt) {
+            note("画布仍有未处理的输入，已保留原草稿。",true); return;
+        }
+        let current=true;
+        setFocusedBoard(false);
+        void open(row.document_id,row,()=>current);
+        return ()=>{current=false;};
+    },[assetRequest]);
+    async function open(key: string, row?: DocumentSummaryDto, current?:()=>boolean) {
         const request = ++epoch.current, priorKey = active.current, priorSerial = buffers.current.get(priorKey)!.serial;
         resetContextReads();
         setPending(null);
@@ -240,7 +292,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         }
         const cached = buffers.current.get(key);
         const matches = (doc: DocumentDto | null) => sameListPin(row,doc);
-        if (cached && (cached.dirty || cached.attempt || matches(cached.base))) {
+        if (!current && cached && (cached.dirty || cached.attempt || matches(cached.base))) {
             active.current = key;
             publish();
             if (!matches(cached.base)) note("列表版本已变化，已保留原版本的本地草稿，请先核对。", true);
@@ -250,6 +302,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         let received: DocumentDto | null = null;
         try {
             const doc = await coreCommand<DocumentDto>("document_get", { document_id: key });
+            if (current && !current()) return;
             if (!matches(doc)) {
                 if (request === epoch.current) markCheck(row,"changed");
                 if (request === epoch.current) note("列表版本或内容已变化，请刷新文档后再打开。", true, new Error("expression list binding mismatch"));
@@ -279,7 +332,7 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
             }
         }
     }
-    function requestOpen(key: string) {
+    function requestOpen(key: string, opener?:HTMLElement) {
         if (pendingBoard.current) {
             note("先完成或取消位置／连线编辑；当前输入保留。", true);
             return;
@@ -287,8 +340,10 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         if (lock.current)
             return;
         const row = key === "__new" ? undefined : rows.find(item => item.document_id === key);
-        if (b.dirty || b.attempt)
+        if (b.dirty || b.attempt) {
+            switchOpener.current=opener ?? (document.activeElement instanceof HTMLElement?document.activeElement:null);
             setPending({ key, row });
+        }
         else
             void open(key, row);
     }
@@ -609,17 +664,27 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
     }
     const shown = history ? decode(history) : b.value;
     const showBoard = creatingBoard || !!b.base || !!history || b.dirty || boardPending;
+    const compactDirectory=!showBoard && !unsupported && !pending && !busy && !loading && !checking && !cursor &&
+      (documentSnapshotCount===rows.length && rows.length<=3 || failed && rows.length===0);
     useEffect(()=>setFocusedBoard(false),[active.current,history?.version]);
     const verifiedRows=rows.filter(row=>checkState(row)==="verified");
     const uncheckedRows=rows.filter(row=>checkState(row)!=="verified");
-    function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={()=>requestOpen(row.document_id)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
-    return <section ref={section} tabIndex={-1} className="stitch-expression-page" aria-label="表达工作区">
-      <PageHeader title="表达工作区" actions={<Toolbar label="表达操作" className="stitch-expression-primary-actions"><button disabled={busy} onClick={() => requestOpen("__new")}>新表达草稿</button><button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>} />
+    function rowItem(row:DocumentSummaryDto){const check=checkState(row);return <li key={listPin(row)}><button disabled={busy} onClick={event=>requestOpen(row.document_id,event.currentTarget)}>{documentDisplayTitle(row.title)} · v{row.version}</button><small>{check?checkLabel[check]:"待核对 · 选择后核对原文"}</small></li>;}
+    const expressionActions=<Toolbar label="表达操作" className="stitch-expression-primary-actions">
+      <button disabled={busy} onClick={event => requestOpen("__new",event.currentTarget)}>新表达草稿</button>
+      {removal.current?.owner===b && b.serial===removal.current.serial && b.value===removal.current.after &&
+        b.dirty && !b.attempt && !history && documentLease.canWrite &&
+        <button type="button" disabled={busy || bindingPending || boardPending}
+          title="恢复刚删除的节点和相关连线，继续编辑或保存后失效" onClick={undoRemoval}>撤销删除</button>}
+      <button disabled={busy || bindingPending || !!history || !documentLease.canWrite || (!b.dirty && !b.attempt)} onClick={() => void save()}>{b.attempt ? "重试原保存请求" : "保存表达草稿"}</button></Toolbar>;
+    return <section ref={section} tabIndex={-1} className="stitch-expression-page" data-compact-directory={compactDirectory?"true":undefined} aria-label="表达工作区">
+      {!headerInParent&&<PageHeader title="表达工作区" actions={expressionActions} />}
       <div className="stitch-expression-status-strip">
       {!documentLease.canWrite?<p role="status">此文档已有写入视图；画布只读，草稿保留。</p>:null}
       <p role={failed ? "alert" : "status"} className="stitch-expression-feedback">{message}</p>
       {fault ? <RawReceiptButton label="表达操作失败" payload={fault.cause}/> : null}
       <div className="stitch-expression-state">{boardPending ? <p className="stitch-expression-pending">位置或连线未提交，请完成或取消编辑。</p> : null}<p>{b.base ? `${documentDisplayTitle(b.base.title)} · 第 ${b.base.version} 版` : "本地草稿"} · {history?`正在查看第 ${history.version} 版历史，原草稿保留`:b.dirty ? "未保存" : "无未保存编辑"}</p>{b.base?<details><summary>对象编号与保存版本</summary><p>{b.base.document_id} · 第 {b.base.version} 版</p></details>:null}</div>
+      {headerInParent&&expressionActions}
       </div>
       <>{unsupported ? <details aria-label="原始文档／核对版本（只读）"><summary>只读原文 {documentDisplayTitle(unsupported.title)} · v{unsupported.version}</summary><p>文档编号 {unsupported.document_id}</p><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(unsupported.editor_json, null, 2)}</pre></details> : null}</>
       <div className="stitch-expression-workspace" data-board-focused={focusedBoard&&showBoard||undefined} style={showBoard ? undefined : {gridTemplateColumns:"minmax(0,1fr)"}}>{showBoard ? <section className="stitch-expression-stage" aria-label="表达画布与节点工具"><CanonicalExpressionBoard key={active.current + (history ? `:history:${history.version}` : "")} onPendingEditChange={pendingChanged} value={shown} onChange={change} onAddMedia={addMedia} renderMedia={(media: ExpressionMedia, _node: ExpressionNode) => <CasMedia media={media}/>} readOnly={!!history||!documentLease.canWrite} focused={focusedBoard} onFocusViewChange={setFocusedBoard}/></section> : <p>打开已核对的表达对象，核对其他文档格式，或新建一份表达草稿。</p>}
@@ -635,12 +700,17 @@ export function CanonicalExpressionSpace({ onTrail, onOpenCapability }: {
         </>}
       </div>
       </div>
-      <AaosDialog trigger={<button disabled={pending === null}>审阅对象切换</button>} onCloseAutoFocus={event => { event.preventDefault(); section.current?.focus(); }} open={pending !== null} onOpenChange={v => {
+      <AaosDialog onCloseAutoFocus={event => { event.preventDefault(); focusVisibleTarget(switchOpener.current,section.current); switchOpener.current=null; }} open={pending !== null} onOpenChange={v => {
             if (!v)
                 setPending(null);
         }} title="切换表达对象？" description="草稿只在本页保留，离开工作区前请保存。"><button onClick={() => setPending(null)}>取消切换</button><button disabled={boardPending} onClick={() => {
-            if (pending && !pendingBoard.current)
+            if (pending && !pendingBoard.current) {
+                // On confirmation the old list row can move from unchecked to
+                // verified. Use the retained workspace rather than a row about
+                // to unmount. Cancel/Escape restores the actual original opener.
+                switchOpener.current=null;
                 void open(pending.key, pending.row);
+            }
         }}>保留草稿并切换</button></AaosDialog>
     </section>;
 }

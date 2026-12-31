@@ -21,6 +21,20 @@ vi.mock("../components/PdfReader",()=>({PdfReader:({bytes,page,onPageChange,onRe
 
 type J=Record<string,any>;
 
+it("shows guidance in the reference panel while choosing a research topic without writing a draft",async()=>{
+ function Harness(){
+  const [host,setHost]=useState<HTMLDivElement|null>(null);
+  return <StitchResearchOutlet.Provider value={{host,onLocate:vi.fn()}}>
+   <div aria-label="资料出口" ref={setHost}/><CanonicalResearchSpace startAtTopics/>
+  </StitchResearchOutlet.Provider>;
+ }
+ render(<Harness/>);
+ const portal=within(screen.getByLabelText("资料出口"));
+ expect(await portal.findByRole("status")).toHaveTextContent("先打开一个研究问题");
+ expect(portal.queryByRole("complementary")).toBeNull();
+ expect(requests).toHaveLength(0);
+});
+
 it("ports the live bound materials without replacing the editor, saving, or retaining closed contents",async()=>{
  const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
  research.materials=[{id:"material_one",note:"原有材料",reference:{kind:"document",document_id:"doc_b",version:2}}];
@@ -363,6 +377,8 @@ it("keeps the Wikipedia lead separate from full replay, manual review and both s
  const fingerprint=within(identities).getByLabelText("A 版完整内容指纹");
  expect(fingerprint).toHaveTextContent("a".repeat(64));
  expect(fingerprint.closest("details")).not.toHaveAttribute("open");
+ expect(fingerprint.closest("details")?.querySelector("summary")).toHaveTextContent("查看完整内容指纹");
+ expect(fingerprint.closest("details")?.querySelector("summary")).not.toHaveTextContent("a".repeat(10));
  expect(pane.querySelector("[data-research-lead]")?.textContent).toBe(sentence);
  expect(pane).not.toHaveTextContent(/Infobox|附注|后文|待核对/);
  expect(area.getByText("来源独立性待人工确认")).toBeVisible();
@@ -455,6 +471,34 @@ it("does not let an old citation replay overwrite a newer research save outcome"
  expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("核验期间的新研究输入");
  selectPane("evidence");expect(screen.queryByRole("button",{name:"查看诊断：引文定位核验记录"})).not.toBeInTheDocument();
  expect(requests).toHaveLength(1);
+});
+
+it.each(["CURRENT","STALE"] as const)("retire a previous material's late citation response even without opening a file (%s)",async status=>{
+ const fixture=await replayFixture(status),research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials.push({id:"m_two",note:"材料乙",reference:{kind:"document",document_id:"doc_b",version:1}});
+ const saved=structuredClone(research);let finish!:(value:unknown)=>void;
+ bridge.call.mockImplementation((op:string,p:J)=>op==="anchor_resolve"?new Promise(resolve=>{finish=resolve;}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"});
+ expect(within(sidebar).getByRole("heading",{name:"固定原件"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"重新核验引文定位"}));
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("正在核验所选引文的位置");
+ fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));
+ expect(within(sidebar).getByRole("heading",{name:"固定文档"})).toBeVisible();
+ expect(screen.getByRole("button",{name:"材料 2 · 当前选中"})).toHaveAttribute("aria-pressed","true");
+ await act(async()=>finish(fixture.result));
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("已选择新的材料，请按需重新核验引文。");
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"查看诊断：引文定位核验记录"})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"材料 1 · 选择对照"}));
+ expect(within(sidebar).getByRole("heading",{name:"固定原件"})).toBeVisible();
+ const quote=screen.getByRole("complementary",{name:"已保存版本的引文快照"});
+ expect(quote).toHaveTextContent(fixture.citation.quote);
+ expect(quote).toHaveTextContent("当前定位有效性需重新核验");
+ expect(within(quote).getByRole("button",{name:"重新核验引文定位"})).toBeEnabled();
+ expect(within(quote).queryByRole("button",{name:"查看诊断：引文定位核验记录"})).not.toBeInTheDocument();
+ expect(bridge.call.mock.calls.some(args=>args[0]==="source_original")).toBe(false);
+ expect(research).toEqual(saved);expect(requests).toHaveLength(0);
 });
 
 it("keeps identically titled local knowledge results distinct without exposing their raw identifiers",async()=>{
@@ -682,10 +726,20 @@ it("reopens the pinned ODS cell across equal values and refuses a changed projec
  expect(screen.queryByLabelText("原件单元格")).toBeNull();
 });
 
-function selectPane(pane:"overview"|"evidence"|"notes"|"conclusions"){
- const names={overview:/^证据对照$/,evidence:/^文献与批注/,notes:/^假设与方法$/,conclusions:/^记录判断/};
- const button=within(screen.getByRole("navigation",{name:"研究内容导航"})).getByRole("button",{name:names[pane]});
- if(button.getAttribute("aria-pressed")!=="true")fireEvent.click(button);expect(button).toHaveAttribute("aria-pressed","true");
+function selectPane(pane:"overview"|"evidence"|"notes"|"methods"|"experiments"|"conclusions"|"conversation"|"log"|"export"){
+ const names={overview:/^证据对照$/,evidence:/^文献与批注/,notes:/^假设与论证$/,methods:/^方法与数据分析$/,experiments:/^实验与仿真$/,conclusions:/^记录判断/,conversation:/^研究对话$/,log:/^修订与成果$/,export:/^导出$/};
+ const branches={overview:null,experiments:null,evidence:"文献与证据",conversation:"文献与证据",notes:"研究方案与方法",methods:"研究方案与方法",conclusions:"结论与成果",log:"结论与成果",export:"结论与成果"};
+ const rail=within(screen.getByRole("navigation",{name:"研究内容导航"}));
+ const branch=branches[pane];
+ if(!rail.queryByRole("button",{name:names[pane]})){
+   const back=rail.queryByRole("button",{name:/^返回上一级，/});
+   if(back)fireEvent.click(back);
+   if(branch)fireEvent.click(rail.getByRole("button",{name:branch}));
+ }
+ const button=rail.getByRole("button",{name:names[pane]});
+ if(branch)expect(button.closest(".aaos-rail-subdrawer")).toBeVisible();
+ if(button.getAttribute("aria-pressed")!=="true")fireEvent.click(button);
+ expect(button).toHaveAttribute("aria-pressed","true");
 }
 function openResearchTools(){
  const summary=screen.getByText("研究文档与版本",{selector:"summary"});
@@ -742,8 +796,57 @@ it("unified pinned reference callback receives source and immutable knowledge id
  const r=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;r.materials=[{id:"m",note:"原件",reference:{kind:"source",source_id:"source_actual",sha256:"b".repeat(64)}}];r.hypotheses=[{id:"h",text:"待验证",references:[{kind:"knowledge",knowledge_id:"knowledge_version_1"}]}];const open=vi.fn();render(<CanonicalResearchSpace onOpenReference={open}/>);await openA();editQuestion("未保存草稿");selectPane("evidence");fireEvent.click(screen.getByRole("button",{name:"读取校验原件"}));selectPane("notes");fireEvent.click(screen.getByRole("button",{name:"打开不变知识版本"}));selectPane("overview");expect(open.mock.calls).toEqual([[{kind:"source",source_id:"source_actual",sha256:"b".repeat(64)}],[{kind:"knowledge",knowledge_id:"knowledge_version_1"}]]);expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("未保存草稿");expect(requests).toHaveLength(0);
 });
 
+async function openCitationPicker(){
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const picker=within(await screen.findByRole("dialog",{name:"选择研究引用"}));
+ await picker.findByRole("option",{name:"doc_b · 版本 1"});
+ await waitFor(()=>expect(picker.getByLabelText("引用文档")).toBeEnabled());
+ return picker;
+}
+it("pins the citation version displayed in the picker even when a newer document now exists",async()=>{
+ const picker=await openCitationPicker();
+ docs.set("doc_b",dto("doc_b","newer",2));
+ fireEvent.change(picker.getByLabelText("引用文档"),{target:{value:"doc_b"}});
+ await picker.findByText(/将绑定 doc_b · 版本 1/);
+ expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:"doc_b",version:1});
+ expect(bridge.call).not.toHaveBeenCalledWith("document_get",{document_id:"doc_b"});
+ fireEvent.click(picker.getByRole("button",{name:"添加所选引用"}));await save();
+ expect(requests[0].body.editor_json.attrs.archeaxis_research.materials[0].reference).toEqual({kind:"document",document_id:"doc_b",version:1,block_id:null});
+});
+it.each(["id","version","digest"])("blocks an unverified citation when the returned %s differs",async mismatch=>{
+ const picker=await openCitationPicker();
+ bridge.call.mockImplementation(async(op:string,p:J)=>op==="document_version"?{
+   ...dto("doc_b","B"),...(mismatch==="id"?{document_id:"doc_a"}:mismatch==="version"?{version:2}:{content_sha256:"c".repeat(64)})
+ }:original(op,p));
+ fireEvent.change(picker.getByLabelText("引用文档"),{target:{value:"doc_b"}});
+ expect(await picker.findByRole("alert")).toHaveTextContent("所选文档版本或内容指纹无法核对");
+ expect(picker.getByRole("button",{name:"添加所选引用"})).toBeDisabled();
+ expect(picker.queryByLabelText("引用块")).toBeNull();
+ expect(requests).toHaveLength(0);
+});
+it.each(["version","digest"])("keeps a changed %s out of the research editor until the list is explicitly refreshed",async mismatch=>{
+ render(<CanonicalResearchSpace/>);await openA();openResearchTools();
+ const version=mismatch==="version"?2:1;
+ const changed={...dto("doc_b","B revised",version),content_sha256:(mismatch==="version"?"a":"b").repeat(64)};
+ docs.set("doc_b",changed);
+ fireEvent.click(screen.getByRole("button",{name:"doc_b · 版本 1"}));
+ expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("研究读取失败。所选文档的版本或内容已变化。未切换文档，请刷新列表后重新选择。");
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("A");
+ fireEvent.click(screen.getByRole("button",{name:"刷新文档列表"}));
+ await screen.findByText("文档列表已更新。");
+ fireEvent.click(screen.getByRole("button",{name:"doc_b · 版本 "+version}));
+ await waitFor(()=>expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("B revised"));
+ // The old cached doc_a must not supersede the refreshed row.
+ docs.set("doc_a",dto("doc_a","A revised",2));openResearchTools();
+ fireEvent.click(screen.getByRole("button",{name:"刷新文档列表"}));
+ fireEvent.click(await screen.findByRole("button",{name:"doc_a · 版本 2"}));
+ await waitFor(()=>expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("A revised"));
+ expect(requests).toHaveLength(0);
+});
+
 it("parallel local search cannot release document reference pending or add an earlier source selection",async()=>{
- let completeSearch!:(v:unknown)=>void,completeDocument!:(v:unknown)=>void;bridge.call.mockImplementation((op:string,p:J)=>op==="search"?new Promise(resolve=>{completeSearch=resolve;}):op==="document_get"&&p.document_id==="doc_b"?new Promise(resolve=>{completeDocument=resolve;}):original(op,p));render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});await within(dialog).findByRole("option",{name:/真实来源/});fireEvent.change(within(dialog).getByLabelText("引用原件"),{target:{value:"source_actual"}});fireEvent.click(within(dialog).getByRole("button",{name:"检索本地知识"}));fireEvent.change(within(dialog).getByLabelText("引用文档"),{target:{value:"doc_b"}});await act(async()=>{completeSearch({items:[],transforms:[],count:0,transform_count:0});});expect(within(dialog).getByRole("button",{name:"添加所选引用"})).toBeDisabled();expect(within(dialog).queryByText(/将绑定 source_actual/)).not.toBeInTheDocument();await act(async()=>{completeDocument(dto("doc_b","B"));});await within(dialog).findByText(/将绑定 doc_b · 版本 1/);fireEvent.click(within(dialog).getByRole("button",{name:"添加所选引用"}));await save();expect(requests[0].body.editor_json.attrs.archeaxis_research.materials[0].reference).toEqual({kind:"document",document_id:"doc_b",version:1,block_id:null});
+ let completeSearch!:(v:unknown)=>void,completeDocument!:(v:unknown)=>void;bridge.call.mockImplementation((op:string,p:J)=>op==="search"?new Promise(resolve=>{completeSearch=resolve;}):op==="document_version"&&p.document_id==="doc_b"&&p.version===1?new Promise(resolve=>{completeDocument=resolve;}):original(op,p));render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});await within(dialog).findByRole("option",{name:/真实来源/});fireEvent.change(within(dialog).getByLabelText("引用原件"),{target:{value:"source_actual"}});fireEvent.click(within(dialog).getByRole("button",{name:"检索本地知识"}));fireEvent.change(within(dialog).getByLabelText("引用文档"),{target:{value:"doc_b"}});await act(async()=>{completeSearch({items:[],transforms:[],count:0,transform_count:0});});expect(within(dialog).getByRole("button",{name:"添加所选引用"})).toBeDisabled();expect(within(dialog).queryByText(/将绑定 source_actual/)).not.toBeInTheDocument();await act(async()=>{completeDocument(dto("doc_b","B"));});await within(dialog).findByText(/将绑定 doc_b · 版本 1/);fireEvent.click(within(dialog).getByRole("button",{name:"添加所选引用"}));await save();expect(requests[0].body.editor_json.attrs.archeaxis_research.materials[0].reference).toEqual({kind:"document",document_id:"doc_b",version:1,block_id:null});
 });
 it("clears a prior preview only on a real historical switch, rejects a late old read, and can freshly reopen the pinned Beta/C14",async()=>{
  const enc=(text:string)=>new TextEncoder().encode(text);
@@ -788,7 +891,7 @@ it("clears a prior preview only on a real historical switch, rejects a late old 
  const openCell=()=>within(old).findByRole("button",{name:"打开原件单元格 Beta · C14"});
  reload();hold=true;fireEvent.click(await openCell());
  await waitFor(()=>expect(release).toBeTypeOf("function"));
- fireEvent.click(within(old).getByRole("button",{name:"返回当前研究草稿"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"历史研究导航"})).getByRole("button",{name:"返回当前研究草稿"}));
  await act(async()=>release!(originalFile));
  expect(preview()).not.toBeInTheDocument();
  expect(screen.queryByLabelText("原件单元格")).not.toBeInTheDocument();
@@ -801,7 +904,7 @@ it("clears a prior preview only on a real historical switch, rejects a late old 
  const cell=await screen.findByLabelText("原件单元格");
  expect(cell).toHaveTextContent("Beta/r14c3");expect(cell).not.toHaveTextContent("Alpha");
  expect(screen.queryByText("当前研究草稿")).toBeNull();
- fireEvent.click(within(fresh).getByRole("button",{name:"返回当前研究草稿"}));
+ fireEvent.click(within(screen.getByRole("navigation",{name:"历史研究导航"})).getByRole("button",{name:"返回当前研究草稿"}));
  expect(document.querySelector(".aaos-page-title")).toHaveFocus();
  expect(preview()).not.toBeInTheDocument();expect(requests).toHaveLength(0);
 });
@@ -856,11 +959,12 @@ it.each(["sheet","bytes","late"])("keeps a pinned ODS citation on a mismatched o
  expect(cell).toHaveTextContent("观测样本");expect(cell).not.toHaveTextContent("错表样本");
  const proof=screen.getByRole("region",{name:"已读取并核对指纹的原件"}).querySelector(".research-original-proof")!;
  expect(proof.querySelector("strong")).toHaveTextContent("同名.ods");
- expect(proof).toHaveTextContent("内容指纹已核对");
+ expect(proof).toHaveTextContent("已打开原件，文件与固定版本一致。内容由你判断。");
+ expect(within(proof as HTMLElement).getByRole("button",{name:"查看诊断：研究原件读取记录"})).toBeVisible();
  fireEvent.click(await screen.findByRole("button",{name:"对比研究 V2"}));
  if(problem==="late"){
    await waitFor(()=>expect(release).toBeTypeOf("function"));
-   fireEvent.click(history.getByRole("button",{name:"返回当前研究草稿"}));
+   fireEvent.click(within(screen.getByRole("navigation",{name:"历史研究导航"})).getByRole("button",{name:"返回当前研究草稿"}));
    await act(async()=>release!(second.file));
    expect(screen.queryByLabelText("原件单元格")).toBeNull();
    expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("研究 V2");
@@ -924,29 +1028,209 @@ it("uses only bound materials in the Stitch sidebar and focuses evidence without
  expect(document.activeElement).toHaveAttribute("data-research-material","material_two");
  expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).toHaveAttribute("aria-pressed","true");
  expect((docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research).toEqual(before);expect(requests).toHaveLength(0);
- fireEvent.click(within(screen.getByRole("navigation",{name:"研究内容导航"})).getByRole("button",{name:"假设与方法"}));
+ selectPane("notes");
  expect(document.activeElement).toHaveAttribute("data-research-pane","notes");
  selectPane("overview");fireEvent.change(screen.getByRole("textbox",{name:"研究问题"}),{target:{value:"未保存的问题"}});
  expect(screen.getByRole("status",{name:"研究草稿状态"})).toHaveTextContent("草稿有未保存修改");
  expect(requests).toHaveLength(0);expect(sidebar).not.toHaveTextContent("94%");
 });
 
+it("opens literature lookup without sending the current question or granting a search",async()=>{
+ render(<CanonicalResearchSpace/>);await openA();
+ const rail=within(screen.getByRole("navigation",{name:"研究内容导航"}));
+ expect(rail.queryByRole("button",{name:"公开检索"})).toBeNull();
+ fireEvent.click(rail.getByRole("button",{name:"文献与证据"}));
+ fireEvent.click(rail.getByRole("button",{name:"公开检索"}));
+ expect(await screen.findByRole("textbox",{name:"公开检索关键词"})).toHaveValue("");
+ expect(screen.getByText("展开公开检索")).toHaveFocus();
+ expect(bridge.call.mock.calls.some(([op])=>String(op).includes("public_research"))).toBe(false);
+ expect(requests).toHaveLength(0);
+});
+
+it("P05 direct notes keep their editor and add only the entries explicitly written",async()=>{
+ render(<CanonicalResearchSpace/>);await openA();
+ selectPane("methods");
+ const method=screen.getByRole("textbox",{name:"方法 1"});
+ expect(method).toHaveValue("");
+ expect(screen.queryByRole("button",{name:"删除方法 1"})).toBeNull();
+ selectPane("experiments");
+ const experiment=screen.getByRole("textbox",{name:"实验 1"});
+ expect(experiment).toHaveValue("");
+ expect(screen.getByRole("status",{name:"研究草稿状态"})).toHaveTextContent("已读取保存版本");
+ experiment.focus();
+ fireEvent.change(experiment,{target:{value:"步长 10 ms"}});
+ expect(screen.getByRole("textbox",{name:"实验 1"})).toBe(experiment);
+ expect(experiment).toHaveFocus();
+ expect(screen.getByRole("button",{name:"为实验 1添加引用"})).toBeEnabled();
+ selectPane("methods");
+ expect(screen.getByRole("textbox",{name:"方法 1"})).toBe(method);
+ fireEvent.change(method,{target:{value:"按时间排序"}});
+ expect(screen.getByRole("textbox",{name:"方法 1"})).toBe(method);
+ selectPane("log");
+ const results=within(screen.getByRole("region",{name:"专题成果"}));
+ expect(results.getByText(/方法 1.*按时间排序/)).toBeVisible();
+ expect(results.getByText(/实验 1.*步长 10 ms/)).toBeVisible();
+ expect(results.getByText("含未保存的修改")).toBeVisible();
+ expect(requests).toHaveLength(0);
+ await save();
+ const saved=requests[0].body.editor_json.attrs.archeaxis_research;
+ expect(saved.methods).toEqual([{id:expect.any(String),text:"按时间排序",references:[]}]);
+ expect(saved.experiments).toEqual([{id:expect.any(String),text:"步长 10 ms",references:[]}]);
+ expect(saved.methods[0].id).not.toBe(saved.experiments[0].id);
+});
+
+it("P05 results distinguish a conclusion source from its basis and preserve each fixed version",async()=>{
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ const source={kind:"document" as const,document_id:"doc_b",version:1};
+ const basis={kind:"document" as const,document_id:"doc_b",version:2};
+ research.conclusions=[{id:"result_a",text:"按条件比较",sources:[source],basis:[basis]}];
+ docs.set("doc_b",dto("doc_b","后续修订",3));
+ const open=vi.fn();
+ render(<CanonicalResearchSpace onOpenReference={open}/>);await openA();
+ selectPane("log");
+ const results=within(screen.getByRole("region",{name:"专题成果"}));
+ expect(results.getByText(/判断 1.*按条件比较/)).toBeVisible();
+ expect(results.getByText("来源")).toHaveTextContent("版本 1");
+ expect(results.getByText("依据")).toHaveTextContent("版本 2");
+ expect(open).not.toHaveBeenCalled();
+ fireEvent.click(within(results.getByText("来源")).getByRole("button",{name:"打开固定版本"}));
+ fireEvent.click(within(results.getByText("依据")).getByRole("button",{name:"打开固定版本"}));
+ expect(open.mock.calls).toEqual([[source],[basis]]);
+ expect(requests).toHaveLength(0);
+});
+
+it("persists manual methods and external experiment notes independently in the same versioned research document",async()=>{
+ render(<CanonicalResearchSpace/>);await openA();
+ selectPane("methods");
+ fireEvent.click(screen.getByRole("button",{name:"添加方法"}));
+ fireEvent.change(screen.getByRole("textbox",{name:"方法 1"}),{target:{value:"按日期分组，剔除缺失项"}});
+ selectPane("experiments");
+ fireEvent.click(screen.getByRole("button",{name:"添加实验"}));
+ fireEvent.change(screen.getByRole("textbox",{name:"实验 1"}),{target:{value:"外部结果，步长 5 ms"}});
+ selectPane("log");expect(screen.getByText(/实验 1.*步长 5 ms/)).toBeVisible();
+ selectPane("export");expect(screen.getByRole("button",{name:"导出保存版本"})).toBeVisible();
+ expect(requests).toHaveLength(0);
+ await save();
+ const saved=requests[0].body.editor_json.attrs.archeaxis_research;
+ expect(saved.methods).toEqual([{id:expect.any(String),text:"按日期分组，剔除缺失项",references:[]}]);
+ expect(saved.experiments).toEqual([{id:expect.any(String),text:"外部结果，步长 5 ms",references:[]}]);
+ expect(saved.methods[0].id).not.toBe(saved.experiments[0].id);
+});
+
 it("shows exactly one authoring pane and preserves its DOM and unsaved inputs while navigating",async()=>{
  const view=render(<CanonicalResearchSpace/>);await openA();
  const region=screen.getByRole("region",{name:"研究编辑区"});
- const panes=Array.from(region.querySelectorAll<HTMLElement>("[data-research-pane]")).filter(p=>["overview","evidence","notes","conclusions"].includes(p.dataset.researchPane!));
- expect(panes).toHaveLength(4);
+ const panes=Array.from(region.querySelectorAll<HTMLElement>("[data-research-pane]")).filter(p=>["overview","evidence","notes","methods","experiments","conclusions"].includes(p.dataset.researchPane!));
+ expect(panes).toHaveLength(6);
  const onlyVisible=(name:string)=>{expect(panes.filter(p=>!p.hidden).map(p=>p.dataset.researchPane)).toEqual([name]);for(const p of panes)if(p.dataset.researchPane===name)expect(p).toBeVisible();else expect(p).not.toBeVisible();};
  onlyVisible("overview");const question=screen.getByRole("textbox",{name:"研究问题"});editQuestion("切换后仍保留的问题");
  selectPane("notes");onlyVisible("notes");expect(screen.queryByRole("textbox",{name:"研究问题"})).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole("button",{name:"添加假设"}));const note=screen.getByRole("textbox",{name:"假设 1"});fireEvent.change(note,{target:{value:"切换后仍保留的假设"}});
+ selectPane("methods");onlyVisible("methods");fireEvent.click(screen.getByRole("button",{name:"添加方法"}));
+ const method=screen.getByRole("textbox",{name:"方法 1"});fireEvent.change(method,{target:{value:"数据分析步骤"}});
+ selectPane("experiments");onlyVisible("experiments");fireEvent.click(screen.getByRole("button",{name:"添加实验"}));
+ const experiment=screen.getByRole("textbox",{name:"实验 1"});fireEvent.change(experiment,{target:{value:"参数与单位 12 mm"}});
+ expect(screen.getByRole("button",{name:"为实验 1添加引用"})).toBeEnabled();
+ expect(screen.queryByRole("button",{name:/运行仿真|执行仿真/})).toBeNull();
  selectPane("conclusions");onlyVisible("conclusions");fireEvent.click(screen.getByRole("button",{name:"添加结论"}));const conclusion=screen.getByRole("textbox",{name:"结论 1"});fireEvent.change(conclusion,{target:{value:"切换后仍保留的结论"}});
  selectPane("evidence");onlyVisible("evidence");expect(screen.queryByRole("textbox",{name:"假设 1"})).not.toBeInTheDocument();expect(screen.queryByRole("textbox",{name:"结论 1"})).not.toBeInTheDocument();
  for(const pane of panes){expect(view.container.contains(pane)).toBe(true);expect(region.querySelector('[data-research-pane="'+pane.dataset.researchPane+'"]')).toBe(pane);}
  selectPane("overview");onlyVisible("overview");expect(screen.getByRole("textbox",{name:"研究问题"})).toBe(question);expect(question).toHaveValue("切换后仍保留的问题");
  selectPane("notes");onlyVisible("notes");expect(screen.getByRole("textbox",{name:"假设 1"})).toBe(note);expect(note).toHaveValue("切换后仍保留的假设");
+ selectPane("methods");onlyVisible("methods");expect(screen.getByRole("textbox",{name:"方法 1"})).toBe(method);expect(method).toHaveValue("数据分析步骤");
+ selectPane("experiments");onlyVisible("experiments");expect(screen.getByRole("textbox",{name:"实验 1"})).toBe(experiment);expect(experiment).toHaveValue("参数与单位 12 mm");
  selectPane("conclusions");onlyVisible("conclusions");expect(screen.getByRole("textbox",{name:"结论 1"})).toBe(conclusion);expect(conclusion).toHaveValue("切换后仍保留的结论");
  expect(requests).toHaveLength(0);
+});
+
+it("keeps the real current question visible across research views and opens only the explicitly selected fixed material",async()=>{
+ const raw=new TextEncoder().encode("Independent original evidence A");
+ const revision=Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",raw))).map(n=>n.toString(16).padStart(2,"0")).join("");
+ const fixedSource={kind:"source" as const,source_id:"source_actual",sha256:revision};
+ const fixedDocument={kind:"document" as const,document_id:"doc_b",version:1};
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[{id:"m_one",note:"独立原件说明",reference:fixedSource},{id:"m_two",note:"独立文档说明",reference:fixedDocument}];
+ docs.set("doc_b",dto("doc_b","新版不能冒充旧版",2));
+ const persisted=structuredClone(research);
+ bridge.call.mockImplementation((op:string,p:J)=>{
+   if(op==="source_original"){
+     expect(p).toEqual({source_id:fixedSource.source_id});
+     return Promise.resolve({source_id:fixedSource.source_id,name:"独立原件.txt",sha256:revision,media_type:"text/plain",content_base64:btoa(String.fromCharCode(...raw))});
+   }
+   if(op==="sources_list")return Promise.resolve({sources:[{source_id:fixedSource.source_id,source_revision:revision,sha256:revision,original_name:"独立原件.txt",imported_at:"fixture"}]});
+   return original(op,p);
+ });
+ render(<CanonicalResearchSpace/>);await openA();
+ const question=screen.getByRole("textbox",{name:"研究问题"});
+ selectPane("evidence");
+ const fixedContext=screen.getByRole("region",{name:"当前研究问题"});
+ expect(fixedContext).toHaveTextContent("固定版本 V1");
+ expect(within(fixedContext).getByText("A")).toBeVisible();
+ expect(question).not.toBeVisible();
+ const long="比较两份独立证据为什么存在差异？\n"+"对照研究条件与完整原文。".repeat(20)+"尾部不可丢失🙂";
+ editQuestion(long);
+ for(const pane of ["evidence","notes","conclusions"] as const){
+   selectPane(pane);
+   const summary=screen.getByRole("region",{name:"当前研究问题"});
+   expect(summary).toHaveTextContent("未保存问题草稿");
+   expect(summary).toHaveTextContent("比较两份独立证据为什么存在差异？");
+   expect(summary).not.toHaveTextContent("尾部不可丢失");
+   expect(screen.getAllByRole("region",{name:"当前研究问题"})).toHaveLength(1);
+ }
+ fireEvent.click(screen.getByRole("button",{name:"查看完整问题"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toBe(question);
+ expect(question).toHaveValue(long);
+ expect(screen.queryByRole("region",{name:"当前研究问题"})).not.toBeInTheDocument();
+ selectPane("evidence");
+ const editor=screen.getByRole("region",{name:"研究编辑区"});
+ const first=screen.getByRole("textbox",{name:"材料说明 1"});
+ const firstCard=first.closest("li[data-research-material]")!;
+ expect(firstCard.querySelector(".research-evidence-preview")).toBeNull();
+ expect(within(firstCard as HTMLElement).getByRole("button",{name:"读取校验原件"})).toBeVisible();
+ expect(within(firstCard as HTMLElement).queryByRole("button",{name:"查看出处原文"})).toBeNull();
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"});
+ const entry=within(sidebar).getByLabelText("固定资料入口");
+ expect(entry).not.toHaveTextContent("独立原件说明");
+ expect(sidebar.querySelector(".tide-fixed")).toBeNull();
+ expect(within(sidebar).getByRole("button",{name:"定位相关材料 2"})).toHaveTextContent("版本 1");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+ expect(editor).not.toHaveAttribute("data-fixed-preview-open");
+ fireEvent.change(first,{target:{value:"原件未保存补充"}});
+ const openOriginal=within(sidebar).getByRole("button",{name:"在此预览固定原件"});
+ openOriginal.focus();fireEvent.click(openOriginal);
+ expect(editor).toHaveAttribute("data-fixed-preview-open","true");
+ const originalPanel=await screen.findByRole("complementary",{name:"固定版本嵌入阅读"});
+ expect(await within(originalPanel).findByText("Independent original evidence A")).toBeVisible();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toEqual([["source_original",{source_id:"source_actual"}]]);
+ const scrollPane=within(sidebar).getByRole("region",{name:"固定原件内容"});
+ scrollPane.scrollTop=400;
+ fireEvent.click(openOriginal);
+ expect(scrollPane.scrollTop).toBe(0);
+ expect(within(originalPanel).getByText("只读 · 这里显示引用时的原件。")).toBeVisible();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(1);
+ fireEvent.click(within(originalPanel).getByRole("button",{name:"收起预览"}));
+ expect(openOriginal).toHaveFocus();
+ expect(editor).not.toHaveAttribute("data-fixed-preview-open");
+ fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));
+ const second=screen.getByRole("textbox",{name:"材料说明 2"});
+ fireEvent.change(second,{target:{value:"独立文档未保存补充"}});
+ fireEvent.click(within(sidebar).getByRole("button",{name:"打开固定引用"}));
+ const fixedPanel=await screen.findByRole("complementary",{name:"固定版本嵌入阅读"});
+ expect(await within(fixedPanel).findByText("历史原文")).toBeVisible();
+ expect(fixedPanel).toHaveTextContent("第 1 版");
+ expect(fixedPanel).not.toHaveTextContent("新版不能冒充旧版");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="document_version").some(([,p])=>p.document_id==="doc_b"&&p.version===1)).toBe(true);
+ fireEvent.keyDown(fixedPanel,{key:"Escape"});
+ expect(screen.queryByRole("complementary",{name:"固定版本嵌入阅读"})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"材料 1 · 选择对照"}));
+ expect(screen.getByRole("textbox",{name:"材料说明 1"})).toBe(first);
+ expect(first).toHaveValue("原件未保存补充");
+ fireEvent.click(screen.getByRole("button",{name:"材料 2 · 选择对照"}));
+ expect(screen.getByRole("textbox",{name:"材料说明 2"})).toBe(second);
+ expect(second).toHaveValue("独立文档未保存补充");
+ selectPane("overview");expect(question).toHaveValue(long);
+ expect(research).toEqual(persisted);expect(requests).toHaveLength(0);
+ expect(bridge.call.mock.calls.some(([op])=>/^(public_research|model_|document_create|document_draft)/.test(op))).toBe(false);
 });
 
 it("expands only the selected material while keeping other evidence summaries and draft inputs",async()=>{
@@ -1122,6 +1406,64 @@ it("discards obsolete version responses and refuses changed or invalid fixed ide
  expect(panel.queryByText("A · V1 研究记录")).toBeNull();expect(panel.queryByRole("alert")).toBeNull();
 });
 
+it("shows a single visible task heading and the two real entry actions in a confirmed empty research library",async()=>{
+ docs.clear();
+ const view=render(<CanonicalResearchSpace startAtTopics/>);
+ const entry=await screen.findByText(/当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。/);
+ const frame=view.container.querySelector(".sideglass-research-library")!;
+ expect(frame).toHaveAttribute("data-empty-topics","true");
+ expect(screen.getByRole("heading",{name:"专题研究"})).toBeVisible();
+ expect(frame.querySelectorAll(":scope > .aaos-empty")).toHaveLength(1);
+ expect(entry).toBeVisible();
+ expect(screen.getByRole("button",{name:"新建研究问题"})).toBeEnabled();
+ expect(screen.getByRole("button",{name:"打开研究文档与版本"})).toBeEnabled();
+ fireEvent.click(screen.getByRole("button",{name:"新建研究问题"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toBeEnabled();
+ expect(requests).toHaveLength(0);
+});
+
+it("P05 starter keeps one protected question draft through entry, return and resume",async()=>{
+ docs.clear();
+ render(<CanonicalResearchSpace startAtTopics/>);
+ const starter=await screen.findByRole("textbox",{name:"研究问题"});
+ starter.focus();
+ fireEvent.change(starter,{target:{value:"同一地点"}});
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toBe(starter);
+ expect(starter).toHaveFocus();
+ const question="同一地点的两份观测为何不同？";
+ fireEvent.change(starter,{target:{value:question}});
+ fireEvent.click(screen.getByRole("button",{name:"新建研究问题"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue(question);
+ expect(screen.getByRole("status",{name:"研究草稿状态"})).toHaveTextContent("草稿有未保存修改");
+ expect(screen.getByRole("button",{name:"资料与证据"})).toBeEnabled();
+ selectPane("evidence");
+ expect(screen.getByRole("button",{name:"添加材料或待整理说明"})).toBeEnabled();
+ expect(screen.queryByRole("button",{name:"资料与证据"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"返回"}));
+ fireEvent.click(await screen.findByRole("button",{name:"继续研究草稿"}));
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue(question);
+ expect(requests).toHaveLength(0);
+ await save();
+ expect(requests).toHaveLength(1);
+ expect(requests[0].body.editor_json.attrs.archeaxis_research).toEqual(value(question));
+});
+
+it.each(["","比较同一天的记录"])("P05 starter opens the document chooser without reading a transient draft ID (%s)",async question=>{
+ docs.clear();
+ render(<CanonicalResearchSpace startAtTopics/>);
+ const starter=await screen.findByRole("textbox",{name:"研究问题"});
+ if(question)fireEvent.change(starter,{target:{value:question}});
+ fireEvent.click(screen.getByRole("button",{name:"打开研究文档与版本"}));
+ const summary=screen.getByText("研究文档与版本",{selector:"summary"});
+ await waitFor(()=>expect(summary.parentElement).toHaveAttribute("open"));
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"查看文档和历史版本"})).toBeNull();
+ expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["documents_list"]);
+ selectPane("overview");
+ expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue(question);
+ expect(requests).toHaveLength(0);
+});
+
 it.each([false,true])("opens Tide topics from summaries only and rejects a changed document version (%s)",async changed=>{
  const current=docs.get("doc_a")!;
  const row={document_id:current.document_id,title:"潮位观测",version:current.version,content_sha256:current.content_sha256,
@@ -1137,12 +1479,12 @@ it.each([false,true])("opens Tide topics from summaries only and rejects a chang
  expect(bridge.call.mock.calls).toEqual([["documents_list",{include_research:true}],["documents_list",{include_research:true,cursor:"next"}]]);
  fireEvent.click(link);
  if(changed){
-  expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("研究读取失败");
+  expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("研究读取失败。所选文档的版本或内容已变化。未切换文档，请刷新列表后重新选择。");
   expect(screen.getByLabelText("研究问题")).toHaveValue("");
  }else{
   await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue((current.editor_json as J).attrs.archeaxis_research.question));
   fireEvent.click(screen.getByRole("button",{name:"返回"}));
-  expect(screen.getByRole("heading",{name:"研究库"})).toHaveFocus();
+  expect(screen.getByRole("heading",{name:"专题研究"})).toHaveFocus();
  }
  expect(requests).toHaveLength(0);
 });
@@ -1154,11 +1496,20 @@ it("historical research exposes an explicit top-level return to the current draf
  render(<CanonicalResearchSpace/>);openResearchTools();fireEvent.click(await screen.findByRole("button",{name:"doc_a · 版本 2"}));
  await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue("当前 V2"));
  editQuestion("保留尚未保存的问题");
- fireEvent.click(screen.getByRole("button",{name:"读取研究历史"}));
- await screen.findByRole("heading",{name:"doc_a · 版本 1 · 只读"});
+ const stage=screen.getByRole("region",{name:"当前研究内容"});stage.scrollTop=240;
+ const readHistory=screen.getByRole("button",{name:"读取研究历史"});readHistory.focus();fireEvent.click(readHistory);
+ const heading=await screen.findByRole("heading",{name:"doc_a · 版本 1 · 只读"});
+ expect(stage.scrollTop).toBe(0);expect(heading).toHaveFocus();
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("历史只读，当前草稿未替换。");
  const nav=screen.getByRole("navigation",{name:"历史研究导航"});
+ const historicalPeer=screen.getByRole("complementary",{name:"只读文档"});
+ expect(nav.parentElement).toBe(historicalPeer);
+ expect(stage.parentElement).toBe(historicalPeer);
+ expect(heading.parentElement).toBe(historicalPeer);
  expect(within(nav).getByRole("button",{name:"返回研究库"})).toBeVisible();
- fireEvent.click(within(nav).getByRole("button",{name:"回到当前研究草稿"}));
+ expect(screen.getAllByRole("button",{name:"返回当前研究草稿"})).toHaveLength(1);
+ expect(screen.queryByRole("button",{name:"回到当前研究草稿"})).not.toBeInTheDocument();
+ fireEvent.click(within(nav).getByRole("button",{name:"返回当前研究草稿"}));
  expect(screen.getByLabelText("研究问题")).toHaveValue("保留尚未保存的问题");
  expect(screen.queryByRole("complementary",{name:"只读文档"})).not.toBeInTheDocument();
  expect(requests).toHaveLength(0);
@@ -1314,5 +1665,229 @@ it("keeps a previously saved pinned source after a rejected list and never migra
  expect(await screen.findByRole("alert",{name:"研究操作状态"})).toHaveTextContent("原件读取或内容指纹核对失败");
  expect(screen.queryByText("different")).toBeNull();
  expect((docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research).toEqual(saved);
+ expect(requests).toHaveLength(0);
+});
+
+
+async function fixedEvidenceRetryFixture(){
+ const hashes=async(text:string)=>Array.from(new Uint8Array(await webcrypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))).map(v=>v.toString(16).padStart(2,"0")).join("");
+ const refs=await Promise.all(["claim","a","b"].map(async(id)=>({id,source_id:"retry_"+id,name:id+".txt",text:"verified "+id,sha256:await hashes("verified "+id)})));
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=refs.map(r=>({id:r.id,note:r.id,reference:{kind:"source",source_id:r.source_id,sha256:r.sha256}}));
+ const envelope=(id:string)=>{const r=refs.find(r=>r.source_id===id)!;return {source_id:id,name:r.name,media_type:"text/plain",sha256:r.sha256,content_base64:btoa(r.text)};};
+ const originalSource=original;
+ const setup=(read:(id:string)=>Promise<unknown>)=>bridge.call.mockImplementation((op:string,p:J)=>op==="source_get"?Promise.resolve(envelope(p.source_id)):op==="source_original"?read(p.source_id):originalSource(op,p));
+ return {envelope,setup,research};
+}
+
+it("localizes original failure to its fixed evidence, does not mark it read, and clears only its own recovered notice",async()=>{
+ const {envelope,setup,research}=await fixedEvidenceRetryFixture();
+ const saved=structuredClone(research);let fail=true;
+ setup(async id=>{if(id==="retry_a"&&fail)throw Error("source temporarily unavailable");return envelope(id);});
+ render(<CanonicalResearchSpace/>);await openA();
+ const orbit=within(screen.getByRole("region",{name:"固定原件与来源对照"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 1 原文"}));
+ await orbit.findByText("原件暂未打开");
+ expect(orbit.queryByRole("checkbox")).toBeNull();
+ expect(screen.queryByRole("region",{name:"已读取并核对指纹的原件"})).toBeNull();
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("原件读取或内容指纹核对失败");
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 2 原文"}));
+ await screen.findByText("verified b");
+ expect(orbit.getByText("原件暂未打开")).toBeVisible();
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("原件读取或内容指纹核对失败");
+ expect(orbit.getAllByRole("checkbox")).toHaveLength(1);
+ expect(orbit.getByRole("checkbox")).not.toBeChecked();
+ fail=false;fireEvent.click(orbit.getByRole("button",{name:"重试来源 1 原文"}));
+ await screen.findByText("verified a");
+ expect(orbit.queryByText("原件暂未打开")).toBeNull();
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(screen.getByRole("status",{name:"研究操作状态"})).toHaveTextContent("原件已重新读取并核对指纹；仍需人工核对内容。");
+ expect(orbit.getAllByRole("checkbox")).toHaveLength(2);
+ for(const check of orbit.getAllByRole("checkbox"))expect(check).not.toBeChecked();
+ expect(research).toEqual(saved);expect(requests).toHaveLength(0);
+});
+
+it("a fixed-source retry cannot acknowledge an independent newer operation failure",async()=>{
+ const {envelope,setup}=await fixedEvidenceRetryFixture();
+ let fail=true,finish!:(v:unknown)=>void;
+ setup(async id=>{if(id==="retry_a"){if(fail)throw Error("source temporarily unavailable");return new Promise(resolve=>{finish=resolve;});}return envelope(id);});
+ render(<CanonicalResearchSpace/>);await openA();
+ const orbit=within(screen.getByRole("region",{name:"固定原件与来源对照"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 1 原文"}));await orbit.findByText("原件暂未打开");
+ fail=false;fireEvent.click(orbit.getByRole("button",{name:"重试来源 1 原文"}));
+ openResearchTools();fireEvent.change(screen.getByLabelText("研究历史版本"),{target:{value:"0"}});
+ fireEvent.click(screen.getByRole("button",{name:"读取研究历史"}));
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("请输入已有的正整数历史版本");
+ await act(async()=>finish(envelope("retry_a")));
+ await screen.findByText("verified a");
+ expect(orbit.queryByText("原件暂未打开")).toBeNull();
+ expect(screen.getByRole("alert",{name:"研究操作状态"})).toHaveTextContent("请输入已有的正整数历史版本");
+ expect(requests).toHaveLength(0);
+});
+
+it("late failure from an abandoned original never steals a newer verified preview or creates a retry marker",async()=>{
+ const {envelope,setup}=await fixedEvidenceRetryFixture();
+ let rejectLate!:(v:unknown)=>void;
+ setup(async id=>id==="retry_b"?new Promise((_,reject)=>{rejectLate=reject;}):envelope(id));
+ render(<CanonicalResearchSpace/>);await openA();
+ const orbit=within(screen.getByRole("region",{name:"固定原件与来源对照"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 2 原文"}));
+ fireEvent.click(orbit.getByRole("button",{name:"打开来源 1 原文"}));await screen.findByText("verified a");
+ await act(async()=>rejectLate(Error("late original failure")));
+ expect(screen.getByText("verified a")).toBeVisible();
+ expect(orbit.queryByText("原件暂未打开")).toBeNull();
+ expect(screen.queryByRole("alert",{name:"研究操作状态"})).toBeNull();
+ expect(orbit.getAllByRole("checkbox")).toHaveLength(1);
+ expect(orbit.getByRole("checkbox")).not.toBeChecked();
+ expect(requests).toHaveLength(0);
+});
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("binds saved research slots to their specific tasks and never to an unsaved draft",async()=>{
+ const h=await futureHostFixture();render(h.wrap(<CanonicalResearchSpace futureHostActive/>));await openA();
+ const assert=(n:number,anchor:string)=>{
+  const recent=h.spy.mock.calls.slice(-n);expect(recent).toHaveLength(n);expect(recent.every(([,c])=>c.anchor===anchor&&c.object?.id==="doc_a"&&c.object.version.state==="fixed"&&c.objectScope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId)).toBe(true);
+  expect(h.spy.mock.results.slice(-n).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ };
+ selectPane("overview");assert(1,"research.publicLookup");
+ h.spy.mockClear();selectPane("evidence");assert(2,"research.evidence");
+ expect(screen.getByRole("region",{name:"材料与原文"})).toHaveAttribute("data-research-slot","literature-evidence");
+ expect(h.spy.mock.calls.map(([slot])=>slot)).toContain("research.reviewProtocol");
+ h.spy.mockClear();selectPane("notes");expect(h.spy).not.toHaveBeenCalled();
+ h.spy.mockClear();selectPane("methods");assert(1,"research.notes");
+ expect(screen.getByRole("region",{name:"方法与数据分析"})).toHaveAttribute("data-research-slot","analysis-methods");
+ expect(h.spy.mock.calls.every(([slot])=>slot==="research.methodRecord")).toBe(true);
+ h.spy.mockClear();selectPane("experiments");assert(1,"research.notes");
+ expect(screen.getByRole("region",{name:"实验记录与仿真结果"})).toHaveAttribute("data-research-slot","experiment-results");
+ expect(h.spy.mock.calls.every(([slot])=>slot==="research.simulationAdapter")).toBe(true);
+ h.spy.mockClear();selectPane("conversation");assert(4,"research.tools");
+ selectPane("overview");h.spy.mockClear();editQuestion("仅本地草稿");expect(h.spy).not.toHaveBeenCalled();expect(requests).toHaveLength(0);expect(h.call).toHaveBeenCalledTimes(1);
+});
+
+
+it("keeps the real draft and operation status in the independent research action bar across material focus, never in moving content",async()=>{
+ const saved=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ saved.materials=[
+   {id:"p05_first",note:"原材料说明",reference:{kind:"document",document_id:"doc_b",version:1}},
+   {id:"p05_second",note:"第二材料说明",reference:{kind:"document",document_id:"doc_b",version:2}}
+ ];
+ render(<CanonicalResearchSpace/>);await openA();
+ const stage=screen.getByRole("region",{name:"当前研究内容"});
+ const current=screen.getByRole("status",{name:"研究草稿状态"}),notice=screen.getByRole("status",{name:"研究操作状态"});
+ expect(stage).not.toContainElement(current);expect(stage).not.toContainElement(notice);
+ const bar=screen.getByLabelText("研究状态与操作");
+ expect(bar).toContainElement(current);expect(bar).toContainElement(notice);
+ const saveButton=screen.getByRole("button",{name:"保存研究草稿"});
+ expect(bar).toContainElement(saveButton);
+ editQuestion("完整长问题"+"核对两份证据。".repeat(40)+"问题末尾");
+ selectPane("evidence");
+ expect(screen.getByRole("region",{name:"当前研究问题"})).toBeVisible();
+ const second=screen.getByRole("button",{name:"材料 2 · 选择对照"});
+ fireEvent.click(second);fireEvent.change(screen.getByRole("textbox",{name:"材料说明 2"}),{target:{value:"未保存第二材料"}});
+ stage.scrollTop=300;
+ expect(screen.getByRole("status",{name:"研究草稿状态"})).toBe(current);
+ expect(current).toHaveTextContent("草稿有未保存修改");expect(bar).toBeVisible();
+ expect(saveButton).toBeEnabled();expect(screen.getByRole("button",{name:"删除材料 2"})).toBeEnabled();
+ selectPane("overview");expect(screen.getByRole("textbox",{name:"研究问题"})).toHaveValue("完整长问题"+"核对两份证据。".repeat(40)+"问题末尾");
+ selectPane("evidence");expect(screen.getByRole("textbox",{name:"材料说明 2"})).toHaveValue("未保存第二材料");
+ expect(requests).toHaveLength(0);
+});
+
+
+it("shows a literal complete question lead before repeated evidence, and explicitly labels a clipped very-long unpunctuated lead",async()=>{
+ render(<CanonicalResearchSpace/>);await openA();
+ const question=screen.getByRole("textbox",{name:"研究问题"});
+ const long="两份独立原始证据的结论为什么不同？\n"+"完整证据需要人工核对。".repeat(36)+"不可丢失的结论尾部🙂";
+ editQuestion(long);selectPane("evidence");
+ let summary=screen.getByRole("region",{name:"当前研究问题"});
+ expect(summary).not.toHaveTextContent("完整证据需要人工核对");
+ expect(within(summary).getByText("原文开头")).toBeVisible();
+ expect(within(summary).getByText("两份独立原始证据的结论为什么不同？",{exact:true})).toBeVisible();
+ expect(summary).toHaveTextContent("未保存问题草稿");
+ fireEvent.click(within(summary).getByRole("button",{name:"查看完整问题"}));
+ expect(question).toHaveValue(long);
+ const withoutPunctuation="长问题".repeat(50)+"独立尾部🙂";
+ editQuestion(withoutPunctuation);selectPane("evidence");
+ summary=screen.getByRole("region",{name:"当前研究问题"});
+ expect(within(summary).getByText("原文开头")).toBeVisible();
+ expect(summary.querySelector(".research-question-context-text")).toHaveTextContent("…");
+ fireEvent.click(within(summary).getByRole("button",{name:"查看完整问题"}));expect(question).toHaveValue(withoutPunctuation);
+ expect(requests).toHaveLength(0);
+});
+
+it("keeps pending fixed-source names explicit and distinct in the same related rows, resolving only from exact read name identities",async()=>{
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[
+  {id:"pending_a",note:"第一材料",reference:{kind:"source",source_id:"source_pending_a",sha256:"a".repeat(64)}},
+  {id:"pending_b",note:"第二材料",reference:{kind:"source",source_id:"source_pending_b",sha256:"b".repeat(64)}}
+ ];
+ const list=[
+  {source_id:"source_pending_a",source_revision:"a".repeat(64),sha256:"a".repeat(64),original_name:"已读固定A.txt",imported_at:"fixture"},
+  {source_id:"source_pending_b",source_revision:"c".repeat(64),sha256:"c".repeat(64),original_name:"不同版本不可借名.txt",imported_at:"fixture"}
+ ];
+ bridge.call.mockImplementation((op:string,p:J)=>op==="sources_list"?Promise.resolve({sources:list}):original(op,p));
+ render(<CanonicalResearchSpace/>);await openA();selectPane("evidence");
+ const sidebar=screen.getByRole("complementary",{name:"相关资料"}),entry=within(sidebar).getByLabelText("固定资料入口");
+ const first=within(sidebar).getByRole("button",{name:"定位相关材料 1"}),second=within(sidebar).getByRole("button",{name:"定位相关材料 2"});
+ const firstName=first.children[2],secondName=second.children[2];
+ expect(firstName).toHaveAttribute("data-source-name-pending","true");expect(firstName).toHaveTextContent("名称待核 · 固定原件 1");
+ expect(secondName).toHaveAttribute("data-source-name-pending","true");expect(secondName).toHaveTextContent("名称待核 · 固定原件 2");
+ expect(entry.querySelector(".research-fixed-source-name")).toHaveAttribute("data-source-name-pending","true");
+ for(const row of [first,second])expect(Array.from(row.children).map(node=>node.className)).toEqual(["research-related-label","research-related-note","research-related-source","research-related-location"]);
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+ fireEvent.click(screen.getByRole("button",{name:"添加材料或待整理说明"}));
+ const dialog=await screen.findByRole("dialog",{name:"选择研究引用"});
+ await within(dialog).findByRole("option",{name:"已读固定A.txt"});
+ fireEvent.click(within(dialog).getByRole("button",{name:"取消引用选择"}));
+ expect(firstName).not.toHaveAttribute("data-source-name-pending");expect(firstName).toHaveTextContent("已读固定A.txt");
+ expect(secondName).toHaveAttribute("data-source-name-pending","true");expect(secondName).not.toHaveTextContent("不同版本不可借名.txt");
+ expect(entry.querySelector(".research-fixed-source-name")).not.toHaveAttribute("data-source-name-pending");
+ fireEvent.click(second);expect(second).toHaveAttribute("aria-pressed","true");
+ expect(entry.querySelector(".research-fixed-source-name")).toHaveAttribute("data-source-name-pending","true");
+ expect(entry).toHaveTextContent("名称待核 · 固定原件 2");
+ expect(requests).toHaveLength(0);expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+});
+
+it("puts the single editable research question before saved evidence without changing its ownership, focus or fixed reads",async()=>{
+ const {envelope,setup,research}=await fixedEvidenceRetryFixture();
+ const stored=structuredClone(research);
+ setup(async id=>envelope(id));
+ render(<CanonicalResearchSpace/>);await openA();
+ const stage=screen.getByRole("region",{name:"当前研究内容"});
+ const question=within(stage).getByRole("textbox",{name:"研究问题"});
+ const fixed=within(stage).getByRole("region",{name:"固定原件与来源对照"});
+ expect(within(stage).getAllByRole("textbox",{name:"研究问题"})).toHaveLength(1);
+ expect(question).toBeVisible();expect(question).toHaveValue("A");
+ expect(question.compareDocumentPosition(fixed)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(0);
+ fireEvent.click(within(fixed).getByRole("button",{name:"修订记录"}));
+ expect(question).toHaveFocus();
+ fireEvent.change(question,{target:{value:"核对两份固定证据的真实问题。"}});
+ selectPane("evidence");expect(question).not.toBeVisible();
+ const context=screen.getByRole("region",{name:"当前研究问题"});
+ expect(context).toHaveTextContent("核对两份固定证据的真实问题。");
+ fireEvent.click(within(context).getByRole("button",{name:"查看完整问题"}));
+ expect(within(stage).getByRole("textbox",{name:"研究问题"})).toBe(question);
+ expect(question).toHaveValue("核对两份固定证据的真实问题。");
+ await waitFor(()=>expect(question.closest("[data-research-pane=overview]")).toHaveFocus());
+ const fixedAgain=within(stage).getByRole("region",{name:"固定原件与来源对照"});
+ expect(question.compareDocumentPosition(fixedAgain)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ fireEvent.click(within(fixedAgain).getByRole("button",{name:"打开来源 1 原文"}));
+ await screen.findByText("verified a");
+ expect(question).toHaveValue("核对两份固定证据的真实问题。");
+ expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toHaveLength(1);
+ expect(research).toEqual(stored);expect(requests).toHaveLength(0);
+});
+
+it("offers optional research analysis of the exact fixed document block, without a model call on read",async()=>{
+ const research=(docs.get("doc_a")!.editor_json as J).attrs.archeaxis_research as ResearchValue;
+ research.materials=[{id:"fixed_evidence",note:"证据材料",reference:{kind:"document",document_id:"doc_b",version:2,block_id:"block_doc_b"}}];
+ render(<CanonicalResearchSpace/>);await openA();selectPane("conversation");
+ fireEvent.change(screen.getByLabelText("研究对话的固定文档"),{target:{value:"fixed_evidence"}});
+ fireEvent.click(screen.getByText("读取固定版本以对话"));
+ const disclosure=await screen.findByText("围绕此证据进行科研分析");fireEvent.click(disclosure);
+ const panel=screen.getByLabelText("固定版本科研分析");
+ expect(within(panel).getByLabelText("材料问答选区")).toHaveValue("body");
+ expect(bridge.call.mock.calls.filter(c=>c[0]==="material_question"||c[0]==="model_configuration_resolve")).toHaveLength(0);
  expect(requests).toHaveLength(0);
 });

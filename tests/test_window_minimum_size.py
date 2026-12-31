@@ -59,6 +59,26 @@ def test_browser_matrix_follows_the_active_desktop_policy() -> None:
     assert gate.AAOS_THEME_IDS == ("black", "white")
 
 
+@pytest.mark.parametrize("drift", [
+    {"primary_navigation_rows": 1},
+    {"primary_navigation_orientation": "horizontal_top"},
+    {"primary_navigation_columns": 2},
+    {"recovery_review_20261227": {"mode": "resized"}},
+    {"other_size_acceptance": "PENDING"},
+    {"correction": "SUP-048"},
+])
+def test_retired_review_rules_cannot_reactivate_from_pointer(tmp_path, drift):
+    policy = runpy.run_path(str(ROOT / "scripts/window_acceptance.py"))
+    load = policy["_load_viewports"]
+    preflight = json.loads((ROOT / "docs/current/AAOS-ACTIVE-EXECUTION.json").read_text(encoding="utf-8"))
+    preflight["native_window_policy"].update(drift)
+    pointer = tmp_path / "pointer.json"
+    pointer.write_text(json.dumps(preflight), encoding="utf-8")
+    load.__globals__["_POINTER"] = pointer
+    with pytest.raises(ValueError, match="SUP-049"):
+        load()
+
+
 def test_screenshot_index_and_probes_share_the_active_sizes() -> None:
     gate = load_gate()
     screenshots = runpy.run_path(str(ROOT / "scripts/ui_baseline_screenshots.py"))

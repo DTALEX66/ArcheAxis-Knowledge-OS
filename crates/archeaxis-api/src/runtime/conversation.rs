@@ -151,6 +151,13 @@ pub(super) struct RequestBody {
     timeout_s: u64,
     preview: bool,
     confirmed_plan_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    cloud_upload_confirmed: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    cloud_unknown_cost_confirmed: bool,
+}
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 // Policy is derived from the finite purpose, never a client-controlled template.
 fn answer_policy(purpose: &Purpose) -> AnswerPolicy {
@@ -164,7 +171,11 @@ fn answer_policy_matches(answer: &Value, plan: &Value) -> bool {
         let expected = plan[*field].as_str();
         expected.is_some()
             && answer[*field].as_str() == expected
-            && answer["loss_receipt"]["params"][*field].as_str() == expected
+            && (if plan["model_binding"] == "frozen_conversation_provider" {
+                answer["evidence_scope"] == "PROVIDER_RESPONSE"
+            } else {
+                answer["loss_receipt"]["params"][*field].as_str() == expected
+            })
     })
 }
 fn prepare(conn: &rusqlite::Connection, body: &RequestBody) -> rusqlite::Result<(String, Value)> {
@@ -175,6 +186,10 @@ fn prepare(conn: &rusqlite::Connection, body: &RequestBody) -> rusqlite::Result<
             .as_ref()
             .ok_or_else(|| error("MODEL_PURPOSE_BINDING_REQUIRED"))?;
         archeaxis_domain::model_configuration::assert_current(conn, frozen)?;
+        if !frozen.supports_external_conversation() {
+            archeaxis_application::executor::require_material_local_transport(frozen)
+                .map_err(error)?;
+        }
         let purpose = match body.purpose {
             Purpose::Companion => archeaxis_domain::model_configuration::Purpose::Companion,
             Purpose::MaterialLearning => archeaxis_domain::model_configuration::Purpose::Material,
@@ -239,7 +254,13 @@ fn prepare(conn: &rusqlite::Connection, body: &RequestBody) -> rusqlite::Result<
     plan["prompt_version"] = json!(policy.prompt_version());
     if let Some(config) = &body.model_configuration {
         plan["destination_candidates"] = json!([config.profile.endpoint]);
-        plan["model_binding"] = json!("frozen_purpose_profile");
+        if config.supports_external_conversation() {
+            plan["destination"] = json!(config.destination().plan_name());
+            plan["model_binding"] = json!("frozen_conversation_provider");
+            plan["workspace_id"] = json!(config.workspace_id);
+        } else {
+            plan["model_binding"] = json!("frozen_purpose_profile");
+        }
     }
     Ok((context, plan))
 }
@@ -268,6 +289,10 @@ pub(super) async fn request(
         );
     }
     let preview = body.preview;
+    // Consent belongs to this specific confirmation, not to a saved model,
+    // draft preview, or reusable session. Normalize flags out of plan identity.
+    let upload = std::mem::take(&mut body.cloud_upload_confirmed);
+    let cost = std::mem::take(&mut body.cloud_unknown_cost_confirmed);
     let confirmed = body.confirmed_plan_sha256.take();
     body.preview = false;
     let b = body.clone();
@@ -314,11 +339,22 @@ pub(super) async fn request(
         }
     };
     let plan_sha = digest(&plan.to_string());
+    let external = plan["model_binding"] == "frozen_conversation_provider";
     if preview {
-        return Json(json!({"schema":"archeaxis.conversation-preview/v1","plan":plan,"plan_sha256":plan_sha,"network_performed":false})).into_response();
+        let mut reply = json!({"schema":"archeaxis.conversation-preview/v1","plan":plan,"plan_sha256":plan_sha,"network_performed":false});
+        if external {
+            reply["external_context"] = json!(context);
+        }
+        return Json(reply).into_response();
     }
     if confirmed.as_deref() != Some(&plan_sha) {
         return fail(StatusCode::FORBIDDEN, "conversation_confirmation_required");
+    }
+    if external && (!upload || plan["destination"] == "PUBLIC_HTTPS" && !cost) {
+        return fail(
+            StatusCode::FORBIDDEN,
+            "conversation_external_consent_required",
+        );
     }
     let _admission = match tokio::time::timeout(
         std::time::Duration::from_secs(2),
@@ -343,7 +379,8 @@ pub(super) async fn request(
   let (_,current)=prepare(conn,&b)?;if current!=p{return Err(error("conversation_changed_before_admission"))}
   conn.execute_batch("SAVEPOINT conversation_admit")?;
   let result=(||{super::execution_claim::admit(conn,&claim_id,&p)?;let mut journal=read(conn,&b.session_id)?;
-   journal["requests"].as_array_mut().ok_or_else(||error("requests_invalid"))?.push(json!({"request_id":b.request_id,"plan":p,"plan_sha256":sha,"state":"EXECUTING","receipt":null}));
+   let mut saved=json!({"request_id":b.request_id,"plan":p,"plan_sha256":sha,"state":"EXECUTING","receipt":null});if external{saved["external_consent"]=json!({"upload_confirmed":upload,"unknown_cost_confirmed":cost});}
+   journal["requests"].as_array_mut().ok_or_else(||error("requests_invalid"))?.push(saved);
    append(&mut journal,&b.request_id,"accepted",json!({"question":b.question,"purpose":b.purpose,"plan_sha256":sha}))?;write(conn,&journal)
   })();if result.is_ok(){conn.execute_batch("RELEASE conversation_admit")?}else{conn.execute_batch("ROLLBACK TO conversation_admit; RELEASE conversation_admit")?}result
  }).await;
@@ -355,19 +392,26 @@ pub(super) async fn request(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let result = runtime
-        .executor
-        .machine_answer_with_policy_detailed(
-            context,
-            body.question.clone(),
-            body.max_tokens,
-            std::time::Duration::from_secs(body.timeout_s),
-            body.model.clone(),
-            lease.cancel.clone(),
-            body.model_configuration.clone(),
-            answer_policy(&body.purpose),
-        )
-        .await;
+    let result = if external {
+        runtime
+            .executor
+            .conversation_provider_answer(context, plan.clone(), upload, cost, lease.cancel.clone())
+            .await
+    } else {
+        runtime
+            .executor
+            .machine_answer_with_policy_detailed(
+                context,
+                body.question.clone(),
+                body.max_tokens,
+                std::time::Duration::from_secs(body.timeout_s),
+                body.model.clone(),
+                lease.cancel.clone(),
+                body.model_configuration.clone(),
+                answer_policy(&body.purpose),
+            )
+            .await
+    };
     let _publication = runtime.admission.lock().await;
     let cancelled = match lease.close() {
         Ok(value) => value,
@@ -443,6 +487,16 @@ pub(super) async fn request(
                 .map_err(|_| error("epoch_unavailable"))?;
             if receipt["plan"]["restore_epoch"] != epoch {
                 return Err(error("restore_changed"));
+            }
+            if let Some(config) = &body.model_configuration {
+                archeaxis_domain::model_configuration::assert_current(conn, config)?;
+            }
+            if let Some(material) = &body.material {
+                let (_, proof) = material::prepare(conn, material, body.selection.as_ref())
+                    .map_err(|_| error("conversation_context_changed"))?;
+                if proof != receipt["plan"]["material_proof"] {
+                    return Err(error("conversation_context_changed"));
+                }
             }
             let mut journal = read(conn, &body.session_id)?;
             let request = journal["requests"]

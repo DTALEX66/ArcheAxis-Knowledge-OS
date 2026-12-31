@@ -137,30 +137,9 @@ def _endpoint(base):
         raise CloudFailure("MATERIAL_CLOUD_INVALID_INTENT") from None
 
 
-def _prepare(intent):
-    _keys(intent, "schema request_id configuration context_proof context question max_tokens timeout_s simulation_grant")
-    _require(intent["schema"] in ("archeaxis.material-cloud-simulation/v1", "archeaxis.material-cloud-execution/v1") and _token(intent["request_id"]))
-    config = intent["configuration"]
-    _keys(config, "schema workspace_id restore_epoch configuration_revision configuration_sha256 purpose lane profile_id profile")
-    _require(config["schema"] == "archeaxis.resolved-model/v1" and config["purpose"] == "material"
-             and config["lane"] in ("fast", "deep") and _token(config["profile_id"])
-             and re.fullmatch(r"[a-f0-9]{32}", config["workspace_id"]) is not None
-             and (config["restore_epoch"] == "initial" or re.fullmatch(r"[a-f0-9]{32}", config["restore_epoch"]) is not None)
-             and _integer(config["configuration_revision"], 0, 2**53-1) and _sha(config["configuration_sha256"]))
-    profile = config["profile"]
-    _keys(profile, "endpoint protocol model credential_ref max_tokens timeout_s")
-    host = _endpoint(profile["endpoint"])
-    _require(profile["protocol"] in ("openai", "openai-buffered") and isinstance(profile["model"], str)
-             and 0 < len(profile["model"].encode("utf-8")) <= 256 and profile["model"] == profile["model"].strip()
-             and not any(ord(c) < 32 or ord(c) == 127 for c in profile["model"])
-             and isinstance(profile["credential_ref"], str)
-             and re.fullmatch(r"aak_cred_[a-f0-9]{32}", profile["credential_ref"]) is not None
-             and _integer(profile["max_tokens"], 128, 4096) and _integer(profile["timeout_s"], 1, 120)
-             and _integer(intent["max_tokens"], 128, profile["max_tokens"])
-             and _integer(intent["timeout_s"], 1, min(60, profile["timeout_s"])))
-    proof = intent["context_proof"]
+def validate_material(proof, context, question):
+    """Verify the same immutable document/transform and exact selection on every provider path."""
     _keys(proof, "material selection provenance context_sha256 bytes authority")
-    context, question = intent["context"], intent["question"]
     _require(isinstance(context, str) and context.strip() and "\0" not in context
              and isinstance(question, str) and question.strip() and "\0" not in question)
     _require(0 < len(context.encode("utf-8")) <= MAX_CONTEXT and len(question.encode("utf-8")) <= 8192
@@ -190,6 +169,31 @@ def _prepare(intent):
                  and _integer(selection["end_utf16"], selection["start_utf16"]+1, 2**53-1)
                  and selection["end_utf16"]-selection["start_utf16"] == len(context.encode("utf-16-le"))//2
                  and selection["quote_sha256"] == proof["context_sha256"])
+
+
+def _prepare(intent):
+    _keys(intent, "schema request_id configuration context_proof context question max_tokens timeout_s simulation_grant")
+    _require(intent["schema"] in ("archeaxis.material-cloud-simulation/v1", "archeaxis.material-cloud-execution/v1") and _token(intent["request_id"]))
+    config = intent["configuration"]
+    _keys(config, "schema workspace_id restore_epoch configuration_revision configuration_sha256 purpose lane profile_id profile")
+    _require(config["schema"] == "archeaxis.resolved-model/v1" and config["purpose"] == "material"
+             and config["lane"] in ("fast", "deep") and _token(config["profile_id"])
+             and re.fullmatch(r"[a-f0-9]{32}", config["workspace_id"]) is not None
+             and (config["restore_epoch"] == "initial" or re.fullmatch(r"[a-f0-9]{32}", config["restore_epoch"]) is not None)
+             and _integer(config["configuration_revision"], 0, 2**53-1) and _sha(config["configuration_sha256"]))
+    profile = config["profile"]
+    _keys(profile, "endpoint protocol model credential_ref max_tokens timeout_s")
+    host = _endpoint(profile["endpoint"])
+    _require(profile["protocol"] in ("openai", "openai-buffered") and isinstance(profile["model"], str)
+             and 0 < len(profile["model"].encode("utf-8")) <= 256 and profile["model"] == profile["model"].strip()
+             and not any(ord(c) < 32 or ord(c) == 127 for c in profile["model"])
+             and isinstance(profile["credential_ref"], str)
+             and re.fullmatch(r"aak_cred_[a-f0-9]{32}", profile["credential_ref"]) is not None
+             and _integer(profile["max_tokens"], 128, 4096) and _integer(profile["timeout_s"], 1, 120)
+             and _integer(intent["max_tokens"], 128, profile["max_tokens"])
+             and _integer(intent["timeout_s"], 1, min(60, profile["timeout_s"])))
+    context, question = intent["context"], intent["question"]
+    validate_material(intent["context_proof"], context, question)
     grant = intent["simulation_grant"]
     _keys(grant, "evidence_scope material_upload_authorized accept_unknown_cost hard_currency_cap")
     _require(grant["evidence_scope"] == ("CORE_ADMITTED" if intent["schema"] == "archeaxis.material-cloud-execution/v1" else "SYNTHETIC") and grant["material_upload_authorized"] is True

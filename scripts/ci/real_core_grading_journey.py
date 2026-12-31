@@ -104,8 +104,8 @@ class Core:
 
     def start(self, timeout: float = 60.0) -> None:
         database = (self.workspace / "workspace.sqlite").resolve()
-        launch = self.workspace / f"launch-{secrets.token_hex(4)}.json"
-        launch.write_text(json.dumps(self._launch_document()), encoding="utf-8")
+        # Launch credentials have no reason to outlive the stdin handshake.
+        launch = json.dumps(self._launch_document())
         self.proc = subprocess.Popen(
             [str(self.exe), str(database), "0"],
             stdin=subprocess.PIPE,
@@ -113,7 +113,7 @@ class Core:
             stderr=subprocess.PIPE,
             text=True,
         )
-        self.proc.stdin.write(launch.read_text(encoding="utf-8"))
+        self.proc.stdin.write(launch)
         self.proc.stdin.close()
         out: queue.Queue = queue.Queue()
         err: queue.Queue = queue.Queue()

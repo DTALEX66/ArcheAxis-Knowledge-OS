@@ -33,8 +33,9 @@ Owner-selected v3/R6 goals and X1–X8 acceptance are absorbed under SUP-030; re
 closed-loop definition and the Owner decisions selected by the active pointer.
 Owner clarification SUP-031 and `workspace/intake/20261101-ai-knowledge-conversion/README.md`
 govern domain-independent AI knowledge conversion; coding is an example, not a scope limit.
-The owner-selected current execution queue is `docs/taskpacks/aaos-ui-first-20261009/`,
-routed by `docs/current/AAOS-ACTIVE-EXECUTION.json`. The inherited AAOS-01 2026-10-04
+Historical planning identities remain in `docs/taskpacks/aaos-ui-first-20261009/`.
+Take the execution order only from `owner_scope_current` in
+`docs/current/AAOS-ACTIVE-EXECUTION.json`. The inherited AAOS-01 2026-10-04
 contracts (SUP-022) and PROJECT_CONTRACT.yaml content saving principles remain binding.
 R6 and M0 retain inherited constraints and historical receipts.
 R5 source import/conversion and Obsidian Vault/JSON Canvas records are historical
@@ -94,18 +95,14 @@ migration history are documented under `docs/truth/` and `workspace/intake/`.
 
 ## 6. Implementation Workflow
 
-现行分工和后继范围读 [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。按独立工作树分别承担正式前端和所有非界面提供方任务，执行、授权与具体结果仍沿活动指针及唯一执行记录；禁止因旧交接或旧模板漂移。当前仅在完成同版联动、治理、原生与用户签收且归档旧 main 后按正常门禁晋升主线。
+执行范围只读 [SUP-054 三阶段收尾](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230)。保留 [SUP-053 界面归位](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229) 与 Owner 修改的横标。桌面只验默认非最大化 1280×800 和全屏 1920×1080。先修界面和权威，再保全历史并正常同步三分支，最后按缺口查首启、Pillow、模型和必要门禁。不得绕过保护、重跑已证功能、恢复旧分工或旧工具。无发布、改版本或清理用户数据授权。
 
 所有前后端及扩展实现按[成熟开源方案优先与自研例外](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-reuse-first-20261225)执行，先核现有实现与成熟可合法复用供体，剩余缺口才自研；记录采用证据，不并建第二系统。
 
-The owner-selected current task pack is `docs/taskpacks/aaos-ui-first-20261009/`
-(AAOS-UI-FIRST-PLAN-20261009). Start with `docs/current/AAOS-ACTIVE-EXECUTION.json`,
-then TASKPACK.md, TASKS.json, PAGE-PLAN.csv, FREEZE-REGISTER.md and the current
-UI execution record `docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md`.
-The immutable package records its planning-time NOT_EXECUTED state; actual
-implementation and acceptance come from the separate execution record.
-Read selected tasks, execution-priority overlays and freeze records from the active pointer.
-Historical batch ordering does not select the next task or unfreeze paused work.
+The AAOS-UI-FIRST-PLAN-20261009 package is a dated planning source. Consult
+TASKPACK.md, TASKS.json, PAGE-PLAN.csv and FREEZE-REGISTER.md only to trace
+specific requirements. Use `docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md`
+for actual implementation, current phase and qualification records.
 所有 UI 设计与客户端界面修改均须以 [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json)（SUP-044）为基线。先在项目根运行 `python -B -I -S -X utf8 scripts/maintenance/verify_ui_authority.py` 核对登记、精确原件和正式入口。只修改正式 React 源；旧原型在独立历史检出回读，不再复建为当前入口。原件缺失或不符应标明未核，不能改用旧构建、历史稿或另起平行界面。正式宿主和客户端接线仍沿 SUP-022/037。
 Default to white for new or invalid preferences per the 2026-12-26 P01 decision.
 Preserve explicit black, white and system choices on restart. Apply the same

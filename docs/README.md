@@ -16,7 +16,7 @@
 | 路径 | 作用 | 使用方式 |
 | --- | --- | --- |
 | [`frontend/`](../frontend/) · [`src-tauri/`](../src-tauri/) · [`crates/`](../crates/) | 正式 React/Tauri 桌面源码和 Rust Core | 新贡献从当前架构和运行交付索引进入。 |
-| [`app/`](../app/) | 旧 Python FastAPI 兼容实现 | 根目录 `run_all.bat`、`run_all.sh`、`run_windows.bat`、`run_windows.ps1` 都是兼容入口。 |
+| [`app/`](../app/) | 旧 Python FastAPI 兼容实现 | [scripts/launch/](../scripts/launch/) 中的 `run_all.bat`、`run_all.sh`、`run_windows.bat`、`run_windows.ps1` 都是兼容入口。 |
 | [`apps/`](../apps/) | 保留的 Avalonia 桌面路径和供体 | 不是 `app/` 的副本，也不是正式宿主。 |
 | [`inspiration_research/`](../inspiration_research/) | 研究输入的 Python 可导入包 | Python 导入使用下划线。 |
 | [`Inspiration-Research/`](../Inspiration-Research/) | 旧检出启动路径；其 `api.py` 指向上面的可导入包 | CI 仍检查该路径。Git 实际名称有大写和连字符，不是第二套研究实现。 |

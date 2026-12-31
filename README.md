@@ -1,21 +1,20 @@
 # 星环知识系统（ArcheAxis Knowledge）
 
-## 分支说明（现行权威，2026-12-26）
+## 分支说明（2026-12-30）
 
-以下为分支职能与可核时间边界，不是产品完成率或发布声明。`main` 是唯一现行权威入口；旧开发集成线已退役，历史只在 `archive/aaos-history`。
+先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)，沿 [SUP-054](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230) 和[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 核对实际引用和未过门禁。以 GitHub 实际读回确定同步状态，不由分支名推定软件资格。
 
-| 分支 | 时间范围与内容 | 使用与状态 |
-| --- | --- | --- |
-| [`main`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 2026-12-26 由经同版验收的冻结候选正常快进；包含 CODEX 最终前端、DSH R4.1 后端/合同、治理、目录/供应链/分类/架构门修复及本页记录的同版验收。旧 `main` `e094837a…` 保留为祖先。 | **唯一现行权威与发布基线**。真实模型、真机、完整安装与发布仍需各自授权/验收。 |
-| [`release/aaos-authority-20261226`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/release/aaos-authority-20261226) | 本轮唯一冻结权威候选及其验收封存；验收通过后与 `main` 指向同一提交，仅保留候选/审计身份。 | 不另立第二现行入口；精确 commit/tree 与证据对应见[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)和附注标签。 |
-| [`archive/aaos-history`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 旧 `main`、全部有效历史分支/标签、DOT 脱敏项目记忆、治理快照与最终追加的本地独有 stash/worktree 成果。 | **仅历史保全**：恢复索引、旧设计/权威、报告与原件；不是现行规范、运行、构建或发布分支。 |
-| [`integration/aaos-current`](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 2026-12-21 建立、2026-12-26 以 `0c23b377…` 作为最终合流基线的旧开发集成线。 | 已退役，只读追溯；不再接收现行修改，不是现行权威。 |
+| 分支 | 目标职责 |
+| --- | --- |
+| [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 统一主线，遵守保护规则。 |
+| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 权威开发与恢复入口，接续前核对实际 HEAD。 |
+| [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史提交、旧主线和恢复索引。按原提交读取，禁止直接覆盖当前源码。 |
 
-现行任务和资格从 [SUP-045](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)、[PROJECT_CURRENT](PROJECT_CURRENT.md)、[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 与 [唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution) 进入。候选修复与同版验证覆盖：35/39 项目录规范、33 项 SBOM 失败、39 条分类缺口、14 项架构门问题、真实前后端/核心/宿主边界；详细 PASS/FAIL/SKIP/NOT_EXECUTED 见[治理记录](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)。旧 SHA 只是冻结记录；当前 HEAD 用实际远端引用核查。
+[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 选择现行任务。[历史冻结提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0)与[原治理记录](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)仅供恢复。保留版本和发布冻结。
 
-云端分支、接手和归档：见[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)。
+[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)记录分支与恢复入口。[目录权威索引](docs/DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)说明原件恢复和源码职责。兼容 Python 启动器已迁至 [scripts/launch/](scripts/launch/)，正式桌面入口仍为 React 与 Tauri。
 
-> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。最新开发、界面/扩展规划与主线晋升条件见 [SUP-045 双线实施与合流](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-two-lane-delivery-20261225)。
+> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。界面归位与扩展边界见 [SUP-053](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。
 
 本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多源比较、人的学习与表达、AI 的知识提炼、授权采用、实际使用、纠正与独立复测。
 
@@ -23,7 +22,7 @@
 
 保留原件便于回查识别、转换和整理中的错误；通过百科、社区、论坛及学术等公开来源搜索比较，呈现一致、差异和待核实内容，支持持续修订。来源记录用于回查与纠错，单份原件、网络结果或模型回答均不自动具有唯一事实权威。普通保存、展示和学习不等待联网核验或人工事实审批；实际来源覆盖、限流与失败状态按运行结果说明。新任务包定位、目标及来源见[Owner选择记录](workspace/intake/20261101-positioning-loop-update/README.md)；定位与规则见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)、[内容规范](PROJECT_CONTRACT.yaml)和[AI 知识转化决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十六任意领域ai工作内容转化为知识2026-11-01)。
 
-人类侧贯通资料、研究、学习与表达；AI侧将任意领域AI工作中的可复用内容、成果、问题、错误、解决办法、工作流、规范及更新转化为知识候选，沿既有治理流程进入授权使用、反馈、纠正和复测。编程只是示例；原始会话与运行上下文仍留在来源系统。会话与任务面板是交互入口，内容校验、人类掌握和AI采用分别呈现。专业制作/科研执行在外部完成，AAOS承接目标、计划、可选成果、反馈和复习。五个稳定业务入口为「工作台｜资料库｜学习库｜研究库｜AI 库」，当前界面另设协作入口。四库顺序按[SUP-041 工作台与四库](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)；现行澄清见[AI知识转化决定](workspace/intake/20261101-ai-knowledge-conversion/README.md)，这是产品目标，实际资格另验。
+人类侧贯通资料、研究、学习与表达；AI侧将任意领域AI工作中的可复用内容、成果、问题、错误、解决办法、工作流、规范及更新转化为知识候选，沿既有治理流程进入授权使用、反馈、纠正和复测。编程只是示例；原始会话与运行上下文仍留在来源系统。会话与任务面板是交互入口，内容校验、人类掌握和AI采用分别呈现。专业制作/科研执行在外部完成，AAOS承接目标、计划、可选成果、反馈和复习。现行七项一级导航为「工作台｜我的资源｜资料库｜学习库｜研究库｜AI 库｜协作」。我的资源（P23）是四库之上的统一索引和共性管理入口，不是第五个业务库；专业能力仍按四库主责归属。四库顺序按[SUP-041 工作台与四库](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)；现行澄清见[AI知识转化决定](workspace/intake/20261101-ai-knowledge-conversion/README.md)，这是产品目标，实际资格另验。
 
 执行范围读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)，实际进度、候选版本与未验项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。[新会话交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)包含项目过程和接续提示词。
 
@@ -31,7 +30,7 @@
 
 ## 能力范围与验证
 
-五个入口共享同一原件、来源和固定版本，但不要求所有资料先经过研究再进入学习。资料库含检索与校对，学习库覆盖讲解、实践、反馈与复习，AI 库覆盖知识候选、评测、采用、纠正与独立复测。两条学习链同等验收；第三方工具和 AI-WORK-LAB 均不构成 AAOS 的运行前置。
+四库业务共享原件、来源和固定版本，工作台及我的资源按各自职责聚合，不要求所有资料先经过研究再进入学习。资料库含检索与校对，学习库覆盖讲解、实践、反馈与复习，AI 库覆盖知识候选、评测、采用、纠正与独立复测。两条学习链同等验收；第三方工具和 AI-WORK-LAB 均不构成 AAOS 的运行前置。
 
 - [现行能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)按领域整理已有功能。[增强与扩展池](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#增强与扩展池)列出可选适配、参考方案和启用条件。
 - [目录用途与兼容路径](docs/README.md#目录用途与兼容路径)区分正式宿主、供体、交付脚本和兼容包。
@@ -39,7 +38,7 @@
 
 ## 安装与源码入口
 
-当前无公开 Windows 安装包，请勿使用历史 Release 链接。日后有经批准且同版本验收的安装包，再核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
+当前无公开 Windows 安装包，请勿使用历史 Release 链接；历史发布记录仅供追溯，不据此宣称该版本已发布、安装或完成整体验收。日后有经批准且同版本验收的安装包，再核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
 
 | 需要处理的内容 | 从这里进入 |
 | --- | --- |
@@ -95,7 +94,7 @@ Rust Core（SQLite/CAS唯一写者）
 
 ## 📊 项目状态
 
-当前状态、候选身份和未完成项见[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。安装、真实服务、人工签收与正式发布分别核实。
+当前状态、候选身份和未完成项见[2026-12-28 当日及前序对话复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#owner-audit-reconciliation-20261228)与唯一执行记录。安装、真实服务、人工签收与正式发布分别核实。
 
 ### 历史材料
 
@@ -108,7 +107,7 @@ Rust Core（SQLite/CAS唯一写者）
 
 ## 📝 更新日志
 
-`frontend/package.json` 的源码版本为 `0.6.14`；不据此宣称该版本已发布、安装或完成整体验收。
+`frontend/package.json` 的源码版本为 `0.6.14`（历史沿用，当前不修改）。Owner 于 2026-12-28 18:51 明确未来产品从 V0.1 规划，本轮只开发、合流与验收，不发布、不创建发布标签、不更新实际版本号。内部复验轮次不是产品版本；构建并不等于发布。
 
 查看完整[更新日志](CHANGELOG.md)
 

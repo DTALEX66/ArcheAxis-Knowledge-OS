@@ -1,6 +1,9 @@
 import type { SourceDto } from "../api/generated/core-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
+import { MotionCue } from "./MotionCue";
 import { KnowledgeFileHelp } from "./KnowledgeFileHelp";
+import { isMobileTransfer } from "../presentation/mobileTransfer";
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { useEffect, useId, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
 import { sha256 } from "../presentation/exchangeProof";
@@ -17,12 +20,15 @@ type ImportActions = {
   onReadSource?: (target: SourceJourneyTarget) => void;
   sources?: readonly SourceDto[];
   onShowFolder?: () => void;
+  onShowMobile?: () => void;
 };
 
 /** Preserve the selected bytes until canonical custody has been acknowledged. No conversion is started here. */
-export function SingleOriginalImport({ importRequest, practiceBank, onImported, onOpenSource, onReadSource, sources, onShowFolder }: ImportActions) {
+export function SingleOriginalImport({ importRequest, practiceBank, onImported, onOpenSource, onReadSource, sources, onShowFolder, onShowMobile }: ImportActions) {
   const owner = useId();
   const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"reading"|"checking"|"saving">("reading");
+  const [selected, setSelected] = useState<{name:string;bytes:number}|null>(null);
   const [pending, setPending] = useState<Attempt | null>(null);
   const [confirmed, setConfirmed] = useState<Confirmed | null>(null);
   const [message, setMessage] = useState("");
@@ -35,22 +41,30 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
     if(importRequest&&!flight.current&&!request.current&&!confirmed)setMessage("");
   },[importRequest]);
   async function submit(attempt: Attempt) {
+    setPhase("saving");
     const receipt = confirmedImport(await coreCommand("source_import", { body: attempt.body }), attempt.expectedHash);
     if (!alive.current) return;
     request.current = null; setPending(null); setConfirmed({ name: attempt.name, bytes: attempt.bytes, receipt });
-    setMessage(practiceBank?"已保存题库文件，请从题库列表选择文件和题目位置。":receipt.duplicate ? "这份原件已在本地，已确认对应记录；可查看当前解析结果。" : "原件已保存在本地。可直接阅读，或查看解析结果。");
+    setMessage(practiceBank?"已保存题库文件，请从题库列表选择文件和题目位置。":receipt.duplicate ? "这份原件已在本地，已确认对应记录。" : "原件已保存在本地。");
     try { onImported?.(receipt); }
     catch { setMessage("原件已确认保存；目录刷新未完成。可打开刚导入的原件，或稍后刷新原件目录。"); }
   }
   async function choose(file: File | undefined) {
     if (!file || flight.current || request.current) return;
     setConfirmed(null);
+    if (isMobileTransfer(file.name)) {
+      setMessage("这是手机交接文件。请在“导入与互通”的“手机收件”中选择文件，未存为普通原件。");
+      if (!practiceBank) onShowMobile?.();
+      return;
+    }
     if(practiceBank&&!/\.(json|csv|tsv)$/i.test(file.name)){setMessage("请选择 JSON、CSV 或 TSV 题库。");return;}
     if (file.size > MAX_BYTES) { setMessage("文件超过 64 MiB 上限，未发起导入。请先选一份较小的资料。"); return; }
-    flight.current = true; publish(); setBusy(true); setMessage("");
+    flight.current = true; publish(); setBusy(true); setPhase("reading"); setSelected({name:file.name,bytes:file.size}); setMessage("");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (bytes.byteLength !== file.size) throw new Error("所选文件未完整读取");
+      if (!alive.current) return;
+      setPhase("checking");
       const expectedHash = await sha256(bytes);
       let binary = "";
       for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
@@ -73,18 +87,20 @@ export function SingleOriginalImport({ importRequest, practiceBank, onImported, 
   const receipt = confirmed?.receipt;
   const source = receipt && sources?.find(row => row.source_id === receipt.source_id && row.sha256 === receipt.sha256);
   return <section className="exchange-single-import" aria-label="导入一份原件" aria-busy={busy}>
-    {practiceBank?<h4>选择 JSON、CSV 或 TSV 题库文件</h4>:<><h4>先导入一份文件</h4>
-    <p>可先选一份 TXT、Markdown 或已有文档，单文件上限 64 MiB。原文件与之后提取的内容分别保留。</p></>}
+    {practiceBank?<h4>选择 JSON、CSV 或 TSV 题库文件</h4>:<p className="exchange-import-heading">
+      {(busy || confirmed || pending || message) && <MotionCue kind="feedback" phase={busy ? "working" : confirmed ? "confirmed" : "attention"}/>}
+      支持 TXT、Markdown 或已有文档。原件上限 64 MiB，文字提取另有限制。原件和提取内容分别保留。
+    </p>}
     <label className="exchange-choose-file" data-disabled={busy || !!pending}><span>选择文件并导入</span><input type="file" accept={practiceBank?".json,.csv,.tsv":undefined} data-guide={practiceBank?undefined:"first-original"} aria-label={practiceBank?"导入题库文件":"导入原件"} disabled={busy || !!pending} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ""; }} /></label>
-    {busy ? <p role="status">正在核对并保存这份原件，请稍候…</p> : null}
+    {busy ? <div className="exchange-import-progress" role="status"><strong>{phase === "reading" ? "正在读取文件" : phase === "checking" ? "正在计算文件指纹" : "正在等待本地保存确认"}…</strong><span>{selected?.name} · {selected?.bytes.toLocaleString()} 字节</span><small>请等待当前阶段结束；尚未确认保存，不会启动转换或要求重复导入。</small></div> : null}
     {message ? <p role={pending ? "alert" : "status"}>{message}</p> : null}
-    {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><button onClick={() => void retry()}>重试这一次原件导入</button></div> : null}
+    {pending && !busy ? <div><p>待核对：{pending.name}（{pending.bytes} 字节）。重试使用刚才同一份内容。</p><AaosButton variant="primary" onClick={() => void retry()}>重试这一次原件导入</AaosButton></div> : null}
     {confirmed ? <div className="exchange-import-result">
       <p>已确认原件：{confirmed.name}（{confirmed.bytes} 字节）</p>
       {source?.source_revision && onReadSource ? <button type="button" className="exchange-read-now" onClick={() => onReadSource({
         source_id: source.source_id, source_revision: source.source_revision, sha256: source.sha256,
       })}>直接阅读</button> : null}
-      {onOpenSource ? <button type="button" onClick={() => onOpenSource(confirmed.receipt.source_id)} title="打开刚导入的原件">查看文件与解析结果</button> : null}
+      {onOpenSource ? <AaosButton variant="secondary" onClick={() => onOpenSource(confirmed.receipt.source_id)} title="打开刚导入的原件">查看文件与解析结果</AaosButton> : null}
     </div> : null}
     {!practiceBank&&<KnowledgeFileHelp key={confirmed?.name} file={confirmed?.name} onShowFolder={onShowFolder}/>}
   </section>;

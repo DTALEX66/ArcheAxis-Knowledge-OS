@@ -1,3 +1,4 @@
+import { AaosButton } from "../design-system/AaosPrimitives";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useEffect, useRef, useState } from "react";
 import { coreCommand } from "../api/core";
@@ -99,8 +100,8 @@ export function MaterialDetails({pin,onOpen}:{pin:MaterialPin;onOpen?:(reference
 
   return <section className="material-details" aria-label="本材料的记录">
     <div role="group" aria-label="查找这份材料的记录">
-      {(cursor!==null||queue.length>0)&&<button type="button" disabled={loading} onClick={()=>void read("links")}>{cursor===undefined?"查找关联记录":"继续核对文档"}（每次最多 8 份）</button>}
-      {taskCursor!==null&&<button type="button" disabled={loading} onClick={()=>void read("tasks")}>{taskCursor===undefined?"查找本版提问":"继续查找提问"}</button>}
+      {(cursor!==null||queue.length>0)&&<AaosButton disabled={loading} onClick={()=>void read("links")}>{cursor===undefined?"查找关联记录":"继续核对文档"}（每次最多 8 份）</AaosButton>}
+      {taskCursor!==null&&<AaosButton disabled={loading} onClick={()=>void read("tasks")}>{taskCursor===undefined?"查找本版提问":"继续查找提问"}</AaosButton>}
       {(loading||message)&&<p role="status">{loading?"正在查找…":message}</p>}
     </div>
     {source_id&&<><h3>原件处理</h3>
@@ -111,7 +112,7 @@ export function MaterialDetails({pin,onOpen}:{pin:MaterialPin;onOpen?:(reference
     <h3>同源文档、研究与学习</h3>
     {cursor===undefined&&!loading&&<p>尚未查询关联记录。</p>}
     {linked.map(({doc,label})=><p key={doc.document_id}>{label} · {documentDisplayTitle(doc.title)} · 第 {doc.version} 版
-      {onOpen&&<button onClick={()=>onOpen({kind:"document",document_id:doc.document_id,version:doc.version})}>查看固定版本</button>}</p>)}
+      {onOpen&&<AaosButton onClick={()=>onOpen({kind:"document",document_id:doc.document_id,version:doc.version})}>查看固定版本</AaosButton>}</p>)}
     {cursor!==undefined&&!linked.length&&!loading&&<p>已核对的文档中未找到关联。</p>}
     {errors>0&&<p>{errors} 份文档未能核对。</p>}
     <h3>本版材料问答</h3>

@@ -196,3 +196,30 @@ un-granted.
   in `config/model-providers/test-fixtures/resolve-boundary-cases.json`.
 
 Source research: `reports/history/aaos-model-provider-reuse-20261225.md`.
+
+## 设置中的连接预设（2026-12-30）
+
+同一生成器以已锁定的 MIT 数据 `upstream/data/providers.json` 和厂商公开接口说明生成
+`frontend/src/api/generated/model-connection-presets.ts`。每项的 `source` 指向官方使用说明。
+预设仅为配置草稿提供协议、地址和认证方式提示，不创建配置、占用用户额度、分配模型或发出请求。
+模型、权重和服务由用户管理。实际可配置范围以当前配置合同为准，调用还须经过对应适配器、
+凭证、逐次授权和结果核验。没有通过预设执行过供应商联调。
+
+本次核对还使用了以下公开来源。未导入其 SDK、网关框架、模型数据集、价目表或企业版代码。
+
+- [Cherry Studio 独立 provider-registry 0.11.3](https://github.com/CherryHQ/cherry-studio/tree/6db105e3e575aae1e969d04e8d0c827e26f1f48a/packages/provider-registry)
+  的原始 blob 与 MIT 许可沿用上述固定记录。商用平台、模型和权重各有独立许可。
+- [Models.dev 的 MIT 许可](https://github.com/anomalyco/models.dev/blob/648a958c3eabfc5c1008d9031132a771f41e0f0d/LICENSE)
+  对应 Copyright (c) 2025 models.dev。仅对照该提交的
+  [阿里云](https://github.com/anomalyco/models.dev/blob/648a958c3eabfc5c1008d9031132a771f41e0f0d/providers/alibaba-cn/provider.toml)、
+  [Cohere](https://github.com/anomalyco/models.dev/blob/648a958c3eabfc5c1008d9031132a771f41e0f0d/providers/cohere/provider.toml) 和
+  [DeepInfra](https://github.com/anomalyco/models.dev/blob/648a958c3eabfc5c1008d9031132a771f41e0f0d/providers/deepinfra/provider.toml)
+  接口事实。最终地址复核厂商文档，离线生成不依赖在线数据。
+- [LiteLLM 官方适配矩阵](https://docs.litellm.ai/docs/providers/)用于区分协议与部署差异。
+  [参考版本许可](https://github.com/BerriAI/litellm/blob/24c63107ad2d87a10011f553bc4a6737708a058c/LICENSE)
+  将核心 MIT 与企业版分开。第三方适配范围不能推断 AAOS 已接入。
+
+百炼按中国北京公共地址举例并提示切换业务空间，腾讯混元按 TokenHub 接口，MiniMax
+采用国内文档地址。Docker Model Runner 使用官方 Ollama 兼容路径，需用户在主机启用 TCP。
+Azure OpenAI、AWS Bedrock、Vertex AI 暂仅说明部署身份或认证要求。自建服务地址由用户显式填写。
+原有 `registry.json` 和解析器保留六个候选提供方、十个候选模型和七种用途的只读预览合同。

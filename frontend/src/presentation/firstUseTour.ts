@@ -9,15 +9,50 @@ const stages: readonly { page: string; selector: string; prepare?: string; title
   { page: "03", selector: '[data-guide="document-save"], [data-guide="new-note"]', title: "3 / 3 · 写下并保存", description: "写完后请点“保存草稿”并核对结果，结束提示不会代为保存。", next: "结束操作提示" },
 ] as const;
 
+// Dockview can finish positioning a retained pane *after* Driver measures
+// its first frame, without a window resize. Never observe the popover itself.
+function followTarget(element: HTMLElement, instance: Driver) {
+  let frame = 0;
+  let last = "";
+  function queue() {
+    if (frame) return;
+    frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      if (!element.isConnected) return;
+      const {left, top, width, height} = element.getBoundingClientRect();
+      const bounds = [left, top, width, height].map(Math.round).join("/");
+      if (bounds !== last) {
+        last = bounds;
+        instance.refresh();
+      }
+    });
+  }
+  const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(queue);
+  // A button may keep its dimensions while its parent pane grows or shrinks.
+  for (let node: HTMLElement | null = element; node && node !== document.body; node = node.parentElement) {
+    observer?.observe(node);
+  }
+  document.addEventListener("transitionend", queue, true);
+  document.addEventListener("animationend", queue, true);
+  queue();
+  return () => {
+    observer?.disconnect();
+    window.cancelAnimationFrame(frame);
+    document.removeEventListener("transitionend", queue, true);
+    document.removeEventListener("animationend", queue, true);
+  };
+}
+
 /** Presentation only: navigation uses the existing draft guard; no business commands. */
 export function beginFirstUseTour(onPage: (page: string) => boolean | void, onUnavailable: (message: string) => void) {
   let active: Driver | null = null;
   let stopped = false;
   let cancelWait: (() => void) | undefined;
   let watch: MutationObserver | undefined;
+  let stopFollowing: (() => void) | undefined;
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   function stop() {
-    stopped = true; cancelWait?.(); watch?.disconnect();
+    stopped = true; cancelWait?.(); watch?.disconnect(); stopFollowing?.();
     const old = active; active = null; old?.destroy();
     if (previousFocus?.isConnected && !document.querySelector('.aaos-dialog-content,[role="alertdialog"],dialog[open]')) previousFocus.focus();
   }
@@ -66,6 +101,25 @@ export function beginFirstUseTour(onPage: (page: string) => boolean | void, onUn
         popoverClass: "aaos-first-use-tour", closeBtnLabel: "暂停操作提示", showButtons: ["next", "close"],
         onDestroyed: () => { if (active === instance) { active = null; stop(); } },
       });
+      function advance() {
+        if (active !== instance) return;
+        if (index === 1 && element && !element.querySelector(stages[2].selector)) {
+          const choice = element.querySelector<HTMLElement>('.reader-choice-scroll [data-open-row]');
+          if (choice) {
+            const message = instance.getState().popover?.description;
+            if (message) {
+              message.setAttribute("aria-live", "polite");
+              message.textContent = "请先选择要打开的文档。打开后，再点“看保存位置”。";
+            }
+            choice.focus();
+            instance.refresh();
+            return;
+          }
+        }
+        watch?.disconnect(); stopFollowing?.(); active = null;
+        instance.destroy();
+        if (index === stages.length - 1) stop(); else void show(index + 1);
+      }
       active = instance;
       instance.highlight({ element, popover: {
         // highlight() suppresses config-level buttons; this popover must opt in.
@@ -74,15 +128,10 @@ export function beginFirstUseTour(onPage: (page: string) => boolean | void, onUn
         description: index === 2 && element.matches('[data-guide="new-note"]')
           ? "请先点“新建原创笔记”，结束提示不会代为创建或保存。" : stage.description,
         nextBtnText: stage.next, doneBtnText: stage.next,
-        onNextClick: () => {
-          watch?.disconnect(); active = null; instance.destroy();
-          if (index === stages.length - 1) stop(); else void show(index + 1);
-        },
-        onDoneClick: () => {
-          watch?.disconnect(); active = null; instance.destroy();
-          if (index === stages.length - 1) stop(); else void show(index + 1);
-        },
+        onNextClick: advance,
+        onDoneClick: advance,
       } });
+      stopFollowing = followTarget(element, instance);
       watch = new MutationObserver(() => {
         if (!element.isConnected || element.closest('[hidden],[aria-hidden="true"],[inert]') ||
           document.querySelector('.aaos-dialog-content,[role="alertdialog"],dialog[open]')) stop();

@@ -240,3 +240,17 @@ def test_exhausted_budget_never_issues_request(monkeypatch):
     result = worker.rank(request(), lambda *args: pytest.fail("deadline must precede HTTP"))
     assert result["status"] == "UNAVAILABLE"
     assert "deadline" in result["reranker"]["reason"]
+
+@pytest.mark.parametrize("protocol,endpoint",[("ollama","http://127.0.0.1:11434"),("openai","http://127.0.0.1:11434/v1")])
+def test_ollama_remote_metadata_blocks_selected_embedding_input(protocol,endpoint):
+    value=request()
+    value["query_models"]={"embedding":{"profile_id":"e","configuration_sha256":"a"*64,"model":"synthetic","protocol":protocol,"endpoint":endpoint,"context_tokens":8192,"timeout_s":15},"rerank":None}
+    calls=[]
+    def transport(path,payload=None,**kwargs):
+        calls.append((path,payload))
+        assert path=="/api/tags" and payload is None
+        return {"models":[{"name":"synthetic","size":10,"digest":"a"*64,"remote_model":"remote"}]}
+    ranked=worker.rank(value,transport)
+    assert ranked["embedding"]["status"]=="UNAVAILABLE"
+    assert ranked["embedding_rank"]==[]
+    assert calls==[("/api/tags",None)]

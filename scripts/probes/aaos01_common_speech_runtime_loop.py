@@ -150,7 +150,7 @@ def validate_asr(extension,snapshot,expected=EXPECTED,expected_model_label='fast
         assert loss['engine']=='python-worker-video'
         assert output['stages']['asr']['state']=='succeeded'
         assert output['pipeline_state']=='partial' and output['stages']['visual']['state']=='failed'
-        assert output['stages']['visual']['reason']=='invalid_local_visual_configuration'
+        assert output['stages']['visual']['reason']=='model_not_selected'
         assert output['visual_results']==[],'No visual inference is authorized in this qualification'
         assert output['frames'] and output['audio_wav']
         assert loss['params']['sampling']['continuous_coverage'] is False
@@ -214,7 +214,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--candidate',type=Path,required=True);parser.add_argument('--expected-phrase',action='append');parser.add_argument('--language',default='auto');parser.add_argument('--speech-wav',type=Path);parser.add_argument('--speech-transcript',type=Path);parser.add_argument('--model-dir',type=Path,required=True);parser.add_argument('--ffmpeg',type=Path,required=True);parser.add_argument('--powershell',type=Path);args=parser.parse_args()
     candidate=args.candidate.resolve();dev=office.load('speech_dev',REPO/'scripts/runtime/dev.py');paths=dev.layout(REPO);dev.prepare(paths);work=paths['run'];launcher=office.load('speech_launcher',REPO/'scripts/release/backend_launcher.py');client=office.load('speech_client',REPO/'shared/core_client.py')
     receipt={'ok':False,'qualification':'NOT_EXECUTED','materials':'SYNTHETIC_AUTHORED_OFFLINE_SPOKEN_SPEECH','execution':'ACTUAL_CANDIDATE_CORE_ASR','formats':[],'limits':['Only explicitly selected normalized phrases qualified; full transcript and recognition accuracy UNMEASURED','No visual model inference; MP4 audio content qualified independently, multimedia pipeline PARTIAL','Approximate sampled seek frames do not establish continuous visual coverage','No installed UI/source format reconstruction']};child=None
-    original_environment={key:os.environ.get(key) for key in ('ARCHEAXIS_ASR_MODEL_DIR','ARCHEAXIS_ASR_LANG','ARCHEAXIS_ASR_DEVICE','ARCHEAXIS_CAPTION_PROTOCOL','HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE','FFMPEG_CMD')}
+    original_environment={key:os.environ.get(key) for key in ('ARCHEAXIS_ASR_MODEL_DIR','ARCHEAXIS_ASR_LANG','ARCHEAXIS_ASR_DEVICE','ARCHEAXIS_CAPTION_PROTOCOL','ARCHEAXIS_CAPTION_MODEL','HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE','FFMPEG_CMD')}
     try:
         receipt['model']=declared_model(args.model_dir);profile=launcher.load_profile(candidate)
         # Worker reports the selected directory basename, not the resource ID.
@@ -234,6 +234,7 @@ def main():
         dirty,patch=dev.worktree_identity(REPO);receipt['source']={'commit':dev.git(REPO,'rev-parse','HEAD'),'dirty':dirty,'patch_sha256':patch,'changes':office.source_changes(dev)}
         receipt['candidate']={name:office.identity(candidate/name) for name in ('core/archeaxis-api.exe','worker-profile.json','backend-runtime-manifest.json')}
         receipt['interpreter']=office.identity(profile['python'])
+        os.environ.pop('ARCHEAXIS_CAPTION_MODEL',None)
         os.environ.update({'ARCHEAXIS_ASR_MODEL_DIR':str(args.model_dir.resolve()),'ARCHEAXIS_ASR_LANG':language,'ARCHEAXIS_ASR_DEVICE':'cpu','ARCHEAXIS_CAPTION_PROTOCOL':'disabled-for-audio-qualification','HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1','FFMPEG_CMD':str(args.ffmpeg.resolve())})
         child,base,token,_=office.start(candidate,work,launcher)
         def call(method,path,body=None,expected=200,headers=None):

@@ -32,14 +32,19 @@ def _open(j, initial, name, start):
         j.text("导入一份原件", "已确认原件：" + name)
         scope = j.scope("导入一份原件")
         j.enabled(scope + "//button[normalize-space(.)='查看文件与解析结果']")
-        j.ui.reveal_selector(scope + "//button[normalize-space(.)='直接阅读']")
-        j.screenshot("installed-srt-receipt.png")
-        assert not any(r["operation"] == "source_original" for r in j.observations()[start:])
-        j.click("直接阅读", scope)
-    else:
-        j.click(name, j.scope("原件与转换"))
+        # P16 now verifies the just-imported bytes in its detail pane. The
+        # reader still has to read the same source independently after entry.
+        j.click("查看文件与解析结果", scope)
         j.text("原件及转换详情", name)
-        j.click("阅读此原件与整理知识候选", j.scope("原件及转换详情"))
+        j.text("原件及转换详情", f"原文件校验通过 · {len(RAW)} 字节")
+        preview = [r for r in j.observations()[start:] if r["operation"] == "source_original"]
+        assert preview and _response(preview[-1])["sha256"] == REVISION
+        j.screenshot("installed-srt-receipt.png")
+    else:
+        j.click(name, j.scope("原件目录列表"))
+        j.text("原件及转换详情", name)
+    reader_start = len(j.observations())
+    j.click("阅读此原件与整理知识候选", j.scope("原件及转换详情"))
     j.wait("""
 const nodes=[...document.querySelectorAll('[aria-label="阅读与编辑文档视图"] pre[aria-label="并排原件正文"]')]
  .filter(n=>n.getClientRects().length&&!n.closest('[hidden],[aria-hidden="true"],[inert]'));
@@ -49,7 +54,7 @@ return nodes.length===1&&nodes[0].childElementCount===0&&nodes[0].textContent===
     j.screenshot("installed-srt-original-" + ("initial" if initial else "restart") + ".png")
     rows = j.observations()[start:]
     reads = [r for r in rows if r["operation"] == "source_original"]
-    assert reads
+    assert reads and any(r["operation"] == "source_original" for r in j.observations()[reader_start:])
     original = _response(reads[-1])
     assert all(r["payload"]["source_id"] == original["source_id"] and _response(r) == original for r in reads)
     assert original["name"] == name and original["media_type"] == "application/x-subrip"
@@ -93,7 +98,9 @@ def run(j, stage):
     assert anchor["source_id"] == source_id
     address = {**source, "anchor_id": anchor["anchor_id"]}
     before = len(j.observations())
-    j.click(LABEL, j.scope("原件引用定位"))
+    target = j.scope("原件引用定位") + "//button[@aria-label='" + LABEL + "']"
+    j.enabled(target)
+    j.ui.click_revealed_selector(target)
     j.wait(f"""
 const n=document.activeElement, mark=n?.querySelector('mark'), r=mark?.getBoundingClientRect();
 return n?.getAttribute('aria-label')==='已定位字幕段' &&

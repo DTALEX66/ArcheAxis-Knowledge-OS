@@ -6,9 +6,9 @@ import {once} from 'node:events'
 import {readFileSync,mkdtempSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {root,python,coreBin,browserOptions} from './check-env.mjs'
+import {root,python,coreBin,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
 
-const local=join(root,'.project-local')
+const local=qaRoot
 mkdirSync(local,{recursive:true})
 const out=mkdtempSync(join(local,'mobile-protocol-'))
 const lab=out.split(/[\\/]/).at(-1)
@@ -33,7 +33,7 @@ const server=createServer((req,res)=>{
 })
 server.listen(0,'127.0.0.1'); await once(server,'listening')
 const origin='http://127.0.0.1:'+server.address().port
-const profile=join(out,'profile')
+const profile=qaProfile()
 let ctx,p
 const events=[],external=[]
 const info={scope:'Isolated actual Core + Chromium exchange.js/IndexedDB; harness cache only. No product visuals, PDF.js rendering or native host.',platform:process.platform,node:process.version,events,external}
@@ -66,9 +66,8 @@ try{
   await launch()
   await p.evaluate(async()=>{
     await navigator.serviceWorker.register('/test-only-sw.js')
-    await navigator.serviceWorker.ready
-    if(!navigator.serviceWorker.controller)await new Promise(ok=>navigator.serviceWorker.addEventListener('controllerchange',ok,{once:true}))
   })
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:15000})
   const names=['潮汐观测手册.pdf','月球引力与潮汐.srt']
   const items=names.map(name=>({name,bytes:[...readFileSync(join(out,name))]}))
   const target=call(['target'])

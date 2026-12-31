@@ -12,7 +12,7 @@ it("keeps distinct IDs for equal titles, reveals remaining rows and filters the 
   }));
   const onOpen = vi.fn();
   render(<WorkbenchDocuments documents={docs} onLibrary={vi.fn()} onOpen={onOpen}/>);
-  const unlinked = "同名记录 未关联原件 第 1 版", linked = "同名记录 关联原件 第 1 版";
+  const unlinked = "同名记录 独立文档 第 1 版", linked = "同名记录 关联原件 第 1 版";
   const matches = () => screen.getAllByRole("button", { name: name => name === unlinked || name === linked });
   expect(matches()).toHaveLength(1);
   expect(matches()[0]).toHaveAccessibleName(unlinked);
@@ -36,10 +36,10 @@ it("keeps the dashboard preview short and focuses the first revealed real docume
   expect(screen.getByText("已加载 7 篇 · 匹配 7 篇")).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:"显示更多文档"}));
   expect(screen.getAllByRole("listitem")).toHaveLength(7);
-  expect(screen.getByRole("button",{name:"观测 3 未关联原件 第 1 版"})).toHaveFocus();
+  expect(screen.getByRole("button",{name:"观测 3 独立文档 第 1 版"})).toHaveFocus();
   fireEvent.click(screen.getByRole("button",{name:"全部资料 →"}));
   expect(onLibrary).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button",{name:/^未关联原件$/}));
+  fireEvent.click(screen.getByRole("button",{name:/^独立文档$/}));
   expect(screen.getAllByRole("listitem")).toHaveLength(3);
 });
 

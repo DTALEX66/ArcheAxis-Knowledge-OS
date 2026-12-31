@@ -110,6 +110,7 @@
 .model-purpose-matrix th:first-child { width:27%; overflow-wrap:anywhere; }
 .model-purpose-matrix :is(th,td) > label { margin:0; }
 .model-purpose-matrix select { max-width:100%; min-width:0; }
+.model-purpose-matrix .model-purpose-status,.model-purpose-matrix th[scope="row"] > small { display:block; font-size:var(--ax-font-small,13px); font-weight:400; line-height:1.4; margin-block-start:4px; overflow-wrap:anywhere; color:var(--ax-fg-secondary); }
 .model-save-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 @container (max-width: 735px) {
  .model-settings-workbench { grid-template-columns:minmax(0,1fr); gap:14px; }
@@ -131,4 +132,99 @@
 }
 .stitch-settings-models .model-settings-view .mdl-result > :is([aria-live],.model-filter-bar,.model-pairs) {
  grid-column:1/-1; justify-self:stretch; min-inline-size:0;
+}
+.model-main-assignment { display:grid; gap:8px; padding-block:4px 12px; }
+.model-purpose-matrix .model-category-heading th { width:auto; padding-block:12px 6px; font-weight:600; color:var(--ax-fg); }
+.model-main-lane { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding-block:6px; border-bottom:1px solid var(--ax-border); }
+.model-main-lane > strong,.model-main-list { grid-column:1/-1; }
+.model-main-list { display:grid; gap:5px; margin:0; padding-inline-start:24px; }
+.model-main-list li { overflow-wrap:anywhere; }
+.model-main-list li > span { margin-inline-end:8px; }
+.model-main-lane > .aaos-button { justify-self:start; grid-column:1/-1; }
+
+/* The grouped controls use the same settings rhythm, without a nested panel. */
+.model-speech-selection { align-items:start; gap:12px; min-width:0; }
+.model-probe-section { padding-block:12px 4px; overflow-wrap:anywhere; }
+.model-preset-note { display:grid; gap:6px; color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); line-height:1.55; overflow-wrap:anywhere; }
+.model-preset-note p { margin:0; }
+.model-preset-note a { color:var(--ax-accent); text-underline-offset:3px; }
+
+/* Settings headings and quick access remain in the same single workplane.
+   Keep short task text close to its actual controls instead of adding a card. */
+.stitch-settings-models .model-settings-view { gap:10px; }
+.stitch-settings-models .model-settings-view :is(h2,h3) { margin:0; padding-block-end:5px; }
+.stitch-settings-models .model-settings-view p { margin-block:3px; }
+.stitch-settings-models .model-settings-view .model-quick-start .mdl-start { padding-block:8px; }
+.stitch-settings-models .model-settings-view .mdl-detail { margin-block-start:3px; padding-block-start:7px; }
+
+/* P19 form-control exception: the generic settings rule stretches every
+   input to full width, including checkboxes. A consent label is one compact,
+   click-friendly row; the native checkbox itself stays a normal control. */
+.stitch-settings-models .model-settings-view label:has(> input[type="checkbox"]) {
+  display:flex; align-items:center; gap:10px; min-height:36px; width:fit-content; max-width:100%;
+  cursor:pointer; line-height:1.5;
+}
+.stitch-settings-models .model-settings-view label > input[type="checkbox"] {
+  appearance:auto; flex:0 0 20px; width:20px; height:20px; min-height:20px; padding:0; margin:0;
+  accent-color:var(--aaos-primary); cursor:pointer;
+}
+.stitch-settings-models .model-settings-view label > input[type="checkbox"]:disabled { cursor:not-allowed; }
+.stitch-settings-models .model-settings-view .model-main-assignment {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 20px;
+}
+.stitch-settings-models .model-main-assignment > :is(h4,p) { grid-column:1/-1; }
+.stitch-settings-models .model-main-lane { min-inline-size:0; align-content:start; }
+@container content (max-width:735px) {
+  .stitch-settings-models .model-settings-view .model-main-assignment { grid-template-columns:minmax(0,1fr); }
+}
+/* Semantic table hierarchy, no embedded opaque admin-grid shell. */
+.stitch-settings-models .model-settings-view .model-purpose-matrix :is(th,td) {
+  padding:7px 10px; border-color:var(--ax-border-subtle);
+}
+.stitch-settings-models .model-purpose-matrix th[scope="row"] {
+  background:transparent; font-weight:500; color:var(--ax-fg);
+}
+.stitch-settings-models .model-purpose-matrix :is(thead th,.model-category-heading th) {
+  background:color-mix(in srgb,var(--commercial-panel) 50%,transparent);
+  font-weight:600; color:var(--ax-fg);
+}
+.stitch-settings-models .model-purpose-matrix th[scope="row"] > small {
+  display:block; line-height:1.45; font-weight:400; color:var(--ax-fg-secondary);
+}
+
+/* A settings editor has a readable measure, unlike a library or a canvas.
+   Keep the original business plane and controls; only constrain this content. */
+.stitch-settings-models > :is([data-sideglass-stage-header], p, .model-settings-view, .settings-local-service-plan) {
+  inline-size:min(100%,70rem); margin-inline:auto; box-sizing:border-box;
+}
+.stitch-settings-models .model-settings-view .mdl-start {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px 16px;
+}
+.stitch-settings-models .mdl-start .model-connect-actions {
+  display:flex; flex:initial; align-items:center; flex-wrap:wrap; gap:8px; justify-content:flex-end;
+}
+.stitch-settings-models .mdl-start .model-connect-actions .aaos-button:not(:last-child) {
+  background:var(--sideglass-control,var(--commercial-panel)); color:var(--ax-fg);
+  border-color:var(--commercial-edge,var(--ax-border));
+}
+.stitch-settings-models .model-settings-workbench {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.8fr); gap:24px;
+}
+.stitch-settings-models .model-main-assignment { padding-block:8px 16px; }
+.stitch-settings-models .model-purpose-matrix th:first-child { width:30%; }
+.stitch-settings-models .model-purpose-matrix .model-category-heading th {
+  padding:20px 10px 7px; background:transparent; border-bottom-color:var(--ax-border);
+}
+.stitch-settings-models .model-purpose-matrix td select { inline-size:100%; }
+.stitch-settings-models .model-purpose-matrix thead th {
+  background:transparent; border-bottom-color:var(--ax-border-strong);
+}
+@container content (max-width:735px) {
+  .stitch-settings-models .model-settings-view .mdl-start {
+    grid-template-columns:auto minmax(0,1fr);
+  }
+  .stitch-settings-models .mdl-start .model-connect-actions {
+    grid-column:1/-1; justify-content:flex-start;
+  }
+  .stitch-settings-models .model-settings-workbench {grid-template-columns:minmax(0,1fr); gap:14px;}
 }

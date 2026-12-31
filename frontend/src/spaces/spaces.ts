@@ -2,6 +2,7 @@ import type { AaosIconName } from "../components/AaosIcon";
 
 export type SpaceId =
   | "workspace"
+  | "my-assets"
   | "library"
   | "intake"
   | "vault"
@@ -23,6 +24,7 @@ export interface SpaceDef {
 // Navigation reuses the existing AAOS VI line icons from the Avalonia client.
 export const SPACES: readonly SpaceDef[] = [
   { id: "workspace", label: "工作台", icon: "Workspace", description: "本地文档与学习继续" },
+  { id: "my-assets", label: "我的资源", icon: "LayoutGrid", description: "跨库浏览自己的资源，回到原位置处理" },
   { id: "library", label: "资料库", icon: "Source", description: "原件、转换与保留" },
   { id: "intake", label: "导入", icon: "Import", description: "本地原件与多格式导入" },
   { id: "vault", label: "知识库", icon: "Knowledge", description: "本地笔记、搜索与画布" },

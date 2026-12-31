@@ -61,6 +61,22 @@ pub(super) fn admit(conn: &Connection, id: &str, request: &Value) -> rusqlite::R
     Ok(())
 }
 
+/// A diagnostic receipt has no grant or knowledge authority. Its request ID
+/// is consumed even on worker failure, so a retry requires another user action.
+pub(super) fn finish_probe(conn: &Connection, id: &str, receipt: &Value) -> rusqlite::Result<()> {
+    let changed = conn.execute(
+        "UPDATE workspace_meta SET value=json_set(value,'$.state','PROBE_RETURNED','$.receipt',json(?2))
+         WHERE key=?1 AND json_extract(value,'$.state')='IN_FLIGHT'",
+        rusqlite::params![key(id), receipt.to_string()],
+    )?;
+    if changed != 1 {
+        return Err(rusqlite::Error::InvalidParameterName(
+            "MODEL_PROBE_REQUEST_CONFLICT".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// An unconfirmed executor/cleanup outcome must keep the durable barrier.
 /// This describes only local worker completion, never provider-side stop status.
 pub(super) fn record_failure(conn: &Connection, id: &str, error: &str) -> rusqlite::Result<()> {
@@ -83,6 +99,8 @@ pub(super) fn record_failure(conn: &Connection, id: &str, error: &str) -> rusqli
             | "machine worker returned no candidate answer"
             | "machine worker model selection mismatch"
             | "machine failure: MODEL_CALL_FAILED"
+            | "machine failure: PROVIDER_CONTEXT_LIMIT"
+            | "machine failure: PROVIDER_INVALID_DESTINATION"
             | "machine failure: MODEL_CALL_TIMEOUT"
             | "machine failure: NO_FINAL_ANSWER"
             | "machine failure: EMPTY_ANSWER"

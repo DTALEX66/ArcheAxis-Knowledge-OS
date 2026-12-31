@@ -1,4 +1,5 @@
 """Run actual PowerShell path/ownership guards without starting an installer."""
+import hashlib
 import json
 import shutil
 import subprocess
@@ -19,7 +20,8 @@ $OutputEncoding = [Console]::OutputEncoding
 $tokens = $null; $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($Source, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw 'PowerShell source has syntax errors' }
-$names = @('New-LifecycleEvidenceDirectory', 'Assert-LifecycleOwnedData', 'Read-InstalledCandidateIdentity', 'Invoke-LifecyclePythonProbe')
+$names = @('New-LifecycleEvidenceDirectory', 'Assert-LifecycleOwnedData', 'Read-InstalledCandidateIdentity', 'Invoke-LifecyclePythonProbe',
+           'Get-ArcheAxisCoreFailureCode', 'Write-ArcheAxisStartupFailure', 'Wait-ArcheAxisBackend')
 foreach ($function in $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in $names }, $true)) {
     . ([scriptblock]::Create($function.Extent.Text))
 }
@@ -27,6 +29,44 @@ if ($Mode -eq 'evidence') {
     $first = New-LifecycleEvidenceDirectory -Root $Root
     $second = New-LifecycleEvidenceDirectory -Root $Root
     @{ first=$first; second=$second } | ConvertTo-Json -Compress
+    exit 0
+}
+if ($Mode -like 'startup-*') {
+    $evidenceDirectory = New-LifecycleEvidenceDirectory -Root $Root
+    $appData = Join-Path $Root 'isolated'
+    $appDataExisted = $Mode -eq 'startup-foreign'
+    New-Item -ItemType Directory -Path $appData | Out-Null
+    $Installer = Join-Path $Root 'synthetic.marker'
+    [IO.File]::WriteAllText($Installer, 'synthetic')
+    $initialIdentity = @{host_sha256='1'*64; core_sha256='2'*64; runtime_manifest_sha256='3'*64}
+    $log = Join-Path $appData 'core-launch-failure.log'
+    $line = '[core:stderr] failed to initialize execution workspace'
+    if ($Mode -eq 'startup-unknown') { $line = '[core:stdout] failed to initialize execution workspace' }
+    if ($Mode -eq 'startup-large') { $line += 'x'*65537 }
+    [IO.File]::WriteAllLines($log, [string[]]@('private-synthetic-text', $line))
+    $observed = [ordered]@{phase='host_launch'}
+    if ($Mode -eq 'startup-binding') {
+        # Synthetic process observations. Fail before HTTP and prove the
+        # original workspace assertion still runs with the new instrumentation.
+        $coreExecutable = 'synthetic-core'
+        $persistedDatabase = 'expected-workspace'
+        function Get-CimInstance {
+            [CmdletBinding()] param([string]$ClassName,[string]$Filter)
+            [pscustomobject]@{ExecutablePath=$coreExecutable; ProcessId=1; CommandLine='private-synthetic-text'}
+        }
+        function Get-NetTCPConnection {
+            [CmdletBinding()] param([int]$OwningProcess,[string]$State)
+            [pscustomobject]@{LocalAddress='127.0.0.1'}
+        }
+        try {
+            Wait-ArcheAxisBackend -Shell ([Diagnostics.Process]::GetCurrentProcess()) -Observation $observed
+            throw 'workspace mismatch unexpectedly accepted'
+        } catch {
+            if ($_.Exception.Message -ne 'installed Core did not open the expected user workspace') { throw }
+        }
+    }
+    Write-ArcheAxisStartupFailure -Observation $observed
+    Get-Content -LiteralPath (Join-Path $evidenceDirectory 'startup-failure/receipt.json') -Raw
     exit 0
 }
 if ($Mode -like 'probe-*') {
@@ -90,6 +130,30 @@ def test_evidence_uses_fresh_directories_and_preserves_prior_files(tmp_path):
     assert paths["first"] != paths["second"]
     assert all(Path(p).parent == root and Path(p).is_dir() for p in paths.values())
     assert prior.read_bytes() == b"preserve"
+
+
+@pytest.mark.parametrize("mode, code", [
+    ("startup-binding", "WORKSPACE_INITIALIZATION"),
+    ("startup-unknown", "UNCLASSIFIED_LOG"),
+    ("startup-foreign", "UNTRUSTED_PROFILE"),
+    ("startup-large", "UNREAD_LOG"),
+])
+def test_installed_startup_failure_preserves_scope_and_redacts_output(tmp_path, mode, code):
+    result = run_guard(tmp_path, mode, tmp_path / "evidence")
+    assert result.returncode == 0, result.stderr
+    proof = json.loads(result.stdout)
+    assert proof["schema"] == "archeaxis/installed-startup-failure/v1"
+    assert proof["status"] == "FAILED" and proof["complete_lifecycle_verified"] is False
+    assert proof["core_failure_code"] == code
+    assert proof["installer_sha256"] == hashlib.sha256(b"synthetic").hexdigest()
+    assert [proof[k] for k in ("host_sha256", "core_sha256", "runtime_manifest_sha256")] == [
+        digit * 64 for digit in "123"
+    ]
+    assert "private-synthetic-text" not in result.stdout and "failed to initialize" not in result.stdout
+    if mode == "startup-binding":
+        assert proof["observation"] == {
+            "phase": "workspace_binding", "discovery_errors": 0, "core_seen": True, "listener_seen": True,
+        }
 
 
 @pytest.mark.parametrize("mode, exit_code", [("probe-success", 0), ("probe-failure", 17)])

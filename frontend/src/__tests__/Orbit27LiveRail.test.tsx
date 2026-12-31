@@ -8,13 +8,13 @@ import { FusionWorkspaceRail, workspaceEntryLabel } from "../components/FusionWo
 import { UI_PAGES, uiEntryForPage } from "../presentation/uiPages";
 
 afterEach(cleanup);
-const keys=["工作台","资料库","学习库","研究库","AI 库","协作","设置"];
+const keys=["工作台","我的资源","资料库","学习库","研究库","AI库","协作","设置"];
 const guard=()=>true;
 const noarg=()=>{};
 describe("mounted App rail contract, Orbit 27",()=>{
-  it("uses the actual Fusion component with five destinations, one separate settings target, and intact utilities",()=>{
+  it("uses the actual Fusion component with six destinations, one separate settings target, and intact utilities",()=>{
     const {container}=render(<FusionWorkspaceRail pageId="01" onPage={guard} onNavigation={noarg} viewTools={<button>原视图工具</button>} />);
-    expect([...container.querySelectorAll("[data-nav-kind=primary]")].map(b=>b.textContent)).toEqual(keys.slice(0,5));
+    expect([...container.querySelectorAll("[data-nav-kind=primary]")].map(b=>b.textContent)).toEqual(keys.slice(0,6));
     expect(container.querySelectorAll("[data-nav-kind=settings]")).toHaveLength(1);
     expect(screen.getByRole("button",{name:"原视图工具"})).toBeTruthy();
     expect(screen.getByRole("button",{name:"全部页面，打开产品导航"})).toBeTruthy();
@@ -34,15 +34,17 @@ describe("mounted App rail contract, Orbit 27",()=>{
     rerender(<FusionWorkspaceRail pageId="05" onPage={onPage} onNavigation={noarg}/>);
     expect(container.querySelector("[aria-current]")).toBe(screen.getByRole("button",{name:"研究库"}));
   });
-  it("each of 22 existing page IDs has one active owner including diagnostics and backstage groups",()=>{
+  it("each of 23 page IDs has one active owner including diagnostics and backstage groups",()=>{
     const {container,rerender}=render(<FusionWorkspaceRail pageId="01" onPage={guard} onNavigation={noarg}/>);
-    expect(UI_PAGES).toHaveLength(22);
+    expect(UI_PAGES).toHaveLength(23);
     for(const {id} of UI_PAGES){
       rerender(<FusionWorkspaceRail pageId={id} onPage={guard} onNavigation={noarg}/>);
       const active=container.querySelectorAll("[aria-current]");
       expect(active).toHaveLength(1);
       expect(active[0].getAttribute("data-page-id")).toBe(uiEntryForPage(id)?.pageId);
+      expect(workspaceEntryLabel(id)).toBe(uiEntryForPage(id)?.label);
     }
+    expect(workspaceEntryLabel("23")).toBe("我的资源");
     expect(workspaceEntryLabel("19")).toBe("设置");
   });
   it("supports native Tab and Enter through to settings without bypassing the App callback",async()=>{

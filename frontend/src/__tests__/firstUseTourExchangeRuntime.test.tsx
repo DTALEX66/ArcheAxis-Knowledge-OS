@@ -1,3 +1,4 @@
+import { directoryFixture, ORIGINAL_TEST_SCOPE } from "../test/originalDirectoryFixture";
 import { useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -35,8 +36,9 @@ afterEach(() => { stop?.(); stop = undefined; root?.unmount(); root = undefined;
 
 it.each([undefined, "doc-old"])("new document %s → doc-new cannot overwrite an explicit import tour selection (real Driver, simulated Core/geometry)", async previous => {
   let resolveRead: ((value: ReturnType<typeof documentFor>) => void) | undefined;
-  mocks.core.mockImplementation(async (operation: string, payload?: { document_id?: string }) => {
-    if (operation === "sources_list") return { sources: [] };
+  mocks.core.mockImplementation(async (operation: string, payload?: { document_id?: string; body?: unknown }) => {
+    if (operation === "ui_state_read") return ORIGINAL_TEST_SCOPE;
+    if (operation === "personal_resources_query") return directoryFixture([],payload);
     if (operation === "documents_list") return { documents: [documentFor("doc-new")], next_cursor: null, snapshot_count: 1 };
     if (operation === "document_get") return payload?.document_id === "doc-new" ? new Promise(resolve => { resolveRead = resolve; }) : documentFor(payload!.document_id!);
     throw new Error("Unexpected operation: " + operation);
@@ -58,5 +60,5 @@ it.each([undefined, "doc-old"])("new document %s → doc-new cannot overwrite an
   expect(host.querySelector('[aria-label="导出范围审阅"] h4')).toHaveTextContent("新选中的笔记");
   const operations = mocks.core.mock.calls.map(([operation]) => operation);
   expect(operations.filter(operation => operation === "document_get")).toHaveLength(previous ? 2 : 1);
-  expect(operations.every(operation => ["sources_list", "documents_list", "document_get"].includes(operation))).toBe(true);
+  expect(operations.every(operation => ["ui_state_read", "personal_resources_query", "documents_list", "document_get"].includes(operation))).toBe(true);
 });

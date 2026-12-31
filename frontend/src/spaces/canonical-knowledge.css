@@ -28,3 +28,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.aaos-dialog-content.research-result-dialog {
+  inline-size:min(46rem,calc(100vw - 48px));
+  max-block-size:calc(100dvh - 80px);
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  & :is(h5,h6) {font-size:var(--ax-text-ui);margin-block:16px 4px}
+  & [aria-label="研究版本对照"] {font-size:var(--ax-text-caption);color:var(--ax-fg-secondary)}
+  & section[aria-label="固定研究结论"] {margin-block-end:20px}
+  & section[aria-label="固定研究结论"] > button {margin:8px 8px 0 0}
+  & section[aria-label="固定研究结论"] > section > ul {
+    display:flex;flex-wrap:wrap;gap:8px 12px;list-style:none;padding:0;margin:4px 0
+  }
+  & section[aria-label="固定研究结论"] > p {line-height:1.75;margin:6px 0}
+}

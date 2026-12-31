@@ -1,9 +1,10 @@
+import { ListPlus } from "lucide-react";
 import type { TeachingRecord } from "../api/generated/teaching-contract";
 
 const stageCopy: Record<string, { title:string; goal:string; artifact:string; outline:string }> = {
-  "08": { title:"明确这次要解决的问题", goal:"写清谁遇到了什么困难。", artifact:"需求简报", outline:"学习对象与使用场景：\n\n目前的困难：\n\n希望达到的结果：\n\n如何检查是否解决：\n" },
-  "09": { title:"把需求变成可阅读的表达", goal:"根据需求安排讲解顺序和例子。", artifact:"表达预览", outline:"面向谁：\n\n核心解释：\n\n例子或演示：\n\n表达顺序与形式：\n" },
-  "10": { title:"核对本次交付内容", goal:"标明与方案的差异和待解决的问题。", artifact:"交付快照", outline:"本次交付内容：\n\n适用范围：\n\n与表达方案的差异：\n\n仍待解决的问题：\n" },
+  "08": { title:"明确我想学什么", goal:"写清自己的疑问、目标和可用资料。", artifact:"学习目标简报", outline:"想学习的主题：\n\n目前的疑问：\n\n希望达到的结果：\n\n可参考的资料：\n\n如何检查是否理解：\n" },
+  "09": { title:"查看并整理讲解内容", goal:"核对解释、例子和顺序，必要时手工编辑。", artifact:"讲解预览", outline:"我想理解的问题：\n\n核心解释：\n\n例子或演示：\n\n理解顺序与形式：\n" },
+  "10": { title:"核对这次学习内容版本", goal:"标明与方案的差异和待解决的问题。", artifact:"内容版本预览", outline:"本次学习内容：\n\n适用范围：\n\n与讲解方案的差异：\n\n仍待解决的问题：\n" },
   "11": { title:"先独立说明，再核对理解", goal:"写下自己的讲解、疑问和使用过的辅助。", artifact:"我的讲解", outline:"不看参考时，我会这样解释：\n\n我使用的例子：\n\n仍不确定的地方：\n" },
   "12": { title:"对照原内容记录反馈与改动", goal:"写出问题、修正内容和原因。", artifact:"反馈与修订对照", outline:"原内容中的具体问题：\n\n建议或实际修正：\n\n修改原因与待核实处：\n" },
 };
@@ -14,12 +15,20 @@ export function TeachingStageWorkspace({pageId,parent,purpose,content,disabled,o
   if(!stage)return null;
   const showComparison=pageId!=="08";
   return <section className="teaching-stage-workspace" aria-label={stage.artifact}>
-    <header><div><span className="teaching-stage-kicker">当前阶段 · {stage.artifact}</span><h3>{stage.title}</h3><p>{stage.goal}</p></div>{!content.trim()?<button type="button" disabled={disabled} onClick={()=>onOutline(stage.outline)}>插入{stage.artifact}提纲</button>:null}</header>
-    {pageId==="08"?<details aria-label="需求问题"><summary>查看说明</summary><ol className="teaching-brief-prompts"><li>谁会使用这份内容？</li><li>具体卡在哪一步？</li><li>完成后能做什么？</li></ol></details>:null}
-    {showComparison?<div className="teaching-stage-comparison">
-      <article aria-label="本阶段参考内容"><h4>{pageId==="09"?"原需求":pageId==="10"?"表达方案或修订":pageId==="12"?"原交付或反馈":"原交付内容"}</h4>{parent?<><strong>{parent.purpose}</strong><p>{parent.content}</p></>:<p>请在“记录属性与关联”中选择父记录。</p>}</article>
-      <article aria-label="当前产物预览"><h4>{stage.artifact}</h4>{purpose?<strong>{purpose}</strong>:null}<p>{content||"输入正文即可预览，预览不代表已交付或通过测评。"}</p></article>
-    </div>:null}
+    <header>
+      <div><h3>{stage.title}</h3><p>{stage.goal}</p></div>
+      {!content.trim()&&<button type="button" disabled={disabled} onClick={()=>onOutline(stage.outline)}>
+        <ListPlus size={17} aria-hidden/>插入{stage.artifact}提纲
+      </button>}
+    </header>
+    {pageId==="08"?<details aria-label="需求问题"><summary>从哪些问题开始？</summary><ol className="teaching-brief-prompts"><li>我想学会什么？</li><li>具体卡在哪一步？</li><li>完成后能做什么？</li></ol></details>:null}
+    {showComparison?<details className="teaching-compare-toggle" open={Boolean(parent)}>
+      <summary>{parent?"对照所选记录与当前正文":"预览正文与参考内容"}</summary>
+      <div className="teaching-stage-comparison">
+      <article aria-label="本阶段参考内容"><h4>{pageId==="09"?"已保存目标":pageId==="10"?"讲解方案或修订":pageId==="12"?"已有内容或反馈":"已有内容"}</h4>{parent?<><strong>{parent.purpose}</strong><p>{parent.content}</p></>:<p>正式保存前，请在“记录属性与关联”中选择已有记录；也可先保存正文草稿。</p>}</article>
+      <article aria-label="当前产物预览"><h4>{stage.artifact}</h4>{purpose?<strong>{purpose}</strong>:null}<p>{content||"输入正文即可预览；预览不代表已保存或通过测评。"}</p></article>
+      </div>
+    </details>:null}
     {pageId==="11"?<p className="teaching-stage-boundary">作答和复习请到学习区。</p>:null}
   </section>;
 }

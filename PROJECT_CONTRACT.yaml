@@ -17,7 +17,7 @@ scope:
   included:
     - All frontend UI changes follow the single design registered in docs/current/AAOS-UI-AUTHORITY.json (SUP-044)
     - knowledge-learning object workspace with five stable entry projections and 22 historical page identities, qualified slice by slice
-    - official desktop uses dark by default and pure white as the alternative; migration and exact accepted values follow config/product/UI_CONTRACT_V2.json theme_policy, SUP-037 and SUP-041
+    - official desktop has two material styles (liquid glass and classic flat) on one layout; fresh or invalid preferences default to pearl-white liquid glass, saved black/white/system preferences are preserved, and user-editable colors and backgrounds are parameters rather than additional material styles. Mobile derives from the same appearance authority with responsive presentation. Follow docs/current/AAOS-ACTIVE-EXECUTION.json theme_policy and SUP-044, SUP-045 section 40.10 and the mobile asset contract.
     - bounded recovery contract and capability discoverability without promoting intent to qualification
     - local Windows desktop knowledge workflow
     - trustworthy import, anchor, review, retrieval, learning, restart, export and restore

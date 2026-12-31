@@ -114,6 +114,9 @@ async function compare() {
 it("SIMULATED mounted formal conflict compares exact snapshots, explicitly saves A and preserves independent B",async()=>{
   const f=fixture(),session=f.session();await session.load();session.rememberDraft("doc-b",editor("乙独立草稿"),1);await session.flush();
   const box=await conflict(f,session);
+  const alert=screen.getByText(/版本冲突：原草稿和保存基准保留/);
+  expect(alert).toHaveAttribute("role","alert");
+  expect(alert.querySelector(".aaos-sr-only")).toHaveTextContent("「甲笔记」");
   const b=structuredClone(f.get().state.drafts["doc-b"]);
   await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1000));});
   expect(bridge.call.mock.calls.filter(([op])=>op==="document_draft")).toHaveLength(1);
@@ -126,6 +129,9 @@ it("SIMULATED mounted formal conflict compares exact snapshots, explicitly saves
   expect(f.get().state.drafts["doc-b"]).toEqual(b);
   expect(f.records.get("doc-a")?.version).toBe(3);
   expect(f.records.get("doc-a")?.editor_json).toEqual(editor("我的独立原稿"));
+  await waitFor(()=>expect(alert).toHaveAttribute("role","status"));
+  expect(alert).toHaveTextContent("正文「甲笔记」");
+  expect(alert.querySelector(".aaos-sr-only")).toBeNull();
   expect(bridge.call.mock.calls.filter(([op])=>op==="document_draft").map(([,p])=>p.body.expected_version)).toEqual([1,2]);
 });
 it("SIMULATED merge is explicit, a second 409 preserves merged content and stops automatic retries",async()=>{

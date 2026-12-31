@@ -1,6 +1,6 @@
 import { resolveTaskLink } from "../spaces/capabilityTaskGroups";
 import { UI_CAPABILITY_INTENT } from "./uiCapabilityIntent";
-import { findUiPage, uiEntryForPage, UI_PAGES, type UiPage } from "./uiPages";
+import { findUiPage, pageForSpace, uiEntryForPage, UI_PAGES, type UiPage } from "./uiPages";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { SPACES, spaceDescription, type SpaceDef, type SpaceId } from "../spaces/spaces";
 
@@ -42,9 +42,9 @@ const PAGE_PURPOSES: Readonly<Record<string, string>> = {
   "05": "收集研究材料，组织问题与引用",
   "06": "安排学习目标与复习步骤",
   "07": "组织课程内容与视觉教学材料",
-  "08": "记录学习对象、目标与教学需求",
-  "09": "整理讲解思路与表达方案",
-  "10": "查看教学交付内容与版本",
+  "08": "按需记录自己想学的知识、疑问与来源资料",
+  "09": "按需核对和编辑讲解内容",
+  "10": "按需核对学习内容与保存版本",
   "11": "用自己的话讲解，手工记录理解",
   "12": "汇总反馈并修订学习内容",
   "13": "管理项目记忆与模型上下文",
@@ -57,6 +57,7 @@ const PAGE_PURPOSES: Readonly<Record<string, string>> = {
   "20": "追溯内容版本、来源与修改历史",
   "21": "用画布组织材料与视觉表达",
   "22": "查看受限任务的状态、结果与回执",
+  "23": "跨库浏览、筛选和收藏资源，回到原位置处理",
 };
 
 export const EFFECTIVE_NAVIGATION_ENTRIES: readonly EffectiveNavigationEntry[] = [
@@ -107,6 +108,7 @@ export function navigationEntryMatches(entry: EffectiveNavigationEntry, query: s
     "06":"练习 做题 复习 作答",
     "17":"全部功能 全部能力与规划 未来规划 路线图",
     "22":"任务历史 失败记录 AI 问答记录",
+    "23":"我的资源 全部资源 最近使用 我的收藏 我的集合 智能视图",
   } as Record<string,string>)[entry.page?.id??CAPABILITY_PAGES[entry.entry_id]??""]??"";
   return [entry.entry_id, entry.label, entry.description, entry.group_id, everyday, ...entry.aliases, ...entry.keywords]
     .some((value) => value.toLocaleLowerCase("zh-CN").includes(needle));
@@ -118,7 +120,7 @@ export function canNavigateToCapability(capability: CapabilityCatalogEntry): boo
 
 export function getCapabilityNextStep(capability: CapabilityCatalogEntry, hasPageNavigation = false): string {
   if (canNavigateToCapability(capability) && (getCapabilityDestination(capability) || (hasPageNavigation && CAPABILITY_PAGES[capability.atlas.capability_id]))) {
-    return "点击“打开当前产品入口”继续，再核对本次操作的结果；打开页面不代表处理已经成功。";
+    return "进入对应页面操作，处理结果请在该页面确认。";
   }
   if (canNavigateToCapability(capability)) return "当前尚未提供可打开的操作入口。可先使用已提供的功能；实现与来源说明见下方详情。";
   if (capability.atlas.authority_status === "binding_long_term") {
@@ -139,7 +141,7 @@ const LEGACY_SPACE_ALIASES: Readonly<Record<string, SpaceId>> = {
 export function resolveLegacySpaceAlias(value: string): SpaceId | undefined {
   const normalized = value.trim().replace(/^#\/?/, "").replace(/^\//, "").toLocaleLowerCase("en-US");
   if (SPACES.some((space) => space.id === normalized)) return normalized as SpaceId;
-  return LEGACY_SPACE_ALIASES[normalized];
+  return Object.hasOwn(LEGACY_SPACE_ALIASES,normalized) ? LEGACY_SPACE_ALIASES[normalized] : undefined;
 }
 
 export function resolveCapabilityEntry(value: string): CapabilityCatalogEntry | undefined {
@@ -196,7 +198,9 @@ export function resolveNavigationHash(hash: string): ResolvedNavigationHash | nu
   const spaceValue = value.startsWith("space=") ? value.slice("space=".length)
     : value.startsWith("route=") ? value.slice("route=".length) : value;
   const spaceId = resolveLegacySpaceAlias(spaceValue);
-  return spaceId ? { spaceId, capabilityId: null } : null;
+  if (!spaceId) return null;
+  const owner=pageForSpace(spaceId);
+  return { spaceId:owner.space, pageId:owner.id, capabilityId:null };
 }
 
 export const navigationSpaceDescription = spaceDescription;

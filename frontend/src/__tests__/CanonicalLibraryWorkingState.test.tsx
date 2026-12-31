@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Editor } from "@tiptap/core";
 import { createHash, webcrypto } from "node:crypto";
+import { ArchivedLibrarySpace } from "./archive/ArchivedLibrarySpace";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
 import { decodeEditorContent } from "../components/DocumentEditor";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
@@ -82,7 +83,8 @@ function fixture() {
   };
 }
 function mount(session:CoreWorkingStateSession,props:Parameters<typeof CanonicalLibrarySpace>[0]={}) {
-  return render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace {...props}/></CoreWorkingStateProvider>);
+  const Root=props.purpose ? CanonicalLibrarySpace : ArchivedLibrarySpace;
+  return render(<CoreWorkingStateProvider session={session}><Root {...props}/></CoreWorkingStateProvider>);
 }
 function edit(box:HTMLElement,text:string) {
   act(()=>{(box as HTMLElement&{editor:Editor}).editor.commands.setContent(decodeEditorContent(editor(text)),{emitUpdate:true});});

@@ -1124,10 +1124,7 @@ async fn revoked_consumed_grant_keeps_old_receipt_list_materialize_and_cached_re
     assert_eq!(journal["schema"], "archeaxis.public-research-journal/v1");
     assert_eq!(journal["scope"], "latest_requests_only");
     assert!(
-        journal["receipts"]
-            .as_array()
-            .unwrap()
-            .contains(&receipt),
+        journal["receipts"].as_array().unwrap().contains(&receipt),
         "the revoked grant must not remove the old receipt from list: {journal}"
     );
 
@@ -1151,7 +1148,10 @@ async fn revoked_consumed_grant_keeps_old_receipt_list_materialize_and_cached_re
     );
     assert_eq!(selection["request_id"], "old_complete", "{selection}");
     assert_eq!(selection["family"], "community", "{selection}");
-    assert_eq!(selection["knowledge_admission"], "not_executed", "{selection}");
+    assert_eq!(
+        selection["knowledge_admission"], "not_executed",
+        "{selection}"
+    );
     assert_ne!(selection["reference"], selection["raw_reference"]);
     assert_eq!(
         calls(dir.path()).as_deref(),
@@ -1239,7 +1239,10 @@ async fn complete_p05_contract_capture_and_true_legacy_history_stay_readable() {
     )
     .await;
     let grant_one = issued["grant_id"].as_str().unwrap().to_string();
-    assert_eq!(issued["schema"], "archeaxis.public-research-egress-grant/v1");
+    assert_eq!(
+        issued["schema"],
+        "archeaxis.public-research-egress-grant/v1"
+    );
     assert_eq!(issued["state"], "granted", "{issued}");
     assert_eq!(issued["purpose"], PURPOSE, "{issued}");
     assert!(issued["request_id"].is_null(), "{issued}");
@@ -1543,10 +1546,12 @@ async fn complete_p05_contract_capture_and_true_legacy_history_stay_readable() {
     )
     .await;
     assert_eq!(status, 200, "{list_again}");
-    assert!(list_again["receipts"]
-        .as_array()
-        .unwrap()
-        .contains(&legacy_read));
+    assert!(
+        list_again["receipts"]
+            .as_array()
+            .unwrap()
+            .contains(&legacy_read)
+    );
     let (status, materialize_again) = call(
         &router,
         "/api/v1/research/public/materialize",
@@ -1561,7 +1566,10 @@ async fn complete_p05_contract_capture_and_true_legacy_history_stay_readable() {
     )
     .await;
     assert_eq!(status, 200, "{materialize_again}");
-    assert_eq!(materialize_again["schema"], "archeaxis.public-research-selection/v1");
+    assert_eq!(
+        materialize_again["schema"],
+        "archeaxis.public-research-selection/v1"
+    );
 
     let (status, refusal) = call(
         &router,
@@ -1716,38 +1724,212 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
         }
     }
     for (label, field, value, status, reason) in [
-        ("grant query spaces only", "query", json!("   "), 422, "public_query_bounds"),
-        ("grant query nbsp only", "query", json!("\u{00a0}"), 422, "public_query_bounds"),
-        ("grant query ideographic space only", "query", json!("\u{3000}"), 422, "public_query_bounds"),
-        ("grant query nbsp lead", "query", json!("\u{00a0}ab"), 201, ""),
+        (
+            "grant query spaces only",
+            "query",
+            json!("   "),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant query nbsp only",
+            "query",
+            json!("\u{00a0}"),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant query ideographic space only",
+            "query",
+            json!("\u{3000}"),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant query nbsp lead",
+            "query",
+            json!("\u{00a0}ab"),
+            201,
+            "",
+        ),
         ("grant query bom only", "query", json!("\u{feff}"), 201, ""),
-        ("grant query spaced", "query", json!("  spaced repetition  "), 201, ""),
-        ("grant query 1000 ascii", "query", json!("a".repeat(1000)), 201, ""),
-        ("grant query 1001 ascii", "query", json!("a".repeat(1001)), 422, "public_query_bounds"),
-        ("grant query 4000 ascii over chars", "query", json!("a".repeat(4000)), 422, "public_query_bounds"),
-        ("grant query 1000 emoji 4000 bytes", "query", json!("😀".repeat(1000)), 201, ""),
-        ("grant query 1000 emoji plus a 4001 bytes", "query", json!(format!("{}a", "😀".repeat(1000))), 422, "public_query_bounds"),
-        ("grant query 1001 cjk", "query", json!("检".repeat(1001)), 422, "public_query_bounds"),
-        ("grant purpose 128 ascii", "purpose", json!("p".repeat(128)), 201, ""),
-        ("grant purpose 129 ascii", "purpose", json!("p".repeat(129)), 422, "public_egress_purpose_invalid"),
-        ("grant purpose 42 cjk plus 2 ascii 128 bytes", "purpose", json!(format!("{}ab", "检".repeat(42))), 201, ""),
-        ("grant purpose 43 cjk 129 bytes", "purpose", json!("检".repeat(43)), 422, "public_egress_purpose_invalid"),
-        ("grant purpose leading space", "purpose", json!(" why"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose trailing space", "purpose", json!("why "), 422, "public_egress_purpose_invalid"),
-        ("grant purpose leading nbsp", "purpose", json!("\u{00a0}why"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose trailing nbsp", "purpose", json!("why\u{00a0}"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose leading ideographic space", "purpose", json!("\u{3000}why"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose trailing ideographic space", "purpose", json!("why\u{3000}"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose leading tab", "purpose", json!("\twhy"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose trailing newline", "purpose", json!("why\n"), 422, "public_egress_purpose_invalid"),
-        ("grant purpose bom lead", "purpose", json!("\u{feff}why"), 201, ""),
-        ("grant purpose bom trail", "purpose", json!("why\u{feff}"), 201, ""),
-        ("grant purpose bom only", "purpose", json!("\u{feff}"), 201, ""),
-        ("grant purpose interior nbsp", "purpose", json!("why\u{00a0}now"), 201, ""),
-        ("grant purpose interior ideographic space", "purpose", json!("why\u{3000}now"), 201, ""),
+        (
+            "grant query spaced",
+            "query",
+            json!("  spaced repetition  "),
+            201,
+            "",
+        ),
+        (
+            "grant query 1000 ascii",
+            "query",
+            json!("a".repeat(1000)),
+            201,
+            "",
+        ),
+        (
+            "grant query 1001 ascii",
+            "query",
+            json!("a".repeat(1001)),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant query 4000 ascii over chars",
+            "query",
+            json!("a".repeat(4000)),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant query 1000 emoji 4000 bytes",
+            "query",
+            json!("😀".repeat(1000)),
+            201,
+            "",
+        ),
+        (
+            "grant query 1000 emoji plus a 4001 bytes",
+            "query",
+            json!(format!("{}a", "😀".repeat(1000))),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant query 1001 cjk",
+            "query",
+            json!("检".repeat(1001)),
+            422,
+            "public_query_bounds",
+        ),
+        (
+            "grant purpose 128 ascii",
+            "purpose",
+            json!("p".repeat(128)),
+            201,
+            "",
+        ),
+        (
+            "grant purpose 129 ascii",
+            "purpose",
+            json!("p".repeat(129)),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose 42 cjk plus 2 ascii 128 bytes",
+            "purpose",
+            json!(format!("{}ab", "检".repeat(42))),
+            201,
+            "",
+        ),
+        (
+            "grant purpose 43 cjk 129 bytes",
+            "purpose",
+            json!("检".repeat(43)),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose leading space",
+            "purpose",
+            json!(" why"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose trailing space",
+            "purpose",
+            json!("why "),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose leading nbsp",
+            "purpose",
+            json!("\u{00a0}why"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose trailing nbsp",
+            "purpose",
+            json!("why\u{00a0}"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose leading ideographic space",
+            "purpose",
+            json!("\u{3000}why"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose trailing ideographic space",
+            "purpose",
+            json!("why\u{3000}"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose leading tab",
+            "purpose",
+            json!("\twhy"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose trailing newline",
+            "purpose",
+            json!("why\n"),
+            422,
+            "public_egress_purpose_invalid",
+        ),
+        (
+            "grant purpose bom lead",
+            "purpose",
+            json!("\u{feff}why"),
+            201,
+            "",
+        ),
+        (
+            "grant purpose bom trail",
+            "purpose",
+            json!("why\u{feff}"),
+            201,
+            "",
+        ),
+        (
+            "grant purpose bom only",
+            "purpose",
+            json!("\u{feff}"),
+            201,
+            "",
+        ),
+        (
+            "grant purpose interior nbsp",
+            "purpose",
+            json!("why\u{00a0}now"),
+            201,
+            "",
+        ),
+        (
+            "grant purpose interior ideographic space",
+            "purpose",
+            json!("why\u{3000}now"),
+            201,
+            "",
+        ),
         ("grant purpose single char", "purpose", json!("a"), 201, ""),
         ("grant purpose single cjk", "purpose", json!("用"), 201, ""),
-        ("grant purpose spaces only", "purpose", json!("   "), 422, "public_egress_purpose_invalid"),
+        (
+            "grant purpose spaces only",
+            "purpose",
+            json!("   "),
+            422,
+            "public_egress_purpose_invalid",
+        ),
     ] {
         grant_cases.push((label.to_owned(), field, value, status, reason));
     }
@@ -1770,7 +1952,11 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
     }
     // Refused issuance never persists a grant; accepted issuance persists exactly one record each.
     assert_eq!(
-        count(&ex, "SELECT count(*) FROM workspace_meta WHERE key LIKE 'public_research_egress_%'").await,
+        count(
+            &ex,
+            "SELECT count(*) FROM workspace_meta WHERE key LIKE 'public_research_egress_%'"
+        )
+        .await,
         accepted_grants,
         "grant boundary cases must persist only the accepted grants"
     );
@@ -1794,7 +1980,15 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
         ] {
             search_cases.push((
                 format!("search query {name} {position}"),
-                search_body(&s, "r41_bad_query", &query, &["community"], 1, PURPOSE, &unknown_grant),
+                search_body(
+                    &s,
+                    "r41_bad_query",
+                    &query,
+                    &["community"],
+                    1,
+                    PURPOSE,
+                    &unknown_grant,
+                ),
                 422,
                 "public_query_bounds",
             ));
@@ -1806,7 +2000,15 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
         ] {
             search_cases.push((
                 format!("search purpose {name} {position}"),
-                search_body(&s, "r41_bad_purpose", "spaced repetition", &["community"], 1, &purpose, &unknown_grant),
+                search_body(
+                    &s,
+                    "r41_bad_purpose",
+                    "spaced repetition",
+                    &["community"],
+                    1,
+                    &purpose,
+                    &unknown_grant,
+                ),
                 422,
                 "public_query_bounds",
             ));
@@ -1821,19 +2023,72 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
     for (label, query, purpose, status) in [
         ("search query spaces only", "   ", PURPOSE, 422),
         ("search query nbsp only", "\u{00a0}", PURPOSE, 422),
-        ("search query ideographic space only", "\u{3000}", PURPOSE, 422),
-        ("search query 1001 ascii", long_1001_ascii.as_str(), PURPOSE, 422),
-        ("search query 4000 ascii over chars", long_4000_ascii.as_str(), PURPOSE, 422),
-        ("search query 1000 emoji plus a", emoji_1000_plus_a.as_str(), PURPOSE, 422),
-        ("search query 1001 cjk", long_1001_cjk.as_str(), PURPOSE, 422),
-        ("search purpose 129 ascii", "spaced repetition", long_purpose_129.as_str(), 422),
-        ("search purpose 43 cjk", "spaced repetition", long_purpose_43_cjk.as_str(), 422),
-        ("search purpose leading space", "spaced repetition", " why", 422),
-        ("search purpose trailing nbsp", "spaced repetition", "why\u{00a0}", 422),
+        (
+            "search query ideographic space only",
+            "\u{3000}",
+            PURPOSE,
+            422,
+        ),
+        (
+            "search query 1001 ascii",
+            long_1001_ascii.as_str(),
+            PURPOSE,
+            422,
+        ),
+        (
+            "search query 4000 ascii over chars",
+            long_4000_ascii.as_str(),
+            PURPOSE,
+            422,
+        ),
+        (
+            "search query 1000 emoji plus a",
+            emoji_1000_plus_a.as_str(),
+            PURPOSE,
+            422,
+        ),
+        (
+            "search query 1001 cjk",
+            long_1001_cjk.as_str(),
+            PURPOSE,
+            422,
+        ),
+        (
+            "search purpose 129 ascii",
+            "spaced repetition",
+            long_purpose_129.as_str(),
+            422,
+        ),
+        (
+            "search purpose 43 cjk",
+            "spaced repetition",
+            long_purpose_43_cjk.as_str(),
+            422,
+        ),
+        (
+            "search purpose leading space",
+            "spaced repetition",
+            " why",
+            422,
+        ),
+        (
+            "search purpose trailing nbsp",
+            "spaced repetition",
+            "why\u{00a0}",
+            422,
+        ),
     ] {
         search_cases.push((
             label.to_owned(),
-            search_body(&s, "r41_bound", query, &["community"], 1, purpose, &unknown_grant),
+            search_body(
+                &s,
+                "r41_bound",
+                query,
+                &["community"],
+                1,
+                purpose,
+                &unknown_grant,
+            ),
             status,
             "public_query_bounds",
         ));
@@ -1849,9 +2104,20 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
         );
         search_rejections += 1;
     }
-    assert_eq!(search_rejections, 36 + 11, "18 query + 18 purpose controls + 11 explicit bound cases");
-    assert_eq!(calls(dir.path()), None, "refused boundaries must not start the worker");
-    assert_eq!(count(&ex, "SELECT count(*) FROM public_research_runs").await, 0);
+    assert_eq!(
+        search_rejections,
+        36 + 11,
+        "18 query + 18 purpose controls + 11 explicit bound cases"
+    );
+    assert_eq!(
+        calls(dir.path()),
+        None,
+        "refused boundaries must not start the worker"
+    );
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM public_research_runs").await,
+        0
+    );
 
     // Lone UTF-16 surrogates are not valid JSON text for serde_json: the Axum Json extractor
     // rejects them as a plain extractor error (no handler envelope, no run, no worker). The test
@@ -1876,35 +2142,82 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
             .replace("__PURPOSE__", purpose)
     };
     let raw_search_cases = [
-        ("search query high surrogate", SEARCH, build_search_raw(r#"a\ud800b"#, PURPOSE)),
-        ("search query low surrogate", SEARCH, build_search_raw(r#"a\udc00b"#, PURPOSE)),
-        ("search query reversed surrogates", SEARCH, build_search_raw(r#"a\udc00\ud800b"#, PURPOSE)),
-        ("search purpose high surrogate", SEARCH, build_search_raw("spaced repetition", r#"wh\ud800y"#)),
-        ("search purpose low surrogate", SEARCH, build_search_raw("spaced repetition", r#"wh\udc00y"#)),
+        (
+            "search query high surrogate",
+            SEARCH,
+            build_search_raw(r#"a\ud800b"#, PURPOSE),
+        ),
+        (
+            "search query low surrogate",
+            SEARCH,
+            build_search_raw(r#"a\udc00b"#, PURPOSE),
+        ),
+        (
+            "search query reversed surrogates",
+            SEARCH,
+            build_search_raw(r#"a\udc00\ud800b"#, PURPOSE),
+        ),
+        (
+            "search purpose high surrogate",
+            SEARCH,
+            build_search_raw("spaced repetition", r#"wh\ud800y"#),
+        ),
+        (
+            "search purpose low surrogate",
+            SEARCH,
+            build_search_raw("spaced repetition", r#"wh\udc00y"#),
+        ),
     ];
     let raw_grant_cases = [
-        ("grant query high surrogate", GRANTS, build_grant_raw(r#"a\ud800b"#, PURPOSE)),
-        ("grant purpose low surrogate", GRANTS, build_grant_raw("spaced repetition", r#"wh\udc00y"#)),
+        (
+            "grant query high surrogate",
+            GRANTS,
+            build_grant_raw(r#"a\ud800b"#, PURPOSE),
+        ),
+        (
+            "grant purpose low surrogate",
+            GRANTS,
+            build_grant_raw("spaced repetition", r#"wh\udc00y"#),
+        ),
     ];
     let mut raw_lone = 0_usize;
     // search binds Json<Request> directly: a lone surrogate is a plain 400 extractor rejection,
     // never a handler refusal envelope and never an invented reason_code.
     for (label, path, raw) in &raw_search_cases {
         let (status, body) = raw_call(&router, path, raw, "human").await;
-        eprintln!("R4.1 raw lone-surrogate {label}: status={status} body={}", body.chars().take(240).collect::<String>());
-        assert_eq!(status, 400, "{label}: expected Axum plain extractor rejection: {body}");
-        assert!(!body.contains("knowledge_admission"), "{label}: extractor rejection must not fabricate a refusal envelope: {body}");
-        assert!(!body.contains("public_query_egress_"), "{label}: extractor rejection must not invent a refusal reason: {body}");
-        assert!(body.starts_with("Failed to parse the request body as JSON:"), "{label}: {body}");
+        eprintln!(
+            "R4.1 raw lone-surrogate {label}: status={status} body={}",
+            body.chars().take(240).collect::<String>()
+        );
+        assert_eq!(
+            status, 400,
+            "{label}: expected Axum plain extractor rejection: {body}"
+        );
+        assert!(
+            !body.contains("knowledge_admission"),
+            "{label}: extractor rejection must not fabricate a refusal envelope: {body}"
+        );
+        assert!(
+            !body.contains("public_query_egress_"),
+            "{label}: extractor rejection must not invent a refusal reason: {body}"
+        );
+        assert!(
+            body.starts_with("Failed to parse the request body as JSON:"),
+            "{label}: {body}"
+        );
         raw_lone += 1;
     }
     // grant create wraps JsonRejection into the documented 422 public_egress_grant_body_invalid
     // envelope (the R3 handler mapping); the lone surrogate is still refused and starts nothing.
     for (label, path, raw) in &raw_grant_cases {
         let (status, body) = raw_call(&router, path, raw, "human").await;
-        eprintln!("R4.1 raw lone-surrogate {label}: status={status} body={}", body.chars().take(240).collect::<String>());
+        eprintln!(
+            "R4.1 raw lone-surrogate {label}: status={status} body={}",
+            body.chars().take(240).collect::<String>()
+        );
         assert_eq!(status, 422, "{label}: {body}");
-        let parsed: Value = serde_json::from_str(&body).unwrap_or_else(|_| panic!("{label}: not the handler envelope: {body}"));
+        let parsed: Value = serde_json::from_str(&body)
+            .unwrap_or_else(|_| panic!("{label}: not the handler envelope: {body}"));
         assert_eq!(
             parsed,
             json!({"reason_code": "public_egress_grant_body_invalid", "knowledge_admission": "not_executed"}),
@@ -1919,9 +2232,15 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
     let (status, body) = raw_call(&router, SEARCH, &raw_astral, "human").await;
     assert_eq!(status, 403, "{body}");
     let parsed: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(parsed, json!({"reason_code": "public_query_egress_unknown", "knowledge_admission": "not_executed"}));
+    assert_eq!(
+        parsed,
+        json!({"reason_code": "public_query_egress_unknown", "knowledge_admission": "not_executed"})
+    );
     assert_eq!(calls(dir.path()), None);
-    assert_eq!(count(&ex, "SELECT count(*) FROM public_research_runs").await, 0);
+    assert_eq!(
+        count(&ex, "SELECT count(*) FROM public_research_runs").await,
+        0
+    );
 
     // Legal whitespace and valid Unicode pass the real HTTP search path end-to-end with a
     // synthetic owned worker: "  spaced repetition  " keeps its spaces through admission, the
@@ -1931,24 +2250,63 @@ async fn control_unicode_and_utf8_boundaries_are_refused_before_any_worker() {
     let ex2 = open(dir2.path(), &spaced_query_script()).await;
     let router2 = archeaxis_api::runtime::router(ex2.clone());
     let s2 = scope(&ex2).await;
-    let issued = grant(&router2, &ex2, spaced, &["community"], 1, None, PURPOSE, 300).await;
+    let issued = grant(
+        &router2,
+        &ex2,
+        spaced,
+        &["community"],
+        1,
+        None,
+        PURPOSE,
+        300,
+    )
+    .await;
     let (status, receipt) = call(
         &router2,
         SEARCH,
-        search_body(&s2, "r41_spaced_ok", spaced, &["community"], 1, PURPOSE, issued["grant_id"].as_str().unwrap()),
+        search_body(
+            &s2,
+            "r41_spaced_ok",
+            spaced,
+            &["community"],
+            1,
+            PURPOSE,
+            issued["grant_id"].as_str().unwrap(),
+        ),
         "human",
     )
     .await;
     assert_eq!(status, 200, "{receipt}");
     assert_eq!(receipt["state"], "complete", "{receipt}");
-    assert_eq!(receipt["query"], spaced, "legal leading/trailing spaces must be preserved: {receipt}");
+    assert_eq!(
+        receipt["query"], spaced,
+        "legal leading/trailing spaces must be preserved: {receipt}"
+    );
     assert_eq!(receipt["knowledge_admission"], "not_executed");
     let nbsp_purpose = "why\u{00a0}now";
-    let issued_nbsp = grant(&router2, &ex2, "spaced repetition", &["community"], 1, None, nbsp_purpose, 300).await;
+    let issued_nbsp = grant(
+        &router2,
+        &ex2,
+        "spaced repetition",
+        &["community"],
+        1,
+        None,
+        nbsp_purpose,
+        300,
+    )
+    .await;
     let (status, receipt) = call(
         &router2,
         SEARCH,
-        search_body(&s2, "r41_nbsp_purpose_ok", "spaced repetition", &["community"], 1, nbsp_purpose, issued_nbsp["grant_id"].as_str().unwrap()),
+        search_body(
+            &s2,
+            "r41_nbsp_purpose_ok",
+            "spaced repetition",
+            &["community"],
+            1,
+            nbsp_purpose,
+            issued_nbsp["grant_id"].as_str().unwrap(),
+        ),
         "human",
     )
     .await;

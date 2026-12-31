@@ -2,7 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { MonitorPlay, RefreshCw } from "lucide-react";
 import { coreCommand } from "../api/core";
 import type { DocumentsListDto } from "../api/generated/core-contract";
-import { PageHeader, EmptyState, StatusBanner, Button } from "../design-system/shell";
+import { EmptyState, StatusBanner, Button } from "../design-system/shell";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { listInteractiveSceneCandidates, sceneBatchSize, type InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
 import { useOptionalCoreWorkingState } from "../presentation/useCoreWorkingState";
@@ -20,7 +20,7 @@ export function interactiveSelectionCurrent(scope: string|null, live: string|nul
   return scope!==null && scope===live && ticket===current;
 }
 
-export function LearningInteractiveCatalog({onOpen}: {onOpen?: (target: InteractiveSceneTarget, stillCurrent:()=>boolean) => void}) {
+export function LearningInteractiveCatalog({onOpen,onCourses}: {onCourses?:()=>void;onOpen?: (target: InteractiveSceneTarget, stillCurrent:()=>boolean) => void}) {
   const working = useOptionalCoreWorkingState();
   const scope = working?.server && !working.server.recovery_requires_confirmation && working.status !== "blocked"
     ? JSON.stringify([working.server.workspace_id, working.server.restore_epoch]) : null;
@@ -58,14 +58,16 @@ export function LearningInteractiveCatalog({onOpen}: {onOpen?: (target: Interact
   useLayoutEffect(()=>{request.current++;setListedScope(null);setRows([]);setCursor(null);setKnown(false);setFailed(false);setUnverified(0);setLoading(false);consumed.current.clear();seenDocuments.current.clear();if(scope)void load();return()=>{request.current++;};},[scope]);
   const currentRows=listedScope===scope?rows:[];
   return <section className="learning-interactive-catalog" aria-label="互动课件目录">
-    <PageHeader title="互动课件" />
-    <p>从已保存的课堂场景继续互动、图示与演示。进入原课堂时重新核对课件和材料的固定版本；不自动生成课件，不把候选标作已可播放。</p>
-    <div className="interactive-catalog-actions"><Button variant="secondary" disabled={!scope||loading} onClick={()=>void load()}><RefreshCw size={16}/>刷新课件</Button></div>
+    <div className="interactive-catalog-actions">
+      <p>继续已保存的课堂互动、图示和演示。打开时会核对课件和材料的固定版本。</p>
+      <Button variant="secondary" disabled={!scope||loading} onClick={()=>void load()}><RefreshCw size={16}/>刷新课件</Button></div>
     {!scope && <p role="status">核对工作区后可读取已保存课件。</p>}
     {loading&&<p role="status">正在核对课件目录…</p>}
     {failed&&<StatusBanner title="课件目录读取失败，保留已读取的记录。" tone="danger" />}
     {unverified>0&&<p role="status">有 {unverified} 份记录未能核对，未列为可打开课件。</p>}
-    {known&&!failed&&!currentRows.length&&!cursor&&<EmptyState compact icon={MonitorPlay} title={unverified?"暂无已核对的互动课件":"尚无可核对的已保存互动课件"} description="可在原课程中生成或导入互动场景。这里只展示已保存、可定位的记录。"/>}
+    {known&&!failed&&!currentRows.length&&!cursor&&<EmptyState compact icon={MonitorPlay} title={unverified?"暂无已核对的互动课件":"还没有已保存的互动课件"}
+      description={unverified?"请回到课程核对原场景和版本。":"可从课程里导入课堂场景，或在下方体验内置样课。"}
+      action={onCourses&&<Button variant="secondary" onClick={onCourses}>前往课程</Button>}/>}
     {currentRows.length>0&&<ul className="stitch-learning-course-list" aria-label="已保存互动课件">{currentRows.map(row=><li key={row.scene.document_id}>
       <button type="button" disabled={!onOpen||loading} onClick={()=>{const ticket=request.current;onOpen?.(row,()=>interactiveSelectionCurrent(scope,currentScope.current,ticket,request.current));}}>{documentDisplayTitle(row.title,true)}</button>
       <small>互动候选 · 课件 V{row.scene.version} · 固定材料 V{row.source.version} · 打开时核对可呈现性</small>

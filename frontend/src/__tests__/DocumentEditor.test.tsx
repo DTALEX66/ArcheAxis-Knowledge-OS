@@ -19,6 +19,35 @@ describe("versioned content editor", () => {
     fireEvent.click(screen.getByRole("button",{name:"保存草稿"}));await waitFor(()=>expect(save).toHaveBeenCalledTimes(1));
     expect(JSON.stringify(save.mock.calls[0][0])).toContain("主动输入");expect(save.mock.calls[0][1]).toBe(1);
   });
+  it.each([false,true])("preserves the live selection across an autosave receipt (normalized IDs %s)",async normalized=>{
+    const text={type:"doc",content:[...content.content,{type:"paragraph",attrs:{block_id:"p2"},content:[{type:"text",text:"最后一段"}]}]};
+    let release!:()=>void;
+    const save=vi.fn(async(body:JSONContent,version:number)=>{
+      await new Promise<void>(resolve=>{release=resolve;});
+      const accepted=structuredClone(body);
+      if(normalized)accepted.content![0].attrs!.block_id="core-p1";
+      return {content:accepted,version:version+1};
+    });
+    render(<DocumentEditor content={text} version={1} onSave={save}/>);
+    const field=await screen.findByRole("textbox",{name:"文档草稿"});
+    const editor=(field as HTMLElement&{editor:Editor}).editor;
+    act(()=>{editor.commands.setTextSelection(2);editor.commands.insertContent("标注");});
+    const button=screen.getByRole("button",{name:"保存草稿"});
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-busy","true");
+    act(()=>{editor.commands.setTextSelection({from:1,to:3});});
+    await act(async()=>{release();});
+    await waitFor(()=>expect(button.querySelector("[data-cue]")).toHaveAttribute("data-state","confirmed"));
+    expect(editor.state.selection.from).toBe(1);
+    expect(editor.state.selection.to).toBe(3);
+    expect(editor.getJSON().content![0].attrs?.block_id).toBe(normalized?"core-p1":"p1");
+    if(!normalized){
+      act(()=>{editor.commands.undo();});
+      expect(editor.getText()).toContain("原文");
+      expect(editor.getText()).not.toContain("标注");
+    }
+    expect(save).toHaveBeenCalledTimes(1);
+  });
   it("preserves unknown nodes through the editor codec", () => {
     const original = { type: "doc", content: [{ type: "futureSpatialNode", attrs: { block_id: "future", private_property: 42 }, content: [{ type: "text", text: "未来节点正文" }] }] };
     expect(encodeEditorContent(decodeEditorContent(original))).toEqual(original);

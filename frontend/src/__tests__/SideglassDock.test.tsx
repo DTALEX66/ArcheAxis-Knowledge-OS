@@ -1,13 +1,14 @@
+import { RailBranch, SecondaryRail } from "../design-system/shell";
 import {useRef,useState} from "react";
 import {afterEach,beforeEach,describe,expect,it} from "vitest";
 import {act,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {useSideglassDock} from "../design-system/useSideglassDock";
-import {readSideglassLayout,persistSideglassLayout,sideglassPresentation,SIDEGLASS_LAYOUT_KEY,type SideglassLayoutPreference} from "../design-system/sideglassLayoutPreference";
+import {readSideglassLayout,persistSideglassLayout,SIDEGLASS_LAYOUT_KEY,type SideglassLayoutPreference} from "../design-system/sideglassLayoutPreference";
 import {coverImageRect,usesApprovedSideglass} from "../design-system/OpticalLayer";
 import {DEFAULT_PALETTES} from "../design-system/appearance";
 import {baseFinish} from "../design-system/material";
 
-function Fixture({mode="peek",frameWidth=1200}:{mode?:SideglassLayoutPreference;frameWidth?:number}={}){
+function Fixture({mode="peek",frameWidth=1200,branches=false}:{mode?:SideglassLayoutPreference;frameWidth?:number;branches?:boolean}={}){
   const dock=useSideglassDock(mode);
   const [entry,setEntry]=useState("固定 V1 · 字幕 2");
   const input=useRef<HTMLInputElement>(null);
@@ -17,7 +18,12 @@ function Fixture({mode="peek",frameWidth=1200}:{mode?:SideglassLayoutPreference;
     <main className="app-center" ref={element=>{if(element)Object.defineProperty(element,"clientWidth",{configurable:true,value:1250});}}>
       <div className="space-view" data-sideglass-active-view="true">
         <div className="aaos-page-shell" ref={el=>{if(el)Object.defineProperty(el,"clientWidth",{configurable:true,value:frameWidth});}}>
-          <div className="aaos-page-rail" ref={el=>{if(el)Object.defineProperty(el,"getBoundingClientRect",{configurable:true,value:()=>({width:251})});}}><nav className="aaos-secondary-rail"><button onClick={()=>setEntry("固定 V2 · 字幕 4")}>另一资料</button></nav></div>
+          <div className="aaos-page-rail" ref={el=>{if(el)Object.defineProperty(el,"getBoundingClientRect",{configurable:true,value:()=>({width:251})});}}>{branches ? <SecondaryRail title="资料库">
+            <button>父级工具</button>
+            <RailBranch label="资料与知识" current>
+              <button onClick={()=>setEntry("固定 V2 · 字幕 4")}>打开文档</button>
+            </RailBranch>
+          </SecondaryRail> : <nav className="aaos-secondary-rail"><button onClick={()=>setEntry("固定 V2 · 字幕 4")}>另一资料</button></nav>}</div>
           <section className="aaos-page-content"><label>读位<input ref={input} value={entry} onChange={e=>setEntry(e.target.value)}/></label><button>阅读原文</button></section>
         </div>
       </div>
@@ -176,7 +182,7 @@ describe("owner-approved Sideglass presentation",()=>{
   });
 });
 
-describe("explicit optional fixed sideglass layout",()=>{
+describe("overlay-only navigation, including a retained legacy preference",()=>{
   it("uses an independent read-backed preference and rejects unavailable/invalid storage",()=>{
     const map=new Map<string,string>([["aaos.ui.surface.v1","untouched"]]);
     const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v);}};
@@ -187,36 +193,61 @@ describe("explicit optional fixed sideglass layout",()=>{
     expect(persistSideglassLayout("fixed",{getItem:()=>null,setItem:()=>{}})).toBe(false);
     expect(persistSideglassLayout("peek",{getItem:()=>{throw Error();},setItem:()=>{throw Error();}})).toBe(false);
   });
-  it("requires remaining usable business space and a single actual rail",()=>{
-    expect(sideglassPresentation("peek",1800,251,true)).toBe("overlay");
-    expect(sideglassPresentation("fixed",1468,251,true)).toBe("split");
-    expect(sideglassPresentation("fixed",1174,246,true)).toBe("overlay");
-    expect(sideglassPresentation("fixed",1900,251,false)).toBe("overlay");
-    expect(sideglassPresentation("fixed",1900,0,true)).toBe("overlay");
-    expect(sideglassPresentation("fixed",1405,251,true)).toBe("split");
-    expect(sideglassPresentation("fixed",1404,251,true)).toBe("overlay");
+  it.each(["peek","fixed"] as const)("retains reader state while moving between levels in %s mode", async mode=>{
+    const {container}=render(<Fixture mode={mode} frameWidth={1920} branches/>);
+    const trigger=await screen.findByRole("button",{name:"停靠导航"});
+    const input=screen.getByLabelText("读位");
+    const content=input.parentElement!.parentElement;
+    const frame=container.querySelector<HTMLElement>(".aaos-page-shell")!;
+    fireEvent.click(trigger);
+    expect(frame).toHaveAttribute("data-sideglass-dock-mode","overlay");
+    const branch=screen.getByRole("button",{name:"资料与知识"});
+    fireEvent.click(branch);
+    expect(trigger).toHaveAttribute("aria-expanded","true");
+    expect(screen.queryByRole("button",{name:"父级工具"})).toBeNull();
+    const back=screen.getByRole("button",{name:/返回上一级/});
+    expect(back).toHaveFocus();
+    expect(container.querySelectorAll("nav.aaos-secondary-rail .aaos-rail-detail")).toHaveLength(1);
+    fireEvent.keyDown(back,{key:"Escape",isComposing:true});
+    expect(back).toHaveFocus();
+    fireEvent.keyDown(back,{key:"Escape"});
+    expect(branch).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded","true");
+    fireEvent.click(branch);
+    fireEvent.click(screen.getByRole("button",{name:"打开文档"}));
+    expect(input).toHaveValue("固定 V2 · 字幕 4");
+    expect(screen.getByLabelText("读位").parentElement!.parentElement).toBe(content);
+    expect(trigger).toHaveAttribute("aria-expanded",String(mode==="fixed"));
+    if(mode==="fixed")fireEvent.pointerDown(input);
+    expect(trigger).toHaveAttribute("aria-expanded","false");
+    await waitFor(()=>expect(container.querySelector("[data-rail-back]")).toBeNull());
+    fireEvent.click(trigger);
+    expect(screen.getByRole("button",{name:"父级工具"})).toBeVisible();
   });
-  it("keeps a fixed rail open during real business interaction, ordinary Tab and rail selection but closes on explicit Escape",async()=>{
-    const {container}=render(<Fixture mode="fixed" frameWidth={1600}/>);
+  it("closes a retained overlay on outside interaction, wraps Tab, and keeps an acted-on control if requested",async()=>{
+    const {container}=render(<Fixture mode="fixed" frameWidth={1920}/>);
     const trigger=await screen.findByRole("button",{name:"停靠导航"});
     const frame=container.querySelector<HTMLElement>(".aaos-page-shell")!;
-    expect(frame).toHaveAttribute("data-sideglass-dock-mode","split");
+    expect(frame).toHaveAttribute("data-sideglass-dock-mode","overlay");
     fireEvent.click(trigger);const input=screen.getByLabelText("读位");
     act(()=>input.focus());fireEvent.pointerDown(input);fireEvent.change(input,{target:{value:"固定位 · 未提交"}});
-    expect(trigger).toHaveAttribute("aria-expanded","true");
+    expect(trigger).toHaveAttribute("aria-expanded","false");
+    expect(input).toHaveValue("固定位 · 未提交");
+    fireEvent.click(trigger);
     const nav=screen.getByRole("button",{name:"另一资料"});nav.focus();
-    expect(fireEvent.keyDown(nav,{key:"Tab"})).toBe(true); // no overlay trap
+    expect(fireEvent.keyDown(nav,{key:"Tab"})).toBe(false);
+    expect(trigger).toHaveFocus();
     fireEvent.click(nav);expect(trigger).toHaveAttribute("aria-expanded","true");
     expect(input).toHaveValue("固定 V2 · 字幕 4");
-    fireEvent.keyDown(input,{key:"Escape"});expect(trigger).toHaveFocus();expect(trigger).toHaveAttribute("aria-expanded","false");
+    fireEvent.keyDown(nav,{key:"Escape"});expect(trigger).toHaveFocus();expect(trigger).toHaveAttribute("aria-expanded","false");
     expect(screen.getByLabelText("读位")).toBe(input);
   });
-  it("automatically returns to existing overlay contract when a fixed workspace narrows",async()=>{
-    const {container,rerender}=render(<Fixture mode="fixed" frameWidth={1600}/>);
+  it("keeps the overlay contract through resize and a preference change",async()=>{
+    const {container,rerender}=render(<Fixture mode="fixed" frameWidth={1920}/>);
     const trigger=await screen.findByRole("button",{name:"停靠导航"});
     const frame=container.querySelector<HTMLElement>(".aaos-page-shell")!;
-    fireEvent.click(trigger);expect(frame).toHaveAttribute("data-sideglass-dock-mode","split");
-    rerender(<Fixture mode="fixed" frameWidth={920}/>);act(()=>window.dispatchEvent(new Event("resize")));
+    fireEvent.click(trigger);expect(frame).toHaveAttribute("data-sideglass-dock-mode","overlay");
+    rerender(<Fixture mode="peek" frameWidth={1280}/>);act(()=>window.dispatchEvent(new Event("resize")));
     await waitFor(()=>expect(frame).toHaveAttribute("data-sideglass-dock-mode","overlay"));
     const input=screen.getByLabelText("读位");fireEvent.pointerDown(input);expect(trigger).toHaveAttribute("aria-expanded","false");
     fireEvent.click(trigger);expect(trigger).toHaveAttribute("aria-expanded","true");

@@ -135,6 +135,64 @@ def test_one_failed_manifest_does_not_leave_other_registration_recognized():
     assert validate(contents, registry)[0] == {}
 
 
+@pytest.fixture
+def oss_snapshot(tmp_path, monkeypatch):
+    contents, registry = fixture_snapshot()
+    archived = {MEMBER: contents.pop(MEMBER)}
+    contents[scanner.LOCATOR] = b"selected locator\n"
+
+    def read_snapshot(root, group, locator):
+        assert (root, group) == (tmp_path, "oss")
+        if locator != b"selected locator\n":
+            raise ValueError("unavailable archive snapshot")
+        return archived
+
+    monkeypatch.setattr(scanner, "_PRESERVED_MANIFESTS", registry)
+    monkeypatch.setattr(scanner, "archived_bytes", read_snapshot)
+    return contents, archived
+
+
+def test_oss_uses_selected_locator_and_keeps_older_snapshots_strict(tmp_path, oss_snapshot):
+    contents, archived = oss_snapshot
+    pins, issues = scanner.validate_preserved_manifests(contents, root=tmp_path)
+    assert not issues and set(pins) == {MANIFEST, MEMBER}
+    del contents[scanner.LOCATOR]
+    assert scanner.validate_preserved_manifests(contents, root=tmp_path)[1]
+    assert scanner.validate_preserved_manifests(contents | archived, root=tmp_path) == (pins, [])
+
+
+def test_oss_extra_registration_cannot_claim_retired_member(tmp_path, oss_snapshot):
+    contents, _ = oss_snapshot
+    substitute = "docs/archive/other.json"
+    contents[substitute] = contents.pop(MANIFEST)
+    registrations = {substitute: scanner._PRESERVED_MANIFESTS[MANIFEST]}
+    pins, issues = validate(contents, registrations, root=tmp_path)
+    assert not pins and "unregistered manifest" in issues[0].detail
+
+
+@pytest.mark.parametrize("fault", [
+    "locator", "manifest", "missing", "size", "digest", "unclaimed", "reentry", "case-reentry",
+])
+def test_oss_invalid_snapshot_rejects_all_pins(tmp_path, oss_snapshot, fault):
+    contents, archived = oss_snapshot
+    if fault == "locator":
+        contents[scanner.LOCATOR] = b"other locator\n"
+    elif fault == "manifest":
+        del contents[MANIFEST]
+    elif fault == "missing":
+        archived.clear()
+    elif fault == "size":
+        archived[MEMBER] += b"x"
+    elif fault == "digest":
+        archived[MEMBER] = b"x" + archived[MEMBER][1:]
+    elif fault == "unclaimed":
+        archived["docs/archive/extra.txt"] = b"not registered"
+    else:
+        contents[MEMBER if fault == "reentry" else MEMBER.upper()] = archived[MEMBER]
+    pins, issues = scanner.validate_preserved_manifests(contents, root=tmp_path)
+    assert pins == {} and issues[0].code == "preserved-manifest-mismatch"
+
+
 def test_git_source_identity_is_not_repaired_by_worktree(tmp_path: Path, monkeypatch):
     # Only fixture children lose inherited Git location context; user env is untouched.
     env = dict(os.environ)

@@ -37,7 +37,9 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
     <div className="finish-options aaos-background-kind"><GlassSegmentedControl ariaLabel="背景类型" options={[{value:'pearl',label:'默认背景'},{value:'solid',label:'纯色'},{value:'gradient',label:'渐变'}] as const} value={value.kind==='image'||(value.kind==='pearl'&&canvas.toLowerCase()!==defaultCanvas.toLowerCase())?undefined:value.kind} onValueChange={selectKind}/></div>
     <div className="aaos-background-file">
       <button type="button" className="aaos-background-file-button" onClick={()=>input.current?.click()}>{value.kind==='image'?'更换本机背景图':'选择本机背景图'}</button>
-      <input ref={input} aria-label="本机背景图文件" tabIndex={-1} type="file" className="sr-only" accept="image/png,image/jpeg" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>
+      {/* The real button above opens this chooser; keeping the file input hidden
+          leaves one keyboard/pointer target and no clipped sr-only rect in the scroll band. */}
+      <input ref={input} aria-label="本机背景图文件" tabIndex={-1} type="file" hidden accept="image/png,image/jpeg" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>
       <small>{value.kind==='image'?'已选本机图片 · 不上传':'自定义图片 · PNG/JPEG · 本机离线'}</small>
     </div>
     {loading&&<div className="aaos-background-loading"><span role="status">正在读取本机图片…</span><button type="button" onClick={()=>{invalidate();setError('');}}>取消读取</button></div>}
@@ -50,6 +52,6 @@ export function MaterialControls({value,change,section,canvas,defaultCanvas,onRe
   </div>:<div className="finish-controls">
     {range('transparency','透明度')}{range('blur','模糊')}{range('refraction','折射强度')}{range('light','边缘高光')}{range('shadow','阴影')}{range('motion','动效')}
     <label className="finish-solid-controls"><input type="checkbox" checked={value.solidControls} onChange={e=>update({solidControls:e.target.checked})}/><span>使用实色控件</span></label>
-    <small>系统减少透明度时使用实色。文字区保留可读底色，动效跟随系统限制。</small>
+    <small>复杂背景会自动补足保持文字清晰所需的最低玻璃底色，不改变已保存的透明度或配色。系统减少透明度时使用实色，动效跟随系统限制。</small>
   </div>;
 }

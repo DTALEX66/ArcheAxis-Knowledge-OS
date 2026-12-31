@@ -280,7 +280,8 @@ def test_F_product_purposes_and_lanes_match_v2_and_stay_separate_from_demo():
     assert purposes == set(definitions["ModelPurpose"]["enum"])
     for purpose in ds.SETTINGS_PURPOSES:
         assert set(purpose["lanes"]) == set(definitions["ModelLane"]["enum"])
-    assert set(ds.DEMO_TASKS) - purposes == {"course", "compare", "proof", "reply", "qi"}
+    assert set(ds.DEMO_TASKS) - purposes == {"compare", "proof", "reply", "qi"}
+    assert set(ds.DEMO_TASKS) & purposes == {"course", "material", "retest"}
 
 
 def test_F_directory_addresses_are_explicit_loopback_examples():

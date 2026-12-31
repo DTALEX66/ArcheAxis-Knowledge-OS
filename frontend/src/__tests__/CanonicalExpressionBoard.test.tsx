@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CanonicalExpressionBoard, layoutExpressionEdgeLabels } from "../components/CanonicalExpressionBoard";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { CanonicalExpressionBoard, layoutExpressionEdgeLabels, stepExpressionScale } from "../components/CanonicalExpressionBoard";
 import { parseExpressionDocument, type ExpressionDocument, type ExpressionMedia } from "../presentation/expression";
 const initial: ExpressionDocument = { schema: "archeaxis.expression/v1", nodes: [{ id: "one", type: "text", x: -80, y: -50, width: 240, height: 180, text: "起点\n中文" }, { id: "two", type: "text", x: 120, y: 100, width: 240, height: 180, text: "终点" }], edges: [{ id: "edge", fromNode: "one", toNode: "two", label: "引用关系" }], context: { knowledge_id: "actual-kid" }, capability_metadata: { future: { owner: "未知载荷", supported: false } } };
 const media: ExpressionMedia = { source_id: "s_real-source", sha256: "a".repeat(64), media_type: "image/png" };
@@ -258,7 +258,19 @@ it("fit all measures the actual viewport, scales both extents and retains read-o
  expect(parseFloat(extent.style.height)).toBeLessThanOrEqual(180);
  expect(screen.getByRole("button",{name:"适应全部"})).toHaveAttribute("aria-pressed","true");
  expect(screen.getByLabelText("节点文字 1")).toHaveValue(initial.nodes[0].text);expect(change).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole("button",{name:"100%"}));expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ // The live percentage is read once and the reset action has its own name.
+ const toolbar=screen.getByRole("group",{name:"画布工具栏"});
+ expect(within(toolbar).getAllByText(/^\d+%$/)).toHaveLength(1);
+ const reset=screen.getByRole("button",{name:"重置缩放"});
+ expect(reset).toBeEnabled(); // "适应全部" is active, so resetting to 100% is meaningful
+ fireEvent.click(reset);
+ expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ expect(within(toolbar).getAllByText("100%")).toHaveLength(1);
+ expect(within(toolbar).queryByRole("button",{name:"100%"})).toBeNull();
+ expect(reset).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"放大画布"}));expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("125%");
+ expect(reset).toBeEnabled();fireEvent.click(reset);expect(screen.getByLabelText("画布缩放比例")).toHaveTextContent("100%");
+ expect(reset).toBeDisabled();
  expect(change).not.toHaveBeenCalled();
 });
 it("focus and return keep the same canvas and inspector DOM, preserve all node/edge data and do not mark a draft",()=>{
@@ -271,4 +283,143 @@ it("focus and return keep the same canvas and inspector DOM, preserve all node/e
  fireEvent.keyDown(viewport,{key:"Escape"});expect(inspector).toBeVisible();expect(screen.getByRole("complementary",{name:"当前节点属性与连线"})).toBe(inspector);
  expect(screen.getByRole("region",{name:"画布滚动区域"})).toBe(viewport);expect(screen.getByLabelText("节点文字 1")).toBe(first);
  expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+});
+
+describe("DSH handoff P21 dense canvas view and source media",()=>{
+  const crowded:ExpressionDocument={
+    ...initial,
+    nodes:Array.from({length:18},(_,i)=>({id:`node-${i}`,type:"text" as const,x:-240+(i%6)*360,y:-180+Math.floor(i/6)*260,width:196,height:128,text:`原件摘录 ${i}`})),
+    edges:Array.from({length:27},(_,i)=>({id:`edge-${i}`,fromNode:`node-${i%17}`,toNode:`node-${(i+1)%18}`,label:`证据关系 ${i}：`+"足够长的中文连线文字，需要保留全文和原始端点。".repeat(4)}))
+  };
+  it("extends view-only small-scale fit in progressive steps, without altering any remote positive/negative nodes",()=>{
+    const value:ExpressionDocument={...crowded,nodes:crowded.nodes.map((n,i)=>({...n,x:i===0?-40000:n.x+45000,y:i===17?38000:n.y}))};
+    const original=structuredClone(value),change=vi.fn(),pending=vi.fn();
+    const {container}=render(<CanonicalExpressionBoard value={value} onChange={change} onPendingEditChange={pending}/>);
+    const region=screen.getByRole("region",{name:"画布滚动区域"});
+    Object.defineProperties(region,{clientWidth:{value:600},clientHeight:{value:320}});
+    const plane=container.querySelector<HTMLElement>(".expression-plane")!;
+    const scale=()=>Number(plane.style.transform.match(/scale\((.+)\)/)![1]);
+    fireEvent.click(screen.getByRole("button",{name:"适应全部"}));
+    // CSSOM rounds scale() when serialized. Derive the ratio from the actual plane.
+    const fitted = Math.min(1, (region.clientWidth - 2) / parseFloat(plane.style.width),
+      (region.clientHeight - 2) / parseFloat(plane.style.height));
+    expect(scale()).toBeCloseTo(fitted, 8);
+    expect(fitted).toBeLessThan(.02);expect(fitted).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button",{name:"放大画布"}));
+    expect(scale()).toBeCloseTo(fitted*Math.SQRT2,8);expect(scale()).toBeLessThan(.05);
+    fireEvent.click(screen.getByRole("button",{name:"缩小画布"}));
+    expect(scale()).toBeCloseTo(fitted,8);
+    fireEvent.click(screen.getByRole("button",{name:"重置缩放"}));expect(scale()).toBe(1);
+    expect(value).toEqual(original);expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+    expect(stepExpressionScale(1,1,.01)).toBe(1.25);expect(stepExpressionScale(.5,-1,.5)).toBe(.5);
+  });
+  it("preserves the viewport center when a selected node is elsewhere during manual zoom",()=>{
+    const change=vi.fn();render(<Harness value={crowded} onChange={change}/>);
+    const region=screen.getByRole("region",{name:"画布滚动区域"});
+    Object.defineProperties(region,{clientWidth:{value:400},clientHeight:{value:240}});
+    fireEvent.change(screen.getByLabelText("当前节点"),{target:{value:"node-0"}});
+    region.scrollLeft=600;region.scrollTop=240;
+    fireEvent.click(screen.getByRole("button",{name:"放大画布"}));
+    expect(region.scrollLeft).toBe(800);expect(region.scrollTop).toBe(330);
+    expect(screen.getByLabelText("当前节点")).toHaveValue("node-0");expect(change).not.toHaveBeenCalled();
+  });
+  it("keeps dense labels bounded, full text reachable, source nodes and edges retained",()=>{
+    const original=structuredClone(crowded),left=-264,top=-204;
+    const places=layoutExpressionEdgeLabels(crowded.nodes,crowded.edges,left,top,2300,800);
+    expect(places.size).toBeGreaterThan(0);expect(places.size).toBeLessThanOrEqual(crowded.edges.length);
+    const entries=[...places.values()];
+    for(let i=0;i<entries.length;i++){
+      const r=entries[i].rect;
+      expect(r.left).toBeGreaterThanOrEqual(0);expect(r.top).toBeGreaterThanOrEqual(0);
+      expect(entries.slice(0,i).every(({rect:o})=>r.right<=o.left||o.right<=r.left||r.bottom<=o.top||o.bottom<=r.top)).toBe(true);
+    }
+    const change=vi.fn();const {container}=render(<CanonicalExpressionBoard value={crowded} onChange={change} readOnly/>);
+    expect(container.querySelectorAll(".expression-edges line")).toHaveLength(crowded.edges.length);
+    for(let i=0;i<crowded.edges.length;i++)expect(screen.getByLabelText(`连线文字 ${i+1}`)).toHaveValue(crowded.edges[i].label);
+    const first=container.querySelector<HTMLButtonElement>(".expression-edge-label")!;
+    expect(first).not.toBeNull();const match=first.getAttribute("aria-label")!.match(/^连线 (\d+):/)!;const idx=Number(match[1]);
+    fireEvent.click(first);const input=screen.getByLabelText(`连线文字 ${idx}`);
+    expect(input).toHaveFocus();expect(input).toHaveAttribute("readonly");expect(input).toHaveValue(crowded.edges[idx-1].label);
+    expect(crowded).toEqual(original);expect(change).not.toHaveBeenCalled();
+  });
+  it("opens a specific long label from focus mode and cannot discard pending edits",()=>{
+    const change=vi.fn(),pending=vi.fn();
+    function Owner(){const [focused,setFocused]=useState(false);return <Harness value={crowded} onChange={change} onPendingEditChange={pending} focused={focused} onFocusViewChange={setFocused}/>;}
+    const {container}=render(<Owner/>);
+    const label=container.querySelector<HTMLButtonElement>(".expression-edge-label")!;
+    const idx=Number(label.getAttribute("aria-label")!.match(/^连线 (\d+):/)![1]);
+    const inspector=screen.getByRole("complementary",{name:"当前节点属性与连线"});
+    fireEvent.click(screen.getByRole("button",{name:"专注画布"}));expect(inspector).not.toBeVisible();
+    fireEvent.click(label);expect(inspector).toBeVisible();expect(screen.getByLabelText(`连线文字 ${idx}`)).toHaveFocus();
+    expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+    fireEvent.change(screen.getByLabelText("新连线文字"),{target:{value:"未提交的文字"}});
+    expect(screen.getByRole("button",{name:"专注画布"})).toBeDisabled();expect(screen.getByLabelText("新连线文字")).toHaveValue("未提交的文字");
+  });
+  it("gives a tall verified original its own media viewport and keeps caption edits independent of geometry or source identity",()=>{
+    const value:ExpressionDocument={...initial,nodes:[...initial.nodes,{id:"tall-media",type:"media",x:500,y:-80,width:260,height:300,text:"图像说明",media}]};
+    const change=vi.fn();const renderer=vi.fn((m:ExpressionMedia)=><img src="blob:verified-tall-source" alt={m.source_id} width={2400} height={6000}/>);
+    const {container}=render(<Harness value={value} onChange={change} renderMedia={renderer}/>);
+    const node=screen.getByRole("article",{name:"节点 3"}),caption=screen.getByLabelText("媒体说明 3"),image=screen.getByRole("img",{name:media.source_id}),preview=container.querySelector(".expression-media");
+    expect(node).toHaveAttribute("data-node-type","media");expect(preview).toHaveAttribute("data-media-kind","image");expect(preview).toContainElement(image);
+    expect(preview).not.toContainElement(caption);expect(node).toContainElement(caption);expect(image).toHaveAttribute("height","6000");
+    expect(renderer).toHaveBeenCalledWith(media,value.nodes[2]);expect(change).not.toHaveBeenCalled();
+    fireEvent.change(caption,{target:{value:"修订说明"}});
+    const next=change.mock.calls[0][0];expect(next.nodes[2]).toEqual({...value.nodes[2],text:"修订说明"});expect(next.nodes.slice(0,2)).toEqual(value.nodes.slice(0,2));expect(next.edges).toEqual(value.edges);
+  });
+});
+
+describe("P21 current-node semantics and deletion focus",()=>{
+  it("exposes the actual selected overlapping node and read-only summary through focus view without moving data",()=>{
+    const value={...initial,nodes:initial.nodes.map(n=>({...n,x:-80,y:-50}))};
+    const change=vi.fn(),pending=vi.fn();
+    function Owner(){const [focused,setFocused]=useState(false);return <Harness value={value} onChange={change} onPendingEditChange={pending} focused={focused} onFocusViewChange={setFocused}/>;}
+    render(<Owner/>);
+    const first=screen.getByRole("article",{name:"节点 1"}),second=screen.getByRole("article",{name:"节点 2"}),picker=screen.getByLabelText("当前节点");
+    fireEvent.change(picker,{target:{value:"one"}});
+    expect(first).toHaveAttribute("aria-current","true");expect(second).not.toHaveAttribute("aria-current");
+    expect(Number(first.style.zIndex)).toBeGreaterThan(Number(second.style.zIndex));
+    expect(screen.getByRole("status",{name:"当前画布状态"})).toHaveTextContent("已选节点 1");
+    fireEvent.click(screen.getByRole("button",{name:"专注画布"}));
+    expect(picker).not.toBeVisible();expect(screen.getByRole("status",{name:"当前画布状态"})).toHaveTextContent("已选节点 1 · 文字 · 240 × 180");
+    fireEvent.click(screen.getByRole("button",{name:"返回工具"}));
+    expect(picker).toBeVisible();expect(picker).toHaveValue("one");
+    fireEvent.change(picker,{target:{value:"two"}});
+    expect(second).toHaveAttribute("aria-current","true");expect(first).not.toHaveAttribute("aria-current");
+    expect(Number(second.style.zIndex)).toBeGreaterThan(Number(first.style.zIndex));
+    expect(change).not.toHaveBeenCalled();expect(pending.mock.calls.at(-1)?.[0]).toBe(false);
+    expect(value.nodes.map(n=>[n.x,n.y])).toEqual([[-80,-50],[-80,-50]]);
+  });
+  it("returns focus to the adjacent surviving node and then the normal add action after deleting the last focused node",()=>{
+    const change=vi.fn();render(<Harness onChange={change}/>);
+    const firstDelete=screen.getByRole("button",{name:"删除节点 1"}),survivor=screen.getByRole("article",{name:"节点 2"});
+    act(()=>firstDelete.focus());expect(firstDelete).toHaveFocus();
+    fireEvent.click(firstDelete);
+    expect(firstDelete).not.toBeInTheDocument();expect(survivor).toHaveFocus();expect(survivor).toHaveAttribute("aria-current","true");
+    expect(screen.getByLabelText("当前节点")).toHaveValue("two");
+    expect(change.mock.calls.at(-1)![0].nodes).toEqual([initial.nodes[1]]);
+    expect(change.mock.calls.at(-1)![0].edges).toEqual([]);
+    const lastDelete=screen.getByRole("button",{name:"删除节点 1"});
+    act(()=>lastDelete.focus());fireEvent.click(lastDelete);
+    expect(lastDelete).not.toBeInTheDocument();expect(screen.getByRole("button",{name:"添加文本节点"})).toHaveFocus();
+    expect(change.mock.calls.at(-1)![0].nodes).toEqual([]);expect(change).toHaveBeenCalledTimes(2);
+  });
+  it("does not steal an existing external focus when a different node is removed",()=>{
+    const change=vi.fn();render(<><button>其他业务动作</button><Harness onChange={change}/></>);
+    const external=screen.getByRole("button",{name:"其他业务动作"});
+    act(()=>external.focus());
+    fireEvent.click(screen.getByRole("button",{name:"删除节点 1"}));
+    expect(external).toHaveFocus();expect(change).toHaveBeenCalledOnce();
+  });
+  it("returns a deleted edge's focus to the surviving edge, then its normal add action",()=>{
+    const value={...initial,edges:[...initial.edges,{id:"edge2",fromNode:"two",toNode:"one",label:"另一引用"}]};
+    const change=vi.fn();render(<Harness value={value} onChange={change}/>);
+    const firstDelete=screen.getByRole("button",{name:"删除连线 1"}),survivor=screen.getByLabelText("连线文字 2");
+    act(()=>firstDelete.focus());fireEvent.click(firstDelete);
+    expect(firstDelete).not.toBeInTheDocument();expect(survivor).toHaveFocus();
+    expect(survivor).toHaveValue("另一引用");expect(change.mock.calls.at(-1)![0].edges).toEqual([value.edges[1]]);
+    const lastDelete=screen.getByRole("button",{name:"删除连线 1"});
+    act(()=>lastDelete.focus());fireEvent.click(lastDelete);
+    expect(screen.getByRole("button",{name:/^添加连线$/})).toHaveFocus();
+    expect(change.mock.calls.at(-1)![0].edges).toEqual([]);expect(change).toHaveBeenCalledTimes(2);
+  });
 });

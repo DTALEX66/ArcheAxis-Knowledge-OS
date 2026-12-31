@@ -1,0 +1,126 @@
+{
+  "approved_source_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
+  "assets": {
+    "wave": {
+      "original_bytes": 1746377,
+      "original_sha256": "2a1cebc74c3abdb99bb32da3815ff8927be5edb4a3568e39a38b5ff5cce5b3b8",
+      "compact_bytes": 78667,
+      "compact_sha256": "d5c7c68bd3aba33351b78e5519be27da115991b8c1a3f60ba4515a1ada2509e1",
+      "source": "independent built-in image_gen original raster, center crop/downsample to 480×270 and adaptive 256-color palette transmission, WebP quality92",
+      "size": [
+        480,
+        270
+      ],
+      "path": "mobile/assets/wave.webp",
+      "bytes": 21364,
+      "sha256": "5d5df32c7b5aef9ae1ad664b410dcc7d4b88243d547aec37c690d1b24f1cd583"
+    },
+    "arch": {
+      "original_bytes": 1813941,
+      "original_sha256": "b0b11e7ee64a24e632973f520a73f7d0db246dc0bf3398c51afdbcb2623e4be1",
+      "compact_bytes": 88441,
+      "compact_sha256": "92296c9d829551958260738e5aaf1da2bb3c7a99f6b3b8d77ec8fc637b7a8b38",
+      "source": "independent built-in image_gen original raster, center crop/downsample to 480×270 and adaptive 256-color palette transmission, WebP quality92",
+      "size": [
+        480,
+        270
+      ],
+      "path": "mobile/assets/arch.webp",
+      "bytes": 24062,
+      "sha256": "158cf5354f8e471d63d289c3e5ec7b60e7da10f77fdb35d01940b7cdebd7c3c6"
+    },
+    "leaf": {
+      "original_bytes": 1737757,
+      "original_sha256": "51622a16efcda79153c1d2e03289b960e83e80a288ee9518402564a652bd5d12",
+      "compact_bytes": 65824,
+      "compact_sha256": "35da77fdd4a775ff7ef931edbf199b843e3d8f4d65c0267b34f94caf1611f203",
+      "source": "independent built-in image_gen original raster, center crop/downsample to 480×270 and adaptive 256-color palette transmission, WebP quality92",
+      "size": [
+        480,
+        270
+      ],
+      "path": "mobile/assets/leaf.webp",
+      "bytes": 15492,
+      "sha256": "8bdecfb757fbf61dcf5c9fc5f17950e9e94790ef0f9975b880e5c9cf56ebc254"
+    },
+    "city": {
+      "original_bytes": 1683439,
+      "original_sha256": "2dedf20eb205af0652f8b99319614be47efe846e87e39ecffe79deafe9519e50",
+      "compact_bytes": 77821,
+      "compact_sha256": "f1d41ac63473e7874fe0e7dd2a13f600f6e0dbc3cc5ef5073696f7ae79bb4011",
+      "source": "independent built-in image_gen original raster, center crop/downsample to 480×270 and adaptive 256-color palette transmission, WebP quality92",
+      "size": [
+        480,
+        270
+      ],
+      "path": "mobile/assets/city.webp",
+      "bytes": 19976,
+      "sha256": "da8a57f5c064c59e2017da36a276b95fd4f95100c3a537263fdea6fe916cdfb1"
+    },
+    "sea": {
+      "source": "frontend/src/assets/tide/sea.webp",
+      "source_sha256": "85bcdc0efb9b892b7dc9ad7b79d6822990d45606abc55fa9770d400b70f718f7",
+      "size": [
+        2400,
+        600
+      ],
+      "path": "mobile/assets/sea.webp",
+      "bytes": 1768636,
+      "sha256": "e6586d880b60d38a7ae681f32ce2c0df4744b43d8def03a013d04c3e213ba731",
+      "decoded_rgb_sha256": "598eeb06e740bfa437d378cccab24449f1eb69e4004d0611f1817c6f19cb8ff7",
+      "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
+    },
+    "night": {
+      "source": "frontend/src/assets/tide/night.webp",
+      "source_sha256": "a9e57d6a7fa17ef3e123782527dc826359c8295ae1ebedf0d87d48c8d6b48964",
+      "size": [
+        2400,
+        600
+      ],
+      "path": "mobile/assets/night.webp",
+      "bytes": 1689526,
+      "sha256": "883ac2a8ab5c76fed3957f9676dbf0cb71a9af3976296e120c2a3df2f3839003",
+      "decoded_rgb_sha256": "756693c74e1dbf46036c3fec31eb529b9e290c334e0f1df197d245c2181156b0",
+      "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
+    },
+    "lake": {
+      "source": "frontend/src/assets/sideglass/approved-lake-orbit.png",
+      "source_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
+      "size": [
+        1672,
+        941
+      ],
+      "path": "mobile/assets/lake.webp",
+      "bytes": 1179220,
+      "sha256": "59c9acb2110f77e706780fb2f7fa2c4cc7829273958b1464a202a160589ef428",
+      "decoded_rgb_sha256": "2a05d262e00f6cc61acaa6634f5e0ab2f1c893d7b05d333266a6554df1847268",
+      "method": "current desktop authority decoded RGB -> lossless WebP; exact dimensions and decoded RGB pixels, no recolor or crop"
+    }
+  },
+  "note": "Four independent generated assets retain original and compact intermediate hashes. The raw originals are not in this tree. The three current desktop derivatives are lake (approved wallpaper), sea and night (classic backgrounds). The replaced mobile crops below are historical only.",
+  "authority": "SUP-044 / OWNER-MOBILE-FROM-DESKTOP-20261227",
+  "manifest_sha256": "9838f24614b85222b58d693bcd26e5953c3c6451be653aa0f482d63be23d8284",
+  "previous_recorded_manifest_sha256": "74f698910f7cdcde6ec393d3b28edb9d899b6d568b0be275b200a5869d4284ff",
+  "replaced_mobile_wallpaper_history": {
+    "sea": {
+      "source": "Approved wallpaper mobile technical crop",
+      "size": [
+        1200,
+        752
+      ],
+      "path": "mobile/assets/sea.webp",
+      "bytes": 58850,
+      "sha256": "251b668eec195e1f1be2dbf0bc4e3e8947966bfa1e38e6defa54474342671004"
+    },
+    "night": {
+      "source": "Approved wallpaper mobile technical crop with midnight grade",
+      "size": [
+        1200,
+        752
+      ],
+      "path": "mobile/assets/night.webp",
+      "bytes": 37602,
+      "sha256": "28ef6725fe1325d7d8146583209fd92fbdf8fec6265ac7e2907e44a1406d0c77"
+    }
+  }
+}

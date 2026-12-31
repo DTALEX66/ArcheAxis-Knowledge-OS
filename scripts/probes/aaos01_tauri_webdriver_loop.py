@@ -562,6 +562,153 @@ def wait_for_native_frontend(js, launch_attempt, *, timeout=30):
         time.sleep(min(.15, remaining))
 
 
+def verify_default_native_viewport(js, launch_attempt, required):
+    """Measure the real installed WebView; never resize/emulate its viewport."""
+    observed = js(r"""
+const v=document.defaultView,s=v.screen;
+return {
+  logical_client:{width:v.innerWidth,height:v.innerHeight},
+  outer_css:{width:v.outerWidth,height:v.outerHeight},
+  screen_css:{width:s.width,height:s.height},
+  available_screen_css:{width:s.availWidth,height:s.availHeight},
+  device_pixel_ratio:v.devicePixelRatio
+};
+""")
+    evidence = {
+        "scope": "NATIVE_DEFAULT_VIEWPORT_PRECONDITION_ONLY",
+        "required_logical_client": {"width": required[0], "height": required[1]},
+        # Match the formal host's normal-window decoration/taskbar margins
+        # (src-tauri/src/main.rs: startup_window_size).
+        "required_startup_work_area": {"width": required[0] + 64, "height": required[1] + 96},
+        "measurement": observed,
+        "status": "INVALID_MEASUREMENT",
+    }
+    launch_attempt["default_viewport"] = evidence
+    client = observed.get("logical_client", {}) if isinstance(observed, dict) else {}
+    width, height = client.get("width"), client.get("height")
+    if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
+        raise RuntimeError("Installed native viewport measurement invalid")
+    if width < required[0] or height < required[1]:
+        available = observed.get("available_screen_css", {})
+        work_width, work_height = available.get("width"), available.get("height")
+        if (type(work_width) is not int or type(work_height) is not int
+                or work_width <= 0 or work_height <= 0):
+            evidence["status"] = "VIEWPORT_UNAVAILABLE_UNCLASSIFIED"
+        elif work_width < required[0] + 64 or work_height < required[1] + 96:
+            evidence["status"] = "ENVIRONMENT_VIEWPORT_UNAVAILABLE"
+        else:
+            # Sufficient observed screen area but a too-small actual WebView
+            # must remain a distinct window/probe failure, not a runner excuse.
+            evidence["status"] = "NATIVE_VIEWPORT_MISMATCH"
+        raise RuntimeError(
+            f"Installed default viewport {evidence['status']}: actual {width}x{height}, "
+            f"requires at least {required[0]}x{required[1]} logical client pixels; "
+            "see actual screen/work-area measurement (SUP-043/SUP-049)"
+        )
+    evidence["status"] = "PASS"
+    return evidence
+
+
+def verify_installed_brand(js, wait, click, screenshot, phase, window):
+    """Check the shipped lockup and symbol by real rail/theme clicks, then restore the initial state."""
+    sample = r"""
+const shell=document.querySelector('.app-shell[data-knowledge-sidebar="true"]');
+const rail=shell?.querySelector('aside.fusion-knowledge-sidebar[aria-label="主侧栏"]');
+const images=rail?.querySelectorAll('.knowledge-brand-row > button.fusion-brand picture img.aaos-brand-mark');
+const img=images?.length===1?images[0]:null;
+const control=rail?.querySelector('button.knowledge-rail-collapse');
+if(!img||!control||!img.currentSrc)return null;
+const button=img.closest('button'), r=img.getBoundingClientRect(), box=rail.getBoundingClientRect();
+const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+const visible=button.contains(hit)&&r.left>=Math.max(0,box.left)-0.5&&r.top>=Math.max(0,box.top)-0.5&&
+ r.right<=Math.min(innerWidth,box.right)+0.5&&r.bottom<=Math.min(innerHeight,box.bottom)+0.5&&
+ img.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&!img.closest('[hidden],[inert],[aria-hidden="true"]');
+const collapsed=shell.dataset.knowledgeRailCollapsed==='true';
+const style=getComputedStyle(img);
+const transparent=[img,img.parentElement,button].every(el=>{
+ const s=getComputedStyle(el);
+ return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'&&s.boxShadow==='none'&&
+   s.filter==='none'&&s.opacity==='1'&&s.mixBlendMode==='normal'&&s.clipPath==='none'&&
+   !el.hasAttribute('data-aaos-wall-readable')&&!el.hasAttribute('data-aaos-backdrop-guard');
+});
+return {theme:document.documentElement.dataset.aaosTheme,collapsed,visible,transparent,fit:style.objectFit,
+ paint:[style.filter,style.opacity,style.mixBlendMode],
+ button:!control.disabled&&control.getAttribute('aria-expanded')===String(!collapsed)?control.getAttribute('aria-label'):null,
+ decoded:img.complete&&img.naturalWidth>0&&img.naturalHeight>0,natural:[img.naturalWidth,img.naturalHeight],
+ asset:new URL(img.currentSrc).pathname.split('/').pop(),size:[r.width,r.height],position:[r.x,r.y],
+ client:[innerWidth,innerHeight],page:shell.dataset.cabinPage};
+"""
+    rows = []
+    for theme, collapsed, trigger in (("white", False, None), ("white", True, "折叠主侧栏"),
+                                      ("black", True, "切换到暗黑主题"), ("black", False, "展开主侧栏"),
+                                      ("white", False, "切换到纯白主题")):
+        if trigger:
+            click(f"//button[@aria-label='{trigger}']")
+        expected = [639, 545] if collapsed else [1772, 557]
+        asset = "AAOS-Icon" if collapsed else "AAOS-Lockup"
+        wait("const s=(()=>{" + sample + "})();return !!s&&s.visible&&s.decoded&&s.theme===" +
+             json.dumps(theme) + "&&s.collapsed===" + json.dumps(collapsed) +
+             "&&s.natural[0]===" + str(expected[0]) + "&&s.natural[1]===" + str(expected[1]) + ";")
+        value = js(sample)
+        if not (value and value["theme"] == theme and value["collapsed"] is collapsed
+                and value["button"] == ("展开主侧栏" if collapsed else "折叠主侧栏")
+                and value["decoded"] is True and value["visible"] is True and value["fit"] == "contain"
+                and value.get("paint") == ["none", "1", "normal"] and value.get("transparent") is True
+                and value["natural"] == expected and min(value["size"]) > 0
+                and re.fullmatch(asset + r"(?:-[\w-]+)?\.png", value["asset"])
+                and value["client"] == window["client"] and value["page"] == window["page"]):
+            raise RuntimeError(f"Installed sidebar mark mismatch: {phase} {theme} {asset}: {value}")
+        rows.append(value)
+        if len(rows) <= 4:
+            width, height = window["client"]
+            suffix = "" if len(rows) == 1 else f"-{theme}-{asset}"
+            screenshot(f"installed-{phase}-{width}x{height}{suffix}.png")
+    return rows
+
+
+def verify_installed_viewports(js, wait, click, screenshot, launch_attempt, authority):
+    """Drive the product's own fullscreen control and read back the real native window."""
+    evidence = {"status": "INCOMPLETE", "observations": []}
+    launch_attempt["installed_viewports"] = evidence
+    for phase, fullscreen in (("default", False), ("fullscreen", True), ("restored", False)):
+        width, height = authority.FULLSCREEN_VIEWPORT if fullscreen else authority.DEFAULT_VIEWPORT
+        expected_label = "退出全屏" if fullscreen else "进入全屏"
+        if phase != "default":
+            trigger = "进入全屏" if fullscreen else "退出全屏"
+            click(f"//button[@aria-label='{trigger}']")
+        wait(f"""
+const buttons=document.querySelectorAll('button[aria-label="{expected_label}"]');
+const b=buttons[0],r=b?.getBoundingClientRect();
+return buttons.length===1&&!b.disabled&&r.width>0&&r.height>0&&
+  b.getAttribute('aria-pressed')==='{str(fullscreen).lower()}'&&
+  innerWidth==={width}&&innerHeight==={height};
+""")
+        observed = js(r"""
+const w=window.__TAURI__.window.getCurrentWindow();
+return Promise.all([w.isFullscreen(),w.isMaximized(),w.isMinimized(),w.isVisible(),
+  w.innerSize(),w.scaleFactor(),w.outerPosition()]).then(([full,maximized,minimized,visible,size,scale,pos])=>({
+  full,maximized,minimized,visible,scale,position:[pos.x,pos.y],physical:[size.width,size.height],
+  screen:[screen.width,screen.height],client:[innerWidth,innerHeight],dpr:devicePixelRatio,
+  page:document.querySelector('main[aria-label="当前空间内容"] > [data-current-page-id]')?.dataset.currentPageId
+}));
+""")
+        evidence["observations"].append({"phase": phase, "window": observed})
+        if not (observed["full"] is fullscreen and observed["visible"] is True
+                and observed["minimized"] is False and (fullscreen or observed["maximized"] is False)
+                and observed["screen"] == list(authority.FULLSCREEN_VIEWPORT)
+                and observed["client"] == [width, height] and observed["dpr"] == observed["scale"] > 0
+                and observed["physical"] == [round(n * observed["scale"]) for n in (width, height)]
+                and observed.get("page") and observed["page"] == evidence["observations"][0]["window"]["page"]):
+            raise RuntimeError(f"Installed {phase} window failed native/CSS readback")
+        if phase == "restored":
+            if observed["position"] != evidence["observations"][0]["window"]["position"]:
+                raise RuntimeError("Fullscreen exit did not restore the installed window position")
+        else:
+            evidence["observations"][-1]["brand"] = verify_installed_brand(
+                js, wait, click, screenshot, phase, observed)
+    evidence["status"] = "PASS"
+
+
 def compatible_edge_versions(driver_version: str, runtime_version: str) -> bool:
     """Microsoft requires matching major/minor/build; patch updates are compatible.
 
@@ -696,10 +843,17 @@ def navigate_compatibility_space(js, wait, space: str) -> None:
     # The reference home hides the verbose ready-only notice, while recovery and
     # errors stay visible. Await the real hydrated state, not decorative copy.
     wait("return document.querySelector('.app-body')?.getAttribute('aria-busy')==='false'&&!!document.querySelector('[data-current-page-id]')")
-    headings = {"library": "资料库", "vault": "知识库", "workspace": "工作台"}
-    heading = headings[space]
+    page_id, owner = {
+        "library": ("02", ".stitch-library-browser"),
+        "vault": ("02", ".stitch-library-browser"),
+        "workspace": ("01", ".orbit-workbench"),
+    }[space]
     js("window.location.hash=arguments[0]", ["space=" + space])
-    wait("return location.hash===" + json.dumps("#space=" + space) + " && [...document.querySelectorAll('h1,h2,h3')].some(h=>h.textContent.trim()===" + json.dumps(heading) + ")")
+    active = f'.space-view[data-sideglass-active-view="true"][data-space-page="{page_id}"] {owner}'
+    wait("return location.hash===" + json.dumps("#space=" + space)
+         + " && document.querySelector('main > [data-current-page-id]')?.dataset.currentPageId===" + json.dumps(page_id)
+         + " && [...document.querySelectorAll(" + json.dumps(active) + ")].filter(n=>n.getClientRects().length"
+         + "&&!n.closest('[hidden],[inert],[aria-hidden=true]')&&n.getBoundingClientRect().width>0).length===1")
 
 
 def xpath_literal(value: str) -> str:
@@ -710,18 +864,99 @@ def xpath_literal(value: str) -> str:
     return "concat(" + ',"\'",'.join("'" + part + "'" for part in value.split("'")) + ")"
 
 
-def library_object_navigation_scope(js, wait, ui_click):
-    """Open the real product navigation drawer; DOM reads never activate hidden controls."""
-    observed = js("""const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden="true"],[inert]');
-return {trigger:visible(document.querySelector('button[aria-label="全部页面，打开产品导航"]'))||visible(document.querySelector('button[aria-label="打开产品导航"]'))};""")
+def library_object_navigation_scope(js, wait, ui_click, *, click_xpath=None):
+    """Open the live product drawer through its actual disclosure, never a hidden copy."""
+    # WebView2 may report client rects inside a closed details. Its summary
+    # is the only entry then. The same mast can already be open on re-entry.
+    observation = r"""
+const visible=n=>!!n && n.getClientRects().length>0 && !n.disabled &&
+ !n.closest('[hidden],[aria-hidden="true"],[inert],[aria-disabled="true"]') &&
+ getComputedStyle(n).visibility==='visible' && getComputedStyle(n).pointerEvents!=='none';
+const actionable=n=>{
+ if(!visible(n))return false;
+ const r=n.getBoundingClientRect(),v=document.defaultView;
+ const x=r.left+r.width/2,y=r.top+r.height/2;
+ if(!(r.width>0&&r.height>0&&x>=0&&y>=0&&x<v.innerWidth&&y<v.innerHeight))return false;
+ const hit=document.elementFromPoint(x,y);
+ return !!hit&&(hit===n||n.contains(hit));
+};
+const fusions=document.querySelectorAll('.app-shell[data-fusion-workspace]');
+if(!fusions.length)return {trigger:visible(document.querySelector('button[aria-label="全部页面，打开产品导航"]'))||
+ visible(document.querySelector('button[aria-label="打开产品导航"]'))};
+const fusion=fusions.length===1?fusions[0]:null;
+const rails=fusion?.querySelectorAll('nav.fusion-rail[aria-label="工作区入口"]');
+const rail=rails?.length===1?rails[0]:null;
+const centers=rail?.querySelectorAll('details.orbit-utilities[data-workspace-status-center]');
+const center=centers?.length===1?centers[0]:null;
+const buttons=rail?.querySelectorAll('button[aria-label="全部页面，打开产品导航"]');
+const button=buttons?.length===1?buttons[0]:null;
+const summaries=center?.querySelectorAll(':scope > summary[aria-keyshortcuts="Control+Alt+J"]');
+const summary=summaries?.length===1?summaries[0]:null;
+// The desktop sidebar keeps the real product-navigation button directly in
+// its rail; the independent workspace-status disclosure is in the header.
+const direct=visible(rail)&&!!button&&centers?.length===0&&!button.closest('details');
+if(direct)return {fusion:true,mode:'direct',opened:false,trigger:visible(button),
+ actionable:actionable(button),ready:actionable(button)};
+const owned=visible(rail)&&visible(summary)&&button?.closest('details')===center;
+return {fusion:true,mode:'disclosed',opened:!!center?.open,trigger:!!owned&&(!center.open||visible(button)),
+ actionable:!!owned&&(center.open?actionable(button):actionable(summary)),
+ ready:!!owned&&center.open&&actionable(button)&&!button.closest('details:not([open])')};
+"""
+    observed = js(observation)
     assert observed["trigger"], "Compact object navigation has no visible product navigation trigger"
     # Radix unmounts the previous drawer; never dispatch the trigger under a closing overlay.
     wait("return !document.querySelector('.ui-navigation-drawer')")
-    ui_click("全部页面")
+    if observed.get("fusion"):
+        # Rects alone may describe a control beyond the actual client area.
+        # Re-observe after any closing drawer, and fail before dispatching input.
+        observed = js(observation)
+        assert observed["trigger"] and observed["actionable"], "Product navigation control is not hit-reachable in the actual viewport"
+        assert click_xpath is not None, "Native disclosure control unavailable"
+        rail = ("//*[@data-fusion-workspace and contains(concat(' ',normalize-space(@class),' '),' app-shell ')]"
+                "//nav[@aria-label='工作区入口' and contains(concat(' ',normalize-space(@class),' '),' fusion-rail ')]")
+        if observed["mode"] == "direct":
+            wait("const nav=(()=>{" + observation + "})();return nav.mode==='direct'&&nav.ready===true")
+            click_xpath(rail + "//button[@aria-label='全部页面，打开产品导航' and not(ancestor::details)]")
+        else:
+            assert observed["mode"] == "disclosed", "Unknown product navigation owner"
+            owner = rail + "//details[@data-workspace-status-center]"
+            if not observed["opened"]:
+                click_xpath(owner + "[not(@open)]/summary[@aria-keyshortcuts='Control+Alt+J']")
+            wait("const nav=(()=>{" + observation + "})();return nav.mode==='disclosed'&&nav.ready===true")
+            click_xpath(owner + "[@open]//button[@aria-label='全部页面，打开产品导航']")
+    else:
+        ui_click("全部页面")
     wait("""const drawer=document.querySelector('.ui-navigation-drawer');
 return !!drawer&&drawer.getClientRects().length>0&&
 drawer.querySelectorAll('ul[aria-label="资料库对象导航"] button').length===4;""")
     return "//*[@role='dialog' and contains(@class,'ui-navigation-drawer')]//ul[@aria-label='资料库对象导航']"
+
+
+def activity_center_state(expanded: bool) -> str:
+    """Identify both the active disclosure and its real embedded activity owner."""
+    return "const expected=" + json.dumps(expanded) + r""";
+const centers=document.querySelectorAll('details[data-workspace-status-center]');
+if(centers.length!==1)return false;
+const center=centers[0];
+const summaries=center.querySelectorAll(':scope > summary[aria-keyshortcuts="Control+Alt+J"]');
+const activities=center.querySelectorAll('section.workspace-activity-summary[aria-label="资料处理状态"]');
+const visible=n=>!!n&&n.getClientRects().length>0&&getComputedStyle(n).visibility==='visible'&&
+ !n.closest('[hidden],[inert],[aria-hidden="true"]');
+return center.open===expected && summaries.length===1 && visible(summaries[0]) &&
+ activities.length===1 && !!activities[0].querySelector('[role="status"]') &&
+ (!expected || visible(activities[0]));
+"""
+
+
+def unconfigured_check_report(label: str) -> str:
+    assert label in ("识别忠实度", "专业依据")
+    return "const label=" + json.dumps(label) + r""";
+const panel=document.querySelector('section[aria-label="内容核验"]');
+const dimension=panel?.querySelector('section[aria-label="'+label+'"]');
+return [...(panel?.querySelectorAll(':scope > [role="status"]')??[])].some(n=>
+ n.textContent==='执行回执未确认，请先读回版本记录。正文仍可保存。') &&
+ [...(dimension?.querySelectorAll('button')??[])].some(b=>!b.disabled&&b.textContent==='明确执行核验');
+"""
 
 
 def navigation_button_selector(text: str, scope: str = "") -> str:
@@ -739,7 +974,7 @@ def probe_environment():
     paths = launcher.layout(REPO, "webdriver-" + uuid.uuid4().hex[:12])
     env = dict(os.environ)
     env.update(launcher.prepare(paths))
-    return paths, env
+    return paths, env, launcher
 
 
 def installation_limitation(installer) -> str:
@@ -1422,34 +1657,103 @@ def installed_format_readback(bridge, proofs):
             assert bridge("job_output", {"job_id": proof["job_id"], "kind": kind}) == value
 
 
-def installed_epub_reader(bridge, js, wait, ui_click, proof, *, cite):
-    """Actual product Reader and persisted locator; no DOM injection or mocked bridge."""
-    navigate_compatibility_space(js, wait, "workspace")
-    navigate_compatibility_space(js, wait, "library")
-    wait("return [...document.querySelectorAll('[aria-label=\"保留原件\"] button')].some(b=>b.textContent==='g3-known.epub')")
-    ui_click("g3-known.epub", "//nav[@aria-label='保留原件']")
-    wait("return [...document.querySelectorAll('h2,h3,h4')].some(h=>h.textContent==='EPUB 章节段落') && document.body.textContent.includes('Chapter body 42')")
+def installed_epub_reader(bridge, js, wait, ui_click, proof, *, cite, click_xpath, ui_type):
+    """Use the formal P02 list and P03 Reader. Restore a citation, not a page number."""
+    visible = """
+const visible=n=>!!n&&n.getClientRects().length>0&&!n.disabled&&
+ !n.closest('[hidden],[inert],[aria-hidden="true"]')&&
+ !n.parentElement?.closest('details:not([open])')&&getComputedStyle(n).visibility==='visible';
+"""
+    def ready(selector, condition="true"):
+        wait(visible + "const nodes=document.querySelectorAll(" + json.dumps(selector) + ");"
+             "const n=nodes[0];return nodes.length===1&&visible(n)&&(" + condition + ");")
+
+    wait("return document.querySelector('.app-body')?.getAttribute('aria-busy')==='false'"
+         "&&!!document.querySelector('[data-current-page-id]')")
+    active = '[data-sideglass-active-view="true"]'
+    rail = 'nav.fusion-rail[aria-label="工作区入口"]'
+    for page in ("01", "02"):
+        ready(rail + f' button[data-page-id="{page}"]')
+        click_xpath(f"//nav[@aria-label='工作区入口']//button[@data-page-id='{page}']")
+        ready(active + f'[data-space-page="{page}"]')
+
+    library = active + '[data-space-page="02"] [data-stitch-library="library"]'
+    list_xpath = "//*[@data-sideglass-active-view='true' and @data-space-page='02']//*[@data-stitch-library='library']"
+    # Explicit object navigation leaves the retained full-originals view;
+    # this keyboard journey intentionally tests the loaded-document filter.
+    ui_click("已保存文档", library_object_navigation_scope(js, wait, ui_click, click_xpath=click_xpath))
+    search = library + ' input[aria-label="筛选已加载文档标题与来源"]'
+    ready(search)
+    if js("return [...document.querySelectorAll(arguments[0])].some(b=>b.textContent.trim()==='清除全部筛选')",
+          [library + " .stitch-library-results button"]):
+        ui_click("清除全部筛选", list_xpath)
+    ready(search, "n.value===''")
+    name = "g3-known.epub"
+    original = proof["original"]
+    assert original["source_id"] == proof["source_id"] and original["name"] == name
+    assert hashlib.sha256(base64.b64decode(original["content_base64"], validate=True)).hexdigest() == original["sha256"]
+    label = "打开原件 " + name + " · " + original["sha256"][:12]
+    source = library + ' section[aria-label="原件"] button[data-open-row][aria-label="' + label + '"]'
+    # More than five imports put earlier originals in a closed disclosure.
+    # Filter using the real field, navigate with the keyboard, then click the exact result.
+    ui_type(search, name)
+    ready(search, "n.value===" + json.dumps(name))
+    ready(source)
+    ui_type(search, "\ue015")  # WebDriver ArrowDown
+    ready(source, "document.activeElement===n")
+    click_xpath(list_xpath + "//section[@aria-label='原件']//button[@data-open-row and @aria-label=" + xpath_literal(label) + "]")
+
+    reader = active + '[data-space-page="03"] [data-stitch-library="reader"] [aria-label="同源知识整理"]'
+    reader_xpath = ("//*[@data-sideglass-active-view='true' and @data-space-page='03']"
+                    "//*[@data-stitch-library='reader']//*[@aria-label='同源知识整理']")
+    ready(reader + " .reader-original-title h3", "n.textContent.trim()===" + json.dumps("来源 " + name))
+    ui_click("解析原件并整理为知识候选", reader_xpath)
     position = proof["epub_position"]
-    assert js("return document.body.textContent.includes(arguments[0])", [position["path"]])
-    scope = "//p[normalize-space(.)='Chapter body 42']/parent::div"
+    assert proof["epub_value"] == "Chapter body 42" and position["job_id"] == proof["job_id"]
+    assert position["result_sha256"] == proof["outputs"]["loss_report"]["metadata"]["sha256"]
+    caption = f"第 {position['chapter']} 章 / 段落 {position['paragraph']} · {position['path']}"
+    paragraphs = reader + " p[data-epub-focused]"
+    wait(visible + "const nodes=[...document.querySelectorAll(" + json.dumps(paragraphs) + ")];"
+         "return nodes.filter(n=>visible(n)&&n.textContent==='Chapter body 42'&&"
+         "n.previousElementSibling?.textContent.trim()===" + json.dumps(caption) + "&&"
+         "n.closest('section')?.querySelector('h2')?.textContent==='EPUB 章节段落').length===1;")
+    scope = reader_xpath + "//p[@data-epub-focused and normalize-space(.)='Chapter body 42']/parent::div"
+    before = bridge("anchors_list", {"source_id": proof["source_id"]})["anchors"]
     if cite:
         ui_click("引用 EPUB 段落", scope)
-        wait("return document.body.textContent.includes('段落与解析回执关联已校验')")
-        anchors = bridge("anchors_list", {"source_id": proof["source_id"]})["anchors"]
-        candidates = [anchor for anchor in anchors if all(json.loads(anchor["position"]).get(key) == value for key, value in position.items())]
-        assert len(candidates) == 1
-        anchor = candidates[0]
-        assert anchor["source_id"] == proof["source_id"] and anchor["source_revision"] == proof["original"]["sha256"]
-        assert anchor["location_status"] == "located"
-        assert json.loads(anchor["position"])["checksum"] == hashlib.sha256(proof["epub_value"].encode()).hexdigest()
+        wait(visible + "return [...document.querySelectorAll(" + json.dumps(reader + ' [role="status"]') + ")]"
+             ".some(n=>visible(n)&&n.textContent.includes('段落与解析回执关联已校验'));")
+    anchors = bridge("anchors_list", {"source_id": proof["source_id"]})["anchors"]
+    candidates = [a for a in anchors if all(json.loads(a["position"]).get(k) == v for k, v in position.items())]
+    assert len(candidates) == 1
+    anchor = candidates[0]
+    assert anchor["source_id"] == proof["source_id"] and anchor["source_revision"] == original["sha256"]
+    assert anchor["location_status"] == "located"
+    assert json.loads(anchor["position"])["checksum"] == hashlib.sha256(proof["epub_value"].encode()).hexdigest()
+    resolved = bridge("anchor_resolve", {"source_id": proof["source_id"], "anchor_id": anchor["anchor_id"]})
+    assert resolved["status"] == "CURRENT" and resolved["scope"] == "locator_provenance_only"
+    assert resolved["source_revision"] == resolved["current_source_revision"] == original["sha256"]
+    assert all(resolved[k] == anchor[k] for k in ("source_id", "anchor_id", "position"))
+    if cite:
+        assert anchor["anchor_id"] not in {a["anchor_id"] for a in before}
         proof["epub_anchor"] = anchor
+        proof["epub_resolution"] = resolved
         ui_click("定位 EPUB 段落", scope)
     else:
-        anchors = bridge("anchors_list", {"source_id": proof["source_id"]})["anchors"]
-        assert proof["epub_anchor"] in anchors
-        ui_click("来源引用", "//aside[@aria-label='来源版本证据']")
-    wait("return document.querySelector('[data-epub-focused=\"true\"]')?.textContent==='Chapter body 42'")
-    assert js("return document.querySelector('[data-epub-focused=\"true\"]')?.textContent") == proof["epub_value"]
+        assert proof["epub_anchor"] == anchor and anchor in before
+        assert proof["epub_resolution"] == resolved
+        saved = reader + " .reader-original-title details[data-section=anchors]"
+        saved_xpath = reader_xpath + "//details[@data-section='anchors']"
+        ready(saved)
+        if not js("return document.querySelector(arguments[0]).open", [saved]):
+            click_xpath(saved_xpath + "/summary")
+        ready(saved, "n.open&&[...n.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent.trim()==='来源引用').length===1")
+        ui_click("来源引用", saved_xpath)
+
+    focused = reader + ' p[data-epub-focused="true"]'
+    ready(focused, "document.activeElement===n&&n.textContent==='Chapter body 42'")
+    assert js("return document.querySelector(arguments[0]).textContent", [focused]) == proof["epub_value"]
+    assert bridge("anchors_list", {"source_id": proof["source_id"]})["anchors"] == anchors
 
 
 def installed_remaining_matrix(bridge, bridge_status, repo, records):
@@ -1670,7 +1974,7 @@ def synthetic_course_loop(bridge, bridge_status, js, wait, ui_click, ui_type, sc
         "negative_unaccepted_status": unaccepted["status"], "negative_missing_status": missing["status"]}
 
 
-def synthetic_template_pagination(bridge, js, wait, ui_click, screenshot):
+def synthetic_template_pagination(bridge, js, wait, ui_click, screenshot, *, click_xpath):
     """501 authored objects through the real finite bridge and canonical writer."""
     baseline = bridge("documents_list")["snapshot_count"]
     metadata = {"schema":"archeaxis.template/v1","template_id":"T1","discipline_id":"math",
@@ -1695,7 +1999,7 @@ def synthetic_template_pagination(bridge, js, wait, ui_click, screenshot):
     saved = bridge("document_draft", {"document_id":linker["document_id"],"body":{"expected_version":1,"editor_json":editor}})
     assert saved["version"] == 2
     ui_click("资料库")
-    js("document.querySelector('.template-launcher summary').click();")
+    click_xpath("//details[@class='template-launcher' and not(@open)]/summary")
     wait("return document.querySelector('[aria-label=\"已保存模板\"]')?.querySelectorAll('button').length===501", seconds=60)
     ui_click(target["title"] + " · v1", "//nav[@aria-label='已保存模板']")
     wait("return document.querySelector('[aria-label=\"反向引用\"]')?.textContent.includes(" + json.dumps(linker["title"]) + ")")
@@ -1774,8 +2078,12 @@ def main():
     parser.add_argument("--ui-original-text-citations", action="store_true", help="Actual TXT/MD original Ctrl+A selection, byte range and restart resolution")
     parser.add_argument("--installed-openmaic-ui-receipt", type=Path,
                         help="Independent installed OpenMAIC loopback generation, native fixed scene reading, position and quiz submission with cold reopening")
+    parser.add_argument("--installed-source-binding", nargs=2, metavar=("IDENTITY", "SHA256"),
+                        help="Local pinned installer identity for the installed build readback")
     parser.add_argument("--installed-draft-conflict-loop", action="store_true", help="Independent installed synthetic initialization + trusted UI 409 recovery; no Owner qualification")
     parser.add_argument("--grouped-common-owner-loop", action="store_true", help="Current grouped UI authored TXT/MD journey; bridge reads only, no Owner signoff")
+    parser.add_argument("--verify-installed-viewports", action="store_true",
+                        help="Verify the installed default, real fullscreen and restored window")
     parser.add_argument("--grouped-pointer-navigation", action="store_true", help="Observe one native pointer navigation after restart, without keyboard substitution")
     parser.add_argument("--grouped-review-ack-loss", action="store_true", help="Synthetic ACK loss after real review persistence, with two cold restarts")
     parser.add_argument("--grouped-multi-review-ack-loss", action="store_true", help="Two native UI review journals, explicit selection and independent exact-body recovery")
@@ -1814,6 +2122,8 @@ def main():
     parser.add_argument("--material-companion-actual-model", action="store_true", help="Explicit actual model opt-in only for an independent material/companion mode")
     parser.add_argument("--material-companion-model", help="Explicit authorized local model for independent material/companion; no global provider changes")
     args = parser.parse_args()
+    if args.verify_installed_viewports and not (args.installer and args.grouped_common_owner_loop):
+        parser.error("installed viewport checks require the installed grouped journey")
     if bool(args.v3_seed_receipt) != bool(args.v3_seed_receipt_sha256):
         parser.error("V3 seed receipt and its explicit SHA-256 are required together")
     if args.v3_seed_receipt and not args.v3_consumer_loop:
@@ -1827,8 +2137,11 @@ def main():
             parser.error("V3 consumers require an exact candidate --build-receipt")
         if any(os.environ.get(key) == "1" for key in ("AAOS01_TEACHING_DRAFT_ONLY", "AAOS01_LEARNING_DRAFT_ONLY")):
             parser.error("V3 consumers cannot mix inherited draft isolation modes")
+    if args.installed_source_binding and not args.installed_openmaic_ui_receipt:
+        parser.error("source binding requires the installed OpenMAIC journey")
     if args.installed_openmaic_ui_receipt:
-        common = {"host", "driver", "native_driver", "session_timeout", "installer", "installed_openmaic_ui_receipt"}
+        common = {"host", "driver", "native_driver", "session_timeout", "installer",
+                  "installed_openmaic_ui_receipt", "installed_source_binding"}
         if not args.installer or any(value for key, value in vars(args).items() if key not in common):
             parser.error("installed OpenMAIC UI must bind the installer and cannot mix other journeys or model options")
         if any(os.environ.get(key) == "1" for key in ("AAOS01_TEACHING_DRAFT_ONLY", "AAOS01_LEARNING_DRAFT_ONLY")):
@@ -1887,7 +2200,7 @@ def main():
     tools = REPO / ".project-local/task-runtime/aaos01-tools"
     driver = (args.driver or tools / "tauri-driver-2.1.0/bin/tauri-driver.exe").resolve()
     edge = (args.native_driver or tools / "edge-154.0.4258.48/msedgedriver.exe").resolve()
-    paths, env = probe_environment()
+    paths, env, run_owner = probe_environment()
     compiled_binding = {"status": "UNVERIFIED", "reason": "Candidate build binding not supplied; installation is qualified only by its parent verifier"}
     if args.build_receipt:
         launcher = load("native_probe_binding", REPO / "scripts/runtime/dev.py")
@@ -2011,15 +2324,17 @@ def main():
         value = request("POST", f"/session/{session}/element", {"using": using, "value": selector})
         return value["element-6066-11e4-a52e-4f735466cecf"]
 
+    def ui_click_xpath(selector):
+        click_current_element(request, ui_element, session, selector)
+        receipt.setdefault("ui_selectors", []).append({"action": "click", "selector": selector})
+
     def ui_click(text, scope=""):
         if not scope and text in {"资料库", "知识库"}:
             space = {"资料库": "library", "知识库": "vault"}[text]
             navigate_compatibility_space(js, wait, space)
             receipt.setdefault("ui_selectors", []).append({"action": "public_compatibility_route", "hash": "#space=" + space, "new_page_qualification": False})
             return
-        selector = navigation_button_selector(text, scope)
-        click_current_element(request, ui_element, session, selector)
-        receipt.setdefault("ui_selectors", []).append({"action": "click", "selector": selector})
+        ui_click_xpath(navigation_button_selector(text, scope))
 
     def ui_type(selector, text):
         element = ui_element("css selector", selector)
@@ -2177,6 +2492,10 @@ def main():
         assert request("GET", f"/session/{session}/window/handles"), "Actual WebDriver window missing"
         request("POST", f"/session/{session}/timeouts", {"script":30000})
         wait_for_native_frontend(js, receipt["launch_attempts"][-1])
+        if args.installer:
+            window_authority = load("native_window_authority", REPO / "scripts/window_acceptance.py")
+            verify_default_native_viewport(js, receipt["launch_attempts"][-1],
+                                           window_authority.DEFAULT_VIEWPORT)
         launch_navigation = load("launch_rendered_navigation", REPO / "scripts/probes/aaos01_grouped_owner_loop.py")
         navigation_evidence = receipt.setdefault("navigation_entry", [])
         launch_controls = launch_navigation.GroupedUI(js, wait, ui_element,
@@ -2205,6 +2524,9 @@ def main():
         version = bridge("system_version")
         assert isinstance(version, dict)
         receipt["system_version"] = version
+        if args.verify_installed_viewports and len(receipt["launches"]) == 1:
+            verify_installed_viewports(js, wait, ui_click_xpath, screenshot,
+                                       receipt["launch_attempts"][-1], window_authority)
         owned_host_records.extend(owned_process_rows(native_process_rows(), owned_host.pid))
         receipt.setdefault("windows", []).append(js("return {title:document.title,url:location.href,text:document.body.innerText}"))
 
@@ -2343,7 +2665,8 @@ def main():
             v3.installed_classroom(journey, seeds)
             v3.installed_reading(journey, seeds)
             # Distinguish candidates sharing a product version from the running host.
-            v3.installed_build_identity(journey, env["ARCHEAXIS_SOURCE_COMMIT"])
+            source = v3.installed_source_binding(host, env, *args.installed_source_binding) if args.installed_source_binding else None
+            v3.installed_build_identity(journey, env["ARCHEAXIS_SOURCE_COMMIT"], source=source)
             close_session()
             section.update(status="PASS", source=seeds["material"], fixed_scenes=seeds["scenes"],
                 generation_scope="INSTALLED_CORE_NODE_SYNTHETIC_LOOPBACK",
@@ -2548,14 +2871,19 @@ def main():
             close_session()
             receipt["ok"] = receipt["grouped_common_owner_loop"]["engineering_status"] == "PASS"
             raise _GroupedJourneyCompleteError
-        # Same-space navigation must reach real object regions without writes
-        # or a workspace remount, even before any source/document exists.
+        # Object navigation uses the formal owner, including P20 for versions.
+        # Empty object groups must be reachable without writing a placeholder.
         empty_sources = bridge("sources_list")
         empty_documents = bridge("documents_list")
-        for label, region in [("来源锚点", "来源版本证据"), ("文档版本", "文档版本导航"), ("已保存文档", "已保存文档"), ("来源原件", "保留原件")]:
-            object_scope = library_object_navigation_scope(js, wait, ui_click)
+        for label, region, section, owner in [
+            ("来源锚点", "来源锚点", "anchors", "02"), ("文档版本", "文档版本导航", "versions", "20"),
+            ("已保存文档", "已保存文档", "documents", "02"), ("来源原件", "全部原件", "sources", "02"),
+        ]:
+            object_scope = library_object_navigation_scope(js, wait, ui_click, click_xpath=ui_click_xpath)
             ui_click(label, object_scope)
-            wait(f"return document.activeElement?.getAttribute('aria-label')==={json.dumps(region)}")
+            wait(f"const el=document.activeElement;return el?.getAttribute('aria-label')==={json.dumps(region)}"
+                 f"&&el.dataset.section==={json.dumps(section)}&&el.getClientRects().length>0"
+                 f"&&el.closest('.space-view[data-sideglass-active-view=true]')?.dataset.spacePage==={json.dumps(owner)}")
         assert bridge("sources_list") == empty_sources
         assert bridge("documents_list") == empty_documents
         receipt["library_object_navigation"] = {"sections": 4, "actual_focus_verified": True, "sources_unchanged": True, "documents_unchanged": True}
@@ -2600,15 +2928,30 @@ def main():
         navigate_compatibility_space(js, wait, "workspace")
         time.sleep(0.2)
         navigate_compatibility_space(js, wait, "library")
-        wait(
-            "return [...document.querySelectorAll('button')].some(b=>b.textContent==='WebDriver证据.txt')"
-        )
-        js(
-            "[...document.querySelectorAll('button')].find(b=>b.textContent==='WebDriver证据.txt').click()"
-        )
-        wait(
-            "return document.querySelector('[aria-label=\"原件正文\"]')?.textContent.includes('中文 WebDriver 原文证据')"
-        )
+        # The dock may retain other views. Match the active product page and its
+        # actual controls; use WebDriver for every disclosure, edit and click.
+        library_css = '[data-space-page="02"][data-sideglass-active-view="true"] [data-stitch-library="library"]'
+        reader_css = '[data-space-page="03"][data-sideglass-active-view="true"] [data-stitch-library="reader"]'
+        library_path = "//*[@data-space-page='02' and @data-sideglass-active-view='true']//*[@data-stitch-library='library']"
+        reader_path = "//*[@data-space-page='03' and @data-sideglass-active-view='true']//*[@data-stitch-library='reader']"
+
+        def wait_active_control(selector, expected=None):
+            wait("const [selector,expected]=" + json.dumps([selector, expected]) + r""";
+const matches=[...document.querySelectorAll(selector)].filter(n=>expected===null||n.textContent===expected);
+const n=matches[0];
+return matches.length===1 && n.getClientRects().length>0 && !n.disabled &&
+ !n.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],details:not([open])') &&
+ getComputedStyle(n).visibility==='visible';""")
+
+        source_label = "打开原件 WebDriver证据.txt · " + imported["sha256"][:12]
+        ui_click("来源原件", library_object_navigation_scope(js, wait, ui_click, click_xpath=ui_click_xpath))
+        sources = 'section[data-section="sources"][aria-label="全部原件"]'
+        wait_active_control(f'{library_css} {sources} button[data-open-row][aria-label="{source_label}"]', "打开原件")
+        ui_click_xpath(library_path + "//section[@data-section='sources' and @aria-label='全部原件']"
+                       + f"//button[@data-open-row and @aria-label={xpath_literal(source_label)} and normalize-space(.)='打开原件']")
+        original_body = reader_css + ' pre[aria-label="并排原件正文"]'
+        wait_active_control(original_body, content.decode("utf-8"))
+        assert js("return document.querySelector(arguments[0]).textContent", [original_body]) == content.decode("utf-8")
         created = bridge(
             "document_create",
             {
@@ -2717,13 +3060,27 @@ def main():
         launch()
         receipt["explicit_working_state_recovery"] = confirm_restored_working_state(bridge, ui_click, wait, js)
         navigate_compatibility_space(js, wait, "library")
-        wait("return [...document.querySelectorAll('button')].some(b=>b.textContent==='新建原创笔记')")
+        tools_css = library_css + ' [role="group"][aria-label="资料库操作"]'
+        tools_path = library_path + "//*[@role='group' and @aria-label='资料库操作']"
+        draft_css = reader_css + ' section[aria-label="文档草稿编辑器"]'
+        editor_selector = draft_css + ' .tiptap[role="textbox"][aria-label="文档草稿"][contenteditable="true"]'
+        title_selector = reader_css + ' article[aria-label="文档正文与编辑"] .tide-reader-title > h2'
+        save_path = reader_path + "//section[@aria-label='文档草稿编辑器']//nav[@aria-label='草稿工具栏']"
+
+        def wait_note(text):
+            wait_active_control(title_selector, "原创笔记")
+            wait_active_control(editor_selector, text)
+            wait_active_control(draft_css + ' nav[aria-label="草稿工具栏"] button[data-guide="document-save"]', "保存草稿")
+            assert js("return document.querySelector(arguments[0]).textContent", [editor_selector]) == text
+
+        wait_active_control(tools_css + " button", "新建笔记")
         before_ids = {item["document_id"] for item in bridge("documents_list")["documents"]}
-        ui_click("新建原创笔记")
-        wait("return !!document.querySelector('[aria-label=\"文档草稿编辑器\"] .tiptap')")
+        ui_click("新建笔记", tools_path)
+        wait_note("")
         ordinary_text = "原创未核验内容 Golden ordinary note 731"
-        ui_type('[aria-label="文档草稿编辑器"] .tiptap', ordinary_text)
-        ui_click("保存草稿")
+        ui_type(editor_selector, ordinary_text)
+        wait_note(ordinary_text)
+        ui_click("保存草稿", save_path)
         deadline = time.monotonic() + 30
         ordinary = None
         while time.monotonic() < deadline:
@@ -2739,6 +3096,7 @@ def main():
         time.sleep(1.2)
         ordinary = bridge("document_get", {"document_id": ordinary["document_id"]})
         assert ordinary["text_projection"] == ordinary_text
+        assert ordinary["title"] == "原创笔记"
         assert ordinary["source_id"] is None and ordinary["source_revision"] is None
         assert not js("return [...document.querySelectorAll('button')].some(b=>b.textContent==='引用当前页')")
         receipt["ordinary_document_saved"] = ordinary
@@ -2746,18 +3104,24 @@ def main():
         close_session()
         launch()
         navigate_compatibility_space(js, wait, "library")
-        wait("return [...document.querySelectorAll('button')].some(b=>b.textContent==='原创笔记 · 文档')")
-        ui_click("原创笔记 · 文档")
-        wait("return document.querySelector('[aria-label=\"文档草稿编辑器\"]')?.textContent.includes('保存草稿')")
-        assert js("return document.querySelector('[aria-label=\"文档草稿编辑器\"] .tiptap').textContent") == ordinary_text
+        ui_click("已保存文档", library_object_navigation_scope(js, wait, ui_click, click_xpath=ui_click_xpath))
+        saved_list = library_css + ' nav[data-section="documents"][aria-label="已保存文档"]'
+        open_note = saved_list + ' button[data-open-row][data-context-command="read"][aria-label="打开文档 原创笔记"]'
+        wait_active_control(open_note, "打开文档")
+        assert js("""const card=document.querySelector(arguments[0]).closest('article[data-context-surface="document-card"]');
+return card?.querySelector('h4')?.textContent==='原创笔记' &&
+ card.querySelector('.stitch-document-kind')?.textContent==='文档' &&
+ card.querySelector('.stitch-document-version')?.textContent==='v'+arguments[1];""", [open_note, ordinary["version"]])
+        ui_click_xpath(library_path + "//nav[@data-section='documents' and @aria-label='已保存文档']"
+                       + "//button[@data-open-row and @data-context-command='read' and @aria-label='打开文档 原创笔记' and normalize-space(.)='打开文档']")
+        wait_note(ordinary_text)
         persisted = bridge("document_get", {"document_id": ordinary["document_id"]})
         assert persisted == ordinary
         # Actual WebDriver trusted keyboard input; no synthetic dispatchEvent.
-        editor_selector = '[aria-label="文档草稿编辑器"] .tiptap'
         editor = ui_element("css selector", editor_selector)
         request("POST", f"/session/{session}/element/{editor}/click", {})
-        wait("return document.activeElement?.matches('[aria-label=\"文档草稿编辑器\"] .tiptap')")
-        assert js("return document.querySelector('#activity-dock button[aria-keyshortcuts=\"Control+Alt+J\"]').getAttribute('aria-expanded')") == "false"
+        wait("return document.activeElement?.matches(" + json.dumps(editor_selector) + ")")
+        wait(activity_center_state(False))
         js("""window.__shortcutProof={calls:[],events:[]};
           window.__shortcutOriginalInvoke=window.__TAURI_INTERNALS__.invoke;
           window.__TAURI_INTERNALS__.invoke=function(command,args,...rest){
@@ -2767,14 +3131,16 @@ def main():
           window.__shortcutKeyObserver=e=>{if(e.key.toLowerCase()==='j')window.__shortcutProof.events.push({trusted:e.isTrusted,ctrl:e.ctrlKey,alt:e.altKey});};
           window.addEventListener('keydown',window.__shortcutKeyObserver);""")
         try:
-            for expected in ("true", "false"):
+            for expected in (True, False):
                 request("POST", f"/session/{session}/actions", {"actions": [{"type": "key", "id": "dock-shortcut", "actions": [
                     {"type": "keyDown", "value": "\ue009"}, {"type": "keyDown", "value": "\ue00a"},
                     {"type": "keyDown", "value": "j"}, {"type": "keyUp", "value": "j"},
                     {"type": "keyUp", "value": "\ue00a"}, {"type": "keyUp", "value": "\ue009"}]}]})
-                wait(f"return document.querySelector('#activity-dock button[aria-keyshortcuts=\"Control+Alt+J\"]').getAttribute('aria-expanded')==={json.dumps(expected)}")
-                assert js("return document.activeElement?.matches('[aria-label=\"文档草稿编辑器\"] .tiptap')") is True
-                assert js("return document.querySelector('[aria-label=\"文档草稿编辑器\"] .tiptap').textContent") == ordinary_text
+                wait(activity_center_state(expected))
+                active = request("GET", f"/session/{session}/element/active")
+                assert active["element-6066-11e4-a52e-4f735466cecf"] == editor, "Shortcut changed the focused editor"
+                assert js("return document.activeElement?.matches(arguments[0])", [editor_selector]) is True
+                assert js("return document.querySelector(arguments[0]).textContent", [editor_selector]) == ordinary_text
             shortcut = js("return window.__shortcutProof")
             assert len(shortcut["events"]) == 2 and all(event == {"trusted": True, "ctrl": True, "alt": True} for event in shortcut["events"])
             allowed_reads = {"sources_list", "source_jobs", "documents_list", "document_get", "system_version"}
@@ -2783,36 +3149,66 @@ def main():
             js("window.__TAURI_INTERNALS__.invoke=window.__shortcutOriginalInvoke;window.removeEventListener('keydown',window.__shortcutKeyObserver);delete window.__shortcutOriginalInvoke;delete window.__shortcutKeyObserver;delete window.__shortcutProof;")
             request("DELETE", f"/session/{session}/actions")
         assert bridge("document_get", {"document_id": ordinary["document_id"]}) == persisted
-        receipt["native_activity_shortcut"] = {"trusted_key_events": 2, "expanded_then_collapsed": True, "editor_focus_preserved": True, "text_unchanged": True, "no_api_write": True, "persisted_version_unchanged": True}
-        receipt["steps"].append("Trusted native Ctrl+Alt+J expands/collapses activity dock without losing editor focus or issuing API writes")
+        receipt["native_activity_shortcut"] = {"owner": "embedded_workspace_status_center", "trusted_key_events": 2, "expanded_then_collapsed": True, "editor_focus_preserved": True, "text_unchanged": True, "no_api_write": True, "persisted_version_unchanged": True}
+        receipt["steps"].append("Trusted native Ctrl+Alt+J expands/collapses the status center with embedded activity without losing editor focus or issuing API writes")
         receipt["steps"].append("UI original note close/relaunch readback equals persisted version")
         navigate_compatibility_space(js, wait, "vault")
-        wait("return [...document.querySelectorAll('label')].some(l=>l.textContent.includes('搜索内容'))")
-        search_input = ui_element("css selector", "form label input")
+        wait_active_control(tools_css + " button", "浏览知识账本")
+        ui_click("浏览知识账本", tools_path)
+        wait_active_control(tools_css + ' button[aria-expanded="true"]', "关闭知识账本")
+        ledger_css = library_css + ' section[aria-label="知识账本"]:not([hidden])'
+        ledger_path = library_path + "//section[@aria-label='知识账本' and not(@hidden)]"
+        search_form = ledger_css + ' form[data-section="search"]'
+        search_selector = search_form + " label input"
+        wait_active_control(search_selector)
+        assert js("return document.querySelector(arguments[0]).closest('label').textContent.trim()", [search_selector]) == "搜索内容"
+        search_input = ui_element("css selector", search_selector)
         request("POST", f"/session/{session}/element/{search_input}/value", {"text": "ordinary note 731"})
-        ui_click("搜索")
-        wait("return [...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('原创笔记 · 版本 '))")
-        ui_click(f"原创笔记 · 版本 {ordinary['version']}")
-        wait("return !!document.querySelector('[aria-label=\"内容核验\"]')")
-        assert js("return document.querySelector('[aria-label=\"文档草稿编辑器\"] .tiptap').textContent") == ordinary_text
+        assert js("return document.querySelector(arguments[0]).value", [search_selector]) == "ordinary note 731"
+        ui_click("搜索", ledger_path + "//form[@data-section='search']")
+        result_title = f"原创笔记 · 版本 {ordinary['version']}"
+        wait_active_control(ledger_css + ' ul[aria-label="普通文档列表"] button', result_title)
+        ui_click(result_title, ledger_path + "//ul[@aria-label='普通文档列表']")
+        wait_note(ordinary_text)
+
+        auxiliary = reader_css + ' [role="group"][aria-label="阅读辅助视图"]'
+        wait_active_control(auxiliary + " button[aria-controls]", "属性与引用")
+        if not js("""return [...document.querySelectorAll(arguments[0])].some(
+            n=>n.textContent==='属性与引用' && n.getAttribute('aria-expanded')==='true')""", [auxiliary + " button"]):
+            ui_click("属性与引用", reader_path + "//*[@role='group' and @aria-label='阅读辅助视图']")
+        wait_active_control(auxiliary + ' button[aria-expanded="true"]', "属性与引用")
+        inspector = reader_css + ' aside[aria-label="内容详情"]:not([hidden]) [aria-label="内容详情滚动区域"]:not([hidden])'
+        inspector_path = (reader_path + "//aside[@aria-label='内容详情' and not(@hidden)]"
+                          + "//*[@aria-label='内容详情滚动区域' and not(@hidden)]")
+        wait_active_control(inspector)
+        check_css = inspector + ' details > section[aria-label="内容核验"]'
+        check_path = inspector_path + "//details[@open]/section[@aria-label='内容核验']"
+        if not js("return document.querySelector(arguments[0])?.parentElement.open", [check_css]):
+            ui_click_xpath(inspector_path + "//details[not(@open)]/summary[normalize-space(.)='依据与修订记录']")
+        wait_active_control(check_css)
+        assert js("return document.querySelector(arguments[0]).textContent", [editor_selector]) == ordinary_text
         assert not js("return [...document.querySelectorAll('button')].some(b=>b.textContent==='接受当前候选')")
         receipt["steps"].append("UI search finds ordinary unverified document and opens existing editor without knowledge acceptance")
         for label, cloud_button, manual_summary in (
             ("识别忠实度", "申请识别云端核验", "手动记录识别核验"),
             ("专业依据", "申请专业云端核验", "手动记录专业核验"),
         ):
-            scope = f"//section[@aria-label='{label}']"
+            scope = check_path + f"//section[@aria-label='{label}']"
+            dimension_css = check_css + f' section[aria-label="{label}"]'
             summary = ui_element("xpath", f"{scope}//summary[normalize-space(.)='{manual_summary}']")
             request("POST", f"/session/{session}/element/{summary}/click", {})
+            wait_active_control(dimension_css + " button", "明确提交手动核验记录")
             ui_click("明确提交手动核验记录", scope)
-            wait(f"return document.querySelector('[aria-label=\"{label}\"]').textContent.includes('不确定 · 手动记录')")
+            wait("return document.querySelector(" + json.dumps(dimension_css) + ").textContent.includes('不确定 · 手动记录')")
             if label == "专业依据":
-                query_details = ui_element("xpath", "//section[@aria-label='内容核验']//summary[normalize-space(.)='补充核验位置与依据']")
+                query_details = ui_element("xpath", check_path + "//summary[normalize-space(.)='补充核验位置与依据']")
                 request("POST", f"/session/{session}/element/{query_details}/click", {})
-                wait("return [...document.querySelectorAll('[aria-label=\"内容核验\"] details')].some(d=>d.open&&d.querySelector('input[maxlength=\"1000\"]'))")
-                ui_type('[aria-label="内容核验"] label input[maxlength="1000"]', "synthetic public document governance evidence")
+                query_input = check_css + ' details[open] label input[maxlength="1000"]'
+                wait_active_control(query_input)
+                ui_type(query_input, "synthetic public document governance evidence")
+            wait_active_control(dimension_css + " button", cloud_button)
             ui_click(cloud_button, scope)
-            wait(f"return document.querySelector('[aria-label=\"{label}\"]').textContent.includes('等待核验 · 云端尚未执行')")
+            wait("return document.querySelector(" + json.dumps(dimension_css) + ").textContent.includes('等待核验 · 云端尚未执行')")
         checks = bridge("document_checks", {"document_id": ordinary["document_id"], "version": ordinary["version"]})
         for dimension in ("recognition_fidelity", "professional_basis"):
             entries = [item for item in checks["checks"] if item["dimension"] == dimension]
@@ -2822,19 +3218,22 @@ def main():
         receipt["ordinary_document_checks"] = checks
         receipt["steps"].append("UI separately records both manual uncertain checks and cloud pending requests; cloud remains not executed")
         for label in ("识别忠实度", "专业依据"):
-            scope = f"//section[@aria-label='{label}']"
+            scope = check_path + f"//section[@aria-label='{label}']"
+            wait_active_control(check_css + f' section[aria-label="{label}"] button', "明确执行核验")
             ui_click("明确执行核验", scope)
-            wait("return document.querySelector('[aria-label=\"内容核验\"]').textContent.includes('执行回执未确认；不会标记核验成功')")
+            wait(unconfigured_check_report(label))
             attempted = bridge("document_checks", {"document_id": ordinary["document_id"], "version": ordinary["version"]})
             assert attempted == checks, "Unconfigured preview created an attempt or changed saved annotations"
             assert not js("return !!document.querySelector('[aria-label=\"本次外发确认\"]')"), "Unconfigured preview fabricated a destination plan"
             assert bridge("document_get", {"document_id": ordinary["document_id"]}) == ordinary
         receipt["ordinary_document_unconfigured_previews"] = {"checks_unchanged": True, "attempts_created": 0}
         receipt["steps"].append("UI unconfigured previews fail without attempts, fabricated plans, cloud success or human approval; saved annotations remain intact")
-        ui_type('[aria-label="内容核验"] > label textarea', "工程样板修订理由，不构成知识认可")
-        revision_button = ui_element("xpath", "(//button[normalize-space(.)='用于下一次修订'])[1]")
+        ui_type(check_css + ' > label textarea', "工程样板修订理由，不构成知识认可")
+        revision_button = ui_element("xpath", f"({check_path}//button[normalize-space(.)='用于下一次修订'])[1]")
         request("POST", f"/session/{session}/element/{revision_button}/click", {})
-        ui_click("保存草稿")
+        wait_active_control(check_css + ' > [role="status"]', "修订理由已选定，将随下一次正文保存记录。")
+        wait_note(ordinary_text)
+        ui_click("保存草稿", save_path)
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             revised = bridge("document_get", {"document_id": ordinary["document_id"]})
@@ -2867,7 +3266,8 @@ def main():
             ui_original_text_citations(bridge, ui_click, ui_type, wait, receipt["ui_original_import_proofs"], js, ui_select_emoji)
         installed_format_import_loop(bridge,REPO,format_proofs)
         epub_proof = next(proof for proof in format_proofs if "epub_position" in proof)
-        installed_epub_reader(bridge, js, wait, ui_click, epub_proof, cite=True)
+        installed_epub_reader(bridge, js, wait, ui_click, epub_proof, cite=True,
+                              click_xpath=ui_click_xpath, ui_type=ui_type)
         receipt["steps"].append("Actual EPUB Reader chapter/paragraph, UI citation, source revision and persisted result-bound locator; no visual pagination claim")
         receipt["steps"].append("Known XLSX/PPTX/CSV/TAR through finite installed/candidate host bridge with actual worker, locators, loss and automatic TAR member")
         matrix_proofs = receipt["matrix_proofs"] = []
@@ -2877,7 +3277,7 @@ def main():
             receipt["synthetic_course_loop"] = synthetic_course_loop(bridge, bridge_status, js, wait, ui_click, ui_type, screenshot)
             receipt["steps"].append("SYNTHETIC authored knowledge review fixture; REAL native course/lesson/long-key learning; no human signoff")
         if args.synthetic_template_pagination:
-            receipt["synthetic_template_pagination"] = synthetic_template_pagination(bridge, js, wait, ui_click, screenshot)
+            receipt["synthetic_template_pagination"] = synthetic_template_pagination(bridge, js, wait, ui_click, screenshot, click_xpath=ui_click_xpath)
             receipt["steps"].append("501 SYNTHETIC authored templates use real Core pagination, concurrent insertion boundary and native cross-page backlinks")
         close_session()
         launch()
@@ -2893,7 +3293,7 @@ def main():
             assert bridge("document_version", {"document_id":proof["linker"]["document_id"],"version":2}) == proof["linker"]
             assert bridge("documents_list")["snapshot_count"] == proof["refresh_count"]
             ui_click("资料库")
-            js("document.querySelector('.template-launcher summary').click();")
+            ui_click_xpath("//details[@class='template-launcher' and not(@open)]/summary")
             wait("return document.querySelector('[aria-label=\"已保存模板\"]')?.querySelectorAll('button').length===501", seconds=60)
             ui_click(proof["target"]["title"] + " · v1", "//nav[@aria-label='已保存模板']")
             wait("return document.querySelector('[aria-label=\"反向引用\"]')?.textContent.includes(" + json.dumps(proof["linker"]["title"]) + ")")
@@ -2905,7 +3305,8 @@ def main():
             verify_ui_reparse(bridge, receipt["ui_original_import_proofs"], receipt["ui_reparse_proofs"])
         installed_remaining_readback(bridge, bridge_status, matrix_proofs)
         receipt["steps"].append("Full host restart reads every host matrix source/output/quality/origin and negative error state from Core")
-        installed_epub_reader(bridge, js, wait, ui_click, epub_proof, cite=False)
+        installed_epub_reader(bridge, js, wait, ui_click, epub_proof, cite=False,
+                              click_xpath=ui_click_xpath, ui_type=ui_type)
         receipt["steps"].append("Full host restart restores actual EPUB Reader and persisted reference navigation to known paragraph")
         receipt["steps"].append("Full host close/relaunch preserves known format originals, worker outputs, locators and loss byte hashes")
         close_session()
@@ -2998,13 +3399,20 @@ def main():
         receipt["driver_log"] = identity(work / "driver.log")
         if native_log.is_file():
             receipt["native_driver_log"] = identity(native_log)
-        launcher = load("native_probe_final_identity", REPO / "scripts/runtime/dev.py")
-        _, after = launcher.worktree_identity(REPO)
-        receipt["source_consistent"] = after == receipt["source_patch_sha256"]
+        _, after = run_owner.worktree_identity(REPO)
+        receipt["source_commit"] = env["ARCHEAXIS_SOURCE_COMMIT"]
+        receipt["source_commit_after"] = run_owner.git(REPO, "rev-parse", "HEAD")
+        receipt["source_consistent"] = (after == receipt["source_patch_sha256"]
+                                        and receipt["source_commit"] == receipt["source_commit_after"])
         if not receipt["source_consistent"]:
             receipt["ok"] = False
         path = work / "receipt.json"
         path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Only the module that reserved this run owns its pending lease.
+        # A second import leaves the original atexit handler to cancel it.
+        run_owner.settle_run(paths, exit_code=0 if receipt["ok"] else 1,
+                             source_consistent=receipt["source_consistent"],
+                             record={"receipt": str(path), "evidence_level": receipt["evidence_level"]})
         print(
             json.dumps(
                 {"ok": receipt["ok"], "receipt": str(path), "error": receipt.get("error"),

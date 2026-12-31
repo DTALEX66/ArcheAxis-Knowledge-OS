@@ -7,8 +7,7 @@
 
 use archeaxis_application::executor::Executor;
 use archeaxis_domain::{
-    ai_asset,
-    asset_context_grant,
+    ai_asset, asset_context_grant,
     benchmark::{
         self, BenchmarkError, Citations, CorrectionDelta, FixtureOutcome, HumanReview,
         ReviewVerdict, TrialMetrics, TrialStatus, Usage,
@@ -335,7 +334,14 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
 
     // ---- synthetic-fixture outcome + human review through the Core writer ---
     let completed = original_store
-        .submit(|conn| benchmark::record_synthetic_fixture(conn, "trial_backup_approved", &passed_outcome(), NOW))
+        .submit(|conn| {
+            benchmark::record_synthetic_fixture(
+                conn,
+                "trial_backup_approved",
+                &passed_outcome(),
+                NOW,
+            )
+        })
         .await
         .unwrap();
     let completed = completed.unwrap();
@@ -407,12 +413,20 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
 
     let late_refusal = original_store
         .submit(|conn| {
-            benchmark::record_synthetic_fixture(conn, "trial_backup_approved_late", &passed_outcome(), NOW)
+            benchmark::record_synthetic_fixture(
+                conn,
+                "trial_backup_approved_late",
+                &passed_outcome(),
+                NOW,
+            )
         })
         .await
         .unwrap();
     assert!(
-        matches!(late_refusal, Err(BenchmarkError::Invalid(_) | BenchmarkError::Document(_))),
+        matches!(
+            late_refusal,
+            Err(BenchmarkError::Invalid(_) | BenchmarkError::Document(_))
+        ),
         "{late_refusal:?}"
     );
     let blocked = original_store
@@ -439,10 +453,19 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
     .await;
     assert_eq!(status, 200, "{before}");
     assert_eq!(before["items"].as_array().unwrap().len(), 4);
-    assert_eq!(trial(&before, "trial_backup_approved")["status"], "completed");
+    assert_eq!(
+        trial(&before, "trial_backup_approved")["status"],
+        "completed"
+    );
     assert_eq!(trial(&before, "trial_backup_none")["status"], "planned");
-    assert_eq!(trial(&before, "trial_backup_approved_late")["status"], "blocked");
-    assert_eq!(trial(&before, "trial_backup_withdrawn")["status"], "planned");
+    assert_eq!(
+        trial(&before, "trial_backup_approved_late")["status"],
+        "blocked"
+    );
+    assert_eq!(
+        trial(&before, "trial_backup_withdrawn")["status"],
+        "planned"
+    );
 
     // ---- real online backup, list, preview and rejection --------------------
     let (status, backup) = call(
@@ -567,9 +590,15 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
         true
     );
     assert_eq!(approved_after["plan"]["epoch"], "initial");
-    assert_eq!(approved_after["plan"]["binding"], approved_plan["plan"]["binding"]);
+    assert_eq!(
+        approved_after["plan"]["binding"],
+        approved_plan["plan"]["binding"]
+    );
     assert_eq!(trial(&after, "trial_backup_none")["status"], "planned");
-    assert_eq!(trial(&after, "trial_backup_none")["model_execution"], "NOT_INVOKED");
+    assert_eq!(
+        trial(&after, "trial_backup_none")["model_execution"],
+        "NOT_INVOKED"
+    );
     assert!(trial(&after, "trial_backup_none")["metrics"].is_null());
     let blocked_after = trial(&after, "trial_backup_approved_late");
     assert_eq!(blocked_after["status"], "blocked");
@@ -598,12 +627,21 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(epoch.0.as_deref().map(str::len), Some(32), "restore must install a new epoch");
-    assert!(epoch.1, "restored database must match the backup plus the new fence");
+    assert_eq!(
+        epoch.0.as_deref().map(str::len),
+        Some(32),
+        "restore must install a new epoch"
+    );
+    assert!(
+        epoch.1,
+        "restored database must match the backup plus the new fence"
+    );
 
     // Old-epoch trials are read-only after restore, even for a NOT_INVOKED close.
     let late_after_restore = restored_store
-        .submit(|conn| benchmark::record_synthetic_fixture(conn, "trial_backup_none", &passed_outcome(), NOW))
+        .submit(|conn| {
+            benchmark::record_synthetic_fixture(conn, "trial_backup_none", &passed_outcome(), NOW)
+        })
         .await
         .unwrap();
     assert!(
@@ -656,7 +694,11 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(trigger_checks, vec![true; 5], "restored triggers must refuse every rewrite");
+    assert_eq!(
+        trigger_checks,
+        vec![true; 5],
+        "restored triggers must refuse every rewrite"
+    );
 
     // A restored but unused grant is fenced: a new planned trial cannot rely on it.
     let (status, fenced) = call(
@@ -733,7 +775,14 @@ async fn blind_benchmark_records_survive_backup_and_fenced_restore() {
         "a trial planned after restore freezes the new epoch"
     );
     let fresh_done = restored_store
-        .submit(|conn| benchmark::record_synthetic_fixture(conn, "trial_restored_new_grant", &passed_outcome(), NOW))
+        .submit(|conn| {
+            benchmark::record_synthetic_fixture(
+                conn,
+                "trial_restored_new_grant",
+                &passed_outcome(),
+                NOW,
+            )
+        })
         .await
         .unwrap();
     let fresh_done = fresh_done.unwrap();

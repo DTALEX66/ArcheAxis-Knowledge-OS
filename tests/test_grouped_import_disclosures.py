@@ -19,40 +19,131 @@ def load_probe():
 
 
 class GroupedImportDisclosureTests(unittest.TestCase):
+    def test_sidebar_transported_tabs_require_their_own_visible_panel(self):
+        probe = load_probe()
+        for page, nav, group, text, root, body in (
+            ("19", "设置导航", "设置分组", "数据与备份", 'class="stitch-settings"', '<section aria-label="一致备份"></section>'),
+            ("15", "资源与扩展", "资源与模板工作区", "接入来源与运行设置", 'aria-label="资源与扩展内容"',
+             '<section aria-label="工作区能力设置与连接"><button>刷新工作区能力设置</button></section>'),
+        ):
+            for mode in ("valid", "wrong_association", "duplicate"):
+                with self.subTest(page=page, mode=mode):
+                    clicked = []
+
+                    def js(script):
+                        tab = (f'<button role="tab" id="trigger" aria-controls="target" '
+                               f'aria-selected="{str(bool(clicked)).lower()}"><span>{text}</span></button>')
+                        if mode == "duplicate":
+                            tab += tab
+                        labelled = "other" if mode == "wrong_association" else "trigger"
+                        return evaluate(script, (
+                            f'<div class="app-shell" data-knowledge-sidebar="true" data-cabin-page="{page}">'
+                            f'<main data-current-page-id="{page}"></main>'
+                            '<div class="knowledge-current-directory"><div class="aaos-sidebar-rail-carrier">'
+                            f'<nav aria-label="{nav}"><div role="tablist" aria-label="{group}">{tab}</div></nav></div></div>'
+                            f'<div class="space-view" data-sideglass-active-view="true"><section {root}>'
+                            f'<div role="tabpanel" id="target" aria-labelledby="{labelled}"{"" if clicked else " hidden"}>'
+                            f'{body}</div></section></div></div>'))
+
+                    class UI:
+                        def js(self, script):
+                            return js(script)
+
+                        def wait(self, script):
+                            assert js(script)
+
+                        def click_revealed_selector(self, xpath):
+                            assert js("return document.evaluate(" + json.dumps(xpath) + ",document,null,7,null).snapshotLength===1")
+                            clicked.append(xpath)
+
+                    ui = UI()
+
+                    def invoke():
+                        if page == "19":
+                            return probe.open_backup_settings(ui)
+                        return probe.open_resource_settings(ui, js, ui.wait)
+
+                    if mode == "valid":
+                        invoke()
+                        self.assertEqual(len(clicked), 1)
+                        self.assertIn(text, clicked[0])
+                    else:
+                        with self.assertRaises(AssertionError):
+                            invoke()
+
     def test_resource_settings_requires_real_current_tab_and_unique_enabled_refresh(self):
         probe = load_probe()
-        modes = ("templates", "already_selected", "wrong_page", "missing", "duplicate", "disabled_tab", "missing_tab", "duplicate_tab", "hidden_tab",
-                 "failed_open", "missing_refresh", "duplicate_refresh", "disabled_refresh", "hidden_refresh")
+        modes = (
+            "templates", "already_selected", "already_selected_collapsed_rail",
+            "already_selected_expanded_rail", "wrong_page", "missing", "duplicate",
+            "disabled_tab", "missing_tab", "duplicate_tab", "failed_open",
+            "missing_refresh", "duplicate_refresh", "disabled_refresh", "hidden_refresh",
+            "panel_hidden", "wrong_panel", "duplicate_panel", "duplicate_settings",
+            "missing_controls", "controls_mismatch",
+        )
         for mode in modes:
             with self.subTest(mode=mode):
-                state, clicks = {"selected": mode == "already_selected"}, []
+                state = {
+                    "selected": mode not in ("templates", "failed_open"),
+                    "rail_expanded": mode in ("already_selected_expanded_rail",),
+                }
+                clicks = []
+
                 def js(script):
                     selected = state["selected"]
-                    refresh = '<button>刷新本机可用功能</button>' if selected else ''
+                    expanded = state["rail_expanded"]
+                    refresh = '<button>刷新工作区能力设置</button>'
                     if mode == "missing_refresh": refresh = ''
                     if mode == "duplicate_refresh": refresh += refresh
                     if mode == "disabled_refresh": refresh = refresh.replace('<button>', '<button disabled>')
                     if mode == "hidden_refresh": refresh = '<div hidden>' + refresh + '</div>'
-                    tab = '<button role="tab" aria-selected="' + str(selected).lower() + '"' + (' disabled' if mode == "disabled_tab" else '') + '>接入来源与运行设置</button>'
+                    settings = '<section aria-label="工作区能力设置与连接">' + refresh + '</section>'
+                    if mode == "duplicate_settings": settings += settings
+                    if mode == "wrong_panel": settings = '<p>其他面板</p>'
+                    controls = '' if mode == "missing_controls" else ' aria-controls="probe-resources-panel"'
+                    tab = '<button role="tab"' + controls + ' aria-selected="' + str(selected).lower() + '"' + (' disabled' if mode == "disabled_tab" else '') + '>接入来源与运行设置</button>'
                     if mode == "missing_tab": tab = ''
                     if mode == "duplicate_tab": tab += tab
-                    if mode == "hidden_tab": tab = '<div hidden>' + tab + '</div>'
-                    surface = '<section aria-label="资源与扩展内容">' + tab + refresh + '</section>'
+                    rail = '<aside class="sideglass-rail"' + ("" if expanded else " hidden") + '>' + tab + '</aside>'
+                    def surface_for(panel_id):
+                        panel = '<div id="' + panel_id + '" role="tabpanel"' + (" hidden" if mode == "panel_hidden" else "") + '>' + settings + '</div>'
+                        if mode == "duplicate_panel": panel += panel
+                        return ('<section aria-label="资源与扩展内容">'
+                                '<button class="sideglass-dock-toggle" aria-expanded="' + str(expanded).lower() + '"></button>'
+                                + rail + panel + '</section>')
+
+                    panel_id = "other-panel" if mode == "controls_mismatch" else "probe-resources-panel"
+                    surface = surface_for(panel_id)
                     markup = '' if mode == "missing" else surface
-                    if mode == "duplicate": markup += surface
-                    markup += '<div hidden>' + surface + '</div>'
+                    if mode == "duplicate": markup += surface_for("probe-resources-panel-2")
+                    markup += '<div hidden>' + surface_for("probe-resources-panel-hidden") + '</div>'
                     page = "03" if mode == "wrong_page" else "15"
                     return evaluate(script, '<main data-current-page-id="' + page + '"></main>' + markup)
+
                 class UI:
+                    def click_selector(self, selector, reason=None):
+                        clicks.append(selector)
+                        assert selector.startswith('.sideglass-dock-toggle[aria-expanded=')
+                        state["rail_expanded"] = '"false"' in selector
+
                     def click_revealed_selector(self, selector):
                         assert "@role='tab'" in selector and "接入来源与运行设置" in selector
                         clicks.append(selector)
+                        assert state["rail_expanded"], "tab requires expanded side rail"
                         state["selected"] = mode != "failed_open"
+
                 def wait(script): self.assertTrue(js(script), "Current unique visible resource controls are required")
-                if mode in ("templates", "already_selected"):
-                    probe.open_resource_settings(UI(), js, wait)
-                    self.assertTrue(js(probe.RESOURCE_SETTINGS_OBSERVATION)["refresh_enabled"])
-                    self.assertEqual(len(clicks), 0 if mode == "already_selected" else 1)
+
+                if mode in ("templates", "already_selected", "already_selected_collapsed_rail", "already_selected_expanded_rail"):
+                    view = probe.open_resource_settings(UI(), js, wait)
+                    self.assertTrue(view["refresh_enabled"])
+                    self.assertEqual(js(probe.RESOURCE_SETTINGS_OBSERVATION)["refresh_enabled"], True)
+                    if mode in ("already_selected", "already_selected_collapsed_rail", "already_selected_expanded_rail"):
+                        self.assertEqual(len(clicks), 0, "selected panel must not force the side rail open")
+                    else:
+                        self.assertEqual(len(clicks), 3, "unselected tab uses real side rail toggle and tab: " + repr(clicks))
+                        self.assertEqual(state["rail_expanded"], False)
+                        self.assertEqual(state["selected"], True)
                 else:
                     with self.assertRaises(AssertionError): probe.open_resource_settings(UI(), js, wait)
 

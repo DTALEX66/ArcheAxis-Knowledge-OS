@@ -27,52 +27,17 @@
 
 .fusion-brand { display: flex; align-items: center; }
 .fusion-brand img { display: block; flex: none; width: 148px; height: auto; }
-.aaos-brand-mark { filter: brightness(0); }
-:root[data-aaos-theme="black"] .aaos-brand-mark { filter: brightness(0) invert(1); }
-/* Only the white appearance adds a polished glass emblem. The wordmark uses
-   the same vector silhouette but never enters the emblem's lighting filter. */
+/* Keep the supplied silver artwork in its original colors across themes. */
 .fusion-brand-art { display: contents; }
-.fusion-brand-glass, .fusion-brand-optics { display: none; }
-:root[data-aaos-theme="white"] .fusion-brand .aaos-brand-mark { filter: grayscale(1) brightness(2.7); }
-@supports (mask-image: url("../assets/brand/AAOS-2.svg")) {
-  :root[data-aaos-theme="white"] .fusion-brand-art {
-    --brand-silhouette: url("../assets/brand/AAOS-2.svg");
-    /* The 42.5% division is the empty gap in the registered 592×174 artwork. */
-    --brand-split: 42.5%;
-    position: relative;
-    display: block;
-    width: 100%;
-  }
-  :root[data-aaos-theme="white"] .fusion-brand-art .aaos-brand-mark { opacity: 0; }
-  :root[data-aaos-theme="white"] .fusion-brand-glass {
-    position: absolute;
-    display: block;
-    inset: 0;
-    pointer-events: none;
-    filter: url(#aaos-mast-glass-bevel);
-  }
-  :root[data-aaos-theme="white"] .fusion-brand-optics { position: absolute; display: block; inset: 0 auto auto 0; }
-  :root[data-aaos-theme="white"] :is(.fusion-brand-art,.fusion-brand-glass)::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    mask: var(--brand-silhouette) center / contain no-repeat;
-  }
-  :root[data-aaos-theme="white"] .fusion-brand-art::after {
-    background: #515a68;
-    clip-path: inset(0 0 0 var(--brand-split));
-  }
-  :root[data-aaos-theme="white"] .fusion-brand-glass::after {
-    clip-path: inset(0 calc(100% - var(--brand-split)) 0 0);
-    background:
-      linear-gradient(148deg, transparent 34%, #ffffffa8 39%, transparent 43%) left / var(--brand-split) 100% no-repeat,
-      linear-gradient(153deg, #8593a7e8 8%, #d1dbe7de 28%, #f6faffbf 43%, #afbed0e6 51%, #8294acf5 61%, #dae4efe3 78%, #6d809b 94%) left / var(--brand-split) 100% no-repeat;
-  }
-  @media (forced-colors: active) {
-    :root[data-aaos-theme="white"] .fusion-brand-glass { filter: none; }
-    :root[data-aaos-theme="white"] :is(.fusion-brand-art,.fusion-brand-glass)::after { forced-color-adjust: none; background: CanvasText; }
-  }
+.aaos-brand-mark { filter: none; mix-blend-mode: normal; }
+/* The panel itself must show through the original PNG. Keep the keyboard outline. */
+:root[data-aaos-theme] .app-shell button.fusion-brand::before { content: none; background: none; }
+:root[data-aaos-theme] .app-shell :is(button.fusion-brand, .fusion-brand-art, .appearance-sample-brand, .aaos-brand-mark) {
+  background: none;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .aaos-brand-mark { forced-color-adjust: none; }
 }
 
 .fusion-location { flex: 1; min-width: 10ch; color: var(--workspace-muted); }
@@ -179,7 +144,7 @@ html[data-aaos-theme] .fusion-rail > button[aria-current="page"] { border-color:
 .fusion-workspace .dock-workspace { height: 100%; min-height: 0; }
 .fusion-workspace .dock-surface { min-height: 0; }
 .fusion-workspace .dock-business-host { scrollbar-gutter: stable; }
-.fusion-workspace .dock-business-host > .space-view { padding: 24px; }
+.fusion-workspace .dock-business-host > .space-view { padding: 24px; padding-inline-end:var(--sideglass-inline-end,24px); }
 .fusion-workspace [data-research-workspace] .dock-business-host > .space-view { padding: 0; }
 .fusion-workspace [data-research-workspace] :is(.app-center, .dock-business-host) > .space-view:has(> .stitch-research-space) {
   height: 100%;
@@ -343,3 +308,16 @@ html[data-aaos-theme] .reader-study-pane .reader-practice input:is([type="checkb
 .version-delta { padding: .75rem; border-inline-start: 3px solid var(--orbit-blue, var(--ax-accent)); }
 .version-delta p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .version-delta mark { color: inherit; background: color-mix(in srgb, var(--orbit-blue, var(--ax-accent)) 25%, transparent); }
+
+/* Inspector actions are regular business controls, not a second toolbar or
+   native form. Retain the existing overlay's scroll owner and card boundary. */
+.inspector-actions,.inspector .material-details > [role="group"] {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  min-inline-size:0; margin-block:10px;
+}
+.inspector-actions > .aaos-button,.inspector .material-details > [role="group"] > .aaos-button {
+  flex:1 1 11rem; min-width:0; min-height:36px;
+  white-space:normal; overflow-wrap:anywhere; text-align:start; margin:0;
+}
+.inspector .material-details > [role="group"] > [role="status"] { flex-basis:100%; }
+.inspector .material-details > p > .aaos-button { margin-inline-start:8px; }

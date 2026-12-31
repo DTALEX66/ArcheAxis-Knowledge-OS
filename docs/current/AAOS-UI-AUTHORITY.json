@@ -7,7 +7,7 @@
   "entry": "frontend/src/main.tsx",
   "source": "frontend/src",
   "source_index": "docs/current/AAOS-VISUAL-SOURCE-INDEX.json",
-  "source_index_sha256": "651fcd1e97ad0be98e9fc53c961542114f211413c81d944b0071ac789e4bac63",
+  "source_index_sha256": "81d2559d5fa945bd900f3bdacbf8171e2eec9aaa261f9c0f4e0617cf3a9f70a5",
   "visual_input": "frontend/src/assets/sideglass/approved-lake-orbit.png",
   "visual_input_sha256": "a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778",
   "visual_input_bytes": 1753871,
@@ -27,5 +27,88 @@
   "scope": "Only owner-selected Sideglass reference and formal React/Tauri source; project navigation/behavior and capability identities stay canonical. No parallel HTML current.",
   "missing": "UNVERIFIED until exact reference input, code path and implementation checks are present. No fallback to a rejected prototype.",
   "navigation_override": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-overlay-navigation-20261226",
-  "implementation_status": "OWNER_FINAL_VISUAL_REFERENCE_SELECTED; FORMAL_IMPLEMENTATION_REVIEW_PENDING"
+  "implementation_status": "OWNER_FINAL_VISUAL_REFERENCE_SELECTED; FORMAL_IMPLEMENTATION_REVIEW_PENDING",
+  "navigation_increment": {
+    "decision": "SUP-048",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-personal-assets-20261228",
+    "intake": {
+      "path": "workspace/intake/20261228-personal-resources/README.md",
+      "bytes": 799,
+      "sha256": "3b08e8d4a0fb5fabb5c1f76b750b06be984e2dbab1184f1ee3fd70fa75657b41"
+    },
+    "page": {
+      "id": "P23",
+      "label": "我的资源",
+      "space": "my-assets"
+    },
+    "desktop": [
+      "工作台",
+      "我的资源",
+      "资料库",
+      "学习库",
+      "研究库",
+      "AI库",
+      "协作"
+    ],
+    "desktop_page_ids": [
+      "01",
+      "23",
+      "02",
+      "06",
+      "05",
+      "13",
+      "GLOBAL-COLLAB"
+    ],
+    "secondary": [
+      "全部资源",
+      "最近使用",
+      "我的收藏",
+      "我的集合",
+      "智能视图"
+    ],
+    "mobile": [
+      "工作台",
+      "我的资源",
+      "资料库",
+      "收集"
+    ],
+    "space_routes": {
+      "library": "02",
+      "intake": "16",
+      "exchange": "16"
+    },
+    "mapping": {
+      "path": "docs/current/AAOS-PERSONAL-RESOURCES-20261228.md",
+      "bytes": 20436,
+      "sha256": "09e59734b695165c56d143f903d8391c746d5e8018254880a91b7ddb6758ab8d"
+    },
+    "future": {
+      "path": "docs/current/AAOS-FUTURE-EXTENSION-SLOTS.json",
+      "bytes": 130201,
+      "sha256": "a7b87d8c695ab88ade62b871a7a849e6df54b47c979e7d86a7583c0e014f4e10"
+    },
+    "placement_policy": "SUP-053 保留全部 535 个既有 ID（含 F01–F26）和历史证据。当前业务位置见 docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv 的 landing_page 与 l3_position。",
+    "qualification": "PENDING_WINDOWS_AND_OWNER_REVIEW",
+    "desktop_policy": {
+      "decision": "SUP-049",
+      "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-desktop-correction-20261228",
+      "window_scope": "SUP-043",
+      "primary_navigation_orientation": "vertical_left",
+      "primary_navigation_columns": 1,
+      "retired_forms": "ARCHIVE_ONLY"
+    }
+  },
+  "shell_override": {
+    "decision": "SUP-055",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-sidebar-shell-20261230",
+    "active_pointer": "docs/current/AAOS-ACTIVE-EXECUTION.json#/owner_scope_current/sidebar_shell_override",
+    "qualification": "ISOLATED_CANDIDATE_NOT_ACCEPTED_NO_NEW_GRANT"
+  },
+  "execution_scope": {
+    "decision": "SUP-054",
+    "authority": "docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230",
+    "ui_rules": "SUP-053",
+    "viewports": "docs/current/AAOS-ACTIVE-EXECUTION.json#/native_window_policy/acceptance_viewports",
+    "retired_tasks": "ARCHIVE_ONLY"
+  }
 }

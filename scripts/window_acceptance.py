@@ -14,12 +14,20 @@ _POINTER = Path(__file__).resolve().parents[1] / "docs/current/AAOS-ACTIVE-EXECU
 
 
 def _load_viewports() -> tuple[tuple[int, int], ...]:
-    policy = json.loads(_POINTER.read_text(encoding="utf-8"))["native_window_policy"]
+    active = json.loads(_POINTER.read_text(encoding="utf-8"))
+    policy = active["native_window_policy"]
+    override = active["window_review_override"]
+    if (override.get("supersession") != "SUP-049" or override.get("restores") != "SUP-043"
+            or policy.get("correction") != "SUP-049" or policy.get("other_size_acceptance") != "RETIRED"
+            or policy.get("primary_navigation_orientation") != "vertical_left"
+            or policy.get("primary_navigation_columns") != 1 or "primary_navigation_rows" in policy
+            or "recovery_review_20261227" in policy):
+        raise ValueError("SUP-049/SUP-055 require a single left primary column and only SUP-043 review targets")
     rows = policy["acceptance_viewports"]
     if policy["acceptance_decision"] != "SUP-043" or [row["mode"] for row in rows] != ["default", "fullscreen"]:
         raise ValueError("Expected only the default and fullscreen desktop review targets (SUP-043)")
     sizes = tuple((row["width"], row["height"]) for row in rows)
-    if len(set(sizes)) != 2 or any(type(value) is not int or value <= 0 for size in sizes for value in size):
+    if sizes != ((1280, 800), (1920, 1080)) or any(type(value) is not int for size in sizes for value in size):
         raise ValueError("Invalid desktop review dimensions")
     return sizes
 

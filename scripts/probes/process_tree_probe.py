@@ -14,7 +14,7 @@ import json, os, shutil, subprocess, sys, threading, time, urllib.error, urllib.
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CORE = REPO / ".project-local" / "build" / "aaos01-core" / "debug" / "archeaxis-api.exe"
+DEFAULT_CORE = REPO / ".project-local" / "build" / "aaos01-core" / "debug" / "archeaxis-api.exe"
 CAPABILITY = "api/v1/capabilities/text.extract"
 WATCH_SECONDS = 40
 
@@ -41,6 +41,11 @@ def powershell():
 def run() -> dict:
     import importlib.util
     import uuid
+    selected = os.environ.get("ARCHEAXIS_CORE_BIN")
+    binary = DEFAULT_CORE if selected is None else Path(selected).resolve()
+    present = binary.is_file()
+    if selected is not None and not present:
+        raise FileNotFoundError("ARCHEAXIS_CORE_BIN must name an existing Core executable")
     spec = importlib.util.spec_from_file_location("owned_probe_launcher", REPO / "scripts/runtime/dev.py")
     launcher = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = launcher
@@ -50,9 +55,9 @@ def run() -> dict:
     work = paths["tmp"]
 
     shell = powershell()
-    receipt = {"scope": "process_tree_and_worker_probe", "core_present": CORE.is_file(),
+    receipt = {"scope": "process_tree_and_worker_probe", "core_present": present,
                "powershell_used": shell, "watch_seconds": WATCH_SECONDS, "sightings": []}
-    if not CORE.is_file():
+    if not present:
         receipt["ok"] = False; receipt["failed_step"] = "core_binary_missing"; return receipt
     if shell is None:
         receipt["ok"] = False; receipt["failed_step"] = "no_powershell"; return receipt
@@ -62,7 +67,7 @@ def run() -> dict:
               "text_worker": {"python": sys.executable,
                               "script": str(REPO / "services/python-workers/transport/text_ndjson.py"),
                               "staging": str(work / "staging")}}
-    core = subprocess.Popen([str(CORE), str(work / "archeaxis.sqlite"), "0"], stdin=subprocess.PIPE,
+    core = subprocess.Popen([str(binary), str(work / "archeaxis.sqlite"), "0"], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                             encoding="utf-8")
     receipt["core_pid"] = core.pid

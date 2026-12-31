@@ -631,7 +631,10 @@ mod schema_check {
                 .unwrap_or_else(|| panic!("missing schema definition {definition}"));
             let mut errors = Vec::new();
             self.validate(node, value, defs, definition.to_string(), &mut errors);
-            assert!(errors.is_empty(), "{definition} schema violations: {errors:?}");
+            assert!(
+                errors.is_empty(),
+                "{definition} schema violations: {errors:?}"
+            );
         }
 
         fn validate(
@@ -738,9 +741,9 @@ mod schema_check {
                         let ok = match pattern {
                             "^[A-Za-z0-9_.-]+$" => {
                                 !text.is_empty()
-                                    && text
-                                        .bytes()
-                                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'))
+                                    && text.bytes().all(|c| {
+                                        c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.')
+                                    })
                             }
                             "^[0-9a-f]{64}$" => {
                                 text.len() == 64
@@ -812,13 +815,9 @@ mod schema_check {
                     let closed = node.get("additionalProperties") == Some(&Value::Bool(false));
                     for (key, item) in map {
                         match properties.and_then(|props| props.get(key)) {
-                            Some(child) => self.validate(
-                                child,
-                                item,
-                                defs,
-                                format!("{path}.{key}"),
-                                errors,
-                            ),
+                            Some(child) => {
+                                self.validate(child, item, defs, format!("{path}.{key}"), errors)
+                            }
                             None if closed => {
                                 errors.push(format!("{path}.{key}: unknown property not allowed"));
                             }

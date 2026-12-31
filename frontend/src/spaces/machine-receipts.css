@@ -2,13 +2,12 @@
 .ui-machine-receipts [hidden] { display:none!important; }
 .machine-receipts-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; }
 .machine-receipts-heading h2 { margin:0 0 6px; }
-.machine-receipts-heading p { margin:0; color:var(--ax-fg-secondary); }
-.machine-receipts-heading [role="group"] { display:flex; flex-wrap:wrap; gap:8px; }
-.machine-receipts-heading button { min-height:40px; padding:8px 14px; }
-.machine-receipts-heading button[aria-pressed="true"] { color:var(--ax-accent); border-color:var(--ax-accent); background:var(--ax-accent-soft); }
 .machine-history-workspace { display:grid; grid-template-columns:minmax(240px,min(35%,360px)) minmax(0,1fr); gap:clamp(16px,2vw,24px); align-items:start; }
 .machine-task-list,.machine-task-detail,.machine-processing-pane { min-width:0; overflow-wrap:anywhere; }
 .machine-task-list { padding-inline-end:clamp(12px,2vw,20px); border-inline-end:1px solid var(--ax-border); }
+/* Reserve the 2px focus ring and its 2px offset inside the scrollport,
+ * including while an empty list switches to the loading state. */
+.machine-task-list > .aaos-read-recovery { box-sizing:border-box; padding:4px; }
 .machine-task-list .action-list { display:grid; gap:10px; padding:0; list-style:none; }
 /* A history row is an observation with separate metadata, not a horizontal action strip. */
 .machine-task-list .action-list > li { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; justify-items:stretch; gap:4px; min-width:0; }
@@ -16,10 +15,10 @@
 .machine-task-list li > button { width:100%; min-width:0; min-height:42px; height:auto; text-align:left; white-space:normal; text-overflow:clip; overflow:visible; overflow-wrap:anywhere; }
 .machine-task-list li > p { margin:6px 0; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
 .machine-receipt-observation { color:var(--ax-fg-secondary); overflow-wrap:anywhere; }
-.machine-task-detail > button,.machine-receipts-heading button { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; height:auto; }
+.machine-task-detail > button { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; height:auto; }
 /* The shared desktop shell's native button rules are intentionally specific.
    Only this receipt surface needs wrapped, full-width history row labels. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="22"] .ui-machine-receipts :is(.machine-task-list li > button,.machine-task-detail > button,.machine-receipts-heading button) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="22"] .ui-machine-receipts :is(.machine-task-list li > button,.machine-task-detail > button) {
   min-width:0; max-inline-size:100%; min-height:42px; height:auto; padding:8px 12px;
   white-space:normal; overflow-wrap:anywhere; text-overflow:clip; overflow:visible;
 }
@@ -42,3 +41,35 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
 }
 @media (max-width:760px) { .machine-history-workspace { grid-template-columns:minmax(0,1fr); } .machine-task-list { border-inline-end:0; padding-inline-end:0; } }
+
+/* Recovery remains close to the failed record, not in the global toolbar. */
+.machine-receipt-recovery {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:8px 16px;min-width:0}
+
+/* Explicit no-record flags exclude selected/pending details and other tabs.
+ * The existing detail area and body scroll owner are retained. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="22"] .stitch-ai-space[data-sideglass-dock-frame] > .sideglass-stage-body:not([hidden]):has(> .ui-machine-receipts > .machine-history-workspace:not([hidden]):is([data-history-empty="true"],[data-history-unavailable="true"])) {
+  --sideglass-paper-min:0px;
+  block-size:auto;min-block-size:0;max-block-size:100%;align-self:stretch;align-content:start;
+  grid-template-rows:max-content max-content minmax(0,max-content);
+  & > .ui-machine-receipts {grid-template-rows:max-content minmax(0,max-content);}
+  & .machine-task-list > .aaos-read-recovery {margin-block:0 8px;}
+}
+
+/* The sole page title and existing return action are now inside the real
+ * receipt peer, before its guidance and independent history body. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="22"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-receipts-header="true"] > .sideglass-stage-body:not([hidden]) > [data-sideglass-compact-header] {
+  align-self:start;
+  margin-block:0 10px;padding-block:0 8px;border-block-end:1px solid var(--sideglass-edge);
+}
+@media(max-width:1239px),(max-height:639px) {
+  html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="22"] .stitch-ai-space[data-sideglass-dock-frame][data-ai-receipts-header="true"] {
+    grid-template-rows:auto;
+    & > [data-sideglass-managed-rail],& > .sideglass-stage-body:not([hidden]) {grid-row:1;}
+  }
+}
+
+/* In the AI shell the sole heading lives above this grid. Let the active
+   receipt pane span both former rows, including the empty/error layout. */
+.ui-machine-receipts:not(:has(> .machine-receipts-heading)) > :not([hidden]) {
+  grid-row: 1 / -1;
+}

@@ -127,6 +127,8 @@ def _context(repo, paths):
             or value.get("run_id") != paths["run"].name or value.get("source_commit") != head
             or value.get("source_patch_sha256") != patch):
         raise ValueError("CI run was not allocated against this clean source")
+    if "ci_runtime_job" in value:
+        dev.validate_active_ci_runtime(paths, value)
     job = {key: os.environ.get(key, "") for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_JOB")}
     if (not re.fullmatch(r"[0-9]+", job["GITHUB_RUN_ID"])
             or not re.fullmatch(r"[1-9][0-9]*", job["GITHUB_RUN_ATTEMPT"])

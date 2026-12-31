@@ -30,7 +30,7 @@ it("opens the searched version and fingerprint while recent documents still open
   fireEvent.click(await within(results).findByRole("button", { name: "本地文档 · 第 3 版" }));
   expect(openReference).toHaveBeenCalledWith({ kind: "document", document_id: "doc_real", version: 3 }, row.content_sha256);
   expect(openLatest).not.toHaveBeenCalled();
-  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 未关联原件 第 3 版" }));
+  fireEvent.click(within(screen.getByLabelText("继续阅读与编辑")).getByRole("button", { name: "本地文档 独立文档 第 3 版" }));
   expect(openLatest).toHaveBeenCalledWith("doc_real");
 });
 it("does not show a failed local search as zero matches",async()=>{
@@ -84,4 +84,45 @@ it("uses one persistent home field for retry, pinned results and clear, separate
   expect(screen.getByRole("searchbox")).toBe(field);
   expect(field).toHaveFocus();
   expect(screen.queryByRole("list")).toBeNull();
+});
+
+it("highlights a literal match only inside the returned excerpt and keeps the query editable on a miss",async()=>{
+  bridge.call.mockResolvedValueOnce(response([{...row,head:"取样 [a*] 观测"}])).mockResolvedValueOnce(response([]));
+  render(<LocalDocumentSearch onImport={vi.fn()} onOpenResult={vi.fn()}/>);
+  submit("[a*]");
+  expect(await screen.findByText("[a*]",{selector:"mark"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:/展开摘要/})).toBeNull();
+  submit("缺少");
+  expect(await screen.findByText(/试试文档标题或正文中的其他词/)).toBeVisible();
+  expect(screen.getByRole("searchbox")).toHaveValue("缺少");
+});
+
+it("keeps all real results reachable from the single search and returns focus on Escape",async()=>{
+  const rows=Array.from({length:20},(_,index)=>({...row,document_id:"doc_"+index,title:"研究资料 "+index,version:index+1}));
+  bridge.call.mockResolvedValue(response(rows));
+  const open=vi.fn(),intake=vi.fn();
+  render(<LocalDocumentSearch onImport={intake} onOpenResult={open}/>);
+  const input=screen.getByRole("searchbox");
+  fireEvent.change(input,{target:{value:"研究"}});
+  fireEvent.submit(screen.getByRole("search"));
+  const region=await screen.findByRole("region",{name:"本地搜索结果"});
+  const list=within(region).getByRole("list",{name:"本地文档搜索结果"});
+  expect(list).toHaveAttribute("tabindex","0");
+  expect(input).toHaveAttribute("aria-controls",region.id);
+  expect(within(list).getAllByRole("listitem")).toHaveLength(20);
+  const last=within(list).getByRole("button",{name:"研究资料 19 · 第 20 版"});
+  input.focus();
+  fireEvent.compositionStart(input);
+  fireEvent.keyDown(input,{key:"ArrowDown"});
+  expect(input).toHaveFocus();
+  fireEvent.compositionEnd(input);
+  fireEvent.keyDown(input,{key:"ArrowDown"});
+  const first=within(list).getByRole("button",{name:"研究资料 0 · 第 1 版"});
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first,{key:"ArrowUp"});expect(input).toHaveFocus();
+  fireEvent.keyDown(input,{key:"ArrowUp"});expect(last).toHaveFocus();
+  fireEvent.click(last);expect(open).toHaveBeenCalledWith(rows[19]);
+  fireEvent.keyDown(last,{key:"Escape"});
+  expect(screen.queryByRole("region",{name:"本地搜索结果"})).toBeNull();
+  expect(input).toHaveFocus();expect(input).toHaveValue("");expect(intake).not.toHaveBeenCalled();
 });

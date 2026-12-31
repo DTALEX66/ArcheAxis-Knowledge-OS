@@ -1,10 +1,19 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { CanonicalExpressionSpace } from "../spaces/CanonicalExpressionSpace";
+import { LearningLibraryTabs } from "../spaces/LearningLibraryTabs";
 import { createHash, webcrypto } from "node:crypto";
-const bridge = vi.hoisted(() => ({ call: vi.fn() }));
+import userEvent from "@testing-library/user-event";
+const bridge = vi.hoisted(() => ({ call: vi.fn(), realDialog: false }));
 vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
-vi.mock("../design-system/AaosPrimitives", async importOriginal => ({ ...await importOriginal<typeof import("../design-system/AaosPrimitives")>(), AaosDialog: ({ open, children }: any) => open ? <div role="dialog">{children}</div> : null }));
+vi.mock("../design-system/AaosPrimitives", async importOriginal => {
+    const real=await importOriginal<typeof import("../design-system/AaosPrimitives")>();
+    // Keep existing lifecycle fixtures, but expose any supplied trigger and
+    // exercise the actual Radix dialog for the focused keyboard regression.
+    return {...real,AaosDialog:(props:Parameters<typeof real.AaosDialog>[0])=>bridge.realDialog
+      ? <real.AaosDialog {...props}/>
+      : <>{props.trigger}{props.open?<div role="dialog">{props.children}</div>:null}</>};
+});
 type J = Record<string, any>;
 let docs: Map<string, J>, requests: J[];
 function dto(id: string, text: string, version = 1) { return { document_id: id, title: id, version, source_id: null, source_revision: null, content_sha256: "a".repeat(64), text_projection: text, blocks: [], editor_json: { type: "doc", attrs: { retained: "inert", archeaxis_expression: { schema: "archeaxis.expression/v1", nodes: [{ id: "n1", type: "text", x: 0, y: 0, width: 240, height: 160, text }], edges: [], capability_metadata: { qualification: "NOT_EXECUTED" } } }, content: [{ type: "paragraph", attrs: { block_id: `block_${id}`, preserved_body_field: "original" } }] } }; }
@@ -14,6 +23,7 @@ beforeEach(() => {
     docs = new Map([['doc_a', dto('doc_a', 'A')], ['doc_b', dto('doc_b', 'B')]]);
     requests = [];
     bridge.call.mockReset();
+    bridge.realDialog=false;
     bridge.call.mockImplementation(async (op: string, p: J = {}) => {
         if (op === 'documents_list')
             return { documents: [...docs.values()], snapshot_count: docs.size, next_cursor: null };
@@ -50,6 +60,41 @@ function edit(text: string) {
     fireEvent.change(screen.getByLabelText('节点文字 1'), { target: { value: text } });
 }
 async function open(name: string) { fireEvent.click(await screen.findByRole('button', { name: new RegExp('^' + name + ' ·') })); await waitFor(() => expect(screen.getByLabelText('节点文字 1')).toHaveValue(name === 'doc_a' ? 'A' : 'B')); }
+it("restores the latest deleted canvas node and its connectors without writing or reviving a stale draft",async()=>{
+    bridge.realDialog=true;
+    render(<CanonicalExpressionSpace/>);
+    await open("doc_a");
+    const click=(name:string)=>fireEvent.click(screen.getByRole("button",{name}));
+    click("添加文本节点");
+    fireEvent.change(screen.getByLabelText("节点文字 2"),{target:{value:"侧光"}});
+    const origin=screen.getByLabelText("连线起点") as HTMLSelectElement;
+    const target=screen.getByLabelText("连线终点") as HTMLSelectElement;
+    fireEvent.change(origin,{target:{value:origin.options[1].value}});
+    fireEvent.change(target,{target:{value:target.options[2].value}});
+    fireEvent.change(screen.getByLabelText("新连线文字"),{target:{value:"条件"}});
+    click("添加连线");
+    const initial=screen.getByRole("article",{name:"节点 1"}).style.left;
+    expect(screen.getByLabelText("连线 1")).toHaveValue("条件");
+    click("删除节点 1");
+    expect(screen.queryByLabelText("连线 1")).toBeNull();
+    click("撤销删除");
+    expect(screen.getByLabelText("节点文字 1")).toHaveValue("A");
+    expect(screen.getByLabelText("节点文字 2")).toHaveValue("侧光");
+    expect(screen.getByRole("article",{name:"节点 1"}).style.left).toBe(initial);
+    expect(screen.getByLabelText("连线 1")).toHaveValue("条件");
+    expect(screen.getByRole("region",{name:"画布滚动区域"})).toHaveFocus();
+    expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
+    click("删除节点 2");
+    edit("未提交的新文字");
+    expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
+    click("删除节点 1");
+    click("doc_b · v1");
+    await screen.findByRole("dialog",{name:"切换表达对象？"});
+    click("保留草稿并切换");
+    await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("B"));
+    expect(screen.queryByRole("button",{name:"撤销删除"})).toBeNull();
+    expect(requests).toHaveLength(0);
+});
 it("separates unverified ordinary documents from exact verified expression objects and defers tools until a selection",async()=>{
  const ordinary={...dto("ordinary","普通文档"),editor_json:{type:"doc",content:[]}};
  docs.set("ordinary",ordinary);
@@ -59,6 +104,7 @@ it("separates unverified ordinary documents from exact verified expression objec
  expect(within(verified).queryByRole("button",{name:/ordinary/})).toBeNull();
  expect(within(pending).getByRole("button",{name:/ordinary ·/})).toBeVisible();
  expect(screen.queryByText("保存核对与历史")).toBeNull();
+ expect(screen.queryByRole("button",{name:"审阅对象切换"})).not.toBeInTheDocument();
  expect(screen.queryByText("上下文与来源")).toBeNull();
  expect(screen.queryByText("动画、仿真与空间说明")).toBeNull();
  fireEvent.click(within(pending).getByRole("button",{name:/ordinary ·/}));
@@ -88,6 +134,34 @@ it("checks at most twelve loaded fixed identities without opening a board or mis
  expect(requests).toHaveLength(0);
 });
 it('keeps object drafts through cancelled and confirmed switching and theme rerender', async () => { const v = render(<CanonicalExpressionSpace />); await open('doc_a'); edit('UNSAVED A'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); fireEvent.click(screen.getByRole('button', { name: '取消切换' })); expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED A'); fireEvent.click(screen.getByRole('button', { name: /^doc_b ·/ })); fireEvent.click(screen.getByRole('button', { name: '保留草稿并切换' })); await waitFor(() => expect(screen.getByLabelText('节点文字 1')).toHaveValue('B')); fireEvent.click(screen.getByRole('button', { name: /^doc_a ·/ })); expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED A'); document.documentElement.dataset.aaosTheme = 'white'; v.rerender(<CanonicalExpressionSpace />); expect(screen.getByLabelText('节点文字 1')).toHaveValue('UNSAVED A'); });
+it("uses the real controlled dialog with no phantom trigger; Escape and Cancel return keyboard focus, confirmation retains both fixed drafts",async()=>{
+    bridge.realDialog=true;
+    const user=userEvent.setup();
+    render(<CanonicalExpressionSpace/>);await open("doc_a");edit("UNSAVED A");
+    const opener=screen.getByRole("button",{name:"doc_b · v1"});
+    const region=screen.getByRole("region",{name:"表达工作区"});
+    expect(screen.queryByRole("button",{name:"审阅对象切换"})).not.toBeInTheDocument();
+    opener.focus();await user.keyboard("{Enter}");
+    const dialog=await screen.findByRole("dialog",{name:"切换表达对象？"});
+    expect(dialog).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(()=>expect(screen.queryByRole("dialog",{name:"切换表达对象？"})).toBeNull());
+    await waitFor(()=>expect(opener).toHaveFocus());
+    expect(screen.getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
+    await user.keyboard("{Enter}");
+    await user.click(within(await screen.findByRole("dialog",{name:"切换表达对象？"})).getByRole("button",{name:"取消切换"}));
+    await waitFor(()=>expect(opener).toHaveFocus());
+    expect(screen.getByLabelText("节点文字 1")).toHaveValue("UNSAVED A");
+    await user.keyboard("{Enter}");
+    await user.click(within(await screen.findByRole("dialog",{name:"切换表达对象？"})).getByRole("button",{name:"保留草稿并切换"}));
+    await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("B"));
+    await waitFor(()=>expect(region).toHaveFocus());
+    expect(screen.queryByRole("dialog",{name:"切换表达对象？"})).toBeNull();
+    await user.click(screen.getByRole("button",{name:"doc_a · v1"}));
+    await waitFor(()=>expect(screen.getByLabelText("节点文字 1")).toHaveValue("UNSAVED A"));
+    expect(screen.queryByRole("button",{name:"审阅对象切换"})).not.toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+});
 it('initial create acknowledgement loss retries identical client key and frozen payload while retaining later editing', async () => {
     const original = bridge.call.getMockImplementation()!;
     let first = true;
@@ -347,4 +421,29 @@ it("focus canvas keeps the actual outer workspace toolkit and source binding mou
  expect(toolkit).toBeVisible();expect(screen.getByRole("region",{name:"画布滚动区域"})).toBe(viewport);
  expect(screen.getByLabelText("节点文字 1")).toBe(node);
  expect(requests).toHaveLength(0);
+});
+
+it("SIMULATED: the retained canvas keeps one page title, its real actions, fixed object and return", async () => {
+    const back=vi.fn();
+    render(<LearningLibraryTabs page="21" active openPage={vi.fn()} parentReturn={<button onClick={back}>返回学习库</button>}>
+        <CanonicalExpressionSpace headerInParent/>
+    </LearningLibraryTabs>);
+    expect(screen.getAllByRole("heading",{name:/^画布与视觉表达$/})).toHaveLength(1);
+    expect(screen.queryByRole("heading",{name:/^表达工作区$/})).toBeNull();
+    const region=screen.getByRole("region",{name:"表达工作区"});
+    const actions=within(region).getByRole("group",{name:"表达操作"});
+    expect(actions.parentElement).toHaveClass("stitch-expression-status-strip");
+    expect(within(actions).getByRole("button",{name:"新表达草稿"})).toBeVisible();
+    await open("doc_a");
+    const node=screen.getByLabelText("节点文字 1");
+    node.focus();
+    edit("RETAINED CANVAS CHANGE");
+    expect(node).toHaveFocus();
+    expect(within(actions).getByRole("button",{name:"保存表达草稿"})).toBeEnabled();
+    fireEvent.click(within(actions).getByRole("button",{name:"保存表达草稿"}));
+    await screen.findByText("表达草稿已保存并读回核对。");
+    expect(docs.get("doc_a")!.editor_json.attrs.archeaxis_expression.nodes[0].text).toBe("RETAINED CANVAS CHANGE");
+    expect(screen.getAllByRole("button",{name:"返回学习库"})).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button",{name:"返回学习库"}));
+    expect(back).toHaveBeenCalledOnce();
 });

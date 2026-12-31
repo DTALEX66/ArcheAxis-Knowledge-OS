@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { DocumentDto, PublicResearchSelectionDto } from "../api/generated/core-contract";
 import type { ResearchDocument, ResearchMaterial } from "../api/generated/research-contract";
 import { appendEvidenceComparisons, appendPublicResearchSelection } from "../presentation/publicEvidenceComparison";
-import { comparisonCaption, OrbitResearch } from "../spaces/OrbitResearch";
+import { comparisonCaption, OrbitResearch, publicMaterialDisplayNote } from "../spaces/OrbitResearch";
 
 vi.mock("../api/core",()=>({coreCommand:vi.fn(async()=>{throw Error("name unavailable");})}));
 
@@ -29,7 +29,19 @@ it("keeps all pins and the unknown judgment while moving a different work into B
   const view=render(<OrbitResearch {...props} opened={ref("d")}/>);
   expect(screen.getByText("来源独立性待人工确认")).toBeVisible();
   expect(screen.queryByRole("checkbox")).toBeNull();
+  const first=screen.getByRole("button",{name:"打开来源 1 原文"});
   const button=screen.getByRole("button",{name:"打开来源 2 原文"});
+  const stack=screen.getByRole("button",{name:"上下对照"});
+  fireEvent.click(stack);
+  expect(stack).toHaveAttribute("aria-pressed","true");
+  expect(button.closest(".source-comparison")).toHaveAttribute("data-stacked","true");
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"并排对照"}));
+  expect(button.closest(".source-comparison")).toHaveAttribute("data-stacked","false");
+  expect(first).toHaveTextContent("A · 同名 41 克");
+  expect(button).toHaveTextContent("B · 同名 41 克");
+  for(const item of [first,button])expect(item).not.toHaveTextContent(/b{10}|f{10}/);
+  expect(screen.getByRole("button",{name:/固定原件 .*打开原文/})).not.toHaveTextContent("a".repeat(10));
   button.focus();
   fireEvent.click(button);
   expect(open.mock.calls[0][0].reference).toEqual(ref("f"));
@@ -39,6 +51,33 @@ it("keeps all pins and the unknown judgment while moving a different work into B
   expect(comparisonCaption(value,ref("b"),"one")).toBe("A · one");
   expect(comparisonCaption(value,ref("d"),"two")).toBe("two");
   expect(comparisonCaption(value,ref("f"),"three")).toBe("B · three");
+  expect(value).toEqual(original);
+});
+
+it("projects only the exact metadata envelope; preserves author notes and fixed identities",()=>{
+  const value=appendPublicResearchSelection(record(),selection("b","c","wikipedia:en:31:2","encyclopedia"),"b".repeat(64));
+  const original=structuredClone(value);
+  const snapshot=value.materials.find(m=>m.id.startsWith("public_snapshot_"))!;
+  const raw=value.materials.find(m=>m.id.startsWith("public_raw_"))!;
+  const byId=new Map(value.materials.map(m=>[m.id,m]));
+  const display=publicMaterialDisplayNote(snapshot,byId);
+  expect(display).toContain("同名 41 克");
+  expect(display).toContain("仅元数据；未取得摘要或全文");
+  expect(display).toContain("相同摘录");
+  expect(display).not.toMatch(/请求 |source_c|c{64}/);
+  expect(publicMaterialDisplayNote(raw,byId)).toContain("不是文章全文");
+  expect(publicMaterialDisplayNote(raw,byId)).not.toMatch(/请求 |source_b|b{64}/);
+  expect(publicMaterialDisplayNote(snapshot,new Map())).toBe(snapshot.note);
+  const edited={...snapshot,note:snapshot.note+"\n作者补充：原件身份待核"};
+  expect(publicMaterialDisplayNote(edited,byId)).toBe(edited.note);
+  const mismatch={...raw,note:raw.note.replace("b".repeat(64),"d".repeat(64))};
+  expect(publicMaterialDisplayNote(snapshot,new Map([[snapshot.id,snapshot],[raw.id,mismatch]]))).toBe(snapshot.note);
+  const author={...root,note:"作者自由笔记：请求 记号 / "+"c".repeat(64)};
+  expect(publicMaterialDisplayNote(author,byId)).toBe(author.note);
+  const view=render(<OrbitResearch value={value} doc={{document_id:"doc_a",version:1,content_sha256:"a".repeat(64)} as DocumentDto} decode={()=>null} open={vi.fn()} history={vi.fn()}/>);
+  const card=view.container.querySelector(".orbit-pair > article")!;
+  expect(card).toHaveTextContent("仅元数据；未取得摘要或全文");
+  expect(card).not.toHaveTextContent(/请求 |source_c|c{64}/);
   expect(value).toEqual(original);
 });
 

@@ -1,5 +1,6 @@
+import { useResourceLanding } from "../presentation/personalAssetVisit";
 import { GlassSurface } from '../design-system/GlassSurface';
-import { PageHeader } from '../design-system/shell';
+import { PageHeader, SecondaryRail } from '../design-system/shell';
 import { ArrowLeftRight, MessageSquare, NotebookPen, PackageCheck, PencilLine, Presentation } from 'lucide-react';
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useDocumentWriteLease } from "../workspace/documentSessions";
@@ -39,7 +40,7 @@ type TeachingField = "purpose" | "content" | "knowledge" | "parent" | "kind" | "
 type Knowledge = { knowledge_id: string; head: string };
 type Course = { manifest_id: string; title: string; stale: boolean };
 type PreparationAttempt = NonNullable<TeachingDraft["preparation_attempt"]>;
-const pages = [ ["08", "教学需求", NotebookPen], ["09", "表达方案", Presentation], ["10", "交付与版本", PackageCheck], ["11", "复述练习", MessageSquare], ["12", "反馈与修订", PencilLine], ["16", "人工交换", ArrowLeftRight] ] as const;
+const pages = [ ["08", "学习目标与资料", NotebookPen], ["09", "讲解方案与预览", Presentation], ["10", "学习内容与版本", PackageCheck], ["11", "复述练习", MessageSquare], ["12", "反馈与修订", PencilLine], ["16", "人工交换", ArrowLeftRight] ] as const;
 const kinds: Record<string, Kind[]> = { "08": ["observation", "requirement"], "09": ["proposal"], "10": ["delivery"], "11": ["teach_back"], "12": ["feedback", "revision"], "16": [] };
 const names: Record<Kind, string> = { observation:"观察", requirement:"需求", proposal:"表达方案", delivery:"交付", teach_back:"复述练习", feedback:"反馈", revision:"修订" };
 const feedbackClasses = ["professional_basis", "evidence_fidelity", "recognition_quality", "expression_fit", "operation_fault", "mastery", "ai_qualification"] as const;
@@ -49,7 +50,7 @@ function view(value: unknown): RecordView {
   return assertTeachingDto<RecordView>("RecordView",value);
 }
 function boundedId(prefix: string) { return `${prefix}_${crypto.randomUUID()}`; }
-function preparationText(doc:DocumentDto):string {
+export function preparationText(doc:DocumentDto):string {
   const editor=object(doc.editor_json);
   if(doc.source_id!==null||doc.source_revision!==null||doc.revision_basis!==null||doc.title.length>512||editor.type!=="doc"||Object.keys(editor).some(key=>!["type","content","attrs"].includes(key))||(editor.attrs!==undefined&&(Object.keys(object(editor.attrs)).length!==1||!pblPreparation(doc)))||!Array.isArray(editor.content)||!editor.content.length||doc.blocks.length!==editor.content.length||!/^[a-f0-9]{64}$/.test(doc.content_sha256))throw new Error("unsupported preparation document");
   const ids=new Set<string>();
@@ -75,17 +76,17 @@ function teachingMetadata(entry:TeachingDraft):TeachingDraft {
 function teachingMetadataProtected(entry:TeachingDraft):boolean {return teachingDraftNeedsProtection(teachingMetadata(entry));}
 function blank(kind: Kind) { return { kind, purpose:"", content:"", scope:"personal" as TeachingRecord["scope"], privacy:"local_only" as TeachingRecord["privacy"], assisted:false, feedback_class: null as TeachingRecord["feedback_class"], rubric_version:"", producer_kind:"human_authored" as TeachingRecord["producer_kind"] }; }
 
-type TeachingProps={embeddedExchange?:boolean;parentReturn?:import("react").ReactNode;libraryTabs?:boolean;onPracticeItem?:(key:string,page:"11"|"12")=>void;initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
+type TeachingProps={embeddedExchange?:boolean;onOpenTeachingExchange?:()=>void;parentReturn?:import("react").ReactNode;libraryTabs?:boolean;onPracticeItem?:(key:string,page:"11"|"12")=>void;initialItemKey?:string;pageId?:string;onOpenPage?:(id:string)=>void;onTrail?:(levels:readonly ObjectTrailLevel[])=>void;initialPracticePreparation?:PblPracticeSnapshot;onOpenReference?:(reference:ObjectReference,expectedDocumentSha?:string)=>void};
 /** A form belongs to one page/object and one acknowledged workspace epoch. */
 export function CanonicalTeachingSpace(props:TeachingProps) {
   const working=useOptionalCoreWorkingState();
   const recoveryOwner=useDraftOwner("retained-teaching");
   useDraftRecoverySource(recoveryOwner, "保留的教学草稿", () => Object.entries(working?.state.teaching_drafts ?? {}).filter(([, value]) => value.pending_record || value.preparation_attempt || teachingMetadataProtected(value) || ((value.form.content || value.form.purpose) && JSON.stringify({purpose:value.form.purpose,content:value.form.content}) !== value.saved_preparation)).map(([key, value]) => ({ label: `教学 · ${key}`, text: JSON.stringify(value, null, 2) })));
-  if(working&&(!working.server||working.server.recovery_requires_confirmation||working.status==="blocked"))return <section aria-label="教学草稿保全">{!(props.pageId==="16"&&props.embeddedExchange)&&<PageHeader sideglassStage eyebrow="学习库" title={({ "08":"教学需求","09":"表达方案","10":"交付与版本","11":"复述练习","12":"反馈与修订" } as Record<string,string>)[props.pageId??"08"]??"教学旅程"} actions={props.parentReturn}/>}<p role="status">{working.error??"请检查并恢复草稿，正文不会自动提交。"}</p>{Object.entries(working.state.teaching_drafts??{}).map(([key,draft])=><label key={key}>保留的教学正文 {key}<textarea readOnly value={draft.form.content}/></label>)}</section>;
+  if(working&&(!working.server||working.server.recovery_requires_confirmation||working.status==="blocked"))return <section aria-label="教学草稿保全">{!(props.pageId==="16"&&props.embeddedExchange)&&<PageHeader sideglassStage eyebrow="学习库" title={({ "08":"学习目标与资料","09":"讲解方案与预览","10":"学习内容与版本","11":"复述练习","12":"反馈与修订" } as Record<string,string>)[props.pageId??"08"]??"教学旅程"} actions={props.parentReturn}/>}<p role="status">{working.error??"请检查并恢复草稿，正文不会自动提交。"}</p>{Object.entries(working.state.teaching_drafts??{}).map(([key,draft])=><label key={key}>保留的教学正文 {key}<textarea readOnly value={draft.form.content}/></label>)}</section>;
   return <TeachingEditor key={working?`${working.server!.workspace_id}:${working.server!.restore_epoch}:${props.pageId??"08"}:${props.initialItemKey??""}`:undefined} {...props}/>;
 }
 /** Manual records share one canonical Core state; a record never constitutes a score. */
-function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTabs, onPracticeItem, onOpenPage, onTrail, initialItemKey, initialPracticePreparation, onOpenReference}:TeachingProps) {
+function TeachingEditor({pageId="08", embeddedExchange, onOpenTeachingExchange, parentReturn, libraryTabs, onPracticeItem, onOpenPage, onTrail, initialItemKey, initialPracticePreparation, onOpenReference}:TeachingProps) {
   const working=useOptionalCoreWorkingState(),draftKey=`${pageId}:${initialItemKey??""}`;
   const retained=working?.state.teaching_drafts?.[draftKey];
   const reading=useCoreReadingPlace();
@@ -146,9 +147,11 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   const [listLoading,setListLoading]=useState(true), [listFailure,setListFailure]=useState<{kind:"incompatible"|"unavailable";error:unknown}|null>(null);
   const exchangePage=pageId==="16", embedded=exchangePage&&embeddedExchange;
   const [selected,setSelected]=useState<RecordView|null>(null), [draft,setDraft]=useState(()=>retained?.form??blank(kinds[pageId]?.[0] ?? "observation"));
-  const [knowledge,setKnowledge]=useState<Knowledge|null>(()=>retained?.knowledge_id?{knowledge_id:retained.knowledge_id,head:`保留的来源 ${retained.knowledge_id}`}:null), [query,setQuery]=useState(""), [results,setResults]=useState<Knowledge[]>([]);
+  const [knowledge,setKnowledge]=useState<Knowledge|null>(()=>retained?.knowledge_id?{knowledge_id:retained.knowledge_id,head:"上次选择的知识 · 保存前请核对"}:null), [query,setQuery]=useState(""), [results,setResults]=useState<Knowledge[]>([]);
   const [courses,setCourses]=useState<Course[]>([]), [courseId,setCourseId]=useState<string|null>(retained?.course_id??null), [itemKey,setItemKey]=useState<string|null>(retained?.item_key??null), [assessmentId,setAssessmentId]=useState<string|null>(retained?.assessment_id??null);
   const [courseMessage,setCourseMessage]=useState("文字记录可不选课程。");
+  const [courseCursor,setCourseCursor]=useState<string|null>(null), [courseFailure,setCourseFailure]=useState(false);
+  const consumedCourseCursors=useRef(new Set<string>());
   const [preparation,setPreparation]=useState<{document_id:string;version:number;title:string}|null>(retained?.preparation??null), [savedPreparation,setSavedPreparation]=useState(retained?.saved_preparation??"");
   const [fixedPreparation,setFixedPreparation]=useState(false);
   // A completion notice belongs to the form that was actually acknowledged.
@@ -187,7 +190,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     return field===issue?.field?{"aria-invalid":true,"aria-describedby":issueId,onChangeCapture:()=>setIssue(null)} as const:{};
   }
   function explain(...fields:TeachingField[]){
-    return issue&&fields.includes(issue.field)?<p id={issueId} role="alert" className="stitch-teaching-failure" style={{gridColumn:"1 / -1"}}>教学记录未提交，{issue.reason}</p>:null;
+    return issue&&fields.includes(issue.field)?<p id={issueId} role="alert" className="stitch-teaching-failure" style={{gridColumn:"1 / -1"}}>内容记录未提交，{issue.reason}</p>:null;
   }
   useLayoutEffect(()=>{
     if(!issue||busy)return;
@@ -279,14 +282,67 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     finally{lock.current=false;setBusy(false);}
   }
   function changeSelection() {epoch.current++;setSelected(null);currentSelection.current=null;setAssessmentId(null);setPractice(false);withdrawalAttempt.current=null;setWithdrawDialog(false);}
-  async function open(row:RecordView) {
-    if(lock.current||pending)return;changeSelection();const request=epoch.current;currentSelection.current=row.record.record_id;
-    await run(async()=>{const saved=view(await coreCommand<RecordView>("teaching_get",{record_id:row.record.record_id}));if(saved.record.record_id!==row.record.record_id)throw new Error("teaching identity changed");if(request===epoch.current){setSelected(saved);merge(saved);note("已读取实际教学记录；此记录不计分。");}});
+  const recordTitle=useRef<HTMLHeadingElement>(null);
+  const historyOpen=useRef<{item:RecordView;trigger:HTMLButtonElement}|null>(null);
+  useLayoutEffect(()=>{
+    const request=historyOpen.current;
+    if(!request)return;
+    historyOpen.current=null;
+    // Only a history read may move focus. Keep a later choice or a parked view undisturbed.
+    const title=recordTitle.current;
+    if(request.item!==selected||!title?.isConnected||!request.trigger.isConnected||
+      (document.activeElement!==request.trigger&&document.activeElement!==document.body)||
+      title.closest("[hidden],[inert],[aria-hidden=true],[data-sideglass-active-view=false],details:not([open])"))return;
+    title.focus({preventScroll:true});
+    title.scrollIntoView?.({block:"start",inline:"nearest",behavior:"instant"});
+  },[selected]);
+  async function open(row:RecordView,trigger:HTMLButtonElement) {
+    if(lock.current||pending)return;
+    changeSelection();
+    const request=epoch.current;
+    currentSelection.current=row.record.record_id;
+    await run(async()=>{
+      const saved=view(await coreCommand<RecordView>("teaching_get",{record_id:row.record.record_id}));
+      if(saved.record.record_id!==row.record.record_id)throw new Error("teaching identity changed");
+      if(request!==epoch.current)return;
+      historyOpen.current={item:saved,trigger};
+      setSelected(saved);merge(saved);note("已读取实际教学记录；此记录不计分。");
+    });
   }
+  const assetRequest=useResourceLanding(pageId);
+  useEffect(()=>{
+    if(assetRequest?.kind!=="teaching"||assetRequest.page!==pageId)return;
+    // The practice list hides the saved record and its verification notice.
+    // This explicit resource visit opens that record without starting a practice.
+    if(pageId==="11"||pageId==="12")setEditing(true);
+    if(lock.current||pending||preparationChanged||metadataProtected||withdrawDialog){
+      note("请先核对当前编辑与待确认的操作，再从我的资源打开。");return;
+    }
+    let live=true;
+    const {recordId,hash}=assetRequest;
+    setSelected(null);
+    currentSelection.current=null;
+    note("正在核对所选学习记录…");
+    const request=epoch.current;
+    void (async()=>{
+      try {
+        const saved=view(await coreCommand<RecordView>("teaching_get",{record_id:recordId}));
+        if(!live||request!==epoch.current||lock.current)return;
+        if(saved.record.record_id!==recordId||saved.content_sha256!==hash||saved.withdrawn||
+            !(kinds[pageId]??[]).includes(saved.record.kind))throw new Error("teaching identity changed");
+        currentSelection.current=recordId;
+        setSelected(saved);merge(saved);setPractice(false);
+        note("已读取实际教学记录；此记录不计分。");
+      } catch {
+        if(live&&request===epoch.current)note("未能核对指定的教学记录，请返回我的资源刷新。");
+      }
+    })();
+    return ()=>{live=false;};
+  },[assetRequest,pageId]);
   function beginChild(row:RecordView) {
     if(lock.current||pending)return;
     const allowed=parents[draft.kind];if(row.withdrawn || !allowed?.includes(row.record.kind)){note("请选择类型匹配且未撤回的父记录。");return;}
-    changeSelection();setParent(row);setKnowledge({knowledge_id:row.record.knowledge_id,head:`父记录绑定知识 ${row.record.knowledge_id}`});setCourseId(row.record.course_id);setItemKey(null);setAssessmentId(null);note("已沿用父记录的知识和课程版本，新记录尚未保存。");
+    changeSelection();clearCourseCatalog();setParent(row);setKnowledge({knowledge_id:row.record.knowledge_id,head:`沿用“${row.record.purpose}”的知识`});setCourseId(row.record.course_id);setItemKey(null);setAssessmentId(null);note("已沿用父记录的知识和课程版本，新记录尚未保存。");
   }
   async function preparePractice(action:PracticeAction,basis:RecordView|null) {
     if(lock.current||pending||preparationAttempt.current)return;
@@ -299,8 +355,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
         if(confirmed.withdrawn||!sameValue(confirmed.record,basis.record)||confirmed.content_sha256!==basis.content_sha256)throw new Error("实践依据与所选固定记录不同；原输入保留。");}
       if(request!==epoch.current)return;
       const content=practiceDraft(action);setDraft({...blank(content.kind),...content,feedback_class:content.kind==="feedback"?"expression_fit":null});
-      setParent(confirmed);if(confirmed)setKnowledge({knowledge_id:confirmed.record.knowledge_id,head:`实践依据 ${confirmed.record.knowledge_id}`});
-      setCourseId(confirmed?.record.course_id??null);setItemKey(null);setAssessmentId(null);setPreparation(null);setSavedPreparation("");
+      setParent(confirmed);if(confirmed)setKnowledge({knowledge_id:confirmed.record.knowledge_id,head:`沿用“${confirmed.record.purpose}”的知识`});
+      clearCourseCatalog();setCourseId(confirmed?.record.course_id??null);setItemKey(null);setAssessmentId(null);setPreparation(null);setSavedPreparation("");
       setSelected(null);currentSelection.current=null;setPractice(false);
       note("已准备实践文字草稿，请补充实际过程或反馈后保存。");
     });
@@ -312,21 +368,45 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     if(request===epoch.current){
       // A failed read or a recheck of the same immutable knowledge must not erase old course/question/assessment pins.
       if(knowledge?.knowledge_id===row.knowledge_id){setKnowledge(row);note("已核对当前来源知识；原课程和题目关联保留。");return;}
-      changeSelection();setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);setCourses([]);setCourseMessage("课程可选，尚未读取；不影响文字记录。");
-      note(saved.status==="candidate"?"已绑定未接纳的知识候选，内容未核验，不能正式交付。":"已核对不可变知识身份，保存不代表掌握。");}
+      changeSelection();setKnowledge(row);setParent(null);setCourseId(null);setItemKey(null);clearCourseCatalog();
+      note(saved.status==="candidate"?"已绑定未接纳的知识候选，内容未核验，不能正式交付。":"已核对来源知识的固定版本。保存记录不会改变掌握情况。");}
   });}
-  async function loadCourses(){if(!knowledge||pending||lock.current)return;await run(async request=>{
-    try{const catalog=object(await coreCommand("course_list",{}));if(!Array.isArray(catalog.items))throw new Error("invalid course catalog");
-      const rows=catalog.items.map(object);if(rows.some(row=>typeof row.manifest_id!=="string"||typeof row.title!=="string"||typeof row.stale!=="boolean"))throw new Error("invalid course catalog identity");
-      if(request===epoch.current){setCourses(rows as Course[]);setCourseMessage("已读取可选课程；选择后仍核对固定知识绑定。");}}
-    catch {
-      if (request === epoch.current) {
-        const failureMessage = "可选课程暂时无法读取，知识和草稿仍保留，可不选课程保存。";
-        setCourses([]);
-        setCourseMessage(failureMessage);
+  function clearCourseCatalog() {
+    setCourses([]);setCourseCursor(null);consumedCourseCursors.current.clear();setCourseFailure(false);
+    setCourseMessage("课程可选，尚未读取；不影响文字记录。");
+  }
+  async function loadCourses(next?:string){
+    if(!knowledge||pending||lock.current||(next!==undefined&&next!==courseCursor))return;
+    await run(async request=>{
+      setCourseFailure(false);
+      try{
+        const catalog=object(await coreCommand("course_list",next?{cursor:next}:{}));
+        const cursor=catalog.next_cursor;
+        if(!Array.isArray(catalog.items)||catalog.items.length>20||
+          !(cursor===null||typeof cursor==="string"&&cursor.length>0)||
+          (cursor!==null&&(!catalog.items.length||next!==undefined&&(cursor===next||consumedCourseCursors.current.has(cursor)))))
+          throw new Error("invalid course catalog page");
+        const rows=catalog.items.map(object);
+        const ids=new Set(next?courses.map(row=>row.manifest_id):[]);
+        for(const row of rows){
+          if(typeof row.manifest_id!=="string"||!row.manifest_id||typeof row.title!=="string"||typeof row.stale!=="boolean"||ids.has(row.manifest_id))
+            throw new Error("invalid course catalog identity");
+          ids.add(row.manifest_id);
+        }
+        if(request!==epoch.current)return;
+        if(next)consumedCourseCursors.current.add(next);else consumedCourseCursors.current.clear();
+        const available=next?[...courses,...rows as Course[]]:rows as Course[];
+        setCourses(available);setCourseCursor(cursor);
+        setCourseMessage(`已读取 ${available.length} 门课程${cursor?"，尚有更多课程可读取":""}；选择后仍需核对固定知识绑定。`);
+      }catch{
+        if(request===epoch.current){
+          setCourseFailure(true);
+          setCourseMessage(next?"更多课程读取失败；已读取课程、原绑定和草稿保留，可重试。":
+            "可选课程暂时无法读取，已读取课程、知识和草稿仍保留，可不选课程保存。");
+        }
       }
-    }
-  });}
+    });
+  }
   async function chooseCourse(id:string) {if(pending||lock.current)return;if(!id){setCourseId(null);setItemKey(null);setAssessmentId(null);return;}await run(async request=>{const saved=object(await coreCommand("course_get",{course_id:id})),manifest=object(saved.manifest);if(saved.stale!==false||manifest.manifest_id!==id||!Array.isArray(saved.bindings)||!Array.isArray(manifest.artifacts))throw new Error("invalid course binding");const bindings=saved.bindings.map(object);if(!knowledge||!bindings.some(row=>row.knowledge_id===knowledge.knowledge_id&&row.knowledge_version===knowledge.knowledge_id))throw new Error("course is bound to different knowledge");const artifact=manifest.artifacts.map(object).find(row=>row.artifact_type==="lesson"&&row.renderer==="native-lesson");if(!artifact||typeof artifact.artifact_id!=="string")throw new Error("no native lesson");if(request===epoch.current){const nextItem=`course:${id}:artifact:${artifact.artifact_id}`;
       // Commit the new binding only after an exact non-stale course read. Preserve the assessment when the rechecked course and item are identical.
       if(courseId!==id||itemKey!==nextItem)setAssessmentId(null);setCourseId(id);setItemKey(nextItem);note("课程与知识版本已核对。尚未声明学习成绩。");}});}
@@ -353,13 +433,13 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       if(doc.document_id!==id)throw new Error("preparation identity changed");
       const fixed=Boolean(pblPreparation(doc));
       if(pin&&!fixed)throw new Error("准备正文缺少固定里程碑。");
-      if(fixed&&pageId!=="08")throw new Error("请在教学需求打开里程碑准备正文。");
+      if(fixed&&pageId!=="08")throw new Error("请在学习目标与资料打开里程碑准备正文。");
       const content=preparationText(doc);
       if(request!==epoch.current)return;
       setFixedPreparation(fixed);
       if(fixed){
         setDraft({...blank("requirement"),purpose:doc.title,content});
-        setParent(null);setKnowledge(null);setCourses([]);setCourseId(null);setItemKey(null);setAssessmentId(null);
+        setParent(null);setKnowledge(null);clearCourseCatalog();setCourseId(null);setItemKey(null);setAssessmentId(null);
         note("已读回固定里程碑准备正文，请补充来源知识和需求。");
       }else{
         setDraft(previous=>({...previous,purpose:doc.title,content}));
@@ -370,11 +450,11 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   }
   async function savePreparationDocument() {
     await run(async request=>{
-      if(fixedPreparation)throw new Error("里程碑准备正文为固定来源；可以保存新教学需求。");
+      if(fixedPreparation)throw new Error("里程碑准备正文为固定来源；可以另存新的学习目标记录。");
       const retrying=Boolean(preparationAttempt.current);
       const current=preparation&&!preparationAttempt.current
         ?assertCoreDto<DocumentDto>("DocumentDto",await coreCommand("document_get",{document_id:preparation.document_id})):null;
-      if(current&&pblPreparation(current)){setFixedPreparation(true);throw new Error("里程碑准备正文为固定来源；可以保存新教学需求。");}
+      if(current&&pblPreparation(current)){setFixedPreparation(true);throw new Error("里程碑准备正文为固定来源；可以另存新的学习目标记录。");}
       if(request!==epoch.current)return;
       const editor_json=practicePreparationEditor(draft.content);
       const currentSnapshot=JSON.stringify({purpose:draft.purpose,content:draft.content});
@@ -513,7 +593,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
           if(doc.document_id!==preparation.document_id||doc.version!==preparation.version)throw new Error("固定准备正文身份已变化。");
           if(pblPreparation(doc)){
             if(draft.kind!=="requirement"||parent||draft.scope!=="personal"||draft.privacy!=="local_only")
-              return incomplete(draft.kind!=="requirement"?"kind":parent?"parent":draft.scope!=="personal"?"scope":"privacy","固定里程碑只用于无父记录的个人本地教学需求。");
+              return incomplete(draft.kind!=="requirement"?"kind":parent?"parent":draft.scope!=="personal"?"scope":"privacy","固定里程碑只用于无父记录的个人本地学习目标记录。");
             if(contribution===visibleText(preparationText(doc)))return incomplete("content","请补充本人需求。");
             content=pblRequirementContent(doc,draft.content);
           }else if(fixedPreparation)throw new Error("已选准备正文缺少固定里程碑。");
@@ -534,8 +614,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       if(!sameValue(readback.record,record)||saved&&readback.content_sha256!==saved.content_sha256||readback.scoring_status!=="not_scored")throw new Error("teaching saved readback mismatch");
       if(request!==epoch.current)return;
       if(working&&!await working.session.finishTeachingDraft(draftKey,journal))throw new Error("teaching draft changed after save; retained");
-      if(request===epoch.current){merge(readback);setSelected(readback);currentSelection.current=readback.record.record_id;const fixed=teachingPracticeText(record.content)!==record.content;const cleared={...journal,form:blank(record.kind),parent:null,pending_record:null,...(fixed?{preparation:null,saved_preparation:""}:{})};journalBaseline.current=JSON.stringify(cleared);acknowledgedMetadata.current=JSON.stringify(teachingMetadata(cleared));setRegisteredBlank(true);setDraft(cleared.form);setParent(null);if(fixed){setPreparation(null);setFixedPreparation(false);setSavedPreparation("");}createAttempt.current=null;setPending(false);setBeforeDispatch(false);note(duplicate?"已读回同一客户端记录，未重复创建。":"教学记录已保存；仍为不计分的人工作业记录。",cleared.form);}
-    },()=>dispatched?undefined:createAttempt.current?"教学记录未提交，草稿保存未确认。":"教学记录未提交，请检查来源与草稿。");
+      if(request===epoch.current){merge(readback);setSelected(readback);currentSelection.current=readback.record.record_id;const fixed=teachingPracticeText(record.content)!==record.content;const cleared={...journal,form:blank(record.kind),parent:null,pending_record:null,...(fixed?{preparation:null,saved_preparation:""}:{})};journalBaseline.current=JSON.stringify(cleared);acknowledgedMetadata.current=JSON.stringify(teachingMetadata(cleared));setRegisteredBlank(true);setDraft(cleared.form);setParent(null);if(fixed){setPreparation(null);setFixedPreparation(false);setSavedPreparation("");}createAttempt.current=null;setPending(false);setBeforeDispatch(false);note(duplicate?"已读回同一客户端记录，未重复创建。":"内容记录已保存；仍为不计分的个人记录。",cleared.form);}
+    },()=>dispatched?undefined:createAttempt.current?"内容记录未提交，草稿保存未确认。":"内容记录未提交，请检查来源与草稿。");
   }
   async function releasePending() {
     if(!working||!createAttempt.current)return;
@@ -567,7 +647,8 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   }
   const source=practiceOrigin?.recordId===selected?.record.record_id?practiceOrigin?.source:undefined;
   const pageKinds=kinds[pageId]??[],formKinds=[...new Set([...pageKinds,draft.kind])], visible=pageId==="16"?items:items.filter(row=>pageKinds.includes(row.record.kind));
-  const eligible=items.filter(row=>!row.withdrawn&&parents[draft.kind]?.includes(row.record.kind));
+  const parentKinds:readonly Kind[]=practiceEntry?.parents.length?practiceEntry.parents:parents[draft.kind]??[];
+  const eligible=items.filter(row=>!row.withdrawn&&parentKinds.includes(row.record.kind));
   const archive=journey?.item_key===initialItemKey?journey?.archivedReview:undefined;
   const learningPage=pageId==="11"||pageId==="12";
   const inLibrary=learningPage && Boolean(initialItemKey || libraryTabs);
@@ -584,9 +665,45 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     setReturnedCourse(undefined);
   }
   const overviewStage = pageId==="08" || pageId==="09" || pageId==="10";
+  const historyRefreshRef=useRef<HTMLButtonElement>(null);
+  const restoreHistoryRefreshFocus=useRef(false);
+  // Native disabled controls can lose focus on a read. Restore only the
+  // initiating refresh, only in the same visible stage, and never take focus
+  // from another control while the readback is pending.
+  useLayoutEffect(()=>{
+    if(listLoading||!restoreHistoryRefreshFocus.current)return;
+    restoreHistoryRefreshFocus.current=false;
+    const button=historyRefreshRef.current;
+    if(overviewStage&&document.activeElement===document.body&&button?.isConnected&&!button.disabled&&
+      !button.closest("[hidden],[inert],[aria-hidden=true],[data-sideglass-active-view=false],details:not([open])"))
+      button.focus({preventScroll:true});
+  },[listLoading,overviewStage]);
+  const stagePurpose=useRef<HTMLInputElement>(null);
+  const stageBody=useRef<HTMLTextAreaElement>(null);
+  const stageFocus=useRef<"purpose"|"outline"|null>(null);
   const [stageEditorRequested, setStageEditorRequested] = useState(false);
   const stageEditorLocked = preparationChanged || metadataProtected || pending || Boolean(fixedPreparation || preparationAttempt.current);
   const showStageEditor = !overviewStage || stageEditorRequested || stageEditorLocked;
+  const preparationSaveDisabled=busy||pending||fixedPreparation||!documentLease.canWrite;
+  // Move focus only during the render that accepted the user's command.
+  // A later frame could steal keystrokes from a field they already selected.
+  useLayoutEffect(()=>{
+    const target=stageFocus.current;
+    stageFocus.current=null;
+    if(!target||!showStageEditor)return;
+    if(target==="purpose")stagePurpose.current?.focus({preventScroll:true});
+    else if(stageBody.current&&!stageBody.current.disabled){
+      const field=stageBody.current;
+      field.focus();
+      const start=field.value.indexOf("\n");
+      if(start>=0)field.setSelectionRange(start,start);
+    }
+  },[showStageEditor,draft.content]);
+  const stageIntro=pageId==="08"
+    ? {order:"学习准备",title:"明确我想学习的知识和问题",description:"先记录自己想了解的主题、疑问和学习目标，无需先选资料。可保存独立正文，之后按需关联来源和课程；也可直接去课程或互动课件中学习。"}
+    : pageId==="09"
+      ? {order:"内容预览",title:"查看并编辑讲解内容",description:"先整理自己的解释、示例和表达形式，无需先选资料或学习目标。可保存独立正文，之后自愿关联已保存目标；不会自动生成 AI 讲解。",previous:"08",previousLabel:"查看学习目标与资料"}
+      : {order:"版本核对",title:"保留这次学习内容与版本",description:"先记录本次学习内容、疑问与版本，无需先选资料或讲解方案。可保存独立正文，之后按需核对并关联原方案；保存不等于掌握知识。",previous:"09",previousLabel:"查看讲解方案与预览"};
   function showEditor(next:boolean){
     focusNext.current=next?"manual":"exercise";
     setEditing(next);
@@ -607,7 +724,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     {onOpenPage&&initialItemKey&&pageId==="11"&&<button type="button" disabled={busy||pending} onClick={()=>onOpenPage("12")}>反馈与修订</button>}
   </>;
   function selectPractice(key:string,page:"11"|"12"){
-    if(key===initialItemKey){
+    if(key===initialItemKey&&(page===pageId||!onPracticeItem)){
       focusNext.current="exercise";
       setCheckingPractice(true);
       setListing(false);
@@ -615,7 +732,7 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   }
   const learningWorkspace=<div ref={practiceRoot} className="practice-surface" hidden={!practicing}>
     {checkingPractice&&!listVisible&&<p role="status">正在核对学习记录…</p>}
-    {listVisible&&practicing&&<LearningPracticeList review={pageId==="12"} current={initialItemKey} open={selectPractice} courses={()=>onOpenPage?.("07")} tools={manualAction}/>}
+    {listVisible&&practicing&&<LearningPracticeList review={pageId==="12"} current={initialItemKey} open={selectPractice} courses={()=>onOpenPage?.("07")} library={onOpenPage?()=>onOpenPage("06"):undefined} tools={manualAction}/>}
     {initialItemKey&&<section aria-label="同对象练习与复习" hidden={readingCourse||listing||checkingPractice}>
       <header className="practice-heading">
         {onPracticeItem&&<button type="button" className="learning-back" onClick={()=>setListing(true)}>
@@ -647,10 +764,12 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
         :journeyFailure?<div className="practice-problem"><p role="alert" ref={journeyAlert} tabIndex={-1}>暂时无法打开这份学习记录，不能提交结果。{coreFailureReason(journeyFailure.error)}</p>
           <button type="button" className="learning-primary" onClick={()=>{revealFailure.current=true;retryJourney(n=>n+1);}}>重新核对学习记录</button>
         </div>:<p role="status">正在核对学习记录…</p>}
-      {(archive||journeyFailure)&&<details className="practice-tools"><summary>练习工具与诊断</summary>
-        {manualAction}
-        {journeyFailure?<RawReceiptButton label="学习项目核对失败" payload={journeyFailure.error}/>:null}
-      </details>}
+      {(archive||journeyFailure)&&<>
+        <details className="practice-tools"><summary>{pageId==="12"?"手工反馈与修订":"更多练习方式"}</summary>{manualAction}</details>
+        {journeyFailure&&<details className="practice-tools"><summary>技术信息与诊断</summary>
+          <RawReceiptButton label="学习项目核对失败" payload={journeyFailure.error}/>
+        </details>}
+      </>}
     </section>}
     {readingCourse&&returnedCourse?.course&&<section className="practice-original" hidden={checkingPractice} aria-label="原课程与绑定版本"
       onKeyDown={event=>{if(event.key==="Escape"&&!event.defaultPrevented&&!event.nativeEvent.isComposing){
@@ -665,66 +784,102 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
     </section>}
   </div>;
   const failureNotice=failure?<><p className="stitch-teaching-failure" role="alert">{failure.text}{coreFailureReason(failure.error)}</p><RawReceiptButton label="教学操作失败" payload={failure.error}/></>:null;
+  const recordRules=<details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>{exchangePage?"查看说明":"记录与授权说明"}</summary><p>{exchangePage?"先检查所选文件，再确认导入。仅本地人工交换，不执行材料或外发；只有有效且已授权导出的记录可以导出。":"保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。"}</p></details>;
+  const historyRefresh=<AaosButton ref={overviewStage?historyRefreshRef:undefined} disabled={busy||listLoading} onClick={event=>{
+    if(overviewStage)restoreHistoryRefreshFocus.current=document.activeElement===event.currentTarget;
+    void load();
+  }}>刷新内容记录</AaosButton>;
+  const historyLoading=listLoading?<p role="status">正在读取内容记录…</p>:null;
+  const historyFailureAlert=listFailure?<p role="alert">{listFailure.kind==="incompatible"?"暂时无法读取内容记录；原记录保留。请核对应用版本后刷新。":"内容记录读取失败，请刷新内容记录。"}</p>:null;
+  const historyFailureReason=listFailure?.kind==="unavailable"?coreFailureReason(listFailure.error):null;
+  const historyFailureDiagnostic=listFailure?<RawReceiptButton label="教学记录读取失败" payload={listFailure.error}/>:null;
+  const teachingHeader=!embedded&&!libraryTabs&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>;
+  // Ordinary preparation and formal association share the same editor, but not
+  // the same submission intent. Source/parent/actor validation stays in save().
+  const associationHelpId=issueId+"-formal-association";
+  const associationFields=<details className="stitch-teaching-properties"><summary>记录属性与关联</summary>{explain("kind","parent","scope","privacy","feedback","rubric")}<div><label>记录类型<select {...fieldProps("kind")} disabled={fixedPreparation} value={draft.kind} onChange={event=>{setIssue(null);setDraft(previous=>({...previous,kind:event.target.value as Kind}));setParent(null);}}>{formKinds.map(kind=><option key={kind} value={kind}>{names[kind]}</option>)}</select></label>
+          <label>父记录<select {...fieldProps("parent")} aria-required={parentRequired} value={parent?.record.record_id??""} onChange={event=>{const row=eligible.find(item=>item.record.record_id===event.target.value);if(row)beginChild(row);else setParent(null);}}><option value="">{parentRequired && loaded && !listLoading && !eligible.length
+            ? (cursor ? "本批没有可选记录，请读取更多" : "还没有可用的"+parentKinds.map(kind=>names[kind]).join("或")+"记录")
+            : "请选择父记录"}</option>{eligible.map(row=><option key={row.record.record_id} value={row.record.record_id}>{names[row.record.kind]} · {row.record.purpose}</option>)}</select></label>
+          <label>范围<select {...fieldProps("scope")} disabled={fixedPreparation} value={draft.scope} onChange={event=>setDraft(previous=>({...previous,scope:event.target.value as TeachingRecord["scope"]}))}><option value="personal">个人记录</option><option value="manual_exchange">人工交换</option></select></label><label>隐私<select {...fieldProps("privacy")} disabled={fixedPreparation} value={draft.privacy} onChange={event=>setDraft(previous=>({...previous,privacy:event.target.value as TeachingRecord["privacy"]}))}><option value="local_only">仅本地</option><option value="authorized_export">授权导出</option></select></label>
+          <label className="stitch-teaching-checkbox"><input type="checkbox" checked={draft.assisted} onChange={event=>setDraft(previous=>({...previous,assisted:event.target.checked}))}/>使用了辅助（不自动判定行为者）</label><label>内容来源声明（不授予行为者权限）<select value={draft.producer_kind} onChange={event=>setDraft(previous=>({...previous,producer_kind:event.target.value as TeachingRecord["producer_kind"]}))}><option value="human_authored">人工撰写</option><option value="external_material">外部材料</option><option value="machine_generated">机器生成</option></select></label><label>评测准则版本<input {...fieldProps("rubric")} value={draft.rubric_version} onChange={event=>setDraft(previous=>({...previous,rubric_version:event.target.value}))}/></label>
+          {draft.kind==="feedback"?<label>反馈分类<select {...fieldProps("feedback")} aria-required="true" value={draft.feedback_class??""} onChange={event=>setDraft(previous=>({...previous,feedback_class:(event.target.value||null) as TeachingRecord["feedback_class"]}))}><option value="">请选择</option>{feedbackClasses.map(value=><option key={value} value={value}>{feedbackLabels[value]}</option>)}</select></label>:null}
+          </div></details>;
+  const associationSummary=<> <p>来源选择：知识{knowledge ? "已选择" : "尚未选择"}、课程{courseId ? "已关联" : "未关联"}、学习问题{assessmentId ? "已关联" : "未关联"}。</p><RawReceiptButton label="教学来源详细信息" category="data" payload={{knowledge_id:knowledge?.knowledge_id,course_id:courseId,assessment_id:assessmentId}}/></>;
   const teachingBody=<>
-    {!embedded&&<PageHeader sideglassStage={!libraryTabs} sideglassCompact={overviewStage?"toolbar":undefined} eyebrow={!libraryTabs?"学习库":undefined} actions={parentReturn} className="stitch-teaching-topic" title={pages.find(([id])=>id===pageId)?.[1]??"教学旅程"} meta="手工记录 · 不计分"/>}
-
     {message&&(!noticeForm||noticeForm===draft)?<p className="stitch-teaching-message" role="status">{message}</p>:null}{!withdrawDialog&&!exchangeDialog?failureNotice:null}
-    <details className="stitch-teaching-rules" aria-label="记录规则与资格"><summary>查看说明</summary><p>{exchangePage?"先检查所选文件，再确认导入。仅本地人工交换，不执行材料或外发；只有有效且已授权导出的记录可以导出。":"保存时核对权限，并保留父记录、知识和课程版本。手工记录不计分，人工反馈不改变掌握状态或 AI 授权。"}</p></details>
-    {embedded&&onOpenPage?<div><AaosButton variant="ghost" disabled={busy||pending} onClick={()=>onOpenPage("08")}>打开教学与实践</AaosButton></div>:null}
+    {!overviewStage&&!inLibrary&&recordRules}
+    {embedded&&onOpenPage?<div><AaosButton variant="ghost" disabled={busy||pending} onClick={()=>onOpenPage("08")}>打开学习内容与实践</AaosButton></div>:null}
     {!initialItemKey&&practice&&itemKey?<CanonicalLearningSpace initialItemKey={itemKey} onTrail={onTrail}/>:null}
 
-    {overviewStage ? <div className="stitch-teaching-entry-actions">
-      <button type="button" aria-expanded={showStageEditor} disabled={busy || stageEditorLocked}
-        onClick={()=>setStageEditorRequested(!showStageEditor)}>
+    {overviewStage ? <section className="stitch-teaching-stage-intro" data-editing={showStageEditor} aria-label="本阶段任务">
+      {!showStageEditor&&<div className="stitch-teaching-stage-goal">
+        <span className="teaching-stage-kicker">自由学习 · {stageIntro.order}</span>
+        <h3>{stageIntro.title}</h3><p>{stageIntro.description}</p>
+      </div>}
+      <div className="stitch-teaching-entry-actions"><AaosButton variant={showStageEditor?"secondary":"primary"} aria-expanded={showStageEditor} disabled={busy || stageEditorLocked}
+        onClick={()=>{
+          setStageEditorRequested(!showStageEditor);
+          if(!showStageEditor)stageFocus.current="purpose";
+        }}>
         {showStageEditor ? "收起编辑工具" : "新建记录或编辑草稿"}
-      </button>
-      {!showStageEditor ? <p>从已保存记录或准备文档继续；只在需要时打开编辑工具。</p> : null}
-    </div> : null}
-    {showStageEditor&&!exchangePage ? (!draft.purpose.startsWith("外部实践 · ")?<TeachingStageWorkspace pageId={pageId} parent={parent?.record??null} purpose={draft.purpose} content={draft.content} disabled={busy||pending} onOutline={content=>setDraft(previous=>({...previous,content}))}/>:<p>实践草稿将按所选父记录保存为{names[draft.kind]}。</p>) : null}
+      </AaosButton>
+        {!showStageEditor&&stageIntro.previous&&onOpenPage&&<AaosButton variant="ghost" onClick={()=>onOpenPage(stageIntro.previous!)}>{stageIntro.previousLabel}</AaosButton>}
+      </div>
+      {recordRules}
+    </section> : null}
+    {showStageEditor&&!exchangePage ? (!draft.purpose.startsWith("外部实践 · ")?<TeachingStageWorkspace pageId={pageId} parent={parent?.record??null} purpose={draft.purpose} content={draft.content} disabled={busy||pending} onOutline={content=>{
+          stageFocus.current="outline";
+          setDraft(previous=>({...previous,content}));
+        }}/>:<p>实践草稿将按所选父记录保存为{names[draft.kind]}。</p>) : null}
 
     <div className="stitch-teaching-layout" style={!showStageEditor && !selected ? {gridTemplateColumns:"minmax(0,1fr)"} : undefined}>
       {(showStageEditor || selected) ? <div className="stitch-teaching-current">
-        <div className="stitch-teaching-selected">{selected?<article aria-label="已保存教学记录"><h3>{names[selected.record.kind]} · {selected.record.purpose}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{teachingPracticeText(selected.record.content)}</p><p>关联知识：已保存固定版本，名称待核对；{selected.record.assisted ? "使用了辅助" : "未声明辅助"}；{selected.withdrawn ? "记录已撤回，仅供查看" : "记录有效，不计分"}。</p><RawReceiptButton label="教学记录与关联详细信息" category="data" payload={selected}/>
+        <div className="stitch-teaching-selected">{selected?<article aria-label="已保存内容记录"><h3 ref={recordTitle} tabIndex={-1}>{names[selected.record.kind]} · {selected.record.purpose}</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{teachingPracticeText(selected.record.content)}</p><p>关联知识：已保存固定版本，名称待核对；{selected.record.assisted ? "使用了辅助" : "未声明辅助"}；{selected.withdrawn ? "记录已撤回，仅供查看" : "记录有效，不计分"}。</p><RawReceiptButton label="教学记录与关联详细信息" category="data" payload={selected}/>
         {(selected.record.parent_id||teachingPracticeText(selected.record.content)!==selected.record.content)?<button disabled={busy} onClick={()=>void checkPracticeOrigin(selected)}>核对固定实践来源</button>:null}
         {source?<section aria-label="固定实践来源"><p>里程碑 · {source.milestone}</p>{onOpenReference?<><button onClick={()=>openPracticeReference(source.preparation)}>查看固定准备正文</button><button onClick={()=>openPracticeReference(source.binding.scene)}>打开固定课件</button><button onClick={()=>openPracticeReference(source.binding.material)}>打开固定材料</button></>:null}</section>:null}
         {exchangePage&&<p>{selected.withdrawn?"已撤回，仅供历史查看，不能导出。":selected.record.scope==="manual_exchange"&&selected.record.privacy==="authorized_export"?"具备人工导出授权；导出到本机，不代表外发。":"未获得人工导出授权；不能导出这条记录。"}</p>}<AaosButton disabled={busy||selected.withdrawn||selected.record.scope!=="manual_exchange"||selected.record.privacy!=="authorized_export"} onClick={()=>void exportSelected()}>导出人工交换 JSON</AaosButton><AaosDialog role="alertdialog" title="确认撤回教学记录" description="原记录、知识和课程都会保留，可查历史。" open={withdrawDialog} onOpenChange={open=>{if(!busy){if(open&&!withdrawalAttempt.current)setFailure(null);setWithdrawDialog(open);}}} trigger={<button disabled={busy||selected.withdrawn}>审阅撤回记录</button>}><label>撤回原因<textarea disabled={busy||!!withdrawalAttempt.current} value={withdrawReason} onChange={event=>setWithdrawReason(event.target.value)}/></label>{failureNotice}<button disabled={busy||!withdrawReason.trim()} onClick={()=>void withdraw()}>确认撤回</button><button disabled={busy} onClick={()=>{setWithdrawDialog(false);}}>取消撤回</button></AaosDialog>
       </article>:null}</div>
         {showStageEditor ?<section className="stitch-teaching-card stitch-teaching-editor" aria-label={pageId==="16"?"当前人工交换文件":"当前教学编辑"}>
-          <header><h3>{pageId==="16"?"人工交换文件":pageId==="08"?"编写需求简报":pageId==="09"?"编写表达方案":pageId==="10"?"整理交付正文":pageId==="11"?"记录我的讲解":"编写反馈或修订"}</h3><span>{pending?beforeDispatch?"草稿锁定":"写入待确认":pageId==="16"?"选择后检查":preparationAttempt.current?"准备正文保存待确认":!issue&&!failure&&(draft.content||draft.purpose||parent||draft.feedback_class)?"教学记录待提交":"正文草稿"}</span></header>
-          {pageId!=="16"?<form onSubmit={event=>{event.preventDefault();void save();}} aria-label="创建教学记录">
+          <header><h3>{pageId==="16"?"人工交换文件":pageId==="08"?"记录学习目标与疑问":pageId==="09"?"编辑讲解内容":pageId==="10"?"核对学习内容版本":pageId==="11"?"记录我的讲解":"编写反馈或修订"}</h3><span>{pending?beforeDispatch?"草稿锁定":"写入待确认":pageId==="16"?"选择后检查":preparationAttempt.current?"准备正文保存待确认":!issue&&!failure&&(draft.content||draft.purpose||parent||draft.feedback_class)?overviewStage?fixedPreparation?"固定准备正文":preparation&&!preparationChanged?"独立正文已保存 · 正式关联未提交":"准备正文待保存":"内容记录待保存":"正文草稿"}</span></header>
+          {pageId!=="16"?<form onSubmit={event=>{event.preventDefault();if(!overviewStage||pending)void save();else if(!preparationSaveDisabled&&!conflict)void savePreparation();}} aria-label={overviewStage?"学习准备正文与正式关联":"创建教学记录"}>
         <div className="tide-teaching-scroll" role="region" aria-label="教学记录正文与属性" tabIndex={0}>
         {initialPracticePreparation&&!fixedPreparation?<button type="button" disabled={busy||pending} onClick={()=>void openPreparation(initialPracticePreparation.document_id,initialPracticePreparation)}>使用固定里程碑准备正文</button>:null}
         {fixedPreparation?<p>已绑定固定里程碑，请选择同源知识。</p>:null}
-        <fieldset disabled={busy||pending}><legend>准备正文</legend>
-          <label className="stitch-teaching-purpose">用途<input {...fieldProps("purpose")} aria-required="true" maxLength={512} value={draft.purpose} onChange={event=>setDraft(previous=>({...previous,purpose:event.target.value}))}/></label>{explain("purpose")}<label className="stitch-teaching-body">内容<textarea {...fieldProps("content")} aria-required="true" maxLength={65536} rows={12} value={draft.content} onChange={event=>setDraft(previous=>({...previous,content:event.target.value}))}/></label>
+        <fieldset className="teaching-draft-fields" disabled={busy||pending} aria-label={overviewStage?"独立准备正文":"准备正文"}>
+          <label className="stitch-teaching-purpose">用途<input ref={stagePurpose} {...fieldProps("purpose")} aria-required={(!overviewStage||fixedPreparation)||undefined} maxLength={512} value={draft.purpose} onChange={event=>setDraft(previous=>({...previous,purpose:event.target.value}))}/></label>{explain("purpose")}<label className="stitch-teaching-body">内容<textarea ref={stageBody} {...fieldProps("content")} aria-required={(!overviewStage||fixedPreparation)||undefined} maxLength={65536} rows={12} value={draft.content} onChange={event=>setDraft(previous=>({...previous,content:event.target.value}))}/></label>
           {explain("content")}
-          <details className="stitch-teaching-properties"><summary>记录属性与关联</summary>{explain("kind","parent","scope","privacy","feedback","rubric")}<div><label>记录类型<select {...fieldProps("kind")} disabled={fixedPreparation} value={draft.kind} onChange={event=>{setIssue(null);setDraft(previous=>({...previous,kind:event.target.value as Kind}));setParent(null);}}>{formKinds.map(kind=><option key={kind} value={kind}>{names[kind]}</option>)}</select></label>
-          <label>父记录<select {...fieldProps("parent")} aria-required={parentRequired} value={parent?.record.record_id??""} onChange={event=>{const row=eligible.find(item=>item.record.record_id===event.target.value);if(row)beginChild(row);else setParent(null);}}><option value="">请选择父记录</option>{eligible.map(row=><option key={row.record.record_id} value={row.record.record_id}>{names[row.record.kind]} · {row.record.purpose}</option>)}</select></label>
-          <label>范围<select {...fieldProps("scope")} disabled={fixedPreparation} value={draft.scope} onChange={event=>setDraft(previous=>({...previous,scope:event.target.value as TeachingRecord["scope"]}))}><option value="personal">个人记录</option><option value="manual_exchange">人工交换</option></select></label><label>隐私<select {...fieldProps("privacy")} disabled={fixedPreparation} value={draft.privacy} onChange={event=>setDraft(previous=>({...previous,privacy:event.target.value as TeachingRecord["privacy"]}))}><option value="local_only">仅本地</option><option value="authorized_export">授权导出</option></select></label>
-          <label className="stitch-teaching-checkbox"><input type="checkbox" checked={draft.assisted} onChange={event=>setDraft(previous=>({...previous,assisted:event.target.checked}))}/>使用了辅助（不自动判定行为者）</label><label>内容来源声明（不授予行为者权限）<select value={draft.producer_kind} onChange={event=>setDraft(previous=>({...previous,producer_kind:event.target.value as TeachingRecord["producer_kind"]}))}><option value="human_authored">人工撰写</option><option value="external_material">外部材料</option><option value="machine_generated">机器生成</option></select></label><label>评测准则版本<input {...fieldProps("rubric")} value={draft.rubric_version} onChange={event=>setDraft(previous=>({...previous,rubric_version:event.target.value}))}/></label>
-          {draft.kind==="feedback"?<label>反馈分类<select {...fieldProps("feedback")} aria-required="true" value={draft.feedback_class??""} onChange={event=>setDraft(previous=>({...previous,feedback_class:(event.target.value||null) as TeachingRecord["feedback_class"]}))}><option value="">请选择</option>{feedbackClasses.map(value=><option key={value} value={value}>{feedbackLabels[value]}</option>)}</select></label>:null}
-          </div></details>
-        </fieldset><p>来源选择：知识{knowledge ? "已选择" : "尚未选择"}、课程{courseId ? "已关联" : "未关联"}、学习问题{assessmentId ? "已关联" : "未关联"}。</p><RawReceiptButton label="教学来源详细信息" category="data" payload={{knowledge_id:knowledge?.knowledge_id,course_id:courseId,assessment_id:assessmentId}}/>
+          {!overviewStage&&associationFields}
+        </fieldset>{!overviewStage&&associationSummary}
         {conflict?<section aria-label="准备正文版本冲突"><p role="status">第 {conflict.version} 版已有其他正文，你的输入仍在。原准备记录仍冻结，不能在这里覆盖或提交。</p>
           <button type="button" onClick={()=>downloadBytes(draft.content,"教学准备-本人原文.txt","text/plain;charset=utf-8")}>下载本人原文</button>
           {working&&(draft.content.trim()||working.state.pending_original)?<button disabled={busy||copiedPreparation?.snapshot===JSON.stringify([draft.purpose,draft.content])} type="button" onClick={()=>void copyConflictingPreparation()}>{working.state.pending_original?"核对另存文档结果":"另存本人正文为新文档"}</button>:null}
           {copiedPreparation?.snapshot===JSON.stringify([draft.purpose,draft.content])?<p role="status">独立文档 V1 已读回，可从资料库打开。原准备记录未解锁。</p>:null}
           <p>另存仅复制当前正文，不复制教学记录、来源绑定或授权。</p></section>:
-          <><button disabled={busy||pending||fixedPreparation||!documentLease.canWrite} type="button" onClick={()=>void savePreparation()}>保存准备正文草稿</button>{preparation?<button disabled={busy||pending} type="button" onClick={newPreparation}>作为新准备草稿</button>:null}</>}<p>{conflict?"原固定版本和关联信息保留。":preparationAttempt.current?"请重试上次准备正文，当前输入会保留。"
+          <>{overviewStage?<AaosButton variant="primary" disabled={preparationSaveDisabled} type="submit">保存准备正文草稿</AaosButton>:<button disabled={preparationSaveDisabled} type="button" onClick={()=>void savePreparation()}>保存准备正文草稿</button>}{preparation?<button disabled={busy||pending} type="button" onClick={newPreparation}>作为新准备草稿</button>:null}</>}<p>{conflict?"原固定版本和关联信息保留。":preparationAttempt.current?"请重试上次准备正文，当前输入会保留。"
           :fixedPreparation&&preparation?`固定准备正文第 ${preparation.version} 版`
           :preparation&&preparationChanged?`已核对文档第 ${preparation.version} 版，当前改动未保存。`
-          :preparation?`已保存文档第 ${preparation.version} 版`:"尚未保存准备正文"}</p><details aria-label="准备正文保存方式"><summary>查看说明</summary><p>需求、父记录或知识尚未填全时，也可先保存准备正文。首次用途会成为文档标题，更换标题需另存为新草稿。</p></details>{preparation?<RawReceiptButton label="准备草稿文档详细信息" category="data" payload={preparation}/>:null}
+          :preparation?`已保存文档第 ${preparation.version} 版`:"尚未保存准备正文"}</p><details aria-label="准备正文保存方式"><summary>草稿怎样保存？</summary><p>需求、父记录或知识尚未填全时，也可先保存准备正文。首次用途会成为文档标题，更换标题需另存为新草稿。</p></details>{preparation?<RawReceiptButton label="准备草稿文档详细信息" category="data" payload={preparation}/>:null}
+        {overviewStage&&!fixedPreparation&&<p>独立文档保存到本机资料库，可从下方「本地准备文档」重开。无需关联来源或课程。</p>}
+        {overviewStage?<><p className="teaching-association-help" id={associationHelpId}><strong>正式关联（可选）</strong>核对固定来源{parentRequired?"和有效父记录":""}后，再保存内容记录。独立正文会保留。</p>
+          <fieldset aria-label="正式关联属性" disabled={busy||pending}>{associationFields}</fieldset>{associationSummary}</>:null}
         </div>
-        <button disabled={busy||Boolean(conflict)} type="submit">{pending?"重试同一记录":"保存教学记录"}</button>{pending?<><p role="status">{beforeDispatch?"草稿已锁定，请检查结果并恢复编辑。":"上次写入尚未确认，正文已保留并锁定，重试只读原记录，不会再次提交。"}</p>{working?<><button type="button" disabled={busy} onClick={()=>void releasePending()}>检查结果并恢复编辑</button><p>确认未登记并停用原请求后才能恢复编辑，已保存的请查原记录。</p></>:null}</>:null}
-      </form>:<section aria-label="人工交换导入"><label>选择交换文件<input aria-label="选择人工交换 JSON" type="file" accept="application/json,.json" disabled={busy} onChange={event=>void chooseFile(event.target.files?.[0])}/></label><AaosDialog role="alertdialog" title="确认人工交换导入" description="仅导入本机，不外发或执行文件内容。" open={exchangeDialog} onOpenChange={open=>{if(!open&&!busy)setExchangeDialog(false);}} trigger={<AaosButton variant="primary" disabled={busy||!bundle} onClick={()=>void previewImport()}>检查交换文件</AaosButton>}>{preview?<><p>文件包含 {preview.record_count} 条记录，其中 {preview.duplicate_count} 条已存在。</p><RawReceiptButton label="交换文件核对详细信息" category="data" payload={preview}/>{failureNotice}<button disabled={busy} onClick={()=>void importBundle()}>确认人工导入</button><button disabled={busy} onClick={()=>setExchangeDialog(false)}>取消导入</button></>:null}</AaosDialog>{originalExchange?<><button type="button" onClick={downloadOriginalExchange}>下载所选原始交换文件</button><p>原件：{originalExchange.name} · {originalExchange.size} 字节，无法导入时仍可下载原件。</p></>:null}<p>仅检查所选文件，内容损坏、记录冲突或权限不足时无法导入。</p></section>}
+        {overviewStage?<AaosButton variant={pending||fixedPreparation?"primary":"secondary"} disabled={busy||Boolean(conflict)} type="button" aria-describedby={associationHelpId} onClick={()=>void save()}>{pending?"重试同一记录":"保存内容记录"}</AaosButton>:<button disabled={busy||Boolean(conflict)} type="submit">{pending?"重试同一记录":"保存内容记录"}</button>}{pending?<><p role="status">{beforeDispatch?"草稿已锁定，请检查结果并恢复编辑。":"上次写入尚未确认，正文已保留并锁定，重试只读原记录，不会再次提交。"}</p>{working?<><button type="button" disabled={busy} onClick={()=>void releasePending()}>检查结果并恢复编辑</button><p>确认未登记并停用原请求后才能恢复编辑，已保存的请查原记录。</p></>:null}</>:null}
+      </form>:<section aria-label="人工交换导入"><label className="exchange-choose-file" data-disabled={busy}><span>选择人工交换文件</span><input aria-label="选择人工交换 JSON" type="file" accept="application/json,.json" disabled={busy} onChange={event=>void chooseFile(event.target.files?.[0])}/></label><AaosDialog role="alertdialog" title="确认人工交换导入" description="仅导入本机，不外发或执行文件内容。" open={exchangeDialog} onOpenChange={open=>{if(!open&&!busy)setExchangeDialog(false);}} trigger={<AaosButton variant="primary" disabled={busy||!bundle} onClick={()=>void previewImport()}>检查交换文件</AaosButton>}>{preview?<><p>文件包含 {preview.record_count} 条记录，其中 {preview.duplicate_count} 条已存在。</p><RawReceiptButton label="交换文件核对详细信息" category="data" payload={preview}/>{failureNotice}<button disabled={busy} onClick={()=>void importBundle()}>确认人工导入</button><button disabled={busy} onClick={()=>setExchangeDialog(false)}>取消导入</button></>:null}</AaosDialog>{originalExchange?<><button type="button" onClick={downloadOriginalExchange}>下载所选原始交换文件</button><p>原件：{originalExchange.name} · {originalExchange.size} 字节，无法导入时仍可下载原件。</p></>:null}<p>仅检查所选文件，内容损坏、记录冲突或权限不足时无法导入。</p></section>}
         </section>: null}
       </div> : null}
       <aside className="stitch-teaching-support" aria-label={exchangePage?"教学交换记录":"教学历史与来源"}>
-        {showStageEditor&&!exchangePage ?<section className="stitch-teaching-card stitch-teaching-source" aria-label="真实教学来源"><h3>选择来源</h3>
+        {showStageEditor&&!exchangePage ?<section className="stitch-teaching-card stitch-teaching-source" aria-label="真实教学来源"><h3>{overviewStage?"关联来源 · 仅正式记录需要":"选择来源"}</h3>
         <div className="tide-teaching-scroll" role="region" aria-label="教学来源选择" tabIndex={0}>
-        {explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>setQuery(event.target.value)}/></label><button disabled={busy||pending}>搜索来源知识</button></form><ul>{results.map(row=><li key={row.knowledge_id}><button disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button></li>)}</ul>
-      <button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses()}>读取可选课程</button><p>{courseMessage}</p>
-      <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{documentDisplayTitle(row.title)}{row.stale?" · 来源失效":""}</option>)}</select></label>
+        {explain("knowledge")}<form onSubmit={event=>{event.preventDefault();void search();}}><label>查找来源知识<input {...fieldProps("knowledge")} value={query} disabled={busy||pending} onChange={event=>{setQuery(event.target.value);setResults([]);}}/></label><button disabled={busy||pending}>搜索来源知识</button></form>
+        <ul aria-label="可关联的知识">{results.map(row=><li key={row.knowledge_id}>
+          <button type="button" aria-pressed={knowledge?.knowledge_id===row.knowledge_id}
+            disabled={busy||pending} onClick={()=>void chooseKnowledge(row)}>{row.head}</button>
+        </li>)}</ul>
+        {knowledge && <p className="teaching-source-caption">已选来源 · {knowledge.head}</p>}
+      <button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses()}>读取可选课程</button><p role={courseFailure?"alert":"status"}>{courseMessage}</p>
+      <label>绑定实际课程<select disabled={busy||pending||!knowledge||!!parent} value={courseId??""} onChange={event=>void chooseCourse(event.target.value)}><option value="">不绑定课程</option>{courseId&&!courses.some(row=>row.manifest_id===courseId)?<option value={courseId} disabled>保留的课程关联 · 未列入当前批次</option>:null}{courses.map(row=><option disabled={row.stale} key={row.manifest_id} value={row.manifest_id}>{documentDisplayTitle(row.title)}{row.stale?" · 来源失效":""}</option>)}</select></label>
+      {courseCursor?<button type="button" disabled={busy||pending||!knowledge} onClick={()=>void loadCourses(courseCursor)}>读取更多课程</button>:null}
       {parent&&courseId?<button disabled={busy} onClick={()=>void chooseCourse(courseId)}>核对父课程并读取练习入口</button>:null}
       {pageId==="11"?<>
         <button type="button" disabled={busy||!itemKey||pending} onClick={()=>void readAssessment()}>读取绑定的真实学习问题</button>
@@ -736,13 +891,15 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
       </>:null}
         </div>
     </section>: null}
-        <details className="stitch-teaching-card stitch-teaching-history" open><summary>{exchangePage?"已有教学记录 · 导出":"教学历史与记录"}</summary><div aria-busy={listLoading}><AaosButton disabled={busy||listLoading} onClick={()=>void load()}>刷新教学记录</AaosButton>
-      {listLoading?<p role="status">正在读取教学记录…</p>:null}
-      {listFailure?<div><p role="alert">{listFailure.kind==="incompatible"?"暂时无法读取教学记录；原记录保留。请核对应用版本后刷新。":"教学记录读取失败，请刷新教学记录。"}</p>{listFailure.kind!=="incompatible"&&coreFailureReason(listFailure.error)?<p>{coreFailureReason(listFailure.error)}</p>:null}<RawReceiptButton label="教学记录读取失败" payload={listFailure.error}/></div>:null}
+        <details className="stitch-teaching-card stitch-teaching-history" open><summary>{exchangePage?"已有内容记录 · 导出":"内容历史与记录"}</summary><div aria-busy={listLoading}>
+      {overviewStage?<div className="aaos-read-recovery" data-read-failed={!!listFailure||undefined} role="group" aria-label="读取与恢复教学记录">
+        {historyFailureAlert}{historyRefresh}{historyFailureDiagnostic}{historyLoading}
+        {historyFailureReason?<p className="teaching-recovery-reason">{historyFailureReason}</p>:null}
+      </div>:<>{historyRefresh}{historyLoading}{listFailure?<div>{historyFailureAlert}{historyFailureReason?<p>{historyFailureReason}</p>:null}{historyFailureDiagnostic}</div>:null}</>}
       {(listFailure||listLoading)&&visible.length>0?<p>以下为上次核对的记录，不代表本次读取成功；打开时将重新核对。</p>:null}
-      {loaded&&!listLoading&&!visible.length?<p>{cursor?"本批没有本阶段记录，可继续读取更多。":exchangePage?"尚无已保存教学记录；可从选中的交换文件导入。":"本页尚无已保存记录，请先选择来源。"}</p>:null}
-      <ul>{visible.map(row=><li key={row.record.record_id}><button disabled={busy||pending} onClick={()=>void open(row)}>{names[row.record.kind]} · {row.record.purpose}</button><small>{row.withdrawn?"已撤回 · 历史只读":"已保存 · 不计分"}{exchangePage&&!row.withdrawn?(row.record.scope==="manual_exchange"&&row.record.privacy==="authorized_export"?" · 可人工导出":" · 未获导出授权"):""}</small></li>)}</ul>
-      {cursor?<AaosButton disabled={busy||listLoading} onClick={()=>void load(cursor)}>读取更多教学记录</AaosButton>:null}</div></details>
+      {loaded&&!listLoading&&!visible.length?<p>{cursor?"本批没有本阶段记录，可继续读取更多。":exchangePage?"尚无已保存内容记录；可从选中的交换文件导入。":overviewStage?"本页尚无已保存记录；可先写主题或正文，正式关联由你选择。":"本页尚无已保存记录，请先选择来源。"}</p>:null}
+      <ul>{visible.map(row=><li key={row.record.record_id}><button disabled={busy||pending} onClick={event=>void open(row,event.currentTarget)}>{names[row.record.kind]} · {row.record.purpose}</button><small>{row.withdrawn?"已撤回 · 历史只读":"已保存 · 不计分"}{exchangePage&&!row.withdrawn?(row.record.scope==="manual_exchange"&&row.record.privacy==="authorized_export"?" · 可人工导出":" · 未获导出授权"):""}</small></li>)}</ul>
+      {cursor?<AaosButton disabled={busy||listLoading} onClick={()=>void load(cursor)}>读取更多内容记录</AaosButton>:null}</div></details>
         {pageId!=="16"?<details className="stitch-teaching-card stitch-teaching-preparations" open><summary>本地准备文档</summary><section aria-label="重开准备正文"><h3>选择文档</h3><button disabled={busy||pending} type="button" onClick={()=>void listPreparations()}>读取准备文档列表</button><p>仅可编辑普通段落，其他格式和已绑定来源的文档保留原件。</p>{preparationListed&&!preparationRows.length?<p>本地文档列表为空。</p>:null}<ul>{preparationRows.map(row=><li key={row.document_id}><button disabled={busy||pending} type="button" onClick={()=>void openPreparation(row.document_id)}>重开正文 · {documentDisplayTitle(row.title)}</button><small>列表第 {row.version} 版 · 打开最新版</small></li>)}</ul>{preparationCursor?<button disabled={busy||pending} type="button" onClick={()=>void listPreparations(true)}>读取更多正文文档</button>:null}</section></details>:null}
       </aside>
     </div>
@@ -750,13 +907,17 @@ function TeachingEditor({pageId="08", embeddedExchange, parentReturn, libraryTab
   </>;
   return <>
     {inLibrary&&learningWorkspace}
-    <section ref={editor} className="stitch-teaching" hidden={practicing} aria-label="手工教学旅程">
-    {inLibrary&&<button className="teaching-return" type="button" ref={manualBack}
-      onClick={()=>showEditor(false)}>返回练习</button>}
-    {!embedded&&<GlassSurface material="sidebar" className="tide-section-rail">
-      <strong>教学与实践</strong>
-      <nav className="stitch-teaching-stages" aria-label="教学阶段">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>onOpenPage?.(id)}><Icon size={18} aria-hidden/>{label}</button>)}</nav>
-    </GlassSurface>}
-    {overviewStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-teaching-body">{teachingBody}</GlassSurface>:teachingBody}
+    <section ref={editor} className="stitch-teaching" hidden={practicing} aria-label="学习内容与实践">
+    {inLibrary&&<div className="teaching-record-actions">
+      <AaosButton variant="secondary" className="teaching-return" type="button" ref={manualBack}
+        onClick={()=>showEditor(false)}>返回练习</AaosButton>
+      {recordRules}
+    </div>}
+    {!embedded&&!libraryTabs&&<SecondaryRail className="tide-section-rail" title="学习内容与实践" label="学习内容工具">
+      <div className="aaos-rail-list stitch-teaching-stages">{pages.map(([id,label,Icon])=><button type="button" key={id} className="aaos-rail-item" aria-pressed={pageId===id} disabled={busy||pending} onClick={()=>id==="16"&&onOpenTeachingExchange?onOpenTeachingExchange():onOpenPage?.(id)}><Icon size={18} aria-hidden/><span className="aaos-rail-label">{label}</span></button>)}</div>
+    </SecondaryRail>}
+    {overviewStage?<GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-teaching-body">
+      {teachingHeader}<div className="sideglass-teaching-overview-scroll" role="region" aria-label="教学任务与记录" tabIndex={0}>{teachingBody}</div>
+    </GlassSurface>:<>{teachingHeader}{teachingBody}</>}
   </section></>;
 }

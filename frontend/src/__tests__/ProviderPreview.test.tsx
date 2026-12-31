@@ -33,6 +33,9 @@ it("reads only the registry and the matching plan without saving, authorizing or
   const output = await screen.findByRole("status");
   expect(output).toHaveTextContent("已登记 · SDK 未安装 · 未接入执行 · 未授权");
   expect(output).toHaveTextContent("无绑定");
+  // The stored capability flag must not read like a granted or wired model.
+  expect(output).toHaveTextContent("能力开关只表示已登记项可用，不等于已授权");
+  expect(output).toHaveTextContent("当前运行未授权、未接入执行，也不会调用模型");
   expect(invoke).toHaveBeenCalledTimes(2);
   expect(invoke).toHaveBeenLastCalledWith("core_command", {request:{operation:"model_provider_resolve",
     payload:{body:{purpose:"answer", lane:"deep", model:"openai/gpt-5"}}}});

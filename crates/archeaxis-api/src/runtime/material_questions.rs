@@ -1,6 +1,13 @@
 //! Material questions are independent of accepted-knowledge qualification.
 use super::*;
 use archeaxis_domain::material_question::{self as material, Material, Selection};
+use archeaxis_domain::model_configuration::{Destination, Purpose};
+/// Absent on historical plans. The free-form purpose describes the task, never a grant.
+#[derive(Clone, Copy, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ExplicitPurpose {
+    Research,
+}
 #[derive(Clone, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Body {
@@ -9,6 +16,8 @@ pub(super) struct Body {
     selection: Option<Selection>,
     question: String,
     purpose: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model_purpose: Option<ExplicitPurpose>,
     model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     model_configuration: Option<archeaxis_domain::model_configuration::Resolved>,
@@ -101,9 +110,11 @@ fn model_failure(error: &str) -> &'static str {
             "material_model_timeout"
         }
         "machine failure: MODEL_CALL_FAILED" => "material_model_call_failed",
+        "machine failure: PROVIDER_INVALID_DESTINATION" => "PROVIDER_INVALID_DESTINATION",
         "machine failure: NO_FINAL_ANSWER" => "material_no_final_answer",
         "machine worker returned invalid JSON" => "material_model_invalid_response",
-        _ => "material_model_unavailable_or_failed",
+        _ => archeaxis_application::executor::provider_error_code(error)
+            .unwrap_or("material_model_unavailable_or_failed"),
     }
 }
 pub(super) async fn question(
@@ -271,10 +282,11 @@ async fn question_inner(
     let prepared=runtime.executor.store().submit_wait(move |conn|{
 
         let configured=archeaxis_domain::model_configuration::read(conn).map_err(|_|"MODEL_CONFIGURATION_UNAVAILABLE")?;
-        if configured.revision>0 || b.model_configuration.is_some() {
+        let intended = if b.model_purpose.is_some() { Purpose::Research } else { Purpose::Material };
+        if configured.revision > 0 || b.model_configuration.is_some() || intended == Purpose::Research {
             let config=b.model_configuration.as_ref().ok_or("MODEL_PURPOSE_BINDING_REQUIRED")?;
             archeaxis_domain::model_configuration::assert_current(conn,config).map_err(|_|"MODEL_CONFIGURATION_CHANGED")?;
-            if config.purpose!=archeaxis_domain::model_configuration::Purpose::Material || b.model.as_deref()!=Some(config.profile.model.as_str()) || b.max_tokens>config.profile.max_tokens || b.timeout_s>config.profile.timeout_s {return Err("MODEL_PURPOSE_SELECTION_MISMATCH".into())}
+            if config.purpose != intended || b.model.as_deref()!=Some(config.profile.model.as_str()) || b.max_tokens>config.profile.max_tokens || b.timeout_s>config.profile.timeout_s {return Err("MODEL_PURPOSE_SELECTION_MISMATCH".into())}
         }
         let (text,proof)=material::prepare(conn,&b.material,b.selection.as_ref())?;
         let epoch=archeaxis_domain::ui_state::machine_execution_epoch(conn).map_err(|_|"material_epoch_unavailable")?;
@@ -285,14 +297,43 @@ async fn question_inner(
         }
         if let Some(config)=&b.model_configuration {
             plan["destination_candidates"]=json!([config.profile.endpoint]);
-            plan["selection_policy"]=json!("frozen_material_purpose_profile");
-            plan["network_scope"]=json!("configured_numeric_loopback_endpoint");
-            if config.profile.protocol == "openai-buffered" {
-                if b.execution_mode != Some(ExecutionMode::Async) { return Err("material_cloud_requires_async".into()); }
-                if !b.cloud_upload_confirmed || !b.cloud_unknown_cost_confirmed { return Err("material_cloud_upload_and_unknown_cost_consent_required".into()); }
-                plan["destination"]=json!("PUBLIC_HTTPS");
-                plan["network_scope"]=json!("single_confirmed_material_upload");
-                plan["cost_status"]=json!("UNKNOWN_EXPLICITLY_ACCEPTED");
+            plan["selection_policy"] = json!(if intended == Purpose::Research {
+                "frozen_research_purpose_profile"
+            } else {
+                "frozen_material_purpose_profile"
+            });
+            if config.requires_authorized_bridge() && b.execution_mode != Some(ExecutionMode::Async) {
+                return Err(if config.destination() == Destination::Cloud {
+                    "material_cloud_requires_async"
+                } else {
+                    "material_provider_requires_async"
+                }.into());
+            }
+            plan["destination"] = json!(config.destination().plan_name());
+            match config.destination() {
+                Destination::Local => {
+                    if config.profile.credential_ref.is_some() {
+                        return Err("LOCAL_CREDENTIAL_NOT_SUPPORTED".into());
+                    }
+                    plan["network_scope"] = json!("configured_numeric_loopback_endpoint");
+                }
+                Destination::SelfHosted => {
+                    if !b.cloud_upload_confirmed {
+                        return Err("material_private_upload_consent_required".into());
+                    }
+                    plan["network_scope"] = json!(if config.profile.endpoint.starts_with("http://") {
+                        "single_confirmed_unencrypted_private_upload"
+                    } else {
+                        "single_confirmed_private_upload"
+                    });
+                }
+                Destination::Cloud => {
+                    if !b.cloud_upload_confirmed || !b.cloud_unknown_cost_confirmed {
+                        return Err("material_cloud_upload_and_unknown_cost_consent_required".into());
+                    }
+                    plan["network_scope"] = json!("single_confirmed_material_upload");
+                    plan["cost_status"] = json!("UNKNOWN_EXPLICITLY_ACCEPTED");
+                }
             }
         }
         Ok::<_,String>((text,plan))
@@ -386,7 +427,7 @@ async fn execute_owned(
     let execution = if body
         .model_configuration
         .as_ref()
-        .is_some_and(|c| c.profile.protocol == "openai-buffered")
+        .is_some_and(|c| c.requires_authorized_bridge())
     {
         runtime
             .executor

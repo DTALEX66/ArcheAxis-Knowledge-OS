@@ -135,14 +135,17 @@ fn context(conn: &rusqlite::Connection, id: &str) -> rusqlite::Result<Option<Str
     if !knowledge::is_knowledge_active(conn, id)? {
         return Ok(None);
     }
-    let row: Option<(String, Option<String>)> = conn.query_row(
-        "SELECT body,anchor_id FROM knowledge WHERE knowledge_id=?1 AND
+    let row: Option<(String, Option<String>)> = conn
+        .query_row(
+            "SELECT body,anchor_id FROM knowledge WHERE knowledge_id=?1 AND
          (status='accepted' OR knowledge_type IN ('PERSONAL_DEFINITION','PERSONAL_EXPERIENCE'))",
-        [id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )
-    .optional()?;
-    let Some((body, anchor)) = row else { return Ok(None) };
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((body, anchor)) = row else {
+        return Ok(None);
+    };
     match knowledge::check_research_claim(conn, id, &body, anchor.as_deref()) {
         Ok(()) => Ok(Some(body)),
         Err(rusqlite::Error::InvalidParameterName(_)) => Ok(None),

@@ -361,7 +361,9 @@ pub fn validate(request: &ExperimentRequest) -> Result<Definition, ExperimentErr
         return Err(invalid("invalid_restore_epoch", Some("restore_epoch")));
     }
     let title = request.title.trim();
-    if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS || title.chars().any(char::is_control)
+    if title.is_empty()
+        || title.chars().count() > MAX_TITLE_CHARS
+        || title.chars().any(char::is_control)
     {
         return Err(invalid("invalid_title", Some("title")));
     }
@@ -372,7 +374,10 @@ pub fn validate(request: &ExperimentRequest) -> Result<Definition, ExperimentErr
         return Err(invalid("unsupported_algorithm", Some("algorithm.id")));
     }
     if request.algorithm.version != ALGORITHM_VERSION {
-        return Err(invalid("unsupported_algorithm_version", Some("algorithm.version")));
+        return Err(invalid(
+            "unsupported_algorithm_version",
+            Some("algorithm.version"),
+        ));
     }
     let inputs = &request.inputs;
     let length = convert("length", &inputs.length, "m", LENGTH_UNITS)?;
@@ -496,11 +501,7 @@ pub fn compute(definition: &Definition) -> Result<(Value, String), ExperimentErr
         let (a, b) = (&pair[0], &pair[1]);
         if a.theta_rad >= 0.0 && b.theta_rad < 0.0 {
             let span = a.theta_rad - b.theta_rad;
-            let fraction = if span > 0.0 {
-                a.theta_rad / span
-            } else {
-                0.0
-            };
+            let fraction = if span > 0.0 { a.theta_rad / span } else { 0.0 };
             crossings.push(a.t_s + fraction * (b.t_s - a.t_s));
         }
     }
@@ -512,8 +513,8 @@ pub fn compute(definition: &Definition) -> Result<(Value, String), ExperimentErr
     } else {
         None
     };
-    let period_relative_difference = period_estimate
-        .map(|estimate| (estimate - small_angle_period) / small_angle_period);
+    let period_relative_difference =
+        period_estimate.map(|estimate| (estimate - small_angle_period) / small_angle_period);
 
     // Trajectory digest over fixed-width IEEE-754 bit patterns rather than JSON
     // text, so an independent implementation in another language can reproduce
@@ -742,8 +743,7 @@ fn load_results(
 
 fn current_scope(conn: &Connection) -> Result<(String, String), ExperimentError> {
     let workspace = ui_state::workspace_id(conn).map_err(|_| ExperimentError::Storage)?;
-    let epoch =
-        ui_state::machine_execution_epoch(conn).map_err(|_| ExperimentError::Storage)?;
+    let epoch = ui_state::machine_execution_epoch(conn).map_err(|_| ExperimentError::Storage)?;
     Ok((workspace, epoch))
 }
 
@@ -785,7 +785,9 @@ fn build_pack(conn: &Connection, experiment_id: &str) -> Result<Value, Experimen
     let parsed_definition: Option<Definition> =
         serde_json::from_str(&experiment.definition_json).ok();
     let definition_canonical = match serde_json::from_str::<Value>(&experiment.definition_json) {
-        Ok(value) => canonical_json(&value).ok().as_deref() == Some(experiment.definition_json.as_str()),
+        Ok(value) => {
+            canonical_json(&value).ok().as_deref() == Some(experiment.definition_json.as_str())
+        }
         Err(_) => false,
     };
     if !definition_canonical {
@@ -801,9 +803,9 @@ fn build_pack(conn: &Connection, experiment_id: &str) -> Result<Value, Experimen
     }
     // Recomputation is attempted even when the stored hash is wrong, so the pack
     // shows the difference instead of only refusing to answer.
-    let recomputed: Option<(Value, String)> = parsed_definition.as_ref().and_then(|value| {
-        compute(value).ok()
-    });
+    let recomputed: Option<(Value, String)> = parsed_definition
+        .as_ref()
+        .and_then(|value| compute(value).ok());
     if recomputed.is_none() {
         issues.push(json!({"version": null, "issue": "recomputation_rejected"}));
     }
@@ -841,7 +843,9 @@ fn build_pack(conn: &Connection, experiment_id: &str) -> Result<Value, Experimen
         }
         let parsed_output: Option<Value> = serde_json::from_str(&result.output_json).ok();
         let output_canonical = match &parsed_output {
-            Some(value) => canonical_json(value).ok().as_deref() == Some(result.output_json.as_str()),
+            Some(value) => {
+                canonical_json(value).ok().as_deref() == Some(result.output_json.as_str())
+            }
             None => false,
         };
         if parsed_output.is_none() {
@@ -862,7 +866,8 @@ fn build_pack(conn: &Connection, experiment_id: &str) -> Result<Value, Experimen
         let stored_trajectory = parsed_output
             .as_ref()
             .and_then(|output| output["trajectory_sha256"].as_str());
-        let trajectory_matches = match (stored_trajectory, recomputed_trajectory_sha256.as_deref()) {
+        let trajectory_matches = match (stored_trajectory, recomputed_trajectory_sha256.as_deref())
+        {
             (Some(stored), Some(expected)) => stored == expected,
             _ => false,
         };
@@ -1033,7 +1038,10 @@ pub fn run(conn: &mut Connection, request: &RunRequest) -> Result<Value, Experim
         return Err(invalid("invalid_restore_epoch", Some("restore_epoch")));
     }
     if !hex64(&request.definition_sha256) {
-        return Err(invalid("invalid_definition_sha256", Some("definition_sha256")));
+        return Err(invalid(
+            "invalid_definition_sha256",
+            Some("definition_sha256"),
+        ));
     }
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -1043,7 +1051,8 @@ pub fn run(conn: &mut Connection, request: &RunRequest) -> Result<Value, Experim
     if request.workspace_id != owner_workspace || request.restore_epoch != owner_epoch {
         return Err(ExperimentError::Conflict("workspace_scope_mismatch"));
     }
-    let experiment = load_experiment(&tx, &request.experiment_id)?.ok_or(ExperimentError::NotFound)?;
+    let experiment =
+        load_experiment(&tx, &request.experiment_id)?.ok_or(ExperimentError::NotFound)?;
     if experiment.workspace_id != owner_workspace || experiment.restore_epoch != owner_epoch {
         return Err(ExperimentError::Conflict("restore_epoch_changed"));
     }
@@ -1051,7 +1060,9 @@ pub fn run(conn: &mut Connection, request: &RunRequest) -> Result<Value, Experim
         return Err(ExperimentError::Conflict("definition_hash_mismatch"));
     }
     if hash_hex(&experiment.definition_json) != experiment.definition_sha256 {
-        return Err(ExperimentError::Conflict("stored_definition_integrity_failed"));
+        return Err(ExperimentError::Conflict(
+            "stored_definition_integrity_failed",
+        ));
     }
     // Idempotent replay of an already recorded run.
     let existing_run: Option<(String, String)> = tx
@@ -1135,10 +1146,7 @@ pub fn read_pack(conn: &Connection, experiment_id: &str) -> Result<Value, Experi
 /// List experiments frozen under the current workspace and restore epoch. A
 /// workspace that never wrote an experiment returns an empty list and is not
 /// modified by the read.
-pub fn list(
-    conn: &Connection,
-    request: &ListRequest,
-) -> Result<Value, ExperimentError> {
+pub fn list(conn: &Connection, request: &ListRequest) -> Result<Value, ExperimentError> {
     if !token(&request.workspace_id) {
         return Err(invalid("invalid_workspace_id", Some("workspace_id")));
     }

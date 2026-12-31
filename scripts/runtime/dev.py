@@ -485,45 +485,56 @@ def atomic_write_json(path: Path, value) -> Path:
 def file_lock(path: Path, *, timeout: float = 30.0):
     """Serialise a project-local JSON transaction with OS file locks and threads."""
     path = safe_path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     key = os.path.normcase(str(path))
     with _THREAD_LOCKS_GUARD:
         thread_lock = _THREAD_LOCKS.setdefault(key, threading.Lock())
-    with thread_lock, path.open("a+b") as handle:
-        if os.fstat(handle.fileno()).st_size == 0:
-            handle.write(b"\0")
-            handle.flush()
-        deadline = time.monotonic() + timeout
-        if os.name == "nt":
-            import msvcrt
-            while True:
-                handle.seek(0)
-                try:
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError(f"timed out waiting for lock {path}")
-                    time.sleep(0.01)
+    deadline = time.monotonic() + timeout
+    with thread_lock:
+        while True:
             try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-            while True:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                handle = path.open("a+b")
+                break
+            except (PermissionError, FileExistsError):
+                # Windows can transiently refuse creating a shared lock file while
+                # sibling processes create the same parent directory and file.
+                if os.name != "nt" or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
+        with handle:
+            if os.fstat(handle.fileno()).st_size == 0:
+                handle.write(b"\0")
+                handle.flush()
+            if os.name == "nt":
+                import msvcrt
+                while True:
+                    handle.seek(0)
+                    try:
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"timed out waiting for lock {path}")
+                        time.sleep(0.01)
                 try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except OSError:
-                    if time.monotonic() >= deadline:
-                        raise TimeoutError(f"timed out waiting for lock {path}")
-                    time.sleep(0.01)
-            try:
-                yield
-            finally:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                    yield
+                finally:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                while True:
+                    try:
+                        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except OSError:
+                        if time.monotonic() >= deadline:
+                            raise TimeoutError(f"timed out waiting for lock {path}")
+                        time.sleep(0.01)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def _windows_pid_state(pid: int, kernel, last_error) -> str:
@@ -706,6 +717,175 @@ def prepare(paths: dict[str, Path], *, pytest_only: bool = False,
         output.write("\n")
     _register_run(paths, metadata)
     return values
+
+
+
+def _ci_runtime_identity(paths: dict[str, Path], *, inherited: bool) -> dict:
+    """The same explicit hosted-job trust boundary as CI checkpoint, not a local lease."""
+    root = paths["root"]
+    if (os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+            or os.environ.get("GITHUB_REPOSITORY") != "DTALEX66/ArcheAxis-Knowledge-OS"
+            or safe_path(Path(os.environ.get("GITHUB_WORKSPACE", ""))) != root
+            or paths["storage_owner"] != root or paths["source_owner"] != root
+            or not (root / ".git").is_dir()
+            or Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")) != root / ".git"
+            or git(root, "worktree", "list", "--porcelain").count("worktree ") != 1):
+        raise ValueError("CI runtime handoff requires the exact primary hosted checkout")
+    job = {key: os.environ.get(key, "") for key in
+           ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_JOB")}
+    if (not re.fullmatch(r"[0-9]+", job["GITHUB_RUN_ID"])
+            or not re.fullmatch(r"[1-9][0-9]*", job["GITHUB_RUN_ATTEMPT"])
+            or job["GITHUB_JOB"] not in {"green-candidate-vnext", "desktop-fast", "desktop-build"}):
+        raise ValueError("CI runtime handoff job identity is missing or not eligible")
+    runner_temp = safe_path(Path(os.environ.get("RUNNER_TEMP", "")))
+    env_file = safe_path(Path(os.environ.get("GITHUB_ENV", "")))
+    if runner_temp.is_relative_to(root) or not env_file.is_relative_to(runner_temp):
+        raise ValueError("CI runner command file must be outside the checkout")
+    info = env_file.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("CI runner command file must be independent and regular")
+    dirty, patch = worktree_identity(root)
+    head = git(root, "rev-parse", "HEAD")
+    tree = git(root, "rev-parse", "HEAD^{tree}")
+    if dirty or head != os.environ.get("GITHUB_SHA"):
+        raise ValueError("CI runtime handoff requires clean exact-job source")
+    if inherited:
+        expected = {"ARCHEAXIS_RUN_ROOT": str(paths["run"]),
+                    "ARCHEAXIS_RUN_ID": paths["run"].name,
+                    "ARCHEAXIS_WORKTREE_ROOT": str(root),
+                    "ARCHEAXIS_SOURCE_OWNER": str(root),
+                    "ARCHEAXIS_STORAGE_OWNER": str(root),
+                    "ARCHEAXIS_SOURCE_COMMIT": head,
+                    "ARCHEAXIS_SOURCE_TREE": tree,
+                    "ARCHEAXIS_SOURCE_DIRTY": "0",
+                    "ARCHEAXIS_SOURCE_PATCH_SHA256": patch}
+        if any(os.environ.get(key) != value for key, value in expected.items()):
+            raise ValueError("CI runtime handoff differs from inherited run/source identity")
+    return {"schema": "aaos.ci-runtime-handoff/v1",
+            "repository": os.environ["GITHUB_REPOSITORY"], "job": job,
+            "storage_owner": str(root), "source_owner": str(root),
+            "run_id": paths["run"].name, "run": str(paths["run"]),
+            "source_commit": head, "source_tree": tree, "source_patch_sha256": patch}
+
+
+def _ci_binding(metadata, entry, identity, phase, state, lease_state):
+    lease = metadata.get("lease", {}) if isinstance(metadata, dict) else {}
+    exact = {"run_id": identity["run_id"], "source_owner": identity["source_owner"],
+             "storage_owner": identity["storage_owner"],
+             "worktree_root": identity["source_owner"],
+             "source_commit": identity["source_commit"],
+             "source_tree": identity["source_tree"],
+             "source_patch_sha256": identity["source_patch_sha256"],
+             "status": state, "ci_runtime_job": identity, "ci_runtime_phase": phase}
+    return (isinstance(metadata, dict) and isinstance(entry, dict)
+            and metadata.get("schema") == RUN_RETENTION_SCHEMA
+            and all(metadata.get(key) == value and entry.get(key) == value
+                    for key, value in exact.items())
+            and metadata.get("source_dirty") is False
+            and isinstance(lease, dict) and isinstance(lease.get("id"), str)
+            and bool(lease["id"]) and lease.get("id") == entry.get("lease_id")
+            and lease.get("state") == lease_state and entry.get("lease_state") == lease_state
+            and metadata.get("automatic_deletion") is False
+            and entry.get("automatic_deletion") is False)
+
+
+def reserve_ci_runtime(paths: dict[str, Path], identity: dict) -> None:
+    """Publish a dormant handoff only after writing the runner command file."""
+    if identity != _ci_runtime_identity(paths, inherited=False):
+        raise ValueError("CI runtime handoff source changed while publishing paths")
+    key = run_key(paths)
+    if key not in _PENDING_RUNS:
+        raise ValueError("CI runtime reservation is not owned by this initializer")
+    with ledger_transaction(paths) as ledger:
+        metadata = _run_metadata(paths)
+        entry = ledger["runs"].get(key)
+        if (not isinstance(metadata, dict) or not isinstance(entry, dict)
+                or metadata.get("ci_runtime_job") is not None or entry.get("ci_runtime_job") is not None
+                or metadata.get("status") != "active" or entry.get("status") != "active"
+                or metadata.get("pid") != os.getpid() or entry.get("pid") != os.getpid()
+                or metadata.get("lease", {}).get("holder_pid") != os.getpid()):
+            raise ValueError("CI runtime reservation did not originate in this initializer")
+        metadata.update(ci_runtime_job=identity, ci_runtime_phase="reserved")
+        entry.update(ci_runtime_job=identity, ci_runtime_phase="reserved")
+        if not _ci_binding(metadata, entry, identity, "reserved", "active", "active"):
+            raise ValueError("CI runtime reservation source or lease differs")
+        # No active process exists between runner steps; not GC scratch or PASS.
+        stamp = _utcnow()
+        fields = {"status": "ci_reserved", "retention": "CI_JOB_RESERVED", "pid": None}
+        metadata.update(fields)
+        entry.update(fields)
+        metadata["lease"].update(state="reserved", holder_pid=None, heartbeat_at=stamp)
+        metadata["heartbeat"] = {"at": stamp, "pid": None}
+        entry.update(lease_state="reserved", heartbeat_at=stamp)
+        atomic_write_json(paths["run"] / "run-metadata.json", metadata)
+    _PENDING_RUNS.pop(key, None)
+
+
+def claim_ci_runtime(paths: dict[str, Path]) -> dict[str, str]:
+    """Acquire the dormant exact-job reservation once with a live launcher PID."""
+    identity = _ci_runtime_identity(paths, inherited=True)
+    key = run_key(paths)
+    values = environment(paths)
+    with ledger_transaction(paths) as ledger:
+        metadata = _run_metadata(paths)
+        entry = ledger["runs"].get(key)
+        if (not _ci_binding(metadata, entry, identity, "reserved", "ci_reserved", "reserved")
+                or metadata.get("pid") is not None or entry.get("pid") is not None
+                or metadata["lease"].get("holder_pid") is not None):
+            raise ValueError("CI runtime reservation is foreign, consumed or terminal")
+        stamp = _utcnow()
+        _PENDING_RUNS[key] = dict(paths)
+        fields = {"ci_runtime_phase": "claimed", "status": "active",
+                  "retention": "ACTIVE_LEASE", "pid": os.getpid()}
+        metadata.update(fields)
+        entry.update(fields)
+        metadata["lease"].update(state="active", holder_pid=os.getpid(),
+                                 acquired_at=stamp, heartbeat_at=stamp)
+        metadata["heartbeat"] = {"at": stamp, "pid": os.getpid()}
+        entry.update(lease_state="active", heartbeat_at=stamp)
+        atomic_write_json(paths["run"] / "run-metadata.json", metadata)
+    return values
+
+
+def validate_active_ci_runtime(paths: dict[str, Path], metadata: dict) -> None:
+    """Formal storage/checkpoint consumption requires a live exact-job producer."""
+    identity = _ci_runtime_identity(paths, inherited=True)
+    entry = read_ledger(paths)["runs"].get(run_key(paths))
+    if (not _ci_binding(metadata, entry, identity, "claimed", "active", "active")
+            or metadata.get("pid") != entry.get("pid")
+            or metadata["lease"].get("holder_pid") != metadata.get("pid")
+            or process_state(metadata.get("pid")) != "alive"):
+        raise ValueError("CI runtime handoff is not owned by a live exact-job producer")
+
+
+def cancel_ci_runtime(paths: dict[str, Path]) -> None:
+    """Always-run finalizer; only an unclaimed reservation is cancelled."""
+    identity = _ci_runtime_identity(paths, inherited=True)
+    key = run_key(paths)
+    with ledger_transaction(paths) as ledger:
+        metadata = _run_metadata(paths)
+        entry = ledger["runs"].get(key)
+        if not isinstance(metadata, dict) or not isinstance(entry, dict):
+            raise ValueError("CI runtime finalization lacks a canonical reservation")
+        if (metadata.get("ci_runtime_job") == identity and entry.get("ci_runtime_job") == identity
+                and metadata.get("status") == entry.get("status")
+                and metadata.get("status") in {"finished", "failed", "cancelled"}
+                and metadata.get("lease", {}).get("state") == entry.get("lease_state") == "released"):
+            return
+        if not _ci_binding(metadata, entry, identity, "reserved", "ci_reserved", "reserved"):
+            raise ValueError("CI runtime finalizer cannot release a foreign or live producer")
+        stamp = _utcnow()
+        fields = {"status": "cancelled", "retention": "DIAGNOSTIC_PRESERVE",
+                  "automatic_deletion": False, "exit_code": 1,
+                  "source_consistent": False, "receipt_status": "CI_PRODUCER_NOT_STARTED",
+                  "finished_at": stamp, "ci_runtime_phase": "cancelled"}
+        metadata.update(fields)
+        entry.update(fields)
+        metadata["lease"].update(state="released", released_at=stamp, heartbeat_at=stamp)
+        metadata["heartbeat"] = {"at": stamp, "pid": None}
+        entry.update(lease_state="released", heartbeat_at=stamp)
+        atomic_write_json(paths["run"] / "run-metadata.json", metadata)
 
 
 def heartbeat(paths: dict[str, Path], *, pid: int | None = None) -> None:
@@ -1034,6 +1214,10 @@ def main() -> int:
                         help="record the output hash of the fixed offline locked Core release build")
     parser.add_argument("--github-env", action="store_true",
                         help="register paths through the GitHub runner environment file")
+    phases = parser.add_mutually_exclusive_group()
+    phases.add_argument("--reserve-ci-runtime", action="store_true")
+    phases.add_argument("--claim-ci-runtime", action="store_true")
+    phases.add_argument("--cancel-ci-runtime", action="store_true")
     parser.add_argument("--env-file", type=Path,
                         help="also write this run's environment to a NAME=VALUE file for a "
                              "later step of the same run (local equivalent of --github-env)")
@@ -1055,10 +1239,24 @@ def main() -> int:
                     f"worktree guard: resolved root {paths['root']} is not the required "
                     f"{required}")
         env = dict(os.environ)
-        pytest_only = args.pytest and not args.github_env and args.env_file is None
-        prepared = prepare(paths, pytest_only=pytest_only,
-                           task=args.task or ("pytest" if args.pytest else "dev command"),
-                           regenerable=not args.preserve_run)
+        if args.reserve_ci_runtime and (not args.github_env or args.command or args.pytest or args.env_file):
+            raise ValueError("CI runtime reservation is only a job environment initialization")
+        if args.claim_ci_runtime or args.cancel_ci_runtime:
+            if (not args.run_id or args.github_env or args.pytest or args.env_file
+                    or args.qualify_core_build or (args.cancel_ci_runtime and args.command)
+                    or (args.claim_ci_runtime and args.command in ([], ["--"]))):
+                raise ValueError("CI runtime handoff requires its explicit original run and producer phase")
+            if args.cancel_ci_runtime:
+                cancel_ci_runtime(paths)
+                return 0
+            prepared = claim_ci_runtime(paths)
+        else:
+            identity = _ci_runtime_identity(paths, inherited=False) if args.reserve_ci_runtime else None
+            pytest_only = args.pytest and not args.github_env and args.env_file is None
+            prepared = prepare(paths, pytest_only=pytest_only,
+                               task=args.task or ("CI locked runtime producer" if args.reserve_ci_runtime
+                                                  else "pytest" if args.pytest else "dev command"),
+                               regenerable=not (args.preserve_run or args.reserve_ci_runtime))
         if "ARCHEAXIS_TAURI_CONFIG" not in prepared:
             env.pop("ARCHEAXIS_TAURI_CONFIG", None)
             env.pop("ARCHEAXIS_FRONTEND_DIST", None)
@@ -1074,6 +1272,8 @@ def main() -> int:
                     if "\n" in value or "\r" in value:
                         raise ValueError("invalid environment path")
                     output.write(f"{name}={value}\n")
+            if args.reserve_ci_runtime:
+                reserve_ci_runtime(paths, identity)
             print(f"[dev] GitHub environment initialized: {paths['run']}")
             for name in ("CARGO_HOME", "CARGO_TARGET_DIR", "ARCHEAXIS_CARGO_TAURI_TARGET_DIR", "UV_CACHE_DIR"):
                 print(f"[dev] {name}={env[name]}")

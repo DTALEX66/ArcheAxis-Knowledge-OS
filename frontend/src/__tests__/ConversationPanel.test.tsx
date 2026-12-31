@@ -44,7 +44,7 @@ it("changes portrait framing without replacing the shared draft or issuing a req
  }finally{Object.defineProperty(window,"innerWidth",{configurable:true,value:original.width});Object.defineProperty(window,"innerHeight",{configurable:true,value:original.height});}
 });
 async function selectSession(){await screen.findByText("SYNTHETIC session · 1");fireEvent.change(screen.getByLabelText("已保存会话"),{target:{value:"session_a"}});await screen.findByText("当前会话：SYNTHETIC session");}
-function normal(op:string,p:{body:Record<string,unknown>}){if(op==="conversation_history")return p.body.session_id?session:catalog;if(op==="conversation_request")return p.body.preview?{schema:"archeaxis.conversation-preview/v1",plan:{request:{...p.body,preview:false,confirmed_plan_sha256:null}},plan_sha256:"b".repeat(64),network_performed:false}:{schema:"archeaxis.conversation-receipt/v1",session_id:p.body.session_id,request_id:p.body.request_id,state:"completed",answer:{answer:"SYNTHETIC answer"},delivery:"BUFFERED"};if(op==="conversation_cancel")return {...p.body,cancel_requested:true};throw Error(op);}
+function normal(op:string,p:{body:Record<string,unknown>}){if(op==="conversation_history")return p.body.session_id?session:catalog;if(op==="conversation_request")return p.body.preview?{schema:"archeaxis.conversation-preview/v1",plan:{destination:"LOCAL_LOOPBACK_ONLY",request:{...p.body,preview:false,confirmed_plan_sha256:null}},plan_sha256:"b".repeat(64),network_performed:false}:{schema:"archeaxis.conversation-receipt/v1",session_id:p.body.session_id,request_id:p.body.request_id,state:"completed",answer:{answer:"SYNTHETIC answer"},delivery:"BUFFERED"};if(op==="conversation_cancel")return {...p.body,cancel_requested:true};throw Error(op);}
 it.each(["status","cancel"] as const)("sends only the finite identity for %s even when the caller holds a full request",async operation=>{
  const full={session_id:"session_a",request_id:"request_a",question:"private authored question",material:{document_id:"doc_a"},model:"local-model",preview:false};
  bridge.call.mockResolvedValue(operation==="cancel"?{session_id:full.session_id,request_id:full.request_id,cancel_requested:true}:{schema:"archeaxis.conversation-status/v1",session_id:full.session_id,request_id:full.request_id,delivery:"BUFFERED"});
@@ -158,4 +158,30 @@ it.each(["execute","status","history","history-unavailable"])("keeps failed comp
  await screen.findByText(mode==="history-unavailable"?"模型调用超时，未生成可用回答；原请求已保留，没有自动重试。历史暂未同步，请重读历史。":"模型调用超时，未生成可用回答；原请求已保留，没有自动重试。");
  expect(screen.queryByText(/回答仍需你判断/)).toBeNull();
  expect(bridge.call.mock.calls.filter(([op,p])=>op==="conversation_request"&&!p.body.preview)).toHaveLength(mode==="history"?0:1);
+});
+
+it("requires separate upload and unknown-cost grants for the exact external preview",async()=>{
+ const config={schema:"archeaxis.resolved-model/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",configuration_revision:1,configuration_sha256:"b".repeat(64),purpose:"companion",lane:"fast",profile_id:"cloud",profile:{endpoint:"https://api.openai.com/v1",protocol:"openai-buffered",model:"user-cloud",credential_ref:"aak_cred_"+"a".repeat(32),max_tokens:128,timeout_s:10}};
+ bridge.configuration={revision:1,workspace_id:config.workspace_id,restore_epoch:"initial"};
+ const {createHash}=await import("node:crypto");
+ const sha=(s:string)=>createHash("sha256").update(s).digest("hex");
+ bridge.call.mockImplementation(async(op,p)=>{
+  if(op==="model_configuration_resolve")return config;
+  if(op==="conversation_request"&&p.body.preview){
+   const external_context="Synthetic exact private context";
+   const plan={request:{...p.body,preview:false,confirmed_plan_sha256:null},destination:"PUBLIC_HTTPS",model_binding:"frozen_conversation_provider",workspace_id:config.workspace_id,restore_epoch:"initial",destination_candidates:[config.profile.endpoint],context_sha256:sha(external_context)};
+   return {schema:"archeaxis.conversation-preview/v1",plan,plan_sha256:sha(JSON.stringify(plan)),network_performed:false,external_context};
+  }
+  return normal(op,p);
+ });
+ render(<ConversationPanel/>);await selectSession();
+ fireEvent.change(screen.getByLabelText("会话问题"),{target:{value:"question"}});
+ fireEvent.click(screen.getByText("预览会话请求"));
+ const confirm=await screen.findByText("确认发送本次会话");expect(confirm).toBeDisabled();
+ expect(screen.getByText("Synthetic exact private context")).toBeInTheDocument();
+ fireEvent.click(screen.getByLabelText("我确认向上述目的地发送本次会话与上下文"));expect(confirm).toBeDisabled();
+ fireEvent.click(screen.getByLabelText("我确认费用未知并继续本次请求"));expect(confirm).toBeEnabled();
+ fireEvent.click(confirm);
+ await waitFor(()=>expect(bridge.call.mock.calls.filter(c=>c[0]==="conversation_request")).toHaveLength(2));
+ expect(bridge.call.mock.calls.filter(c=>c[0]==="conversation_request")[1][1].body).toMatchObject({cloud_upload_confirmed:true,cloud_unknown_cost_confirmed:true,preview:false});
 });

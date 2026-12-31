@@ -7,10 +7,12 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {act,fireEvent,render,renderHook,screen,waitFor,within} from "@testing-library/react";
 import type {Editor} from "@tiptap/core";
 import {SpaceView} from "../spaces/SpaceView";
-import {CanonicalKnowledgeSpace} from "../spaces/CanonicalKnowledgeSpace";
+import { ResearchResultDialog } from "../spaces/CanonicalKnowledgeSpace";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
 import {DocumentEditor} from "../components/DocumentEditor";
 import {DockWorkspace} from "../workspace/DockWorkspace";
 import {outputReceipt} from "./fixtures/jobContentCoreFixture";
+import {directoryFixture, ORIGINAL_TEST_SCOPE} from "../test/originalDirectoryFixture";
 import {resetDiagnostics,useDiagnosticState} from "../presentation/diagnostics";
 import {appendEvidenceComparisons,type EvidenceComparison} from "../presentation/publicEvidenceComparison";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
@@ -34,6 +36,8 @@ function mockCore(mismatch=false,candidateStatus="CURRENT"){let accepted=false,k
  switch(op){
  case "source_get":if(p.source_id!==source.source_id)throw new Error("unexpected original");return source;
  case "sources_list":return {sources:[source]};case "documents_list":return {documents:[doc]};
+ case "ui_state_read":return ORIGINAL_TEST_SCOPE;
+ case "personal_resources_query":return directoryFixture([source],p);
  case "source_original":return {source_id:source.source_id,name:source.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")};
  case "document_get":return doc;case "anchors_list":return {anchors:[anchor]};case "capabilities_list":return {};
  case "jobs_get":case "job_execution_status":return state;
@@ -52,7 +56,7 @@ function expectSourceDiagnostic(region:HTMLElement, expectedId:string){
  const diagnostics=renderHook(useDiagnosticState);
  fireEvent.click(within(region).getByText("系统与诊断",{selector:"summary"}));
  fireEvent.click(within(region).getByRole("button",{name:"查看诊断：原件编号与版本详细信息"}));
- expect(diagnostics.result.current.entries[0].payload).toEqual({source_id:expectedId,source_revision:hash});
+ expect(diagnostics.result.current.entries[0].payload).toEqual({source_id:expectedId,source_revision:hash,sha256:hash});
  diagnostics.unmount();
 }
 function Journey(){const[page,setPage]=useState("16");return <SpaceView spaceId={page==="16"?"exchange":"library"} uiPageId={page} onInspect={()=>{}} onNavigate={()=>{throw new Error("legacy navigation forbidden");}} onOpenPage={setPage}/>;}
@@ -86,7 +90,11 @@ it.each(["16","03"])("SIMULATED real Dockview transfers the exact source/job int
  mockCore();render(<DockJourney initialPage={initialPage}/>);
  fireEvent.click(screen.getByRole("button",{name:"手动进入导入页"}));
  const exchange=await screen.findByRole("region",{name:"导入、导出与互通"});
- fireEvent.change(within(exchange).getByLabelText("筛选已读原件"),{target:{value:"保留批量页筛选"}});
+ await within(exchange).findByText("第 1 / 1 页 · 1 份原件");
+ fireEvent.change(within(exchange).getByLabelText("搜索全部原件"),{target:{value:"保留批量页筛选"}});
+ fireEvent.click(within(exchange).getByRole("button",{name:"搜索"}));
+ expect(await within(exchange).findByText("整个原件目录中没有匹配项。")).toBeVisible();
+ expect(bridge.call).toHaveBeenCalledWith("personal_resources_query",expect.objectContaining({body:expect.objectContaining({...ORIGINAL_TEST_SCOPE,filter:{kind:"source",library:"materials",q:"保留批量页筛选"},limit:24})}));
  fireEvent.click(within(exchange).getByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await within(exchange).findByRole("button",{name:"阅读此原件与整理知识候选"}));
  const reader=await screen.findByRole("region",{name:"阅读与编辑文档视图"});
@@ -97,13 +105,15 @@ it.each(["16","03"])("SIMULATED real Dockview transfers the exact source/job int
  expect(await within(reader).findByRole("textbox",{name:"选择实际引文"})).toHaveValue(text);
  expect(bridge.call).toHaveBeenCalledWith("source_job_transform",expect.objectContaining({source_id:source.source_id,job_id:"job-exact"}));
  fireEvent.click(screen.getByRole("button",{name:"手动进入导入页"}));
- expect(within(screen.getByRole("region",{name:"导入、导出与互通"})).getByLabelText("筛选已读原件")).toHaveValue("保留批量页筛选");
+ const returned=screen.getByRole("region",{name:"导入、导出与互通"});
+ expect(within(returned).getByLabelText("搜索全部原件")).toHaveValue("保留批量页筛选");
+ expect(await within(returned).findByText("整个原件目录中没有匹配项。")).toBeVisible();
  expect(bridge.call.mock.calls.some(([op])=>["job_enqueue","job_execute","document_draft"].includes(op))).toBe(false);
 });
 it("SIMULATED refused Dock navigation leaves the retained reader unchanged and discards the pending source",async()=>{
  mockCore();const previous=bridge.call.getMockImplementation()!;
  const other={...source,source_id:"source-other",original_name:"other.txt"};
- bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>op==="sources_list"?Promise.resolve({sources:[source,other]}):op==="source_get"&&p.source_id===other.source_id?Promise.resolve(other):op==="source_original"&&p.source_id===other.source_id?Promise.resolve({source_id:other.source_id,name:other.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")}):previous(op,p));
+ bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>op==="sources_list"?Promise.resolve({sources:[source,other]}):op==="personal_resources_query"?Promise.resolve(directoryFixture([source,other],p)):op==="source_get"&&p.source_id===other.source_id?Promise.resolve(other):op==="source_original"&&p.source_id===other.source_id?Promise.resolve({source_id:other.source_id,name:other.original_name,media_type:"text/plain",sha256:hash,content_base64:Buffer.from(text).toString("base64")}):previous(op,p));
  const view=render(<DockJourney/>);
  fireEvent.click(await screen.findByRole("button",{name:"选择已完成批量原件"}));
  fireEvent.click(await screen.findByRole("button",{name:"阅读此原件与整理知识候选"}));
@@ -141,7 +151,7 @@ async function createCandidate(){
  fireEvent.click(await screen.findByRole("button",{name:"前往知识库审核"}));
 }
 
-function researchSearch(head:(id:string)=>Promise<unknown>) {
+function setupResearch(head:(id:string)=>Promise<unknown>) {
  mockCore();
  const original=bridge.call.getMockImplementation()!;
  const origin=(id:string)=>({document_id:id,version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"});
@@ -157,9 +167,39 @@ function researchSearch(head:(id:string)=>Promise<unknown>) {
    if(op==="document_checks")return head(String(p.document_id));
    return original(op,p);
  });
+}
+function researchSearch(head:(id:string)=>Promise<unknown>) {
+ setupResearch(head);
  render(<CanonicalKnowledgeSpace showMachine={false}/>);
  fireEvent.click(screen.getByRole("button",{name:"搜索"}));
 }
+
+it("P23 to P05 reads the pinned research conclusion and only compares a newer version on request",async()=>{
+  setupResearch(async id=>({document_id:id,version:6,content_sha256:"b".repeat(64),historical:false}));
+  const request={kind:"research-result" as const,page:"05" as const,id:"first",source:source.source_id,anchor:candidateAnchor.anchor_id,
+    origin:{document_id:"first",version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"}};
+  const back=vi.fn();
+  render(<ResearchResultDialog request={request} onReturn={back}/>);
+  expect(await screen.findByText("固定引用结论")).toBeVisible();
+  expect(await screen.findByRole("button",{name:"对照第 6 版"})).toBeVisible();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_version")).toEqual([["document_version",{document_id:"first",version:3}]]);
+  expect(bridge.call.mock.calls.some(([op])=>["document_get","knowledge_review","document_draft"].includes(op))).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"返回我的资源"}));
+  expect(back).toHaveBeenCalledOnce();
+});
+
+it("P23 to P05 discards a previous conclusion if the selected result no longer matches its origin",async()=>{
+  setupResearch(async id=>({document_id:id,version:3,content_sha256:"c".repeat(64),historical:false}));
+  const request={kind:"research-result" as const,page:"05" as const,id:"first",source:source.source_id,
+    origin:{document_id:"first",version:3,content_sha256:"c".repeat(64),conclusion_id:"origin"}};
+  const {rerender}=render(<ResearchResultDialog request={request} onReturn={vi.fn()}/>);
+  expect(await screen.findByText("固定引用结论")).toBeVisible();
+  rerender(<ResearchResultDialog request={{...request,origin:{...request.origin,conclusion_id:"changed"}}} onReturn={vi.fn()}/>);
+  expect(screen.queryByText("固定引用结论")).toBeNull();
+  expect(await screen.findByRole("alert")).toHaveTextContent("未能核对");
+  expect(bridge.call.mock.calls.filter(([op])=>op==="document_version")).toHaveLength(1);
+});
+
 it("preserves the pinned conclusion when currentness fails or the same version has changed bytes",async()=>{
  let mode="conflict";
  researchSearch(async id=>{
@@ -341,6 +381,7 @@ it("SIMULATED research-to-reader and cold review retain the exact conclusion and
  fireEvent.click(screen.getByText("研究文档与版本"));
  fireEvent.click(await screen.findByRole("button",{name:"固定研究 · 版本 2"}));
  await screen.findByText("固定研究 · 当前基准版本 2");
+ fireEvent.click(screen.getByRole("button",{name:"结论与成果"}));
  fireEvent.click(screen.getByRole("button",{name:"记录判断 · 结论 (1)"}));
  const organize=screen.getByRole("button",{name:"从已存结论 1整理候选"});
  expect(organize).toBeEnabled();fireEvent.click(organize);

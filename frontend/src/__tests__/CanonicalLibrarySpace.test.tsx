@@ -1,4 +1,6 @@
 import {useDiagnostics, resetDiagnostics} from "../presentation/diagnostics";
+import { useState } from "react";
+import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import {renderHook} from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -9,11 +11,14 @@ import { createHash, webcrypto } from "node:crypto";
 import { assertCoreDto } from "../api/generated/core-contract";
 import { subRipRows } from "../components/subRipPreview";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace } from "./archive/ArchivedLibrarySpace";
 import { SpaceView } from "../spaces/SpaceView";
+import { useSideglassDock } from "../design-system/useSideglassDock";
 import { ApiError } from "../api/client";
 import { CoreWorkingStateSession, type WorkingRead, type WorkingState } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { MaterialVisit } from "../presentation/materialVisit";
+import { directoryFixture, ORIGINAL_TEST_SCOPE } from "../test/originalDirectoryFixture";
 import { JOURNEY_NAMESPACE, JOURNEY_SCHEMA } from "../presentation/deepTutorJourney";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
@@ -34,14 +39,193 @@ let doc = { document_id: "doc_test", source_id: source.source_id, source_revisio
 
 beforeEach(resetDiagnostics);
 describe("canonical content sample", () => {
+  it("SIMULATED P02 object navigation stays on the formal list and delegates a ledger search document to the reader",async()=>{
+    const original=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{
+      if(op==="search")return {items:[],transforms:[],documents:[{...doc,head:"来源中的文字"}]};
+      if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+      if(op==="personal_resources_query")return directoryFixture([source],p);
+      return original(op,p);
+    });
+    const open=vi.fn();
+    const props={spaceId:"library" as const,uiPageId:"02",onInspect:vi.fn(),onNavigate:vi.fn(),onOpenPage:vi.fn(),onOpenDocument:open};
+    const show=(section:string,sequence:number)=><SpaceView {...props} navigation={{spaceId:"library",section,sequence}}/>;
+    const view=render(show("anchors",1));
+    const focus=()=>document.activeElement;
+    await waitFor(()=>expect(focus()).toHaveAttribute("data-section","anchors"));
+    expect(focus()).toHaveTextContent("请先选择实际来源原件");
+    await screen.findByRole("button",{name:/^打开原件 样板\.txt/});
+    view.rerender(show("sources",2));
+    await waitFor(()=>expect(focus()).toHaveAttribute("data-section","sources"));
+    const sourceButton=await screen.findByRole("button",{name:/^打开原件 样板\.txt/});
+    expect(focus()).toContainElement(sourceButton);
+    expect(bridge.call).toHaveBeenCalledWith("personal_resources_query",expect.objectContaining({body:expect.objectContaining({filter:expect.objectContaining({kind:"source",library:"materials"})})}));
+    act(()=>sourceButton.focus());
+    expect(sourceButton).toHaveAttribute("aria-current","true");
+    const user=userEvent.setup();
+    await user.click(screen.getByRole("button",{name:"浏览知识账本"}));
+    await user.click(screen.getByRole("button",{name:"搜索"}));
+    const results=await screen.findByRole("list",{name:"普通文档列表"});
+    view.rerender(show("documents",3));
+    await waitFor(()=>expect(focus()).toHaveAttribute("aria-label","已保存文档"));
+    await user.click(await within(results).findByRole("button",{name:/版本 1/}));
+    expect(open.mock.calls.map(([id])=>id)).toEqual([doc.document_id]);
+    expect(view.container.querySelector(".canonical-sources, .canonical-library, [data-section=import]")).toBeNull();
+  });
+  it("SIMULATED P02 keeps reading, history and relation actions inside the library drawer",async()=>{
+    const navigate=vi.fn();
+    render(<CanonicalLibrarySpace purpose="library" onLibraryView={navigate} onReadSource={vi.fn()}/>);
+    const rail=within(screen.getByRole("navigation",{name:"内容与视图"}));
+    await screen.findByRole("button",{name:/^打开原件 样板\.txt/});
+    expect(screen.queryByRole("button",{name:"阅读与编辑"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"双链与图谱"})).toBeNull();
+    for(const [group,actions] of [
+      ["阅读与校对",[["阅读与编辑","03"],["版本与历史","20"]]],
+      ["关系与来源",[["双链与图谱","04"],["画布与表达","21"]]],
+    ] as const){
+      const trigger=rail.getByRole("button",{name:group});
+      fireEvent.click(trigger);
+      const panel=within(rail.getByRole("group",{name:group}));
+      expect(rail.queryByRole("button",{name:"资料与知识"})).toBeNull();
+      for(const [action,id] of actions){
+        fireEvent.click(panel.getByRole("button",{name:action}));
+        expect(navigate).toHaveBeenLastCalledWith(id);
+      }
+      fireEvent.click(panel.getByRole("button",{name:"返回上一级，"+group}));
+      expect(trigger).toHaveFocus();
+    }
+    fireEvent.click(rail.getByRole("button",{name:"导入导出与互通"}));
+    expect(navigate.mock.calls.map(([id])=>id)).toEqual(["03","20","04","21","16"]);
+  });
+  it.each(["03","20"] as const)("SIMULATED study record keeps the managed reader drawer and keyboard return on P%s",async(page)=>{
+    const previous=bridge.call.getMockImplementation()!,navigate=vi.fn();
+    const record={...doc,document_id:"journal-navigation",source_id:null,source_revision:null,
+      editor_json:{type:"doc",content:[],attrs:{[JOURNEY_NAMESPACE]:{schema:JOURNEY_SCHEMA}}}};
+    bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[record]}:op==="document_get"?record:previous(op,p));
+    function RecordDock(){
+      const dock=useSideglassDock();
+      return <div ref={dock.bind}>
+        <button ref={dock.trigger} hidden={!dock.available} aria-expanded={dock.open} aria-controls={dock.controls} onClick={dock.toggle}>切换资料导航</button>
+        <main className="app-center"><SpaceView spaceId="library" uiPageId={page} initialDocumentId={record.document_id}
+          onInspect={vi.fn()} onNavigate={vi.fn()} onOpenPage={navigate}/></main>
+      </div>;
+    }
+    render(<RecordDock/>);
+    const frame=await screen.findByRole("region",{name:"继续学习记录"});
+    // jsdom has no layout. Only provide the two measured widths the actual dock needs.
+    for(const node of [frame,frame.closest(".app-center")!])Object.defineProperty(node,"clientWidth",{configurable:true,value:1280});
+    fireEvent(window,new Event("resize"));
+    const toggle=await screen.findByRole("button",{name:"切换资料导航"});
+    expect(frame).toHaveAttribute("data-sideglass-dock-frame","closed");
+    fireEvent.click(toggle);
+    const rail=within(frame).getByRole("navigation",{name:"资料导航"});
+    expect(rail.parentElement).toBe(frame);
+    expect(toggle).toHaveAttribute("aria-controls",rail.id);
+    expect(frame).toHaveAttribute("data-sideglass-dock-mode","overlay");
+    const branch=within(rail).getByRole("button",{name:"阅读与校对"});
+    fireEvent.click(branch);
+    const back=within(rail).getByRole("button",{name:"返回上一级，阅读与校对"});
+    expect(back).toHaveFocus();
+    expect(within(rail).getByRole("button",{name:page==="03"?"阅读与编辑":"版本与历史"})).toHaveAttribute("aria-current","page");
+    fireEvent.keyDown(back,{key:"Escape"});expect(branch).toHaveFocus();
+    fireEvent.keyDown(branch,{key:"Escape"});expect(toggle).toHaveFocus();
+    expect(rail).toHaveAttribute("inert");
+    expect(rail).toHaveAttribute("aria-hidden","true");
+    fireEvent.click(toggle);
+    fireEvent.click(within(rail).getByRole("button",{name:"资料与知识"}));
+    expect(navigate).toHaveBeenCalledWith("02");
+    expect(toggle).toHaveAttribute("aria-expanded","false");
+    expect(within(frame).getByRole("alert")).toHaveTextContent("记录已保留");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);
+  });
+  it("SIMULATED P03 pins the active source, its trail and the three-part diagnostic receipt",async()=>{
+    const original=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="source_get"?source:original(op,p));
+    const trail=vi.fn(), diagnostics=renderHook(useDiagnostics);
+    const view=render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}} onTrail={trail} onLibraryView={vi.fn()}/>);
+    const title=await screen.findByRole("heading",{name:"来源 "+source.original_name});
+    expect(title).toHaveAttribute("aria-current","true");
+    const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+    expect(page).toHaveAttribute("data-reader-original-density","confirmed-short");
+    expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原文样板");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"创建可编辑草稿"})).toBeEnabled();
+    const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
+    expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
+    expect(context).not.toContainElement(title);
+    const rail=within(page).getByRole("navigation",{name:"资料导航"});
+    expect(context).not.toContainElement(rail);
+    fireEvent.click(within(rail).getByRole("button",{name:"阅读与校对"}));
+    expect(within(rail).getByRole("button",{name:"阅读与编辑"})).toHaveAttribute("aria-current","page");
+    expect(title).toBeVisible();
+    fireEvent.click(within(rail).getByRole("button",{name:"返回上一级，阅读与校对"}));
+    expect(context.querySelector("[data-business-glass-frame],.optical-film")).toBeNull();
+    expect(page.querySelectorAll(".reader-business-context")).toHaveLength(1);
+    expect(title.closest(".p03-original-stage")).not.toBeNull();
+    const reader=title.closest(".reader-original-title") as HTMLElement;
+    expect(reader.querySelector("details[data-section=anchors]")).toHaveAttribute("tabindex","-1");
+    const user=userEvent.setup();
+    await user.click(within(reader).getByText("系统与诊断"));
+    await user.click(within(reader).getByRole("button",{name:/原件编号与版本详细信息/}));
+    expect(diagnostics.result.current.find(row=>row.label==="原件编号与版本详细信息")?.payload)
+      .toEqual({source_id:source.source_id,source_revision:source.source_revision,sha256:hash});
+    expect(trail).toHaveBeenLastCalledWith([
+      expect.objectContaining({label:"来源原件"}),expect.objectContaining({label:source.original_name,detail:"已保存原件"}),
+    ]);
+    expect(view.container.querySelector(".canonical-sources")).toBeNull();
+  });
+  it.each([
+    ["long bytes","原文样板".repeat(100)],
+    ["many short lines",Array.from({length:9},(_,i)=>"原文样板 "+i).join("\n")],
+  ])("P03 retains the full original reading surface for verified %s",async(_kind,content)=>{
+    const actual=createHash("sha256").update(content).digest("hex");
+    const longSource={...source,source_revision:actual,sha256:actual};
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="source_get")return longSource;
+      if(op==="source_original")return {source_id:longSource.source_id,name:longSource.original_name,
+        media_type:"text/plain",sha256:actual,content_base64:Buffer.from(content).toString("base64")};
+      return previous(op,payload);
+    });
+    render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...longSource,originalOnly:true}}/>);
+    const body=await screen.findByLabelText("并排原件正文");
+    expect(body.textContent).toBe(content);
+    expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-original-density");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+  });
+  it("P03 refuses a changed pinned revision rather than marking the original compact",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const changed=createHash("sha256").update("修改后的原文").digest("hex");
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>
+      op==="source_get"?{...source,source_revision:changed,sha256:changed}:previous(op,payload));
+    render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}}/>);
+    expect(await screen.findByText("固定版本不可用，未切换到新版。")).toBeVisible();
+    expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-original-density");
+    expect(screen.queryByLabelText("并排原件正文")).not.toBeInTheDocument();
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+  });
+  it("SIMULATED P16 opens import after a cold start with a remembered document and honors explicit export",async()=>{
+    const props={spaceId:"exchange" as const,uiPageId:"16",initialDocumentId:doc.document_id,onInspect:vi.fn(),onNavigate:vi.fn()};
+    const view=render(<SpaceView {...props}/>);
+    expect(await screen.findByRole("button",{name:"原件与转换"})).toHaveAttribute("aria-pressed","true");
+    expect(bridge.call.mock.calls.some(([name])=>name==="document_get")).toBe(false);
+    view.rerender(<SpaceView {...props} navigation={{spaceId:"exchange",section:"export",sequence:1}}/>);
+    await waitFor(()=>expect(screen.getByRole("button",{name:"文档导出"})).toHaveAttribute("aria-pressed","true"));
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:doc.document_id});
+    expect(bridge.call.mock.calls.some(([name])=>name==="document_export")).toBe(false);
+  });
   it("P20 offers saved-version targets before advanced restore, and keeps a prior fixed read on failure",async()=>{
     const current={...doc,document_id:"version_timeline_test",source_id:null,source_revision:null,title:"版本样本",version:3};
     const oldBody={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史固定正文"};
     const prev=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[current]}:op==="document_get"?current:op==="document_version"?(p.version===1?oldBody:Promise.reject(new Error("unavailable"))):prev(op,p));
     const inspect=vi.fn();
-    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id} onInspect={inspect}/>);
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id} onInspect={inspect} onLibraryView={vi.fn()}/>);
     await screen.findByRole("heading",{name:"当前保存正文"});
+    const rail=within(screen.getByRole("navigation",{name:"资料导航"}));
+    fireEvent.click(rail.getByRole("button",{name:"阅读与校对"}));
+    expect(rail.getByRole("button",{name:"版本与历史"})).toHaveAttribute("aria-current","page");
+    fireEvent.click(rail.getByRole("button",{name:"返回上一级，阅读与校对"}));
     const navigation=screen.getByLabelText("文档版本导航");
     expect(within(navigation).getByText("第 3 版 · 当前已保存")).toBeVisible();
     const advanced=within(navigation).getByText("高级版本定位与恢复").closest("details") as HTMLDetailsElement;
@@ -87,6 +271,158 @@ describe("canonical content sample", () => {
     await user.click(screen.getByRole("button",{name:"清除全部筛选"}));
     expect(screen.getByRole("button",{name:"打开文档 无原件笔记"})).toBeVisible();
     expect(bridge.call.mock.calls.some(([op])=>["document_draft","document_create","source_import","reading_place_write"].includes(op))).toBe(false);
+  });
+
+  it("P02 all-originals view locates the 501st saved original by server search and cursor without replacing loaded document relationships",async()=>{
+    const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    const digest="d".repeat(64);
+    const recent=Array.from({length:500},(_,i)=>({...source,source_id:"recent-all-"+i,source_revision:digest,sha256:digest,original_name:"其他"+i+".pdf"}));
+    const older={...source,source_id:"very-old-web",original_name:"早期网页.html"};
+    const linked={...doc,document_id:"linked-recent",source_id:recent[0].source_id,source_revision:recent[0].source_revision,title:"关联最近资料"};
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="sources_list")return {sources:recent};
+      if(op==="documents_list")return {documents:[linked],next_cursor:null,snapshot_count:1};
+      if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+      if(op==="personal_resources_query")return directoryFixture([...recent,older],p);
+      return previous(op,p);
+    });
+    render(<MaterialVisit><CanonicalLibrarySpace purpose="library" onReadSource={read}/></MaterialVisit>);
+    await screen.findByRole("button",{name:"打开文档 关联最近资料"});
+    const pageHint=screen.getByText(/总览仅显示最近 500 份原件/);
+    expect(pageHint).toBeVisible();
+    expect(pageHint).toHaveTextContent("左侧「原件与转换」下的「全部原件」");
+    fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+    await screen.findByText("第 1 / 21 页 · 已保存 501 份原件");
+    expect(screen.queryByText("待核对")).toBeNull();
+    const firstPageRows=screen.getAllByRole("button",{name:/打开原件 其他/});
+    expect(firstPageRows).toHaveLength(24);
+    act(()=>firstPageRows[0].focus());fireEvent.keyDown(firstPageRows[0],{key:"ArrowDown"});expect(firstPageRows[1]).toHaveFocus();
+    expect(screen.queryByRole("button",{name:"打开文档 关联最近资料"})).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("筛选已加载文档标题与来源")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"下一页"}));
+    await screen.findByText("第 2 / 21 页 · 已保存 501 份原件");
+    expect(bridge.call).toHaveBeenCalledWith("personal_resources_query",expect.objectContaining({body:expect.objectContaining({cursor:"fixture:24",filter:{kind:"source",library:"materials",q:""}})}));
+    fireEvent.change(screen.getByLabelText("搜索全部原件"),{target:{value:"早期网页"}});
+    fireEvent.click(screen.getByRole("button",{name:"查询原件"}));
+    await screen.findByText("第 1 / 1 页 · 匹配 1 份原件");
+    fireEvent.click(screen.getByRole("button",{name:/打开原件 早期网页.html/}));
+    await waitFor(()=>expect(read).toHaveBeenCalledWith({source_id:older.source_id,source_revision:older.source_revision,sha256:older.sha256}));
+    fireEvent.click(screen.getByRole("button",{name:"返回上一级，原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"资料与知识"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部内容"}));
+    expect(await screen.findByRole("button",{name:"打开文档 关联最近资料"})).toBeVisible();
+    expect(screen.getByText(/其他0.pdf/,{selector:".stitch-document-card-copy p"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"返回上一级，资料与知识"}));
+    fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+    await screen.findByText("第 1 / 1 页 · 匹配 1 份原件");
+    expect(screen.getByLabelText("搜索全部原件")).toHaveValue("早期网页");
+    expect(bridge.call.mock.calls.some(([op])=>["source_get","source_original","document_create","source_import"].includes(op))).toBe(false);
+  });
+  it("P02 all-originals opens the actual exact P03 original and linked note beyond the recent source slice, then returns to checked search",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const recent=Array.from({length:500},(_,i)=>({...source,source_id:"recent-journey-"+i,source_revision:"d".repeat(64),sha256:"d".repeat(64),original_name:"其他"+i+".pdf"}));
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="sources_list")return {sources:recent};
+      if(op==="source_get")return source;
+      if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+      if(op==="personal_resources_query")return directoryFixture([...recent,source],p);
+      return previous(op,p);
+    });
+    function Journey(){
+      const [target,setTarget]=useState<SourceJourneyTarget>();
+      return target?<CanonicalLibrarySpace key="reader" purpose="reader" initialSourceTarget={target} onReturnLibrary={()=>setTarget(undefined)}/>
+        :<CanonicalLibrarySpace key="library" purpose="library" onReadSource={next=>{setTarget(next);return true;}}/>;
+    }
+    render(<MaterialVisit><Journey/></MaterialVisit>);
+    fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+    await screen.findByText("第 1 / 21 页 · 已保存 501 份原件");
+    fireEvent.change(screen.getByLabelText("搜索全部原件"),{target:{value:"样板.txt"}});
+    fireEvent.click(screen.getByRole("button",{name:"查询原件"}));
+    await screen.findByText("第 1 / 1 页 · 匹配 1 份原件");
+    fireEvent.click(screen.getByRole("button",{name:/打开原件 样板.txt/}));
+    expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    const original=screen.getByRole("button",{name:"原件"});
+    if(original.getAttribute("aria-pressed")!=="true")fireEvent.click(original);
+    expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原文样板");
+    expect(bridge.call.mock.calls.filter(([op])=>op==="source_get")).toEqual([["source_get",{source_id:source.source_id}]]);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="source_original")).toEqual([["source_original",{source_id:source.source_id}]]);
+    fireEvent.click(screen.getByRole("button",{name:"返回资料与知识"}));
+    await screen.findByText("第 1 / 1 页 · 匹配 1 份原件");
+    expect(screen.getByLabelText("搜索全部原件")).toHaveValue("样板.txt");
+    const originals=screen.getByRole("button",{name:"原件与转换"});
+    expect(originals).toHaveAttribute("aria-current","location");
+    fireEvent.click(originals);
+    expect(screen.getByRole("button",{name:"全部原件"})).toHaveAttribute("aria-pressed","true");
+    expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+  });
+  it.each(["scope-change","scope-unavailable"] as const)("P02 all-originals refuses an old directory pin when %s before opening reader",async kind=>{
+    const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    let refuse=false;
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="sources_list")return {sources:[source]};
+      if(op==="documents_list")return {documents:[],next_cursor:null,snapshot_count:0};
+      if(op==="ui_state_read"){
+        if(refuse&&kind==="scope-unavailable")throw new Error("scope offline");
+        return refuse?{...ORIGINAL_TEST_SCOPE,restore_epoch:"different-epoch"}:ORIGINAL_TEST_SCOPE;
+      }
+      if(op==="personal_resources_query")return directoryFixture([source],p);
+      return previous(op,p);
+    });
+    render(<CanonicalLibrarySpace purpose="library" onReadSource={read}/>);
+    fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+    const row=await screen.findByRole("button",{name:/打开原件 样板.txt/});
+    refuse=true;fireEvent.click(row);
+    expect(await screen.findByText(kind==="scope-change"?"工作区已变化，请刷新后重新选择原件。":"暂时无法核对工作区，请刷新后重新选择原件。")).toBeVisible();
+    expect(read).not.toHaveBeenCalled();
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_get"||op==="source_original")).toBe(false);
+  });
+
+  it("P02 all-originals treats a denied catalogue row as unconfirmed, never as an empty or readable source",async()=>{
+    const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="sources_list")return {sources:[source]};
+      if(op==="documents_list")return {documents:[],next_cursor:null,snapshot_count:0};
+      if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+      if(op==="personal_resources_query"){
+        const page=directoryFixture([source],p);
+        return {...page,items:page.items.map(item=>({...item,permissions:{read:false,organize:false}}))};
+      }
+      return previous(op,p);
+    });
+    render(<CanonicalLibrarySpace purpose="library" onReadSource={read}/>);
+    fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+    await screen.findByText(/原件目录未确认/);
+    expect(screen.queryByRole("button",{name:/打开原件 样板.txt/})).not.toBeInTheDocument();
+    expect(screen.queryByText("资料库还没有保存原件。可先导入原件。")).not.toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("P02 all-originals drops a parked directory and observes the new scope on return",async()=>{
+    const previous=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    let scope={...ORIGINAL_TEST_SCOPE};
+    const second={...source,source_id:"second-workspace-source",original_name:"当前新工作区.pdf"};
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="sources_list")return {sources:[source]};
+      if(op==="documents_list")return {documents:[],next_cursor:null,snapshot_count:0};
+      if(op==="ui_state_read")return scope;
+      if(op==="personal_resources_query")return directoryFixture(scope.restore_epoch===ORIGINAL_TEST_SCOPE.restore_epoch?[source]:[second],p);
+      return previous(op,p);
+    });
+    const view=render(<CanonicalLibrarySpace purpose="library" originalDirectoryActive onReadSource={read}/>);
+    fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+    fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+    await screen.findByRole("button",{name:/打开原件 样板.txt/});
+    view.rerender(<CanonicalLibrarySpace purpose="library" originalDirectoryActive={false} onReadSource={read}/>);
+    expect(screen.queryByRole("button",{name:/打开原件 样板.txt/})).not.toBeInTheDocument();
+    scope={...scope,restore_epoch:"new-workspace-epoch"};
+    view.rerender(<CanonicalLibrarySpace purpose="library" originalDirectoryActive onReadSource={read}/>);
+    expect(await screen.findByRole("button",{name:/打开原件 当前新工作区.pdf/})).toBeVisible();
+    expect(screen.queryByRole("button",{name:/打开原件 样板.txt/})).not.toBeInTheDocument();
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("SIMULATED: a verified first original explains conversion, ordinary notes and where they are saved", async () => {
@@ -181,6 +517,10 @@ describe("canonical content sample", () => {
     if(extension==="srt"){
       const rows=screen.getByRole("list",{name:"字幕正文"});
       expect(screen.getByLabelText("字幕定位索引")).toHaveAttribute("data-glass-surface","sidebar");
+      const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
+      const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
+      expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
+      expect(context).not.toContainElement(screen.getByLabelText("字幕定位索引"));
       expect(within(rows).getAllByRole("listitem")).toHaveLength(2);
       expect(screen.queryByRole("region",{name:"已定位字幕段"})).toBeNull();
       fireEvent.click(screen.getByRole("button",{name:"原始文本"}));
@@ -337,6 +677,8 @@ describe("canonical content sample", () => {
     expect(screen.getByRole("heading",{name:"还没有可编辑的文档"})).toBeVisible();
     expect(screen.getByRole("button",{name:"新建原创笔记"})).toBeEnabled();
     expect(screen.getByRole("navigation",{name:"已保存文档"})).toBeInTheDocument();
+    expect(screen.getByRole("region",{name:/可滚动(历史文档|阅读资料)/})).toHaveAttribute("tabindex","-1");
+    if(purpose==="history")expect(screen.getByRole("region",{name:"文档版本导航"})).toHaveTextContent("保存笔记后");
     expect(screen.queryByText("暂无已保存文档，可以新建原创笔记。")).toBeNull();
   });
 
@@ -346,6 +688,8 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace purpose="reader" onReadSource={read} onOpenImport={vi.fn()}/>);
     const original=await screen.findByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)});
     expect(screen.getByRole("heading",{name:"选择原件阅读"})).toBeVisible();
+    expect(screen.getByRole("heading",{name:"阅读与编辑",level:2}).closest(".stitch-reader-empty")).not.toBeNull();
+    expect(screen.queryByRole("region",{name:"阅读与编辑工具"})).toBeNull();
     expect(screen.queryByRole("heading",{name:"还没有可编辑的文档"})).toBeNull();
     fireEvent.click(original);
     expect(read).toHaveBeenCalledWith({source_id:source.source_id,source_revision:hash,sha256:hash,originalOnly:true});
@@ -362,6 +706,96 @@ describe("canonical content sample", () => {
     expect(await screen.findByRole("heading",{name:"选择已保存文档"})).toBeVisible();
     expect(screen.queryByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)})).toBeNull();
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["complete short list",1,null,1,true],
+    ["short page with next cursor",4,"more",1,false],
+    ["missing snapshot count",undefined,null,1,false],
+    ["incomplete snapshot",9,null,1,false],
+    ["complete larger list",5,null,5,false],
+  ] as const)("only compacts P03 chooser for %s",async(_name,snapshot,cursor,count,compact)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const docs=Array.from({length:count},(_,index)=>({...doc,document_id:`choice_${index}`,title:`Choice ${index}`}));
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{
+      documents:docs,next_cursor:cursor,...(snapshot!==undefined?{snapshot_count:snapshot}:{})
+    }:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="reader" onReadSource={()=>true}/>);
+    await screen.findByRole("button",{name:"打开文档 Choice 0"});
+    const root=view.container.querySelector('.stitch-reader-page[data-stitch-library="reader"]')!;
+    expect(root.hasAttribute("data-reader-choice-complete")).toBe(snapshot===count&&!cursor);
+    if(compact)expect(root).toHaveAttribute("data-reader-choice-density","confirmed-short");
+    else expect(root).not.toHaveAttribute("data-reader-choice-density");
+    if(cursor)expect(screen.getByRole("button",{name:"加载更多文档"})).toBeEnabled();
+    // The true choice list remains its original scroll region and all its real controls.
+    expect(screen.getByRole("region",{name:"可滚动阅读资料"})).toContainElement(screen.getByRole("button",{name:"打开文档 Choice 0"}));
+  });
+  it("never marks a selected fixed-version document as a compact chooser",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={doc.document_id} onReadSource={()=>true}/>);
+    await waitFor(()=>expect(view.container.querySelector(".stitch-reader-workspace")).not.toBeNull());
+    expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="reader"]')).not.toHaveAttribute("data-reader-choice-density");
+    expect(view.container.querySelector(".stitch-reader-empty")).toBeNull();
+  });
+
+  it.each([
+    ["complete short history",4,null,4,true],
+    ["short page with next cursor",4,"more",1,false],
+    ["missing snapshot count",undefined,null,1,false],
+    ["incomplete snapshot",9,null,1,false],
+    ["complete larger history",5,null,5,false],
+  ] as const)("only compacts P20 chooser for %s",async(_name,snapshot,cursor,count,compact)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const docs=Array.from({length:count},(_,index)=>({...doc,document_id:`history_choice_${index}`,title:`History Choice ${index}`}));
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{
+      documents:docs,next_cursor:cursor,...(snapshot!==undefined?{snapshot_count:snapshot}:{})
+    }:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="history"/>);
+    const first=await screen.findByRole("button",{name:"打开文档 History Choice 0"});
+    const root=view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')!;
+    expect(root.hasAttribute("data-reader-choice-complete")).toBe(snapshot===count&&!cursor);
+    if(compact)expect(root).toHaveAttribute("data-reader-choice-density","confirmed-short");
+    else expect(root).not.toHaveAttribute("data-reader-choice-density");
+    if(cursor)expect(screen.getByRole("button",{name:"加载更多文档"})).toBeEnabled();
+    expect(screen.getByRole("region",{name:"可滚动历史文档"})).toContainElement(first);
+  });
+  it("never marks selected P20 history as a compact chooser",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="history" initialDocumentId={doc.document_id}/>);
+    await waitFor(()=>expect(view.container.querySelector(".stitch-reader-workspace")).not.toBeNull());
+    expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')).not.toHaveAttribute("data-reader-choice-density");
+    expect(view.container.querySelector(".stitch-reader-empty")).toBeNull();
+  });
+  it("does not compact P20 while refreshing or after a failed document-list refresh",async()=>{
+    const previous=bridge.call.getMockImplementation()!;let refresh=false,rejectRefresh:(error:Error)=>void=()=>{};
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="documents_list"){
+        if(refresh)return new Promise((_resolve,reject)=>{rejectRefresh=reject;});
+        return {documents:[doc],next_cursor:null,snapshot_count:1};
+      }
+      return previous(op,payload);
+    });
+    const view=render(<CanonicalLibrarySpace purpose="history"/>);
+    const root=()=>view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]');
+    await waitFor(()=>expect(root()).toHaveAttribute("data-reader-choice-density","confirmed-short"));
+    refresh=true;fireEvent.click(screen.getByRole("button",{name:"刷新资料列表"}));
+    await waitFor(()=>expect(root()).not.toHaveAttribute("data-reader-choice-density"));
+    await act(async()=>{rejectRefresh(new Error("History refresh failed"));});
+    await waitFor(()=>expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(root()).not.toHaveAttribute("data-reader-choice-density");
+  });
+  it("does not compact a P20 chooser while an existing library filter is active",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:previous(op,payload));
+    const view=render(<CanonicalLibrarySpace purpose="library"/>);
+    const search=await screen.findByRole("searchbox",{name:"筛选已加载文档标题与来源"});
+    fireEvent.change(search,{target:{value:"样板"}});
+    expect(search).toHaveValue("样板");
+    view.rerender(<CanonicalLibrarySpace purpose="history"/>);
+    await screen.findByRole("heading",{name:"文档历史",level:2});
+    expect(view.container.querySelector('.stitch-reader-page[data-stitch-library="history"]')).not.toHaveAttribute("data-reader-choice-density");
   });
 
   it.each(["archeaxis_imported_course_position","archeaxis_scene_position","unknown-scene-version"] as const)("opens a reserved course position (%s) by envelope identity read-only without creating a false draft",async(namespace)=>{
@@ -386,7 +820,8 @@ describe("canonical content sample", () => {
     if(kind==="valid"){expect(view).toHaveTextContent("候选用途");expect(view).toHaveTextContent("候选内容");}
     else expect(view).toHaveTextContent("格式尚未核对");
     expect(screen.queryByRole("textbox",{name:"文档草稿"})).toBeNull();
-    fireEvent.click(screen.getByRole("button",{name:"前往 AI 库资产管理"}));expect(route).toHaveBeenCalledWith("13");
+    expect(view).toHaveTextContent("依次选择「知识与记忆」和「AI 资产候选」。选择要查看的资产，核对固定版本。");
+    fireEvent.click(within(view).getByRole("button",{name:"前往 AI 库"}));expect(route).toHaveBeenCalledWith("13");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);expect(dirty).not.toHaveBeenCalledWith(true);
   });
   it.each(["valid","unknown"] as const)("opens rubric envelope (%s) read-only and links to its dedicated evaluation owner",async(kind)=>{
@@ -411,7 +846,8 @@ describe("canonical content sample", () => {
     else if(kind==="granted")expect(view).toHaveTextContent("已登记授权（当前是否可用仍需核对）");
     else expect(view).toHaveTextContent("格式尚未核对");
     expect(screen.queryByRole("textbox",{name:"文档草稿"})).toBeNull();
-    fireEvent.click(screen.getByRole("button",{name:"前往 AI 库授权管理"}));expect(route).toHaveBeenCalledWith("13");
+    expect(view).toHaveTextContent("依次选择「知识与记忆」和「AI 资产候选」。选择对应的固定资产，核对使用授权。");
+    fireEvent.click(within(view).getByRole("button",{name:"前往 AI 库"}));expect(route).toHaveBeenCalledWith("13");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_draft")).toBe(false);expect(dirty).not.toHaveBeenCalledWith(true);
   });
   it.each([["archeaxis_scene_position","06"],["archeaxis_imported_course_position","06"],["archeaxis_ai_asset","13"],["archeaxis_machine_rubric","14"],["archeaxis_asset_context_grant","13"]])("never offers generic P20 restore for reserved %s (unknown schema included)",async(namespace,owner)=>{
@@ -450,6 +886,169 @@ describe("canonical content sample", () => {
     await screen.findByRole("alert");
     expect(bridge.call.mock.calls.some(([op])=>op==="document_restore")).toBe(false);
   });
+  it.each(["wrong-id","bad-version","bad-hash"] as const)("retains selected content when document_get returns %s",async(kind)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const other={...doc,document_id:"other",title:"第二份"};
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="documents_list")return {documents:[doc,other]};
+      if(op==="document_get"&&p.document_id===other.document_id)return {...other,document_id:kind==="wrong-id"?"not-requested":other.document_id,version:kind==="bad-version"?0:other.version,content_sha256:kind==="bad-hash"?"broken":other.content_sha256};
+      return previous(op,p);
+    });
+    render(<ArchivedLibrarySpace/>);
+    const user=userEvent.setup();
+    await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
+    await screen.findByRole("textbox",{name:"文档草稿"});
+    await user.click(screen.getByRole("button",{name:"第二份 · 文档"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("当前内容仍保留");
+    expect(screen.getByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    expect(screen.queryByText("文档已打开。")).toBeNull();
+  });
+  it.each([
+    ["same","current"],["version","pinned"],["hash","pinned"],["version","current"],["hash","current"],
+  ] as const)("rechecks the exact resource document pin before opening the current reader (%s; catalog %s)",async (mode,catalog)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const pinned={...doc,document_id:"resource_exact_note",title:"资源固定笔记",source_id:null,source_revision:null};
+    const newerText="新版独有正文，不得读入";
+    const actual=mode==="same"?pinned:{...pinned,title:"禁止静默打开的新版",version:mode==="version"?pinned.version+1:pinned.version,content_sha256:mode==="hash"?"b".repeat(64):pinned.content_sha256,
+      editor_json:{...pinned.editor_json,content:[{...pinned.editor_json.content[0],content:[{type:"text",text:newerText}]}]},text_projection:newerText};
+    const listed=catalog==="pinned"?pinned:actual;
+    const summary={document_id:listed.document_id,title:listed.title,version:listed.version,content_sha256:listed.content_sha256,source_id:listed.source_id,source_revision:listed.source_revision};
+    bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[summary]}:op==="document_get"&&p.document_id===pinned.document_id?actual:previous(op,p));
+    render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={pinned.document_id}
+      expectedInitialDocument={{document_id:pinned.document_id,version:pinned.version,content_sha256:pinned.content_sha256}}/>);
+    if(mode==="same"){
+      expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    }else{
+      expect(await screen.findByText(/所选文档固定版本已变化；未打开新版/)).toBeVisible();
+      expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
+      expect(screen.queryByText(newerText)).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading",{name:"内容详情"})).not.toBeInTheDocument();
+      if(catalog==="pinned"){
+        expect(screen.queryByText(actual.title)).not.toBeInTheDocument();
+        expect(screen.getByRole("button",{name:"打开文档 "+pinned.title})).toBeInTheDocument();
+      }else{
+        // A current directory summary is not a successful fixed document read.
+        // Its title/version may be visible only inside this actual directory card.
+        const card=screen.getByRole("button",{name:"打开文档 "+actual.title}).closest('[data-context-surface="document-card"]');
+        expect(card).not.toBeNull();
+        expect(card).toHaveTextContent(actual.title);
+        expect(card).toHaveTextContent("v"+actual.version);
+        expect(screen.getAllByText(actual.title).every(el=>card!.contains(el))).toBe(true);
+      }
+    }
+    expect(bridge.call).toHaveBeenCalledWith("document_get",{document_id:pinned.document_id});
+  });
+  it("does not switch a fixed document to a same-ID different original revision",async()=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const different={...source,sha256:"b".repeat(64),source_revision:"b".repeat(64)};
+    bridge.call.mockImplementation(async(op,p)=>op==="sources_list"?{sources:[different]}:previous(op,p));
+    render(<ArchivedLibrarySpace/>);
+    await userEvent.setup().click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
+    expect(await screen.findByText(/关联的固定原件尚未核对/)).toBeVisible();
+    expect(screen.getByRole("textbox",{name:"文档草稿"})).toBeVisible();
+    expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
+  });
+  it.each(["id","version","hash","source","projection","body","network"] as const)("retains current version and never repeats an unverified restore ACK: %s",async(kind)=>{
+    const prior=bridge.call.getMockImplementation()!;
+    const current={...doc,document_id:"ack_test",title:"恢复核验样本",version:2,text_projection:"当前正文"};
+    const historical={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史正文"};
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="documents_list")return {documents:[current]};
+      if(op==="document_get")return current;
+      if(op==="document_version")return historical;
+      if(op==="document_restore"){
+        if(kind==="network")throw new Error("transport");
+        return {...historical,version:kind==="version"?2:3,document_id:kind==="id"?"other":current.document_id,content_sha256:kind==="hash"?"b".repeat(64):historical.content_sha256,source_revision:kind==="source"?"c".repeat(64):historical.source_revision,text_projection:kind==="projection"?"wrong":historical.text_projection,editor_json:kind==="body"?{type:"doc",content:[]}:historical.editor_json};
+      }
+      return prior(op,p);
+    });
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    await userEvent.setup().click(screen.getByText("高级版本定位与恢复"));
+    fireEvent.click(screen.getByRole("button",{name:"读取并恢复版本"}));
+    expect(await screen.findByText(/恢复结果尚未核对/)).toBeVisible();
+    expect(screen.getByRole("article",{name:"文档正文与编辑"})).toHaveTextContent("当前正文");
+    expect(screen.queryByText(/已从版本.*恢复为新版本/)).toBeNull();
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_restore")).toHaveLength(1);
+  });
+  it.each(["before-write","after-write"] as const)("never applies old-workspace restore requests or ACKs after invalidation: %s",async(phase)=>{
+    const previous=bridge.call.getMockImplementation()!;
+    const current={...doc,document_id:"restore_scope",title:"工作区恢复样本",source_id:null,source_revision:null,version:2,text_projection:"当前正文"};
+    const historical={...current,version:1,content_sha256:"a".repeat(64),text_projection:"历史正文"};
+    let complete!:(value:unknown)=>void;
+    bridge.call.mockImplementation(async(op,p)=>{
+      if(op==="documents_list")return {documents:[current]};
+      if(op==="document_get")return current;
+      if(op==="document_version")return phase==="before-write"?new Promise(resolve=>{complete=resolve;}):historical;
+      if(op==="document_restore")return new Promise(resolve=>{complete=resolve;});
+      return previous(op,p);
+    });
+    let server:WorkingRead={schema:"archeaxis.ui-working-state/v1",workspace_id:"a".repeat(32),restore_epoch:"initial",state_revision:1,
+      state:{drafts:{},opened_documents:[],active_document:null,page_id:null,pending_original:null},draft_digests:{},
+      pending_document_id:null,recovery_candidates:null,recovery_requires_confirmation:false};
+    const session=new CoreWorkingStateSession({read:async()=>structuredClone(server),write:vi.fn(),clearSaved:vi.fn(),recover:vi.fn()});
+    await session.load();
+    vi.stubGlobal("__TAURI__",{core:{invoke:vi.fn()}});
+    try{
+      render(<CoreWorkingStateProvider session={session}><CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/></CoreWorkingStateProvider>);
+      await screen.findByRole("heading",{name:"当前保存正文"});
+      await userEvent.setup().click(screen.getByText("高级版本定位与恢复"));
+      fireEvent.click(screen.getByRole("button",{name:"读取并恢复版本"}));
+      await waitFor(()=>expect(complete).toBeTypeOf("function"));
+      server={...server,workspace_id:"b".repeat(32),restore_epoch:"c".repeat(32),state_revision:2};
+      await act(async()=>{await session.load();});
+      await act(async()=>{complete(phase==="before-write"?historical:{...historical,version:3});});
+      expect(screen.getByRole("article",{name:"文档正文与编辑"})).toHaveTextContent("当前正文");
+      expect(screen.queryByText(/已从版本.*恢复为新版本/)).toBeNull();
+      expect(bridge.call.mock.calls.filter(([op])=>op==="document_restore")).toHaveLength(phase==="before-write"?0:1);
+    }finally{vi.stubGlobal("__TAURI__",undefined);}
+  });
+  it("P20 navigation focuses real content areas without fake toggle states or writes",async()=>{
+    const current={...doc,document_id:"history_target",source_id:null,source_revision:null,version:2};
+    const prior=bridge.call.getMockImplementation()!;
+    bridge.call.mockImplementation(async(op,p)=>op==="documents_list"?{documents:[current]}:op==="document_get"?current:prior(op,p));
+    render(<CanonicalLibrarySpace purpose="history" initialDocumentId={current.document_id}/>);
+    await screen.findByRole("heading",{name:"当前保存正文"});
+    const user=userEvent.setup(),toolbar=within(screen.getByRole("group",{name:"阅读辅助视图"}));
+    const history=screen.getByRole("region",{name:"文档版本视图"});
+    const body=within(history).getByRole("region",{name:"正文与原件滚动区"});
+    const detail=within(history).getByRole("complementary",{name:"内容详情"});
+    const detailBody=within(detail).getByRole("region",{name:"内容详情滚动区域"});
+    expect(body).toHaveAttribute("data-business-scroll-owner","history-body");
+    expect(detailBody).toHaveAttribute("data-business-scroll-owner","history-inspector");
+    expect(within(detail).getByRole("heading",{name:"内容详情"}).parentElement).toBe(detail);
+    expect(within(detailBody).queryByRole("heading",{name:"内容详情"})).toBeNull();
+    const title=within(history).getByRole("heading",{name:current.title,level:2});
+    const heading=title.closest("header")!;
+    expect(title.parentElement).toBe(heading);
+    expect(within(heading).queryByText("历史与版本")).toBeNull();
+    expect(within(heading).getByText("独立文档").closest(".tide-reader-meta")).toHaveTextContent("独立文档 · V2");
+    await user.click(toolbar.getByRole("button",{name:"版本"}));expect(screen.getByLabelText("文档版本导航")).toHaveFocus();
+    expect(detailBody).toContainElement(screen.getByLabelText("文档版本导航"));
+    const versionControls=within(detailBody).getByRole("region",{name:"版本与影响"});
+    expect(versionControls).toHaveTextContent("版本对照");
+    expect(versionControls.compareDocumentPosition(within(detailBody).getByText("系统与诊断"))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    detailBody.scrollTop=35;
+    await user.click(toolbar.getByRole("button",{name:"属性与引用"}));expect(screen.getByRole("heading",{name:"内容详情"})).toHaveFocus();
+    expect(detailBody.scrollTop).toBe(0);
+    await user.click(toolbar.getByRole("button",{name:"正文"}));expect(screen.getByRole("article",{name:"文档正文与编辑"})).toHaveFocus();
+    expect(toolbar.getByRole("button",{name:"版本"})).not.toHaveAttribute("aria-pressed");
+    expect(bridge.call.mock.calls.some(([op])=>op==="document_restore"||op==="document_draft")).toBe(false);
+  });
+  it("P02 distinguishes same-name same-hash originals and same-title notes without changing their real keys",async()=>{
+    const prior=bridge.call.getMockImplementation()!,read=vi.fn(()=>true);
+    const other={...source,source_id:"second_same_hash"};
+    const secondDoc={...doc,document_id:"second_doc"};
+    bridge.call.mockImplementation(async(op,p)=>op==="sources_list"?{sources:[source,other]}:op==="documents_list"?{documents:[doc,secondDoc]}:prior(op,p));
+    render(<MaterialVisit><CanonicalLibrarySpace purpose="library" onReadSource={read}/></MaterialVisit>);
+    const buttons=await screen.findAllByRole("button",{name:/^打开原件 样板.txt.*同名/});
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute("aria-label")).not.toBe(buttons[1].getAttribute("aria-label"));
+    await userEvent.setup().click(buttons[1]);
+    expect(read).toHaveBeenLastCalledWith({source_id:other.source_id,source_revision:hash,sha256:hash});
+    expect(screen.getAllByRole("button",{name:/^打开文档 样板.txt · 同名/})).toHaveLength(2);
+  });
   it("keeps a normal note editable even if the title looks like an AI asset",async()=>{
     const previous=bridge.call.getMockImplementation()!;
     const note={...doc,document_id:"normal_note",title:"AI 资产普通学习笔记",source_id:null,source_revision:null};
@@ -486,10 +1085,10 @@ describe("canonical content sample", () => {
       ? {anchors:[{anchor_id:"anchor_recheck",source_id:source.source_id,source_revision:hash,position,location_status:"located"}]}
       : op==="anchor_resolve" ? assertCoreDto("AnchorResolutionDto",{source_id:source.source_id,anchor_id:"anchor_recheck",status,reason:"fixture",source_revision:hash,current_source_revision:hash,position,scope:"locator_provenance_only"})
       : previous(op,payload));
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt"}));
-    await user.click(await screen.findByRole("button",{name:"来源引用"}));
+    await user.click(await screen.findByRole("button",{name:/正文 · 字节/}));
     await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("anchor_resolve",{source_id:source.source_id,anchor_id:"anchor_recheck"}));
     if(status==="CURRENT") await waitFor(()=>expect(screen.getByLabelText("原件正文")).toHaveFocus());
     else {await screen.findByText(/引用定位未通过当前核验/);expect(screen.getByLabelText("原件正文")).not.toHaveFocus();}
@@ -508,7 +1107,7 @@ describe("canonical content sample", () => {
         case "anchors_list": return { anchors: [] };
         case "document_get": return doc;
         case "document_version": return createdNotes.get(payload.document_id as string)??{ ...doc, version: payload.version };
-        case "document_restore": return { ...doc, version: doc.version + 1 };
+        case "document_restore": return { ...doc, version: ((payload.body as {expected_version:number}).expected_version)+1 };
         case "anchor_create": return { anchor_id: "anchor_test", source_id: source.source_id, source_revision: hash, position: (payload.body as Record<string, unknown>).position, location_status: "bound_revision" };
         case "document_draft": return { ...doc, editor_json: (payload.body as Record<string, unknown>).editor_json, version: doc.version + 1 };
         case "document_export": return {document_id:doc.document_id,version:doc.version,format:payload.format,source_revision:hash,projection_sha256:hash,files:[{path:"document.md",media_type:"text/markdown",content:"已保存笔记"}]};
@@ -528,6 +1127,7 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={route==="document"?doc.document_id:undefined}
       initialSourceTarget={route==="source"?source:undefined}/>);
     expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent("已保存笔记");
+    expect(screen.getByRole("region",{name:"阅读与编辑文档视图"})).not.toHaveAttribute("data-reader-original-density");
     const original=screen.getByRole("button",{name:"原件"});
     if(original.getAttribute("aria-pressed")!=="true")fireEvent.click(original);
     expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原文样板");
@@ -622,11 +1222,11 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.some(([op]) => op === "document_graph")).toBe(false);
     await user.click(history.getByRole("button", { name: "读取第 1 版反向链接" }));
     expect(bridge.call).toHaveBeenCalledWith("document_graph", { document_id: doc.document_id, version: 1 });
-    await user.click(await history.findByRole("button", { name: "打开来源固定版本 source_note · v4" }));
+    await user.click(await history.findByRole("button", { name: "打开来源固定版本 1 · 名称待核对 · 第 4 版" }));
     expect(open).toHaveBeenCalledWith(source);
     await user.click(screen.getByRole("button", { name: "只读查看第 2 版" }));
     expect(await screen.findByRole("button", { name: "读取第 2 版反向链接" })).toBeVisible();
-    expect(screen.queryByText("来源 source_note · v4")).toBeNull();
+    expect(screen.queryByText("来源 1 · 名称待核对 · 第 4 版")).toBeNull();
     expect(screen.getByRole("textbox", { name: "文档草稿" })).toBe(editor);
     expect(bridge.call.mock.calls.some(([op]) => ["document_draft", "document_restore", "document_create"].includes(op))).toBe(false);
   });
@@ -669,7 +1269,12 @@ describe("canonical content sample", () => {
     expect(body).toContainElement(current);expect(body).toHaveTextContent(doc.text_projection);
     expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button",{name:"只读查看历史版本"}));
-    expect(await screen.findByRole("region",{name:"历史版本详情"})).toHaveTextContent("历史版本 1");
+    const old=await screen.findByRole("region",{name:"历史版本详情"});
+    expect(old).toHaveTextContent("历史版本 1");
+    const historyScroll=within(details).getByRole("region",{name:"内容详情滚动区域"});
+    expect(historyScroll).toContainElement(old);
+    expect(historyScroll).toContainElement(within(old).getByRole("button",{name:"关闭历史详情"}));
+    expect(body).toHaveAttribute("data-business-scroll-owner","history-body");
     expect(bridge.call).toHaveBeenCalledWith("document_version",{document_id:doc.document_id,version:1});
     body.focus();expect(body).toHaveFocus();details.focus();expect(details).toHaveFocus();
     expect(within(wrapper).queryByText("当前运行身份与来源")).toBeNull();
@@ -681,7 +1286,7 @@ describe("canonical content sample", () => {
     bridge.call.mockImplementation((operation:string, payload:Record<string,unknown>) => operation === "documents_list"
       ? Promise.resolve({documents:[]}) : previous(operation,payload));
     const onInspect = vi.fn();
-    render(<CanonicalLibrarySpace onInspect={onInspect} />);
+    render(<ArchivedLibrarySpace onInspect={onInspect} />);
     await userEvent.setup().click(await screen.findByRole("button", {name:source.original_name}));
     await waitFor(() => expect(onInspect).toHaveBeenCalled());
     const target = onInspect.mock.calls.at(-1)![0];
@@ -709,7 +1314,7 @@ describe("canonical content sample", () => {
       if(operation==="document_get"&&saved&&payload.document_id===saved.document_id)return saved;
       return previous(operation,payload);
     });
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt"}));
     await user.click(await screen.findByRole("button",{name:"创建可编辑草稿"}));
@@ -724,21 +1329,21 @@ describe("canonical content sample", () => {
   });
   it("SIMULATED: same-space object navigation preserves dirty text and focuses actual version controls without writes", async () => {
     const onDirtyChange = vi.fn();
-    const {rerender} = render(<CanonicalLibrarySpace onDirtyChange={onDirtyChange} />);
+    const {rerender} = render(<ArchivedLibrarySpace onDirtyChange={onDirtyChange} />);
     await userEvent.setup().click(await screen.findByRole("button", {name:"样板.txt · 文档"}));
     const textbox = await screen.findByRole("textbox", {name:"文档草稿"});
     fireEvent.compositionStart(textbox);
     act(() => {(textbox as HTMLElement & {editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"导航仍保留未保存正文"}]}]},{emitUpdate:true});});
     await screen.findByText(/尚未保存 · 当前已保存版本/);
     bridge.call.mockClear(); onDirtyChange.mockClear();
-    rerender(<CanonicalLibrarySpace onDirtyChange={onDirtyChange} navigation={{section:"versions",sequence:1}} />);
+    rerender(<ArchivedLibrarySpace onDirtyChange={onDirtyChange} navigation={{section:"versions",sequence:1}} />);
     expect(screen.getByLabelText("文档版本导航")).toHaveFocus();
     expect(screen.getByRole("textbox", {name:"文档草稿"})).toBe(textbox);
     expect(textbox).toHaveTextContent("导航仍保留未保存正文");
     expect(onDirtyChange).not.toHaveBeenCalled(); expect(bridge.call).not.toHaveBeenCalled();
   });
   it("SIMULATED: refreshed metadata does not replace the selected original or remount a dirty editor",async()=>{
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();await user.click(await screen.findByRole("button",{name:"样板.txt"}));
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();await user.click(await screen.findByRole("button",{name:"样板.txt"}));
     const original=await screen.findByLabelText("原件正文");const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
     fireEvent.compositionStart(textbox);act(()=>{(textbox as HTMLElement&{editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"未保存，刷新必须保留"}]}]},{emitUpdate:true});});
     const served=bridge.call.getMockImplementation()!;bridge.call.mockImplementation(async(op,payload)=>op==="documents_list"?{documents:[{...doc,title:"新列表标题",version:2}],next_cursor:null,snapshot_count:1}:served(op,payload));
@@ -748,7 +1353,7 @@ describe("canonical content sample", () => {
     expect(bridge.call.mock.calls.map(([op])=>op).sort()).toEqual(["documents_list","sources_list"]);
   });
   it("SIMULATED: a delayed list snapshot cannot downgrade a document save acknowledged during refresh",async()=>{
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
     const textbox=await screen.findByRole("textbox",{name:"文档草稿"});fireEvent.compositionStart(textbox);
     act(()=>{(textbox as HTMLElement&{editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"保存中的新正文"}]}]},{emitUpdate:true});});
     const served=bridge.call.getMockImplementation()!;let release!:(value:unknown)=>void,first=true;let latest=doc;
@@ -763,9 +1368,9 @@ describe("canonical content sample", () => {
     expect(screen.getByRole("button",{name:"刚保存的标题 · 文档"})).toBeInTheDocument();expect(textbox).toHaveTextContent("保存中的新正文");
   });
   it("SIMULATED: object navigation does not invent a selected source or document", async () => {
-    const {rerender} = render(<CanonicalLibrarySpace navigation={{section:"anchors",sequence:1}} />);
+    const {rerender} = render(<ArchivedLibrarySpace navigation={{section:"anchors",sequence:1}} />);
     expect(screen.getByText(/请先选择实际来源原件/)).toBeInTheDocument();
-    rerender(<CanonicalLibrarySpace navigation={{section:"versions",sequence:2}} />);
+    rerender(<ArchivedLibrarySpace navigation={{section:"versions",sequence:2}} />);
     expect(screen.getByLabelText("文档版本导航")).toHaveFocus();
     expect(screen.getByText(/请先选择已保存文档/)).toBeInTheDocument();
     expect(bridge.call.mock.calls.some(([operation])=>operation==="document_get" || operation==="document_version" || operation==="document_restore")).toBe(false);
@@ -790,7 +1395,7 @@ describe("canonical content sample", () => {
       throw new Error(operation);
     });
     const user = userEvent.setup();
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     await user.click(await screen.findByRole("button", { name: "样板.txt · 文档" }));
     await user.click(await screen.findByRole("button", { name: "第二份笔记 · 文档" }));
     const tabs = screen.getByRole("tablist", { name: "已打开文档标签" });
@@ -817,7 +1422,7 @@ describe("canonical content sample", () => {
     expect(records.get("doc_other")?.text_projection).toBe("第二份正文");
   });
   it("SIMULATED: shows an identity-bound original and derived draft side by side with separate hashes", async () => {
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     await userEvent.setup().click(await screen.findByRole("button", {name:"样板.txt · 文档"}));
     const split = screen.getByRole("region", {name:"原件与派生文档并排阅读"});
     const reader = within(split);
@@ -826,7 +1431,7 @@ describe("canonical content sample", () => {
     // Every one of these therefore awaits its own element; the assertions themselves are
     // unchanged. CI's desktop-build job runs this suite on slower scheduling and was failing
     // here on `来源版本` while the same file was green locally.
-    expect(await reader.findByRole("article", {name:"不可变原件"})).toBeInTheDocument();
+    expect(await reader.findByRole("article", {name:"关联原件（只读）"})).toBeInTheDocument();
     expect(await reader.findByRole("textbox", {name:"文档草稿"})).toHaveTextContent("已保存笔记");
     expect(await reader.findByText(/来源：样板.txt · 文档第 1 版/)).toBeInTheDocument();
     expect(await reader.findByRole("button",{name:"查看诊断：关联原件身份"})).toBeInTheDocument();
@@ -842,7 +1447,7 @@ describe("canonical content sample", () => {
   it("SIMULATED: refuses to pair an original when the document source revision differs", async () => {
     doc = {...doc, source_revision:"f".repeat(64)};
     const user = userEvent.setup();
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     await user.click(await screen.findByRole("button", {name:"样板.txt · 文档"}));
     const split = screen.getByRole("region", {name:"原件与派生文档并排阅读"});
     expect(await within(split).findByText(/原件读取失败、身份不匹配或未绑定/)).toBeInTheDocument();
@@ -852,7 +1457,7 @@ describe("canonical content sample", () => {
   it("SIMULATED: reads historical text and revision basis without restoring or replacing the current draft", async () => {
     const previous = bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation((operation: string, payload: Record<string, unknown>) => operation === "document_version" ? Promise.resolve({ ...doc, version: 1, text_projection: "历史正文独立保存", revision_basis: { rationale: "核对原件后修正年份", reference_version: 1 } }) : previous(operation, payload));
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "样板.txt · 文档" }));
     await user.click(screen.getByRole("button", { name: "只读查看历史版本" }));
@@ -873,7 +1478,7 @@ describe("canonical content sample", () => {
     doc={...doc,version:2};
     bridge.call.mockImplementation((op: string, payload: Record<string, unknown>) => op === "document_version"
       ? Promise.resolve({...doc, version:payload.version, content_sha256: historicalHash, source_id: null, source_revision: null}) : previous(op, payload));
-    const onInspect = vi.fn(); render(<CanonicalLibrarySpace onInspect={onInspect} />);
+    const onInspect = vi.fn(); render(<ArchivedLibrarySpace onInspect={onInspect} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name:"样板.txt · 文档"}));
     const textbox = screen.getByRole("textbox", {name:"文档草稿"});
@@ -900,7 +1505,7 @@ describe("canonical content sample", () => {
       if (op === "document_version") return new Promise(resolve => {complete = resolve;});
       return previous(op, payload);
     });
-    const onInspect = vi.fn(); render(<CanonicalLibrarySpace onInspect={onInspect} />);
+    const onInspect = vi.fn(); render(<ArchivedLibrarySpace onInspect={onInspect} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name:"样板.txt · 文档"}));
     await user.click(screen.getByRole("button", {name:"只读查看历史版本"}));
@@ -915,7 +1520,7 @@ describe("canonical content sample", () => {
     const previous = bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation((op: string, payload: Record<string, unknown>) => op === "document_version"
       ? Promise.resolve({...doc, document_id:"wrong-history-id"}) : previous(op, payload));
-    const onInspect = vi.fn(); render(<CanonicalLibrarySpace onInspect={onInspect} />);
+    const onInspect = vi.fn(); render(<ArchivedLibrarySpace onInspect={onInspect} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name:"样板.txt · 文档"}));
     await waitFor(() => expect(onInspect).toHaveBeenCalled());
@@ -928,27 +1533,30 @@ describe("canonical content sample", () => {
   it("SIMULATED: a failed superseded document read cannot stamp the newly opened document", async () => {
     const previous = bridge.call.getMockImplementation()!;
     const slow = { ...doc, document_id: "slow_doc", source_id: null, source_revision: null, title: "慢读取文档" };
+    // This race test isolates document_get from another test's changed source revision.
+    const selected={...doc,source_id:null,source_revision:null};
     let reject!: (error: unknown) => void;
     bridge.call.mockImplementation((op: string, payload: Record<string, unknown>) => {
-      if (op === "documents_list") return Promise.resolve({ documents: [slow, doc] });
+      if (op === "documents_list") return Promise.resolve({ documents: [slow, selected] });
       if (op === "document_get" && payload.document_id === slow.document_id) return new Promise((_, fail) => { reject = fail; });
+      if (op === "document_get" && payload.document_id === selected.document_id) return Promise.resolve(selected);
       return previous(op, payload);
     });
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "慢读取文档 · 文档" }));
     await user.click(screen.getByRole("button", { name: "样板.txt · 文档" }));
-    await screen.findByText("文档已读取；保存不要求来源引用或审核。");
+    await screen.findByText("文档已打开。");
     await act(async () => { reject(new Error("superseded read")); });
     expect(screen.queryByText("文档读取未完成；当前内容仍保留。")).not.toBeInTheDocument();
-    expect(screen.getByText("文档已读取；保存不要求来源引用或审核。")).toBeInTheDocument();
+    expect(screen.getByText("文档已打开。")).toBeInTheDocument();
   });
   it("SIMULATED: a second click during an in-flight note creation issues exactly one write", async () => {
     const previous = bridge.call.getMockImplementation()!;
     let resolveCreate!: (value: unknown) => void;let request!:Record<string,unknown>;
     bridge.call.mockImplementation((op: string, payload: Record<string, unknown>) =>
       op === "document_create" ? new Promise((done) => { request=payload;resolveCreate = done; }) : previous(op, payload));
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     const user = userEvent.setup();
     const button = await screen.findByRole("button", { name: "新建原创笔记" });
     await user.click(button);
@@ -961,7 +1569,7 @@ describe("canonical content sample", () => {
     let complete!:(value:unknown)=>void;let request!:Record<string,unknown>;
     const previous=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation((op:string,payload:Record<string,unknown>)=>op==="document_create"?new Promise(resolve=>{request=payload;complete=resolve;}):previous(op,payload));
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
     const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
     await user.click(screen.getByRole("button",{name:"新建原创笔记"}));
@@ -977,7 +1585,7 @@ describe("canonical content sample", () => {
       if(op!=="document_create")return previous(op,payload);
       const saved=noteAck(payload);if(++calls===1)throw new Error("ACK lost after persistence");return saved;
     });
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(screen.getByRole("button",{name:"新建原创笔记"}));
     await screen.findByText(/笔记创建结果尚未确认/);
     expect(screen.getByRole("button",{name:"新建原创笔记"})).toBeDisabled();
@@ -994,7 +1602,7 @@ describe("canonical content sample", () => {
       if(op!=="document_create")return previous(op,payload);
       noteAck(payload);throw new Error("lost ACK");
     });
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(screen.getByRole("button",{name:"新建原创笔记"}));await screen.findByText(/笔记创建结果尚未确认/);
     await user.click(screen.getByRole("button",{name:"检查笔记创建结果"}));await screen.findByText("原创笔记已建立。");
     expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
@@ -1006,7 +1614,7 @@ describe("canonical content sample", () => {
       if(op==="document_version")throw new ApiError(403,"read forbidden","unauthorized");
       return previous(op,payload);
     });
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(screen.getByRole("button",{name:"新建原创笔记"}));await screen.findByText(/笔记创建结果尚未确认/);
     expect(screen.getByRole("button",{name:"新建原创笔记"})).toBeDisabled();
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
@@ -1024,7 +1632,7 @@ describe("canonical content sample", () => {
       if(op!=="document_create")return previous(op,payload);
       if(++calls===1)throw new ApiError(403,"forbidden","unauthorized");return noteAck(payload);
     });
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(screen.getByRole("button",{name:"新建原创笔记"}));await screen.findByText(/原创笔记创建被明确拒绝/);
     expect(screen.queryByRole("button",{name:"重试同一次笔记创建"})).not.toBeInTheDocument();
     await user.click(screen.getByRole("button",{name:"新建原创笔记"}));await screen.findByText("原创笔记已建立。");
@@ -1033,7 +1641,7 @@ describe("canonical content sample", () => {
   });
   it("reuses the inspector with the actual saved version and source fingerprint without inventing review", async () => {
     doc = {...doc, source_revision:hash};
-    const onInspect = vi.fn(); render(<CanonicalLibrarySpace onInspect={onInspect} />);
+    const onInspect = vi.fn(); render(<ArchivedLibrarySpace onInspect={onInspect} />);
     await userEvent.setup().click(await screen.findByRole("button", { name: "样板.txt · 文档" }));
     await waitFor(() => expect(onInspect).toHaveBeenCalledWith(expect.objectContaining({ version: "1", rawSha256: undefined }), { reveal: false }));
     const target = onInspect.mock.calls.at(-1)![0];
@@ -1054,7 +1662,7 @@ describe("canonical content sample", () => {
       if(op===operation&&(op!=="document_get"||payload.document_id==="late-read"))return new Promise(resolve=>{complete=resolve;});
       return previous(op,payload);
     });
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
     const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
     await user.click(screen.getByRole("button",{name:operation==="document_get"?"late reader · 文档":"读取并恢复版本"}));
@@ -1069,12 +1677,53 @@ describe("canonical content sample", () => {
       if(op==="document_checks")return {document_id:doc.document_id,version:1,content_sha256:hash,historical:false,default_status:"unverified",checks_capped:false,next_offset:null,checks:[{check_id:"check1",document_id:doc.document_id,version:1,content_sha256:hash,dimension:"recognition_fidelity",provider_mode:"manual",status:"uncertain",actor:"human",execution_verified:false,execution_state:"recorded"}]};
       return base?.(op,payload);
     });
-    render(<CanonicalLibrarySpace/>);const user=userEvent.setup();
+    render(<ArchivedLibrarySpace/>);const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt · 文档"}));
     await screen.findByText(/不确定 · 手动记录/);
     await user.type(screen.getByLabelText("下一次修订理由"),"修订说明");await user.click(screen.getByRole("button",{name:"用于下一次修订"}));
     await user.click(screen.getByRole("button",{name:"保存草稿"}));
     await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("document_draft",{document_id:doc.document_id,body:{expected_version:1,editor_json:expect.anything(),revision_basis:{rationale:"修订说明",reference_version:1,check_id:"check1"}}}));
+  });
+  it("SIMULATED P02-P03 independent inspiration/experience note can create, save and reopen without teaching",async()=>{
+    await import("../components/DocumentEditor"); // prewarm lazy module in isolated JSDOM, not change production behavior.
+    let stored:Awaited<ReturnType<typeof noteAck>>|undefined;
+    const base=bridge.call.getMockImplementation();
+    bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>{
+      if(op==="sources_list")return {sources:[]};
+      if(op==="documents_list")return {documents:stored?[stored]:[],snapshot_count:stored?1:0,next_cursor:null};
+      if(op==="document_create"){stored=noteAck(payload);return structuredClone(stored);}
+      if(op==="document_get"||op==="document_version"){if(!stored||payload.document_id!==stored.document_id)throw new Error("unknown direct note");return structuredClone(stored);}
+      if(op==="document_draft"){
+        if(!stored||payload.document_id!==stored.document_id)throw new Error("wrong independent note identity");
+        const body=payload.body as {expected_version:number;editor_json:typeof doc.editor_json};
+        expect(body.expected_version).toBe(stored.version);
+        const text=body.editor_json.content[0].content[0].text;
+        stored={...stored,version:stored.version+1,editor_json:structuredClone(body.editor_json),text_projection:text,content_sha256:createHash("sha256").update(JSON.stringify(body.editor_json)).digest("hex"),blocks:[{block_id:body.editor_json.content[0].attrs.block_id,kind:"paragraph",ordinal:0,node_json:body.editor_json.content[0],text_projection:text,codec_status:"known"}]};
+        return structuredClone(stored);
+      }
+      return base?.(op,payload);
+    });
+    const open=vi.fn(),user=userEvent.setup();
+    const library=render(<CanonicalLibrarySpace purpose="library" onOpenDocument={open}/>);
+    await screen.findByText(/灵感、经验或阶段成果可直接新建笔记/);
+    await user.click(screen.getByRole("button",{name:"新建笔记"}));
+    await waitFor(()=>expect(open).toHaveBeenCalledWith(stored?.document_id));
+    expect(stored?.source_id).toBeNull();expect(stored?.source_revision).toBeNull();
+    const id=stored!.document_id;library.unmount();
+    const body=render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={id}/>);
+    const textbox=await screen.findByRole("textbox",{name:"文档草稿"});
+    const noteText="灵感：记录方案试错及可复用经验";
+    fireEvent.compositionStart(textbox);
+    act(()=>{(textbox as HTMLElement & {editor:Editor}).editor.commands.setContent({type:"doc",content:[{type:"paragraph",content:[{type:"text",text:noteText}]}]},{emitUpdate:true});});
+    fireEvent.compositionEnd(textbox);
+    await user.click(screen.getByRole("button",{name:"保存草稿"}));
+    await waitFor(()=>expect(stored?.version).toBe(2));
+    expect(stored).toMatchObject({document_id:id,version:2,source_id:null,source_revision:null,text_projection:noteText});
+    body.unmount();render(<CanonicalLibrarySpace purpose="reader" initialDocumentId={id}/>);
+    expect(await screen.findByRole("textbox",{name:"文档草稿"})).toHaveTextContent(noteText);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_create")).toHaveLength(1);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="document_draft")).toHaveLength(1);
+    expect(bridge.call.mock.calls.some(([op])=>/teaching|course|assessment|learning.*(?:create|record|write)|anchor_create|machine_answer/.test(String(op)))).toBe(false);
   });
   it("creates and edits an original note without source or review prerequisites", async()=>{
     const originalDoc={...doc,source_id:null,source_revision:null,title:"原创笔记"};
@@ -1086,7 +1735,7 @@ describe("canonical content sample", () => {
       if(op==="document_draft")return {...originalDoc,version:2,editor_json:(payload.body as Record<string,unknown>).editor_json};
       return base?.(op,payload);
     });
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     await userEvent.setup().click(screen.getByRole("button",{name:"新建原创笔记"}));
     expect(await screen.findByLabelText("文档草稿编辑器")).toBeInTheDocument();
     expect(screen.queryByRole("button",{name:"引用当前页"})).not.toBeInTheDocument();
@@ -1098,21 +1747,21 @@ describe("canonical content sample", () => {
   it("keeps the readback provenance folded and never upgrades an unverified locator",async()=>{
     const previous=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="anchors_list"?{anchors:[{anchor_id:"anchor_unverified",source_id:source.source_id,source_revision:hash,position:JSON.stringify({type:"text",start:0,end:12}),location_status:"unverified"}]}:previous(op,payload));
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     await userEvent.setup().click(await screen.findByRole("button",{name:"样板.txt"}));
-    expect(await screen.findByRole("button",{name:"来源引用 · 定位未核实"})).toBeInTheDocument();
+    expect(await screen.findByRole("button",{name:"正文 · 字节 0–12 · 定位未核实"})).toBeInTheDocument();
     const evidence=screen.getByRole("complementary",{name:"来源版本证据"});
     expect(evidence).toHaveTextContent("原件内容与保存记录一致");
     expect(evidence).not.toHaveTextContent(hash);
     const diagnostics=renderHook(useDiagnostics);
     await userEvent.setup().click(within(evidence).getByRole("button",{name:"查看诊断：原件与来源详细信息"}));
     expect(diagnostics.result.current[0].payload).toEqual({source_id:source.source_id,source_revision:source.source_revision,sha256:hash});
-    expect(screen.getByRole("button",{name:"来源引用 · 定位未核实"})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"正文 · 字节 0–12 · 定位未核实"})).toBeEnabled();
   });
   it.each([6,26])("SIMULATED: imports a %i MiB original without invoking conversion",async(size)=>{
     const previous=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="source_import"?{source_id:"fixture-import",sha256:createHash("sha256").update(Buffer.from((payload.body as {content_base64:string}).content_base64,"base64")).digest("hex"),duplicate:false}:previous(op,payload));
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     const raw=new Uint8Array(size*1024*1024);
     const file=new File([raw],"fixture.mp3");
     Object.defineProperty(file,"arrayBuffer",{value:async()=>raw.buffer});
@@ -1128,7 +1777,7 @@ describe("canonical content sample", () => {
     bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>op==="source_import"
       ? {source_id:reason==="blank source"?"   ":"fixture-import",sha256:reason==="wrong hash"?"0".repeat(64):hash,...(reason==="missing duplicate"?{}:{duplicate:false})}
       : previous(op,payload));
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     const file=new File(["原文样板"],"fixture.txt");Object.defineProperty(file,"arrayBuffer",{value:async()=>new TextEncoder().encode("原文样板").buffer});
     await userEvent.setup().upload(screen.getByLabelText("导入原件"),file);
     await waitFor(()=>expect(screen.getByLabelText("导入结果")).toHaveTextContent(/未确认，请保留原件/));
@@ -1145,7 +1794,7 @@ describe("canonical content sample", () => {
     // Deliberately inject an unknown external code at the error boundary, retaining the actual Error instance.
     Object.assign(error,{code:"unexpected"});
     bridge.call.mockImplementation((op:string,payload:Record<string,unknown>)=>op==="source_import"?Promise.reject(error):previous(op,payload));
-    const diagnostics=renderHook(useDiagnostics);render(<CanonicalLibrarySpace/>);
+    const diagnostics=renderHook(useDiagnostics);render(<ArchivedLibrarySpace/>);
     const file=new File(["原文样板"],"fixture.txt");Object.defineProperty(file,"arrayBuffer",{value:async()=>new TextEncoder().encode("原文样板").buffer});
     await userEvent.setup().upload(screen.getByLabelText("导入原件"),file);
     const alert=await screen.findByRole("alert");expect(alert).toHaveTextContent("导入成功仍待确认");expect(alert).not.toHaveTextContent(error.message);if(status===409)expect(alert).toHaveTextContent("冲突");
@@ -1160,14 +1809,14 @@ describe("canonical content sample", () => {
       if(imported&&op==="sources_list")throw new Error("SIMULATED refresh failed");
       return previous(op,payload);
     });
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     const file=new File(["原文样板"],"fixture.txt");Object.defineProperty(file,"arrayBuffer",{value:async()=>new TextEncoder().encode("原文样板").buffer});
     await userEvent.setup().upload(screen.getByLabelText("导入原件"),file);
     await waitFor(()=>expect(screen.getByLabelText("导入结果")).toHaveTextContent("原件已保留；转换尚未执行"));
     expect(await screen.findByText(/列表刷新失败/)).toBeInTheDocument();
   });
   it("reports oversized import as not imported instead of conversion success",async()=>{
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     const file=new File([new Uint8Array(64*1024*1024+1)],"large.xlsx");
     await userEvent.setup().upload(screen.getByLabelText("导入原件"),file);
     expect(await screen.findByLabelText("导入结果")).toHaveTextContent("未导入：超过大小上限");
@@ -1179,14 +1828,14 @@ describe("canonical content sample", () => {
       const result=await previous(op,payload);
       return op==="source_original"?{...result,source_id:"another-source"}:result;
     });
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     await userEvent.setup().click(await screen.findByRole("button",{name:"样板.txt"}));
     expect(await screen.findByRole("alert")).toHaveTextContent("原件版本核对未完成");
     expect(screen.queryByLabelText("原件正文")).not.toBeInTheDocument();
   });
   it("fails closed with a specific stage when WebView has no Web Crypto",async()=>{
     vi.stubGlobal("crypto",{});
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     await userEvent.setup().click(await screen.findByRole("button",{name:"样板.txt"}));
     expect(await screen.findByRole("alert")).toHaveTextContent("原件字节核验未完成");
     expect(screen.queryByLabelText("原件正文")).not.toBeInTheDocument();
@@ -1203,13 +1852,13 @@ describe("canonical content sample", () => {
       if(op==="workspace_backups")return {backups:[]};
       throw new Error(op);
     });
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     await userEvent.setup().click(await screen.findByRole("button",{name:"WebDriver证据.txt"}));
     expect(await screen.findByLabelText("原件正文")).toHaveTextContent("中文 WebDriver 原文证据 Golden native window 42.");
     expect(screen.getByText("此来源尚无引用记录。")).toBeInTheDocument();
   });
   it("exports only to the product-owned directory and reports its real save receipt", async () => {
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     const user=userEvent.setup();
     await user.click(await screen.findByRole("button",{name:"样板.txt"}));
     await user.click(await screen.findByRole("button",{name:"Markdown 导出到产品资料目录"}));
@@ -1224,7 +1873,7 @@ describe("canonical content sample", () => {
       const served = bridge.call.getMockImplementation()!;
       bridge.call.mockImplementation(async(op:string,payload:Record<string,unknown>)=>
         op==="document_export_save" ? broken : served(op,payload));
-      const view = render(<CanonicalLibrarySpace />);
+      const view = render(<ArchivedLibrarySpace />);
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button",{name:"样板.txt"}));
       await user.click(await screen.findByRole("button",{name:"Markdown 导出到产品资料目录"}));
@@ -1236,7 +1885,7 @@ describe("canonical content sample", () => {
   it("bounds the source navigation DOM while allowing later originals to be reached", async () => {
     const sources=Array.from({length:501},(_,index)=>({...source,source_id:`src_${index}`,original_name:`source-${index}.txt`}));
     bridge.call.mockImplementation(async(operation:string)=>operation==="sources_list"?{sources}:{documents:[]});
-    render(<CanonicalLibrarySpace/>);
+    render(<ArchivedLibrarySpace/>);
     await screen.findByRole("button",{name:"source-0.txt"});
     expect(screen.queryByRole("button",{name:"source-30.txt"})).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button",{name:"下一组原件"}));
@@ -1244,7 +1893,7 @@ describe("canonical content sample", () => {
     expect(screen.queryByRole("button",{name:"source-0.txt"})).not.toBeInTheDocument();
   });
   it("reads hashed original, records a canonical reference and restores by optimistic version", async () => {
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "样板.txt" }));
     expect(await screen.findByLabelText("原件正文")).toHaveTextContent("原文样板");
@@ -1262,9 +1911,45 @@ describe("canonical content sample", () => {
       : operation === "documents_list" ? { documents: [] }
       : operation === "anchors_list" ? { anchors: [] }
       : { source_id:source.source_id,name:source.original_name,sha256: hash, content_base64: btoa("altered"), media_type: "text/plain" });
-    render(<CanonicalLibrarySpace />);
+    render(<ArchivedLibrarySpace />);
     await userEvent.setup().click(await screen.findByRole("button", { name: "样板.txt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("原件字节核验未完成");
     expect(screen.queryByLabelText("原件正文")).not.toBeInTheDocument();
   });
+});
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future library seam observes actual directory focus without claiming fixed-body read or changing navigation",async()=>{
+ const h=await futureHostFixture(),read=vi.fn(()=>true);
+ bridge.call.mockReset().mockImplementation(async(op)=>op==="sources_list"?{sources:[source]}:op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:Promise.reject(new Error(op)));
+ render(h.wrap(<MaterialVisit><CanonicalLibrarySpace purpose="library" futureHostActive onReadSource={read}/></MaterialVisit>));
+ const original=await screen.findByRole("button",{name:/^打开原件 样板.txt/});
+ h.spy.mockClear();fireEvent.focus(original);
+ const summary=document.querySelector("details.future-host-plans");
+ expect(summary?.parentElement).toBe(screen.getByRole("region",{name:"已保存内容列表"}));
+ expect(original.compareDocumentPosition(summary!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+ const c=h.spy.mock.calls.at(-1)![1];expect(c).toMatchObject({page:"P02",anchor:"library.originalInspector",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"source",id:source.source_id,version:{state:"not-read"},readFacts:{declaredRevision:source.source_revision}}});
+ expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
+ expect(read).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);expect(bridge.call.mock.calls.map(([op])=>op).sort()).toEqual(["documents_list","sources_list"]);
+ h.spy.mockRestore();
+});
+
+it("future P02 full-source seam uses the actual scoped catalogue pin as directory evidence, not fixed body or grant",async()=>{
+ const h=await futureHostFixture(),read=vi.fn(()=>true);
+ const scope={workspace_id:HOST_FIXTURE_SCOPE.workspaceId,restore_epoch:HOST_FIXTURE_SCOPE.restoreEpoch};
+ bridge.call.mockReset().mockImplementation(async(op,p)=>op==="sources_list"?{sources:[source]}:op==="documents_list"?{documents:[doc],next_cursor:null,snapshot_count:1}:op==="ui_state_read"?scope:op==="personal_resources_query"?directoryFixture([source],p):Promise.reject(new Error(op)));
+ render(h.wrap(<MaterialVisit><CanonicalLibrarySpace purpose="library" futureHostActive onReadSource={read}/></MaterialVisit>));
+ await screen.findByRole("button",{name:/^打开原件 样板.txt/});
+ fireEvent.click(screen.getByRole("button",{name:"原件与转换"}));
+ fireEvent.click(screen.getByRole("button",{name:"全部原件"}));
+ const original=await screen.findByRole("button",{name:/^打开原件 样板.txt/});
+ h.spy.mockClear();fireEvent.focus(original);
+ const summary=document.querySelector("details.future-host-plans");
+ expect(summary?.parentElement).toBe(screen.getByRole("region",{name:"全部原件"}));
+ expect(original.compareDocumentPosition(summary!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+ const value=h.spy.mock.calls.at(-1)![1];
+ expect(value).toMatchObject({page:"P02",anchor:"library.originalInspector",scope:HOST_FIXTURE_SCOPE,objectScope:HOST_FIXTURE_SCOPE,object:{kind:"source",id:source.source_id,version:{state:"not-read"},readFacts:{declaredRevision:source.source_revision}}});
+ expect(h.spy.mock.results.at(-1)!.value).toMatchObject({authorized:false,renderSlot:false});
+ expect(read).not.toHaveBeenCalled();expect(bridge.call.mock.calls.some(([op])=>op==="source_get"||op==="source_original")).toBe(false);
+ h.spy.mockRestore();
 });

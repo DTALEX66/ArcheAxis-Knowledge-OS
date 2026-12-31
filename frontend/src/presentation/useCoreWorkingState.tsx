@@ -7,6 +7,10 @@ const subscribe=()=>()=>{};
 export function CoreWorkingStateProvider({session,children}:{session:CoreWorkingStateSession;children:ReactNode}) {
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }
+/** Read-only ownership identity port for consumers that do not need draft updates. */
+export function useOptionalCoreWorkingStateSession() {
+  return useContext(Context);
+}
 export function useCoreWorkingState() {
   const value=useOptionalCoreWorkingState();
   if(!value)throw new Error("工作状态需要 App 生命周期 provider。");

@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitFor } from "@testing-library/react";
 import { beginFirstUseTour } from "../presentation/firstUseTour";
 
-const mocks = vi.hoisted(() => ({ instances: [] as { config: Record<string, unknown>; highlight: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> }[] }));
+const mocks = vi.hoisted(() => ({ instances: [] as { config: Record<string, unknown>; highlight: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn>; refresh: ReturnType<typeof vi.fn>; getState: () => {popover: {description: HTMLElement}} }[] }));
 vi.mock("driver.js", () => ({ driver: vi.fn((config: Record<string, unknown>) => {
-  const instance = { config, highlight: vi.fn(), destroy: vi.fn(() => (config.onDestroyed as () => void)?.()) };
+  const popover = { description: document.createElement("p") };
+  const instance = { config, highlight: vi.fn(), refresh: vi.fn(), getState: () => ({popover}), destroy: vi.fn(() => (config.onDestroyed as () => void)?.()) };
   mocks.instances.push(instance); return instance;
 }) }));
 let stop: (() => void) | undefined;
@@ -32,6 +33,29 @@ describe("Driver.js presentation adapter (SIMULATED; no import/save or model exe
     expect(mocks.instances[2].highlight.mock.calls[0][0].element.dataset.guide).toBe("document-save");
     next(2); expect(onPage.mock.calls).toEqual([["16"], ["03"]]); expect(click).not.toHaveBeenCalled();
     expect(mocks.instances.every(item => item.config.animate === false)).toBe(true);
+  });
+  it("waits for an explicit document choice before pointing at Save", async () => {
+    mount(importControl);
+    const onPage = (page: string) => {
+      if (page === "03") mount('<section class="stitch-reader-page" data-stitch-library="reader"><div class="reader-choice-scroll"><button data-open-row>打开文档</button></div></section>');
+      return true;
+    };
+    stop = beginFirstUseTour(onPage, vi.fn());
+    await waitFor(() => expect(mocks.instances).toHaveLength(1));
+    next(0);
+    await waitFor(() => expect(mocks.instances).toHaveLength(2));
+    const choice = document.querySelector<HTMLButtonElement>("[data-open-row]")!;
+    const select = vi.fn();
+    choice.addEventListener("click", select);
+    next(1);
+    expect(choice).toHaveFocus();
+    expect(select).not.toHaveBeenCalled();
+    expect(mocks.instances[1].getState().popover.description).toHaveTextContent("先选择要打开的文档");
+    expect(mocks.instances[1].destroy).not.toHaveBeenCalled();
+    choice.parentElement!.innerHTML = '<button data-guide="document-save">保存草稿</button>';
+    next(1);
+    await waitFor(() => expect(mocks.instances).toHaveLength(3));
+    expect(mocks.instances[2].highlight.mock.calls[0][0].element.dataset.guide).toBe("document-save");
   });
   it("does not start when the existing draft guard refuses navigation", () => {
     mount(importControl); const report = vi.fn(); stop = beginFirstUseTour(() => false, report);

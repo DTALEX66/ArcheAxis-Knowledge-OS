@@ -7,6 +7,7 @@ import { CanonicalAiAssetsSpace } from "../spaces/CanonicalAiAssetsSpace";
 import { documentRequestIdentity } from "../presentation/documentRequestIdentity";
 import type { DocumentDto } from "../api/generated/core-contract";
 import { localExpiryValue, parseLocalExpiry } from "../presentation/localExpiry";
+import { parseAiAsset } from "../api/aiAssets";
 import type { AiAsset,AssetContextGrant } from "../api/generated/ai-asset-contract";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 type J=Record<string,any>;
@@ -35,8 +36,8 @@ it("withdrawal keeps history readable and rejects new edits/adoption",async()=>{
 it("late history response cannot replace or publish across subsequent edits",async()=>{let resolve!:(v:unknown)=>void;bridge.call.mockImplementation((op,p)=>op==="document_version"?new Promise(r=>resolve=r):original(op,p));render(<CanonicalAiAssetsSpace {...props}/>);await open();fireEvent.click(screen.getByRole("button",{name:"读取资产历史"}));fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"新草稿"}});resolve(dto("asset_saved"));await waitFor(()=>expect(screen.getByLabelText("资产内容")).toHaveValue("新草稿"));expect(screen.queryByText("历史 v1 只读")).not.toBeInTheDocument();});
 it("adoption requires review of exact saved candidate and actual rubric criteria, later edits reset adoption",async()=>{
  const rubric={...dto("rubric"),version:3,editor_json:{type:"doc",attrs:{archeaxis_machine_rubric:{schema:"archeaxis.machine-rubric/v1",request_id:"rubric_req",title:"实际评审",purpose:"资产评审",criteria:[{criterion_id:"fidelity",label:"保真",expectation:"与来源相符"}],sources:[]}},content:[]}};
- bridge.call.mockImplementation(async(op,p)=>{if(op==="documents_list")return {documents:[{document_id:"rubric",title:"实际评审",version:3}],next_cursor:null,snapshot_count:1};if(op==="document_get"&&p.document_id==="rubric")return rubric;return original(op,p);});
- render(<CanonicalAiAssetsSpace {...props}/>);await open();fireEvent.click(screen.getByRole("button",{name:"选择实际评审准则"}));fireEvent.click(screen.getByRole("button",{name:"浏览已保存文档"}));await screen.findByRole("option",{name:"实际评审 · 第 3 版"});fireEvent.change(screen.getByLabelText("选择文档"),{target:{value:"rubric"}});await screen.findByRole("button",{name:"加入此文档版本"});fireEvent.click(screen.getByRole("button",{name:"加入此文档版本"}));
+ bridge.call.mockImplementation(async(op,p)=>{if(op==="machine_rubrics_list")return {items:[{document_id:"rubric",title:"实际评审",version:3,content_sha256:rubric.content_sha256}],next_cursor:null};if(op==="document_get"&&p.document_id==="rubric")return rubric;return original(op,p);});
+ render(<CanonicalAiAssetsSpace {...props}/>);await open();fireEvent.click(screen.getByRole("button",{name:"选择实际评审准则"}));fireEvent.click(screen.getByRole("button",{name:"浏览评测准则"}));await screen.findByRole("option",{name:"实际评审 · 第 3 版"});fireEvent.change(screen.getByLabelText("选择准则"),{target:{value:"rubric"}});await screen.findByRole("button",{name:"使用此准则版本"});fireEvent.click(screen.getByRole("button",{name:"使用此准则版本"}));
  fireEvent.change(screen.getByLabelText("评审人"),{target:{value:"本人"}});fireEvent.change(screen.getByLabelText("评审依据"),{target:{value:"逐项核对实际来源"}});fireEvent.change(screen.getByLabelText("判定 保真"),{target:{value:"passed"}});fireEvent.change(screen.getByLabelText("依据 保真"),{target:{value:"实际来源固定版本"}});fireEvent.click(screen.getByRole("button",{name:"确认全部人工评审通过"}));fireEvent.click(screen.getByRole("button",{name:"明确采用此评审版本"}));await screen.findByText("已保存并核对资产。");const v=writes[0].body.editor_json.attrs.archeaxis_ai_asset;expect(v.state).toBe("adopted");expect(v.review.asset).toEqual({document_id:"asset_saved",version:1,content_sha256:"a".repeat(64)});expect(v.review.rubric).toEqual({document_id:"rubric",version:3,content_sha256:"a".repeat(64)});fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"变更后需重审"}});expect(screen.getByRole("button",{name:"明确采用此评审版本"})).toBeDisabled();fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await waitFor(()=>expect(writes).toHaveLength(2));expect(writes[1].body.editor_json.attrs.archeaxis_ai_asset.state).toBe("candidate");expect(writes[1].body.editor_json.attrs.archeaxis_ai_asset.review).toBeNull();
 });
 
@@ -46,7 +47,7 @@ function reviewRubric(version=3):DocumentDto{return {...dto("rubric"),version,co
 function installReviewPicker(current=reviewRubric()){
  const state={rubric:current};
  bridge.call.mockImplementation(async(op,p)=>{
-  if(op==="documents_list")return {documents:[{document_id:"rubric",title:"实际评审",version:state.rubric.version}],next_cursor:null,snapshot_count:1};
+  if(op==="machine_rubrics_list")return {items:[{document_id:"rubric",title:"实际评审",version:state.rubric.version,content_sha256:state.rubric.content_sha256}],next_cursor:null};
   if(op==="document_get"&&p.document_id==="rubric")return structuredClone(state.rubric);
   return original(op,p);
  });
@@ -54,10 +55,10 @@ function installReviewPicker(current=reviewRubric()){
 }
 async function pickReview(){
  fireEvent.click(screen.getByRole("button",{name:"选择实际评审准则"}));
- fireEvent.click(screen.getByRole("button",{name:"浏览已保存文档"}));
+ fireEvent.click(screen.getByRole("button",{name:"浏览评测准则"}));
  const option=await screen.findByRole("option",{name:/实际评审 · 第 /});
- fireEvent.change(screen.getByLabelText("选择文档"),{target:{value:(option as HTMLOptionElement).value}});
- fireEvent.click(await screen.findByRole("button",{name:"加入此文档版本"}));
+ fireEvent.change(screen.getByLabelText("选择准则"),{target:{value:(option as HTMLOptionElement).value}});
+ fireEvent.click(await screen.findByRole("button",{name:"使用此准则版本"}));
  await screen.findByLabelText("评审人");
 }
 function fillReview(first:"failed"|"unmeasured"|"passed",second:"failed"|"unmeasured"|"passed"="passed"){
@@ -168,7 +169,7 @@ it("reconciles a saved passing review after lost ACK, closes transient inputs an
 
 it("plain JSON-looking text stays text and structured existing content is retained without conversion",async()=>{
  const content={nested:[null,{value:"原结构"}],enabled:false};docs.set("asset_saved",dto("asset_saved",{...asset(),content}));render(<CanonicalAiAssetsSpace {...props}/>);
- fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));fireEvent.click(await screen.findByRole("button",{name:"编辑资产"}));expect(await screen.findByLabelText("结构化内容原文")).toBeVisible();expect(screen.queryByLabelText("资产内容")).not.toBeInTheDocument();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"新的说明"}});fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await screen.findByText("已保存并核对资产。");expect(writes[0].body.editor_json.attrs.archeaxis_ai_asset.content).toEqual(content);
+ fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));fireEvent.click(await screen.findByRole("button",{name:"编辑资产"}));const structured=await screen.findByLabelText("结构化内容原文");expect(structured.closest("details")).not.toHaveAttribute("open");fireEvent.click(screen.getByText("高级：结构化内容与完整引用"));expect(structured.closest("details")).toHaveAttribute("open");expect(structured).toHaveTextContent("原结构");expect(screen.queryByLabelText("资产内容")).not.toBeInTheDocument();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"新的说明"}});fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await screen.findByText("已保存并核对资产。");expect(writes[0].body.editor_json.attrs.archeaxis_ai_asset.content).toEqual(content);
  fireEvent.click(screen.getByRole("button",{name:"新建资产候选"}));fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:'{"looks":"structured"}'}});fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));await waitFor(()=>expect(writes).toHaveLength(2));expect(writes[1].body.editor_json.attrs.archeaxis_ai_asset.content).toBe('{"looks":"structured"}');
 });
 it("local expiry edits are staged, cancelable and stored as exact seconds only after apply",async()=>{
@@ -242,8 +243,11 @@ it("marks a changed fixed version unknown instead of offering adoption or a new 
 it("distinguishes an unavailable queue from a genuinely empty one",async()=>{
  bridge.call.mockRejectedValueOnce(new Error("offline"));render(<CanonicalAiAssetsSpace {...props}/>);
  expect(await screen.findByRole("alert")).toHaveTextContent("资产列表读取失败");
+ const recovery=screen.getByRole("group",{name:"读取与恢复资产列表"});
+ expect(within(recovery).getByRole("alert")).toHaveTextContent("资产列表读取失败");
+ expect(within(recovery).getByRole("button",{name:"查看诊断：资产列表读取失败"})).toBeVisible();
  expect(screen.queryByText("还没有已保存的资产")).not.toBeInTheDocument();
- docs.clear();fireEvent.click(screen.getByRole("button",{name:"刷新资产"}));
+ docs.clear();fireEvent.click(within(recovery).getByRole("button",{name:"刷新资产"}));
  expect(await screen.findByText("还没有已保存的资产")).toBeVisible();
  expect(writes).toEqual([]);
 });
@@ -276,6 +280,111 @@ it("keeps the editor ahead of the queue and blocks a return with unsaved content
  expect(screen.getByText("请先保存或取消当前编辑。")).toBeVisible();
  expect(inspector.scrollTop).toBe(37);
  expect(screen.getByLabelText("资产内容")).toHaveValue("不能丢的草稿");expect(writes).toEqual([]);
+});
+
+it("ordinary discard keeps a new experience draft on cancel, then releases it without creating an asset",async()=>{
+ render(<CanonicalAiAssetsSpace {...props}/>);
+ const create=await screen.findByRole("button",{name:"新建资产候选"});
+ fireEvent.click(create);
+ fireEvent.change(screen.getByLabelText("资产类型"),{target:{value:"experience"}});
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"本次经验待考虑"}});
+ fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"试用目的"}});
+ const discard=screen.getByRole("button",{name:"放弃本次未保存修改"});
+ discard.focus();fireEvent.click(discard);
+ let dialog=await screen.findByRole("alertdialog",{name:"放弃本次未保存修改？"});
+ expect(within(dialog).getByText("仅放弃这个尚未保存的候选，不会删除已保存资产。")).toBeVisible();
+ expect(within(dialog).getByRole("button",{name:"继续编辑"})).toHaveFocus();
+ fireEvent.click(within(dialog).getByRole("button",{name:"继续编辑"}));
+ await waitFor(()=>expect(discard).toHaveFocus());
+ expect(screen.getByLabelText("资产类型")).toHaveValue("experience");
+ expect(screen.getByLabelText("资产内容")).toHaveValue("本次经验待考虑");
+ expect(screen.getByLabelText("资产用途")).toHaveValue("试用目的");
+ expect(writes).toEqual([]);
+ fireEvent.click(discard);dialog=await screen.findByRole("alertdialog");
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+ await waitFor(()=>expect(create).toHaveFocus());
+ expect(screen.queryByRole("region",{name:"资产编辑与历史"})).not.toBeInTheDocument();
+ expect(screen.getByText("已放弃未保存候选。")).toBeVisible();
+ expect(docs.size).toBe(1);expect(writes).toEqual([]);
+ fireEvent.click(create);
+ expect(screen.getByLabelText("资产类型")).toHaveValue("memory");
+ expect(screen.getByLabelText("资产内容")).toHaveValue("");
+ expect(screen.getByLabelText("资产用途")).toHaveValue("");
+});
+
+it("ordinary discard restores the exact saved candidate envelope, version and original text without writing",async()=>{
+ const saved=structuredClone(docs.get("asset_saved")!);
+ render(<CanonicalAiAssetsSpace {...props}/>);await open();
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"只在编辑中的经验"}});
+ fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"不保存的新用途"}});
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ const dialog=await screen.findByRole("alertdialog");
+ expect(within(dialog).getByText("仅放弃尚未保存的编辑，已保存版本及历史不变。")).toBeVisible();
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.getByRole("heading",{name:"《asset_saved》 · v1"})).toHaveFocus());
+ expect(screen.getByText("已放弃未保存修改，已保存版本不变。")).toBeVisible();
+ expect(screen.queryByRole("region",{name:"资产编辑与历史"})).not.toBeInTheDocument();
+ expect(docs.get("asset_saved")).toEqual(saved);expect(writes).toEqual([]);
+ fireEvent.click(screen.getByRole("button",{name:"编辑资产"}));
+ expect(screen.getByLabelText("资产内容")).toHaveValue("原始内容");
+ expect(screen.getByLabelText("资产用途")).toHaveValue("");
+ fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"后来明确保存的用途"}});
+ fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));
+ await screen.findByText("已保存并核对资产。");
+ expect(writes).toHaveLength(1);expect(writes[0].body.expected_version).toBe(1);
+ expect(writes[0].body.editor_json).toEqual({...(saved.editor_json as J),attrs:{...(saved.editor_json as J).attrs,archeaxis_ai_asset:{...asset(),purpose:"后来明确保存的用途"}}});
+});
+
+it("ordinary discard never abandons a pending or unacknowledged save and keeps original retry identity",async()=>{
+ let release!:()=>void;
+ bridge.call.mockImplementation(async(op,p)=>{
+   if(op==="document_create"&&!release){
+     await new Promise<void>(resolve=>{release=resolve;});
+     await original(op,p);throw new Error("lost ACK for original candidate");
+   }
+   return original(op,p);
+ });
+ render(<CanonicalAiAssetsSpace {...props}/>);
+ fireEvent.click(screen.getByRole("button",{name:"新建资产候选"}));
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"待核对的提交"}});
+ fireEvent.click(screen.getByRole("button",{name:"保存资产候选"}));
+ await waitFor(()=>expect(release).toBeTypeOf("function"));
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+ release();
+ await screen.findByRole("alert");
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"仍须保留的后续草稿"}});
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+ expect(screen.getByLabelText("资产内容")).toHaveValue("仍须保留的后续草稿");
+ expect(writes).toHaveLength(1);
+ fireEvent.click(screen.getByRole("button",{name:"重试原资产保存"}));
+ await screen.findByText("已确认提交版本，后续草稿已保留。");
+ expect(writes).toHaveLength(2);expect(writes[0]).toEqual(writes[1]);
+ expect(screen.getByLabelText("资产内容")).toHaveValue("仍须保留的后续草稿");
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeEnabled();
+});
+
+it("ordinary discard does not let a newer draft or unapplied transient input be silently discarded",async()=>{
+ render(<CanonicalAiAssetsSpace {...props}/>);await open();
+ fireEvent.change(screen.getByLabelText("资产内容"),{target:{value:"编辑一"}});
+ fireEvent.click(screen.getByText("高级：结构化内容与完整引用"));
+ fireEvent.click(screen.getByRole("button",{name:"编辑结构化内容"}));
+ expect(screen.getByRole("button",{name:"放弃本次未保存修改"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"取消结构化编辑"}));
+ const textarea=screen.getByLabelText("资产内容");
+ fireEvent.click(screen.getByRole("button",{name:"放弃本次未保存修改"}));
+ const dialog=await screen.findByRole("alertdialog");
+ // Synthetic cross-event change while the modal is open simulates a stale confirmation.
+ fireEvent.change(textarea,{target:{value:"编辑二"}});
+ fireEvent.click(within(dialog).getByRole("button",{name:"确认放弃"}));
+ await waitFor(()=>expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+ expect(screen.getByText("当前操作或草稿已变化，未放弃任何修改。")).toBeVisible();
+ expect(screen.getByLabelText("资产内容")).toHaveValue("编辑二");
+ expect(writes).toEqual([]);
 });
 
 it("restores a usable queue trigger after closing the unsaved but untouched new candidate",async()=>{
@@ -393,11 +502,165 @@ it("R460 exact source metadata becomes a human label without claiming reviewed c
  render(<CanonicalAiAssetsSpace {...props} onOpenReference={openReference}/>);
  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));
  const named=await screen.findByRole("button",{name:"查看实际来源 1 · 原件 · 真实潮位原件.tsv"});
+ expect(within(named).getByText("真实潮位原件.tsv")).toBeVisible();
+ expect(within(named).getByText("原件",{exact:true})).toBeVisible();
+ expect(named.querySelector("[data-aaos-icon=Source]")).not.toBeNull();
  await screen.findByText("引用暂时无法核对，未替换");
  expect(screen.queryByText(/不能显示的错名/)).toBeNull();
- expect(screen.getByText("固定引用元数据已匹配 · 正文待人工核对")).toBeVisible();
+ expect(screen.getByText("引用身份已匹配 · 正文待人工核对")).toBeVisible();
  const identity=screen.getAllByText("固定引用身份")[0];expect(identity.closest("details")).not.toHaveAttribute("open");
  fireEvent.click(identity);expect(screen.getByText("source_fixed · 指纹 "+source.sha256)).toBeVisible();
  fireEvent.click(named);expect(openReference).toHaveBeenCalledWith(source);
  expect(writes).toEqual([]);expect(props.packetCommand).not.toHaveBeenCalled();
+});
+
+it("keeps same-named matched fixed source and scope references visibly numbered and opens each exact identity",async()=>{
+ const first={kind:"source" as const,source_id:"source_a",sha256:"b".repeat(64)};
+ const second={kind:"source" as const,source_id:"source_b",sha256:"c".repeat(64)};
+ docs.set("asset_saved",dto("asset_saved",{...asset(),provenance:[first,second],scope:[second,first]}));
+ bridge.call.mockImplementation(async(op,p)=>{
+  if(op==="source_get"){
+   const fixed=p.source_id===first.source_id?first:second;
+   return {source_id:fixed.source_id,sha256:fixed.sha256,source_revision:fixed.sha256,original_name:"同名潮位.tsv",imported_at:"2026-01-01T00:00:00Z"};
+  }
+  return original(op,p);
+ });
+ const openReference=vi.fn();
+ render(<CanonicalAiAssetsSpace {...props} onOpenReference={openReference}/>);
+ fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v1"}));
+ const reading=await screen.findByRole("region",{name:"固定版本只读内容与引用"});
+ for(const [label,refs] of [["实际来源",[first,second]],["适用范围",[second,first]]] as const){
+  for(const [index,ref] of refs.entries()){
+   const button=await within(reading).findByRole("button",{name:`查看${label} ${index+1} · 原件 · 同名潮位.tsv`});
+   expect(within(button).getByText(String(index+1),{exact:true})).toBeVisible();
+   expect(within(button).getByText("同名潮位.tsv")).toBeVisible();
+   expect(within(button).getByText("原件",{exact:true})).toBeVisible();
+   expect(button).not.toHaveTextContent(ref.sha256);expect(button).not.toHaveTextContent(ref.source_id);
+   fireEvent.click(button);expect(openReference).toHaveBeenLastCalledWith(ref);
+  }
+ }
+ expect(openReference.mock.calls).toEqual([[first],[second],[second],[first]]);
+ expect(writes).toEqual([]);expect(props.packetCommand).not.toHaveBeenCalled();
+});
+
+it("mounts the shared command row inside the real left glass peer before its independent scroll, never a third peer",async()=>{
+ const action=vi.fn();
+ render(<CanonicalAiAssetsSpace {...props} workspaceHeader={<div data-sideglass-compact-header="toolbar"><h2>可复用知识资产</h2><button onClick={action}>授权上下文</button></div>}/>);
+ const heading=screen.getByRole("heading",{name:"可复用知识资产"});
+ const peer=heading.closest(".tide-ai-asset-main")!;
+ expect(peer).toHaveAttribute("data-glass-surface","pane");
+ expect(heading.parentElement?.parentElement).toBe(peer);
+ const leftScroll=screen.getByRole("region",{name:"资产与评审滚动区域"});
+ const rightScroll=screen.getByRole("region",{name:"固定版本与授权滚动区域"});
+ expect(heading.parentElement?.nextElementSibling).toBe(leftScroll);
+ expect(peer).not.toContainElement(rightScroll);
+ expect(rightScroll.parentElement).toHaveAttribute("data-glass-surface","pane");
+ expect(peer.parentElement?.querySelectorAll(':scope > [data-glass-surface="pane"]')).toHaveLength(2);
+ fireEvent.click(screen.getByRole("button",{name:"授权上下文"}));expect(action).toHaveBeenCalledTimes(1);
+ await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资产"})).toBeEnabled());
+ expect(writes).toHaveLength(0);
+});
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future asset seam binds only the exact saved selected asset, never editing draft or authorization",async()=>{
+ const h=await futureHostFixture();render(h.wrap(<CanonicalAiAssetsSpace {...props} futureHostActive/>));
+ await open();
+ const recent=h.spy.mock.calls.slice(-2);
+ expect(recent.map(([id])=>id)).toEqual(["ai.memoryAdapter","ai.scopeConflictInspector"]);
+ expect(recent.every(([,c])=>c.object?.id==="asset_saved"&&c.object.version.state==="fixed"&&c.objectScope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.permission.state==="not-read")).toBe(true);
+ expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ h.spy.mockClear();fireEvent.change(screen.getByLabelText("资产用途"),{target:{value:"没有保存的用途"}});
+ expect(h.spy).not.toHaveBeenCalled();expect(writes).toHaveLength(0);expect(props.packetCommand).not.toHaveBeenCalled();expect(h.call).toHaveBeenCalledTimes(1);
+});
+
+it("presents a fixed historical asset as business content, separately from current rights, without writes or eager reference reads",async()=>{
+  const oldSource={kind:"source" as const,source_id:"source_history",sha256:"b".repeat(64)};
+  const oldScope={kind:"document" as const,document_id:"scope_history",version:3,block_id:null};
+  const member={document_id:"member_history",version:2,content_sha256:"d".repeat(64)};
+  const conflict={document_id:"conflict_history",version:1,content_sha256:"e".repeat(64)};
+  const oldText="历史正文甲".repeat(90)+"尾部可读取";
+  const previous:AiAsset={...asset("adopted"),kind:"knowledge_package",content:oldText,purpose:"旧版有效的用途描述",
+    provenance:[oldSource],scope:[oldScope],members:[member],conflicts:[conflict],
+    review:{asset:{document_id:"asset_saved",version:1,content_sha256:"b".repeat(64)},
+      rubric:{document_id:"rubric_history",version:1,content_sha256:"d".repeat(64)},
+      reviewer:"历史评审人",basis:"历史人工依据",outcome:"passed",
+      judgments:[{criterion_id:"fidelity",outcome:"passed",basis:"历史已核对"}]}};
+  const latest:AiAsset={...asset("withdrawn"),content:"当前已撤回正文",purpose:"当前用途"};
+  expect(parseAiAsset(previous)).not.toBeNull();expect(parseAiAsset(latest)).not.toBeNull();
+  docs.set("asset_saved",{...dto("asset_saved",latest,2),content_sha256:"c".repeat(64)});
+  bridge.call.mockImplementation(async(op,p)=>op==="document_version"?{...dto(p.document_id,previous,p.version),content_sha256:"b".repeat(64)}:original(op,p));
+  const openReference=vi.fn(),packetCommand=vi.fn();
+  render(<CanonicalAiAssetsSpace {...props} parseAsset={parseAiAsset} onOpenReference={openReference} packetCommand={packetCommand}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v2"}));
+  const history=await screen.findByRole("region",{name:"资产历史版本"});
+  fireEvent.click(within(history).getByRole("button",{name:"只读查看第 1 版"}));
+  const read=await within(history).findByRole("region",{name:"历史资产只读检视"});
+  expect(within(read).getByText("历史 v1 只读")).toBeVisible();
+  expect(within(read).getByText("旧版有效的用途描述")).toBeVisible();
+  expect(within(read).getByText("已采用")).toBeVisible();
+  expect(within(read).getByLabelText("历史资产完整正文")).toHaveTextContent(oldText);
+  expect(read.closest('[data-business-scroll-owner="ai-asset-pane"]')).toBe(screen.getByRole("region",{name:"固定版本与授权滚动区域"}));
+  expect(within(read).getByText("历史来源 · 1 项固定引用")).toBeVisible();
+  expect(within(read).getByText("历史适用范围 · 1 项固定引用")).toBeVisible();
+  expect(within(read).getByText("历史知识包成员 · 1 项")).toBeVisible();
+  expect(within(read).getByText("历史冲突版本 · 1 项")).toBeVisible();
+  expect(within(read).getByText(/不代表当前采用、引用可用或使用授权/)).toBeVisible();
+  fireEvent.click(within(read).getByText("此版本保存的人工评审"));
+  expect(within(read).getByText("历史人工依据")).toBeVisible();
+  expect(screen.getByText("这个版本不能再用于新任务；旧版本与历史仍可查。")).toBeVisible();
+  expect(within(read).queryByRole("button",{name:/明确采用|撤回资产|授权资产|生成手工包/})).not.toBeInTheDocument();
+  expect(openReference).not.toHaveBeenCalled();
+  expect(bridge.call.mock.calls.filter(([op])=>["source_get","knowledge_get","document_package_export","ai_asset_packet"].includes(op))).toEqual([]);
+  fireEvent.click(within(read).getByRole("button",{name:"查看历史来源 1"}));
+  expect(openReference.mock.calls).toEqual([[oldSource]]);
+  fireEvent.click(within(history).getByRole("button",{name:"关闭历史检视"}));
+  expect(within(history).queryByRole("region",{name:"历史资产只读检视"})).not.toBeInTheDocument();
+  expect(within(history).getByRole("heading",{name:"资产历史版本"})).toHaveFocus();
+  expect(writes).toEqual([]);expect(packetCommand).not.toHaveBeenCalled();
+});
+
+it("retains the last verified historical view on a mismatched version and does not publish a late response after asset switch",async()=>{
+  const old={...asset(),content:"已核对历史全文",purpose:"已核对历史用途"};
+  docs.set("asset_saved",{...dto("asset_saved",{...asset(),content:"当前三版"},3),content_sha256:"c".repeat(64)});
+  docs.set("asset_other",{...dto("asset_other",{...asset(),content:"另一资产"},2),content_sha256:"d".repeat(64)});
+  let finish!:(v:unknown)=>void;
+  let pending=false;
+  bridge.call.mockImplementation(async(op,p)=>{
+    if(op!=="document_version")return original(op,p);
+    if(pending)return new Promise(r=>finish=r);
+    if(p.version===2)return dto("wrong_asset",{...asset(),content:"禁止显示的错身份"},2);
+    return {...dto(p.document_id,old,p.version),content_sha256:"b".repeat(64)};
+  });
+  render(<CanonicalAiAssetsSpace {...props} parseAsset={parseAiAsset}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"asset_saved · v3"}));
+  const history=await screen.findByRole("region",{name:"资产历史版本"});
+  fireEvent.click(within(history).getByRole("button",{name:"只读查看第 1 版"}));
+  await within(history).findByText("已核对历史全文");
+  fireEvent.click(within(history).getByRole("button",{name:"只读查看第 2 版"}));
+  await within(history).findByRole("alert");
+  expect(within(history).getByText("已核对历史全文")).toBeVisible();
+  expect(within(history).queryByText("禁止显示的错身份")).not.toBeInTheDocument();
+  pending=true;fireEvent.click(within(history).getByRole("button",{name:"只读查看第 2 版"}));
+  await within(history).findByText("正在读取第 2 版…");
+  fireEvent.click(await screen.findByRole("button",{name:"asset_other · v2"}));
+  await screen.findByText("《asset_other》 · v2");
+  finish(dto("asset_saved",{...asset(),content:"禁止跨对象发布的旧回执"},2));
+  await waitFor(()=>expect(screen.getByRole("region",{name:"固定版本只读内容与引用"})).toHaveTextContent("另一资产"));
+  expect(screen.queryByText("禁止跨对象发布的旧回执")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region",{name:"历史资产只读检视"})).not.toBeInTheDocument();
+  expect(writes).toEqual([]);
+});
+
+it("does not attach a rubric replaced since opening the fixed-version selector",async()=>{
+ const state=installReviewPicker();
+ render(<CanonicalAiAssetsSpace {...props}/>);await open();
+ fireEvent.click(screen.getByRole("button",{name:"选择实际评审准则"}));
+ fireEvent.click(screen.getByRole("button",{name:"浏览评测准则"}));
+ await screen.findByRole("option",{name:"实际评审 · 第 3 版"});
+ state.rubric=reviewRubric(4);
+ fireEvent.change(screen.getByLabelText("选择准则"),{target:{value:"rubric"}});
+ expect(await screen.findByRole("alert")).toHaveTextContent("评测准则版本已变化");
+ expect(screen.queryByRole("button",{name:"使用此准则版本"})).toBeNull();
+ expect(screen.queryByLabelText("评审人")).toBeNull();
+ expect(bridge.call.mock.calls.some(([op])=>op==="documents_list")).toBe(false);
 });

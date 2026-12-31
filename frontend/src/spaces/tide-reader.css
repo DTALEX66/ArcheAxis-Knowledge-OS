@@ -1,4 +1,4 @@
-/* SUP-042 reader split, paper, byline and passage. The pinned version and
+/* The reader keeps the selected original separate. The pinned version and
    editable document remain separate. The reader owns the two scroll areas. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
 .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
@@ -8,7 +8,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   /* The whole reading workspace uses the available window. Only prose gets a
      comfortable measure; source and detail panes can use the extra space. */
   width:100%;margin-inline:0;gap:12px;min-width:0;
-  color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;
+  color:var(--commercial-fg);font:var(--ax-text-ui)/1.6 var(--commercial-text);
   & .tide-reader-top,& .tide-reader-meta,& .orbit-paragraph-pin {
     display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:0;min-width:0
   }
@@ -46,7 +46,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     scroll-padding:16px;scrollbar-width:thin;
   }
   & .stitch-reader-spread {align-content:start;grid-template-rows:max-content}
-  & .stitch-reader-spread>.stitch-reader-document {
+  & .stitch-reader-spread :is(.stitch-reader-document) {
     border:none;background:none;min-width:0;box-shadow:none;padding:26px clamp(24px,3.1vw,56px)
   }
   & .stitch-reader-document>.tide-reader-title {border:0;padding:0;margin:0 0 14px}
@@ -83,7 +83,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   @container content (max-width:960px) {
     & .stitch-reader-spread,& .stitch-reader-details {max-height:max(22rem,70dvh);overflow:auto}
-    & .stitch-reader-spread>.stitch-reader-document {padding:16px}
+    & .stitch-reader-spread :is(.stitch-reader-document) {padding:16px}
   }
   @container console (max-height:520px) {
     & .tide-reader-top,& .stitch-reader-toolbar {gap:6px}
@@ -93,7 +93,84 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & :is(.stitch-reader-spread,.stitch-reader-details,button) {border:1px solid ButtonText}
   }
 }
+/* Shared peer insets/scrolling are declared only in business-glass.css.
+   The existing selected-reader actions are one contained, compact context
+   strip, not another optical frame around the body or inspector. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] {
+  & > .reader-business-context {
+    display:flex;flex-direction:column;gap:6px;flex:0 0 auto;box-sizing:border-box;min-inline-size:0;
+    padding:8px clamp(12px,1.25vw,20px);
+    border:1px solid var(--commercial-edge);
+    border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
+    background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);box-shadow:none;
+    & > [data-sideglass-compact-header] {margin:0;padding-block:0;}
+    & .reader-context-status-position {
+      display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-inline-size:0;
+      &:empty {display:none;}
+      & > [role="status"] {box-sizing:border-box;max-width:100%;margin:0;padding:3px 8px;border-radius:8px;background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;}
+      & > :is([role="alert"],.state-reason,.reader-original-read-state) {flex:1 1 100%;min-inline-size:0;max-width:100%;margin:0;overflow-wrap:anywhere;}
+      & > .tide-reader-top {justify-content:flex-start;gap:6px 12px;}
+    }
+    & > .stitch-reader-heading {margin:0;padding:0;border:0;min-inline-size:0;}
+    & > .stitch-reader-toolbar {margin:0;padding:0;border:0;gap:6px 10px;}
+  }
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"][data-reader-layout="split"] {
+  & .stitch-reader-spread > .stitch-reader-body > .stitch-reader-document {padding:0;}
+  & .stitch-reader-body > .reader-source-tools {padding-inline:0;}
+  & .stitch-reader-spread > .stitch-reader-original {
+    min-inline-size:0;padding:0;border:0;background:transparent;box-shadow:none;
+    & > .original-derived-pane {
+      display:grid;gap:8px;min-inline-size:0;padding:0;border:0;background:transparent;box-shadow:none;
+      & > header {position:static;padding:0 0 6px;background:transparent;border:0;}
+      & > header p {color:var(--commercial-muted);line-height:1.6}
+      & > header :is(h4,p,small) {margin:0;overflow-wrap:anywhere;}
+      & .reader-original-preview-heading {
+        display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-inline-size:0;
+        & > h4 {font-weight:650;font-size:var(--ax-text-body);}
+        & > small {font-size:var(--ax-text-caption);color:var(--commercial-muted);}
+      }
+      & > pre {margin:0;tab-size:4}
+      & > pre:focus-visible {outline:2px solid var(--commercial-link);outline-offset:-3px}
+    }
+  }
+}
 .stitch-reader-page[hidden] {display:none!important}
+
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page[data-stitch-library][data-reader-layout="split"] {
+  & .stitch-reader-details > .reader-inspector-title {
+    flex:0 0 auto;margin:0;padding:0 4px 8px;
+    font-size:var(--ax-text-body);font-weight:650;line-height:1.5;
+  }
+  & :is([data-business-scroll-owner="reader-inspector"],[data-business-scroll-owner="history-inspector"]) {
+    & [data-document-properties] dt {color:var(--commercial-muted)}
+    & [data-document-properties] dd {font-weight:500}
+    & > :is(details,.reader-comparison-first) {border-color:var(--commercial-edge)}
+    & > details > summary {font-weight:500}
+  }
+}
+
+/* Both the split view and a stand-alone text original use a column. A
+   closed, translated rail still occupies a full flex row unless it is
+   removed from the flow. Native previews keep their existing layout. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page[data-stitch-library][data-sideglass-dock-frame]:not([hidden]):is(
+  [data-reader-layout="split"],
+  [data-reader-original]:has(> .p03-original-stage > .stitch-reader-source-tools > pre)
+) {
+  display:flex;flex-direction:column;position:relative;align-items:stretch;min-height:0;
+  & > [data-sideglass-managed-rail] {
+    position:absolute;inset-block-start:0;inset-inline-start:0;
+    min-block-size:100%;max-block-size:100%;
+  }
+  & > :not([data-sideglass-managed-rail],[hidden]) {margin-block-start:0}
+  /* stitch-library owns the flex basis. Stacked dock panes need the natural
+     height of both scroll frames, while side-by-side panes fill the host. */
+  & > .stitch-reader-workspace {align-items:stretch;min-inline-size:0;}
+}
 
 /* P20: keep the existing version reader and its two real scroll owners.
    Same Sideglass tokens as the other work areas, with solid, legible text
@@ -117,10 +194,9 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & > :is([role="alert"],.state-reason) {max-width:100%;margin:0;overflow-wrap:anywhere;}
   & > .stitch-reader-heading {
     gap:6px 12px;padding-block:4px;border:0;min-width:0;
-    & > div {display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;flex:1 1 24rem;min-width:0;}
-    & > div > h2 {font:650 clamp(18px,1.3vw,24px)/1.4 var(--commercial-text);min-width:0;overflow-wrap:anywhere;}
-    & > p {gap:6px 10px;min-width:0;flex-wrap:wrap;}
-    & .stitch-library-eyebrow {color:var(--commercial-muted);}
+    & > h2 {min-width:0;overflow-wrap:anywhere;}
+    & > .tide-reader-meta {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0;color:var(--commercial-muted);font-size:var(--ax-text-ui);}
+    & > .tide-reader-meta button {box-shadow:none;border:0;background:none;padding:6px 0;margin:0;color:var(--commercial-muted);min-height:38px;}
   }
   & > .stitch-reader-toolbar {gap:6px 10px;padding-block:2px 6px;}
   & > .stitch-reader-workspace {align-items:stretch;gap:clamp(12px,1vw,20px);min-width:0;}
@@ -128,17 +204,40 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     align-self:stretch;min-width:0;box-sizing:border-box;
     border:1px solid var(--commercial-edge);
     border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
-    background:var(--commercial-panel);color:var(--commercial-fg);
-    scroll-padding:12px;
+    background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);
+    scroll-padding:12px;box-shadow:none;
   }
-  & .stitch-reader-spread {align-content:start;}
-  & .stitch-reader-spread > .stitch-reader-document {padding:18px clamp(16px,1.6vw,28px);min-width:0;}
-  & .stitch-reader-document .stitch-history-text {font-size:calc(1rem * var(--aaos-advanced-reading-scale,1));line-height:1.75;}
-  & .stitch-reader-workspace > .stitch-reader-details {padding:clamp(12px,1.25vw,20px);background:var(--sideglass-contained-panel,var(--commercial-panel));}
+  /* Same fixed visual inset as P03. History already owns one outer glass
+     stage; these are contained reading areas, not additional optical panes.
+     Only the inner owners scroll, leaving a real 12–20px frame clearance. */
+  & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details) {
+    display:flex;flex-direction:column;align-content:start;flex-wrap:nowrap;
+    padding:clamp(12px,1.25vw,20px);
+    & > [data-business-scroll-owner] {
+      box-sizing:border-box;flex:1 1 auto;min-block-size:0;min-inline-size:0;
+      padding:0 4px 8px 0;scroll-padding-block:12px;
+      & :is(h3,h4,summary,button,input,textarea,select) {scroll-margin-block:12px;}
+    }
+  }
+  & .stitch-reader-spread > .stitch-reader-body {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;
+    & > .stitch-reader-document {padding:0;min-width:0;}
+    &[data-original-open="true"] {display:flex;flex-wrap:wrap;align-items:flex-start;}
+    &[data-original-open="true"] > :is(article,section) {flex:1 1 340px;}
+    & > .reader-source-tools {flex-basis:100%;min-width:0;}
+  }
+  & .stitch-reader-document .stitch-history-text,
+  & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
+    font:400 calc(17px * var(--aaos-advanced-reading-scale,1))/1.9 var(--reader-serif,"Noto Serif SC",SimSun,serif);
+  }
   /* Actual content track, not the outer window. A selected history sits
      beside the current saved document as a peer, not a 260px utility tray. */
   @container content (min-width:961px) {
     &[data-details-open="true"] > .stitch-reader-workspace {grid-template-columns:repeat(2,minmax(0,1fr));}
+    & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details) {
+      overflow:clip;scrollbar-gutter:auto;
+      & > [data-business-scroll-owner] {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;}
+    }
   }
   @container content (max-width:960px) {
     & > .stitch-reader-workspace {grid-template-columns:minmax(0,1fr);}
@@ -158,6 +257,223 @@ html[data-aaos-theme][data-sideglass-solid="true"] .app-shell.fusion-workspace[d
     background:Canvas;color:CanvasText;border-color:ButtonText;
     & .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details),& > [role="status"] {
       background:Canvas;color:CanvasText;border-color:ButtonText;
+    }
+  }
+}
+
+/* Reading paper belongs only to the actual prose, not the document title,
+   controls, status, inspector or its shared optical business frame. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page[data-stitch-library] {
+  & .reader-comparison-first {
+    padding-block:4px 16px;margin-block-end:16px;border-bottom:1px solid var(--commercial-edge);
+    min-width:0;overflow-wrap:anywhere;
+    & > h4 {font-size:var(--ax-text-body);margin:0 0 8px}
+    & [data-section=versions] {scroll-margin-block:8px}
+    & [aria-label="历史版本详情"] {margin-block-start:12px}
+    & .reader-version-comparison {
+      margin-block:12px;gap:12px;
+      & > div {padding:0;border:none}
+      & .document-snapshot-text {
+        max-block-size:clamp(180px,28vh,360px);padding:14px;margin-block:6px 0;
+        font:400 calc(16px * var(--aaos-advanced-reading-scale,1))/1.85 var(--reader-serif,"Noto Serif SC",SimSun,serif);
+        scrollbar-width:thin;scroll-padding-block:10px;
+      }
+    }
+  }
+  & .stitch-reader-document .document-editor .tiptap,
+  & .stitch-reader-document .stitch-history-text,
+  & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
+    background:var(--commercial-panel);color:var(--commercial-fg);
+    border:1px solid var(--commercial-edge);border-radius:8px;box-shadow:none;
+    padding:clamp(14px,1.5vw,24px);overflow-wrap:anywhere;box-sizing:border-box;
+    @media (forced-colors:none) {
+      background:color-mix(in srgb,var(--commercial-panel) 94%,white);
+    }
+  }
+  @media(forced-colors:active) {
+    & .stitch-reader-document .document-editor .tiptap,
+    & .stitch-reader-document .stitch-history-text,
+    & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
+      background:Canvas;color:CanvasText;border-color:ButtonText;
+    }
+  }
+}
+
+
+/* The header retains its native control order. It can wrap independently
+   when a dock column or advanced text preferences reduce the usable width. */
+html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] {
+  & .reader-business-context {
+    background:color-mix(in srgb,var(--commercial-panel) 46%,var(--sideglass-contained-panel,var(--commercial-panel)));
+    & .aaos-page-header {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+    & .aaos-page-heading {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+    & .aaos-page-meta {flex:1 1 440px;min-width:0;max-width:100%;margin:0;overflow:visible;white-space:normal}
+    & .reader-context-status-position {justify-content:flex-start;gap:6px 16px;padding-inline:10px}
+    & .reader-context-status-position > [role=status] {background:none;font-size:var(--ax-text-caption);padding:0}
+    & .tide-reader-top {flex:0 1 auto;max-width:100%}
+    & .orbit-paragraph-pin {display:flex;width:auto;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-start}
+    & .orbit-paragraph-pin label {margin:0;min-inline-size:0;inline-size:fit-content;max-inline-size:100%;flex:0 1 auto}
+    & .orbit-paragraph-pin select {width:clamp(145px,15vw,270px);max-width:100%;font:inherit;color:inherit}
+    & .stitch-reader-toolbar {border-block-start:1px solid var(--commercial-edge);padding-block-start:6px}
+    & .stitch-reader-modes button {min-height:36px;padding:6px 12px}
+    & .stitch-reader-modes button:is([aria-pressed=true],[aria-expanded=true]){
+      color:var(--commercial-link);background:var(--aaos-raised);border-color:var(--aaos-control-border);
+    }
+  }
+  & .stitch-reader-spread > .stitch-reader-body {
+    --reader-text-width:min(100%,var(--reader-line-width,820px));
+    scroll-padding-block-start:64px;
+    & > .stitch-reader-document {
+      container:reading-column / inline-size;
+      & > :is(.tide-reader-title,.material-review,.document-editor) {
+        box-sizing:border-box;inline-size:var(--reader-text-width);margin-inline:auto;
+      }
+      & > .tide-reader-title {
+        display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;justify-content:space-between;
+        margin-block:0 4px;
+        & h2 {order:-1;margin:0;font-size:clamp(23px,1.75vw,31px);line-height:1.35}
+        & .tide-reader-meta {gap:10px;justify-content:flex-start;font-size:var(--ax-text-caption)}
+        & button {padding:2px 6px;min-height:32px;color:var(--commercial-link)}
+      }
+      & .material-review {
+        margin-block:0 4px;
+        & > summary {font-size:var(--ax-text-caption);font-weight:500;padding-block:6px}
+      }
+      & .document-editor {
+        display:grid;gap:8px;min-width:0;
+        & > nav {
+          position:sticky;inset-block-start:0;z-index:2;flex-wrap:wrap;gap:6px;
+          box-sizing:border-box;margin:0;padding:6px;
+          background:var(--sideglass-menu,var(--commercial-panel));border-radius:14px;
+          & button {gap:6px;padding:6px 10px;min-height:34px;line-height:1.35;border-radius:10px}
+          & .document-format {border-color:transparent;background:none;box-shadow:none;color:var(--commercial-fg)}
+          & .document-format:hover {background:var(--aaos-raised)}
+          & [data-context-command=save] {margin-inline-start:auto}
+        }
+        & .tiptap {
+          line-height:1.9;scroll-margin-block:62px 16px;padding:clamp(18px,2.25vw,36px);
+          & > :first-child {margin-block-start:0}
+          & > :last-child {margin-block-end:0}
+        }
+        & .document-save-status {margin-block:6px;padding:4px 0;overflow-wrap:anywhere}
+        & .document-save-status[role=alert] {
+          position:sticky;inset-block-end:0;padding:10px;border-radius:10px;background:var(--commercial-panel);
+        }
+      }
+    }
+    & > .reader-source-tools {box-sizing:border-box;inline-size:var(--reader-text-width);margin-inline:auto}
+  }
+  & .stitch-reader-spread > .stitch-reader-original[data-business-scroll-owner] {
+    padding-inline:0 4px;min-height:0;max-width:100%;overflow-wrap:anywhere;
+    & > .original-derived-pane:has(> pre) {
+      display:flex;flex-direction:column;min-width:0;height:100%;
+      & > pre {
+        box-sizing:border-box;flex:1 1 auto;min-height:8rem;max-height:none;max-width:100%;
+        white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;scrollbar-width:thin;
+        font:400 calc(16px * var(--aaos-advanced-reading-scale,1))/1.85 var(--reader-serif);
+        padding:clamp(16px,1.6vw,26px);scroll-padding-block:16px;
+        overscroll-behavior:contain;scrollbar-gutter:stable;
+      }
+    }
+  }
+  @container reading-column (max-width:520px) {
+    & .stitch-reader-spread > .stitch-reader-body > .stitch-reader-document {
+      & .tide-reader-title h2 {font-size:21px}
+      & .document-editor > nav {
+        gap:4px;padding-inline:3px;
+        & button {padding-inline:8px}
+        & .document-format {width:34px;padding:0}
+        & .document-format span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+      }
+      & .document-editor .tiptap {font-size:calc(17px * var(--aaos-advanced-reading-scale,1));padding:16px}
+    }
+  }
+  @media(min-width:1240px) and (min-height:700px) {
+    &[data-reader-original]:has(> .p03-original-stage > .stitch-reader-source-tools > pre) {
+      block-size:var(--sideglass-work-min,calc(100dvh - 114px - var(--sideglass-footer-height,0px) - var(--sideglass-content-end,24px)));
+      overflow:auto;gap:10px;
+      & > .p03-original-stage {
+        display:flex;flex-direction:column;flex:1 1 0;min-height:260px;overflow:clip;
+        & > .stitch-reader-source-tools {
+          display:flex;flex-flow:row wrap;min-height:0;flex:1;gap:8px 10px;overflow:auto;align-items:center;align-content:stretch;
+          & > .reader-original-title {flex:1 1 100%;width:100%;padding:0}
+          & > pre {
+            box-sizing:border-box;min-height:160px;align-self:stretch;max-height:none;max-width:100%;margin:0 auto;
+            flex:1 1 100%;height:calc(100% - 134px);overflow:auto;scrollbar-width:thin;scroll-padding-block:20px;
+            font:400 calc(17px * var(--aaos-advanced-reading-scale,1))/1.95 var(--reader-serif,"Noto Serif SC",SimSun,serif);
+            padding:20px max(20px,calc((100% - 870px)/2));tab-size:4;
+          }
+          & > :is(button,section) {max-width:100%;flex:none}
+          & > section:has(> p) {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+          & > section:has(> p) p {margin:0}
+        }
+      }
+      & > .p03-reader-aux {
+        flex:none;padding-block:4px;max-height:32vh;overflow:auto;overscroll-behavior:contain;
+        & > details > summary {line-height:1.55;padding-block:6px}
+      }
+    }
+  }
+}
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .stitch-reader-page :is(.document-editor > nav,.reader-business-context) {
+    backdrop-filter:blur(22px) saturate(138%);
+  }
+}
+
+.stitch-reader-page[data-stitch-library] .stitch-reader-modes button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  & svg {flex:none}
+}
+
+/* Use a single reading sheet for stand-alone and paired text. The browser's
+   native document, PDF, image and canvas renderers keep their own materials. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page[data-stitch-library] {
+  & .stitch-reader-original > .original-derived-pane > pre,
+  & .p03-original-stage .stitch-reader-source-tools > pre,
+  & .reader-version-comparison .document-snapshot-text {
+    color:var(--commercial-fg);background:var(--reader-paper,var(--commercial-panel));
+    border:1px solid var(--sideglass-physical-edge,var(--commercial-edge));
+    border-radius:16px;box-shadow:none;overflow-wrap:anywhere;
+  }
+}
+
+/* Keep the saved page and the editor on the same quiet reading surface.
+   The scroll owner and the opaque fallback remain unchanged. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .stitch-reader-page[data-stitch-library] {
+    & .stitch-reader-document .document-editor .tiptap,
+    & .stitch-reader-document .stitch-history-text,
+    & .stitch-reader-details [aria-label="历史版本详情"] .document-snapshot-text {
+      background:var(--reader-paper);
+      border:1px solid var(--sideglass-physical-edge);
+      border-radius:16px;
+      box-shadow:var(--sideglass-small-shadow);
+    }
+    & .document-editor > nav {
+      background:color-mix(in srgb,var(--reader-sheet) 75%,transparent);
+      box-shadow:var(--business-control-glint);
+    }
+    & .reader-business-context {
+      background:var(--business-plane);box-shadow:var(--sideglass-small-shadow);
+      border-color:var(--sideglass-physical-edge);border-radius:20px;
+    }
+    & .stitch-reader-toolbar {
+      border-color:color-mix(in srgb,var(--commercial-edge) 65%,transparent);
+    }
+    & .stitch-reader-modes button:not(:disabled) {
+      border:1px solid transparent;box-shadow:none;background:transparent;
+      font-weight:500;line-height:1.45;color:var(--commercial-fg);
+      &:hover {background:var(--business-control-plane)}
+      &:is([aria-pressed=true],[aria-expanded=true]) {
+        font-weight:600;color:var(--commercial-link);background:var(--business-control-plane);
+        border-color:var(--business-control-edge);box-shadow:var(--business-control-glint);
+      }
     }
   }
 }

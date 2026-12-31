@@ -7,12 +7,31 @@
     "entry": "frontend/src/main.tsx",
     "app": "frontend/src/app/App.tsx",
     "layout_style": "frontend/src/styles/sideglass-authority.css",
+    "shell_override_style": "frontend/src/styles/knowledge-sidebar-migration.css",
     "router": "frontend/src/presentation/uiPages.ts",
     "workspace_rail": "frontend/src/components/FusionWorkspaceRail.tsx",
     "existing_brand": {
       "path": "frontend/src/assets/brand/AAOS-2.svg",
-      "bytes": 18083,
-      "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb"
+      "bytes": 16058,
+      "sha256": "71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327"
+    },
+    "silver_brand": {
+      "source_zip_sha256": "56078b639b2b72cb8f57fa0cfd5dfa950e074fc208ade5cfe985556ebcb7b61a",
+      "symbol": {
+        "path": "frontend/src/assets/brand/AAOS-Icon.png",
+        "bytes": 650096,
+        "sha256": "a4d24711064c0739ff8a0aec79d6fcb8a648867ace7c5e26ebb89eb0fd57fbc2"
+      },
+      "lockup": {
+        "path": "frontend/src/assets/brand/AAOS-Lockup.png",
+        "bytes": 1619139,
+        "sha256": "605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f"
+      },
+      "app_icon": {
+        "path": "src-tauri/icons/icon.png",
+        "bytes": 667368,
+        "sha256": "8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480"
+      }
     },
     "approved_wallpaper": {
       "path": "frontend/src/assets/sideglass/approved-lake-orbit.png",
@@ -103,17 +122,17 @@
       },
       {
         "id": "P08",
-        "label": "教学需求",
+        "label": "学习目标与资料",
         "space": "learning"
       },
       {
         "id": "P09",
-        "label": "表达方案",
+        "label": "讲解方案与预览",
         "space": "learning"
       },
       {
         "id": "P10",
-        "label": "交付与版本",
+        "label": "学习内容与版本",
         "space": "learning"
       },
       {
@@ -179,10 +198,14 @@
     ],
     "placement_catalog": {
       "path": "docs/current/AAOS-CAPABILITY-INTERFACE-PLACEMENT.json",
-      "sha256": "aa00f1ec2bde95f9f6209a696307069e366b381bc2316ab9f9154107fa8f01e2",
-      "bytes": 876709
+      "sha256": "6f79d31e4c4486f8ed01233139aec19783f7ad32ec2e0b74d0c013a47a07ae6e",
+      "bytes": 877263
     },
-    "source_contract": "SUP-041, SUP-044. Dialogs do not create P23; P04/P21 route to existing pages. The personal library dock is not the task secondary menu."
+    "source_contract": "SUP-041, SUP-044. Dialogs do not create P23; P04/P21 route to existing pages. The personal library dock is not the task secondary menu.",
+    "current_canonical_source": {
+      "path": "frontend/src/spaces/capabilityTaskGroups.ts",
+      "git_blob": "62afbf4a920a21e2feb31584b3b496b47bb5e8f9"
+    }
   },
   "readback": "Source/reference integrity is not runtime fidelity; true same-candidate default and fullscreen, two themes, keyboard, safe fallback, existing business and Owner visual acceptance remain separate.",
   "final_design_delivery": {

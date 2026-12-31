@@ -3,6 +3,7 @@ use rusqlite::Connection;
 
 pub mod authorization_fence;
 pub mod capability_settings;
+pub mod mobile_material;
 pub mod raw_objects;
 pub mod writer;
 

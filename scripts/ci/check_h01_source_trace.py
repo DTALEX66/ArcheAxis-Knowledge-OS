@@ -16,6 +16,15 @@ POINTER = "docs/current/AAOS-ACTIVE-EXECUTION.json"
 PROGRESS = "docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md"
 TRACE = "docs/current/AAOS-H01-SOURCE-TRACE-20261009.json"
 CONSOLIDATION = "docs/history/repository-consolidation-20261019/MANIFEST.json"
+RETENTION_AUDIT = "reports/history/audit-20261024/reference-resolution.json"
+ASSESSMENT = ".project-local/runs/f714401b40/ui-learning-stage-20261009/governance-assessment/"
+# These historical outputs are not the registered input documents. Their
+# original identities remain mandatory even when retention removed the files.
+RETIRED_OUTPUTS = {
+    ASSESSMENT + "H01-ASSESSMENT.md": "44decfec320a1c6d4991b719547eab3171c642b0b1f9632abf88c65a02e3c0c0",
+    ASSESSMENT + "assessment.json": "c66a4a43203aafb054b699707ef32f957ec81acffeda6b6c7b4b5297ca301b5c",
+    ASSESSMENT + "file-evidence.json": "93854b5478247ce61ef33386a64f42b1b8b4dd0d7a5e5f42191d4dfc2ebe0b67",
+}
 PRIVATE = {".codex", ".hermes", ".git", ".ssh", "sessions", "session", "memory", "memories", "credentials", "cookies"}
 
 
@@ -25,14 +34,55 @@ def owning_root(repo: Path) -> Path:
     return repo
 
 
-def safe_path(path: Path, root: Path) -> Path:
+def evidence_roots(repo: Path) -> list[Path]:
+    """Approved local evidence roots for a checkout without widening validate scope.
+
+    A sibling linked worktree keeps its `.git` pointer at
+    `<storage_owner>/.git/worktrees/<name>`; shared owner-local evidence lives under
+    `<storage_owner>/.project-local`. Only that exact Git-linked owner root is
+    returned alongside `repo` (protected drives and non-worktree gitdir forms refused).
+    """
+    repo = Path(repo)
+    roots = [repo]
+    dotgit = repo / ".git"
+    try:
+        if dotgit.is_file():
+            text = dotgit.read_text(encoding="utf-8").strip()
+            if text.startswith("gitdir:"):
+                gitdir = Path(text.split(":", 1)[1].strip())
+                if (gitdir.is_absolute() and gitdir.drive and not gitdir.drive.startswith("\\\\")
+                        and gitdir.drive.upper() not in ("E:", "F:")
+                        and gitdir.parent.name == "worktrees" and len(gitdir.parents) >= 3
+                        and gitdir.parents[1].name == ".git"
+                        and gitdir.parents[2].is_absolute() and gitdir.parents[2].drive.upper() not in ("E:", "F:")):
+                    owner = gitdir.parents[2]
+                    if owner != repo:
+                        roots.append(owner)
+    except (OSError, ValueError, IndexError):
+        pass
+    return roots
+
+
+def safe_path(path: Path, root: Path, *, evidence_roots: tuple[Path, ...] | list[Path] = ()) -> Path:
     path = Path(path)
+    root = Path(root)
     if not path.is_absolute():
         path = root / path
-    relative = path.relative_to(root)
+    matched_base = None
+    relative = None
+    for base in (root, *(Path(r) for r in evidence_roots)):
+        try:
+            rel = path.relative_to(base)
+        except ValueError:
+            continue
+        matched_base = base
+        relative = rel
+        break
+    if matched_base is None or relative is None:
+        raise ValueError("source outside approved root")
     if ".." in relative.parts or any(p.casefold() in PRIVATE or p.casefold().startswith(".env") or ":" in p for p in relative.parts):
         raise ValueError("private/traversal source excluded")
-    current = root
+    current = matched_base
     for part in relative.parts:
         current = current / part
         info = current.lstat()
@@ -41,20 +91,20 @@ def safe_path(path: Path, root: Path) -> Path:
     return path
 
 
-def byte_hash(path: Path, root: Path) -> str:
-    return hashlib.sha256(safe_path(path, root).read_bytes()).hexdigest()
+def byte_hash(path: Path, root: Path, *, evidence_roots: tuple[Path, ...] | list[Path] = ()) -> str:
+    return hashlib.sha256(safe_path(path, root, evidence_roots=evidence_roots).read_bytes()).hexdigest()
 
 
 def canonical_hash(value: object) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
-def load(path: Path, root: Path) -> dict:
-    return json.loads(safe_path(path, root).read_text(encoding="utf-8-sig"))
+def load(path: Path, root: Path, *, evidence_roots: tuple[Path, ...] | list[Path] = ()) -> dict:
+    return json.loads(safe_path(path, root, evidence_roots=evidence_roots).read_text(encoding="utf-8-sig"))
 
 
-def csv_rows(path: Path, root: Path) -> list[dict]:
-    with safe_path(path, root).open(encoding="utf-8-sig", newline="") as stream:
+def csv_rows(path: Path, root: Path, *, evidence_roots: tuple[Path, ...] | list[Path] = ()) -> list[dict]:
+    with safe_path(path, root, evidence_roots=evidence_roots).open(encoding="utf-8-sig", newline="") as stream:
         return list(csv.DictReader(stream))
 
 
@@ -89,11 +139,48 @@ def load_registered_snapshot(record: dict, repo: Path, scope: Path) -> dict:
     return json.loads(raw.decode("utf-8-sig"))
 
 
-def validate(document: dict, repo: Path, source_root: Path | None = None) -> list[str]:
+def check_historical_outputs(document: dict, repo: Path, scope: Path) -> list[str]:
+    """Return unavailable outputs only for the exact independently retired records."""
+    retention = document.get("evidence_retention_20261024", {})
+    if (retention.get("authority") != RETENTION_AUDIT
+            or retention.get("status") != "HISTORICAL_NOT_RETAINED_NO_CURRENT_DEPENDENCY"):
+        raise ValueError("H01 retention declaration mismatch")
+    audit = load(repo / RETENTION_AUDIT, scope)
+    rows = [row for row in audit["detail"] if row.get("doc") == TRACE]
+    if (audit.get("schema") != "aaos.reference-resolution/v2"
+            or len(rows) != len(RETIRED_OUTPUTS) or {row["ref"] for row in rows} != set(RETIRED_OUTPUTS)
+            or any(row.get("kind") != "CLEANED_TRANSIENT"
+                   or row.get("evidence") != "per-run evidence root removed by authorized retention"
+                   for row in rows)):
+        raise ValueError("H01 independent retention audit mismatch")
+    records = [row for row in document["evidence_references"]
+               if row.get("role") == "H01_INDEPENDENT_LOCAL_READBACK" or "sha256" in row]
+    if (len(records) != len(RETIRED_OUTPUTS)
+            or {row.get("path"): row.get("sha256") for row in records} != RETIRED_OUTPUTS
+            or any(row.get("role") != "H01_INDEPENDENT_LOCAL_READBACK"
+                   or row.get("resolution_root") != "PROJECT_OWNING_ROOT"
+                   or row.get("availability") != "LOCAL_IGNORED_ARTIFACT_NOT_CLOUD_REPOSITORY_FILE"
+                   for row in records)):
+        raise ValueError("H01 historical output identity mismatch")
+    missing = []
+    for name, expected in RETIRED_OUTPUTS.items():
+        try:
+            actual = byte_hash(scope / name, scope)
+        except FileNotFoundError:
+            missing.append(name)
+            continue
+        if actual != expected:
+            raise ValueError("local evidence source hash: " + name)
+    return missing
+
+
+def validate(document: dict, repo: Path, source_root: Path | None = None, *,
+             require_historical_outputs: bool = False, output_status: dict | None = None) -> list[str]:
     """Compare projection against real immutable input rows, not copied fixture totals."""
     scope = source_root or owning_root(repo)
     if scope != owning_root(repo):
         raise ValueError("source-root must be the repository's project owning root")
+    extra_evidence = tuple(r for r in evidence_roots(repo) if r != scope)
     problems: list[str] = []
 
     def require(condition: bool, message: str) -> None:
@@ -118,8 +205,8 @@ def validate(document: dict, repo: Path, source_root: Path | None = None) -> lis
     register = load(plan / "SOURCE-REGISTER.json", scope)
     members = {row["member"]: row for row in register["extracted_members"]}
     original96 = members["AAOS_Final_Task_Package_20261009/04_需求与能力保留矩阵.csv"]
-    raw96 = csv_rows(Path(original96["file"]), scope)
-    require(byte_hash(Path(original96["file"]), scope) == original96["sha256"], "original96 source byte preservation")
+    raw96 = csv_rows(Path(original96["file"]), scope, evidence_roots=extra_evidence)
+    require(byte_hash(Path(original96["file"]), scope, evidence_roots=extra_evidence) == original96["sha256"], "original96 source byte preservation")
     expected96 = {f"R{n:03}" for n in range(1, 50)} | {f"CAP-{n:04}" for n in range(10, 161, 10)} | {f"Q{n:02}" for n in range(16)} | {f"F{n:02}" for n in range(15)}
     require(len(raw96) == 96 and {row["包内追踪ID"] for row in raw96} == expected96, "original96 exact source identity coverage")
     by96 = {row["包内追踪ID"]: row for row in raw96}
@@ -171,8 +258,8 @@ def validate(document: dict, repo: Path, source_root: Path | None = None) -> lis
     require(sorted(row["页面ID"] for row in pages) == [f"{n:02}" for n in range(1, 23)], "22 exact input page IDs")
     require(document.get("page_coverage") == [{"page_id": row["页面ID"], "target_slices": row["后续切片"].split(";"), "source_row_sha256": canonical_hash(row)} for row in pages], "22 original page-row projection")
     raw_design_source = members["AAOS_UI_Frontend_20261009/reference/capability-details.json"]
-    raw_design = load(Path(raw_design_source["file"]), scope)
-    require(byte_hash(Path(raw_design_source["file"]), scope) == raw_design_source["sha256"], "original186 source bytes")
+    raw_design = load(Path(raw_design_source["file"]), scope, evidence_roots=extra_evidence)
+    require(byte_hash(Path(raw_design_source["file"]), scope, evidence_roots=extra_evidence) == raw_design_source["sha256"], "original186 source bytes")
     expected_design = {(f"CAP-{parent}", index): phrase for parent, phrases in raw_design.items() for index, phrase in enumerate(phrases, 1)}
     require(len(expected_design) == 186 and len(raw_design) == 16, "186/16 independent original design structure")
     require({(row["父CAP"], int(row["源内顺序"])): row["设计细项原文"] for row in detail} == expected_design, "186 original crosswalk text preservation")
@@ -188,13 +275,13 @@ def validate(document: dict, repo: Path, source_root: Path | None = None) -> lis
     six_trace = {row["member"]: row for row in document.get("independent_source_readback", [])}
     require(len(six) == len(six_trace) == 6 and set(six_trace) == {row["member"] for row in six}, "six independent source identity coverage")
     for row in six:
-        actual = byte_hash(Path(row["file"]), scope)
+        actual = byte_hash(Path(row["file"]), scope, evidence_roots=extra_evidence)
         require(actual == row["sha256"] and six_trace.get(row["member"], {}).get("sha256") == actual, "six source byte preservation: " + row["member"])
         require(six_trace.get(row["member"], {}).get("registered_sha256") == row["sha256"] and six_trace.get(row["member"], {}).get("byte_hash_match") is True, "six registered hash/readback claim: " + row["member"])
     independent_texts: dict[str, str] = {}
     paragraphs: list[str] = []
     for row in six:
-        path = safe_path(Path(row["file"]), scope)
+        path = safe_path(Path(row["file"]), scope, evidence_roots=extra_evidence)
         if path.suffix == ".md":
             independent_texts[row["member"]] = path.read_text(encoding="utf-8-sig")
         elif path.suffix == ".docx":
@@ -208,7 +295,7 @@ def validate(document: dict, repo: Path, source_root: Path | None = None) -> lis
         require(row.get("independent_exact_text_sources") == [name for name, text in independent_texts.items() if phrase in text], "independent lexical signal: " + repr(key))
         require(row.get("blueprint_paragraph_signals") == [f"P{n:04}" for n, text in enumerate(paragraphs, 1) if phrase in text], "independent paragraph signal: " + repr(key))
     raw97_source = next(row for row in six if "AAOS_SOURCE_BASELINE_97" in row["member"])
-    raw97 = csv_rows(Path(raw97_source["file"]), scope)
+    raw97 = csv_rows(Path(raw97_source["file"]), scope, evidence_roots=extra_evidence)
     require(document.get("asset_read_scope", {}).get("source_member") == raw97_source["member"] and document.get("asset_read_scope", {}).get("source_sha256") == raw97_source["sha256"], "97 original source binding")
     require(len(raw97) == len({row["stable_id"] for row in raw97}) == 97, "97 original asset identities")
     require(document.get("asset_read_scope", {}).get("asset_identities") == [{"stable_id": row["stable_id"], "scope": row["scope"], "index": row["index"], "source_row_sha256": canonical_hash(row)} for row in raw97], "97 original identity-row preservation")
@@ -218,9 +305,13 @@ def validate(document: dict, repo: Path, source_root: Path | None = None) -> lis
     require(not any(key in document for key in ("progress", "completed", "execution_status")), "second progress database root field")
     for evidence in document.get("evidence_references", []):
         require(evidence.get("publication") == "NOT_PUBLICLY_VERIFIED", "local artifact claimed public")
-        if evidence.get("sha256"):
-            require(evidence.get("resolution_root") == "PROJECT_OWNING_ROOT", "local evidence root")
-            require(byte_hash(scope / evidence["path"], scope) == evidence["sha256"], "local evidence source hash: " + evidence["path"])
+    missing = check_historical_outputs(document, repo, scope)
+    if output_status is not None:
+        output_status.update(status="UNVERIFIED" if missing else "PASS",
+                             verified=len(RETIRED_OUTPUTS) - len(missing), unverified=len(missing),
+                             missing=missing)
+    if require_historical_outputs:
+        require(not missing, "historical output bytes unavailable: " + ", ".join(missing))
     return problems
 
 
@@ -229,16 +320,23 @@ def main() -> int:
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--source-root", type=Path)
     parser.add_argument("--trace", type=Path)
+    parser.add_argument("--require-historical-outputs", action="store_true",
+                        help="also require the three retired 2026-10-09 assessment outputs on disk")
     args = parser.parse_args()
     scope = args.source_root or owning_root(args.repo)
+    output_status = {"status": "NOT_CHECKED"}
     try:
         if scope != owning_root(args.repo):
             raise ValueError("source-root cannot widen the project boundary")
         document = load(args.trace or args.repo / TRACE, scope)
-        problems = validate(document, args.repo, scope)
+        problems = validate(document, args.repo, scope, require_historical_outputs=args.require_historical_outputs,
+                            output_status=output_status)
     except (OSError, ValueError, KeyError, TypeError) as error:
         problems = ["source unavailable/unsafe or invalid trace: " + str(error)]
-    print(json.dumps({"local_structure": "FAIL" if problems else "PASS", "semantic_audit": "UNVERIFIED", "product_implementation": "UNKNOWN", "errors": problems}, ensure_ascii=False))
+    print(json.dumps({"local_structure": "FAIL" if problems else "PASS",
+                      "historical_output_bytes": output_status,
+                      "semantic_audit": "UNVERIFIED", "product_implementation": "UNKNOWN",
+                      "errors": problems}, ensure_ascii=False))
     return 1 if problems else 0
 
 

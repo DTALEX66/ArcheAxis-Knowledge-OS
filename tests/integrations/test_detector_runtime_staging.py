@@ -4,14 +4,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from tests.test_backend_in_place import prepared, run_stager, stager  # shared canonical growth fixture
+from tests.test_backend_in_place import prepare_case, run_stager, stager
 
 
 @pytest.fixture
@@ -34,8 +34,8 @@ def detector_inputs(tmp_path, monkeypatch):
     return donor, expected
 
 
-def declare_detector(case):
-    worker = case["repo"] / "services/python-workers/document/worker_detect.py"
+def declare_detector(repo):
+    worker = repo / "services/python-workers/document/worker_detect.py"
     worker.parent.mkdir(parents=True, exist_ok=True)
     worker.write_bytes(b"# synthetic detector worker\n")
 
@@ -56,9 +56,9 @@ def test_deep_runtime_allows_only_recorded_package_internal_files(tmp_path):
         stager.validate_runtime_tree(runtime)
 
 
-def test_detector_route_stages_exact_four_inputs_and_manifest(prepared, detector_inputs):
+def test_detector_route_stages_exact_four_inputs_and_manifest(tmp_path, monkeypatch, detector_inputs):
     donor, expected = detector_inputs
-    declare_detector(prepared)
+    prepared = prepare_case(tmp_path, monkeypatch, declare_detector)
     assert run_stager(prepared) == 0
     output = prepared["output"]
     manifest = json.loads((output / "backend-runtime-manifest.json").read_text(encoding="utf-8"))
@@ -71,9 +71,9 @@ def test_detector_route_stages_exact_four_inputs_and_manifest(prepared, detector
     assert len(prepared["storage_calls"]) == 2
 
 
-def test_growth_plan_counts_and_binds_every_detector_donor(prepared, detector_inputs, monkeypatch):
+def test_growth_plan_counts_and_binds_every_detector_donor(tmp_path, detector_inputs, monkeypatch):
     donor, expected = detector_inputs
-    declare_detector(prepared)
+    prepared = prepare_case(tmp_path, monkeypatch, declare_detector)
     args = SimpleNamespace(runtime=prepared["output"] / "runtime",
         workers=prepared["repo"] / "services/python-workers", core=prepared["core"],
         shared=prepared["repo"] / "shared/learning_scheduler.py", vc_runtime=prepared["vc"],
@@ -89,8 +89,9 @@ def test_growth_plan_counts_and_binds_every_detector_donor(prepared, detector_in
     assert total - smaller == sum(row["bytes"] for row in expected.values())
 
 
-def test_detector_absent_does_not_need_or_copy_detector_inputs(prepared, detector_inputs):
+def test_detector_absent_does_not_need_or_copy_detector_inputs(tmp_path, monkeypatch, detector_inputs):
     donor, expected = detector_inputs
+    prepared = prepare_case(tmp_path, monkeypatch)
     (donor / "shared/file_detection.py").unlink()
     assert run_stager(prepared) == 0
     manifest = json.loads((prepared["output"] / "backend-runtime-manifest.json").read_text(encoding="utf-8"))
@@ -100,9 +101,9 @@ def test_detector_absent_does_not_need_or_copy_detector_inputs(prepared, detecto
 @pytest.mark.parametrize("name", ["shared/file_detection.py", "shared/models/magika/model.onnx",
                                   "shared/models/magika/config.min.json", "shared/models/magika/LICENSE"])
 @pytest.mark.parametrize("change", ["missing", "changed"])
-def test_missing_or_changed_donor_refused_before_output(prepared, detector_inputs, name, change):
+def test_missing_or_changed_donor_refused_before_output(tmp_path, monkeypatch, detector_inputs, name, change):
     donor, _ = detector_inputs
-    declare_detector(prepared)
+    prepared = prepare_case(tmp_path, monkeypatch, declare_detector)
     path = donor / name
     if change == "missing":
         path.unlink()
@@ -114,9 +115,9 @@ def test_missing_or_changed_donor_refused_before_output(prepared, detector_input
 
 
 @pytest.mark.parametrize("mutation", ["source_after_plan", "copy_after_write", "manifest_after_write"])
-def test_drift_at_later_staging_boundaries_is_refused(prepared, detector_inputs, monkeypatch, mutation):
+def test_drift_at_later_staging_boundaries_is_refused(tmp_path, detector_inputs, monkeypatch, mutation):
     donor, _ = detector_inputs
-    declare_detector(prepared)
+    prepared = prepare_case(tmp_path, monkeypatch, declare_detector)
     original_copy = stager.growth.copy2
     original_write = Path.write_text
     changed = False

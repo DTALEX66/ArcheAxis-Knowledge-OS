@@ -38,6 +38,7 @@ def test_actual_offline_spoken_content_is_decoded_by_existing_local_asr(probe,ma
     materials,expected=materials
     monkeypatch.setenv('HF_HUB_OFFLINE','1');monkeypatch.setenv('TRANSFORMERS_OFFLINE','1')
     monkeypatch.setenv('FFMPEG_CMD',str(FFMPEG));monkeypatch.setenv('ARCHEAXIS_ASR_MODEL_DIR',str(MODEL))
+    monkeypatch.delenv('ARCHEAXIS_CAPTION_MODEL',raising=False)
     monkeypatch.setenv('ARCHEAXIS_CAPTION_PROTOCOL','disabled-for-audio-qualification')
     worker=probe.load_worker('actual_speech_'+extension,ROOT/'services/python-workers/media'/('worker_video.py' if extension=='mp4' else 'worker_transcribe.py'))
     if extension=='mp4':result=worker.extract_job(materials/'speech.mp4',tmp_path/'video',str(MODEL),'en','cpu')
@@ -155,13 +156,17 @@ def test_model_label_matches_exact_verified_directory_not_hardcoded_resource_nam
     engine='python-worker-transcribe'
     if extension=='mp4':
         engine='python-worker-video'
-        output.update(stages={'asr':{'state':'succeeded'},'visual':{'state':'failed','reason':'invalid_local_visual_configuration'}},pipeline_state='partial',visual_results=[],frames=[{}],audio_wav='fixture.wav')
+        output.update(stages={'asr':{'state':'succeeded'},'visual':{'state':'failed','reason':'model_not_selected'}},pipeline_state='partial',visual_results=[],frames=[{}],audio_wav='fixture.wav')
         params={'asr':{'params':{'model':label}},'sampling':{'continuous_coverage':False,'actual_pts_available':False},'worker_output':output}
     result={'text':'blue circle','structure':{},'loss_receipt':{'engine':engine,'params':params}}
     snapshot=contract_snapshot(result)
     assert probe.validate_asr(extension,snapshot,('blue circle',),expected_model_label=label)==output
     with pytest.raises(AssertionError):
         probe.validate_asr(extension,snapshot,('blue circle',),expected_model_label='different-selected-directory')
+    if extension=='mp4':
+        output['visual_results']=[{'text':'unexpected caption'}]
+        with pytest.raises(AssertionError):
+            probe.validate_asr(extension,contract_snapshot(result),('blue circle',),expected_model_label=label)
 
 
 def test_time_locator_pins_actual_contract_cue_and_loss_fingerprint(probe):

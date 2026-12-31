@@ -7,6 +7,9 @@ use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::AsRawHandle;
 use std::path::{Component, Path, PathBuf};
 
+#[path = "workspace_storage.rs"]
+pub(crate) mod storage;
+
 const MAX_RECOVERY_MESSAGE_CHARS: usize = 240;
 const MAX_RECOVERY_LOG_LINES: usize = 200;
 const MAX_RECOVERY_BACKUPS: usize = 200;

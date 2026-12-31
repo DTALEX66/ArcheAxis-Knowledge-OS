@@ -24,6 +24,8 @@ BUDGET = {"max_tokens": 2048, "timeout_s": 120}
 ROUTE = {"model": "qwen3.5-4b", "endpoint": "http://127.0.0.1:1234/v1", "protocol": "openai",
          "prompt_version": "archeaxis.vnext/v1 2026-10-02", "answer_policy": "grounded",
          "engine": "python-worker-machine-answer", "engine_version": "0.1.0"}
+if os.environ.get("ARCHEAXIS_MACHINE_REASONING_EFFORT"):
+    ROUTE["reasoning_effort"] = os.environ["ARCHEAXIS_MACHINE_REASONING_EFFORT"]
 METHOD_MAPPING = {"design_label": "method", "actual_kind": "rule",
                   "basis": "inert decision rule over supplied facts, no new enum or executable skill"}
 CONTRACT = {"schema": "aaos.asset-scoped-frozen/v1", "rubric": legacy.RUBRIC,
@@ -69,8 +71,11 @@ def packet(package, member, grant, operation):
     items = []
     for doc in (package, member):
         meta = doc["editor_json"]["attrs"][NAMESPACE]
+        require(not meta["scope"] and not meta["provenance"],
+                "reference-bearing assets require an independently resolved fixture")
         items.append({"snapshot": snapshot(doc), **{k: meta[k] for k in
                      ("kind", "content", "purpose", "scope", "provenance")},
+                     "reference_states": [],
                      "engine_execution": "NOT_EXECUTED", "grants_professional_truth": False,
                      "grants_human_mastery": False, "grants_machine_qualification": False})
     return {"schema": "archeaxis.ai-context-packet/v1", "asset": snapshot(package),
@@ -195,7 +200,7 @@ def verify_correction(response, sent, original):
             and response.get("status") == response.get("authority") == "candidate",
             "correction identity/state does not bind original failure")
 
-def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
+def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root, *, structured=False):
     """Called after the existing main import/review path; no extra Runtime or writer."""
     bindings = {}
     frozen = None
@@ -207,6 +212,8 @@ def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
     persisted = {}
     sent_requests = {}
     expected_packets = {}
+    formats = legacy.response_formats() if structured else {}
+    contract = {**CONTRACT, "response_formats": formats} if structured else CONTRACT
     try:
         # Read only the existing public worker declaration; never discover/load a model here.
         worker_path = repo_root / "services/python-workers/machine/worker_machine_answer.py"
@@ -246,7 +253,7 @@ def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
             "schema": "archeaxis.machine-rubric/v1", "request_id": "asset-probe-fixed-rubric",
             "title": "Frozen synthetic rule fit", "purpose": PURPOSE, "sources": [],
             "criteria": [{"criterion_id": "fit", "label": "inert supplied-fact rule",
-                          "expectation": canonical(CONTRACT)}]}, expected=(201,))
+                          "expectation": canonical(contract)}]}, expected=(201,))
 
         def adopt(name, doc):
             changed = copy.deepcopy(doc["editor_json"])
@@ -286,12 +293,14 @@ def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
         def answer_request(name, task, asset_use=None):
             body = {"client_request_id": "asset-answer-" + name, "knowledge_id": knowledge_id,
                     "question": legacy.RUBRIC[task]["question"], "context_grant": kg, **BUDGET}
+            if structured:
+                body["response_format"] = formats[task]
             if asset_use is not None:
                 body["asset_context_grant"] = asset_use
             return body
 
         candidate_grant = grant("candidate-grant", candidate)
-        frozen = {"contract": copy.deepcopy(CONTRACT), "contract_sha256": sha(CONTRACT),
+        frozen = {"contract": copy.deepcopy(contract), "contract_sha256": sha(contract),
                   "rubric": snapshot(rubric_doc), "worker_identity": worker_identity, "knowledge_grant": snapshot(knowledge_grant),
                   "member": snapshot(member), "candidate_package": snapshot(candidate),
                   "member_payload_sha256": sha(member["editor_json"]["attrs"][NAMESPACE]),
@@ -309,6 +318,8 @@ def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
             require(model_requests <= 5, "fixed five model request ceiling")
             response = api(name, "POST", "/api/v1/machine/retests" if retest else "/api/v1/machine/answers", body)
             binding = verify_answer(response, body, task, knowledge_grant, expected_packet, retest=retest)
+            request = binding["request"]["request"] if retest else binding["request"]
+            legacy.check_format(request, response["answer"], task, structured)
             readback = api(name + "_readback", "GET",
                            "/api/v1/machine/tasks/" + binding["answer_id"], token=machine_token)
             conditions = readback["conditions"]
@@ -353,6 +364,8 @@ def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
             body = {"retest_of": correction["failed_task_id"], "knowledge_id": knowledge_id,
                     "question": legacy.QUESTION, "context_grant": kg, **BUDGET,
                     "asset_context_grant": consumption("original-retest", package, use_grant, "retest")}
+            if structured:
+                body["response_format"] = formats["original"]
             after = execute("asset_original_after", "original", body,
                             packet(package, member, use_grant, "retest"), retest=True)
             prior = copy.deepcopy(original)
@@ -414,7 +427,7 @@ def run(call, receipt, knowledge_id, human, machine_token, run_root, repo_root):
             require(reread == original_readback, "prior answer mutated after negative controls")
         checks += ["expiry_denied", "manual_grant_denied", "frozen_request_conflict",
                    "omission_conflict", "exact_retry", "withdrawal_denied", "all_prior_answers_preserved"]
-        require(frozen["contract"] == CONTRACT and frozen["contract_sha256"] == sha(CONTRACT),
+        require(frozen["contract"] == contract and frozen["contract_sha256"] == sha(contract),
                 "frozen contract changed")
         exit_code = 0 if comparison["status"] == "FINITE_ASSET_COMPARISON_RECORDED" else 1
     except Exception as exc:

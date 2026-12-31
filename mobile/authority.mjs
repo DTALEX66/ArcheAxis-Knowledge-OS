@@ -1,6 +1,6 @@
 // Provider-side shared asset contract for the AAOS mobile companion (SUP-044).
 //
-// DSH owns this verifier and the serving rules. DOT/MUSE owns the six mobile
+// DSH owns this verifier and the serving rules. DOT/MUSE owns the seven mobile
 // visual slots and the bytes they place under mobile/assets/. The contract
 // verifies the current Sideglass UI authority, the hash-pinned shared brand and
 // every manifest visual before any route is built. It never reads the retired
@@ -38,17 +38,22 @@ export const EXPECTED = Object.freeze({
   visualInputSha256: 'a615326cff4079b902fa5a15a07ceae505acc9bc8946e6e4c955b155b2c4e778',
   visualInputWidth: 1672,
   visualInputHeight: 941,
-  brand: 'frontend/src/assets/brand/AAOS-2.svg',
-  brandBytes: 18083,
-  brandSha256: '07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb',
+  brand: 'src-tauri/icons/icon.png',
+  brandBytes: 667368,
+  brandSha256: '8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480',
   sourceIndex: 'docs/current/AAOS-VISUAL-SOURCE-INDEX.json',
-  sourceIndexSha256: '651fcd1e97ad0be98e9fc53c961542114f211413c81d944b0071ac789e4bac63',
+  sourceIndexSha256: '81d2559d5fa945bd900f3bdacbf8171e2eec9aaa261f9c0f4e0617cf3a9f70a5',
   baselineCommit: 'c367786f73b24e6843622601f8d027109e6ae30d',
   manifest: 'mobile/assets.manifest.json',
   manifestSchema: 'aaos.mobile-assets/v1',
   contract: 'docs/current/AAOS-MOBILE-ASSET-CONTRACT.md',
-  brandUrl: '/brand.svg',
-  brandMediaType: 'image/svg+xml',
+  brandUrl: '/brand-icon.png',
+  brandRender: Object.freeze({
+    url: '/brand-glass.png', path: 'frontend/src/assets/brand/AAOS-Lockup.png',
+    bytes: 1619139, sha256: '605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f',
+    media_type: 'image/png',
+  }),
+  brandMediaType: 'image/png',
   visualPrefix: 'mobile/assets/',
   visualMediaType: 'image/webp',
 })
@@ -57,8 +62,9 @@ export const EXPECTED = Object.freeze({
 // names are legacy URL keys only: DOT/MUSE decides the Sideglass mobile visual
 // bytes, DSH only refuses to serve anything that is missing or unverified.
 export const VISUAL_SLOTS = Object.freeze({
-  sea: {url: '/sea.webp', role: 'home hero background, light theme (app.css --hero)'},
-  night: {url: '/night.webp', role: 'home hero background, dark theme (app.css --hero)'},
+  lake: {url: '/lake.webp', role: 'shared current PC lake background, white/black liquid glass'},
+  sea: {url: '/sea.webp', role: 'current PC classic-flat white background'},
+  night: {url: '/night.webp', role: 'current PC classic-flat black background'},
   arch: {url: '/arch.webp', role: 'PDF row/card illustration (app.js art)'},
   wave: {url: '/wave.webp', role: 'subtitle row/card illustration (app.js art)'},
   leaf: {url: '/leaf.webp', role: 'note row/card illustration (app.js art)'},
@@ -201,9 +207,13 @@ export function verifyAuthority(designRoot) {
   }
 
   // Shared brand: index descriptor, pinned hash and actual bytes must agree.
-  const brandDescriptor = source.existing_brand ?? {}
+  const lockup = source.silver_brand?.lockup ?? {}
+  if (['path', 'bytes', 'sha256'].some(key => lockup[key] !== EXPECTED.brandRender[key])) {
+    fail('BRAND_MISMATCH', 'The visual source index must identify the supplied silver lockup.')
+  }
+  const brandDescriptor = source.silver_brand?.app_icon ?? {}
   if (brandDescriptor.path !== EXPECTED.brand || brandDescriptor.bytes !== EXPECTED.brandBytes || brandDescriptor.sha256 !== EXPECTED.brandSha256) {
-    fail('BRAND_MISMATCH', `Visual source index existing_brand must be ${EXPECTED.brand} (${EXPECTED.brandBytes} bytes, SHA-256 ${EXPECTED.brandSha256}).`)
+    fail('BRAND_MISMATCH', `Visual source index silver_brand.app_icon must be ${EXPECTED.brand} (${EXPECTED.brandBytes} bytes, SHA-256 ${EXPECTED.brandSha256}).`)
   }
   const brand = readPinned(root, EXPECTED.brand, {what: 'approved shared brand mark', invalidCode: 'BRAND_MISMATCH', missingCode: 'BRAND_MISMATCH'})
   if (brand.length !== EXPECTED.brandBytes || sha256(brand) !== EXPECTED.brandSha256) {
@@ -255,8 +265,18 @@ export function verifyManifest(designRoot, authority) {
     fail('MANIFEST_BRAND_MISMATCH', `Manifest shared brand mark bytes no longer match ${brand.bytes} bytes SHA-256 ${brand.sha256}.`)
   }
 
+  // Keep the authoring SVG verified independently of the small glass PNG.
+  const render = EXPECTED.brandRender
+  if (!brand.render || Object.entries(render).some(([key, value]) => brand.render[key] !== value)) {
+    fail('MANIFEST_BRAND_MISMATCH', 'The glass brand image in the manifest does not match the shared PNG.')
+  }
+  const renderData = readPinned(root, render.path, {what: 'glass brand mark', invalidCode: 'MANIFEST_BRAND_MISMATCH', missingCode: 'MANIFEST_BRAND_MISMATCH'})
+  if (renderData.length !== render.bytes || sha256(renderData) !== render.sha256) {
+    fail('MANIFEST_BRAND_MISMATCH', 'Shared glass brand mark does not match the pinned transparent PNG.')
+  }
+
   if (!Array.isArray(manifest.visuals)) {
-    fail('MANIFEST_SCHEMA_INVALID', 'manifest.visuals must be an array (empty until DOT/MUSE supplies the six mobile visuals).')
+    fail('MANIFEST_SCHEMA_INVALID', 'manifest.visuals must be an array (empty until DOT/MUSE supplies the seven mobile visuals).')
   }
   const visuals = new Map()
   const seen = new Set()
@@ -293,7 +313,7 @@ export function verifyManifest(designRoot, authority) {
   const missing = REQUIRED_VISUALS.filter(key => !seen.has(key))
   return {
     manifest,
-    brand: {url: EXPECTED.brandUrl, path: brand.path, bytes: brand.bytes, sha256: brand.sha256, media_type: EXPECTED.brandMediaType, data: brandData},
+    brand: {url: EXPECTED.brandUrl, path: brand.path, bytes: brand.bytes, sha256: brand.sha256, media_type: EXPECTED.brandMediaType, data: brandData, render: {...render, data: renderData}},
     visuals,
     missing,
   }
@@ -319,6 +339,7 @@ export function buildRoutes({designRoot, mobileDir}) {
 
   const routes = new Map()
   routes.set(EXPECTED.brandUrl, [EXPECTED.brandMediaType, manifest.brand.data])
+  routes.set(EXPECTED.brandRender.url, [EXPECTED.brandRender.media_type, manifest.brand.render.data])
   for (const key of REQUIRED_VISUALS) {
     const visual = manifest.visuals.get(key)
     routes.set(visual.url, [EXPECTED.visualMediaType, visual.data])
@@ -357,7 +378,7 @@ export function buildRoutes({designRoot, mobileDir}) {
     authority,
     manifest: {
       schema: manifest.manifest.schema,
-      brand: {url: manifest.brand.url, path: manifest.brand.path, bytes: manifest.brand.bytes, sha256: manifest.brand.sha256, media_type: manifest.brand.media_type},
+      brand: {url: manifest.brand.url, path: manifest.brand.path, bytes: manifest.brand.bytes, sha256: manifest.brand.sha256, media_type: manifest.brand.media_type, render: EXPECTED.brandRender},
       visuals: REQUIRED_VISUALS.map(key => {
         const visual = manifest.visuals.get(key)
         return {key, url: visual.url, path: visual.path, bytes: visual.bytes, sha256: visual.sha256}

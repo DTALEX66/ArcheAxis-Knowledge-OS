@@ -9,6 +9,10 @@ mod model_inventory;
 #[cfg(windows)]
 mod openmaic_html_preview;
 #[cfg(windows)]
+mod siwc_auth;
+#[cfg(any(windows, test))]
+mod speech_policy;
+#[cfg(windows)]
 mod ui_host_bridge;
 #[cfg(windows)]
 mod xiaoqi_voice;
@@ -1236,6 +1240,93 @@ fn workspace_preview_blocking(
 }
 
 #[cfg(windows)]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum StorageView {
+    Summary,
+    Location,
+}
+
+#[cfg(windows)]
+fn owned_storage_root(state: &DesktopBackend) -> Result<PathBuf, String> {
+    use recovery::storage::UNAVAILABLE;
+    refresh_backend_state(state)?;
+    if state.process.lock().map_err(|_| UNAVAILABLE)?.is_none() {
+        return Err(UNAVAILABLE.into());
+    }
+    let runtime = current_runtime(state)?.ok_or(UNAVAILABLE)?;
+    let resolver = state.resolver.lock().map_err(|_| UNAVAILABLE)?;
+    let current = resolver
+        .as_ref()
+        .ok_or(UNAVAILABLE)?
+        .resolve()
+        .map_err(|_| UNAVAILABLE)?;
+    if runtime.external_dev
+        || !runtime.isolated
+        || runtime != current
+        || runtime.cwd != runtime.data_dir
+    {
+        return Err(UNAVAILABLE.into());
+    }
+    Ok(runtime.data_dir)
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn workspace_storage(
+    window: tauri::Window,
+    state: State<'_, DesktopBackend>,
+    view: StorageView,
+) -> Result<Option<recovery::storage::Summary>, String> {
+    use recovery::storage::UNAVAILABLE;
+    if window.label() != "main" {
+        return Err("WORKSPACE_STORAGE_WINDOW_FORBIDDEN".into());
+    }
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // Limit concurrent clicks. Never keep recovery or shutdown waiting for
+        // someone to dismiss a native message box.
+        static VIEW: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _view = VIEW.try_lock().map_err(|_| UNAVAILABLE)?;
+        let root = {
+            let _guard = try_operation_guard(&state)?;
+            let root = owned_storage_root(&state)?;
+            if matches!(view, StorageView::Summary) {
+                let result = recovery::storage::measure(&root)?;
+                if owned_storage_root(&state)? != root {
+                    return Err(UNAVAILABLE.into());
+                }
+                return Ok(Some(result));
+            }
+            recovery::storage::check_location(&root)?;
+            root
+        };
+        // Only the owned native window receives the location. Never put it in
+        // a webview result, exception, browser log, or clipboard operation.
+        let handle = window.hwnd().map_err(|_| UNAVAILABLE)?;
+        let mut owner = 0;
+        unsafe { GetWindowThreadProcessId(handle.0, &mut owner) };
+        if owner != std::process::id() {
+            return Err(UNAVAILABLE.into());
+        }
+        let location = root.to_str().ok_or(UNAVAILABLE)?;
+        if location.chars().any(|ch| ch.is_control() || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')) {
+            return Err(UNAVAILABLE.into());
+        }
+        let text: Vec<u16> = format!(
+            "四个业务库共用这个资料目录。\n\n{location}\n\n请通过“数据与备份”创建一致备份。运行时请勿直接移动、修改或删除目录中的文件。"
+        ).encode_utf16().chain(Some(0)).collect();
+        let title: Vec<u16> = "当前资料位置".encode_utf16().chain(Some(0)).collect();
+        if unsafe { MessageBoxW(handle.0, text.as_ptr(), title.as_ptr(), 0x40) } == 0 {
+            return Err(UNAVAILABLE.into());
+        }
+        Ok(None)
+    })
+    .await
+    .map_err(|_| UNAVAILABLE.to_owned())?
+}
+
+#[cfg(windows)]
 #[tauri::command]
 async fn workspace_restore_preview(
     window: tauri::Window,
@@ -1811,6 +1902,7 @@ fn main() {
             model_credential_create,
             model_credential_remove,
             model_inventory_read,
+            siwc_auth::chatgpt_account,
             xiaoqi_voice::xiaoqi_voice,
             xiaoqi_voice::stop_xiaoqi_voice,
             backend_info,
@@ -1820,6 +1912,7 @@ fn main() {
             enter_safe_mode,
             retry_backend,
             restore_backup,
+            workspace_storage,
             workspace_restore_preview,
             workspace_restore_confirm,
             exit_application,

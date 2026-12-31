@@ -113,27 +113,74 @@ const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hi
 const pages=[...document.querySelectorAll('[data-current-page-id]')];
 const resources=[...document.querySelectorAll('section[aria-label="资源与扩展内容"]')].filter(visible);
 const root=resources.length===1?resources[0]:null;
-const tabs=[...(root?.querySelectorAll('button[role="tab"]')??[])].filter(n=>visible(n)&&n.textContent==='接入来源与运行设置');
-const refresh=[...(root?.querySelectorAll('button')??[])].filter(n=>visible(n)&&n.textContent==='刷新本机可用功能');
+const sidebar=root?.closest('.app-shell[data-knowledge-sidebar="true"]');
+const rails=sidebar?.querySelectorAll('.knowledge-current-directory .aaos-sidebar-rail-carrier nav[aria-label="资源与扩展"] [role="tablist"][aria-label="资源与模板工作区"]');
+const owner=sidebar?(rails.length===1?rails[0]:null):root;
+const tabs=[...(owner?.querySelectorAll('button[role="tab"]')??[])].filter(n=>n.textContent.trim()==='接入来源与运行设置');
+const tab=tabs.length===1?tabs[0]:null;
+const controls=tab?.getAttribute('aria-controls')||'';
+const panel=controls?document.getElementById(controls):null;
+const panel_unique=!!panel&&panel.getAttribute('role')==='tabpanel'&&[...document.querySelectorAll('[role="tabpanel"]')].filter(n=>n.id===controls).length===1;
+const panel_visible=panel_unique&&visible(panel)&&!!root?.contains(panel)&&
+ (!sidebar||visible(tab)&&!!tab.id&&panel.getAttribute('aria-labelledby')===tab.id&&
+  owner.querySelectorAll('[role="tab"][aria-selected="true"]').length===1);
+const settings=panel_visible?[...panel.querySelectorAll('section[aria-label="工作区能力设置与连接"]')].filter(visible):[];
+const refresh=settings.length===1?[...settings[0].querySelectorAll('button')].filter(n=>visible(n)&&n.textContent.trim()==='刷新工作区能力设置'):[];
+const alerts=settings.length===1?[...settings[0].querySelectorAll('[role="alert"]')].filter(visible).map(n=>n.textContent.trim()):[];
+const toggle=sidebar?null:document.querySelector('.sideglass-dock-toggle');
 return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
- resource_count:resources.length,tab_count:tabs.length,tab_enabled:tabs.length===1&&!tabs[0].matches(':disabled'),
- selected:tabs.length===1&&tabs[0].getAttribute('aria-selected')==='true',
- refresh_count:refresh.length,refresh_enabled:refresh.length===1&&!refresh[0].matches(':disabled')};
+ resource_count:resources.length,sidebar:!!sidebar,tab_count:tabs.length,tab_visible:visible(tab),
+ tab_enabled:!!tab&&!tab.matches(':disabled'),
+ selected:tab?.getAttribute('aria-selected')==='true',
+ panel_id:controls,panel_unique:panel_unique,panel_visible:panel_visible,
+ settings_count:settings.length,refresh_count:refresh.length,
+ refresh_enabled:refresh.length===1&&!refresh[0].matches(':disabled'),
+ alerts:alerts,toggle_expanded:toggle?.getAttribute('aria-expanded')??null};
 """.strip()
+
+RESOURCE_SETTINGS_READY = (
+    "const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();"
+    "return view.page==='15'&&view.resource_count===1&&view.tab_count===1&&view.tab_enabled&&"
+    "view.selected&&view.panel_unique&&view.panel_visible&&view.settings_count===1&&"
+    "view.refresh_count===1&&view.refresh_enabled;"
+)
 
 
 def open_resource_settings(ui, js, wait):
-    """Use the current resource tab before changing a workspace capability."""
+    """Verify the unique Radix tab/panel for workspace capability settings.
+
+    The collapsed side rail can hide the tab trigger while the correct panel is
+    already selected and visible; in that state do not force the rail open.
+    Only an unselected/hidden panel triggers the real side-rail toggle and tab.
+    """
     wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.page==='15'&&view.resource_count===1&&view.tab_count===1&&view.tab_enabled;")
     observed = js(RESOURCE_SETTINGS_OBSERVATION)
     assert observed["page"] == "15" and observed["resource_count"] == 1
     assert observed["tab_count"] == 1 and observed["tab_enabled"], "Missing, ambiguous or disabled resource settings tab"
-    if not observed["selected"]:
-        ui.click_revealed_selector("//section[@aria-label='资源与扩展内容' and not(ancestor-or-self::*[@hidden])]//button[@role='tab' and normalize-space(.)='接入来源与运行设置']")
-    wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.page==='15'&&view.resource_count===1&&view.tab_count===1&&view.tab_enabled&&view.selected&&view.refresh_count===1&&view.refresh_enabled;")
+    if not (observed["selected"] and observed["panel_visible"]):
+        expanded_by_probe = False
+        if observed["toggle_expanded"] == "false":
+            ui.click_selector('.sideglass-dock-toggle[aria-expanded="false"]', "css selector")
+            expanded_by_probe = True
+            wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.toggle_expanded==='true'&&view.tab_visible;")
+        if observed["sidebar"]:
+            wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.sidebar&&view.tab_visible;")
+            owner = "//*[@data-knowledge-sidebar='true']//nav[@aria-label='资源与扩展']//*[@role='tablist' and @aria-label='资源与模板工作区']"
+        else:
+            owner = "//section[@aria-label='资源与扩展内容' and not(ancestor-or-self::*[@hidden])]"
+        ui.click_revealed_selector(owner + "//button[@role='tab' and normalize-space(.)='接入来源与运行设置']")
+        wait(RESOURCE_SETTINGS_READY)
+        if expanded_by_probe:
+            ui.click_selector('.sideglass-dock-toggle[aria-expanded="true"]', "css selector")
+            wait("const view=(()=>{" + RESOURCE_SETTINGS_OBSERVATION + "})();return view.toggle_expanded==='false';")
+    wait(RESOURCE_SETTINGS_READY)
     current = js(RESOURCE_SETTINGS_OBSERVATION)
     assert current["page"] == "15" and current["resource_count"] == 1 and current["tab_count"] == 1
-    assert current["tab_enabled"] and current["selected"] and current["refresh_count"] == 1 and current["refresh_enabled"], "Resource settings did not become uniquely visible and enabled"
+    assert current["tab_enabled"] and current["selected"] and current["panel_unique"] and current["panel_visible"]
+    assert current["settings_count"] == 1 and current["refresh_count"] == 1 and current["refresh_enabled"], (
+        "Workspace capability settings panel did not become uniquely visible and enabled"
+    )
+    return current
 
 
 def open_reader_attributes(ui, js):
@@ -463,6 +510,32 @@ const visible=n=>!!n&&n.getClientRects().length>0&&
 """
 
 
+# The product's React/Radix leave guard is not the WebDriver browser alert.
+# Read only the exact visible confirmation surface; never accept arbitrary modal UI.
+DRAFT_NAVIGATION_CONFIRM_OBSERVATION = VISIBLE_NAVIGATION_JS + r"""
+const blockers=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].filter(visible);
+const dialog=blockers.length===1?blockers[0]:null;
+const headings=dialog?[...dialog.querySelectorAll('h2')].filter(visible):[];
+const groups=dialog?[...dialog.querySelectorAll('.aaos-dialog-actions')].filter(visible):[];
+const actions=groups.length===1?[...groups[0].querySelectorAll(':scope > button')]:[];
+const labels=actions.map(n=>n.innerText.trim());
+const ready=!!dialog&&dialog.getAttribute('role')==='alertdialog'&&dialog.classList.contains('aaos-confirm-dialog')
+ &&headings.length===1&&headings[0].innerText.trim()==='草稿尚未保存'
+ &&actions.length===2&&labels[0]==='留在本页'&&labels[1]==='仍然离开'
+ &&actions.every(n=>visible(n)&&!n.matches(':disabled')&&!n.closest('[aria-disabled="true" i]'));
+return {ready,count:blockers.length};
+"""
+
+DRAFT_NAVIGATION_CONFIRM_SELECTOR = (
+    "//*[@role='alertdialog' and contains(concat(' ',normalize-space(@class),' '),' aaos-confirm-dialog ')"
+    " and count(.//h2[normalize-space(.)='草稿尚未保存'])=1]"
+    "//*[contains(concat(' ',normalize-space(@class),' '),' aaos-dialog-actions ')"
+    " and count(./button)=2 and count(./button[normalize-space(.)='留在本页' and not(@disabled)])=1]"
+    "/button[normalize-space(.)='仍然离开' and not(@disabled)"
+    " and not(ancestor-or-self::*[@hidden or @aria-hidden='true' or @inert or @aria-disabled='true'])]"
+)
+
+
 def product_navigation_observation(page_id=None):
     if page_id is not None:
         assert re.fullmatch(r"\d{2}", page_id), "Invalid page identity"
@@ -474,11 +547,23 @@ if(fusion){
  const main=fusion.querySelector('main[aria-label="当前空间内容"]');
  const identities=main?.querySelectorAll(':scope > [data-current-page-id]');
  const page=identities?.length===1?identities[0].dataset.currentPageId:null;
- const ready=visible(fusion)&&visible(main)&&visible(document.querySelector(rail))&&visible(document.querySelector(trigger))
+ const buttons=document.querySelectorAll(trigger);
+ const button=buttons.length===1?buttons[0]:null;
+ const center=rail+' details.orbit-utilities[data-workspace-status-center]';
+ const centers=document.querySelectorAll(center);
+ const disclosure=centers.length===1?centers[0]:null;
+ const summary=center+' > summary[aria-keyshortcuts="Control+Alt+J"]';
+ const direct=button&&!button.closest('details')&&!centers.length;
+ const disclosed=!!button&&!!disclosure&&button.closest('details')===disclosure&&
+  document.querySelectorAll(summary).length===1&&visible(document.querySelector(summary));
+ const triggerReady=!!button&&!button.disabled&&!button.closest('details:not([open])')&&visible(button);
+ const reachable=direct?triggerReady:disclosed&&(!disclosure.open||triggerReady);
+ const ready=visible(fusion)&&visible(main)&&visible(document.querySelector(rail))&&reachable
   &&visible(main.querySelector('.dock-workspace[aria-label="自由布局工作区"]'))
   &&![...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].some(visible);
  const identified=ready&&/^\d{2}$/.test(page??'')&&fusion.dataset.cabinPage===page;
- return {page:identified?page:null,mode:identified?'fusion':null,scope:rail,opened:false,trigger,
+ return {page:identified?page:null,mode:identified?'fusion':null,scope:rail,trigger,
+  opened:!!disclosure?.open,disclosure:disclosed?summary:null,triggerReady,
   shortcut:!!requested&&visible(document.querySelector(rail+' button[data-page-id="'+requested+'"]'))};
 }
 const current=[...document.querySelectorAll('.stitch-page-identity[data-current-page-id],[aria-label="当前页面"][data-current-page-id]')].filter(visible);
@@ -535,16 +620,17 @@ const guides=[...document.querySelectorAll('[role="dialog"].first-use-guide')].f
 const guide={count:guides.length,title:guides[0]?.querySelector('h2')?.textContent.trim(),
  buttons:guides.length===1?[...guides[0].querySelectorAll('button')].filter(b=>visible(b)&&!b.disabled&&b.textContent.trim()==='暂时跳过').length:0};
 const navigation=(()=>{""" + product_navigation_observation() + r"""})();
-const shell=document.querySelector('.app-shell[data-stitch-workspace]');
+const shell=document.querySelector('.app-shell[data-fusion-workspace],.app-shell[data-stitch-workspace]');
 const hydrated=!!shell?.querySelector('.dock-workspace[aria-label="自由布局工作区"]');
-const page=shell?.querySelector('.stitch-page-identity[data-current-page-id]')?.dataset.currentPageId;
+const page=shell?.querySelector('main > [data-current-page-id],.stitch-page-identity[data-current-page-id]')?.dataset.currentPageId;
+const busy=!!shell?.querySelector('.app-body[aria-busy="true"]');
 const blockers=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],dialog[open]')].filter(visible).length;
-return {guide,navigation,hydrated,page,blockers};"""
-    readiness = ("(observed.navigation.mode!=='menu'||observed.hydrated)&&!observed.blockers&&"
+return {guide,navigation,hydrated,page,blockers,busy};"""
+    readiness = ("(observed.navigation.mode!=='menu'||observed.hydrated)&&!observed.blockers&&!observed.busy&&"
                  "!!observed.navigation.page&&['fusion','menu','drawer','sidebar'].includes(observed.navigation.mode)")
     ready = "const observed=(()=>{" + observation + "})();return observed.guide.count>0||(" + readiness + ");"
     fresh_ready = ("const observed=(()=>{" + observation + "})();return observed.guide.count>0||(" + readiness
-                   + "&&!(observed.hydrated&&observed.page==='01')); ")
+                   + "&&!(observed.navigation.mode!=='fusion'&&observed.hydrated&&observed.page==='01')); ")
     # The shell mounts before working-state hydration enables the guide. Observe
     # both possible visible states during the existing deadline; a one-off
     # absent-guide snapshot must not strand us waiting behind its later modal.
@@ -562,7 +648,10 @@ return {guide,navigation,hydrated,page,blockers};"""
             paused = True
             evidence.append({"action": "first_use_guide_pause", "decision": "PAUSED_BY_RENDERED_UI", "business_completion": False, "guide_steps_marked_complete": False})
             ui.wait(VISIBLE_NAVIGATION_JS + "return ![...document.querySelectorAll('[role=\"dialog\"].first-use-guide')].some(visible);", seconds=max(0, deadline - time.monotonic()))
-        elif (not (fresh_profile and not paused and observed["hydrated"] and observed["page"] == "01")
+        # The current Fusion workspace mounts a manually opened guide. Its
+        # rendered Dock, page identity and reachable controls determine readiness.
+        elif (not (fresh_profile and not paused and navigation["mode"] != "fusion"
+                   and observed["hydrated"] and observed["page"] == "01") and not observed.get("busy")
               and navigation["page"] and navigation["mode"] in {"fusion", "menu", "drawer", "sidebar"}
               and (navigation["mode"] != "menu" or observed["hydrated"])
               and not observed["blockers"]):
@@ -746,11 +835,39 @@ for(const a of scroll){let b=a.getBoundingClientRect(),l=Math.max(0,b.left),t=Ma
  // edge. The final hit test above is unchanged; only real wheel placement moves.
  let dy=/auto|scroll/.test(style.overflowY)?(py>=bb-4?240:py<=t+4?-240:0):0;
  let dx=/auto|scroll/.test(style.overflowX)?(px>=rr-4?240:px<=l+4?-240:0):0;
+ if(!dy && hit?.closest?.('.document-save-status') && !n.contains(hit) && /auto|scroll/.test(style.overflowY)){
+   dy=Math.max(-240,Math.min(240,Math.round(py-(t+bb)/2)));
+ }
  if((dy>0&&a.scrollTop+a.clientHeight>=a.scrollHeight-1)||(dy<0&&a.scrollTop<=0))dy=0;
  if((dx>0&&a.scrollLeft+a.clientWidth>=a.scrollWidth-1)||(dx<0&&a.scrollLeft<=0))dx=0;
  if((!dx&&!dy)||bb<=t||rr<=l)continue;
- const x=Math.floor((l+rr)/2),y=Math.floor((t+bb)/2),origin=document.elementFromPoint(x,y);
- if(origin&&a.contains(origin))return {ready:false,disabled:false,wheel:{x,y,deltaX:dx,deltaY:dy},scrollTop:a.scrollTop,scrollLeft:a.scrollLeft};
+ // The center of an outer scroll owner can hit an independent nested scroll
+ // owner (including one at its limit with overscroll-behavior:contain). A wheel
+ // at that point cannot reliably move the intended ancestor. Prefer the old
+ // center only when the actual hit-to-owner path cannot intercept the axis.
+ const clearWheelPath=origin=>{
+  if(!origin||!a.contains(origin))return false;
+  for(let hitNode=origin;hitNode&&hitNode!==a;hitNode=hitNode.parentElement){
+   const st=getComputedStyle(hitNode);
+   const intercept=(delta,overflow,overscroll,pos,size,client)=>{
+    if(!delta||!/auto|scroll|hidden/.test(overflow))return false;
+    if(overscroll==='contain'||overscroll==='none')return true;
+    return /auto|scroll/.test(overflow)&&size>client+1&&
+      (delta>0?pos+client<size-1:pos>0);
+   };
+   if(intercept(dy,st.overflowY,st.overscrollBehaviorY,hitNode.scrollTop,hitNode.scrollHeight,hitNode.clientHeight)||
+      intercept(dx,st.overflowX,st.overscrollBehaviorX,hitNode.scrollLeft,hitNode.scrollWidth,hitNode.clientWidth))return false;
+  }
+  return true;
+ };
+ // Probe only bounded interior coordinates; the events themselves remain real.
+ const xs=[(l+rr)/2,l+4,rr-4,l+(rr-l)/4,l+3*(rr-l)/4];
+ const ys=[(t+bb)/2,t+4,bb-4,t+(bb-t)/4,t+3*(bb-t)/4];
+ for(const yy of ys)for(const xx of xs){
+  const x=Math.floor(xx),y=Math.floor(yy);
+  if(x<=l||x>=rr||y<=t||y>=bb)continue;
+  if(clearWheelPath(document.elementFromPoint(x,y)))return {ready:false,disabled:false,wheel:{x,y,deltaX:dx,deltaY:dy},scrollTop:a.scrollTop,scrollLeft:a.scrollLeft};
+ }
 }
 return {ready:false,disabled:false,reason:'No reachable scroll container',target:{x:px,y:py},clip:{left,top,right,bottom},hit:hit?.tagName};
 """
@@ -940,6 +1057,14 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
         if navigation["mode"] == "fusion":
             scope = navigation["scope"]
             if not navigation["shortcut"]:
+                if navigation.get("disclosure") and not navigation["opened"]:
+                    self.click_selector(navigation["disclosure"], "css selector")
+                    after = product_navigation_observation(page_id)
+                    self.wait("const nav=(()=>{" + after + "})();return nav.mode==='fusion'&&nav.opened"
+                              "&&nav.triggerReady&&nav.page===" + json.dumps(navigation["page"]) + ";",
+                              seconds=max(0, deadline - time.monotonic()))
+                else:
+                    assert navigation["triggerReady"], "Product navigation trigger is not interactable"
                 self.click_selector(navigation["trigger"], "css selector")
                 drawer = '[role="dialog"].ui-navigation-drawer'
                 scope = drawer + ' .fusion-all-pages'
@@ -1001,9 +1126,26 @@ return {ready:false,disabled:false,reason:'No reachable scroll container',target
         self.evidence.append({"action": action, "selector": selector})
         try:
             observation = "return location.hash===" + json.dumps("#page=" + page_id) + "&&(()=>{" + product_navigation_observation(page_id) + "})().page===" + json.dumps(page_id)
+            dom_confirmed = False
             for attempt in range(3):
                 try:
-                    self.wait(observation, seconds=max(0, deadline - time.monotonic()))
+                    if confirm_navigation and not dom_confirmed:
+                        # Race the intended route against the exact DOM-only leave
+                        # guard; the existing native-alert callback still owns
+                        # real WebDriver alerts. Confirm at most once through the
+                        # trusted pointer path, then require the original route.
+                        self.wait(observation + "||(()=>{" + DRAFT_NAVIGATION_CONFIRM_OBSERVATION + "})().ready",
+                                  seconds=max(0, deadline - time.monotonic()))
+                        if not self.js(observation):
+                            guard = self.js(DRAFT_NAVIGATION_CONFIRM_OBSERVATION)
+                            assert guard["ready"] and guard["count"] == 1, "Exact visible draft navigation confirmation changed"
+                            dom_confirmed = True
+                            self.click_revealed_selector(DRAFT_NAVIGATION_CONFIRM_SELECTOR)
+                            self.evidence.append({"action": "trusted_dom_navigation_confirm", "page_id": page_id,
+                                                  "title": "草稿尚未保存", "decision": "仍然离开"})
+                            self.wait(observation, seconds=max(0, deadline - time.monotonic()))
+                    else:
+                        self.wait(observation, seconds=max(0, deadline - time.monotonic()))
                     break
                 except Exception as error:
                     if not confirm_navigation or getattr(error, "value", {}).get("error") != "unexpected alert open" or attempt == 2:
@@ -1305,6 +1447,141 @@ if(window.__TAURI__.core.invoke!==observed)throw new Error('Observer installatio
     return learning,history
 
 
+def open_backup_settings(ui):
+    """Use the actual P19 secondary rail. Keep the current workspace and backup owner."""
+    toggle = ".sideglass-dock-toggle"
+    selected = '.space-view[data-sideglass-active-view="true"] .stitch-settings'
+    ready = VISIBLE_NAVIGATION_JS + "const root=document.querySelector(" + json.dumps(selected) + ");"
+    if ui.js("return !!document.querySelector('.app-shell[data-knowledge-sidebar=true]')"):
+        # The active tablist moves into the sidebar. The panel remains in P19.
+        # Match both sides of Radix's association rather than a global text hit.
+        view = ready + r"""
+const shell=root?.closest('.app-shell[data-knowledge-sidebar="true"][data-cabin-page="19"]');
+const groups=shell?.querySelectorAll('.knowledge-current-directory .aaos-sidebar-rail-carrier nav[aria-label="设置导航"] [role="tablist"][aria-label="设置分组"]');
+const group=groups?.length===1?groups[0]:null;
+const tabs=[...(group?.querySelectorAll('button[role="tab"]')??[])].filter(n=>n.textContent.trim()==='数据与备份');
+const tab=tabs.length===1?tabs[0]:null;
+const panels=[...(root?.querySelectorAll('[role="tabpanel"]')??[])].filter(n=>n.id===tab?.getAttribute('aria-controls'));
+const panel=panels.length===1?panels[0]:null;
+const valid=visible(root)&&visible(group)&&visible(tab)&&!tab.disabled&&!!tab.id&&
+ !!panel&&panel.getAttribute('aria-labelledby')===tab.id&&document.getElementById(panel.id)===panel;
+"""
+        ui.wait(view + "return valid;")
+        ui.click_revealed_selector("//*[@data-knowledge-sidebar='true' and @data-cabin-page='19']"
+            "//nav[@aria-label='设置导航']//*[@role='tablist' and @aria-label='设置分组']"
+            "//button[@role='tab' and normalize-space(.)='数据与备份']")
+        ui.wait(view + r"""
+return valid&&tab.getAttribute('aria-selected')==='true'&&group.querySelectorAll('[role="tab"][aria-selected="true"]').length===1&&
+ visible(panel)&&[...root.querySelectorAll('[role="tabpanel"]')].filter(visible).length===1&&
+ [...panel.querySelectorAll('section[aria-label="一致备份"]')].filter(visible).length===1;""")
+        return
+    ui.wait(ready + "return visible(root)&&visible(document.querySelector('.sideglass-dock-toggle'));")
+    if ui.js("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='false'"):
+        ui.click_selector(toggle + '[aria-expanded="false"]', "css selector")
+    ui.wait(ready + r"""
+const tabs=[...root.querySelectorAll('[role="tab"]')].filter(n=>visible(n)&&n.textContent.trim()==='数据与备份');
+return document.querySelector('.sideglass-dock-toggle')?.getAttribute('aria-expanded')==='true'&&
+ tabs.length===1&&!tabs[0].disabled;""")
+    ui.click_selector("//*[@data-sideglass-active-view='true']//section[@aria-label='系统与可靠性']"
+                      "//button[@role='tab' and normalize-space(.)='数据与备份']")
+    owner = ready + r"""
+const tabs=[...root.querySelectorAll('[role="tab"][aria-selected="true"]')];
+const panels=[...root.querySelectorAll('[role="tabpanel"]')].filter(visible);
+return tabs.length===1&&tabs[0].textContent.trim()==='数据与备份'&&panels.length===1&&
+ panels[0].id===tabs[0].getAttribute('aria-controls')&&visible(panels[0].querySelector('section[aria-label="一致备份"]'));"""
+    ui.wait(owner)
+    if ui.js("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='true'"):
+        ui.click_selector(toggle + '[aria-expanded="true"]', "css selector")
+    ui.wait("return document.querySelector('.sideglass-dock-toggle').getAttribute('aria-expanded')==='false'")
+    ui.wait(owner)
+
+
+PINNED_PRACTICE_SCOPE = "//section[@aria-label='同对象练习与复习' and not(ancestor-or-self::*[@hidden])]//section[@aria-label='练习与复习' and @data-pinned='true' and not(ancestor-or-self::*[@hidden])]"
+LEARNING_PATH_SCOPE = "//section[@aria-label='学习路径总览' and not(ancestor-or-self::*[@hidden])]"
+
+
+def pinned_practice_disclosure(ui, title, page_id):
+    """Open only the current same-object practice disclosure via trusted input."""
+    assert title in ("练习方式与草稿", "技术信息与诊断") and page_id in ("11", "12")
+    observe = VISIBLE_NAVIGATION_JS + "const title=" + json.dumps(title) + r""";
+const pages=[...document.querySelectorAll('[data-current-page-id]')];
+const roots=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"]')].filter(visible);
+const details=roots.length===1?[...roots[0].querySelectorAll(':scope > details.practice-tools')].filter(n=>visible(n)&&n.querySelector(':scope>summary')?.textContent.trim()===title):[];
+return {page:pages.length===1?pages[0].dataset.currentPageId:null, roots:roots.length,
+ count:details.length, open:details.length===1&&details[0].open,
+ summary:details.length===1&&visible(details[0].querySelector(':scope>summary'))};"""
+    ui.wait("const v=(()=>{" + observe + "})();return v.page===" + json.dumps(page_id) +
+            "&&v.roots===1&&v.count===1&&v.summary;")
+    before = ui.js(observe)
+    assert before["page"] == page_id and before["roots"] == before["count"] == 1 and before["summary"]
+    if not before["open"]:
+        ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//details[contains(concat(' ',normalize-space(@class),' '),' practice-tools ') and summary[normalize-space(.)=" + xpath_literal(title) + "]]/summary")
+    ui.wait("const v=(()=>{" + observe + "})();return v.page===" + json.dumps(page_id) +
+            "&&v.roots===1&&v.count===1&&v.summary&&v.open;")
+
+
+def read_pinned_practice_key(ui, js, wait):
+    """Actual P06 primary opens an immutable P11 item; never use the empty query input."""
+    ui.click_revealed_selector(LEARNING_PATH_SCOPE + "//button[contains(concat(' ',normalize-space(@class),' '),' learning-path-primary ') and normalize-space(.)='继续练习']")
+    wait("return location.hash==='#page=11'")
+    pinned_practice_disclosure(ui, "练习方式与草稿", "11")
+    ui.open_learning_disclosure("manual")
+    observe = VISIBLE_NAVIGATION_JS + r"""
+const roots=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"]')].filter(visible);
+const inputs=roots.length===1?[...roots[0].querySelectorAll('details[aria-label="按键定位学习项目"][open] input[readonly]')].filter(visible):[];
+return roots.length===1&&inputs.length===1?inputs[0].value:null;"""
+    wait("const key=(()=>{" + observe + "})();return typeof key==='string'&&key.startsWith('course:');")
+    key = js(observe)
+    assert isinstance(key, str) and re.fullmatch(r"course:[A-Za-z0-9_.-]+:artifact:[A-Za-z0-9_.-]+", key)
+    # Restore the original presentation before learner actions, not the diagnostic panel.
+    ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//details[contains(concat(' ',normalize-space(@class),' '),' practice-tools ') and summary[normalize-space(.)='练习方式与草稿']]/summary")
+    return key
+
+
+REVIEW_LIST_SCOPE = "//section[@aria-label='选择练习' and not(ancestor-or-self::*[@hidden or @aria-hidden='true' or @inert])]"
+
+
+PINNED_QUESTION_JS = r"""
+const questionText=row=>{
+ const cues=[...row.children];
+ if(cues.length>1||cues.some(n=>!n.matches('span.practice-save-cue[aria-hidden=true]')))return null;
+ return [...row.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.data).join('');
+};
+"""
+
+
+def verify_current_review_list_title(ui, read, js, wait, key, title_row, assessment, history):
+    """Use the real P12 return-to-list surface, not the retired unpinned queue."""
+    route = "//section[@aria-label='同对象练习与复习' and not(ancestor-or-self::*[@hidden])]"
+    ui.click_revealed_selector(route + "//button[contains(concat(' ',normalize-space(@class),' '),' learning-back ') and contains(normalize-space(.),'返回练习列表')]")
+    selector = REVIEW_LIST_SCOPE + "//ul//button[@data-learning-item-key=" + xpath_literal(key) + " and not(ancestor-or-self::*[@hidden])]"
+    observe = VISIBLE_NAVIGATION_JS + "const key=" + json.dumps(key) + r""";
+const pages=[...document.querySelectorAll('[data-current-page-id]')];
+const lists=[...document.querySelectorAll('section[aria-label="选择练习"]')].filter(visible);
+const buttons=lists.length===1?[...lists[0].querySelectorAll('ul button[data-learning-item-key]')].filter(n=>visible(n)&&n.dataset.learningItemKey===key):[];
+const b=buttons.length===1?buttons[0]:null, label=b?.querySelector(':scope>span'), queue=b?.closest('ul');
+return {page:pages.length===1?pages[0].dataset.currentPageId:null,lists:lists.length,count:buttons.length,
+ label:visible(label)?label.innerText:null,width:b?.getBoundingClientRect().width,
+ scrollWidth:b?.scrollWidth,clientWidth:b?.clientWidth,queueWidth:queue?.clientWidth,queueScrollWidth:queue?.scrollWidth};"""
+    wait("const v=(()=>{" + observe + "})();return v.page==='12'&&v.lists===1&&v.count===1&&v.label!==null;")
+    ui.reveal_selector(selector)
+    title_layout = js(observe)
+    assert title_layout["page"] == "12" and title_layout["lists"] == title_layout["count"] == 1
+    assert title_layout["label"] == title_row["display_title"] and title_layout["label"] != key
+    assert 0 < len(title_layout["label"]) <= 80
+    assert title_layout["width"] <= title_layout["queueWidth"] and title_layout["scrollWidth"] <= title_layout["clientWidth"]
+    assert title_layout["queueScrollWidth"] <= title_layout["queueWidth"]
+    # Return to the exact review object after measuring the real list. This is
+    # a navigation/readback, not a new answer or review action.
+    ui.click_revealed_selector(selector)
+    wait("return location.hash==='#page=12'&&(()=>{" + VISIBLE_NAVIGATION_JS + PINNED_QUESTION_JS +
+         "const rows=[...document.querySelectorAll('section[aria-label=\"同对象练习与复习\"] p.learning-question')].filter(visible);"
+         "return rows.length===1&&questionText(rows[0])===" + json.dumps(assessment["question"]) + ";})()")
+    assert read("assessment_get", {"item_key": key}) == assessment
+    assert read("learning_history", {"item_key": key}) == history
+    return title_layout
+
+
 def run_grouped_loop(
     *,
     bridge,
@@ -1565,16 +1842,7 @@ def run_grouped_loop(
     ui.click("从当前知识生成课程与课时", review_scope)
     ui.click("由课程课时建立学习问题", review_scope)
     wait("return location.hash==='#page=06'")
-    item_input = (
-        "document.evaluate("
-        + json.dumps(label_selector("学习项目键"))
-        + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue"
-    )
-    wait("return !!" + item_input + "?.value?.startsWith('course:')")
-    key = js("return " + item_input + "?.value")
-    assert isinstance(key, str) and re.fullmatch(
-        r"course:[A-Za-z0-9_.-]+:artifact:[A-Za-z0-9_.-]+", key
-    )
+    key = read_pinned_practice_key(ui, js, wait)
     assessment = read("assessment_get", {"item_key": key})
     pin.update(
         item_key=key,
@@ -1590,12 +1858,11 @@ def run_grouped_loop(
     result["stages"].append(
         {"id": "learn", "status": "PASS", "course": course, "assessment": assessment}
     )
-    ui.click("练习此学习项目")
     wait("return location.hash==='#page=11'")
     assert assessment["question"] != assessment["content"] and candidate_body not in assessment["question"], "assessment question exposes bound answer"
     assert not js("return !!document.querySelector('section[aria-label=\"答案与核对内容\"]')"), "bound answer revealed before learner action"
     ui.type("本次答案", candidate_body, "textarea")
-    ui.click("查看答案与核对内容")
+    ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//button[@aria-label='查看答案与核对内容']")
     wait("return !!document.querySelector('section[aria-label=\"答案与核对内容\"] p')")
     assert js("return Array.from(document.querySelectorAll('label')).find(label=>label.textContent.startsWith('本次答案'))?.querySelector('textarea')?.value") == candidate_body
     assert js("return document.querySelector('section[aria-label=\"答案与核对内容\"] p')?.textContent") == assessment["content"]
@@ -1604,15 +1871,15 @@ def run_grouped_loop(
     )
     result["practice_to_review_navigation"] = navigate_retained_review(ui, read, pin, candidate_body)
     # Explicit authored learner fixture; no inference that this proves mastery.
-    ui.click_selector(label_selector("回答正确"))
-    ui.click_selector("(" + label_selector("学习者自评", "select") + ")/option[@value='3']")
+    ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//input[@type='radio' and @aria-label='回答正确']")
+    ui.click_selector(PINNED_PRACTICE_SCOPE + "//select[@aria-label='学习者自评']/option[@value='3']")
     history_before = read("learning_history", {"item_key": key})
     if multi_review_ack_loss:
         learning, history = multi_review_ack_recovery(ui,read,js,wait,restart,key,history_before,knowledge,nonce,candidate_body,result.setdefault('multi_review_recovery',{}))
     elif review_ack_loss:
         learning, history = review_ack_recovery(ui,read,js,wait,restart,key,history_before,result.setdefault('review_recovery',{}))
     else:
-        ui.click("记录复习结果")
+        ui.click("保存复习结果", PINNED_PRACTICE_SCOPE)
         wait("return document.body.innerText.includes('复习记录已保存')")
         learning = read("learning_state", {"item_key": key})
     assert_assessment(learning["learner"]["assessment"], pin)
@@ -1622,13 +1889,7 @@ def run_grouped_loop(
         {"id": "review", "status": "PASS", "state": learning, "history": history}
     )
     title_row = next(item for item in read("learning_items")["items"] if item["item_key"] == key)
-    title_selector = button_selector(key, "//ul[@aria-label='复习队列']")
-    ui.reveal_selector(title_selector)
-    title_layout = js("const b=document.evaluate(" + json.dumps(title_selector) + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue;return {label:b.textContent,width:b.getBoundingClientRect().width,scrollWidth:b.scrollWidth,clientWidth:b.clientWidth,queueWidth:b.closest('ul').clientWidth,queueScrollWidth:b.closest('ul').scrollWidth}")
-    assert title_layout["label"] == title_row["display_title"] and title_layout["label"] != key
-    assert 0 < len(title_layout["label"]) <= 80
-    assert title_layout["width"] <= title_layout["queueWidth"] and title_layout["scrollWidth"] <= title_layout["clientWidth"]
-    assert title_layout["queueScrollWidth"] <= title_layout["queueWidth"]
+    title_layout = verify_current_review_list_title(ui, read, js, wait, key, title_row, assessment, history)
     result["review_title"] = {"status": "PASS", "item_key": key, "projection": title_row, "layout": title_layout}
     screenshot("grouped-learning-review.png")
     purposes = ("answer", "retest", "material", "companion") if material_companion_loop else ("answer", "retest")
@@ -1656,24 +1917,33 @@ def run_grouped_loop(
     # The AI page retains the actual question as an unsaved draft; leaving it
     # must take the product's native confirmation instead of a raw navigation.
     ui.page("19", confirm_navigation=True)
-    ui.click("工作区与恢复")
+    open_backup_settings(ui)
     backup_ids={row['backup_id'] for row in read('workspace_backups')['backups']}
     ui.click("创建备份")
     backups = poll(read, "workspace_backups", {}, lambda value: len(value["backups"]) == len(backup_ids)+1)["backups"]
     backup = next(row for row in backups if row['backup_id'] not in backup_ids)
-    ui.click("检查此备份")
-    ui.click("确认恢复整个工作区")
-    wait("return document.body.innerText.includes('整个工作区已恢复，并已重新打开确认')")
-    wait("return [...document.querySelectorAll('button')].some(b=>b.textContent==='保留恢复候选')")
+    # The live P19 restore status is hidden in its own disclosure while the
+    # confirmation modal is open. Reuse the already-qualified native conflict
+    # journey's exact backup identity and post-confirmation diagnostic.
+    restore = _read_module("grouped_restore_contract", Path(__file__).with_name("aaos01_installed_draft_conflict_loop.py"))
+    row = restore.backup_row(ui, js, wait, backup, backups)
+    ui.click("检查此备份", row)
+    prior_restore = read("ui_state_read")
+    ui.click("确认恢复整个工作区", "//div[@aria-label='确认恢复整个工作区']")
+    wait(restore.RESTORE_CANDIDATE_OBSERVATION)
     before = read("ui_state_read")
-    ui.click("保留恢复候选")
+    assert before["workspace_id"] == prior_restore["workspace_id"] and before["restore_epoch"] != prior_restore["restore_epoch"]
+    assert before["recovery_requires_confirmation"] is True
+    ui.click("保留恢复候选", "//*[@role='dialog' and contains(@class,'workspace-working-dialog')]")
     after = poll(
         read, "ui_state_read", {}, lambda value: value["recovery_requires_confirmation"] is False
     )
     assert (
-        before["restore_epoch"] == after["restore_epoch"]
+        before["workspace_id"] == after["workspace_id"]
+        and before["restore_epoch"] == after["restore_epoch"]
         and after["state"] == before["recovery_candidates"]
     )
+    result["backup_restore_diagnostic"] = restore.assert_restore_result(ui, js, wait, backup)
     restart()
     if save_deep_binding:
         read_saved_model_configuration(ui, read, wait, ai_stage, restored=True)
@@ -1713,8 +1983,18 @@ def run_grouped_loop(
         result["pointer_navigation"]["status"]="PASS"
     else:
         ui.page("06")
-    ui.click(key, "//ul[@aria-label='复习队列']")
-    result["restored_learning"] = restored_learning_view(ui, read, js, wait, key, assessment)
+    # P06 no longer exposes the former raw review form. The explicit known-key
+    # lookup in 学习工具 selects only the already proven, exact original item.
+    manual_scope = LEARNING_PATH_SCOPE + "//details[summary[normalize-space(.)='学习工具']]"
+    if not js("return !!document.evaluate(" + json.dumps(manual_scope + "[@open]") + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue"):
+        ui.click_revealed_selector(manual_scope + "/summary")
+    manual_input = manual_scope + "[@open]//input[@name='itemKey']"
+    ui.keys(manual_input, "\ue009a\ue000" + key)
+    wait("return document.evaluate(" + json.dumps(manual_input) + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue?.value===" + json.dumps(key))
+    ui.click_revealed_selector(manual_scope + "[@open]//button[normalize-space(.)='读取项目']")
+    ui.click_revealed_selector(LEARNING_PATH_SCOPE + "//div[@aria-label='所选学习项目的相关操作']//button[normalize-space(.)='查看复习']")
+    wait("return location.hash==='#page=12'")
+    result["restored_learning"] = restored_learning_view(ui, read, js, wait, key, assessment, page_id="12", source_revision=pin["source_revision"])
     result["stages"].append(
         {
             "id": "recover",
@@ -2611,10 +2891,31 @@ def capability_permission(read, enabled):
 def frozen_conversion_view(js):
     return js("""const root=document.querySelector('[aria-label="真实转换产物"]');
       if(!root)return null;
+      const visible=n=>!!n&&n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden="true"],[inert]');
+      const retained=[...root.querySelectorAll('p')].filter(visible).map(p=>p.textContent||'').filter(t=>t.startsWith('已保留本次处理请求；'));
+      const retries=[...root.querySelectorAll('button')].filter(b=>visible(b)&&b.textContent==='重试上次处理');
       return {page:location.hash,
-        frozen:[...root.querySelectorAll('p')].find(p=>p.textContent.startsWith('执行请求已冻结：'))?.textContent??null,
-        latest:[...root.querySelectorAll('p')].find(p=>p.textContent.startsWith('最新任务 '))?.textContent??null,
-        recovery:root.querySelector('[aria-label="处理能力恢复"]')?.textContent??null};""")
+        retained,
+        recovery:root.querySelector('[aria-label="处理能力恢复"]')?.textContent??null,
+        receipt_buttons:[...root.querySelectorAll('button[data-diagnostic-label]')].filter(b=>visible(b)&&['未受理请求与能力记录','上次处理请求详情'].includes(b.getAttribute('data-diagnostic-label'))).map(b=>b.getAttribute('data-diagnostic-label')),
+        retry_count:retries.length,retry_enabled:retries.length===1&&!retries[0].disabled};""")
+
+
+def open_conversion_receipt(ui, js, wait, label):
+    """Open a visible conversion receipt button and read its selected diagnostic entry."""
+    scope = "//section[@aria-label='真实转换产物' and not(ancestor-or-self::*[@hidden])]"
+    buttons = scope + "//button[@data-diagnostic-label=" + xpath_literal(label) + "]"
+    count_script = "return document.evaluate(" + json.dumps("count(" + buttons + ")") + ",document,null,XPathResult.NUMBER_TYPE,null).numberValue"
+    assert js(count_script) == 1, "Frozen conversion receipt button missing or ambiguous: " + label
+    ui.click_revealed_selector(buttons)
+    restore = _read_module(
+        "grouped_conversion_diagnostic",
+        Path(__file__).with_name("aaos01_installed_draft_conflict_loop.py"),
+    )
+    try:
+        return restore.selected_diagnostic_payload(js, wait, label)
+    finally:
+        restore.close_diagnostic(ui, wait)
 
 
 def assert_unadmitted(status, job_id, source_id):
@@ -2680,23 +2981,44 @@ return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null
  count:articles.length,paragraphs:articles.length===1?[...articles[0].children].filter(c=>c.tagName==='P'&&visible(c)).map(c=>c.innerText):[]};"""
 
 
-def restored_learning_view(ui, read, js, wait, key, assessment):
+def restored_learning_view(ui, read, js, wait, key, assessment, *, page_id="06", source_revision=None):
     """Recover business question + its current diagnostic identity and full Core snapshot."""
-    wait("const v=(function(){" + LEARNING_RESTORE_OBSERVATION + "})();return v.page==='06'&&v.count===1&&v.paragraphs.includes(" + json.dumps(assessment["question"]) + ")")
-    view = js(LEARNING_RESTORE_OBSERVATION)
-    assert view["page"] == "06" and view["count"] == 1 and assessment["question"] in view["paragraphs"], "Restored learning question mismatch"
-    ui.click_revealed_selector("//article[h3[.='复习题'] and not(ancestor-or-self::*[@hidden])]//button[@aria-label='状态与诊断：学习项目与题目版本']")
+    pinned = page_id == "12"
+    assert pinned or page_id == "06"
+    if pinned:
+        observation = VISIBLE_NAVIGATION_JS + PINNED_QUESTION_JS + r"""
+const pages=[...document.querySelectorAll('[data-current-page-id]')];
+const articles=[...document.querySelectorAll('section[aria-label="同对象练习与复习"] section[aria-label="练习与复习"][data-pinned="true"] > article')].filter(visible);
+const rows=articles.length===1?[...articles[0].parentElement.querySelectorAll(':scope > p.learning-question')].filter(visible):[];
+return {page:pages.length===1?pages[0].dataset.currentPageId:null,count:articles.length,
+ paragraphs:rows.length===1?[questionText(rows[0])]:[]};"""
+        label = "同对象学习身份"
+    else:
+        observation = LEARNING_RESTORE_OBSERVATION
+        label = "学习项目与题目版本"
+    wait("const v=(function(){" + observation + "})();return v.page===" + json.dumps(page_id) + "&&v.count===1&&v.paragraphs.includes(" + json.dumps(assessment["question"]) + ")")
+    view = js(observation)
+    assert view["page"] == page_id and view["count"] == 1 and assessment["question"] in view["paragraphs"], "Restored learning question mismatch"
+    if pinned:
+        pinned_practice_disclosure(ui, "技术信息与诊断", page_id)
+        ui.click_revealed_selector(PINNED_PRACTICE_SCOPE + "//button[@data-diagnostic-label='同对象学习身份']")
+    else:
+        ui.click_revealed_selector("//article[h3[.='复习题'] and not(ancestor-or-self::*[@hidden])]//button[@aria-label='状态与诊断：学习项目与题目版本']")
     try:
-        wait("return [...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].some(n=>n.getClientRects().length>0&&n.querySelector('summary')?.textContent.startsWith('学习项目与题目版本 ·'))")
-        identity = js("const rows=[...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].filter(n=>n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&n.querySelector('summary')?.textContent.startsWith('学习项目与题目版本 ·'));return rows.length===1?JSON.parse(rows[0].querySelector('pre').textContent):null")
+        restore = _read_module("grouped_learning_diagnostic", Path(__file__).with_name("aaos01_installed_draft_conflict_loop.py"))
+        identity = restore.selected_diagnostic_payload(js, wait, label)
         expected = {"item_key":key, **{k:assessment[k] for k in ("assessment_id", "question_version", "knowledge_id", "knowledge_version", "source_id", "anchor_id") if k in assessment}}
-        assert identity == expected, "Rendered learning identity mismatch (including same-question items)"
+        assert isinstance(identity, dict) and {k:identity.get(k) for k in expected} == expected, "Rendered learning identity mismatch (including same-question items)"
+        if pinned:
+            parts = key.split(":")
+            assert identity["course"] == {"id":parts[1], "artifactId":parts[3], "sourceRevision":source_revision}, "Rendered pinned course identity mismatch"
+        else:
+            assert identity == expected
         assert read("assessment_get", {"item_key":key}) == assessment, "Restored Core assessment changed"
     finally:
-        ui.click_revealed("关闭运行诊断", "//*[@role='dialog']")
-    assert js(LEARNING_RESTORE_OBSERVATION) == view, "Learning view changed during identity verification"
+        ui.click_selector('.diagnostic-center button[aria-label="关闭系统与诊断"]', "css selector")
+    assert js(observation) == view, "Learning view changed during identity verification"
     return {"status":"PASS", "view":view, "identity":identity, "core_assessment_equal":True}
-
 
 def record_output_budget(stage, requested, purpose, request):
     """Report CLI intent separately from the purpose-bound persisted request."""
@@ -2726,16 +3048,16 @@ READER_RESTORE_OBSERVATION = """const visible=n=>!!n&&n.getClientRects().length>
 const pages=[...document.querySelectorAll('[data-current-page-id]')];
 const readers=[...document.querySelectorAll('[aria-label="阅读与编辑文档视图"]')].filter(visible);
 const reader=readers.length===1?readers[0]:null;
-const titles=reader?[...reader.querySelectorAll('.stitch-reader-heading h2')].filter(visible):[];
+const titles=reader?[...reader.querySelectorAll('.stitch-reader-heading h2,article[aria-label="文档正文与编辑"] .tide-reader-title > h2')].filter(visible):[];
 const bodies=reader?[...reader.querySelectorAll('[aria-label="文档草稿编辑器"] .ProseMirror,[aria-label="共享文档当前内容"]')].filter(visible):[];
-const metas=reader?[...reader.querySelectorAll('.stitch-document-version')].filter(visible):[];
+const metas=reader?[...reader.querySelectorAll('.stitch-reader-heading .tide-reader-meta>span,.tide-reader-title .tide-reader-meta>span,.stitch-document-version')].filter(visible):[];
 const meta=metas.length===1?metas[0]:null;
 const consoleNode=document.querySelector('.console-window');
 return {page:pages.length===1?pages[0].getAttribute('data-current-page-id'):null,
  reader_count:readers.length,title:titles.length===1?titles[0].innerText:null,
  text:bodies.length===1?bodies[0].innerText:null,
  console_height:consoleNode?consoleNode.clientHeight:null,
- version:visible(meta)?Number(meta.textContent.match(/^v(\\d+)(?:$| ·)/)?.[1]??NaN):null};"""
+ version:visible(meta)?Number(meta.textContent.match(/(?:^v|· V)(\\d+)(?:$| ·)/i)?.[1]??NaN):null};"""
 
 
 def restored_reader_expected_text(document):
@@ -2793,7 +3115,10 @@ def restored_reader(ui, read, js, wait, document):
     normalize = lambda value: value.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
     assert isinstance(view["text"], str) and normalize(view["text"]) == normalize(restored_reader_expected_text(document)), "Restored reader content mismatch"
     scope = "//section[@aria-label='阅读与编辑文档视图' and not(ancestor-or-self::*[@hidden])]"
-    ui.click_revealed_selector(scope + "//button[@aria-label='文档与来源详细信息：文档与来源详细信息']")
+    disclosure = scope + "//aside[@aria-label='内容详情']//details[summary[normalize-space(.)='系统与诊断']]"
+    if not js("return !!document.evaluate(" + json.dumps(disclosure + "[@open]") + ",document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue"):
+        ui.click_revealed_selector(disclosure + "/summary")
+    ui.click_revealed_selector(disclosure + "[@open]//button[@data-diagnostic-label='文档与来源详细信息']")
     try:
         wait("return [...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].some(n=>n.getClientRects().length>0&&n.querySelector('summary')?.textContent.startsWith('文档与来源详细信息 ·'))")
         identity = js("const rows=[...document.querySelectorAll('[aria-label=\"诊断控制台\"] details[open]')].filter(n=>n.getClientRects().length>0&&!n.closest('[hidden],[aria-hidden=\"true\"],[inert]')&&n.querySelector('summary')?.textContent.startsWith('文档与来源详细信息 ·'));return rows.length===1?JSON.parse(rows[0].querySelector('pre').textContent):null")
@@ -2801,7 +3126,7 @@ def restored_reader(ui, read, js, wait, document):
         assert identity == expected, "Rendered reader identity mismatch (including same-title documents)"
         assert read("document_get", {"document_id": document["document_id"]}) == document, "Restored Core document changed"
     finally:
-        ui.click_revealed("关闭运行诊断", "//*[@role='dialog']")
+        ui.click_selector('.diagnostic-center button[aria-label="关闭系统与诊断"]', "css selector")
     # Closing the owned diagnostic must return to the same rendered document.
     assert js(READER_RESTORE_OBSERVATION) == view, "Reader changed during identity verification"
     return {"status": "PASS", "view": view, "identity": identity, "core_document_equal": True,
@@ -2818,10 +3143,14 @@ def capability_refusal_recovery(
         execution_surface="CURRENT_GROUPED_NATIVE_UI",
     )
     ui.page("15")
-    open_resource_settings(ui, js, wait)
-    ui.click("刷新本机可用功能")
+    panel = open_resource_settings(ui, js, wait)
+    ui.click("刷新工作区能力设置")
     capability_permission(read, True)
-    ui.click_selector("//button[@aria-label='禁用文字解析']")
+    settings_scope = (
+        "//*[@id=" + xpath_literal(panel["panel_id"]) + " and @role='tabpanel']"
+        "//section[@aria-label='工作区能力设置与连接']"
+    )
+    ui.click_revealed_selector(settings_scope + "//button[@aria-label='禁用文字解析']")
     result["disabled"] = poll(
         read,
         "capabilities_list",
@@ -2851,21 +3180,50 @@ def capability_refusal_recovery(
     )
     ui.click_revealed("执行真实内容转换", "//section[@aria-label='真实转换产物']")
     wait("return !!document.querySelector('[aria-label=\"处理能力恢复\"]')")
-    ui.click_revealed_selector("//section[@aria-label='真实转换产物']//details[summary[normalize-space(.)='上次处理请求详情']]/summary")
+    wait("return document.querySelectorAll('[aria-label=\"真实转换产物\"] button[data-diagnostic-label=\"未受理请求与能力记录\"]').length===1")
+    refusal_payload = open_conversion_receipt(ui, js, wait, "未受理请求与能力记录")
     view = frozen_conversion_view(js)
-    assert view["page"] == "#page=03" and "本地服务已确认本次处理请求未受理" in view["recovery"]
-    match = re.fullmatch(
-        r"执行请求已冻结：(read_run_[A-Za-z0-9-]+)；单次预算 60s。未知结果不会产生新作业。",
-        view["frozen"],
+    assert (
+        view
+        and view["page"] == "#page=03"
+        and view["recovery"]
+        and "本地服务已确认本次处理请求未受理" in view["recovery"]
     )
-    assert match, "Native frozen request/budget not observed"
-    assert view["latest"].startswith("最新任务 read_")
-    job_id = view["latest"].removeprefix("最新任务 ")
-    frozen = {
-        "job_id": job_id,
-        "request_id": match.group(1),
-        "body": {"deadline_ms": 60000, "split": False, "words": False},
-    }
+    assert (
+        len(view["retained"]) == 1
+        and view["retained"][0].startswith("已保留本次处理请求；")
+        and view["receipt_buttons"] == ["未受理请求与能力记录"]
+    ), "Frozen retained-request notice or receipt entry mismatch"
+    assert view["retry_count"] == 1 and view["retry_enabled"], "Explicit retry control missing or disabled"
+    proof = refusal_payload.get("proof") if isinstance(refusal_payload, dict) else None
+    attempt = refusal_payload.get("attempt") if isinstance(refusal_payload, dict) else None
+    assert isinstance(proof, dict) and isinstance(attempt, dict), "Refusal receipt missing proof/attempt"
+    assert (
+        proof.get("schema") == "archeaxis.job-admission-refusal/v1"
+        and proof.get("code") == "AAK-CAP-001"
+        and proof.get("admission_state") == "NOT_ADMITTED"
+        and proof.get("request_consumed") is False
+        and proof.get("active_execution") is False
+        and proof.get("enabled") is False
+        and proof.get("same_request_retry_allowed") is True
+        and proof.get("capability") == "text.extract"
+        and proof.get("input_ref") == pin["source_id"]
+        and proof.get("kind") == "text"
+    ), "UI refusal receipt is not a bound NOT_ADMITTED text.extract proof"
+    request_id, job_id, budget = proof.get("request_id"), proof.get("job_id"), proof.get("budget")
+    assert isinstance(request_id, str) and re.fullmatch(r"read_run_[A-Za-z0-9-]+", request_id)
+    assert isinstance(job_id, str) and job_id.startswith("read_")
+    assert budget == {"deadline_ms": 60000, "split": False, "words": False}, (
+        "Refusal budget differs from single-text 60s contract"
+    )
+    assert (
+        attempt.get("request_id") == request_id
+        and attempt.get("job_id") == job_id
+        and attempt.get("source_id") == pin["source_id"]
+        and attempt.get("source_revision") == document["source_revision"]
+        and attempt.get("kind") == "text"
+    ), "Refusal attempt identity differs from Core source/document"
+    frozen = {"job_id": job_id, "request_id": request_id, "body": dict(budget)}
     listing = read("source_jobs", {"source_id": pin["source_id"]})
     assert listing["source_id"] == pin["source_id"] and listing["jobs_capped"] is False
     new_jobs = {row["job_id"] for row in listing["jobs"]} - previous_jobs
@@ -2885,9 +3243,20 @@ def capability_refusal_recovery(
     wait("return location.hash==='#page=03'")
     ui.open_reader_source_tools()
     ui.click_revealed_selector("//*[@data-recovery-request=" + xpath_literal(frozen["request_id"]) + "]//button[@data-recovery-action='restore']")
-    ui.click_revealed_selector("//section[@aria-label='真实转换产物']//details[summary[normalize-space(.)='上次处理请求详情']]/summary")
+    wait("return document.querySelectorAll('[aria-label=\"真实转换产物\"] button[data-diagnostic-label=\"上次处理请求详情\"]').length===1")
+    restored_receipt = open_conversion_receipt(ui, js, wait, "上次处理请求详情")
+    assert restored_receipt == {
+        "request_id": frozen["request_id"],
+        "job_id": job_id,
+        "deadline_ms": 60000,
+    }, "Restored receipt changed frozen request/job/deadline"
     recovered_view = frozen_conversion_view(js)
-    assert recovered_view["frozen"] == view["frozen"] and recovered_view["latest"] == view["latest"]
+    assert (
+        recovered_view["page"] == view["page"]
+        and recovered_view["retained"] == view["retained"]
+        and recovered_view["receipt_buttons"] == ["上次处理请求详情"]
+        and recovered_view["retry_count"] == 1
+    )
     assert read("job_execution_status", {"job_id": job_id}) == refused, "Restart silently executed frozen intent"
     assert read("source_jobs", {"source_id": pin["source_id"]}) == listing, "Restart created a replacement job"
     # Explicitly retry the original identity while still disabled to obtain a fresh admission proof.
@@ -2910,11 +3279,20 @@ def capability_refusal_recovery(
     )
     result["enabled"] = capability_permission(read, True)
     after_enable = frozen_conversion_view(js)
+    result["after_enable"] = after_enable
+    # The explicit disabled retry above produced a fresh refusal, replacing the
+    # provisional restore receipt. Enabling must retain this exact request.
     assert (
         after_enable["page"] == view["page"]
-        and after_enable["frozen"] == view["frozen"]
-        and after_enable["latest"] == view["latest"]
+        and after_enable["retained"] == view["retained"]
+        and after_enable["receipt_buttons"] == view["receipt_buttons"] == ["未受理请求与能力记录"]
+        and after_enable["retry_count"] == 1 and after_enable["retry_enabled"]
     )
+    repeated = open_conversion_receipt(ui, js, wait, "未受理请求与能力记录")
+    assert repeated["proof"] == proof, "Enabling changed the frozen admission refusal"
+    for field in ("request_id", "job_id", "source_id", "source_revision", "kind"):
+        assert repeated["attempt"][field] == attempt[field], "Enabling changed the frozen " + field
+    result["after_enable_refusal"] = repeated
     assert read("job_execution_status", {"job_id": job_id}) == refused, (
         "Capability enable automatically admitted/executed the frozen request"
     )
@@ -2951,7 +3329,7 @@ def capability_refusal_recovery(
         and transform["content"] == expected_text
     )
     wait(
-        "return ![...document.querySelectorAll('[aria-label=\"真实转换产物\"] p')].some(p=>p.textContent.startsWith('执行请求已冻结：')) && !!document.querySelector('[aria-label=\"Core 提取正文\"]')"
+        "return ![...document.querySelectorAll('[aria-label=\"真实转换产物\"] p')].some(p=>p.textContent.startsWith('已保留本次处理请求；')) && !!document.querySelector('[aria-label=\"Core 提取正文\"]')"
     )
     assert (
         js("return document.querySelector('[aria-label=\"Core 提取正文\"]')?.textContent")

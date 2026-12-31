@@ -12,7 +12,7 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tower::ServiceExt;
 
@@ -96,28 +96,96 @@ fn slow_wrapper(dir: &Path) -> PathBuf {
     let transport = serde_json::to_string(&canonical_transport().to_string_lossy()).unwrap();
     let ready = serde_json::to_string(&dir.join("worker.ready").to_string_lossy()).unwrap();
     let calls = serde_json::to_string(&dir.join("worker.calls").to_string_lossy()).unwrap();
+    let phase = serde_json::to_string(&dir.join("worker.phase").to_string_lossy()).unwrap();
     std::fs::write(
         &script,
         format!(
-            "import importlib.util,time\nfrom pathlib import Path\np={transport}\nready=Path({ready})\ncalls=Path({calls})\ns=importlib.util.spec_from_file_location('canonical_text',p)\nm=importlib.util.module_from_spec(s)\ns.loader.exec_module(m)\noriginal=m.execute\ndef controlled(request,*args,**kwargs):\n    calls.write_text(str(int(calls.read_text())+1) if calls.exists() else '1')\n    if request.get('job_id')=='slow':\n        ready.write_text('ready')\n        time.sleep(30)\n    return original(request,*args,**kwargs)\nm.execute=controlled\nraise SystemExit(m.main())\n"
+            "import importlib.util,time\nfrom pathlib import Path\np={transport}\nready=Path({ready})\ncalls=Path({calls})\nphase=Path({phase})\ndef observe(label):\n    try:\n        phase.write_text(label)\n    except OSError:\n        pass\nobserve('wrapper_enter')\ns=importlib.util.spec_from_file_location('canonical_text',p)\nm=importlib.util.module_from_spec(s)\ns.loader.exec_module(m)\nobserve('module_loaded')\noriginal=m.execute\ndef controlled(request,*args,**kwargs):\n    observe('execute_slow' if request.get('job_id')=='slow' else 'execute_old')\n    calls.write_text(str(int(calls.read_text())+1) if calls.exists() else '1')\n    if request.get('job_id')=='slow':\n        ready.write_text('ready')\n        time.sleep(30)\n    result=original(request,*args,**kwargs)\n    observe('execute_returned')\n    return result\nm.execute=controlled\nraise SystemExit(m.main())\n"
         ),
     )
     .unwrap();
     script
 }
 
-async fn wait_ready(path: &Path) {
-    tokio::time::timeout(Duration::from_secs(8), async {
+// These diagnostics are allow-listed literals from this synthetic fixture. Never dump
+// the API payload, paths, worker stderr, source text or arbitrary error messages.
+fn diagnostic_phase(path: Option<&Path>) -> &'static str {
+    match path
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .as_deref()
+    {
+        Some("wrapper_enter") => "wrapper_enter",
+        Some("module_loaded") => "module_loaded",
+        Some("execute_old") => "execute_old",
+        Some("execute_slow") => "execute_slow",
+        Some("execute_returned") => "execute_returned",
+        _ => "not_observed",
+    }
+}
+
+fn diagnostic_state(value: &Value) -> &'static str {
+    match value.as_str() {
+        Some("queued") => "queued",
+        Some("running") => "running",
+        Some("succeeded") => "succeeded",
+        Some("failed") => "failed",
+        Some("cancelled") => "cancelled",
+        Some("rejected") => "rejected",
+        _ => "unknown",
+    }
+}
+
+fn diagnostic_attempts(value: &Value) -> Vec<&'static str> {
+    value["attempts"]
+        .as_array()
+        .map(|rows| {
+            rows.iter()
+                .take(8)
+                .map(|r| diagnostic_state(&r["state"]))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+async fn wait_ready(router: &Router, path: &Path) {
+    let start = Instant::now();
+    let outcome = tokio::time::timeout(Duration::from_secs(8), async {
         while !path.exists() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
-    .await
-    .expect("the slow worker did not start");
+    .await;
+    if outcome.is_err() {
+        // Observe the failed boundary before diagnostic reads: a late marker is not a pass.
+        let elapsed_ms = start.elapsed().as_millis();
+        let phase = diagnostic_phase(Some(&path.with_file_name("worker.phase")));
+        let ready_at_diagnostic = path.exists();
+        // The separate, bounded status query runs only after failure and cannot qualify it.
+        let status = tokio::time::timeout(
+            Duration::from_millis(500),
+            call(router, "GET", "/api/v1/jobs/slow/execution-status", "", ""),
+        )
+        .await;
+        if let Ok((code, value)) = status {
+            eprintln!(
+                "withdrawal fixture ready timeout: elapsed_ms={elapsed_ms}, phase={phase}, ready_at_diagnostic={ready_at_diagnostic}, http={code}, state={}, attempts={:?}",
+                diagnostic_state(&value["state"]),
+                diagnostic_attempts(&value)
+            );
+        } else {
+            eprintln!(
+                "withdrawal fixture ready timeout: elapsed_ms={elapsed_ms}, phase={phase}, ready_at_diagnostic={ready_at_diagnostic}, status=not_observed"
+            );
+        }
+    }
+    outcome.expect("the slow worker did not start");
 }
 
-async fn wait_terminal(router: &Router, job: &str, request: &str) -> Value {
-    tokio::time::timeout(Duration::from_secs(8), async {
+async fn wait_terminal(router: &Router, job: &str, request: &str, phase: Option<&Path>) -> Value {
+    let start = Instant::now();
+    let mut polls = 0u64;
+    let mut last = Value::Null;
+    let outcome = tokio::time::timeout(Duration::from_secs(8), async {
         loop {
             let (code, value) = call(
                 router,
@@ -130,6 +198,8 @@ async fn wait_terminal(router: &Router, job: &str, request: &str) -> Value {
             assert_eq!(code, 200, "{value}");
             assert_eq!(value["job_id"], job);
             assert_eq!(value["request_id"], request);
+            polls += 1;
+            last = value.clone();
             if ["succeeded", "failed", "cancelled", "rejected"]
                 .contains(&value["state"].as_str().unwrap_or(""))
             {
@@ -138,8 +208,17 @@ async fn wait_terminal(router: &Router, job: &str, request: &str) -> Value {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
-    .await
-    .expect("job did not reach a terminal state")
+    .await;
+    if outcome.is_err() {
+        eprintln!(
+            "withdrawal fixture terminal timeout: job={job}, elapsed_ms={}, polls={polls}, phase={}, state={}, attempts={:?}",
+            start.elapsed().as_millis(),
+            diagnostic_phase(phase),
+            diagnostic_state(&last["state"]),
+            diagnostic_attempts(&last)
+        );
+    }
+    outcome.expect("job did not reach a terminal state")
 }
 
 fn count(conn: &rusqlite::Connection, sql: &str) -> i64 {
@@ -164,7 +243,13 @@ async fn disable_cancels_running_job_before_return_and_keeps_history_readable() 
     )
     .await;
     assert_eq!(status, 202, "{accepted}");
-    let old_done = wait_terminal(&router, "old", "old-run").await;
+    let old_done = wait_terminal(
+        &router,
+        "old",
+        "old-run",
+        Some(&dir.path().join("worker.phase")),
+    )
+    .await;
     assert_eq!(old_done["state"], "succeeded", "{old_done}");
     let (code, old_output) = call(&router, "GET", "/api/v1/jobs/old/outputs/text", "", "").await;
     assert_eq!(code, 200, "{old_output}");
@@ -180,7 +265,7 @@ async fn disable_cancels_running_job_before_return_and_keeps_history_readable() 
     )
     .await;
     assert_eq!(status, 202, "{accepted}");
-    wait_ready(&dir.path().join("worker.ready")).await;
+    wait_ready(&router, &dir.path().join("worker.ready")).await;
 
     // Human disable must cancel the running job and only return once the terminal state is read.
     let (status, decision) = call(
@@ -373,7 +458,7 @@ async fn unreadable_capability_settings_returns_503_at_claim_with_zero_attempt_a
     )
     .await;
     assert_eq!(status, 202, "{accepted}");
-    let done = wait_terminal(&router, "job", "race-key").await;
+    let done = wait_terminal(&router, "job", "race-key", None).await;
     assert_eq!(done["state"], "succeeded", "{done}");
     assert_eq!(
         count(
@@ -401,7 +486,7 @@ async fn disabling_one_capability_does_not_cancel_a_job_of_another_capability() 
     )
     .await;
     assert_eq!(status, 202, "{accepted}");
-    wait_ready(&dir.path().join("worker.ready")).await;
+    wait_ready(&router, &dir.path().join("worker.ready")).await;
 
     // pdf.extract is a different capability; disabling it must not touch the running text job.
     let (status, other) = call(

@@ -92,6 +92,21 @@ def _consolidated_historical_owner_verified(name, rules, tracked, root):
 
 def _historical_owner_verified(name, rules, tracked, root=REPO):
     """Accept ownership or an exact verified historical migration, never an alias alone."""
+    if name in {"apps/desktop/README.md", "run_all.bat", "run_all.sh", "run_windows.bat",
+                "run_windows.ps1", "ecosystem.config.cjs"}:
+        from scripts.maintenance.archived_sources import LOCATOR, archived_bytes, descriptor
+        try:
+            locator = (root / LOCATOR).read_bytes()
+            group = "other" if name == "apps/desktop/README.md" else "launch"
+            group_spec = descriptor(locator)["groups"][group]
+            target = group_spec.get("replacements", {}).get(name)
+            return (paths.select_owner(name, rules)[0] == "denied" and name not in tracked
+                    and not (root / name).exists() and not (root / name).is_symlink()
+                    and name in archived_bytes(root, group, locator)
+                    and (group == "other" or (target == "scripts/launch/" + name and target in tracked
+                         and (root / target).is_file() and paths.select_owner(target, rules)[0] == "owned")))
+        except (OSError, ValueError, KeyError):
+            return False
     if name == "SYSTEM_BOUNDARY.md":
         return _consolidated_historical_owner_verified(name, rules, tracked, root)
     if paths.select_owner(name, rules)[0] == "owned":

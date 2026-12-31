@@ -21,7 +21,12 @@ mod health;
 mod inventory;
 mod machine_failure;
 mod material_cloud;
+mod provider;
+pub use provider::{ModelPermit, provider_error_code};
+mod asr_binding;
 mod public_research;
+use asr_binding::AsrPolicy;
+mod vision_binding;
 use archeaxis_sidecar_protocol::worker::{
     MAX_FRAME_BYTES, Request, Response, decode_hello, decode_response,
 };
@@ -41,6 +46,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use vision_binding::VisionPolicy;
 
 /// Core根据用途选定的有限回答策略；不得以前端任意字符串放宽材料约束。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,9 +133,17 @@ pub fn require_material_local_transport(
     configuration: &archeaxis_domain::model_configuration::Resolved,
 ) -> Result<(), &'static str> {
     if configuration.purpose == archeaxis_domain::model_configuration::Purpose::Material
-        && configuration.profile.endpoint.starts_with("https://")
+        && (configuration.profile.endpoint.starts_with("https://")
+            || configuration.destination()
+                != archeaxis_domain::model_configuration::Destination::Local)
     {
         return Err("MATERIAL_CLOUD_NOT_ACTIVATED");
+    }
+    if configuration.profile.credential_ref.is_some() {
+        return Err("LOCAL_CREDENTIAL_NOT_SUPPORTED");
+    }
+    if !configuration.supports_generic_local() {
+        return Err("MODEL_PROVIDER_ROUTE_UNSUPPORTED");
     }
     Ok(())
 }
@@ -179,6 +193,7 @@ pub struct Executor {
     derived_slots: Arc<tokio::sync::Semaphore>,
     // Shared by all routers using this workspace executor. No response is cached.
     lesson_writes: Arc<tokio::sync::Mutex<LessonWrites>>,
+    model_slots: provider::ModelSlots,
 }
 impl Executor {
     /// Read launch policy only. No network, inventory probe or inference.
@@ -312,6 +327,7 @@ impl Executor {
             health_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             derived_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             lesson_writes: Default::default(),
+            model_slots: Default::default(),
         })
     }
 
@@ -573,10 +589,12 @@ impl Executor {
     ) -> Result<serde_json::Value, MachineFailure> {
         let response_format =
             archeaxis_domain::response_format::optional(response_format.as_ref())?;
+        let mut permit = None;
         if let Some(c) = &configuration {
             require_material_local_transport(c)?;
-            if c.profile.credential_ref.is_some() {
-                return Err("LOCAL_CREDENTIAL_NOT_SUPPORTED".into());
+            if response_format.is_some() && c.options.as_ref().is_some_and(|o| !o.has("structured"))
+            {
+                return Err("PROVIDER_UNSUPPORTED".into());
             }
             if model.as_deref() != Some(c.profile.model.as_str())
                 || max_tokens > c.profile.max_tokens
@@ -592,6 +610,7 @@ impl Executor {
                 .await
                 .map_err(|_| "MODEL_CONFIGURATION_UNAVAILABLE")?
                 .map_err(|_| "MODEL_CONFIGURATION_CHANGED")?;
+            permit = Some(self.model_permit(&c.profile_id, c.options.as_ref())?);
         }
         const MAX_CONTEXT: usize = 128_000;
         // Keep the existing --question argv protocol inside Windows command-line bounds.
@@ -644,6 +663,15 @@ impl Executor {
             }
             // 库存探测可能等待；期间被禁用后，不再准入新的回答worker。
             self.assert_machine_enabled(deadline, &cancel).await?;
+            if let Some(pinned) = configuration.clone() {
+                self.store
+                    .submit_wait(move |conn| {
+                        archeaxis_domain::model_configuration::assert_current(conn, &pinned)
+                    })
+                    .await
+                    .map_err(|_| "MODEL_CONFIGURATION_UNAVAILABLE")?
+                    .map_err(|_| "MODEL_CONFIGURATION_CHANGED")?;
+            }
         }
         let worker = self
             .worker_for("machine.answer")
@@ -652,6 +680,7 @@ impl Executor {
         let python = self.python.clone();
         let staging = self.staging.clone();
         tokio::task::spawn_blocking(move || -> Result<serde_json::Value, MachineFailure> {
+            let _permit = permit;
             if cancel.is_cancelled() {
                 return Err("machine worker cancelled".into());
             }
@@ -687,6 +716,15 @@ impl Executor {
                 command.env("ARCHEAXIS_MACHINE_ENDPOINT", &c.profile.endpoint);
                 command.env("ARCHEAXIS_MACHINE_MODEL", &c.profile.model);
                 command.env("ARCHEAXIS_MACHINE_PROTOCOL", &c.profile.protocol);
+                if let Some(options) = &c.options {
+                    command.env(
+                        "ARCHEAXIS_MACHINE_CONTEXT_TOKENS",
+                        options.context_tokens.to_string(),
+                    );
+                }
+            } else if let Some(effort) = std::env::var_os("ARCHEAXIS_MACHINE_REASONING_EFFORT") {
+                // Local launch policy never overrides a saved model configuration.
+                command.env("ARCHEAXIS_MACHINE_REASONING_EFFORT", effort);
             }
             for key in [
                 "TEMP",
@@ -1181,11 +1219,15 @@ impl Executor {
         let claimed = self
             .store
             .submit_wait(move |conn| {
-                attempts::claim_split(conn, &job, &id, deadline_ms, split, words)
+                attempts::claim_split(conn, &job, &id, deadline_ms, split, words).map(|req| {
+                    let vision = VisionPolicy::capture(conn, &req.capability);
+                    let asr = AsrPolicy::capture(conn, &req.capability);
+                    (req, vision, asr)
+                })
             })
             .await
             .map_err(|e| StartError::Other(e.to_string()))?;
-        let req = match claimed {
+        let (req, vision, asr) = match claimed {
             Ok(req) => req,
             Err(crate::jobs::JobError::CapabilityDisabled { capability, job }) => {
                 return Err(StartError::CapabilityDisabled { capability, job });
@@ -1204,49 +1246,92 @@ impl Executor {
             .submit_wait(move |conn| raw_objects::read(conn, &digest))
             .await
             .map_err(|e| e.to_string())?;
-        let result = match input {
-            Ok(input) => {
-                // R08: dispatch by the capability the claimed request carries.
-                let (worker, allow_site) = match self.worker_for(&req.capability) {
-                    Some(route) => route,
-                    None => {
-                        return Err(format!(
-                            "no worker registered for capability {}",
-                            req.capability
-                        )
-                        .into());
-                    }
-                };
-                let artifact_root = if matches!(
-                    req.capability.as_str(),
-                    "archive.inventory" | "media.video" | "text.extract" | "office.structure",
-                ) {
-                    crate::container::attempt_root(&self.staging, &req.job_id, req.attempt)
-                } else {
-                    self.staging.clone()
-                };
-                let staging = self.staging.clone();
-                let python = self.python.clone();
-                let request = serde_json::to_string(&req).map_err(|e| e.to_string())?;
-                let req_copy: Request =
-                    serde_json::from_str(&request).map_err(|e| e.to_string())?;
-                let cancel = cancel.clone();
-                tokio::task::spawn_blocking(move || {
-                    run_worker(
-                        &staging,
-                        &artifact_root,
-                        &python,
-                        &worker,
-                        &req_copy,
-                        &input,
-                        &cancel,
-                        allow_site,
-                    )
+        let (vision, permit) = match &vision {
+            VisionPolicy::Bound(resolved) => {
+                match self.model_permit(&resolved.profile_id, resolved.options.as_ref()) {
+                    Ok(permit) => (vision, Some(permit)),
+                    Err(reason) => (VisionPolicy::Unavailable(reason), None),
+                }
+            }
+            _ => (vision, None),
+        };
+        let selection = vision.clone();
+        let speech_selection = asr.clone();
+        let speech_capability = req.capability.clone();
+        let checked = if matches!(selection, VisionPolicy::Unrelated)
+            && matches!(speech_selection, AsrPolicy::Unrelated)
+        {
+            Ok(())
+        } else {
+            self.store
+                .submit_wait(move |conn| {
+                    selection
+                        .current(conn)
+                        .and_then(|_| speech_selection.current(conn, &speech_capability))
                 })
                 .await
-                .unwrap_or_else(|_| Err(Failure::Failed("worker execution thread failed".into())))
+                .map_err(|e| StartError::Other(e.to_string()))?
+        };
+        let result = if let Err(reason) = checked {
+            Err(Failure::Failed(reason.into()))
+        } else if let Some(reason) = vision
+            .caption_block(&req.capability)
+            .or_else(|| asr.transcribe_block(&req.capability))
+        {
+            Err(Failure::Failed(reason.into()))
+        } else {
+            match input {
+                Ok(input) => {
+                    // R08: dispatch by the capability the claimed request carries.
+                    let (worker, allow_site) = match self.worker_for(&req.capability) {
+                        Some(route) => route,
+                        None => {
+                            return Err(format!(
+                                "no worker registered for capability {}",
+                                req.capability
+                            )
+                            .into());
+                        }
+                    };
+                    let artifact_root = if matches!(
+                        req.capability.as_str(),
+                        "archive.inventory" | "media.video" | "text.extract" | "office.structure",
+                    ) {
+                        crate::container::attempt_root(&self.staging, &req.job_id, req.attempt)
+                    } else {
+                        self.staging.clone()
+                    };
+                    let staging = self.staging.clone();
+                    let python = self.python.clone();
+                    let request = serde_json::to_string(&req).map_err(|e| e.to_string())?;
+                    let req_copy: Request =
+                        serde_json::from_str(&request).map_err(|e| e.to_string())?;
+                    let cancel = cancel.clone();
+                    let worker_vision = vision.clone();
+                    let worker_asr = asr.clone();
+                    tokio::task::spawn_blocking(move || {
+                        // The existing shared permit lives until the owned process is reaped.
+                        let _permit = permit;
+                        run_worker(
+                            &staging,
+                            &artifact_root,
+                            &python,
+                            &worker,
+                            &req_copy,
+                            &input,
+                            &cancel,
+                            allow_site,
+                            &worker_vision,
+                            &worker_asr,
+                        )
+                    })
+                    .await
+                    .unwrap_or_else(|_| {
+                        Err(Failure::Failed("worker execution thread failed".into()))
+                    })
+                }
+                Err(e) => Err(Failure::Failed(format!("source validation: {e}"))),
             }
-            Err(e) => Err(Failure::Failed(format!("source validation: {e}"))),
         };
         match result {
             Ok((response, bytes)) => {
@@ -1265,6 +1350,10 @@ impl Executor {
                     if cancel.0.load(Ordering::Relaxed){
                         attempts::terminate(conn,&req,"cancelled","owner cancelled before commit").map_err(|e|e.to_string())?;
                         return Err("owner cancelled before commit".into());
+                    }
+                    if let Err(reason) = vision.current(conn).and_then(|_|asr.current(conn,&req.capability)) {
+                        attempts::terminate(conn,&req,"failed",reason).map_err(|e|e.to_string())?;
+                        return Err(reason.into());
                     }
                     let finished = if req.capability == "media.video" { attempts::finish_with_artifacts(conn,&req,&response,&bytes,&artifact_root) } else { attempts::finish(conn,&req,&response,&bytes) };
                     match finished {
@@ -1482,6 +1571,8 @@ fn run_worker(
     input: &[u8],
     cancel: &Cancellation,
     allow_site: bool,
+    vision: &VisionPolicy,
+    asr: &AsrPolicy,
 ) -> Result<(Response, Vec<Vec<u8>>), Failure> {
     let deadline = Instant::now() + Duration::from_millis(req.deadline_ms);
     check(deadline, cancel)?;
@@ -1501,6 +1592,8 @@ fn run_worker(
         command.arg("-S");
     }
     command.arg(worker).arg("--staging-root").arg(dir.path());
+    vision.configure(&mut command);
+    asr.configure(&mut command);
     // R15/F06: the attempt directory is temporary, so a worker that produces durable
     // transfer files (rendered PDF pages for the OCR route) is told where to put them;
     // the Core verifies those files later by digest. Only the routes that declare it
@@ -1786,11 +1879,41 @@ impl Executor {
         &self,
         request: serde_json::Value,
     ) -> Result<serde_json::Value, String> {
-        let config = self.document_check_config().ok_or("not_configured")?;
+        let full_config = request["config"].clone();
+        let selection_config = full_config.clone();
+        let selected = self
+            .store
+            .submit_wait(move |conn| {
+                archeaxis_domain::model_configuration::assert_document_check_current(
+                    conn,
+                    &selection_config,
+                )?;
+                archeaxis_domain::model_configuration::selected_document_check(conn)
+            })
+            .await
+            .map_err(|_| "execution_unavailable")?
+            .map_err(|_| "model_configuration_changed")?;
+        let mut worker_config = full_config.clone();
+        worker_config
+            .as_object_mut()
+            .ok_or("invalid_config")?
+            .remove("model_selection");
+        let config = if selected.is_some() {
+            serde_json::from_value::<DocumentCheckConfig>(worker_config.clone())
+                .map_err(|_| "invalid_config")?
+        } else {
+            let legacy = self.document_check_config().ok_or("not_configured")?;
+            if full_config != serde_json::to_value(&legacy).map_err(|_| "invalid_config")? {
+                return Err("config_identity_mismatch".into());
+            }
+            legacy
+        };
         config.validate().map_err(str::to_owned)?;
-        if request["config"] != serde_json::to_value(&config).map_err(|_| "invalid_config")? {
-            return Err("config_identity_mismatch".into());
-        }
+        let model_permit = selected
+            .as_ref()
+            .map(|model| self.model_permit(&model.profile_id, model.options.as_ref()))
+            .transpose()
+            .map_err(|_| "provider_busy")?;
         let worker = self
             .worker_for("machine.answer")
             .map(|(path, _)| path)
@@ -1801,6 +1924,7 @@ impl Executor {
             .as_object_mut()
             .ok_or("invalid_request")?
             .remove("egress_sha256");
+        wire_request["config"] = worker_config;
         let bytes = serde_json::to_vec(&wire_request).map_err(|_| "invalid_request")?;
         if bytes.len() > 512000 {
             return Err("input_exceeds_bound".into());
@@ -1837,6 +1961,7 @@ impl Executor {
         let runtime = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
+            let _model_permit = model_permit;
             let deadline = Instant::now() + Duration::from_secs(config.timeout_seconds + 20);
             let revalidate = || -> Result<(), String> {
                 let pending = request.clone();

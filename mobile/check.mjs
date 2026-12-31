@@ -1,13 +1,13 @@
 import {chromium} from 'playwright-core'
 import {execFileSync} from 'node:child_process'
-import {root,python,coreBin,browserOptions} from './check-env.mjs'
+import {root,python,coreBin,browserOptions,qaRoot,qaProfile} from './check-env.mjs'
 import {join} from 'node:path'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const lab='qa-'+Date.now()
-const out=join(root,'.project-local',lab)
+const out=join(qaRoot,lab)
 mkdirSync(out,{recursive:true})
 execFileSync(python,[join(root,'mobile/fixture.py'),out])
 const report={lab,platform:process.platform,node:process.version,events:[],shots:[]}
@@ -25,7 +25,7 @@ const origin='http://127.0.0.1:'+port+'/'
 const errors=[],external=[]
 let ctx,p
 async function launch(offline=false,limited=false){
-  ctx=await chromium.launchPersistentContext(join(out,'chrome'),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN'})
+  ctx=await chromium.launchPersistentContext(qaProfile(),{...browserOptions(),headless:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,offline,locale:'zh-CN'})
   report.chrome=ctx.browser().version()
   ctx.setDefaultTimeout(6000)
   p=ctx.pages()[0]||await ctx.newPage()
@@ -43,7 +43,7 @@ async function launch(offline=false,limited=false){
   await p.goto(origin)
   await p.locator('h1').waitFor()
 }
-const act=a=>p.locator('[data-a="'+a+'"]').first().click()
+const act=async a=>{await p.locator('[data-a="'+a+'"]').first().click();if(a==='theme'){const black=await p.locator('html').getAttribute('data-theme')==='dark';await p.locator('#appearance-mode').selectOption(black?'white':'black');await p.locator('#appearance-save').click();await p.locator('#appearance-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>document.documentElement.dataset.mobileWallpaperReady==='true')}}
 const visible=s=>p.getByText(s,{exact:false}).first().waitFor()
 async function shot(name,width=390){
   await p.setViewportSize({width,height:width===320?700:844})
@@ -59,11 +59,15 @@ async function shot(name,width=390){
     const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
     return {hash,theme:document.documentElement.dataset.theme,width:rect.width,height:rect.height,
       fits:rect.left>=(back?.right??head.left)&&rect.right<=tools.left&&rect.top>=head.top&&rect.bottom<=head.bottom,
-      filter:getComputedStyle(img).filter}
+      filter:getComputedStyle(img).filter,clear:[img,img.parentElement].every(el=>{
+        const s=getComputedStyle(el)
+        return s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.backgroundImage==='none'&&s.boxShadow==='none'&&!el.hasAttribute('data-aaos-wall-readable')
+      })}
   })
-  assert.equal(logo.hash,'07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb')
-  assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*174/592)<1)
-  assert.equal(logo.filter,logo.theme==='dark'?'brightness(0) invert(1)':'brightness(0)')
+  assert.equal(logo.hash,'605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f')
+  assert.ok(logo.fits&&logo.width>=142&&Math.abs(logo.height-logo.width*557/1772)<1)
+  assert.equal(logo.filter,'none')
+  assert.equal(logo.clear,true)
   const cards=await p.locator('.cards .card').evaluateAll(buttons=>buttons.map(button=>{
     const rect=tag=>button.querySelector(tag).getBoundingClientRect()
     return [button.getBoundingClientRect().bottom,rect('img').top,rect('strong').top,rect('small').bottom]
@@ -85,10 +89,29 @@ async function download(action){
   return readFileSync(path)
 }
 async function clearToast(){await p.locator('#toast:empty').waitFor({state:'attached',timeout:7500})}
+async function assertCaptureProblem(message){
+  const outcome=await p.evaluate(()=>{
+    const main=document.querySelector('main').getBoundingClientRect()
+    const button=document.querySelector('#capture [data-a="capture"]')
+    const problem=document.querySelector('#capture [role="alert"]')
+    const visible=el=>{
+      if(!el)return false
+      const r=el.getBoundingClientRect()
+      return r.width>0&&r.height>0&&r.top>=main.top-1&&r.bottom<=main.bottom+1&&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }
+    return {width:innerWidth,action:visible(button)&&!button.disabled,alert:visible(problem),
+      separate:!!problem&&problem.getBoundingClientRect().top>=button.getBoundingClientRect().bottom-1,
+      message:problem?.textContent,toast:document.querySelector('#toast').textContent}
+  })
+  assert.equal(outcome.toast,'','a floating notice must not cover a failed save')
+  assert.ok(outcome.message?.includes(message)&&outcome.action&&outcome.alert&&outcome.separate,
+    'save and its inline explanation must both remain visible at '+outcome.width)
+}
 try{
   console.log(out)
   await launch()
-  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
   await shot('empty')
   await shot('empty-narrow',320)
   await act('theme')
@@ -156,6 +179,23 @@ try{
     assert.deepEqual(core('copy',op,item,'1'),copies[n])
   }
   record('four real worker jobs, both V1 copies still resolve')
+  await act('resources')
+  await p.waitForFunction(()=>document.querySelectorAll('.resource-tile').length===6)
+  await p.fill('#resource-search','月球引力')
+  assert.equal(await p.locator('.resource-tile').count(),3)
+  // Offline restarts replace the page. Bind each lookup to the live profile.
+  const versionOne=()=>p.locator('.resource-tile').filter({hasText:'阅读副本 V1'})
+  await versionOne().press('Enter')
+  await p.locator('#resource-dialog[open]').waitFor()
+  await act('resource-star')
+  await p.locator('[data-a=resource-star][aria-pressed=true]').waitFor()
+  await act('resource-read');await visible('正在读 V1');await visible('第 1 条字幕')
+  assert.equal(await p.inputValue('#versions'),'1')
+  await act('back');await versionOne().waitFor()
+  assert.equal(await p.inputValue('#resource-search'),'月球引力')
+  assert.equal(await versionOne().evaluate(e=>document.activeElement===e),true)
+  assert.equal(core('current').status,'no_place')
+  record('Resources lists two originals and four independent real Core versions; a fixed V1 opens without changing desktop progress')
   await act('home');await act('learn')
   await act('read:'+op+':0:2')
   await visible('原件 · 第 1 / 2 页')
@@ -183,9 +223,14 @@ try{
   await visible('正在读 V1')
   await act('next')
   await visible('第 2 条字幕')
+  assert.ok(await p.evaluate(()=>document.activeElement.matches('.controls button:enabled')))
+  const guardsUnload=()=>p.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  assert.equal(await guardsUnload(),false)
   await p.fill('#annotation','两次涨潮之间相隔多久？')
+  assert.equal(await guardsUnload(),true)
   await act('bookmark')
   await visible('上次读到')
+  assert.equal(await guardsUnload(),false)
   await clearToast()
   await shot('return')
   await ctx.close()
@@ -230,6 +275,24 @@ try{
   assert.throws(()=>core('copy',op,'1','1'),/ticket_revoked/)
   await clearToast()
   await shot('revoked',320)
+  await act('resources')
+  await p.selectOption('#resource-section','stars')
+  await versionOne().waitFor()
+  assert.equal(await p.locator('.resource-tile').count(),1)
+  await versionOne().click();await visible('已有副本仍留在手机')
+  await act('resource-close')
+  await p.selectOption('#resource-section','all')
+  await p.fill('#resource-search','两次涨潮之间')
+  const annotationTile=p.locator('.resource-tile').filter({hasText:'批注 · V1'})
+  await annotationTile.click()
+  await p.locator('#resource-dialog[open]').waitFor()
+  assert.equal((await p.locator('#resource-dialog').innerText()).split('两次涨潮之间相隔多久？').length,2)
+  await act('resource-read')
+  await visible('第 2 条字幕');await visible('正在读 V1')
+  assert.equal(await p.inputValue('#annotation'),'两次涨潮之间相隔多久？')
+  assert.equal(await p.inputValue('#versions'),'1')
+  assert.throws(()=>core('copy',op,'1','1'),/ticket_revoked/)
+  record('Revocation kept only the locally saved fixed V1 reference and annotation position; desktop copy requests still fail')
   await act('home');await act('resume');await visible('第 2 条字幕')
   await act('home');await act('collect')
   await p.locator('#files').setInputFiles({name:'太大.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(8*1024*1024+1)})
@@ -259,12 +322,51 @@ try{
   await p.fill('#note','保留这条未保存的说明')
   await act('capture')
   await visible('存储空间不足')
+  await assertCaptureProblem('存储空间不足')
+  await p.screenshot({path:join(out,'quota-action-wide.png'),animations:'disabled'})
   assert.equal(await p.inputValue('#note'),'保留这条未保存的说明')
   await shot('quota',320)
+  await act('capture')
+  await visible('存储空间不足')
+  await assertCaptureProblem('存储空间不足')
+  assert.equal(await p.inputValue('#note'),'保留这条未保存的说明')
+  assert.equal(await p.locator('#files').evaluate(el=>el.files[0].name),'容量检查.pdf')
+  await p.screenshot({path:join(out,'quota-action.png'),animations:'disabled'})
   await act('home');await act('resume');await visible('第 2 条字幕')
   await ctx.close()
   await launch(true);await act('resume');await visible('第 2 条字幕')
   record('Chrome quota override: failed write retained form and previous IndexedDB bookmark')
+  // Two offline documents share one IndexedDB queue. The stale form keeps
+  // its live File and text values until an explicit second save succeeds.
+  await act('home');await act('collect')
+  const second=await ctx.newPage()
+  second.on('pageerror',e=>errors.push(String(e)))
+  second.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(origin))external.push(r.url())})
+  await second.goto(origin)
+  await second.locator('[data-a="collect"]').first().click()
+  await p.locator('#files').setInputFiles({name:'双窗原件.srt',mimeType:'text/plain',buffer:readFileSync(join(out,names[1]))})
+  await p.fill('#url','https://example.org/local-copy')
+  await p.fill('#note','保存我这一页的说明')
+  await second.fill('#note','先保存另一个窗口')
+  await second.locator('[data-a="capture"]').click()
+  await second.getByText('手机已保存',{exact:true}).waitFor()
+  const queueIds=()=>p.evaluate(async()=> (await(await import('/exchange.js')).readState()).ops.map(op=>op.id))
+  const newer=await queueIds()
+  await act('capture')
+  await visible('草稿仍在本页')
+  await assertCaptureProblem('草稿仍在本页')
+  assert.deepEqual(await queueIds(),newer)
+  assert.equal(await p.inputValue('#note'),'保存我这一页的说明')
+  assert.equal(await p.inputValue('#url'),'https://example.org/local-copy')
+  assert.equal(await p.locator('#files').evaluate(el=>el.files[0].name),'双窗原件.srt')
+  assert.equal(await guardsUnload(),true)
+  await act('capture');await visible('手机已保存 · 待发')
+  const finalIds=await queueIds()
+  assert.deepEqual(finalIds.slice(1),newer)
+  assert.ok(!newer.includes(finalIds[0]))
+  assert.equal(await guardsUnload(),false)
+  await second.close()
+  record('Two offline windows kept the newer queue and appended the intact draft only after explicit retry')
   assert.deepEqual(external,[])
   assert.deepEqual(errors,[])
   report.passed=true

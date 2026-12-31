@@ -85,7 +85,7 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     render(<FirstUseGuide onPage={vi.fn()}/>); act(() => requestFirstUseGuide());
     expect(screen.getByRole("heading", { name: "发现全部能力与蓝图" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "完成引导" })).toBeDisabled();
-    expect(screen.getByText("1 / 10 步已手动记录")).toBeInTheDocument();
+    expect(screen.getByText("1 / 9 步已手动记录 · 蓝图可选")).toBeInTheDocument();
     fireEvent.keyDown(dialog(), { key: "Escape" }); await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -94,7 +94,7 @@ describe("first-use guide UI progress (SIMULATED; no business success qualificat
     await screen.findByRole("dialog", { name: "首次使用引导" });
     const start=within(screen.getByRole("region",{name:"先完成一次真实保存"}));
     expect(start.getByRole("button",{name:"带我操作：导入、阅读与保存"})).toBeEnabled();
-    expect(start.getByText("离线也能用，请自行选择文件并保存。")).toBeVisible();
+    expect(start.getByText("离线也能用，请自行选择文件并保存；也可在资料库直接新建笔记。")).toBeVisible();
     fireEvent.click(screen.getByText("查看完整10步流程参考"));
     for (const step of FIRST_USE_STEPS) {
       fireEvent.click(within(screen.getByRole("navigation", { name: "引导步骤" })).getByRole("button", { name: step.label }));
@@ -128,11 +128,11 @@ it("keeps protected settings behind the navigation decision without completing a
   });
   render(<FirstUseGuide onPage={onPage} onSettingsSection={onSettingsSection} autoOpen={false} />);
   act(() => requestFirstUseGuide());
-  await user.click(within(dialog()).getByRole("button",{name:"打开模型与匹配"}));
+  await user.click(within(dialog()).getByRole("button",{name:"打开模型与连接"}));
   expect(dialog()).toBeVisible();
   expect(within(dialog()).getByText(/当前页面暂未切换/)).toBeVisible();
   mode="pending";
-  await user.click(within(dialog()).getByRole("button",{name:"打开模型与匹配"}));
+  await user.click(within(dialog()).getByRole("button",{name:"打开模型与连接"}));
   expect(onSettingsSection.mock.calls.at(-1)?.[0]).toBe("models");
   expect(dialog()).toBeVisible();
   act(() => accept?.());
@@ -162,4 +162,38 @@ it("keeps the guide start visible and leaves the complete reference collapsed",a
   await user.click(reference);
   expect(details).not.toHaveAttribute("open");
   expect(reference).toHaveFocus();
+});
+
+it("makes independent study and storage explicit without advancing the checklist on navigation", async () => {
+  localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY,JSON.stringify({version:1,shown:true,current:4,completed:[]}));
+  const user=userEvent.setup(),onPage=vi.fn().mockReturnValue(true);
+  render(<FirstUseGuide onPage={onPage} autoOpen={false}/>);
+  act(()=>requestFirstUseGuide());
+  expect(within(dialog()).getByText("资料、笔记、经验与灵感可独立保存；学习路径可选。")).toBeVisible();
+  expect(within(dialog()).getByText("按需阅读知识、选课程、练习或讲解。")).toBeVisible();
+  await user.click(within(dialog()).getByText("核对结果与名词说明",{selector:"summary"}));
+  expect(within(dialog()).getByText("已接纳且仍有效的知识可直接练习，无需课程或 AI。展示过内容不等于掌握。")).toBeVisible();
+  expect(within(dialog()).getByRole("checkbox")).not.toBeChecked();
+  await user.click(within(dialog()).getByRole("button",{name:"打开学习库"}));
+  expect(onPage).toHaveBeenCalledWith("06");
+  expect(screen.queryByRole("dialog",{name:"首次使用引导"})).toBeNull();
+  expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!)).toMatchObject({current:4,completed:[]});
+});
+
+it("finishes required steps without visiting or marking the optional capability blueprint, and retains explicit route",async()=>{
+ const completed=FIRST_USE_STEPS.filter(step=>step.id!=="discover").map(step=>step.id);
+ localStorage.setItem(FIRST_USE_GUIDE_STORAGE_KEY,JSON.stringify({version:1,shown:true,current:8,completed}));
+ const onPage=vi.fn();
+ render(<FirstUseGuide onPage={onPage} autoOpen={false}/>);act(()=>requestFirstUseGuide());
+ expect(screen.getByText("9 / 9 步已手动记录 · 蓝图可选")).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"完成引导"}));
+ expect(screen.queryByRole("dialog")).toBeNull();
+ expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual(completed);
+ act(()=>requestFirstUseGuide());
+ fireEvent.click(screen.getByRole("button",{name:"查看可选参考"}));
+ expect(screen.getByText("可选参考",{selector:".first-use-guide-eyebrow"})).toBeVisible();
+ expect(screen.getByRole("checkbox")).not.toBeChecked();
+ fireEvent.click(screen.getByRole("button",{name:"打开完整能力目录"}));
+ expect(onPage).toHaveBeenCalledWith("17");
+ expect(JSON.parse(localStorage.getItem(FIRST_USE_GUIDE_STORAGE_KEY)!).completed).toEqual(completed);
 });

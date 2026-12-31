@@ -1,0 +1,23 @@
+.aaos-motion-cue {
+  display:inline-grid;
+  place-items:center;
+  inline-size:20px;
+  block-size:20px;
+  flex:none;
+  line-height:1;
+  vertical-align:middle;
+  pointer-events:none;
+}
+.aaos-motion-cue > svg {grid-area:1/1;display:block;overflow:visible;fill:none}
+.companion-character-identity .companion-character-state .aaos-motion-cue {margin-inline-end:4px}
+.appearance-sample-heading button .aaos-motion-cue {inline-size:24px;block-size:24px}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  html:not([data-optical-motion=off]) .aaos-motion-cue[data-motion=on] {
+    &[data-state=working] circle {animation:aaos-dot-pulse .95s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    &[data-state=working] circle:nth-child(2) {animation-delay:.12s}
+    &[data-state=working] circle:nth-child(3) {animation-delay:.24s}
+    &:is([data-state=confirmed],[data-state=nearby],[data-cue=panel]) svg {animation:aaos-cue-ack .25s cubic-bezier(.2,.8,.32,1.25)}
+  }
+}
+@keyframes aaos-dot-pulse {0%,60%,100%{opacity:.55;transform:none}30%{opacity:1;transform:translateY(-2px)}}
+@keyframes aaos-cue-ack {from{opacity:.55;scale:.86}to{opacity:1;scale:1}}

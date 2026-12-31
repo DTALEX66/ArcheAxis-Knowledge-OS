@@ -1091,6 +1091,7 @@ fn validate(state: &State) -> Result<(), Error> {
                 | "20"
                 | "21"
                 | "22"
+                | "23"
         ) {
             return Err(Error::Invalid("unknown UI page"));
         }

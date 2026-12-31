@@ -164,6 +164,8 @@ async function readStored(document: DocumentDto, id: string): Promise<StoredEdit
   return stored(document, record);
 }
 
+export { ATTRIBUTE as EDITABLE_PPTX_ATTRIBUTE, readStored as readEditablePptxCourse };
+
 export async function reopenEditablePptxCourse(id: string): Promise<StoredEditablePptxCourse> {
   return readStored(await coreCommand<DocumentDto>("document_get", { document_id: id }), id);
 }

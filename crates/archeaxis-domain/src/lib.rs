@@ -39,6 +39,7 @@ pub mod openmaic_quiz;
 pub mod openmaic_quiz_actions;
 pub mod openmaic_slide;
 pub mod openmaic_slide_actions;
+pub mod personal_resources;
 pub mod relation_projection;
 pub mod relation_proposal;
 pub mod relation_provenance;

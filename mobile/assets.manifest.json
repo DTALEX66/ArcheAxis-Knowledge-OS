@@ -2,7 +2,7 @@
   "schema": "aaos.mobile-assets/v1",
   "contract": "docs/current/AAOS-MOBILE-ASSET-CONTRACT.md",
   "owner": "DOT/MUSE",
-  "note": "Provider contract and shared brand are DSH-owned; the six mobile visual slots under mobile/assets/ are DOT/MUSE-owned. Fill visuals per docs/current/AAOS-MOBILE-ASSET-CONTRACT.md; while slots are missing the mobile server fails closed and serves nothing.",
+  "note": "Current PC authority-derived seven fixed mobile visuals; no retired original bytes. Fail closed on any missing slot. See mobile/desktop-appearance-assets.json.",
   "authority": {
     "registry": "docs/current/AAOS-UI-AUTHORITY.json",
     "decision": "OWNER-SIDEGLASS-AUTHORITY-20261225",
@@ -10,11 +10,75 @@
     "version": "20261225-sideglass-owner"
   },
   "brand": {
-    "url": "/brand.svg",
-    "path": "frontend/src/assets/brand/AAOS-2.svg",
-    "bytes": 18083,
-    "sha256": "07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb",
-    "media_type": "image/svg+xml"
+    "url": "/brand-icon.png",
+    "path": "src-tauri/icons/icon.png",
+    "bytes": 667368,
+    "sha256": "8e2a2f8122446c63d8d81a0924d5c1d6f7aca84e13bc61fb9e358515bc132480",
+    "media_type": "image/png",
+    "render": {
+      "url": "/brand-glass.png",
+      "path": "frontend/src/assets/brand/AAOS-Lockup.png",
+      "bytes": 1619139,
+      "sha256": "605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f",
+      "media_type": "image/png"
+    }
   },
-  "visuals": []
+  "visuals": [
+    {
+      "key": "lake",
+      "url": "/lake.webp",
+      "path": "mobile/assets/lake.webp",
+      "bytes": 1179220,
+      "sha256": "59c9acb2110f77e706780fb2f7fa2c4cc7829273958b1464a202a160589ef428",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "sea",
+      "url": "/sea.webp",
+      "path": "mobile/assets/sea.webp",
+      "bytes": 1768636,
+      "sha256": "e6586d880b60d38a7ae681f32ce2c0df4744b43d8def03a013d04c3e213ba731",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "night",
+      "url": "/night.webp",
+      "path": "mobile/assets/night.webp",
+      "bytes": 1689526,
+      "sha256": "883ac2a8ab5c76fed3957f9676dbf0cb71a9af3976296e120c2a3df2f3839003",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "arch",
+      "url": "/arch.webp",
+      "path": "mobile/assets/arch.webp",
+      "bytes": 24062,
+      "sha256": "158cf5354f8e471d63d289c3e5ec7b60e7da10f77fdb35d01940b7cdebd7c3c6",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "wave",
+      "url": "/wave.webp",
+      "path": "mobile/assets/wave.webp",
+      "bytes": 21364,
+      "sha256": "5d5df32c7b5aef9ae1ad664b410dcc7d4b88243d547aec37c690d1b24f1cd583",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "leaf",
+      "url": "/leaf.webp",
+      "path": "mobile/assets/leaf.webp",
+      "bytes": 15492,
+      "sha256": "8bdecfb757fbf61dcf5c9fc5f17950e9e94790ef0f9975b880e5c9cf56ebc254",
+      "media_type": "image/webp"
+    },
+    {
+      "key": "city",
+      "url": "/city.webp",
+      "path": "mobile/assets/city.webp",
+      "bytes": 19976,
+      "sha256": "da8a57f5c064c59e2017da36a276b95fd4f95100c3a537263fdea6fe916cdfb1",
+      "media_type": "image/webp"
+    }
+  ]
 }

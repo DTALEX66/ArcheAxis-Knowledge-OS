@@ -9,8 +9,8 @@ mod anchor_resolution;
 pub mod ask;
 pub mod capabilities;
 mod documents;
-mod external_context;
 pub mod extensions;
+mod external_context;
 mod failure_log;
 mod format_qualification;
 mod ingest_batches;
@@ -19,14 +19,17 @@ mod knowledge_ledger;
 pub mod launch;
 mod layout;
 mod machine_governance;
+mod material_reviews;
+mod mobile_material;
+pub mod mobile_packet;
 mod ocr_locator;
 mod pdf_locator;
+mod personal_resources;
 pub mod project_handoff;
 mod project_handoff_preview;
 pub mod project_observer;
 mod provider_learning;
 mod reading_place;
-mod material_reviews;
 mod research_experiment;
 pub mod runtime;
 pub mod session_shutdown;
@@ -105,29 +108,53 @@ pub(crate) fn projections_base(state: Store, manual_receipts: bool) -> Router {
             post(external_context::receive),
         )
         .layer(axum::extract::DefaultBodyLimit::max(65536));
+    let mobile_body_limit = axum::extract::DefaultBodyLimit::max(mobile_material::MAX_BODY);
     let ui_routes = Router::new()
-        .route("/api/v1/reading-place", get(reading_place::read).put(reading_place::write).layer(axum::extract::DefaultBodyLimit::max(4096)))
-        .route("/api/v1/material-reviews/read", post(material_reviews::read).layer(axum::extract::DefaultBodyLimit::max(4096)))
-        .route("/api/v1/material-reviews/record", post(material_reviews::record).layer(axum::extract::DefaultBodyLimit::max(65536)))
+        .route(
+            "/api/v1/personal-resources/query",
+            post(personal_resources::query).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
+        .route(
+            "/api/v1/personal-resources/preview",
+            post(personal_resources::preview).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
+        .route(
+            "/api/v1/personal-resources/organize",
+            post(personal_resources::organize).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
+        .route(
+            "/api/v1/mobile/materials",
+            post(mobile_material::handle).layer(mobile_body_limit),
+        )
+        .route(
+            "/api/v1/reading-place",
+            get(reading_place::read)
+                .put(reading_place::write)
+                .layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/api/v1/material-reviews/read",
+            post(material_reviews::read).layer(axum::extract::DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/api/v1/material-reviews/record",
+            post(material_reviews::record).layer(axum::extract::DefaultBodyLimit::max(65536)),
+        )
         .route(
             "/api/v1/research/experiments",
-            post(research_experiment::create)
-                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+            post(research_experiment::create).layer(axum::extract::DefaultBodyLimit::max(16_384)),
         )
         .route(
             "/api/v1/research/experiments/run",
-            post(research_experiment::run)
-                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+            post(research_experiment::run).layer(axum::extract::DefaultBodyLimit::max(16_384)),
         )
         .route(
             "/api/v1/research/experiments/read",
-            post(research_experiment::read)
-                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+            post(research_experiment::read).layer(axum::extract::DefaultBodyLimit::max(16_384)),
         )
         .route(
             "/api/v1/research/experiments/list",
-            post(research_experiment::list)
-                .layer(axum::extract::DefaultBodyLimit::max(16_384)),
+            post(research_experiment::list).layer(axum::extract::DefaultBodyLimit::max(16_384)),
         )
         .route(
             "/api/v1/workspace/operation-failures/read",
@@ -3196,12 +3223,10 @@ async fn job_receipt(
                         });
                     }
                     Err(_) => {
-                        return job_error_response(
-                            jobs::JobError::CapabilitySettingsUnavailable {
-                                capability: capability.to_string(),
-                                job: job_id.clone(),
-                            },
-                        );
+                        return job_error_response(jobs::JobError::CapabilitySettingsUnavailable {
+                            capability: capability.to_string(),
+                            job: job_id.clone(),
+                        });
                     }
                 }
             }

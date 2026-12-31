@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CanonicalAiJourneySpace } from "../spaces/CanonicalAiJourneySpace";
 import type { ContextConsumptionDto, ContextGrantDto, DocumentDto } from "../api/generated/core-contract";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 vi.mock("../components/MachineEvaluationPanel",()=>({MachineEvaluationPanel:()=>null}));
-vi.mock("../components/MachineAnswerPanel",()=>({MachineAnswerPanel:(props:{knowledgeId:string;contextGrant?:ContextConsumptionDto;retestContextGrant?:ContextConsumptionDto;onTask?:(id:string)=>void;onCandidate?:(id:string)=>void})=><section aria-label="scoped panel"><span>原知识 {props.knowledgeId}</span><span>回答授权 {props.contextGrant?.document_id??"无"}</span><span>复测授权 {props.retestContextGrant?.document_id??"无"}</span><button onClick={()=>props.onCandidate?.("correction1")}>模拟实际候选读回</button><button onClick={()=>props.onTask?.("task1")}>模拟实际任务读回</button><button>读取既有历史</button></section>}));
+vi.mock("../components/MachineAnswerPanel",()=>({MachineAnswerPanel:(props:{knowledgeId:string;answerHold?:boolean;retestHold?:boolean;assetScoped?:boolean;contextGrant?:ContextConsumptionDto;retestContextGrant?:ContextConsumptionDto;onTask?:(id:string)=>void;onCandidate?:(id:string)=>void})=><section aria-label="scoped panel" data-answer-hold={!!props.answerHold} data-retest-hold={!!props.retestHold} data-asset-scoped={!!props.assetScoped}><span>原知识 {props.knowledgeId}</span><span>回答授权 {props.contextGrant?.document_id??"无"}</span><span>复测授权 {props.retestContextGrant?.document_id??"无"}</span><button onClick={()=>props.onCandidate?.("correction1")}>模拟实际候选读回</button><button onClick={()=>props.onTask?.("task1")}>模拟实际任务读回</button><button>读取既有历史</button></section>}));
 const hash="a".repeat(64);
 function document(id:string,knowledge="k1",changes:Partial<ContextGrantDto>={}):DocumentDto{return {context_grant_access:{workspace_id:"workspace_one",restore_epoch:"initial",fenced:false},document_id:id,version:2,title:id,content_sha256:hash,source_id:null,source_revision:null,text_projection:"正文",blocks:[],editor_json:{type:"doc",content:[],attrs:{ownerUnknown:{retained:true},archeaxis_context_grant:{schema:"archeaxis.context-grant/v1",purpose:"项目问题",consumer:"local-machine",operations:["answer","retest"],knowledge_id:knowledge,provenance:[],authorization_basis:"真人明确允许",expires_at:null,state:"granted",...changes}}}};}
 const snap=(id:string):ContextConsumptionDto=>({document_id:id,version:2,content_sha256:hash,purpose:"项目问题"});
@@ -23,10 +23,13 @@ beforeEach(()=>{bridge.call.mockReset();});
   const user=userEvent.setup();
   render(<CanonicalAiJourneySpace/>);
   expect(await screen.findByRole("alert")).toHaveTextContent("授权列表读取失败");
+  const recovery=screen.getByRole("group",{name:"读取与恢复授权列表"});
+  expect(within(recovery).getByRole("alert")).toHaveTextContent("授权列表读取失败");
+  expect(within(recovery).getByRole("button",{name:"查看诊断：授权列表读取失败"})).toHaveTextContent("查看诊断");
   expect(screen.getByText("找回历史回答与人工评测")).toBeVisible();
   expect(screen.getByRole("list",{name:"当前任务进度"}).querySelector('[aria-current="step"]')).toHaveTextContent("准备回答");
   await user.click(screen.getByRole("button",{name:"刷新上下文列表"}));
-  expect(await screen.findByText("请先在项目记忆页授权。")).toBeVisible();
+  expect(await screen.findByText("先在「授权上下文」选择知识，确认用途和使用范围。只保存草稿不会授权。")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["machine_contexts_list","machine_contexts_list"]);
  });
@@ -95,7 +98,7 @@ beforeEach(()=>{bridge.call.mockReset();});
  });
  it("keeps the next actions visible without placeholder grant snapshots",async()=>{
   fixture([]);const onOpenContext=vi.fn();render(<CanonicalAiJourneySpace onOpenContext={onOpenContext}/>);
-  expect(await screen.findByText("请先在项目记忆页授权。")).toBeVisible();
+  expect(await screen.findByText("先在「授权上下文」选择知识，确认用途和使用范围。只保存草稿不会授权。")).toBeVisible();
   expect(screen.queryByRole("region",{name:/授权快照/})).not.toBeInTheDocument();
   const optional=screen.getByText("附加 AI 资产授权（可选）");
   expect(optional.closest("details")).not.toHaveAttribute("open");
@@ -173,6 +176,25 @@ beforeEach(()=>{bridge.call.mockReset();});
   await user.click(await screen.findByRole("button",{name:"选择原知识授权 original"}));expect(await screen.findByText("回答授权 original")).toBeInTheDocument();
   await user.click(screen.getByRole("button",{name:"模拟实际候选读回"}));await user.click(screen.getByRole("button",{name:"选择纠正候选授权 corrected"}));expect(await screen.findByText("复测授权 corrected")).toBeInTheDocument();expect(screen.getByText("回答授权 original")).toBeInTheDocument();
  });
+ it("refreshes the retained selector after revocation and keeps the old answer in history",async()=>{
+  const docs=[document("lighting")];
+  fixture(docs);
+  const app=render(<CanonicalAiJourneySpace active/>);
+  const user=userEvent.setup();
+  await user.click(await screen.findByRole("button",{name:"选择原知识授权 lighting"}));
+  await screen.findByText("回答授权 lighting");
+  app.rerender(<CanonicalAiJourneySpace active={false}/>);
+  docs[0]={...document("lighting","k1",{state:"revoked"}),version:3,content_sha256:"c".repeat(64)};
+  app.rerender(<CanonicalAiJourneySpace active/>);
+  expect(await screen.findByText("已撤回（当前 v3）")).toBeVisible();
+  expect(screen.getByText(/lighting · 第 3 版 · 与已选版本不同/)).toBeVisible();
+  expect(screen.getByText("回答授权 无")).toBeVisible();
+  expect(screen.getByRole("button",{name:"读取既有历史"})).toBeEnabled();
+  await user.click(screen.getByRole("button",{name:"核对当前版本 lighting"}));
+  expect(await screen.findByRole("button",{name:"查看撤回记录 lighting"})).toBeVisible();
+  expect(screen.getByText("回答授权 无")).toBeVisible();
+  expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+ });
  it.each(["version","digest"])("rejects a changed list pin (%s), including when both grants remain valid",async(field)=>{
   const docs=[{...document("listed"),version:1}];
   fixture(docs);render(<CanonicalAiJourneySpace/>);const user=userEvent.setup();
@@ -187,7 +209,8 @@ beforeEach(()=>{bridge.call.mockReset();});
   await user.click(screen.getByRole("button",{name:"刷新上下文列表"}));
   await waitFor(()=>expect(screen.queryByText("正在读取授权…")).not.toBeInTheDocument());
   expect(screen.getByText("回答授权 无")).toBeInTheDocument();
-  await user.click(screen.getByRole("button",{name:"选择原知识授权 listed"}));
+  expect(screen.getByText(/与已选版本不同/)).toBeVisible();
+  await user.click(screen.getByRole("button",{name:"核对当前版本 listed"}));
   expect(await screen.findByText("回答授权 listed")).toBeInTheDocument();
   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
  });
@@ -264,6 +287,71 @@ beforeEach(()=>{bridge.call.mockReset();});
   expect(view).not.toHaveTextContent(/本机允许|已授权/);
   expect(screen.getByRole("button",{name:"检查授权是否仍有效"})).toBeEnabled();
  });
+  it("does not fall back to a knowledge-only answer on failed asset handoff without explicit cancellation",async()=>{
+   fixture([document("first")]);
+   const read=bridge.call.getMockImplementation()!;
+   bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>
+     op==="document_get"&&p.document_id==="asset-grant"?Promise.reject(new Error("SIMULATED offline")):read(op,p));
+   const user=userEvent.setup();
+   const ui=render(<CanonicalAiJourneySpace initialConsumption={snap("first")}/>);
+   await screen.findByText("回答授权 first");
+   const panel=screen.getByRole("region",{name:"scoped panel"});
+   const request={request_id:"asset-request",asset:{document_id:"asset",version:1,content_sha256:hash},
+     grant:{document_id:"asset-grant",version:2,content_sha256:hash},purpose:"可选阅读",consumer:"local-machine",operation:"answer"} as const;
+   ui.rerender(<CanonicalAiJourneySpace initialConsumption={snap("first")} initialAssetConsumption={request}/>);
+   await screen.findByRole("button",{name:"重试回答资产授权"});
+   expect(panel).toHaveAttribute("data-answer-hold","true");
+   expect(panel).toHaveAttribute("data-retest-hold","false");
+   expect(panel).toHaveAttribute("data-asset-scoped","true");
+   expect(screen.getByText("附加 AI 资产授权 · 待核对")).toBeVisible();
+   await user.click(screen.getByRole("button",{name:"取消回答资产选择"}));
+   expect(panel).toHaveAttribute("data-answer-hold","false");
+   expect(panel).toHaveAttribute("data-asset-scoped","false");
+   expect(panel).toHaveTextContent("回答授权 first");
+   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+  });
+  it("binds an explicit retest visit without reloading an earlier original over the user's current choice",async()=>{
+   fixture([document("first"),document("second","k2"),document("retest","correction1")]);
+   const user=userEvent.setup();
+   const ui=render(<CanonicalAiJourneySpace contextSelection={{slot:"original",sequence:1,snapshot:snap("first")}}/>);
+   await screen.findByText("回答授权 first");
+   await user.click(screen.getByRole("button",{name:"选择原知识授权 second"}));
+   await screen.findByText("回答授权 second");
+   await user.click(screen.getByRole("button",{name:"模拟实际候选读回"}));
+   bridge.call.mockClear();
+   ui.rerender(<CanonicalAiJourneySpace contextSelection={{slot:"corrected",sequence:2,snapshot:snap("retest")}}/>);
+   expect(await screen.findByText("复测授权 retest")).toBeVisible();
+   expect(screen.getByText("回答授权 second")).toBeVisible();
+   expect(screen.getByText("原知识 k2")).toBeVisible();
+   expect(bridge.call).not.toHaveBeenCalledWith("document_get",{document_id:"first"});
+   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+  });
+  it.each(["original","corrected"] as const)("disarms the previous %s grant during a direct read and after its failure",async slot=>{
+   const corrected=slot==="corrected";
+   fixture([document("first"),document("retest","correction1")]);
+   const user=userEvent.setup();
+   const ui=render(<CanonicalAiJourneySpace contextSelection={{slot:"original",sequence:1,snapshot:snap("first")}}/>);
+   await screen.findByText("回答授权 first");
+   if(corrected){
+     await user.click(screen.getByRole("button",{name:"模拟实际候选读回"}));
+     await user.click(screen.getByRole("button",{name:"选择纠正候选授权 retest"}));
+     await screen.findByText("复测授权 retest");
+   }
+   const prior=bridge.call.getMockImplementation()!;
+   let fail!:(error:Error)=>void;
+   bridge.call.mockImplementation((op:string,p:Record<string,unknown>={})=>
+     op==="document_get"&&p.document_id==="unavailable"?new Promise((_,reject)=>{fail=reject;}):prior(op,p));
+   ui.rerender(<CanonicalAiJourneySpace contextSelection={{slot,sequence:2,snapshot:snap("unavailable")}}/>);
+   await waitFor(()=>expect(fail).toBeTypeOf("function"));
+   const inactive=corrected?"复测授权 无":"回答授权 无";
+   expect(screen.getByText(inactive)).toBeVisible();
+   await act(async()=>fail(new Error("SIMULATED offline")));
+   expect(await screen.findByRole("alert")).toBeVisible();
+   expect(screen.getByText(inactive)).toBeVisible();
+   expect(screen.getByRole("button",{name:"读取既有历史"})).toBeEnabled();
+   if(corrected)expect(screen.getByText("回答授权 first")).toBeVisible();
+   expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
+  });
   it("offers one active authorization slot per row and an explicit original replacement path",async()=>{
    const docs=[document("original"),document("corrected","correction1"),document("other","k2")];
    fixture(docs);render(<CanonicalAiJourneySpace/>);const user=userEvent.setup();
@@ -334,4 +422,15 @@ beforeEach(()=>{bridge.call.mockReset();});
    expect(bridge.call.mock.calls.every(([op])=>["machine_contexts_list","document_get","knowledge_get"].includes(op))).toBe(true);
   });
 
+});
+
+it("places the one optional asset authorization before answer controls, not after evaluation",async()=>{
+ fixture([document("one")]);
+ render(<CanonicalAiJourneySpace initialConsumption={snap("one")}/>);
+ const answer=await screen.findByRole("region",{name:"scoped panel"});
+ expect(answer).toHaveTextContent("回答授权 one");
+ const options=screen.getByText("附加 AI 资产授权（可选）");
+ expect(options.compareDocumentPosition(answer)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(screen.getAllByText("附加 AI 资产授权（可选）")).toHaveLength(1);
+ expect(screen.getByText("找回历史回答与人工评测").closest("details")).not.toHaveAttribute("open");
 });

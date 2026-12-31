@@ -448,7 +448,10 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
     decoded = extract(path, out_dir, frame_interval_ms=interval, max_frames=3, deadline=deadline, known_duration_ms=duration)
     stages = {"decode": {"state": "partial" if decoded["frame_errors"] or decoded.get("decode_errors") or not decoded["frames"] else "succeeded"}}
     transcript = {"text": "", "cues": [], "raw_cues": [], "alignment_issues": [], "alignment_status": "unlocated", "loss_receipt": None}
-    if decoded["audio_wav"]:
+    asr_blocked = os.environ.get("ARCHEAXIS_ASR_BLOCKED", "").strip()
+    if asr_blocked:
+        stages["asr"] = {"state": "failed", "reason": asr_blocked}
+    elif decoded["audio_wav"]:
         asr_path, temporary_audio = _asr_audio_path(Path(decoded["audio_wav"]["path"]))
         try:
             transcript = _run_asr(str(asr_path), model_path, language, device, _remaining(deadline, 240))
@@ -477,16 +480,18 @@ def extract_job(path: Path, out_dir: Path, model_path: str | None, language: str
     # Only an explicitly chosen model can receive a frame. Custom endpoints use HTTP.
     base, model, protocol = (os.environ.get(name, "").strip() for name in (
         "ARCHEAXIS_CAPTION_ENDPOINT", "ARCHEAXIS_CAPTION_MODEL", "ARCHEAXIS_CAPTION_PROTOCOL"))
-    sdk_node = _vision_sdk_node() if model and not base and not protocol else None
+    fixed = os.environ.get("ARCHEAXIS_CAPTION_FIXED", "").strip() == "1"
+    blocked = os.environ.get("ARCHEAXIS_CAPTION_BLOCKED", "").strip()
+    sdk_node = _vision_sdk_node() if model and not base and not protocol and not fixed and not blocked else None
     endpoint = base or caption.OPENAI_BASE
     protocol = protocol or "openai"
     visual_timeout = VISION_SDK_SECONDS if sdk_node is not None else VISION_HTTP_SECONDS
     parts = urlsplit(endpoint)
-    configured = bool(model.strip()) and protocol == "openai" and parts.scheme == "http" and parts.hostname in {"127.0.0.1", "localhost", "::1"} and not parts.username and not parts.password and not parts.query and not parts.fragment
+    configured = not blocked and bool(model.strip()) and (protocol == "openai" or fixed and protocol == "ollama") and parts.scheme == "http" and parts.hostname in {"127.0.0.1", "localhost", "::1"} and not parts.username and not parts.password and not parts.query and not parts.fragment
     frames = decoded["frames"]
     visual = []
     if not configured:
-        stages["visual"] = {"state": "failed", "reason": "invalid_local_visual_configuration" if model else "model_not_selected"}
+        stages["visual"] = {"state": "failed", "reason": blocked or ("invalid_local_visual_configuration" if model else "model_not_selected")}
     else:
         for frame in frames:
             item = {

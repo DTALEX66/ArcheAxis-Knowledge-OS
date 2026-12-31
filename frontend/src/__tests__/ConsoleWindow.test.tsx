@@ -25,7 +25,8 @@ describe("single console geometry (SIMULATED, no layout qualification)", () => {
     view.rerender(tree("companion"));expect(geometry().left).toBe(moved);
     view.rerender(tree("focus"));expect(geometry().width).toBe("1872px");expect(geometry().top).toBe("48px");expect(geometry().height).toBe("968px");
     view.rerender(tree("compare"));expect(geometry().width).toBe("1228.8px");
-    fireEvent.keyDown(handle,{key:"ArrowRight"});view.rerender(tree("compare",1));expect(geometry().left).toBe(`${stitchConsoleRect({width:1920,height:1080}).x}px`);
+    fireEvent.keyDown(handle,{key:"ArrowRight"});view.rerender(tree("compare",1));
+    expect(parseFloat(geometry().left)).toBeCloseTo(stitchConsoleRect({width:1920,height:1080}).x, 10);
     expect(screen.getByLabelText("布局保留草稿")).toBe(draft);expect(draft).toHaveValue("原稿");
     expect(workspaceConsoleRect({width:1280,height:800},"focus")).toEqual(stitchConsoleRect({width:1280,height:800}));
   });
@@ -68,7 +69,10 @@ describe("single console geometry (SIMULATED, no layout qualification)", () => {
       for (const [edge, dx, dy, expected] of cases) {
         const handle = document.querySelector(`[data-console-edge="${edge}"]`)!;
         expect(handle).not.toBeNull();
+        // fireEvent has no active OS pointer. Verify the request on the real handle.
+        const capture = vi.spyOn(handle, "setPointerCapture").mockImplementation(() => undefined);
         fireEvent.pointerDown(handle, { button: 0, pointerId: 8, clientX: 300, clientY: 300 });
+        expect(capture).toHaveBeenCalledWith(8);
         fireEvent.pointerMove(handle, { pointerId: 8, clientX: 300 + dx, clientY: 300 + dy });
         expect([geometry().left, geometry().top, geometry().width, geometry().height]).toEqual(expected.map(value => `${value}px`));
         fireEvent.pointerCancel(handle, { pointerId: 8 });
@@ -77,7 +81,9 @@ describe("single console geometry (SIMULATED, no layout qualification)", () => {
         expect(input).toHaveValue("未保存文字");
       }
       const corner = document.querySelector('[data-console-edge="nw"]')!;
+      const cornerCapture = vi.spyOn(corner, "setPointerCapture").mockImplementation(() => undefined);
       fireEvent.pointerDown(corner, { button: 0, pointerId: 9, clientX: 300, clientY: 300 });
+      expect(cornerCapture).toHaveBeenCalledWith(9);
       fireEvent.pointerMove(corner, { pointerId: 9, clientX: 3000, clientY: 3000 });
       expect([geometry().left, geometry().top, geometry().width, geometry().height]).toEqual(["1184px", "506px", "640px", "480px"]);
       fireEvent.keyDown(input, { key: "Escape" });
@@ -123,9 +129,12 @@ describe("single console geometry (SIMULATED, no layout qualification)", () => {
     vi.stubGlobal("PointerEvent", Pointer);
     viewport("fullscreen"); scene(); const header = document.querySelector(".stitch-window-title")!;
     try {
+      const titleCapture = vi.spyOn(header, "setPointerCapture").mockImplementation(() => undefined);
       fireEvent.pointerDown(header, { button: 2, pointerId: 1, clientX: 100, clientY: 100 });
+      expect(titleCapture).not.toHaveBeenCalled();
       fireEvent.pointerMove(header, { pointerId: 1, clientX: 200, clientY: 200 }); expect(geometry().left).toBe("96px");
       fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+      expect(titleCapture).toHaveBeenCalledWith(1);
       fireEvent.pointerMove(header, { pointerId: 2, clientX: 300, clientY: 300 }); expect(geometry().left).toBe("96px");
       fireEvent.pointerMove(header, { pointerId: 1, clientX: -900, clientY: -900 }); expect(geometry().left).toBe("0px");
       const input = screen.getByLabelText("保留的草稿"); input.focus();
@@ -133,7 +142,9 @@ describe("single console geometry (SIMULATED, no layout qualification)", () => {
       input.dispatchEvent(ordinary); expect(ordinary.defaultPrevented).toBe(false);
       fireEvent.keyDown(input, { key: "Escape" }); expect(geometry().left).toBe("96px"); expect(input).toHaveFocus();
       const resize = screen.getByRole("button", { name: "调整主控台大小" });
+      const sizeCapture = vi.spyOn(resize, "setPointerCapture").mockImplementation(() => undefined);
       fireEvent.pointerDown(resize, { button: 0, pointerId: 3, clientX: 1400, clientY: 800 });
+      expect(sizeCapture).toHaveBeenCalledWith(3);
       fireEvent.pointerMove(resize, { pointerId: 3, clientX: 0, clientY: 0 });
       expect(geometry().width).toBe("640px"); expect(geometry().height).toBe("480px");
       fireEvent.pointerUp(resize, { pointerId: 3 });

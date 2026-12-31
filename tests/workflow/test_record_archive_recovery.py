@@ -23,8 +23,15 @@ def modules(monkeypatch):
 def archive_tmp():
     # The launcher supplies a project-owned TEMP; avoid pytest's extra nested names
     # making the immutable 64-character recipe filename exceed Windows MAX_PATH.
+    # In a linked worktree the launcher places TEMP under the storage owner's
+    # .project-local, so accept either the source owner's or storage owner's root.
+    from scripts.runtime import dev
+
+    repo = Path(__file__).resolve().parents[2]
     temp_root = Path(os.environ['TEMP']).resolve()
-    assert temp_root.is_relative_to(Path(__file__).resolve().parents[2] / '.project-local')
+    storage_owner = dev.owners(repo)[0].resolve()
+    allowed_roots = {(repo / '.project-local').resolve(), (storage_owner / '.project-local').resolve()}
+    assert any(temp_root != root and temp_root.is_relative_to(root) for root in allowed_roots)
     with tempfile.TemporaryDirectory(prefix='rc', dir=temp_root) as directory:
         yield Path(directory)
 

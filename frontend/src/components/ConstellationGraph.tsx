@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import noticeUrl from "./neural-creator-NOTICE.txt?url";
 import { qualityProfiles, useVisibilityState, type QualityProfile } from "../runtime/performance";
 import {
@@ -12,10 +12,11 @@ import "./ConstellationGraph.css";
 
 // The semantic SVG nodes and fixed-version callback remain the existing renderer.
 // Upstream visual geometry attribution: ./neural-creator-NOTICE.txt.
-export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId, onOpen }: {
+export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId, onOpen, fitAvailableHeight=false, toolbarActions }: {
   nodes: readonly ConstellationNode[]; edges: readonly ConstellationEdge[];
   layoutNodes?: readonly ConstellationNode[];
   centerId: string | null; onOpen: (id: string) => void;
+  fitAvailableHeight?: boolean; toolbarActions?: ReactNode;
 }) {
   const prefix = "constellation-" + useId().replace(/:/g, "");
   const host = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
@@ -65,6 +66,25 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
   const reverse = useMemo(() => new Set(drawableEdges.map(edge => JSON.stringify([edge.from, edge.to]))), [drawableEdges]);
   const particles = useMemo(() => effectiveQuality === "low" ? new Set<string>() : new Set(drawableEdges.slice().sort((a, b) => stableSeed(a.id) - stableSeed(b.id)).slice(0, effectiveQuality === "high" ? 32 : 16).map(edge => edge.id)), [drawableEdges, effectiveQuality]);
   const stars = useMemo(() => seededStars("aaos-neural-sky-v1", effectiveQuality === "low" ? 35 : effectiveQuality === "high" ? 150 : 90), [effectiveQuality]);
+
+  // Preserve the existing business scroll owner, and only budget the real SVG
+  // from the remaining visible space. The normal renderer and camera are shared.
+  useLayoutEffect(()=>{
+    if(!fitAvailableHeight||typeof window.matchMedia!=="function")return;
+    const el=svg.current,root=host.current,owner=el?.closest<HTMLElement>(".stitch-relations-page");if(!el||!root||!owner)return;
+    const desktop=window.matchMedia("(min-width:1240px) and (min-height:640px)");let frame=0,last=-1;
+    const measure=()=>{frame=0;if(!desktop.matches||owner.clientHeight===0){el.style.removeProperty("--relation-viewport-budget");last=-1;return;}
+      const before=el.getBoundingClientRect().top-owner.getBoundingClientRect().top-owner.clientTop+owner.scrollTop;
+      const legend=root.querySelector<HTMLElement>(":scope > .cg-legend");const after=(legend?.getBoundingClientRect().height??0)+8;
+      const next=Math.max(160,Math.min(620,Math.floor(owner.clientHeight-before-after)));
+      if(Math.abs(next-last)>1){el.style.setProperty("--relation-viewport-budget",`${next}px`);last=next;}
+    };
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
+    for(const candidate of [owner,owner.querySelector(".stitch-relations-context"),root.querySelector(".cg-toolbar"),...root.querySelectorAll(".cg-budget"),root.querySelector(".cg-legend")])if(candidate)observer?.observe(candidate);
+    measure();window.addEventListener("resize",schedule);desktop.addEventListener?.("change",schedule);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",schedule);desktop.removeEventListener?.("change",schedule);if(frame)cancelAnimationFrame(frame);el.style.removeProperty("--relation-viewport-budget");};
+  },[fitAvailableHeight,large,edges.length,drawableEdges.length,overviewNames]);
 
   // The real SVG may be letterboxed in a narrow business pane. At 100% keep
   // a reading-size camera; explicit Fit remains the complete overview.
@@ -196,24 +216,27 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
       y: (event.clientY-(rect?.top??0)-((rect?.height||GRAPH_SIZE.y)-GRAPH_SIZE.y*ratio)/2)/ratio };
   }
   const groupCounts = new Map(GRAPH_GROUPS.map(group => [group.id, nodes.filter(node => node.id !== centerId && node.group === group.id).length]));
-  return <div ref={host} className="constellation-graph" data-reading-layout={readable} aria-label="同版本关系图" data-license-notice={noticeUrl} data-animated={animated} data-quality={effectiveQuality} data-focus-group={focusedGroup ?? "all"}>
+  const legend=<p className="cg-legend">实线与箭头表示固定关系，暖色弯线表示实际互向连接。{!readable&&"虚线仅表示星团分区。"}{(overviewNames||(smallLabels&&labelPoints&&labelPoints.size<drawableEdges.length))&&"空间不足的完整关系名称请在同版本关系列表查看；连线均保留。"}</p>
+  return <div ref={host} className="constellation-graph" data-fit-available-height={fitAvailableHeight||undefined} data-reading-layout={readable} aria-label="同版本关系图" data-license-notice={noticeUrl} data-animated={animated} data-quality={effectiveQuality} data-focus-group={focusedGroup ?? "all"}>
     <div className="cg-toolbar" role="toolbar" aria-label="关系星图控制">
+      {toolbarActions}
       <button type="button" aria-label="缩小关系图" disabled={viewport.scale <= .15} onClick={() => changeViewport(zoomViewport(viewport, viewport.scale / 1.2))}>−</button>
       <span aria-label="关系图缩放">{Math.round(viewport.scale / readingScale * 100)}%</span>
       <button type="button" aria-label="放大关系图" disabled={viewport.scale >= 2.5} onClick={() => changeViewport(zoomViewport(viewport, viewport.scale * 1.2))}>＋</button>
       <button type="button" onClick={fitAll}>适应全部节点</button>
-      <button type="button" aria-label="重置关系图视角" title="返回阅读尺度" onClick={readingHome}>100%</button>
+      <button type="button" aria-label="重置关系图视角" title="返回阅读尺度" onClick={readingHome}>重置关系图视角</button>
       <details className="cg-options"><summary>显示与分类</summary><div>
       <button type="button" aria-pressed={!focusedGroup} onClick={() => focusGroup(null)}>全部星团</button>
       {GRAPH_GROUPS.map(group => <button type="button" key={group.id} disabled={!groupCounts.get(group.id)} aria-pressed={focusedGroup === group.id} onClick={() => focusGroup(group.id)}>{group.label}星团 · {groupCounts.get(group.id) ?? 0}</button>)}
       <label>星图显示质量<select value={quality} onChange={event => setQuality(event.target.value as QualityProfile)}><option value="high">完整装饰</option><option value="medium">均衡装饰</option><option value="low">静态装饰</option></select></label>
       <button type="button" disabled={reduced || effectiveQuality === "low"} aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? "继续星图动画" : "暂停星图动画"}</button>
-      <p className="cg-help">聚焦星团展开列队；悬停或键盘聚焦查看一跳连接，选择节点打开固定对象。100% 返回阅读尺度，适应全部为总览；对象较多时名称可能缩小。拖动空白平移，聚焦图面后方向键平移、＋/−缩放、Home适应全部。</p>
+      <p className="cg-help">聚焦星团展开列队；悬停或键盘聚焦查看一跳连接，选择节点打开固定对象。“重置关系图视角”返回阅读尺度，适应全部为总览；对象较多时名称可能缩小。拖动空白平移，聚焦图面后方向键平移、＋/−缩放、Home适应全部。</p>
+      {fitAvailableHeight&&legend}
       </div></details>
     </div>
     {large && <p className="cg-budget" aria-live="polite">当前图包含 {nodes.length} 个节点、{edges.length} 条关系，已降低装饰并停止连续动画；全部节点和关系列表保留。</p>}
     {edges.length !== drawableEdges.length && <p className="cg-budget">{edges.length - drawableEdges.length} 条关系端点未出现在当前投影，未绘制连线；完整关系列表保留。</p>}
-    <svg ref={svg} className="cg-viewport" viewBox="0 0 1200 760" tabIndex={0} aria-label="关系星图视口"
+    <svg ref={svg} className="cg-viewport" viewBox="0 0 1200 760" tabIndex={0} role="group" aria-label="关系星图视口"
       onKeyDown={event => {
         if ((event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) return;
         if (event.key === "Escape" && focusedGroup) { event.preventDefault(); event.stopPropagation(); focusGroup(null); return; }
@@ -260,18 +283,19 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
           const midpoint = curvePoint(curve, .5), mutual = edge.from !== edge.to && reverse.has(JSON.stringify([edge.to, edge.from]));
           const lit = !highlighted || (highlighted.has(edge.from) && highlighted.has(edge.to));
           return <g key={edge.id} data-relation-edge={edge.sourceId ?? edge.id} className={`cg-edge ${mutual ? "cg-mutual" : ""} ${lit ? "cg-lit" : "cg-dim"}`}>
-            <title>{edge.direction} · {edge.kind} · {edge.label}</title>
+            <title>{edge.direction === "backlink" ? "反链" : "出链"} · {edge.label || edge.kind}</title>
             <path ref={element => { if (element) pathElements.current.set(edge.id, element); else pathElements.current.delete(edge.id); }} d={curve.path} fill="none" markerEnd={`url(#${prefix}-arrow)`}/>
             <text ref={element => { if (element) labelElements.current.set(edge.id, element); else labelElements.current.delete(edge.id); }} data-relation-label={edge.sourceId ?? edge.id} x={labelPoints?.get(edge.id)?.x??midpoint.x} y={labelPoints?.get(edge.id)?.y??midpoint.y-8} visibility={overviewNames?"hidden":smallLabels?(labelPoints?.has(edge.id)?"visible":"hidden"):undefined} textAnchor="middle" className="cg-edge-label"><title>{edge.label || edge.kind}</title>{readable?graphLabel(edge.label||edge.kind,10):(edge.label || edge.kind).slice(0, 20)}</text>
             {particles.has(edge.id) && <circle ref={element => { if (element) particleElements.current.set(edge.id, element); else particleElements.current.delete(edge.id); }} className="cg-particle" aria-hidden="true" pointerEvents="none" opacity="0" r="6" cx={midpoint.x} cy={midpoint.y} fill={`url(#${prefix}-spark)`}/>}</g>;
         })}
         {nodes.map(node => {
           const point = layout.positions.get(node.id)!;
+          const accessLabel=node.status==="resolved" ? "固定对象可读" : "目标不可用";
           const lit = !highlighted || highlighted.has(node.id), selected = node.id === activeId;
           return <g key={node.id} ref={element => { if (element) nodeElements.current.set(node.id, element); else nodeElements.current.delete(node.id); }}
             data-graph-node={node.id} data-highlighted={selected ? "selected" : lit ? "true" : "false"}
             className={`cg-node ${node.id === centerId ? "cg-center-node" : ""} ${lit ? "cg-lit" : "cg-dim"} ${selected ? "cg-selected" : ""}`}
-            transform={`translate(${point.x} ${point.y})`} role="button" aria-label={`图节点 ${node.referenceLabel} · ${node.status}`}
+            transform={`translate(${point.x} ${point.y})`} role="button" aria-label={`图节点 ${node.referenceLabel} · ${accessLabel}`}
             aria-disabled={node.status !== "resolved"} tabIndex={node.status === "resolved" ? 0 : -1}
             onMouseEnter={() => setHovered(node.id)} onMouseLeave={() => setHovered(null)} onFocus={() => {
               setFocusedNode(node.id);
@@ -282,16 +306,16 @@ export function ConstellationGraph({ nodes, edges, layoutNodes = nodes, centerId
             }} onBlur={() => setFocusedNode(null)}
             onClick={() => node.status === "resolved" && onOpen(node.id)}
             onKeyDown={event => { if ((event.key === "Enter" || event.key === " ") && !(event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) && node.status === "resolved") { event.preventDefault(); event.stopPropagation(); onOpen(node.id); } }}>
-            <title>{node.label} · {node.referenceLabel} · {node.status}</title>
+            <title>{node.label} · {node.referenceLabel} · {accessLabel}</title>
             <rect data-relation-node={node.id} x={readable?-READING_NODE.halfWidth:-86} y={readable?-READING_NODE.halfHeight:-27} width={readable?READING_NODE.halfWidth*2:172} height={readable?READING_NODE.halfHeight*2:54} rx="12"/>
             <circle className="cg-node-star" cx={readable?-108:-72} cy={readable?-24:-6} r={node.id === centerId ? 4 : 2.8}/>
             <text className="cg-node-name" clipPath={`url(#${prefix}-node-label)`} x={readable?-96:-61} y={readable?-17:-3}>{readable?readingGraphLabelLines(node.label).map((line,index)=><tspan key={index} x="-96" dy={index===0?0:24}>{line}</tspan>):graphLabel(node.label)}</text>
-            <text className="cg-node-meta" x={readable?-96:-61} y={readable?33:15}>{node.status === "resolved" ? "固定对象可读" : "目标不可用"}</text>
+            <text className="cg-node-meta" x={readable?-96:-61} y={readable?33:15}>{accessLabel}</text>
           </g>;
         })}
       </g>
     </svg>
     {!nodes.length && <p className="cg-empty">此页没有可绘制的节点；扫描范围与关系列表见下方。</p>}
-    <p className="cg-legend">实线与箭头表示固定关系，暖色弯线表示实际互向连接。{!readable&&"虚线仅表示星团分区。"}{(overviewNames||(smallLabels&&labelPoints&&labelPoints.size<drawableEdges.length))&&"空间不足的完整关系名称请在同版本关系列表查看；连线均保留。"}</p>
+    {!fitAvailableHeight&&legend}
   </div>;
 }

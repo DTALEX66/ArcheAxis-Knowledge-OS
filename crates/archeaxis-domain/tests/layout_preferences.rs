@@ -3,6 +3,35 @@ use archeaxis_store_sqlite::init_workspace;
 use std::collections::BTreeMap;
 
 #[test]
+fn personal_resources_panel_keeps_a_distinct_persisted_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut conn = init_workspace(dir.path().join("layout-p23.sqlite").to_str().unwrap()).unwrap();
+    let base = layout::read(&mut conn, "device_v2").unwrap();
+    let make = |id: &str| {
+        serde_json::from_value(serde_json::json!({
+            "schema_version":2, "preset_id":"default", "registered_panels":["01","15",id],
+            "dock_tree":{"kind":"tabs","panels":["01","15",id],"active":id},
+            "floating_bounds":{}, "instance_bindings":{}, "floating_groups":[], "locked":false
+        }))
+        .unwrap()
+    };
+    let input = Write {
+        workspace_id: base.workspace_id,
+        device_id: base.device_id,
+        restore_epoch: base.restore_epoch,
+        expected_revision: 0,
+        layout: make("23"),
+    };
+    let saved = layout::write(&mut conn, input).unwrap();
+    let read = layout::read(&mut conn, "device_v2").unwrap();
+    assert_eq!(
+        serde_json::to_value(read).unwrap(),
+        serde_json::to_value(saved).unwrap()
+    );
+    assert!(layout::validate(&make("24")).is_err());
+}
+
+#[test]
 fn v2_instances_grouped_floats_empty_lock_and_foreign_session() {
     let dir = tempfile::tempdir().unwrap();
     let mut conn = init_workspace(dir.path().join("layout-v2.sqlite").to_str().unwrap()).unwrap();

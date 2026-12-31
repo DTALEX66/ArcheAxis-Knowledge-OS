@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, resolve } from "node:path";
-import { AAOS_THEMES, AAOS_THEME_REGISTRY, BRAND_MARK_SLOT, applyTheme, readThemePreference, writeThemePreference } from "../design-system/theme";
+import { AAOS_THEMES, AAOS_THEME_REGISTRY, brandArtwork, applyTheme, readThemePreference, writeThemePreference } from "../design-system/theme";
 
 const frontend = basename(process.cwd()) === "frontend" ? process.cwd() : resolve(process.cwd(), "frontend");
 
@@ -12,15 +12,26 @@ describe("AAOS theme preferences", () => {
     expect(AAOS_THEMES.map((theme) => theme.id)).toEqual(["black", "white"]);
   });
 
-  it("uses the exact Owner-provided horizontal SVG in both themes", () => {
+  it("keeps the original vector intact and serves both exact silver glass PNGs", () => {
     expect(Object.keys(AAOS_THEME_REGISTRY)).toEqual(AAOS_THEMES.map(({ id }) => id));
     const mark = AAOS_THEME_REGISTRY.black.brandMark;
     expect(AAOS_THEME_REGISTRY.white.brandMark).toBe(mark);
-    expect(basename(mark)).toBe("AAOS-2.svg");
-    const bytes = readFileSync(resolve(frontend, "src/assets/brand", basename(mark)));
+    expect(brandArtwork(false)).toEqual({src:mark,width:1772,height:557});
+    expect(basename(mark)).toBe("AAOS-Lockup.png");
+    const display = readFileSync(resolve(frontend, "src/assets/brand", basename(mark)));
+    expect(createHash("sha256").update(display).digest("hex")).toBe("605334d1398f3224aa84f696ed606d84fd562be680fd83b5f84b8bf561a85e3f");
+    expect([display.readUInt32BE(16), display.readUInt32BE(20), display[25]]).toEqual([1772, 557, 6]);
+    const symbol = brandArtwork(true);
+    expect(basename(symbol.src)).toBe("AAOS-Icon.png");
+    const png = readFileSync(resolve(frontend, "src/assets/brand", basename(symbol.src)));
+    expect(createHash("sha256").update(png).digest("hex")).toBe("a4d24711064c0739ff8a0aec79d6fcb8a648867ace7c5e26ebb89eb0fd57fbc2");
+    expect(png.subarray(0,8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([639, 545, 6]);
+    expect([symbol.width, symbol.height]).toEqual([639,545]);
+    const bytes = readFileSync(resolve(frontend, "src/assets/brand/AAOS-2.svg"));
     expect(createHash("sha256").update(bytes).digest("hex"))
-      .toBe("07d3a4e5aea9ff7db4f76b28c0bc18d3ff196eadb526650c265c5904df057fcb");
-    expect(bytes.toString("latin1")).toContain(`viewBox="0 0 ${BRAND_MARK_SLOT.width} ${BRAND_MARK_SLOT.height}"`);
+      .toBe("71b6e7860a9ef5e18a6d287919bd042b440273f8d69c53d08e5d0272cb2af327");
+    expect(bytes.toString("latin1")).toContain(`viewBox="0 0 592 354"`);
   });
 
   it("persists UI preference only and tolerates unavailable storage", () => {

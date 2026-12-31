@@ -53,3 +53,16 @@ describe("real Dockview finite layout serialization",()=>{
   const d=dock();try{restoreLayout(d.api,layout);expect(captureLayout(d.api,"research").dock_tree).toEqual(layout.dock_tree);d.api.addPanel({id:"unknown",component:"arbitrary"});expect(()=>captureLayout(d.api,"research")).toThrow("未知");}finally{d.dispose();}
  });
 });
+
+it.each([["03","02"],["03","20"],["06","07"],["13","14"],["13","22"],["17","18"],["23","23"]])(
+ "persists the selected registered view of host %s as page %s without creating a second writer",(host,page)=>{
+ const d=dock();
+ try{
+  d.api.addPanel({id:host,component:"business"});
+  const stored=captureLayout(d.api,"default",{workspaceId:"ws",epoch:"one",locked:false,viewPage:()=>page});
+  expect(stored.registered_panels).toEqual([page]);
+  expect(stored.dock_tree).toMatchObject({kind:"tabs",panels:[page],active:page});
+  restoreLayout(d.api,stored);
+  expect(d.api.panels.map(p=>p.id)).toEqual([host]);
+ }finally{d.dispose();}
+});

@@ -62,7 +62,21 @@ class StrictSourceRoutingTest(unittest.TestCase):
             self.assertNotIn("example.js", source._index_names())
 
     def test_actual_canonical_catalog_matches_pinned_projection(self):
-        from scripts.maintenance.verify_ui_authority import ROOT, git_blob, verify
-        self.assertEqual(git_blob(ROOT / "frontend/src/spaces/capabilityTaskGroups.ts"),
+        from scripts.maintenance.verify_ui_authority import ROOT, PLACEMENT, git_blob, read, verify
+        self.assertEqual(read(ROOT / PLACEMENT)["canonical_source"]["git_blob"],
                          "9ebd8e1fedcb2e0aa19ab5776fbca292b9cb70cd")
+        self.assertEqual(git_blob(ROOT / "frontend/src/spaces/capabilityTaskGroups.ts"),
+                         "62afbf4a920a21e2feb31584b3b496b47bb5e8f9")
         self.assertTrue(verify()["canonical_capability_source"].startswith("PASS_PINNED_SOURCE_BLOB"))
+
+    def test_learning_label_projection_cannot_hide_a_changed_capability(self):
+        from scripts.maintenance import verify_ui_authority as source
+        read = source.read
+        def changed(path):
+            value = read(path)
+            if path == source.ROOT / source.PLACEMENT:
+                value["entries"][0]["actualLeafExecutionQualified"] = True
+            return value
+        with patch.object(source, "read", side_effect=changed), self.assertRaisesRegex(
+                ValueError, "unreviewed change outside"):
+            source.verify(reference_only=True)

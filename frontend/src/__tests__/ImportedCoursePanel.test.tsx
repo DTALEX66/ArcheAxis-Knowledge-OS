@@ -1,11 +1,13 @@
 import { webcrypto } from "node:crypto";
+import { ApiError } from "../api/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 const storage = vi.hoisted(() => ({ prepare: vi.fn(), save: vi.fn(), savePptx: vi.fn(), reopen: vi.fn(), call: vi.fn(),
-  createEditable: vi.fn(), reopenEditable: vi.fn() }));
+  createEditable: vi.fn(), reopenEditable: vi.fn(), readEditable: vi.fn() }));
 vi.mock("../presentation/importedCourseStorage", () => ({ prepareCourseImport: storage.prepare, saveCourseImport: storage.save, saveCoursePptx: storage.savePptx, reopenCourseImport: storage.reopen }));
 vi.mock("../presentation/editablePptxCourse", () => ({ EDITABLE_PPTX_COURSE_TITLE_PREFIX: "可编辑 PPTX 课堂 · ",
+  EDITABLE_PPTX_ATTRIBUTE:"archeaxis_editable_pptx_course", readEditablePptxCourse:storage.readEditable,
   createEditablePptxCourse: storage.createEditable, reopenEditablePptxCourse: storage.reopenEditable }));
 vi.mock("../components/EditablePptxCourseEditor", () => ({ default: () => <div>已打开幻灯片编辑器</div> }));
 vi.mock("../api/core", () => ({ coreCommand: storage.call }));
@@ -83,6 +85,39 @@ describe("optional external course import and reference practice", () => {
     expect(storage.save).toHaveBeenCalledTimes(1);
   });
 
+  it("explains the classroom caps without reading a large deck or claiming it has been saved", async () => {
+    render(<ImportedCoursePanel />);
+    const file = new File(["unread"], "大课件.PPTX");
+    const read = vi.fn();
+    Object.defineProperties(file, {size:{value:8*1024**2+1}, arrayBuffer:{value:read}});
+    fireEvent.change(screen.getByLabelText("选择课程文件"), {target:{files:[file]}});
+    const refusal = await screen.findByRole("alert");
+    expect(refusal).toHaveTextContent("未读取或保存");
+    expect(refusal).toHaveTextContent("8 MiB");
+    expect(refusal).toHaveTextContent("文本课件最多 80 页");
+    expect(refusal).toHaveTextContent("视觉课件最多 64 页");
+    expect(refusal).toHaveTextContent("按页另存副本");
+    expect(read).not.toHaveBeenCalled();
+    expect(storage.savePptx).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", {name:"保全原件并保存课程候选"})).toBeNull();
+  });
+
+  it("offers the correct split advice only after a verified original and a known slide-count refusal", async () => {
+    render(<ImportedCoursePanel />);
+    const data=new Uint8Array([0x50,0x4b,3,4,5]);
+    const file=new File([data],"材料.pptx");
+    Object.defineProperty(file,"arrayBuffer",{value:async()=>data.slice().buffer});
+    fireEvent.change(screen.getByLabelText("选择课程文件"), {target:{files:[file]}});
+    const confirm=await screen.findByRole("button",{name:"保全原件并保存课程候选"});
+    const {pptxCoursePageNotice}=await import("../presentation/pptxLimits");
+    storage.savePptx.mockRejectedValueOnce(new Error("PPTX 原件已保全；课程尚未保存。"+pptxCoursePageNotice));
+    fireEvent.click(confirm);
+    expect(await screen.findByRole("alert")).toHaveTextContent("PPTX 原件已保全，课程尚未保存。文本课件超过 80 页");
+    storage.savePptx.mockRejectedValueOnce(new Error("PPTX 原件已保全；课程尚未保存。OTHER"));
+    fireEvent.click(screen.getByRole("button",{name:"同请求重试保存"}));
+    await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent(/^PPTX 原件已保全，课程尚未保存。$/));
+  });
+
   it("confirms PowerPoint before passing fixed bytes to the local course import", async () => {
     render(<ImportedCoursePanel />);
     const data = new Uint8Array([0x50, 0x4b, 3, 4, 5]);
@@ -104,6 +139,73 @@ describe("optional external course import and reference practice", () => {
     await user.click(screen.getByRole("button", { name: "打开或创建 PPTX 编辑副本" }));
     expect(await screen.findByText("已打开幻灯片编辑器")).toBeInTheDocument();
     expect(storage.createEditable).toHaveBeenCalledWith(expect.objectContaining({ document: parent.document }));
+  });
+  const pinnedDeck = {document_id:"deck_1",version:3,content_sha256:"a".repeat(64),title:"可编辑 PPTX 课堂 · 光",
+    source_id:"original_1",source_revision:"b".repeat(64)};
+  const deckBody = {...pinnedDeck,text_projection:"光",editor_json:{attrs:{archeaxis_editable_pptx_course:{}}}};
+  it("P23 opens an exact editable deck once and preserves the mounted editor across a second request",async()=>{
+    storage.call.mockResolvedValue(deckBody);
+    storage.readEditable.mockResolvedValue({document:deckBody});
+    const panel=render(<ImportedCoursePanel workbench fixedCourseware={pinnedDeck}/>);
+    expect(await screen.findByText("已打开幻灯片编辑器")).toBeVisible();
+    expect(storage.readEditable).toHaveBeenCalledWith(deckBody,pinnedDeck.document_id);
+    panel.rerender(<ImportedCoursePanel workbench fixedCourseware={{...pinnedDeck,document_id:"deck_2"}}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("已保留当前内容");
+    expect(screen.getByText("已打开幻灯片编辑器")).toBeVisible();
+    expect(storage.call.mock.calls).toEqual([["document_get",{document_id:"deck_1"}]]);
+    expect(storage.reopenEditable).not.toHaveBeenCalled();
+    expect(storage.reopen).not.toHaveBeenCalled();
+  });
+  it.each([{version:4},{document_id:"other"},{content_sha256:"f".repeat(64)},{source_revision:"e".repeat(64)},
+    {editor_json:{attrs:{archeaxis_visual_pptx_course:{},archeaxis_editable_pptx_course:{}}}},{editor_json:{attrs:{}}}])(
+    "P23 rejects a changed or ambiguous deck without trying a different reader (%j)",async patch=>{
+      storage.call.mockResolvedValue({...deckBody,...patch});
+      render(<ImportedCoursePanel workbench fixedCourseware={pinnedDeck}/>);
+      expect(await screen.findByRole("alert")).toHaveTextContent("无法核对所选课件的版本");
+      expect(storage.call.mock.calls).toEqual([["document_get",{document_id:"deck_1"}]]);
+      expect(storage.readEditable).not.toHaveBeenCalled();
+      expect(storage.reopen).not.toHaveBeenCalled();
+    });
+  it("P23 keeps a file awaiting explicit import confirmation",async()=>{
+    const panel=render(<ImportedCoursePanel/>);
+    await select();
+    panel.rerender(<ImportedCoursePanel fixedCourseware={pinnedDeck}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("已保留当前内容");
+    expect(screen.getByRole("button",{name:"保全原件并保存课程候选"})).toBeEnabled();
+    expect(storage.call).not.toHaveBeenCalled();
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["source", 503, "原件保全结果未知，课程尚未提交。"],
+    ["visual", 503, "PPTX 原件已保全。视觉课件导入暂不可用"],
+    ["visual", 422, "PPTX 原件已保全。视觉课件未通过导入校验"],
+    ["visual", 502, "原件已保全，课程保存结果待核对。"],
+    ["receipt", 503, "原件已保全，课程保存结果待核对。"],
+  ] as const)("reports the verified visual PPTX stage on %s %i without exposing response text", async (phase, status, notice) => {
+    const bytes = new Uint8Array([0x50, 0x4b, 3, 4, 5]);
+    const hash = await sha256(bytes);
+    storage.call.mockImplementation(async operation => {
+      if (operation === "source_import" && phase !== "source")
+        return { source_id:"source_slides", sha256:hash, duplicate:false };
+      if (operation === "course_openmaic_pptx_visual_import" && phase === "receipt") return {};
+      throw new ApiError(status, "private-response");
+    });
+    const file = new File([bytes], "我的课件.pptx", { type:"application/vnd.openxmlformats-officedocument.presentationml.presentation" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.slice().buffer });
+    render(<ImportedCoursePanel workbench/>);
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText("选择课程文件"), file);
+    expect(await screen.findByText(file.name)).toBeVisible();
+    const submit = screen.getByRole("button", { name:"导入视觉 PPTX 课堂" });
+    await user.click(submit);
+    expect(await screen.findByRole("alert")).toHaveTextContent(notice);
+    expect(screen.queryByText(/private-response/)).not.toBeInTheDocument();
+    expect(storage.call.mock.calls.map(([op]) => op)).toEqual(phase === "source"
+      ? ["source_import"] : ["source_import","course_openmaic_pptx_visual_import"]);
+    expect(submit).toBeEnabled();
+    await user.click(screen.getByRole("button", { name:"清除预览" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(file.name)).toBeNull();
   });
   it("reopens migrated PPTX content and local audio with read-only Core calls", async () => {
     const bytes = new Uint8Array([0x50, 0x4b, 3, 4, 5]);
@@ -208,7 +310,7 @@ describe("optional external course import and reference practice", () => {
         profile, images: [raster], media: [audio],
       } } } };
     storage.call.mockClear();
-    render(<ImportedCoursePanel />);
+    const second=render(<ImportedCoursePanel />);
     await user.click(screen.getByRole("button", { name: "浏览已保存文档" }));
     await user.click(await screen.findByRole("button", { name: "打开 视觉 PPTX 课堂 · Course" }));
     await user.click(await screen.findByRole("button", { name: "下一页" }));
@@ -226,6 +328,13 @@ describe("optional external course import and reference practice", () => {
     expect(storage.call.mock.calls.map(([op]) => op)).toEqual(["documents_list", "document_get", "source_original", "source_original", "source_original", "source_original"]);
     expect(storage.call.mock.calls.filter(([op]) => op === "source_original").map(([, payload]) => payload.source_id))
       .toEqual([localSource.source_id, projection.source_id, raster.source_id, audio.source_id]);
+    second.unmount();
+    storage.call.mockClear();
+    render(<ImportedCoursePanel workbench fixedCourseware={savedDocument}/>);
+    await user.click(await screen.findByRole("button", {name:"下一页"}));
+    expect(cells()).toEqual([literal,"B","1","2"]);
+    expect(storage.call.mock.calls.map(([op])=>op)).toEqual(["document_get","source_original","source_original","source_original","source_original"]);
+    expect(storage.reopen).not.toHaveBeenCalled();
   });
   it("only writes after explicit preview confirmation, uses literal text, and does not record mastery", async () => {
     render(<ImportedCoursePanel />); await select();

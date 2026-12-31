@@ -12,9 +12,9 @@ import { NavTrail } from "../components/NavTrail";
 import { SPACES } from "../spaces/spaces";
 import { canonicalSurface } from "../spaces/SpaceView";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
-import { CanonicalKnowledgeSpace } from "../spaces/CanonicalKnowledgeSpace";
-import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
-import { SPACE_SECTIONS, spaceSectionsFor, validateSpaceSections } from "../presentation/spaceSections";
+import { ArchivedKnowledgeSpace as CanonicalKnowledgeSpace } from "./archive/ArchivedKnowledgeSpace";
+import { ArchivedLibrarySpace as CanonicalLibrarySpace } from "./archive/ArchivedLibrarySpace";
+import { SPACE_SECTIONS, focusSpaceSection, spaceSectionsFor, validateSpaceSections } from "../presentation/spaceSections";
 import { resolveLegacySpaceAlias } from "../presentation/navigation";
 import { localDateTime } from "../presentation/display";
 
@@ -29,6 +29,20 @@ describe("UI-02 secondary level covers every space", () => {
     }
   });
 
+  it("routes model configuration and capability discovery to existing guarded pages",()=>{
+    const sections=spaceSectionsFor("settings","canonical_capabilities");
+    expect(sections.find(s=>s.id==="provider")).toMatchObject({state:"ready",route:{pageId:"19",settingsSection:"models"}});
+    expect(sections.find(s=>s.id==="capabilities")).toMatchObject({state:"ready",route:{pageId:"17"}});
+  });
+  it("never focuses an inactive retained region, even if it is first in DOM",()=>{
+    const {container}=render(<main className="app-center">
+      <div className="space-view" data-sideglass-active-view="false"><section tabIndex={-1} data-section="sources">parked</section></div>
+      <div className="space-view" data-sideglass-active-view="true"><section hidden tabIndex={-1} data-section="anchors">hidden</section><section tabIndex={-1} data-section="sources">active</section></div>
+    </main>);
+    expect(focusSpaceSection("sources")).toBe(container.querySelector('[data-sideglass-active-view="true"] [data-section="sources"]'));
+    expect(screen.getByText("active")).toHaveFocus();
+    expect(focusSpaceSection("anchors")).toBeNull();expect(screen.getByText("active")).toHaveFocus();
+  });
   it("keeps the library group at the four object lists the installed-candidate probe counts", () => {
     // scripts/probes/aaos01_tauri_webdriver_loop.py waits for exactly four buttons in
     // ul[aria-label='资料库对象导航']; a silent change here breaks that real-host evidence.
@@ -115,22 +129,25 @@ describe("UI-02 preserved stylesheet contracts (static checks only)", () => {
   });
 });
 
-it("keeps the five main pages in order, visits collaboration without opening it and respects refused transitions",async()=>{
+it("keeps the six main pages in order, visits collaboration without opening it and respects refused transitions",async()=>{
   const onPage=vi.fn((page:string)=>page!=="05");
   const user=userEvent.setup();
   render(<FusionWorkspaceRail pageId="01" onPage={onPage} onNavigation={vi.fn()}/>);
   const rail=within(screen.getByRole("navigation",{name:"工作区入口"}));
   const actions=rail.getAllByRole("button");
-  expect(actions.slice(0,5).map(button=>button.textContent)).toEqual(["工作台","资料库","学习库","研究库","AI 库"]);
+  expect(actions.slice(0,6).map(button=>button.textContent)).toEqual(["工作台","我的资源","资料库","学习库","研究库","AI库"]);
   for(const button of actions)expect(button).toBeVisible();
   actions[0].focus();
   await user.keyboard("{ArrowRight}");
   expect(actions[1]).toHaveFocus();
+  expect(onPage).toHaveBeenLastCalledWith("23",true);
   await user.keyboard("{ArrowRight}");
   expect(actions[2]).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  expect(actions[3]).toHaveFocus();
   await user.keyboard("{ArrowRight}");
   expect(onPage).toHaveBeenLastCalledWith("05",true);
-  expect(actions[2]).toHaveFocus();
+  expect(actions[3]).toHaveFocus();
   await user.keyboard("{End}");
   expect(rail.getByRole("button",{name:"设置"})).toHaveFocus();
   await user.keyboard("{ArrowLeft}");
