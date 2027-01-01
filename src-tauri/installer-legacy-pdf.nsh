@@ -1,4 +1,5 @@
-﻿; The retired engine was shipped by an earlier 0.1.0 build. NSIS copies
+# -*- coding: utf-8 -*-
+; The retired engine was shipped by an earlier 0.1.0 build. NSIS copies
 ; over equal versions without removing obsolete resources. Never mix them.
 !macro NSIS_HOOK_PREINSTALL
   IfFileExists "$INSTDIR\runtime\Lib\site-packages\fitz\*.*" aaos_pdf_conflict
