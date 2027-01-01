@@ -74,7 +74,11 @@ it.each([false,true])("focuses a loaded original only if no later control has fo
     const heading=await screen.findByRole("heading",{name:"来源 "+source.original_name});
     await act(async()=>{await new Promise(requestAnimationFrame);});
     expect(userMoved?other:heading).toHaveFocus();
-    expect(screen.getByText("原件与导入时一致。草稿与原件分开保存。")).toBeVisible();
+    expect(screen.getByText("原件一致 · 草稿独立")).toBeVisible();
+    const receipt=screen.getByText("原件与导入时一致。草稿与原件分开保存。");
+    expect(receipt).not.toBeVisible();
+    fireEvent.click(screen.getByText("原件一致 · 草稿独立"));
+    expect(receipt).toBeVisible();
     expect(screen.queryByText("内容待核对")).toBeNull();
     const review=screen.getByRole("button",{name:"标记本次内容已核对"});
     expect(review).toBeVisible();

@@ -4,6 +4,7 @@ import { FutureHostBoundary, useFutureHostReadBasis, libraryDirectoryObject } fr
 import { OpticalLayer } from "../design-system/OpticalLayer";
 import { Button, Field, PageHeader, RailBranch, SecondaryRail, Toolbar, type RailItem } from "../design-system/shell";
 import { AaosSelect } from "../design-system/AaosSelect";
+import { ContentMeta, ContextDisclosure, InlineTaskContext } from "../design-system/ContentContext";
 import {GlassSurface} from "../design-system/GlassSurface";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { useReaderClassroom } from "./ReaderClassroom";
@@ -1573,7 +1574,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
               <button type="button" disabled={busy||!documentLease.canWrite} onClick={() => {const version = historicalDocument.version; void singleWrite(() => restore(version));}}>从第 {historicalDocument.version} 版创建新版本</button>
             </details> : null}<button type="button" onClick={()=>{historyGeneration.current+=1;setHistoricalDocument(null);}}>关闭历史详情</button></section>:null}</> : null;
   const sourceAuxiliaryStatus = auxiliary?<section aria-label="原件补充信息" className="reader-original-read-state">
-    <p>原件字节已核对，可以继续阅读。</p>
+    <ContentMeta>原件字节已核对，可以继续阅读。</ContentMeta>
     {auxiliary.anchorsUnavailable?<p>已保存引用列表暂不可用；独立转换仍可选择，原引用不会被删除或自动迁移。</p>:null}
     {auxiliary.linkedDocumentUnavailable?<p>关联草稿暂未核对；先重新核对，不能另建同源草稿。</p>:null}
     <button type="button" disabled={busy||dirty.current||writeInFlight.current||!!noteAttempt.current} onClick={retrySourceAuxiliary}>重新核对原件补充信息</button>
@@ -1582,7 +1583,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   const canvasRecoveryBlocked=!!pendingRecoveryBody&&isCanvasEditor(pendingRecoveryBody.editor_json)&&!canvasDraftReady;
   const noteRecovery=noteUncertain?<div key="pending-original-note-recovery" aria-label="待确认的笔记创建"><p>笔记创建结果尚未确认；先检查结果，再重试同一次操作。</p><button disabled={busy||canvasRecoveryBlocked} onClick={()=>void singleWrite(createOriginal)}>重试同一次笔记创建</button><button disabled={busy||canvasRecoveryBlocked} onClick={()=>void singleWrite(()=>createOriginal(true))}>检查笔记创建结果</button></div>:null;
   const readerOwnsNoteRecovery=purpose==="reader"||purpose==="history";
-  const feedback = <>{sourceAuxiliaryStatus}{readerOwnsNoteRecovery?null:noteRecovery}{message ? <p role={failure ? "alert" : "status"}>{message}</p> : null}{failure&&importFailure?.summary===message?<RawReceiptButton label="原件导入错误详细信息" category="data" payload={importFailure.detail}/>:null}{failureReason ? <p className="state-reason">{failureReason}</p> : null}</>;
+  const feedback = <>{sourceAuxiliaryStatus}{readerOwnsNoteRecovery?null:noteRecovery}{message ? !failure&&message==="原件与导入时一致。草稿与原件分开保存。" ? <ContextDisclosure summary="原件一致 · 草稿独立" announce><p>{message}</p></ContextDisclosure> : <p role={failure ? "alert" : "status"}>{message}</p> : null}{failure&&importFailure?.summary===message?<RawReceiptButton label="原件导入错误详细信息" category="data" payload={importFailure.detail}/>:null}{failureReason ? <p className="state-reason">{failureReason}</p> : null}</>;
   // List reads own one announcement; content/write outcomes remain independent.
   const listFailureReason=listFailure ? coreFailureReason(listFailure.origin) : null;
   const refreshListButton=<button type="button" disabled={refreshingLists} onClick={refreshReader}>刷新资料列表</button>;
@@ -1751,18 +1752,18 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       <FullOriginalDirectory active={originalDirectoryActive} query={originalQuery} onQueryChange={setOriginalQuery} selectedRow={selectedRow} onSelectRow={setSelectedRow}
         reviewStatus={visit.status} onReadSource={onReadSource} hostScope={futureHost.scope} futureHostActive={futureHostActive&&!knowledgeLedger?.expanded}/>
     </section>:<>
-      <Toolbar label="筛选已保存内容" className="stitch-library-filters">
-        <Field label="筛选已加载文档标题与来源" ref={librarySearch} type="search"
+      <Toolbar label="筛选已保存内容" className="stitch-library-filters stitch-library-compact-toolbar">
+        <Field label="筛选已加载文档标题与来源" labelClassName="sr-only" ref={librarySearch} type="search"
           aria-label="筛选已加载文档标题与来源" placeholder="搜索标题、来源…" value={documentSearch}
           onKeyDown={event=>moveInList(event,true)} onChange={event=>setDocumentSearch(event.target.value)} />
-        <AaosSelect<"all"|Review> label="原件核对状态" value={reviewFilter}
+        <AaosSelect<"all"|Review> label="原件核对状态" showLabel={false} value={reviewFilter}
           options={[{value:"all",label:"全部状态"},...(Object.entries(reviewLabels) as [Review,string][]).map(([value,label])=>({value,label}))]}
           onValueChange={next=>{
             setReviewFilter(next);
             if(next!=="all"){setSelectedTag("");setContentFilter("all");}
           }} />
-        <AaosSelect<string> label="已加载原件格式" value={formatFilter} options={[{value:"",label:"全部格式"},...formatChoices.map(format=>({value:format,label:formatLabel(format)}))]} onValueChange={setFormatFilter}/>
-         <small className="stitch-library-filter-scope">仅筛选已加载资料，格式按原件文件扩展名识别</small>
+        <AaosSelect<string> label="已加载原件格式" showLabel={false} value={formatFilter} options={[{value:"",label:"全部格式"},...formatChoices.map(format=>({value:format,label:formatLabel(format)}))]} onValueChange={setFormatFilter}/>
+        <ContextDisclosure className="stitch-library-scope-context" summary="范围 · 已加载"><p>仅筛选已加载资料，格式按原件文件扩展名识别</p></ContextDisclosure>
       </Toolbar>
       <section ref={results} onKeyDown={event=>moveInList(event)} className="stitch-library-results" aria-label="已保存内容列表">
         <header>
@@ -1783,7 +1784,10 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
         {/* Focusing a row must not insert content above the pending pointer click. */}
         <FutureHostBoundary page="P02" anchor="library.originalInspector" active={futureHostActive&&!refreshingLists&&!listError&&!knowledgeLedger?.expanded}
           scope={futureHost.scope} object={libraryDirectoryObject(libraryDirectoryRow)} objectScope={futureHost.scopeOf(libraryDirectoryRow)}/>
-        <p className="library-guide">灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程。{knowledgeLedger&&<>可在「浏览知识账本」查找已接纳知识，按需引用、研究或学习；AI 使用另需明确授权。</>}</p>
+        <div className="stitch-library-capture-context">
+          <ContextDisclosure summary="笔记无需先导入或建课"><p>灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程。{knowledgeLedger&&<>可在「浏览知识账本」查找已接纳知识，按需引用、研究或学习；AI 使用另需明确授权。</>}</p></ContextDisclosure>
+          {knowledgeLedger&&<ContentMeta>AI 使用需明确授权</ContentMeta>}
+        </div>
       </section></>}
       </GlassSurface>
       </div>
@@ -1863,8 +1867,8 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   const courseSource = purpose==="reader" && Boolean(onReturnToCourse && !document && source && original && bytes &&
     initialSourceTarget?.source_id===source.source_id && initialSourceTarget.source_revision===source.source_revision &&
     initialSourceTarget.sha256===source.sha256);
-  // The formal page header already owns the same P02 return. Independent
-  // readers still need their original local return, and course return is distinct.
+  // Formal routes provide their own return. The object context owns that
+  // one action; independent and course returns stay distinct.
   const backToLibrary=purpose==="reader"&&!parentReturn&&onReturnLibrary&&<button aria-label="返回资料与知识" className="commercial-back" type="button" onClick={onReturnLibrary}><ArrowLeft size={18} aria-hidden/>返回资料与知识</button>;
   const citations=<details ref={sourceEvidence} data-section="anchors" tabIndex={-1} open={subtitleDesk || undefined}>
     <summary>已保存引文（{auxiliary?.anchorsUnavailable?"待核对":anchors.length}）</summary>
@@ -1906,7 +1910,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
     !verifiedPlace && !busy && !failure && !auxiliary?.anchorsUnavailable);
   const originalReadingSurface=sourceContent&&!document?<GlassSurface as="div" material="pane" lens={false} className="sideglass-stage-body p03-original-stage">{sourceContent}</GlassSurface>:sourceContent;
   const readerSourceTools=subtitleDesk?<div className="cue-desk p03-cue-desk">
-    <GlassSurface as="aside" material="sidebar" lens={false} className="cue-index sideglass-stage-body p03-cue-index" aria-label="字幕定位索引">{backToLibrary}{citations}{listControls}</GlassSurface>
+    <GlassSurface as="aside" material="sidebar" lens={false} className="cue-index sideglass-stage-body p03-cue-index" aria-label="字幕定位索引">{citations}{listControls}</GlassSurface>
     {originalReadingSurface}
   </div>:originalReadingSurface;
   const readerChooser=!document&&!source&&!readerSourceTools;
@@ -1999,7 +2003,8 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   if(journal&&document&&(purpose==="reader"||purpose==="history")){
     const scope=workingContext?.server;
     return <>{classroom.page}<StudyRecordReader
-      navigation={<>{readerNavigation}{parentReturn&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}/>}</>}
+      navigation={<>{readerNavigation}{purpose==="reader"?(parentReturn||backToLibrary?<InlineTaskContext returnAction={parentReturn??backToLibrary}/>:null):
+        parentReturn&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="文档历史" actions={parentReturn}/>}</>}
       hidden={classroom.active} key={JSON.stringify([document.document_id,document.version,document.content_sha256,scope?.workspace_id,scope?.restore_epoch])}
       classroom={material=>classroom.trigger(material,busy)}
       record={document} scope={scope&&!scope.recovery_requires_confirmation?scope:undefined} readOnly={purpose==="history"}
@@ -2017,7 +2022,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
             </div>
             <h2 ref={readerTitle} tabIndex={-1}>{documentDisplayTitle(document.title)}</h2>
           </header>:null}
-          {sourceAuxiliaryStatus}
+          {/* The reader feedback already owns the visible degraded-source notice and retry. */}
           {purpose==="reader"&&initialSourceTarget&&<SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>}
           {purpose==="reader" && document.source_id && <MaterialReview key={"review:"+document.document_id+":"+document.version} document={document} disabled={busy || !documentLease.canWrite || Boolean(canvasEditBlocked)}/>}
           <ObsidianBasesReading document={document} editable={purpose!=="history" && documentLease.canWrite} onOpenReference={onOpenReference}>
@@ -2034,10 +2039,8 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
   const readerStatusAndPosition=<>
     {!readerChooser && !subtitleDesk && (document || !readerSourceTools) && feedback}
     {purpose==="reader"&&document&&!initialSourceTarget?<div className="tide-reader-top">
-      {backToLibrary}
       <SavedParagraph key={"paragraph:"+document.document_id+":"+document.version} doc={document}/>
-    </div>:!readerChooser && !subtitleDesk && (source || document || readerSourceTools || !onLibraryView) && backToLibrary}
-    {!readerChooser&&returnCourseAction}
+    </div>:null}
   </>;
   const readerDocumentControls=document?<>
       {(purpose==="history"||(purpose==="reader"&&initialSourceTarget))&&<header className="stitch-reader-heading">
@@ -2081,18 +2084,21 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
     (purpose==="history"||(visibleOriginals.length===sources.length&&sources.length<500))&&
     readerChoiceCount>0;
   const readerChoiceCompact=readerChoiceComplete&&readerChoiceCount<=4;
-  const readerPageHeading=!readerChooser?<PageHeader sideglassStage sideglassCompact="toolbar"
-    eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={parentReturn}
-    meta={readerUsesBusinessContext?<div className="reader-context-status-position">{readerStatusAndPosition}</div>:undefined}/>:null;
+  // P03 already has a real source/document/chooser heading. Do not add a
+  // redundant route heading or a glass navigation card over that object.
+  const readerReturnActions=<>{parentReturn??backToLibrary}{returnCourseAction}</>;
+  const readerHasInlineContext=Boolean(document||parentReturn||backToLibrary||returnCourseAction||!readerSourceTools);
+  const readerPageHeading=!readerChooser&&purpose==="history"?<PageHeader sideglassStage sideglassCompact="toolbar"
+    eyebrow="资料库" title="文档历史" actions={parentReturn}/>:null;
   if(purpose === "reader" || purpose === "history") return <>{classroom.page}<section hidden={classroom.active} className="stitch-reader-page" aria-label={purpose==="history" ? "文档版本视图" : "阅读与编辑文档视图"} data-stitch-library={purpose} data-reader-choice-complete={readerChoiceComplete||undefined} data-reader-choice-density={readerChoiceCompact?"confirmed-short":undefined} data-reader-original={purpose==="reader"&&!document&&!!sourceContent||undefined} data-reader-original-density={compactPlainOriginal?"confirmed-short":undefined} data-reader-layout={document&&(!initialSourceTarget||purpose==="reader")?"split":undefined} data-details-open={readerPanelOpen}>
     {readerNavigation}
     {!readerUsesBusinessContext&&readerPageHeading}
     {noteRecovery}
-    {readerUsesBusinessContext?<section className="reader-business-context" aria-label="阅读与编辑工具">
-      {readerPageHeading}
+    {readerUsesBusinessContext?(readerHasInlineContext?<section className="reader-business-context" aria-label="阅读与编辑工具">
+      <InlineTaskContext returnAction={readerReturnActions} context={<div className="reader-context-status-position">{readerStatusAndPosition}</div>}/>
       {readerDocumentControls}
       {!document&&!readerSourceTools?listControls:null}
-    </section>:readerStatusAndPosition}
+    </section>:null):readerStatusAndPosition}
     {!readerUsesBusinessContext&&!document&&!readerSourceTools&&!readerChooser?listControls:null}
     {!document&&(readerSourceTools||source)?<>{readerSourceTools}<GlassSurface as="section" material="pane" lens={false} className="p03-reader-aux" aria-label="阅读补充工具"><details className="reader-source-help"><summary>查看说明</summary><p>先对照原文件阅读。需要提取文字时，点“解析原件并整理为知识候选”，再执行内容转换；只想写笔记时，可点“创建可编辑草稿”。草稿保存在本地知识库，成为正式知识仍需另行审查。</p></details>{documents.length>0||nextDocumentCursor?<details className="reader-other-documents"><summary>打开其他已保存文档</summary>{documentList}</details>:null}{purpose==="reader"&&visibleOriginals.length>0?<details className="reader-other-documents"><summary>打开其他保留原件</summary>{originalsList}</details>:null}{purpose==="reader"?readerBatchTools:null}</GlassSurface></>:null}
     {document ? <>
@@ -2153,7 +2159,8 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       </aside>
       </div>
     </> : source ? null : <GlassSurface as="section" material="pane" lens={false} className="stitch-reader-empty" data-reader-start={readerStart||undefined}>
-      {readerChooser&&<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title={purpose==="history"?"文档历史":"阅读与编辑"} actions={<>{listControls}{parentReturn}{backToLibrary}{returnCourseAction}</>}/>}
+      {readerChooser&&(purpose==="history"?<PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="资料库" title="文档历史" actions={<>{listControls}{parentReturn}</>}/>:
+        <InlineTaskContext returnAction={readerReturnActions} context={listControls}/>)}
       {readerChooser&&feedback}
       {readerStart?<div className="reader-start-heading">
         {purpose==="history"?<History aria-hidden size={24}/>:<BookOpen aria-hidden size={24}/>}

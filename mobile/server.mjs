@@ -36,7 +36,7 @@ export const server=createServer((req,res)=>{
   }
   res.writeHead(200,{'Content-Type':asset[0],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff',
     'Content-Security-Policy':"default-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'",
-    'Referrer-Policy':'no-referrer'})
+    'Referrer-Policy':'no-referrer','X-AAOS-Mobile-Build':contract.build})
   res.end(asset[1])
 })
 server.listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/'))

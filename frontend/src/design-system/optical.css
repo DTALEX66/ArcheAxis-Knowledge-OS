@@ -221,19 +221,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .stitch-document-card > button[data-open-row] {justify-self:end;min-inline-size:90px}
   }
 }
-/* Upstream Breadcrumb's real parent action is a text continuation, not a
-   second boxed toolbar. The explicit left return stays a distinct destination. */
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
- .space-view .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent {
-  border:1px solid transparent;background:transparent;box-shadow:none;
-  color:var(--commercial-link);padding:5px 9px;text-align:left;font-weight:600;white-space:normal;
-}
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
- .space-view .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent:not(:disabled):hover {
-  border-color:transparent;background:var(--commercial-soft);color:var(--commercial-link);
-}
-html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
- .space-view .tide-lesson-origin nav.aaos-course-path button.aaos-course-path-parent:disabled {color:var(--commercial-muted)}
+/* Classroom return actions now use the shared inline task context.
+   Their existing route callbacks and fixed material identity are unchanged. */
 
 /* Compact native-feeling library tools; accessible labels remain in the DOM. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .space-view[data-space-page="02"] .stitch-library-page .stitch-library-filters {

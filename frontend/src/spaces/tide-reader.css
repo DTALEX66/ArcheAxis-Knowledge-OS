@@ -100,16 +100,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] {
   & > .reader-business-context {
     display:flex;flex-direction:column;gap:6px;flex:0 0 auto;box-sizing:border-box;min-inline-size:0;
-    padding:8px clamp(12px,1.25vw,20px);
-    border:1px solid var(--commercial-edge);
-    border-radius:calc(16px + var(--aaos-advanced-stage-radius-delta,0px));
-    background:var(--sideglass-contained-panel,var(--commercial-panel));color:var(--commercial-fg);box-shadow:none;
-    & > [data-sideglass-compact-header] {margin:0;padding-block:0;}
+    padding:0 0 4px;
+    border:0;border-radius:0;background:transparent;color:var(--commercial-fg);box-shadow:none;
     & .reader-context-status-position {
       display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;min-inline-size:0;
       &:empty {display:none;}
       & > [role="status"] {box-sizing:border-box;max-width:100%;margin:0;padding:3px 8px;border-radius:8px;background:var(--commercial-panel);color:var(--commercial-fg);overflow-wrap:anywhere;}
       & > :is([role="alert"],.state-reason,.reader-original-read-state) {flex:1 1 100%;min-inline-size:0;max-width:100%;margin:0;overflow-wrap:anywhere;}
+      & > .aaos-content-context[open] {flex:1 1 100%;min-inline-size:0;}
       & > .tide-reader-top {justify-content:flex-start;gap:6px 12px;}
     }
     & > .stitch-reader-heading {margin:0;padding:0;border:0;min-inline-size:0;}
@@ -306,17 +304,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] {
   & .reader-business-context {
-    background:color-mix(in srgb,var(--commercial-panel) 46%,var(--sideglass-contained-panel,var(--commercial-panel)));
-    & .aaos-page-header {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-    & .aaos-page-heading {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
-    & .aaos-page-meta {flex:1 1 440px;min-width:0;max-width:100%;margin:0;overflow:visible;white-space:normal}
-    & .reader-context-status-position {justify-content:flex-start;gap:6px 16px;padding-inline:10px}
+    background:transparent;
+    & .reader-context-status-position {justify-content:flex-start;gap:6px 12px;padding-inline:0}
     & .reader-context-status-position > [role=status] {background:none;font-size:var(--ax-text-caption);padding:0}
     & .tide-reader-top {flex:0 1 auto;max-width:100%}
     & .orbit-paragraph-pin {display:flex;width:auto;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-start}
     & .orbit-paragraph-pin label {margin:0;min-inline-size:0;inline-size:fit-content;max-inline-size:100%;flex:0 1 auto}
     & .orbit-paragraph-pin select {width:clamp(145px,15vw,270px);max-width:100%;font:inherit;color:inherit}
-    & .stitch-reader-toolbar {border-block-start:1px solid var(--commercial-edge);padding-block-start:6px}
+    & .stitch-reader-toolbar {border-block-start:0;padding-block-start:0}
     & .stitch-reader-modes button {min-height:36px;padding:6px 12px}
     & .stitch-reader-modes button:is([aria-pressed=true],[aria-expanded=true]){
       color:var(--commercial-link);background:var(--aaos-raised);border-color:var(--aaos-control-border);
@@ -418,7 +413,7 @@ html[data-aaos-theme][data-aaos-surface-style] .app-shell.fusion-workspace[data-
   }
 }
 @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
-  html[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .stitch-reader-page :is(.document-editor > nav,.reader-business-context) {
+  html[data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .stitch-reader-page .document-editor > nav {
     backdrop-filter:blur(22px) saturate(138%);
   }
 }
@@ -460,8 +455,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       box-shadow:var(--business-control-glint);
     }
     & .reader-business-context {
-      background:var(--business-plane);box-shadow:var(--sideglass-small-shadow);
-      border-color:var(--sideglass-physical-edge);border-radius:20px;
+      background:transparent;box-shadow:none;border:0;border-radius:0;
     }
     & .stitch-reader-toolbar {
       border-color:color-mix(in srgb,var(--commercial-edge) 65%,transparent);

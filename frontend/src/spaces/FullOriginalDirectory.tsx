@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Files, SearchX } from "lucide-react";
 import { Button, Field } from "../design-system/shell";
+import { ContextDisclosure } from "../design-system/ContentContext";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { FutureHostBoundary, libraryDirectoryObject, responseWorkspace } from "../components/FutureHostBoundary";
 import { readResourceScope, sameScope, type ResourceItem } from "../api/personalResources";
@@ -87,12 +88,12 @@ export function FullOriginalDirectory({active,query,onQueryChange,selectedRow,on
     <header><h3>全部原件</h3><span className="stitch-library-loaded-count" aria-live="polite">
       {page?`${pageIndicator}${query?"匹配":"已保存"} ${page.total} 份原件${directory.error?"（上次读取）":""}`:"原件总数待核对"}
     </span></header>
-    <form className="stitch-library-filters" aria-label="全库原件搜索" onSubmit={event=>{event.preventDefault();setRouteError("");onQueryChange(draft.trim());}}>
-      <Field label="搜索全部原件" type="search" placeholder="名称、文件格式…" value={draft} onChange={event=>setDraft(event.target.value)}/>
+    <form className="stitch-library-filters stitch-library-compact-toolbar" aria-label="全库原件搜索" onSubmit={event=>{event.preventDefault();setRouteError("");onQueryChange(draft.trim());}}>
+      <Field label="搜索全部原件" labelClassName="sr-only" type="search" placeholder="名称、文件格式…" value={draft} onChange={event=>setDraft(event.target.value)}/>
       <Button type="submit" variant="secondary" disabled={directory.busy||opening}>查询原件</Button>
       {query?<Button type="button" variant="secondary" onClick={()=>{setDraft("");setRouteError("");onQueryChange("");}}>清空原件搜索</Button>:null}
       <Button type="button" variant="secondary" disabled={directory.busy||opening} onClick={()=>{setRouteError("");directory.refresh();}}>刷新原件目录</Button>
-      <small className="stitch-library-filter-scope">搜索整个资料库的原件。要查看文档和标签，请回到「全部内容」。</small>
+      <ContextDisclosure className="stitch-library-scope-context" summary="范围 · 全库原件"><p>搜索整个资料库的原件。要查看文档和标签，请回到「全部内容」。</p></ContextDisclosure>
     </form>
     {routeError?<p role="alert">{routeError}</p>:null}
     {directory.error?<><p role="alert">原件目录未确认：{directory.error.message}{page?"；上次已读内容暂不可选择，请刷新后重试。":""}</p><RawReceiptButton label="原件目录读取错误" payload={directory.error.origin}/></>:null}

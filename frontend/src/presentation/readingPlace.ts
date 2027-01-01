@@ -30,8 +30,19 @@ type SourcePin = Pick<Place, "source_id" | "source_revision" | "sha256">;
 type FailureKind = "unavailable" | "refused" | "unknown";
 type ReadFailure = {error:string; retry?:boolean; failureKind?:FailureKind};
 export type FixedReading =
-  | {kind:"source"; target:SourcePin}
+  | {kind:"source"; target:SourcePin; verifiedPage?:{page:number;pageCount:number}}
   | {kind:"document"; target:Pick<DocumentPlace,"document_id"|"version"|"content_sha256">};
+
+/** A page-only recovery is read-only navigation, never an exact line resume or a new bookmark. */
+export function fixedSourceOpenTarget(recovery:Extract<FixedReading,{kind:"source"}>):SourceJourneyTarget {
+  const page=recovery.verifiedPage;
+  return page ? {...recovery.target,pdfPage:page.page,pdfPageCount:page.pageCount}
+    : {...recovery.target,originalOnly:true};
+}
+export function fixedPageRecoveryLabel(recovery:FixedReading|undefined):string|undefined {
+  return recovery?.kind==="source"&&recovery.verifiedPage
+    ? "打开固定 PDF 第 "+recovery.verifiedPage.page+" 页（不定位行）" : undefined;
+}
 
 function commandFailure(error:unknown, missing:string, unknown:string):ReadFailure {
   if (error instanceof ApiError) {
@@ -145,9 +156,6 @@ export async function projectCoreReading(snapshot:ReadingSnapshot):Promise<Saved
       return failure.failureKind==="unavailable"?{...fixedOnly(failure.error),source}:failure;
     }
   }
-  // The PDF reader can render a fixed page, not position the typed PDF line.
-  // Expose a fixed-source action rather than advertising a false exact resume.
-  if(locator.type==="pdf_line")return fixedOnly("此阅读器尚不能定位到所存 PDF 行；可打开固定原件。");
   if(!place.anchor_id||pin.kind!=="source")throw Error("missing source anchor");
   const lookup=await readPinnedSource(pin.target);
   if("error" in lookup)return lookup;
@@ -160,6 +168,23 @@ export async function projectCoreReading(snapshot:ReadingSnapshot):Promise<Saved
       return {...fixedOnly("保存的引文与原位置不符，原记录保留。"),source};
     const label=citationLabel(source,proof.position);
     if(!label)return {...fixedOnly("已存位置无法识别，原记录保留。"),source};
+    if(locator.type==="pdf_line"){
+      // The renderer has a verified page route but no authoritative line-to-canvas
+      // mapping. Only offer the page after exact source, anchor and count checks.
+      const page=pdfLinePage(locator.path);
+      if(page===undefined)return {...fixedOnly("已存 PDF 页码无法识别，原记录保留。"),source};
+      try {
+        const pageCount=await verifiedPdfPageCount(pin.target);
+        if(page>pageCount)return {...fixedOnly("已存 PDF 行的页码超出固定版本页数，原记录保留。"),source};
+        return {source,error:"已核对固定 PDF 第 "+page+" 页，但此阅读器尚不能定位到所存 PDF 行；原记录保留。",
+          fixedReading:{...pin,verifiedPage:{page,pageCount}}};
+      }catch(error){
+        if(error instanceof ApiError&&error.status===422)
+          return {...fixedOnly("固定 PDF 页数已无法核对，原记录保留。"),source};
+        const failure=commandFailure(error,"找不到固定 PDF 页数回执，原记录保留。","暂时无法核对固定 PDF 页数，原记录保留。");
+        return failure.failureKind==="unavailable"?{...fixedOnly(failure.error),source}:failure;
+      }
+    }
     return {source,label,target:{...pin.target,resume:{anchor_id:place.anchor_id,position:proof.position}}};
   } catch(error) {
     const failure=commandFailure(error,"找不到该版本的已保存引文，原记录保留。","暂时无法核对引文，原记录保留。");

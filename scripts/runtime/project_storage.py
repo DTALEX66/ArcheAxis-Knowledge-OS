@@ -436,7 +436,57 @@ def _unknown_runs(paths, known) -> dict:
     return {"count": count, "sample": sample}
 
 
-def build_plan(repo=None, *, grace_seconds=None, now=None) -> dict:
+def _run_capacity_review(owner: Path, plan: dict) -> dict:
+    """Join the existing project-only footprint and reclaim plan; never authorize deletion."""
+    ranking = storage_report.rank_runs(owner)
+    candidates = {row["key"]: row for row in plan["candidates"]}
+    preserved = {row["key"]: row["reason"] for row in plan["preserved"]}
+    rows = []
+    observed = set()
+    for row in ranking["rows"]:
+        key = f"runs/{row['identity']}/{row['run_id']}"
+        observed.add(key)
+        candidate = candidates.get(key)
+        scratch = candidate["reclaimable_bytes"] if candidate else 0
+        complete = row["measurement_status"] == "PASS" and scratch <= row["bytes"]
+        reason = ("existing_scratch_plan" if candidate else
+                  preserved.get(key, "unknown_ledger_run"))
+        rows.append({
+            "key": key,
+            "readable_run_bytes": row["bytes"],
+            "measurement_status": "PASS" if complete else "PARTIAL",
+            "scratch_review_bytes": scratch,
+            # The independently measured windows are not atomic. Never invent
+            # the retained byte count for an incomplete or inconsistent row.
+            "other_readable_bytes": row["bytes"] - scratch if complete else None,
+            "review_state": ("SCRATCH_REVIEW_ONLY" if candidate else
+                             "PRESERVE_REVIEW_ONLY" if key in preserved else "UNCLASSIFIED_PRESERVE"),
+            "reason": reason,
+            "checkout_present": row["checkout_present"],
+            "artifact_retirement": "REVIEW_ONLY_NOT_AUTHORIZED",
+        })
+    unranked = sorted((set(candidates) | set(preserved)) - observed)
+    return {
+        "schema": "aaos.run-capacity-review/v1",
+        "rows": rows,
+        "readable_run_bytes": ranking["readable_bytes"],
+        "ranked_scratch_review_bytes": sum(row["scratch_review_bytes"] for row in rows),
+        "unranked_ledger_keys": unranked,
+        "measurement_status": ("PASS" if ranking["measurement_status"] == "PASS"
+                               and all(row["measurement_status"] == "PASS" for row in rows)
+                               else "PARTIAL"),
+        "reconciliation": "PARTIAL" if unranked else "COMPLETE_FOR_OBSERVED_KEYS",
+        "deletion_authorized": False,
+        "policy": ("Advisory logical bytes from non-atomic measurements. Only the existing "
+                   "scratch plan identifies tmp/logs for separately confirmed reclaim; all "
+                   "artifacts, current/latest candidates, formal and unique receipts, pins, "
+                   "references and unidentified runs remain outside this operation. Retained "
+                   "bytes are not a perpetual retention decision. A history index alone is "
+                   "not verified archive or supersession evidence."),
+    }
+
+
+def build_plan(repo=None, *, grace_seconds=None, now=None, include_capacity=False) -> dict:
     paths = _paths(repo)
     owner = paths["storage_owner"]
     policy = load_policy(owner)
@@ -478,6 +528,8 @@ def build_plan(repo=None, *, grace_seconds=None, now=None) -> dict:
         "policy": {"reclaimed_scratch": ["tmp", "logs"],
                    "preserved_per_run": ["artifacts/", "execution.json", "run-metadata.json"]},
     }
+    if include_capacity:
+        plan["capacity_review"] = _run_capacity_review(owner, plan)
     return plan
 
 
@@ -625,6 +677,7 @@ def status(repo=None) -> dict:
             "finished_at": entry.get("finished_at"),
             "automatic_deletion": entry.get("automatic_deletion"),
             "exists": bool(run_dir is not None and run_dir.is_dir()),
+            **({"pytest_scratch": entry["pytest_scratch"]} if "pytest_scratch" in entry else {}),
         })
     return {
         "schema": "aaos.runtime-status/v1",
@@ -876,6 +929,8 @@ def main(argv=None) -> int:
     plan_parser = sub.add_parser("plan", help="dry-run: list exact reclaimable run scratch")
     _add_repo(plan_parser)
     plan_parser.add_argument("--grace-seconds", type=int)
+    plan_parser.add_argument("--with-capacity", action="store_true",
+                             help="join project-only run ranking with existing plan reasons; review only")
     plan_parser.add_argument("--out", type=Path)
     plan_parser.add_argument("--json", action="store_true")
     reclaim_parser = sub.add_parser("reclaim", help="confirm and remove exact planned tmp/logs")
@@ -934,7 +989,8 @@ def main(argv=None) -> int:
                     print(f"  {row['key']} pid={row['pid']}")
             return 0
         if args.command == "plan":
-            value = build_plan(args.repo, grace_seconds=args.grace_seconds)
+            value = build_plan(args.repo, grace_seconds=args.grace_seconds,
+                               include_capacity=args.with_capacity)
             if args.out is not None:
                 paths = _paths(args.repo)
                 owner = paths["storage_owner"]
@@ -953,6 +1009,15 @@ def main(argv=None) -> int:
                       f"preserved {len(value['preserved'])}, unknown_run_dirs {value['unknown_run_dirs']['count']}")
                 for row in value["candidates"]:
                     print(f"  {row['key']} bytes={row['reclaimable_bytes']} paths={','.join(sorted(row['paths']))}")
+                if args.with_capacity:
+                    capacity = value["capacity_review"]
+                    print(f"capacity {capacity['measurement_status']}: "
+                          f"{capacity['readable_run_bytes']} readable run bytes; review only")
+                    for row in capacity["rows"][:20]:
+                        print(f"  {row['key']} bytes={row['readable_run_bytes']} "
+                              f"scratch_review={row['scratch_review_bytes']} {row['review_state']} "
+                              f"reason={row['reason']}")
+                    print("Use --json for all rows; no additional deletion authority.")
             return 0
         if args.command == "reclaim":
             if args.confirm is None:

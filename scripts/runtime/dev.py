@@ -370,10 +370,34 @@ def pytest_basetemp(paths: dict[str, Path]) -> Path:
     scratch (the full Python suite exceeded 2 GB) and blocked the layout
     contract. The suite's TMP/TEMP and pycache already sit inside the launcher
     run, so callers that require output inside `ARCHEAXIS_RUN_ROOT` declare it
-    explicitly instead of inheriting pytest's placement; the per-run name keeps
-    concurrent runs separate.
+    explicitly instead of inheriting pytest's placement. The complete launcher
+    identity prevents two linked worktrees using the same run ID from sharing
+    a basetemp, which pytest treats as disposable.
     """
-    return paths["dev"] / "task-runtime" / "pytest-tmp" / f"basetemp-{paths['run'].name}"
+    dev_root = safe_path(paths["dev"])
+    run = safe_path(paths["run"])
+    parts = run.relative_to(dev_root).parts
+    if (len(parts) != 3 or parts[0] != "runs"
+            or not re.fullmatch(r"[0-9a-f]{10}", parts[1])
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", parts[2])):
+        raise ValueError("invalid pytest run identity")
+    return safe_path(dev_root / "task-runtime" / "pytest-tmp" / f"basetemp-{parts[1]}-{parts[2]}")
+
+
+def new_pytest_basetemp(paths: dict[str, Path]) -> Path:
+    """Do not hand an existing directory (including abandoned scratch) to pytest."""
+    path = pytest_basetemp(paths)
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return path
+    raise ValueError("pytest basetemp already exists; preserve it and use a fresh run ID")
+
+
+def pytest_scratch_receipt(paths: dict[str, Path], path: Path) -> dict:
+    return {"planned_path": path.relative_to(paths["dev"]).as_posix(),
+            "retention": "REVIEW_ONLY",
+            "automatic_deletion": False}
 
 
 def _framework_alias_target(executable: Path, framework: Path, version: str) -> Path:
@@ -753,11 +777,16 @@ def _register_run(paths: dict[str, Path], metadata: dict) -> None:
             "source_tree": metadata.get("source_tree"),
             "source_patch_sha256": metadata["source_patch_sha256"],
         }
+        if "pytest_scratch" in metadata:
+            ledger["runs"][key]["pytest_scratch"] = metadata["pytest_scratch"]
     _PENDING_RUNS[key] = dict(paths)
 
 
 def prepare(paths: dict[str, Path], *, pytest_only: bool = False,
-            task: str = "dev command", regenerable: bool = True) -> dict[str, str]:
+            task: str = "dev command", regenerable: bool = True,
+            pytest_scratch: Path | None = None) -> dict[str, str]:
+    if pytest_scratch is not None and pytest_scratch != new_pytest_basetemp(paths):
+        raise ValueError("pytest scratch does not belong to this launcher run")
     values = environment(paths)
     # A linked checkout can live on a different drive from the shared run root.
     # Pytest needs the run directory, not a Tauri manifest. Builds must still
@@ -809,6 +838,8 @@ def prepare(paths: dict[str, Path], *, pytest_only: bool = False,
         },
         "heartbeat": {"at": now, "pid": os.getpid()},
     }
+    if pytest_scratch is not None:
+        metadata["pytest_scratch"] = pytest_scratch_receipt(paths, pytest_scratch)
     with (paths["run"] / "run-metadata.json").open("x", encoding="utf-8", newline="\n") as output:
         json.dump(metadata, output, ensure_ascii=False, indent=2)
         output.write("\n")
@@ -1336,6 +1367,7 @@ def main() -> int:
                     f"worktree guard: resolved root {paths['root']} is not the required "
                     f"{required}")
         env = dict(os.environ)
+        basetemp = new_pytest_basetemp(paths) if args.pytest else None
         if args.reserve_ci_runtime and (not args.github_env or args.command or args.pytest or args.env_file):
             raise ValueError("CI runtime reservation is only a job environment initialization")
         if args.claim_ci_runtime or args.cancel_ci_runtime:
@@ -1353,7 +1385,8 @@ def main() -> int:
             prepared = prepare(paths, pytest_only=pytest_only,
                                task=args.task or ("CI locked runtime producer" if args.reserve_ci_runtime
                                                   else "pytest" if args.pytest else "dev command"),
-                               regenerable=not (args.preserve_run or args.reserve_ci_runtime))
+                               regenerable=not (args.preserve_run or args.reserve_ci_runtime),
+                               pytest_scratch=basetemp)
         if "ARCHEAXIS_TAURI_CONFIG" not in prepared:
             env.pop("ARCHEAXIS_TAURI_CONFIG", None)
             env.pop("ARCHEAXIS_FRONTEND_DIST", None)
@@ -1390,7 +1423,9 @@ def main() -> int:
                 targets = []
             if any(arg.startswith("--basetemp") for arg in command):
                 raise ValueError("basetemp is owned by the development launcher")
-            basetemp = pytest_basetemp(paths)
+            # Check again after the run is allocated and before starting the child.
+            # No existing scratch is ever handed to pytest for its own cleanup.
+            basetemp = new_pytest_basetemp(paths)
             basetemp.parent.mkdir(parents=True, exist_ok=True)
             command = [sys.executable, "-m", "pytest", *targets,
                        f"--basetemp={basetemp}",
@@ -1419,6 +1454,8 @@ def main() -> int:
                   "executable": command[0], "argument_count": len(command) - 1,
                   "command": command,
                   "python": sys.version, "boundary": "environment-routing-not-sandbox"}
+        if basetemp is not None:
+            record["pytest_scratch"] = pytest_scratch_receipt(paths, basetemp)
         print(f"[dev] run={paths['run']}", flush=True)
         code = 1
         child = None

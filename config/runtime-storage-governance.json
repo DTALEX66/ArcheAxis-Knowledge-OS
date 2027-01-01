@@ -53,9 +53,10 @@
       "id": "pytest-dev",
       "entry": "scripts/runtime/dev.py --pytest",
       "role": "ordinary pytest run producer",
-      "artifacts": "<storage_owner>/.project-local/runs/<source-identity>/<run-id> and task-runtime/pytest-tmp",
+      "artifacts": "<storage_owner>/.project-local/runs/<source-identity>/<run-id> and task-runtime/pytest-tmp/basetemp-<source-identity>-<run-id>",
       "storage_class": "runs/",
-      "formal": false
+      "formal": false,
+      "lifecycle": "New basetemp uses the complete launcher run identity; its planned relative path is recorded in the existing receipt and ledger as REVIEW_ONLY. Existing basetemp and old unbound pytest scratch are preserved, not eligible for automatic reclaim."
     },
     {
       "id": "tauri-portable-candidate",

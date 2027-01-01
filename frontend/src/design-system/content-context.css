@@ -1,0 +1,52 @@
+/* Shared content-first presentation: use existing semantic colors and sizing.
+   Material selection changes color/surface, never the structure or spacing. */
+.aaos-content-context {min-inline-size:0;max-inline-size:100%;color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);margin:0}
+.aaos-content-context > summary {
+  display:inline-flex;align-items:center;gap:5px;min-block-size:32px;max-inline-size:100%;
+  padding:3px 6px;box-sizing:border-box;list-style:none;cursor:pointer;overflow-wrap:anywhere;
+}
+.aaos-content-context > summary::-webkit-details-marker {display:none}
+.aaos-content-context > summary > svg {flex:none}
+.aaos-content-context[open] > summary > svg {transform:rotate(180deg)}
+.aaos-content-context > summary:focus-visible {
+  outline:2px solid var(--ring,var(--aaos-focus));outline-offset:2px;border-radius:5px;
+}
+.aaos-content-context-body {padding:4px 6px 6px;max-inline-size:52rem;line-height:1.6;overflow-wrap:anywhere}
+.aaos-content-context-body > p {margin:0}
+.aaos-content-meta {
+  display:inline-flex;align-items:center;max-inline-size:100%;min-inline-size:0;
+  padding:2px 7px;border:1px solid var(--ax-border);border-radius:5px;
+  color:var(--ax-fg-secondary);font-size:var(--ax-text-caption);line-height:1.45;overflow-wrap:anywhere;
+}
+.aaos-content-summary-row {min-inline-size:0;text-align:start}
+.aaos-content-summary-copy {display:grid;gap:3px;min-inline-size:0;overflow-wrap:anywhere}
+.aaos-content-summary-copy > strong {font-size:var(--ax-text-ui);font-weight:600;color:var(--ax-fg)}
+.aaos-content-summary-secondary {font-size:var(--ax-text-caption);color:var(--ax-fg-secondary)}
+.aaos-content-summary-row > .aaos-content-meta {white-space:nowrap;justify-self:end;align-self:start}
+/* Non-modal, content-owned route context. The real object/task title stays
+   in its existing surface. Back actions use the same geometry in every material. */
+.aaos-inline-task-context {
+  display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+}
+.aaos-inline-task-return {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-inline-size:0;max-inline-size:100%}
+.aaos-inline-task-content {flex:1 1 14rem;min-inline-size:0;max-inline-size:100%}
+.aaos-inline-task-return:empty,.aaos-inline-task-content:empty,.aaos-inline-task-content:has(> :only-child:empty) {display:none}
+.aaos-inline-task-context:not(:has(.aaos-inline-task-return:not(:empty),.aaos-inline-task-content:not(:empty))) {display:none}
+.aaos-inline-task-context .aaos-inline-task-return :is(button.tide-parent-return,button.commercial-back,button.stitch-reader-return-course) {
+  display:inline-flex;align-items:center;gap:6px;min-block-size:36px;
+  padding:4px 8px;margin:0;max-inline-size:100%;border:1px solid transparent;border-radius:6px;
+  background:transparent;color:var(--ax-fg-secondary);font:inherit;box-shadow:none;
+  white-space:normal;text-align:start;overflow-wrap:anywhere;
+}
+.aaos-inline-task-return :is(button.tide-parent-return,button.commercial-back,button.stitch-reader-return-course):not(:disabled):hover {
+  background:var(--ax-hover);color:var(--ax-fg);
+}
+.aaos-inline-task-return :is(button.tide-parent-return,button.commercial-back,button.stitch-reader-return-course):focus-visible {
+  outline:2px solid var(--ring,var(--aaos-focus));outline-offset:2px;
+}
+@media (forced-colors:active) {
+  .aaos-inline-task-return :is(button.tide-parent-return,button.commercial-back,button.stitch-reader-return-course) {color:ButtonText;border-color:ButtonText}
+  .aaos-inline-task-return :is(button.tide-parent-return,button.commercial-back,button.stitch-reader-return-course):focus-visible {outline-color:Highlight}
+  .aaos-content-meta {color:CanvasText;border-color:CanvasText}
+  .aaos-content-context > summary:focus-visible {outline-color:Highlight}
+}

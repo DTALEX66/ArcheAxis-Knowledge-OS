@@ -112,6 +112,12 @@ describe("canonical content sample", () => {
     }
     render(<RecordDock/>);
     const frame=await screen.findByRole("region",{name:"继续学习记录"});
+    if(page==="03"){
+      expect(within(frame).queryByRole("heading",{name:"阅读与编辑",level:2})).toBeNull();
+      const context=frame.querySelector(".aaos-inline-task-context");
+      expect(context).not.toBeNull();
+      expect(within(context as HTMLElement).getAllByRole("button",{name:/返回资料库/})).toHaveLength(1);
+    }
     // jsdom has no layout. Only provide the two measured widths the actual dock needs.
     for(const node of [frame,frame.closest(".app-center")!])Object.defineProperty(node,"clientWidth",{configurable:true,value:1280});
     fireEvent(window,new Event("resize"));
@@ -141,8 +147,8 @@ describe("canonical content sample", () => {
   it("SIMULATED P03 pins the active source, its trail and the three-part diagnostic receipt",async()=>{
     const original=bridge.call.getMockImplementation()!;
     bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="source_get"?source:original(op,p));
-    const trail=vi.fn(), diagnostics=renderHook(useDiagnostics);
-    const view=render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}} onTrail={trail} onLibraryView={vi.fn()}/>);
+    const trail=vi.fn(), back=vi.fn(), diagnostics=renderHook(useDiagnostics);
+    const view=render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...source,originalOnly:true}} onTrail={trail} onLibraryView={vi.fn()} parentReturn={<button className="tide-parent-return" onClick={back}>返回资料库</button>}/>);
     const title=await screen.findByRole("heading",{name:"来源 "+source.original_name});
     expect(title).toHaveAttribute("aria-current","true");
     const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
@@ -151,7 +157,9 @@ describe("canonical content sample", () => {
     expect(screen.queryByRole("textbox",{name:"文档草稿"})).not.toBeInTheDocument();
     expect(screen.getByRole("button",{name:"创建可编辑草稿"})).toBeEnabled();
     const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
-    expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
+    expect(within(page).queryByRole("heading",{name:"阅读与编辑",level:2})).toBeNull();
+    expect(within(context).getAllByRole("button",{name:"返回资料库"})).toHaveLength(1);
+    fireEvent.click(within(context).getByRole("button",{name:"返回资料库"}));expect(back).toHaveBeenCalledOnce();
     expect(context).not.toContainElement(title);
     const rail=within(page).getByRole("navigation",{name:"资料导航"});
     expect(context).not.toContainElement(rail);
@@ -531,9 +539,9 @@ describe("canonical content sample", () => {
       const rows=screen.getByRole("list",{name:"字幕正文"});
       expect(screen.getByLabelText("字幕定位索引")).toHaveAttribute("data-glass-surface","sidebar");
       const page=screen.getByRole("region",{name:"阅读与编辑文档视图"});
-      const context=within(page).getByRole("region",{name:"阅读与编辑工具"});
-      expect(context).toContainElement(within(page).getByRole("heading",{name:"阅读与编辑",level:2}));
-      expect(context).not.toContainElement(screen.getByLabelText("字幕定位索引"));
+      expect(within(page).queryByRole("heading",{name:"阅读与编辑",level:2})).toBeNull();
+      expect(within(page).queryByRole("region",{name:"阅读与编辑工具"})).toBeNull();
+      expect(screen.getByLabelText("字幕定位索引")).toBeVisible();
       expect(within(rows).getAllByRole("listitem")).toHaveLength(2);
       expect(screen.queryByRole("region",{name:"已定位字幕段"})).toBeNull();
       fireEvent.click(screen.getByRole("button",{name:"原始文本"}));
@@ -701,7 +709,8 @@ describe("canonical content sample", () => {
     render(<CanonicalLibrarySpace purpose="reader" onReadSource={read} onOpenImport={vi.fn()}/>);
     const original=await screen.findByRole("button",{name:"打开原件 样板.txt · "+hash.slice(0,12)});
     expect(screen.getByRole("heading",{name:"选择原件阅读"})).toBeVisible();
-    expect(screen.getByRole("heading",{name:"阅读与编辑",level:2}).closest(".stitch-reader-empty")).not.toBeNull();
+    expect(screen.queryByRole("heading",{name:"阅读与编辑",level:2})).toBeNull();
+    expect(screen.getByRole("heading",{name:"选择原件阅读"}).closest(".stitch-reader-empty")).not.toBeNull();
     expect(screen.queryByRole("region",{name:"阅读与编辑工具"})).toBeNull();
     expect(screen.queryByRole("heading",{name:"还没有可编辑的文档"})).toBeNull();
     fireEvent.click(original);

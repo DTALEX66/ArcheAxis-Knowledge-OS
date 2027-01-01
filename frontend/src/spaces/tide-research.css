@@ -74,6 +74,8 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-outcomes h3 {font-size:17px;margin-bottom:12px}
   & .tide-outcomes p {color:var(--commercial-muted)}
   & .tide-outcomes button.tide-fact {display:grid;grid-template-columns:minmax(72px,16%) 1fr auto;align-items:baseline;text-align:left;gap:14px;padding:12px 0;width:100%;border-radius:0;background:none;border:0;border-bottom:1px solid var(--commercial-edge);box-shadow:none}
+  & .tide-outcomes button.tide-fact.aaos-content-summary-row {grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
+  & .tide-outcomes button.tide-fact.aaos-content-summary-row:focus-visible {outline:2px solid var(--ring,var(--aaos-focus));outline-offset:2px}
   & .research-workspace-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:var(--study-gap);margin-top:22px;height:auto;max-height:none;overflow:visible}
   & .research-workspace-grid[data-related-external] {grid-template-columns:minmax(0,1fr)}
   & .research-workspace-grid>:is(.research-main-column,.research-related-materials) {

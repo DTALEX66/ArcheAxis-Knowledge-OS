@@ -6,7 +6,7 @@ import type { ObjectReference } from "../api/generated/research-contract";
 import type { CourseDocumentPin, StoredCourseImport } from "../presentation/importedCourseStorage";
 import type { StoredVisualPptxCourse } from "../presentation/visualPptxCourse";
 import type { InteractiveSceneTarget, SceneResume } from "../presentation/openMaicSceneReader";
-import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
+import { fixedPageRecoveryLabel, fixedSourceOpenTarget, projectCoreReading, type SavedReading } from "../presentation/readingPlace";
 import { projectWorkbenchResume } from "../presentation/workbenchResume";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
@@ -146,13 +146,13 @@ export function useLearningStart({ enabled, page, activation, hasCourses, onOpen
           liveWorking&&(liveWorking.status==="blocked"||liveWorking.status==="loading"||liveWorking.status==="recovery"||!liveWorking.server||liveWorking.server.recovery_requires_confirmation||
             liveWorking.server.workspace_id!==snapshot.workspace_id||liveWorking.server.restore_epoch!==snapshot.restore_epoch))return;
         if(fixed.kind==="source"){
-          if(!onReadSource?.({...fixed.target,originalOnly:true}))setOpenError("暂时无法打开固定原件，已保留原位置。");
+          if(!onReadSource?.(fixedSourceOpenTarget(fixed)))setOpenError("暂时无法打开固定原件，已保留原位置。");
         }else{
           const {document_id,version,content_sha256}=fixed.target;
           onOpenReference?.({kind:"document",document_id,version},content_sha256);
         }
       }:undefined;
-      return {heading:"学习位置待确认",hint:problem||"请先核对当前工作区。",startLabel:"重新核对",onStart:reload,saved:true,onOpenFixed,
+      return {heading:"学习位置待确认",hint:problem||"请先核对当前工作区。",startLabel:"重新核对",onStart:reload,saved:true,onOpenFixed,openFixedLabel:fixedPageRecoveryLabel(fixed),
         onStartNew:allowed&&working.status!=="loading"&&working.status!=="recovery"&&onOpenPage?()=>onOpenPage("02"):undefined};
     }
     if (allowed && (!catalog || opening || reading?.phase === "checking" || reading?.phase === "saving"))

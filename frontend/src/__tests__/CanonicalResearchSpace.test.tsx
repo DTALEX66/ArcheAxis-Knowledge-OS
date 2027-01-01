@@ -1529,7 +1529,9 @@ it("drops a late topic and reloads a changed saved version instead of reusing th
  fireEvent.click(await screen.findByRole("button",{name:"甲旧"}));
  await waitFor(()=>expect(screen.getByLabelText("研究问题")).toHaveValue("甲旧"));
  fireEvent.click(screen.getByRole("button",{name:"返回"}));
- fireEvent.click(await screen.findByRole("button",{name:/版本 1 乙/}));
+ const secondTopic=await screen.findByRole("button",{name:/^乙.*版本 1$/});
+ expect(secondTopic.querySelector(".aaos-content-summary-copy")?.firstElementChild).toHaveTextContent("乙");
+ fireEvent.click(secondTopic);
  fireEvent.click(screen.getByRole("button",{name:"返回"}));
  fireEvent.click(await screen.findByRole("button",{name:"甲旧"}));
  await act(async()=>release(docs.get("doc_b")!));

@@ -38,6 +38,7 @@ import type { DocumentDto, DocumentsListDto, DocumentSummaryDto, SourcesListDto,
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNotice";
 import { AaosDialog } from "../design-system/AaosPrimitives";
+import { ContentMeta, ContentSummaryRow } from "../design-system/ContentContext";
 import { Button, EmptyState, PageHeader, RailBranch, SecondaryRail, StatusBanner } from "../design-system/shell";
 import { focusVisibleTarget, workspaceDialogOpen } from "../presentation/focus";
 import type { ObjectTrailLevel } from "../components/NavTrail";
@@ -1111,9 +1112,9 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
       <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="研究库" title="专题研究" actions={parentReturn} headingRef={researchHeading} headingProps={{tabIndex:-1}} />
       {first||(hasDraft&&!canStartHere) ? <div className="tide-study-hero">
         <div>
-          <p>{hasDraft?"本次草稿":"已保存的研究"}</p>
+          <ContentMeta>{hasDraft?"本次草稿":"已保存的研究"}</ContentMeta>
           <h3>{hasDraft?b.title:first?.title||"新建研究专题"}</h3>
-          <p>{hasDraft?"草稿保留在当前视图，可继续编辑。":"选择一个问题进入证据对照。"}</p>
+          {hasDraft&&<p>草稿保留在当前视图，可继续编辑。</p>}
           <div className="tide-study-actions">
             <Button variant="primary" onClick={()=>enterStudy(hasDraft?active.current:first?.document_id)}>
               <Telescope size={17}/>{hasDraft?"继续研究草稿":first?.research_summary?.question_preview|| (first?"继续研究":"新建研究问题")}
@@ -1144,9 +1145,10 @@ export function CanonicalResearchSpace({ parentReturn, startAtTopics=false, onOp
         <h3>研究成果</h3>
         {error?<StatusBanner tone="danger" title="文档列表读取失败。" action={<Button variant="secondary" disabled={loading} onClick={()=>void list(false)}>重试</Button>}/>:
           loading?<p role="status">正在读取专题…</p>:!summaries.length?<p>当前列表还没有研究摘要。可从文档与版本中打开已保存的研究。</p>:null}
-        {summaries.map(item=><button type="button" key={item.document_id} className="tide-fact" onClick={()=>enterStudy(item.document_id)}>
-          <span>版本 {item.version}</span>{" "}<strong>{item.research_summary?.question_preview||documentDisplayTitle(item.title)}</strong>{" "}<span>{documentDisplayTitle(item.title)}</span>
-        </button>)}
+        {summaries.map(item=><ContentSummaryRow key={item.document_id} className="tide-fact"
+          primary={item.research_summary?.question_preview||documentDisplayTitle(item.title)}
+          secondary={documentDisplayTitle(item.title)}
+          meta={"V"+item.version} metaLabel={"版本 "+item.version} onOpen={()=>enterStudy(item.document_id)}/>)}
         {cursor&&<Button variant="secondary" disabled={loading} onClick={()=>void list(true)}>继续查找专题</Button>}
       </section>}
       </GlassSurface>

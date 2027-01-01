@@ -330,14 +330,22 @@ def _decode_engine(ffmpeg: str | None) -> dict:
         "installed in this runtime")
 
 
-def _segment_cues(model, path: str, language: str, word_timestamps: bool = False):
+class SegmentOutputLimitError(RuntimeError):
+    """A caller-requested finite output bound was exceeded; never mark it complete."""
+
+
+def _segment_cues(model, path, language: str, word_timestamps: bool = False, *,
+                  max_segments: int | None = None, max_text_chars: int | None = None):
     """One decode pass: the raw cues, their text, the decode info and any mid-iteration error.
 
     Shared by the whole-file and per-window paths so a window cannot drift from the canonical
     behaviour. Returns exactly what the original inline loop produced.
     """
+    # Existing file callers keep the same string input. The opt-in local voice
+    # draft adapter passes a validated 16 kHz in-memory waveform instead.
+    audio = str(path) if isinstance(path, (str, os.PathLike)) else path
     segments, info = model.transcribe(
-        str(path),
+        audio,
         language=None if language == "auto" else language,
         vad_filter=True,
         vad_parameters={"speech_pad_ms": VAD_SPEECH_PAD_MS},
@@ -346,13 +354,21 @@ def _segment_cues(model, path: str, language: str, word_timestamps: bool = False
     raw_cues: list[dict] = []
     text_parts: list[str] = []
     processing_error = None
+    text_chars = 0
+    have_text = False
     try:
         for segment in segments:
+            text = segment.text.strip()
+            text_chars += len(text) + int(bool(text) and have_text)
+            have_text = have_text or bool(text)
+            if ((max_segments is not None and len(raw_cues) >= max_segments)
+                    or (max_text_chars is not None and text_chars > max_text_chars)):
+                raise SegmentOutputLimitError("ASR segment output exceeds caller's limit")
             raw_cues.append(
                 {
                     "start_ms": int(segment.start * 1000),
                     "end_ms": int(segment.end * 1000),
-                    "text": segment.text.strip(),
+                    "text": text,
                     # Word timings are reported only when they were asked for: alignment is an
                     # extra pass, and a cue that has none says so rather than being padded.
                     **({"words": [
@@ -362,7 +378,9 @@ def _segment_cues(model, path: str, language: str, word_timestamps: bool = False
                        if word_timestamps else {}),
                 }
             )
-            text_parts.append(segment.text.strip())
+            text_parts.append(text)
+    except SegmentOutputLimitError:
+        raise
     except Exception as exc:
         if not raw_cues:
             raise RuntimeError("ASR segment iteration failed before any usable result") from exc

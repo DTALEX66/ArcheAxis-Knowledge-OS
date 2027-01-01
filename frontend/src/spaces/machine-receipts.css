@@ -14,6 +14,13 @@
 .machine-task-list .action-list > li > p { min-width:0; overflow-wrap:anywhere; }
 .machine-task-list li > button { width:100%; min-width:0; min-height:42px; height:auto; text-align:left; white-space:normal; text-overflow:clip; overflow:visible; overflow-wrap:anywhere; }
 .machine-task-list li > p { margin:6px 0; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
+/* The list preview is the row’s primary, clickable content; the receipt
+ * observation stays visible and is also associated with the focused button. */
+.machine-task-list li > button.machine-task-row-button { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; justify-items:start; align-content:start; }
+.machine-task-row-button .machine-task-question-preview { color:var(--ax-fg); font-size:var(--ax-text-body); line-height:1.5; font-weight:500; text-align:start; }
+.machine-task-row-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; font-size:var(--ax-text-caption); color:var(--ax-fg-secondary); }
+.machine-task-row-title { color:var(--ax-fg); font-size:var(--ax-text-body); font-weight:500; }
+
 .machine-receipt-observation { color:var(--ax-fg-secondary); overflow-wrap:anywhere; }
 .machine-task-detail > button { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; height:auto; }
 /* The shared desktop shell's native button rules are intentionally specific.

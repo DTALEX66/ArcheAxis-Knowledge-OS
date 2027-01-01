@@ -185,7 +185,12 @@ it("independent capture and knowledge lookup do not require a course",async()=>{
  const toggle=vi.fn();render(<CanonicalLibrarySpace purpose="library" knowledgeLedger={{expanded:false,onToggle:toggle,panel:null}}/>);
  await screen.findByRole("button",{name:"打开文档 第一篇"});
  expect(screen.getByRole("button",{name:"新建笔记"})).toBeEnabled();
- expect(screen.getByText(/灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程/)).toBeVisible();
+ expect(screen.getByText("笔记无需先导入或建课")).toBeVisible();
+ expect(screen.getByText("AI 使用需明确授权")).toBeVisible();
+ const noteGuide=screen.getByText(/灵感、经验或阶段成果可直接新建笔记，不要求导入原件或创建课程/);
+ expect(noteGuide).not.toBeVisible();
+ fireEvent.click(screen.getByText("笔记无需先导入或建课"));
+ expect(noteGuide).toBeVisible();
  expect(screen.queryByText(/建课用的已接纳知识/)).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"浏览知识账本"}));expect(toggle).toHaveBeenCalledOnce();
  expect(bridge.call.mock.calls.every(([op])=>["documents_list","sources_list"].includes(op))).toBe(true);

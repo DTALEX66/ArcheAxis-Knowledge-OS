@@ -264,13 +264,31 @@ it("a changed PDF count offers fixed-original-only fallback, never false Continu
   expect(onRead).toHaveBeenCalledWith({...pin,originalOnly:true});
 });
 
-it("does not announce exact resume for a PDF line the renderer cannot display",async () => {
+it("offers only the fixed original when the saved PDF line anchor cannot be reverified",async () => {
   authority={...authority,locator:{type:"pdf_line",job_id:"pdf",attempt:1,kind:"line",path:["page-2","line-8"],char_start:4,char_end:18,result_sha256:digest,checksum:digest}};
   renderScoped(view());
   fireEvent.click(await screen.findByRole("button",{name:"打开固定版本"}));
   expect(button("继续阅读")).toBeNull();
   expect(onRead).toHaveBeenCalledWith({...pin,originalOnly:true});
-  expect(bridge.call.mock.calls.some(([op]) => op==="anchor_resolve")).toBe(false);
+  expect(bridge.call).toHaveBeenCalledWith("anchor_resolve",{source_id:pin.source_id,anchor_id:resume.anchor_id});
+  expect(bridge.call.mock.calls.some(([op,payload]) => op==="reading_place_read"&&payload?.source_id)).toBe(false);
+});
+it("offers a verified PDF page as an explicit recovery rather than exact PDF line resume",async () => {
+  const locator={type:"pdf_line",job_id:"pdf",attempt:1,kind:"line",path:["page-2","line-8"],char_start:4,char_end:18,result_sha256:digest,checksum:digest};
+  authority={...authority,locator};
+  bridge.call.mockImplementation(async(op:string,payload?:Record<string,unknown>)=>{
+    if(op==="source_get")return {...source,original_name:"固定.pdf"};
+    if(op==="anchor_resolve")return {...proof,position:JSON.stringify({...locator,location_status:"located"})};
+    if(op==="reading_place_read"&&payload?.source_id)return {source_id:pin.source_id,source_revision:digest,page_count:3};
+    return read(op);
+  });
+  renderScoped(view());
+  const action=await screen.findByRole("button",{name:"打开固定 PDF 第 2 页（不定位行）"});
+  expect(button("继续阅读")).toBeNull();
+  expect(nextReading().getByRole("alert")).toHaveTextContent("不能定位到所存 PDF 行");
+  fireEvent.click(action);
+  expect(onRead).toHaveBeenCalledWith({...pin,pdfPage:2,pdfPageCount:3});
+  expect(bridge.call.mock.calls.some(([op])=>op==="reading_place_write")).toBe(false);
 });
 
 it("discards a late read across a restore and never suggests first import during validation",async () => {

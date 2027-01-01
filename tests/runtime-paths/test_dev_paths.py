@@ -78,11 +78,100 @@ class DevelopmentPaths(unittest.TestCase):
 
     def test_pytest_basetemp_stays_out_of_run_evidence(self):
         dev_root = self.repo / '.project-local'
-        paths = {'dev': dev_root, 'run': dev_root / 'runs' / 'abc123' / 'run1'}
+        paths = {'dev': dev_root, 'run': dev_root / 'runs' / 'abcdef0123' / 'run1'}
         basetemp = dev.pytest_basetemp(paths)
         assert basetemp.parent == dev_root / 'task-runtime' / 'pytest-tmp'
-        assert basetemp.name == 'basetemp-run1'
+        assert basetemp.name == 'basetemp-abcdef0123-run1'
         assert basetemp.relative_to(dev_root).parts[:2] == ('task-runtime', 'pytest-tmp')
+
+    def test_pytest_scratch_two_worktrees_same_run_id_preserve_legacy_and_receipts(self):
+        # Stand-in child only writes to the provided basetemp; exercises the real
+        # launcher, Git worktree identity, metadata, ledger and execution receipt
+        # without running a separate repository-wide pytest suite.
+        (self.repo / 'pytest.py').write_text(
+            "import pathlib,sys\n"
+            "p=pathlib.Path(next(x.split('=',1)[1] for x in sys.argv if x.startswith('--basetemp=')))\n"
+            "p.mkdir(exist_ok=False)\n"
+            "(p/'proof.txt').write_text(pathlib.Path.cwd().name,encoding='utf-8')\n",
+            encoding='utf-8')
+        self.run_git('add', 'pytest.py')
+        self.run_git('commit', '-qm', 'synthetic pytest child')
+        linked = self.repo.parent / 'linked fixture'
+        self.run_git('worktree', 'add', '--detach', str(linked))
+        roots = (self.repo, linked)
+        run_id = 'same-id_1'
+        paths = [dev.layout(r, run_id) for r in roots]
+        expected = [dev.pytest_basetemp(p) for p in paths]
+        self.assertNotEqual(expected[0], expected[1])
+        legacy = expected[0].parent / f'basetemp-{run_id}'
+        legacy.mkdir(parents=True)
+        (legacy / 'unique.txt').write_bytes(b'keep old evidence')
+        for root, path, scratch in zip(roots, paths, expected):
+            command = [sys.executable, '-B', str(LAUNCHER), '--root', str(root),
+                       '--run-id', run_id, '--pytest']
+            completed = subprocess.run(command, env=self.env, capture_output=True)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual((scratch / 'proof.txt').read_text(encoding='utf-8'), root.name)
+            descriptor = {'planned_path': scratch.relative_to(path['dev']).as_posix(),
+                          'retention': 'REVIEW_ONLY', 'automatic_deletion': False}
+            for receipt_path in (path['run'] / 'run-metadata.json',
+                                 path['artifacts'] / 'execution.json'):
+                self.assertEqual(json.loads(receipt_path.read_text(encoding='utf-8'))['pytest_scratch'],
+                                 descriptor)
+            ledger = json.loads(dev.ledger_path(path).read_text(encoding='utf-8'))
+            self.assertEqual(ledger['runs'][dev.run_key(path)]['pytest_scratch'], descriptor)
+            repeated = subprocess.run(command, env=self.env, capture_output=True)
+            self.assertNotEqual(repeated.returncode, 0)
+            self.assertEqual((scratch / 'proof.txt').read_text(encoding='utf-8'), root.name)
+        self.assertEqual((legacy / 'unique.txt').read_bytes(), b'keep old evidence')
+        self.assertEqual((expected[0] / 'proof.txt').read_text(encoding='utf-8'), roots[0].name)
+        self.assertEqual((expected[1] / 'proof.txt').read_text(encoding='utf-8'), roots[1].name)
+        reporter = LAUNCHER.with_name('project_storage.py')
+        report_env = dict(self.env, PYTHONIOENCODING='utf-8')
+        status = subprocess.run([sys.executable, '-B', str(reporter), 'status', '--repo',
+                                 str(self.repo), '--json'], env=report_env, capture_output=True)
+        self.assertEqual(status.returncode, 0, status.stderr)
+        rows = {row['key']: row for row in json.loads(status.stdout)['runs']}
+        for path, scratch in zip(paths, expected):
+            self.assertEqual(rows[dev.run_key(path)]['pytest_scratch']['planned_path'],
+                             scratch.relative_to(path['dev']).as_posix())
+        plan = subprocess.run([sys.executable, '-B', str(reporter), 'plan', '--repo',
+                               str(self.repo), '--grace-seconds', '0', '--json'],
+                              env=report_env, capture_output=True)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        review = json.loads(plan.stdout)
+        self.assertFalse(review['deletion_authorized'])
+        for candidate in review['candidates']:
+            self.assertTrue(set(candidate['paths']).issubset({'tmp', 'logs'}))
+        self.assertEqual((legacy / 'unique.txt').read_bytes(), b'keep old evidence')
+
+    def test_pytest_preexisting_and_redirected_scratch_refused(self):
+        paths = dev.layout(self.repo, 'existing')
+        scratch = dev.pytest_basetemp(paths)
+        scratch.mkdir(parents=True)
+        (scratch / 'proof.txt').write_bytes(b'retain')
+        with self.assertRaisesRegex(ValueError, 'already exists'):
+            dev.new_pytest_basetemp(paths)
+        result = subprocess.run([sys.executable, '-B', str(LAUNCHER), '--root', str(self.repo),
+                                 '--run-id', 'existing', '--pytest'], env=self.env, capture_output=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(paths['run'].exists())
+        self.assertEqual((scratch / 'proof.txt').read_bytes(), b'retain')
+        invalid = dict(paths, run=paths['dev'] / 'runs' / 'not-identity' / 'invalid')
+        with self.assertRaisesRegex(ValueError, 'invalid pytest run identity'):
+            dev.pytest_basetemp(invalid)
+        redirected = dev.layout(self.repo, 'redirected')
+        link = dev.pytest_basetemp(redirected)
+        outside = self.repo.parent / 'outside'
+        outside.mkdir()
+        (outside / 'proof.txt').write_bytes(b'untouched')
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f'directory symlink unavailable: {exc}')
+        with self.assertRaisesRegex(ValueError, 'linked development path'):
+            dev.new_pytest_basetemp(redirected)
+        self.assertEqual((outside / 'proof.txt').read_bytes(), b'untouched')
 
     def test_identity_allows_the_public_example_template_but_not_a_value_env_file(self):
         example = self.repo / '.env.example'

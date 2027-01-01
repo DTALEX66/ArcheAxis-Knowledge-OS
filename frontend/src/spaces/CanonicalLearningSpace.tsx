@@ -52,7 +52,7 @@ function historySummary(history: unknown): string {
 }
 import {assertJourneyAssessment,type LearningJourneyTarget} from "../presentation/learningJourney";
 
-export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void;
+export type LearningStart = { startLabel:string; heading?:string; hint?:string; checking?:boolean; saved?:boolean; verifiedPosition?:true; onStart:()=>void; onOpenFixed?:()=>void; openFixedLabel?:string;
   onExplore?:(page:"07"|"08")=>void; onStartNew?:()=>void; firstMaterial?:boolean };
 type LearningOverview = LearningStart & { onPractice:(key:string,resume?:LearningDraft)=>void; onReview:(key:string)=>void };
 const emptyLearningItems: LearningItemsDto["items"] = [];
@@ -533,7 +533,7 @@ export function CanonicalLearningSpace({active=true,onTrail, initialItemKey, res
         <div><p className="learning-path-eyebrow">{historical?"历史版 · 只读":draft?"上次的练习":resume&&primary==="继续学习"?"上次学到":"下一步"}</p>
           <h2 title={title}>{title}</h2>
           {hint&&<p aria-live="polite">{hint}</p>}
-          {resume&&overview.onOpenFixed?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>打开固定版本（不恢复原位置）</AaosButton>:null}
+          {resume&&overview.onOpenFixed?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onOpenFixed}>{overview.openFixedLabel??"打开固定版本（不恢复原位置）"}</AaosButton>:null}
           {resume&&!hasIndependentPosition&&overview.onStartNew?<AaosButton type="button" variant="secondary" disabled={waiting} onClick={overview.onStartNew}>从资料库开始新学习（保留原位置）</AaosButton>:null}
         </div>
         <button type="button" className="learning-path-primary" ref={nextAction} onClick={chooseNext}

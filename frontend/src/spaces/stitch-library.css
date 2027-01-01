@@ -307,6 +307,17 @@ html[data-aaos-theme] .stitch-library-page :is(.stitch-library-quick-views butto
 .stitch-library-page .stitch-library-filters :is(input,select) {width:100%;min-width:0;max-width:100%;min-height:36px;}
 .stitch-library-page .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;color:var(--commercial-muted);overflow-wrap:anywhere;}
 
+/* Keep P02 filters recognizable as an action toolbar, not an input form.
+   Native/search and Radix labels remain present for assistive technology. */
+.stitch-library-page .stitch-library-compact-toolbar .stitch-library-scope-context {
+  align-self:center;flex:0 1 auto;min-width:0;
+}
+.stitch-library-page .stitch-library-compact-toolbar .stitch-library-scope-context[open] {
+  flex:1 1 100%;
+}
+.stitch-library-page .stitch-library-capture-context {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-width:0}
+.stitch-library-page .stitch-library-capture-context > .aaos-content-context[open] {flex-basis:100%}
+
 /* Direct reader has two distinct existing object kinds. Reuse the library card component. */
 .stitch-reader-choice-heading { margin:12px 0 8px; font-size:var(--ax-text-ui); font-weight:600; }
 .stitch-reader-original-choices { display:grid; gap:8px; min-width:0; margin-top:16px; padding-top:12px; border-top:1px solid var(--ax-border); }
@@ -326,7 +337,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border:1px solid var(--sideglass-edge);color:var(--ax-fg);box-shadow:none;
   }
   & .aaos-field:has(input[type=search])::before {top:auto;bottom:12.5px;translate:none}
-  & .aaos-field:has(input[type=search]) > label {position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font:inherit;color:var(--commercial-fg,var(--aaos-text))}
+  & .aaos-field:has(input[type=search]) > label:not(.sr-only) {position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal;font:inherit;color:var(--commercial-fg,var(--aaos-text))}
   & .stitch-library-filter-scope {align-self:flex-end;padding-block-end:9px;margin-inline-start:0}
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .stitch-library-page :is(.stitch-library-filters,.document-tag-controls) .aaos-choice > button.aaos-choice-trigger {
@@ -369,7 +380,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     font-size:var(--ax-text-caption);color:var(--commercial-fg);
   }
   & .reader-original-read-state:empty {display:none}
-  & .reader-original-read-state:has([role=alert],.state-reason,div) {flex-basis:100%}
+  & .reader-original-read-state:has([role=alert],.state-reason,>div,section.reader-original-read-state,.aaos-content-context[open]) {flex-basis:100%}
   & .p03-original-stage .stitch-reader-source-tools > pre,
   & .p03-original-stage .cue-reader pre[aria-label] {
     margin:6px 0 10px;padding:clamp(12px,1.2vw,18px);border:1px solid var(--commercial-edge);

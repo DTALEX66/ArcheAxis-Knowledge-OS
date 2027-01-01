@@ -5,9 +5,18 @@
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] {
   & .dock-business-host:has(.tide-lesson-page, [data-scene-page]) {scrollbar-gutter:auto}
   & .space-view:has(> .tide-lesson-page, .fusion-learning[data-scene-page]) {padding-top:12px}
-  /* Only hide the redundant P06 action in a classroom. P23 visits have a
-     different header return, so their breadcrumb omits the root action. */
-  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) > .fusion-learning[data-scene-page] .aaos-course-path[data-root-action="true"]) > .aaos-page-header > .aaos-page-actions:has(> .tide-parent-return:only-child) {
+  /* Deep scenes already own a real object title and a compact return context.
+     Keep any distinct P23 parent return (including its failure/status text). */
+  & .space-view:is([data-space-page="06"],[data-space-page="07"]) .sideglass-learning-body:has(> div:not([hidden]) > .fusion-learning[data-scene-page] .aaos-course-path) > .aaos-page-header {
+    background:transparent;box-shadow:none;border:0;margin:0;padding:0;backdrop-filter:none;
+    & > .aaos-page-heading {display:none}
+    &:not(:has(> .aaos-page-actions)) {display:none}
+    & > .aaos-page-actions {justify-content:flex-start;min-inline-size:0}
+    & > .aaos-page-actions > .tide-parent-return {
+      min-block-size:36px;background:transparent;border-color:transparent;box-shadow:none;
+    }
+  }
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) > .fusion-learning[data-scene-page] .aaos-course-path[data-root-action="true"]) > .aaos-page-header:has(> .aaos-page-actions > .tide-parent-return:only-child) {
     display:none;
   }
   & .space-view > .tide-lesson-page {background:var(--commercial-surface);border:0;box-shadow:none}

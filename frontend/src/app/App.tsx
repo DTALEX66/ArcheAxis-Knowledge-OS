@@ -1450,6 +1450,7 @@ function AppBody() {
       {!workspaceMounted.current ? <DiagnosticCenterTrigger /> : null}
       </>
     ) : null;
+  const closeCompanionForNavigation = () => { companionOpener.current=null; setCompanionOpen(false); };
   const toggleCompanion = (opener?: HTMLElement) => {
     if (restoringRef.current || recoveryBarrier.current) return;
     if (companionOpen) {
@@ -1675,7 +1676,7 @@ function AppBody() {
           onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target instanceof Element && event.target.closest('[role="dialog"],[role="alertdialog"]'))) { event.preventDefault(); toggleCompanion(); } }}>
           <OpticalLayer role="floating"/>
           <div className="fusion-panel-bar"><strong>知知 · 伴学助手</strong><button type="button" onClick={()=>{toggleCompanion();requestFirstUseGuide("context");}}>本页提示</button><button type="button" onClick={() => toggleCompanion()}>收起伴学</button></div>
-          <ConversationPanel slot="sidebar" />
+          <ConversationPanel slot="sidebar" onOpenAiLibrary={()=>requestPage("13",false,closeCompanionForNavigation)} onOpenMemoryProfile={()=>requestPage("14",false,closeCompanionForNavigation)} onOpenModelSettings={()=>requestSettingsSection("models",closeCompanionForNavigation)} />
         </aside>}
         </div></ClassroomLocation.Provider></MaterialVisit>
       </div>

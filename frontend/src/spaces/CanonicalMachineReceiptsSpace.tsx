@@ -12,6 +12,7 @@ import { KnowledgeCurrentnessNotice } from "../components/KnowledgeCurrentnessNo
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { projectReceiptReadSlot, verifiedReceiptIdentity } from "../presentation/existingExtensionReadSlot";
 import { ExistingReceiptReadSlot } from "../components/ExistingExtensionReadSlot";
+import { MachineReceiptRowButton } from "../components/MachineReceiptRowButton";
 import "./machine-receipts.css";
 
 const outcomeLabel = { succeeded: "已完成", failed: "失败", unmeasured: "未测评" };
@@ -152,9 +153,10 @@ export function CanonicalMachineReceiptsSpace({pane="history",initialTaskId,init
       <ul className="action-list" hidden={historyEmpty}>{filtered.map(({row,index}) => {
         const preview = unverifiedQuestionPreview(row);
         return <li key={row.task_id}>
-          <button type="button" ref={node=>{if(node)rowTriggers.current.set(row.task_id,node);else rowTriggers.current.delete(row.task_id);}} aria-pressed={selected?.task_id === row.task_id} onClick={()=>{detailTriggerId.current=row.task_id;void readTarget({kind:"listed",row});}}>{taskKind(row.scope)} {index + 1} · {outcomeLabel[row.outcome]}</button>
-          <p className="machine-receipt-observation">列表记录 · 未核对</p>
-          {preview && <p className="machine-task-question-preview">{preview}</p>}
+          <MachineReceiptRowButton label={`${taskKind(row.scope)} ${index + 1} · ${outcomeLabel[row.outcome]}`}
+            preview={preview} selected={selected?.task_id === row.task_id}
+            buttonRef={node=>{if(node)rowTriggers.current.set(row.task_id,node);else rowTriggers.current.delete(row.task_id);}}
+            onOpen={()=>{detailTriggerId.current=row.task_id;void readTarget({kind:"listed",row});}} />
           <p>模型 {row.model_version==="UNKNOWN"?"未记录":row.model_version} · <time dateTime={row.recorded_at} title={row.recorded_at}>{machineTime(row.recorded_at)}</time></p>
         </li>;
       })}</ul>

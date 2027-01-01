@@ -9,7 +9,7 @@ import type { DocumentSummaryDto, SourceDto, SourcesListDto } from "../api/gener
 import type { ObjectReference } from "../api/generated/research-contract";
 import type { SourceJourneyTarget } from "../presentation/sourceJourney";
 import { reviewLabels, sourceKey, useMaterialVisit } from "../presentation/materialVisit";
-import { projectCoreReading, type SavedReading } from "../presentation/readingPlace";
+import { fixedPageRecoveryLabel, fixedSourceOpenTarget, projectCoreReading, type SavedReading } from "../presentation/readingPlace";
 import { projectWorkbenchResume } from "../presentation/workbenchResume";
 import { useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
 import type { ReadingSnapshot } from "../presentation/coreReadingPlace";
@@ -121,7 +121,16 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
   const state = checking?"loading":failed?"failure":canResume?"resume":empty?"empty":"library";
   function openFixed() {
     const recovery=failure?.fixedReading;
-    if (recovery?.kind==="source") open({...recovery.target,originalOnly:true});
+    if (recovery?.kind==="source") {
+      if(recovery.verifiedPage){
+        const live=core?.session.getSnapshot(), liveScope=core?.session.getScope();
+        if(!snapshot||live?.phase!=="ready"||live.snapshot!==snapshot||
+          liveScope?.workspace_id!==snapshot.workspace_id||liveScope.restore_epoch!==snapshot.restore_epoch){
+          setError("保存的位置已变化，请重新核对；原记录保留。");return;
+        }
+      }
+      open(fixedSourceOpenTarget(recovery));
+    }
     if (recovery?.kind==="document" && onReference) {
       const {document_id,version,content_sha256}=recovery.target;
       onReference({kind:"document",document_id,version},content_sha256);
@@ -169,7 +178,7 @@ export function OrbitReading({onRead,onNavigate,activationRevision,documents,doc
           {(error || failure) && <span role="alert">{error || failure?.message}</span>}
         </div>}
         {canResume && <button type="button" onClick={resume}>继续阅读 <ArrowRight size={16}/></button>}
-        {failure?.fixedReading && <button type="button" onClick={openFixed}>打开固定版本 <ChevronRight size={16}/></button>}
+        {failure?.fixedReading && <button type="button" onClick={openFixed}>{fixedPageRecoveryLabel(failure.fixedReading)??"打开固定版本"} <ChevronRight size={16}/></button>}
         {(error || (failure?.retry && core)) && <button type="button" onClick={refreshReading}>重新核对 <RefreshCw size={15}/></button>}
       </section>}
       {workspaceReadFailed && !identityUnavailable && <div className="home-list-error" role="alert">文档列表读取失败。

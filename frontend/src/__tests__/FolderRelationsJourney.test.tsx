@@ -109,7 +109,7 @@ it("SIMULATED a linked document uses one compact title and its fixed metadata an
  const context=within(reader).getByRole("region",{name:"阅读与编辑工具"});
  expect(context).toContainElement(heading);
  expect(context).toContainElement(within(reader).getByRole("group",{name:"阅读辅助视图"}));
- expect(context).toContainElement(within(reader).getByRole("heading",{name:"阅读与编辑",level:2}));
+ expect(within(reader).queryByRole("heading",{name:"阅读与编辑",level:2})).toBeNull();
  expect(context.querySelector("[data-business-glass-frame],.optical-film")).toBeNull();
  inspect.mockClear();
  fireEvent.click(detail);
@@ -194,8 +194,8 @@ it("SIMULATED a delayed fixed member never mounts a transient batch owner; its f
    const panel=await screen.findByRole("region",{name:"文件夹原件链接接入"});
    expect(panel.closest(".p03-reader-aux,.stitch-reader-details")).not.toBeNull();
    const reader=screen.getByRole("region",{name:"阅读与编辑文档视图"});
-   const context=within(reader).getByRole("region",{name:"阅读与编辑工具"});
-   expect(context).toContainElement(within(reader).getByRole("heading",{name:"阅读与编辑",level:2}));
+   expect(within(reader).queryByRole("heading",{name:"阅读与编辑",level:2})).toBeNull();
+   expect(panel.closest(".p03-reader-aux,.stitch-reader-details")).not.toBeNull();
    const reads=bridge.call.mock.calls.filter(([op])=>op==="ingest_batch_get").length;
    fireEvent.click(within(panel).getByRole("button",{name:"读取完整批次映射"}));
    await within(panel).findByLabelText("链接目标 image.svg");
