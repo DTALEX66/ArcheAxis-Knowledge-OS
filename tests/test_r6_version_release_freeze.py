@@ -20,11 +20,11 @@ def test_release_workflow_is_tag_only_and_exact_sha_gated() -> None:
     assert "candidate.commit -ne $env:GITHUB_SHA" in workflow
 
 
-def test_development_manifest_is_not_a_public_release() -> None:
+def test_beta_manifest_is_not_a_public_release() -> None:
     manifest = json.loads((ROOT / "app/release-manifest.json").read_text(encoding="utf-8"))
     assert manifest["release"] == {
         "status": "unreleased",
-        "channel": "development",
+        "channel": "beta",
         "public": False,
     }
 

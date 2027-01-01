@@ -6,11 +6,11 @@ import { folderExecutionAck, folderJobStatus, freshAttemptEligible, terminalJobS
 import type { CourseImportDraft, ImportedTextSlide } from "./importedCourse";
 import type { CourseArchiveOriginal, CourseArchivePick } from "./importedCourseArchive";
 import { pinnedSuccess, verifiedJobOutput } from "./jobContentExecution";
+import { PPTX_COURSE_MAX_BYTES, PPTX_TEXT_MAX_SLIDES, pptxCoursePageNotice } from "./pptxLimits";
 
-export const PPTX_COURSE_MAX_BYTES = 8 * 1024 * 1024;
+export { PPTX_COURSE_MAX_BYTES };
 export const OPENMAIC_PPTX_TEXT_ADAPTER = "office-pptx-course/v1" as const;
 const PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-const MAX_SLIDES = 80;
 const JOB_DEADLINE_MS = 30_000;
 
 export function isCoursePptx(fileName: string) {
@@ -124,8 +124,9 @@ function courseDraft(fileName: string, text: string, structure: string, loss: st
   const lineStructure: unknown = JSON.parse(structure);
   if (receipt.engine !== "python-worker-office" || params.engine !== "python-pptx"
     || object(params.worker_output).format !== "pptx" || typeof slideCount !== "number" || !Number.isSafeInteger(slideCount)
-    || slideCount < 1 || slideCount > MAX_SLIDES || !Array.isArray(params.worker_structure) || !Array.isArray(lineStructure))
-    throw new Error("PPTX 转换回执无效，课堂最多支持 80 页。");
+    || slideCount < 1 || !Array.isArray(params.worker_structure) || !Array.isArray(lineStructure))
+    throw new Error("PPTX 转换回执无效。");
+  if (slideCount > PPTX_TEXT_MAX_SLIDES) throw new Error(pptxCoursePageNotice);
   const chars = Array.from(text), pages: string[][] = Array.from({ length: slideCount }, () => []);
   const seenShapes = new Set<string>();
   let cursor = 0, priorPage = 0, omitted = 0;

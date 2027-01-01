@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { ApiError } from "../api/client";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { assertCoreDto, type DocumentDto, type DocumentCheckDto, type DocumentChecksDto, type RevisionBasisDto } from "../api/generated/core-contract";
@@ -11,7 +12,9 @@ function usageLabel(receipt:unknown):string {
 function requireEgressPreview(value:DocumentCheckDto,item:DocumentCheckDto,document:DocumentDto,requestId:string):void {
   const plan=value.egress_plan as Record<string,unknown>|undefined;
   const material=plan?.document_text as {text?:unknown;bytes?:unknown;sha256?:unknown}|undefined;
-  const configuration=plan?.configuration as {endpoint?:unknown}|undefined;
+  const configuration=plan?.configuration as {endpoint?:unknown;model?:unknown;model_selection?:Record<string,unknown>}|undefined;
+  const selected=configuration?.model_selection;
+  if(selected&&(selected.purpose!=="document_check"||selected.lane!=="deep"||typeof selected.model!=="string"||configuration?.model!=="openai/"+selected.model))throw new Error("egress model identity unconfirmed");
   if(value.check_id!==requestId||value.document_id!==document.document_id||value.version!==document.version
     ||value.content_sha256!==document.content_sha256||value.dimension!==item.dimension||value.provider_mode!=="cloud"
     ||value.status!=="pending"||value.execution_verified!==false||value.execution_state!=="not_executed"
@@ -193,9 +196,10 @@ export function CheckPanel({document,onRevisionBasis}:{document:DocumentDto;onRe
       assertCoreDto("DocumentChecksDto",refreshed);
       if(refreshed.document_id!==document.document_id||refreshed.version!==document.version||refreshed.content_sha256!==document.content_sha256)throw new Error("execution readback identity mismatch");
       if(!current())return;setResult(refreshed);setMessage(executionMessage);
-    } catch(error) {if(current()){setFailure({label:"核验执行错误",origin:error});setMessage("执行回执未确认，请先读回版本记录。正文仍可保存。");}} finally {if(current())setBusy(false);}
+    } catch(error) {if(current()){setFailure({label:"核验执行错误",origin:error});setMessage(error instanceof ApiError&&["文档核验模型已禁用，请在设置 → 模型与连接中调整。","文档核验深度模型未绑定，请在设置 → 模型与连接中配置。","所选模型尚未接入专业核验；请在设置中选择支持的云端 OpenAI 兼容模型。","模型配置无法读取；没有开始核验。"].includes(error.message)?error.message:"执行回执未确认，请先读回版本记录。正文仍可保存。");}} finally {if(current())setBusy(false);}
   }
   const previewPlan=pendingEgress?.preview.egress_plan as Record<string,unknown>|undefined;
+  const previewModel=previewPlan?.configuration as {model?:string;model_selection?:{model?:string}}|undefined;
   const previewText=previewPlan?.document_text as {text?:string}|undefined;
   const previewOriginal=previewPlan?.original as {name?:string;bytes?:number}|null|undefined;
   const previewRecognition=previewPlan?.recognition as {text?:string}|null|undefined;
@@ -203,6 +207,7 @@ export function CheckPanel({document,onRevisionBasis}:{document:DocumentDto;onRe
     {pendingEgress&&mayExecute(pendingEgress.item)&&pendingEgress.preview.document_id===document.document_id&&pendingEgress.preview.version===document.version&&pendingEgress.preview.content_sha256===document.content_sha256?<section aria-label="本次外发确认">
       <h5>确认本次材料与目的地</h5><p>{previewPlan?.scope==="selected_text"?"本次只发送所选正文片段；核验结论只适用于该片段。":"本次发送完整的已保存正文；识别核验还包含原件和识别结果。"}用量和费用未知。取消不会发送材料。</p>
       <p>模型服务：{String(previewPlan?.model_destination??"未知")}</p>
+      {previewModel?.model&&<p>本次固定模型：{previewModel.model_selection?.model??previewModel.model}</p>}
       <p>公开查询：{String(previewPlan?.search_query??"不进行公开检索")}</p>
       {previewPlan?.search_destination?<p>搜索服务：{String(previewPlan.search_destination)}；还会读取检索结果中的公开网页。</p>:null}
       <details><summary>查看将发送的正文</summary><pre>{previewText?.text}</pre></details>

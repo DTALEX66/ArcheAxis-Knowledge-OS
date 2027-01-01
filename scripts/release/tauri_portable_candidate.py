@@ -235,6 +235,8 @@ def _verify_run_source(canonical: dict):
     if (value.get("source_commit") != head or value.get("source_patch_sha256") != patch
             or ("source_tree" in value and value.get("source_tree") != tree)):
         raise ValueError("run metadata source identity differs from the current worktree")
+    if "ci_runtime_job" in value:
+        dev.validate_active_ci_runtime(canonical, value)
     if source != owner:
         if value.get("source_tree") != tree or value.get("source_dirty") != dirty:
             raise ValueError("linked run metadata lacks a complete source fingerprint")
@@ -372,6 +374,32 @@ def _storage_pre(destination, total, context, *, formal_runtime=False, formal_ca
             "copy_outcome": "NOT_STARTED", "deletion_authorized": False}
 
 
+def _growth_diagnostic(state, post):
+    """Expose the decision inputs without printing host paths or expanding the upload set."""
+    review = state["post_review"]
+    classes = ("build/", "cache/", "rt/", "runs/", "task-runtime/")
+
+    def sizes(report):
+        return {r["name"]: r["bytes"] for r in report["dev_root"]
+                if r.get("name") in classes and type(r.get("bytes")) is int}
+
+    def delta(name):
+        value = state.get(name, {}).get("delta_readable_bytes")
+        return value if type(value) is int else None
+
+    before, after = sizes(state["baseline_report"]), sizes(post)
+    return json.dumps({
+        "limit_bytes": review["growth_review_bytes"],
+        "pre_delta_bytes": delta("pre_review"),
+        "projected_delta_bytes": delta("projected_review"),
+        "post_delta_bytes": review["delta_readable_bytes"],
+        "post_class_delta_bytes": {k: after.get(k, 0) - before.get(k, 0) for k in classes},
+        "new_over_budget_count": len(review["new_over_budget_classes"]),
+        "growing_over_budget_count": len(review["growing_over_budget_classes"]),
+        "new_layout_exception_count": len(review["new_out_of_layout"]),
+    }, separators=(",", ":"))
+
+
 def _storage_post(state, original_error):
     post_error = None
     owner = (dev.safe_path(Path(state["storage_owner"]))
@@ -383,7 +411,9 @@ def _storage_post(state, original_error):
         if post["measurement_status"] != "PASS":
             state["measurement_status"] = "PARTIAL"
         if state["post_review"]["status"] == "REVIEW_REQUIRED":
-            post_error = GrowthReviewRequiredError("post-copy storage growth requires review; preserve candidate")
+            post_error = GrowthReviewRequiredError(
+                "post-copy storage growth requires review; preserve candidate "
+                + _growth_diagnostic(state, post))
     except Exception as error:
         state["post_error"] = {"type": type(error).__name__, "message": str(error)}
         state["measurement_status"] = "PARTIAL"

@@ -2,6 +2,7 @@
 
 import ast
 import copy
+import html
 import os
 from tests.dom_harness import evaluate, reader_dom
 import hashlib
@@ -23,7 +24,11 @@ def load_probe():
     spec.loader.exec_module(module)
     contract = module.ai_receipt_contract
     def configured_contract():
-        with patch.dict(os.environ, {"ARCHEAXIS_MACHINE_MODEL": "chosen-local"}):
+        # Restoring patch.dict(os.environ) clears and rewrites every variable.
+        # Windows drops empty values on rewrite, breaking inherited Git settings.
+        # Substitute the probe's Python view without mutating the process environment.
+        with patch.object(module, "os", wraps=os) as scoped_os:
+            scoped_os.environ = {**os.environ, "ARCHEAXIS_MACHINE_MODEL": "chosen-local"}
             return contract()
     module.ai_receipt_contract = configured_contract
     return module
@@ -41,6 +46,12 @@ def pointer_proof():
 
 
 class GroupedNativeProbeTests(unittest.TestCase):
+    def test_model_fixture_does_not_rewrite_the_process_environment(self):
+        probe = load_probe()
+        with patch.object(os.environ, "clear", side_effect=AssertionError("process environment reset")):
+            _, identities = probe.ai_receipt_contract()
+        self.assertEqual(identities[0]["model"], "chosen-local")
+
     def test_restored_original_diagnostic_rejects_wrong_knowledge_body_or_grant(self):
         probe = load_probe()
         grant = {"knowledge_id":"original-k", "purpose":"answer"}
@@ -102,19 +113,88 @@ class GroupedNativeProbeTests(unittest.TestCase):
 
         def observe(script):
             options = '<option value="">选择本次难度</option><option value="1">忘记</option><option value="2">困难</option><option value="3"' + (' selected' if commands else '') + '>一般</option><option value="4">轻松</option>'
-            return evaluate(script, '<label>学习者自评 <select>' + options + '</select></label>')
+            return evaluate(script, '<section aria-label="同对象练习与复习"><section aria-label="练习与复习" data-pinned="true"><label>自评难度 <select aria-label="学习者自评">' + options + '</select></label></section></section>')
 
         ui = probe.GroupedUI(observe, lambda _: None, lambda *_: "rating-option",
                              lambda *args: commands.append(args), evidence)
         with patch.object(ui, "reveal_selector", lambda value: reveals.append(value)), \
              patch.object(ui, "click_revealed_selector", side_effect=AssertionError("Native rating must use option semantics")):
             exec(compile(selection, "<initial grouped review selection>", "exec"),
-                 {"ui": ui, "label_selector": probe.label_selector})
+                 {"ui": ui, "PINNED_PRACTICE_SCOPE": probe.PINNED_PRACTICE_SCOPE})
         self.assertEqual(commands, [("rating-option", "click", {})])
         self.assertEqual(evidence[-1]["action"], "trusted_native_option_click")
         self.assertEqual(evidence[-1]["selected_value"], "3")
         self.assertEqual(len(reveals), 1)
         self.assertIn("ancestor::select[1]", reveals[0])
+
+    def test_grouped_learning_reads_only_actual_pinned_p11_item_key(self):
+        probe = load_probe()
+        key = "course:created-course:artifact:actual-lesson"
+        actions = []
+        from types import SimpleNamespace
+        ui = SimpleNamespace(click_revealed_selector=lambda selector: actions.append(("trusted", selector)),
+                             open_learning_disclosure=lambda kind: actions.append(("disclosure", kind)))
+        def read(script):
+            self.assertIn('section[aria-label="同对象练习与复习"]', script)
+            self.assertIn('input[readonly]', script)
+            return key
+        with patch.object(probe, "pinned_practice_disclosure",
+                          side_effect=lambda _, title, page: actions.append(("pinned", title, page))):
+            self.assertEqual(probe.read_pinned_practice_key(ui, read, lambda script: actions.append(("wait", script))), key)
+        self.assertEqual(actions[0], ("trusted", probe.LEARNING_PATH_SCOPE + "//button[contains(concat(' ',normalize-space(@class),' '),' learning-path-primary ') and normalize-space(.)='继续练习']"))
+        self.assertIn(("pinned", "练习方式与草稿", "11"), actions)
+        self.assertIn(("disclosure", "manual"), actions)
+        self.assertEqual([kind for kind, *_ in actions].count("trusted"), 2)
+        for invalid in (None, "", "manual:item", "course:missing-artifact"):
+            with patch.object(probe, "pinned_practice_disclosure"), self.assertRaises(AssertionError):
+                probe.read_pinned_practice_key(ui, lambda _: invalid, lambda _: None)
+
+    def test_grouped_review_title_uses_real_p12_list_and_keeps_original_readback(self):
+        probe = load_probe()
+        from types import SimpleNamespace
+        key = "course:actual:artifact:fixed"
+        title = {"display_title": "grouped-owner.txt"}
+        assessment = {"item_key": key, "question": "Original question"}
+        history = {"item_key": key, "count": 1}
+        geometry = {"page": "12", "lists": 1, "count": 1, "label": title["display_title"],
+                    "width": 400, "scrollWidth": 398, "clientWidth": 398,
+                    "queueWidth": 400, "queueScrollWidth": 400}
+        def exercise(fault=None):
+            actions, reads = [], []
+            measured = dict(geometry)
+            if fault == "duplicate": measured["count"] = 2
+            if fault == "wrong_title": measured["label"] = key
+            if fault == "overflow": measured["scrollWidth"] = 399
+            if fault == "wrong_page": measured["page"] = "06"
+            ui = SimpleNamespace(click_revealed_selector=lambda selector: actions.append(("click", selector)),
+                                 reveal_selector=lambda selector: actions.append(("hit", selector)))
+            def read(operation, payload):
+                self.assertEqual(payload, {"item_key": key})
+                reads.append(operation)
+                if operation == "assessment_get": return assessment
+                if operation == "learning_history": return {**history, "count": 2} if fault == "changed_history" else history
+                self.fail(operation)
+            def js(script):
+                self.assertIn('section[aria-label="选择练习"]', script)
+                self.assertIn("dataset.learningItemKey===key", script)
+                return measured
+            call = lambda: probe.verify_current_review_list_title(ui, read, js, lambda script: None,
+                                                                   key, title, assessment, history)
+            if fault:
+                with self.assertRaises(AssertionError): call()
+                if fault != "changed_history":
+                    self.assertEqual([kind for kind, *_ in actions].count("click"), 1)
+                    self.assertEqual(reads, [])
+            else:
+                self.assertEqual(call(), geometry)
+                self.assertEqual([kind for kind, *_ in actions], ["click", "hit", "click"])
+                self.assertIn("返回练习列表", actions[0][1])
+                self.assertEqual(actions[1][1], actions[2][1])
+                self.assertIn("@data-learning-item-key=", actions[2][1])
+                self.assertNotIn("复习队列", actions[2][1])
+                self.assertEqual(reads, ["assessment_get", "learning_history"])
+        for fault in (None, "duplicate", "wrong_title", "overflow", "wrong_page", "changed_history"):
+            with self.subTest(fault=fault): exercise(fault)
 
     def test_saved_model_configuration_scope_matches_current_panel_and_rejects_ambiguity(self):
         probe = load_probe()
@@ -439,6 +519,14 @@ console.log(JSON.stringify({scroll,hidden}));
         self.assertEqual(proof["scroll"]["wheel"]["deltaY"], 0)
         self.assertNotIn("wheel", proof["hidden"])
 
+    def test_pinned_question_separates_exact_text_from_one_identified_status_cue(self):
+        script = "const Node=document.defaultView.Node;" + load_probe().PINNED_QUESTION_JS
+        script += "return [...document.querySelectorAll('p')].map(questionText);"
+        cue = '<span class="practice-save-cue" aria-hidden="true">已保存</span>'
+        observed = evaluate(script, f'<p>原题</p><p>原题{cue}</p><p>原题{cue}{cue}</p>'
+                            '<p>原题<span>相似提示</span></p><p>原题已保存</p>')
+        self.assertEqual(observed, ["原题", "原题", None, None, "原题已保存"])
+
     def test_reveal_fractional_clip_edge_uses_real_wheel_and_keeps_hit_requirement(self):
         probe = load_probe()
         scripts = []
@@ -447,8 +535,8 @@ console.log(JSON.stringify({scroll,hidden}));
         harness = r"""
 const observe=new Function('document','XPathResult','innerWidth','innerHeight','getComputedStyle',SOURCE);
 const result={};
-for(const scene of ['bottom','top','blocked','at-end','hidden','disabled','hit']){
- let cy=scene==='top'?181.3:scene==='blocked'?600:957.1;
+for(const scene of ['bottom','top','blocked','at-end','hidden','disabled','hit','sticky']){
+ let cy=scene==='top'?181.3:scene==='blocked'?600:scene==='sticky'?900:957.1;
  const panel={parentElement:null,clientLeft:0,clientTop:0,clientWidth:1171,clientHeight:776,
   scrollWidth:1171,scrollHeight:2000,scrollLeft:0,scrollTop:scene==='at-end'?1224:400,
   getBoundingClientRect:()=>({left:82,right:1253,top:181.2,bottom:957.2})};
@@ -457,6 +545,7 @@ for(const scene of ['bottom','top','blocked','at-end','hidden','disabled','hit']
  panel.contains=n=>n===panel||n===target;
  const main={};
  const document={evaluate:()=>({singleNodeValue:target}),elementFromPoint:(x,y)=>{
+  if(scene==='sticky'&&y>880)return {closest:s=>s==='.document-save-status'?main:null};
   if(x===175&&Math.abs(y-cy)<1e-6)return scene==='hit'||(scene!=='blocked'&&cy>182.2&&cy<956.2)?target:main;
   return y>181.2&&y<957.2?panel:main;
  }};
@@ -470,7 +559,7 @@ console.log(JSON.stringify(result));
 """.replace("SOURCE", json.dumps(scripts[0]))
         result = subprocess.run([shutil.which("node") or "node", "-e", harness], capture_output=True, text=True, check=True)
         proof = json.loads(result.stdout)
-        for scene, direction in (("bottom", 240), ("top", -240)):
+        for scene, direction in (("bottom", 240), ("top", -240), ("sticky", 240)):
             self.assertFalse(proof[scene]["before"]["ready"])
             self.assertEqual(proof[scene]["before"]["wheel"]["deltaY"], direction)
             self.assertTrue(proof[scene]["after"]["ready"])
@@ -479,6 +568,67 @@ console.log(JSON.stringify(result));
             self.assertNotIn("wheel", proof[scene]["before"])
         self.assertTrue(proof["hit"]["before"]["ready"])
         self.assertNotIn("wheel", proof["hit"]["before"])
+
+    def test_reveal_outer_split_host_avoids_nested_wheel_interception(self):
+        probe = load_probe()
+        scripts = []
+        probe.GroupedUI(lambda script: scripts.append(script) or {"ready": True, "disabled": False},
+                        lambda _: None, lambda *_: "node", lambda *_: None, []).reveal_selector("//button")
+        # Same scroll/clip arrangement as the failed synthetic split Dock: outer host
+        # is at scrollTop=797, the document is above the viewport, its sibling
+        # inspector at its own top intercepts the host-center wheel.
+        harness = r"""
+const observe=new Function('document','XPathResult','innerWidth','innerHeight','getComputedStyle',SOURCE);
+const result={};
+for(const scene of ['contained-at-top','scrollable-sibling','autochain-at-top','fully-covered']){
+ const host={parentElement:null,clientLeft:0,clientTop:0,clientWidth:625,clientHeight:677,
+  scrollWidth:625,scrollHeight:1474,scrollLeft:0,scrollTop:797,
+  getBoundingClientRect:()=>({left:0,right:640,top:123,bottom:800})};
+ const body={parentElement:host,clientLeft:0,clientTop:0,clientWidth:548,clientHeight:526,
+  scrollWidth:548,scrollHeight:1997,scrollLeft:0,scrollTop:0,
+  getBoundingClientRect:()=>({left:41,right:599,top:-319+797-host.scrollTop,bottom:207+797-host.scrollTop})};
+ const target={parentElement:body,matches:()=>false,closest:()=>null,contains:n=>n===target,
+  getBoundingClientRect:()=>({left:41,right:585,top:-319+797-host.scrollTop,bottom:-279+797-host.scrollTop,width:544,height:40})};
+ const inspector={parentElement:host,clientLeft:0,clientTop:0,clientWidth:548,clientHeight:497,
+  scrollWidth:548,scrollHeight:625,scrollLeft:0,scrollTop:scene==='scrollable-sibling'?40:0};
+ host.contains=n=>[host,body,target,inspector].includes(n);body.contains=n=>[body,target].includes(n);
+ const getComputedStyle=n=>({overflowX:'visible',overflowY:'auto',
+  overscrollBehaviorY:n===inspector&&scene!=='scrollable-sibling'&&scene!=='autochain-at-top'?'contain':'auto'});
+ const document={evaluate:()=>({singleNodeValue:target}),elementFromPoint:(x,y)=>{
+  const b=target.getBoundingClientRect();
+  if(x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom&&y>=123)return target;
+  if(scene==='fully-covered'||(x>=41&&x<=599&&y>=286))return inspector;
+  return host;
+ }};
+ const read=()=>observe(document,{FIRST_ORDERED_NODE_TYPE:1},1280,800,getComputedStyle);
+ const first=read();
+ const actions=[];
+ for(let i=0;i<5;i++){
+  const v=read();if(!v.wheel)break;
+  const origin=document.elementFromPoint(v.wheel.x,v.wheel.y);
+  actions.push(origin===inspector?'inspector':'host');
+  if(origin===host||(origin===inspector&&scene==='autochain-at-top'))
+   host.scrollTop=Math.max(0,host.scrollTop+v.wheel.deltaY);
+ }
+ result[scene]={first,after:read(),actions,hostY:host.scrollTop,inspectorY:inspector.scrollTop};
+}
+console.log(JSON.stringify(result));
+""".replace("SOURCE", json.dumps(scripts[0]))
+        result = subprocess.run([shutil.which("node") or "node", "-e", harness], capture_output=True, text=True, check=True)
+        proof = json.loads(result.stdout)
+        for scene in ("contained-at-top", "scrollable-sibling", "autochain-at-top"):
+            self.assertEqual(proof[scene]["first"]["wheel"]["deltaY"], -240)
+            self.assertTrue(proof[scene]["after"]["ready"], proof[scene])
+            self.assertLess(proof[scene]["hostY"], 797)
+        for scene in ("contained-at-top", "scrollable-sibling"):
+            self.assertLess(proof[scene]["first"]["wheel"]["x"], 41)
+            self.assertEqual(set(proof[scene]["actions"]), {"host"})
+        self.assertEqual(proof["scrollable-sibling"]["inspectorY"], 40)
+        self.assertEqual(proof["autochain-at-top"]["first"]["wheel"]["x"], 320)
+        self.assertFalse(proof["fully-covered"]["first"]["ready"])
+        self.assertNotIn("wheel", proof["fully-covered"]["first"])
+        self.assertEqual(proof["fully-covered"]["actions"], [])
+        self.assertEqual(proof["fully-covered"]["hostY"], 797)
 
     def test_pointer_observer_reads_semantic_page_identity_instead_of_old_title(self):
         probe = load_probe()
@@ -2080,6 +2230,9 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
 
     def test_simulated_native_capability_controls_recover_exact_frozen_request(self):
         result, actions, restarts = self.exercise_capability_probe()
+        self.assertEqual(result["after_enable"]["receipt_buttons"], ["未受理请求与能力记录"])
+        self.assertEqual(result["after_enable_refusal"]["proof"]["admission_state"], "NOT_ADMITTED")
+        self.assertEqual(result["after_enable_refusal"]["attempt"]["request_id"], result["frozen"]["request_id"])
         self.assertEqual(
             [
                 result[key]
@@ -2106,6 +2259,51 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         self.assertGreater(retry_index, enable_index)
         self.assertFalse(any(action[0] == "page" for action in actions[enable_index:retry_index]))
 
+    def test_simulated_p15_radix_panel_state_and_error_attribution(self):
+        # Correct panel already selected with collapsed rail: never force the rail open.
+        _, actions, _ = self.exercise_capability_probe(state_overrides={"rail_expanded": False, "resource_settings": True})
+        self.assertFalse(any(".sideglass-dock-toggle" in str(action) for action in actions))
+        self.assertFalse(any("@role='tab'" in str(action) for action in actions))
+        self.assertIn(("click", "刷新工作区能力设置", ""), actions)
+
+        # Unselected tab with collapsed rail: use the real rail toggle and tab, restore rail.
+        _, actions, _ = self.exercise_capability_probe(state_overrides={"rail_expanded": False, "resource_settings": False})
+        self.assertIn(('selector', '.sideglass-dock-toggle[aria-expanded="false"]'), actions)
+        self.assertIn(('selector', '.sideglass-dock-toggle[aria-expanded="true"]'), actions)
+        self.assertTrue(any("@role='tab'" in str(action) and "接入来源与运行设置" in str(action) for action in actions))
+        toggle_indices = [i for i, action in enumerate(actions) if ".sideglass-dock-toggle" in str(action)]
+        tab_indices = [i for i, action in enumerate(actions) if "@role='tab'" in str(action)]
+        self.assertEqual(len(toggle_indices), 2)
+        self.assertLess(toggle_indices[0], tab_indices[0])
+        self.assertLess(tab_indices[0], toggle_indices[1])
+
+        # Correct panel selected with expanded rail: no toggle required.
+        _, actions, _ = self.exercise_capability_probe(state_overrides={"rail_expanded": True, "resource_settings": True})
+        self.assertFalse(any(".sideglass-dock-toggle" in str(action) for action in actions))
+
+        # Negative cases: panel identity, collapsed-hidden panel and duplicate targets.
+        for overrides in (
+            {"dom_panel_id": "other-panel"},
+            {"wrong_panel": True},
+            {"panel_hidden": True},
+            {"duplicate_tab": True},
+            {"duplicate_panel": True},
+            {"duplicate_settings": True},
+            {"duplicate_refresh": True},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(AssertionError):
+                    self.exercise_capability_probe(state_overrides=overrides)
+
+        # Errors and duplicate buttons outside the bound panel must not be mistaken for the panel.
+        _, actions, _ = self.exercise_capability_probe(
+            state_overrides={"foreign_disable": True, "foreign_refresh": True, "alert_text": "能力变更未确认"}
+        )
+        disable_actions = [action for action in actions if "禁用文字解析" in str(action)]
+        self.assertEqual(len(disable_actions), 1)
+        self.assertIn("@id='probe-resources-panel'", disable_actions[0][1])
+        self.assertIn(("click", "刷新工作区能力设置", ""), actions)
+
     def test_simulated_enable_must_not_autoexecute_and_retry_cannot_change_identity(self):
         with self.assertRaisesRegex(AssertionError, "automatically"):
             self.exercise_capability_probe(autoexecute=True)
@@ -2118,7 +2316,22 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         with self.assertRaises(AssertionError):
             self.exercise_capability_probe(changed_journal=True)
 
-    def exercise_capability_probe(self, autoexecute=False, wrong_retry=False, wrong_budget=False, restart_execute=False, changed_journal=False):
+    def test_refusal_and_restored_receipts_must_bind_same_request_and_budget(self):
+        result, _, _ = self.exercise_capability_probe()
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(result["frozen"]["body"], {"deadline_ms": 60000, "split": False, "words": False})
+        with self.assertRaisesRegex(AssertionError, "NOT_ADMITTED text.extract proof"):
+            self.exercise_capability_probe(bad_refusal_proof=True)
+        with self.assertRaises(AssertionError):
+            self.exercise_capability_probe(refusal_budget_ms=1000)
+        with self.assertRaisesRegex(AssertionError, "Refusal attempt identity differs"):
+            self.exercise_capability_probe(refusal_attempt_mismatch=True)
+        with self.assertRaisesRegex(AssertionError, "Restored receipt changed"):
+            self.exercise_capability_probe(restored_receipt_tamper=True)
+        with self.assertRaises(AssertionError):
+            self.exercise_capability_probe(duplicate_refusal_button=True)
+
+    def exercise_capability_probe(self, autoexecute=False, wrong_retry=False, wrong_budget=False, restart_execute=False, changed_journal=False, bad_refusal_proof=False, refusal_budget_ms=None, refusal_attempt_mismatch=False, restored_receipt_tamper=False, duplicate_refusal_button=False, state_overrides=None):
         frozen, refused, succeeded = self.capability_fixture()
         # Match the native UUID-shaped request text; pure tests never execute a host or model.
         frozen["request_id"] = "read_run_1234-abcd"
@@ -2132,8 +2345,13 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             "finished": False,
             "hydrated": False,
             "journal": None,
-            "request_details_open": False,
+            "diagnostic": False,
+            "diagnostic_label": None,
+            "resource_settings": True,
+            "rail_expanded": False,
+            "panel_id": "probe-resources-panel",
         }
+        state.update(state_overrides or {})
         actions, restarts = [], []
         text = "Authored source text\n"
         output = {
@@ -2174,13 +2392,39 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 state["page"] = "#page=" + page
                 actions.append(("page", page))
 
-            def click_selector(self, selector):
+            def click_selector(self, selector, reason=None):
                 actions.append(("selector", selector))
-                if "@role='tab'" in selector and "接入来源与运行设置" in selector:
+                if selector == '.diagnostic-center button[aria-label="关闭系统与诊断"]':
+                    state["diagnostic"] = False
+                    state["diagnostic_label"] = None
+                elif selector == '.sideglass-dock-toggle[aria-expanded="false"]':
+                    assert state["rail_expanded"] is False, "side rail toggle state mismatch"
+                    state["rail_expanded"] = True
+                elif selector == '.sideglass-dock-toggle[aria-expanded="true"]':
+                    assert state["rail_expanded"] is True, "side rail toggle state mismatch"
+                    state["rail_expanded"] = False
+                elif "@role='tab'" in selector and "接入来源与运行设置" in selector:
                     assert state["page"] == "#page=15"
+                    assert state["rail_expanded"] is True, "tab requires the real expanded side rail"
                     state["resource_settings"] = True
-                elif "文档与来源详细信息：文档与来源详细信息" in selector:
+                elif "data-diagnostic-label='文档与来源详细信息'" in selector or "文档与来源详细信息：文档与来源详细信息" in selector:
                     state["diagnostic"] = True
+                    state["diagnostic_label"] = "文档与来源详细信息"
+                elif "data-diagnostic-label='未受理请求与能力记录'" in selector:
+                    self_test.assertIsNotNone(state["journal"])
+                    self_test.assertTrue(
+                        state.get("refreshed_refusal") if state["hydrated"] else not state["enabled"],
+                        "Refusal recovery panel requires actual refusal of an explicit request",
+                    )
+                    state["diagnostic"] = True
+                    state["diagnostic_label"] = "未受理请求与能力记录"
+                elif "data-diagnostic-label='上次处理请求详情'" in selector:
+                    self_test.assertIsNotNone(state["journal"])
+                    self_test.assertTrue(state["hydrated"], "Last-request receipt button requires restored attempt")
+                    state["diagnostic"] = True
+                    state["diagnostic_label"] = "上次处理请求详情"
+                elif "summary[normalize-space(.)='系统与诊断']" in selector and selector.endswith("/summary"):
+                    pass
                 elif "禁用文字解析" in selector:
                     state["enabled"] = False
                 elif selector == "//*[@data-recovery-request=" + self_test.probe.xpath_literal(frozen["request_id"]) + "]//button[@data-recovery-action='restore']":
@@ -2190,9 +2434,6 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 elif "打开文档" in selector:
                     assert state["page"] == "#page=02", "document selection requires library page"
                     state["page"] = "#page=03"
-                elif selector == "//section[@aria-label='真实转换产物']//details[summary[normalize-space(.)='上次处理请求详情']]/summary":
-                    self_test.assertIsNotNone(state["journal"])
-                    state["request_details_open"] = True
                 else:
                     raise AssertionError("unexpected selector")
 
@@ -2207,8 +2448,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
 
             def click(self, label, scope=""):
                 actions.append(("click", label, scope))
-                if label == "刷新本机可用功能":
-                    assert state.get("resource_settings"), "Capability refresh requires the real resource settings tab"
+                if label == "刷新工作区能力设置":
+                    assert state.get("resource_settings"), "Capability refresh requires the real resource settings panel"
                 elif label == "执行真实内容转换":
                     state["new_job"] = True
                     state["journal"] = {**copy.deepcopy(frozen), "source_id": "source-exact",
@@ -2223,6 +2464,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                     self_test.assertTrue(state["hydrated"], "retry needs explicit restored scene")
                     if not state["enabled"]:
                         self_test.assertEqual(state["status"], refused)
+                        state["refreshed_refusal"] = True
                         return  # Fresh bound NOT_ADMITTED, still no durable attempt.
                     state["status"] = copy.deepcopy(succeeded)
                     if wrong_budget:
@@ -2232,7 +2474,7 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                     state["finished"] = True
                 elif label == "关闭运行诊断":
                     state["diagnostic"] = False
-                elif label not in {"刷新本机可用功能", "整理此来源为知识候选"}:
+                elif label not in {"刷新工作区能力设置", "整理此来源为知识候选"}:
                     raise AssertionError("unexpected click " + label)
 
         self_test = self
@@ -2273,30 +2515,112 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
                 return copy.deepcopy(document)
             raise AssertionError("unexpected operation")
 
+        def resource_dom():
+            selected = state.get("resource_settings", False)
+            expanded = state.get("rail_expanded", False)
+            panel_id = state.get("panel_id", "probe-resources-panel")
+            rail = '<aside class="sideglass-rail"' + ("" if expanded else " hidden") + '><button role="tab" aria-controls="' + panel_id + '" aria-selected="' + str(selected).lower() + '">接入来源与运行设置</button>'
+            if state.get("duplicate_tab"):
+                rail += '<button role="tab" aria-controls="' + panel_id + '" aria-selected="false">接入来源与运行设置</button>'
+            rail += '</aside>'
+            toggle = '<button class="sideglass-dock-toggle" aria-expanded="' + str(expanded).lower() + '"></button>'
+            settings = ('<section aria-label="工作区能力设置与连接">'
+                        '<button>刷新工作区能力设置</button>'
+                        '<button aria-label="禁用文字解析">禁用文字解析</button>')
+            if state.get("alert_text"):
+                settings += '<p role="alert">' + state["alert_text"] + '</p>'
+            settings += '</section>'
+            if state.get("duplicate_settings"):
+                settings += '<section aria-label="工作区能力设置与连接"><button>刷新工作区能力设置</button></section>'
+            if state.get("duplicate_refresh"):
+                settings = settings.replace('<button>刷新工作区能力设置</button>',
+                                            '<button>刷新工作区能力设置</button><button>刷新工作区能力设置</button>', 1)
+            dom_panel_id = state.get("dom_panel_id", panel_id)
+            panel = '<div id="' + dom_panel_id + '" role="tabpanel"' + (" hidden" if state.get("panel_hidden") else "") + '>'
+            panel += "" if state.get("wrong_panel") else settings
+            panel += '</div>'
+            if state.get("duplicate_panel"):
+                panel += '<div id="' + dom_panel_id + '" role="tabpanel">' + settings + '</div>'
+            foreign = ''
+            if state.get("foreign_refresh"):
+                foreign += '<section aria-label="工作区能力设置与连接"><button>刷新工作区能力设置</button></section>'
+            if state.get("foreign_disable"):
+                foreign += '<button aria-label="禁用文字解析">禁用文字解析</button>'
+            return ('<main data-current-page-id="' + state["page"].removeprefix("#page=") + '"></main>'
+                    '<section aria-label="资源与扩展内容">' + toggle + rail + panel + foreign + '</section>')
+
+        def conversion_dom():
+            markup = '<section aria-label="真实转换产物"><section aria-label="引文与知识候选"><details><summary>查看提取正文</summary><pre aria-label="Core 提取正文">' + html.escape(text) + '</pre></details></section>'
+            if state["journal"] is not None and not state["finished"]:
+                markup += '<p>已保留本次处理请求；单次处理上限 约 1 分 0 秒。检查或重试时沿用已保存的请求信息。</p>'
+                markup += '<button>重试上次处理</button>'
+                if not state["hydrated"] or state.get("refreshed_refusal"):
+                    refusal_button = '<button data-diagnostic-label="未受理请求与能力记录" aria-label="查看诊断：未受理请求与能力记录">查看诊断</button>'
+                    if duplicate_refusal_button:
+                        refusal_button += refusal_button
+                    markup += ('<section aria-label="处理能力恢复"><p>本地服务已确认本次处理请求未受理，当时“文字解析”未启用。'
+                               '如需继续，请先启用，再手动重试原任务；启用仅改变当前工作区设置，不会自动执行。</p>'
+                               '<button>启用文字解析</button>' + refusal_button + '</section>')
+                else:
+                    markup += '<button data-diagnostic-label="上次处理请求详情" aria-label="查看诊断：上次处理请求详情">查看诊断</button>'
+            markup += '</section>'
+            if state["diagnostic"] and state["diagnostic_label"] != "文档与来源详细信息":
+                label = state["diagnostic_label"]
+                if label == "未受理请求与能力记录":
+                    budget = {"deadline_ms": refusal_budget_ms if refusal_budget_ms is not None else 60000, "split": False, "words": False}
+                    proof = {
+                        "schema": "archeaxis.job-admission-refusal/v1",
+                        "code": "AAK-CAP-001",
+                        "job_id": frozen["job_id"],
+                        "request_id": frozen["request_id"],
+                        "budget": budget,
+                        "admission_state": "ADMITTED" if bad_refusal_proof else "NOT_ADMITTED",
+                        "request_consumed": False,
+                        "active_execution": False,
+                        "enabled": False,
+                        "same_request_retry_allowed": True,
+                        "input_ref": "source-exact",
+                        "kind": "text",
+                        "capability": "text.extract",
+                    }
+                    attempt = {
+                        "job_id": frozen["job_id"],
+                        "request_id": "read_run_wrong" if refusal_attempt_mismatch else frozen["request_id"],
+                        "source_id": "source-exact",
+                        "source_revision": document["source_revision"],
+                        "kind": "text",
+                        "mode": "single",
+                    }
+                    payload = {"proof": proof, "attempt": attempt}
+                else:
+                    payload = {
+                        "request_id": frozen["request_id"],
+                        "job_id": frozen["job_id"],
+                        "deadline_ms": 1000 if restored_receipt_tamper else 60000,
+                    }
+                markup += ('<div role="dialog" class="diagnostic-center"><section class="diagnostic-console" aria-label="诊断控制台"><ul>'
+                           '<li data-diagnostic-selected="true"><details open><summary>' + html.escape(label) + ' · 运行操作 · synthetic</summary><pre>'
+                           + html.escape(json.dumps(payload)) + '</pre></details></li></ul></section></div>')
+            return markup
+
+        def is_conversion_script(script):
+            has_root = "真实转换产物" in script or json.dumps("真实转换产物")[1:-1] in script
+            return (has_root and "资源与扩展内容" not in script) or "li[data-diagnostic-selected=true]" in script or ".diagnostic-center" in script
+
         def js(script):
             if "资源与扩展内容" in script:
-                selected = state.get("resource_settings", False)
-                markup = '<main data-current-page-id="' + state["page"].removeprefix("#page=") + '"></main><section aria-label="资源与扩展内容"><button role="tab" aria-selected="' + str(selected).lower() + '">接入来源与运行设置</button>'
-                markup += '<button>刷新本机可用功能</button>' if selected else ''
-                return evaluate(script, markup + '</section>')
+                return evaluate(script, resource_dom())
+            if is_conversion_script(script):
+                return evaluate(script.replace("page:location.hash", "page:" + json.dumps(state["page"])), conversion_dom())
             if script.startswith("const visible=n") or script.startswith("const rows="):
                 return evaluate(script, reader_dom(document, diagnostic=state.get("diagnostic", False)))
-            if "const root=" in script:
-                self_test.assertTrue(state["request_details_open"], "Request identity must be revealed by its actual UI entry")
-                return {
-                    "page": state["page"],
-                    "frozen": "执行请求已冻结："
-                    + frozen["request_id"]
-                    + "；单次预算 60s。未知结果不会产生新作业。",
-                    "latest": "最新任务 " + frozen["job_id"],
-                    "recovery": "本地服务已确认本次处理请求未受理",
-                }
             return text
 
         def restart():
             restarts.append(state["enabled"])
             state["hydrated"] = False
-            state["request_details_open"] = False
+            state["diagnostic"] = False
+            state["diagnostic_label"] = None
             state["page"] = ""
             if state["journal"] is not None and not state["finished"]:
                 if restart_execute:
@@ -2307,6 +2631,8 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
         def wait(script, *args, **kwargs):
             if "资源与扩展内容" in script:
                 assert js(script), "Rendered resource settings predicate failed"
+            elif is_conversion_script(script):
+                assert evaluate(script, conversion_dom()), "Rendered conversion predicate failed"
             elif "data-current-page-id" in script or "诊断控制台" in script:
                 assert evaluate(script, reader_dom(document, diagnostic=state.get("diagnostic", False))), "Rendered reader predicate failed; business page does not expose raw ID"
             if script == "return location.hash==='#page=03'":
@@ -2387,3 +2713,84 @@ for(const scene of ['stable','moving','node-changed','scroll-changed','hidden','
             },
             astral,
         )
+
+
+class NativeDraftNavigationDialogTests(unittest.TestCase):
+    """Actual grouped probe JS against the observed DOM shape; only transport is simulated."""
+
+    DIALOG = '''<section role="alertdialog" class="aaos-dialog aaos-confirm-dialog">
+      <h2>草稿尚未保存</h2><p>离开前请先保存或复制内容。</p>
+      <div class="draft-origins"><p>阅读与编辑 · 有 2 份文档草稿</p></div>
+      <div class="aaos-dialog-actions"><button>留在本页</button><button>仍然离开</button></div>
+    </section>'''
+
+    @staticmethod
+    def workspace(page):
+        return f'''<div class="app-shell" data-fusion-workspace="true" data-cabin-page="{page}">
+        <nav class="fusion-rail" aria-label="工作区入口"><button data-page-id="02">资料库</button>
+        <button aria-label="全部页面，打开产品导航">全部页面</button></nav>
+        <main aria-label="当前空间内容"><div data-current-page-id="{page}"><h1>当前空间</h1></div>
+        <section class="dock-workspace" aria-label="自由布局工作区"></section></main></div>'''
+
+    def exercise(self, dialog, allow, *, late=False, expect_success=False):
+        probe = load_probe()
+        page = "19"
+        markup = self.workspace(page)
+        pending = False
+        actions = []
+        evidence = []
+        def js(script):
+            return evaluate(script.replace("location.hash", json.dumps("#page="+page)), markup)
+        def wait(script, seconds=30):
+            nonlocal markup, pending
+            self.assertLessEqual(seconds,30)
+            if not js(script) and pending:
+                markup = '<div aria-hidden="true">'+self.workspace("19")+'</div>'+dialog
+                pending = False
+            if not js(script): raise TimeoutError("target route remains blocked")
+        ui = probe.GroupedUI(js, wait, lambda *_: "node", lambda *_: self.fail("unexpected low-level replay"), evidence, lambda:actions.append("native callback: no such alert"))
+        def click(selector, using="xpath"):
+            nonlocal page, markup, pending
+            if using == "css selector":
+                self.assertEqual(selector, '[data-fusion-workspace] nav.fusion-rail[aria-label="工作区入口"] button[data-page-id="02"]')
+                actions.append("target navigation")
+                if late: pending = True
+                else: markup='<div aria-hidden="true">'+self.workspace("19")+'</div>'+dialog
+            else:
+                count = evaluate('return document.evaluate('+json.dumps(selector)+',document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null).snapshotLength;',markup)
+                self.assertEqual(count,1)
+                label = evaluate('return document.evaluate('+json.dumps(selector)+',document,null,XPathResult.FIRST_ORDERED_NODE_TYPE,null).singleNodeValue.textContent.trim()',markup)
+                self.assertEqual(label,"仍然离开")
+                actions.append("scoped trusted click")
+                page="02";markup=self.workspace(page)
+        ui.click_selector = click
+        ui.click_revealed_selector = lambda selector:click(selector,"xpath")
+        if expect_success:
+            ui.page("02",confirm_navigation=allow)
+            self.assertEqual(page,"02")
+            self.assertEqual(actions,["target navigation","native callback: no such alert","scoped trusted click"])
+            self.assertEqual(sum(row["action"]=="trusted_dom_navigation_confirm" for row in evidence),1)
+        else:
+            with self.assertRaises(TimeoutError):ui.page("02",confirm_navigation=allow)
+            self.assertEqual(page,"19")
+            self.assertNotIn("scoped trusted click",actions)
+            self.assertEqual(actions.count("target navigation"),1)
+            self.assertEqual(actions.count("native callback: no such alert"),int(allow))
+
+    def test_exact_dom_draft_guard_with_explicit_navigation_confirmation(self):
+        self.exercise(self.DIALOG, True, expect_success=True)
+        self.exercise(self.DIALOG, True, late=True, expect_success=True)
+
+    def test_dom_draft_guard_not_confirmed_without_explicit_opt_in(self):
+        self.exercise(self.DIALOG,False)
+
+    def test_foreign_ambiguous_hidden_or_disabled_dialog_never_accepted(self):
+        for dialog in [
+            self.DIALOG.replace("草稿尚未保存","其他操作"),
+            self.DIALOG.replace("仍然离开","仍然删除"),
+            self.DIALOG+self.DIALOG,
+            self.DIALOG+'<section role="dialog">另一弹窗</section>',
+            self.DIALOG.replace('<button>仍然离开','<button disabled>仍然离开'),
+            self.DIALOG.replace('<button>留在本页','<button hidden>留在本页'),
+        ]:
+            with self.subTest(dialog=dialog):self.exercise(dialog,True)

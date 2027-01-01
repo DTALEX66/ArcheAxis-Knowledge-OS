@@ -36,6 +36,7 @@ import stat
 import subprocess
 import sys
 import zipfile
+from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path, PurePosixPath
 
@@ -68,6 +69,13 @@ TEXT_WORKER_RELATIVE = "workers/transport/text_ndjson.py"
 SCHEDULER_WORKER_RELATIVE = "workers/learning/worker_schedule.py"
 ANKI_DONORS = ("shared/compat/__init__.py", "shared/compat/anki_package.py",
                "shared/compat/import_session.py")
+PDF_PROJECTION_DONORS = (
+    "app/__init__.py",
+    "app/ingestion/__init__.py",
+    "app/ingestion/pdf_geometry_contract.py",
+    "app/ingestion/pdfium_plumber_adapter.py",
+    "app/ingestion/pdf_ocr_projection.py",
+)
 COURSE_DONORS = ("app/contracts/courseware_v1.py", "app/contracts/general_learning_v1.py",
                 "shared/approved_paths.py", "shared/obsidian_projection.py",
                 "app/adapters/courseware_lesson.py")
@@ -258,6 +266,20 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def stage_pdf_projection(root: Path, sources: dict[str, Path], inputs: dict) -> None:
+    """Copy just the pinned PDF helpers, with the same checks in a focused stage."""
+    if sources and set(sources) != set(PDF_PROJECTION_DONORS):
+        raise ValueError("incomplete PDF projection support set")
+    for relative, donor in sources.items():
+        destination = root / "workers/document/pdf_support" / relative
+        if filesystem_path(destination).exists():
+            raise ValueError("refusing to overwrite staged PDF projection donor")
+        filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
+        growth.copy2(donor, destination)
+        if growth.row(destination) != inputs[growth.plain(donor)] or growth.row(donor) != inputs[growth.plain(donor)]:
+            raise ValueError("PDF projection helper bytes differ from the planned donor")
+
+
 def present_worker_script(workers: Path, capability: str) -> Path | None:
     """Use the same route candidates as the staged profile, against its input tree."""
     for relative in ROUTE_SCRIPTS[capability]:
@@ -445,7 +467,7 @@ APP_LOCAL_VC_RUNTIME: dict[str, tuple[dict[str, object], ...]] = {
 FIXED_WEBVIEW2 = {
     "version": "156.0.4314.42", "architecture": "x64",
     "cab_sha256": "cb4612ce79a62a0be094301a72f73cf91bb250f5e83dc51886f66a083fc0694f",
-    "manifest_sha256": "d465623969d3ba9ac271deb6fb81865007261e20c93dd723ff65c38144bc89f7",
+    "manifest_sha256": "0c13ae51078ed46fb68008a28cd35c0f65e1f51a8197e42cbc668abfb370c573",
 }
 
 
@@ -1287,7 +1309,54 @@ def prepared_runtime_snapshot(runtime: Path) -> dict:
     return files
 
 
-def prepared_context(root: Path, runtime: Path, environment: dict) -> tuple:
+def _same_live_producer(dev, paths, before: bytes, after: bytes, current: dict) -> bool:
+    """Only dev.heartbeat's two synchronized UTC timestamps may advance.
+
+    Pin the original bytes, including field order and whitespace. Re-render the
+    original with exactly the producer's two timestamp edits and require byte
+    equality, an active registered lease and a live holder at the point of use.
+    """
+    if before == after:
+        return True
+
+    def encoded(value):
+        return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+    original = json.loads(before)
+    if not isinstance(original, dict) or encoded(original) != before:
+        return False
+    try:
+        pid = original["pid"]
+        lease = original["lease"]
+        old = original["heartbeat"]["at"]
+        stamp = current["heartbeat"]["at"]
+        start = datetime.fromisoformat(old)
+        end = datetime.fromisoformat(stamp)
+        if (type(pid) is not int or pid <= 0 or original["status"] != "active"
+                or original["heartbeat"]["pid"] != pid or lease["holder_pid"] != pid
+                or lease["state"] != "active" or lease["heartbeat_at"] != old
+                or not isinstance(lease["id"], str) or not lease["id"]
+                or start.tzinfo != timezone.utc or end.tzinfo != timezone.utc
+                or start.isoformat() != old or end.isoformat() != stamp
+                or not start < end <= datetime.now(timezone.utc)):
+            return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    original["heartbeat"]["at"] = lease["heartbeat_at"] = stamp
+    if encoded(original) != after:
+        return False
+    if "ci_runtime_job" in current:
+        dev.validate_active_ci_runtime(paths, current)
+    entry = dev.read_ledger(paths)["runs"].get(dev.run_key(paths))
+    return (isinstance(entry, dict) and entry.get("lease_id") == lease["id"]
+            and entry.get("lease_state") == "active" and entry.get("automatic_deletion") is False
+            and all(entry.get(key) == current.get(key) for key in (
+                "pid", "status", "run_id", "worktree_root", "source_owner", "storage_owner",
+                "source_commit", "source_tree", "source_patch_sha256"))
+            and dev.process_state(pid) == "alive")
+
+
+def prepared_context(root: Path, runtime: Path, environment: dict, *, previous=None) -> tuple:
     """Only the current producer's fresh output; never an existing runtime adoption."""
     if not isinstance(environment, dict):
         raise ValueError("prepared runtime requires its canonical build environment")
@@ -1307,7 +1376,16 @@ def prepared_context(root: Path, runtime: Path, environment: dict) -> tuple:
     if inherited_worktree and inherited_worktree != str(repository):
         raise ValueError("prepared runtime has a foreign worktree")
     meta_path = paths_module.safe_path(run / "run-metadata.json")
-    metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+    info = meta_path.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("prepared runtime owner must be an independent regular file")
+    raw = meta_path.read_bytes()
+    metadata = json.loads(raw.decode("utf-8"))
+    if not isinstance(metadata, dict):
+        raise ValueError("invalid prepared runtime owner")
+    if previous is not None and (previous[0] != meta_path or not _same_live_producer(
+            paths_module, paths, previous[1], raw, metadata)):
+        raise ValueError("prepared runtime canonical owner changed")
     if (metadata.get("schema") != "aaos.run-retention/v1"
             or metadata.get("owner") != "ArcheAxis-Knowledge-OS"
             or metadata.get("worktree_root") != str(repository)
@@ -1320,7 +1398,7 @@ def prepared_context(root: Path, runtime: Path, environment: dict) -> tuple:
         raise ValueError("prepared runtime output is outside its caller artifacts or formal rt")
     if root == paths["artifacts"] or runtime != root / "runtime":
         raise ValueError("prepared runtime output layout differs")
-    return meta_path, sha256(meta_path)
+    return meta_path, raw
 
 
 def expected_model_members(model: Path, name: str | None) -> dict:
@@ -1471,6 +1549,16 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
          validate=reject_reparse if in_place else None,
          interpreter_binding=args._interpreter_binding if in_place else None)
     tree(args.workers, shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+    args._pdf_projection_sources = {}
+    if (args.workers / "document/pdf_projection_loader.py").is_file():
+        if provider_repository is None:
+            raise ValueError("PDF projection needs the repository containing its canonical helpers")
+        if (args.workers / "document/pdf_support").exists():
+            raise ValueError("PDF projection staging donor must not have a preexisting support copy")
+        for relative in PDF_PROJECTION_DONORS:
+            donor = provider_repository / relative
+            add(donor)
+            args._pdf_projection_sources[relative] = donor
     if not in_place and (args.workers / DOCUMENT_CHECK_SCRIPT).is_file():
         locked = locked_document_check_packages(repository or DETECTOR_SOURCE, args.runtime)
         args.dep.extend(document_check_additions(locked, args.runtime, args.dep_source, args.dep))
@@ -1675,8 +1763,14 @@ def runtime_copy_plan(args, in_place=False, *, repository=None):
         for member in (ordinary_path(path) for path in filesystem_path(args.asr_model).iterdir()):
             if filesystem_path(member).is_file():
                 add(member, upstream=True)
+    if bool(args.webview2_runtime) != bool(getattr(args, "webview2_manifest", None)):
+        raise ValueError("fixed WebView2 requires both the runtime and its pinned manifest")
+    args._fixed_members = {}
     if args.webview2_runtime:
-        validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
+        members = validate_fixed_webview2(args.webview2_runtime.absolute(), args.webview2_manifest.absolute())
+        args._fixed_members = {f"webview2/{name}": row for name, row in members.items()}
+        args._fixed_members["webview2/aaos-fixed-runtime-manifest.json"] = {
+            "bytes": args.webview2_manifest.stat().st_size, "sha256": FIXED_WEBVIEW2["manifest_sha256"]}
         tree(args.webview2_runtime, None)
         if args.webview2_manifest.absolute() != args.webview2_runtime.absolute() / "aaos-fixed-runtime-manifest.json":
             add(args.webview2_manifest)
@@ -1776,6 +1870,10 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
     parser.add_argument("--ci-runtime-checkpoint", type=Path,
                         help="explicit fixed checkpoint for the exact isolated CI job and formal runtime")
     args = parser.parse_args(argv)
+    # Reject a linked/reparse output ancestor before exists() traverses it;
+    # Windows untrusted mount points otherwise raise a raw OSError instead of
+    # the structured linked-path rejection.
+    reject_reparse(args.out)
     if args.out.exists():
         raise ValueError("refusing to overwrite an existing runtime root")
     repository = (Path(_runtime_environment["ARCHEAXIS_WORKTREE_ROOT"]) if _runtime_environment is not None
@@ -1802,10 +1900,10 @@ def main(argv: list[str] | None = None, *, _runtime_preparer=None, _runtime_envi
         total += generated
     with growth.batch(args.out.absolute(), inputs, total, context, unknown_output=_runtime_preparer is not None,
                       interpreter_binding=getattr(args, "_interpreter_binding", None)):
-        return _stage(args, _runtime_preparer=_runtime_preparer, _runtime_environment=_runtime_environment)
+        return _stage(args, inputs=inputs, _runtime_preparer=_runtime_preparer, _runtime_environment=_runtime_environment)
 
 
-def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
+def _stage(args, *, inputs: dict, _runtime_preparer=None, _runtime_environment=None):
     detector_plan = getattr(args, "_detector_plan", None)
     practice_plan = getattr(args, "_practice_plan", None)
     openmaic_plan = getattr(args, "_openmaic_plan", None)
@@ -1847,8 +1945,8 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
     prepared_files = None
     prepared_owner = None
     if _runtime_preparer is not None:
-        if (args.vc_runtime is None or args.dep or args.webview2_runtime or args.archive):
-            raise ValueError("in-place producer supports explicit VC and optional ASR/OpenMAIC inputs")
+        if args.vc_runtime is None or args.dep or args.archive:
+            raise ValueError("in-place producer supports explicit VC and optional ASR/OpenMAIC/fixed WebView2 inputs")
         root = args.out.absolute()
         prepared_owner = prepared_context(root, args.runtime, _runtime_environment)
         if root.exists():
@@ -1860,10 +1958,9 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
         root.mkdir(parents=True, exist_ok=False)
         returned = _runtime_preparer(root)
         if (returned != root / "runtime/python.exe"
-                or {path.name for path in root.iterdir()} != {"runtime"}
-                or sha256(prepared_owner[0]) != prepared_owner[1]):
-            raise ValueError("prepared runtime layout or canonical owner changed")
-        prepared_context(root, args.runtime, _runtime_environment)
+                or {path.name for path in root.iterdir()} != {"runtime"}):
+            raise ValueError("prepared runtime layout changed")
+        prepared_owner = prepared_context(root, args.runtime, _runtime_environment, previous=prepared_owner)
         prepared_files = prepared_runtime_snapshot(args.runtime)
     validate_runtime_tree(args.runtime)
     validate_app_local_vc_runtime(args.runtime)
@@ -1908,7 +2005,10 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
                                    for name, identity in classifier["files"].items()})
     app_local_webview2 = (stage_fixed_webview2(args.webview2_runtime.absolute(),
                          args.webview2_manifest.absolute(), root) if args.webview2_runtime else None)
+    if prepared_files is not None and app_local_webview2:
+        prepared_files.update(args._fixed_members)
     copy_tree(args.workers, root / "workers")
+    stage_pdf_projection(root, args._pdf_projection_sources, inputs)
     for relative, donor in args._course_sources.items():
         destination = root / "workers/course/donors" / relative
         filesystem_path(destination.parent).mkdir(parents=True, exist_ok=True)
@@ -2075,14 +2175,15 @@ def _stage(args, *, _runtime_preparer=None, _runtime_environment=None):
                          "start-backend.py", "start-backend.cmd", *APP_LOCAL_VC_RUNTIME}
         if {path.name for path in root.iterdir()} != expected_root:
             raise ValueError("unexpected member in prepared backend root")
-        if (prepared_runtime_snapshot(args.runtime) != prepared_files
-                or sha256(prepared_owner[0]) != prepared_owner[1]):
-            raise ValueError("prepared runtime or canonical owner changed during staging")
-        prepared_context(root, args.runtime, _runtime_environment)
+        if prepared_runtime_snapshot(args.runtime) != prepared_files:
+            raise ValueError("prepared runtime changed during staging")
+        prepared_context(root, args.runtime, _runtime_environment, previous=prepared_owner)
     files: dict[str, dict[str, object]] = {}
     for path in sorted(ordinary_path(p) for p in filesystem_path(root).rglob("*") if p.is_file()):
         relative = path.relative_to(root).as_posix()
         files[relative] = {"bytes": filesystem_path(path).stat().st_size, "sha256": sha256(path)}
+    if any(files.get("runtime/" + name) != row for name, row in args._fixed_members.items()):
+        raise ValueError("fixed WebView2 staged manifest mismatch")
     if detector_plan is not None and (
         detector_source_rows() != detector_plan or any(files.get(name) != row for name, row in detector_plan.items())
     ):

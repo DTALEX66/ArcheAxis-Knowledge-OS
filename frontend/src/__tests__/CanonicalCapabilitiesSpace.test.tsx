@@ -21,14 +21,22 @@ describe("single-source capability exploration",()=>{
   await screen.findByText(/已读取当前视图/);
   expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("AI 学习资产与受控调用");
   ui.rerender(<CanonicalCapabilitiesSpace detailLanding onNavigate={dispatch}/>);
-  expect(await screen.findByRole("heading",{name:"尚未选择能力"})).toBeVisible();
+  const noSelection=await screen.findByRole("heading",{name:"尚未选择能力"});
+  expect(noSelection).toBeVisible();
+  const shell=noSelection.closest(".aaos-page-shell");
+  expect(shell).toHaveClass("capability-detail-awaiting-selection");
+  expect(within(shell as HTMLElement).getByRole("button",{name:"返回能力目录"})).toBeVisible();
+  expect(screen.getAllByRole("button",{name:"返回能力目录"})).toHaveLength(1);
   expect(screen.queryByRole("article",{name:"能力详情"})).toBeNull();
   expect(screen.queryByText(/已读取当前视图/)).toBeNull();
   expect(bridge.call).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button",{name:"返回能力目录"}));
   expect(screen.getByRole("tab",{name:"目录与搜索"})).toHaveAttribute("aria-selected","true");
+  expect(shell).not.toHaveClass("capability-detail-awaiting-selection");
   ui.rerender(<CanonicalCapabilitiesSpace onNavigate={dispatch} selectedCapabilityId="CAP-0020"/>);
-  expect(await screen.findByRole("heading",{name:"多格式转换"})).toBeVisible();
+  const selectedHeading=await screen.findByRole("heading",{name:"多格式转换"});
+  expect(selectedHeading).toBeVisible();
+  expect(selectedHeading.closest(".aaos-page-shell")).not.toHaveClass("capability-detail-awaiting-selection");
   ui.rerender(<CanonicalCapabilitiesSpace onNavigate={dispatch}/>);
   expect(screen.getByRole("tab",{name:"目录与搜索"})).toHaveAttribute("aria-selected","true");
   expect(dispatch).not.toHaveBeenCalled();
@@ -39,7 +47,7 @@ describe("single-source capability exploration",()=>{
   render(<><CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId={entry.atlas.capability_id}/><DiagnosticConsole/></>);
   const details=screen.getByRole("article",{name:"能力详情"});
   expect(details).not.toHaveTextContent(/CAP-0080|binding_long_term|not_implemented|UNKNOWN|Atlas\/implementation|config\/capability-map/);
-  expect(details).toHaveTextContent("完整能力尚未接入");expect(screen.getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(details).toHaveTextContent("完整能力尚未接入");expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   await userEvent.setup().click(within(details).getByText("实现与来源详情"));
   await userEvent.setup().click(screen.getByRole("button",{name:/能力登记与运行声明/}));
   expect(JSON.parse(screen.getByLabelText("诊断控制台").querySelector("pre")!.textContent!)).toEqual({atlas:entry.atlas,implementation:entry.implementation});
@@ -55,7 +63,7 @@ describe("single-source capability exploration",()=>{
  it("keeps future formal details available while refusing an unimplemented execution",async()=>{
   bridge.call.mockResolvedValue({capabilities:[]});const navigate=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={navigate}/>);
   await userEvent.setup().click(screen.getByRole("button",{name:/空间记忆与沉浸学习/}));
-  expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("完整能力尚未接入");expect(screen.getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();expect(screen.getByText(/供体映射未建立/)).toBeInTheDocument();expect(navigate).not.toHaveBeenCalled();
+  expect(screen.getByRole("article",{name:"能力详情"})).toHaveTextContent("完整能力尚未接入");expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();expect(screen.getByText(/供体映射未建立/)).toBeInTheDocument();expect(navigate).not.toHaveBeenCalled();
   expect(bridge.call).not.toHaveBeenCalled();
  });
  it("separates observed handshake/permissions from implementation declaration and routes only a real UI",async()=>{
@@ -89,8 +97,8 @@ describe("single-source capability exploration",()=>{
     expect(next).not.toHaveTextContent(/合同|契约|入口映射|实施包|资格|回执/);
   expect(next.compareDocumentPosition(disclosure)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(details).getByText("完整能力尚未接入",{exact:false})).toBeVisible();
-  expect(within(details).getByRole("button",{name:"当前执行入口尚未提供"})).toBeVisible();
-  expect(within(details).getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+  expect(within(details).getByText("当前执行入口尚未提供")).toBeVisible();
+  expect(within(details).queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
   expect(within(details).getByRole("region",{name:"设计细项与独立证据"})).toBeVisible();
   await userEvent.setup().click(summary);
   expect(disclosure).toHaveAttribute("open");

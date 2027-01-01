@@ -1,12 +1,11 @@
-/* SUP-042 current/src/workspace.js research(), base.css and glass.css.
-   Preserve the scoped original reader and the document write lease. */
+/* P05 topic, editor and reference surfaces share one document write lease. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace] .stitch-research-space.tide-study {
   --research-bg:var(--commercial-surface);--research-panel:var(--commercial-panel);--research-line:var(--commercial-edge);
   --research-muted:var(--commercial-muted);--research-inset:var(--commercial-subtle);
   --study-gap:clamp(18px,2vw,32px);
   display:block;min-width:0;min-height:0;height:100%;width:100%;padding:0;
   overflow:auto;background:var(--commercial-surface);color:var(--commercial-fg);
-  font:15px/1.6 "Segoe UI","Microsoft Yahei UI","Microsoft YaHei","PingFang SC",sans-serif;
+  font:var(--ax-text-ui)/1.6 var(--commercial-text);
   container:tide-study / inline-size;
   & [hidden] {display:none!important}
   & .tide-study-wrap {
@@ -31,7 +30,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-history-navigation button.tide-history-current {margin-inline-start:auto}
   & .tide-study-wrap :is(h2,h3,h4,p){margin:0;color:inherit}
   & .tide-study-wrap button:not(:disabled), & summary {cursor:pointer}
-  & .tide-study-wrap button {
+  & .tide-study-wrap button:where(:not(.aaos-rail-item)) {
     display:inline-flex;align-items:center;justify-content:center;gap:8px;
     min-height:39px;height:auto;max-width:100%;padding:8px 16px;border-radius:16px;
     background:linear-gradient(160deg,var(--mist),transparent),var(--wash);color:inherit;
@@ -56,14 +55,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-study-title p,& .tide-study-hero p {font:400 14px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--commercial-muted);margin:0 0 8px}
   & .tide-study-actions {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   & .tide-study-nav {display:block;border:0;padding:0;background:none;margin:0}
-  & .tide-study-tabs {
-    display:flex;align-items:center;gap:2px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:4px;
-    border:1px solid var(--lens-edge);border-radius:40px;
-    background:linear-gradient(175deg,var(--rail),var(--low)),var(--mist);
-    box-shadow:inset 0 1px 3px #0c342611,0 1px var(--sheen)
-  }
-  & .tide-study-tabs button {padding:7px 14px;border-radius:40px;min-height:34px;border:0;box-shadow:none;background:none;color:var(--commercial-muted)}
-  & .tide-study-tabs button[aria-pressed=true] {box-shadow:var(--bevel),var(--depth);background:linear-gradient(160deg,var(--sheen),var(--mist)),var(--wash);color:var(--sea)}
+  & .research-entry-guidance {max-width:52em;color:var(--commercial-muted);line-height:1.65}
+  & .research-note-section > header {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  & .research-note-section > header h3 {font-size:var(--ax-text-body);font-weight:600}
+  & .research-note-section + .research-note-section {border-top:1px solid var(--commercial-edge);padding-block-start:12px}
+  & .research-note-section > article {padding:0;background:none;border:0}
+  & .research-note-section .research-reference-list:empty {display:none}
+  & .research-note-section .research-reference-actions {display:flex;flex-wrap:wrap;gap:8px}
   & .study-chip {display:inline-block;color:var(--commercial-muted);border-radius:7px;background:var(--commercial-subtle);padding:4px 10px;font-size:13px;line-height:1.5;font-weight:500}
   /* The summary is text, never a stock picture. The saved work owns the first
      screen, so the summary block stays compact and single column. */
@@ -84,7 +82,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     border-radius:16px;border:1px solid var(--commercial-edge);background:var(--commercial-panel);
     overflow:visible;color:var(--commercial-fg);box-shadow:0 1px 4px #172e221f;
   }
-  & .research-workspace-grid .tide-pane-heading {font:650 20px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;flex:none}
+  & .research-workspace-grid .tide-pane-heading {font:650 var(--ax-text-md)/1.45 var(--commercial-text);flex:none}
   & .research-main-column .research-stage-content,& .tide-original-scroll {
     display:block;flex:1 1 auto;min-height:0;min-width:0;height:auto;max-height:none;
     padding:0;overflow:auto;scroll-padding:6px;scrollbar-gutter:auto;overscroll-behavior:auto;
@@ -220,5 +218,247 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .orbit-version-identity code {
     display:block;margin-block:4px;overflow-wrap:anywhere;user-select:all;
     color:var(--commercial-fg);font-size:12px;
+  }
+}
+
+/* The confirmed-empty topic list is one real, approachable workspace. Use
+ * its existing outer peer frame and show the actual next steps. No nested
+ * second glass card or invented research records. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study .sideglass-research-library[data-empty-topics="true"] {
+  min-block-size:var(--sideglass-work-min,auto);
+  align-content:stretch;grid-template-rows:auto minmax(min-content,1fr);
+  gap:clamp(12px,2vh,20px);
+  & > .aaos-empty {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;align-self:center;justify-self:center;
+    inline-size:100%;max-inline-size:clamp(43rem,58vw,54rem);min-block-size:0;gap:18px 16px;
+    padding:clamp(14px,2vw,30px) 0;
+    background:transparent;border:0;box-shadow:none;
+  }
+  & > .aaos-empty .aaos-empty-mark {
+    inline-size:40px;block-size:40px;border-radius:14px;color:var(--ax-accent);background:var(--commercial-subtle);
+    & svg {inline-size:23px;block-size:23px}
+  }
+  & > .aaos-empty .aaos-empty-text {min-inline-size:0}
+  & > .aaos-empty .aaos-empty-text > strong {font-size:clamp(20px,1.7vw,25px);line-height:1.45}
+  & > .aaos-empty .aaos-empty-text > p {margin-block-start:6px;max-inline-size:48rem}
+  & > .aaos-empty .aaos-empty-action {
+    grid-column:2;display:grid;gap:16px;min-inline-size:0;margin:0;
+    & > [role="alert"] {color:var(--commercial-fg);overflow-wrap:anywhere}
+    & > .tide-study-actions {gap:10px}
+  }
+  & .research-question-start {
+    display:grid;gap:8px;min-inline-size:0;font-size:var(--ax-text-ui);font-weight:550;
+    & > textarea {
+      box-sizing:border-box;inline-size:100%;min-inline-size:0;min-block-size:clamp(116px,15vh,164px);
+      padding:14px 16px;border:1px solid var(--commercial-edge);border-radius:14px;
+      background:color-mix(in srgb,var(--commercial-panel) 52%,var(--sideglass-contained-panel,var(--commercial-panel)));
+      color:var(--commercial-fg);font:400 var(--ax-text-body)/1.7 var(--commercial-text);resize:vertical;
+    }
+  }
+  & .research-question-start > textarea:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
+  @container tide-study (width <= 400px) {
+    & > .aaos-empty {grid-template-columns:minmax(0,1fr);}
+    & > .aaos-empty .aaos-empty-action {grid-column:1;}
+  }
+}
+
+/* Topics only: remove the older Tide 24px/48px vertical padding that
+ * offsets the common glass edge and manufactures a scroll on empty lists.
+ * Actual long topic content retains the existing overflow owner. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study[data-sideglass-dock-frame]:has(> .tide-study-wrap:not(.research-editor) > .sideglass-research-library) {
+  box-sizing:border-box;
+  padding-block:var(--sideglass-rail-start) var(--sideglass-content-end);
+  & > .tide-study-wrap:not(.research-editor) {margin:0;padding:0;min-block-size:0;align-self:start;}
+}
+
+/* Research evidence authoring gets the space when no fixed original is open.
+ * Keep the established equal reading comparison once a verified preview is
+ * requested; retain the same DOM, scroll owners and material in both looks. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study {
+  & .research-question-context {padding-block:0 8px;min-inline-size:0;border-block-end:1px solid var(--commercial-edge)}
+  & .research-question-context p {margin-block:4px 0;overflow-wrap:anywhere;line-height:1.5}
+  @container tide-study (width > 1130px) {
+    & .research-editor[data-active-pane="evidence"]:not([data-fixed-preview-open]):not([data-history-view="true"]) > .research-workspace-grid:not([data-related-external]) {grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+  }
+}
+
+/* P05 fixed chrome and two genuine reading owners. Status belongs to the
+   action bar, not to the first line of a moving body; reserve real block
+   space at the end of both readers and keep their scrollbar distinguishable.
+   One original paper surface, no second opaque container around its chrome. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] .space-view[data-space-page="05"] .stitch-research-space.tide-study {
+  & .research-workspace-grid > :is(.research-main-column,.research-related-materials) {
+    padding:clamp(22px,1.7vw,32px);gap:12px;
+  }
+  & :is(.research-stage-content,.tide-original-scroll) {
+    box-sizing:border-box;min-inline-size:0;min-block-size:0;
+    padding-block:4px 16px;padding-inline:0 8px;
+    scrollbar-gutter:stable;scroll-padding-block:12px 16px;
+  }
+  @media(forced-colors:none) {
+    & :is(.research-stage-content,.tide-original-scroll) {
+      scrollbar-width:thin;
+      scrollbar-color:color-mix(in srgb,var(--commercial-fg) 55%,transparent) color-mix(in srgb,var(--commercial-fg) 10%,transparent);
+    }
+  }
+  & :is(.research-save-bar,.research-related-context) {
+    position:static;flex:0 0 auto;min-inline-size:0;margin-block-start:0;
+    padding-block:10px 0;border:0;border-block-start:1px solid var(--commercial-edge);border-radius:0;
+    background:transparent;
+  }
+  & .research-save-bar {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;
+  }
+  & .research-save-bar > .research-stage-status {
+    align-items:center;min-inline-size:0;gap:4px 8px;margin:0;padding:0;
+    & > p {flex:1 1 12rem;min-inline-size:0;line-height:1.5;overflow-wrap:anywhere}
+  }
+  & .research-save-bar > .research-footer-actions {min-inline-size:0;justify-content:flex-end;flex-wrap:wrap}
+  & :is(.research-note-section,.research-question-card,.research-evidence-detail) textarea {
+    font:400 var(--ax-text-body)/1.65 var(--commercial-text);padding:12px 14px;
+    border-radius:14px;background:var(--commercial-subtle);min-block-size:5.5rem;
+  }
+  & :is(.research-note-section[data-direct],.research-question-card) textarea {min-block-size:clamp(100px,13vh,148px)}
+  & .research-question-card label {gap:8px}
+  & .research-notes, & .research-evidence-section {gap:14px}
+  & .research-note-section > article {gap:10px}
+  & .research-note-section > article + article {border-block-start:1px solid var(--commercial-edge);padding-block-start:12px;border-radius:0}
+  & .research-note-section .research-reference-actions > button:last-child {margin-inline-start:auto}
+  & .research-evidence-section > button {justify-self:start}
+  & .research-evidence-cards:empty {display:none}
+  & .research-evidence-detail > button:last-child {justify-self:end}
+  & .research-results {display:grid;gap:12px;min-inline-size:0}
+  & .research-results-version {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  & .research-results > ul {
+    display:grid;gap:12px;margin:0;padding:0;list-style:none;
+    & > li {display:grid;gap:8px;padding-block-start:12px;border-top:1px solid var(--commercial-edge);min-inline-size:0}
+    & > li > p {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+    & .research-reference-list {margin-block:6px 0}
+  }
+  & .research-evidence-detail > .research-reference-list {
+    margin:0;
+    & > li {padding:6px 0;border:0;border-block-start:1px solid var(--commercial-edge);border-radius:0;background:transparent}
+  }
+  & .tide-original-scroll > .ui-pinned-reference {
+    display:grid;gap:8px;min-inline-size:0;margin:0;padding:4px 0 14px;
+    border:0;border-block-end:1px solid var(--commercial-edge);border-radius:0;background:transparent;box-shadow:none;
+    & > header {align-items:center}
+    & > :is(h3,p) {margin:0;min-inline-size:0;overflow-wrap:anywhere}
+    /* Text and excerpt paper are shared with the fixed reader in business-glass.css. */
+    & > header :is(h5,h2) {font-size:var(--ax-text-body);line-height:1.5;margin:0}
+  }
+  @container tide-study (width <= 1130px) {
+    & .research-save-bar {grid-template-columns:minmax(0,1fr)}
+  }
+}
+
+/* The pinned question is a literal, labelled lead from the same authoring
+   object. A stable two-column list uses the same tracks in each row, including
+   its existing portal, even when the current selection label wraps. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] :is(.space-view[data-space-page="05"] .stitch-research-space.tide-study,.fusion-reference .research-related-materials) {
+  & .tide-original-scroll:has(> .research-source-start) {
+    display:flex;flex-direction:column;
+    & > header {flex:none}
+  }
+  & .research-source-start {
+    display:grid;justify-items:center;gap:10px;flex:none;text-align:center;
+    margin:auto;min-inline-size:0;padding-block:24px;
+    & > svg {color:var(--ax-accent)}
+    & > strong {color:var(--commercial-fg);font-size:var(--ax-text-body);font-weight:600}
+    & > p {max-inline-size:23em;margin:0;line-height:1.65;font-size:var(--ax-text-ui);color:var(--commercial-muted);text-wrap:balance}
+    & > button {margin-block-start:6px}
+  }
+  & .research-question-context-copy {min-inline-size:0;flex:1 1 12rem}
+  & .research-question-context-heading {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-inline-size:0}
+  & .research-question-excerpt-label {font-size:var(--ax-text-caption);font-weight:400;color:var(--commercial-muted)}
+  & .research-question-context-text {white-space:normal;overflow-wrap:anywhere;line-height:1.55;margin-block:6px 0}
+  & .research-question-context > button {flex:0 0 auto;align-self:start}
+  & .tide-pinned-toolbar .research-fixed-source-name[data-source-name-pending="true"],
+  & .tide-original-scroll .research-related-source[data-source-name-pending="true"] {
+    color:var(--commercial-muted);font-size:var(--ax-text-caption);font-weight:400;overflow-wrap:anywhere
+  }
+  & .tide-original-scroll > ul > li > button {
+    grid-template-columns:minmax(0,min(38%,12rem)) minmax(0,1fr);
+    column-gap:12px;row-gap:4px;align-items:start;
+    & > :is(.research-related-label,.research-related-note,.research-related-source,.research-related-location) {min-inline-size:0;overflow-wrap:anywhere}
+    & > .research-related-label {color:var(--commercial-fg);font-weight:550}
+  }
+}
+
+/* The comparison reads the frozen source groups, never the editable notes. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="05"] .stitch-research-space.tide-study .orbit-research {
+  & .orbit-claim {
+    display:grid;gap:8px;min-width:0;padding:8px 0 14px;
+    & h3 {margin:0;line-height:1.7;overflow-wrap:anywhere}
+    & > button {justify-self:start;padding:6px 10px;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+  }
+  & .source-comparison-heading {
+    display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;
+    margin:12px 0 10px;
+    & > h3 {margin:0}
+    & > small {flex:1 1 auto;color:var(--commercial-muted)}
+    & > [role=group] {
+      display:flex;align-items:center;gap:3px;
+      & button {min-height:34px;padding:6px 10px;font-size:var(--ax-text-caption);background:none;box-shadow:none;border:1px solid transparent}
+      & button[aria-pressed=true] {background:var(--aaos-raised);border-color:var(--commercial-edge);color:var(--commercial-link);font-weight:600}
+    }
+  }
+  & .source-comparison {
+    margin-top:0;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));
+    &[data-stacked=true] {grid-template-columns:minmax(0,1fr)}
+    & > article {
+      box-sizing:border-box;display:grid;align-content:start;grid-template-rows:auto auto minmax(0,1fr);
+      padding:12px;gap:8px;scroll-margin-block:10px;
+      &[data-opened=true] {border-color:var(--commercial-link)}
+      & > button {
+        padding:6px;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;
+        gap:4px 8px;line-height:1.55;text-align:left;border:0;background:none;box-shadow:none;white-space:normal;
+        & > i {width:30px;height:30px;background:var(--ax-accent-soft);color:var(--commercial-link)}
+        & > span b {font-size:15px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+        & > span small {color:var(--commercial-muted)}
+        & .source-open-label {
+          display:inline-flex;grid-column:2;align-items:center;gap:3px;
+          font-size:var(--ax-text-caption);font-weight:600;color:var(--commercial-link);
+        }
+        &:hover {background:var(--sideglass-contained-panel,var(--ax-accent-soft))}
+      }
+      & > :is(small,.orbit-check) {margin:0;display:flex;align-items:center;min-height:30px;line-height:1.5;font-size:var(--ax-text-caption)}
+      & .orbit-check {gap:6px;cursor:pointer}
+      & .orbit-check input {width:16px;height:16px;min-height:0;accent-color:var(--commercial-link)}
+      &[data-checked=true] .orbit-check {font-weight:600;color:var(--commercial-link)}
+      & > p {padding:9px 0 4px;margin:0;border-top:1px solid var(--commercial-edge);font-size:15px;line-height:1.75;max-height:14rem}
+    }
+  }
+  & .orbit-compare {margin-block:16px;padding:14px 0}
+  & .orbit-diff article {gap:6px;padding:12px 14px}
+  & .orbit-diff .comparison-version {font-weight:600;color:var(--commercial-muted)}
+  & .orbit-decision {padding-top:12px;border-top:1px solid var(--commercial-edge);margin-block-end:16px}
+  @media(forced-colors:active){
+    & .source-comparison > article[data-opened=true] {outline:2px solid Highlight;outline-offset:-3px}
+    & .source-comparison-heading button[aria-pressed=true] {outline:2px solid Highlight}
+  }
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+:is(.space-view[data-space-page="05"] .stitch-research-space.tide-study,.fusion-reference .research-related-materials) {
+  & .tide-original-scroll > ul {
+    display:grid;gap:6px;margin-block-start:8px;
+    & > li > button {
+      padding:12px 14px;gap:5px 14px;line-height:1.55;
+      border:1px solid transparent;border-radius:12px;background:none;box-shadow:none;
+      & .research-related-note {font-size:14px;font-weight:500;color:var(--commercial-fg)}
+      & .research-related-location {font-weight:400;color:var(--commercial-muted)}
+      & .research-related-source {font-weight:500}
+      &:hover {background:var(--sideglass-contained-panel,var(--commercial-panel))}
+      &[aria-pressed=true] {
+        background:color-mix(in srgb,var(--commercial-panel) 42%,transparent);
+        border-color:var(--commercial-edge);
+        & .research-related-label {color:var(--commercial-link);font-weight:650}
+      }
+      @media(forced-colors:active) {&[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}}
+    }
+  }
+  & .tide-original-scroll .research-original-view pre {
+    padding:12px 4px;font:inherit;line-height:1.85;font-size:calc(16px * var(--aaos-advanced-reading-scale,1));
   }
 }

@@ -9,7 +9,7 @@ export function AdvancedAppearanceControls({value,onChange}:{value:AdvancedAppea
   const [layoutMessage,setLayoutMessage]=useState("");
   return <details className="surface-advanced-appearance">
     <summary>高级外观 · 正文、圆角、留白与边界</summary>
-    <p>白黑主题及两种界面风格共用。保留现有导航触点与固定读位；使用下方外观保存或取消。</p>
+    <p>两种主题和明暗配色共用这些设置。调整后可在下方保存或取消。</p>
     <div className="advanced-appearance-field">
       <div className="advanced-appearance-label">文档正文大小</div>
       <GlassSegmentedControl ariaLabel="文档正文大小" options={[{value:"100",label:"100%"},{value:"110",label:"110%"},{value:"125",label:"125%"}] as const}
@@ -35,10 +35,10 @@ export function AdvancedAppearanceControls({value,onChange}:{value:AdvancedAppea
       <small>清晰边界沿用已校验的控件轮廓色。系统强制颜色、原焦点和语义对比不变。</small>
     </div>
     <div className="advanced-appearance-field">
-      <div className="advanced-appearance-label">左侧导航布局</div>
-      <GlassSegmentedControl ariaLabel="左侧导航布局" options={[{value:"peek",label:"临时浮出"},{value:"fixed",label:"固定（宽屏）"}] as const}
-        value={sideglassLayout} onValueChange={next=>setLayoutMessage(saveSideglassLayout(next)?"侧栏布局已在本机保存。":"本机存储未确认保存，保留原布局。")}/>
-      <small>独立选择即保存；空间充足时固定侧栏让主业务随之缩放，窄窗继续临时浮出。关闭后恢复业务空间，不改阅读位置或草稿。</small>
+      <div className="advanced-appearance-label">选择导航项后</div>
+      <GlassSegmentedControl ariaLabel="选择导航项后" options={[{value:"peek",label:"自动收起"},{value:"fixed",label:"保持展开"}] as const}
+        value={sideglassLayout} onValueChange={next=>setLayoutMessage(saveSideglassLayout(next)?"导航偏好已在本机保存。":"本机存储未确认保存，保留原布局。")}/>
+      <small>选择后自动保存。导航始终覆盖在内容上方，点击外部或按 Esc 可收起。</small>
       <span role="status">{layoutMessage}</span>
     </div>
     <button type="button" onClick={()=>onChange(defaultAdvancedAppearance())}>重置高级外观</button>

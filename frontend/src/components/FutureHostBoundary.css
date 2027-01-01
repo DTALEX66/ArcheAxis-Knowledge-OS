@@ -1,0 +1,13 @@
+/* A read-only, object-local planning disclosure. Keep the business surface
+   and its normal scroll owner; no decorative panel or empty placeholder. */
+html[data-aaos-theme] .future-host-plans {
+  flex:0 0 auto;min-inline-size:0;max-inline-size:100%;
+  align-self:start;justify-self:start;margin:0;padding:0;
+  background:transparent;border:0;box-shadow:none;
+  color:var(--aaos-muted);font-size:var(--ax-text-caption);line-height:1.5;
+  overflow-wrap:anywhere;
+}
+html[data-aaos-theme] .future-host-plans > summary {cursor:pointer;min-block-size:24px;padding:2px 0;color:var(--aaos-muted);font-weight:500}
+html[data-aaos-theme] .future-host-plans > summary:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
+html[data-aaos-theme] .future-host-plans > ul {margin:4px 0;padding-inline-start:20px}
+html[data-aaos-theme] .future-host-plans > p {margin:4px 0;color:var(--aaos-muted)}

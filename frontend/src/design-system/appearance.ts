@@ -1,4 +1,4 @@
-import { imageLimit, validFinish, type Finish } from "./material";
+import { baseFinish, defaultWallpaperFinish, imageLimit, restoreDefaultWallpaperFinish, validFinish, type Finish } from "./material";
 import type { AaosThemeId } from "./theme";
 
 export const PALETTE_FIELDS = [
@@ -9,9 +9,21 @@ type ColorField = typeof PALETTE_FIELDS[number][0];
 export type Palette = Record<ColorField, string> & { name: string; finish?: Finish };
 export type Palettes = Partial<Record<AaosThemeId, Palette>>;
 export const DEFAULT_PALETTES: Record<AaosThemeId, Palette> = {
-  white: { name: "珍珠白", canvas: "#f5f5f7", panel: "#ffffff", text: "#1d1d1f", muted: "#505056", accent: "#0066cc", outline: "#85858a" },
-  black: { name: "深邃黑", canvas: "#050505", panel: "#141414", text: "#f7f7f7", muted: "#bdbdbd", accent: "#4c9bff", outline: "#8f8f8f" },
+  white: { name: "珍珠白", canvas: "#f5f5f7", panel: "#ffffff", text: "#1d1d1f", muted: "#505056", accent: "#0066cc", outline: "#85858a", finish: {...defaultWallpaperFinish} },
+  black: { name: "深邃黑", canvas: "#101012", panel: "#171719", text: "#f5f5f5", muted: "#b8b8ba", accent: "#4c9bff", outline: "#929294", finish: {...defaultWallpaperFinish} },
 };
+/** Legacy stock had no explicit media id. Retire only that old default.
+ * A custom canvas, solid/gradient, owned local image/video, or selected
+ * built-in always retains its own identity/parameters. This never writes storage. */
+export function resolvePaletteWallpaper(palette:Palette,theme:AaosThemeId):Palette {
+  if(palette.finish&&palette.finish.kind!=='pearl')return palette;
+  const previous=palette.finish??baseFinish;
+  const isLegacyStock=palette.canvas.toLowerCase()===DEFAULT_PALETTES[theme].canvas.toLowerCase();
+  return {...palette,finish:isLegacyStock?restoreDefaultWallpaperFinish(previous):{...previous,kind:'solid'}};
+}
+export function restoreDefaultBackgroundPalette(palette:Palette,theme:AaosThemeId):Palette {
+  return {...palette,canvas:DEFAULT_PALETTES[theme].canvas,finish:restoreDefaultWallpaperFinish(palette.finish)};
+}
 const storageKey = "aaos.ui.appearance.v1";
 
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -63,9 +75,9 @@ function decodePalette(value: unknown, theme: AaosThemeId, local = false): Palet
   const result = { name: value.name.trim() } as Palette;
   if (Object.hasOwn(value,'finish')) {
     if (validFinish(value.finish,local)) result.finish = value.finish;
-    else if (local && record(value.finish) && value.finish.kind === 'image') {
+    else if (local && record(value.finish) && ['image','video'].includes(String(value.finish.kind))) {
       // A missing/corrupt local raster must not discard the user's otherwise valid colors.
-      const { image: _image, ...finish } = value.finish;
+      const { image: _image, videoId: _videoId, videoPoster: _videoPoster, videoPaused: _videoPaused, builtinWallpaper: _builtin, ...finish } = value.finish;
       const fallback = { ...finish, kind: 'solid' };
       if (!validFinish(fallback, true)) return null;
       result.finish = fallback;
@@ -76,7 +88,7 @@ function decodePalette(value: unknown, theme: AaosThemeId, local = false): Palet
     if (typeof color !== "string" || !HEX_COLOR.test(color)) return null;
     result[key] = color.toLowerCase();
   }
-  return paletteError(result, theme) ? null : result;
+  return paletteError(result, theme) ? null : resolvePaletteWallpaper(result,theme);
 }
 export type AppearanceState = { palettes: Palettes; recovered: Partial<Record<AaosThemeId, boolean>> };
 export function readAppearanceState(storage?: Pick<Storage, "getItem">): AppearanceState {
@@ -91,7 +103,7 @@ export function readAppearanceState(storage?: Pick<Storage, "getItem">): Appeara
       const palette = decodePalette(stored, theme, true);
       if (!palette) continue;
       result.palettes[theme] = palette;
-      if (record(stored) && record(stored.finish) && stored.finish.kind === 'image' && palette.finish?.kind === 'solid') {
+      if (record(stored) && record(stored.finish) && ['image','video'].includes(String(stored.finish.kind)) && palette.finish?.kind === 'solid') {
         result.recovered[theme] = true;
       }
     }
@@ -109,9 +121,10 @@ export function savePalettes(palettes: Palettes, storage?: Pick<Storage, "setIte
 }
 export function encodePalette(theme: AaosThemeId, palette: Palette): string {
   const portable = { ...palette };
-  if (portable.finish?.kind === 'image') {
+  if (portable.finish && (portable.finish.kind==='image'||(portable.finish.kind==='video'&&!portable.finish.builtinWallpaper))) {
     portable.finish = { ...portable.finish, kind: 'solid' };
     delete portable.finish.image;
+    delete portable.finish.videoId; delete portable.finish.videoPoster; delete portable.finish.videoPaused;
   }
   return JSON.stringify({ version: portable.finish ? 2 : 1, theme, palette: portable }, null, 2);
 }

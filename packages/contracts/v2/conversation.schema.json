@@ -257,6 +257,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "cloud_unknown_cost_confirmed": {
+          "type": "boolean"
+        },
+        "cloud_upload_confirmed": {
+          "type": "boolean"
+        },
         "session_id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]+$",
@@ -402,6 +408,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
         "schema": {
           "const": "archeaxis.conversation-plan/v1"
         },
@@ -436,7 +446,7 @@
           "const": "BUFFERED"
         },
         "destination": {
-          "const": "LOCAL_LOOPBACK_ONLY"
+          "enum": ["LOCAL_LOOPBACK_ONLY","PRIVATE_NETWORK","PUBLIC_HTTPS"]
         },
         "destination_candidates": {
           "type": "array",
@@ -450,7 +460,8 @@
         "model_binding": {
           "enum": [
             "legacy_owned_local_probe",
-            "frozen_purpose_profile"
+            "frozen_purpose_profile",
+            "frozen_conversation_provider"
           ]
         },
         "usage": {
@@ -557,6 +568,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "external_context": {
+          "type": "string",
+          "maxLength": 128000
+        },
         "schema": {
           "const": "archeaxis.conversation-preview/v1"
         },
@@ -820,6 +835,22 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "external_consent": {
+          "type": "object",
+          "properties": {
+            "upload_confirmed": {
+              "type": "boolean"
+            },
+            "unknown_cost_confirmed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "upload_confirmed",
+            "unknown_cost_confirmed"
+          ],
+          "additionalProperties": false
+        },
         "request_id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]+$",
@@ -987,7 +1018,14 @@
         "material",
         "document_check",
         "embedding",
-        "companion"
+        "companion",
+        "rerank",
+        "speech_input",
+        "speech_output",
+        "vision",
+        "ocr",
+        "course",
+        "research"
       ]
     },
     "ModelLane": {
@@ -1003,13 +1041,16 @@
         "endpoint": {
           "type": "string",
           "maxLength": 256,
-          "pattern": "^(http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5}(/v1)?|https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}(:443)?(/[A-Za-z0-9_-]+)*)$"
+          "pattern": "^(https?://(?:[0-9]+(?:\\.[0-9]+){3}|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}(?:/[A-Za-z0-9_-]+)*|https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}(:443)?(?:/[A-Za-z0-9_-]+)*)$"
         },
         "protocol": {
           "enum": [
             "ollama",
             "openai",
-            "openai-buffered"
+            "openai-buffered",
+            "openai-responses",
+            "anthropic",
+            "gemini"
           ]
         },
         "model": {
@@ -1083,14 +1124,14 @@
         },
         "profiles": {
           "type": "object",
-          "maxProperties": 32,
+          "maxProperties": 256,
           "additionalProperties": {
             "$ref": "#/$defs/ModelProfile"
           }
         },
         "bindings": {
           "type": "array",
-          "maxItems": 12,
+          "maxItems": 26,
           "items": {
             "$ref": "#/$defs/ModelPurposeBinding"
           }
@@ -1102,6 +1143,34 @@
         "restore_epoch": {
           "type": "string",
           "pattern": "^(initial|[a-f0-9]{32})$"
+        },
+        "providers": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelProviderConnection"
+          }
+        },
+        "options": {
+          "type": "object",
+          "maxProperties": 256,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelConnectionOptions"
+          }
+        },
+        "speech": {
+          "$ref": "#/$defs/ModelSpeechSelection"
+        },
+        "routing": {
+          "$ref": "#/$defs/ModelRoutingPreferences"
         }
       },
       "required": [
@@ -1148,6 +1217,12 @@
         "restore_epoch": {
           "type": "string",
           "pattern": "^(initial|[a-f0-9]{32})$"
+        },
+        "provider": {
+          "$ref": "#/$defs/ModelProviderConnection"
+        },
+        "options": {
+          "$ref": "#/$defs/ModelConnectionOptions"
         }
       },
       "required": [
@@ -1582,6 +1657,226 @@
           "maximum": 9007199254740991
         }
       }
+    },
+    "ModelProviderConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "destination": {
+          "enum": [
+            "local",
+            "self_hosted",
+            "cloud"
+          ]
+        },
+        "protocol": {
+          "enum": [
+            "ollama",
+            "openai",
+            "openai-buffered",
+            "openai-responses",
+            "anthropic",
+            "gemini"
+          ]
+        },
+        "endpoint": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(https?://(?:[0-9]+(?:\\.[0-9]+){3}|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}(?:/[A-Za-z0-9_-]+)*|https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}(:443)?(?:/[A-Za-z0-9_-]+)*)$"
+        },
+        "auth": {
+          "enum": [
+            "none",
+            "bearer",
+            "x-api-key",
+            "x-goog-api-key"
+          ]
+        },
+        "credential_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^aak_cred_[a-f0-9]{32}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "destination",
+        "protocol",
+        "endpoint",
+        "auth",
+        "credential_ref"
+      ]
+    },
+    "ModelConnectionOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 2097152
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "text",
+              "reasoning",
+              "vision",
+              "ocr",
+              "embedding",
+              "rerank",
+              "structured",
+              "tools",
+              "stream",
+              "speech_input",
+              "speech_output"
+            ]
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "maxProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "temperature": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "top_p": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      },
+      "required": [
+        "provider_id",
+        "name",
+        "context_tokens",
+        "concurrency",
+        "capabilities",
+        "parameters"
+      ]
+    },
+    "ModelSpeechSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "tts": {
+          "enum": [
+            "installed",
+            "disabled",
+            "kokoro-v1_1-zh:zf_001"
+          ]
+        }
+      },
+      "required": [
+        "asr",
+        "tts"
+      ]
+    },
+    "ModelMainModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "$ref": "#/$defs/ModelLane"
+        },
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "required": [
+        "lane",
+        "profile_id"
+      ]
+    },
+    "ModelPurposeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "$ref": "#/$defs/ModelPurpose"
+        },
+        "lane": {
+          "$ref": "#/$defs/ModelLane"
+        },
+        "assignment": {
+          "enum": [
+            "inherit",
+            "disabled"
+          ]
+        }
+      },
+      "required": [
+        "purpose",
+        "lane",
+        "assignment"
+      ]
+    },
+    "ModelRoutingPreferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "main_models": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelMainModel"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 26,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelPurposeRule"
+          }
+        }
+      },
+      "required": [
+        "main_models",
+        "rules"
+      ]
     }
   }
 }

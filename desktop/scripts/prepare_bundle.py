@@ -71,6 +71,7 @@ def asr_model_name(donor: Path) -> str:
 
 def prepare_backend_candidate(*, repository: Path, destination: Path, core: Path,
                               asr_model: Path | None = None, vc_runtime: Path | None = None,
+                              webview2_runtime: Path | None = None, webview2_manifest: Path | None = None,
                               openmaic_node_dir: Path | None = None,
                               openmaic_node: Path | None = None, openmaic_node_sha256: str | None = None,
                               openmaic_node_license: Path | None = None, lmstudio_sdk_dir: Path | None = None,
@@ -102,6 +103,11 @@ def prepare_backend_candidate(*, repository: Path, destination: Path, core: Path
         "--source-commit", commit, "--source-tree", tree,
         "--vc-runtime", str(vc_runtime),
     ]
+    if (webview2_runtime is None) != (webview2_manifest is None):
+        raise ValueError("fixed WebView2 requires a runtime and a pinned manifest")
+    if webview2_runtime is not None:
+        command += ["--webview2-runtime", str(runtime_paths.safe_path(webview2_runtime)),
+                    "--webview2-manifest", str(runtime_paths.safe_path(webview2_manifest))]
     if asr_model is not None:
         command += ["--asr-model", str(Path(asr_model).resolve()),
                     "--asr-model-name", asr_model_name(Path(asr_model))]
@@ -477,6 +483,8 @@ def main() -> int:
                              "defaults to the model the capability declaration names")
     parser.add_argument("--vc-runtime", type=Path,
                         help="explicit reviewed x64 VC donor; defaults to build-local environment or official VS registration")
+    parser.add_argument("--webview2-runtime", type=Path, help="unmodified offline Microsoft Fixed Version directory")
+    parser.add_argument("--webview2-manifest", type=Path, help="reviewed SHA-256 inventory of the fixed runtime")
     parser.add_argument("--openmaic-node-dir", type=Path,
                         help="local Node distribution directory (node.exe and LICENSE) to stage OpenMAIC")
     parser.add_argument("--openmaic-node", type=Path, help="explicit local Node executable for OpenMAIC")
@@ -495,6 +503,9 @@ def main() -> int:
     args = parser.parse_args()
     openmaic = (args.openmaic_node_dir, args.openmaic_node, args.openmaic_node_sha256,
                 args.openmaic_node_license)
+    if args.webview2_runtime is not None or args.webview2_manifest is not None:
+        if not args.backend_candidate or args.webview2_runtime is None or args.webview2_manifest is None:
+            parser.error("fixed WebView2 requires --backend-candidate, --webview2-runtime and --webview2-manifest")
     if args.lmstudio_sdk_dir is not None and not (args.backend_candidate and any(openmaic)):
         parser.error("--lmstudio-sdk-dir requires a backend candidate with an OpenMAIC Node donor")
     if any(value is not None for value in openmaic):
@@ -529,6 +540,7 @@ def main() -> int:
         print(prepare_backend_candidate(
             repository=args.repository, destination=destination, core=args.core,
             vc_runtime=args.vc_runtime,
+            webview2_runtime=args.webview2_runtime, webview2_manifest=args.webview2_manifest,
             openmaic_node_dir=args.openmaic_node_dir,
             openmaic_node=args.openmaic_node, openmaic_node_sha256=args.openmaic_node_sha256,
             openmaic_node_license=args.openmaic_node_license,

@@ -1,15 +1,16 @@
 .stitch-resources { display:grid; gap:12px; min-width:0; font-size:var(--ax-text-ui); }
+.resources-intro { margin:0; line-height:1.55; overflow-wrap:anywhere; color:var(--ax-fg-secondary); }
 .stitch-resource-topic { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-raised); }
 .stitch-resource-topic h2 { margin:4px 0 0; font-size:var(--ax-text-body); }
 .stitch-resource-topic p,.stitch-resource-topic > span { margin:0; color:var(--ax-accent); font-size:var(--ax-text-caption); }
 .stitch-resource-browser { display:grid; grid-template-columns:minmax(170px,.8fr) minmax(0,1.5fr); gap:12px; align-items:start; }
 .stitch-resource-details { padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
-.stitch-resources .resources-list { max-height:34rem; overflow:auto; }
-.stitch-resources .resources-list li { margin:0 0 8px; padding:0; }
-.stitch-resources .resources-list button { gap:6px; padding:10px; font:inherit; border:1px solid var(--ax-border-strong); border-radius:6px; background:var(--ax-panel); }
+.stitch-resources .resources-list { max-height:none; overflow:visible; }
+.stitch-resources .resources-list li { margin:0 0 5px; padding:0; }
+.stitch-resources .resources-list button { gap:3px; padding:8px 12px; font:inherit; border:1px solid var(--ax-border-strong); border-radius:var(--aaos-radius-control,12px); background:var(--ax-panel); align-items:flex-start; text-align:start; }
 .stitch-resources .resources-list button[aria-pressed="true"] { color:var(--ax-accent); background:var(--ax-accent-soft); border-color:var(--ax-accent); }
 .stitch-resources .resources-list span { color:var(--ax-fg-secondary); font-size:var(--ax-text-caption); }
-.stitch-resources .resources-list .resource-directory-observation { font-weight:600; }
+.stitch-resources .resources-list .resource-directory-observation { font-weight:400; }
 .stitch-resources [aria-label="工作区能力设置与连接"] { margin-top:12px; padding:12px; border:1px solid var(--ax-border-strong); border-radius:8px; background:var(--ax-panel); }
 .stitch-resources :focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 @container content (max-width:680px) { .stitch-resource-browser { grid-template-columns:minmax(0,1fr); } }
@@ -32,3 +33,89 @@
 .resources-technical > summary { min-block-size:40px; box-sizing:border-box; padding-block:10px; cursor:pointer; color:var(--ax-fg); }
 .resources-diagnostic-actions { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
 .resources-diagnostic-actions > button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.resources-future ul { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:var(--ax-space-3); padding:0; }
+.resources-future li { border-inline-start:1px solid var(--ax-border); padding-inline:var(--ax-space-3); min-width:0; overflow-wrap:anywhere; }
+.resources-future h4 { margin-block:0 var(--ax-space-2); }
+.resources-future small { color:var(--ax-fg-secondary); }
+
+/* P15 source catalog: same bounded optical stage as P17, one true scroll owner.
+   Existing template layout, restore/dirty/receipt controls and all 68 rows remain. */
+.resource-directory-pane { min-inline-size:0; display:flex;flex-direction:column;gap:var(--ax-space-3); }
+.resource-directory-pane > p { margin:0; }
+.resource-directory-pane .resources-controls { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--ax-space-3); }
+.resource-directory-pane .resources-controls > :is(.aaos-field,.aaos-choice) { margin:0;gap:5px;min-width:0; }
+.resource-directory-pane .resources-controls > :is(.aaos-field,.aaos-choice) > :is(input,button) { box-sizing:border-box; min-block-size:40px; block-size:40px; margin:0; }
+.resource-directory-pane .resources-directory { align-items:start;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr); }
+.resource-directory-pane .resources-list { margin:0;padding:0;list-style:none;min-width:0; }
+.resource-directory-pane .resources-list > li > button { display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:start;width:100%;white-space:normal;overflow-wrap:anywhere;min-block-size:54px; }
+.resources-inspector-stack { display:grid;gap:var(--ax-space-3);min-width:0;align-content:start; }
+.resource-directory-pane .stitch-resource-details,.resource-directory-pane [aria-label="工作区能力设置与连接"] {margin:0;padding:var(--ax-space-3);border-radius:var(--aaos-radius-control,12px);background:var(--commercial-panel,var(--ax-panel));border-color:var(--commercial-edge,var(--ax-border));box-shadow:none;}
+.resource-directory-pane .stitch-resource-details > h3,.resource-directory-pane [aria-label="工作区能力设置与连接"] > h3 {margin-block:0 var(--ax-space-2);}
+.resource-directory-pane .resources-technical {margin-block-start:0;}
+@media(min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="15"] .aaos-page-shell[data-sideglass-dock-frame]:has(> .aaos-page-content > .sideglass-stage-body > .stitch-resources > [role="tabpanel"][data-state="active"] > .resource-directory-pane) {
+ block-size:var(--sideglass-work-min,calc(100dvh - 119px));min-block-size:0;max-block-size:var(--sideglass-work-min,calc(100dvh - 119px));grid-template-rows:minmax(0,1fr);
+ & > .aaos-page-content {min-block-size:0;block-size:100%;max-block-size:100%;overflow:clip}
+ & > .aaos-page-content > .sideglass-stage-body {
+   display:flex;flex-direction:column;min-block-size:0;block-size:100%;max-block-size:100%;overflow:clip;
+   & > .aaos-page-header {flex:0 0 auto}
+   & > .stitch-resources {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:clip;
+     & > [role="tabpanel"][data-state="active"] {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:clip;
+       & > .resource-directory-pane {flex:1 1 0;min-block-size:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-block:10px;padding:2px 8px 10px 2px}
+     }
+   }
+ }
+}
+}
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority] .space-view[data-space-page="15"] .resource-directory-pane :is(.stitch-resource-details,[aria-label="工作区能力设置与连接"]) {background:var(--sideglass-contained-panel,var(--commercial-panel));border-color:var(--sideglass-edge,var(--commercial-edge));box-shadow:none;}
+}
+@media(max-width:760px) {
+ .resource-directory-pane .resources-controls { grid-template-columns:minmax(0,1fr); }
+ .resource-directory-pane .resources-directory { grid-template-columns:minmax(0,1fr); }
+}
+@container content (max-width:680px) {
+ .resource-directory-pane .resources-controls { grid-template-columns:minmax(0,1fr); }
+ .resource-directory-pane .resources-directory { grid-template-columns:minmax(0,1fr); }
+}
+@media(forced-colors:active) {
+ .resource-directory-pane :is(.stitch-resource-details,[aria-label="工作区能力设置与连接"]) {background:Canvas;color:CanvasText;border-color:CanvasText;}
+}
+
+/* Same pager pattern as P16/P17, with one bounded business scroll owner. */
+.resources-list-pane {min-width:0;display:grid;gap:var(--ax-space-2);align-content:start;}
+.resources-pagination {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ax-space-2);min-width:0;}
+.resources-pagination > span {font-size:var(--ax-text-caption);color:var(--ax-fg-secondary);}
+.resources-pagination button {min-block-size:36px;white-space:normal;}
+.resource-directory-pane .stitch-resource-details h3[tabindex]:focus-visible {outline:2px solid var(--ax-focus-ring);outline-offset:4px;}
+
+/* Resource rows show actual name and actionable availability, not an engineering ledger. */
+.resource-directory-pane .resources-list > li > button {display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:var(--ax-space-3);min-block-size:54px;}
+.resource-directory-pane .resource-class-icon {color:var(--ax-fg-secondary);flex:none;align-self:center;}
+.resource-directory-pane .resources-list > li > button[aria-pressed="true"] .resource-class-icon {color:var(--ax-accent);}
+.resource-directory-pane .resources-row-copy {display:grid;min-inline-size:0;gap:var(--ax-space-1);line-height:1.35;}
+.resource-directory-pane .resources-row-copy > strong {color:var(--ax-fg);font-size:var(--ax-text-ui);font-weight:600;min-inline-size:0;text-align:start;}
+.resource-directory-pane .resources-row-meta {display:flex;column-gap:var(--ax-space-2);row-gap:var(--ax-space-1);flex-wrap:wrap;align-items:baseline;justify-content:space-between;inline-size:100%;min-inline-size:0;}
+.resource-directory-pane .resource-directory-observation {max-inline-size:100%;overflow-wrap:anywhere;font-weight:400;}
+.resource-directory-pane .stitch-resource-details :is(h4,p) {margin-block:0 var(--ax-space-1);}
+.resource-directory-pane .stitch-resource-details > section {margin-block:var(--ax-space-2);}
+.resource-directory-pane .stitch-resource-details .resources-technical {margin-block-start:var(--ax-space-2);}
+
+/* The unselected directory is a browse view, not a large empty inspector.
+   Selected sources retain the existing layout and bounded scroll owner. */
+.resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);}
+@container content (max-width:680px) {
+ .resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:760px) {
+ .resource-directory-pane[data-source-selection="waiting"] .resources-directory {grid-template-columns:minmax(0,1fr);}
+}
+
+.resource-directory-pane .resources-empty {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:10px 0;
+}
+.resource-directory-pane[data-source-selection] .resources-directory[data-no-matches="true"] {
+  grid-template-columns:minmax(0,1fr);
+}
+.resources-directory[data-no-matches="true"] .resources-list-pane {display:none;}

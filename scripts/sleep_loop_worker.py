@@ -4,7 +4,7 @@ Run directly:
     python scripts/sleep_loop_worker.py
 
 PM2:
-    pm2 start ecosystem.config.cjs --only hermes-sleep-loop-worker
+    pm2 start scripts/launch/ecosystem.config.cjs --only hermes-sleep-loop-worker
 """
 
 from __future__ import annotations

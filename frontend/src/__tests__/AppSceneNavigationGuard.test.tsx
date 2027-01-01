@@ -11,6 +11,11 @@ vi.mock("../spaces/CanonicalAiJourneySpace",()=>({CanonicalAiJourneySpace:({onOp
   const [request,setRequest]=useState("frozen-request-exact");
   return <><input aria-label="SIMULATED retained machine request" value={request} onChange={event=>setRequest(event.target.value)}/><button onClick={()=>onOpenReceipts("task-exact")}>SIMULATED read journey receipt</button></>;
 }}));
+// A deterministic owner action isolates the real shell, the draft guard and
+// the parked Dock DOM. No resource or authorization is claimed by this fixture.
+vi.mock("../spaces/PersonalAssetsSpace",()=>({PersonalAssetsSpace:({onOpenPage}:{onOpenPage:(id:string)=>void})=>
+  <section><h1>我的资源</h1><input aria-label="模拟资源筛选" defaultValue="课程"/>
+    <button onClick={()=>onOpenPage("03")}>模拟进入资料阅读</button></section>}));
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call,verifyCanonicalCore:vi.fn().mockResolvedValue({})}));
 vi.mock("../api/workspace",async original=>({...await original<typeof import("../api/workspace")>(),getRecoveryStatus:vi.fn().mockResolvedValue({state:"ready",safe_mode:false,backend_available:true,message:"SIMULATED ready",backups:[],external_dev:false})}));
@@ -178,7 +183,33 @@ it("SIMULATED a lost preserve reply adopts the same page after readback with no 
   expect(bridge.call.mock.calls.some(([op])=>op==="ui_state_write")).toBe(false);
 });
 
-it("Orbit 27 real App uses a single guarded shell for five areas and seven settings sections", async () => {
+it("SIMULATED only an accepted resource visit changes the return destination, and a draft can refuse return",async()=>{
+  window.location.hash="#page=23";read.state.page_id="23";
+  render(<App/>);
+  const opener=await screen.findByRole("button",{name:"模拟进入资料阅读"});
+  const filter=screen.getByLabelText("模拟资源筛选");
+  fireEvent.change(filter,{target:{value:"固定章节"}});
+  const dirty=(value:boolean)=>act(()=>{window.dispatchEvent(new CustomEvent("archeaxis-draft-dirty",{detail:{owner:"asset-check",dirty:value}}));});
+  dirty(true);fireEvent.click(opener);stayWithUnsavedDraft();
+  expect(window.location.hash).toBe("#page=23");
+  expect(screen.queryByRole("button",{name:"返回我的资源"})).toBeNull();
+  dirty(false);
+  vi.spyOn(opener,"getClientRects").mockReturnValue([{width:20,height:20}] as unknown as DOMRectList);
+  opener.focus();fireEvent.click(opener);
+  const back=await screen.findByRole("button",{name:"返回我的资源"});
+  expect(window.location.hash).toBe("#page=03");
+  dirty(true);fireEvent.click(back);stayWithUnsavedDraft();
+  expect(window.location.hash).toBe("#page=03");
+  dirty(false);fireEvent.click(back);
+  await waitFor(()=>expect(opener).toHaveFocus());
+  expect(window.location.hash).toBe("#page=23");
+  expect(screen.getByLabelText("模拟资源筛选")).toBe(filter);
+  expect(filter).toHaveValue("固定章节");
+  fireEvent.click(within(screen.getByRole("navigation",{name:"工作区入口"})).getByRole("button",{name:"资料库"}));
+  await waitFor(()=>expect(window.location.hash).toBe("#page=02"));
+  expect(screen.queryByRole("button",{name:"返回我的资源"})).toBeNull();
+});
+it("Orbit 27 real App uses a single guarded shell for six areas and seven settings sections", async () => {
   window.location.hash="#page=01"; read.state.page_id="01";
   const readback=bridge.call.getMockImplementation()!;
   bridge.call.mockImplementation(async(op,p)=>{
@@ -187,7 +218,7 @@ it("Orbit 27 real App uses a single guarded shell for five areas and seven setti
   });
   render(<App/>);
   const shell=await screen.findByRole("navigation",{name:"工作区入口"});
-  const destinations=[["工作台","01"],["资料库","02"],["学习库","06"],["研究库","05"],["AI 库","13"],["设置","19"]] as const;
+  const destinations=[["工作台","01"],["我的资源","23"],["资料库","02"],["学习库","06"],["研究库","05"],["AI库","13"],["设置","19"]] as const;
   for(const [name,id] of destinations){
     const button=within(shell).getByRole("button",{name});
     fireEvent.click(button);
@@ -197,6 +228,6 @@ it("Orbit 27 real App uses a single guarded shell for five areas and seven setti
   }
   const settings=await screen.findByRole("tablist",{name:"设置分组"});
   expect(within(settings).getAllByRole("tab").map(x=>x.textContent)).toEqual([
-    "通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断",
+    "通用与外观","模型与连接","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断",
   ]);
 });

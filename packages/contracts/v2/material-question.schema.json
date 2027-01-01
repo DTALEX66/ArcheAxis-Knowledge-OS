@@ -139,6 +139,9 @@
           "minLength": 1,
           "maxLength": 1024
         },
+        "model_purpose": {
+          "const": "research"
+        },
         "model": {
           "type": [
             "string",
@@ -288,7 +291,8 @@
         "destination": {
           "enum": [
             "LOCAL_LOOPBACK_ONLY",
-            "PUBLIC_HTTPS"
+            "PUBLIC_HTTPS",
+            "PRIVATE_NETWORK"
           ]
         },
         "destination_candidates": {
@@ -303,14 +307,17 @@
         "selection_policy": {
           "enum": [
             "existing_owned_local_worker_probe",
-            "frozen_material_purpose_profile"
+            "frozen_material_purpose_profile",
+            "frozen_research_purpose_profile"
           ]
         },
         "network_scope": {
           "enum": [
             "fixed_owned_local_worker",
             "configured_numeric_loopback_endpoint",
-            "single_confirmed_material_upload"
+            "single_confirmed_material_upload",
+            "single_confirmed_private_upload",
+            "single_confirmed_unencrypted_private_upload"
           ]
         },
         "restore_epoch": {
@@ -634,7 +641,14 @@
         "material",
         "document_check",
         "embedding",
-        "companion"
+        "companion",
+        "rerank",
+        "speech_input",
+        "speech_output",
+        "vision",
+        "ocr",
+        "course",
+        "research"
       ]
     },
     "ModelLane": {
@@ -650,13 +664,16 @@
         "endpoint": {
           "type": "string",
           "maxLength": 256,
-          "pattern": "^(http://(127\\.0\\.0\\.1|\\[::1\\]):[0-9]{1,5}(/v1)?|https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}(:443)?(/[A-Za-z0-9_-]+)*)$"
+          "pattern": "^(https?://(?:[0-9]+(?:\\.[0-9]+){3}|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}(?:/[A-Za-z0-9_-]+)*|https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}(:443)?(?:/[A-Za-z0-9_-]+)*)$"
         },
         "protocol": {
           "enum": [
             "ollama",
             "openai",
-            "openai-buffered"
+            "openai-buffered",
+            "openai-responses",
+            "anthropic",
+            "gemini"
           ]
         },
         "model": {
@@ -730,14 +747,14 @@
         },
         "profiles": {
           "type": "object",
-          "maxProperties": 32,
+          "maxProperties": 256,
           "additionalProperties": {
             "$ref": "#/$defs/ModelProfile"
           }
         },
         "bindings": {
           "type": "array",
-          "maxItems": 12,
+          "maxItems": 26,
           "items": {
             "$ref": "#/$defs/ModelPurposeBinding"
           }
@@ -749,6 +766,34 @@
         "restore_epoch": {
           "type": "string",
           "pattern": "^(initial|[a-f0-9]{32})$"
+        },
+        "providers": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelProviderConnection"
+          }
+        },
+        "options": {
+          "type": "object",
+          "maxProperties": 256,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelConnectionOptions"
+          }
+        },
+        "speech": {
+          "$ref": "#/$defs/ModelSpeechSelection"
+        },
+        "routing": {
+          "$ref": "#/$defs/ModelRoutingPreferences"
         }
       },
       "required": [
@@ -795,6 +840,12 @@
         "restore_epoch": {
           "type": "string",
           "pattern": "^(initial|[a-f0-9]{32})$"
+        },
+        "provider": {
+          "$ref": "#/$defs/ModelProviderConnection"
+        },
+        "options": {
+          "$ref": "#/$defs/ModelConnectionOptions"
         }
       },
       "required": [
@@ -1010,6 +1061,226 @@
         "answer_published",
         "provider_stop_state",
         "workspace_id"
+      ]
+    },
+    "ModelProviderConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "destination": {
+          "enum": [
+            "local",
+            "self_hosted",
+            "cloud"
+          ]
+        },
+        "protocol": {
+          "enum": [
+            "ollama",
+            "openai",
+            "openai-buffered",
+            "openai-responses",
+            "anthropic",
+            "gemini"
+          ]
+        },
+        "endpoint": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(https?://(?:[0-9]+(?:\\.[0-9]+){3}|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}(?:/[A-Za-z0-9_-]+)*|https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z]{2,}(:443)?(?:/[A-Za-z0-9_-]+)*)$"
+        },
+        "auth": {
+          "enum": [
+            "none",
+            "bearer",
+            "x-api-key",
+            "x-goog-api-key"
+          ]
+        },
+        "credential_ref": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^aak_cred_[a-f0-9]{32}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "destination",
+        "protocol",
+        "endpoint",
+        "auth",
+        "credential_ref"
+      ]
+    },
+    "ModelConnectionOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "context_tokens": {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 2097152
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "text",
+              "reasoning",
+              "vision",
+              "ocr",
+              "embedding",
+              "rerank",
+              "structured",
+              "tools",
+              "stream",
+              "speech_input",
+              "speech_output"
+            ]
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "maxProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "temperature": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "top_p": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      },
+      "required": [
+        "provider_id",
+        "name",
+        "context_tokens",
+        "concurrency",
+        "capabilities",
+        "parameters"
+      ]
+    },
+    "ModelSpeechSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+        },
+        "tts": {
+          "enum": [
+            "installed",
+            "disabled",
+            "kokoro-v1_1-zh:zf_001"
+          ]
+        }
+      },
+      "required": [
+        "asr",
+        "tts"
+      ]
+    },
+    "ModelMainModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "$ref": "#/$defs/ModelLane"
+        },
+        "profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "required": [
+        "lane",
+        "profile_id"
+      ]
+    },
+    "ModelPurposeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {
+          "$ref": "#/$defs/ModelPurpose"
+        },
+        "lane": {
+          "$ref": "#/$defs/ModelLane"
+        },
+        "assignment": {
+          "enum": [
+            "inherit",
+            "disabled"
+          ]
+        }
+      },
+      "required": [
+        "purpose",
+        "lane",
+        "assignment"
+      ]
+    },
+    "ModelRoutingPreferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "main_models": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelMainModel"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 26,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ModelPurposeRule"
+          }
+        }
+      },
+      "required": [
+        "main_models",
+        "rules"
       ]
     }
   }

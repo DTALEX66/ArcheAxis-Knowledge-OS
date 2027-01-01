@@ -1,11 +1,11 @@
 """Real Git routing with controlled compiler processes; actual npm build is separately run."""
+import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
-import shutil
-import hashlib
 from pathlib import Path
 
 import pytest
@@ -23,6 +23,38 @@ def successful_compiler(*args, **kwargs):
     dist.mkdir(parents=True, exist_ok=True)
     (dist / "index.html").write_text("synthetic compiler fixture", encoding="utf-8")
     return 0
+
+
+def _link_directory_as_reparse(link: Path, target: Path) -> str:
+    """Create a directory reparse point: real symlink first, NTFS junction fallback.
+
+    A Windows non-admin token without Developer Mode cannot call
+    CreateSymbolicLink, but `mklink /J` needs no privilege. Node's libuv reports a
+    junction as `lstatSync().isSymbolicLink() == true` (verified on the declared
+    Node 24 runtime), and dev.safe_path checks FILE_ATTRIBUTE_REPARSE_POINT, so
+    both fixture kinds exercise the same guards. Returns the kind created;
+    raises OSError with both failures when neither can be created.
+    """
+    try:
+        link.symlink_to(target, target_is_directory=True)
+        return "symlink"
+    except OSError as symlink_error:
+        try:
+            result = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                capture_output=True, text=True,
+            )
+        except OSError as junction_error:
+            raise OSError(
+                f"directory symlink unavailable ({symlink_error}); "
+                f"junction fallback unavailable ({junction_error})"
+            ) from None
+        if result.returncode != 0:
+            raise OSError(
+                f"directory symlink unavailable ({symlink_error}); "
+                f"junction fallback failed: {(result.stderr or result.stdout).strip()}"
+            ) from None
+        return "junction"
 
 
 @pytest.fixture
@@ -407,17 +439,30 @@ def test_linked_worktree_uses_owner_with_different_identity(project, monkeypatch
 
 
 def test_reparse_run_is_refused_before_overlay_read(project, monkeypatch):
+    """A run root redirected by a reparse point is refused before any overlay read.
+
+    A real directory symlink is the primary fixture. On Windows hosts without
+    SeCreateSymbolicLinkPrivilege or Developer Mode (non-admin CI), a directory
+    junction is the equivalent reparse point and needs no elevation (see
+    _link_directory_as_reparse). The guard being tested is dev.safe_path's
+    FILE_ATTRIBUTE_REPARSE_POINT check, so the same refusal must hold. Skip
+    only when neither can be created.
+    """
     paths = router.dev.layout(project, "fixture")
     paths["run"].parent.mkdir(parents=True)
     target = project.parent / "outside"
     target.mkdir()
     try:
-        paths["run"].symlink_to(target, target_is_directory=True)
-    except OSError:
-        pytest.skip("directory symlink unavailable")
-    monkeypatch.setenv("ARCHEAXIS_RUN_ROOT", str(paths["run"]))
-    with pytest.raises(ValueError, match="linked"):
-        router.build(project, "node", "build", [])
+        reparse = _link_directory_as_reparse(paths["run"], target)
+    except OSError as error:
+        pytest.skip(str(error))
+    try:
+        monkeypatch.setenv("ARCHEAXIS_RUN_ROOT", str(paths["run"]))
+        with pytest.raises(ValueError, match="linked"):
+            router.build(project, "node", "build", [])
+    finally:
+        if reparse == "junction":
+            paths["run"].rmdir()
 
 
 def test_raw_tauri_hook_cannot_silently_build_into_an_unconsumed_path(project, monkeypatch):
@@ -507,18 +552,28 @@ def test_direct_vite_rejects_foreign_environment_or_cli_output_before_clear(tmp_
 
 
 def test_node_reparse_ancestor_rejected(tmp_path):
+    """Node's safePath must reject an ancestor that is a reparse point.
+
+    As with the run-root fixture, a symlink is preferred and an unprivileged
+    NTFS junction is the legitimate fallback. Node reports a junction as a
+    symbolic link, so the same "linked frontend path" refusal is asserted.
+    """
     node = node_binary()
     outside = tmp_path / "outside"
     outside.mkdir()
     link = tmp_path / "linked"
     try:
-        link.symlink_to(outside, target_is_directory=True)
-    except OSError:
-        pytest.skip("directory symlink unavailable")
-    module = (RUNTIME / "frontend_paths.mjs").as_uri()
-    script = f'import {{safePath}} from {json.dumps(module)};try{{safePath({json.dumps(str(link / "new-output"))});process.exit(3)}}catch(error){{if(!error.message.includes("linked frontend path"))throw error;}}'
-    result = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
+        reparse = _link_directory_as_reparse(link, outside)
+    except OSError as error:
+        pytest.skip(str(error))
+    try:
+        module = (RUNTIME / "frontend_paths.mjs").as_uri()
+        script = f'import {{safePath}} from {json.dumps(module)};try{{safePath({json.dumps(str(link / "new-output"))});process.exit(3)}}catch(error){{if(!error.message.includes("linked frontend path"))throw error;}}'
+        result = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+    finally:
+        if reparse == "junction":
+            link.rmdir()
 
 
 @pytest.mark.skipif(os.name != "nt", reason="official Windows compiler environment")

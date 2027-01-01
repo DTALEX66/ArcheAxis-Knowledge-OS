@@ -12,7 +12,9 @@ const MANIFEST = "config/capability-packages/pdf-extract.manifest.json";
 const TARGET = "frontend/src/api/generated/capability-package-details.ts";
 const FIXED = [MANIFEST, TARGET,
   "packages/contracts/v2/capability-package.schema.json",
+  "pyproject.toml", "uv.lock",
   "packages/contracts/v1/core-document.schema.json",
+  "packages/contracts/v1/worker-protocol.schema.json", "THIRD_PARTY_NOTICES.md",
   "scripts/contracts/validate_capability_package.py",
   "scripts/contracts/generate_capability_package_details.py",
   "scripts/contracts/check_capability_package_details.mjs",

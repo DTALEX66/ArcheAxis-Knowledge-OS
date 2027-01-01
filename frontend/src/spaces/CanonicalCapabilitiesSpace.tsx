@@ -1,27 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { Layers, Search } from "lucide-react";
+import { Archive, ArrowRight, ArrowLeftRight, Atom, BookOpen, BrainCircuit, FileSearch, FileStack, FlaskConical, Layers, Network, Orbit, PanelsTopLeft, Presentation, ScanText, Search, Settings2, Shapes, Workflow, X, type LucideIcon } from "lucide-react";
 import { AaosField } from "../design-system/AaosPrimitives";
-import { Button, EmptyState, PageHeader, PageShell, Panel, SecondaryRail, StatusBanner, Toolbar } from "../design-system/shell";
+import { Button, EmptyState, PageHeader, PageShell, Panel, RailBranch, SecondaryRail, StatusBanner, Toolbar } from "../design-system/shell";
 import { coreCommand } from "../api/core";
 import { RawReceiptButton } from "../components/DiagnosticConsole";
 import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "../api/generated/capability-catalog";
 import { absorptionClassification, SURFACE_CLASS_LABEL, templatesRequiring } from "../templates/capabilityRequirements";
-import { canNavigateToCapability, CAPABILITY_NAVIGATION_ENTRIES, CAPABILITY_PAGES, getCapabilityDestination, getCapabilityNextStep, navigationEntryMatches } from "../presentation/navigation";
+import { canNavigateToCapability, CAPABILITY_NAVIGATION_ENTRIES, CAPABILITY_PAGES, getCapabilityDestination, getCapabilityNextStep, navigationEntryMatches, resolveCapabilityTask } from "../presentation/navigation";
 import { coreFailureReason } from "../presentation/labels";
 import type { SpaceId } from "./spaces";
 import type { ObjectTrailLevel } from "../components/NavTrail";
 import { UI_CAPABILITY_INTENT, UI_CAPABILITY_SOURCE } from "../presentation/uiCapabilityIntent";
 import { RESEARCH_BOUNDARIES } from "../presentation/researchBoundaries";
 import { readScopedReadiness } from "../api/scopedReadiness";
-import { capabilityPresentation, capabilityOperationName, capabilityDetailText, capabilityDesignDetails, CAPABILITY_DESIGN_DETAIL_COUNT, type CapabilityGroup } from "../presentation/capabilityCenter";
+import { capabilityPresentation, capabilityOperationName, capabilityDetailText, capabilityDesignDetails, type CapabilityGroup } from "../presentation/capabilityCenter";
 import { CapabilityPackageDetails } from "../components/CapabilityPackageDetails";
 import { templateRequirementStatus } from "../presentation/templateCapabilities";
+import { findUiPage } from "../presentation/uiPages";
 import { focusVisibleTarget } from "../presentation/focus";
 import type { SettingsSection } from "./StitchSettingsSpace";
-import { CapabilityTaskIndex } from "./CapabilityTaskIndex";
+import { BusinessContract, CapabilityTaskIndex, capabilityTasks, countFutureMatches } from "./CapabilityTaskIndex";
+import { FUTURE_SLOTS } from "../api/generated/future-slot-projection";
 import "./capabilities.css";
 import "./capability-discovery.css";
+
+// Stable authored catalog type, not a live readiness or permission badge.
+const capabilityFamilyGlyphs: Readonly<Record<string,LucideIcon>> = {
+  "CAP-0010":FileStack, "CAP-0020":ScanText, "CAP-0030":FileSearch, "CAP-0040":BookOpen,
+  "CAP-0050":BrainCircuit, "CAP-0060":Presentation, "CAP-0070":Atom, "CAP-0080":Orbit,
+  "CAP-0090":FlaskConical, "CAP-0100":ArrowLeftRight, "CAP-0110":Network, "CAP-0120":PanelsTopLeft,
+  "CAP-0130":Workflow, "CAP-0140":Archive, "CAP-0150":Settings2, "CAP-0160":Shapes,
+};
 
 // These are already existing, narrower work surfaces. A link to one must
 // never change the formal future-family declaration or its disabled execution entry.
@@ -32,20 +42,50 @@ const relatedExistingSurfaces: Readonly<Partial<Record<string, { page: string; l
   "CAP-0160": { page:"21", label:"打开现有二维画布与表达", boundary:"已有二维表达与固定来源；不表示动画、三维或沉浸表征已实现。" },
 };
 
-export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId, onSettingsSection, detailLanding=false, onNavigate, onOpenPage, onCapabilityRoute, onCatalogRoute, onEmptyDetailRoute, selectedCapabilityId, navigation, onTrail }: {parentReturn?:import("react").ReactNode; catalogRequest?:number; taskId?:string; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; onCapabilityRoute?:(id:string)=>void; onCatalogRoute?:()=>void; onEmptyDetailRoute?:()=>void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
+export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId, detailTaskId, onSettingsSection, onOpenQualification, onOpenExchangeSection, detailLanding=false, onNavigate, onOpenPage, onCapabilityRoute, onCatalogRoute, onEmptyDetailRoute, selectedCapabilityId, navigation, onTrail }: {parentReturn?:import("react").ReactNode; catalogRequest?:number; taskId?:string; detailTaskId?:string; onOpenQualification?:(directionId?:string)=>void; onOpenExchangeSection?:(section:import("./CapabilityTaskIndex").ExchangeSection)=>void; onSettingsSection?:(section:SettingsSection)=>void; detailLanding?:boolean; onNavigate: (id: SpaceId) => void; onOpenPage?: (id: string) => void; onCapabilityRoute?:(id:string,taskId?:string)=>void; onCatalogRoute?:()=>void; onEmptyDetailRoute?:()=>void; selectedCapabilityId?: string | null; navigation?: { section: string; sequence: number }; onTrail?: (levels: readonly ObjectTrailLevel[]) => void }) {
   const [selected, setSelected] = useState<CapabilityCatalogEntry | null>(() => CAPABILITY_CATALOG.entries.find((entry) => entry.atlas.capability_id === selectedCapabilityId) ?? null);
+  const [selectedTaskId,setSelectedTaskId]=useState<string|undefined>(()=>selectedCapabilityId?resolveCapabilityTask(selectedCapabilityId,detailTaskId):undefined);
   const [activeTab, setActiveTab] = useState(selectedCapabilityId || detailLanding ? "details" : "catalog");
-  const detailsHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
+  const detailsHeading=useRef<HTMLHeadingElement>(null),leafHeading=useRef<HTMLHeadingElement>(null),focusDetails=useRef(Boolean(selectedCapabilityId));
   const [query, setQuery] = useState("");
   const catalogSearch = useRef<HTMLInputElement>(null);
+  const catalogResults=useRef<HTMLElement>(null);
+  // The actual user query/filter changes only. Keep retained detail and opener.
+  const resetCatalogResults=()=>{if(catalogResults.current) catalogResults.current.scrollTop=0;};
+  function clearSearch() {
+    setQuery("");
+    resetCatalogResults();
+    catalogSearch.current?.focus();
+  }
+  function searchKey(event:React.KeyboardEvent<HTMLInputElement>) {
+    if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||
+       event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;
+    if(event.key==="Escape"&&query) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearSearch();
+      return;
+    }
+    if(event.key!=="ArrowDown"&&event.key!=="Enter")return;
+    // Move to a visible result or group. No navigation or execution on typing.
+    const list=catalogResults.current;
+    const target=list?.querySelector<HTMLElement>(".org-step[open] [data-task-id] .org-entry-placement > summary")
+      ??list?.querySelector<HTMLElement>(".org-branch .org-step > summary")
+      ??list?.querySelector<HTMLElement>(".org-area-card,button[data-entry-id]");
+    if(!target)return;
+    event.preventDefault();
+    target.focus({preventScroll:true});
+    (target.closest<HTMLElement>("[data-task-id]")??target).scrollIntoView?.({block:"nearest",behavior:"instant"});
+  }
   const catalogOrigin = useRef<{ capabilityId:string; element:HTMLElement }>();
   const focusCatalog = useRef(false);
   const wasDetailRoute = useRef(Boolean(selectedCapabilityId || detailLanding));
   const [catalogLink,setCatalogLink] = useState<{sequence:number;id:string}>();
-  function openDetails(entry:CapabilityCatalogEntry, opener?:HTMLElement) {
+  function openDetails(entry:CapabilityCatalogEntry, opener?:HTMLElement, task?:string) {
+    const exact=resolveCapabilityTask(entry.atlas.capability_id,task);
     if(opener)catalogOrigin.current={capabilityId:entry.atlas.capability_id,element:opener};
-    if(onCapabilityRoute){onCapabilityRoute(entry.atlas.capability_id);return;}
-    focusDetails.current=true;setSelected(entry);setActiveTab("details");
+    if(onCapabilityRoute){if(exact)onCapabilityRoute(entry.atlas.capability_id,exact);else onCapabilityRoute(entry.atlas.capability_id);return;}
+    focusDetails.current=true;setSelected(entry);setSelectedTaskId(exact);setActiveTab("details");
   }
   function returnToCatalog() {
     focusCatalog.current=true;
@@ -55,7 +95,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   function changeTab(tab:string) {
     if(tab===activeTab)return;
     if(tab==="catalog"){returnToCatalog();return;}
-    if(selected){openDetails(selected);return;}
+    if(selected){openDetails(selected,undefined,selectedTaskId);return;}
     if(onEmptyDetailRoute){onEmptyDetailRoute();return;}
     setActiveTab("details");
   }
@@ -102,6 +142,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     if(isDetailRoute) {
       if(!entry || catalogOrigin.current?.capabilityId!==entry.atlas.capability_id)catalogOrigin.current=undefined;
       setSelected(entry);
+      setSelectedTaskId(entry?resolveCapabilityTask(entry.atlas.capability_id,detailTaskId):undefined);
       focusDetails.current=!!entry;
     } else if(wasDetailRoute.current) {
       // Same retained family. The directory's query, source, page and
@@ -110,7 +151,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     }
     wasDetailRoute.current=isDetailRoute;
     setActiveTab(isDetailRoute ? "details" : "catalog");
-  }, [selectedCapabilityId, detailLanding]);
+  }, [selectedCapabilityId, detailLanding, detailTaskId]);
   useEffect(()=>{
     // Only a new explicitly linked external task resets its directory
     // filter. Ordinary page 17 navigation is a retained directory return.
@@ -122,6 +163,7 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
   useEffect(()=>{
     if(activeTab!=="catalog" || !focusCatalog.current)return;
     const frame=requestAnimationFrame(()=>{
+      if(!focusCatalog.current)return;
       const preferred=catalogOrigin.current?.element??null;
       focusVisibleTarget(preferred,catalogSearch.current);
       focusCatalog.current=false;
@@ -132,9 +174,9 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     if(activeTab!=="details"||!selected||!focusDetails.current)return;
     // Radix mounts the selected panel through Presence. Focus after that
     // commit rather than while the previous panel is still being detached.
-    const frame=requestAnimationFrame(()=>{const heading=detailsHeading.current;if(!heading||!focusDetails.current)return;focusVisibleTarget(heading,null);if(document.activeElement===heading){heading.scrollIntoView?.({block:"start",inline:"nearest",behavior:"instant"});focusDetails.current=false;}});
+    const frame=requestAnimationFrame(()=>{const heading=leafHeading.current??detailsHeading.current;if(!heading||!focusDetails.current)return;focusVisibleTarget(heading,null);if(document.activeElement===heading){heading.scrollIntoView?.({block:"start",inline:"nearest",behavior:"instant"});focusDetails.current=false;}});
     return()=>cancelAnimationFrame(frame);
-  },[selected,activeTab]);
+  },[selected,activeTab,selectedTaskId]);
   useEffect(() => {
     if (!navigation?.sequence) return;
     changeTab(navigation.section === "details" ? "details" : "catalog");
@@ -148,8 +190,16 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
 
   const visible = CAPABILITY_NAVIGATION_ENTRIES.filter((entry) => (navigationEntryMatches(entry, query) || Boolean(query.trim() && capabilityDesignDetails(entry.entry_id, query).length))
     && (category === "all" || category === "design" || capabilityPresentation(entry.capability).group === category));
+  const futureMatches = category === "future" ? countFutureMatches(query) : 0;
+  const selectedTask=selectedTaskId?capabilityTasks.flatMap(group=>group.rows).find(row=>row.id===selectedTaskId&&row.capability?.atlas.capability_id===selected?.atlas.capability_id):undefined;
   const destination = selected ? getCapabilityDestination(selected) : undefined;
   const pageDestination = selected ? CAPABILITY_PAGES[selected.atlas.capability_id] : undefined;
+  const backupDestination = selected?.atlas.capability_id === "CAP-0140" && onSettingsSection;
+  const destinationLabel = backupDestination ? "数据与备份"
+    : pageDestination && onOpenPage ? findUiPage(pageDestination)?.label : undefined;
+  const usesModelSettings = selected?.implementation.runtime_capabilities.some(operation =>
+    operation === "machine.answer" || operation === "course.openmaic.outline-model" || operation === "search.semantic");
+  const DetailIcon = selected && capabilityFamilyGlyphs[selected.atlas.capability_id] || Layers;
   function hasEntry(capability: CapabilityCatalogEntry) {
     return canNavigateToCapability(capability) && Boolean(getCapabilityDestination(capability) || (CAPABILITY_PAGES[capability.atlas.capability_id] && onOpenPage));
   }
@@ -172,33 +222,39 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     <div className="stitch-capability-browser">
       <section className="stitch-capability-controls" aria-label="能力筛选与状态">
         <Toolbar label="能力目录筛选" className="capability-search-toolbar">
-          <AaosField label="查找能力" ref={catalogSearch} value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder="名称、任务、原编号或依赖" />
+          <div className="capability-query">
+            <AaosField label="查找能力" ref={catalogSearch} value={query} onKeyDown={searchKey}
+              onChange={event=>{
+                const next=event.currentTarget.value;
+                if(next!==query)resetCatalogResults();
+                setQuery(next);
+              }} placeholder="名称、任务、原编号或依赖"/>
+            {query && <button type="button" aria-label="清空能力搜索" title="清空搜索" onClick={clearSearch}>
+              <X size={17} aria-hidden="true"/>
+            </button>}
+          </div>
           <div className="capability-center-filters" role="group" aria-label="能力分类">{([
             ["all", "全部"], ["builtin", "内置能力"], ["extension", "扩展能力"], ["future", "未来规划"], ["design", "全部设计细项"],
-          ] as const).map(([id,label])=><Button key={id} variant="secondary" aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</Button>)}</div>
+          ] as const).map(([id,label])=><Button key={id} variant="secondary" aria-pressed={category===id} onClick={()=>{if(id!==category)resetCatalogResults();setCategory(id);}}>{label}</Button>)}</div>
         </Toolbar>
         <div className="capability-directory-context">
-          <p>点能力可查本机条件。未来规划暂不可用。</p>
-          {(query.trim() && visible.length > 0) || (category !== "all" && category !== "design") ? <span className="capability-result-count">显示 {visible.length} / {CAPABILITY_CATALOG.entries.length} 个能力族</span> : null}
+          <p>{category === "future" ? "计划位置已确定，完整扩展尚未接入执行。" : "点能力可查本机条件。未来规划暂不可用。"}</p>
+          {(category === "future" ? visible.length > 0 : ((query.trim() && visible.length > 0) || (category !== "all" && category !== "design"))) ? <span className="capability-result-count">显示 {visible.length} / {CAPABILITY_CATALOG.entries.length} 个能力族</span> : null}
           <details><summary>查看说明</summary>
             <p>设计细项包含后续规划，实际可用范围请看各项入口。</p>
             <p>插件、技能与 MCP 是接入形式，目录不负责安装。</p>
             <RawReceiptButton label="目录投影来源与哈希" payload={CAPABILITY_CATALOG.sources}/>
           </details>
         </div>
-        {onOpenPage&&<nav className="capability-shortcuts" aria-label="按任务打开">
-          <span>按任务打开</span>{([["16","上传资料"],["02","查资料与记录"],["05","研究与比较"],["06","作答与复习"],["07","制作课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const)
-            .map(([id,label])=><Button key={id} variant="ghost" onClick={()=>onOpenPage(id)}>{label}</Button>)}
-        </nav>}
-        {category === "future" ? <div className="capability-design-note"><p>目前仅列未接入的能力族。</p><Button variant="secondary" onClick={() => setCategory("design")}>查看全部设计蓝图</Button></div> : null}
         {category === "design" ? <p className="capability-design-note">设计细项需逐条验证。</p> : null}
       </section>
-      <section className="stitch-capability-results" aria-label="能力列表">
-    {category === "all" && <CapabilityTaskIndex key={catalogLink?.sequence} linkedId={catalogLink?.id} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
-      onDetails={openDetails}/>}
-    {!visible.length && category !== "all" ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
-    <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
+      <section ref={catalogResults} className="stitch-capability-results" aria-label="能力列表">
+    {(category === "all" || (category === "future" && futureMatches > 0)) && <CapabilityTaskIndex onOpenExchangeSection={onOpenExchangeSection} onOpenQualification={onOpenQualification} key={category + ":" + (catalogLink?.sequence ?? 0)} linkedId={category === "all" ? catalogLink?.id : undefined} onSettingsSection={onSettingsSection} query={query} onOpenPage={onOpenPage}
+      fixedSource={category === "future" ? "未来扩展" : undefined} onDetails={openDetails} onDiscoveryFilterChange={resetCatalogResults}/>}
+    {!visible.length && category !== "all" && (category !== "future" || futureMatches === 0) ? <div role="status"><EmptyState compact icon={Search} title="没有符合条件的能力" description="可以清空搜索或切换分类。"/></div> : null}
+    <ul className={`capability-directory capability-center-list${category === "design" ? " capability-design-overview" : ""}`}>{visible.map((navigationEntry) => {const view=capabilityPresentation(navigationEntry.capability);const details=capabilityDesignDetails(navigationEntry.entry_id);const matches=query.trim()?capabilityDesignDetails(navigationEntry.entry_id,query):[];const preview=category==="design"?(query.trim()?matches:details):matches;const FamilyGlyph=capabilityFamilyGlyphs[navigationEntry.entry_id] ?? Layers;return <li key={navigationEntry.entry_id} data-context-surface="capability-card" data-capability-state={view.group}>
       <button data-entry-id={navigationEntry.entry_id} data-context-command="details" data-context-label="查看能力详情" onClick={event => openDetails(navigationEntry.capability,event.currentTarget)}>
+        <span className="capability-family-glyph" aria-hidden="true"><FamilyGlyph size={34} strokeWidth={1.65}/></span>
         <b>{navigationEntry.label}</b><span>{view.purpose}</span><small>{view.group === "extension" && "可选适配器 · "}{details.length} 条设计细项</small><span className="capability-card-action">{view.group === "future" ? "查看规划" : "查看详情"} →</span>
       </button>
       <span className="capability-state-badge">{statusFor(navigationEntry.capability)}</span>
@@ -216,17 +272,33 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     {failureReason && <p className="state-reason">{failureReason}</p>}
     {failure && <RawReceiptButton label="能力权限读取失败" payload={failure.origin}/>}
   </div>:null;
-  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id} aria-label="能力详情" className="capability-detail-layout">
+  const details = <div className="space-section-region" data-section="details" tabIndex={-1} aria-label="能力详情">{selected ? <article key={selected.atlas.capability_id+":"+(selectedTaskId??"")} aria-label="能力详情" className="capability-detail-layout">
     <section className="capability-detail-main" aria-label="能力用途和入口">
-    <header className="capability-detail-heading"><h3 ref={detailsHeading} tabIndex={-1} data-capability-detail-focus="true">{selected.atlas.canonical_name}</h3>
+    <header className="capability-detail-heading">
+      <DetailIcon size={32} strokeWidth={1.65} aria-hidden="true"/>
+      <h3 ref={detailsHeading} tabIndex={-1} data-capability-detail-focus="true">{selected.atlas.canonical_name}</h3>
     <p className="capability-detail-purpose">{capabilityPresentation(selected).purpose}</p></header>
+    {selectedTask&&<section aria-label="已选能力细项" data-selected-task-id={selectedTask.id}>
+      <h4 ref={leafHeading} tabIndex={-1} data-capability-detail-focus="true">{selectedTask.label}</h4>
+      <p>{selectedTask.id} · 独立运行资格未核验；下方是所属能力的入口与状态。</p>
+      <BusinessContract id={selectedTask.id}/>
+    </section>}
     <div className="capability-detail-state"><p>{capabilityPresentation(selected).status} · {capabilityPresentation(selected).form}</p>
     <p className="capability-state-badge">{statusFor(selected)}</p></div>
     <p className="capability-next-step">下一步：{getCapabilityNextStep(selected, Boolean(onOpenPage))}</p>
-    <div className="capability-detail-cta"><Button variant={hasDestination ? "primary" : "secondary"} disabled={!hasDestination}
-      disabledReason={!hasDestination ? "当前没有可打开的产品入口" : undefined} onClick={() => { if (pageDestination && onOpenPage) onOpenPage(pageDestination); else if (destination) onNavigate(destination); }}>
-      {hasDestination ? "打开当前产品入口" : "当前执行入口尚未提供"}
-    </Button></div>
+    <div className="capability-detail-cta">{hasDestination
+      ? <Button variant="primary" onClick={() => {
+          if (backupDestination) backupDestination("workspace");
+          else if (pageDestination && onOpenPage) onOpenPage(pageDestination);
+          else if (destination) onNavigate(destination);
+        }}>
+          {selectedTask?"打开所属能力的已有入口":"打开当前产品入口"}
+        </Button>
+      : <span className="capability-no-entry">当前执行入口尚未提供</span>}
+      {hasDestination && destinationLabel && <span className="capability-target">
+        <ArrowRight size={16} aria-hidden="true"/>{destinationLabel}
+      </span>}
+    </div>
     {relatedSurface && onOpenPage ? <details className="capability-existing-surface">
       <summary>现有相关工作面（不是本能力执行入口）</summary>
       <p>{relatedSurface.boundary}</p>
@@ -236,7 +308,13 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     <section aria-label="设计细项与独立证据"><details>
       <summary>查看设计细项（{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).length}）</summary>
       <p>以下细项尚未逐条核验。</p>
-      <ul>{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).map(intent => <li key={intent}>{capabilityDetailText(intent)}</li>)}</ul>
+      <ul className="capability-family-leaves">{(UI_CAPABILITY_INTENT[selected.atlas.capability_id] ?? []).map((intent,index) => {
+        const id=selected.atlas.capability_id+"#"+(index+1);
+        return <li key={id}><details>
+          <summary>{capabilityDetailText(intent)}</summary>
+          <BusinessContract id={id}/>
+        </details></li>;
+      })}</ul>
     </details></section>
     {RESEARCH_BOUNDARIES[selected.atlas.capability_id] && <section aria-label="集合与研究实施边界">
       <h4>当前入口提供的范围</h4>
@@ -259,8 +337,12 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
       {selected.implementation.runtime_capabilities.length === 0 ? <p className="capability-inspector-note">目录未列运行检测项，不据此推定当前运行可用。</p> : null}
     {selected.implementation.runtime_capabilities.length > 0 && <details className="capability-runtime-details">
       <summary>查看各项权限 · {permissionState}</summary>
-      <p>权限检查不会启动模型。未确认连接时，请先在模型设置中检查所选服务。</p>
-      {onOpenPage&&<button type="button" onClick={()=>onSettingsSection ? onSettingsSection("models") : onOpenPage("19")}>打开模型与权限设置</button>}
+      <p>在资源与扩展中核对工作区开关和连接状态。启用组件不会代替本次操作的授权。</p>
+      <div className="capability-detail-cta">
+        {onOpenPage && <Button variant="secondary" onClick={()=>onOpenPage("15")}>接入来源与运行设置</Button>}
+        {usesModelSettings && onSettingsSection &&
+          <Button variant="secondary" onClick={()=>onSettingsSection("models")}>模型与连接</Button>}
+      </div>
       <ul>{selected.implementation.runtime_capabilities.map(capability => {
         const row=live?.get(capability);
         const name=capabilityOperationName(capability);
@@ -294,14 +376,27 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
     description="先按名称、编号或任务查找能力，再查看来源、可用条件和验证状态。"
     action={<Button variant="primary" onClick={returnToCatalog}>返回能力目录</Button>}/>}</div>;
 
-  return <TabsPrimitive.Root orientation="vertical" value={activeTab} onValueChange={changeTab} activationMode="manual">
-    <PageShell sideglassStage label="能力中心" rail={<SecondaryRail className="tide-section-rail">
+  return <TabsPrimitive.Root orientation="vertical" value={activeTab} onValueChange={changeTab} activationMode="manual"
+    onFocusCapture={event=>{
+      // A user may already be on "Back" or typing by the time the panel's
+      // focus frame runs. The shell's automatic heading focus is transient.
+      if(event.target.closest("button,summary,input,textarea,select,a[href],[contenteditable=true]")){
+        focusDetails.current=false;
+        focusCatalog.current=false;
+      }
+    }}>
+    <PageShell sideglassStage className={activeTab==="details"&&!selected?"capability-detail-awaiting-selection":undefined} label="能力中心" rail={<SecondaryRail title="能力中心" className="tide-section-rail">
       <TabsPrimitive.List className="aaos-rail-list" aria-label="能力目录视图" aria-orientation="vertical">
         <TabsPrimitive.Trigger className="aaos-tab" value="catalog"><Search size={18} aria-hidden/>目录与搜索</TabsPrimitive.Trigger>
         <TabsPrimitive.Trigger className="aaos-tab" value="details"><Layers size={18} aria-hidden/>能力详情</TabsPrimitive.Trigger>
       </TabsPrimitive.List>
+      {onOpenPage && <RailBranch label="按任务打开" icon={Workflow}>
+        {([["16","导入资料"],["02","查资料与记录"],["05","研究与比较"],["11","练习与复盘"],
+          ["07","课程与课件"],["14","纠正 AI 回答"],["22","查任务结果"]] as const).map(([id,label])=>
+          <button key={id} type="button" className="aaos-rail-item" onClick={()=>onOpenPage(id)}>{label}</button>)}
+      </RailBranch>}
     </SecondaryRail>}>
-      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="设置" actions={activeTab==="details" ? selected && <Button variant="secondary" onClick={returnToCatalog}>返回能力目录</Button> : parentReturn} title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={<span>{CAPABILITY_CATALOG.entries.length} 个能力族 · {CAPABILITY_DESIGN_DETAIL_COUNT} 条设计细项</span>} />
+      <PageHeader sideglassStage sideglassCompact="toolbar" eyebrow="设置" actions={activeTab==="details" ? selected && <Button variant="secondary" onClick={returnToCatalog}>返回能力目录</Button> : parentReturn} title={activeTab==="details" ? "能力详情" : "全部能力与未来蓝图"} meta={activeTab==="catalog" ? <span>{capabilityTasks.reduce((sum,group)=>sum+group.rows.length,0)} 条能力登记 · {FUTURE_SLOTS.length} 项未来规划</span> : undefined} />
       <div className="stitch-capability-space">
         <TabsPrimitive.Content value="catalog" forceMount hidden={activeTab !== "catalog"} tabIndex={activeTab==="catalog" ? 0 : -1}>{catalog}</TabsPrimitive.Content>
         {/* Returning to the same capability keeps expanded read-only evidence. The
@@ -310,7 +405,6 @@ export function CanonicalCapabilitiesSpace({parentReturn, catalogRequest, taskId
         <TabsPrimitive.Content value="details" forceMount hidden={activeTab !== "details"}
           tabIndex={activeTab === "details" ? 0 : -1}>{details}</TabsPrimitive.Content>
       </div>
-      {activeTab === "catalog" ? runtimeHealth : null}
     </PageShell>
   </TabsPrimitive.Root>;
 }

@@ -116,7 +116,7 @@ describe("folder ingest", () => {
 
   it("SIMULATED rejected excluded root preserves the earlier batch without adding handled rows", async () => {
     upload([picked("册/keep.bin")]);
-    await screen.findByText("原件已保管，无转换通路", {exact:true});
+    await screen.findByText("仅保管原件", {exact:true});
     await waitFor(()=>expect(screen.getByLabelText("选择文件夹")).toBeEnabled());
     const beforeCalls=bridge.call.mock.calls.length;
     const beforeRows=view.container.querySelector("tbody")!.textContent;
@@ -146,7 +146,7 @@ describe("folder ingest", () => {
 
   it("SIMULATED accepts an ordinary non-hidden root containing excluded-directory text", async () => {
     upload([picked("My node_modules notes/keep.bin")]);
-    await screen.findByText("原件已保管，无转换通路",{exact:true});
+    await screen.findByText("仅保管原件",{exact:true});
     expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_import")).toHaveLength(1);
     expect([...manifests.values()][0].folder_label).toBe("My node_modules notes");
   });
@@ -214,7 +214,7 @@ describe("folder ingest", () => {
     })));
     // Wait for the second file's actual result before asserting the whole batch.
     // The first ingest_member_import call does not mean both asynchronous hashes finished.
-    expect(await screen.findByText("原件已保管，无转换通路")).toBeInTheDocument();
+    expect(await screen.findByText("仅保管原件")).toBeInTheDocument();
     // A03: the job id carries the kind and the full digest, not a 12-char truncation.
     expect(bridge.call).toHaveBeenCalledWith("ingest_member_enqueue", expect.objectContaining({
       body: expect.objectContaining({kind:"text",source_id:sourceFor("x"),source_revision:HASH}),
@@ -231,12 +231,15 @@ describe("folder ingest", () => {
     expect(bridge.call.mock.calls.filter(([operation]) => operation === "ingest_member_enqueue")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("已入队 1");
     expect(screen.getByRole("status")).toHaveTextContent("仅保管 1");
+    expect(screen.getByRole("status")).not.toHaveTextContent(/全部处理完毕|已成功|失败待处理/);
+    expect(screen.getByRole("status")).toContainElement(screen.getByLabelText("批次真实统计"));
+    expect(view.container.textContent?.match(/已入队 1/g)).toHaveLength(1);
   });
 
   it("SIMULATED preserves same-byte members, nested names and exact import replay without duplicating CAS", async () => {
     const relative = ["左/a.md", "右/a.md", "other.md", "a%2Fb.md", "a/b.md"];
     upload(relative.map(path=>picked(`册/${path}`, "shared")));
-    await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("全部处理完毕"));
+    await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("已入队 5"));
     const imports=bridge.call.mock.calls.filter(([op])=>op==="ingest_member_import");
     expect(imports).toHaveLength(relative.length);
     expect(sources.size).toBe(1);
@@ -255,6 +258,14 @@ describe("folder ingest", () => {
     expect(new Set(queued.map(([,payload])=>payload.body.source_id))).toEqual(new Set([sourceFor("shared")]));
     expect(new Set(queued.map(([,payload])=>jobId(payload))).size).toBe(1);
     expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
+  });
+
+  it("leaves a folder containing a mobile control file unregistered", async () => {
+    for (const name of ["交接目标.AAOSHANDOFF", "a".repeat(32) + "-reconcile.json"]) {
+      upload([picked("资料/笔记.md"), picked("资料/回件/" + name)]);
+      expect(await screen.findByRole("status")).toHaveTextContent("手机收件");
+      expect(bridge.call).not.toHaveBeenCalled();
+    }
   });
 
   it("refuses the whole submission on private state, including the root name and any case (A02)", async () => {
@@ -337,7 +348,14 @@ describe("folder ingest", () => {
     expect(bridge.call.mock.calls.filter(([operation]) => operation === "ingest_member_import")).toHaveLength(201);
     expect(sources.size).toBe(1);
     expect(origins.size).toBe(201);
-    expect(screen.getByRole("status")).toHaveTextContent("全部处理完毕");
+    expect(screen.getByRole("status")).toHaveTextContent("仅保管 201");
+    expect(view.container.querySelectorAll("tbody tr")).toHaveLength(24);
+    fireEvent.click(screen.getByRole("button",{name:"最后一页文件"}));
+    expect(screen.getByRole("region",{name:/批次明细与操作/})).toHaveFocus();
+    expect(view.container.querySelectorAll("tbody tr")).toHaveLength(9);
+    fireEvent.click(screen.getByRole("button",{name:"第一页文件"}));
+    expect(view.container.querySelectorAll("tbody tr")).toHaveLength(24);
+    expect(bridge.call.mock.calls.filter(([operation]) => operation === "ingest_member_import")).toHaveLength(201);
     expect(screen.queryByRole("button", { name: /下一批/ })).not.toBeInTheDocument();
   }, 15000);
 
@@ -347,6 +365,8 @@ describe("folder ingest", () => {
     const calls=bridge.call.mock.calls.filter(([op])=>op==="ingest_member_import").map(([,p])=>p);
     expect(memberRef(calls[0])).not.toBe(memberRef(calls[1]));expect(calls[0].body.content_base64).not.toBe(calls[1].body.content_base64);
     await waitFor(()=>expect(view.container.querySelectorAll("tbody tr")).toHaveLength(2));
+    expect(screen.getByLabelText("批次真实统计")).toHaveTextContent(/^原件已保管 1 · 仅保管 1$/);
+    expect(screen.getByText("此前选择的文件（1）")).toBeVisible();
   });
 
   it("SIMULATED separate same-name roots use distinct provenance but preserve content-addressed conversion identity",async()=>{
@@ -366,6 +386,8 @@ describe("folder ingest", () => {
     expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("处理结果待确认 1");
     fireEvent.click(screen.getByRole("button",{name:"查看处理进度"}));
     await screen.findByText("已入队",{exact:true});
+    expect(screen.getByRole("status")).toHaveTextContent("已入队 1");
+    expect(screen.getByRole("status")).not.toHaveTextContent("处理结果待确认");
     expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_import")).toHaveLength(1);
     expect(bridge.call.mock.calls.filter(([op])=>op==="ingest_member_enqueue")).toHaveLength(1);
     expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
@@ -373,7 +395,7 @@ describe("folder ingest", () => {
   it("does not claim an uncertain import was refused",async()=>{
     bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>{if(op==="ingest_member_import")throw new Error("SIMULATED lost import ACK");return fixture(op,p);});
     upload([picked("册/a.md")]);await screen.findByText("原件导入未确认",{exact:true});
-    expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("原件导入未确认 1 · 跳过 0");
+    expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("原件导入未确认 1");
     expect(screen.queryByText("未导入",{exact:true})).toBeNull();
     expect(bridge.call.mock.calls.some(([op])=>["ingest_member_enqueue","job_execute"].includes(op))).toBe(false);
   });
@@ -384,6 +406,15 @@ describe("folder ingest", () => {
     await waitFor(() => expect(bridge.call).toHaveBeenCalledWith("job_execute", { job_id: `folder-text-${HASH}`, request_id:expect.stringMatching(/^folder_run_/), body:{deadline_ms:90000,split:false,words:false} }));
     expect(await screen.findByText("已成功", { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/转换状态：已成功；原件已保留/)).toBeInTheDocument();
+  });
+
+  it("reports the two members of one completed conversion without a second execution", async () => {
+    upload([picked("册/甲.md","相同内容"),picked("册/乙.md","相同内容")]);
+    await waitFor(() => expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("已入队 2"));
+    fireEvent.click(screen.getByRole("button", { name: "开始处理本批文件" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("已成功 2"));
+    expect(screen.getByRole("status")).not.toHaveTextContent(/重新处理|未确认|处理完毕/);
+    expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);
   });
 
   it("stops on request and continues on the next batch (A01 stop)", async () => {
@@ -403,7 +434,7 @@ describe("folder ingest", () => {
 
   it("does not claim an absolute path the browser never handed over", async () => {
     upload([picked("册/a.md")]);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("批次处理"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("已入队 1"));
     fireEvent.click(screen.getByText("导入与恢复说明", { selector: "summary" }));
     const note = screen.getByText(/无法从浏览器取得磁盘绝对路径/);
     expect(note).toBeInTheDocument();
@@ -586,7 +617,7 @@ describe("folder ingest", () => {
     const p=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];await act(async()=>{ack.resolve(await fixture("job_execute",p));});await screen.findByText("已成功",{exact:true});expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1);expect(screen.getByLabelText("批次真实统计")).toHaveTextContent("已入队 1");
   });
   it("successful locate passes real source and saved job, original-only locate carries no invented job",async()=>{
-    enqueueState="succeeded";upload([picked("册/a.md"),picked("册/original.bin")]);await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("全部处理完毕"));fireEvent.click(await screen.findByRole("button",{name:"打开成功产物与来源"}));expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),`folder-text-${HASH}`,HASH);fireEvent.click(screen.getByRole("button",{name:"打开保留原件"}));expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),undefined,HASH);expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(0);
+    enqueueState="succeeded";upload([picked("册/a.md"),picked("册/original.bin")]);await waitFor(()=>expect(screen.getByRole("status")).toHaveTextContent("已成功 1 · 仅保管 1"));fireEvent.click(await screen.findByRole("button",{name:"打开成功产物与来源"}));expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),`folder-text-${HASH}`,HASH);fireEvent.click(screen.getByRole("button",{name:"打开保留原件"}));expect(bridge.open).toHaveBeenCalledWith(sourceFor("x"),undefined,HASH);expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(0);
   });
   it("unmounted late ACK cannot change a newly mounted batch or start further conversion",async()=>{
     const ack=deferred<unknown>();bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>)=>op==="job_execute"?ack.promise:fixture(op,p));upload([picked("册/a.md")]);fireEvent.click(await screen.findByRole("button",{name:"开始处理本批文件"}));await waitFor(()=>expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute")).toHaveLength(1));const p=bridge.call.mock.calls.find(([op])=>op==="job_execute")![1];view.unmount();view=render(<FolderIngest onOpenSource={bridge.open}/>);await act(async()=>{ack.resolve(await fixture("job_execute",p));});expect(screen.queryByText("已成功",{exact:true})).not.toBeInTheDocument();expect(screen.queryByLabelText("批次真实统计")).not.toBeInTheDocument();

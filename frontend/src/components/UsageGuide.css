@@ -13,3 +13,13 @@
 .usage-guide-reference { margin-block:12px; }
 .usage-guide-reference > summary { cursor:pointer; min-height:24px; }
 .usage-guide-reference > summary:focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
+
+/* A guide row is contained settings content, not a reading-paper surface. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true])
+  .space-view[data-space-page="19"] .stitch-settings-content .usage-guide-steps > li {
+    background:var(--sideglass-contained-panel,var(--commercial-panel));
+    border-color:var(--sideglass-edge,var(--commercial-edge));
+    box-shadow:none;
+  }
+}

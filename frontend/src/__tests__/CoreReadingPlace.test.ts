@@ -1,6 +1,6 @@
 import {describe,expect,it,vi} from "vitest";
 import {ApiError} from "../api/client";
-import {CoreReadingPlaceSession,decodeReading,matchesPinnedLocator,type ReadingSnapshot} from "../presentation/coreReadingPlace";
+import {CoreReadingPlaceSession,decodeReading,matchesPinnedLocator,readPdfPageProof,assertReadingWrite,type ReadingSnapshot} from "../presentation/coreReadingPlace";
 const scope={workspace_id:"b".repeat(32),restore_epoch:"initial"};
 const newScope={...scope,restore_epoch:"e".repeat(32)};
 const hash="a".repeat(64);
@@ -54,4 +54,32 @@ describe("scoped Core bookmark authority",()=>{
   expect(()=>decodeReading({...confirmed,locator:{type:"text",start:0,end:4}},scope)).toThrow();
   expect(()=>decodeReading({...empty,revision:1},scope)).toThrow();
  });
+});
+
+
+describe("fixed PDF page bookmark",()=>{
+  const pdf={kind:"pdf_page" as const,source_id:"src-pdf",source_revision:hash,page:2};
+  const loc={type:"pdf_page",source_revision:hash,page:2,page_count:3};
+  const record:ReadingSnapshot={...confirmed,place:pdf,locator:loc};
+  it("confirms the exact explicit page CAS and independent readback",async()=>{
+    const read=vi.fn().mockResolvedValueOnce(empty).mockResolvedValue(record),write=vi.fn().mockResolvedValue(record);
+    const session=new CoreReadingPlaceSession({read,write});
+    session.setScope(scope);await session.refresh();
+    expect(write).not.toHaveBeenCalled();
+    expect(await session.save(pdf,v=>JSON.stringify(v)===JSON.stringify(loc))).toBe("saved");
+    expect(write.mock.calls).toEqual([[{...scope,expected_revision:0,place:pdf}]]);
+    expect(await read()).toEqual(record);
+  });
+  it("rejects wrong page/count/source and cannot turn a line anchor into a page bookmark",()=>{
+    expect(()=>decodeReading({...record,locator:{...loc,page:1}},scope)).toThrow();
+    expect(()=>decodeReading({...record,locator:{...loc,page_count:1}},scope)).toThrow();
+    expect(()=>decodeReading({...record,locator:{...loc,source_revision:"c".repeat(64)}},scope)).toThrow();
+    expect(()=>decodeReading({...record,place},scope)).toThrow();
+    expect(()=>assertReadingWrite({...scope,expected_revision:0,place:{...pdf,page:0}})).toThrow();
+    expect(()=>assertReadingWrite({...scope,expected_revision:0,place:{...pdf,page:2,anchor_id:"foreign"}})).toThrow();
+    expect(()=>readPdfPageProof({source_id:pdf.source_id,source_revision:hash,page_count:3},pdf)).not.toThrow();
+    expect(()=>readPdfPageProof({source_id:"other",source_revision:hash,page_count:3},pdf)).toThrow();
+    expect(()=>readPdfPageProof({source_id:pdf.source_id,source_revision:hash,page_count:0},pdf)).toThrow();
+    expect(()=>readPdfPageProof({...record},pdf)).toThrow();
+  });
 });

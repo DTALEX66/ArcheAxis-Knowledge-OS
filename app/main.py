@@ -21,6 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.release import load_release_manifest
 from app.security_headers import SecurityHeadersMiddleware
 from shared.config import config, validate_runtime_config
 from shared.rate_limit import RateLimiter
@@ -43,7 +44,7 @@ async def core_runtime_lifespan(_: FastAPI):
 app = FastAPI(
     lifespan=core_runtime_lifespan,
     title="ArcheAxis Knowledge — Human–AI Learning Workspace",
-    version=str(config.get("app.version", "0.6.14")),
+    version=str(load_release_manifest()["product"]["version"]),
     description="Local-first, evidence-driven Human–AI learning and knowledge workspace. "
     "The current vertical targets approved Vault roots, Markdown, JSON Canvas, revisions, conflicts and readback. "
     "Third-party projects are reference or planned adapters unless the compatibility matrix says otherwise.",
@@ -389,7 +390,8 @@ def health():
     return {
         "status": "ok",
         "system": "ArcheAxis-Knowledge-OS",
-        "version": str(config.get("app.version", "0.6.14")),
+        "version": str(load_release_manifest()["product"]["version"]),
+        "channel": load_release_manifest()["release"]["channel"],
         "endpoints": _http_route_counts(),
         "stats": {
             "documents": _c("kb_documents"),
@@ -676,7 +678,8 @@ graph TB
     Auth-->Router; Router-->Pipeline; Pipeline-->Search; Pipeline-->Garden
     Search-->SQLite; Search-->VecDB; Garden-->GraphDB; Review-->SQLite; SQLite-->Backup
 ```""",
-        "version": str(config.get("app.version", "0.6.14")),
+        "version": str(load_release_manifest()["product"]["version"]),
+        "channel": load_release_manifest()["release"]["channel"],
         "measurement_note": "Module and test counts are intentionally not embedded.",
     }
 

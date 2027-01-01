@@ -3,11 +3,19 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path, PureWindowsPath
+import queue
 import stat
+import threading
+import time
 import urllib.parse
-import urllib.request
+
+# Both direct invocation and importlib-based probes load this exact sibling.
+_http_spec = importlib.util.spec_from_file_location("pinned_http", Path(__file__).with_name("pinned_http.py"))
+_http = importlib.util.module_from_spec(_http_spec)
+_http_spec.loader.exec_module(_http)
 
 REPO = Path(__file__).absolute().parents[2]
 LOCK = Path(__file__).with_name("common_asr.lock.json")
@@ -38,12 +46,38 @@ def no_link(path):
             raise ValueError("Linked path refused")
 
 
+def _project_local_roots(project):
+    roots = [project / ".project-local"]
+    dotgit = project / ".git"
+    try:
+        if dotgit.is_file():
+            text = dotgit.read_text(encoding="utf-8").strip()
+            if text.startswith("gitdir:"):
+                gitdir = Path(text.split(":", 1)[1].strip())
+                if not gitdir.is_absolute():
+                    gitdir = project / gitdir
+                # Linked worktree gitdir: <storage-owner>/.git/worktrees/<name>.
+                if (gitdir.parent.name == "worktrees" and len(gitdir.parents) >= 3
+                        and gitdir.parents[1].name == ".git"):
+                    owner = gitdir.parents[2]
+                    shared = lexical_path(owner) / ".project-local"
+                    if shared not in roots:
+                        roots.append(shared)
+    except (OSError, ValueError, IndexError):
+        pass
+    return roots
+
+
 def owned_path(value, project):
     path = lexical_path(value)
     project = lexical_path(project)
-    if not path.is_relative_to(project / ".project-local") or path == project / ".project-local":
+    roots = _project_local_roots(project)
+    if not any(path.is_relative_to(root) and path != root for root in roots):
         raise ValueError("Dedicated project-local child required")
     no_link(project)
+    for root in roots:
+        if path.is_relative_to(root):
+            no_link(root)
     no_link(path)
     return path
 
@@ -69,10 +103,47 @@ def check_asset(path, expected):
     return actual
 
 
+DOWNLOAD_BODY_DEADLINE_SECONDS = 300.0
+BODY_READ_CHUNK = 256 * 1024
+
+_BODY_EOF = object()
+
+
+class _BodyReadFailure:
+    __slots__ = ("error",)
+
+    def __init__(self, error):
+        self.error = error
+
+
 def download(url, path, expected):
+    """Stream pinned body under one wall-clock deadline bounded per read.
+
+    Windows note (measured): once a thread blocks inside socket recv, calling
+    ``response.close()`` or ``sock.close()`` from another thread waits on the
+    buffered reader lock until the peer closes or the socket timeout expires.
+    A daemon reader thread therefore performs ``response.read`` while ONLY the
+    main thread writes to the exclusive (``xb``) output file, consuming via a
+    bounded queue with ``queue.get(timeout=remaining)``. On timeout or abnormal
+    exit with a still-blocked reader, the main thread raises immediately without
+    synchronous join/close; cleanup of the response runs on a daemon thread and
+    partial bytes stay unqualified on disk (never reused: ``xb`` and fresh-root
+    preparation plus ``receipt.json ok=False`` and SHA-256 pin verification).
+    """
     no_link(path)
-    request = urllib.request.Request(url, headers={"User-Agent": "ArcheAxis-CI-ASR/1"})
-    with urllib.request.urlopen(request, timeout=60) as response:
+    deadline = time.monotonic() + DOWNLOAD_BODY_DEADLINE_SECONDS
+    response = _http.open_pinned(url, "ArcheAxis-CI-ASR/1")
+    stop = threading.Event()
+    worker = None
+    completed = False
+
+    def close_response():
+        try:
+            response.close()
+        except Exception:
+            pass
+
+    try:
         final = urllib.parse.urlparse(response.geturl())
         host = final.hostname or ""
         if final.scheme != "https" or not (
@@ -80,13 +151,62 @@ def download(url, path, expected):
             or host.endswith((".huggingface.co", ".hf.co"))
         ):
             raise ValueError("Unexpected public asset download host")
+
+        chunks = queue.Queue(maxsize=4)
+
+        def offer(item):
+            while not stop.is_set():
+                try:
+                    chunks.put(item, timeout=0.05)
+                    return True
+                except queue.Full:
+                    continue
+            return False
+
+        def read_body():
+            try:
+                while not stop.is_set():
+                    block = response.read(BODY_READ_CHUNK)
+                    if not block:
+                        offer(_BODY_EOF)
+                        return
+                    if not offer(block):
+                        return
+            except Exception as error:
+                if not stop.is_set():
+                    offer(_BodyReadFailure(error))
+
+        worker = threading.Thread(target=read_body, name="asr-pinned-body-reader", daemon=True)
+        worker.start()
         total = 0
         with path.open("xb") as output:
-            while block := response.read(1024 * 1024):
-                total += len(block)
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Asset download body deadline exceeded")
+                try:
+                    item = chunks.get(timeout=remaining)
+                except queue.Empty:
+                    raise TimeoutError("Asset download body deadline exceeded") from None
+                if item is _BODY_EOF:
+                    completed = True
+                    break
+                if isinstance(item, _BodyReadFailure):
+                    raise item.error
+                total += len(item)
                 if total > expected["bytes"]:
                     raise ValueError("Asset download budget exceeded")
-                output.write(block)
+                output.write(item)
+    finally:
+        stop.set()
+        if worker is not None:
+            # Normal EOF: reader returns immediately after offering _BODY_EOF.
+            # Abnormal exit: never block main thread on a stuck reader or its buffer lock.
+            worker.join(timeout=1.0 if completed else 0.05)
+        if worker is not None and worker.is_alive():
+            threading.Thread(target=close_response, daemon=True).start()
+        else:
+            close_response()
     return check_asset(path, expected)
 
 

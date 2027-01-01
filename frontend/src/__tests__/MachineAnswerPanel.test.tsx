@@ -41,13 +41,27 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();
   await user.type(screen.getByLabelText("实际问题"),"保留原问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
   const detail=await screen.findByRole("button",{name:"查看诊断：回答失败脱敏诊断"});
+  expect(screen.getByText(/生成达到长度上限，模型未返回最终答案/)).toHaveTextContent("请先查看回答与复测历史");
+  expect(screen.queryByText(/请先检查上次调用结果/)).not.toBeInTheDocument();
   expect(screen.getByLabelText("实际问题")).toHaveValue("保留原问题");
   expect(screen.getByRole("button",{name:"重试同一回答请求"})).toBeDisabled();
   expect(bridge.call.mock.calls.filter(([op])=>op==="machine_answer")).toHaveLength(1);
   await user.click(detail);expect(entries.result.current.at(-1)?.payload).toEqual({reason_code:"NO_FINAL_ANSWER",execution_state:"UNVERIFIED",answer_published:false,diagnostics});
   expect(debug).not.toHaveBeenCalled();debug.mockRestore();
  });
- it("reads a persisted answer and requires explicit human correction fields without accepting",async()=>{
+ it.each(["stop",undefined])("does not infer an output limit from usage alone (%s)",async finish_reason=>{
+  bridge.call.mockRejectedValue(new ApiError(503,"模型未返回最终答案","unavailable",undefined,undefined,undefined,{
+   reason_code:"NO_FINAL_ANSWER",execution_state:"UNVERIFIED",answer_published:false,diagnostics:{finish_reason,usage:{output_tokens:2048}},
+  }));
+  render(<MachineAnswerPanel knowledgeId="k1"/>);
+  const user=userEvent.setup();
+  await user.type(screen.getByLabelText("实际问题"),"保留原问题");
+  await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
+  expect(await screen.findByText("模型未返回最终答案，请核对历史。")).toBeInTheDocument();
+  expect(screen.queryByText(/达到长度上限/)).not.toBeInTheDocument();
+  expect(bridge.call.mock.calls.filter(([op])=>op==="machine_answer")).toHaveLength(1);
+ });
+ it.each(["completed","length"])("reads a persisted answer and requires explicit human correction fields without accepting (retest %s)",async outcome=>{
   let liveAnswer:typeof answer & Record<string,unknown>=answer;
   let candidateStatus="candidate",candidateVersion="correction-v1";
   let liveRetest=structuredClone(retestReceipt);
@@ -65,7 +79,12 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
     liveCorrection={answer_id:liveAnswer.answer_id,failed_task_id:id,correction_candidate_id:"correction1",status:"candidate",authority:"candidate",corrects_knowledge_id:"k1",question:"实际问题",machine_answer:"实际机器回答",corrected_answer:"使用者纠正",error_note:"具体错误依据",reviewer:"实际使用者"};
     return liveCorrection;
    }
-   if(op==="machine_retest")return liveRetest;
+   if(op==="machine_retest"){
+    if(outcome==="length")throw new ApiError(503,"模型未返回最终答案","unavailable",undefined,undefined,undefined,{
+     reason_code:"NO_FINAL_ANSWER",execution_state:"UNVERIFIED",answer_published:false,diagnostics:{finish_reason:"length"},
+    });
+    return liveRetest;
+   }
    if(op==="knowledge_get")return {knowledge_id:"correction1",body:"使用者纠正",version:candidateVersion,status:candidateStatus};
    if(op==="knowledge_review"){candidateStatus=(payload.body as Record<string,unknown>).action as string;candidateVersion=candidateVersion==="correction-v1"?"correction-v2":"correction-v3";return {knowledge_id:"correction1",version:candidateVersion};}
    if (op === undefined) return undefined;
@@ -73,6 +92,8 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   });
   render(<MachineAnswerPanel knowledgeId="k1"/>);const user=userEvent.setup();await user.type(screen.getByLabelText("实际问题"),"实际问题");await user.click(screen.getByRole("button",{name:"执行本地机器回答"}));
   expect(await screen.findByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");expect(screen.getByRole("button",{name:"记录使用者纠正候选"})).toBeDisabled();
+  expect(screen.getByLabelText("正确答案")).toHaveAccessibleDescription(/审核通过并授权后.*复测/);
+  expect(screen.getByLabelText("具体错误依据")).toHaveAccessibleDescription(/审核记录/);
   await user.type(screen.getByLabelText("正确答案"),"使用者纠正");await user.type(screen.getByLabelText("具体错误依据"),"具体错误依据");await user.type(screen.getByLabelText("纠正提交者"),"实际使用者");await user.click(screen.getByRole("button",{name:"记录使用者纠正候选"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_correction",{body:{answer_id:liveAnswer.answer_id,knowledge_id:"k1",question:"实际问题",machine_answer:"实际机器回答",corrected_answer:"使用者纠正",error_note:"具体错误依据",reviewer:"实际使用者"}}));
   expect(await screen.findByText("待审核")).toBeInTheDocument();expect(screen.getByRole("region",{name:"纠正候选审核"})).toBeInTheDocument();
@@ -84,7 +105,15 @@ describe("SIMULATED machine candidate UI with Core bridge fixtures",()=>{
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_review",{id:"correction1",body:{action:"accepted",reviewer:"实际使用者",note:"已对照专业来源",expected_version:"correction-v1"}}));
   await user.click(await screen.findByRole("button",{name:"以已接受纠正知识运行独立复测"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("machine_retest",{body:{retest_of:"evaluation_"+liveAnswer.answer_id,knowledge_id:"correction1",question:"实际问题",max_tokens:2048,timeout_s:120}}));
+  if(outcome==="length"){
+   expect(await screen.findByText(/生成达到长度上限，模型未返回最终答案/)).toHaveTextContent("请先查看回答与复测历史");
+   expect(screen.getByLabelText("真实机器回答")).toHaveTextContent("实际机器回答");
+   expect(screen.queryByRole("region",{name:"独立复测结果对照"})).not.toBeInTheDocument();
+   expect(bridge.call.mock.calls.filter(([op])=>op==="machine_retest")).toHaveLength(1);
+   return;
+  }
   expect(await screen.findByLabelText("独立复测机器回答")).toHaveTextContent("纠正后复测回答");
+  expect(screen.getByText(/同题答对.*新问题/)).toBeInTheDocument();
   expect(screen.getByRole("region",{name:"独立复测结果对照"})).toHaveTextContent("请人工比较两次回答。");
   await user.click(screen.getByRole("button",{name:"撤回已接受纠正（标记为弃用）"}));
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("knowledge_review",{id:"correction1",body:{action:"deprecated",reviewer:"实际使用者",note:"已对照专业来源",expected_version:"correction-v2"}}));

@@ -1,7 +1,8 @@
 import {chooseRadix} from "../test/chooseRadix";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { ThemeProvider } from "../design-system/ThemeProvider";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { ThemeProvider, useAaosTheme } from "../design-system/ThemeProvider";
+import { DEFAULT_PALETTES } from "../design-system/appearance";
 import { ThemePicker } from "../components/ThemePicker";
 import { SurfaceAppearanceEditor } from "../components/SurfaceAppearanceEditor";
 import { SURFACE_APPEARANCE_KEY, readSurfaceAppearance } from "../design-system/surfaceAppearance";
@@ -13,13 +14,49 @@ const button = (name: RegExp|string) => fireEvent.click(screen.getByRole("button
 const tree = <ThemeProvider><ThemePicker/><SurfaceAppearanceEditor/><input aria-label="当前固定读位"/><textarea aria-label="业务草稿"/></ThemeProvider>;
 afterEach(()=>{cleanup();localStorage.clear();root.removeAttribute("style");delete root.dataset.aaosTheme;delete root.dataset.aaosSurfaceStyle;vi.restoreAllMocks();});
 describe("single-tree appearance preferences",()=>{
+  it("limits neutral business glass to default dark surfaces, respecting previews, explicit palettes and remount",()=>{
+    const marker="data-aaos-neutral-dark-business";
+    const {result, unmount}=renderHook(useAaosTheme,{wrapper:ThemeProvider});
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>result.current.setTheme("black"));
+    expect(root).toHaveAttribute(marker);
+    const saved=result.current.surfaceSaved;
+    act(()=>result.current.previewSurface({...saved,style:"classic-flat"}));
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>result.current.previewSurface());
+    expect(root).toHaveAttribute(marker);
+    act(()=>result.current.previewSurface({...saved,tones:{...saved.tones,black:{...saved.tones.black,strength:1}}}));
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>result.current.previewSurface());
+    expect(root).toHaveAttribute(marker);
+    const custom={...DEFAULT_PALETTES.black,name:"手动配色",accent:"#55aaff"};
+    act(()=>result.current.setPreview("black",custom));
+    expect(root).not.toHaveAttribute(marker);
+    expect(root.style.getPropertyValue("--appearance-accent")).toBe(custom.accent);
+    act(()=>result.current.setPreview("black"));
+    expect(root).toHaveAttribute(marker);
+    act(()=>{expect(result.current.savePalette("black",custom)).toBe(true);});
+    expect(root).not.toHaveAttribute(marker);
+    unmount();
+    const restored=renderHook(useAaosTheme,{wrapper:ThemeProvider});
+    expect(restored.result.current.palette).toEqual(custom);
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>{expect(restored.result.current.savePalette("black")).toBe(true);});
+    expect(root).toHaveAttribute(marker);
+    act(()=>restored.result.current.setTheme("white"));
+    expect(root).not.toHaveAttribute(marker);
+    act(()=>restored.result.current.setTheme("black"));
+    expect(root).toHaveAttribute(marker);
+    restored.unmount();
+    expect(root).not.toHaveAttribute(marker);
+  });
   it("previews style immediately, cancel restores it, and both business input element identities survive",()=>{
     localStorage.setItem("aaos.ui.theme.v1","white");
     render(tree);
     const reader=screen.getByLabelText("当前固定读位"),draft=screen.getByLabelText("业务草稿");
     fireEvent.change(reader,{target:{value:"SRT V1 #2 2500ms"}});fireEvent.change(draft,{target:{value:"未保存的真实编辑位置样例"}});
     expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");
-    button(/经典扁平/);
+    button(/扁平卡片/);
     expect(root.dataset.aaosSurfaceStyle).toBe("classic-flat");
     expect(localStorage.getItem(SURFACE_APPEARANCE_KEY)).toBeNull();
     expect(screen.getByLabelText("当前固定读位")).toBe(reader);
@@ -32,7 +69,7 @@ describe("single-tree appearance preferences",()=>{
   it("saves mode and per-theme tone, cold remount restores it; legacy palette data and selected theme keys are independent",async()=>{
     const palette='{"version":1,"white":{"name":"原用户配色","canvas":"#f5f5f7","panel":"#ffffff","text":"#1d1d1f","muted":"#6e6e73","accent":"#58408b","outline":"#85858a"}}';
     localStorage.setItem("aaos.ui.appearance.v1",palette);localStorage.setItem("aaos.ui.theme.v1","white");
-    const mounted=render(tree);button(/经典扁平/);
+    const mounted=render(tree);button(/扁平卡片/);
     fireEvent.change(screen.getByRole("slider",{name:"色调强度"}),{target:{value:"18"}});
     expect(root.style.getPropertyValue("--aaos-ambient-strength")).toBe("0.18");
     button("保存外观与色调");expect(readSurfaceAppearance().tones.white.strength).toBe(18);
@@ -49,12 +86,12 @@ describe("single-tree appearance preferences",()=>{
   });
   it("invalid storage falls back; reset is a preview until confirmed; failed writes are not claimed saved",()=>{
     localStorage.setItem(SURFACE_APPEARANCE_KEY,"invalid");
-    render(tree);expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");button(/经典扁平/);
+    render(tree);expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");button(/扁平卡片/);
     button("保存外观与色调");expect(readSurfaceAppearance().style).toBe("classic-flat");
-    button("恢复默认风格和两主题色调");expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");
+    button("恢复默认主题与明暗色调");expect(root.dataset.aaosSurfaceStyle).toBe("sideglass");
     expect(readSurfaceAppearance().style).toBe("classic-flat");
     button("取消外观预览");expect(root.dataset.aaosSurfaceStyle).toBe("classic-flat");
-    button(/液态玻璃/);
+    button(/苹果液态玻璃/);
     const write=vi.spyOn(Storage.prototype,"setItem").mockImplementation(()=>{throw Error("unavailable")});
     button("保存外观与色调");expect(screen.getByText("本机存储未确认保存，当前仍是外观预览。")).toBeTruthy();
     expect(readSurfaceAppearance().style).toBe("classic-flat");write.mockRestore();

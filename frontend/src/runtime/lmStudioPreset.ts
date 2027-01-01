@@ -1,3 +1,4 @@
+import {candidateForPurpose,ruleFor} from "./modelPurposeCategories";
 import type { ModelConfiguration, ModelLane, ModelProfile, ModelPurpose } from "../api/generated/model-configuration-contract";
 
 // Inventory is a list of choices. It does not encode priority or capability.
@@ -42,18 +43,18 @@ const lanes: ModelLane[] = ["fast", "deep"];
 
 export function missingLocalLanes(configuration: ModelConfiguration): ModelLane[] {
   return lanes.filter(lane => purposes.some(purpose =>
-    !configuration.bindings.some(binding => binding.purpose === purpose && binding.lane === lane)));
+    !ruleFor(configuration,purpose,lane) && !configuration.bindings.some(binding => binding.purpose === purpose && binding.lane === lane)));
 }
 
 /** Only explicitly selected identities can fill a gap. Never rewrite existing choices. */
-export function addLocalProfile(profiles: ModelConfiguration["profiles"], option: LocalOption, suffix = "") {
+export function addLocalProfile(profiles: ModelConfiguration["profiles"], option: LocalOption, suffix = "", canShare?: (id: string) => boolean) {
   const { model, service: { endpoint, protocol, prefix } } = option;
   const profile: ModelProfile = {
     endpoint, protocol, model, credential_ref: null, max_tokens: LM_STUDIO_DEFAULT_MAX_TOKENS, timeout_s: 120,
   };
   // Share only an identical route and budget. Same-name models on another
   // endpoint, or a custom timeout/token allowance, are distinct choices.
-  const same = Object.keys(profiles).find(id =>
+  const same = Object.keys(profiles).find(id => (!canShare || canShare(id)) &&
     Object.entries(profile).every(([key, value]) => profiles[id][key as keyof ModelProfile] === value));
   if (same !== undefined) return same;
   const preferred = prefix + suffix;
@@ -66,18 +67,32 @@ export function addLocalProfile(profiles: ModelConfiguration["profiles"], option
   return id;
 }
 
+export class IncompatibleLocalModel extends Error {}
+
 export function fillLocalBindings(configuration: ModelConfiguration, inventory: readonly LocalOption[], models: LocalChoices, draftOnly: boolean): ModelConfiguration {
   if (Object.keys(configuration.profiles).length > 32) throw Error("配置已超过 32 个模型上限，请先整理现有配置。");
   const profiles = { ...configuration.profiles };
   const bindings = [...configuration.bindings];
   for (const lane of lanes) {
-    const missing = purposes.filter(purpose => !bindings.some(binding => binding.purpose === purpose && binding.lane === lane));
+    const missing = purposes.filter(purpose => !ruleFor(configuration,purpose,lane) && !bindings.some(binding => binding.purpose === purpose && binding.lane === lane));
     if (!missing.length) continue;
     if (!models[lane]?.trim()) throw Error("请先为缺少的用途选择模型。");
     const option = inventory.find(item => item.key === models[lane]);
     if (!option) throw Error("所选模型已不在目录中，请先加载相应模型并重新查找。");
     const suffix = draftOnly ? "-" + lane : lane === "deep" && models.deep !== models.fast ? "-deep" : "";
-    const id = addLocalProfile(profiles, option, suffix);
+    // A directory name cannot override an existing non-text capability declaration.
+    // Only share a profile that can actually take every requested binding.
+    const current = { ...configuration, profiles };
+    const canShare = (id: string) => missing.every(purpose => candidateForPurpose(current, id, purpose));
+    const matching = Object.keys(profiles).filter(id => {
+      const p = profiles[id];
+      return p.model === option.model && p.protocol === option.service.protocol &&
+        p.endpoint === option.service.endpoint && p.credential_ref === null;
+    });
+    if (matching.length && !matching.some(canShare)) {
+      throw new IncompatibleLocalModel("所选模型的已有配置不支持这些对话用途。请选择兼容模型或单独核对能力。");
+    }
+    const id = addLocalProfile(profiles, option, suffix, canShare);
     bindings.push(...missing.map(purpose => ({ purpose, lane, profile_id: id })));
   }
   return { ...configuration, profiles, bindings };

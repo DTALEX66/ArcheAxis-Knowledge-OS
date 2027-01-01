@@ -266,6 +266,20 @@ async fn fixed_review_requires_located_independent_sources_and_explicit_transiti
         body["source"]["content_sha256"] = json!("0".repeat(64));
         reject_generation(&app, route, &body).await;
     }
+    // An explicitly saved but unbound course configuration cannot use the legacy default.
+    executor
+        .store()
+        .submit_wait(|conn| {
+            let initial = archeaxis_domain::model_configuration::read(conn).unwrap();
+            archeaxis_domain::model_configuration::put(conn, initial.revision, initial).unwrap();
+        })
+        .await
+        .unwrap();
+    let mut unbound = draft(0);
+    unbound.as_object_mut().unwrap().remove("local_profile");
+    let refused = call(&app, "POST", routes[0], unbound, 422).await;
+    assert_eq!(refused["stage"], "model_selection");
+
     let mut revoked = confirmed["record"]["decision"].clone();
     revoked["action"] = json!("pending");
     revoked["expected_revision"] = json!(3);

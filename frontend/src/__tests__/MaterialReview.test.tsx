@@ -11,7 +11,8 @@ import { documentPin, generateOpenMaic, type GenerationRequest } from "../presen
 import { sha256 } from "../presentation/exchangeProof";
 
 const bridge = vi.hoisted(()=>vi.fn());
-vi.mock("../api/core",()=>({coreCommand:bridge}));
+const modelRead=vi.hoisted(()=>vi.fn());
+vi.mock("../api/core",()=>({coreCommand:(op:string,p?:unknown)=>op==="model_configuration_get"?modelRead(op,p):bridge(op,p)}));
 const scope={workspace_id:"a".repeat(32),restore_epoch:"initial"};
 const doc:DocumentDto={document_id:"doc_pump",version:1,content_sha256:"a".repeat(64),source_id:"s1",
   source_revision:"1".repeat(64),title:"泵压",text_projection:"Pump pressure 10 kPa.",editor_json:{},blocks:[]};
@@ -41,7 +42,7 @@ async function mount(editor = false, pause?:Promise<void>, material = doc) {
   view.container.querySelector("details")!.open=true;
   return {...view,session};
 }
-beforeEach(()=>{bridge.mockReset();});
+beforeEach(()=>{bridge.mockReset();modelRead.mockReset().mockResolvedValue({...scope,revision:7,profiles:{course:{model:"synthetic-course",protocol:"ollama",credential_ref:null,endpoint:"http://127.0.0.1:11434"}},bindings:[{purpose:"course",lane:"deep",profile_id:"course"}]});});
 
 it("preserves the open review and issue draft while the page position is being saved",async()=>{
   let resume!:()=>void;
@@ -191,6 +192,7 @@ it("checks again before dispatch and refuses a changed confirmation",async()=>{
   fireEvent.click(create);
   await screen.findByText(/资料校对已变化/);
   expect(bridge.mock.calls.map(([op])=>op)).toEqual(["material_review_read","material_review_read"]);
+  expect(modelRead).toHaveBeenCalledTimes(2);
   expect(create).toBeDisabled();
 });
 
@@ -209,6 +211,7 @@ it("keeps the original review mandatory across dispatch and reports a decision l
   expect(bridge.mock.calls.map(([op])=>op)).toEqual(["material_review_read","material_review_read","course_openmaic_outline_generate"]);
   expect(bridge.mock.calls[2][1].body).toMatchObject({
     require_confirmed_review:true,confirmed_review:{issue_id:"pressure",revision:3},
+    local_profile:{...scope,revision:7,profile_id:"course"},
   });
 });
 

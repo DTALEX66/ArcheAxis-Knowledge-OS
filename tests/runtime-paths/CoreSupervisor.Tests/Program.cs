@@ -38,6 +38,16 @@ if (args.Length > 0 && Path.GetFileName(args[0]).StartsWith("fixture-identity-")
 }
 if (args.Length > 0 && Path.GetFileName(args[0]).StartsWith("fixture-")) {
     // A child that fills stderr then never announces readiness must be bounded.
+    // The identity marker belongs to this synthetic child only. Publish it
+    // atomically before the flood; no workspace or child is discovered by name.
+    if (Path.GetFileName(args[0]) == "fixture-no-ready.sqlite") {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        var marker = args[0] + ".owned-child.json";
+        var temporary = marker + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(new {
+            pid = self.Id, started_utc_ticks = self.StartTime.ToUniversalTime().Ticks }));
+        File.Move(temporary, marker);
+    }
     await Console.Error.WriteAsync(new string('x', 200_000));
     await Task.Delay(Timeout.InfiniteTimeSpan);
     return 0;
@@ -69,11 +79,41 @@ try {
     var result = await supervisor.StartAsync();
     if (result.ok) throw new Exception("Supervisor attached an unrelated same-port service instead of requested workspace");
     Console.WriteLine("PASS: unrelated same-port service was not adopted");
-    using var hung = new CoreSupervisor(Path.Combine(run, "tmp", "fixture-no-ready.sqlite"), Environment.ProcessPath);
+    var hungPath = Path.Combine(run, "tmp", "fixture-no-ready.sqlite");
+    var childMarker = hungPath + ".owned-child.json";
+    if (File.Exists(childMarker) || File.Exists(childMarker + ".tmp"))
+        throw new Exception("stale synthetic child identity marker");
+    using var hung = new CoreSupervisor(hungPath, Environment.ProcessPath);
     using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(600));
     var timer = System.Diagnostics.Stopwatch.StartNew();
     var cancelled = await hung.StartAsync(deadline.Token);
+    timer.Stop(); // Preserve the original readiness/cleanup wall-clock gate.
+    var childState = "NOT_OBSERVED_BEFORE_CANCELLATION";
+    if (File.Exists(childMarker)) {
+        using var identity = JsonDocument.Parse(File.ReadAllText(childMarker));
+        var pid = identity.RootElement.GetProperty("pid").GetInt32();
+        var ownedChildStartedTicks = identity.RootElement.GetProperty("started_utc_ticks").GetInt64();
+        if (pid <= 0 || ownedChildStartedTicks <= 0) throw new Exception("invalid synthetic child identity");
+        try {
+            using var observed = System.Diagnostics.Process.GetProcessById(pid);
+            childState = observed.HasExited ? "OWNED_CHILD_EXITED" :
+                observed.StartTime.ToUniversalTime().Ticks != ownedChildStartedTicks ? "PID_REUSED_DIFFERENT_CREATION" :
+                "OWNED_CHILD_STILL_RUNNING";
+        } catch (ArgumentException) { childState = "OWNED_PID_ABSENT"; }
+        catch (InvalidOperationException) { childState = "OWNED_EXIT_RACE_UNVERIFIED"; }
+        catch (System.ComponentModel.Win32Exception) { childState = "OWNED_PROCESS_QUERY_UNVERIFIED"; }
+    }
+    Console.WriteLine(JsonSerializer.Serialize(new {
+        diagnostic = "stderr_flooding_child_readiness_cancellation",
+        elapsed_ms = timer.Elapsed.TotalMilliseconds, ok = cancelled.ok, detail = cancelled.detail,
+        core_url_cleared = hung.CoreUrl.Length == 0,
+        handshake_cleared = hung.HandshakeRuntime is null && hung.HandshakeContract is null,
+        owned_child = childState
+    }));
     if (cancelled.ok || timer.Elapsed > TimeSpan.FromSeconds(4)) throw new Exception("readiness cancellation did not bound a stderr-flooding child");
+    if (childState is "OWNED_CHILD_STILL_RUNNING" or "OWNED_EXIT_RACE_UNVERIFIED" or "OWNED_PROCESS_QUERY_UNVERIFIED"
+        || hung.CoreUrl.Length != 0 || hung.HandshakeRuntime is not null || hung.HandshakeContract is not null)
+        throw new Exception("cancelled startup ownership cleanup not verified");
     Console.WriteLine("PASS: cancelled stderr-flooding child returned failure within deadline");
     var racePath = Path.Combine(run, "tmp", "fixture-identity-stop-race.sqlite");
     using (var race = new CoreSupervisor(racePath, Environment.ProcessPath)) {

@@ -11,16 +11,20 @@ export type CapabilityPackageDetailProjection = {
 export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
   "sources": [
     {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "947cc1930e0ce6efddb5b6b9c0b9f8ea0ae58f2bfc87527b268fd69831f440ed"
+    },
+    {
       "path": "config/capability-map.v1.json",
       "sha256": "b2c4ea6002460dcc8ff769ecd4a753a3df770df8a8b011c8ebf2c3b5137a903b"
     },
     {
       "path": "config/capability-packages/pdf-extract.manifest.json",
-      "sha256": "a2dc584db7c588deae3b7297a26e5f20b0fd398d86fda5f817fc78f5279e5a3e"
+      "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
     },
     {
       "path": "crates/archeaxis-api/Cargo.toml",
-      "sha256": "1402b28014094805712eefcfd0729c5b68f0b5c9d839dc8e5c8c197dc561d792"
+      "sha256": "adf6e33aa1d3cc02ac27a0ffc77297f09415126532c6e58f2abb969a4151205e"
     },
     {
       "path": "docs/current/OSS-ABSORPTION-SURFACE-CROSSWALK-20261008.json",
@@ -28,27 +32,39 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
     },
     {
       "path": "packages/contracts/v1/core-document.schema.json",
-      "sha256": "67803d6a4201c5942be57db45ce238976d204224fadc1e82778020c5416b3dc9"
+      "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
+    },
+    {
+      "path": "packages/contracts/v1/worker-protocol.schema.json",
+      "sha256": "5d11be05a3f0fec44214f11330658dbda084a6f0b6947bbf780d7bbab6a6f314"
     },
     {
       "path": "packages/contracts/v2/capability-package.schema.json",
       "sha256": "248b38fbaf6ce16b87e7acdd4395f4515ba082977da0d6538fe8c14f9ac02d2f"
     },
     {
+      "path": "pyproject.toml",
+      "sha256": "90462386772355e2940a7e7c8e8dc38300a17fb72eba9bd05e2443a45f563c94"
+    },
+    {
       "path": "scripts/contracts/check_capability_package_details.mjs",
-      "sha256": "3411ea2086c532ab848f1d0e371177c01c759d9ba3f1511d2df92198825ee215"
+      "sha256": "6b7912de3a2e4a116cd07244f99a8b09527c4c465c82e75133648a194aeef2aa"
     },
     {
       "path": "scripts/contracts/generate_capability_package_details.py",
-      "sha256": "f71cfac89b083a8c668c8cbffb45a2d861e02f435e6b2d6a03a3334b84063a12"
+      "sha256": "2052cf501e2f0dff90afbb0f24386da07c7be93666761c4b363f927655866cf5"
     },
     {
       "path": "scripts/contracts/validate_capability_package.py",
-      "sha256": "7575d12775fbbec60b697da10cd53f003f177845c735b90f4d2afdc6093eaef1"
+      "sha256": "608a7b74f2958155a804ff487b830e86244d774626ccab0e9d186ca5eab89e79"
     },
     {
       "path": "services/python-workers/routes.json",
       "sha256": "8b7e1114290f3cc50e4dfa55fe6179404a47e16e1f897d8f9a38cdb497c4529e"
+    },
+    {
+      "path": "uv.lock",
+      "sha256": "7093fd43b60b6d7924c82db5a7dca69a11b695423b3a14d505d1167b042c9d47"
     }
   ],
   "entries": [
@@ -56,19 +72,21 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
       "identity": {
         "schema": "archeaxis.capability-package/v1",
         "package_id": "archeaxis.pdf-extract",
-        "version": "0.1.0",
-        "sha256": "a2dc584db7c588deae3b7297a26e5f20b0fd398d86fda5f817fc78f5279e5a3e"
+        "version": "0.2.0",
+        "sha256": "18cf0bcb9b9723e4270e6e56ec6eb23d0f273cb98e41475a48e7dbcf0c43371d"
       },
       "manifest": {
         "schema": "archeaxis.capability-package/v1",
         "declaration": "DECLARATION_ONLY",
         "package_id": "archeaxis.pdf-extract",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "capability_ids": [
           "CAP-0020"
         ],
         "resource_keys": [
-          "pymupdf"
+          "pypdfium2",
+          "pdfplumber",
+          "pdfminer-six"
         ],
         "contribution_points": [
           "format_conversion"
@@ -81,7 +99,11 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
           "contract_refs": [
             {
               "path": "packages/contracts/v1/core-document.schema.json",
-              "sha256": "67803d6a4201c5942be57db45ce238976d204224fadc1e82778020c5416b3dc9"
+              "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
+            },
+            {
+              "path": "packages/contracts/v1/worker-protocol.schema.json",
+              "sha256": "5d11be05a3f0fec44214f11330658dbda084a6f0b6947bbf780d7bbab6a6f314"
             }
           ]
         },
@@ -105,7 +127,17 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         },
         "dependencies": [
           {
-            "resource_key": "pymupdf",
+            "resource_key": "pypdfium2",
+            "requirement": "required",
+            "version_range": null
+          },
+          {
+            "resource_key": "pdfplumber",
+            "requirement": "required",
+            "version_range": null
+          },
+          {
+            "resource_key": "pdfminer-six",
             "requirement": "required",
             "version_range": null
           }
@@ -113,14 +145,19 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
         "license": {
           "expression": null,
           "review": "UNVERIFIED",
-          "notice_refs": []
+          "notice_refs": [
+            {
+              "path": "THIRD_PARTY_NOTICES.md",
+              "sha256": "947cc1930e0ce6efddb5b6b9c0b9f8ea0ae58f2bfc87527b268fd69831f440ed"
+            }
+          ]
         },
         "inputs": [
           {
             "kind": "raw_asset_reference",
             "contract": {
               "path": "packages/contracts/v1/core-document.schema.json",
-              "sha256": "67803d6a4201c5942be57db45ce238976d204224fadc1e82778020c5416b3dc9"
+              "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
             },
             "max_bytes": 1048576
           }
@@ -130,7 +167,7 @@ export const CAPABILITY_PACKAGE_DETAILS: CapabilityPackageDetailProjection = {
             "kind": "document_reference",
             "contract": {
               "path": "packages/contracts/v1/core-document.schema.json",
-              "sha256": "67803d6a4201c5942be57db45ce238976d204224fadc1e82778020c5416b3dc9"
+              "sha256": "f665ff4d8b4a85f259f0f650c5a71eef205e2e88809aed86a7cd8f473b4d77ec"
             },
             "max_bytes": 1048576
           }

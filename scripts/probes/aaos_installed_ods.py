@@ -40,10 +40,23 @@ def _type(j, label, value, tag="input"):
     j.type(label, value, tag=tag)
 
 
+def _evidence(j, count):
+    # The nested list only mounts when its own secondary-rail branch is open.
+    rail = j.scope("研究内容导航")
+    j.click("文献与证据", rail)
+    branch = rail + "//*[@role='group' and @aria-label='文献与证据']"
+    j.click(f"文献与批注 · 证据对比 ({count})", branch)
+    j.wait("""const roots=[...document.querySelectorAll('[aria-label="研究编辑区"][data-active-pane="evidence"]')]
+ .filter(n=>n.getClientRects().length&&!n.closest('[hidden],[inert],[aria-hidden="true"]'));
+return roots.length===1&&!!roots[0].querySelector('section[aria-label="材料与原文"]:not([hidden])');""")
+
+
 def _save(j, source_id):
+    j.click("新建研究问题", j.scope("研究专题内容"))
+    j.summary("编辑标题")
     _type(j, "研究标题", TITLE)
     _type(j, "研究问题", "西区样本记录了哪种矿物？", "textarea")
-    j.click("证据对比 (0)")
+    _evidence(j, 0)
     j.click("添加材料或待整理说明")
     _type(j, "待整理材料说明", "西区观测结果", "textarea")
     j.select("原件来源", source_id)
@@ -94,6 +107,24 @@ def _receipt(j, pin):
             "source": material["reference"], "citation": citation, "resolved": result}
 
 
+def _reveal_cell(j):
+    # The same value occurs on two sheets. Bind the visible highlight to the
+    # sheet, row header, column header, accessible address and exact cell text.
+    label = DISPLAY_ADDRESS + " · " + VALUE
+    path = j.scope("原件单元格") + "/table[@aria-label='西区 工作表局部']/tbody/tr/td/mark[@aria-label='" + label + "']"
+    j.ui.reveal_selector(path)
+    observed = j.js("""const visible=n=>n.getClientRects().length&&!n.closest('[hidden],[aria-hidden="true"],[inert]');
+const sheets=[...document.querySelectorAll('article[aria-label="原件单元格"]')].filter(visible);
+if(sheets.length!==1)return null;
+const marks=[...sheets[0].querySelectorAll(':scope > table > tbody > tr > td > mark')].filter(visible);
+if(marks.length!==1)return null;
+const m=marks[0],td=m.parentElement,row=td.parentElement,table=row.closest('table');
+return [table.getAttribute('aria-label'),row.querySelector(':scope > th[scope="row"]')?.innerText,
+ table.tHead.rows[0].cells[td.cellIndex].innerText,m.getAttribute('aria-label'),m.innerText];""")
+    assert observed == ["西区 工作表局部", "1", "A", label, VALUE], observed
+    j.report.setdefault("sheet_marks", []).append(observed)
+
+
 def run(j, stage):
     assert stage in ("initial", "restart")
     if stage == "initial":
@@ -111,10 +142,11 @@ def run(j, stage):
     if stage == "initial":
         pin["document_id"] = _save(j, pin["source_id"])
     else:
-        j.summary("研究文档与版本")
+        j.click("研究文档与版本", j.scope("研究库导航"))
+        j.wait("""return !!document.querySelector('[aria-label="研究编辑区"] details.research-document-tools[open]');""")
         j.click("刷新文档列表")
         j.list_button(TITLE + " · 版本 1", "更多文档", j.scope("研究文档列表"))
-        j.click("证据对比 (1)")
+        _evidence(j, 1)
     j.text("已保存版本的引文快照", VALUE)
     j.click("重新核验引文定位", j.scope("已保存版本的引文快照"))
     j.text("已保存版本的引文快照", "引文定位仍有效")
@@ -123,7 +155,7 @@ def run(j, stage):
     j.text("原件单元格", ADDRESS)
     j.text("原件单元格", DISPLAY_ADDRESS)
     j.text("原件单元格", VALUE)
-    j.ui.reveal_selector(j.scope("原件单元格") + "/pre")
+    _reveal_cell(j)
     j.screenshot(f"installed-ods-{stage}.png")
     pin[stage] = _receipt(j, pin)
     if stage == "restart":

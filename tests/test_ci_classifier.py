@@ -399,6 +399,15 @@ def test_mobile_public_provenance_and_classroom_vendor_are_classified() -> None:
         "mobile/check-lifecycle.mjs",
         "mobile/package.json",
         "mobile/evidence/p0-windows.json",
+        "mobile/ASSET-PROVENANCE.json",
+        "mobile/desktop-appearance-assets.json",
+        "mobile/assets/arch.webp",
+        "mobile/assets/city.webp",
+        "mobile/assets/lake.webp",
+        "mobile/assets/leaf.webp",
+        "mobile/assets/night.webp",
+        "mobile/assets/sea.webp",
+        "mobile/assets/wave.webp",
     ):
         plan = _classify([path])
         assert plan["matched_classes"] == ["mobile-companion"], path
@@ -429,7 +438,8 @@ def test_mobile_public_provenance_and_classroom_vendor_are_classified() -> None:
         ), path
 
     # The class is path-scoped, not a whole-directory escape hatch.
-    for path in ("mobile/unreviewed-data.bin", "frontend/public/unreviewed-runtime.js"):
+    for path in ("mobile/unreviewed-data.bin", "mobile/assets/unreviewed.webp",
+                 "mobile/unreviewed.json", "frontend/public/unreviewed-runtime.js"):
         plan = _classify([path])
         assert plan["unknown_paths"] == [path], path
         assert "full-qualification" not in plan["required_gates"], path

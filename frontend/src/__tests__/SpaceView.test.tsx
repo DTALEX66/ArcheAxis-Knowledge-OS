@@ -17,6 +17,7 @@ vi.mock("../spaces/AiAssetsSpace", () => ({ AiAssetsSpace: () => <div>WEB-ai-ass
 vi.mock("../spaces/ExchangeSpace", () => ({ ExchangeSpace: () => <div>WEB-exchange</div> }));
 vi.mock("../spaces/SettingsSpace", () => ({ SettingsSpace: () => <div>WEB-settings</div> }));
 vi.mock("../spaces/CanonicalLibrarySpace", () => ({ CanonicalLibrarySpace: () => <div>CANON-library</div> }));
+vi.mock("../spaces/CanonicalExchangeSpace",()=>({CanonicalExchangeSpace:()=><div>CANON-exchange</div>}));
 vi.mock("../spaces/CanonicalKnowledgeSpace", () => ({ CanonicalKnowledgeSpace: () => <div>CANON-knowledge</div> }));
 vi.mock("../spaces/CanonicalResearchSpace",()=>({CanonicalResearchSpace:({onReadSource}:{onReadSource?:(target:{source_id:string;source_revision:string;sha256:string})=>void})=><button onClick={()=>onReadSource?.({source_id:"derived-public",source_revision:"a".repeat(64),sha256:"a".repeat(64)})}>在阅读页整理此来源</button>}));
 vi.mock("../spaces/CanonicalLearningSpace", () => ({ CanonicalLearningSpace: () => <div>CANON-learning</div> }));
@@ -28,7 +29,10 @@ vi.mock("../spaces/CanonicalLearningJourneySpace", () => ({ CanonicalLearningJou
 const noop = () => {};
 const props = { onInspect: noop, onNavigate: noop };
 const recovery=vi.hoisted(()=>({value:null as null|{state:{pending_reviews:Record<string,{item_key:string}>};server?:{workspace_id:string;restore_epoch:string}}}));
-vi.mock("../presentation/useCoreWorkingState",()=>({useOptionalCoreWorkingState:()=>recovery.value}));
+vi.mock("../presentation/useCoreWorkingState",async importOriginal=>({
+  ...await importOriginal<typeof import("../presentation/useCoreWorkingState")>(),
+  useOptionalCoreWorkingState:()=>recovery.value,
+}));
 vi.mock("../spaces/CanonicalTeachingSpace",()=>({CanonicalTeachingSpace:({initialItemKey}:{initialItemKey?:string})=><div>TEACHING {initialItemKey??"unselected"}</div>}));
 vi.mock("../spaces/CanonicalControlledAiSpace",()=>({CanonicalControlledAiSpace:({initialLearningItemKey}:{initialLearningItemKey?:string})=><div>CONTROLLED-AI {initialLearningItemKey??"unselected"}</div>}));
 it("restores the unique frozen review identity through the actual page 12 route",()=>{
@@ -136,7 +140,7 @@ describe("SpaceView routing", () => {
     webMode();
     render(<SpaceView spaceId="settings" {...props} />);
     expect(screen.queryByText("WEB-settings")).not.toBeInTheDocument();
-    expect(screen.getByText("CANON-capabilities")).toBeInTheDocument();
+    expect(screen.getByRole("tab",{name:"模型与连接"})).toBeInTheDocument();
   });
 
   it("routes library to the canonical library surface inside the Tauri shell", () => {
@@ -146,21 +150,23 @@ describe("SpaceView routing", () => {
     expect(screen.queryByText("WEB-library")).not.toBeInTheDocument();
   });
 
-  it("routes intake and exchange to the canonical library surface and vault/evidence/ai-assets to canonical knowledge in Tauri", () => {
+  it("normalizes every old space to its formal page in Tauri", () => {
     desktopMode();
     for (const id of ["intake", "exchange"] as const) {
       const { unmount } = render(<SpaceView spaceId={id} {...props} />);
-      expect(screen.getByText("CANON-library")).toBeInTheDocument();
+      expect(screen.getByText("CANON-exchange")).toBeInTheDocument();
+      expect(document.querySelector(".space-view")).toHaveAttribute("data-space-page","16");
       unmount();
     }
-    for (const id of ["vault", "evidence", "ai-assets"] as const) {
+    for (const [id,page] of [["vault","02"],["evidence","20"],["ai-assets","13"]] as const) {
       const { unmount } = render(<SpaceView spaceId={id} {...props} />);
-      expect(screen.getByText("CANON-knowledge")).toBeInTheDocument();
+      expect(document.querySelector(".space-view")).toHaveAttribute("data-space-page",page);
+      expect(screen.queryByText("CANON-knowledge")).not.toBeInTheDocument();
       unmount();
     }
   });
 
-  it("routes workspace to the actual workspace and settings to capability status", () => {
+  it("routes workspace to the actual workspace and settings to formal preferences", () => {
     desktopMode();
     const workspace = render(<SpaceView spaceId="workspace" {...props} />);
     expect(screen.getByText("CANON-workspace")).toBeInTheDocument();
@@ -168,7 +174,7 @@ describe("SpaceView routing", () => {
     workspace.unmount();
 
     render(<SpaceView spaceId="settings" {...props} />);
-    expect(screen.getByText("CANON-capabilities")).toBeInTheDocument();
+    expect(screen.getByRole("tab",{name:"模型与连接"})).toBeInTheDocument();
     expect(screen.queryByText("CANON-learning")).not.toBeInTheDocument();
   });
 });
@@ -177,18 +183,34 @@ describe("current settings plan route",()=>{
  it("mounts configuration and plans on page19 alongside existing recovery",async()=>{
   const user=userEvent.setup();
   render(<SpaceView spaceId="settings" uiPageId="19" {...props}/>);
-  const models=screen.getByRole("tab",{name:"模型与匹配"});
+  const models=screen.getByRole("tab",{name:"模型与连接"});
   await user.click(models);
   expect(models).toHaveAttribute("aria-selected","true");
   expect(screen.getByRole("button",{name:"读取模型配置"})).toBeInTheDocument();
+  await user.click(screen.getByText("本机服务与下载计划",{selector:"summary"}));
+  expect(screen.getByRole("button",{name:"读取配置与部署计划"})).toBeVisible();
   const extensions=screen.getByRole("tab",{name:"扩展与插件"});
   await user.click(extensions);
   expect(extensions).toHaveAttribute("aria-selected","true");
   expect(models).toHaveAttribute("aria-selected","false");
-  expect(screen.getByRole("button",{name:"读取配置与部署计划"})).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"读取配置与部署计划"})).not.toBeInTheDocument();
  });
  it("keeps capability detail and catalogs free of settings configuration forms",()=>{
   render(<SpaceView spaceId="settings" uiPageId="17" {...props}/>);
   expect(screen.queryByRole("button",{name:"读取配置与部署计划"})).not.toBeInTheDocument();
  });
+});
+
+it("keeps the exchange business surface in one scroll owner and hands off collaboration to the global entry", () => {
+  render(<div className="dock-business-host" data-testid="business-host">
+    <SpaceView {...props} spaceId="exchange" uiPageId="16"/>
+  </div>);
+  const owner=screen.getByTestId("business-host");
+  const task=screen.getByRole("region",{name:"互通工作区"});
+  expect(owner).toContainElement(task);
+  expect(task).toContainElement(screen.getByText("CANON-exchange"));
+  expect(task.children).toHaveLength(1);
+  expect(screen.queryByText("项目交接资料")).toBeNull();
+  expect(screen.queryByRole("button",{name:"预览跨项目引用"})).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

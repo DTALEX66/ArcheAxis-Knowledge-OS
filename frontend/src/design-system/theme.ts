@@ -1,5 +1,6 @@
-// Owner-selected horizontal artwork. Both themes use the original vector bytes.
-import brandMark from "../assets/brand/AAOS-2.svg";
+// The two owner-supplied transparent PNGs are shared by the live shell and P19.
+import brandMark from "../assets/brand/AAOS-Lockup.png";
+import brandIcon from "../assets/brand/AAOS-Icon.png";
 
 export const AAOS_THEMES = [
   { id: "black", label: "深邃黑" },
@@ -14,7 +15,12 @@ export const AAOS_THEME_REGISTRY = {
   white: { id: "white", brandMark },
 } as const satisfies Record<AaosThemeId, { id: AaosThemeId; brandMark: string }>;
 
-export const BRAND_MARK_SLOT = { width: 592, height: 174 } as const;
+const brandLockup = { src: brandMark, width: 1772, height: 557 } as const;
+const brandSymbol = { src: brandIcon, width: 639, height: 545 } as const;
+
+export function brandArtwork(collapsed: boolean) {
+  return collapsed ? brandSymbol : brandLockup;
+}
 
 const PREFERENCE_KEY = "aaos.ui.theme.v1";
 
@@ -25,9 +31,14 @@ export function readThemeMode(storage?: Pick<Storage, "getItem">): ThemePreferen
   try {
     const stored = (storage ?? globalThis.localStorage)?.getItem(PREFERENCE_KEY);
     if (stored === "black" || stored === "system") return stored;
+    if (stored === "white") return stored;
   } catch {
     // Private browsing and embedded WebViews may reject localStorage access.
   }
+  // Windows desktop starts with the selected charcoal glass and silver palette.
+  // Never write a default back to the profile or change the web/mobile fallback.
+  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window &&
+      /\bWindows\b/i.test(window.navigator.userAgent)) return "black";
   return "white";
 }
 

@@ -9,6 +9,7 @@ const mock = vi.hoisted(() => ({ call:vi.fn(), working:null as any }));
 vi.mock("../api/core",()=>({coreCommand:mock.call}));
 vi.mock("../presentation/useCoreWorkingState",()=>({useOptionalCoreWorkingState:()=>mock.working}));
 import { DeepTutorLearningPanel } from "../components/DeepTutorLearningPanel";
+import { LearningDocumentDialog } from "../spaces/LearningDocumentDialog";
 import { DeepTutorJourneySession, journeyEditor, journeyIdentity, snapshot } from "../presentation/deepTutorJourney";
 import { sha256 } from "../presentation/exchangeProof";
 
@@ -91,6 +92,32 @@ beforeEach(()=>{
 async function journal(){const session=new DeepTutorJourneySession(snapshot(material),scope,mock.call);await session.load();await session.save();return session;}
 
 describe("new material teaching UI recovery boundaries",()=>{
+  it("P23 reads the imported question only through the redacted projection without review, grading or grants",async()=>{
+    const saved=await journal();
+    await saved.act("import_practice","",{source_id:guideSource.source_id,sha256:guideSource.source_revision,format:"json",row:1});
+    const pin=saved.value.question!,row=documents.get(pin.document_id)!;
+    const request={kind:"document" as const,page:"06",category:"question",row};
+    let changed=true;
+    mock.call.mockClear().mockImplementation(async(op,payload)=>{
+      const view=await transport(op,payload);
+      return {...view,question_status:"current",source_snapshot_status:"current",provider_executed:false,
+        authorization_effect:"none",question_document:changed?snapshot(material):pin};
+    });
+    const onReturn=vi.fn(),panel=render(<LearningDocumentDialog request={request} onReturn={onReturn}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法核对所选练习题");
+    expect(screen.queryByText(guideQuestion.question)).toBeNull();
+    changed=false;
+    fireEvent.click(screen.getByRole("button",{name:"重新核对"}));
+    const detail=await screen.findByRole("article",{name:"固定题目"});
+    expect(detail).toHaveTextContent(guideQuestion.question);
+    expect(detail).toHaveTextContent(/A\s*2/);
+    expect(detail).not.toHaveTextContent(/private_answer|A,B|参考答案|解析/);
+    expect(mock.call.mock.calls).toEqual([pin,pin].map(question_document=>["learning_deeptutor_question_view",{body:{question_document}}]));
+    mock.working.server.restore_epoch="restored";
+    panel.rerender(<LearningDocumentDialog request={request} onReturn={onReturn}/>);
+    expect(screen.queryByText(guideQuestion.question)).toBeNull();
+    expect(mock.call).toHaveBeenCalledTimes(2);
+  });
   it("binds confirmed feedback to the selected existing item and opens that pinned review on request",async()=>{
     const relatedMaterial={...material,editor_json:{type:"doc",content:[],attrs:{archeaxis_relations:{
       schema:"archeaxis.relations/v1",relations:[{id:"material_review",kind:"related",target:{kind:"knowledge",knowledge_id:"knowledge_existing"}}],

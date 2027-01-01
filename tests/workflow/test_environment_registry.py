@@ -375,3 +375,81 @@ def test_ocr_preserves_old_sample_link(tmp_path, monkeypatch):
         'env': {'TESSDATA_PREFIX': str(tessdata)}})
     assert level == 'RESULT_VERIFIED'
     assert target.read_bytes() == old.read_bytes() == b'untouched'
+
+
+def _winerror_448() -> OSError:
+    err = OSError('untrusted mount point')
+    err.winerror = 448
+    return err
+
+
+def test_registry_untrusted_mount_points_fail_closed_without_aborting(tmp_path: Path, monkeypatch):
+    from scripts.workflow import environment_registry as registry
+
+    base = tmp_path / 'external'
+    base.mkdir()
+    fallback = base / 'tools' / 'python.exe'
+    fallback.parent.mkdir(parents=True)
+    fallback.write_bytes(b'fixture binary')
+    bad = base / 'current'
+    real_resolve = Path.resolve
+    real_is_file = Path.is_file
+
+    def fake_resolve(self, strict=False):
+        if 'current' in self.parts:
+            raise _winerror_448()
+        return real_resolve(self, strict=strict)
+
+    def fake_is_file(self):
+        if 'current' in self.parts or 'untrusted-dir' in self.parts:
+            raise _winerror_448()
+        return real_is_file(self)
+
+    monkeypatch.setattr(Path, 'resolve', fake_resolve)
+    monkeypatch.setattr(Path, 'is_file', fake_is_file)
+
+    assert registry._inside(base, 'current/python.exe') is None
+    assert registry.sibling_root(base, {'sib': '../current'}, 'sib') is None
+
+    entry = {'external_paths': ['current/python.exe', 'tools/python.exe']}
+    assert registry._external_path(entry, base) == str(fallback)
+    assert registry._declared_relative(entry, base) == 'tools/python.exe'
+
+    env_entry = {
+        'required_env': {
+            'TESSDATA_PREFIX': 'untrusted-dir',
+            'RUSTUP_HOME': 'tools',
+        }
+    }
+    env = registry.required_environment(env_entry, base, None)
+    assert 'TESSDATA_PREFIX' not in env
+    assert env['RUSTUP_HOME'] == str(real_resolve(base / 'tools'))
+
+    # _probe_path_exists must report UNAVAILABLE rather than raising on untrusted path.
+    level, _, evidence = registry._probe_path_exists(
+        {'external_paths': ['current/python.exe']}, {'base': base})
+    assert level == registry.UNAVAILABLE
+    assert evidence['checked'][0]['exists'] is False
+
+
+def test_index_builder_untrusted_mount_points_record_exists_false(tmp_path: Path, monkeypatch):
+    import importlib.util
+
+    root_dir = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        'builder_untrusted_test', root_dir / 'scripts/environment/build_external_resources_index.py')
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+
+    real_resolve = Path.resolve
+
+    def fake_resolve(self, strict=False):
+        if 'current' in self.parts:
+            raise _winerror_448()
+        return real_resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, 'resolve', fake_resolve)
+    candidate, exists = builder.resolve('current/python.exe', tmp_path)
+    assert candidate == str(tmp_path / 'current/python.exe')
+    assert exists is False
+    assert builder.sibling_roots(tmp_path, {'sibling_roots': {'models': '../current'}}) == {}

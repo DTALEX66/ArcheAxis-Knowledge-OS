@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Extension, Node, type JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, Selection as EditorSelection } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import StarterKit from "@tiptap/starter-kit";
 import { ApiError } from "../api/client";
 import { DocumentJournalError } from "../presentation/documentSaveStage";
 import "./DocumentConflictComparison.css";
 import "./document-selection-actions.css";
+import { Bold, Redo2, Undo2 } from "lucide-react";
+import { MotionCue } from "./MotionCue";
 import {DocumentSnapshot} from "./DocumentSnapshot";
 
 export type DocumentConflictRead = {
@@ -110,8 +112,9 @@ export function encodeEditorContent(content: JSONContent): JSONContent {
   return { ...node, ...(Object.keys(merged).length ? { attrs: merged } : {}), ...(content.content ? { content: content.content.map(encodeEditorContent) } : {}) };
 }
 
-export function DocumentEditor({ content, version, documentTitle, writePaused, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate }: {
+export function DocumentEditor({ content, version, documentTitle, writePaused, manualSaveOnly = false, onSave, onReadConflict, onRetryWorkingState, onDirtyChange, onDraftChange, onCreateReference, onReferenceActivate }: {
   content: JSONContent;
+  manualSaveOnly?: boolean;
   version: number;
   onSave: (content: JSONContent, expectedVersion: number) => Promise<{ content: JSONContent; version: number; workingStateConfirmed?:boolean }>;
   onRetryWorkingState?:()=>Promise<boolean>;
@@ -123,8 +126,9 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
   onCreateReference?: () => Promise<JSONContent>;
   onReferenceActivate?: (attributes: Record<string, unknown>) => void;
 }) {
-  const [status, setStatus] = useState("已保存");
+  const [status, setStatus] = useState(manualSaveOnly && version === 1 ? "演示样本，尚未保存" : "已保存");
   const [failure, setFailure] = useState(false);
+  const [savePhase, setSavePhase] = useState<"rest"|"working"|"confirmed">("rest");
   const [changes, setChanges] = useState(0);
   const composing = useRef(false);
   const saving = useRef(false);
@@ -176,6 +180,9 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         return true;
       },
     },
+    onCreate({ editor }) {
+      if (manualSaveOnly) editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    },
     onUpdate({ editor, transaction }) {
       // Tiptap's trailing-node/identity plugins may append document changes to a
       // selection, focus or initialization transaction. Those are not user
@@ -187,6 +194,7 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
       journalPending.current=false;
       setStatus(blocked.current==="conflict"?"版本冲突：草稿仍保留；请比较后明确决定。":blocked.current==="permission"?"身份拒绝：草稿仍保留；不会自动重试正文。":blocked.current==="journal"?"工作草稿保全待核对；输入仍保留，正文不会自动重试。":"尚未保存");
       setFailure(Boolean(blocked.current));
+      setSavePhase("rest");
       setChanges((value) => value + 1);
       callbacks.current.onDirtyChange?.(true);
     },
@@ -204,6 +212,7 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
     const sent = encodeEditorContent(editor.getJSON());
     if(resolvedVersion===undefined&&acknowledgedContent.current===JSON.stringify(sent))return;
     saving.current = true;
+    setSavePhase("working");
     setStatus("正在保存…");
     try {
       const saved = await callbacks.current.onSave(sent, currentVersion.current);
@@ -218,7 +227,28 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         callbacks.current.onDirtyChange?.(true);return;
       }
       if (JSON.stringify(encodeEditorContent(editor.getJSON())) === JSON.stringify(sent)) {
-        editor.commands.setContent(decodeEditorContent(saved.content), { emitUpdate: false });
+        // An acknowledgment is not an edit. Replacing the whole document on
+        // every autosave puts the cursor at its end and breaks subsequent undo.
+        // Compare schema nodes so reordered JSON keys do not reset the editor.
+        const accepted = decodeEditorContent(saved.content);
+        const fromCore = editor.schema.nodeFromJSON(accepted);
+        if (!fromCore.eq(editor.schema.nodeFromJSON(decodeEditorContent(sent)))) {
+          // Preserve Core's normalized block identities. Restore the selection
+          // as it is *now*, since the user may have moved while awaiting save.
+          const { selection, storedMarks } = editor.state;
+          editor.chain().setContent(accepted, { emitUpdate: false }).command(({tr}) => {
+            tr.setMeta("addToHistory", false);
+            try {
+              tr.setSelection(EditorSelection.fromJSON(tr.doc, selection.toJSON()));
+            } catch {
+              tr.setSelection(EditorSelection.near(tr.doc.resolve(Math.min(selection.head, tr.doc.content.size))));
+            }
+            if (storedMarks && tr.selection.empty) tr.setStoredMarks(storedMarks);
+            return true;
+          }).run();
+          acknowledgedContent.current=JSON.stringify(encodeEditorContent(editor.getJSON()));
+        }
+        setSavePhase("confirmed");
         setStatus("已保存");
         setFailure(false);
         callbacks.current.onDirtyChange?.(false);
@@ -240,7 +270,10 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         } else setStatus("草稿尚未保存；内容仍保留，请重试。版本冲突时请先保留当前文字。");
         setFailure(true);
       }
-    } finally { saving.current = false; }
+    } finally {
+      saving.current = false;
+      if (mounted.current) setSavePhase(phase=>phase==="working"?"rest":phase);
+    }
   }
   async function readConflict() {
     if(!editor||!callbacks.current.onReadConflict||comparisonFlight.current||saving.current)return;
@@ -280,12 +313,12 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
     finally { citing.current = false; }
   }
   useEffect(() => {
-    if (!changes) return;
+    if (!changes || manualSaveOnly) return;
     saveTimer.current = window.setTimeout(() => { saveTimer.current=null;if (!composing.current&&!blocked.current) void save(); }, 900);
     return () => {if(saveTimer.current!==null){window.clearTimeout(saveTimer.current);saveTimer.current=null;}};
     // Editor identity and callbacks are stable refs; updates debounce committed input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [changes]);
+  }, [changes, manualSaveOnly]);
   function formatSelected(mark:"bold"|"italic") {
     if (!editor || callbacks.current.writePaused || composing.current || saving.current
       || editor.state.selection.empty || editor.view.dom.closest('[hidden],[inert],[aria-hidden="true"]')) return;
@@ -295,14 +328,16 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
   return <section className="document-editor" aria-label="文档草稿编辑器" data-context-surface="document-editor"
     ref={element => { element?.toggleAttribute("inert", Boolean(writePaused)); }}>
     <nav aria-label="草稿工具栏">
-      <button type="button" onClick={() => editor?.chain().focus().toggleBold().run()}>加粗</button>
-      <button type="button" data-context-command="undo" onClick={() => editor?.chain().focus().undo().run()}>撤销</button>
-      <button type="button" data-context-command="redo" onClick={() => editor?.chain().focus().redo().run()}>重做</button>
-      <button type="button" data-guide="document-save" data-context-command="save" disabled={journalPending.current||blocked.current==="conflict"} onClick={() => void save()}>保存草稿</button>
+      <button type="button" className="document-format" title="加粗" onClick={() => editor?.chain().focus().toggleBold().run()}><Bold aria-hidden size={16}/><span>加粗</span></button>
+      <button type="button" className="document-format" title="撤销" data-context-command="undo" onClick={() => editor?.chain().focus().undo().run()}><Undo2 aria-hidden size={16}/><span>撤销</span></button>
+      <button type="button" className="document-format" title="重做" data-context-command="redo" onClick={() => editor?.chain().focus().redo().run()}><Redo2 aria-hidden size={16}/><span>重做</span></button>
+      <button type="button" data-guide="document-save" data-context-command="save" disabled={journalPending.current||blocked.current==="conflict"} aria-busy={savePhase==="working" || undefined} onClick={() => void save()}>
+        <MotionCue kind="feedback" phase={savePhase==="working"?savePhase:failure?"attention":savePhase}/>保存草稿
+      </button>
       {journalPending.current&&onRetryWorkingState?<button type="button" onClick={()=>void retryJournal()}>仅核对工作草稿保全</button>:null}
       {onCreateReference ? <button type="button" data-context-command="cite" onClick={() => void cite()}>引用当前页</button> : null}
     </nav>
-    <div onCompositionStart={() => { composing.current = true; editor?.commands.setMeta("documentSelectionMenu","hide"); }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
+    <div className="document-editor-input" onCompositionStart={() => { composing.current = true; editor?.commands.setMeta("documentSelectionMenu","hide"); }} onCompositionEnd={() => { composing.current = false; setChanges((value) => value + 1); }}>
       <EditorContent editor={editor} />
       {editor&&!writePaused?<BubbleMenu editor={editor} pluginKey="documentSelectionMenu" updateDelay={0}
         className="document-selection-actions" role="group" aria-label="选中文字操作"
@@ -327,6 +362,10 @@ export function DocumentEditor({ content, version, documentTitle, writePaused, o
         <button type="button" onClick={()=>void save(comparison.current.version)}>{mergeMode?"明确采用合并稿并按已比较版本保存":"明确保留本稿并按已比较版本保存"}</button>
       </>:null}
     </section>:null}
-    <p className="document-save-status" role={failure ? "alert" : "status"}>正文{documentTitle ? `「${documentTitle}」` : ""}：{status} · 当前已保存版本 {currentVersion.current}</p>
+    <p className="document-save-status" role={failure ? "alert" : "status"}>
+      正文{documentTitle && (blocked.current==="conflict" && onReadConflict
+        ? <span className="aaos-sr-only">「{documentTitle}」</span>
+        : `「${documentTitle}」`)}：{status}{(!manualSaveOnly || currentVersion.current > 1) && <> · 当前已保存版本 {currentVersion.current}</>}
+    </p>
   </section>;
 }

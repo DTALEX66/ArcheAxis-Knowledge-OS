@@ -2,6 +2,9 @@ import { webcrypto } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ApiError } from "../api/client";
+import { useEffect } from "react";
+import { CoreReadingPlaceProvider, useCoreReadingPlace } from "../presentation/useCoreReadingPlace";
+import type { ReadingSnapshot } from "../presentation/coreReadingPlace";
 import { CanonicalLearningSpace } from "../spaces/CanonicalLearningSpace";
 import { useLearningStart } from "../spaces/useLearningStart";
 import { OpenMaicScenePanel } from "../components/OpenMaicScenePanel";
@@ -60,7 +63,7 @@ function noWrite(){
   expect(io.call.mock.calls.every(([op])=>["documents_list","document_version","document_get","learning_items","assessment_get","course_openmaic_package_projection"].includes(op))).toBe(true);
   expect(io.practice).not.toHaveBeenCalled();expect(io.review).not.toHaveBeenCalled();
 }
-beforeEach(()=>{Object.defineProperty(globalThis,"crypto",{value:webcrypto,configurable:true});vi.clearAllMocks();});
+beforeEach(()=>{Object.defineProperty(globalThis,"crypto",{value:webcrypto,configurable:true});vi.clearAllMocks();io.working.status="ready";io.working.server={workspace_id:"workspace_r469",restore_epoch:"one",recovery_requires_confirmation:false};});
 it.each(["restricted","unavailable","pending"] as const)("a verified saved lecture survives its unrelated %s exercise queue",async queue=>{
   await serve(queue,"none");render(<Journey/>);const resume=await screen.findByRole("button",{name:"继续听课"});
   if(queue==="unavailable")expect(screen.getByText(/复习队列未能读取/)).toBeVisible();
@@ -85,4 +88,104 @@ it("ordinary explicit historical inspection may show the stored lesson even if i
   expect(await screen.findByRole("article",{name:"固定版本课件"})).toBeVisible();
   expect(screen.queryByText("已打开固定场景版本与保存的阅读位置。")).toBeNull();
   expect(io.call.mock.calls.filter(([op,p])=>op==="document_version"&&p.document_id===source.document_id)).toEqual([]);noWrite();
+});
+
+const fixedLabel="打开固定版本（不恢复原位置）";
+const fixedDoc={kind:"document" as const,document_id:"fixed_old_doc",version:1,content_sha256:"b".repeat(64),block_id:"old_block"};
+const fixedSource={kind:"source" as const,source_id:"fixed_old_source",source_revision:"a".repeat(64),anchor_id:"old_anchor"};
+function scopedReading(status:ReadingSnapshot["status"],place:ReadingSnapshot["place"],locator:ReadingSnapshot["locator"]=null):ReadingSnapshot{
+  return {workspace_id:io.working.server.workspace_id,restore_epoch:io.working.server.restore_epoch,revision:1,status,place,
+    saved_at:"2026-12-28T00:00:00Z",locator};
+}
+function FixedJourney({sourceOpener=true,documentOpener=true}:{sourceOpener?:boolean;documentOpener?:boolean}){
+ const reading=useCoreReadingPlace(),session=reading?.session;
+ const {workspace_id,restore_epoch}=io.working.server;
+ useEffect(()=>{session?.setScope({workspace_id,restore_epoch});return()=>session?.setScope(null);},[session,workspace_id,restore_epoch]);
+ const s=useLearningStart({enabled:true,page:"06",hasCourses:false,onOpenPage:io.route,
+   onReadSource:sourceOpener?io.route:undefined,onOpenReference:documentOpener?io.route:undefined});
+ return <CanonicalLearningSpace overview={{...s.next,onPractice:io.practice,onReview:io.review}}/>;
+}
+function serveFixed(snapshot:ReadingSnapshot,docResult?:unknown){
+ io.call.mockImplementation(async(op:string)=>{
+  if(op==="reading_place_read")return snapshot;
+  if(op==="documents_list")return {documents:[],next_cursor:null};
+  if(op==="learning_items")return {items:[]};
+  if(op==="document_version"){
+    if(docResult instanceof Error)throw docResult;return docResult;
+  }
+  throw Error("unexpected operation: "+op);
+ });
+}
+function fixedScope(){io.working.server={workspace_id:"f".repeat(32),restore_epoch:"initial",recovery_requires_confirmation:false};}
+function noFixedWrites(){
+ expect(io.call.mock.calls.every(([op])=>["reading_place_read","documents_list","learning_items","document_version"].includes(op))).toBe(true);
+ expect(io.practice).not.toHaveBeenCalled();expect(io.review).not.toHaveBeenCalled();
+}
+it.each(["fixed_only","locator_invalid"] as const)("P06 allows explicit fixed original inspection for %s without changing the saved place",async status=>{
+ fixedScope();const snapshot=scopedReading(status,fixedSource);serveFixed(snapshot);io.route.mockReturnValue(true);
+ render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ const fixed=await screen.findByRole("button",{name:fixedLabel});
+ expect(screen.getByRole("button",{name:"重新核对"})).toBeVisible();
+ expect(screen.queryByRole("button",{name:"继续学习"})).toBeNull();
+ expect(io.route).not.toHaveBeenCalled();fireEvent.click(fixed);
+ expect(io.route).toHaveBeenCalledTimes(1);
+ expect(io.route).toHaveBeenCalledWith({source_id:fixedSource.source_id,source_revision:fixedSource.source_revision,sha256:fixedSource.source_revision,originalOnly:true});
+ expect(snapshot.place).toEqual(fixedSource);noFixedWrites();
+});
+it("P06 missing paragraph permits only the verified historical document without block restoration",async()=>{
+ fixedScope();const snapshot=scopedReading("resumable",fixedDoc,{type:"paragraph",paragraph:2,block_id:fixedDoc.block_id});
+ serveFixed(snapshot,{document_id:fixedDoc.document_id,version:1,content_sha256:fixedDoc.content_sha256,title:"已核对旧正文",blocks:[]});
+ render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ const fixed=await screen.findByRole("button",{name:fixedLabel});
+ expect(io.call).toHaveBeenCalledWith("document_version",{document_id:fixedDoc.document_id,version:1});
+ expect(io.route).not.toHaveBeenCalled();fireEvent.click(fixed);
+ expect(io.route).toHaveBeenCalledWith({kind:"document",document_id:fixedDoc.document_id,version:1},fixedDoc.content_sha256);
+ expect(snapshot.place).toEqual(fixedDoc);noFixedWrites();
+});
+it.each([403,503])("P06 refuses a fixed fallback when the original read is denied or unconfirmed (%s)",async status=>{
+ fixedScope();serveFixed(scopedReading("resumable",fixedDoc,{type:"paragraph",paragraph:2,block_id:fixedDoc.block_id}),new ApiError(status,"refusal"));
+ render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ await screen.findByRole("button",{name:"重新核对"});
+ expect(screen.queryByRole("button",{name:fixedLabel})).toBeNull();expect(io.route).not.toHaveBeenCalled();noFixedWrites();
+});
+it("P06 requires the correct opener; a refused opening retains the retry and original location",async()=>{
+ fixedScope();const snapshot=scopedReading("fixed_only",fixedSource);serveFixed(snapshot);io.route.mockReturnValue(false);
+ const view=render(<CoreReadingPlaceProvider><FixedJourney sourceOpener={false}/></CoreReadingPlaceProvider>);
+ await screen.findByRole("button",{name:"重新核对"});
+ expect(screen.queryByRole("button",{name:fixedLabel})).toBeNull();
+ view.rerender(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ fireEvent.click(await screen.findByRole("button",{name:fixedLabel}));
+ expect(await screen.findByText("暂时无法打开固定原件，已保留原位置。")).toBeVisible();
+ expect(screen.queryByRole("button",{name:fixedLabel})).toBeNull();
+ expect(screen.getByRole("button",{name:"重新核对"})).toBeVisible();
+ expect(snapshot.place).toEqual(fixedSource);noFixedWrites();
+});
+it("P06 invalidates a fixed-only fallback when the work area changes before the next read completes",async()=>{
+ fixedScope();const snapshot=scopedReading("fixed_only",fixedSource);serveFixed(snapshot);
+ const view=render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ const old=await screen.findByRole("button",{name:fixedLabel});
+ const before=io.call.mock.calls.length;
+ const implement=io.call.getMockImplementation()!;
+ io.call.mockImplementation(async(op:string,p:unknown)=>op==="reading_place_read"?new Promise(()=>{}):implement(op,p));
+ io.working.server={workspace_id:"e".repeat(32),restore_epoch:"initial",recovery_requires_confirmation:false};
+ view.rerender(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ expect(screen.queryByRole("button",{name:fixedLabel})).toBeNull();
+ fireEvent.click(old);expect(io.route).not.toHaveBeenCalled();
+ expect(io.call.mock.calls.slice(before).some(([op])=>op==="source_get"||op==="document_version")).toBe(false);
+ noFixedWrites();
+});
+
+it.each(["loading","recovery","blocked"])("P06 fixed-only action stays unavailable while work state is %s",async status=>{
+ fixedScope();serveFixed(scopedReading("fixed_only",fixedSource));io.working.status=status;
+ const view=render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ await screen.findByRole("button",{name:"重新核对"});
+ expect(screen.queryByRole("button",{name:fixedLabel})).toBeNull();
+ expect(io.route).not.toHaveBeenCalled();noFixedWrites();view.unmount();
+});
+
+it("P06 verified workspace with failed position offers new library navigation without replacing the old pin",async()=>{
+ fixedScope();const snapshot=scopedReading("fixed_only",fixedSource);serveFixed(snapshot);io.route.mockReturnValue(true);
+ render(<CoreReadingPlaceProvider><FixedJourney/></CoreReadingPlaceProvider>);
+ const btn=await screen.findByRole("button",{name:"从资料库开始新学习（保留原位置）"});fireEvent.click(btn);
+ expect(io.route).toHaveBeenCalledWith("02");expect(screen.getByRole("button",{name:"重新核对"})).toBeVisible();expect(snapshot.place).toEqual(fixedSource);noFixedWrites();
 });

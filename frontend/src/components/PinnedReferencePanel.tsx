@@ -1,5 +1,5 @@
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { coreCommand } from "../api/core";
 import type { DocumentDto, KnowledgeDto, OriginalDto, SourceDto, AnchorResolutionDto } from "../api/generated/core-contract";
 import type { ObjectReference } from "../api/generated/research-contract";
@@ -10,7 +10,7 @@ import { transformSelection } from "../presentation/fixedTransformExcerpt";
 import { MediaReader } from "./MediaReader";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { failureMessage, stateLabel } from "../presentation/labels";
-import { KnowledgeCurrentnessNotice } from "./KnowledgeCurrentnessNotice";
+import { KnowledgeCurrentnessNotice, type Currentness } from "./KnowledgeCurrentnessNotice";
 import { DocumentBacklinks } from "./DocumentBacklinks";
 const PdfReader = lazy(() => import("./PdfReader").then(m => ({ default: m.PdfReader })));
 type Original = { dto: OriginalDto; bytes: Uint8Array; text: string | null };
@@ -29,6 +29,20 @@ function OriginalView({ value }: { value: Original }) {
 
 type DocumentBlock = DocumentDto["blocks"][number];
 
+/** Read on from the verified block without fetching a newer document or
+ * overwriting the saved location. Embedded excerpts stay within their budget. */
+function FixedContinuation({blocks, start}:{blocks:DocumentBlock[];start:number}) {
+  const [limit,setLimit]=useState(24);
+  if(start<0 || start+1>=blocks.length)return null;
+  const end=Math.min(blocks.length,start+1+limit);
+  return <details className="fixed-continuation">
+    <summary>继续阅读此版本</summary>
+    {blocks.slice(start+1,end).map(block=>
+      <p key={block.block_id}>{block.text_projection}</p>)}
+    {end<blocks.length && <button type="button" onClick={()=>setLimit(value=>value+24)}>显示更多正文</button>}
+  </details>;
+}
+
 function headingRank(block: DocumentBlock): number | undefined {
   const level = (block.node_json as {attrs?: {level?: unknown}} | null)?.attrs?.level;
   return block.kind === "heading" && typeof level === "number" && Number.isInteger(level) && level >= 1 && level <= 6 ? level : undefined;
@@ -43,7 +57,7 @@ function fixedHeadingSection(blocks: DocumentBlock[], blockId: string): Document
   return blocks.slice(start, end < 0 ? blocks.length : end);
 }
 
-type PinnedReferenceProps = { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean;learningBack?:string };
+type PinnedReferenceProps = { reference:ObjectReference;onClose:()=>void;onOpenReference?:(reference:ObjectReference)=>void;expectedDocumentSha?:string;embedded?:boolean;headingSection?:boolean;learningBack?:string; learningKnowledgeActions?:(knowledge:KnowledgeDto,view:Currentness)=>ReactNode };
 
 function fixedReferenceIdentity(reference: ObjectReference, expectedDocumentSha?: string, headingSection = false, embedded = false) {
   const pin=reference.kind==="document" ? [reference.kind,reference.document_id,reference.version,reference.block_id??null] :
@@ -58,7 +72,7 @@ export function PinnedReferencePanel(props: PinnedReferenceProps) {
   const identity=fixedReferenceIdentity(props.reference,props.expectedDocumentSha,props.headingSection,props.embedded);
   return <PinnedReferenceContent key={identity} {...props}/>;
 }
-function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false, learningBack }: PinnedReferenceProps) {
+function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedDocumentSha, embedded = false, headingSection = false, learningBack, learningKnowledgeActions }: PinnedReferenceProps) {
   const region=useRef<HTMLElement>(null);
   const [excerpt, setExcerpt] = useState<SourceJourneyTarget>();
   const excerptButton = useRef<HTMLButtonElement>(null);
@@ -75,6 +89,8 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
   const pinnedBlock=reference.kind==="document" && reference.block_id
     ? document?.blocks.find(block=>block.block_id===reference.block_id)
     : undefined;
+  const canReadOn=!!expectedDocumentSha && !embedded && pinnedBlock?.kind==="paragraph" && !!pinnedBlock.text_projection.trim();
+  const paragraph=canReadOn ? document?.blocks.filter(block=>block.kind==="paragraph" && block.block_id && block.text_projection.trim()).indexOf(pinnedBlock) : undefined;
   useEffect(()=>{if (!embedded) {region.current?.focus();region.current?.scrollIntoView?.({block:"nearest"});}},[identity,embedded]);
   useEffect(()=>{
     const panel=region.current;
@@ -159,14 +175,19 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
     } catch(reason) {if(selection.current===generation){setSourceError(`来源暂时无法读取，当前引用仍保留。${failureMessage(reason)}`);setSourceErrorDetail(reason instanceof Error?{...reason,name:reason.name,message:reason.message}:reason);}}
     finally {if(selection.current===generation){sourceLock.current=false;setSourceBusy(false);}}
   }
+  const originalPreview = embedded && reference.kind === "source";
   return <aside ref={region} tabIndex={-1} className="ui-pinned-reference" aria-label={embedded ? "固定版本嵌入阅读" : "固定版本引用阅读"}>
-    <header>{embedded ? <h5>嵌入内容</h5> : <h2>{learningBack ? "直接阅读" : "引用对象"}</h2>}<button type="button" onClick={onClose}>{learningBack ?? (embedded ? "收起嵌入" : "关闭引用")}</button></header>
-    {!learningBack && <p>{embedded ? "固定版本只读快照；仅展开一层，嵌套嵌入仍保留为引用。" : "此处只读，研究和关系草稿仍保留。"}</p>}
+    <header>{embedded ? <h5>{originalPreview ? "附件原件" : headingSection ? "固定标题区段" : reference.kind === "document" && reference.block_id ? "指定段落" : "嵌入内容"}</h5> : <h2>{learningBack ? "直接阅读" : "引用对象"}</h2>}<button type="button" onClick={onClose}>{learningBack ?? (originalPreview ? "收起预览" : embedded ? "收起嵌入" : "关闭引用")}</button></header>
+    {!learningBack && <p>{originalPreview ? "只读 · 这里显示引用时的原件。" : embedded ? "只读 · 已固定版本，其他引用不会自动展开。" : "只读 · 正在查看固定版本，原有草稿不会改变。"}</p>}
     {loading?<p role="status">正在读取固定引用…</p>:error?<><p role="alert">{error}</p><RawReceiptButton label="引用读取错误详细信息" category="data" payload={errorDetail}/><button type="button" onClick={()=>setRetry(v=>v+1)}>重试引用</button></>:null}
     {document?<><h3>{documentDisplayTitle(document.title)} · 第 {document.version} 版</h3><details><summary>固定版本身份与内容指纹</summary><p>对象身份：<code>{document.document_id}</code></p><p>内容指纹：<code>{document.content_sha256}</code></p></details>
       {loaded?.section ? <section aria-label="固定标题区段"><h4>{loaded.section[0].text_projection}</h4>{loaded.section.slice(1).map(block =>
         <pre key={block.block_id}>{block.text_projection}</pre>
-      )}</section> : pinnedBlock ? <section aria-label="引用片段"><h4>引用片段</h4><pre ref={blockText}>{pinnedBlock.text_projection}</pre></section>:<pre>{document.text_projection}</pre>}
+      )}</section> : pinnedBlock ? <section aria-label="引用片段">
+        <h4>引用片段{paragraph!==undefined && paragraph>=0 ? " · 第 "+(paragraph+1)+" 段" : ""}</h4>
+        <pre ref={blockText}>{pinnedBlock.text_projection}</pre>
+        {canReadOn && <FixedContinuation blocks={document.blocks} start={document.blocks.indexOf(pinnedBlock)}/>}
+      </section>:<pre>{document.text_projection}</pre>}
       {document.source_id && document.source_revision?<button type="button" disabled={!onOpenReference} onClick={()=>onOpenReference?.({kind:"source",source_id:document.source_id!,sha256:document.source_revision!})}>读取此版本的来源原件</button>:<p>此版本为独立文档，无来源原件绑定。</p>}
       {!embedded && <RawReceiptButton label="固定文档版本详情" payload={document}/>}
       {learningBack && <DocumentBacklinks document={document} historical onOpenReference={onOpenReference}/>}
@@ -174,7 +195,7 @@ function PinnedReferenceContent({ reference, onClose, onOpenReference, expectedD
     {knowledge?<><h3>知识条目</h3>
       <p>固定版本 · {stateLabel(knowledge.status)}</p>
       <details><summary>知识对象身份</summary><p>对象身份：<code>{knowledge.knowledge_id}</code></p>
-        <p>版本指纹：<code>{knowledge.version}</code></p></details><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
+        <p>版本指纹：<code>{knowledge.version}</code></p></details><KnowledgeCurrentnessNotice knowledgeId={knowledge.knowledge_id} onOpenReference={onOpenReference} actions={learningBack&&!embedded&&learningKnowledgeActions ? view=>learningKnowledgeActions(knowledge,view) : undefined}/><pre>{knowledge.body}</pre><p>{knowledge.source_id ? "已绑定来源原件" : "无来源绑定"}；{knowledge.anchor_id ? "已记录引用位置" : "无引用位置"}</p>
       {knowledge.source_id && <button type="button" disabled={sourceBusy || !onOpenReference} onClick={()=>void openKnowledgeSource()}>读取知识绑定的来源原件</button>}
       {learningBack && knowledge.source_id && knowledge.anchor_id && <button type="button" ref={excerptButton}
         disabled={sourceBusy || !onOpenReference} aria-expanded={!!excerpt}

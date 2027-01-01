@@ -42,13 +42,13 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   .orbit-workbench[data-tide-desk] {grid-template-columns:var(--aaos-rail-width) minmax(0,1.85fr) minmax(272px,1fr);gap:18px var(--aaos-page-gap);}
 
 @container content (max-width:980px) {
-  .aaos-page-shell {grid-template-columns:minmax(0,1fr);}
-  .aaos-page-rail {grid-column:1;grid-row:auto;position:static;}
-  .aaos-page-content {grid-column:1;}
+  .aaos-page-shell:not([data-sideglass-dock-frame]) {grid-template-columns:minmax(0,1fr);}
+  .aaos-page-shell:not([data-sideglass-dock-frame]) > .aaos-page-rail {grid-column:1;grid-row:auto;position:static;}
+  .aaos-page-shell:not([data-sideglass-dock-frame]) > .aaos-page-content {grid-column:1;}
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) {grid-template-columns:minmax(0,1fr);}
+    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk],[data-sideglass-dock-frame]) {grid-template-columns:minmax(0,1fr);}
   html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk]) > :not(:is(.tide-section-rail,.aaos-secondary-rail)) {grid-column:1;}
+    .space-view[data-space-page] > :is(section,div):has(> :is(.tide-section-rail,.aaos-secondary-rail)):not([data-tide-desk],[data-sideglass-dock-frame]) > :not(:is(.tide-section-rail,.aaos-secondary-rail)) {grid-column:1;}
 }
 
 /* The workbench uses the same content grid as every other page: the same
@@ -77,7 +77,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   display:block;margin:0 10px 10px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--aaos-text);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > .aaos-rail-title {
+  .space-view[data-space-page] :is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) .aaos-rail-title {
   display:block;margin:0 10px 10px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--aaos-text);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
@@ -242,7 +242,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* Native web form chrome is replaced by one field shape. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page]
-  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .aaos-dialog-content *)) {
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .expression-node > textarea, .aaos-dialog-content *)) {
   box-sizing:border-box;
   min-height:var(--aaos-control-h);
   padding:7px 12px;
@@ -254,7 +254,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page]
-  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):focus-visible:not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .aaos-dialog-content *)) {
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):focus-visible:not(:where(.fusion-classroom *, .tide-original-scroll *, .research-original-view *, .expression-node > textarea, .aaos-dialog-content *)) {
   outline:2px solid var(--aaos-focus);outline-offset:1px;border-color:var(--aaos-focus);
 }
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
@@ -262,9 +262,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 /* An icon in a control keeps its size. A squeezed icon reads as a broken glyph. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
   .space-view[data-space-page] :is(button,[role=button]) > svg {flex:none;}
-/* 列表项里的按钮是标题，不是居中标签。 */
+/* 用户内容可跨行，保持列表标题左对齐。工具组沿用自身布局。 */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace]
-  .space-view[data-space-page] :is(ul,ol) li > button {text-align:start;}
+  .space-view[data-space-page] :is(ul,ol) li > button:only-of-type:not(:where(
+    [role], [aria-haspopup], [data-variant], [role=toolbar] *, nav *, .aaos-dialog-content *,
+    .fusion-classroom *, .tide-original-scroll *, .research-original-view *)) {
+  min-width:0;max-width:100%;text-align:start;justify-content:flex-start;
+  white-space:normal;overflow-wrap:anywhere;
+}
 /* 学习库的练习区：状态与空状态按内容宽度铺满。 */
 .practice-start > :is(.aaos-empty,.aaos-banner) {justify-self:stretch;}
 
@@ -296,3 +301,18 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
 .stitch-teaching-entry-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 nav svg.size-4 { width:1rem; height:1rem; }
 nav svg.shrink-0 { flex-shrink:0; }
+
+/* The stack stays within the one existing glass plane. Hidden controls remain
+   mounted to preserve local tab state, but cannot enter the focus order. */
+.aaos-secondary-rail > :is(.aaos-rail-primary,.aaos-rail-subdrawer):not([hidden]) {display:contents}
+.aaos-secondary-rail > :is(.aaos-rail-primary,.aaos-rail-subdrawer)[hidden] {display:none!important}
+.aaos-rail-detail {display:flex;flex-direction:column;min-width:0;gap:4px}
+.aaos-rail-chevron {margin-inline-start:auto;opacity:.68}
+.aaos-rail-detail [data-rail-back] {margin-block-end:6px}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  html:not([data-optical-motion=off]) .aaos-rail-detail {animation:aaos-rail-enter 210ms cubic-bezier(.2,.75,.2,1)}
+}
+@keyframes aaos-rail-enter {
+  from {opacity:.25;transform:translateX(16px)}
+  to {opacity:1;transform:none}
+}

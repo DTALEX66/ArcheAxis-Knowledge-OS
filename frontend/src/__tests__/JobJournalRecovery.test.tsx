@@ -1,3 +1,4 @@
+import {directoryFixture, ORIGINAL_TEST_SCOPE} from "../test/originalDirectoryFixture";
 import { beforeEach,describe,expect,it,vi } from "vitest";
 import { render,screen,waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,8 +18,10 @@ function fixture(surface:PendingJob["surface"]){
  return {entry,transport,get:()=>structuredClone(server)};
 }
 describe("SIMULATED real components rehydrate exact Core journal without automatic work",()=>{
- beforeEach(()=>{resetDiagnostics();bridge.call.mockReset();bridge.call.mockImplementation(async(op:string)=>{
+ beforeEach(()=>{resetDiagnostics();bridge.call.mockReset();bridge.call.mockImplementation(async(op:string,payload?: Record<string,unknown>)=>{
   if(op==="capabilities_list")return {};
+  if(op==="ui_state_read")return ORIGINAL_TEST_SCOPE;
+  if(op==="personal_resources_query")return directoryFixture([{source_id:"source",sha256:hash,original_name:"owned.txt"}],payload);
   if(op==="sources_list")return {sources:[{source_id:"source",source_revision:hash,sha256:hash,original_name:"owned.txt",imported_at:"SIMULATED"}]};
   if(op==="source_jobs")return {source_id:"source",jobs:[{job_id:"original_job",input_ref:"source",kind:"text",state:"queued"}],jobs_capped:false};
   if(op==="jobs_get"||op==="job_execution_status")return {job_id:"original_job",input_ref:"source",kind:"text",state:"queued",request_id:null,attempt:null,error:null,attempts:[],attempts_capped:false};
@@ -66,5 +69,39 @@ describe("SIMULATED real components rehydrate exact Core journal without automat
   expect(session.getSnapshot().state.pending_jobs).toEqual({original_request:f.entry});
   expect(f.get().state.pending_jobs).toEqual({original_request:f.entry});
   view.unmount();
+ });
+
+ it("reads an already cleared terminal job repeatedly and still rejects a changed request",async()=>{
+  const f=fixture("bounded");
+  const clear=vi.spyOn(f.transport,"clearJob").mockImplementation(async req=>{
+    expect(req.request_id).toBe(f.entry.request_id);
+    const next=f.get(); delete next.state.pending_jobs; next.state_revision++;
+    return next;
+  });
+  const original=bridge.call.getMockImplementation()!;
+  let id=f.entry.request_id;
+  bridge.call.mockImplementation(async(op,payload)=>{
+    if(op==="jobs_get"||op==="job_execution_status") return {
+      job_id:f.entry.job_id,input_ref:f.entry.source_id,kind:f.entry.kind,request_id:id,
+      state:"succeeded",attempt:1,error:null,attempts_capped:false,
+      attempts:[{attempt:1,state:"succeeded",request_id:id,budget:f.entry.body}],
+    };
+    return original(op,payload);
+  });
+  const session=new CoreWorkingStateSession(f.transport);
+  await session.load();
+  const user=userEvent.setup();
+  render(<CoreWorkingStateProvider session={session}><BoundedJobPanel command={bridge.call} pollMs={60000}/></CoreWorkingStateProvider>);
+  await user.click(await screen.findByRole("button",{name:"恢复处理任务 1"}));
+  await waitFor(()=>expect(session.getSnapshot().state.pending_jobs).toBeUndefined());
+  const refresh=screen.getByRole("button",{name:"刷新实际状态"});
+  await user.click(refresh); await user.click(refresh);
+  expect(screen.getByLabelText("来源任务")).toHaveDisplayValue("文字解析 · 已完成");
+  expect(screen.queryByText(/任务状态暂时无法确认/)).not.toBeInTheDocument();
+  id="other_request";
+  await user.click(refresh);
+  expect(await screen.findByText(/任务状态暂时无法确认/)).toBeVisible();
+  expect(clear).toHaveBeenCalledTimes(1);
+  expect(bridge.call.mock.calls.some(([op])=>op==="job_execute")).toBe(false);
  });
 });

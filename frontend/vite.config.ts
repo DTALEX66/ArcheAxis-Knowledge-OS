@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, relative, dirname } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { checkBuiltinWallpaperAssets } from '../scripts/contracts/check_builtin_wallpaper_assets.mjs';
 import { checkCapabilityPackageDetails } from "../scripts/contracts/check_capability_package_details.mjs";
 import { verifyBuildEnvironment } from "../scripts/runtime/frontend_paths.mjs";
 
@@ -28,6 +29,7 @@ export default defineConfig(({ command }) => {
   // 只检查不生成：来源、版本或原字节漂移时禁止继续使用旧能力包详情。
   const root = resolve(frontendRoot, "..");
   checkCapabilityPackageDetails(root);
+  if (command === "build") checkBuiltinWallpaperAssets(root);
   const frontendDist = process.env.ARCHEAXIS_FRONTEND_DIST;
   if (command === "build" && !frontendDist) throw new Error("Use npm run build: frontend output requires the project run router");
   if (command === "build") {
@@ -83,6 +85,9 @@ export default defineConfig(({ command }) => {
     for (const [fileName, path] of Object.entries(notices)) {
       this.emitFile({ type: "asset", fileName, source: readFileSync(join(frontendRoot, "node_modules", path)) });
     }
+    // KaTeX source is MIT; its bundled math fonts retain their separate OFL notices.
+    this.emitFile({ type: "asset", fileName: "KaTeX-FONT-OFL.txt",
+      source: readFileSync(join(frontendRoot, "src/design-system/vendor/katex/KaTeX-FONT-OFL.txt")) });
     const editorNotices = {
       "OpenMAIC-Quiz-LICENSE.txt": "../upstream/OpenMAIC-1.3.0/LICENSE",
       "OpenMAIC-Classroom-LICENSE.txt": "classroom-1.7.1/LICENSE",

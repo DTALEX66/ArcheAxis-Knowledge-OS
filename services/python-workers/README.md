@@ -27,7 +27,8 @@
 | document/worker_text.py | TXT/MD/CSV/TSV/JSON/XML(F01) | stdlib | ✅ | T05s1 |
 | document/worker_canvas.py | JSON Canvas(F12) | stdlib | ✅ | T05s1 |
 | document/worker_subtitles.py | SRT/VTT(F12) | stdlib | ✅ | T05s1 |
-| document/worker_office.py | DOCX/PPTX/XLSX/PDF(F05/F07/F08/F09) | stdlib+pptx+openpyxl+pymupdf | ✅(docx CI 全跑; 其余本地实测) | T05s2b |
+| document/worker_office.py | DOCX/PPTX/XLSX (F07/F08/F09) | stdlib+pptx+openpyxl | DOCX CI，其余本地实测 | T05s2b |
+| document/worker_pdf.py | PDF (F05) | pypdfium2 5.12.1 + pdfplumber 0.11.10 + pdfminer-six 20260107 | Windows 独立候选，历史 PyMuPDF 回执保留原身份 | pdf.extract |
 | web/worker_html.py | 静态 HTML 快照(F02 正文段) | stdlib | ✅ | T05s2a |
 | web/worker_webpage.py | 有界抓取+快照(F02 网络) | urllib | ✅ 本地实测 | T05s2c |
 | media/worker_transcribe.py | WAV/MP3/M4A/FLAC ASR(F10) | faster-whisper-large-v3-turbo | ✅ 本地实测 | T06s1 |
@@ -57,7 +58,7 @@
 旧 worker 调用流（保留为解析能力入口，并非正式 NDJSON）：
 
 1. 输入：文件路径 / 原始字节 + source_name（owner 通过 Core 导入后调用）
-2. 处理：调用本仓可替换能力（解析/OCR/ASR 由包 C 引擎：pymupdf/RapidOCR/SenseVoice —— 复用现有 legacy 引擎代码作为行为来源）
+2. 处理：调用本仓可替换能力（解析/OCR/ASR 由包 C 引擎：PDFium + pdfplumber/RapidOCR/SenseVoice —— 复用现有 legacy 引擎代码作为行为来源）
 3. 输出：`text` + `loss_receipt`（engine/version/params/loss_note）→ POST 给 Core（Rust 持久化 transform）
 4. 失败：显式错误回执；绝不假装成功
 

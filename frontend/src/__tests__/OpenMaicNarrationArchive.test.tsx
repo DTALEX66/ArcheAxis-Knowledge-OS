@@ -14,7 +14,16 @@ import { openMaic13Fixture } from "../test/fixtures/openmaicV2";
 
 const bridge = vi.hoisted(() => ({ call: vi.fn() }));
 const working = vi.hoisted(() => ({ enabled: false, server: { workspace_id: "workspace_1", restore_epoch: "initial", recovery_requires_confirmation: false } }));
-vi.mock("../api/core", () => ({ coreCommand: bridge.call }));
+vi.mock("../api/core", () => ({
+  coreCommand: bridge.call,
+  async readInitialScenePosition(document_id: string) {
+    try { return await bridge.call("document_get", { document_id }); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 404 && error.message === "missing") return null;
+      throw error;
+    }
+  },
+}));
 vi.mock("../presentation/useCoreWorkingState", () => ({
   useOptionalCoreWorkingState: () => working.enabled ? { status: "ready", server: working.server } : null,
 }));

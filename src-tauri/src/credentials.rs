@@ -34,6 +34,18 @@ pub fn create(vault: &impl Vault, mut secret: Vec<u8>) -> Result<String, &'stati
     Ok(reference)
 }
 pub struct NativeVault;
+#[cfg(target_os = "macos")]
+#[path = "credential_backend/macos.rs"]
+mod macos;
+#[cfg(target_os = "macos")]
+#[path = "credential_backend/native_provider.rs"]
+mod native_provider;
+#[cfg(target_os = "macos")]
+#[path = "credential_backend/native_provider_transport.rs"]
+mod native_provider_transport;
+#[cfg(target_os = "macos")]
+#[path = "credential_backend/native_probe_rpc.rs"]
+mod native_probe_rpc;
 #[cfg(windows)]
 mod native {
     use super::*;

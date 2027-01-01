@@ -223,10 +223,12 @@
     "pageNavigationSource": "frontend/src/presentation/uiPages.ts",
     "tokensSource": "frontend/src/design-system/tokens.css",
     "activeLayoutSource": "frontend/src/styles/sideglass-authority.css",
+    "activeShellOverrideSource": "frontend/src/styles/knowledge-sidebar-migration.css",
+    "shellDecision": "SUP-055",
     "layoutDecision": "SUP-037",
     "themeRegistrySource": "frontend/src/design-system/theme.ts",
     "themePolicySource": "docs/current/AAOS-ACTIVE-EXECUTION.json#/theme_policy",
-    "defaultTheme": "black",
+    "defaultTheme": "white",
     "themes": [
       "black",
       "white"

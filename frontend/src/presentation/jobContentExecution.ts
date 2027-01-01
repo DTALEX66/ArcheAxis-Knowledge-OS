@@ -8,6 +8,20 @@ export function freezeManualAttempt(source_id:string,source_revision:string|unde
  const media=kind==="transcribe"||kind==="video";
  return Object.freeze({job_id:`${split?"split":"read"}_${crypto.randomUUID()}`,request_id:`read_run_${crypto.randomUUID()}`,source_id,source_revision,kind,identity,mode:split?"split":"single",body:Object.freeze({deadline_ms:media?300000:60000,split,words:media&&words})});
 }
+/** An existing generated PDF page is a different execution identity from a new conversion. */
+export function registeredImageQueued(value:unknown,job:string,source:string):boolean {
+ try{const status=folderJobStatus(value,job,source);return status.kind==="image"&&status.state==="queued"&&status.attempt===null&&status.request_id===null&&status.error===null&&Array.isArray(status.attempts)&&status.attempts.length===0&&status.attempts_capped===false;}catch{return false;}
+}
+export function freezeRegisteredImageAttempt(value:unknown,job_id:string,source_id:string,source_revision:string|undefined,identity:string):ManualAttempt {
+ if(!source_revision||!/^[a-f0-9]{64}$/.test(source_revision)||!registeredImageQueued(value,job_id,source_id))throw new Error("此页已登记任务不是待执行状态；未启动其他任务。");
+ return Object.freeze({job_id,request_id:`read_run_${crypto.randomUUID()}`,source_id,source_revision,kind:"image",identity,mode:"single",body:Object.freeze({deadline_ms:60000,split:false,words:false})});
+}
+export function registeredImageDispatch(value:unknown,a:ManualAttempt):"send"|"read" {
+ if(a.kind!=="image"||a.mode!=="single"||a.body.deadline_ms!==60000||a.body.split||a.body.words)throw new Error("此页冻结请求不匹配");
+ if(registeredImageQueued(value,a.job_id,a.source_id))return "send";
+ // Reconnect to precisely the frozen request; never claim a different attempt or re-send one already admitted.
+ manualStatus(value,a);return "read";
+}
 export function manualStatus(value:unknown,a:ManualAttempt):JobStatus {
  const result=folderJobStatus(value,a.job_id,a.source_id,a);
  if(result.kind!==a.kind)throw new Error("转换种类与冻结请求不一致");

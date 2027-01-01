@@ -3,6 +3,7 @@ import { ApiError } from "../api/client";
 export type ReadingScope={workspace_id:string;restore_epoch:string};
 export type ReadingPin=
  |{kind:"source";source_id:string;source_revision:string;anchor_id:string|null}
+ |{kind:"pdf_page";source_id:string;source_revision:string;page:number}
  |{kind:"document";document_id:string;version:number;content_sha256:string;block_id:string|null};
 export type ReadingStatus="empty"|"no_place"|"resumable"|"fixed_only"|"source_unavailable"|"version_unavailable"|"locator_invalid";
 export type ReadingSnapshot=ReadingScope & {
@@ -18,11 +19,21 @@ const exact=(value:Record<string,unknown>,keys:string[])=>Object.keys(value).len
 const id=(value:unknown):value is string=>typeof value==="string"&&value.trim().length>0;
 const digest=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value);
 const rev=(value:unknown,min=0):value is number=>typeof value==="number"&&Number.isSafeInteger(value)&&value>=min;
+const pdfPageNumber=(value:unknown):value is number=>rev(value,1)&&value<=0xffffffff;
+export type PdfPageProof={source_id:string;source_revision:string;page_count:number};
+export function readPdfPageProof(value:unknown,pin:{source_id:string;source_revision:string}):PdfPageProof {
+  if(!object(value)||!exact(value,["source_id","source_revision","page_count"])||
+    !id(pin.source_id)||!digest(pin.source_revision)||value.source_id!==pin.source_id||
+    value.source_revision!==pin.source_revision||!pdfPageNumber(value.page_count))throw Error("PDF page proof");
+  return {source_id:pin.source_id,source_revision:pin.source_revision,page_count:value.page_count};
+}
 const scopeEqual=(a:ReadingScope|null,b:ReadingScope|null)=>a===b||(a!==null&&b!==null&&a.workspace_id===b.workspace_id&&a.restore_epoch===b.restore_epoch);
 export function readReadingPin(value:unknown):ReadingPin {
   if(!object(value)) throw Error("reading pin");
   if(value.kind==="source"&&exact(value,["kind","source_id","source_revision","anchor_id"])&&id(value.source_id)&&digest(value.source_revision)&&(value.anchor_id===null||id(value.anchor_id)))
     return {kind:"source",source_id:value.source_id,source_revision:value.source_revision,anchor_id:value.anchor_id};
+  if(value.kind==="pdf_page"&&exact(value,["kind","source_id","source_revision","page"])&&id(value.source_id)&&digest(value.source_revision)&&pdfPageNumber(value.page))
+    return {kind:"pdf_page",source_id:value.source_id,source_revision:value.source_revision,page:value.page};
   if(value.kind==="document"&&exact(value,["kind","document_id","version","content_sha256","block_id"])&&id(value.document_id)&&rev(value.version,1)&&digest(value.content_sha256)&&(value.block_id===null||id(value.block_id)))
     return {kind:"document",document_id:value.document_id,version:value.version,content_sha256:value.content_sha256,block_id:value.block_id};
   throw Error("reading pin");
@@ -68,6 +79,9 @@ export function readReadingLocator(value:unknown):Record<string,unknown> {
     case "format_location":
       if(common(["job_id","attempt","kind","path","checksum"])&&signature()&&value.kind==="odf_table_cell"&&isOdsCellPath(value.path))return value;
       break;
+    case "pdf_page":
+      if(common(["source_revision","page","page_count"])&&digest(value.source_revision)&&pdfPageNumber(value.page)&&pdfPageNumber(value.page_count)&&value.page<=value.page_count)return value;
+      break;
     case "pdf_line":
       if(common(["job_id","attempt","kind","path","char_start","char_end","result_sha256","checksum"])&&signature()&&value.kind==="line"
           &&pdfLinePage(value.path)!==undefined&&range(value.char_start,value.char_end)&&digest(value.result_sha256))return value;
@@ -96,7 +110,9 @@ export function decodeReading(value:unknown,scope:ReadingScope):ReadingSnapshot 
   const pin=readReadingPin(place);
   if(status==="resumable"){
     const loc=readReadingLocator(locator);
-    if(pin.kind==="source"?pin.anchor_id===null||loc.type==="paragraph":pin.block_id===null||loc.type!=="paragraph"||loc.block_id!==pin.block_id)throw Error("reading locator identity");
+    if(pin.kind==="pdf_page"?(loc.type!=="pdf_page"||loc.page!==pin.page||loc.source_revision!==pin.source_revision)
+      :pin.kind==="source"?(pin.anchor_id===null||loc.type==="paragraph"||loc.type==="pdf_page")
+      :pin.block_id===null||loc.type!=="paragraph"||loc.block_id!==pin.block_id)throw Error("reading locator identity");
     return {...scope,revision,status,place:pin,saved_at,locator:loc};
   }
   if((status!=="fixed_only"&&status!=="source_unavailable"&&status!=="version_unavailable"&&status!=="locator_invalid")||locator!==null)throw Error("reading status");

@@ -9,7 +9,7 @@
 - [SUP-041](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)保留入口名与四库顺序。五个入口与责任见[产品身份](../truth/PRODUCT_IDENTITY_V2.md#4-五个稳定入口与共享辅助入口)；[SUP-040](AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-orbit-v31-20261217)的 Orbit V3.1 原稿仅保留对应历史与视觉参考，不覆盖后继决定。
 
 - SUP-037 将 [AionUi、DeepTutor 与 OpenMAIC 融合工作区](AAOS-OSS-INTEGRATION-DECISION-20261019.md#fusion-workspace-default-20261128) 作为既有宿主实现。界面设计曾由 SUP-042 接替，现行设计由 SUP-044 统一选定。
-- 全界面默认暗黑（`black`），可切换纯白（`white`）。两种主题共用布局和交互，各自采用全局一致的中性色。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
+- 新空白配置默认白色液态玻璃（`white`），可选深色（`black`）；明确保存的 `black`、`white` 与跟随系统偏好重启后保留，无效、旧版或旧浅色偏好按现行读取器回退为 `white`。两种主题共用布局和交互，各自采用全局一致的中性色。主题切换只更新前端宿主资源，不更改 Core 配置或知识数据。
 - 标题栏 [最新版矢量标志](../truth/NAMING_CONTRACT_V2.md#active-vector-brand) 随 SUP-038 生效。
 
 ## 历史视觉与路线说明（原日期与证据范围保留）

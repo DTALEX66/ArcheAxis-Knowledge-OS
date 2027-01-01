@@ -1353,10 +1353,39 @@ def _whitelist_arrays(bridge: str, function: str) -> list[list[str]]:
     return [re.findall(r'"([a-z_]+)"', array) for array in arrays]
 
 
+def _join_rustfmt_limit_arguments(source: str) -> str:
+    """Join the comma break inside the bridge's numeric assert_eq! calls only."""
+    return re.sub(
+        r"(?m)^([ \t]*assert_eq!\(\s*(?:request_byte_limit|transport_timeout)"
+        r"\(&Operation::PublicResearch\w+\)(?:\.as_secs\(\))?,)\n[ \t]+"
+        r"(?=[0-9][0-9_ *]*\s*\);)",
+        r"\1 ",
+        source,
+    )
+
+
+def _contains_exact_limit(source: str, expected: str) -> bool:
+    statement = r"(?m)^[ \t]*assert_eq!\(\s*" + re.escape(expected) + r"\s*\);"
+    return re.search(statement, source) is not None
+
+
+def test_limit_formatting_keeps_wrong_values_operations_and_comments_distinct():
+    expected = "request_byte_limit(&Operation::PublicResearchEgressGrant), 8_192"
+    wrapped = "    assert_eq!(\n        " + expected.replace(", ", ",\n        ") + "\n    );"
+    assert expected in _join_rustfmt_limit_arguments(wrapped)
+    assert _contains_exact_limit(_join_rustfmt_limit_arguments(wrapped), expected)
+    for suffix in ("0", "_000", " * 10", " + 1"):
+        wrong = wrapped.replace("8_192", "8_192" + suffix)
+        assert not _contains_exact_limit(_join_rustfmt_limit_arguments(wrong), expected)
+    for other in (wrapped.replace("8_192", "8_193"), wrapped.replace("Grant", "Revoke"),
+                  wrapped.replace("assert_eq!", "// assert_eq!"), wrapped.replace("8_192", "8_192 + 1")):
+        assert expected not in _join_rustfmt_limit_arguments(other)
+
+
 def test_p05_tauri_command_names_and_payload_whitelists_match_the_schema():
     payload = schema()
     defs = payload["$defs"]
-    bridge = BRIDGE.read_text(encoding="utf-8")
+    bridge = _join_rustfmt_limit_arguments(BRIDGE.read_text(encoding="utf-8"))
 
     # Finite command names exist in all four places and agree exactly.
     command_schema = json.loads(CORE_COMMAND_SCHEMA.read_text(encoding="utf-8"))
@@ -1472,6 +1501,7 @@ def test_p05_tauri_command_names_and_payload_whitelists_match_the_schema():
         "transport_timeout(&Operation::PublicResearchSearch).as_secs(), 135",
     ):
         assert limit in bridge, limit
+        assert _contains_exact_limit(bridge, limit), limit
 
 
 def test_p05_openapi_and_http_contract_cover_all_seven_commands_and_old_history():

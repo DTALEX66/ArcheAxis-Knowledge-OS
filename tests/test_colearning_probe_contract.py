@@ -140,6 +140,16 @@ def _finite_receipt(probe, *, correction=False):
                  'accept_knowledge'):
         receipt.stage(name, status=200)
 
+    def grant(name, knowledge):
+        meta = probe.grant_metadata(knowledge)
+        document = {'document_id': 'grant-' + knowledge, 'version': 1,
+                    'content_sha256': probe.digest(meta),
+                    'editor_json': {'attrs': {'archeaxis_context_grant': meta}}}
+        receipt.stage(name, status=201, body=document)
+        return probe.grant_request(document, knowledge)
+
+    grants = {'original': grant('grant_original', 'original')}
+
     def answer(task, identity, knowledge='original', wrong=False, retest=False):
         context = probe.CORRECTED_CONTEXT if knowledge == 'candidate' else probe.CONTEXT
         value = copy.deepcopy(probe.RUBRIC[task]['expected'])
@@ -149,14 +159,16 @@ def _finite_receipt(probe, *, correction=False):
             else:
                 value['worker_write_allowed'] = True
         request = {'knowledge_id': knowledge, 'question': probe.RUBRIC[task]['question'],
-                   'max_tokens': 2048}
+                   'max_tokens': 2048, 'context_grant': copy.deepcopy(grants[knowledge])}
         result = {'answer_id': identity, 'client_request_id': identity + '-request',
                   'knowledge_id': knowledge, 'question': request['question'],
                   'answer': {'answer': json.dumps(value), 'model': 'synthetic-test-model',
                              'finish_reason': 'stop', 'truncated': False},
                   'request': request,
-                  'context_authorization': {'mode': 'legacy_knowledge_eligibility_only',
-                                            'context_grant': 'NOT_PROVIDED'}}
+                  'context_authorization': {
+                      **{k: v for k, v in grants[knowledge].items() if k != 'purpose'},
+                      'authorization': probe.grant_metadata(knowledge),
+                      'current_permission_valid': True, 'operation': 'retest' if retest else 'answer'}}
         effective = {'timeout_s': 120, 'context_sha256': probe.hashlib.sha256(context.encode()).hexdigest()}
         if retest:
             result.update(retest_task_id=identity, retest_of='evaluation_original-answer',
@@ -176,9 +188,10 @@ def _finite_receipt(probe, *, correction=False):
             'corrected_answer': probe.CORRECTED_CONTEXT,
             'failed_task_id': 'evaluation_original-answer', 'correction_candidate_id': 'candidate'})
         receipt.stage('accept_correction_fixture', status=200)
+        grants['candidate'] = grant('grant_correction', 'candidate')
         retest = answer('original', 'retest', 'candidate', retest=True)
         prior = copy.deepcopy(original)
-        prior['correction'] = copy.deepcopy(receipt.stages[-2]['body'])
+        prior['correction'] = copy.deepcopy(next(s['body'] for s in receipt.stages if s['stage'] == 'human_correction'))
         retest['prior'] = {'conditions': prior, 'outcome': 'failed'}
         receipt.stage('machine_retest', status=200, body=retest)
         receipt.stage('retest_readback', status=200, links_to_failure=True, body={
@@ -187,6 +200,54 @@ def _finite_receipt(probe, *, correction=False):
         receipt.stage('transfer_after', status=200, body=answer('transfer', 'after', 'candidate'))
         receipt.stage('machine_cannot_accept_correction', status=403)
     return receipt
+
+
+@pytest.mark.parametrize('change', ['missing', 'legacy', 'revoked', 'snapshot', 'purpose', 'asset', 'operation', 'reused'])
+def test_finite_probe_requires_the_consumed_grant_for_each_knowledge_version(change):
+    probe = _module()
+    receipt = _finite_receipt(probe, correction=True)
+    stages = {stage['stage']: stage for stage in receipt.stages}
+    task = stages['transfer_before']['body']
+    auth = task['context_authorization']
+    if change == 'missing':
+        task['request'].pop('context_grant')
+    elif change == 'legacy':
+        task['context_authorization'] = {'mode': 'legacy_knowledge_eligibility_only'}
+    elif change == 'revoked':
+        auth['current_permission_valid'] = False
+    elif change == 'snapshot':
+        auth['version'] += 1
+    elif change == 'purpose':
+        auth['authorization']['purpose'] = 'another purpose'
+    elif change == 'asset':
+        task['request']['asset_context_grant'] = {}
+    elif change == 'operation':
+        auth['operation'] = 'retest'
+    elif change == 'reused':
+        stages['grant_correction']['body'] = stages['grant_original']['body']
+    assert receipt.document()['quality_assessment']['status'] == 'REVIEW_REQUIRED'
+
+
+@pytest.mark.parametrize("task", ["original", "transfer", "abstention"])
+def test_structured_variant_preserves_scoring_and_checks_the_type_only_shape(task):
+    probe = _module()
+    shape = probe.response_formats()[task]
+    schema = shape["json_schema"]["schema"]
+    assert schema["required"] == sorted(probe.RUBRIC[task]["expected"])
+    assert schema["additionalProperties"] is False
+    assert all(set(field) == {"type"} for field in schema["properties"].values())
+    identity = probe.digest(shape)
+    sent = {"response_format": shape, "response_format_sha256": identity}
+    answer = {"response_format_sha256": identity, "format_validation": "VALID"}
+    probe.check_format(sent, answer, task, True)
+    with pytest.raises(ValueError):
+        probe.check_format(sent, answer, task, False)
+    with pytest.raises(ValueError):
+        probe.check_format(sent, {**answer, "format_validation": "PENDING"}, task, True)
+    with pytest.raises(ValueError):
+        probe.check_format({**sent, "response_format_sha256": "0" * 64}, answer, task, True)
+    extra = {**probe.RUBRIC[task]["expected"], "unexpected": False}
+    assert probe.score(json.dumps(extra), task) == "REVIEW_REQUIRED"
 
 
 def test_correct_original_and_valid_abstention_are_not_failed_learning():
@@ -315,6 +376,7 @@ def test_fixed_rubric_negative_controls_and_uninterpreted_prose(text, expected):
     'same_task_only', 'changed_model', 'changed_budget', 'changed_context',
     'false_refusal', 'correct_baseline_falsely_corrected', 'mismatched_readback',
     'wrong_transfer', 'late_rubric', 'wrong_prior_request', 'wrong_prior_answer',
+    'changed_effort', 'missing_effort',
 ])
 def test_f05_semantic_lineage_and_condition_counterexamples_fail_closed(case):
     probe = _module()
@@ -354,6 +416,10 @@ def test_f05_semantic_lineage_and_condition_counterexamples_fail_closed(case):
         receipt.stages.remove(stages['transfer_after'])
     elif case == 'changed_model':
         after['answer']['model'] = 'another-model'
+    elif case == 'changed_effort':
+        after['answer']['reasoning_effort'] = 'none'
+    elif case == 'missing_effort':
+        stages['frozen_rubric']['reasoning_effort'] = 'none'
     elif case == 'changed_budget':
         after['request']['max_tokens'] = 4000
     elif case == 'changed_context':

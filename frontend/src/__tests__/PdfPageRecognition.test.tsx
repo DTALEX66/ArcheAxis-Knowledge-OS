@@ -3,7 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PdfPageRecognition } from "../components/PdfPageRecognition";
-vi.mock("../components/JobContent", () => ({ JobContent: (props: {sourceId:string;sourceRevision:string;name:string}) => <div aria-label="页面识别执行身份">{JSON.stringify(props)}</div> }));
+const pageHooks = vi.hoisted(() => ({ receive:vi.fn() }));
+vi.mock("../components/JobContent", () => ({
+  JobContent: (props: {sourceId:string;sourceRevision:string;name:string;pinnedJobId:string;
+    registeredPdfPage:{verify:()=>Promise<void>;onVerifiedResult:()=>void}}) => {
+    const {registeredPdfPage, ...identity} = props;
+    pageHooks.receive(registeredPdfPage);
+    return <div aria-label="页面识别执行身份">{JSON.stringify({...identity, registeredPdfPage:{
+      verify:typeof registeredPdfPage?.verify, onVerifiedResult:typeof registeredPdfPage?.onVerifiedResult
+    }})}</div>;
+  }
+}));
 
 vi.mock("../components/OcrImageReader",()=>({OcrImageReader:(props:unknown)=><div aria-label="已核对页图参数">{JSON.stringify(props)}</div>}));
 
@@ -27,7 +37,7 @@ const pages = {
 };
 
 describe("PDF page recognition write-back", () => {
-  beforeEach(() => bridge.call.mockReset());
+  beforeEach(() => { bridge.call.mockReset();pageHooks.receive.mockReset(); });
 
   it.each(["foreign-source", "bad-hash", "duplicate-page", "raster-hash-mismatch", "reused-job", "count-mismatch"])("refuses %s page evidence without exposing recognition actions", async (mutation) => {
     const value = structuredClone(pages);
@@ -57,6 +67,7 @@ describe("PDF page recognition write-back", () => {
     expect(JSON.parse(screen.getByLabelText("页面识别执行身份").textContent!)).toEqual({
       sourceId: sameRaster.source_id, sourceRevision: sameRaster.sha256, name: sameRaster.original_name,
       pinnedJobId: sameRaster.job_id,
+      registeredPdfPage: {verify:"function",onVerifiedResult:"function"},
     });
     await userEvent.click(screen.getByRole("button", {name:/第 3 页/}));
     expect(screen.queryByLabelText("页面识别执行身份")).not.toBeInTheDocument();
@@ -64,6 +75,31 @@ describe("PDF page recognition write-back", () => {
     await userEvent.click(screen.getByRole("button", {name:"处理此页识别文本"}));
     expect(JSON.parse(screen.getByLabelText("页面识别执行身份").textContent!).pinnedJobId).toBe(readPage.job_id);
     expect(bridge.call.mock.calls).toEqual([["source_pages", {source_id:"src-pdf"}]]);
+  });
+
+  it("rejects new or stale registrations even when the page raster stays byte-identical", async () => {
+    const bytes = new Uint8Array([19,20,21]);
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    const target = {...blindPage, sha256:sha, job_id:"job-pdf-page-4"};
+    let current = target;
+    vi.stubGlobal("crypto", webcrypto);
+    bridge.call.mockImplementation(async (op:string) => {
+      if(op==="source_pages")return {...pages,pages:[readPage,current]};
+      if(op==="source_original")return {source_id:target.source_id,sha256:sha,media_type:"image/png",content_base64:btoa(String.fromCharCode(...bytes))};
+      throw new Error("no execution on verification");
+    });
+    render(<PdfPageRecognition sourceId="src-pdf" />);
+    await userEvent.click(screen.getByRole("button", {name:"读取页面与识别文本"}));
+    await userEvent.click(await screen.findByRole("button", {name:/第 4 页/}));
+    await userEvent.click(screen.getByRole("button", {name:"处理此页识别文本"}));
+    const hooks = pageHooks.receive.mock.lastCall![0];
+    await expect(hooks.verify()).resolves.toBeUndefined();
+    current = {...target, job_id:"job-replaced-page-4"};
+    await expect(hooks.verify()).rejects.toThrow(/登记关系/);
+    current = target;
+    await userEvent.click(screen.getByRole("button", {name:/第 3 页/}));
+    await expect(hooks.verify()).rejects.toThrow(/登记关系/);
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["source_pages","source_pages","source_original","source_pages"]);
   });
 
   it("reads each page and shows only the page that was opened", async () => {

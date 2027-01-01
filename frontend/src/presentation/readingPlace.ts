@@ -1,5 +1,5 @@
 import { coreCommand } from "../api/core";
-import { isOdsCellPath, matchesPinnedLocator, pdfLinePage, type ReadingSnapshot } from "./coreReadingPlace";
+import { isOdsCellPath, matchesPinnedLocator, pdfLinePage, readPdfPageProof, type ReadingSnapshot } from "./coreReadingPlace";
 import { ApiError } from "../api/client";
 import { verifiedJobOutput } from "./jobContentExecution";
 import { utf8Sha256 } from "../components/TranscriptionCues";
@@ -9,6 +9,7 @@ import { subtitleTiming } from "./subtitleLocation";
 import type { SourceJourneyTarget } from "./sourceJourney";
 
 export type Place = Required<Pick<SourceJourneyTarget, "source_id" | "source_revision" | "sha256" | "resume">>;
+type PdfPageTarget = Required<Pick<SourceJourneyTarget,"source_id"|"source_revision"|"sha256"|"pdfPage"|"pdfPageCount">>;
 type DocumentPlace = {kind:"document";document_id:string;version:number;block_id:string;content_sha256:string;paragraph:number};
 export function citationLabel(source:SourceDto, raw:string) {
   const loc=JSON.parse(raw);
@@ -44,7 +45,7 @@ export type SavedReading = {
   document?:DocumentPlace;
   documentTitle?:string;
   source?:SourceDto;
-  target?:Place;
+  target?:Place|PdfPageTarget;
   presence?:"empty"|"no_place";
   label?:string;
   error?:string;
@@ -54,6 +55,14 @@ export type SavedReading = {
 };
 const validId = (id:unknown) => typeof id==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 const validHash = (hash:unknown) => typeof hash==="string" && /^[a-f0-9]{64}$/.test(hash);
+
+/** Optional, read-only eligibility on the exact source. Old Hosts reject the
+ * nonempty GET; callers keep page save unavailable instead of inventing proof. */
+export async function verifiedPdfPageCount(pin:SourcePin):Promise<number> {
+  if (!validId(pin.source_id)||!validHash(pin.source_revision)||pin.sha256!==pin.source_revision)throw Error("PDF source identity");
+  const proof=await coreCommand("reading_place_read",{source_id:pin.source_id,source_revision:pin.source_revision});
+  return readPdfPageProof(proof,pin).page_count;
+}
 
 // Neither the recent files nor the anchor inventory is an exhaustive index.
 export async function readPinnedSource(pin:SourcePin):Promise<{source:SourceDto} | ReadFailure> {
@@ -107,7 +116,7 @@ export async function projectCoreReading(snapshot:ReadingSnapshot):Promise<Saved
   if (status==="source_unavailable")return {error:"找不到已保存的原件，请在资料库核对。"};
   if (status==="version_unavailable")return {error:"固定版本不可用，未切换到新版。"};
   if (!place)throw Error("missing pinned place");
-  const pin=place.kind==="source"?{kind:"source" as const,target:{source_id:place.source_id,source_revision:place.source_revision,sha256:place.source_revision}}:
+  const pin=place.kind!=="document"?{kind:"source" as const,target:{source_id:place.source_id,source_revision:place.source_revision,sha256:place.source_revision}}:
     {kind:"document" as const,target:{document_id:place.document_id,version:place.version,content_sha256:place.content_sha256}};
   const fixedOnly=(error:string):SavedReading=>({error,fixedReading:pin});
   if(status==="fixed_only")return fixedOnly("只有固定版本可用；打开后不会恢复阅读位置。");
@@ -116,6 +125,25 @@ export async function projectCoreReading(snapshot:ReadingSnapshot):Promise<Saved
   if(place.kind==="document"){
     if(typeof locator.paragraph!=="number"||typeof place.block_id!=="string")throw Error("missing document locator");
     return readPinnedDocument({...place,block_id:place.block_id,paragraph:locator.paragraph});
+  }
+  if(place.kind==="pdf_page") {
+    if(pin.kind!=="source"||locator.type!=="pdf_page"||locator.source_revision!==place.source_revision||
+      locator.page!==place.page||typeof locator.page_count!=="number")throw Error("missing PDF page locator");
+    const lookup=await readPinnedSource(pin.target);
+    if("error" in lookup)return lookup;
+    const {source}=lookup;
+    try {
+      const pageCount=await verifiedPdfPageCount(pin.target);
+      if(pageCount!==locator.page_count||place.page>pageCount)
+        return {...fixedOnly("固定 PDF 页数不符，原位置保留。"),source};
+      return {source,label:"固定 PDF · 第 "+place.page+" 页 / "+pageCount,
+        target:{...pin.target,pdfPage:place.page,pdfPageCount:pageCount}};
+    }catch(error){
+      if(error instanceof ApiError&&error.status===422)
+        return {...fixedOnly("固定 PDF 页数已无法核对，原位置保留。"),source};
+      const failure=commandFailure(error,"找不到固定 PDF 页数回执，原位置保留。","暂时无法核对固定 PDF 页数，原位置保留。");
+      return failure.failureKind==="unavailable"?{...fixedOnly(failure.error),source}:failure;
+    }
   }
   // The PDF reader can render a fixed page, not position the typed PDF line.
   // Expose a fixed-source action rather than advertising a false exact resume.

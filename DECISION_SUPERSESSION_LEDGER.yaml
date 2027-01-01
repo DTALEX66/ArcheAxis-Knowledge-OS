@@ -277,3 +277,59 @@ decisions:
     old_claim: 'An isolated course adapter or practice importer suffices as the enduring product boundary.'
     replacement: 'Absorb both full effective capability sets into a single native workflow, prefer one mature implementation for overlaps, bind evidence to immutable revisions and allow vertical scrolling to the last action. SUP-044 and SUP-046 continue.'
     reason: 'Owner instructions on 2026-12-26 for native learning, consolidation of duplicates and access to the bottom of every business area. See section 40.9. No additional execution, cost or release privileges.'
+
+  - id: SUP-048
+    status: effective
+    supersedes: 'The prior page count and implicit space fallback. SUP-049 controls desktop layout and review scope.'
+    old_claim: 'The frozen 22-page source is also the active page count and a space-only shortcut may mount an older form.'
+    replacement: 'Keep SUP-044, SUP-046, all 535 placements and F01 through F26. Add My Resources as P23, second on desktop and phone. Route library to P02 and intake to P16 across the shell, aliases, Dock and recovery. SUP-049 supersedes the original additional viewport clause.'
+    reason: 'Owner scope of 2026-12-28. See owner-personal-assets-20261228. No new release, data transfer or model grants.'
+
+  - id: SUP-049
+    status: effective
+    supersedes: 'SUP-048 desktop size clause, the additional restoration viewport, multi-row navigation, and conflicting handoff or test instructions. Keep the SUP-048 page and route increment.'
+    old_claim: 'A restoration exception or historical test could add desktop sizes, wrap primary navigation or reopen a retired form.'
+    replacement: 'Restore SUP-043 only. Use the default non-maximized 1280x800 and fullscreen 1920x1080 reference clients. Maximize and restore are actions. Keep all seven primary entries in one row, the brand and tools visible. Preserve formal P01 through P23, four libraries, 535 placements including F01 through F26. Production may only open registered views. Retired forms and receipts are archive-only.'
+    reason: 'Owner correction of 2026-12-28. See owner-desktop-correction-20261228. This does not approve publication, branch retirement, data deletion or acceptance.'
+
+  - id: SUP-050
+    status: effective
+    supersedes: 'Only the assumption that P23 is merely a new navigation item without a cross-library resource-placement review. Preserve SUP-044, SUP-048 and SUP-049.'
+    old_claim: 'The original capability placements require no review after introducing My Resources.'
+    replacement: 'Keep four business and local storage libraries, one shared P23 resource index, stable page and capability IDs, and the seven-entry single-row navigation. Review all 535 existing entries (including 26 future slots) for unique primary ownership, P23 representation, precise cross-library links, permissions, and evidence. Prefer P23 for common resource management; retain specialist workflows in their business libraries. Validate first use and large mixed-resource workflows without redesigning the shell.'
+    reason: 'Owner instructions on 2026-12-28 12:19–12:29 Beijing. See owner-resource-scale-20261228. Scope and verification requirements only; no implementation, release, new model/data grants or acceptance implied.'
+
+  - id: SUP-051
+    status: effective
+    supersedes: 'Any acceptance interpretation that treats thick, opaque, white glass rims or business-only checks as sufficient for visual finish. Preserve SUP-044, SUP-048, SUP-049 and SUP-050.'
+    old_claim: 'Uniform layout or shared glass components alone qualify the material and optical finish.'
+    replacement: 'Polish the existing shared glass materials and component edges across all business pages: thin refined rims, calibrated translucent and frosted surfaces, subtle internal highlights and shadows, appropriate background diffusion, legibility and consistent optical hierarchy. Flat cards reuse the same layout and components. Keep two styles, user-defined colors and backgrounds, existing navigation and the reading-paper exception. Require same-version real visual and interaction evidence; no wholesale redesign or thicker decorative borders.'
+    reason: 'Owner explicit 2026-12-28 13:15 Beijing correction: glass/frosted-glass texture and current overly thick frames lack refinement. See owner-glass-polish-20261228. No additional permissions, release or acceptance implied.'
+
+  - id: SUP-052
+    status: effective
+    supersedes: 'The previous SUP-038 wordmark bytes and the development split for this joint qualification only. SUP-044, SUP-048 to SUP-051 and release restrictions remain effective.'
+    old_claim: 'The November SVG export remains current, or UI_FIXED_ENTRY_POINTS supplies the seventh visible navigation target.'
+    replacement: 'Use the Owner-revised vector master and its existing glass renders. Six page entries plus the global collaboration dialog make seven. Settings is separate. Keep the A/B evidence. Only the revised wordmark and navigation identities remain effective. The joint review is closed.'
+    reason: 'Owner 2026-12-29 final integration instructions. See owner-joint-qualification-20261229 and NAMING_CONTRACT_V2.md#active-vector-brand.'
+
+  - id: SUP-053
+    status: effective
+    supersedes: 'SUP-052 additional viewport and execution grants, obsolete two-lane or exclusive frontend assignment, page-top third navigation, Rive and OpenMotion tooling.'
+    old_claim: 'Continue separate development, repeat complete gates or native launch, or treat a catalog and host as sufficient business placement.'
+    replacement: 'Work locally from the integrated candidate. Retain the revised Owner logo, SUP-044 style and both SUP-043 viewports. Use Codex with Open Design, shared overlay navigation, object-specific actions and explicit interface and evidence boundaries for P01–P23 and 535 stable placements. Recheck affected behavior only. Delivery and first-launch authority now follow SUP-054.'
+    reason: 'Owner instructions of 2026-12-29. See owner-ui-placement-20261229.'
+
+  - id: SUP-054
+    status: effective
+    supersedes: 'Earlier execution grants, native-launch deferral, upload and main timing, old lane assignments and retired task queues. Preserve SUP-053 business rules, SUP-044 design, SUP-049 desktop scope and the revised SUP-052 logo.'
+    old_claim: 'Earlier UI-only work, full retesting or pre-upload release qualification still determines the execution order.'
+    replacement: 'First targeted UI and authority checks. Then recoverable history preservation, verified path retirement and protected three-branch sync. Finally targeted qualification and opt-in model connectivity through existing Core and settings. Frozen model scores are historical evidence only. Preserve protection rules, real data, app versions and all evidence. No paid work, force push, unarchived deletion, tags or release.'
+    reason: 'Owner 2026-12-30. See owner-final-integration-20261230 and workspace/intake/20261230-final-integration/README.md.'
+
+  - id: SUP-055
+    status: effective
+    supersedes: 'Conflicting horizontal primary layout, old secondary container and navigation geometry for the isolated sidebar candidate only; SUP-054 permissions and two viewport scope unchanged.'
+    old_claim: 'Seven primary entries must remain one centered horizontal top row.'
+    replacement: 'One left primary column, actual secondary controls in the left tree or overlay when collapsed; tertiary in subdrawer or object; shared materials and two unchanged viewports. Candidate only; no merge or release grant.'
+    reason: 'Owner 2026-12-30; see owner-sidebar-shell-20261230.'

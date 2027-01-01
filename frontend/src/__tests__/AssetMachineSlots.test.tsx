@@ -1,11 +1,51 @@
 import { beforeEach,it,expect,vi } from "vitest";
-import { render,screen,fireEvent,waitFor } from "@testing-library/react";
+import { act,render,screen,fireEvent,waitFor } from "@testing-library/react";
 import { AssetMachineSlots } from "../components/AssetMachineSlots";
 import type { AssetPacketRequest } from "../api/generated/ai-asset-contract";
 const helpers=vi.hoisted(()=>({read:vi.fn()}));vi.mock("../presentation/assetConsumption",()=>({readAssetConsumption:helpers.read}));
 const initial:AssetPacketRequest={request_id:"selection",asset:{document_id:"a",version:2,content_sha256:"a".repeat(64)},grant:{document_id:"g",version:3,content_sha256:"b".repeat(64)},purpose:"固定用途",consumer:"local-machine",operation:"answer"};
 const selection={request:initial,grant:{state:"granted"},asset:{state:"adopted"},current:true};
 beforeEach(()=>helpers.read.mockReset());
+it("reopens a fixed asset only on a new explicit request and never undoes cancellation on rerender",async()=>{
+ const answer=vi.fn(),retest=vi.fn(),hold=vi.fn();
+ const props={onAnswer:answer,onRetest:retest,onHoldChange:hold,blocked:()=>false};
+ const reopened={...initial,request_id:"new-explicit-choice"};
+ helpers.read.mockResolvedValueOnce(selection).mockResolvedValueOnce({...selection,request:reopened});
+ const view=render(<AssetMachineSlots initial={initial} {...props}/>);
+ await waitFor(()=>expect(answer).toHaveBeenCalledWith(selection));
+ fireEvent.click(screen.getByRole("button",{name:"取消回答资产选择"}));
+ expect(answer).toHaveBeenLastCalledWith(null);
+ view.rerender(<AssetMachineSlots initial={structuredClone(initial)} {...props}/>);
+ expect(helpers.read).toHaveBeenCalledTimes(1);
+ expect(screen.queryByText(/a · v2/)).toBeNull();
+ view.rerender(<AssetMachineSlots initial={reopened} {...props}/>);
+ await waitFor(()=>expect(answer).toHaveBeenLastCalledWith({...selection,request:reopened}));
+ expect(helpers.read).toHaveBeenCalledTimes(2);
+ expect(hold).toHaveBeenLastCalledWith("answer",false);
+ expect(retest).not.toHaveBeenCalled();
+});
+it.each(["answer","retest"] as const)("suspends only the %s slot until the exact replacement can be verified",async operation=>{
+ const prior={...initial,operation},next={...prior,request_id:"new",grant:{...initial.grant,version:4}};
+ const answer=vi.fn(),retest=vi.fn(),hold=vi.fn();
+ const changed=operation==="answer"?answer:retest,untouched=operation==="answer"?retest:answer;
+ const props={onAnswer:answer,onRetest:retest,onHoldChange:hold,blocked:()=>false};
+ let reject!:(e:Error)=>void;
+ helpers.read.mockResolvedValueOnce({...selection,request:prior})
+   .mockImplementationOnce(()=>new Promise((_,fail)=>{reject=fail;}))
+   .mockResolvedValueOnce({...selection,request:next});
+ const view=render(<AssetMachineSlots initial={prior} {...props}/>);
+ await waitFor(()=>expect(changed).toHaveBeenCalledWith({...selection,request:prior}));
+ view.rerender(<AssetMachineSlots initial={next} {...props}/>);
+ expect(hold).toHaveBeenLastCalledWith(operation,true);
+ await act(async()=>reject(new Error("SIMULATED unavailable")));
+ expect(changed).toHaveBeenLastCalledWith({...selection,request:prior,current:false});
+ expect(hold).toHaveBeenLastCalledWith(operation,true);
+ fireEvent.click(screen.getByRole("button",{name:operation==="answer"?"重试回答资产授权":"重试复测资产授权"}));
+ await waitFor(()=>expect(hold).toHaveBeenLastCalledWith(operation,false));
+ expect(helpers.read).toHaveBeenLastCalledWith(next.grant,operation,next);
+ expect(changed).toHaveBeenLastCalledWith({...selection,request:next});
+ expect(untouched).not.toHaveBeenCalled();
+});
 it("shortens only the displayed asset ID and keeps the full answer pin with retest unselected",async()=>{
  const id="asset_01"+"a".repeat(48)+"000007";
  const req={...initial,asset:{...initial.asset,document_id:id}};

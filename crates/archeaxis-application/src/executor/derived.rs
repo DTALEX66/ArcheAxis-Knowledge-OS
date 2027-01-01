@@ -777,9 +777,12 @@ impl Executor {
         // Only Core may resolve the local destination. The child receives the
         // selected protocol, endpoint and model in its isolated environment.
         let selected = if capability == "course.openmaic.outline-model" && cancel.is_none() {
-            request.as_object_mut().and_then(|obj| obj.remove("local_profile"))
+            request
+                .as_object_mut()
+                .and_then(|obj| obj.remove("local_profile"))
                 .map(serde_json::from_value::<archeaxis_domain::model_configuration::CourseProfile>)
-                .transpose().map_err(|_| "course model selection changed before spawn")?
+                .transpose()
+                .map_err(|_| "course model selection changed before spawn")?
         } else {
             None
         };
@@ -830,6 +833,7 @@ impl Executor {
         let capability = capability.to_owned();
         let runtime = tokio::runtime::Handle::current();
         let join_cancel = cancel.clone();
+        let model_executor = self.clone();
         let task = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             local_model_cancel::check(&cancel)?;
@@ -852,34 +856,63 @@ impl Executor {
             if !enabled {
                 return Err("derived capability was disabled before spawn".into());
             }
+            let mut _model_permit = None;
             let profile = if let Some(pin) = selected {
+                let profile_id = pin.profile_id.clone();
                 let model = request["model"].as_str().unwrap_or_default().to_owned();
-                let profile = runtime.block_on(async {
-                    tokio::time::timeout(
-                        deadline.saturating_duration_since(Instant::now()),
-                        store.submit_wait(move |conn| pin.resolve(conn, &model)),
-                    ).await
-                }).map_err(|_| "derived worker timed out before spawn")?
+                let (profile, options) = runtime
+                    .block_on(async {
+                        tokio::time::timeout(
+                            deadline.saturating_duration_since(Instant::now()),
+                            store.submit_wait(move |conn| pin.resolve_with_options(conn, &model)),
+                        )
+                        .await
+                    })
+                    .map_err(|_| "derived worker timed out before spawn")?
                     .map_err(|_| "capability settings unavailable")?
                     .map_err(|_| "course model selection changed before spawn")?;
+                _model_permit = Some(model_executor.model_permit(&profile_id, options.as_ref())?);
                 request["max_tokens"] = json!(profile.max_tokens);
-                request["timeout_s"] = json!(profile.timeout_s.min(request["timeout_s"].as_u64().unwrap_or(110)));
+                request["timeout_s"] = json!(
+                    profile
+                        .timeout_s
+                        .min(request["timeout_s"].as_u64().unwrap_or(110))
+                );
                 bytes = serde_json::to_vec(&request).map_err(|_| "invalid JSON request")?;
                 bytes.push(b'\n');
                 if bytes.len() > MAX_INPUT {
                     return Err("derived input exceeds bound".into());
                 }
-                Some(profile)
+                Some((profile, options.map(|o| o.context_tokens)))
             } else {
+                if capability == "course.openmaic.outline-model" && cancel.is_none() {
+                    // A configuration may have been saved while the legacy
+                    // request was waiting for a worker. Never use the operator
+                    // default after explicit user configuration exists.
+                    let configured = runtime
+                        .block_on(tokio::time::timeout(
+                            deadline.saturating_duration_since(Instant::now()),
+                            store.submit_wait(|conn| {
+                                archeaxis_domain::model_configuration::has_saved_configuration(conn)
+                            }),
+                        ))
+                        .map_err(|_| "derived worker timed out before spawn")?
+                        .map_err(|_| "capability settings unavailable")?
+                        .map_err(|_| "course model selection changed before spawn")?;
+                    if configured {
+                        return Err("course model selection changed before spawn".into());
+                    }
+                }
                 None
             };
             if let Some(check) = review_check {
-                let current = runtime.block_on(tokio::time::timeout(
-                    deadline.saturating_duration_since(Instant::now()),
-                    store.submit_wait(check),
-                ))
-                .map_err(|_| "derived worker timed out before spawn")?
-                .map_err(|_| "course material review unavailable")?;
+                let current = runtime
+                    .block_on(tokio::time::timeout(
+                        deadline.saturating_duration_since(Instant::now()),
+                        store.submit_wait(check),
+                    ))
+                    .map_err(|_| "derived worker timed out before spawn")?
+                    .map_err(|_| "course material review unavailable")?;
                 if !current {
                     return Err(COURSE_REVIEW_CHANGED.into());
                 }
@@ -957,7 +990,15 @@ impl Executor {
                         &staging, &program, &worker, site, bytes, deadline, cancel,
                     )?
                 } else {
-                    run_local_model(&staging, &program, &worker, site, Some(bytes), timeout, profile.as_ref())?
+                    run_local_model(
+                        &staging,
+                        &program,
+                        &worker,
+                        site,
+                        Some(bytes),
+                        timeout,
+                        profile.as_ref().map(|(p, context)| (p, *context)),
+                    )?
                 }
             } else {
                 run(&staging, &program, &worker, site, Some(bytes), timeout)?
@@ -1528,7 +1569,7 @@ fn run_local_model(
     site: bool,
     input: Option<Vec<u8>>,
     timeout: Duration,
-    profile: Option<&archeaxis_domain::model_configuration::Profile>,
+    profile: Option<(&archeaxis_domain::model_configuration::Profile, Option<u64>)>,
 ) -> Result<Value, String> {
     run_mode(
         staging,
@@ -1625,7 +1666,7 @@ pub(super) fn configured_inventory(
         DerivedMode::Python {
             site,
             inventory: true,
-            profile: Some(profile),
+            profile: Some((profile, None)),
             machine_env: false,
         },
     )
@@ -1635,7 +1676,10 @@ enum DerivedMode<'a> {
     Python {
         site: bool,
         inventory: bool,
-        profile: Option<&'a archeaxis_domain::model_configuration::Profile>,
+        profile: Option<(
+            &'a archeaxis_domain::model_configuration::Profile,
+            Option<u64>,
+        )>,
         /// Forward the operator's explicit local-model endpoint overrides.
         machine_env: bool,
     },
@@ -1679,7 +1723,10 @@ fn run_mode(
             }
         }
     }
-    if let Some(p) = profile {
+    if let Some((p, context)) = profile {
+        if let Some(tokens) = context {
+            command.env("ARCHEAXIS_MACHINE_CONTEXT_TOKENS", tokens.to_string());
+        }
         command
             .env("ARCHEAXIS_MACHINE_ENDPOINT", &p.endpoint)
             .env("ARCHEAXIS_MACHINE_MODEL", &p.model)

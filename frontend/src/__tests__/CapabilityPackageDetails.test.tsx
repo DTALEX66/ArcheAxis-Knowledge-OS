@@ -16,7 +16,8 @@ describe("page17 consumes verified manifest declaration without runtime authorit
     await act(async () => { render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} selectedCapabilityId="CAP-0020" />); });
     const pack = screen.getByRole("article", { name: "包说明 archeaxis.pdf-extract" });
     expect(pack).toHaveTextContent("声明校验通过");
-    expect(pack).toHaveTextContent("pymupdf");
+    expect(pack).toHaveTextContent("pypdfium2、pdfplumber、pdfminer-six");
+    expect(pack).not.toHaveTextContent("pymupdf");
     expect(pack).toHaveTextContent("不证明关联引擎内置、已安装或可用");
     expect(within(pack).getByRole("button", { name: /包说明身份与来源/ })).toBeInTheDocument();
     expect(CAPABILITY_PACKAGE_DETAILS.entries[0].identity.sha256).toMatch(/^[a-f0-9]{64}$/);

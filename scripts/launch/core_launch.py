@@ -62,15 +62,79 @@ def port_in_use(port: int) -> bool:
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
+def _release_module(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts/release" / (name + ".py"))
+    if spec is None or spec.loader is None:
+        raise ImportError(name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _pdf_route() -> tuple[dict | None, str]:
+    """Use the same route and first-frame contract as the staged backend."""
+    try:
+        routes = _release_module("worker_routes")
+        gate = _release_module("verify_backend_capabilities")
+        scripts = routes.load()["pdf.extract"]
+        root = routes.SOURCE_ROOT
+        worker = next((root / name for name in scripts if (root / name).is_file()), None)
+        if worker is None or not (root / "transport/text_ndjson.py").is_file():
+            return None, "PDF worker or its transport is missing"
+        runtime = gate.check_launch(worker, "pdf.extract", Path(sys.executable), REPO, dict(os.environ))
+        if not runtime["ok"]:
+            return None, runtime["reason"]
+        modules = gate.check_engine("pdf.extract", Path(sys.executable), REPO, dict(os.environ))
+        if not modules["ok"]:
+            return None, "PDF component imports or native version do not match"
+        return {"capability": "pdf.extract", "script": str(worker)}, gate.PDF_VERSION
+    except (ImportError, OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        return None, f"PDF route unavailable ({type(error).__name__})"
+
+
+def pdf_worker_profile(staging: Path) -> dict | None:
+    """Bind only verified PDF processing and its available image follow-up."""
+    pdf, _ = _pdf_route()
+    if pdf is None:
+        return None
+    routes = [pdf]
+    # A missing OCR environment must leave text extraction available. The PDF
+    # receipt and queued page retain the unrecognised state in that case.
+    registry = _release_module("worker_routes")
+    for name in registry.load().get("image.ocr", ()):
+        script = registry.SOURCE_ROOT / name
+        if not script.is_file():
+            continue
+        try:
+            result = subprocess.run(
+                [sys.executable, "-B", str(script), "--probe", "--lang",
+                 os.environ.get("ARCHEAXIS_OCR_LANG") or "eng"],
+                cwd=REPO, stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
+            )
+            if (result.returncode == 0 and json.loads(result.stdout).get("capability") is True
+                    and importlib.util.find_spec("yaml") is not None):
+                routes.append({"capability": "image.ocr", "script": str(script)})
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        break
+    return {
+        "python": sys.executable,
+        "script": str(REPO / "services/python-workers/transport/text_ndjson.py"),
+        "staging": str(staging.resolve()),
+        "routes": routes,
+    }
+
+
 def dependencies() -> list[dict]:
     """The things the Core needs before it can serve, checked by name."""
+    pdf, detail = _pdf_route()
     checks = [
         ("core binary", CORE_BINARY.is_file(), str(CORE_BINARY)),
         ("python interpreter", Path(sys.executable).is_file(), sys.executable),
         ("text worker", (REPO / "services/python-workers/document/worker_text.py").is_file(), "worker_text.py"),
         ("pdf worker", (REPO / "services/python-workers/document/worker_pdf.py").is_file(), "worker_pdf.py"),
         ("ocr worker", (REPO / "services/python-workers/vision/worker_ocr.py").is_file(), "worker_ocr.py"),
-        ("pdf engine", _importable("pymupdf") or _importable("fitz"), "pymupdf"),
+        ("pdf engine", pdf is not None, detail),
         ("ocr engine", _which("tesseract"), "tesseract executable"),
         (
             "ocr language data",
@@ -80,14 +144,6 @@ def dependencies() -> list[dict]:
         ("cargo wrapper", (REPO / ".project-local/runs/cargo-full-workspace.bat").is_file(), "cargo-full-workspace.bat"),
     ]
     return [{"name": name, "ok": bool(ok), "detail": detail} for name, ok, detail in checks]
-
-
-def _importable(name: str) -> bool:
-    try:
-        __import__(name)
-        return True
-    except ImportError:
-        return False
 
 
 def _which(name: str) -> bool:
@@ -518,6 +574,11 @@ def spawn_core(db: Path, port: int) -> tuple[subprocess.Popen, dict]:
         "launch_token": secrets.token_hex(32),
         "session_id": secrets.token_hex(16),
     }
+    staging = db.resolve().parent / "worker-staging"
+    profile = pdf_worker_profile(staging)
+    if profile is not None:
+        staging.mkdir(parents=True, exist_ok=True)
+        claim["text_worker"] = profile
     child = subprocess.Popen(
         [str(CORE_BINARY), str(db), str(port)],
         stdin=subprocess.PIPE,

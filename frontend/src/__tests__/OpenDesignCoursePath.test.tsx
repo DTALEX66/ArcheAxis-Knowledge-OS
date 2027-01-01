@@ -33,3 +33,16 @@ it("keeps separate library and course returns with one focused guarded course co
  rerender(<OpenDesignCoursePath parent="课程目录" parentLabel="返回课程目录" parentRef={ref} current="当前课堂" onReturn={course} returnToLibrary={library}/>);
  fireEvent.click(ref.current!);expect(course).toHaveBeenCalledTimes(1);expect(library).toHaveBeenCalledTimes(1);
 });
+
+it("returns from a resource position through the visible classroom path and honors pending work",()=>{
+ const resources=vi.fn(),course=vi.fn();
+ const path=<OpenDesignCoursePath parent="继续学习" current="外部课程" onReturn={course} returnToResources={resources}/>;
+ const {rerender}=render(<OpenDesignCoursePath parent="继续学习" current="外部课程" onReturn={course} returnToResources={resources} disabled/>);
+ const button=screen.getByRole("button",{name:"返回我的资源"});
+ expect(button).toBeDisabled();
+ fireEvent.click(button);expect(resources).not.toHaveBeenCalled();
+ rerender(path);
+ expect(screen.queryByRole("button",{name:"返回学习库"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"返回我的资源"}));
+ expect(resources).toHaveBeenCalledOnce();expect(course).not.toHaveBeenCalled();
+});

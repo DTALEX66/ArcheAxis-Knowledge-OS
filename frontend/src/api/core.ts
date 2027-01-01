@@ -1,12 +1,13 @@
 import {providerRefusal} from "./providerRefusal";
 import {assertReadingWrite} from "../presentation/coreReadingPlace";
 // Native finite business commands only. No URL, method or credential reaches UI.
+import { assertModelConfigurationDto } from "./generated/model-configuration-contract";
 import { assertMaterialQuestionDto } from "./generated/material-question";
 import { ApiError } from "./client";
 import { readMachineFailureDiagnostics } from "./machineFailure";
 import { jobAdmissionRefusal } from "./jobAdmission";
 import { readMachineAdmissionRefusal } from "./machineAdmission";
-import { assertCoreDto, type CoreOperation, type DocumentDto, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto } from "./generated/core-contract";
+import { assertCoreDto, type CoreOperation, type DocumentDto, type KnowledgeLedgerDto, type RelationEdgeDto, type RelationProjectionDto, type SemanticSearchDto, type SemanticSearchInput } from "./generated/core-contract";
 import { assertAiAssetDto } from "./generated/ai-asset-contract";
 import { assertTeachingDto } from "./generated/teaching-contract";
 import { assertCollectionDto } from "./generated/collection-contract";
@@ -38,6 +39,10 @@ const teachingResponses: Partial<Record<CoreOperation,string>> = {
   teaching_import_preview:"ImportPreview",teaching_import:"ImportReceipt",
 };
 const responseSchemas: Partial<Record<CoreOperation, string>> = {
+  personal_resources_query: "PersonalResourcePage",
+  personal_resources_preview: "PersonalResourceDetail",
+  personal_resources_organize: "PersonalResourceReceipt",
+  mobile_materials: "MobileMaterialResponse",
   learning_deeptutor_question_turn: "DeepTutorQuestionTurnReceiptDto",
   learning_deeptutor_question_turn_status: "DeepTutorQuestionTurnStatusDto",
   learning_deeptutor_question_turn_cancel: "DeepTutorQuestionTurnCancelDto",
@@ -78,10 +83,18 @@ const responseSchemas: Partial<Record<CoreOperation, string>> = {
 };
 
 // This is a transport readback boundary, not a new ranking implementation.
-function checkSemanticReadback(value: unknown, request: { q: string; reranker?: "local-classifier" }): void {
+function checkSemanticReadback(value: unknown, request: SemanticSearchInput): void {
   const result = assertCoreDto<SemanticSearchDto>("SemanticSearchDto", value);
   const fail = () => { throw new Error("CORE_SEMANTIC_BINDING_INVALID"); };
   if (result.q !== request.q || result.candidate_count !== result.candidates.length) fail();
+  const pin = request.model_selection;
+  const actual = result.model_selection;
+  if (pin ? (!actual || pin.workspace_id!==actual.workspace_id || pin.restore_epoch!==actual.restore_epoch
+      || pin.revision!==actual.revision || pin.lane!==actual.lane || !result.model_bindings
+      || (!result.model_bindings.embedding && !result.model_bindings.rerank)
+      || (!result.model_bindings.embedding && (result.embedding.complete || result.embedding.rank.length>0))
+      || (!result.model_bindings.rerank && (result.reranker.complete || result.reranker.rank.length>0)))
+    : (actual!==undefined || result.model_bindings!==undefined)) fail();
   const classifier = request.reranker === "local-classifier";
   if (classifier !== (result.reranker.protocol === "qwen-classifier-pooled-yes/v1")
     || result.reranker.rank.some(row => ("score_kind" in row) !== classifier)) fail();
@@ -148,6 +161,21 @@ export async function coreCommand<T>(operation: CoreOperation, payload: Record<s
 }
 
 async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<string, unknown>): Promise<T> {
+  if (operation === "personal_resources_query" || operation === "personal_resources_preview" || operation === "personal_resources_organize") {
+    try {
+      if(Object.keys(payload).length!==1 || !("body" in payload))throw new Error("invalid wrapper");
+      assertCoreDto(operation==="personal_resources_query"?"PersonalResourceQuery":
+        operation==="personal_resources_preview"?"PersonalResourcePreview":"PersonalResourceOrganize",payload.body);
+    } catch { throw new ApiError(422,"请检查资源范围、固定版本和筛选条件。","incompatible"); }
+  }
+  if (operation === "mobile_materials") {
+    try {
+      if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid wrapper");
+      assertCoreDto("MobileMaterialRequest", payload.body);
+    } catch {
+      throw new ApiError(422, "交接请求不完整，已保留手机文件。", "incompatible");
+    }
+  }
   const teachingInput: Partial<Record<CoreOperation,string>> = {
     learning_deeptutor_question_turn:"DeepTutorQuestionTurnRequestDto",
     learning_deeptutor_question_turn_status:"DeepTutorQuestionTurnRequestDto",
@@ -161,14 +189,27 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   }
   if(operation==="reading_place_read"||operation==="reading_place_write"){
     try {
-      if(operation==="reading_place_read"){if(Object.keys(payload).length!==0)throw Error("invalid wrapper");}
+      if(operation==="reading_place_read"){
+        const keys=Object.keys(payload);
+        if(keys.length!==0&&(keys.length!==2||typeof payload.source_id!=="string"||
+          !/^[A-Za-z0-9_-]{1,128}$/.test(payload.source_id)||typeof payload.source_revision!=="string"||
+          !/^[a-f0-9]{64}$/.test(payload.source_revision)))throw Error("invalid wrapper");
+      }
       else {if(Object.keys(payload).length!==1||!("body" in payload))throw Error("invalid wrapper");assertReadingWrite(payload.body);}
     } catch {throw new ApiError(422,"阅读位置请求格式无效；未发送保存。","incompatible");}
+  }
+  if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
+    try{
+      if(Object.keys(payload).length!==1||!("body" in payload))throw Error("invalid wrapper");
+      const request=assertModelConfigurationDto<{operation?:string;feature?:string}>(operation==="model_configuration_probe"?"ModelProbeRequest":"ModelProbeCancel",payload.body);
+      if(request.operation==="inventory"&&request.feature!==undefined)throw Error("invalid feature");
+    }catch{throw new ApiError(422,"连接检测请求无效，未发送。","incompatible");}
   }
   if (operation === "semantic_search") {
     try {
       if (Object.keys(payload).length !== 1 || !("body" in payload)) throw new Error("invalid payload");
-      assertCoreDto("SemanticSearchInput", payload.body);
+      const query = assertCoreDto<SemanticSearchInput>("SemanticSearchInput", payload.body);
+      if(query.model_selection && query.reranker) throw Error("mixed semantic selection");
     } catch { throw new ApiError(422, "语义查询输入无效；未发送请求。", "incompatible"); }
   }
   const invoke = window.__TAURI__?.core?.invoke;
@@ -187,7 +228,53 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
   const response = result as { status?: unknown; body?: unknown };
   if (typeof response.status !== "number" || !Number.isInteger(response.status)) throw new ApiError(502, "本地核心状态无效。", "incompatible");
   if (response.status < 200 || response.status >= 300) {
+    if (operation === "mobile_materials") {
+      const code = (response.body as {error?: unknown} | null)?.error;
+      const hints = new Map([
+        ["expired", "交接目标已变更或不属于这个资料库。请刷新，再从这里导出交接目标。"],
+        ["identity", "资料包和已有收件记录不一致。请找回第一次导出的原包再核对。"],
+        ["damaged", "这条记录没有通过完整性核对。请保留原包，先检查本地备份。"],
+        ["progress", "这里只接收资料。手机上的阅读进度会保留，桌面读位未改变。"],
+        ["capacity", "待处理的收件过多，请先核对已有资料。"],
+        ["package", "资料包未通过核对。请使用手机导出的完整文件，最多 8 个附件，合计不超过 8 MiB。"],
+      ]);
+      const hint = typeof code === "string" && hints.get(code);
+      throw new ApiError(response.status, hint || (response.status === 403 ? "手机收件需要由你在本机操作。" :
+        response.status === 413 ? "交接文件过大，请在手机上分批导出。" :
+        "本次交接结果尚未确认。请保留文件，刷新收件箱后再试。"));
+    }
     if (operation === "model_provider_resolve" || operation === "model_providers_list") throw providerRefusal(response.status, response.body);
+    if(operation==="document_check_execute"){
+      const code=(response.body as {error?:unknown}|null)?.error;
+      const messages:Record<string,string>={
+        MODEL_PURPOSE_DISABLED:"文档核验模型已禁用，请在设置 → 模型与连接中调整。",
+        MODEL_PURPOSE_UNBOUND:"文档核验深度模型未绑定，请在设置 → 模型与连接中配置。",
+        MODEL_DOCUMENT_CHECK_UNSUPPORTED:"所选模型尚未接入专业核验；请在设置中选择支持的云端 OpenAI 兼容模型。",
+        MODEL_CONFIGURATION_UNAVAILABLE:"模型配置无法读取；没有开始核验。"
+      };
+      if(typeof code==="string"&&Object.hasOwn(messages,code))throw new ApiError(response.status,messages[code]);
+    }
+    if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
+      const code=(response.body as {error?:unknown}|null)?.error;
+      const messages:Record<string,string>={
+        PROVIDER_CONSENT_REQUIRED:"未获得本次连接或用量授权。请核对后重新确认。",
+        PROVIDER_CREDENTIAL_UNAVAILABLE:"已保存凭证不可用，请检查安全存储。",
+        PROVIDER_AUTH_FAILED:"服务拒绝凭证，请检查授权。",
+        PROVIDER_PAYMENT_REQUIRED:"服务要求付费，本次未自动购买或充值。",
+        PROVIDER_FORBIDDEN:"服务未授权此操作。",
+        PROVIDER_NOT_FOUND:"服务地址或模型不存在，请核对配置。",
+        PROVIDER_RATE_LIMITED:"供应商限制了请求速率或额度，不会自动重试。",
+        PROVIDER_TIMEOUT:"检测超时，实际执行结果未知。",
+        PROVIDER_CANCELLED:"检测已取消，供应商实际停止状态未知。",
+        PROVIDER_MODEL_MISMATCH:"响应模型身份与保存配置不一致。",
+        PROVIDER_INVALID_RESPONSE:"检测回执不能确认。",
+        PROVIDER_UNSUPPORTED:"该协议或模型能力未接入此检测。",
+        PROVIDER_BUSY:"模型正在处理其他请求，未自动排队。",
+        MODEL_CONFIGURATION_CHANGED:"模型配置已变化，请重新读取后确认。",
+        MODEL_PROBE_REQUEST_CONFLICT:"此检测已受理或结果未知，不会再次发送同一请求。",
+      };
+      throw new ApiError(response.status,typeof code==="string"&&Object.hasOwn(messages,code)?messages[code]:"检测未通过或结果未知。不会自动重试。");
+    }
     if (operation.startsWith("public_research_")) {
       const reason=(response.body as {reason_code?:unknown}|null)?.reason_code;
       throw Object.assign(new ApiError(response.status,"公开检索请求未完成。"),{
@@ -327,7 +414,7 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
       && refusal.operation === (operation === "machine_answer" ? "answer" : "retest")
       && refusal.execution_state === "UNVERIFIED" && refusal.answer_published === false) {
       const reasons:Record<string,string> = {
-        MODEL_CALL_FAILED:"模型服务调用失败", MODEL_CALL_TIMEOUT:"模型服务调用超时", NO_FINAL_ANSWER:"模型未返回最终答案",
+        PROVIDER_INVALID_DESTINATION:"模型推理目的地无法核对", MODEL_CALL_FAILED:"模型服务调用失败", MODEL_CALL_TIMEOUT:"模型服务调用超时", NO_FINAL_ANSWER:"模型未返回最终答案",
         EMPTY_ANSWER:"模型答案为空", WORKER_TIMEOUT:"模型执行超时", OUTPUT_LIMIT:"模型输出超过限额",
         INVALID_OUTPUT:"模型输出格式无效", PIPE_DRAIN_FAILED:"模型进程输出收尾未确认", WORKER_FAILED:"模型执行失败",
       };
@@ -380,19 +467,23 @@ async function executeCoreCommand<T>(operation: CoreOperation, payload: Record<s
     catch { throw new ApiError(502, "材料异步受理回执结构不兼容；保留原请求并查询。", "incompatible"); }
   }
   if (operation === "semantic_search") {
-    try { checkSemanticReadback(response.body, payload.body as {q:string;reranker?:"local-classifier"}); }
+    try { checkSemanticReadback(response.body, payload.body as SemanticSearchInput); }
     catch { throw new ApiError(502, "语义查询回读不完整或身份不一致。", "incompatible"); }
   }
   if (operation === "document_graph" && payload.provenance === true) {
     try { checkRelationProvenance(response.body); return response.body as T; }
     catch { throw new ApiError(502, "关系来源回读格式不兼容。", "incompatible"); }
   }
+  if(operation==="model_configuration_probe"||operation==="model_configuration_probe_cancel"){
+    try{return assertModelConfigurationDto<T>(operation==="model_configuration_probe"?"ModelProbeReceipt":"ModelProbeCancelReceipt",response.body);}
+    catch{throw new ApiError(502,"检测回执格式不兼容，实际结果未知。","incompatible");}
+  }
   const schema = responseSchemas[operation];
   if (["ui_state_read", "ui_state_write", "ui_state_clear_saved", "ui_state_clear_job", "ui_state_clear_machine", "ui_state_recover"].includes(operation)) {
     try { return assertUiWorkingState<T>("Read", response.body); }
     catch { throw new ApiError(502, "工作草稿保全回读格式无效，当前编辑内容仍保留。", "incompatible"); }
   }
-  try { return operation === "ai_assets_list" || operation === "ai_asset_packet" ? assertAiAssetDto<T>(operation === "ai_assets_list" ? "AiAssetsPage" : "AssetPacketResponse",response.body) : operation === "collection_query" ? assertCollectionDto<T>("CollectionQueryDto",response.body) : teachingResponses[operation] ? assertTeachingDto<T>(teachingResponses[operation]!,response.body) : schema ? assertCoreDto<T>(schema, response.body) : response.body as T; }
+  try { return operation === "ai_assets_list" || operation === "ai_asset_packet" ? assertAiAssetDto<T>(operation === "ai_assets_list" ? "AiAssetsPage" : "AssetPacketResponse",response.body) : operation === "collection_query" ? assertCollectionDto<T>("CollectionQueryDto",response.body) : teachingResponses[operation] ? assertTeachingDto<T>(teachingResponses[operation]!,response.body) : (operation === "model_configuration_get" || operation === "model_configuration_put" || operation === "model_configuration_resolve") && schema ? assertModelConfigurationDto<T>(schema, response.body) : schema ? assertCoreDto<T>(schema, response.body) : response.body as T; }
   catch { throw new ApiError(502, "本地核心内容结构不兼容。", "incompatible"); }
 }
 

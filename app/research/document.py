@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +24,11 @@ WORKSPACE_DOCUMENT_ROLE = "workspace_document"
 WORKSPACE_RAW_ASSET_ROLE = "workspace_raw_asset_document"
 WORKSPACE_WEB_ROLE = "workspace_web_document"
 WORKSPACE_WEB_SNAPSHOT_ROLE = "workspace_web_snapshot"
+# Separate the candidate graph projection from legacy raw/OCR graphs. The
+# conversion engine and immutable page receipt keep their own independent ID.
+OCR_CONVERSION_ENGINE = "pytesseract+tesseract(pdfium-geometry-v1)"
+OCR_GRAPH_EXTRACTOR = OCR_CONVERSION_ENGINE + "/research-graph-v2"
+OCR_GRAPH_COLLECTOR = "workspace-raw-asset-intake-v2-ocr"
 
 
 def _now_utc() -> str:
@@ -34,9 +40,11 @@ def _id(prefix: str, *parts: object) -> str:
     return f"{prefix}_{stable_hash_text(payload, namespace=f'workspace-{prefix}')[:20]}"
 
 
-def _first_claim(content: str) -> tuple[str, str]:
+def _first_claim(content: str, *, skip_ocr_page_markers: bool = False) -> tuple[str, str]:
     for raw_line in content.splitlines():
         raw = raw_line.strip()
+        if skip_ocr_page_markers and re.fullmatch(r"<!-- page [1-9][0-9]* -->", raw):
+            continue
         statement = raw.lstrip("#").strip()
         if statement:
             return statement[:500], statement[:120]
@@ -59,6 +67,10 @@ def build_workspace_document_graph(
     content_bytes = content.encode("utf-8")
     digest = hashlib.sha256(content_bytes).hexdigest()
     content_hash = f"sha256:{digest}"
+    ocr_graph = (
+        source_format == "pdf" and raw_asset_sha256 is not None and not source_locator
+        and extractor_identity == OCR_CONVERSION_ENGINE
+    )
     if raw_asset_sha256:
         if len(raw_asset_sha256) != 64 or any(char not in "0123456789abcdef" for char in raw_asset_sha256):
             raise ValueError("workspace raw asset identity must be a lowercase SHA-256 digest")
@@ -75,7 +87,9 @@ def build_workspace_document_graph(
             canonical_url = raw_locator
             locator = raw_locator
             payload_role = WORKSPACE_RAW_ASSET_ROLE
-            collector_identity = "workspace-raw-asset-intake-v1"
+            collector_identity = OCR_GRAPH_COLLECTOR if ocr_graph else "workspace-raw-asset-intake-v1"
+            if ocr_graph:
+                extractor_identity = OCR_GRAPH_EXTRACTOR
     elif source_locator:
         canonical_url = source_locator
         locator = source_locator
@@ -90,10 +104,13 @@ def build_workspace_document_graph(
     if payload_role == WORKSPACE_WEB_SNAPSHOT_ROLE:
         source_id = _id("source", canonical_url, raw_asset_sha256, content_hash)
         package_id = _id("research_package", canonical_url, raw_asset_sha256, content_hash)
+    elif ocr_graph:
+        source_id = _id("source", locator, content_hash, OCR_GRAPH_COLLECTOR)
+        package_id = _id("research_package", locator, content_hash, OCR_GRAPH_COLLECTOR)
     else:
         source_id = _id("source", locator, content_hash)
         package_id = _id("research_package", locator, content_hash)
-    statement, matched_term = _first_claim(content)
+    statement, matched_term = _first_claim(content, skip_ocr_page_markers=ocr_graph)
     claim_id = _id("claim", package_id, statement, [source_id])
     evidence_id = _id(
         "evidence", package_id, claim_id, source_id, content_hash, "document:first-claim", matched_term
@@ -171,7 +188,10 @@ def build_workspace_document_graph(
     )
     return ResearchPackageGraph(
         canonical_url=canonical_url,
-        intake_id=_id("intake", canonical_url),
+        intake_id=(
+            _id("intake", canonical_url, content_hash, OCR_GRAPH_COLLECTOR)
+            if ocr_graph else _id("intake", canonical_url)
+        ),
         package=package,
         sources=[source],
         source_provenance=[provenance],
@@ -198,6 +218,13 @@ def validate_workspace_document_graph(graph: ResearchPackageGraph) -> None:
     content_bytes = source.content.encode("utf-8")
     digest = hashlib.sha256(content_bytes).hexdigest()
     content_hash = f"sha256:{digest}"
+    ocr_graph = provenance.collector_identity == OCR_GRAPH_COLLECTOR
+    if ocr_graph and (
+        provenance.payload_role != WORKSPACE_RAW_ASSET_ROLE
+        or provenance.extractor_identity != OCR_GRAPH_EXTRACTOR
+        or "pdf" not in source.tags
+    ):
+        raise ValueError("workspace OCR graph provenance is invalid")
     if provenance.payload_role == WORKSPACE_WEB_ROLE:
         canonical_url = graph.canonical_url
         locator = graph.canonical_url
@@ -230,7 +257,7 @@ def validate_workspace_document_graph(graph: ResearchPackageGraph) -> None:
             or any(char not in "0123456789abcdef" for char in raw_sha256)
         ):
             raise ValueError("workspace raw asset locator is invalid")
-        if provenance.collector_identity != "workspace-raw-asset-intake-v1":
+        if provenance.collector_identity not in {"workspace-raw-asset-intake-v1", OCR_GRAPH_COLLECTOR}:
             raise ValueError("workspace raw asset collector identity is invalid")
     else:
         canonical_url = f"local-content://sha256/{digest}"
@@ -245,13 +272,26 @@ def validate_workspace_document_graph(graph: ResearchPackageGraph) -> None:
     if provenance.payload_role == WORKSPACE_WEB_SNAPSHOT_ROLE:
         source_id = _id("source", canonical_url, raw_sha256, content_hash)
         package_id = _id("research_package", canonical_url, raw_sha256, content_hash)
+    elif ocr_graph:
+        source_id = _id("source", locator, content_hash, OCR_GRAPH_COLLECTOR)
+        package_id = _id("research_package", locator, content_hash, OCR_GRAPH_COLLECTOR)
     else:
         source_id = _id("source", locator, content_hash)
         package_id = _id("research_package", locator, content_hash)
     if provenance.source_group_id != source_group_id or source.source_id != source_id:
         raise ValueError("workspace document source identity does not match content")
-    if graph.package.package_id != package_id or graph.intake_id != _id("intake", canonical_url):
+    intake_id = (
+        _id("intake", canonical_url, content_hash, OCR_GRAPH_COLLECTOR)
+        if ocr_graph else _id("intake", canonical_url)
+    )
+    if graph.package.package_id != package_id or graph.intake_id != intake_id:
         raise ValueError("workspace document package identity does not match content")
+    if ocr_graph:
+        expected_statement, expected_term = _first_claim(source.content, skip_ocr_page_markers=True)
+        if (len(graph.claims) != 1 or len(graph.evidence) != 1
+                or graph.claims[0].statement != expected_statement
+                or graph.evidence[0].matched_term != expected_term):
+            raise ValueError("workspace OCR graph claim must come from actual page text")
     for claim in graph.claims:
         if claim.claim_id != _id("claim", package_id, claim.statement, claim.source_record_ids):
             raise ValueError("workspace document claim identity does not match semantics")

@@ -251,3 +251,98 @@ async fn a_container_the_probe_cannot_read_fails_the_job_instead_of_succeeding_e
         "no text artifact may exist for a media job that failed"
     );
 }
+
+#[tokio::test]
+async fn saved_asr_policy_dispatches_fixed_resource_and_refuses_unbound_or_disabled() {
+    // This is a subprocess-admission fixture, not an installed ASR model.
+    use archeaxis_domain::model_configuration as cfg;
+    let dir = tempfile::tempdir().unwrap();
+    let worker = dir.path().join("asr_marker.py");
+    std::fs::write(&worker, "import os,json\nfrom pathlib import Path\nPath(__file__).with_suffix('.marker').write_text(json.dumps({k:os.environ.get(k) for k in ('ARCHEAXIS_ASR_SELECTION','ARCHEAXIS_ASR_CONFIG_PIN','ARCHEAXIS_ASR_MODEL_DIR','ARCHEAXIS_ASR_BLOCKED')}))\nraise SystemExit(1)\n").unwrap();
+    let executor = Executor::open_routes(
+        &dir.path().join("db"),
+        &dir.path().join("staging"),
+        &python(),
+        &worker,
+        &[("media.transcribe", worker.clone())],
+    )
+    .await
+    .unwrap();
+    let original = wav_bytes();
+    assert!(!original.is_empty());
+    let id = executor
+        .store()
+        .submit_wait(move |conn| {
+            let id = match source::import_source(conn, &original, "synthetic.wav", None).unwrap() {
+                ImportOutcome::Imported { source_id, .. }
+                | ImportOutcome::Duplicate { source_id, .. } => source_id,
+            };
+            let c = cfg::read(conn).unwrap();
+            cfg::put(conn, 0, c).unwrap();
+            jobs::enqueue(conn, "asr-unbound", "transcribe", &id).unwrap();
+            id
+        })
+        .await
+        .unwrap();
+    assert!(
+        executor
+            .execute("asr-unbound", "unbound-run", 10000, &Cancellation::new())
+            .await
+            .unwrap_err()
+            .contains("MODEL_PURPOSE_UNBOUND")
+    );
+    assert!(!worker.with_extension("marker").exists());
+    let id2 = id.clone();
+    executor
+        .store()
+        .submit_wait(move |conn| {
+            let mut c = cfg::read(conn).unwrap();
+            c.speech = Some(cfg::SpeechSelection {
+                asr: "disabled".into(),
+                tts: "installed".into(),
+            });
+            cfg::put(conn, 1, c).unwrap();
+            jobs::enqueue(conn, "asr-disabled", "transcribe", &id2).unwrap();
+        })
+        .await
+        .unwrap();
+    assert!(
+        executor
+            .execute("asr-disabled", "disabled-run", 10000, &Cancellation::new())
+            .await
+            .unwrap_err()
+            .contains("MODEL_PURPOSE_DISABLED")
+    );
+    assert!(!worker.with_extension("marker").exists());
+    executor
+        .store()
+        .submit_wait(move |conn| {
+            let mut c = cfg::read(conn).unwrap();
+            c.speech = Some(cfg::SpeechSelection {
+                asr: "faster-whisper-base".into(),
+                tts: "installed".into(),
+            });
+            cfg::put(conn, 2, c).unwrap();
+            jobs::enqueue(conn, "asr-fixed", "transcribe", &id).unwrap();
+        })
+        .await
+        .unwrap();
+    // The fixture exits before a real receipt; only exact environment dispatch is asserted.
+    assert!(
+        executor
+            .execute("asr-fixed", "fixed-run", 10000, &Cancellation::new())
+            .await
+            .is_err()
+    );
+    let observed: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(worker.with_extension("marker")).unwrap()).unwrap();
+    assert_eq!(observed["ARCHEAXIS_ASR_SELECTION"], "faster-whisper-base");
+    assert_eq!(
+        observed["ARCHEAXIS_ASR_CONFIG_PIN"].as_str().unwrap().len(),
+        64
+    );
+    assert!(
+        observed["ARCHEAXIS_ASR_MODEL_DIR"].is_null()
+            && observed["ARCHEAXIS_ASR_BLOCKED"].is_null()
+    );
+}

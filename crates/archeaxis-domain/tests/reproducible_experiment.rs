@@ -8,9 +8,9 @@
 
 use archeaxis_domain::{
     experiment::{
-        self, Algorithm, ExperimentError, ExperimentRequest, ListRequest, PendulumInputs, Quantity,
-        ReadRequest, RunRequest, ALGORITHM_ID, ALGORITHM_VERSION, EXPERIMENT_SCHEMA, PACK_SCHEMA,
-        RESULT_SCHEMA, RUN_SCHEMA,
+        self, ALGORITHM_ID, ALGORITHM_VERSION, Algorithm, EXPERIMENT_SCHEMA, ExperimentError,
+        ExperimentRequest, ListRequest, PACK_SCHEMA, PendulumInputs, Quantity, RESULT_SCHEMA,
+        RUN_SCHEMA, ReadRequest, RunRequest,
     },
     ui_state,
 };
@@ -151,13 +151,22 @@ fn freezes_definition_runs_twice_and_reads_back_a_verified_evidence_pack() {
     assert_eq!(first["verification"]["verified"], true);
     assert_eq!(first["verification"]["definition_hash_valid"], true);
     assert_eq!(first["verification"]["definition_canonical"], true);
-    assert_eq!(first["verification"]["all_results_recompute_identically"], true);
-    assert_eq!(first["verification"]["same_condition_identical"], Value::Null);
+    assert_eq!(
+        first["verification"]["all_results_recompute_identically"],
+        true
+    );
+    assert_eq!(
+        first["verification"]["same_condition_identical"],
+        Value::Null
+    );
     assert_eq!(first["verification"]["result_versions"], json!([1]));
     assert_eq!(first["verification"]["distinct_output_sha256_count"], 1);
     assert_eq!(first["boundary"]["paid_model"], "not_invoked");
     assert_eq!(first["boundary"]["network"], "not_used");
-    let output_sha = first["result"]["output_sha256"].as_str().unwrap().to_string();
+    let output_sha = first["result"]["output_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
     assert_eq!(output_sha.len(), 64);
     let trajectory_sha = first["result"]["trajectory_sha256"]
         .as_str()
@@ -196,9 +205,16 @@ fn freezes_definition_runs_twice_and_reads_back_a_verified_evidence_pack() {
     assert_eq!(replayed["verification"]["result_versions"], json!([1, 2]));
 
     let count: i64 = conn
-        .query_row("SELECT count(*) FROM research_experiment_results", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM research_experiment_results",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
-    assert_eq!(count, 2, "two runs must persist exactly two result versions");
+    assert_eq!(
+        count, 2,
+        "two runs must persist exactly two result versions"
+    );
 
     // Evidence pack readback recomputes and checks hashes and trajectory.
     let pack = experiment::read_pack(&conn, "pendulum-demo").unwrap();
@@ -209,10 +225,7 @@ fn freezes_definition_runs_twice_and_reads_back_a_verified_evidence_pack() {
     assert_eq!(pack["experiment"]["definition_sha256"], definition_sha);
     assert_eq!(pack["verification"]["verified"], true);
     assert_eq!(pack["verification"]["all_stored_outputs_match_hash"], true);
-    assert_eq!(
-        pack["verification"]["recomputed_output_sha256"],
-        output_sha
-    );
+    assert_eq!(pack["verification"]["recomputed_output_sha256"], output_sha);
     for result in pack["results"].as_array().unwrap() {
         assert_eq!(result["verified"], true);
         assert_eq!(result["output_sha256"], output_sha);
@@ -443,13 +456,19 @@ fn json_requests_require_initial_conditions_and_reject_unknown_fields() {
 
     // Missing initial condition (initial_angle) is a hard deserialisation error.
     let mut missing = valid.clone();
-    missing["inputs"].as_object_mut().unwrap().remove("initial_angle");
+    missing["inputs"]
+        .as_object_mut()
+        .unwrap()
+        .remove("initial_angle");
     let error = serde_json::from_value::<ExperimentRequest>(missing).unwrap_err();
     assert!(error.to_string().contains("initial_angle"), "{error}");
 
     // Missing duration too.
     let mut missing = valid.clone();
-    missing["inputs"].as_object_mut().unwrap().remove("duration");
+    missing["inputs"]
+        .as_object_mut()
+        .unwrap()
+        .remove("duration");
     let error = serde_json::from_value::<ExperimentRequest>(missing).unwrap_err();
     assert!(error.to_string().contains("duration"), "{error}");
 
@@ -486,7 +505,9 @@ fn definitions_are_immutable_and_runs_require_current_scope_and_matching_hash() 
         other => panic!("expected experiment_definition_conflict, got {other:?}"),
     }
     let rows: i64 = conn
-        .query_row("SELECT count(*) FROM research_experiments", [], |r| r.get(0))
+        .query_row("SELECT count(*) FROM research_experiments", [], |r| {
+            r.get(0)
+        })
         .unwrap();
     assert_eq!(rows, 1, "a conflicting definition must not add a row");
     let stored: String = conn
@@ -534,7 +555,11 @@ fn definitions_are_immutable_and_runs_require_current_scope_and_matching_hash() 
         ExperimentError::NotFound
     ));
     let result_rows: i64 = conn
-        .query_row("SELECT count(*) FROM research_experiment_results", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM research_experiment_results",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(result_rows, 0, "refused runs must not leave a result row");
 
@@ -573,7 +598,10 @@ fn after_an_epoch_change_old_records_stay_readable_but_new_runs_are_refused() {
     run.definition_sha256 = definition_sha.clone();
     let before = experiment::run(&mut conn, &run).unwrap();
     assert_eq!(before["result"]["version"], 1);
-    let output_sha = before["result"]["output_sha256"].as_str().unwrap().to_string();
+    let output_sha = before["result"]["output_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
 
     advance_epoch(&mut conn);
     let (_, new_epoch) = scope(&conn);
@@ -602,9 +630,16 @@ fn after_an_epoch_change_old_records_stay_readable_but_new_runs_are_refused() {
         other => panic!("expected restore_epoch_changed, got {other:?}"),
     }
     let result_rows: i64 = conn
-        .query_row("SELECT count(*) FROM research_experiment_results", [], |r| r.get(0))
+        .query_row(
+            "SELECT count(*) FROM research_experiment_results",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
-    assert_eq!(result_rows, 1, "late runs after an epoch change write nothing");
+    assert_eq!(
+        result_rows, 1,
+        "late runs after an epoch change write nothing"
+    );
 
     // Reusing the old experiment id under the new epoch cannot be silently
     // recreated either.
@@ -645,7 +680,10 @@ fn after_an_epoch_change_old_records_stay_readable_but_new_runs_are_refused() {
     assert_eq!(fresh_result["verification"]["verified"], true);
     let listed = experiment::list(&conn, &list_new).unwrap();
     assert_eq!(listed["count"], 1);
-    assert_eq!(listed["experiments"][0]["experiment_id"], "pendulum-new-epoch");
+    assert_eq!(
+        listed["experiments"][0]["experiment_id"],
+        "pendulum-new-epoch"
+    );
 }
 
 #[test]
@@ -694,7 +732,10 @@ fn old_definitions_and_results_are_append_only_at_the_storage_layer() {
     assert!(error.contains("append-only"), "{error}");
 
     let after = experiment::read_pack(&conn, "pendulum-immutable").unwrap();
-    assert_eq!(before, after, "refused mutations leave the evidence pack unchanged");
+    assert_eq!(
+        before, after,
+        "refused mutations leave the evidence pack unchanged"
+    );
     assert_eq!(after["verification"]["verified"], true);
     assert_eq!(after["verification"]["result_versions"], json!([1, 2]));
 }
@@ -736,7 +777,10 @@ fn tampering_with_frozen_bytes_is_reported_in_verification_not_hidden() {
     .unwrap();
     let tampered = experiment::read_pack(&conn, "pendulum-tamper").unwrap();
     assert_eq!(tampered["verification"]["verified"], false);
-    assert_eq!(tampered["verification"]["all_stored_outputs_match_hash"], false);
+    assert_eq!(
+        tampered["verification"]["all_stored_outputs_match_hash"],
+        false
+    );
     assert_eq!(
         tampered["verification"]["all_results_recompute_identically"],
         false
@@ -745,12 +789,16 @@ fn tampering_with_frozen_bytes_is_reported_in_verification_not_hidden() {
     assert_eq!(tampered["results"][0]["verified"], false);
     assert_eq!(tampered["results"][1]["verified"], true);
     let issues = tampered["verification"]["issues"].as_array().unwrap();
-    assert!(issues.iter().any(|issue| {
-        issue["version"] == 1 && issue["issue"] == "stored_output_hash_mismatch"
-    }));
-    assert!(issues.iter().any(|issue| {
-        issue["version"] == 1 && issue["issue"] == "recomputation_mismatch"
-    }));
+    assert!(
+        issues.iter().any(|issue| {
+            issue["version"] == 1 && issue["issue"] == "stored_output_hash_mismatch"
+        })
+    );
+    assert!(
+        issues
+            .iter()
+            .any(|issue| { issue["version"] == 1 && issue["issue"] == "recomputation_mismatch" })
+    );
 
     // Tampering with the frozen definition is also detected; the stored bytes
     // are still returned so a reviewer can see what changed.
@@ -775,8 +823,7 @@ fn tampering_with_frozen_bytes_is_reported_in_verification_not_hidden() {
         "Changed after the fact"
     );
     assert_eq!(
-        tampered["experiment"]["definition_sha256"],
-        definition_sha,
+        tampered["experiment"]["definition_sha256"], definition_sha,
         "the original digest is retained as evidence even when bytes were changed"
     );
 }
@@ -969,7 +1016,5 @@ fn larger_amplitude_shows_the_expected_nonlinear_period_lengthening() {
         summary["specific_energy_relative_drift"].as_f64().unwrap() < 1.0e-6,
         "RK4 should nearly conserve energy at this amplitude"
     );
-    assert!(
-        (summary["max_abs_theta_rad"].as_f64().unwrap() - 0.5).abs() < 1.0e-12
-    );
+    assert!((summary["max_abs_theta_rad"].as_f64().unwrap() - 0.5).abs() < 1.0e-12);
 }

@@ -8,12 +8,56 @@ vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: {}, getDocument: pdf.load })
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "local-worker.mjs" }));
 
 describe("local PDF reading", () => {
+  const blit = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({drawImage:blit} as unknown as CanvasRenderingContext2D);
     pdf.render.mockReturnValue({ promise: Promise.resolve(), cancel: vi.fn() });
     pdf.page.mockResolvedValue({ getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }), render: pdf.render });
     pdf.load.mockReturnValue({ promise: Promise.resolve({ numPages: 3, getPage: pdf.page }), destroy: pdf.destroy });
+  });
+  it("shows page actions only after the actual exact-page draw and supplies the actual count",async()=>{
+    let finish!:()=>void;
+    pdf.render.mockReturnValueOnce({promise:new Promise<void>(resolve=>{finish=resolve;}),cancel:vi.fn()});
+    const actions=vi.fn((p:number,count:number)=><button>保存 {p}/{count}</button>);
+    render(<PdfReader bytes={new Uint8Array([37])} page={2} onPageChange={vi.fn()} expectedPageCount={3} pageActions={actions}/>);
+    await waitFor(()=>expect(pdf.render).toHaveBeenCalledTimes(1));
+    expect(actions).not.toHaveBeenCalled();
+    await act(async()=>finish());
+    expect(await screen.findByRole("button",{name:"保存 2/3"})).toBeVisible();
+    expect(actions).toHaveBeenCalledWith(2,3);
+  });
+  it("does not draw any substitute page or expose save when the verified inventory differs",async()=>{
+    const actions=vi.fn(),rendered=vi.fn(),change=vi.fn();
+    render(<PdfReader bytes={new Uint8Array([37])} page={2} onPageChange={change} expectedPageCount={4} pageActions={actions} onRendered={rendered}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("固定 PDF 页数");
+    expect(pdf.page).not.toHaveBeenCalled();expect(actions).not.toHaveBeenCalled();expect(rendered).not.toHaveBeenCalled();
+    expect(screen.getByRole("button",{name:"下一页"})).toBeDisabled();
+    expect(screen.getByLabelText("PDF 第 2 页")).not.toBeVisible();
+  });
+  it("does not publish a detached draw after the saved page inventory changes",async()=>{
+    let finish!:()=>void;
+    const bytes=new Uint8Array([37]),actions=vi.fn(),rendered=vi.fn();
+    pdf.render.mockReturnValueOnce({promise:new Promise<void>(resolve=>{finish=resolve;}),cancel:vi.fn()});
+    const view=render(<PdfReader bytes={bytes} page={2} onPageChange={vi.fn()} expectedPageCount={3} pageActions={actions} onRendered={rendered}/>);
+    await waitFor(()=>expect(pdf.render).toHaveBeenCalledTimes(1));
+    const surface=pdf.render.mock.calls[0][0].canvas;
+    view.rerender(<PdfReader bytes={bytes} page={2} onPageChange={vi.fn()} expectedPageCount={4} pageActions={actions} onRendered={rendered}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("固定 PDF 页数");
+    await act(async()=>finish());
+    expect(blit).not.toHaveBeenCalled();expect(actions).not.toHaveBeenCalled();expect(rendered).not.toHaveBeenCalled();
+    expect([surface.width,surface.height]).toEqual([0,0]);
+    expect(screen.getByLabelText("PDF 第 2 页")).not.toBeVisible();
+  });
+  it("a detached render with failed display blit never enables page saving",async()=>{
+    const actions=vi.fn(),rendered=vi.fn();
+    blit.mockImplementationOnce(()=>{throw new Error("display blit failed");});
+    render(<PdfReader bytes={new Uint8Array([37])} page={2} onPageChange={vi.fn()} expectedPageCount={3} pageActions={actions} onRendered={rendered}/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("当前页绘制失败");
+    expect(actions).not.toHaveBeenCalled();expect(rendered).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("PDF 第 2 页")).not.toBeVisible();
+    const surface=pdf.render.mock.calls[0][0].canvas;
+    expect([surface.width,surface.height]).toEqual([0,0]);
   });
   it("refuses a missing page instead of rendering the nearest page",async()=>{
     const save=vi.fn(), rendered=vi.fn();
@@ -45,6 +89,13 @@ describe("local PDF reading", () => {
     await waitFor(()=>expect(rendered).toHaveBeenCalledWith(second,2));
     await act(async()=>resolvePrior());
     expect(rendered.mock.calls).toEqual([[second,2]]);
+    const [stale, current] = pdf.render.mock.calls.map(([request]) => request.canvas);
+    expect(stale).not.toBe(current);
+    expect(current.isConnected).toBe(false);
+    expect(current).not.toBe(screen.getByLabelText("PDF 第 2 页"));
+    expect(blit.mock.calls).toEqual([[current,0,0]]);
+    expect([stale.width,stale.height,current.width,current.height]).toEqual([0,0,0,0]);
+    expect(screen.getByLabelText("PDF 第 2 页")).toHaveAttribute("width","600");
   });
   it("reports rejected PDF instead of a blank successful reader", async () => {
     pdf.load.mockReturnValue({ promise: Promise.reject(new Error("broken PDF")), destroy: pdf.destroy });

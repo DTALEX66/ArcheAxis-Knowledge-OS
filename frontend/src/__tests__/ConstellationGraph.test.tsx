@@ -30,10 +30,10 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("SIMULATED preserves fixed-object click/Enter/Space callbacks and disables unavailable objects", () => {
   const open = vi.fn(); render(<ConstellationGraph nodes={nodes} edges={edges} centerId="a" onOpen={open}/>);
-  const fixed = screen.getByRole("button", { name: "图节点 doc-b · v3 · block-1 · resolved" });
+  const fixed = screen.getByRole("button", { name: "图节点 doc-b · v3 · block-1 · 固定对象可读" });
   fireEvent.click(fixed); fireEvent.keyDown(fixed, { key: "Enter" }); fireEvent.keyDown(fixed, { key: " " });
   expect(open.mock.calls).toEqual([["b"], ["b"], ["b"]]);
-  const missing = screen.getByRole("button", { name: "图节点 doc-d · v2 · unavailable" });
+  const missing = screen.getByRole("button", { name: "图节点 doc-d · v2 · 目标不可用" });
   expect(missing).toHaveAttribute("aria-disabled", "true"); expect(missing).toHaveAttribute("tabindex", "-1");
   fireEvent.click(missing); fireEvent.keyDown(missing, { key: "Enter" }); expect(open).toHaveBeenCalledTimes(3);
 });
@@ -63,11 +63,22 @@ it("SIMULATED zoom/pan/fit update view state without opening or changing graph d
   const world = container.querySelector("[data-graph-viewport]")!, previous = world.getAttribute("transform");
   fireEvent.keyDown(screen.getByLabelText("关系星图视口"), { key: "ArrowRight" }); expect(world.getAttribute("transform")).not.toBe(previous);
   const graph = screen.getByLabelText("关系星图视口"), beforeDrag = world.getAttribute("transform");
+  const capture = vi.spyOn(graph, "setPointerCapture").mockImplementation(() => undefined);
   fireEvent.pointerDown(graph, { pointerId: 7, button: 0, clientX: 10, clientY: 10 });
+  expect(capture).toHaveBeenCalledWith(7);
   fireEvent.pointerMove(graph, { pointerId: 7, clientX: 100, clientY: 60 }); fireEvent.pointerUp(graph, { pointerId: 7 });
   expect(world.getAttribute("transform")).not.toBe(beforeDrag);
   fireEvent.click(screen.getByRole("button", { name: "适应全部节点" }));
   expect(JSON.stringify({ nodes, edges })).toBe(before); expect(open).not.toHaveBeenCalled();
+});
+it("SIMULATED keeps the actual scale readout distinct from the reset action", () => {
+   const open=vi.fn();render(<ConstellationGraph nodes={nodes} edges={edges} centerId="a" onOpen={open}/>);
+   const readout=screen.getByLabelText("关系图缩放");
+   const reset=screen.getByRole("button",{name:"重置关系图视角"});
+   expect(readout).toHaveTextContent("100%");expect(reset).toHaveTextContent("重置关系图视角");
+   expect(reset).not.toHaveTextContent("%");
+   fireEvent.click(screen.getByRole("button",{name:"放大关系图"}));expect(readout).toHaveTextContent("120%");
+   fireEvent.click(reset);expect(readout).toHaveTextContent("100%");expect(open).not.toHaveBeenCalled();
 });
 it("SIMULATED brings keyboard-focused offscreen nodes back into the viewport", () => {
   const view = render(<ConstellationGraph nodes={nodes} edges={edges} centerId="a" onOpen={() => {}}/>);

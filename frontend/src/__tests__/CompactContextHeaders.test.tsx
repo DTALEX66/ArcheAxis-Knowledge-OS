@@ -16,7 +16,7 @@ function rect(element:HTMLElement){
 it("puts P19's destination heading inside the current business pane without duplicating its glass; every tab stays named",async()=>{
  const user=userEvent.setup();
  render(<StitchSettingsSpace/>);
- for(const name of ["通用与外观","模型与匹配","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"]){
+ for(const name of ["通用与外观","模型与连接","资料处理与连接","扩展与插件","数据与备份","隐私与权限","系统与诊断"]){
    await user.click(screen.getByRole("tab",{name}));
    const pane=screen.getByRole("tabpanel",{name});
    const heading=within(pane).getByRole("heading",{name,level:2});
@@ -38,6 +38,20 @@ it("keeps real return, status and object commands and gives them one parent busi
  expect(screen.getByLabelText("研究草稿")).toHaveValue("原文");
  expect(container.querySelectorAll(".sideglass-stage-body")).toHaveLength(1);
 });
+it("waits for the accepted page instead of focusing a visible retained research panel",()=>{
+ const {container}=render(<>
+   <div className="space-view" data-space-page="05" data-sideglass-active-view="true"><h2>研究主题</h2></div>
+   <div className="space-view" data-space-page="23" data-sideglass-active-view="false"><h2>我的资源</h2></div>
+ </>);
+ const [research,assets]=screen.getAllByRole("heading");
+ rect(research);rect(assets);
+ expect(findPageFocusHeading(container,"23")).toBeUndefined();
+ assets.parentElement!.dataset.sideglassActiveView="true";
+ expect(findPageFocusHeading(container,"23")).toBe(assets);
+ research.parentElement!.dataset.sideglassActiveView="false";
+ expect(findPageFocusHeading(container,"05")).toBeUndefined();
+ expect(findPageFocusHeading(container)).toBe(assets);
+});
 it("routes focus to visible work when open, keeps the business heading after closing the overlay, and retains a fallback on empty work",()=>{
  const {container}=render(<div className="space-view"><div data-sideglass-dock-frame="open"><PageHeader sideglassStage sideglassCompact="navigation" title="通用与外观" headingProps={{tabIndex:-1}}/><h3>外观</h3></div><div hidden><h3>其他保留页</h3></div></div>);
  const frame=container.querySelector("[data-sideglass-dock-frame]")!, heading=screen.getByRole("heading",{name:"通用与外观"}), body=screen.getByRole("heading",{name:"外观"});
@@ -45,7 +59,7 @@ it("routes focus to visible work when open, keeps the business heading after clo
  expect(findPageFocusHeading(container)).toBe(body);
  expect(heading).not.toHaveAttribute("aria-hidden");
  frame.setAttribute("data-sideglass-dock-frame","closed");
- expect(findPageFocusHeading(container)).toBe(body);
+ expect(findPageFocusHeading(container)).toBe(heading);
  frame.setAttribute("data-sideglass-dock-frame","open");
  body.setAttribute("hidden","");
  expect(findPageFocusHeading(container)).toBe(heading); heading.focus();expect(heading).toHaveFocus();

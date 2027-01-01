@@ -1,0 +1,36 @@
+{
+  "bundle": {
+    "windows": null,
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "icon": [
+      "icons/icon.png"
+    ],
+    "resources": {
+      "../.project-local/rt/vcruntime140.dll": null,
+      "../.project-local/rt/vcruntime140_1.dll": null,
+      "../.project-local/rt/runtime": null,
+      "../.project-local/rt/core": null,
+      "../.project-local/rt/workers": null,
+      "../.project-local/rt/shared": null,
+      "../.project-local/rt/worker-profile.json": null,
+      "../.project-local/rt/start-backend.py": null,
+      "../.project-local/rt/start-backend.cmd": null,
+      "../.project-local/rt/backend-runtime-manifest.json": null,
+      "../.project-local/rt-macos/workers": "workers",
+      "../.project-local/rt-macos/shared": "shared",
+      "../.project-local/rt-macos/backend-runtime-manifest.json": "backend-runtime-manifest.json"
+    },
+    "externalBin": [
+      "../.project-local/rt-macos/native/archeaxis-api",
+      "../.project-local/rt-macos/native/aaos-posix-supervisor"
+    ],
+    "macOS": {
+      "frameworks": [
+        "../.project-local/rt-macos/Frameworks/Python.framework"
+      ]
+    }
+  }
+}

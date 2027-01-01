@@ -98,7 +98,7 @@ function CanvasGeometryEditor({ nodes, blocked, save, moveToFront }: {
     void submit(() => save(node.id, edit), success, "节点修改保存未确认，已保留输入。");
   }
 
-  return <fieldset disabled={saving || Boolean(blocked)}>
+  return <fieldset className="canvas-document-edit" disabled={saving || Boolean(blocked)}>
     <legend>移动画布节点</legend>
     <label>要移动的节点<select value={nodeId} onChange={event => select(event.target.value)}>
       <option value="">请选择节点</option>
@@ -160,7 +160,7 @@ function CanvasEdgeEditor({ edges, nodes, blocked, save }: {
   }
 
   const nodeOptions = nodes.map(node => <option key={node.id} value={node.id}>{node.id} · {node.type}</option>);
-  return <fieldset disabled={saving || Boolean(blocked)}>
+  return <fieldset className="canvas-document-edit" disabled={saving || Boolean(blocked)}>
     <legend>调整画布连线</legend>
     <label>要调整的连线<select value={draft?.edgeId ?? ""} onChange={event => select(event.target.value)}>
       <option value="">请选择连线</option>
@@ -235,7 +235,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
   const shown: typeof state = state.identity === identity ? state : { identity };
   const canvas = shown.canvas;
   const active = selection?.identity === identity && background?.selection === selection ? background : undefined;
-  if (!canvas) return <section aria-label="只读画布"><p role={shown.error ? "alert" : "status"}>{shown.error ?? "正在核对固定画布原件…"}</p></section>;
+  if (!canvas) return <section className="canvas-document-preview" aria-label="只读画布"><p role={shown.error ? "alert" : "status"}>{shown.error ?? "正在核对固定画布原件…"}</p></section>;
   const positionedNodes: CanvasSource["nodes"] = (shown.orderedNodes ?? canvas.nodes).map(node => ({
     ...node, ...shown.geometry?.positions.get(node.id), ...shown.geometry?.sizes.get(node.id),
   }));
@@ -252,7 +252,7 @@ export function CanvasDocumentPanel({ source, original, bytes, document, onOpenR
       moveToFront={onMoveNodeToFront && (nodeId => onMoveNodeToFront(canvas, nodeId))} /> : null}
     {document && onSaveEdgeEndpoints && projectedEdges.length ? <CanvasEdgeEditor key={`${identity}:edges`} edges={projectedEdges} nodes={positionedNodes}
       blocked={positionBlocked} save={(edgeId, endpoints) => onSaveEdgeEndpoints(canvas, edgeId, endpoints)} /> : null}
-    <section aria-label="只读画布">
+    <section className="canvas-document-preview" aria-label="只读画布">
     <h4>{document ? `已保存版画布 · v${document.version}` : "固定原件画布"}</h4>
     <p>只读位置与连线示意；完整文字和引用声明列在下方。已绑定的文件节点可阅读对应的笔记、引用块或附件原件。</p>
     {document ? <p>可编辑文本节点的文字，导出使用纯文本。通过「属性与引用」导出已保存版，可随附已绑定且可读取的笔记和附件。</p> : null}

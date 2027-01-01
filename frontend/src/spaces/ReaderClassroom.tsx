@@ -1,3 +1,4 @@
+import { Presentation } from "lucide-react";
 import { documentDisplayTitle } from "../presentation/documentDisplayTitle";
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DocumentDto } from "../api/generated/core-contract";
@@ -27,7 +28,7 @@ export function useReaderClassroom(host:string) {
   return {
     active: !!source,
     trigger: (doc:DocumentDto,disabled:boolean) => <button type="button" disabled={disabled}
-      onClick={event=>{opener.current=event.currentTarget;setOpened({host,source:doc});}}>此材料的课堂</button>,
+      onClick={event=>{opener.current=event.currentTarget;setOpened({host,source:doc});}}><Presentation size={16} aria-hidden/>此材料的课堂</button>,
     page: source && <ReaderClassroom key={host} source={source} onReturn={()=>{returning.current=true;setOpened(null);}}/>,
   };
 }

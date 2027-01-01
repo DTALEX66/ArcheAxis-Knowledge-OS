@@ -25,6 +25,7 @@ EXPECTED = {
     "pdf": ("PDF中文页一", "PDF中文页二"),
 }
 
+# Fixture authoring only. Its isolated legacy Python is separate from the worker being validated.
 GENERATOR = r"""
 import json,sys,zipfile,base64
 from pathlib import Path
@@ -72,7 +73,14 @@ def validate_outputs(extension, snapshot):
     compact = "".join(text.split())
     assert all("".join(marker.split()) in compact for marker in EXPECTED[extension]), text
     loss = json.loads(snapshot["loss_report"]["body"]["content"])
-    assert loss["engine"] == ("pymupdf-native-pdf" if extension == "pdf" else "python-worker-office")
+    if extension == "pdf":
+        identity = ("pdfium-pdfplumber-geometry-v2", "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1")
+        quality = snapshot["quality"]["body"]
+        assert (loss["engine"], loss["engine_version"]) == identity
+        assert (quality["engine"], quality["engine_version"]) == identity
+        assert loss["params"]["coordinate_schema"] == "aaos-pdf-crop-top-left-unrotated-v1"
+    else:
+        assert loss["engine"] == "python-worker-office"
     assert isinstance(loss.get("losses"), list) and isinstance(loss.get("loss_note"), str)
     params = loss["params"]
     if extension == "docx":

@@ -320,6 +320,8 @@ def harness_helper(name):
     source = (ROOT / 'scripts/probes/aaos01_tauri_webdriver_loop.py').read_text()
     tree = ast.parse(source)
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name]
+    if name == "verify_installed_viewports":
+        nodes += [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "verify_installed_brand"]
     # The exit helper reads a module-level floor, so the executed subset carries it.
     nodes += [node for node in tree.body if isinstance(node, ast.Assign)
               and any(getattr(target, 'id', None) == 'MIN_EXIT_OBSERVATION_SECONDS'
@@ -625,6 +627,280 @@ def test_library_object_navigation_recognizes_exact_current_all_pages_label():
     scope = open_scope(lambda source: evaluate(source, markup[0]), wait, click)
     assert actions == ['全部页面']
     assert scope.endswith("//ul[@aria-label='资料库对象导航']")
+
+
+def status_mast(*, opened=False):
+    return ('<div class="app-shell" data-fusion-workspace><nav class="fusion-rail" aria-label="工作区入口">'
+            '<details class="orbit-utilities" data-workspace-status-center' + (' open' if opened else '') + '>'
+            '<summary aria-keyshortcuts="Control+Alt+J">本机空间</summary><div>'
+            '<section class="workspace-activity-summary" aria-label="资料处理状态"><p role="status">就绪</p></section>'
+            '<button aria-label="全部页面，打开产品导航">全部页面</button></div></details></nav></div>')
+
+
+def evaluate_mast(script, markup, *, summary_x=20, button_x=160, occluded=False):
+    """SIMULATED viewport geometry; execute the real probe observer."""
+    settings = json.dumps({"summary": summary_x, "button": button_x, "occluded": occluded})
+    prefix = "const fixture=" + settings + r""";
+const v=document.defaultView;
+Object.defineProperty(v,'innerWidth',{value:1280});
+Object.defineProperty(v,'innerHeight',{value:800});
+const summary=document.querySelector('summary[aria-keyshortcuts="Control+Alt+J"]');
+const button=document.querySelector('button[aria-label="全部页面，打开产品导航"]');
+v.HTMLElement.prototype.getBoundingClientRect=function(){
+ const left=this===summary?fixture.summary:this===button?fixture.button:0;
+ return {left,top:10,width:100,height:30};
+};
+document.elementFromPoint=(x,y)=>fixture.occluded?document.body:
+ x>=fixture.summary&&x<fixture.summary+100?summary:
+ x>=fixture.button&&x<fixture.button+100?button:document.body;
+"""
+    return evaluate("{" + prefix + "}" + script, markup)
+
+
+@pytest.mark.parametrize("opened", [False, True])
+def test_library_object_navigation_opens_the_mast_once_before_the_exact_drawer_trigger(opened):
+    open_scope = harness_helper('library_object_navigation_scope')
+    markup = status_mast(opened=opened) + '<button hidden>全部页面</button>'
+    clicks = []
+
+    def click(selector):
+        nonlocal markup
+        assert evaluate("const n=document.evaluate(" + json.dumps(selector) +
+                        ",document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);"
+                        "return n.snapshotLength===1 && !!n.snapshotItem(0).getClientRects().length;", markup)
+        clicks.append(selector)
+        if '/summary[' in selector:
+            assert not opened
+            markup = status_mast(opened=True)
+        else:
+            assert "[@open]//button[@aria-label='全部页面，打开产品导航']" in selector
+            markup += ('<section role="dialog" class="ui-navigation-drawer"><ul aria-label="资料库对象导航">' +
+                       '<li><button>对象</button></li>' * 4 + '</ul></section>')
+
+    def wait(script):
+        assert evaluate_mast(script, markup)
+
+    scope = open_scope(lambda script: evaluate_mast(script, markup), wait, pytest.fail, click_xpath=click)
+    assert len(clicks) == (1 if opened else 2)
+    assert scope.endswith("//ul[@aria-label='资料库对象导航']")
+
+
+def test_library_object_navigation_never_replays_a_refused_mast_click():
+    open_scope = harness_helper('library_object_navigation_scope')
+    clicks = []
+
+    def denied(selector):
+        clicks.append(selector)
+        raise RuntimeError("element not interactable")
+
+    with pytest.raises(RuntimeError, match="element not interactable"):
+        open_scope(lambda script: evaluate_mast(script, status_mast()), lambda script: None, pytest.fail,
+                   click_xpath=denied)
+    assert len(clicks) == 1 and '/summary[' in clicks[0]
+
+
+@pytest.mark.parametrize("opened,fixture", [
+    (False, {"summary_x": 1300}),
+    (False, {"occluded": True}),
+    (True, {"button_x": 1300}),
+    (True, {"occluded": True}),
+])
+def test_library_object_navigation_rejects_unreachable_control_before_input(opened, fixture):
+    open_scope = harness_helper('library_object_navigation_scope')
+    clicks = []
+    observe = lambda script: evaluate_mast(script, status_mast(opened=opened), **fixture)
+    with pytest.raises(AssertionError, match="not hit-reachable"):
+        open_scope(observe, lambda script: None, pytest.fail, click_xpath=clicks.append)
+    assert clicks == []
+
+
+def direct_sidebar(*, hidden=False, disabled=False, duplicate_button=False, duplicate_rail=False):
+    """Current 1280/1920 sidebar: navigation is direct; status lives in the header."""
+    button = ('<button aria-label="全部页面，打开产品导航"' +
+              (' hidden' if hidden else '') + (' disabled' if disabled else '') + '>全部页面</button>')
+    rail = ('<nav class="fusion-rail knowledge-vertical-rail" aria-label="工作区入口">'
+            '<div class="knowledge-rail-utilities">' + button + (button if duplicate_button else '') +
+            '</div></nav>')
+    return ('<div class="app-shell fusion-workspace" data-fusion-workspace data-knowledge-sidebar="true">'
+            '<aside class="fusion-knowledge-sidebar">' + rail + (rail if duplicate_rail else '') + '</aside>'
+            '<header class="fusion-header"><details class="orbit-utilities" data-workspace-status-center>'
+            '<summary aria-keyshortcuts="Control+Alt+J">本机空间</summary></details></header></div>')
+
+
+def test_library_object_navigation_uses_direct_sidebar_control_without_mast():
+    open_scope = harness_helper('library_object_navigation_scope')
+    markup = direct_sidebar()
+    clicks = []
+
+    def click(selector):
+        nonlocal markup
+        assert evaluate("const n=document.evaluate(" + json.dumps(selector) +
+                        ",document,null,XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,null);"
+                        "return n.snapshotLength===1 && !!n.snapshotItem(0).getClientRects().length;", markup)
+        clicks.append(selector)
+        assert "not(ancestor::details)" in selector and "/summary" not in selector
+        markup += ('<section role="dialog" class="ui-navigation-drawer"><ul aria-label="资料库对象导航">' +
+                   '<li><button>对象</button></li>' * 4 + '</ul></section>')
+
+    def wait(script):
+        assert evaluate_mast(script, markup)
+
+    scope = open_scope(lambda script: evaluate_mast(script, markup), wait, pytest.fail, click_xpath=click)
+    assert len(clicks) == 1
+    assert scope.endswith("//ul[@aria-label='资料库对象导航']")
+
+
+@pytest.mark.parametrize("flags,geometry,reason", [
+    ({"hidden": True}, {}, "no visible"),
+    ({"disabled": True}, {}, "no visible"),
+    ({"duplicate_button": True}, {}, "no visible"),
+    ({"duplicate_rail": True}, {}, "no visible"),
+    ({}, {"button_x": 1300}, "not hit-reachable"),
+    ({}, {"occluded": True}, "not hit-reachable"),
+])
+def test_library_object_navigation_direct_sidebar_rejects_invalid_target(flags, geometry, reason):
+    open_scope = harness_helper('library_object_navigation_scope')
+    clicks = []
+    markup = direct_sidebar(**flags)
+    with pytest.raises(AssertionError, match=reason):
+        open_scope(lambda script: evaluate_mast(script, markup, **geometry),
+                   lambda script: None, pytest.fail, click_xpath=clicks.append)
+    assert clicks == []
+
+
+@pytest.mark.parametrize("width,height,work_width,work_height,expected", [
+    (1280, 800, 1920, 1032, "PASS"),
+    (1600, 900, 1920, 1032, "PASS"),
+    (960, 624, 1024, 720, "ENVIRONMENT_VIEWPORT_UNAVAILABLE"),
+    (1280, 624, 1600, 720, "ENVIRONMENT_VIEWPORT_UNAVAILABLE"),
+    (960, 624, 1920, 1032, "NATIVE_VIEWPORT_MISMATCH"),
+    (1280, 799, 1344, 896, "NATIVE_VIEWPORT_MISMATCH"),
+    (960, 624, 0, 0, "VIEWPORT_UNAVAILABLE_UNCLASSIFIED"),
+    (0, 800, 1920, 1032, "INVALID_MEASUREMENT"),
+])
+def test_installed_default_viewport_uses_actual_measurement_without_input(
+        width, height, work_width, work_height, expected):
+    verify = harness_helper('verify_default_native_viewport')
+    attempt, observations = {}, []
+    def observe(script):
+        # Execute the actual read-only observer with mocked DOM screen values,
+        # never substitute these for the native qualification receipt.
+        prefix = "const v=document.defaultView;"
+        # The observer declares v itself, so put the mock in its own block.
+        prefix = "{"+prefix+f"Object.defineProperty(v,'innerWidth',{{value:{width}}});" \
+            + f"Object.defineProperty(v,'innerHeight',{{value:{height}}});" \
+            + f"Object.defineProperty(v.screen,'availWidth',{{value:{work_width}}});" \
+            + f"Object.defineProperty(v.screen,'availHeight',{{value:{work_height}}});}}"
+        result = evaluate(prefix + script, "")
+        observations.append(result)
+        return result
+    if expected == "PASS":
+        verify(observe, attempt, (1280, 800))
+    else:
+        with pytest.raises(RuntimeError, match="viewport"):
+            verify(observe, attempt, (1280, 800))
+    assert len(observations) == 1
+    evidence = attempt["default_viewport"]
+    assert evidence["status"] == expected
+    assert evidence["scope"] == "NATIVE_DEFAULT_VIEWPORT_PRECONDITION_ONLY"
+    assert evidence["measurement"]["logical_client"] == {"width": width, "height": height}
+    assert evidence["required_startup_work_area"] == {"width":1344,"height":896}
+    assert evidence["measurement"]["available_screen_css"] == {"width": work_width, "height": work_height}
+
+
+@pytest.mark.parametrize("phase,change", [
+    (None, {}), (0, {"maximized": True}), (1, {"full": False}),
+    (1, {"client": [1280, 800]}), (1, {"physical": [1280, 800]}),
+    (1, {"dpr": 1.25}), (1, {"page": "04"}), (2, {"position": [0, 0]}),
+])
+def test_installed_viewports_require_actual_fullscreen_and_reversible_geometry(phase, change):
+    verify = harness_helper("verify_installed_viewports")
+    policy = SimpleNamespace(DEFAULT_VIEWPORT=(1280, 800), FULLSCREEN_VIEWPORT=(1920, 1080))
+    normal = dict(full=False, maximized=False, minimized=False, visible=True, page="01",
+                  dpr=1, scale=1, position=[120, 80], physical=[1280, 800],
+                  client=[1280, 800], screen=[1920, 1080])
+    windows = [normal.copy(), dict(normal, full=True, position=[0, 0],
+                                  physical=[1920, 1080], client=[1920, 1080]), normal.copy()]
+    if phase is not None:
+        windows[phase].update(change)
+    clicks, shots, attempt = [], [], {}
+
+    def observe(script):
+        assert "w.isFullscreen()" in script and "w.innerSize()" in script
+        assert "setFullscreen" not in script
+        return windows.pop(0)
+
+    # This test isolates window geometry. Logo evidence is tested independently.
+    brand = Mock(return_value=[{"proof": True}])
+    verify.__globals__["verify_installed_brand"] = brand
+    args = (observe, Mock(), clicks.append, shots.append, attempt, policy)
+    if phase is not None:
+        with pytest.raises(RuntimeError):
+            verify(*args)
+        assert attempt["installed_viewports"]["status"] == "INCOMPLETE"
+        return
+    verify(*args)
+    assert attempt["installed_viewports"]["status"] == "PASS"
+    assert clicks == ["//button[@aria-label='进入全屏']", "//button[@aria-label='退出全屏']"]
+    assert [c.args[-2] for c in brand.call_args_list] == ["default", "fullscreen"]
+    assert [row.get("brand") for row in attempt["installed_viewports"]["observations"]] == [
+        brand.return_value, brand.return_value, None]
+
+
+@pytest.mark.parametrize("change", [
+    {}, {"theme": "white"}, {"collapsed": True}, {"natural": [639, 545]}, {"fit": "cover"},
+    {"visible": False}, {"decoded": False}, {"asset": "AAOS-glass.png"}, {"client": [800, 600]},
+    {"page": "02"}, {"button": "展开主侧栏"}, {"size": [0, 0]},
+    {"paint": ["brightness(0.5)", "1", "normal"]}, {"paint": ["none", "0.6", "normal"]},
+    {"paint": ["none", "1", "multiply"]}, {"paint": None}, {"transparent": False}, {"transparent": None},
+])
+def test_installed_brand_requires_two_assets_and_fresh_windows_black_default(change):
+    verify = harness_helper("verify_installed_brand")
+    window = {"client": [1280, 800], "page": "01"}
+    clicks, shots, states = [], [], []
+    for theme, compact in [("black", False), ("black", True), ("white", True),
+                           ("white", False), ("black", False)]:
+        states.append(dict(window, theme=theme, collapsed=compact, fit="contain", visible=True, decoded=True,
+                           paint=["none", "1", "normal"], transparent=True,
+                           size=[44, 44] if compact else [160, 56], natural=[639, 545] if compact else [1772, 557],
+                           asset=("AAOS-Icon" if compact else "AAOS-Lockup") + "-Um9_P.png",
+                           button="展开主侧栏" if compact else "折叠主侧栏"))
+    states[0].update(change)
+
+    def observe(script):
+        assert "elementFromPoint" in script and "naturalWidth" in script and "getBoundingClientRect" in script
+        assert ".click()" not in script and "setAttribute" not in script
+        return states.pop(0)
+
+    args = (observe, Mock(), clicks.append, shots.append, "default", window)
+    if change:
+        with pytest.raises(RuntimeError):
+            verify(*args)
+        assert not clicks and not shots
+        return
+    rows = verify(*args)
+    assert len(rows) == 5 and rows[0] == rows[-1]
+    assert clicks == [f"//button[@aria-label='{label}']" for label in
+                      ["折叠主侧栏", "切换到纯白主题", "展开主侧栏", "切换到暗黑主题"]]
+    assert shots[0] == "installed-default-1280x800.png" and len(set(shots)) == len(shots) == 4
+
+
+def test_activity_shortcut_checks_the_unique_visible_center_and_real_embedded_owner():
+    observe = harness_helper('activity_center_state')
+    assert evaluate(observe(False), status_mast())
+    assert not evaluate(observe(True), status_mast())
+    assert evaluate(observe(True), status_mast(opened=True))
+    assert not evaluate(observe(True), status_mast(opened=True).replace("资料处理状态", "副本"))
+    assert not evaluate(observe(False), status_mast() * 2)
+
+
+def test_unconfigured_check_waits_for_current_dimension_and_enabled_action():
+    observe = harness_helper('unconfigured_check_report')
+    body = ('<section aria-label="内容核验"><section aria-label="专业依据"><button>明确执行核验</button></section>'
+            '<p role="status">执行回执未确认，请先读回版本记录。正文仍可保存。</p></section>')
+    assert evaluate(observe("专业依据"), body)
+    assert not evaluate(observe("识别忠实度"), body)
+    assert not evaluate(observe("专业依据"), body.replace("<button>", "<button disabled>"))
 
 
 def binding_fixture():

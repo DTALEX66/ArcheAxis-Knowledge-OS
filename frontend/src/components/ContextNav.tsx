@@ -36,7 +36,7 @@ export function ContextNav({
                   aria-current={activeSection === section.id ? "location" : undefined}
                   onClick={() => onSection?.(section)}
                 >
-                  <b>{section.label}</b>
+                  <b>{section.label}</b>{" "}
                   <small>{section.goto ? `转到 ${SPACES.find((space) => space.id === section.goto!.space)?.label ?? section.goto.section}` : section.description}</small>
                 </button>
               ) : (

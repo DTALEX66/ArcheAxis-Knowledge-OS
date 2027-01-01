@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { CanonicalCapabilitiesSpace } from "../spaces/CanonicalCapabilitiesSpace";
 import { scopedReadiness } from "../test/fixtures/readiness";
 import { readScopedReadiness } from "../api/scopedReadiness";
+import { findUiPage } from "../presentation/uiPages";
 import { UI_CAPABILITY_INTENT } from "../presentation/uiCapabilityIntent";
 import { capabilityDetailText } from "../presentation/capabilityCenter";
 const bridge = vi.hoisted(() => ({call: vi.fn()}));
@@ -45,7 +46,7 @@ describe("capability center uses existing identities without inventing runtime a
     expect(document.querySelectorAll("button[data-entry-id]")).toHaveLength(1);
     await user.click(screen.getByRole("button", {name:/空间记忆与沉浸学习/}));
     await waitFor(()=>expect(screen.getByRole("heading",{name:"空间记忆与沉浸学习"})).toHaveFocus());
-    expect(screen.getByRole("button", {name:"当前执行入口尚未提供"})).toBeDisabled();
+    expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
     expect(bridge.call).not.toHaveBeenCalled();
   });
   it("shows the complete 16-family / 186-item authored blueprint without promoting unknown child evidence", async () => {
@@ -69,7 +70,8 @@ describe("capability center uses existing identities without inventing runtime a
     expect(matching).toHaveTextContent("VR"); expect(matching).toHaveTextContent("独立证据未核验");
     await user.clear(screen.getByLabelText("查找能力"));
     await user.click(screen.getByRole("button", { name: "未来规划" }));
-    await user.click(screen.getByRole("button", { name: "查看全部设计蓝图" }));
+    expect(screen.queryByRole("button", { name: "查看全部设计蓝图" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "全部设计细项" }));
     const cards = within(screen.getByRole("region", { name: "能力列表" })).getAllByRole("button", { name: /条设计细项/ });
     expect(cards).toHaveLength(16); expect(bridge.call).not.toHaveBeenCalled();
   });
@@ -88,16 +90,51 @@ describe("capability center uses existing identities without inventing runtime a
     await userEvent.setup().click(screen.getByRole("button",{name:"打开当前产品入口"}));
     expect(open).toHaveBeenCalledWith("07");expect(navigate).not.toHaveBeenCalled();
     view.rerender(<CanonicalCapabilitiesSpace onNavigate={navigate} onOpenPage={open} selectedCapabilityId="CAP-0150"/>);
-    expect(screen.getByRole("button",{name:"当前执行入口尚未提供"})).toBeDisabled();
+    expect(screen.queryByRole("button",{name:"当前执行入口尚未提供"})).toBeNull();
     await userEvent.setup().click(screen.getByRole("button",{name:"查看现有模型配置"}));
     expect(open).toHaveBeenLastCalledWith("19");
   });
   it.each([["CAP-0060", "07"], ["CAP-0090", "05"], ["CAP-0120", "19"]])("keeps %s next-step guidance consistent with its page entry", async (id, page) => {
     const open=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={vi.fn()} onOpenPage={open} selectedCapabilityId={id}/>);
     expect(screen.queryByText(/尚未关联可打开的产品动作入口/)).not.toBeInTheDocument();
-    expect(screen.getByText(/点击“打开当前产品入口”继续/)).toBeInTheDocument();
+    expect(screen.getByText(/进入对应页面操作，处理结果请在该页面确认/)).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"打开当前产品入口"}).parentElement).toHaveTextContent(findUiPage(page)!.label);
     await userEvent.setup().click(screen.getByRole("button", {name:"打开当前产品入口"}));
     expect(open).toHaveBeenCalledWith(page);
+  });
+  it("P18 opens data and backup settings without starting a backup or restore", async () => {
+    const open = vi.fn(), settings = vi.fn(), navigate = vi.fn();
+    render(<CanonicalCapabilitiesSpace selectedCapabilityId="CAP-0140" onNavigate={navigate}
+      onOpenPage={open} onSettingsSection={settings}/>);
+    const entry = screen.getByRole("button", {name:"打开当前产品入口"});
+    expect(entry.parentElement).toHaveTextContent("数据与备份");
+    await userEvent.setup().click(entry);
+    expect(settings.mock.calls).toEqual([["workspace"]]);
+    expect(open).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(bridge.call).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["CAP-0020", false], ["CAP-0030", false],
+    ["CAP-0050", true], ["CAP-0060", true], ["CAP-0110", true],
+  ] as const)("P18 opens workspace controls for %s and only offers applicable model settings", async (id, usesModel) => {
+    const user = userEvent.setup(), open = vi.fn(), settings = vi.fn(), navigate = vi.fn();
+    render(<CanonicalCapabilitiesSpace selectedCapabilityId={id} onNavigate={navigate}
+      onOpenPage={open} onSettingsSection={settings}/>);
+    await screen.findByText(/已读取当前视图/);
+    const detail = within(screen.getByRole("article", {name:"能力详情"}));
+    await user.click(detail.getByText(/^查看各项权限/, {selector:"summary"}));
+    await user.click(detail.getByRole("button", {name:"接入来源与运行设置"}));
+    expect(open.mock.calls).toEqual([["15"]]);
+    expect(settings).not.toHaveBeenCalled();
+    if (usesModel) {
+      await user.click(detail.getByRole("button", {name:"模型与连接"}));
+      expect(settings.mock.calls).toEqual([["models"]]);
+    } else {
+      expect(detail.queryByRole("button", {name:"模型与连接"})).toBeNull();
+    }
+    expect(navigate).not.toHaveBeenCalled();
+    expect(bridge.call.mock.calls.map(([op])=>op)).toEqual(["operation_readiness"]);
   });
   it("disables model configuration when the host has no page callback instead of opening the catalog again", async () => {
     const navigate=vi.fn();render(<CanonicalCapabilitiesSpace onNavigate={navigate} selectedCapabilityId="CAP-0150"/>);
@@ -117,14 +154,25 @@ describe("capability center uses existing identities without inventing runtime a
     expect(screen.queryByText(/读取失败/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading",{name:"多格式转换"})).toBeInTheDocument();
     expect(screen.getAllByText(/· 权限(允许|未知|已禁用)/,{selector:"li"})).toHaveLength(13);
+    const user=userEvent.setup(), observedCalls=bridge.call.mock.calls.length;
+    await user.click(screen.getByRole("tab",{name:"目录与搜索"}));
+    expect(screen.queryByRole("button",{name:"刷新当前健康与权限"})).toBeNull();
+    expect(screen.queryByText(/已读取当前视图/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab",{name:"能力详情"}));
+    const detail=screen.getByRole("article",{name:"能力详情"});
+    expect(await within(detail).findByText(/已读取当前视图/)).toBeVisible();expect(bridge.call.mock.calls).toHaveLength(observedCalls);
     bridge.call.mockRejectedValueOnce(new Error("current failure"));
-    await userEvent.setup().click(screen.getByRole("tab",{name:"目录与搜索"}));
-    await userEvent.setup().click(screen.getByRole("button",{name:"刷新当前健康与权限"}));
-    await screen.findByText(/读取失败，显示未知/);
+    await user.click(within(detail).getByRole("button",{name:"刷新当前健康与权限"}));await within(detail).findByText(/读取失败，显示未知/);
+    const failedCalls=bridge.call.mock.calls.length;
+    await user.click(screen.getByRole("tab",{name:"目录与搜索"}));
+    expect(screen.queryByRole("button",{name:"刷新当前健康与权限"})).toBeNull();expect(screen.queryByText(/读取失败，显示未知/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab",{name:"能力详情"}));
+    const restored=screen.getByRole("article",{name:"能力详情"});
+    expect(await within(restored).findByText(/读取失败，显示未知/)).toBeVisible();expect(bridge.call.mock.calls).toHaveLength(failedCalls);
     bridge.call.mockImplementationOnce(() => new Promise(()=>{}));
-    await userEvent.setup().click(screen.getByRole("button",{name:"刷新当前健康与权限"}));
+    await user.click(within(restored).getByRole("button",{name:"刷新当前健康与权限"}));
     expect(screen.queryByText(/读取失败，显示未知/)).not.toBeInTheDocument();
-    expect(screen.getByText(/正在读取所选能力/)).toBeInTheDocument();
+    expect(within(restored).getByText(/正在读取所选能力/)).toBeInTheDocument();
   });
 });
 

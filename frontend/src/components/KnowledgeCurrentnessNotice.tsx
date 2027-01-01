@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RawReceiptButton } from "./DiagnosticConsole";
 import { coreCommand } from "../api/core";
 import type { ObjectReference } from "../api/generated/research-contract";
 
-type Currentness = {
+export type Currentness = {
   knowledge_id: string;
   status: "candidate" | "accepted" | "rejected" | "deprecated";
   currentness: "current" | "superseded" | "not_current";
@@ -17,7 +17,7 @@ type Observation = { identity: string; state: "reading" | "unknown"; error?:unkn
 const token = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,255}$/.test(value);
 
 /** This annotation is not an authorization or a new evaluation of the content. */
-function readCurrentness(value: unknown, knowledgeId: string): Currentness {
+export function readCurrentness(value: unknown, knowledgeId: string): Currentness {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid currentness");
   const row = value as Record<string, unknown>;
   if (row.knowledge_id !== knowledgeId || row.exists !== true || typeof row.active !== "boolean"
@@ -40,7 +40,8 @@ function readCurrentness(value: unknown, knowledgeId: string): Currentness {
 }
 
 /** Always reads the original immutable knowledge ID; a successor is an explicit navigation only. */
-export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference, onRecheck }: {
+export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference, onRecheck, actions }: {
+  actions?: (view:Currentness)=>ReactNode;
   onRecheck?: () => void;
   knowledgeId: string;
   onOpenReference?: (reference: ObjectReference) => void;
@@ -80,5 +81,6 @@ export function KnowledgeCurrentnessNotice({ knowledgeId, onOpenReference, onRec
     <details><summary>查看说明</summary>{view?.superseded_by?<p>后继修订：<code>{view.superseded_by}</code></p>:null}<p>原引用和旧评价保持原绑定，核对版本不会授权 AI 使用或判定掌握。</p></details>
     <button type="button" disabled={current.state === "reading"} onClick={onRecheck ?? (() => setRevision(value => value + 1))}>重新核对当前性</button>
     {error!=null?<RawReceiptButton label="知识版本核对失败" payload={error}/>:null}
+    {view && actions?.(view)}
   </aside>;
 }

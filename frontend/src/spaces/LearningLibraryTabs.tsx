@@ -1,4 +1,4 @@
-import { PageHeader, SecondaryRail } from '../design-system/shell';
+import { PageHeader, RailBranch, SecondaryRail } from '../design-system/shell';
 import {GlassSurface} from '../design-system/GlassSurface';
 import { createContext, lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { BookOpen, GraduationCap, History, MonitorPlay, ListChecks, Network, PanelsTopLeft, NotebookPen, Presentation, PackageCheck } from "lucide-react";
@@ -7,6 +7,9 @@ import "./learning-library-tabs.css";
 // Retained children share the tab's actual visibility. Returning to a
 // retained question rechecks access even without a new page identifier.
 export const LearningContentVisible = createContext(true);
+// Reuse the actual knowledge tab from an empty practice list, even when the
+// navigation rail is tucked away. The retained list is the return target.
+export const PracticeKnowledge = createContext<((source:HTMLButtonElement)=>void)|undefined>(undefined);
 
 const InteractiveCatalog = lazy(() => import("./LearningInteractiveCatalog").then(module => ({ default: module.LearningInteractiveCatalog })));
 import type { InteractiveSceneTarget } from "../presentation/openMaicSceneReader";
@@ -35,30 +38,61 @@ export function isLearningLibraryPage(page?: string): boolean {
   return page === "21" || page === "04" || page === "06" || page === "07" || page === "11" || page === "12";
 }
 
-export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, parentReturn, children }: {
+export function LearningLibraryTabs({ page, active, activationRevision, openPage, onOpenInteractiveScene, onPractice, parentReturn, contentOwnsHeader=false, workspaceLabel="学习库", contextRail, children }: {
   page: string;
   active: boolean;
   activationRevision?: number;
   openPage?: (id: string, keepRailFocus?: boolean, onAccepted?: () => void, stillCurrent?: () => boolean) => boolean | void | "pending";
   onOpenInteractiveScene?: (target:InteractiveSceneTarget, accepted:()=>void, stillCurrent:()=>boolean) => boolean|void|"pending";
+  onPractice?: (key:string)=>void;
   parentReturn?: ReactNode;
+  workspaceLabel?:string; contextRail?:ReactNode;
+  /** Content supplies the real header; local learning tabs still own the wrapper header. */
+  contentOwnsHeader?: boolean;
   children: ReactNode;
 }) {
   const normal = page === "21" ? "canvas" : page === "04" ? "graph" : page === "07" ? "courses" : page === "11" || page === "12" ? "practice" : "continue";
-  const [localTab, setLocalTab] = useState<"knowledge" | "interactive" | null>(null);
+  const [selection, setLocalTab] = useState<"knowledge" | "interactive" | "practice-knowledge" | null>(null);
+  const fromPractice = selection==="practice-knowledge";
+  const localTab = fromPractice ? "knowledge" : selection;
   const [focusable, setFocusable] = useState<TabId | null>(null);
   const selected = localTab ?? normal;
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   const tabFocus = useRef<Record<string, HTMLButtonElement | null>>({});
   const transition = useRef(0);
+  const practiceSource = useRef<HTMLButtonElement | null>(null);
+  const practiceBack = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     transition.current++;
+    practiceSource.current=null;
     setLocalTab(null);
     setFocusable(null);
     return ()=>{transition.current++;};
   }, [page, active, activationRevision]);
+
+  useLayoutEffect(()=>{
+    const source=practiceSource.current;
+    if(!source||!active)return;
+    if(localTab==="knowledge")practiceBack.current?.focus();
+    else if(!localTab){
+      practiceSource.current=null;
+      if(source.isConnected&&!source.disabled)source.focus();
+      if(document.activeElement!==source)panel.current?.focus();
+    }
+  },[localTab,active]);
+  function openPracticeKnowledge(source:HTMLButtonElement){
+    if(!active)return;
+    transition.current++;
+    practiceSource.current=source;
+    setLocalTab("practice-knowledge");
+  }
+  function returnToPractice(){
+    transition.current++;
+    setLocalTab(null);
+  }
 
   function onKeys(event: KeyboardEvent<HTMLButtonElement>, current: number) {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -78,6 +112,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
   function choose(tab: Tab) {
     if (!active) return;
     const ticket = ++transition.current;
+    if(!("page" in tab)||tab.id===normal)practiceSource.current=null;
     if (tab.id === "interactive" || tab.id === "knowledge") { setLocalTab(tab.id); return; }
     if (tab.id === normal) { setLocalTab(null); return; }
     const previous = document.activeElement;
@@ -93,7 +128,7 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
           if (++checks < 32) requestAnimationFrame(move);
           return;
         }
-        if (current && current !== previous && current !== document.body && !current.closest("[data-learning-library-tabs]")) return;
+        if (current && current !== previous && current !== document.body && !current.closest("[data-learning-library-tabs]")&&!list.current?.contains(current)) return;
         if (current?.matches("[role=tab]") && current !== previous) return;
         const visible = [...document.querySelectorAll<HTMLButtonElement>('[data-learning-library-tab="' + tab.id + '"][aria-selected="true"]')]
           .find(button => button.getClientRects().length > 0 && !button.closest("[hidden], [inert], [aria-hidden=true]"));
@@ -108,8 +143,8 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
     openPage?.(tab.page, false, focus, () => transition.current === ticket);
   }
 
-  return <section className="aaos-learning-library-tabs" aria-label="学习库内容" data-learning-library-tabs>
-    <SecondaryRail className="aaos-learning-rail" title="学习库" label="学习库导航">
+  return <section className="aaos-learning-library-tabs" aria-label={workspaceLabel+"内容"} data-learning-library-tabs>
+    {contextRail??<SecondaryRail className="aaos-learning-rail" title="学习库" label="学习库导航">
     <div className="aaos-learning-tablist" role="tablist" aria-orientation="vertical" aria-label="学习库功能" ref={list}
       onBlur={event => { if (!list.current?.contains(event.relatedTarget)) setFocusable(null); }}>
       {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={id + "-" + tab.id}
@@ -118,25 +153,37 @@ export function LearningLibraryTabs({ page, active, activationRevision, openPage
         data-learning-library-tab={tab.id} ref={button => { tabFocus.current[tab.id] = button; }}
         onKeyDown={event => onKeys(event, index)} onClick={() => choose(tab)}><tab.Icon size={18} aria-hidden/><span className="aaos-rail-label">{tab.label}</span></button>)}
     </div>
-      {openPage && <nav className="aaos-rail-group" aria-label="教学准备">
-        <strong>手工教学</strong>
+      {openPage && <RailBranch label="学习内容与进阶编辑" icon={NotebookPen}>
         <div className="aaos-rail-list">
-        <button type="button" className="aaos-rail-item" onClick={()=>openPage("08")}><NotebookPen size={18} aria-hidden/><span className="aaos-rail-label">教学需求</span></button>
-        <button type="button" className="aaos-rail-item" onClick={()=>openPage("09")}><Presentation size={18} aria-hidden/><span className="aaos-rail-label">表达方案</span></button>
-        <button type="button" className="aaos-rail-item" onClick={()=>openPage("10")}><PackageCheck size={18} aria-hidden/><span className="aaos-rail-label">交付与版本</span></button>
+        <button type="button" className="aaos-rail-item" onClick={()=>openPage("08")}><NotebookPen size={18} aria-hidden/><span className="aaos-rail-label">学习目标与资料</span></button>
+        <button type="button" className="aaos-rail-item" onClick={()=>openPage("09")}><Presentation size={18} aria-hidden/><span className="aaos-rail-label">讲解方案与预览</span></button>
+        <button type="button" className="aaos-rail-item" onClick={()=>openPage("10")}><PackageCheck size={18} aria-hidden/><span className="aaos-rail-label">学习内容与版本</span></button>
         </div>
-      </nav>}
-    </SecondaryRail>
-    <div role="tabpanel" id={id + "-panel"} aria-labelledby={id + "-" + selected} tabIndex={0}>
+      </RailBranch>}
+    </SecondaryRail>}
+    <div ref={panel} role="tabpanel" id={id + "-panel"} aria-labelledby={contextRail?undefined:id + "-" + selected} aria-label={contextRail?pageTitles[page]:undefined} tabIndex={0}
+      onKeyDown={event=>{
+        if(!active||!fromPractice||event.key!=="Escape"||event.defaultPrevented||event.nativeEvent.isComposing||
+          (event.target as HTMLElement).closest("dialog,[role=dialog],input,textarea,select,[contenteditable]"))return;
+        event.stopPropagation();event.preventDefault();returnToPractice();
+      }}>
       <GlassSurface as="section" material="pane" lens={false} className="sideglass-stage-body sideglass-learning-body">
-      <PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow="学习库" title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"} actions={parentReturn}/>
+      {(!contentOwnsHeader||localTab)&&<PageHeader sideglassStage sideglassCompact={localTab||page==="04"||page==="11"?"navigation":"toolbar"} eyebrow={workspaceLabel} title={localTab==="knowledge"?"知识":localTab==="interactive"?"互动课件":pageTitles[page]??"学习库"}
+        actions={fromPractice && active ? <>
+          <button type="button" ref={practiceBack} className="learning-back" onClick={returnToPractice}>
+            <span aria-hidden>‹</span> {page==="12"?"返回反馈与修订":"返回练习与复盘"}
+          </button>
+          {parentReturn}
+        </> : parentReturn}/>}
       <LearningContentVisible.Provider value={active && !localTab}>
-        <div hidden={!!localTab}>{children}</div>
+        <PracticeKnowledge.Provider value={normal==="practice" && active && onPractice ? openPracticeKnowledge : undefined}>
+          <div hidden={!!localTab}>{children}</div>
+        </PracticeKnowledge.Provider>
       </LearningContentVisible.Provider>
       {localTab === "knowledge" && active && <Suspense fallback={<p role="status">正在打开知识…</p>}>
-        <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined}/>
+        <LearningKnowledge openLibrary={openPage ? () => openPage("02") : undefined} onPractice={onPractice}/>
       </Suspense>}
-      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开互动课件目录…</p>}><InteractiveCatalog onOpen={onOpenInteractiveScene ? (target,scopeCurrent)=>{
+      {localTab === "interactive" && active && <Suspense fallback={<p role="status">正在打开互动课件目录…</p>}><InteractiveCatalog onCourses={openPage?()=>choose(tabs.find(t=>t.id==="courses")!):undefined} onOpen={onOpenInteractiveScene ? (target,scopeCurrent)=>{
         const ticket=++transition.current;
         onOpenInteractiveScene(target,()=>{if(transition.current===ticket)setLocalTab(null);},()=>transition.current===ticket&&scopeCurrent());
       } : undefined}/></Suspense>}

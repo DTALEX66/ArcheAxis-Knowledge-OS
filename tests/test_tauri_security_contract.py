@@ -7,19 +7,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_native_modal_scroll_lock_only_allows_its_qualified_fixed_stylesheet() -> None:
-    """The native zero-gap react-remove-scroll-bar sheet was blocked by style-src.
-
-    This exact hash permits only the observed CSS, not arbitrary inline styles.
-    Dependency, stylesheet or scrollbar-gap changes require a new real native
-    qualification; do not replace this allowlist with unsafe-inline or a wildcard.
+def test_native_style_src_only_allows_the_two_qualified_fixed_stylesheets() -> None:
+    """Only the zero-gap scroll lock and the Radix Select viewport CSS were verified in WebView2.
+    Requalify any change in style bytes. No wildcard or unrestricted inline CSS.
     """
     config = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
     security = config["app"]["security"]
     directives = {part.split()[0]: part.split()[1:]
                   for part in security["csp"].split(";") if part.strip()}
     assert set(directives["style-src"]) == {
-        "'self'", "'sha256-nzTgYzXYDNe6BAHiiI7NNlfK8n/auuOAhh2t92YvuXo='",
+        "'self'",
+        "'sha256-nzTgYzXYDNe6BAHiiI7NNlfK8n/auuOAhh2t92YvuXo='",  # react-remove-scroll-bar
+        "'sha256-441zG27rExd4/il+NvIqyL8zFx5XmyNQtE381kSkUJk='",  # @radix-ui/react-select 2.3.8 viewport
     }
     assert "style-src-elem" not in directives and "style-src-attr" not in directives
     assert directives["script-src"] == ["'self'"]

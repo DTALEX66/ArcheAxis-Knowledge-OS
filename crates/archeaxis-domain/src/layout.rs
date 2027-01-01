@@ -121,7 +121,7 @@ fn default_layout() -> Layout {
 }
 fn panel(id: &str) -> bool {
     id.len() == 2
-        && id.parse::<u8>().is_ok_and(|v| (1..=22).contains(&v))
+        && id.parse::<u8>().is_ok_and(|v| (1..=23).contains(&v))
         && id.bytes().all(|b| b.is_ascii_digit())
 }
 fn valid_tree(

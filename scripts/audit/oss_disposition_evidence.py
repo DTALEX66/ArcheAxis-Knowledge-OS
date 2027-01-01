@@ -239,7 +239,11 @@ def _scan(path: Path) -> tuple[dict[str, int], set[int], list[int], list[str]]:
     # For JS/TS/Rust, labels and import-path strings are mentions, not identifiers.
     # Preserve newlines so reported locators still point to the original file.
     single = r"'(?:\x5c.|[^'\x5c\r\n])'" if path.suffix == '.rs' else r"'(?:\x5c.|[^'\x5c])*'"
-    literals = re.compile(r'r(?P<raw_hash>#{0,16})"[\s\S]*?"(?P=raw_hash)'
+    # An unquoted JS map key paired with a string is a label too. Mask
+    # only the key, keeping line offsets and any later executable reference.
+    label = (r"""(?<=[{,])\s*[A-Za-z_$][\w$]*\s*:\s*(?=["'\x60])|"""
+             if path.suffix.casefold() in {".ts", ".tsx", ".js", ".jsx"} else "")
+    literals = re.compile(label + r'r(?P<raw_hash>#{0,16})"[\s\S]*?"(?P=raw_hash)'
                           + r'|"(?:\\.|[^"\\])*"|' + single
                           + r'|`(?:\\.|[^`\\])*`|/\*[\s\S]*?\*/|//[^\r\n]*')
     code = literals.sub(lambda match: re.sub(r'[^\r\n]', ' ', match.group()), text)

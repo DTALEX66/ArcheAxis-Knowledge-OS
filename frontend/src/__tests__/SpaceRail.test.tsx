@@ -79,6 +79,9 @@ describe("SpaceRail", () => {
     workspace.focus();
 
     await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button",{name:"我的资源"})).toHaveFocus();
+    expect(onNavigate).toHaveBeenLastCalledWith("my-assets");
+    await user.keyboard("{ArrowDown}");
     expect(library).toHaveFocus();
     expect(onNavigate).toHaveBeenLastCalledWith("library");
 

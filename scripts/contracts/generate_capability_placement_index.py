@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Generate the P17 placement disclosure projection (not an execution catalog)."""
+import argparse
+import csv
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -39,4 +41,55 @@ footer = "];\nconst placements = new Map<string, CapabilityPlacement>(rows.map(r
 result = prefix.replace("@SOURCE_SHA256@", sha256(RAW).hexdigest())
 result += "".join("  " + compact(value) + ",\n" for value in strings)
 result += between + "".join("  " + compact(value) + ",\n" for value in rows) + footer
-OUTPUT.write_bytes(result.encode("utf-8"))
+# SUP-053 is a separate layer. Keep the eight historical fields byte-for-byte
+# comparable with the frozen placement. Reuse its row order and intern values
+# so this projection does not ship evidence ledgers or duplicate descriptions.
+BUSINESS_MAP = ROOT / "docs/current/AAOS-CAPABILITY-INTERFACE-MAP.csv"
+BUSINESS_FIELDS = {
+    "page": "landing_page", "businessOwner": "l1", "secondary": "l2", "host": "l3_position",
+    "object": "object_context",
+    "version": "source_version", "input": "interface_input", "output": "interface_output",
+    "permission": "permission", "fallback": "failure_fallback", "status": "display_status",
+}
+values: dict[str, int] = {}
+profiles: dict[tuple[int, ...], int] = {}
+profile_ids: list[int] = []
+with BUSINESS_MAP.open(encoding="utf-8-sig", newline="") as stream:
+    for entry, contract in zip(ENTRIES, csv.DictReader(stream), strict=True):
+        if (contract["id"], contract["registered_page"], contract["leaf_runtime_qualified"]) != (
+                entry["id"], entry["landingPage"], "false"):
+            raise ValueError(f"Business placement or qualification drift at {entry['id']}")
+        if contract["landing_page"] != entry["landingPage"] and contract["state"] != "NOT_IMPLEMENTED":
+            raise ValueError(f"Review landing change to a qualified or reserved item: {entry['id']}")
+        fields = [contract[key] for key in BUSINESS_FIELDS.values()]
+        if not all(value.strip() for value in fields):
+            raise ValueError(f"Missing business contract field at {entry['id']}")
+        profile = tuple(values.setdefault(value, len(values)) for value in fields)
+        profile_ids.append(profiles.setdefault(profile, len(profiles)))
+
+result += "\n// SUP-053. Shared contracts describe destinations and requirements, never executability.\n"
+result += "const businessFields = " + compact(list(BUSINESS_FIELDS)) + " as const;\n"
+result += "const businessText: readonly string[] = [\n"
+result += "".join("  " + compact(value) + ",\n" for value in values) + "];\n"
+result += "const businessRows: readonly number[][] = [\n"
+result += "".join("  " + compact(profile) + ",\n" for profile in profiles) + "];\n"
+result += "const profileIds: readonly number[] = " + compact(profile_ids) + ";\n"
+result += """export type BusinessPosition = Readonly<Record<typeof businessFields[number], string>>;
+const businessProfiles = businessRows.map(indexes =>
+  Object.fromEntries(businessFields.map((key, i) => [key, businessText[indexes[i]]])) as BusinessPosition
+);
+const businessPositions = new Map(rows.map(([id], i) => [id, businessProfiles[profileIds[i]]] as const));
+export function businessPositionFor(id: string): BusinessPosition | undefined {
+  return businessPositions.get(id);
+}
+"""
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    if parser.parse_args().check:
+        if not OUTPUT.is_file() or OUTPUT.read_bytes() != result.encode("utf-8"):
+            raise SystemExit("Business position projection drift")
+        print("535 business positions and original placement fields synchronized.")
+    else:
+        OUTPUT.write_bytes(result.encode("utf-8"))

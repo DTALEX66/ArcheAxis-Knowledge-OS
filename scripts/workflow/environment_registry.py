@@ -98,8 +98,11 @@ def sibling_root(root: Path, declared: object, name: object) -> Path | None:
     parts = Path(relative).parts
     if len(parts) != 2 or parts[0] != ".." or Path(relative).is_absolute():
         return None
-    candidate = (root / Path(relative)).resolve()
-    return candidate if candidate.is_dir() else None
+    try:
+        candidate = (root / Path(relative)).resolve()
+        return candidate if candidate.is_dir() else None
+    except OSError:
+        return None
 
 
 def _entry_base(entry: dict, root: Path | None, siblings: object) -> Path | None:
@@ -118,8 +121,21 @@ def _inside(base: Path, declared: object) -> Path | None:
     relative = Path(declared)
     if relative.is_absolute() or ".." in relative.parts:
         return None
-    path = (base / relative).resolve()
-    return path if path.is_relative_to(base) else None
+    try:
+        path = (base / relative).resolve()
+        return path if path.is_relative_to(base) else None
+    except OSError:
+        # An untrusted mount point (e.g. WinError 448) is unreachable for this process:
+        # refuse it by returning None rather than aborting registry discovery.
+        return None
+
+
+def _present(path: Path) -> bool:
+    """Existence without letting an untraversable mount point abort discovery (WinError 448)."""
+    try:
+        return path.is_file() or path.is_dir()
+    except OSError:
+        return False
 
 
 def _external_path(entry: dict, root: Path | None, siblings: object = None) -> str | None:
@@ -133,7 +149,7 @@ def _external_path(entry: dict, root: Path | None, siblings: object = None) -> s
         return None
     for candidate in entry.get("external_paths", []) or []:
         path = _inside(base, candidate)
-        if path is not None and (path.is_file() or path.is_dir()):
+        if path is not None and _present(path):
             return str(path)
     return None
 
@@ -145,7 +161,7 @@ def _declared_relative(entry: dict, base: Path | None) -> str | None:
         return None
     for candidate in entry.get("external_paths", []) or []:
         path = _inside(base, candidate)
-        if path is not None and (path.is_file() or path.is_dir()):
+        if path is not None and _present(path):
             return candidate if isinstance(candidate, str) else None
     return None
 
@@ -172,7 +188,7 @@ def required_environment(entry: dict, root: Path | None, siblings: object,
         path = _inside(base, location)
         if path is None:
             continue
-        if only_existing and not (path.is_file() or path.is_dir()):
+        if only_existing and not _present(path):
             continue
         found[str(variable)] = str(path)
     return found
@@ -362,9 +378,15 @@ def _probe_path_exists(entry: dict, context: dict) -> tuple[str, str | None, dic
     for declared in paths:
         path = _inside(base, declared)
         if path is None:
-            return UNAVAILABLE, None, {"kind": "path_exists",
-                                       "reason": f"declaration left the root: {declared!r}"}
-        present = path.is_file() or path.is_dir()
+            if (not isinstance(declared, str) or not declared.strip()
+                    or Path(declared).is_absolute() or ".." in Path(declared).parts):
+                return UNAVAILABLE, None, {"kind": "path_exists",
+                                           "reason": f"declaration left the root: {declared!r}"}
+            # Lexically inside the root but unresolvable (e.g. WinError 448): record as missing.
+            checked.append({"declared": declared, "exists": False})
+            missing.append(declared)
+            continue
+        present = _present(path)
         checked.append({"declared": declared, "exists": present})
         if not present:
             missing.append(declared)

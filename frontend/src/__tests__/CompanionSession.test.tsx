@@ -16,7 +16,7 @@ const history = {schema: "archeaxis.conversation-session/v1", ...summary, events
 const material = {kind: "document" as const, document_id: "doc_a", version: 1, content_sha256: "a".repeat(64), block_id: null};
 function normal(op: string, p: {body: Record<string, unknown>}) {
   if (op === "conversation_history") return p.body.session_id ? {...history, session_id: p.body.session_id} : {schema: "archeaxis.conversation-catalog/v1", sessions: [summary], limit: 16};
-  if (op === "conversation_request") return p.body.preview ? {schema: "archeaxis.conversation-preview/v1", plan: {request: p.body}, plan_sha256: "b".repeat(64)} : receipt(p.body);
+  if (op === "conversation_request") return p.body.preview ? {schema: "archeaxis.conversation-preview/v1", plan: {destination:"LOCAL_LOOPBACK_ONLY",request: p.body}, plan_sha256: "b".repeat(64)} : receipt(p.body);
   if (op === "conversation_status") return receipt(p.body);
   throw Error(op);
 }

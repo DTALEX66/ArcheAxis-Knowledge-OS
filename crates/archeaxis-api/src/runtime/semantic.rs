@@ -1,6 +1,7 @@
 //! Bounded query-time ranking of Core-owned knowledge; no vector index or caller-supplied corpus.
 use super::semantic_classifier as classifier;
 use super::*;
+use archeaxis_domain::model_configuration as config;
 use std::{
     collections::HashSet,
     time::{Duration, Instant},
@@ -13,17 +14,164 @@ enum Reranker {
     Classifier,
 }
 
+#[derive(Clone, Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct ModelSelection {
+    workspace_id: String,
+    restore_epoch: String,
+    revision: u64,
+    lane: config::Lane,
+}
+
+#[derive(PartialEq, Eq)]
+struct QueryModels {
+    embedding: Option<config::Resolved>,
+    rerank: Option<config::Resolved>,
+}
+
+impl QueryModels {
+    // Only the selected local model identity, limits and profile fingerprint
+    // travel to the derived worker. Never pass the configuration or a secret.
+    fn frame(&self) -> Value {
+        let leg = |resolved: &config::Resolved| {
+            json!({
+                "profile_id": resolved.profile_id,
+                "configuration_sha256": resolved.configuration_sha256,
+                "model": resolved.profile.model,
+                "endpoint": resolved.profile.endpoint,
+                "protocol": resolved.profile.protocol,
+                "timeout_s": resolved.profile.timeout_s,
+                "context_tokens": resolved.options.as_ref().map(|opt| opt.context_tokens)
+            })
+        };
+        json!({
+            "embedding": self.embedding.as_ref().map(leg),
+            "rerank": self.rerank.as_ref().map(leg)
+        })
+    }
+}
+
+fn resolve_models(
+    conn: &rusqlite::Connection,
+    selected: Option<&ModelSelection>,
+    classifier: bool,
+) -> Result<Option<QueryModels>, &'static str> {
+    use config::Purpose::{Embedding, Rerank};
+    const CHANGED: &str = "semantic model selection changed";
+    if !config::has_saved_configuration(conn).map_err(|_| CHANGED)? {
+        return if selected.is_none() {
+            Ok(None)
+        } else {
+            Err(CHANGED)
+        };
+    }
+    // Once a user saves settings, neither an omitted selection nor the old
+    // classifier route may silently invoke the bundled legacy model.
+    if classifier {
+        return Err("legacy classifier unavailable with saved search settings");
+    }
+    let saved = config::read_only(conn).map_err(|_| CHANGED)?;
+    let Some(selected) = selected else {
+        return Err("select a configured search lane");
+    };
+    if saved.workspace_id != selected.workspace_id
+        || saved.restore_epoch != selected.restore_epoch
+        || saved.revision != selected.revision
+    {
+        return Err(CHANGED);
+    }
+    let bind = |purpose| {
+        if !saved
+            .bindings
+            .iter()
+            .any(|b| b.purpose == purpose && b.lane == selected.lane)
+        {
+            return Ok(None);
+        }
+        let resolved =
+            config::resolve(conn, purpose, selected.lane.clone()).map_err(|_| CHANGED)?;
+        if !resolved.supports_semantic_local() {
+            return Err("unsupported semantic model binding");
+        }
+        Ok(Some(resolved))
+    };
+    let embedding = bind(Embedding)?;
+    let rerank = bind(Rerank)?;
+    if embedding.is_none() && rerank.is_none() {
+        return Err("no search model bound for the selected lane");
+    }
+    Ok(Some(QueryModels { embedding, rerank }))
+}
+
+async fn active_models(
+    runtime: &Runtime,
+    selection: Option<&ModelSelection>,
+    classifier: bool,
+) -> Result<Option<QueryModels>, Response> {
+    let selected = selection.cloned();
+    runtime
+        .executor
+        .store()
+        .submit_wait(move |conn| resolve_models(conn, selected.as_ref(), classifier))
+        .await
+        .map_err(|_| {
+            error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "search settings unavailable",
+            )
+        })?
+        .map_err(|reason| error(StatusCode::CONFLICT, reason))
+}
+
+fn check_worker_models(
+    doc: &Value,
+    bound: Option<&Value>,
+    classifier: bool,
+) -> Result<(), &'static str> {
+    if doc.get("query_models") != bound {
+        return Err("semantic worker configuration mismatch");
+    }
+    let Some(models) = bound else {
+        if doc["embedding"]["model"] != "text-embedding-qwen3-embedding-0.6b"
+            || doc["reranker"]["model"] != "qwen3-reranker-0.6b"
+        {
+            return Err("semantic worker model identity mismatch");
+        }
+        return Ok(());
+    };
+    for (output, role) in [("embedding", "embedding"), ("reranker", "rerank")] {
+        let leg = &doc[output];
+        if classifier && role == "rerank" {
+            if leg["model"] != "qwen3-reranker-0.6b" {
+                return Err("classifier model identity mismatch");
+            }
+            continue;
+        }
+        let expected = &models[role];
+        if leg["model"] != expected["model"]
+            || leg["endpoint"] != expected["endpoint"]
+            || expected.is_null() && leg["status"] != "UNAVAILABLE"
+            || leg.get("partial_scores").is_some()
+        {
+            return Err("semantic worker did not use selected profile");
+        }
+    }
+    Ok(())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Body {
     q: String,
-    #[serde(default, deserialize_with = "present_reranker")]
+    #[serde(default, deserialize_with = "present")]
     reranker: Option<Reranker>,
+    #[serde(default, deserialize_with = "present")]
+    model_selection: Option<ModelSelection>,
 }
-fn present_reranker<'de, D: serde::Deserializer<'de>>(
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
-) -> Result<Option<Reranker>, D::Error> {
-    Reranker::deserialize(deserializer).map(Some)
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 fn error(status: StatusCode, reason: &str) -> Response {
     // The same envelope every other route answers with. This module used to answer `{"error": ...}`,
@@ -179,6 +327,7 @@ fn validate_batch(
     batch: &[Value],
     classifier_selected: bool,
     classifier_running: bool,
+    bound: Option<&Value>,
 ) -> Result<(Vec<Value>, Vec<Value>, bool, bool), &'static str> {
     let doc = &value["document"];
     if doc["schema"] != SCHEMA
@@ -189,11 +338,7 @@ fn validate_batch(
     {
         return Err("invalid semantic worker schema or outcome");
     }
-    if doc["embedding"]["model"] != "text-embedding-qwen3-embedding-0.6b"
-        || doc["reranker"]["model"] != "qwen3-reranker-0.6b"
-    {
-        return Err("semantic worker model identity mismatch");
-    }
+    check_worker_models(doc, bound, classifier_selected)?;
     let mut available = Vec::new();
     for leg in ["embedding", "reranker"] {
         match doc[leg]["status"].as_str() {
@@ -215,8 +360,13 @@ fn validate_batch(
         return Err("worker exit and completeness disagree");
     }
     let embedding = checked_rows(&doc["embedding_rank"], batch, Scores::Embedding)?;
+    let embedding_protocol = if bound.is_some_and(|b| b["embedding"]["protocol"] == "ollama") {
+        "ollama-embeddings"
+    } else {
+        "openai-embeddings"
+    };
     if (available[0]
-        && (embedding.len() != batch.len() || doc["embedding"]["protocol"] != "openai-embeddings"))
+        && (embedding.len() != batch.len() || doc["embedding"]["protocol"] != embedding_protocol))
         || (!available[0] && !embedding.is_empty())
     {
         return Err("embedding completeness mismatch");
@@ -294,13 +444,16 @@ pub(super) async fn search(
             "query must contain 1..2048 characters",
         );
     }
-    if body.reranker.is_some() && crate::request_actor(&headers) != Ok("human") {
+    if (body.reranker.is_some() || body.model_selection.is_some())
+        && crate::request_actor(&headers) != Ok("human")
+    {
         return error(
             StatusCode::FORBIDDEN,
-            "local classifier requires an explicit human request",
+            "a selected local search model requires an explicit human request",
         );
     }
-    match tokio::time::timeout(Duration::from_secs(90), run(runtime, body.q, body.reranker)).await {
+    let task = run(runtime, body.q, body.reranker, body.model_selection);
+    match tokio::time::timeout(Duration::from_secs(90), task).await {
         Ok(response) => response,
         Err(_) => error(
             StatusCode::GATEWAY_TIMEOUT,
@@ -308,8 +461,34 @@ pub(super) async fn search(
         ),
     }
 }
-async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Response {
+async fn run(
+    runtime: Runtime,
+    q: String,
+    requested: Option<Reranker>,
+    selection: Option<ModelSelection>,
+) -> Response {
     let deadline = Instant::now() + Duration::from_secs(90);
+    let classifier_selected = requested.is_some();
+    let models = match active_models(&runtime, selection.as_ref(), classifier_selected).await {
+        Ok(models) => models,
+        Err(response) => return response,
+    };
+    let frame = models.as_ref().map(QueryModels::frame);
+    // This is a frozen selection receipt, not a claim that either leg ran.
+    let add_selection = |body: &mut Value| {
+        if let (Some(selection), Some(models)) = (&selection, &models) {
+            let identity = |model: &config::Resolved| {
+                json!({
+                    "profile_id":model.profile_id,"model":model.profile.model
+                })
+            };
+            body["model_selection"] = json!(selection);
+            body["model_bindings"] = json!({
+                "embedding":models.embedding.as_ref().map(identity),
+                "rerank":models.rerank.as_ref().map(identity)
+            });
+        }
+    };
     let candidates = match current(&runtime).await {
         Ok(v) => v,
         Err(r) => return r,
@@ -319,8 +498,10 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
         if requested.is_some() {
             reranker["protocol"] = classifier::PROTOCOL.into();
         }
-        return Json(json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":"EMPTY","complete":false,"candidate_count":0,
-        "candidates":[],"embedding":{"complete":false,"rank":[]},"reranker":reranker,"index_persisted":false})).into_response();
+        let mut reply = json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":"EMPTY","complete":false,"candidate_count":0,
+        "candidates":[],"embedding":{"complete":false,"rank":[]},"reranker":reranker,"index_persisted":false});
+        add_selection(&mut reply);
+        return Json(reply).into_response();
     }
     if candidates.iter().any(|c| {
         c["body"]
@@ -332,7 +513,23 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
             "eligible knowledge body exceeds worker capacity; no text was truncated",
         );
     }
-    let classifier_selected = requested.is_some();
+    let mut permits = Vec::new();
+    if let Some(selected) = &models {
+        let mut seen = HashSet::new();
+        for resolved in selected.embedding.iter().chain(selected.rerank.iter()) {
+            if seen.insert(&resolved.profile_id) {
+                match runtime
+                    .executor
+                    .model_permit(&resolved.profile_id, resolved.options.as_ref())
+                {
+                    Ok(permit) => permits.push(permit),
+                    Err(reason) => return error(StatusCode::SERVICE_UNAVAILABLE, reason),
+                }
+            }
+        }
+    }
+    let permits = Arc::new(permits);
+    let mut embedding_dimensions = None;
     let mut classifier_slot = None;
     let classifier_session = if classifier_selected {
         let enabled = runtime
@@ -386,6 +583,9 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
         let request = loop {
             let mut request = json!({"schema":SCHEMA,"query":q,"candidates":candidates[cursor..end].iter().map(|c|json!({
                 "knowledge_id":c["knowledge_id"],"knowledge_version":c["knowledge_version"],"body":c["body"],"status":"accepted"})).collect::<Vec<_>>()});
+            if let Some(bound) = &frame {
+                request["query_models"] = bound.clone();
+            }
             if classifier_selected {
                 request["classifier"] = match &classifier_session {
                     Ok(Some(session)) => json!({"port":session.port,"token":session.token}),
@@ -420,6 +620,11 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
             end -= 1;
         };
         let batch = &candidates[cursor..end];
+        match active_models(&runtime, selection.as_ref(), classifier_selected).await {
+            Ok(active) if active == models => {}
+            Ok(_) => return error(StatusCode::CONFLICT, "semantic settings changed"),
+            Err(response) => return response,
+        }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             return error(
@@ -427,11 +632,26 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
                 "semantic search deadline exceeded",
             );
         }
-        let result = match runtime
-            .executor
-            .derived_json("search.semantic", request, remaining)
+        let raw = if frame.is_some() {
+            // Keep the permits through process cleanup, even if the HTTP
+            // client goes away. Never detach the outer loop or a later batch.
+            let executor = runtime.executor.clone();
+            let lease = Arc::clone(&permits);
+            tokio::spawn(async move {
+                let _lease = lease;
+                executor
+                    .derived_json("search.semantic", request, remaining)
+                    .await
+            })
             .await
-        {
+            .unwrap_or_else(|_| Err("semantic worker join failed".into()))
+        } else {
+            runtime
+                .executor
+                .derived_json("search.semantic", request, remaining)
+                .await
+        };
+        let result = match raw {
             Ok(v) => v,
             Err(reason) => return error(StatusCode::SERVICE_UNAVAILABLE, &reason),
         };
@@ -440,11 +660,24 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
             batch,
             classifier_selected,
             matches!(classifier_session, Ok(Some(_))),
+            frame.as_ref(),
         ) {
             Ok(v) => v,
             Err(reason) => return error(StatusCode::BAD_GATEWAY, reason),
         };
         let doc = &result["document"];
+        if frame.is_some() && ec {
+            let dimensions = doc["embedding"]["dimensions"].as_u64();
+            if !dimensions.is_some_and(|n| (1..=4096).contains(&n))
+                || embedding_dimensions.is_some() && dimensions != embedding_dimensions
+            {
+                return error(
+                    StatusCode::BAD_GATEWAY,
+                    "semantic embedding dimensions changed",
+                );
+            }
+            embedding_dimensions = dimensions;
+        }
         let identity = json!([
             doc["engine_version"],
             doc["embedding"]["model"],
@@ -478,6 +711,11 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
             "knowledge or source revisions changed during semantic ranking",
         );
     }
+    match active_models(&runtime, selection.as_ref(), classifier_selected).await {
+        Ok(active) if active == models => {}
+        Ok(_) => return error(StatusCode::CONFLICT, "semantic settings changed"),
+        Err(response) => return response,
+    }
     sort(&mut embedding);
     sort(&mut rerank);
     let complete = embedding_complete && rerank_complete;
@@ -492,7 +730,9 @@ async fn run(runtime: Runtime, q: String, requested: Option<Reranker>) -> Respon
     if classifier_selected {
         reranker["protocol"] = classifier::PROTOCOL.into();
     }
-    Json(json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":status,"complete":complete,"candidate_count":candidates.len(),
+    let mut reply = json!({"schema":"archeaxis.semantic-search/v1","q":q,"status":status,"complete":complete,"candidate_count":candidates.len(),
         "candidates":candidates,"embedding":{"complete":embedding_complete,"rank":embedding},"reranker":reranker,
-        "batches":batches,"index_persisted":false,"ranking_basis":"query-time worker responses over Core-owned current accepted knowledge; no persistent vector index"})).into_response()
+        "batches":batches,"index_persisted":false,"ranking_basis":"query-time worker responses over Core-owned current accepted knowledge; no persistent vector index"});
+    add_selection(&mut reply);
+    Json(reply).into_response()
 }

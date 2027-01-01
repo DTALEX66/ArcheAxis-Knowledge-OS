@@ -6,10 +6,10 @@ import { LearningSpace } from "../spaces/LearningSpace";
 import userEvent from "@testing-library/user-event";
 
 describe("OSUI v3 production contract", () => {
-  it("exposes the new five domains with preserved semantic pages and a detail-only page 18", async () => {
+  it("exposes the six daily entries with preserved semantic pages and a detail-only page 18", async () => {
     const user = userEvent.setup();
     render(<App/>);
-    expect(UI_PAGES).toHaveLength(22);
+    expect(UI_PAGES).toHaveLength(23);
     if (!screen.getByTitle("更多").closest("details")!.open) await user.click(screen.getByTitle("更多"));
     await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
     const rail=screen.getByRole("navigation",{name:"主空间导航"});
@@ -75,7 +75,8 @@ describe("OSUI v3 production contract", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "关闭全局命令" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("checkbox", { name: "使用本机分类重排" })).toHaveFocus();
+    expect(screen.queryByRole("checkbox", { name: /使用本机分类重排/ })).toBeNull();
+    expect(options[0]).toHaveFocus();
     await user.tab({shift:true});
     await user.tab({shift:true});
     expect(search).toHaveFocus();
@@ -124,15 +125,30 @@ describe("OSUI v3 production contract", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    const rail = screen.getByRole("navigation", { name: "工作区入口" });
-    for (const name of ["工作台", "资料库", "学习库", "研究库", "AI 库"]) {
+    const sidebar = screen.getByRole("complementary", { name: "主侧栏" });
+    const rail = within(sidebar).getByRole("navigation", { name: "工作区入口" });
+    for (const name of ["工作台", "我的资源", "资料库", "学习库", "研究库", "AI库", "协作"]) {
       expect(within(rail).getByRole("button", { name })).toBeVisible();
     }
     const workbench = within(rail).getByRole("button", { name: "工作台" });
     await user.click(workbench);
     expect(workbench).toHaveAttribute("aria-current", "page");
-    expect(within(screen.getByRole("button", {name:"星环知识系统 · 返回工作台"})).getByRole("img", { name: "星环知识系统" }))
-      .toHaveAttribute("src", expect.stringMatching(/AAOS-2\.svg$/));
+    const brand = within(sidebar).getByRole("button", { name: "星环知识系统 · 返回工作台" });
+    const mark = within(brand).getByRole("img", { name: "星环知识系统" });
+    expect(brand).toBeEnabled();
+    expect(brand).not.toHaveAttribute("data-aaos-wall-readable");
+    expect(document.querySelector(".fusion-header .fusion-brand")).toBeNull();
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/AAOS-Lockup\.png$/));
+    expect(mark).toHaveAttribute("width", "1772");
+    expect(mark).toHaveAttribute("height", "557");
+    await user.click(within(sidebar).getByRole("button", { name: "折叠主侧栏" }));
+    expect(within(sidebar).getByRole("button", { name: "展开主侧栏" })).toHaveAttribute("aria-expanded", "false");
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/AAOS-Icon\.png$/));
+    expect(mark).toHaveAttribute("width", "639");
+    expect(mark).toHaveAttribute("height", "545");
+    await user.click(within(sidebar).getByRole("button", { name: "展开主侧栏" }));
+    expect(within(sidebar).getByRole("button", { name: "折叠主侧栏" })).toHaveAttribute("aria-expanded", "true");
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/AAOS-Lockup\.png$/));
     expect(screen.getByRole("main", { name: "当前空间内容" }).closest(".fusion-desk")).toBeInTheDocument();
     expect(document.querySelector(".dock-workspace, .space-view[data-motion='enter']")).toBeInTheDocument();
   });
@@ -146,6 +162,11 @@ describe("OSUI v3 production contract", () => {
     const settings = rail.getByRole("button", { name: "设置" });
     await user.click(workbench);
 
+    const assets = rail.getByRole("button", { name: "我的资源" });
+    expect(assets.querySelector('[data-aaos-icon="LayoutGrid"]')).not.toBeNull();
+    await user.keyboard("{ArrowDown}");
+    expect(assets).toHaveFocus();
+    expect(assets).toHaveAttribute("aria-current", "page");
     await user.keyboard("{ArrowDown}");
     expect(sources).toHaveFocus();
     expect(sources).toHaveAttribute("aria-current", "page");

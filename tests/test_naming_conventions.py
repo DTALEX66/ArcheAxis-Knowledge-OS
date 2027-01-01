@@ -235,8 +235,8 @@ def test_text_normalizer_produces_utf8_lf_nfc_without_formatting_debt() -> None:
 def test_windows_script_crlf_matches_git_and_editor_contracts() -> None:
     content = b"Write-Host ok\r\n"
 
-    assert normalize_text_bytes("run_windows.ps1", content) == content
-    assert scan_text_bytes("run_windows.ps1", content) == []
+    assert normalize_text_bytes("scripts/launch/run_windows.ps1", content) == content
+    assert scan_text_bytes("scripts/launch/run_windows.ps1", content) == []
     assert [issue.code for issue in scan_text_bytes("app/main.py", content)] == [
         "crlf"
     ]

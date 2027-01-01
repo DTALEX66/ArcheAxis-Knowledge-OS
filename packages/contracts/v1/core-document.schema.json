@@ -2,6 +2,1255 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "archeaxis/core-document/v1",
   "$defs": {
+    "PersonalResourcePin": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourceFilter": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string"
+        },
+        "library": {
+          "enum": [
+            "",
+            "materials",
+            "learning",
+            "research",
+            "ai"
+          ]
+        },
+        "category": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "ai_status": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "source_revision": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "source_id"
+        ],
+        "properties": {
+          "source_id": {
+            "minLength": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "source_revision"
+        ],
+        "properties": {
+          "source_revision": {
+            "minLength": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "source_revision": {
+            "const": ""
+          }
+        }
+      }
+    },
+    "PersonalResourceQuery": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restore_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "view": {
+          "enum": [
+            "all",
+            "favorites",
+            "viewed",
+            "collection"
+          ]
+        },
+        "collection": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "filter": {
+          "$ref": "#/$defs/PersonalResourceFilter"
+        },
+        "sort": {
+          "enum": [
+            "updated_desc",
+            "updated_asc",
+            "created_desc",
+            "viewed_desc",
+            "title_asc",
+            "title_desc"
+          ]
+        },
+        "group_by_source": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "workspace_id",
+        "restore_epoch"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "view"
+        ],
+        "properties": {
+          "view": {
+            "const": "collection"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "collection"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "collection"
+          ]
+        }
+      }
+    },
+    "PersonalResourcePreview": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restore_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pin": {
+          "$ref": "#/$defs/PersonalResourcePin"
+        }
+      },
+      "required": [
+        "workspace_id",
+        "restore_epoch",
+        "pin"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourceOrganize": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "restore_epoch": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "action": {
+              "enum": [
+                "favorite_add",
+                "favorite_remove",
+                "viewed"
+              ]
+            },
+            "pin": {
+              "$ref": "#/$defs/PersonalResourcePin"
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "expected_revision",
+            "action",
+            "pin"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "restore_epoch": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "action": {
+              "enum": [
+                "collection_add",
+                "collection_remove"
+              ]
+            },
+            "pin": {
+              "$ref": "#/$defs/PersonalResourcePin"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "expected_revision",
+            "action",
+            "pin",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "restore_epoch": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "action": {
+              "enum": [
+                "view_save"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "filter": {
+              "$ref": "#/$defs/PersonalResourceFilter"
+            },
+            "sort": {
+              "enum": [
+                "updated_desc",
+                "updated_asc",
+                "created_desc",
+                "viewed_desc",
+                "title_asc",
+                "title_desc"
+              ]
+            },
+            "group_by_source": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "expected_revision",
+            "action",
+            "name",
+            "filter"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "restore_epoch": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "action": {
+              "enum": [
+                "view_remove"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "expected_revision",
+            "action",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "PersonalResourceItem": {
+      "type": "object",
+      "properties": {
+        "pin": {
+          "$ref": "#/$defs/PersonalResourcePin"
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "library": {
+          "enum": [
+            "materials",
+            "learning",
+            "research",
+            "ai"
+          ]
+        },
+        "version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "page": {
+          "type": "string",
+          "pattern": "^(?:0[1-9]|1[0-9]|2[0-2])$"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "preview": {
+          "type": "string"
+        },
+        "ai_status": {
+          "type": "string"
+        },
+        "ai_scope": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonalResourcePin"
+          }
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "locator": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "boolean"
+            },
+            "organize": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "read",
+            "organize"
+          ],
+          "additionalProperties": false
+        },
+        "favorite": {
+          "type": "boolean"
+        },
+        "collections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "viewed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "pin",
+        "title",
+        "category",
+        "library",
+        "version",
+        "page",
+        "summary",
+        "format",
+        "tags",
+        "status",
+        "created_at",
+        "updated_at",
+        "source_id",
+        "source_revision",
+        "preview",
+        "ai_status",
+        "ai_scope",
+        "relations",
+        "detail",
+        "locator",
+        "current",
+        "permissions",
+        "favorite",
+        "collections",
+        "viewed_at"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourceLink": {
+      "type": "object",
+      "properties": {
+        "pin": {
+          "$ref": "#/$defs/PersonalResourcePin"
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "library": {
+          "enum": [
+            "materials",
+            "learning",
+            "research",
+            "ai"
+          ]
+        },
+        "version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "page": {
+          "type": "string",
+          "pattern": "^(?:0[1-9]|1[0-9]|2[0-2])$"
+        },
+        "relation": {
+          "enum": [
+            "original",
+            "reference",
+            "derived",
+            "same_source"
+          ]
+        }
+      },
+      "required": [
+        "pin",
+        "title",
+        "category",
+        "library",
+        "version",
+        "page",
+        "relation"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourceView": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "filter": {
+          "$ref": "#/$defs/PersonalResourceFilter"
+        },
+        "sort": {
+          "enum": [
+            "updated_desc",
+            "updated_asc",
+            "created_desc",
+            "viewed_desc",
+            "title_asc",
+            "title_desc"
+          ]
+        },
+        "group_by_source": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "filter",
+        "sort",
+        "group_by_source"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourcePage": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "archeaxis.personal-resources/v1"
+        },
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restore_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonalResourceItem"
+          },
+          "maxItems": 100
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "collections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonalResourceView"
+          }
+        },
+        "facets": {
+          "type": "object",
+          "properties": {
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "formats": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "statuses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "ai_statuses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "categories",
+            "formats",
+            "tags",
+            "statuses",
+            "ai_statuses"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "workspace_id",
+        "restore_epoch",
+        "revision",
+        "total",
+        "items",
+        "next_cursor",
+        "collections",
+        "views",
+        "facets"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourceDetail": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "archeaxis.personal-resources/v1"
+        },
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restore_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "item": {
+          "$ref": "#/$defs/PersonalResourceItem"
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PersonalResourceLink"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "workspace_id",
+        "restore_epoch",
+        "revision",
+        "item",
+        "related"
+      ],
+      "additionalProperties": false
+    },
+    "PersonalResourceReceipt": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "archeaxis.personal-resources/v1"
+        },
+        "workspace_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restore_epoch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "schema",
+        "workspace_id",
+        "restore_epoch",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "MobileScopeDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "restore_epoch",
+        "generation"
+      ],
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "restore_epoch": {
+          "type": "string",
+          "pattern": "^(initial|[0-9a-f]{32})$"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "MobileMaterialRequest": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "const": "status"
+            },
+            "before": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "scope"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "issue",
+                "revoke"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/MobileScopeDto"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "scope",
+            "wire_base64"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "receive",
+                "reconcile"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/MobileScopeDto"
+            },
+            "wire_base64": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16777216,
+              "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "scope",
+            "operation_id",
+            "request_sha256"
+          ],
+          "properties": {
+            "action": {
+              "enum": [
+                "receipt",
+                "admit"
+              ]
+            },
+            "scope": {
+              "$ref": "#/$defs/MobileScopeDto"
+            },
+            "operation_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "request_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "MobileFileTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_id",
+        "restore_epoch",
+        "ticket"
+      ],
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "restore_epoch": {
+          "type": "string",
+          "pattern": "^(initial|[0-9a-f]{32})$"
+        },
+        "ticket": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      }
+    },
+    "MobileFileIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "target"
+      ],
+      "properties": {
+        "format": {
+          "enum": [
+            "aaos.target/1",
+            "aaos.revoked/1"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/MobileFileTarget"
+        }
+      }
+    },
+    "MobileItemDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "sha256",
+        "size"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "kind": {
+          "enum": [
+            "pdf",
+            "srt",
+            "link",
+            "note"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608
+        }
+      }
+    },
+    "MobileEntryDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation_id",
+        "request_sha256",
+        "received_at",
+        "active",
+        "admitted",
+        "items"
+      ],
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "received_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "admitted": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MobileItemDto"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      }
+    },
+    "MobileSnapshotDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "active",
+        "revoked",
+        "entries",
+        "next_before",
+        "unreadable"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/MobileScopeDto"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MobileEntryDto"
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "next_before": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      }
+    },
+    "MobileFileReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "operation_id",
+        "target",
+        "receipt_id",
+        "request_sha256",
+        "state",
+        "desktop",
+        "received_at"
+      ],
+      "properties": {
+        "format": {
+          "const": "aaos.receipt/1"
+        },
+        "operation_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "target": {
+          "$ref": "#/$defs/MobileFileTarget"
+        },
+        "receipt_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "state": {
+          "const": "inbox"
+        },
+        "desktop": {
+          "type": "null"
+        },
+        "received_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      }
+    },
+    "MobileFileAdmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "receipt",
+        "sources"
+      ],
+      "properties": {
+        "format": {
+          "const": "aaos.admitted/1"
+        },
+        "receipt": {
+          "$ref": "#/$defs/MobileFileReceipt"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_id",
+              "source_revision",
+              "kind"
+            ],
+            "properties": {
+              "source_id": {
+                "type": "string",
+                "pattern": "^src_[a-f0-9]{24}$"
+              },
+              "source_revision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "kind": {
+                "enum": [
+                  "pdf",
+                  "srt",
+                  "link",
+                  "note"
+                ]
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      }
+    },
+    "MobileFileReconciliation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "target",
+        "operation_id",
+        "request_sha256",
+        "state",
+        "receipt"
+      ],
+      "properties": {
+        "format": {
+          "const": "aaos.reconciliation/1"
+        },
+        "target": {
+          "$ref": "#/$defs/MobileFileTarget"
+        },
+        "operation_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "state": {
+          "enum": [
+            "present",
+            "absent"
+          ]
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/MobileFileReceipt"
+            }
+          ]
+        }
+      }
+    },
+    "MobileMaterialResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot",
+        "file"
+      ],
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/MobileSnapshotDto"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/MobileFileIssue"
+            },
+            {
+              "$ref": "#/$defs/MobileFileReceipt"
+            },
+            {
+              "$ref": "#/$defs/MobileFileAdmission"
+            },
+            {
+              "$ref": "#/$defs/MobileFileReconciliation"
+            }
+          ]
+        }
+      }
+    },
     "DeepTutorMaterialSnapshotDto": {
       "type": "object",
       "additionalProperties": false,
@@ -5642,6 +6891,37 @@
     "SemanticSearchInput": {
       "type": "object",
       "properties": {
+        "model_selection": {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "restore_epoch": {
+              "type": "string",
+              "pattern": "^(initial|[a-f0-9]{32})$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lane": {
+              "enum": [
+                "fast",
+                "deep"
+              ]
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "revision",
+            "lane"
+          ],
+          "additionalProperties": false
+        },
         "q": {
           "type": "string",
           "minLength": 1,
@@ -5842,6 +7122,101 @@
     "SemanticSearchDto": {
       "type": "object",
       "properties": {
+        "model_selection": {
+          "type": "object",
+          "properties": {
+            "workspace_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "restore_epoch": {
+              "type": "string",
+              "pattern": "^(initial|[a-f0-9]{32})$"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "lane": {
+              "enum": [
+                "fast",
+                "deep"
+              ]
+            }
+          },
+          "required": [
+            "workspace_id",
+            "restore_epoch",
+            "revision",
+            "lane"
+          ],
+          "additionalProperties": false
+        },
+        "model_bindings": {
+          "type": "object",
+          "properties": {
+            "embedding": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "profile_id",
+                    "model"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rerank": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "profile_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "model": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "required": [
+                    "profile_id",
+                    "model"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "embedding",
+            "rerank"
+          ],
+          "additionalProperties": false
+        },
         "schema": {
           "const": "archeaxis.semantic-search/v1"
         },

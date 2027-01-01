@@ -1,0 +1,168 @@
+{
+  "schema": "aaos.historical-intake-relocation/v1",
+  "source_commit": "88259d12c43614569315aca16e6dadab980b3247",
+  "source_tree": "f69ba9aafe07dbd16115c09eafb001d36b104bd0",
+  "archive_ref": "archive/aaos-history",
+  "archive_commit": "7087a94e2869bff30548adb33c769e2446deba69",
+  "archive_tree": "535b8b5c6f861f501d74a3b7f900cfaacb4dc994",
+  "archive_intake_tree": "6edb5bf1ce437764136a283983d8a84356fb4196",
+  "period": [
+    "2026-09",
+    "2026-12"
+  ],
+  "files": 23,
+  "bytes": 54130,
+  "scope": "Superseded project intake notes. Historical record only. Preserve the original path under workspace/intake/ on the fixed archive commit.",
+  "owner": "legacy-intake-history",
+  "data_class": "HISTORICAL_RECORD",
+  "target_path": "Same relative path at archive_commit",
+  "consumers": "No matching full paths or unique names in other tracked text at source_commit. Two referenced documents excluded.",
+  "scan_commands": [
+    "git ls-files -z",
+    "git grep -i -F -- <unique intake name>",
+    "git grep -n -F workspace/intake/ -- scripts tests .github docs/current"
+  ],
+  "rollback": "Read archive_commit:workspace/intake/<path> into a separate directory. Compare length, Git blob and SHA-256.",
+  "verification": "python -B scripts/maintenance/check_repository_governance.py",
+  "deletion_authorization": "Reversible source retirement under AAOS 2026-12-28 section 6.2 only. No destruction of archived bytes.",
+  "entries": [
+    {
+      "path": "2026-09-05-green-online-backup-runtime-artifact-exclusion.md",
+      "bytes": 1859,
+      "sha256": "867e9cea79bf287fb67c0d3c71c6ad8c995fd1597c62c96683eba225daeac379",
+      "blob": "88f070d64b27f5af93cdeef132a8dabe833e6122"
+    },
+    {
+      "path": "2026-09-07-reuse-first-full-taskpack.md",
+      "bytes": 2168,
+      "sha256": "38eacc3e58d282cd32e1c84c83ee3d52bf9cb521872906bd296ac1ee7f650538",
+      "blob": "91cb4cda50d62231e4c4775ec4dc8ae7018497b8"
+    },
+    {
+      "path": "2026-09-08-followup-r3-taskpack.md",
+      "bytes": 1666,
+      "sha256": "ede1c2e431d25203ed9ae6c2ce94c3b2dbf4b69e4879b899ac96bbeff1db18fe",
+      "blob": "c373137e391707f3c118be1c557c06013b74a630"
+    },
+    {
+      "path": "2026-09-20-p0-h01-formal-host-provider-lifecycle.md",
+      "bytes": 5290,
+      "sha256": "cc9564d66d6468997f4997dd0c62380b329c33ed969d2f26037afed65a0a327a",
+      "blob": "9f3ec8c0e2a6fb74777658f82735d0b08330fbda"
+    },
+    {
+      "path": "2026-09-22-aaos-ui-kit-audit.md",
+      "bytes": 1259,
+      "sha256": "d837d7763d0e1268963daebe12261829118fbf6fbb109e32c9f9498a1e2f61b9",
+      "blob": "0fbba12dfae451888287b1f265fdca67a2b173df"
+    },
+    {
+      "path": "2026-09-25-r6-formal-shell-authority-reconciliation.md",
+      "bytes": 1603,
+      "sha256": "2ee7470f94a8dd95acd1885ca3c57cdd51fb6f2c2b47a3aaba28b4eba044233b",
+      "blob": "f3b37021175e6c4c3020607ad95212c693d73186"
+    },
+    {
+      "path": "2026-09-26-aaos-backend-takeover-embedding-and-wheel-smoke.md",
+      "bytes": 4576,
+      "sha256": "6276e6c297167a3f1c7c5cad8d9854810c593e80a18e5264ab502a1c8769ebe9",
+      "blob": "d5f4b71040ea874aa4b2fd5625cbcf7e42aa09f0"
+    },
+    {
+      "path": "2026-09-27-governance-drift-plan-alignment.md",
+      "bytes": 4969,
+      "sha256": "0b1f648a89b89f41beac2febb428df30a03eb981f3d0f0b715fc3bf04dfb4b87",
+      "blob": "359a029950b814ec06cf28bf8cc01609bfc4330a"
+    },
+    {
+      "path": "2026-10-02-r7-master-taskpack.md",
+      "bytes": 3886,
+      "sha256": "bc5180e60a10713165502cc1ee734b4f88ce63022d288a93851ab6eabd411d73",
+      "blob": "f334204663e12f63a50bc9a58576d297a5b5c68f"
+    },
+    {
+      "path": "2026-10-11-owner-closed-loop-resume.md",
+      "bytes": 885,
+      "sha256": "769e4698c8aeac0237f1ee35ea38028068e8a6e5d4d7fa6fcd05fbf8a0c56c55",
+      "blob": "e10e9b08e78aab569eb8d36b374f2e85548e6e3d"
+    },
+    {
+      "path": "2026-10-14-dockview-business-host.md",
+      "bytes": 2172,
+      "sha256": "27daddde75110ef716c5b8d320869324957a2c8922799c23045a38670a003cd9",
+      "blob": "a44242b3e08cecbc98a65b802873b4c4f6511bd9"
+    },
+    {
+      "path": "2026-10-14-dockview-multiobject-leases.md",
+      "bytes": 2166,
+      "sha256": "ea0f6bcba9b7b0bf4d2ac22d036d69a6dca37fcc2255bcc1e3bec5ad3077886b",
+      "blob": "971715a8f4c5de341c953edbf68dd08a7f6c8afc"
+    },
+    {
+      "path": "2026-10-14-dockview-specialized-leases.md",
+      "bytes": 1264,
+      "sha256": "53f5765ab6e37f1a3e503c79819a636376c400f7568aeac597df0e297ecd557d",
+      "blob": "40eb71e7af2d9cced01c43b1718be2b0196fbf2c"
+    },
+    {
+      "path": "20261009-ui-first-execution.md",
+      "bytes": 509,
+      "sha256": "d032cd668487dce2a34db556eec758d410579d613b32e558d8cdc3e4c586ca57",
+      "blob": "afb7e39abecdf2a1ec23868f3c891b3a2b84b1d6"
+    },
+    {
+      "path": "20261009-ui-governance-alignment.md",
+      "bytes": 549,
+      "sha256": "312595180d25da506ba7a2e0518473c690f5d45367485d472ef8c9b548222076",
+      "blob": "3c8b10ebc5afe3fe3ee7f37c67a6af0a76c0998b"
+    },
+    {
+      "path": "20261018-local-runtime-migration.md",
+      "bytes": 1047,
+      "sha256": "83fae4bcccf80a73687bf0357937163b5d26843fe6c55bf786ee0650e8de3f0e",
+      "blob": "e2f82cc9c3ec8c1e587ab34ff3c0ba6293a87c63"
+    },
+    {
+      "path": "20261019-desktop-console.md",
+      "bytes": 565,
+      "sha256": "0d7a0a458582bc2416e64b8c003abee0fc4a498d275ac3da6642dd3b98812896",
+      "blob": "ea11abd842effbfd0245fd36a2f457786d217e28"
+    },
+    {
+      "path": "20261021-stitch-full-ui-parallel.md",
+      "bytes": 1464,
+      "sha256": "515ae42149107a42bd54e0bcd8503784c36c3f1eb627dd426f66f8e7f08e8749",
+      "blob": "f825885f2f6212456f3eea45ef5a05f2dfb61184"
+    },
+    {
+      "path": "20261025-media-open-box-decoder-and-model.md",
+      "bytes": 2233,
+      "sha256": "efcc91acb61e33ce3b7bd10b58f7b4f61ca70ed871fce0c02f96a7075dc83e90",
+      "blob": "e919b913d05fa8c1e9ad028f746b3f3c486a9d86"
+    },
+    {
+      "path": "20261029-canvas-text-node-export.md",
+      "bytes": 3158,
+      "sha256": "3e03085bec148b1a4479f1a56e04b30f8091e234821b18286b3a1b1a40ae0f8f",
+      "blob": "4e1b1decf2aebf5de72587b1b31a87f243a2ce2d"
+    },
+    {
+      "path": "20261029-runtime-cpp-dependency-repair.md",
+      "bytes": 5056,
+      "sha256": "01c6f6ab64ff638cf0f56c0609c301dd5c7fa631e8350633fcbcfb21f2ded9f0",
+      "blob": "6157f50ab63439594b70be281a9a8040dec81e26"
+    },
+    {
+      "path": "20261211-cloud-integration/README.md",
+      "bytes": 4863,
+      "sha256": "9e8f73a92750a233cdd779a9ef8d63ad03489063421e03c6bc6ecc3beb652f45",
+      "blob": "50ce942a07cadd34f6dd57e7069f95eb1dcff865"
+    },
+    {
+      "path": "ui-reference-direction-20261015.md",
+      "bytes": 923,
+      "sha256": "1e1c008583c8ae2bbdd3778002dff7b480d858b1c602dfda658c9eeb5c374dbb",
+      "blob": "3630fd6f22eaaa55e241e25b40f12cef70ea8eb5"
+    }
+  ]
+}

@@ -16,11 +16,17 @@ async function open(){
  const user=userEvent.setup();
  render(<ModelConfigurationPanel/>);await user.click(screen.getByRole("button",{name:"读取模型配置"}));return user;
 }
-it("real six-purpose two-lane table, filter preserves selection and never writes",async()=>{
+it("seven settings categories with real purpose bindings, filter preserves selection and never writes",async()=>{
  const user=await open();
  const matrix=screen.getByRole("table");
- expect(within(matrix).getAllByRole("row")).toHaveLength(7);
- for(const p of ["AI 回答","AI 复测","材料问答","日常陪伴","文档核验","向量嵌入"]){
+ expect(within(matrix).getAllByRole("row")).toHaveLength(20);
+ expect(screen.getByRole("heading",{name:"主模型"})).toBeVisible();
+ for(const category of ["语言","视觉","检索","音频","科研","生成扩展"]) expect(within(matrix).getByText(category,{exact:true})).toBeVisible();
+ expect(screen.getByLabelText("本机语音识别")).toBeEnabled();
+ expect(screen.getByLabelText("本机语音合成")).toBeEnabled();
+ expect(screen.queryByLabelText("文档核验 / 快速")).toBeNull();
+ expect(screen.getByLabelText("文档核验 / 深度")).toBeEnabled();
+ for(const p of ["AI 回答","AI 复测","材料问答","日常陪伴","学习课程","视觉理解","识别辅助","向量嵌入","检索重排","科研分析"]){
   for(const lane of ["快速","深度"])expect(screen.getByLabelText(p+" / "+lane)).toBeEnabled();
  }
  await chooseRadix(screen.getByRole("combobox",{name:"配置范围"}),"云端配置");
@@ -114,4 +120,75 @@ it("local test confirms inventory only and preserves config on failure",async()=
  expect(await screen.findByRole("alert")).toBeVisible();
  expect(screen.getByLabelText("模型名称")).toHaveValue("same-model");
  expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+});
+
+import {futureHostFixture,HOST_FIXTURE_SCOPE} from "../test/futureHostFixture";
+it("future model seam observes saved response scope and exact revision only, not model/credential details or a permission",async()=>{
+ const h=await futureHostFixture();core.mockImplementation(async(op)=>op==="model_configuration_get"?{...initial,restore_epoch:HOST_FIXTURE_SCOPE.restoreEpoch}:Promise.reject(new Error(op)));
+ const user=userEvent.setup();render(h.wrap(<ModelConfigurationPanel futureHostActive/>));
+ await user.click(screen.getByRole("button",{name:"读取模型配置"}));
+ await waitFor(()=>expect(h.spy.mock.calls.at(-1)?.[1].object?.version.state).toBe("fixed"));
+ const calls=h.spy.mock.calls.slice(-2);expect(calls.every(([,c])=>c.scope?.workspaceId===HOST_FIXTURE_SCOPE.workspaceId&&c.objectScope?.restoreEpoch===HOST_FIXTURE_SCOPE.restoreEpoch&&c.object?.version.state==="fixed"&&c.object.version.revision==="3")).toBe(true);
+ expect(h.spy.mock.results.slice(-2).every(r=>r.value?.authorized===false&&r.value?.renderSlot===false)).toBe(true);
+ expect(document.querySelectorAll("[data-future-host-plan]")).toHaveLength(2);
+ await user.click(screen.getByRole("button",{name:"自定义供应商与模型"}));
+ expect(document.querySelector(".future-host-plans")).toBeNull();
+ await user.click(screen.getByRole("button",{name:"取消"}));
+ expect(document.querySelectorAll("[data-future-host-plan]")).toHaveLength(2);
+ await user.type(screen.getByLabelText("模型名称")," changed");
+ expect(document.querySelector(".future-host-plans")).toBeNull();
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);expect(h.call).toHaveBeenCalledTimes(1);h.spy.mockRestore();
+});
+
+it("shows binding, directory and fixed-text receipt independently of business evidence; draft never inherits a saved probe",async()=>{
+ const user=await open();
+ const bound=screen.getByLabelText("AI 回答 / 深度");
+ const missing=screen.getByLabelText("AI 回答 / 快速");
+ expect(bound).toHaveAccessibleDescription("已配置 · 目录未检测 · 文本未检测 · 本用途业务未核");
+ expect(missing).toHaveAccessibleDescription("未配置");
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+ core.mockImplementation(async(op,args)=>{
+   if(op==="model_configuration_probe")return {operation:args.body.operation,profile_id:"local",revision:3,
+     status:args.body.operation==="inventory"?"DIRECTORY_READ":"INFERENCE_PASSED",models:args.body.operation==="inventory"?["same-model"]:[],
+     observed_model:args.body.operation==="inventory"?null:"same-model",usage:null};
+   throw new Error("unexpected operation");
+ });
+ await user.click(screen.getByRole("button",{name:"读取已保存连接目录"}));
+ await screen.findByText(/目录读取成功/);
+ expect(bound).toHaveAccessibleDescription("已配置 · 目录已读 · 文本未检测 · 本用途业务未核");
+ await user.click(screen.getByLabelText(/允许本次固定合成文本推理/));
+ await user.click(screen.getByRole("button",{name:"验证固定文本推理"}));
+ await screen.findByText(/固定合成文本推理通过/);
+ expect(bound).toHaveAccessibleDescription("已配置 · 目录已读 · 固定文本检测通过 · 本用途业务未核");
+ await user.selectOptions(missing,"local");
+ expect(missing).toHaveAccessibleDescription("配置草稿 · 待保存");
+ expect(bound).toHaveAccessibleDescription("配置草稿 · 待保存");
+ expect(core.mock.calls.filter(([op])=>op==="model_configuration_probe")).toHaveLength(2);
+});
+
+it("retains old local credentials, prevents new use and clears only a draft reference",async()=>{
+ const oldProfile={...local,credential_ref:"aak_cred_"+"b".repeat(32)};
+ const legacy:ModelConfiguration={...initial,profiles:{local:oldProfile,second:{...local,model:"second"}},bindings:[{purpose:"answer",lane:"deep",profile_id:"local"}]};
+ core.mockImplementation(async(op,args)=>op==="model_configuration_get"?legacy:{...args.body.configuration,revision:4});
+ const user=await open();
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveValue("local");
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveAccessibleDescription(/旧本机凭证引用不支持执行/);
+ expect(within(screen.getByLabelText("AI 复测 / 快速")).queryByRole("option",{name:"local"})).toBeNull();
+ expect(screen.getByRole("button",{name:"加入当前模型至快速主模型"})).toBeDisabled();
+ expect(screen.queryByRole("button",{name:"读取已保存连接目录"})).toBeNull();
+ expect(screen.getByText("本机旧凭证引用不支持执行")).toBeVisible();
+ await user.click(screen.getByRole("button",{name:"清除本机旧凭证引用"}));
+ expect(core.mock.calls).toEqual([["model_configuration_get"]]);
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveAccessibleDescription("配置草稿 · 待保存");
+ expect(screen.queryByRole("button",{name:"读取已保存连接目录"})).toBeNull();
+ await user.click(screen.getByRole("button",{name:"保存配置与用途绑定"}));
+ await screen.findByText(/已保存版本 4/);
+ const write=core.mock.calls.find(c=>c[0]==="model_configuration_put")![1].body;
+ expect(write.expected_revision).toBe(3);
+ expect(write.configuration.profiles.local).toEqual({...oldProfile,credential_ref:null});
+ expect(write.configuration.profiles.second).toEqual(legacy.profiles.second);
+ expect(write.configuration.bindings).toEqual(legacy.bindings);
+ expect(screen.getByRole("button",{name:"读取已保存连接目录"})).toBeEnabled();
+ expect(screen.getByLabelText("AI 回答 / 深度")).toHaveAccessibleDescription("已配置 · 目录未检测 · 文本未检测 · 本用途业务未核");
+ expect(core.mock.calls.map(c=>c[0])).toEqual(["model_configuration_get","model_configuration_put"]);
 });

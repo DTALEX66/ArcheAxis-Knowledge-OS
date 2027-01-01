@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import yaml
+import pytest
 
 from scripts import check_repository_conventions as scanner
 
@@ -104,6 +105,49 @@ def test_governance_deny_rules_cover_the_manifest_and_retired_paths_stay_out() -
         assert not [path for path in tracked if path == prefix or path.startswith(prefix + "/")], pattern
     for path in scanner._PRESERVED_PACKAGE_MEMBER_HASHES:
         assert (ROOT / path).is_file(), f"preserved pin points at an absent path: {path}"
+
+
+@pytest.mark.parametrize("fault", ["none", "truncated", "tree", "repository", "missing", "duplicate",
+                                    "wrong_blob", "wrong_local_size", "invalid_size"])
+def test_partial_archive_checkout_must_still_match_the_entire_tree(fault):
+    from scripts.maintenance.check_repository_governance import check_tree_metadata
+    tree = "a" * 40
+    local = {"one": ("b" * 40, 12), "sub/two": ("c" * 40, None)}
+    rows = [{"path": k, "sha": oid, "type": "blob", "size": size or 21} for k, (oid, size) in local.items()]
+    meta = {"sha": tree, "url": f"https://api.github.com/repos/DTALEX66/ArcheAxis-Knowledge-OS/git/trees/{tree}",
+            "truncated": False, "tree": rows}
+    if fault == "none":
+        assert check_tree_metadata(meta, tree, local) == {"one": 12, "sub/two": 21}
+        return
+    if fault == "truncated":
+        meta["truncated"] = True
+    elif fault == "tree":
+        meta["sha"] = "d" * 40
+    elif fault == "repository":
+        meta["url"] = "https://example.invalid/"
+    elif fault == "missing":
+        rows.pop()
+    elif fault == "duplicate":
+        rows.append(rows[-1])
+    elif fault == "wrong_blob":
+        rows[-1]["sha"] = "e" * 40
+    elif fault == "wrong_local_size":
+        rows[0]["size"] = 13
+    elif fault == "invalid_size":
+        rows[-1]["size"] = True
+    with pytest.raises(ValueError):
+        check_tree_metadata(meta, tree, local)
+
+
+def test_historical_intake_stays_in_the_archive_only() -> None:
+    from scripts.maintenance.check_repository_governance import check_historical_intake
+
+    data = json.loads((ROOT / "config/governance/historical-intake-20261228.json").read_bytes())
+    for item in data["entries"]:
+        path = "workspace/intake/" + item["path"]
+        assert not (ROOT / path).exists()
+        with pytest.raises(ValueError, match="re-entered"):
+            check_historical_intake({path.upper()}, require_archive=False)
 
 
 def test_repository_governance_gate_passes_on_the_tracked_tree() -> None:

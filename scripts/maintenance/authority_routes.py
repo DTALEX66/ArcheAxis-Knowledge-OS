@@ -12,11 +12,20 @@ import io
 import json
 import re
 import stat
+import runpy
 import zipfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# The documentation gate imports this module by file name, including in isolated Python.
+if __package__:
+    from .archived_sources import LOCATOR, archived_bytes, descriptor
+else:
+    _reader = runpy.run_path(str(Path(__file__).with_name("archived_sources.py")))
+    LOCATOR, archived_bytes, descriptor = (_reader[k] for k in ("LOCATOR", "archived_bytes", "descriptor"))
+
 REGISTRY = "docs/current/AAOS-AUTHORITY-ROUTES.json"
 CONSOLIDATION = "docs/history/repository-consolidation-20261019/MANIFEST.json"
 PUBLIC_RECORDS = "docs/history/2026-11-01-preoct-archive/MANIFEST.json"
@@ -98,7 +107,8 @@ class PreservedRecords:
 
     The tracked ZIP is available in a fresh checkout. Neither a missing local
     archive nor an index entry alone is accepted as preservation evidence.
-    Each instance verifies immutable ZIP bytes once, without extracting paths.
+    ZIP batches and the designated Git snapshot are verified without extraction.
+    Repository checks require the original Git objects even in a shallow clone.
     """
 
     def __init__(self, root: Path):
@@ -108,6 +118,22 @@ class PreservedRecords:
         self.locations: dict[str, dict] = {}
         for name in PUBLIC_RECORD_BATCHES:
             self._load(name)
+        locator = public_path(root, LOCATOR)
+        if locator.is_file():
+            raw = locator.read_bytes()
+            plan = descriptor(raw)
+            for group in ("consolidation", "other", "oss", "launch"):
+                for name, payload in archived_bytes(root, group, raw).items():
+                    if name in self.rows:
+                        raise ValueError("duplicate preserved Git record")
+                    digest = hashlib.sha256(payload).hexdigest()
+                    self.rows[name] = {"path": name, "bytes": len(payload), "sha256": digest}
+                    self.payloads[name] = payload
+                    location = {"canonical_path": LOCATOR, "archive_path": name, "sha256": digest,
+                                "archive_commit": plan["archive_commit"], "source_commit": plan["source_commit"]}
+                    if group == "launch":
+                        location["replacement"] = plan["groups"][group]["replacements"][name]
+                    self.locations[name] = location
 
     def _load(self, descriptor_name: str) -> None:
         root = self.root

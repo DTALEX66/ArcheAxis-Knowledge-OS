@@ -5,7 +5,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   --ai-pad:clamp(18px,2vw,32px);
   --ai-edge:1px solid var(--commercial-edge);
   width:min(90vw,1520px,100%);margin-inline:auto;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr);
-  color:var(--commercial-fg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  color:var(--commercial-fg);font:var(--ax-text-ui)/1.6 var(--commercial-text);
   @container content (min-width: 940px) {
     grid-template-columns:minmax(0,1fr) auto;
     & > .commercial-ai-heading {grid-column:1;min-width:0}
@@ -15,15 +15,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .commercial-ai-heading {border:0;padding:0}
   & .commercial-ai-heading h2 {font-size:clamp(24px,2.1vw,30px);color:inherit}
   & .commercial-ai-heading p {color:var(--commercial-muted);font-size:14px}
-  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) {
+  & .stitch-ai-nav {
     display:flex;gap:4px;flex-wrap:wrap;width:fit-content;max-width:100%;padding:5px;
     border:0;border-radius:26px;background:var(--commercial-subtle);
   }
-  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) button {
+  & .stitch-ai-nav button {
     padding:6px 14px;min-height:34px;border-radius:30px;border:0;background:none;
     font:600 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--commercial-muted);
   }
-  & :is(.stitch-ai-nav,.stitch-ai-object-switcher [role=group]) button:is([aria-current=page],[aria-pressed=true],:hover) {
+  & .stitch-ai-nav button:is([aria-current=page],[aria-pressed=true],:hover) {
     background:var(--commercial-panel);color:var(--sea);box-shadow:var(--depth)
   }
   & .stitch-ai-object-switcher {padding:0}
@@ -48,7 +48,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     background:var(--commercial-panel);border:var(--ai-edge);border-radius:16px;
     box-shadow:0 1px 2px var(--low);overflow-wrap:anywhere;
   }
-  & .tide-ai-panel>:is(h2,h3) {flex:none;margin:0;font-size:20px;line-height:1.5;color:inherit}
+  & .tide-ai-panel>:is(h2,h3) {flex:none;margin:0;font-size:var(--ax-text-md);line-height:1.5;color:inherit}
   & .tide-ai-body {
     min-width:0;min-height:0;flex:1 1 auto;overflow:auto;scrollbar-width:thin;
     padding:4px 6px;border:0;margin:0 -6px;scroll-padding:8px;
@@ -70,7 +70,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-asset-rows {display:flex;list-style:none;gap:8px;flex-wrap:wrap;padding:0;margin:4px 0}
   & .tide-asset-rows:empty,& .tide-memories:empty {display:none}
   & :is(.tide-ai-pair,.tide-memory) :is(button,summary):not(:disabled) {cursor:pointer}
-  & :is(.tide-ai-pair,.tide-memory) button {
+  & :is(.tide-ai-pair,.tide-memory) button:not(:where(.tide-ai-assets-header *)) {
     display:inline-flex;align-items:center;justify-content:center;gap:8px;
     min-height:39px;height:auto;max-width:100%;padding:8px 16px;border-radius:16px;
     background:linear-gradient(160deg,var(--mist),transparent),var(--wash);color:inherit;
@@ -78,15 +78,15 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     font:550 14px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;white-space:normal;overflow-wrap:anywhere;
   }
   & :is(.tide-ai-body,.tide-memories) button,& .tide-memory>button {margin:5px 8px 5px 0}
-  & :is(.tide-ai-pair,.tide-memory) button:disabled {opacity:.54;cursor:not-allowed}
-  & :is(.tide-ai-pair,.tide-memory) button:not(:disabled):hover {background-color:var(--rail)}
-  & :is(.tide-ai-pair,.tide-memory) button.tide-primary {
+  & :is(.tide-ai-pair,.tide-memory) button:disabled:not(:where(.tide-ai-assets-header *)) {opacity:.54;cursor:not-allowed}
+  & :is(.tide-ai-pair,.tide-memory) button:not(:disabled):hover:not(:where(.tide-ai-assets-header *)) {background-color:var(--rail)}
+  & :is(.tide-ai-pair,.tide-memory) button.tide-primary:not(:where(.tide-ai-assets-header *)) {
     background:var(--filled);color:var(--filled-ink);border:0;border-radius:40px;box-shadow:var(--fill-shadow)
   }
   & .tide-ai-body :is(h3,h4) {font-size:17px;margin:8px 0}
   & :is(.tide-ai-pair,.tide-memory) :is(p,small,summary,legend,pre) {overflow-wrap:anywhere;color:inherit}
   & .tide-ai-body pre {white-space:pre-wrap}
-  & .tide-ai-body fieldset {padding:12px;border:var(--ai-edge);border-radius:12px;min-width:0;margin:10px 0}
+  & .tide-ai-body fieldset,& .tide-fixed-reading > fieldset {padding:12px;border:var(--ai-edge);border-radius:12px;min-width:0;margin:10px 0}
   & .tide-ai-body label {display:block;margin:0 0 12px;font-size:14px;font-weight:550}
   & .tide-ai-body :is(textarea,select,input:not([type=checkbox])) {
     display:block;min-width:0;width:100%;margin:6px 0 0;padding:10px 13px;
@@ -108,7 +108,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
     & .tide-ai-grant>.tide-ai-feedback {max-height:8rem}
   }
   @media (forced-colors:active) {
-    & .tide-ai-panel,& :is(.tide-ai-pair,.tide-memory) button {border:1px solid ButtonText}
+    & .tide-ai-panel,& :is(.tide-ai-pair,.tide-memory) button:not(:where(.tide-ai-assets-header *)) {border:1px solid ButtonText}
   }
 }
 
@@ -197,6 +197,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & .tide-queue-record .tide-queue-title[aria-current] {
     border-color:var(--commercial-edge);background:var(--commercial-subtle);color:var(--sea);
+    border-inline-start:3px solid currentColor;padding-inline-start:6px;
   }
   & :is(.tide-ai-queue,.tide-ai-selection,.tide-ai-editor) > button { align-self:start; }
   & .tide-ai-editor .tide-asset-fields { min-width:0;overflow-wrap:anywhere; }
@@ -226,6 +227,38 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   & .tide-ai-overview .tide-reference-row .aaos-button {
     min-height:36px;padding:6px 8px;box-shadow:none;border-color:transparent;
     background:transparent;color:var(--sea);justify-content:flex-start;
+  }
+  /* Existing fixed-reference row: visible ordinal and name, exact kind/version,
+     read status and the existing separately disclosed technical identity. */
+  & .tide-ai-overview .tide-fixed-reading .tide-reference-row {
+    grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:10px;
+  }
+  & .tide-ai-overview .tide-reference-row .tide-reference-link {
+    grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;
+    width:100%;min-width:0;justify-self:stretch;padding-inline:0;
+  }
+  & .tide-ai-overview .tide-reference-ordinal {
+    flex:none;min-inline-size:1.25em;text-align:center;font-size:12px;font-weight:600;
+    font-variant-numeric:tabular-nums;color:var(--commercial-muted);
+  }
+  & .tide-ai-overview .tide-reference-link > svg {flex:none}
+  & .tide-ai-overview .tide-reference-name {flex:1 1 8rem;min-width:0;overflow-wrap:anywhere;font-weight:600;text-align:start}
+  & .tide-ai-overview .tide-reference-kind {
+    flex:none;font-size:12px;font-weight:500;color:var(--commercial-muted);
+    padding:2px 6px;border:1px solid var(--commercial-edge);border-radius:6px;
+  }
+  & .tide-ai-overview .tide-reference-status {grid-column:1;grid-row:2}
+  & .tide-ai-overview .tide-reference-row > small:not(.tide-reference-status) {grid-column:1/-1}
+  & .tide-ai-overview .tide-reference-row > .tide-reference-technical {
+    grid-column:2;grid-row:1/3;align-self:center;min-width:0;
+  }
+  & .tide-ai-overview .tide-reference-row > .tide-reference-technical[open] {
+    grid-column:1/-1;grid-row:auto;align-self:start;
+  }
+  & .tide-ai-overview .tide-fixed-references {container:aaos-fixed-reference / inline-size}
+  @container aaos-fixed-reference (max-width:450px) {
+    & .tide-ai-overview .tide-fixed-reading .tide-reference-row {grid-template-columns:minmax(0,1fr)}
+    & .tide-ai-overview .tide-reference-row > .tide-reference-technical {grid-column:1;grid-row:auto;align-self:start}
   }
   & .tide-ai-overview .tide-reference-technical summary {
     width:fit-content;color:var(--commercial-muted);font-size:13px;

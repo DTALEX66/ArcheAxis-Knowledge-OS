@@ -1,10 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bytes,collect,deliveryState,moveUnsentDraft,prepare,receive,sha,raw,state0,reconciliationRequest,resendMissingCapture} from './exchange.js'
+import {resourcePage,resourceShelf,receiveLocal,bytes,collect,deliveryState,moveUnsentDraft,prepare,receive,sha,raw,state0,reconciliationRequest,resendMissingCapture} from './exchange.js'
 const first={workspace_id:'1'.repeat(32), restore_epoch:'initial',ticket:'2'.repeat(32)}
 const restored={...first,restore_epoch:'3'.repeat(32),ticket:'4'.repeat(32)}
 const elsewhere={...first,workspace_id:'5'.repeat(32),ticket:'6'.repeat(32)}
 const envelope=target=>({format:'aaos.target/1',target})
+test('catch unsupported desktop packet names and subtitle bytes before saving the mobile draft',async()=>{
+  for(const [name,contents,reason] of [
+    ['pdf','%PDF-1.7',/扩展名/],['srt','1 --> 2',/扩展名/],
+    ['a\u0081.pdf','%PDF-1.7',/控制字符/],['a.srt','1 --> 2\0',/无效字符/],
+    ['b.srt',new Uint8Array([255,255]),/UTF-8/],
+  ])await assert.rejects(collect([new File([contents],name)],'',''),reason)
+  await assert.rejects(collect([],'',' \n'),/说明为空/)
+  const valid=await collect([new File(['%PDF-1.7'],'文件.PDF'),new File(['1 --> 2'],'字幕.SRT')],'','')
+  assert.deepEqual(valid.items.map(i=>i.kind),['pdf','srt'])
+})
 const open=async(target=first)=>{
   const state=structuredClone(state0); await receive(state,envelope(target))
   const data='1\r\n00:00:02,000 --> 00:00:03,000\r\n汉字🙂e\u0301\r\n\r\n2\r\n00:00:26,500 --> 00:00:29,900\r\n汉字🙂e\u0301\r\n'
@@ -314,4 +324,128 @@ test('a bounded fixed copy can cite the original cue beyond the optional raw pre
   wrong.pins[0].locator.cue_index=5001
   await assert.rejects(receive(state,wrong),/字幕序号或时间/)
   assert.deepEqual(state,previous)
+})
+
+
+test('a fixed phone reading copy does not authorize an unsupported knowledge or practice handoff',async()=>{
+  const {state,op}=await open()
+  const ack=await send(op),admit=admission(op,ack)
+  await receive(state,await makeCopy(admit))
+  const before=structuredClone(state)
+  // Deliberately unregistered negative fixture, not a supported production protocol.
+  await assert.rejects(receive(state,{format:'unsupported.knowledge-practice.test/1',target:first,
+    knowledge:{status:'accepted'},practice:{state:'created'}}),/请选择桌面导出的工作区、回执或阅读副本/)
+  assert.deepEqual(state,before)
+  assert.equal(op.copies[0].pins[0].locator.start_ms,26500)
+  assert.equal(deliveryState(state.target,op),'acknowledged')
+})
+
+test('my resources reads existing v1 objects without upgrading the store, opening anything or changing wire bytes',async()=>{
+  const {state,op}=await open()
+  const body=await prepare(op,first)
+  state.notes={[op.id+'-0-0-1']:'第二处的笔记'}
+  state.ops.unshift({id:'e'.repeat(32),progress:{note:'only an outbound operation'},items:[],copies:[]})
+  const snapshot=structuredClone(state)
+  const {items,total}=resourcePage(state)
+  assert.equal(total,2)
+  assert.deepEqual(new Set(items.map(r=>r.form)),new Set(['source','annotation']))
+  assert.equal(items.find(r=>r.form==='annotation').cursor,1)
+  assert.ok(items.every(r=>!r.added&&!r.viewed&&!r.updated))
+  assert.equal(resourcePage(state,{section:'recent',sort:'viewed'}).total,0)
+  assert.deepEqual(state,snapshot)
+  const key=items.find(r=>r.form==='source').key
+  resourceShelf(state).stars.push(key)
+  state.resources.groups.push({id:'g',name:'测试集合',members:[key]})
+  state.resources.labels[key]=['现场观察']
+  assert.equal(resourcePage(state,{section:'stars',tag:'现场观察'}).total,1)
+  assert.equal(resourcePage(state,{section:'group',group:'g'}).items[0].key,key)
+  assert.equal(resourcePage(state,{section:'stars',tag:'未知'}).total,0)
+  assert.equal(await prepare(op,first),body)
+  assert.ok(!JSON.stringify(state.resources).includes('content_base64'))
+  assert.deepEqual(state.ops,snapshot.ops)
+})
+test('my resources keeps fixed versions independent and a revoked handoff historical without redirecting a missing reference',async()=>{
+  const {state,op}=await open(),ack=await send(op),admit=admission(op,ack)
+  await receiveLocal(state,ack)
+  assert.equal(resourcePage(state,{stage:'received'}).total,1)
+  assert.equal(resourcePage(state,{stage:'admitted'}).total,0)
+  const copy=await makeCopy(admit)
+  await receiveLocal(state,copy)
+  const before=structuredClone(state)
+  await receiveLocal(state,copy)
+  assert.deepEqual(state,before)
+  const v1=resourcePage(state,{form:'copy'}).items[0]
+  assert.equal(v1.v,1);assert.ok(v1.added>0)
+  const next=structuredClone(copy)
+  next.version=next.pins[0].version=2
+  next.pins[0].locator.result_sha256='c'.repeat(64)
+  next.pins[0].place.anchor_id='anc_'+'d'.repeat(24)
+  resourceShelf(state).stars.push(v1.key)
+  await receiveLocal(state,next)
+  state.notes={[copy.pins[0].place.anchor_id]:'只属于固定第一版'}
+  assert.equal(resourcePage(state,{kind:'annotation'}).items[0].v,1)
+  assert.equal(resourcePage(state,{stage:'admitted'}).total,3)
+  assert.equal(resourcePage(state,{form:'copy'}).total,2)
+  assert.equal(resourcePage(state,{section:'stars'}).items[0].v,1)
+  const recent=sort=>resourcePage(state,{section:'recent',sort}).items.map(r=>r.key)
+  const sorts=['viewed','added','updated']
+  for(const sort of sorts)assert.deepEqual(recent(sort),[])
+  resourceShelf(state).opened[v1.key]=Date.now()
+  for(const sort of sorts){
+    assert.deepEqual(recent(sort),[v1.key])
+    assert.equal(resourcePage(state,{sort}).total,4)
+  }
+  await receiveLocal(state,{format:'aaos.revoked/1',target:first})
+  assert.equal(resourcePage(state,{stage:'admitted'}).total,0)
+  assert.equal(resourcePage(state,{stage:'historical'}).total,3)
+  assert.equal(resourcePage(state,{section:'stars'}).items[0].key,v1.key)
+  op.copies=op.copies.filter(c=>c.version!==1)
+  assert.equal(resourcePage(state,{section:'stars'}).total,0)
+  for(const sort of sorts)assert.deepEqual(recent(sort),[])
+  assert.equal(resourcePage(state,{kind:'annotation'}).total,0)
+  assert.equal(resourcePage(state,{form:'copy'}).items[0].v,2)
+  op.items[0].content_base64=''
+  assert.equal(resourcePage(state).total,0)
+})
+test('a material replay adds no duplicate original and never retargets unrelated titles',async()=>{
+  const {state,op}=await open()
+  const key=resourcePage(state).items[0].key
+  await send(op);await receive(state,envelope(restored))
+  await receive(state,{format:'aaos.reconciliation/1',operation_id:op.id,target:restored,
+    request_sha256:op.digest,state:'absent',receipt:null})
+  resendMissingCapture(state,op.id)
+  assert.equal(resourcePage(state).total,1)
+  assert.equal(resourcePage(state).items[0].key,key)
+  const separate=await collect([new File(['1 --> 2'],'合成字幕.srt')],'','')
+  state.ops.unshift(separate)
+  assert.equal(resourcePage(state,{q:'合成字幕'}).total,2)
+})
+test('resource visibility and filters precede pagination, with stable equal-time and equal-name keys and bound cursors',async()=>{
+  const {state,op}=await open()
+  const now=Date.UTC(2026,11,28)
+  state.ops=Array.from({length:1051},(_,i)=>({...op,id:(i+1).toString(16).padStart(32,'0'),savedAt:now}))
+  const shelf=resourceShelf(state)
+  const all=resourcePage(state,{sort:'title'},{limit:1200,now})
+  assert.equal(all.total,1051)
+  shelf.stars=all.items.slice(-37).map(r=>r.key)
+  shelf.labels[shelf.stars.at(-1)]=['本地']
+  const starred=resourcePage(state,{section:'stars',days:7},{limit:30,now})
+  assert.equal(starred.total,37)
+  assert.equal(starred.items.length,30)
+  assert.equal(resourcePage(state,{section:'stars',q:'本地'},{now}).total,1)
+  assert.equal(resourcePage(state,{days:7},{now:now+8*86400000}).total,0)
+  let after=null
+  const ids=[]
+  do{
+    const result=resourcePage(state,{sort:'title'},{limit:23,after,now})
+    ids.push(...result.items.map(r=>r.key));after=result.next
+  }while(after)
+  assert.deepEqual(ids,all.items.map(r=>r.key))
+  assert.equal(new Set(ids).size,1051)
+  const page=resourcePage(state)
+  assert.throws(()=>resourcePage(state,{kind:'srt'},{after:page.next}),/刷新/)
+  assert.throws(()=>resourcePage({...state,target:restored},{},{after:page.next}),/刷新/)
+  assert.throws(()=>resourcePage({...state,target:elsewhere},{},{after:page.next}),/刷新/)
+  assert.throws(()=>resourcePage({...state,seq:1},{},{after:page.next}),/刷新/)
+  assert.throws(()=>resourcePage(state,{},{after:{...page.next,time:now+1}}),/刷新/)
 })

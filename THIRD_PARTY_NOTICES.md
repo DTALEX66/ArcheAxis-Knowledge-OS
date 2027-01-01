@@ -206,8 +206,37 @@ consults any machine-level declaration; when no model is present it fails by nam
 | Systran `faster-whisper-base` CTranslate2 weights (`model.bin`, `config.json`, `tokenizer.json`, `vocabulary.txt`) | base (upstream snapshot `ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`) | MIT per the upstream model card; the weights are not relicensed by this repository | `runtime/models/asr/faster-whisper-base/` |
 | faster-whisper (runtime code) | 1.2.1 | MIT | `runtime/Lib/site-packages/faster_whisper/` |
 | CTranslate2 (runtime code) | 4.8.1 | MIT | `runtime/Lib/site-packages/ctranslate2/` |
-| PyAV (bundled media decoder code) | 18.0.0 | BSD-3-Clause | `runtime/Lib/site-packages/av/` |
-| FFmpeg shared libraries inside the PyAV wheel (`avcodec`/`avformat`/`avutil`/`avfilter`/`avdevice` 8.1.2 and their codec libraries in `av.libs/`) | 8.1.2 | LGPL-2.1-or-later (`libmp3lame`, `libopus`, `libdav1d`, `libiconv` are their own licences; no GPL component is listed in the wheel's `av.libs`) | `runtime/Lib/site-packages/av.libs/` |
+| PyAV (decoder bindings) | 18.0.0 | BSD-3-Clause **source declaration**; bundled wheel redistribution terms require separate evidence | `runtime/Lib/site-packages/av/` |
+| FFmpeg and third-party codec DLLs in PyAV Windows wheel | Source vendor selector 8.1.2-1 | **Redistribution HOLD**; the exact wheel includes x264 and x265, not an LGPL-only inventory | `runtime/Lib/site-packages/av.libs/` |
+
+**2027-01-01 exact wheel correction.** The official PyPI file
+`av-18.0.0-cp311-abi3-win_amd64.whl` (27,556,236 B) has SHA-256
+`aaf4d354d2beaa6651e4f92e54409a578bde64f79c0beef9a30b388d06f7c629`.
+Its complete bytes were checked against the production lock; metadata declares
+the binding source's BSD-3-Clause license. The actual wheel also contains:
+
+- `av.libs/libx264-165-f3a909470ddc2d85ed21eda3d0fb7954.dll`
+  (2,267,648 B; SHA-256 `f3a909470ddc2d85ed21eda3d0fb795404382727c59efa502e3b71cb5ef1aebc`).
+- `av.libs/libx265-efe48a158520a59ef99c0a0b3eb835ae.dll`
+  (12,746,240 B; SHA-256 `57b1a6cad779aa841985cbdc22539802dd0c15f5832f1783bf38e72e09929f60`).
+
+The avcodec and avutil DLLs contain the literal configure strings for libx264,
+libx265 and version3; absence of an `--enable-gpl` string is not evidence of
+downstream redistribution rights. This direct wheel observation corrects the
+earlier inventory. It is not yet a comparison against the actual staged or
+installed AAOS donor.
+
+The pinned PyAV [vendor selection at v18.0.0](https://github.com/PyAV-Org/PyAV/blob/v18.0.0/scripts/ffmpeg-latest.json)
+points to 8.1.2-1. Upstream [wheel licensing discussion](https://github.com/PyAV-Org/PyAV/issues/2270)
+distinguishes the source license and binary-wheel licensing choices. A
+commercial exception is not presumed to pass through to this publisher.
+Before an external installer is distributed, obtain the applicable
+downstream redistribution permission and corresponding-source/notices
+where required, or qualify a replacement wheel/runtime and review its
+actual build and licensing. Consult the [FFmpeg licensing guide](https://ffmpeg.org/legal.html)
+and [x265 licensing information](https://www.x265.org/#licensing).
+No claim about a particular patent jurisdiction, legal entitlement or
+purchase is made here. The functioning internal candidate is unchanged.
 
 Weights measured on this host before packaging (bytes / SHA-256): `model.bin` 145,217,532 /
 `d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9`; `tokenizer.json`
@@ -227,6 +256,64 @@ Not bundled in this round: sherpa-onnx and the SenseVoice/segmentation/embedding
 (diarization lane), and a silero VAD ONNX (needed for anchors on SenseVoice output). The
 diarization worker already reports the exact missing artefacts by name.
 
+
+## PDF extraction profile v2 — Windows x64 candidate
+
+The production PDF route uses `pdfium-pdfplumber-geometry-v2`. These are
+the exact components of the CPython 3.12 Windows x64 PDF wheel set. License
+labels below identify accompanying upstream material. This is a candidate
+inventory, with redistribution review still open.
+
+| Component | Version | Included upstream notice or license label |
+| --- | --- | --- |
+| pypdfium2 | 5.12.1 | BSD-3-Clause, Apache-2.0, CC-BY-4.0 texts and dependency notices |
+| PDFium in pypdfium2_raw/pdfium.dll | 152.0.7947.0 | PDFium, pdfium-binaries and build notices listed below |
+| pdfplumber | 0.11.10 | MIT |
+| pdfminer.six | 20260107 | MIT |
+| Pillow | 13.0.0 | MIT-CMU |
+| cryptography | 49.0.0 | Apache-2.0 OR BSD-3-Clause |
+| cffi | 2.1.0 | MIT-0 |
+| pycparser | 3.0 | BSD-3-Clause |
+| charset-normalizer | 3.4.9 | MIT |
+
+The Windows test profile also loads these OCR support packages from
+the same production lock. Keep their matching upstream texts with them.
+
+| OCR support | Version | Wheel license metadata |
+| --- | --- | --- |
+| PyYAML | 6.0.3 | MIT |
+| pytesseract | 0.3.13 | Apache License 2.0 |
+| packaging | 26.2 | Apache-2.0 OR BSD-2-Clause |
+
+Tesseract and its language data were supplied by the test host. Their
+redistribution is outside this wheel inventory.
+
+Preserve the complete license files from the matching wheels, including
+`pypdfium2-5.12.1.dist-info/licenses/LICENSES/` and
+`pypdfium2-5.12.1.dist-info/licenses/data/windows_x64/BUILD_LICENSES/`.
+The latter contains 16 texts covering abseil, agg23, fast_float, FreeType,
+ICU, lcms, libjpeg-turbo (two texts), libopenjpeg, libpng, libtiff, llvm-libc,
+pdfium-binaries, PDFium, simdutf and zlib. Retain the actual texts alongside
+the distribution. A component list alone does not replace those texts.
+
+**2027-01-01 exact wheel evidence.** The official
+`pypdfium2-5.12.1-py3-none-win_amd64.whl` (3,859,845 B), SHA-256
+`9609be73a6701a68f29dffe0335f7a2e4b3ba581542ed65d35d49f761a4600ca`,
+was verified against the lock. It contains three top-level license texts,
+all 16 Windows build license texts and
+`pypdfium2_raw/pdfium.dll` (7,217,664 B; SHA-256
+`cc2058add54b9da299a4496d526b79c375c6f0eb3a9000552a45c60f83765d55`).
+The bundled raw version metadata reports 152.0.7947.0. The exact member
+identities are recorded in the accompanying Windows runtime rights evidence.
+The presence, identity and retention of the notices in the actual staged
+and installed package, and absence of the legacy PDF engine in that
+package, must be checked separately. This does not waive any license
+or release requirement.
+
+The historical disclosure below applies to earlier builds. The locked
+browser and ci-adapters groups still reference PyMuPDF for historical
+fixtures. Keep those groups and any rollback runtime separate from the
+v2 production export. A source lock contains more packages than that export.
 
 ## 2026-10-25 PyMuPDF / MuPDF (AGPL) disclosure
 
@@ -315,6 +402,25 @@ The complete upstream LICENSE is preserved byte-for-byte in
 referenced by `AaosIcon`. Named imports preserve one standard SVG family.
 This adds no runtime service, execution plugin, cloud request or paid dependency.
 
+
+## KaTeX 0.18.2 — source and math fonts (2027-01-01)
+
+The KaTeX source package is MIT; retain the existing `KaTeX-LICENSE.txt`
+notice. The KaTeX font files have separate SIL Open Font License 1.1 terms.
+Inspection of an installed 0.18.2 dependency package with matching lock metadata
+found the original Design Science (2009–2010) and Khan Academy (2014–2018)
+font copyright notices and KaTeX Reserved Font Names in all 20 TTF and 20 WOFF
+faces. The corresponding 20 WOFF2 file identities were measured; their font
+metadata was not separately decoded. The dependency package is not a final
+bundled frontend inventory. Exact emitted types and files remain to be checked.
+
+Keep the original per-font copyright and names, and distribute the full OFL
+text from `frontend/src/design-system/vendor/katex/KaTeX-FONT-OFL.txt` as
+`KaTeX-FONT-OFL.txt` alongside the existing KaTeX source-code MIT notice. No
+font binaries or font names are changed. See the [official OFL 1.1 text](https://openfontlicense.org/documents/OFL.txt)
+and [KaTeX 0.18.2 font stylesheet](https://github.com/KaTeX/KaTeX/blob/v0.18.2/src/styles/fonts.scss).
+These licensed third-party fonts are not AAOS-owned brand assets, nor does the
+system UI font stack or a font licence establish rights to unrelated logo art.
 
 ## Microsoft Visual C++ x64 app-local runtime (2026-10-24)
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// DOT/MUSE helper: hash the six mobile visual files and write mobile/assets.manifest.json.
+// DOT/MUSE helper: hash the seven mobile visual files and write mobile/assets.manifest.json.
 //
 // This tool NEVER generates, selects, downloads, copies or moves artwork. It only
-// reads existing mobile/assets/{sea,night,arch,wave,leaf,city}.webp files, rejects
+// reads existing mobile/assets/{lake,sea,night,arch,wave,leaf,city}.webp files, rejects
 // missing / non-WebP / retired SUP-042/r6 bytes, computes bytes + SHA-256, and
 // writes the manifest in the schema of docs/current/AAOS-MOBILE-ASSET-CONTRACT.md.
 // Provider-owned fields (schema/contract/authority/brand) are derived from the
@@ -25,9 +25,9 @@ const sha256 = data => createHash('sha256').update(data).digest('hex')
 const USAGE = [
   'Usage: node mobile/build-assets-manifest.mjs [--check] [--design-root <checkout>] [--help]',
   '',
-  '  (no flag)  hash mobile/assets/<slot>.webp for sea,night,arch,wave,leaf,city and write',
+  '  (no flag)  hash mobile/assets/<slot>.webp for lake,sea,night,arch,wave,leaf,city and write',
   '             mobile/assets.manifest.json; refuses to write a partial manifest',
-  '  --check    verify the six files and that the manifest already matches; never writes',
+  '  --check    verify the seven files and that the manifest already matches; never writes',
   '  --design-root <checkout>  read authority/assets/manifest from another AAOS checkout',
   '  --help     show this help',
   '',
@@ -133,6 +133,7 @@ function buildManifest(base, authority, visuals) {
       bytes: authority.brand.bytes,
       sha256: authority.brand.sha256,
       media_type: EXPECTED.brandMediaType,
+      render: EXPECTED.brandRender,
     },
     visuals,
   }
@@ -179,7 +180,7 @@ function main() {
   if (options.check) {
     const matches = existing.readable && isDeepStrictEqual(existing.value, manifest)
     if (!matches) {
-      console.error('mobile assets manifest: MANIFEST_STALE — the six files are valid but the manifest does not match them')
+      console.error('mobile assets manifest: MANIFEST_STALE — the seven files are valid but the manifest does not match them')
       console.error('  run: node mobile/build-assets-manifest.mjs')
       console.log('SUMMARY ' + JSON.stringify({ok: false, state: 'MANIFEST_STALE', written: false, manifest_matches: false, visuals: visuals.length, ...baseSummary}))
       return 1
@@ -201,7 +202,7 @@ function main() {
   console.log(`mobile assets manifest: READY — wrote ${EXPECTED.manifest} (${Buffer.byteLength(text)} bytes, sha256 ${sha256(Buffer.from(text))})`)
   printVisuals(visuals)
   if (unexpected.length) console.log(`  note: files not listed in the manifest (never served): ${unexpected.join(', ')}`)
-  console.log('verified: 6/6 visuals resolve against the current authority and shared brand')
+  console.log('verified: 7/7 visuals resolve against the current authority and shared brand')
   console.log('next: node mobile/check-authority.mjs  # expects state DOT_MUSE_VISUALS_PRESENT')
   console.log('SUMMARY ' + JSON.stringify({ok: true, state: 'READY', written: true, manifest_matches: true, visuals: visuals.length, ...baseSummary}))
   return 0

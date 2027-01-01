@@ -94,13 +94,23 @@ async fn freezes_runs_twice_and_reads_verified_evidence_over_http() {
     let request = experiment_body(&owner, "pendulum-api");
 
     // Machine actor is refused before any write on every route.
-    let refused = post(&app, "research/experiments", Some("machine"), request.clone(), 403).await;
+    let refused = post(
+        &app,
+        "research/experiments",
+        Some("machine"),
+        request.clone(),
+        403,
+    )
+    .await;
     assert_eq!(refused["error"], "human_authorization_required");
     assert_eq!(refused["written"], false);
 
     // Invalid requests: missing input, bad unit, unknown field, bad algorithm.
     let mut missing = request.clone();
-    missing["inputs"].as_object_mut().unwrap().remove("initial_angle");
+    missing["inputs"]
+        .as_object_mut()
+        .unwrap()
+        .remove("initial_angle");
     let reply = post(&app, "research/experiments", Some("human"), missing, 422).await;
     assert_eq!(reply["error"], "missing_input");
     assert_eq!(reply["field"], "initial_angle");
@@ -108,7 +118,14 @@ async fn freezes_runs_twice_and_reads_verified_evidence_over_http() {
 
     let mut missing_top = request.clone();
     missing_top.as_object_mut().unwrap().remove("schema");
-    let reply = post(&app, "research/experiments", Some("human"), missing_top, 422).await;
+    let reply = post(
+        &app,
+        "research/experiments",
+        Some("human"),
+        missing_top,
+        422,
+    )
+    .await;
     assert_eq!(reply["error"], "missing_input");
     assert_eq!(reply["field"], "schema");
 
@@ -211,10 +228,16 @@ async fn freezes_runs_twice_and_reads_verified_evidence_over_http() {
     assert_eq!(first["duplicate"], false);
     assert_eq!(first["result"]["version"], 1);
     assert_eq!(first["verification"]["verified"], true);
-    assert_eq!(first["verification"]["same_condition_identical"], Value::Null);
+    assert_eq!(
+        first["verification"]["same_condition_identical"],
+        Value::Null
+    );
     assert_eq!(first["boundary"]["paid_model"], "not_invoked");
     assert_eq!(first["boundary"]["network"], "not_used");
-    let output_sha = first["result"]["output_sha256"].as_str().unwrap().to_string();
+    let output_sha = first["result"]["output_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let trajectory_sha = first["result"]["trajectory_sha256"]
         .as_str()
         .unwrap()
@@ -286,7 +309,12 @@ async fn freezes_runs_twice_and_reads_verified_evidence_over_http() {
         &app,
         "research/experiments/run",
         Some("human"),
-        run_body(&owner, "absent-experiment", "api-run-unknown", &definition_sha),
+        run_body(
+            &owner,
+            "absent-experiment",
+            "api-run-unknown",
+            &definition_sha,
+        ),
         404,
     )
     .await;
@@ -321,14 +349,8 @@ async fn freezes_runs_twice_and_reads_verified_evidence_over_http() {
         pack["verification"]["all_results_recompute_identically"],
         true
     );
-    assert_eq!(
-        pack["verification"]["same_condition_identical"],
-        true
-    );
-    assert_eq!(
-        pack["verification"]["recomputed_output_sha256"],
-        output_sha
-    );
+    assert_eq!(pack["verification"]["same_condition_identical"], true);
+    assert_eq!(pack["verification"]["recomputed_output_sha256"], output_sha);
     assert_eq!(
         sha256(
             pack["experiment"]["definition_canonical_json"]
@@ -396,7 +418,8 @@ async fn freezes_runs_twice_and_reads_verified_evidence_over_http() {
     assert_eq!(item["latest_output_sha256"], output_sha);
     assert_eq!(item["scope_current"], true);
 
-    let mut bad_list = json!({"workspace_id": owner["workspace_id"], "restore_epoch": owner["restore_epoch"]});
+    let mut bad_list =
+        json!({"workspace_id": owner["workspace_id"], "restore_epoch": owner["restore_epoch"]});
     bad_list["restore_epoch"] = json!("0".repeat(32));
     let reply = post(
         &app,
@@ -438,7 +461,10 @@ async fn epoch_change_keeps_old_pack_readable_and_refuses_new_runs_over_http() {
         201,
     )
     .await;
-    let output_sha = first["result"]["output_sha256"].as_str().unwrap().to_string();
+    let output_sha = first["result"]["output_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
 
     // Advance the restore epoch through a separate connection, as a staged
     // archive restore would before publication.

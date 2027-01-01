@@ -1,109 +1,128 @@
-<div align="center">
+# 星环知识系统（ArcheAxis Knowledge）
 
-<img src="./docs/assets/aaos-beta-banner.svg" alt="ArcheAxis Knowledge · V0.1 BETA · Coming soon" width="100%">
+## 分支说明（2026-12-30）
 
-# 星环知识系统
+先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)，沿 [SUP-054](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-final-integration-20261230) 和[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#final-integration-20261230) 核对实际引用和未过门禁。以 GitHub 实际读回确定同步状态，不由分支名推定软件资格。
 
-**让知识不止于收藏，而是成为可以持续学习、研究与复用的能力。**
+| 分支 | 目标职责 |
+| --- | --- |
+| [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 统一主线，遵守保护规则。 |
+| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 权威开发与恢复入口，接续前核对实际 HEAD。 |
+| [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史提交、旧主线和恢复索引。按原提交读取，禁止直接覆盖当前源码。 |
 
-本地优先 · 人机双向学习 · 自由研究 · 开源
+[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json) 选择现行任务。[历史冻结提交](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0)与[原治理记录](docs/current/AAOS-REPOSITORY-GOVERNANCE-20261226.md)仅供恢复。保留版本和发布冻结。
 
-`V0.1 BETA`　·　**内测版筹备中 / Coming soon**
+[云端仓库治理](docs/current/AAOS-CLOUD-REPOSITORY.md)记录分支与恢复入口。[目录权威索引](docs/DIRECTORY_AUTHORITY_INDEX.md#directory-retirement-20261230)说明原件恢复和源码职责。兼容 Python 启动器已迁至 [scripts/launch/](scripts/launch/)，正式桌面入口仍为 React 与 Tauri。
 
-[项目定位](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/truth/PRODUCT_IDENTITY_V2.md)　·　[当前开发](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current)　·　[反馈与建议](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/issues)　·　[MIT License](LICENSE)
+> **接手本项目先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)。** 由此进入产品定义、唯一闭环 V3、现行授权、验收证据和可复制的新会话交接。界面归位与扩展边界见 [SUP-053](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-ui-placement-20261229)。
 
-</div>
+本地优先的个人 Human–AI 双向知识与学习工作台：以资料与知识对象为中心，贯通多源比较、人的学习与表达、AI 的知识提炼、授权采用、实际使用、纠正与独立复测。
+
+[产品身份 V2.3](docs/truth/PRODUCT_IDENTITY_V2.md)与[唯一闭环 V3](docs/truth/CLOSED_LOOP_DEFINITION.md)是定位与验收单源。
+
+保留原件便于回查识别、转换和整理中的错误；通过百科、社区、论坛及学术等公开来源搜索比较，呈现一致、差异和待核实内容，支持持续修订。来源记录用于回查与纠错，单份原件、网络结果或模型回答均不自动具有唯一事实权威。普通保存、展示和学习不等待联网核验或人工事实审批；实际来源覆盖、限流与失败状态按运行结果说明。新任务包定位、目标及来源见[Owner选择记录](workspace/intake/20261101-positioning-loop-update/README.md)；定位与规则见[产品身份](docs/truth/PRODUCT_IDENTITY_V2.md)、[内容规范](PROJECT_CONTRACT.yaml)和[AI 知识转化决定](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#二十六任意领域ai工作内容转化为知识2026-11-01)。
+
+人类侧贯通资料、研究、学习与表达；AI侧将任意领域AI工作中的可复用内容、成果、问题、错误、解决办法、工作流、规范及更新转化为知识候选，沿既有治理流程进入授权使用、反馈、纠正和复测。编程只是示例；原始会话与运行上下文仍留在来源系统。会话与任务面板是交互入口，内容校验、人类掌握和AI采用分别呈现。专业制作/科研执行在外部完成，AAOS承接目标、计划、可选成果、反馈和复习。现行七项一级导航为「工作台｜我的资源｜资料库｜学习库｜研究库｜AI 库｜协作」。我的资源（P23）是四库之上的统一索引和共性管理入口，不是第五个业务库；专业能力仍按四库主责归属。四库顺序按[SUP-041 工作台与四库](docs/current/AAOS-OSS-INTEGRATION-DECISION-20261019.md#owner-four-libraries-20261219)；现行澄清见[AI知识转化决定](workspace/intake/20261101-ai-knowledge-conversion/README.md)，这是产品目标，实际资格另验。
+
+执行范围读[活动指针](docs/current/AAOS-ACTIVE-EXECUTION.json)，实际进度、候选版本与未验项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#current-execution)。[新会话交接](docs/current/AAOS-AGENT-HANDOFF-CURRENT.md)包含项目过程和接续提示词。
+
+正式宿主是 `frontend/`（React/TypeScript/Vite）和 `src-tauri/`（Tauri 2）。Rust Core 是 SQLite/CAS 唯一写者，Python workers 隔离运行。普通文档保存不以模型或云核验为前置；候选知识的人工接受另行执行。详见[合同](PROJECT_CONTRACT.yaml)及[当前架构](docs/architecture/CURRENT_ARCHITECTURE.md)。
+
+## 能力范围与验证
+
+四库业务共享原件、来源和固定版本，工作台及我的资源按各自职责聚合，不要求所有资料先经过研究再进入学习。资料库含检索与校对，学习库覆盖讲解、实践、反馈与复习，AI 库覆盖知识候选、评测、采用、纠正与独立复测。两条学习链同等验收；第三方工具和 AI-WORK-LAB 均不构成 AAOS 的运行前置。
+
+- [现行能力蓝图](docs/current/AAOS-CAPABILITY-BLUEPRINT.md)按领域整理已有功能。[增强与扩展池](docs/current/AAOS-CAPABILITY-BLUEPRINT.md#增强与扩展池)列出可选适配、参考方案和启用条件。
+- [目录用途与兼容路径](docs/README.md#目录用途与兼容路径)区分正式宿主、供体、交付脚本和兼容包。
+- [旧版能力介绍与来源](docs/history/aaos-capability-blueprint-20261213/README.md)保留原编号和历史说明。[项目资料与实施收敛](docs/current/AAOS-PROJECT-CLOSURE-20261018.md)用于查找历史依据。
+
+## 安装与源码入口
+
+当前无公开 Windows 安装包，请勿使用历史 Release 链接；历史发布记录仅供追溯，不据此宣称该版本已发布、安装或完成整体验收。日后有经批准且同版本验收的安装包，再核对公布的 SHA-256 后运行。安装位置、数据保留和便携副本见 [Windows 安装说明](desktop/README.md)。根目录的 `run_all`、`run_windows` 脚本仅启动兼容版 Python 服务。加 `--help` 可查看命令，不会安装依赖或迁移数据。
+
+| 需要处理的内容 | 从这里进入 |
+| --- | --- |
+| 界面设计与修改 | [唯一 UI 设计入口](docs/current/AAOS-UI-AUTHORITY.json) · SUP-044 |
+| 客户端实现与桌面启动 | [frontend](frontend/) · [src-tauri](src-tauri/) |
+| 命令桥、真实后端与存储 | [宿主适配](desktop/src-tauri/) · [Rust Core](crates/) |
+| 原件解析与课程生成 | [Python workers](services/python-workers/) · [学习服务](services/learning-providers/) |
+| 本地构建与安装验收 | [运行命令](scripts/runtime/) · [原生验收](scripts/probes/) · [安装脚本](desktop/scripts/) |
+
+## 开发入口
+
+从源码安装需要 Python 3.11.5 或更高版本。Windows 桌面安装器自带 Python 运行环境。
+
+先读[共享资源与工具链索引](docs/SHARED_RESOURCE_PATH_INDEX.md)、[运行交付索引](docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md)和[验证规则](docs/VERIFICATION_POLICY.md)，优先使用项目现有环境及lockfile。Python-era FastAPI入口属于兼容/供体路径，不能替代正式Tauri宿主启动与验证。
+
+在已准备依赖的项目根目录构建正式前端：
+
+```powershell
+node scripts/runtime/frontend.mjs build
+```
+
+构建输出由项目运行路由保存到 `.project-local/`。构建通过不证明安装版、真实模型或原生完整旅程通过。
+
+## 📖 文档
+
+- [正式宿主与命令边界](src-tauri/README.md)
+- [当前构建、运行与交付入口](docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md)
+- [2026-10-18 会话整合（历史）](docs/current/AAOS-SESSION-RECONCILIATION-20261018.md)
+- [原始资料与归档入口](AAOS-资料索引.md)
+- [文档权威索引](docs/DOCUMENTATION_AUTHORITY_INDEX.md)
+- [文档身份路由](docs/current/AAOS-AUTHORITY-ROUTES.json)
+
+## 🏗️ 架构
+
+```
+正式宿主 (Tauri 2 + React + TypeScript)
+    ↓
+受认证的有限命令桥接
+    ↓
+Rust Core（SQLite/CAS唯一写者）
+    ↓
+隔离 Python workers（解析、转换等）
+```
+
+## 🧪 测试
+
+```powershell
+# 项目根目录；run-id每次使用新的值
+.venv/Scripts/python.exe -B scripts/runtime/dev.py --run-id <unique-run-id> -- node frontend/node_modules/vitest/vitest.mjs run --root frontend
+```
+
+现行测试范围与证据边界读[验证策略](docs/VERIFICATION_POLICY.md)；当时的轮次与缺口见[2026-10-18 历史审计覆盖](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/32d268680d359ecbe1ea754d81e3b11d80b4ac8f/docs/history/repository-governance-20261226/snapshots/candidate-53429a6a/docs/history/repository-hygiene-20261221/audit-coverage-20261018.source.md)，实施与待验收项读[唯一执行记录](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md)。旧阶段数量、运行观察和失败收据保存在[历史入口](docs/history/README.md)，不代表当前源码、真实模型、CI或安装资格。
+
+## 📊 项目状态
+
+当前状态、候选身份和未完成项见[2026-12-28 当日及前序对话复核](docs/current/AAOS-UI-FIRST-EXECUTION-20261009.md#owner-audit-reconciliation-20261228)与唯一执行记录。安装、真实服务、人工签收与正式发布分别核实。
+
+### 历史材料
+
+- **Historical snapshot: pre-R6 Research implementation**：旧研究与Python-era实现只作为行为供体，参见[历史状态](docs/history/repository-consolidation-20261019/legacy-docs/PROJECT_STATUS.md)；当前职责按正式宿主与活动指针解释。
+- **Historical snapshot: pre-R6 program roadmap**：旧阶段与未来规划见[历史蓝图](docs/history/repository-consolidation-20261019/legacy-docs/FUTURE_EXECUTION_BLUEPRINT.md)，不作为今天的完成证据或第二条执行队列。
+
+## 🤝 贡献
+
+欢迎贡献！请查看 [贡献指南](docs/CONTRIBUTING.md)
+
+## 📝 更新日志
+
+`frontend/package.json` 的源码版本为 `0.1.0`，产品展示为 **V0.1 BETA（内部测试版）**。这是独立版本对齐候选，不据此宣称该版本已发布、安装或完成整体验收。历史 `v0.6.14` 及回执保留原身份，不作为 V0.1 BETA；禁止自动降级覆盖旧安装或覆盖旧用户数据，旧版迁移需独立备份、授权及恢复验收。
+
+查看完整[更新日志](CHANGELOG.md)
+
+## 📄 许可证
+
+MIT License - 查看 [LICENSE](LICENSE) 文件
+
+## 🙏 致谢
+
+- FSRS算法: [FSRS项目](https://github.com/open-spaced-repetition/fsrs-rs)
+- UI框架: React, Vite
+- 正式核心与宿主: Rust Core、Tauri；FastAPI保留兼容/供体用途
 
 ---
 
-## 一个人，也拥有一套持续成长的知识系统
+**开发中 / PARTIAL**；交付时间以剩余任务和实际验收为依据。
 
-星环知识系统 **ArcheAxis Knowledge（AAOS）**，面向个人学习者、研究者与知识工作者。它以本地资料为基础，将整理、阅读、学习、研究和 AI 知识复用放入同一个有据可查的工作环境。
-
-不是让每一份资料都被迫走完一套流程，而是把选择权还给使用者。
-
-<table>
-<tr>
-<td width="33%"><h3>01　知识由你掌握</h3><p>以本地数据为基础，保留原件、固定版本与精确位置。随时追溯知识从何而来。</p></td>
-<td width="33%"><h3>02　学习与研究自由进行</h3><p>从阅读、复习到自主研究，在需要时连接资料、主张、证据和结论。</p></td>
-<td width="33%"><h3>03　人与 AI 共同学习</h3><p>用户授权后让 AI 复用可信知识，模型由用户选择，支持持续反馈与纠正的设计方向。</p></td>
-</tr>
-</table>
-
-## 一套工作空间 · 四个业务库
-
-| 功能入口 | 设计目标 |
-| :--- | :--- |
-| **工作台** | 最近使用、续读与个人学习计划 |
-| **我的资源** | 跨库统一索引、收藏和共性管理 |
-| **资料库** | 原件、阅读编辑、版本、来源与引用 |
-| **学习库** | 学习讲解、课件、练习、反馈与复习 |
-| **研究库** | 研究材料、主张、证据核对与关联 |
-| **AI 库** | 知识候选、授权采用、实际使用与纠正 |
-| **协作** | 协作与成果交接的能力入口 |
-
-四个主要业务库为资料库、学习库、研究库与 AI 库；工作台、我的资源承担组织与聚合职责。以上为产品设计范围，不表示所有细项已通过发行验收。
-
----
-
-## V0.1 BETA · 首次内测
-
-> **即将推出，尚未公开发布。** 此版本以真实安装、业务闭环与数据可靠性为验收目标，发行以正式公告及实际通过的验证范围为准。
-
-| 平台 | 进度 |
-| :--- | :--- |
-| **Windows** | 内测首发目标 · 最新候选正在构建与原生复验 |
-| **macOS** | 原生宿主及依赖适配中 · 尚未取得完整安装版资格 |
-| **手机 / 平板** | PWA 与移动伴侣候选验证中 · 按平台独立验收 |
-
-当前无公开内测下载。安全、版权、第三方分发许可与可信发行链正在核验；内部候选不应用于不可信资料或正式生产。历史构建和标签不等于 V0.1 BETA 已发布。安装入口、支持平台与校验信息将在正式公布时提供。
-
-## 技术与开放性
-
-<div align="center">
-
-**React · TypeScript · Vite　│　Tauri 2 · Rust　│　SQLite · Python Workers**
-
-</div>
-
-以独立宿主、数据核心和适配服务构建本地优先的知识工作台。模型接入目标包括本地、云端与自托管服务，真实能力按独立验证开放；不绑定单一模型供应商。
-
-| 项目资料 | 入口 |
-| :--- | :--- |
-| 产品定位与能力蓝图 | [产品定位](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/truth/PRODUCT_IDENTITY_V2.md) · [能力蓝图](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/current/AAOS-CAPABILITY-BLUEPRINT.md) |
-| 当前开发与接手 | [开发线](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) · [PROJECT_CURRENT](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/PROJECT_CURRENT.md) |
-| 运行与目录治理 | [交付索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/RUNTIME_DELIVERY_AUTHORITY_INDEX.md) · [目录索引](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/integration/aaos-current/docs/DIRECTORY_AUTHORITY_INDEX.md) |
-| 开发源码 | [前端](frontend/) · [宿主](src-tauri/) · [核心](crates/) · [Worker](services/python-workers/) |
-
-接手本分支的工程记录请先读 [PROJECT_CURRENT.md](PROJECT_CURRENT.md)，文档身份与权威入口见 [AAOS-AUTHORITY-ROUTES.json](docs/current/AAOS-AUTHORITY-ROUTES.json)。最新开发范围仍以当前开发线为准。
-
-<details>
-<summary>仓库分支和历史记录</summary>
-
-| 分支 | 作用 |
-| :--- | :--- |
-| [main](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/main) | 受保护的公共主线与正式发行入口，V0.1 BETA 尚未发布。 |
-| [integration/aaos-current](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/integration/aaos-current) | 当前开发、整合及恢复入口；候选需独立验证。 |
-| [archive/aaos-history](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/tree/archive/aaos-history) | 历史保全与恢复，不作为当前发布依据。 |
-
-[此前技术说明与验收入口（冻结 README）](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/blob/d484b3c975b5c6a2afb2c8be8f7fbbbe39105cd0/README.md)。
-
-</details>
-
----
-
-## 一起完善星环
-
-欢迎在 [Issues](https://github.com/DTALEX66/ArcheAxis-Knowledge-OS/issues) 分享使用需求、想法与问题。参与前请阅读 [贡献指南](docs/CONTRIBUTING.md) 和 [安全政策](SECURITY.md)。
-
-社区源码采用 [MIT License](LICENSE)。第三方组成部分遵守各自许可证、版权声明和分发条件，见 [第三方声明](THIRD_PARTY_NOTICES.md)；源码许可不自动涵盖第三方模型、素材、运行时及商标。
-
-<div align="center">
-
-**ArcheAxis Knowledge　/　星环知识系统**
-
-让知识持续积累、追溯、学习与生长。
-
-<sub>DT ALEX · V0.1 BETA 筹备中 · 2026-12-31</sub>
-
-</div>
+仓库: https://github.com/DTALEX66/ArcheAxis-Knowledge-OS

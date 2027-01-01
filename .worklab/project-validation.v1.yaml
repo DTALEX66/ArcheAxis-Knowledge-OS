@@ -447,6 +447,15 @@ risk_classes:
       - "mobile/package-lock.json"
       - "mobile/app.webmanifest"
       - "mobile/assets.manifest.json"
+      - "mobile/ASSET-PROVENANCE.json"
+      - "mobile/desktop-appearance-assets.json"
+      - "mobile/assets/arch.webp"
+      - "mobile/assets/city.webp"
+      - "mobile/assets/lake.webp"
+      - "mobile/assets/leaf.webp"
+      - "mobile/assets/night.webp"
+      - "mobile/assets/sea.webp"
+      - "mobile/assets/wave.webp"
       - "mobile/index.html"
       - "mobile/evidence/*.json"
     gates: [static, lint, py-primary]
@@ -458,8 +467,13 @@ risk_classes:
     gates: [static, lint]
 
   - id: legacy-root-scripts
-    description: Repository root launcher scripts and CLI shims
+    description: Compatibility launchers, retired root names and CLI shims
     paths:
+      - scripts/launch/run_all.bat
+      - scripts/launch/run_all.sh
+      - scripts/launch/run_windows.bat
+      - scripts/launch/run_windows.ps1
+      - scripts/launch/ecosystem.config.cjs
       - run_all.bat
       - run_all.sh
       - run_windows.bat

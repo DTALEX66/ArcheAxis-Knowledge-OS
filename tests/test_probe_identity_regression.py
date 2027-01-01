@@ -111,15 +111,28 @@ def test_learning_restore_binds_rendered_question_diagnostic_and_full_core(chang
 
     def js(script):
         question = "wrong question" if change == "wrong-question" else assessment["question"]
-        markup = '<div aria-label="当前页面" data-current-page-id="' + ('12' if change == "wrong-page" else '06') + '"></div><div class="stitch-learning-review"' + (' hidden' if change == "hidden" else '') + '><article><h3>复习题</h3><p>' + question + '</p></article></div>'
-        if state["diagnostic"]:
-            markup += '<div role="dialog"><section aria-label="诊断控制台"><details open><summary>学习项目与题目版本 · 对象与来源 · synthetic</summary><pre>' + html.escape(json.dumps(identity)) + '</pre></details></section></div>'
+        page = '12' if change == "wrong-page" else '06'
+        markup = '<div aria-label="当前页面" data-current-page-id="' + page + '"></div>'
+        if page == '06':
+            markup += '<div class="stitch-learning-review"' + (' hidden' if change == "hidden" else '') + '><article><h3>复习题</h3><p>' + question + '</p>'
+            if state["diagnostic"]:
+                markup += ('<section class="diagnostic-center"><ul class="diagnostic-console">'
+                           '<li data-diagnostic-selected="true"><details open>'
+                           '<summary>学习项目与题目版本 · 对象与来源 · synthetic</summary><pre>'
+                           + html.escape(json.dumps(identity)) + '</pre></details></li></ul></section>')
+            markup += '</article></div>'
+        else:
+            markup += '<section class="stitch-learning-review"><article><h3>复习题</h3><p>' + question + '</p></article></section>'
         return evaluate(script, markup)
 
     class UI:
         def click_revealed_selector(self, selector):
-            assert "学习项目与题目版本" in selector
+            assert "状态与诊断：学习项目与题目版本" in selector
+            assert state["diagnostic"] is False
             clicks.append("diagnostic"); state["diagnostic"] = True
+        def click_selector(self, selector, reason=None):
+            assert selector == '.diagnostic-center button[aria-label="关闭系统与诊断"]'
+            clicks.append("close"); state["diagnostic"] = False
         def click_revealed(self,label,scope):
             assert label == "关闭运行诊断"
             clicks.append("close"); state["diagnostic"] = False
@@ -164,9 +177,16 @@ def test_reader_binds_visible_business_content_and_current_ui_identity(change):
 
     class UI:
         def click_revealed_selector(self, selector):
-            assert "文档与来源详细信息" in selector
+            if "summary[normalize-space(.)='系统与诊断']" in selector and selector.endswith("/summary"):
+                return
+            assert "data-diagnostic-label='文档与来源详细信息'" in selector
             clicks.append("diagnostic")
             state["diagnostic"] = True
+
+        def click_selector(self, selector, reason=None):
+            assert selector == '.diagnostic-center button[aria-label="关闭系统与诊断"]'
+            clicks.append("close")
+            state.update(diagnostic=False, closed=True)
 
         def click_revealed(self, label, scope):
             assert label == "关闭运行诊断"

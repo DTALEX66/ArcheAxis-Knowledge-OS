@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { focusVisibleTarget, workspaceDialogOpen } from "../presentation/focus";
 
 function put<K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement = document.body): HTMLElementTagNameMap[K] {
@@ -8,7 +8,13 @@ function put<K extends keyof HTMLElementTagNameMap>(tag: K, parent: HTMLElement 
   return el;
 }
 
-afterEach(() => { document.body.replaceChildren(); });
+function svgNode(parent:HTMLElement=document.body) {
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  const node=document.createElementNS("http://www.w3.org/2000/svg","g");
+  node.setAttribute("role","button");node.setAttribute("tabindex","0");svg.append(node);parent.append(svg);
+  return node;
+}
+afterEach(() => { vi.restoreAllMocks();document.body.replaceChildren(); });
 
 describe("focusVisibleTarget", () => {
   it("uses the actual command trigger when Ctrl+K opened with body as the prior focus", () => {
@@ -51,6 +57,27 @@ describe("focusVisibleTarget", () => {
     expect(document.activeElement).toBe(summary);
   });
 
+  it("restores the actual keyboard-focusable SVG graph node",()=>{
+    const node=svgNode(),fallback=put("button");
+    fallback.focus();focusVisibleTarget(node,fallback);
+    expect(document.activeElement).toBe(node);
+  });
+  it.each(["disabled","hidden","inert","aria-hidden","disconnected","unfocusable","throwing"] as const)("uses fallback when an SVG graph opener becomes %s",kind=>{
+    const parent=put("section"),node=svgNode(parent),fallback=put("button");
+    if(kind==="disabled")node.setAttribute("aria-disabled","true");
+    if(kind==="hidden")parent.hidden=true;
+    if(kind==="inert")parent.setAttribute("inert","");
+    if(kind==="aria-hidden")parent.setAttribute("aria-hidden","true");
+    if(kind==="disconnected")parent.remove();
+    if(kind==="unfocusable")node.removeAttribute("tabindex");
+    if(kind==="throwing")vi.spyOn(node,"focus").mockImplementation(()=>{throw new Error("cannot focus");});
+    focusVisibleTarget(node,fallback);expect(document.activeElement).toBe(fallback);
+  });
+  it("returns to the collapsed summary when a graph node is concealed",()=>{
+    const details=put("details"),summary=put("summary",details),node=svgNode(details),fallback=put("button");
+    focusVisibleTarget(node,fallback);expect(document.activeElement).toBe(summary);
+  });
+
   it("does not restore focus into any hidden or disabled target", () => {
     const current = put("input");
     current.focus();
@@ -67,6 +94,9 @@ describe("workspaceDialogOpen", () => {
   it("recognizes a visible modal even if its container is not programmatically focusable", () => {
     const dialog = put("section");
     dialog.setAttribute("role", "dialog");
+    expect(workspaceDialogOpen()).toBe(true);
+    // Disabled modal content still gates workspace shortcuts while visible.
+    dialog.setAttribute("aria-disabled","true");
     expect(workspaceDialogOpen()).toBe(true);
     dialog.hidden = true;
     expect(workspaceDialogOpen()).toBe(false);

@@ -202,3 +202,24 @@ it("does not expose a preceding pin's error or diagnostics during the new commit
  expect(frames[0]).not.toContain("引用读取错误详细信息");expect(frames[0]).toContain("正在读取固定引用");
  await act(async()=>resolveB(b));expect(await screen.findByText("NEW SAFE TEXT")).toBeInTheDocument();
 });
+
+it("continues from a verified paragraph in the same version without changing the pin or granting embedded access",async()=>{
+  const blocks=Array.from({length:30},(_,index)=>({kind:"paragraph",block_id:"b"+index,text_projection:"第"+(index+1)+"段正文"}));
+  bridge.call.mockResolvedValue({...doc,blocks});
+  const props={reference:{kind:"document",document_id:"doc_original",version:1,block_id:"b3"} as const,
+    expectedDocumentSha:doc.content_sha256,onClose:vi.fn()};
+  const view=render(<PinnedReferencePanel {...props}/>);
+  expect(await screen.findByText("引用片段 · 第 4 段")).toBeVisible();
+  expect(screen.getByText("第4段正文")).toBeVisible();
+  expect(screen.queryByText("第3段正文")).toBeNull();
+  fireEvent.click(screen.getByText("继续阅读此版本"));
+  expect(screen.getByText("第5段正文")).toBeVisible();
+  expect(screen.queryByText("第30段正文")).toBeNull();
+  fireEvent.click(screen.getByText("显示更多正文"));
+  expect(screen.getByText("第30段正文")).toBeVisible();
+  expect(bridge.call.mock.calls).toEqual([["document_version",{document_id:"doc_original",version:1}]]);
+  view.rerender(<PinnedReferencePanel {...props} embedded/>);
+  expect(await screen.findByText("第4段正文")).toBeVisible();
+  expect(screen.queryByText("继续阅读此版本")).toBeNull();
+  expect(screen.queryByText("第5段正文")).toBeNull();
+});

@@ -278,7 +278,8 @@ class Journey:
         return "//*[@aria-label=" + literal(label) + "]" + VISIBLE
 
     def click(self, text, scope=""):
-        selector = (scope or "") + "//button[normalize-space(.)=" + literal(text) + "]" + VISIBLE
+        key = "@aria-label" if text in {"下一步讲解", "查看固定材料", "收起固定材料", "返回阅读"} else "normalize-space(.)"
+        selector = (scope or "") + "//button[" + key + "=" + literal(text) + "]" + VISIBLE
         self.enabled(selector)
         self.ui.click_revealed_selector(selector)
 
@@ -408,17 +409,18 @@ if(!window.__v3NativeObserver){
 
     def open_document(self, doc):
         self.ui.page("02", confirm_navigation=True)
-        self.click("刷新资料列表")
-        path = "//button[@aria-label=" + literal("打开文档 " + doc["title"]) + "]" + VISIBLE
+        library = self.scope("知识库文档视图")
+        self.click("刷新资料列表", library + self.scope("资料库操作"))
+        path = library + self.scope("已保存文档") + "//button[@aria-label=" + literal("打开文档 " + doc["title"]) + "]" + VISIBLE
         # All newly seeded items have unique titles. The UI does not get an ID injected.
         for _ in range(20):
-            next_path = "//button[normalize-space(.)='加载更多文档']" + VISIBLE
+            next_path = library + "//button[normalize-space(.)='加载更多文档']" + VISIBLE
             self.wait("return !!document.evaluate(" + json.dumps(path + " | " + next_path) + ",document,null,9,null).singleNodeValue")
             if self.js("return !!document.evaluate(" + json.dumps(path) + ",document,null,9,null).singleNodeValue"):
                 self.enabled(path)
                 self.ui.click_revealed_selector(path)
                 return
-            self.click("加载更多文档")
+            self.click("加载更多文档", library)
         raise AssertionError("Material not reachable from saved document list")
 
     def material_panel(self, material):
@@ -680,12 +682,28 @@ def cancellation(j, fixtures):
         "provider_stop_state": "UNKNOWN"}
 
 
+def scene_button(doc):
+    # Only the display name omits the generated prefix. Document identity and
+    # the projected version/hash are verified independently after opening.
+    prefix = "OpenMAIC candidate · "
+    title = doc["title"]
+    name = (title[len(prefix):].strip() or "候选课件") if title.startswith(prefix) else title
+    return "打开场景 " + name
+
+
 def scene_panel(j, doc):
     j.ui.page("07", confirm_navigation=True)
-    j.click("课堂与外部课程", j.scope("学习内容导航"))
-    scope = j.scope("已生成课件")
+    page = j.scope("课程与视觉教学内容")
+    pane = page + "[@data-learning-pane='courses' or @data-learning-pane='imports']"
+    lookup = "const nodes=document.evaluate(" + json.dumps(pane) + ",document,null,7,null);"
+    j.wait(lookup + "return nodes.snapshotLength===1")
+    if j.js(lookup + "return nodes.snapshotItem(0).dataset.learningPane") == "courses":
+        j.summary("课程工具")
+        # The empty catalog offers the same action directly on this page.
+        j.click("浏览已存课件", page)
+    scope = page + "[@data-learning-pane='imports']" + j.scope("已生成课件")
     j.click("浏览课件", scope)
-    j.list_button("打开场景 " + doc["title"], "读取更多场景文档", scope, by_aria_label=True)
+    j.list_button(scene_button(doc), "读取更多场景文档", scope, by_aria_label=True)
     title = doc["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]["worker_document"]["scene"]["title"]
     j.text("固定版本课件", title)
     return scope
@@ -764,11 +782,12 @@ def _installed_scene(j, seeds, role, needle, label, stage, binding):
     assert snapshot(document) == snapshot(pin) and document["title"] == pin["title"]
     saved = document["editor_json"]["attrs"]["archeaxis_openmaic_scene_candidate"]
     assert json.loads(saved["request_frame"])["source"] == seeds["material"]
+    before = len(j.observations())
     scope = scene_panel(j, document)
-    j.text("固定版本课件", binding)
+    j.text("场景文档", binding)
     j.text(label, needle)
     # Check the actual UI projection as well as the independently read document.
-    projections = [r for r in j.observations() if r["operation"] == "course_openmaic_package_projection"]
+    projections = [r for r in j.observations()[before:] if r["operation"] == "course_openmaic_package_projection"]
     assert projections, "No UI scene projection recorded"
     selected = projections[-1]
     assert selected["state"] == "returned" and 200 <= selected["response"]["status"] < 300
@@ -783,16 +802,58 @@ def _installed_scene(j, seeds, role, needle, label, stage, binding):
     return scope
 
 
-def installed_build_identity(j, commit):
+def installed_source_binding(host, env, path, expected):
+    """The installer verifier already checked the payload. Rebind its live files to this checkout."""
+    raw = Path(path).read_bytes()
+    assert digest(raw) == expected and re.fullmatch("[a-f0-9]{64}", expected)
+    local = json.loads(raw)
+    assert local["schema"] == "local-pinned-packaging/v1" and local["status"] == "PINNED_INPUTS_VERIFIED"
+    assert local["public"] is False and local["release_status"] == "unreleased"
+    source = {k: env["ARCHEAXIS_" + k.upper()] for k in ("source_commit", "source_tree", "source_patch_sha256")}
+    assert local["build_source"] == source and env["ARCHEAXIS_SOURCE_DIRTY"] in ("0", "1")
+    assert source["source_patch_sha256"] == local["payload"]["source_patch_sha256"]
+    dirty = env["ARCHEAXIS_SOURCE_DIRTY"] == "1"
+    assert dirty == (source["source_patch_sha256"] != digest(b""))
+    files = {}
+    for name in ("ArcheAxis.exe", "core/archeaxis-api.exe", "backend-runtime-manifest.json"):
+        target = host.parent / name
+        if name == "ArcheAxis.exe":
+            assert target.samefile(host)
+        data = target.read_bytes()
+        files[name] = {"bytes": len(data), "sha256": digest(data)}
+        assert files[name] == local["payload"]["files"][name]
+    return {**source, "dirty": dirty, "identity_sha256": expected, "installed_files": files}
+
+
+def installed_build_identity(j, commit, *, source=None):
     assert re.fullmatch("[a-f0-9]{40}", commit)
-    trigger = "//button[@aria-label='运行诊断']" + VISIBLE
+    if source is not None:
+        assert source["source_commit"] == commit
+    # In the current shell the diagnostic entry is inside the workspace menu.
+    # A second entry may also exist on P19. Never dispatch a hidden/global match.
+    center = "//details[@data-workspace-status-center]" + VISIBLE
+    if not j.js("return document.querySelector('details[data-workspace-status-center]')?.open"):
+        j.ui.click_revealed_selector(center + "[not(@open)]/summary[@aria-keyshortcuts='Control+Alt+J']")
+    trigger = center + "[@open]//button[@aria-label='系统与诊断' and @data-diagnostic-trigger='true']" + VISIBLE
     j.enabled(trigger)
     j.ui.click_revealed_selector(trigger)
-    j.click("核对本机版本")
-    j.text("本机版本", "源码提交 " + commit)
+    panel = "//*[@role='dialog' and contains(concat(' ',normalize-space(@class),' '),' diagnostic-center ')]"
+    j.click("核对本机版本", panel + "//section[@aria-label='版本与连接']")
+    version = json.loads((Path(__file__).resolve().parents[2] / "src-tauri/tauri.conf.json").read_bytes())["version"]
+    # A modified tree deliberately has no clean commit in the UI. The verifier
+    # must prove the exact patch + binary identity above before using this case.
+    dirty = source is not None and source["dirty"]
+    revision = "未记录可核对的提交" if dirty else "源码提交 " + commit
+    caption = f"桌面版 {version} · {revision}"
+    j.text("本机版本", caption)
+    actual = j.js("""const nodes=document.querySelectorAll('.diagnostic-center [aria-label="本机版本"]');
+return nodes.length===1 && nodes[0].getClientRects().length ? nodes[0].textContent : null;""")
+    assert actual == caption
     j.screenshot("installed-build-identity.png")
-    j.report["displayed_host_commit"] = commit
-    j.click("关闭运行诊断")
+    j.report.update(displayed_host_commit=None if dirty else commit, displayed_host_identity=actual,
+                    local_source_binding=source)
+    j.ui.click_revealed_selector(panel + "//button[@aria-label='关闭系统与诊断']" + VISIBLE)
+    j.wait("return !document.querySelector('.diagnostic-center[role=dialog]')")
 
 
 def installed_classroom(j, seeds):
@@ -901,14 +962,15 @@ def installed_reading(j, seeds):
     # its last selection, so require a fresh projection in the reader dialog.
     j.open_document(updated)
     j.click("此材料的课堂", j.scope("阅读与编辑文档视图"))
-    reader_scope = "//*[@role='dialog']" + VISIBLE + j.scope("已生成课件")
+    reader_page = j.scope("此材料的课堂")
+    reader_scope = reader_page + j.scope("已生成课件")
     reader = history["from_reader"] = {k: state[k] for k in ("workspace_id", "restore_epoch")}
     for role, label, body in (("slide", "文本幻灯片", "SYNTHETIC_SLIDE_TEXT"),
                               ("quiz", "固定版本课件", "SYNTHETIC_QUIZ_QUESTION")):
         pin = seeds["scenes"][role]
         start = len(j.observations())
-        j.list_button("打开场景 " + pin["title"], "读取更多场景文档", reader_scope, by_aria_label=True)
-        j.text("固定版本课件", "绑定历史材料，未自动改用新版")
+        j.list_button(scene_button(pin), "读取更多场景文档", reader_scope, by_aria_label=True)
+        j.text("场景文档", "绑定历史材料，未自动改用新版")
         j.text(label, body)
         projections = [r for r in j.observations()[start:] if r["operation"] == "course_openmaic_package_projection"]
         selected = projections[-1]
@@ -926,7 +988,7 @@ def installed_reading(j, seeds):
         else:
             _installed_answer(j, reader_scope, pin, "reader", reader)
     assert reader == baseline, "Reader opened a different classroom, attempt or position"
-    j.click("返回阅读", "//*[@role='dialog']" + VISIBLE)
+    j.click("返回阅读", reader_page)
     j.text("文档正文与编辑", revision)
     after = j.observations()
     j.report["ui_operation_receipts"].extend(after)

@@ -17,6 +17,11 @@ ORIGINAL_PREPARER = producer.prepare_bundle_runtime
 
 @pytest.fixture
 def prepared(tmp_path, monkeypatch):
+    return prepare_case(tmp_path, monkeypatch)
+
+
+def prepare_case(tmp_path, monkeypatch, add_sources=None):
+    """Finish the synthetic source tree before recording its run fingerprint."""
     # The production bundle preparer imports the canonical growth module before
     # it loads the stager. A different pytest collection order may have loaded
     # the standalone stager first, creating a separate module instance. Bind
@@ -40,6 +45,8 @@ def prepared(tmp_path, monkeypatch):
     (repo / "shared/learning_scheduler.py").write_bytes(b"# synthetic scheduler\n")
     (repo / "frontend").mkdir()
     (repo / "frontend/package.json").write_text('{"version":"fixture"}', encoding="utf-8")
+    if add_sources is not None:
+        add_sources(repo)
     env = producer.runtime_build_environment(repo)
     context, storage_report, storage_calls = storage_fixture(repo, Path(env["ARCHEAXIS_RUN_ROOT"]), monkeypatch)
     for key, value in env.items():
@@ -119,6 +126,84 @@ def run_stager(case, callback=None, environment=None, extra=()):
                        _runtime_preparer=callback or (lambda root: case["prepare"](
                            repository=case["repo"], destination=root, _backend_in_place=True,
                            _environment=case["env"])))
+
+
+def test_live_run_heartbeat_during_prepare_and_staging(prepared, monkeypatch):
+    """dev.py refreshes an active lease while it drains the producer's stdout."""
+    c = prepared
+    paths = c["context"]["paths"]
+    meta = paths["run"] / "run-metadata.json"
+    observed = [meta.read_bytes()]
+
+    def beat():
+        producer.runtime_paths.heartbeat(paths)
+        observed.append(meta.read_bytes())
+        assert observed[-1] != observed[-2]
+
+    def build(root):
+        path = c["prepare"](repository=c["repo"], destination=root, _backend_in_place=True,
+                            _environment=c["env"])
+        beat()
+        return path
+
+    stage = stager.stage_app_local_vc_runtime
+
+    def copy_with_heartbeat(*args, **kwargs):
+        result = stage(*args, **kwargs)
+        beat()
+        return result
+
+    monkeypatch.setattr(stager, "stage_app_local_vc_runtime", copy_with_heartbeat)
+    assert run_stager(c, callback=build) == 0
+    assert len(observed) == 3
+    assert (c["output"] / "backend-runtime-manifest.json").is_file()
+
+
+@pytest.mark.parametrize("change", [
+    "holder", "lease", "state", "source", "pid", "mismatch", "rollback", "unknown",
+    "format", "extra", "ledger", "future",
+])
+def test_heartbeat_does_not_admit_other_owner_or_byte_drift(prepared, change):
+    c = prepared
+    paths = c["context"]["paths"]
+    dev = producer.runtime_paths
+
+    def build(root):
+        result = c["prepare"](repository=c["repo"], destination=root, _backend_in_place=True,
+                              _environment=c["env"])
+        meta = paths["run"] / "run-metadata.json"
+        dev.heartbeat(paths)
+        data = json.loads(meta.read_bytes())
+        if change == "holder":
+            data["lease"]["holder_pid"] += 1
+        elif change == "lease":
+            data["lease"]["id"] += "-foreign"
+        elif change == "state":
+            data["lease"]["state"] = "released"
+        elif change == "source":
+            data["source_tree"] = "a" * 40
+        elif change == "pid":
+            data["heartbeat"]["pid"] += 1
+        elif change == "mismatch":
+            data["lease"]["heartbeat_at"] = data["created_at"]
+        elif change in ("rollback", "unknown", "future"):
+            values = {"rollback": "2001-01-01T00:00:00+00:00", "unknown": "not-a-time",
+                      "future": "2999-01-01T00:00:00+00:00"}
+            data["heartbeat"]["at"] = data["lease"]["heartbeat_at"] = values[change]
+        elif change == "format":
+            meta.write_bytes(meta.read_bytes() + b"\n")
+            return result
+        elif change == "extra":
+            data["heartbeat"]["extra"] = True
+        elif change == "ledger":
+            with dev.ledger_transaction(paths) as ledger:
+                ledger["runs"][dev.run_key(paths)]["lease_id"] += "-other"
+        dev.atomic_write_json(meta, data)
+        return result
+
+    with pytest.raises(ValueError, match="changed|owner|lease"):
+        run_stager(c, callback=build)
+    assert not (c["output"] / "backend-runtime-manifest.json").exists()
 
 
 def test_synthetic_repository_still_rejects_foreign_dev_root(prepared, monkeypatch):
@@ -268,6 +353,38 @@ def test_producer_prepares_one_final_runtime_and_real_stager_keeps_formal_contra
         assert stager.filesystem_path(c["output"] / name).is_file(), name
     for name in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"):
         assert stager.filesystem_path(c["output"] / "runtime" / name).read_bytes() == stager.filesystem_path(c["vc"] / name).read_bytes()
+
+
+@pytest.mark.parametrize("drift", [False, True])
+def test_in_place_fixed_browser_is_a_pinned_part_of_the_runtime(prepared, tmp_path, monkeypatch, drift):
+    from tests.test_stage_backend_runtime_routes import fixed_webview_fixture
+    source, manifest = fixed_webview_fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(stager, "FIXED_WEBVIEW2", {"version": "synthetic", "architecture": "x64",
+                        "manifest_sha256": stager.sha256(manifest), "cab_sha256": "a" * 64})
+    c = prepared
+    kwargs = dict(repository=c["repo"], destination=c["output"], core=c["core"],
+                  storage_context=c["context"], storage_generated_bytes=256,
+                  webview2_runtime=source, webview2_manifest=manifest)
+    if drift:
+        stage = stager.stage_fixed_webview2
+
+        def altered(source, manifest, root):
+            result = stage(source, manifest, root)
+            stager.filesystem_path(root / "runtime/webview2/msedge.dll").write_bytes(b"drift")
+            return result
+
+        monkeypatch.setattr(stager, "stage_fixed_webview2", altered)
+        with pytest.raises(ValueError, match="runtime changed"):
+            producer.prepare_backend_candidate(**kwargs)
+        assert not (c["output"] / "backend-runtime-manifest.json").exists()
+        return
+    producer.prepare_backend_candidate(**kwargs)
+    output = stager.filesystem_path(c["output"])
+    receipt = json.loads((output / "backend-runtime-manifest.json").read_text(encoding="utf-8"))
+    assert receipt["app_local_webview2"]["manifest_sha256"] == stager.sha256(manifest)
+    for row in json.loads(manifest.read_text(encoding="utf-8"))["files"]:
+        assert receipt["files"]["runtime/webview2/" + row["path"]]["sha256"] == row["sha256"]
+    assert not (source / "aaos-fixed-runtime-manifest.json").exists()
 
 
 def test_default_cli_mode_still_copies_and_does_not_consume_donor(prepared):
@@ -657,16 +774,25 @@ def test_stage_capability_manifest_handles_windows_long_path(tmp_path):
     assert receipt["artifact_sha256"] == hashlib.sha256(expected).hexdigest()
 
 
-def test_synthetic_stager_copies_current_member_transfer_and_records_its_digest(prepared):
+def test_synthetic_stager_rejects_source_added_after_run_allocation(prepared):
+    (prepared["repo"] / "services/python-workers/unplanned.py").write_bytes(b"# changed\n")
+    with pytest.raises(ValueError, match="run metadata source identity differs"):
+        run_stager(prepared)
+    assert not prepared["output"].exists()
+
+
+def test_synthetic_stager_copies_current_member_transfer_and_records_its_digest(tmp_path, monkeypatch):
     """Copy the reviewed helper as bytes; neither it nor synthetic Core is run."""
-    c = prepared
     source = Path(__file__).resolve().parents[1] / "services/python-workers/document/member_transfer.py"
     expected = source.read_bytes()
     assert expected
-    fixture_helper = c["repo"] / "services/python-workers/document/member_transfer.py"
-    stager.filesystem_path(fixture_helper.parent).mkdir(parents=True)
-    stager.filesystem_path(fixture_helper).write_bytes(expected)
 
+    def add_helper(repo):
+        fixture_helper = repo / "services/python-workers/document/member_transfer.py"
+        stager.filesystem_path(fixture_helper.parent).mkdir(parents=True)
+        stager.filesystem_path(fixture_helper).write_bytes(expected)
+
+    c = prepare_case(tmp_path, monkeypatch, add_helper)
     assert run_stager(c) == 0
 
     relative = "workers/document/member_transfer.py"

@@ -48,7 +48,7 @@ def test_ci_test_jobs_use_minimal_uv_dependencies() -> None:
     # Dependency layers are separated: browser, build, adapters, runtime are not
     # forced onto the test/lint job as a single monolithic ci group.
     assert 'pip install -e ".[dev]"' not in workflow
-    assert "python -m pip install --require-hashes -r locked-runtime.txt" in workflow
+    assert 'python -m pip install --require-hashes -r "$artifacts/locked-runtime.txt"' in workflow
     assert "python -m pip install -r requirements.txt" not in workflow
     assert "defusedxml>=0.7.1" in ci_requirements
     for heavy_dependency in ("litellm", "markitdown", "trafilatura"):

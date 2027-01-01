@@ -355,7 +355,9 @@ fn create_knowledge_v3_scoped(
     if let Some(metadata) = metadata {
         validate_v3(status, metadata)?;
         if metadata.source_type == "research_result" {
-            return Err(v3_error("use a fixed research conclusion for research results"));
+            return Err(v3_error(
+                "use a fixed research conclusion for research results",
+            ));
         }
     }
     let mut h = Sha256::new();
@@ -455,7 +457,9 @@ pub fn create_transform_candidate(
     }
     validate_v3("candidate", metadata)?;
     if (metadata.source_type == "research_result") != origin.is_some() {
-        return Err(v3_error("research candidate and origin must be supplied together"));
+        return Err(v3_error(
+            "research candidate and origin must be supplied together",
+        ));
     }
     if metadata.owner != "human" || !metadata.requires_human_review {
         return Err(v3_error(

@@ -1,4 +1,4 @@
-import {useLayoutEffect,type ReactNode} from "react";
+import {useLayoutEffect,useState,type ReactNode} from "react";
 import {CoreReadingPlaceProvider,useCoreReadingPlace} from "../presentation/useCoreReadingPlace";
 import {ApiError} from "../api/client";
 import type {ReadingSnapshot,ReadingWrite} from "../presentation/coreReadingPlace";
@@ -10,6 +10,7 @@ import { CoreWorkingStateSession } from "../presentation/coreWorkingState";
 import { CoreWorkingStateProvider } from "../presentation/useCoreWorkingState";
 import { DockWorkspace } from "../workspace/DockWorkspace";
 import { CanonicalLibrarySpace } from "../spaces/CanonicalLibrarySpace";
+import { ArchivedLibrarySpace } from "./archive/ArchivedLibrarySpace";
 const bridge=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock("../api/core",()=>({coreCommand:bridge.call}));
 vi.mock("../spaces/CanonicalWorkspaceSpace",()=>({CanonicalWorkspaceSpace:()=> <p>SIMULATED 工作台</p>}));
@@ -74,8 +75,16 @@ it.each([false,true])("focuses a loaded original only if no later control has fo
     await act(async()=>{await new Promise(requestAnimationFrame);});
     expect(userMoved?other:heading).toHaveFocus();
     expect(screen.getByText("原件与导入时一致。草稿与原件分开保存。")).toBeVisible();
-    expect(screen.getByText("内容待核对")).toBeVisible();
-    expect(screen.getByRole("button",{name:"标记本次内容已核对"})).toBeVisible();
+    expect(screen.queryByText("内容待核对")).toBeNull();
+    const review=screen.getByRole("button",{name:"标记本次内容已核对"});
+    expect(review).toBeVisible();
+    expect(review).toHaveAttribute("aria-pressed","false");
+    fireEvent.click(review);
+    expect(screen.getByText("内容已核对")).toBeVisible();
+    expect(review).toHaveAttribute("aria-pressed","true");
+    fireEvent.click(screen.getByRole("button",{name:"取消本次内容核对"}));
+    expect(review).toHaveAttribute("aria-pressed","false");
+    expect(screen.queryByText("内容待核对")).toBeNull();
     expect(screen.getByRole("region",{name:"阅读补充工具"})).toHaveAttribute("data-glass-surface","pane");
     expect(bridge.call.mock.calls.some(([op])=>op==="material_review_record")).toBe(false);
   } finally {rects.mockRestore();}
@@ -96,7 +105,7 @@ it.each(["same name in lists", "linked draft"])("opens only verified original by
   render(<CanonicalLibrarySpace purpose="reader" initialSourceTarget={{...pin,
     originalOnly:true,resume:obsoleteLocator}}/>);
   expect(await screen.findByLabelText("并排原件正文")).toHaveTextContent("原始导入内容");
-  expect(await screen.findByText("固定原件已打开；未恢复保存的阅读位置。")).toBeVisible();
+  expect(await screen.findByText("已打开指定版本的原件，未跳转到上次位置。")).toBeVisible();
   expect(screen.queryByText(/^已定位/)).toBeNull();
   expect(bridge.call).toHaveBeenCalledWith("source_get",{source_id:source.source_id});
   expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id});
@@ -339,7 +348,7 @@ it.each(["fixed","ordinary"])("does not let a delayed %s lookup displace a later
   const served=bridge.call.getMockImplementation()!;
   const other={...source,source_id:"old-pin"};
   bridge.call.mockImplementation(async(op,payload)=>op==="source_get"?new Promise(resolve=>{finish=resolve;}):served(op,payload));
-  render(<CanonicalLibrarySpace initialSourceTarget={mode==="fixed"?{...fixedTarget,source_id:other.source_id}:other}/>);
+  render(<ArchivedLibrarySpace initialSourceTarget={mode==="fixed"?{...fixedTarget,source_id:other.source_id}:other}/>);
   await waitFor(()=>expect(finish).toBeTypeOf("function"));
   fireEvent.click(await screen.findByRole("button",{name:source.original_name}));
   await screen.findByLabelText("原件正文");
@@ -360,29 +369,41 @@ it.each(["missing","conflict"])("rejects an ordinary target with %s metadata ins
   expect(bridge.call.mock.calls.some(([op])=>op==="source_original"||op==="document_get")).toBe(false);
 });
 it("rereads the retained real library when a Dockview panel becomes visible after an outside import",async()=>{
-  const view=render(<DockWorkspace {...dockProps}/>);
+  const open=vi.fn();
+  function Journey({home=false}:{home?:boolean}){
+    const [page,setPage]=useState<string>();
+    return <DockWorkspace {...dockProps} spaceId={home?"workspace":"library"} uiPageId={page}
+      onOpenPage={(id,keep,accepted)=>{open(id,keep,accepted);setPage(id);accepted?.();return true;}}/>;
+  }
+  const view=render(<Journey/>);
   await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="sources_list")).toBe(true));
-  const input=screen.getByLabelText("导入原件");
-  view.rerender(<DockWorkspace {...dockProps} spaceId="workspace"/>);await screen.findByText("SIMULATED 工作台");
+  const input=screen.getByLabelText("筛选已加载文档标题与来源");
+  expect(input.closest(".space-view")).toHaveAttribute("data-space-page","02");
+  view.rerender(<Journey home/>);await screen.findByText("SIMULATED 工作台");
   imported=true;
-  view.rerender(<DockWorkspace {...dockProps}/>);
-  fireEvent.click(await screen.findByRole("button",{name:"WebDriver证据.txt"}));
+  view.rerender(<Journey/>);
+  const original=await screen.findByRole("button",{name:/打开原件 WebDriver证据.txt/});
+  expect(screen.getByLabelText("筛选已加载文档标题与来源")).toBe(input);
+  fireEvent.click(original);
+  expect(open).toHaveBeenCalledWith("03",false,expect.any(Function));
+  await screen.findByRole("region",{name:"阅读与编辑文档视图"});
   await waitFor(()=>expect(bridge.call).toHaveBeenCalledWith("source_original",{source_id:source.source_id}));
-  expect(screen.getByLabelText("导入原件")).toBe(input);
 });
 it("rereads list metadata when a different importer announces a completed batch",async()=>{
-  render(<CanonicalLibrarySpace/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="sources_list")).toBe(true));
+  render(<ArchivedLibrarySpace/>);await waitFor(()=>expect(bridge.call.mock.calls.some(([op])=>op==="sources_list")).toBe(true));
   imported=true;act(()=>window.dispatchEvent(new Event("archeaxis-job-changed")));
   expect(await screen.findByRole("button",{name:"WebDriver证据.txt"})).toBeInTheDocument();
 });
 it("refreshes a closed and reopened retained panel without replacing its mounted content",async()=>{
-  const view=render(<DockWorkspace {...dockProps}/>);const input=await screen.findByLabelText("导入原件");
+  const view=render(<DockWorkspace {...dockProps}/>);const input=await screen.findByLabelText("筛选已加载文档标题与来源");
   fireEvent.click(screen.getByRole("button",{name:"关闭当前视图"}));imported=true;
   view.rerender(<DockWorkspace {...dockProps} spaceId="workspace"/>);await screen.findByText("SIMULATED 工作台");view.rerender(<DockWorkspace {...dockProps}/>);
-  await screen.findByRole("button",{name:"WebDriver证据.txt"});expect(screen.getByLabelText("导入原件")).toBe(input);
+  await screen.findByRole("button",{name:/打开原件 WebDriver证据.txt/});
+  expect(screen.getByLabelText("筛选已加载文档标题与来源")).toBe(input);
+  expect(input.closest(".space-view")).toHaveAttribute("data-space-page","02");
 });
 it("keeps the loaded lists on refresh failure and exposes an explicit retry",async()=>{
-  imported=true;render(<CanonicalLibrarySpace/>);await screen.findByRole("button",{name:"WebDriver证据.txt"});
+  imported=true;render(<ArchivedLibrarySpace/>);await screen.findByRole("button",{name:"WebDriver证据.txt"});
   bridge.call.mockRejectedValueOnce(new Error("temporary source list failure"));fireEvent.click(screen.getByRole("button",{name:"刷新资料列表"}));
   await screen.findByText(/资料列表刷新失败/);expect(screen.getByRole("button",{name:"WebDriver证据.txt"})).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"刷新资料列表"}));await waitFor(()=>expect(screen.queryByText(/资料列表刷新失败/)).not.toBeInTheDocument());
@@ -391,7 +412,7 @@ it("keeps the loaded lists on refresh failure and exposes an explicit retry",asy
 it("ignores a delayed earlier list read after a newer activation snapshot",async()=>{
   let release!:(value:unknown)=>void;let first=true;
   bridge.call.mockImplementation(async(op:string)=>{if(op==="sources_list")return {sources:[]};if(first){first=false;return new Promise(resolve=>{release=resolve;});}return {documents:[documentRow("new snapshot")],next_cursor:null,snapshot_count:1};});
-  const view=render(<CanonicalLibrarySpace activationRevision={1}/>);view.rerender(<CanonicalLibrarySpace activationRevision={2}/>);
+  const view=render(<ArchivedLibrarySpace activationRevision={1}/>);view.rerender(<ArchivedLibrarySpace activationRevision={2}/>);
   await screen.findByRole("button",{name:"new snapshot · 文档"});
   await act(async()=>release({documents:[documentRow("late old snapshot")],next_cursor:"old",snapshot_count:2}));
   expect(screen.queryByRole("button",{name:"late old snapshot · 文档"})).not.toBeInTheDocument();expect(screen.queryByRole("button",{name:"加载更多文档"})).not.toBeInTheDocument();
@@ -404,7 +425,7 @@ it("isolates old pagination results and finalizers from the refreshed snapshot",
     if(payload?.cursor==="new")return new Promise(resolve=>{newPage=resolve;});
     return {documents:[documentRow(fresh?"new first":"old first")],next_cursor:fresh?"new":"old",snapshot_count:fresh?3:2};
   });
-  render(<CanonicalLibrarySpace/>);fireEvent.click(await screen.findByRole("button",{name:"加载更多文档"}));fresh=true;
+  render(<ArchivedLibrarySpace/>);fireEvent.click(await screen.findByRole("button",{name:"加载更多文档"}));fresh=true;
   act(()=>window.dispatchEvent(new Event("archeaxis-job-changed")));await screen.findByRole("button",{name:"new first · 文档"});
   fireEvent.click(screen.getByRole("button",{name:"加载更多文档"}));
   await act(async()=>oldPage({documents:[documentRow("late old page")],next_cursor:null,snapshot_count:2}));
@@ -414,9 +435,9 @@ it("isolates old pagination results and finalizers from the refreshed snapshot",
 });
 
 it("resolves a new source navigation target from a fresh snapshot only once",async()=>{
-  const view=render(<CanonicalLibrarySpace activationRevision={1}/>);await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled());
+  const view=render(<ArchivedLibrarySpace activationRevision={1}/>);await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled());
   imported=true;const target={source_id:source.source_id,source_revision:hash,sha256:hash};
-  view.rerender(<CanonicalLibrarySpace activationRevision={2} initialSourceTarget={target}/>);
+  view.rerender(<ArchivedLibrarySpace activationRevision={2} initialSourceTarget={target}/>);
   expect(await screen.findByLabelText("原件正文")).toHaveTextContent("原始导入内容");
   const reads=bridge.call.mock.calls.filter(([op])=>op==="source_original").length;
   act(()=>window.dispatchEvent(new Event("archeaxis-job-changed")));await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled());
@@ -425,18 +446,18 @@ it("resolves a new source navigation target from a fresh snapshot only once",asy
 });
 
 it("retries an unresolved source navigation after list failure without using old metadata",async()=>{
-  const view=render(<CanonicalLibrarySpace/>);await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled());
+  const view=render(<ArchivedLibrarySpace/>);await waitFor(()=>expect(screen.getByRole("button",{name:"刷新资料列表"})).toBeEnabled());
   imported=true;bridge.call.mockRejectedValueOnce(new Error("source list unavailable"));
-  view.rerender(<CanonicalLibrarySpace initialSourceTarget={{source_id:source.source_id,source_revision:hash,sha256:hash}}/>);
+  view.rerender(<ArchivedLibrarySpace initialSourceTarget={{source_id:source.source_id,source_revision:hash,sha256:hash}}/>);
   await screen.findByText(/资料列表刷新失败/);expect(bridge.call.mock.calls.some(([op])=>op==="source_original")).toBe(false);
   fireEvent.click(screen.getByRole("button",{name:"刷新资料列表"}));expect(await screen.findByLabelText("原件正文")).toHaveTextContent("原始导入内容");
 });
 it("a manual source selection wins over a delayed navigation snapshot",async()=>{
-  imported=true;const view=render(<CanonicalLibrarySpace/>);await screen.findByRole("button",{name:"WebDriver证据.txt"});
+  imported=true;const view=render(<ArchivedLibrarySpace/>);await screen.findByRole("button",{name:"WebDriver证据.txt"});
   const originalCall=bridge.call.getMockImplementation()!;let release!:(value:unknown)=>void;
   const other={...source,source_id:"later-source",original_name:"later.txt"};
   bridge.call.mockImplementation(async(op,payload)=>op==="sources_list"?new Promise(resolve=>{release=resolve;}):originalCall(op,payload));
-  view.rerender(<CanonicalLibrarySpace initialSourceTarget={{source_id:other.source_id,source_revision:hash,sha256:hash}}/>);
+  view.rerender(<ArchivedLibrarySpace initialSourceTarget={{source_id:other.source_id,source_revision:hash,sha256:hash}}/>);
   fireEvent.click(screen.getByRole("button",{name:"WebDriver证据.txt"}));await screen.findByLabelText("原件正文");
   await act(async()=>release({sources:[source,other]}));expect(bridge.call).not.toHaveBeenCalledWith("source_original",{source_id:other.source_id});
   expect(screen.getByLabelText("原件正文")).toHaveTextContent("原始导入内容");

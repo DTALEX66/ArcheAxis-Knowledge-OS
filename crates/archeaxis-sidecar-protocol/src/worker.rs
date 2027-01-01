@@ -4,6 +4,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
+pub const PDFIUM_DEPENDENCY_NAME: &str = "pypdfium2+pdfplumber+pdfminer-six";
+pub const PDFIUM_ENGINE: &str = "pdfium-pdfplumber-geometry-v2";
+pub const PDFIUM_ENGINE_VERSION: &str = "5.12.1+152.0.7947.0+0.11.10+20260107+geometry.1";
+pub const PDFIUM_WORKER_IDENTITY: &str = "python-worker-pdfium-ndjson";
+pub const PDFIUM_COORDINATE_SCHEMA: &str = "aaos-pdf-crop-top-left-unrotated-v1";
 pub const TEXT_SCHEMAS: [&str; 3] = [
     "archeaxis.text/v1",
     "archeaxis.document-structure/v1",
@@ -35,20 +40,42 @@ pub struct RuntimeDependency {
     #[serde(deserialize_with = "required_version")]
     pub version: Option<String>,
 }
+/// Historical package versions retain the original syntax. The v2 composite
+/// identifies a different runtime and must never pass as a PyMuPDF version.
+pub fn legacy_pdf_version(version: &str) -> bool {
+    version != PDFIUM_ENGINE_VERSION
+        && !version.is_empty()
+        && version.len() <= 64
+        && version.as_bytes()[0].is_ascii_digit()
+        && version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".+_-".contains(&b))
+}
 impl RuntimeDependency {
     fn valid(&self) -> bool {
-        self.name == "pymupdf"
-            && match self.status.as_str() {
-                "AVAILABLE" => self.version.as_ref().is_some_and(|s| {
-                    !s.is_empty()
-                        && s.len() <= 64
-                        && s.as_bytes()[0].is_ascii_digit()
-                        && s.bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b".+_-".contains(&b))
-                }),
-                "MISSING" | "VERSION_UNKNOWN" | "IMPORT_FAILED" => self.version.is_none(),
-                _ => false,
+        match (self.name.as_str(), self.status.as_str()) {
+            (PDFIUM_DEPENDENCY_NAME, "AVAILABLE") => {
+                self.version.as_deref() == Some(PDFIUM_ENGINE_VERSION)
             }
+            ("pymupdf", "AVAILABLE") => self.version.as_deref().is_some_and(legacy_pdf_version),
+            (
+                "pymupdf" | PDFIUM_DEPENDENCY_NAME,
+                "MISSING" | "VERSION_UNKNOWN" | "IMPORT_FAILED",
+            ) => self.version.is_none(),
+            _ => false,
+        }
+    }
+
+    /// Select only the actual admitted PDF engine, never a substitute alias.
+    pub fn pdf_engine(&self) -> Option<&'static str> {
+        if self.status != "AVAILABLE" || !self.valid() {
+            return None;
+        }
+        match self.name.as_str() {
+            "pymupdf" => Some("pymupdf-native-pdf"),
+            PDFIUM_DEPENDENCY_NAME => Some(PDFIUM_ENGINE),
+            _ => None,
+        }
     }
 }
 #[derive(Debug, Serialize, Deserialize)]
@@ -313,6 +340,23 @@ pub fn decode_hello(line: &str) -> Result<Hello> {
             .runtime_dependency
             .as_ref()
             .is_some_and(|d| !d.valid())
+    {
+        return Err("incompatible worker hello");
+    }
+    // The new profile cannot be advertised by another worker or mixed with
+    // unrelated routes, and cannot substitute the legacy runtime identity.
+    let new_pdfium = hello
+        .runtime_dependency
+        .as_ref()
+        .is_some_and(|dependency| dependency.name == PDFIUM_DEPENDENCY_NAME);
+    if new_pdfium != (hello.worker.name == PDFIUM_WORKER_IDENTITY)
+        || (new_pdfium && (hello.worker.version != "1" || hello.capabilities != ["pdf.extract"]))
+        || (hello.capabilities.iter().any(|c| c == "pdf.extract")
+            && hello
+                .runtime_dependency
+                .as_ref()
+                .is_some_and(|d| d.name == "pymupdf")
+            && (hello.worker.name != "python-worker-pdf-ndjson" || hello.worker.version != "1"))
     {
         return Err("incompatible worker hello");
     }

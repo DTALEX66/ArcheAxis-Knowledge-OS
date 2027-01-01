@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { assertCoreDto, type DocumentRelationsDto, type ObjectReferenceDto, type RelationDto } from "../api/generated/core-contract";
 import { PinnedReferencePanel } from "./PinnedReferencePanel";
 
@@ -23,9 +23,18 @@ function EmbedPage({ relations, headingSections, onOpenReference }: { relations:
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const cards = useRef(new Map<string, HTMLElement>());
   const visible = relations.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const focusNext = useRef(false);
+  useEffect(() => {
+    if (focusNext.current) cards.current.get(relations[page * PAGE_SIZE]?.id)?.focus();
+    focusNext.current = false;
+  }, [page, relations]);
+  function turnPage(value: number) {
+    focusNext.current = true;
+    setPage(value);
+  }
   return <section className="ui-document-embeds" aria-label="文档嵌入内容">
     <h3>已绑定的嵌入内容</h3>
-    <p>来自已保存文档的固定引用，正文和原件保留。每组最多展开三个；目标更新后仍阅读所绑定的版本。</p>
+    <p>以下内容只读。目标更新后，这里仍显示引用时的版本。</p>
     <p aria-live="polite">第 {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, relations.length)} 项，共 {relations.length} 项</p>
     {visible.map(relation => <article key={relation.id} className="ui-document-embed" tabIndex={-1} ref={node => { if (node) cards.current.set(relation.id, node); else cards.current.delete(relation.id); }}>
       <header><h4>{embedTitle(relation)}</h4>{onOpenReference && <button type="button" onClick={() => onOpenReference(relation.target)}>打开固定引用</button>}</header>
@@ -39,12 +48,15 @@ function EmbedPage({ relations, headingSections, onOpenReference }: { relations:
         </p>
       </details>}
       {collapsed.has(relation.id)
-        ? <button type="button" onClick={() => setCollapsed(previous => { const next = new Set(previous); next.delete(relation.id); return next; })}>展开嵌入 {embedTitle(relation)}</button>
+        ? <button type="button" onClick={() => {
+            setCollapsed(previous => { const next = new Set(previous); next.delete(relation.id); return next; });
+            cards.current.get(relation.id)?.focus();
+          }}>展开嵌入 {embedTitle(relation)}</button>
         : <PinnedReferencePanel embedded headingSection={headingSections.has(relation.id)} reference={relation.target} onOpenReference={onOpenReference} onClose={() => { setCollapsed(previous => new Set(previous).add(relation.id)); cards.current.get(relation.id)?.focus(); }}/>}
     </article>)}
     {relations.length > PAGE_SIZE && <nav aria-label="嵌入分页">
-      <button type="button" disabled={page === 0} onClick={() => setPage(value => value - 1)}>上一组嵌入</button>
-      <button type="button" disabled={(page + 1) * PAGE_SIZE >= relations.length} onClick={() => setPage(value => value + 1)}>下一组嵌入</button>
+      <button type="button" disabled={page === 0} onClick={() => turnPage(page - 1)}>上一组嵌入</button>
+      <button type="button" disabled={(page + 1) * PAGE_SIZE >= relations.length} onClick={() => turnPage(page + 1)}>下一组嵌入</button>
     </nav>}
   </section>;
 }

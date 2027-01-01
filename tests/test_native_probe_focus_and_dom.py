@@ -52,7 +52,8 @@ document.elementFromPoint=()=>document.querySelector('button[data-page-id="03"]'
                     )
                     + ").focus();"
                 )
-            return evaluate(prefix + script, markup.replace("CURRENT", state["page"]))
+            return evaluate(prefix + script.replace("location.hash", json.dumps(state["hash"])),
+                            markup.replace("CURRENT", state["page"]))
 
         def command(node, op, body):
             actions.append(body["text"])

@@ -64,7 +64,8 @@ def test_receipt_rejects_wrong_identity_binding_destination_empty_or_nonterminal
     probe.assert_bound_receipt(receipt, preview, resolved, purpose)
     mutations = [lambda r: r.update(request_id="other"), lambda r: r.update(plan_sha256="b" * 64), lambda r: r.update(authority="accepted"), lambda r: r.update(grants_knowledge_acceptance=True), lambda r: r["answer"].update(answer="  "), lambda r: r["answer"].update(model="different"), lambda r: r["answer"].update(endpoint="https://external.invalid"), lambda r: r["plan"]["request"]["model_configuration"].update(configuration_revision=2), lambda r: r.update(outcome="failed", state="cancelled"), lambda r: r["answer"].update(observed_model="other"), lambda r: r["answer"].update(finish_reason="length"), lambda r: r["answer"].update(truncated=True), lambda r: r["answer"].update(answer_source="reasoning_content")]
     for mutate in mutations:
-        bad = copy.deepcopy(receipt); mutate(bad)
+        bad = copy.deepcopy(receipt)
+        mutate(bad)
         with pytest.raises(AssertionError):
             probe.assert_bound_receipt(bad, preview, resolved, purpose)
 
@@ -181,14 +182,14 @@ def test_execution_observation_rejects_wrong_plan_or_duplicate_identity(monkeypa
     monkeypatch.setattr(probe, "proof", lambda _: {"rows": [row], "overflow": False})
     assert probe.wait_execution(lambda _: None, lambda *args, **kwargs: None, {}, "material", preview) == receipt
     for rows in [[{**row, "terminal_response": {**receipt, "plan_sha256": "wrong"}}], [row, row]]:
-        monkeypatch.setattr(probe, "proof", lambda _: {"rows": rows, "overflow": False})
+        monkeypatch.setattr(probe, "proof", lambda _, rows=rows: {"rows": rows, "overflow": False})
         with pytest.raises(AssertionError):
             probe.wait_execution(lambda _: None, lambda *args, **kwargs: None, {}, "material", preview)
 
 
 @pytest.mark.parametrize("synchronous_alert", [False, True])
 def test_owned_cancel_document_selection_confirms_its_guard_before_reader(synchronous_alert):
-    class Alert(Exception):
+    class AlertError(Exception):
         value = {"error": "unexpected alert open"}
     class UI:
         pending = False
@@ -200,7 +201,7 @@ def test_owned_cancel_document_selection_confirms_its_guard_before_reader(synchr
             assert "打开文档 owned.txt" in selector
             self.pending = True
             if synchronous_alert:
-                raise Alert()
+                raise AlertError()
         def accept_navigation_alert(self):
             assert self.pending
             self.pending = False
@@ -237,7 +238,7 @@ def test_cancel_journey_confirms_owned_material_draft_before_companion(monkeypat
             if label == "预览材料提问":
                 row = {"operation": "material_question", "preview": True,
                        "preview_response": preview}
-            elif label == "确认提问或查询原请求":
+            elif label == "确认发送本次提问":
                 row = {"operation": "material_question", "preview": False}
             else:
                 assert label == "取消材料提问"

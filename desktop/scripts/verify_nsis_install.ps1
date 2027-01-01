@@ -13,6 +13,7 @@ param(
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedCoreSha256,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedRuntimeManifestSha256,
     [switch]$GroupedOwnerLoop,
+    [switch]$VerifyInstalledViewports,
     [switch]$GroupedRunAi,
     [switch]$GroupedAuthoredIntervention,
     [switch]$RequireActualAiLoop,
@@ -20,6 +21,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($VerifyInstalledViewports -and (-not $RequireLocalPinnedIdentity -or -not $GroupedOwnerLoop -or -not $NativeToolsReceipt)) {
+    throw 'installed viewport verification requires local pinned identity and the grouped native driver journey'
+}
 if (($GroupedRunAi -or $GroupedAuthoredIntervention -or $RequireActualAiLoop) -and -not $GroupedOwnerLoop) {
     throw 'AI qualification switches require GroupedOwnerLoop'
 }
@@ -209,6 +213,27 @@ function Assert-LocalInstallerBinding {
     }
 }
 
+function Read-InstalledWebViewIdentity {
+    param([System.Diagnostics.Process]$Shell)
+    $member = 'runtime/webview2/msedgewebview2.exe'
+    $binding = $localPinned.members[$member]
+    if (-not $binding) { throw 'fixed WebView2 absent from the pinned package' }
+    $expected = Assert-LocalPinnedFile -Path (Join-Path $installRoot $member) -Sha256 $binding.sha256 -Bytes $binding.bytes
+    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($Shell.Id) AND Name = 'msedgewebview2.exe'")
+    if ($Shell.HasExited -or $children.Count -ne 1 -or $children[0].ExecutablePath -ine $expected -or
+        $children[0].CreationDate -lt $Shell.StartTime) {
+        throw 'installed shell did not start its pinned WebView2 runtime'
+    }
+    return [ordered]@{
+        status = 'PASS'
+        host_pid = $Shell.Id
+        webview_pid = $children[0].ProcessId
+        member = $member
+        sha256 = $binding.sha256
+        version = [Diagnostics.FileVersionInfo]::GetVersionInfo($expected).ProductVersion
+    }
+}
+
 function Read-InstalledLocalPinnedPayload {
     Assert-LocalInstallerBinding
     $root = [IO.Path]::GetFullPath($installRoot).TrimEnd('\')
@@ -371,30 +396,88 @@ function Get-ArcheAxisRegistryEntries {
     )
 }
 
-function Wait-ArcheAxisBackend {
-    param([System.Diagnostics.Process]$Shell)
+function Get-ArcheAxisCoreFailureCode {
+    # Only inspect a bounded log in this run's fresh profile. Never copy the
+    # launch document, paths, process command lines or raw Core output.
+    try {
+        if ($appDataExisted) { return 'UNTRUSTED_PROFILE' }
+        $folder = Get-Item -LiteralPath $appData -Force -ErrorAction SilentlyContinue
+        if (-not $folder) { return 'NO_PROFILE' }
+        if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { return 'UNTRUSTED_PROFILE' }
+        $file = Get-Item -LiteralPath (Join-Path $appData 'core-launch-failure.log') -Force -ErrorAction SilentlyContinue
+        if (-not $file) { return 'NO_LOG' }
+        if ($file.PSIsContainer -or $file.LinkType -or $file.Length -gt 65536) { return 'UNREAD_LOG' }
+        foreach ($line in [IO.File]::ReadLines($file.FullName)) {
+            if (-not $line.StartsWith('[core:stderr] ')) { continue }
+            switch -Regex ($line.Substring(14)) {
+                '^launch input timed out$' { return 'LAUNCH_INPUT_TIMEOUT' }
+                '^(launch input |invalid launch |unsupported launch protocol)' { return 'LAUNCH_INPUT_REJECTED' }
+                '^(invalid worker profile path|worker profile file missing|worker route script missing)$' { return 'WORKER_PROFILE' }
+                '^document check configuration unavailable$' { return 'DOCUMENT_CONFIGURATION' }
+                '^failed to initialize execution workspace$' { return 'WORKSPACE_INITIALIZATION' }
+                '^failed to open workspace$' { return 'WORKSPACE_OPEN' }
+                '^workspace identity unavailable$' { return 'WORKSPACE_IDENTITY' }
+                '^cannot bind ' { return 'LOOPBACK_BIND' }
+            }
+        }
+        return 'UNCLASSIFIED_LOG'
+    } catch { return 'UNREAD_LOG' }
+}
 
+function Write-ArcheAxisStartupFailure {
+    param([System.Collections.IDictionary]$Observation)
+    # Use the existing receipt.json evidence route. A failure is never an
+    # install-preflight or a completed lifecycle, even if the Core was seen.
+    $folder = New-Item -ItemType Directory -Path (Join-Path $evidenceDirectory 'startup-failure') -ErrorAction Stop
+    [ordered]@{
+        schema = 'archeaxis/installed-startup-failure/v1'
+        status = 'FAILED'
+        complete_lifecycle_verified = $false
+        source_commit = if ($RequireLocalPinnedIdentity) { $localPinned.identity.build_source.source_commit } else { $env:GITHUB_SHA }
+        installer_sha256 = (Get-FileHash -LiteralPath $Installer -Algorithm SHA256).Hash.ToLowerInvariant()
+        host_sha256 = $initialIdentity.host_sha256
+        core_sha256 = $initialIdentity.core_sha256
+        runtime_manifest_sha256 = $initialIdentity.runtime_manifest_sha256
+        observation = $Observation
+        core_failure_code = Get-ArcheAxisCoreFailureCode
+    } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $folder.FullName 'receipt.json') -Encoding utf8
+}
+
+function Wait-ArcheAxisBackend {
+    param([System.Diagnostics.Process]$Shell, [System.Collections.IDictionary]$Observation = @{})
+
+    $Observation.phase = 'core_discovery'
+    $Observation.discovery_errors = 0
+    $Observation.core_seen = $false
+    $Observation.listener_seen = $false
     # A cold first launch on a loaded CI runner (WebView2 start plus a large bundled
     # Python runtime) can exceed 40 s; the ceiling is raised so a slow start is not
     # reported as a broken install, while a backend that never listens still fails.
     for ($attempt = 0; $attempt -lt 320; $attempt++) {
         Start-Sleep -Milliseconds 250
         if ($Shell.HasExited) {
+            $Observation.host_exit_code = $Shell.ExitCode
             throw "desktop shell exited before readiness with $($Shell.ExitCode)"
         }
-        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($Shell.Id)" -ErrorAction SilentlyContinue |
+        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($Shell.Id)" -ErrorAction SilentlyContinue -ErrorVariable discoveryErrors |
             Where-Object { $_.ExecutablePath -eq $coreExecutable } |
             Select-Object -First 1
+        if ($discoveryErrors) { $Observation.discovery_errors++ }
         if (-not $child) {
             continue
         }
+        $Observation.core_seen = $true
+        $Observation.phase = 'core_listener'
         $listener = Get-NetTCPConnection -OwningProcess $child.ProcessId -State Listen -ErrorAction SilentlyContinue |
             Where-Object { $_.LocalAddress -eq '127.0.0.1' } |
             Select-Object -First 1
         if ($listener) {
+            $Observation.listener_seen = $true
+            $Observation.phase = 'workspace_binding'
             if ($child.CommandLine -notmatch [regex]::Escape($persistedDatabase)) {
                 throw 'installed Core did not open the expected user workspace'
             }
+            $Observation.phase = 'core_authentication'
             $response = Invoke-WebRequest "http://127.0.0.1:$($listener.LocalPort)/api/v1/system/version" -SkipHttpErrorCheck -TimeoutSec 5
             $failure = $response.Content | ConvertFrom-Json
             if ([int]$response.StatusCode -ne 401 -or $failure.code -ne 'AAK-AUTH-001') {
@@ -403,7 +486,7 @@ function Wait-ArcheAxisBackend {
             return [pscustomobject]@{ Child = $child; Listener = $listener }
         }
     }
-    throw "installed desktop backend did not become ready; shell children: [$(@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($Shell.Id)" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($_.ExecutablePath)" }) -join '; ')]; app data: [$(@(Get-ChildItem -LiteralPath $appData -ErrorAction SilentlyContinue | Select-Object -First 12 -ExpandProperty Name) -join ', ')]"
+    throw "installed desktop backend did not become ready; phase=$($Observation.phase) discovery_errors=$($Observation.discovery_errors)"
 }
 
 function New-ArcheAxisStartupPort {
@@ -500,7 +583,7 @@ assert Path(release.__file__).resolve().is_relative_to(root.resolve()), "release
 modules = [{"name": m.__name__, "path": m.__file__, "version": m.__version__} for m in (openpyxl, pptx)]
 assert all(Path(m["path"]).resolve().is_relative_to(root.resolve()) for m in modules), "engines came from outside installation"
 summary, capabilities = release.safe_release_summary(), release.effective_capabilities()
-assert summary["version"] == "0.6.14", "installed product version mismatch"
+assert summary["version"] == "0.1.0", "installed product version mismatch"
 if requirement == "local-pinned":
     identity_path, expected_identity_sha = Path(sys.argv[5]), sys.argv[6]
     raw = identity_path.read_bytes()
@@ -517,14 +600,15 @@ if requirement == "local-pinned":
                         "channel": frozen["release"]["channel"], "public": frozen["release"]["public"],
                         "source_commit": frozen["source"]["commit"]}
     assert summary == expected_summary and summary["public"] is False, "local runtime summary changed"
+    assert summary["status"] == "unreleased" and summary["channel"] == "beta", "expected a private beta"
     assert capabilities == frozen["capabilities"] and capabilities["public_installer"] != "available"
 elif requirement == "candidate":
-    assert summary["status"] == "qualified" and summary["tag"] == "v0.6.14" and summary["public"] is False
+    assert summary["status"] == "qualified" and summary["tag"] == "v0.1.0" and summary["public"] is False
     assert capabilities["public_installer"] != "available"
     if os.environ.get("GITHUB_SHA"):
         assert summary["source_commit"] == os.environ["GITHUB_SHA"], "candidate source SHA mismatch"
 elif requirement == "release":
-    assert summary["status"] == "released" and summary["tag"] == "v0.6.14" and summary["public"] is True
+    assert summary["status"] == "released" and summary["tag"] == "v0.1.0" and summary["public"] is True
     assert capabilities["public_installer"] == "available"
 record_path = data / "installer-core-readback.json"
 child = None
@@ -536,6 +620,9 @@ try:
         return body
     version = call("GET", "/api/v1/system/version")
     assert version["runtime"] == "archeaxis-api" and version["contract"] == "0.1.0-outline"
+    assert version["product"]["version"] == summary["version"], "Core product version mismatch"
+    if summary["status"] == "unreleased":
+        assert version["product"]["channel"] == summary["channel"], "Core and Worker channels differ"
     assert type(version["schema_version"]) is int and version["schema_version"] > 0
     assert version["launch_protocol"] == "archeaxis.desktop-launch/v2" and version["actor"] == "human"
     assert Path(version["workspace_db"]).samefile(data / "archeaxis.sqlite"), "Core version workspace_db does not identify the installed user database"
@@ -569,7 +656,7 @@ try:
         record_path.write_text(json.dumps(current, ensure_ascii=False), encoding="utf-8")
     else:
         assert current == saved, "installed Core persistent readback changed"
-    result = {"product_version": summary["version"], "runtime": version["runtime"], "schema_version": version["schema_version"],
+    result = {"product_version": summary["version"], "core_product": version["product"], "runtime": version["runtime"], "schema_version": version["schema_version"],
               "job_id": job, "mode": mode, "imports": modules, "profile_python": str(profile["python"]), "release": summary}
 finally:
     if child is not None:
@@ -688,11 +775,26 @@ try {
     if (-not $evidenceDirectory) {
         $evidenceDirectory = New-LifecycleEvidenceDirectory -Root ([IO.Path]::GetFullPath('.project-local/task-runtime/aaos01-webdriver'))
     }
-    $startupPort = New-ArcheAxisStartupPort
-    $activeShell = Start-ArcheAxisObservedShell -Executable $executable -Port $startupPort
-    $normal = Wait-ArcheAxisBackend -Shell $activeShell
-    $windowHandle = Wait-ArcheAxisWindow -Shell $activeShell
-    Wait-ArcheAxisFrontend -Shell $activeShell -Port $startupPort -Executable $executable -Receipt (Join-Path $evidenceDirectory 'frontend-startup/receipt.json')
+    $startup = [ordered]@{ phase = 'observer_port' }
+    try {
+        $startupPort = New-ArcheAxisStartupPort
+        $startup.phase = 'host_launch'
+        $activeShell = Start-ArcheAxisObservedShell -Executable $executable -Port $startupPort
+        $normal = Wait-ArcheAxisBackend -Shell $activeShell -Observation $startup
+        $startup.phase = 'visible_window'
+        $windowHandle = Wait-ArcheAxisWindow -Shell $activeShell
+        $startup.phase = 'frontend_ready'
+        Wait-ArcheAxisFrontend -Shell $activeShell -Port $startupPort -Executable $executable -Receipt (Join-Path $evidenceDirectory 'frontend-startup/receipt.json')
+        if ($VerifyInstalledViewports) {
+            $startup.phase = 'fixed_webview_readback'
+            Read-InstalledWebViewIdentity -Shell $activeShell | ConvertTo-Json -Depth 4 |
+                Set-Content -LiteralPath (Join-Path $evidenceDirectory 'fixed-webview-identity.json') -Encoding utf8
+        }
+    } catch {
+        try { Write-ArcheAxisStartupFailure -Observation $startup }
+        catch { Write-Warning 'Unable to persist installed startup failure diagnostics' }
+        throw
+    }
     Close-ArcheAxisShell -Shell $activeShell -WindowHandle $windowHandle -Context 'initial readback'
     Start-Sleep -Seconds 1
     if (Get-Process -Id $normal.Child.ProcessId -ErrorAction SilentlyContinue) {
@@ -741,6 +843,7 @@ try {
             # A separate fresh owned data root exercises the current grouped UI.
             # The probe retains explicit missing AI/Owner qualification; no bridge writes.
             $groupedAiArguments = @()
+            if ($VerifyInstalledViewports) { $groupedAiArguments += '--verify-installed-viewports' }
             if ($GroupedRunAi) { $groupedAiArguments += '--actual-model' }
             if ($GroupedAuthoredIntervention) { $groupedAiArguments += '--grouped-authored-intervention' }
             if ($RequireActualAiLoop) { $groupedAiArguments += '--require-actual-ai-loop' }
@@ -753,7 +856,12 @@ try {
         # Core/Node and a loopback stub, then read its saved scenes in the installed UI.
         if (-not $nativeTools -or -not $evidenceDirectory) { throw 'installed OpenMAIC UI requires the native driver and lifecycle evidence' }
         $probeReceipt = Join-Path $evidenceDirectory 'openmaic-installed.json'
-        python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --installed-openmaic-ui-receipt $probeReceipt
+        $sourceBinding = @()
+        if ($RequireLocalPinnedIdentity) {
+            Assert-LocalInstallerBinding
+            $sourceBinding = @('--installed-source-binding', $localPinned.identity_path, $localPinned.receipt.identity.sha256)
+        }
+        python -B scripts/probes/aaos01_tauri_webdriver_loop.py --host $executable --driver $nativeTools.driver --native-driver $nativeTools.native_driver --installer $Installer --installed-openmaic-ui-receipt $probeReceipt @sourceBinding
         if ($LASTEXITCODE -ne 0) { throw 'installed OpenMAIC generation, native scene reading and cold replay failed' }
     }
     $initialProof = Read-CoreCandidateProof -Mode seed
@@ -892,6 +1000,8 @@ try {
         core_sha256 = $initialIdentity.core_sha256
         runtime_manifest_sha256 = $initialIdentity.runtime_manifest_sha256
         product_version = $initialProof.product_version
+        product_channel = $initialProof.release.channel
+        core_product = $initialProof.core_product
         core_schema_version = $initialProof.schema_version
         persisted_job = $initialProof.job_id
         graceful_shutdown = $true

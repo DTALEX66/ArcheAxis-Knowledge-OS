@@ -24,7 +24,12 @@ describe("compact object navigation (SIMULATED shell)", () => {
 
   it("opens all four current object controls and closes before focusing each target", async () => {
     const user = userEvent.setup(); render(<App />);
-    for (const [label, region] of [["来源锚点", "anchors"], ["文档版本", "versions"], ["已保存文档", "documents"], ["来源原件", "sources"]]) {
+    for (const [label, region, route] of [
+      ["来源锚点", "anchors", "#space=library"],
+      ["文档版本", "versions", "#page=20"],
+      ["已保存文档", "documents", "#page=02"],
+      ["来源原件", "sources", "#page=02"],
+    ]) {
       const tools = screen.getByTitle("更多");
       if (!tools.closest("details")!.open) await user.click(tools);
       await user.click(screen.getByRole("button", { name: "全部页面，打开产品导航" }));
@@ -38,7 +43,8 @@ describe("compact object navigation (SIMULATED shell)", () => {
       expect(screen.queryByRole("dialog", { name: "产品导航" })).not.toBeInTheDocument();
       // Activation runs after the drawer's focus scope has released the page.
       await waitFor(() => expect(screen.getByRole("region", { name: region })).toHaveFocus());
-      expect(window.location.hash).toBe("#space=library");
+      expect(window.location.hash).toBe(route);
+      expect(document.querySelector("[data-current-page-id]")).toHaveAttribute("data-current-page-id",region==="versions"?"20":"02");
     }
   });
 

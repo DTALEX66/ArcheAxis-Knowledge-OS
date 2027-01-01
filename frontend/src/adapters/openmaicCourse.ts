@@ -90,6 +90,6 @@ export function parseOpenMaicCourse(bytes: Uint8Array): CourseImportDraft {
     return { title: sceneTitle, order: s.order as number, questions };
   });
   if (new Set(scenes.map(s => s.order)).size !== scenes.length) fail("$.scenes.order", "场景顺序重复");
-  return { title, scenes, report: ["参考答案由外部课件提供，尚未核验。", "题目与解析按文本呈现；未执行脚本、模型或网络请求。",
-    "课堂时间、风格与角色等元数据保留在原件；本视图不渲染或执行。", ...(agents.length ? [`已保全 ${agents.length} 个角色的原始元数据，未启用课堂角色。`] : [])] };
+  return { title, scenes, report: ["参考答案由外部课件提供，尚未核验。", "题目与解析以文字显示，不运行脚本，也不调用模型或联网。",
+    "课堂时间、风格与角色等原课件信息保留在原件中；本页不显示或运行它们。", ...(agents.length ? [`已保留 ${agents.length} 个角色的原始记录，未启用课堂角色。`] : [])] };
 }

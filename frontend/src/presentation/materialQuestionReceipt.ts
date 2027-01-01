@@ -1,3 +1,4 @@
+import {configuredDestination,materialNeedsAsync,materialConsented} from "../runtime/modelBinding";
 import {assertMaterialQuestionDto} from "../api/generated/material-question";
 import type {MaterialAnswerDto,MaterialContextProofDto,MaterialContextRequestDto,MaterialContextResultDto,MaterialQuestionPendingDto,MaterialQuestionPlanDto,MaterialQuestionRequestDto} from "../api/generated/material-question";
 import {readMachineFailureDiagnostics} from "../api/machineFailure";
@@ -43,20 +44,26 @@ export async function checkedMaterialText(value:unknown,body:MaterialContextRequ
 
 export async function boundMaterialPlan(plan:MaterialQuestionPlanDto,body:MaterialQuestionRequestDto,text:string,documentSource?:DocumentSource) {
   const config=body.model_configuration;
+  const purpose=body.model_purpose??"material";
   const expected={...body,preview:false,confirmed_plan_sha256:null};
   if(!sameValue(comparable(plan.request),comparable(expected)))throw Error("material plan identity");
   await boundContext(plan.context,body,text,documentSource);
-  const cloud=config?.profile.protocol==="openai-buffered";
+  const destination=configuredDestination(config),cloud=destination==="cloud",external=destination!=="local";
+  const endpoint=plan.destination_candidates[0];
+  const expectedScope=cloud?"single_confirmed_material_upload":destination==="self_hosted"?(endpoint.startsWith("http://")?"single_confirmed_unencrypted_private_upload":"single_confirmed_private_upload"):config?"configured_numeric_loopback_endpoint":"fixed_owned_local_worker";
   if((body.execution_mode==="async"&&!plan.workspace_id)||
-    (config&&(config.purpose!=="material"||body.model!==config.profile.model||
-      config.profile.endpoint!==plan.destination_candidates[0]||config.restore_epoch!==plan.restore_epoch||
+    (purpose==="research"&&!config)||
+    (config&&(config.purpose!==purpose||body.model!==config.profile.model||
+      config.profile.endpoint!==endpoint||config.restore_epoch!==plan.restore_epoch||
       (body.execution_mode==="async"&&config.workspace_id!==plan.workspace_id)))||
-    plan.destination!==(cloud?"PUBLIC_HTTPS":"LOCAL_LOOPBACK_ONLY")||
-    plan.selection_policy!==(config?"frozen_material_purpose_profile":"existing_owned_local_worker_probe")||
-    plan.network_scope!==(cloud?"single_confirmed_material_upload":config?"configured_numeric_loopback_endpoint":"fixed_owned_local_worker")||
-    (cloud?(!body.cloud_upload_confirmed||!body.cloud_unknown_cost_confirmed||body.execution_mode!=="async"||
-      plan.cost_status!=="UNKNOWN_EXPLICITLY_ACCEPTED"||!config.profile.endpoint.startsWith("https://")):
-      !/^http:\/\/(127\.0\.0\.1|\[::1\]):\d+(\/v1)?$/.test(plan.destination_candidates[0])))
+    plan.destination!==(cloud?"PUBLIC_HTTPS":external?"PRIVATE_NETWORK":"LOCAL_LOOPBACK_ONLY")||
+    plan.selection_policy!==(config?(purpose==="research"?"frozen_research_purpose_profile":"frozen_material_purpose_profile"):"existing_owned_local_worker_probe")||
+    plan.network_scope!==expectedScope||
+    ((purpose==="research"||materialNeedsAsync(config))&&body.execution_mode!=="async")||
+    !materialConsented(config,body.cloud_upload_confirmed,body.cloud_unknown_cost_confirmed)||
+    (cloud?(plan.cost_status!=="UNKNOWN_EXPLICITLY_ACCEPTED"||!endpoint.startsWith("https://")):
+     external?!/^https?:\/\/(?:[0-9]+(?:\.[0-9]+){3}|\[[0-9a-fA-F:]+\]):\d+(?:\/[A-Za-z0-9_-]+)*$/.test(endpoint):
+     !/^http:\/\/(127\.0\.0\.1|\[::1\]):\d+(?:\/[A-Za-z0-9_-]+)*$/.test(endpoint)))
     throw Error("material destination");
   return materialDigest(JSON.stringify(plan));
 }

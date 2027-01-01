@@ -8,50 +8,102 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
    Nested content, native fields and actual document/graph paper are not peers. */
 @media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
 html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
+  /* Fine physical boundary: one muted native border, one directional
+     sub-pixel glint, and the existing sampled blur/refraction. Leave the
+     semantic content edge and readable material fill independent. */
+  --sideglass-physical-edge:color-mix(in srgb,color-mix(in srgb,var(--commercial-edge) 76%,var(--aaos-control-border)) 64%,transparent);
+  --reader-sheet:color-mix(in srgb,var(--commercial-panel) 77%,var(--sideglass-cool));
+  --reader-paper:color-mix(in srgb,var(--reader-sheet) 84%,transparent);
+  --sideglass-fine-rim-inset:0px;
+  --sideglass-fine-rim-width:.95px;
+  --sideglass-film-opacity:.62;
+  --sideglass-pane-film-opacity:.52;
+  --sideglass-rim-light:linear-gradient(145deg,#ffffffb0 0%,#ffffff68 19%,#ffffff30 43%,#ffffff0e 67%,#ffffff38 86%,#ffffff60 100%);
+  --sideglass-directional-shadow:0 12px 28px -17px rgb(22 48 80 / calc(.37 * var(--sideglass-shadow-base) + .18 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(22 48 80 / calc(.18 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 2px #ffffff30;
+  --sideglass-small-shadow:0 5px 15px -10px rgb(32 58 89 / calc(.31 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff35;
+  --sideglass-selection-shadow:0 2px 6px -3px rgb(25 48 77 / calc(.22 * var(--sideglass-shadow-base) + .10 * var(--sideglass-shadow-boost))),inset 0 1px 1px #ffffff4d;
   --business-plane:linear-gradient(148deg,
     color-mix(in srgb,var(--commercial-panel) max(22%,calc(var(--sideglass-pane-a,79%) - 12%)),transparent) 0%,
     color-mix(in srgb,var(--sideglass-cool) max(22%,calc(var(--sideglass-pane-b,53%) - 5%)),transparent) 35%,
     color-mix(in srgb,var(--commercial-panel) max(22%,calc(var(--sideglass-pane-c,53%) - 4%)),transparent) 67%,
     color-mix(in srgb,var(--sideglass-cool) max(22%,calc(var(--sideglass-pane-d,69%) - 11%)),transparent) 100%);
-  --business-edge-shine:linear-gradient(132deg,#fffffff5 1%,#ffffffd9 12%,#ffffff74 28%,#ffffffb0 42%,#ffffff8f 54%,#ffffff45 70%,#ffffff72 83%,#ffffffc7 98%);
-  --business-edge-groove:inset 0 1px 1px #ffffffd9,inset 1px 2px 2px #526f9b80,inset 2px 4px 5px #ffffff67,inset -1px -2px 2px #7795c04d,inset 0 -1px 1px #ffffff62;
+  --business-edge-shine:var(--sideglass-rim-light);
   --business-control-plane:linear-gradient(131deg,color-mix(in srgb,var(--commercial-panel) 66%,transparent),color-mix(in srgb,var(--sideglass-cool) 34%,transparent) 54%,color-mix(in srgb,var(--commercial-panel) 51%,transparent));
-  --business-control-edge:color-mix(in srgb,var(--sideglass-edge) 76%,var(--commercial-edge));
-  --business-control-glint:inset 0 1px 1px #ffffffbd,inset 0 -1px 1px #ffffff66,0 1px 4px #29456b13;
+  --business-control-edge:color-mix(in srgb,var(--commercial-edge) 56%,var(--aaos-control-border));
+  --business-control-glint:inset 0 1px 1px #ffffff38,0 2px 5px -3px rgb(41 69 107 / calc(.17 * var(--sideglass-shadow-base) + .08 * var(--sideglass-shadow-boost)));
   --sideglass-business-control:var(--business-control-plane);
-  --business-glass-shadow:0 6px 18px #183f731b,0 2px 5px #0d285e15,inset 0 0 0 1px #ffffffb0;
+  --business-glass-shadow:var(--sideglass-directional-shadow);
 }
 html[data-aaos-theme=black][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
-  --business-edge-shine:linear-gradient(132deg,#e5f2ffd9 1%,#9cb6d59c 12%,#abc9ee35 28%,#c3daf096 42%,#d4e7ff80 54%,#81a0c22b 70%,#a3c4e854 83%,#dfedff96 98%);
-  --business-edge-groove:inset 0 1px 1px #d7e8f6b5,inset 2px 2px 3px #071422df,inset 0 4px 4px #b1d5f950,inset -2px -2px 2px #192e4bb5,inset 0 -1px 2px #a7d6ff66;
-  --business-control-glint:inset 0 1px 1px #b8d8fa57,inset 0 -1px 1px #07192b9c,0 1px 4px #0003;
-  --business-glass-shadow:0 7px 22px -9px #0009,inset 0 0 0 1px #a4c4e663;
+  --sideglass-rim-light:linear-gradient(145deg,#e5f2ff7c 0%,#c6d9ed48 22%,#b5cbe325 44%,#b2cce210 68%,#c3dbf135 87%,#e0efff50 100%);
+  --sideglass-directional-shadow:0 14px 30px -18px rgb(0 0 0 / calc(.65 * var(--sideglass-shadow-base) + .23 * var(--sideglass-shadow-boost))),0 3px 7px -5px rgb(0 0 0 / calc(.32 * var(--sideglass-shadow-base) + .12 * var(--sideglass-shadow-boost))),inset 0 1px 2px #b9d8f023;
+  --sideglass-small-shadow:0 6px 16px -10px rgb(0 0 0 / calc(.55 * var(--sideglass-shadow-base) + .22 * var(--sideglass-shadow-boost))),inset 0 1px 1px #c4d9ed21;
+  --sideglass-selection-shadow:0 2px 6px -3px rgb(0 0 0 / calc(.41 * var(--sideglass-shadow-base) + .15 * var(--sideglass-shadow-boost))),inset 0 1px 1px #b8d8f033;
+  --business-control-glint:inset 0 1px 1px #b8d8fa24,0 2px 5px -3px rgb(0 0 0 / calc(.28 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost)));
+}
+/* Ordinary controls inherit their resolved fill from html; overriding the
+   sideglass colour on a child shell cannot undo the earlier accent mix.
+   Recompute only this default-dark, non-semantic control material, keeping
+   its original opacity, edge, shadow geometry and user colour choices. */
+html[data-aaos-theme=black][data-aaos-neutral-dark-business][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
+  --business-control-plane:linear-gradient(131deg,color-mix(in srgb,var(--commercial-panel) 66%,transparent),color-mix(in srgb,color-mix(in srgb,var(--commercial-panel) 97%,var(--aaos-text)) 34%,transparent) 54%,color-mix(in srgb,var(--commercial-panel) 51%,transparent));
+  --business-control-glint:inset 0 1px 1px #ffffff24,0 2px 5px -3px rgb(0 0 0 / calc(.28 * var(--sideglass-shadow-base) + .16 * var(--sideglass-shadow-boost)));
 }
 html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  /* The actual controls/rails retain their geometry and genuine selected
+     feedback. Only optical owners receive the refined physical boundary;
+     list separators, paper, native inputs and focus outlines stay semantic. */
+  & :is([data-sideglass-rim],.sideglass-stage-body,[data-sideglass-stage-header],[data-workbench-pane],.sideglass-appearance-pane,.sideglass-intent > .home-search-bar,.sideglass-dock-toggle):not(:focus-visible,[data-variant=primary],[data-variant=danger]) {
+    border-color:var(--sideglass-physical-edge);
+  }
+  & [data-sideglass-rim=edge] > .optical-film {opacity:var(--sideglass-film-opacity)}
+  & :is(.sideglass-stage-body,[data-workbench-pane],.sideglass-appearance-pane) > .optical-film {opacity:var(--sideglass-pane-film-opacity)}
+  & .sideglass-stage-body::before,
+  & [data-sideglass-managed-rail]:is(.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail,.desk-rail)::before {display:none}
+  /* The actual aria-hidden selection is not a second glass card. Match the
+     legacy stock selector specificity, rather than leaving its bright
+     inner/outer shadows and outline stacked on our physical edge. Real
+     button focus and selected ink are owned by the interactive controls. */
+  & :is(.fusion-header .tide-areas,.aaos-secondary-rail,.tide-section-rail,.aaos-tabs-rail) > .aaos-nav-lens[aria-hidden=true]:is([data-optic],[data-live-backdrop]) {
+    outline:none;box-shadow:var(--sideglass-selection-shadow);
+    border-color:var(--sideglass-physical-edge);
+    &::after {display:none}
+    &[data-live-backdrop=creativoma] > span {box-shadow:none}
+  }
+  & :is(.aaos-gc-selected-lens,.aaos-gc-thumb) {box-shadow:var(--sideglass-selection-shadow);border-color:var(--sideglass-physical-edge)}
+  & :is(.aaos-gc-selected-lens,.aaos-gc-thumb)[data-sideglass-rim]::after {display:none}
+  /* These real/preview search and navigation owners have a more specific
+     earlier white native border. Use the same subtle honest edge, without
+     changing the control fill, focus ring, geometry or any source-paper. */
+  & .orbit-workbench[data-tide-desk] .sideglass-intent > .home-search-bar:not(:focus-within) {
+    border-color:var(--sideglass-physical-edge);
+  }
+  & .appearance-sample :is(.appearance-sample-sidebar,.appearance-sample-header,.appearance-sample-search) {
+    border-color:var(--sideglass-physical-edge);
+  }
+  & .appearance-sample-rim {opacity:var(--sideglass-film-opacity)}
+  & :is(.appearance-sample-recent,.appearance-sample-plan) > .appearance-sample-rim {opacity:var(--sideglass-pane-film-opacity)}
   /* Marked primary React pane, independent existing business peer, or the
      single existing P13 idle owner; no extra frame on inner contained cards. */
   & .space-view[data-space-page] [data-business-glass-frame="peer"]:not(.stitch-settings-general),
   & .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"]:not([hidden]),
-  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) .tide-ai-overview {
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) > .stitch-ai-asset-workspace:not([hidden]) {
     position:relative;isolation:isolate;
     background:var(--business-plane);
-    border-color:var(--sideglass-edge);
+    border-color:var(--sideglass-physical-edge);
     box-shadow:var(--business-glass-shadow);
     backdrop-filter:var(--workbench-filter);
     &::after {
-      content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.9px;pointer-events:none;
+      content:"";position:absolute;inset:var(--sideglass-fine-rim-inset);border-radius:inherit;padding:var(--sideglass-fine-rim-width);pointer-events:none;
       background:var(--business-edge-shine);
       mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
       z-index:3;
     }
     /* Keep the decorative rim inside the preview's scrollable area. On
        Windows an extra pixel can summon both scrollbars and resize the sample. */
-    &.aaos-appearance-preview::after {inset:0}
-    &::before {
-      content:"";position:absolute;inset:2px;border-radius:inherit;pointer-events:none;
-      box-shadow:var(--business-edge-groove);z-index:2;
-    }
-    & > .optical-film {opacity:.86}
+    &.aaos-appearance-preview::after,&.stitch-ai-asset-workspace::after {inset:0}
+    &::before {display:none}
+    & > .optical-film {opacity:var(--sideglass-pane-film-opacity)}
   }
   /* Selected history has one real outer business glass frame. Its existing
      overflow owner stays intact; keep the shared highlight just inside its
@@ -59,14 +111,15 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
      optical ring; actual version paper and DOM scroll/focus remain unchanged. */
   & .space-view[data-space-page="20"] .stitch-history-page > .stitch-reader-page[data-stitch-library="history"][data-reader-layout="split"]:not([hidden]) {
     &::after {inset:0}
-    & > .stitch-reader-workspace > .stitch-reader-details:not([hidden]) {
+    & > .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details):not([hidden]) {
       background:var(--sideglass-contained-panel,var(--commercial-panel));border-color:var(--sideglass-edge,var(--commercial-edge));box-shadow:none;
     }
   }
-  /* Preserve the established dense P03 independent reader inspector
-     contrast (material itself remains real glass). */
-  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace .stitch-reader-details[data-business-glass-frame="peer"] {
-    background:var(--sideglass-plane);
+  /* Both reader columns use the same readable glass.
+     Actual prose and original content keep a dedicated quiet plane. */
+  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
+    background:var(--business-plane);
+    border-color:var(--sideglass-physical-edge);
   }
   /* Shared idle P13 already owns a single outer surface; never double ring. */
   & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-main > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-queue > .tide-asset-rows:empty):has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview > .tide-ai-asset-inspector > [data-business-scroll-owner="ai-asset-pane"] > .tide-ai-selection > .tide-ai-empty):not(:has(> .stitch-ai-object-pane:not([hidden]) > .tide-ai-overview :is(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-grant-draft-status,.tide-ai-grant .tide-ai-feedback:not(:empty),.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"]))) .tide-ai-overview > :is(.tide-ai-asset-main,.tide-ai-asset-inspector) {
@@ -82,7 +135,7 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   /* Same ordinary business-control family as shell.css; never recolor
      semantic primaries, destructive/ghost states, workspace navigation,
      document paper, actual inputs, chart/graph/lesson internal controls. */
-  & .space-view[data-space-page] :is(button,[role=button],.aaos-choice-trigger):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .tide-section-rail *, .aaos-tabs-rail *, .desk-rail *, .aaos-dialog-content *, .capability-directory.capability-center-list > li > button, .fusion-window-tools *,
+  & .space-view[data-space-page] :is(button,[role=button],.aaos-choice-trigger):not(:where(.aaos-secondary-rail *, .aaos-page-rail *, .tide-section-rail *, .aaos-tabs-rail *, .desk-rail *, .aaos-dialog-content *, .capability-directory.capability-center-list > li > button, .resource-card > button, .fusion-window-tools *,
       .fusion-classroom *, .aaos-gc-segments *, .aaos-gc-segment, .tide-switch *, .stitch-ai-object-switcher [role=group] *, .tide-original-scroll *, .research-original-view *, .stitch-reader-spread *,
       .expression-viewport *, .relation-graph *, .tide-primary,.orbit-primary,.stitch-library-primary,
       .stitch-workbench-primary,.learning-primary,.learning-path-primary,.course-check-answer,.course-submit-answer,
@@ -92,6 +145,15 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
     box-shadow:var(--business-control-glint);
     border-radius:max(12px,var(--aaos-radius-control,12px));
   }
+  /* Reference drawers are peers of the business workplane, outside
+     .space-view. Their ordinary AaosButton controls need the same material. */
+  & .fusion-reference > .inspector .aaos-button[data-variant=secondary] {
+    background:var(--business-control-plane);color:var(--commercial-fg);
+    border-color:var(--business-control-edge);box-shadow:var(--business-control-glint);
+    border-radius:max(12px,var(--aaos-radius-control,12px));
+  }
+  & .fusion-reference > .inspector .aaos-button[data-variant=secondary]:hover:not(:disabled),
+  & .fusion-reference > .inspector .aaos-button[data-variant=secondary]:focus-visible {border-color:var(--aaos-focus)}
   & .space-view[data-space-page] :is(.aaos-toolbar,.aaos-page-actions,.appearance-actions)
       button:not(:where(.primary,.tide-primary,.orbit-primary,.stitch-library-primary,.stitch-workbench-primary,
       .learning-primary,.learning-path-primary,.aaos-gc-segments *,.aaos-gc-segment,.tide-switch *,.stitch-ai-object-switcher [role=group] *,[data-variant=primary],[data-variant=danger],[data-variant=ghost],
@@ -103,17 +165,17 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
       .stitch-reader-spread *, .expression-viewport *, .relation-graph *)):hover:not(:disabled) {
     border-color:var(--aaos-focus);
   }
-  & .space-view[data-space-page="16"] #exchange-original > .exchange-card:first-child > :is(.exchange-first-steps,.exchange-folder-import) {
+  & .space-view[data-space-page="16"] #exchange-original > .exchange-card:first-child > :is(.exchange-first-steps,.exchange-folder-import,.mobile-materials) {
     background:var(--business-control-plane);border-color:var(--business-control-edge);
     box-shadow:var(--business-control-glint);
   }
   /* Existing standalone sticky command strips are a small optical control,
      distinct from an outer reading pane. Keep prior sticky positioning. */
-  & .space-view:is([data-space-page="16"],[data-space-page="17"],[data-space-page="18"]) [data-sideglass-stage-header][data-sideglass-compact-header] {
+  & .space-view:is([data-space-page="17"],[data-space-page="18"]) [data-sideglass-stage-header][data-sideglass-compact-header] {
     background:var(--business-control-plane);box-shadow:var(--business-control-glint);
     backdrop-filter:blur(var(--sideglass-control-blur,19px)) saturate(143%);
     &::after {
-      display:block;content:"";position:absolute;inset:0;border-radius:inherit;padding:1.25px;
+      display:block;content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--sideglass-fine-rim-width);
       background:var(--business-edge-shine);pointer-events:none;
       mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
     }
@@ -121,11 +183,11 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
   /* Recessed readable fields are not optical buttons. Keep strong ink,
      existing exact geometry, required/native values and focus semantics. */
   & .space-view[data-space-page] :is(input:not([type]),input[type=text],input[type=search],input[type=number],input[type=email],input[type=url],input[type=password],select,textarea):not(:where(.aaos-dialog-content *, .fusion-classroom *, .tide-original-scroll *, .research-original-view *,
-       .stitch-reader-spread *, .expression-viewport *, .relation-graph *,[disabled],[aria-invalid=true])) {
-    background:color-mix(in srgb,var(--commercial-panel) 83%,transparent);
+       .stitch-reader-spread *, .expression-viewport *, .relation-graph *, .resource-search > input,[disabled],[aria-invalid=true])) {
+    background:color-mix(in srgb,var(--commercial-panel) 62%,transparent);
     border-color:color-mix(in srgb,var(--commercial-edge) 53%,var(--sideglass-edge));
     border-radius:max(12px,var(--aaos-radius-control,12px));
-    box-shadow:inset 0 1px 3px #203c5a25,inset 0 -1px 1px #ffffff5c;
+    box-shadow:inset 0 1px 2px #203c5a17,inset 0 -1px 1px #ffffff40;
     &:focus-visible {border-color:var(--aaos-focus)}
   }
 }
@@ -183,8 +245,30 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
 .space-view[data-space-page="02"] .stitch-library-browser[data-sideglass-dock-frame] {
  & .sideglass-library-body > .stitch-library-results {scroll-padding-block-start:60px;padding-block-start:0}
+ /* The original directory has a fixed page size. Keep its search and pager
+    outside the scrolling rows, including when the last page is short. */
+ & .sideglass-library-body > .stitch-library-results[data-section=sources] {
+   display:flex;flex-direction:column;align-items:stretch;gap:10px;
+   padding:12px 16px;scrollbar-gutter:auto;scroll-padding-block:8px;
+   & > :not(.stitch-document-cards,.original-directory-empty) {flex:none}
+   & > header {position:static;background:none;box-shadow:none;backdrop-filter:none;padding:2px 4px 8px;border-radius:0}
+   & > .stitch-library-filters {margin:0;padding-inline:4px;align-items:flex-end}
+   & > .stitch-document-cards {
+     flex:1 1 0;min-height:100px;overflow:auto;overscroll-behavior:contain;margin:0;
+     scrollbar-gutter:stable;scroll-padding-block:8px;align-content:start;scrollbar-width:thin;
+     &:empty {display:none}
+   }
+   & > .exchange-result-actions {border-top:1px solid var(--aaos-control-border);padding-top:10px;justify-content:flex-end}
+   & .original-directory-empty {
+     margin:auto;display:grid;justify-items:center;gap:8px;text-align:center;color:var(--aaos-muted);
+     & p {margin:0;font-size:var(--ax-text-ui);color:var(--aaos-text)}
+   }
+ }
  & .sideglass-library-body > .stitch-library-results > header {
-   position:sticky;inset-block-start:0;z-index:3;border-radius:10px;padding-block:8px;
+   position:sticky;inset-block-start:0;z-index:3;border-radius:10px;padding:8px 12px;
+   align-items:center;gap:10px;
+   & > h3 {margin:0}
+   & + p[role=status] {margin:8px 0 6px;padding-inline:12px;font-size:var(--ax-text-ui);line-height:1.6}
  }
 }
 }
@@ -244,13 +328,74 @@ html[data-aaos-theme]:is([data-aaos-surface-style=classic-flat],[data-sideglass-
    The P03 alias preserves specificity of the historical split-reader CSS. */
 html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
   & .space-view[data-space-page] [data-business-glass-frame="peer"]:not([hidden]):has(> [data-business-scroll-owner]),
-  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > .stitch-reader-details[data-business-glass-frame="peer"]:not([hidden]) {
-    display:flex;flex-direction:column;min-block-size:0;padding:0;overflow:clip;scrollbar-gutter:auto;
+  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"]:not([hidden]) {
+    display:flex;flex-direction:column;min-block-size:0;padding:var(--business-frame-padding,0px);overflow:clip;scrollbar-gutter:auto;
     & > [data-business-scroll-owner]:not([hidden]) {
       box-sizing:border-box;flex:1 1 auto;min-block-size:0;min-inline-size:0;max-block-size:100%;
       padding:var(--business-scroll-padding,clamp(12px,1.25vw,20px));overflow:auto;overscroll-behavior:contain;
       scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding-block:16px;
+      /* The stacked AI panels share the outer vertical scroll. A short pane
+         must pass the wheel through, including when it has no overflow. */
+      @container content (max-width:1130px) {
+        &[data-business-scroll-owner="ai-asset-pane"] {overscroll-behavior-y:auto}
+      }
+      /* During document conflict recovery, keep Tab and Shift+Tab between the
+         sticky toolbar and the multi-line alert, including long document titles. */
+      &[data-business-scroll-owner="reader-body"]:has(.document-editor > section + .document-save-status[role=alert]) {
+        scroll-padding-block:64px calc(3lh + 24px);
+      }
       & :is(h3,h4,summary,button,input,textarea,select) {scroll-margin-block:12px}
+    }
+  }
+  /* P03's physical inset belongs to the same shared frame owner in both
+     materials. The inner scroll only adds a small safe tail; no second
+     stylesheet races the frame padding or consumes the inset. */
+  & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"] .stitch-reader-workspace > :is(.stitch-reader-spread,.stitch-reader-details)[data-business-glass-frame="peer"] {
+    --business-frame-padding:clamp(12px,1.25vw,20px);
+    --business-scroll-padding:0 4px 8px 0;
+    /* Keep the sticky editor tools out of the caret's reveal area. */
+    & > [data-business-scroll-owner="reader-body"]:not([hidden]) {scroll-padding-block-start:64px}
+  }
+  /* The default inspector fits the three short facts and closed disclosures.
+     Long values, tags, versions and open panels stay in the same scrollport. */
+  & .space-view[data-space-page="03"] .stitch-reader-details > [data-business-scroll-owner="reader-inspector"]:not(.reader-study-pane) {
+    --business-scroll-padding:2px 6px 16px 4px;
+    & > [data-document-properties] {
+      margin:0 0 8px;
+      & > div {display:grid;grid-template-columns:minmax(0,5.5em) minmax(0,1fr);gap:8px;padding-block:5px}
+      & dd {margin:0;overflow-wrap:anywhere}
+    }
+    & > .saved-document-metadata {margin-block:8px}
+    /* Only compact empty states share a row. Real tags and citations keep
+       their full width, and enlarged text can wrap without clipping. */
+    & > .saved-document-metadata:has(> .document-tag-chips > p:only-child),
+    & > [data-section="anchors"]:has(> p.muted:last-child) {
+      display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;
+      & > :is(h4,p,.document-tag-chips) {margin-block:0}
+      & > :is(details,[role="status"]) {flex:1 0 100%;min-inline-size:0}
+    }
+    & > details {margin-block:0;padding-block:0}
+    & > details > summary,& > .saved-document-metadata > details > summary {
+      box-sizing:border-box;min-block-size:36px;padding-block:7px;line-height:1.55;
+    }
+    & > details[open] {padding-block-end:10px}
+    & > [data-section="anchors"] {margin-block:6px}
+    & > button {margin-block-end:8px}
+  }
+  & .space-view[data-space-page="03"] .stitch-reader-spread[data-business-glass-frame="peer"] {
+    flex-wrap:nowrap;
+    & > .stitch-reader-body {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;grid-auto-rows:max-content}
+    & > .stitch-reader-body > .reader-source-tools {min-width:0}
+    /* The editable body and its fixed original share one physical frame.
+       Scrolling a long draft must not scroll its evidence out of view. */
+    &[data-original-open=true] {gap:clamp(10px,1vw,18px)}
+    &[data-original-open=true] > [data-business-scroll-owner] {flex:1 1 0;min-inline-size:0;align-self:stretch}
+  }
+  @container content (min-width:960px) {
+    & .space-view[data-space-page="03"] .stitch-reader-page[data-stitch-library="reader"]
+      .stitch-reader-workspace > .stitch-reader-spread[data-business-glass-frame="peer"][data-original-open=true]:not([hidden]) {
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
+      align-content:stretch;align-items:stretch;
     }
   }
   & .space-view[data-space-page="13"] .tide-ai-overview > :is(.tide-ai-asset-main,.tide-ai-asset-inspector) {
@@ -259,7 +404,20 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       display:grid;grid-auto-rows:max-content;gap:clamp(12px,1.5vw,22px);align-content:start;
     }
   }
-  & .space-view[data-space-page="16"] .stitch-exchange-workspace > details.exchange-card {margin-block-start:12px}
+  /* The existing left peer owns the workspace commands. Narrow peers wrap
+     real controls; the original queue/editor body is the only scroll. */
+  & .space-view[data-space-page="13"] .tide-ai-overview > .tide-ai-asset-main:has(> .tide-ai-assets-header) {
+    gap:0;
+    & > .tide-ai-assets-header {
+      flex:0 0 auto;min-inline-size:0;max-inline-size:100%;margin:0;
+      padding:clamp(16px,1.4vw,24px) calc(30px + var(--aaos-advanced-content-padding-delta,0px)) 8px;
+      & .aaos-page-heading,& .aaos-page-actions {min-inline-size:0;max-inline-size:100%;flex-wrap:wrap}
+      & .aaos-page-actions {justify-content:flex-start;gap:6px}
+      & .stitch-ai-object-switcher,& .stitch-ai-object-switcher [role=group] {min-inline-size:0;max-inline-size:100%;flex-wrap:wrap}
+      & .stitch-ai-object-switcher > details {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+    }
+    & > [data-business-scroll-owner="ai-asset-pane"] {padding-block-start:12px}
+  }
 }
 
 /* The genuinely empty P13 overview keeps one frame, not two nested
@@ -314,7 +472,14 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
  & > .aaos-page-content {min-block-size:0;block-size:100%;max-block-size:100%;overflow:clip}
  & > .aaos-page-content > .sideglass-stage-body {
   display:flex;flex-direction:column;min-block-size:0;block-size:100%;max-block-size:100%;overflow:clip;
-  & > .aaos-page-header {flex:0 0 auto}
+  /* The actual content owners below now scroll independently. The
+     existing in-frame title does not need a second opaque sticky slab. */
+  & > .aaos-page-header[data-sideglass-compact-header] {
+    flex:0 0 auto;position:relative;inset-block-start:auto;isolation:auto;
+    background:transparent;backdrop-filter:none;box-shadow:none;border:0;border-radius:0;
+    padding:2px 0 8px;
+    &::after {display:none}
+  }
   & > .stitch-capability-space {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:clip;
    & > [role="tabpanel"]:not([hidden]) {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:clip;
     & > [data-section="catalog"] {display:flex;flex-direction:column;flex:1 1 0;min-block-size:0;min-inline-size:0;overflow:clip;
@@ -328,6 +493,7 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
   }
   & > .capability-health {flex:0 1 auto;min-block-size:0;max-block-size:25%;overflow:auto;overscroll-behavior:contain}
  }
+
 }
 }
 @media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
@@ -353,6 +519,21 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
     background:var(--sideglass-contained-panel);border:1px solid var(--sideglass-edge);
     border-radius:var(--aaos-radius-control,12px);box-shadow:none;
   }
+  /* The saved course is one selectable list row, not a paper card with a
+     second floating toolbar button. Keep the existing row and its target;
+     reuse the same contained material and selected accent as evidence lists. */
+  & .space-view[data-space-page="07"] .fusion-learning .learning-directory > .stitch-learning-course-list > li {
+    background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge);box-shadow:none;
+    &:hover {border-color:var(--aaos-focus)}
+    &[data-selected="true"] {
+      border-color:var(--aaos-primary);background:linear-gradient(color-mix(in srgb,var(--aaos-primary) 8%,transparent),color-mix(in srgb,var(--aaos-primary) 8%,transparent)),var(--sideglass-contained-panel);
+    }
+    & > button {
+      background:transparent;border-color:transparent;box-shadow:none;
+      &:hover:not(:disabled) {background:color-mix(in srgb,var(--commercial-panel) 18%,transparent);border-color:transparent;box-shadow:none}
+      &:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:3px}
+    }
+  }
 }
 }
 
@@ -362,4 +543,370 @@ html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-sol
 }
 .tide-ai-peer-scroll[data-business-scroll-owner="ai-asset-pane"]:focus-visible {
   outline:2px solid var(--ring);outline-offset:-3px;
+}
+
+
+/* Fixed reference: keep the existing host as the physical frame and its
+   existing reader as the scroll owner, so the optical rim cannot scroll away.
+   Stacked small windows still use the existing outer desk scroll. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.fusion-reference[data-pinned-reference-host="true"]:is([data-workspace-reference-layout="overlay"],[data-workspace-reference-layout="split"]) {
+  display:flex;flex-direction:column;isolation:isolate;overflow:clip;
+  & > .ui-pinned-reference {
+    flex:1 1 auto;min-block-size:0;max-block-size:100%;overflow:auto;
+    overscroll-behavior:contain;scrollbar-gutter:stable;scroll-padding-block:12px;
+  }
+}
+
+/* Fixed references use a single quiet surface behind prose. The header
+   stays independently legible. Overlay has a high-coverage tinted veil
+   to prevent underlying toolbar/document text from competing with the reader. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .fusion-reference[data-pinned-reference-host="true"]:is([data-workspace-reference-layout="overlay"],[data-workspace-reference-layout="split"]) {
+    background:var(--business-plane);border-color:var(--sideglass-physical-edge);
+    box-shadow:var(--business-glass-shadow);backdrop-filter:var(--workbench-filter);
+    isolation:isolate;
+    &::after {
+      content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--sideglass-fine-rim-width);
+      pointer-events:none;background:var(--business-edge-shine);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;z-index:3;
+    }
+    &::before {display:none}
+    &[data-workspace-reference-layout="overlay"] {
+      background:linear-gradient(145deg,color-mix(in srgb,var(--commercial-panel) 83%,transparent),color-mix(in srgb,var(--sideglass-cool) 76%,transparent)),var(--business-plane);
+    }
+    & > .ui-pinned-reference > header {
+      background:var(--business-control-plane),color-mix(in srgb,var(--commercial-panel) 76%,transparent);
+      border-bottom-color:var(--sideglass-edge);border-radius:12px 12px 0 0;
+      backdrop-filter:var(--workbench-filter);
+      padding-inline:8px;
+    }
+    & > .ui-pinned-reference > :is(button,.raw-receipt):not(:disabled),
+    & > .ui-pinned-reference > header > button:not(:disabled) {
+      background:var(--business-control-plane);color:var(--commercial-fg);
+      border-color:var(--business-control-edge);box-shadow:var(--business-control-glint);
+      border-radius:max(12px,var(--aaos-radius-control,12px));
+    }
+    & > .ui-pinned-reference > header > button:not(:disabled) {border-radius:999px}
+  }
+}
+
+
+/* P05: the comparison sources and authored field diff are business cards,
+   not original reading paper. One contained layer, no opaque pair wrapper.
+   The genuine original preview stays in its existing reading material. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  /* Public search and its metadata/comparison results are contained
+     business controls, not fixed source paper. Preserve selection cues. */
+  & .space-view[data-space-page="05"] .research-editor .research-public-disclosure :is(.public-research-panel,.public-research-results > li > article,.public-research-comparison > article) {
+    background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge);box-shadow:none;
+  }
+  & .space-view[data-space-page="05"] .research-editor .research-public-disclosure .public-research-results > li[data-selected="true"] > article {
+    border-color:var(--aaos-primary);
+  }
+  & .space-view[data-space-page="05"] .research-editor .orbit-research :is(.orbit-pair,.orbit-diff) {
+    background:transparent;border-color:transparent;box-shadow:none;
+    & > article {background:var(--sideglass-contained-panel);border-color:var(--sideglass-edge);box-shadow:none}
+  }
+  & .space-view[data-space-page="05"] .research-editor .orbit-research > .orbit-pair > article > button {
+    background:transparent;border-color:transparent;box-shadow:none;
+    &:hover:not(:disabled) {background:color-mix(in srgb,var(--commercial-panel) 18%,transparent);border-color:transparent;box-shadow:none}
+    &:focus-visible {outline:2px solid var(--aaos-focus);outline-offset:2px}
+  }
+  & .space-view[data-space-page="05"] .research-related-materials .tide-original-scroll > ul > li > button:hover:not(:disabled) {
+    background:color-mix(in srgb,var(--commercial-panel) 18%,transparent);box-shadow:none;
+  }
+}
+}
+/* A fixed source's readable filename may wrap in the shared narrow comparison
+   card. Flat/solid/glass use exactly the same layout and source controls. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view[data-space-page="05"] .research-editor .orbit-research > .orbit-pair > article > button > span > :is(b,small) {
+  white-space:normal;overflow-wrap:anywhere;text-overflow:clip;
+}
+
+
+/* V14: the selected authored teaching record is a contained business
+   card, not fixed source paper. Keep neutral status semantics and preserve
+   alert/error/diagnostic text, layout, and controls. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+    & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])
+      .sideglass-teaching-body .stitch-teaching-selected > article,
+    & .space-view[data-space-page]:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"])
+      .sideglass-teaching-body .stitch-teaching-message[role="status"] {
+      background:var(--sideglass-contained-panel,var(--commercial-panel));
+      border-color:var(--sideglass-edge);box-shadow:none;backdrop-filter:none;
+      border-radius:max(12px,var(--aaos-radius-control,12px));
+    }
+    /* Same existing control family as ordinary buttons, with a persistent
+       selected ring and weight. Keep aria-pressed, keyboard focus and
+       original disabled semantics; no new segmented-control wrapper. */
+    & .space-view[data-space-page="22"] .machine-receipts-heading [role="group"] > button:not(:disabled) {
+      border-radius:999px;
+      &[aria-pressed="true"] {
+        background:var(--sideglass-control);border-color:var(--aaos-primary);
+        box-shadow:var(--business-control-glint);color:var(--commercial-fg);font-weight:650;
+      }
+    }
+  }
+}
+
+/* A real practice list already ends with the shared queue rule. The
+   following collapsed disclosure is intrinsically sized; its own extra
+   border appeared as an isolated short line. Keep the queue rule and
+   disclosure touch target exactly as-is. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+.space-view:is([data-space-page="11"],[data-space-page="12"]) .practice-start > .learning-path-queue + .practice-tools {
+  border-block-start:0;
+}
+
+/* Body-portaled material owners use the same fine boundary. An explicit
+   clearer-edge setting still strengthens the native border, not the bevel. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) {
+  & .aaos-dialog-content[data-glass-surface="floating"] {
+    border-color:var(--sideglass-physical-edge);box-shadow:var(--sideglass-directional-shadow);
+    &[data-sideglass-rim=edge] > .optical-film {opacity:var(--sideglass-film-opacity)}
+    &[data-sideglass-rim=edge] > .optical-film::after {display:none}
+    &:is([data-sideglass-rim=edge],[data-sideglass-rim=css])::after {
+      content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--sideglass-fine-rim-width);pointer-events:none;
+      background:var(--sideglass-rim-light);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+    }
+  }
+  &[data-aaos-edge-clear=true] .app-shell.fusion-workspace[data-sideglass-authority],
+  &[data-aaos-edge-clear=true] .aaos-dialog-content[data-glass-surface="floating"] {--sideglass-physical-edge:var(--sideglass-edge)}
+}
+}
+
+/* SUP-053. A drawer must obscure foreground ink while preserving the
+   user's wallpaper, palette and lighting. The wrapper is the only element
+   that can sample behind a clipped, transformed PageShell rail. */
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true])
+  .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+  .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail] {
+    --drawer-milk:color-mix(in srgb,var(--commercial-panel) 92%,var(--sideglass-cool));
+    background:linear-gradient(147deg,
+        color-mix(in srgb,var(--drawer-milk) max(88%,var(--sideglass-pane-a,79%)),transparent),
+        color-mix(in srgb,var(--sideglass-cool) max(80%,var(--sideglass-pane-d,69%)),transparent));
+    backdrop-filter:blur(max(16px,var(--sideglass-pane-blur,31px))) saturate(128%);
+    box-shadow:var(--sideglass-directional-shadow);
+    &.aaos-page-rail > .aaos-secondary-rail {
+      background:transparent;backdrop-filter:none;box-shadow:none;
+    }
+    & :is(.aaos-rail-detail,.aaos-rail-primary) .aaos-rail-item:hover:not(:disabled,[aria-current]) {
+      background:color-mix(in srgb,var(--aaos-primary) 8%,transparent);
+    }
+    & .aaos-nav-lens[aria-hidden=true]:is([data-optic],[data-live-backdrop]) {
+      background:color-mix(in srgb,var(--aaos-primary) 9%,transparent);
+      border-color:color-mix(in srgb,var(--aaos-primary) 10%,transparent);
+      box-shadow:none;
+    }
+  }
+}
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page] [data-sideglass-dock-frame] > [data-sideglass-managed-rail] {
+    scroll-padding-block:16px;scrollbar-width:thin;
+    & :is(button.aaos-rail-item,button[role=tab]) {
+      display:flex;align-items:center;min-inline-size:0;max-inline-size:100%;inline-size:100%;
+      flex:none;gap:12px;min-block-size:44px;line-height:1.45;padding:9px 13px;
+      font-size:var(--ax-text-ui);text-align:start;white-space:normal;overflow-wrap:anywhere;
+    }
+    & .aaos-rail-title {margin-inline:12px;font-size:20px;line-height:1.4}
+    & .aaos-rail-list {gap:4px}
+    & .aaos-rail-label {min-inline-size:0}
+    & .aaos-rail-detail button[data-rail-back] {font-weight:600;margin-block-end:8px}
+    & :is(button.aaos-rail-item,.aaos-nav-lens) {border-radius:calc(14px + var(--aaos-advanced-rail-radius-delta,0px))}
+  }
+  & .space-view[data-space-page] :is(time,.aaos-page-meta,.resource-count,output,td[align=right]) {
+    font-variant-numeric:tabular-nums;
+  }
+  & .space-view[data-space-page] [data-sideglass-compact-header] .aaos-page-heading > .aaos-page-title {
+    font-size:clamp(20px,1.25vw,24px);line-height:1.4;font-weight:650;letter-spacing:-.015em;
+    text-decoration:none;border:0;box-shadow:none;outline-offset:4px;
+  }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  html:not([data-optical-motion=off]) .app-shell[data-sideglass-authority] {
+    & :is(.sideglass-dock-toggle,.aaos-rail-item,.aaos-page-actions button,.aaos-button):not(:disabled) {
+      transition:background-color 140ms ease,color 140ms ease,box-shadow 160ms ease,scale 155ms cubic-bezier(.2,.8,.2,1);
+      &:active {scale:.976;transition-duration:65ms}
+    }
+    & .aaos-rail-chevron {transition:translate 155ms ease-out}
+    & [data-rail-drill]:hover .aaos-rail-chevron {translate:2px}
+  }
+}
+
+/* Fixed-version text stays in the same scrolling column. Use the same
+   retained-workspace scope as the host above, including for the excerpt. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority]
+:is(.fusion-reference[data-pinned-reference-host="true"],.tide-original-scroll) > .ui-pinned-reference {
+  scroll-padding-block-start:64px;
+  & > h3 {font-size:var(--ax-text-body);margin-block:12px 6px;overflow-wrap:anywhere}
+  & > details {overflow-wrap:anywhere}
+  & > section[aria-label="固定标题区段"] > pre {
+    padding:0;margin:0 0 .95em;border:0;background:transparent;
+    white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.85;
+  }
+  & > pre, & > section[aria-label="引用片段"] > pre {
+    box-sizing:border-box;min-inline-size:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;
+    margin-block:12px;padding:clamp(14px,1.25vw,20px);
+    font:400 calc(16px * var(--aaos-advanced-reading-scale,1))/1.85 var(--reader-serif,"Noto Serif SC",SimSun,serif);
+    background:var(--reader-paper,var(--commercial-panel));color:var(--commercial-fg);
+    border-radius:14px;border:1px solid var(--sideglass-physical-edge,var(--commercial-edge));
+  }
+  & .fixed-continuation {
+    margin-block:10px 14px;padding:4px 0 0;min-width:0;
+    background:transparent;box-shadow:none;border:0;color:var(--aaos-text);
+  }
+  & .fixed-continuation summary {cursor:pointer;line-height:1.6;padding-block:8px;color:var(--aaos-primary);font-weight:600}
+  & .fixed-continuation p {white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 .95em;font-size:1rem;line-height:1.8}
+}
+
+/* Stable business content measure: selection, settings and short task
+   flows are not full-width administrative tables. The outer pane stays
+   shared; rich lists, real graphs, long reading and editors keep their
+   existing scroll owner and available working area. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  --business-short-measure:76rem;
+  & .space-view[data-space-page="03"] .stitch-reader-spread[data-business-glass-frame="peer"] > .stitch-reader-body:has(> .stitch-reader-document > .document-editor) {
+    grid-template-rows:minmax(min-content,1fr);align-content:stretch;
+    & > .stitch-reader-document {
+      display:flex;flex-direction:column;min-inline-size:0;
+      & > .document-editor {
+        flex:1 0 auto;display:flex;flex-direction:column;min-inline-size:0;
+        & > .document-editor-input {
+          flex:1 0 auto;display:flex;flex-direction:column;
+          & > div:has(> .tiptap) {flex:1 0 auto;display:flex;flex-direction:column;}
+          & .tiptap {flex:1 0 auto;min-block-size:max(12rem,32dvh);}
+        }
+        & > nav,& > .document-save-status {flex:none}
+      }
+    }
+  }
+  & .space-view[data-space-page="04"] .stitch-relations-chooser,
+  & .space-view[data-space-page="06"] .learning-path-overview,
+  & .space-view[data-space-page="07"] .learning-directory:not(:has(.stitch-learning-course-list > li)),
+  & .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .sideglass-teaching-overview-scroll,
+  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .practice-start,
+  & .space-view[data-space-page="14"] .journey-workspace-content,
+  & .space-view:is([data-space-page="03"],[data-space-page="20"]) .reader-choice-scroll {
+    inline-size:min(100%,var(--business-short-measure));margin-inline:auto;box-sizing:border-box;
+  }
+  & .space-view[data-space-page="06"] .learning-path-overview[data-learning-path-state="recovery"] {max-inline-size:54rem;}
+  & .space-view[data-space-page="16"] #exchange-original > .exchange-columns > .exchange-card[aria-label="原件及转换详情"][data-detail-state="directory-error"]:not([hidden]) {
+    align-self:start;min-block-size:0;block-size:auto;
+    & > p {margin-block:4px 10px}
+  }
+}
+/* The reference rail is not a white/black exception to the physical
+   business pane. Use the current shared fine rim, not another card. */
+@media(prefers-reduced-transparency:no-preference) and (forced-colors:none) {
+  html[data-aaos-theme][data-aaos-surface-style=sideglass]:not([data-sideglass-solid=true]) .app-shell.fusion-workspace[data-sideglass-authority]
+  .fusion-desk[data-reference-layout] > .fusion-reference[data-workspace-reference-layout]:not([data-pinned-reference-host]) {
+    border-color:var(--sideglass-physical-edge);
+    box-shadow:var(--sideglass-directional-shadow);
+    isolation:isolate;
+    &::after {
+      content:"";position:absolute;inset:0;border-radius:inherit;padding:var(--sideglass-fine-rim-width);
+      background:var(--business-edge-shine);
+      mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+      pointer-events:none;
+    }
+  }
+}
+
+/* Match the bounded configuration workbench, not a separately offset
+   settings title. The top-level shell and navigation coordinates do not move. */
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="19"] .stitch-settings-models > :is([data-sideglass-stage-header],p,.model-settings-view,.settings-local-service-plan) {
+    inline-size:min(100%,70rem);margin-inline:auto;box-sizing:border-box;
+    & .aaos-page-title {text-align:start}
+  }
+  & .space-view[data-space-page="19"] .stitch-settings-models > p {text-align:start}
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(.tide-ai-queue > .tide-asset-rows:empty):has(.tide-ai-selection > .tide-ai-empty):not(:has(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-reading,.tide-packet-result,.tide-packet-controls)) .tide-ai-overview,
+  & .space-view[data-space-page="21"] .stitch-expression-workspace:not(:has(> .stitch-expression-stage)),
+  & .space-view[data-space-page="22"] .machine-history-workspace:is([data-history-empty="true"],[data-history-unavailable="true"]),
+  & .space-view[data-space-page="23"] .resource-work:has(.resource-feedback[role="alert"]):not(:has(.resource-scroll > ul)) {
+    inline-size:min(100%,var(--business-short-measure));margin-inline:auto;box-sizing:border-box;
+  }
+}
+
+/* Content-driven panel extent. Short lists, selectors and unavailable work
+   have an intrinsic height; available space remains a ceiling, never an
+   artificial floor. The selected reader, research/relationship graph,
+   classroom and populated resource workspace are deliberately excluded.
+   The existing scroll owners retain their identity and can grow to the
+   same bounded viewport when additional data arrives. */
+@media (min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="02"] .stitch-library-browser[data-sideglass-dock-frame] .sideglass-library-body:has(> .stitch-library-results[aria-label="已保存内容列表"]):not(:has(> .space-card[aria-label="知识账本"]:not([hidden]))) {
+    --business-flow-density:compact;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+    & > .stitch-library-results {flex:0 1 auto;min-block-size:0;block-size:auto;}
+  }
+  & .space-view:is([data-space-page="03"],[data-space-page="20"]) .stitch-reader-page:has(> .stitch-reader-empty[data-glass-surface="pane"]) > .stitch-reader-empty[data-glass-surface="pane"] {
+    --business-flow-density:compact;
+    flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;
+    & > .reader-choice-scroll {flex:0 1 auto;min-block-size:0;block-size:auto;}
+  }
+  & .space-view[data-space-page="04"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-relations-page > .stitch-relations-chooser[data-compact-directory="true"]),
+  & .space-view[data-space-page="06"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-path-overview),
+  & .space-view[data-space-page="07"] .sideglass-learning-body:has(> div:not([hidden]) .stitch-learning-stage:not([hidden]) > .learning-directory[data-compact-directory="true"]:not([hidden])):not(:has(.learning-directory details[open])),
+  & .space-view:is([data-space-page="11"],[data-space-page="12"]) .sideglass-learning-body:has(> div:not([hidden]) > .practice-surface:not([hidden]) > .practice-start[data-compact-directory="true"]):not(:has(.practice-start details[open],[aria-label="同对象练习与复习"]:not([hidden]))),
+  & .space-view[data-space-page="21"] .sideglass-learning-body:has(> div:not([hidden]) > .stitch-expression-page[data-compact-directory="true"]) {
+    --business-flow-density:compact;
+    flex:0 1 auto;block-size:auto;min-block-size:0;max-block-size:100%;align-self:stretch;
+    & > div:not([hidden]) {flex:0 1 auto;block-size:auto;min-block-size:0;overflow:auto;}
+    & :is(.fusion-learning,.stitch-learning-stage-content,.stitch-learning-stage,.stitch-expression-page):not([hidden]) {
+      flex:0 1 auto;block-size:auto;min-block-size:0;
+    }
+  }
+  & .space-view:is([data-space-page="08"],[data-space-page="09"],[data-space-page="10"]) .stitch-teaching[data-sideglass-dock-frame] > .sideglass-teaching-body:has(> .sideglass-teaching-overview-scroll) {
+    --business-flow-density:compact;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+    & > .sideglass-teaching-overview-scroll {flex:0 1 auto;block-size:auto;min-block-size:0;}
+  }
+  & .space-view[data-space-page="22"] .stitch-ai-space > .sideglass-stage-body:not([hidden]):has(.machine-history-workspace:is([data-history-empty="true"],[data-history-unavailable="true"]):not([hidden])) {
+    --business-flow-density:compact;
+    min-block-size:0;block-size:auto;max-block-size:100%;align-self:start;
+    & .machine-history-workspace {block-size:auto;min-block-size:0;}
+  }
+  & .space-view[data-space-page="23"] .personal-assets .sideglass-stage-body:has(.resource-work .resource-feedback[role="alert"]):not(:has(.resource-scroll > ul)) {
+    --business-flow-density:compact;
+    block-size:auto;min-block-size:0;max-block-size:100%;align-self:start;
+    & .resource-work,& .resource-stage,& .resource-scroll {flex:0 1 auto;block-size:auto;min-block-size:0;}
+  }
+}
+}
+
+/* Home peers should share one natural-height row. Only sparse, non-search
+   entry states are compact; the real search and larger queues retain their
+   original bounded full workbench. */
+@media (min-width:1240px) and (min-height:640px) {
+html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-retained-workspace][data-sideglass-authority] {
+  & .space-view[data-space-page="01"] .orbit-workbench[data-tide-desk][data-sideglass-dock-frame]:not(:has(.home-search-results ul,.orbit-recent .orbit-file:nth-child(n+6),.tide-workbench-next .stitch-workbench-objects > li:nth-child(n+5))) {
+    grid-template-rows:clamp(32px,calc(30dvh - 204px),120px) max-content max-content minmax(0,max-content);
+    & > .tide-reading-column > .orbit-recent[data-view],& > aside.tide-workbench-next {
+      grid-template-rows:auto minmax(0,max-content);
+    }
+  }
+  /* P13 and P14 have genuinely empty/error entry states. The existing
+     visible-object and active-task selectors protect their full workspaces. */
+  & .space-view[data-space-page="13"] .stitch-ai-context-layout:not([hidden]):has(.tide-ai-queue > .tide-asset-rows:empty):has(.tide-ai-selection > .tide-ai-empty):not(:has(.tide-ai-editor:not([hidden]),.tide-grant-draft-host:not(:empty),.tide-fixed-title,.tide-fixed-reading,.tide-packet-result,.tide-packet-controls,[aria-label="选择实际对象引用"])) {
+    align-self:start;min-block-size:0;block-size:auto;
+    & > .stitch-ai-asset-workspace:not([hidden]) {align-self:start;min-block-size:0;block-size:auto;grid-template-rows:minmax(0,max-content);}
+  }
+  & .space-view[data-space-page="14"] .stitch-ai-space[data-sideglass-dock-frame] > .stitch-ai-stage:not([hidden]):has(.journey-step[data-list-unavailable="true"]):not(:has(details[open])) {
+    align-self:start;block-size:auto;min-block-size:0;grid-template-rows:minmax(0,max-content);
+    & > .stitch-ai-card {grid-template-rows:minmax(0,max-content);}
+    & [data-section="ai-journey"] {grid-template-rows:auto minmax(0,max-content);}
+  }
+  & .space-view[data-space-page="16"] #exchange-original > .exchange-columns:has(> .exchange-card[aria-label="原件及转换详情"][data-detail-state="directory-error"]:not([hidden])) > .exchange-card:has(> .exchange-object-list:empty) {
+    align-self:start;min-block-size:0;block-size:auto;
+  }
+}
 }

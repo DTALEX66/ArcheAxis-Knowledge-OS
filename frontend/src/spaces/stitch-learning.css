@@ -32,6 +32,23 @@
 .stitch-learning-course-list button { width:100%; text-align:start; }
 .stitch-learning-source-search { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
 .stitch-learning-source-search label { flex:1 1 16rem; }
+.learning-source-header, .learning-source-confirm {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+}
+.learning-source-header > div, .learning-source-confirm > p { flex:1 1 24rem; min-width:0; }
+.learning-source-picker .learning-source-header h3 { font-size:var(--ax-text-body); margin-block-end:4px; }
+.learning-source-picker p { color:var(--ax-fg-secondary); }
+.learning-source-picker .learning-source-results {
+  display:grid; gap:8px; grid-template-columns:minmax(0,1fr); list-style:none; padding:0; margin:0;
+}
+.learning-source-results:empty { display:none; }
+.learning-source-results li { min-width:0; }
+.learning-source-results li > button {
+  box-sizing:border-box; width:100%; line-height:1.55; text-align:start;
+}
+.learning-source-confirm, .learning-source-results li > p { padding:10px 14px; }
+.learning-source-results .learning-lesson { min-width:0; }
+
 .stitch-learning-family label,.stitch-learning-review label { min-width:0; display:grid; gap:6px; }
 .stitch-learning-family :is(input,select,textarea),.stitch-learning-review :is(input,select,textarea) { max-width:100%; box-sizing:border-box; background:var(--ax-bg-inset); color:var(--ax-fg); border:1px solid var(--ax-border-strong); border-radius:5px; padding:7px 9px; }
 .stitch-learning-family textarea,.stitch-learning-review textarea { width:100%; min-height:7rem; resize:vertical; }
@@ -42,6 +59,12 @@
 .stitch-learning-item-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .stitch-learning-item-actions button { flex:1 1 12rem; }
 .stitch-learning-notice { display:grid; gap:4px; padding:8px 12px; border-inline-start:2px solid var(--ax-accent); background:var(--ax-bg-inset); flex:none; }
+/* The course directory uses the same compact local recovery row as other
+   business surfaces, without an extra global notice or repeated refresh. */
+.stitch-learning-family .learning-directory-recovery { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:8px; min-inline-size:0; max-inline-size:100%; }
+.stitch-learning-family .learning-directory-recovery > [role=alert] { flex:0 1 auto; inline-size:fit-content; min-inline-size:0; max-inline-size:100%; margin:0; padding:6px 10px; overflow-wrap:anywhere; }
+.stitch-learning-family .learning-directory-recovery > button { flex:none; inline-size:fit-content; max-inline-size:100%; }
+.stitch-learning-family .learning-directory-recovery > .state-reason { flex:1 1 100%; margin:0; overflow-wrap:anywhere; }
 .stitch-learning-empty { color:var(--ax-fg-secondary); }
 .stitch-learning-steps { display:grid; gap:6px; padding-inline-start:22px; margin:0; }
 .stitch-learning-queue { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:8px; padding:0; margin:0; list-style:none; }
@@ -213,11 +236,23 @@
 .practice-surface .practice-comparison textarea { min-height: 100px; }
 .practice-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; align-items: stretch; }
 .practice-comparison > :is(section,div) {
-  background: var(--ax-panel); border: 1px solid var(--ax-border); border-radius: 8px; padding: 14px 16px;
+  background: var(--sideglass-contained-panel,var(--ax-panel)); border: 1px solid var(--sideglass-edge,var(--ax-border));
+  border-radius: 14px; padding: 16px 18px; line-height:1.7; overflow-wrap:anywhere;
   display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; align-content: start;
 }
 .practice-comparison :is(h4,p) { margin: 0; }
-.practice-comparison .stitch-learning-revealed { border-inline-start: 3px solid var(--ax-accent); }
+.practice-comparison > :is(section,div):last-child h4 { color:var(--ax-accent); }
+.practice-surface .learning-question { display:flex; align-items:flex-start; flex-wrap:wrap; gap:8px 14px; max-width:none; }
+.practice-surface .practice-tools .stitch-learning-locator { padding:0; background:transparent; border:0; }
+.practice-surface .practice-tools .stitch-learning-drafts { background:transparent; border:0; padding-inline:0; }
+.practice-surface .practice-tools .stitch-learning-drafts > details {
+  border-radius:12px; background:var(--sideglass-contained-panel,var(--ax-raised)); border-color:var(--sideglass-edge,var(--ax-border));
+}
+.practice-surface .practice-save-cue {
+  display:inline-flex; align-items:center; gap:5px; flex:none; min-height:28px;
+  color:var(--ax-fg-secondary); font-weight:500; font-size:var(--ax-text-caption);
+}
+.practice-surface .practice-tools summary:focus-visible { outline:2px solid var(--ax-focus-ring); outline-offset:2px; }
 .practice-tool-actions { margin-block: 8px 14px; }
 .practice-tools { border-block-start: 1px solid var(--ax-border); margin-block-start: 10px; }
 .practice-surface .stitch-learning-review-controls {
@@ -453,4 +488,23 @@ html[data-aaos-theme] .app-shell.fusion-workspace[data-fusion-workspace][data-re
       min-height:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;scroll-padding:10px;
     }
   }
+}
+
+/* Existing review and plan surfaces, not course playback. */
+.learning-path-overview .learning-queue-hint,.practice-start .practice-list-hint { color:var(--ax-fg-secondary); line-height:1.55; margin:0; overflow-wrap:anywhere; }
+.learning-path-overview .learning-queue-retry { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:flex-start; min-width:0; }
+.learning-path-overview .learning-queue-retry p { flex:1 1 12rem; min-width:0; overflow-wrap:anywhere; }
+
+/* Keep the next step and the learner's other choices visible together. */
+.learning-path-overview {
+  & .learning-more[open] > summary { margin-block-end: 8px; }
+  & .learning-path-queue li button { flex-wrap: nowrap; gap: 8px 14px; }
+  & .learning-path-queue li small { display:inline-flex; gap:5px; align-items:center; flex:none; }
+  & .learning-path-queue li span { line-height:1.55; text-wrap:pretty; }
+  & .learning-path-lead h2[title] { overflow-wrap:anywhere; text-wrap:pretty; }
+}
+.learning-course-files { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.learning-course-files > button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; }
+@container content (max-width:640px) {
+  .learning-path-overview .learning-path-queue li button { flex-wrap:wrap; }
 }
