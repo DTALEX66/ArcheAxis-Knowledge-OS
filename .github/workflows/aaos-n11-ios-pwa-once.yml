@@ -1,0 +1,29 @@
+name: AAOS N11 iOS Simulator Safari / installed PWA lifecycle (one shot)
+on:
+  push:
+    branches: [diagnostic/aaos-ios-pwa-e4ef71fe-origin-preflight-once]
+permissions:
+  contents: read
+concurrency:
+  group: aaos-n11-ios-pwa-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  real-ios-simulator:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-ios-pwa-e4ef71fe-origin-preflight-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Frozen exact mobile product and diagnostic insertion
+        run: python3 scripts/release/ios_pwa_preflight/source_guard.py
+      - name: Real Safari and genuine installed Home Screen PWA
+        run: python3 scripts/release/ios_pwa_preflight/run_once.py
+      - name: Confirm read-only source remained frozen
+        if: ${{ always() }}
+        run: python3 scripts/release/ios_pwa_preflight/source_guard.py
