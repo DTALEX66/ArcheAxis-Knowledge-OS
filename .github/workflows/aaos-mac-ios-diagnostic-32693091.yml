@@ -1,0 +1,65 @@
+name: AAOS isolated Mac Host compile-only exact 2188552a diagnostic
+on:
+  push:
+    branches: [diagnostic/aaos-mac-host-2188552a-once]
+permissions:
+  contents: read
+concurrency:
+  group: aaos-mac-host-2188552a-once
+  cancel-in-progress: false
+jobs:
+  mac-native-compile:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-mac-host-2188552a-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: identity
+        name: Exact source identity and SDK
+        run: |
+          set -eu
+          python3 scripts/ci/aaos_mac_ios_32693091/verify_identity.py
+          uname -m
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+          rustc --version
+          cargo --version
+      - uses: actions/setup-node@1a4442cacd436585916779262731d5b162bc6ec7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install locked frontend tooling
+        id: npm
+        if: ${{ !cancelled() && steps.identity.outcome == 'success' }}
+        timeout-minutes: 8
+        run: npm ci --prefix frontend --ignore-scripts --no-audit --no-fund
+      - name: Diagnose Mac staging prerequisites (no fabricated runtime or signing)
+        if: ${{ !cancelled() && steps.identity.outcome == 'success' }}
+        run: |
+          python - <<'PY_INNER'
+          from pathlib import Path
+          import json
+          root=Path(".project-local/rt-macos")
+          items=["native/archeaxis-api","native/aaos-posix-supervisor","Frameworks/Python.framework","workers","shared","backend-runtime-manifest.json"]
+          print(json.dumps({"resourcePresenceOnly":{x:(root/x).exists() for x in items},"productionStage":"HOLD_NO_VERIFIED_MAC_STAGING_AND_SIGNING","signedBundle":"NOT_RUN","note":"Windows staging contract is not a Mac runtime producer."}))
+          PY_INNER
+      - name: Native Host compile-only diagnostic (real frontend, no runtime, signing or package)
+        id: host
+        if: ${{ !cancelled() && steps.identity.outcome == 'success' && steps.npm.outcome == 'success' }}
+        timeout-minutes: 35
+        run: |
+          set -eu
+          unset ARCHEAXIS_MAC_SIGNING_TEAM_ID ARCHEAXIS_MAC_RUNTIME_MANIFEST_SHA256 AAOS_MAC_KEYCHAIN_ACCESS_GROUP
+          python3 scripts/ci/aaos_mac_ios_32693091/compile_host_only.py
+      - name: Report native diagnostic scope
+        if: ${{ always() }}
+        env:
+          HOST: ${{ steps.host.outcome }}
+        run: |
+          printf 'Prior Intel Core/supervisor build evidence: run 52982941610 (historical source; not rerun here).\nTauri Host compile-only diagnostic: %s\nFormal signed bundle, real Mac launch/Keychain/provider/runtime, notarization: HOLD / NOT_RUN.\n' "$HOST" >> "$GITHUB_STEP_SUMMARY"
