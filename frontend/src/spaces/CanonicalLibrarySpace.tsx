@@ -888,7 +888,7 @@ export function useLibraryWorkspace({onOpenModelSettings,parentReturn,onReturnLi
       setExportProof(null); setFailureReason(null);
       setEditorEpoch((value) => value + 1); setPage(pdfPage??1);
       if(pdfPage!==undefined) setFocusRequest(value=>value+1);
-      setMessage(pdfPageCount!==undefined?"已核对固定 PDF 原件，正在绘制指定页。":originalOnly?"已打开指定版本的原件，未跳转到上次位置。":"原件与导入时一致。草稿与原件分开保存。");
+      setMessage(pdfPageCount!==undefined?"已核对固定 PDF 原件。":originalOnly?"已打开指定版本的原件，未跳转到上次位置。":"原件与导入时一致。草稿与原件分开保存。");
       publishDirtyState();
       if(resume) {
         setMessage("原件已打开，正在核对位置…");
