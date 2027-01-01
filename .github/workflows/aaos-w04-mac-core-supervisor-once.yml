@@ -1,0 +1,118 @@
+name: AAOS W04 Mac Intel Core and supervisor compile-only (one shot)
+
+on:
+  push:
+    branches:
+      - diagnostic/aaos-mac-native-2188552-core-supervisor-once
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaos-w04-mac-core-supervisor-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  core-supervisor-intel:
+    if: ${{ github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-mac-native-2188552-core-supervisor-once' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    env:
+      AAOS_BASE: 2575239990cdbd8532dc3d5d225494b71cb80b92
+      AAOS_PRODUCT_TREE: 2188552a1c6b3b37adaf45654941a9e603f46f81
+      AAOS_PREPARATION_TREE: 05717f7a5f99f669fd3182782bda7f238160edcb
+      AAOS_LOCK_BLOB: 94ab3d7d71f916f02c8b14034e7b5d96f872d618
+      AAOS_DIAGNOSTIC: .github/workflows/aaos-w04-mac-core-supervisor-once.yml
+      AAOS_TARGET: x86_64-apple-darwin
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - name: Check out exact independent diagnostic and its public parent
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Frozen source identity and native Intel SDK
+        id: preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA $AAOS_BASE"
+          test "$(git rev-parse "$AAOS_BASE^{tree}")" = "$AAOS_PRODUCT_TREE"
+          test "$(git hash-object Cargo.lock)" = "$AAOS_LOCK_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          # Verify the exact four-file preparation tree independently of this
+          # workflow's own content. No tracked checkout/index changes.
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-native-source-identity.index"
+          test ! -e "$GIT_INDEX_FILE"
+          git read-tree HEAD
+          git update-index --force-remove -- "$AAOS_DIAGNOSTIC"
+          test "$(git write-tree)" = "$AAOS_PREPARATION_TREE"
+          unset GIT_INDEX_FILE
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = x86_64
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$AAOS_TARGET"
+          rustup target list --installed | grep -Fx "$AAOS_TARGET"
+          xcrun --sdk macosx --find clang
+          xcrun --sdk macosx --show-sdk-version
+          xcodebuild -version
+          sw_vers
+          rustc -vV
+          cargo -V
+          printf 'source_commit=%s product_tree=%s preparation_tree=%s diagnostic_tree=%s target=%s\n' "$AAOS_BASE" "$AAOS_PRODUCT_TREE" "$AAOS_PREPARATION_TREE" "$(git rev-parse HEAD^{tree})" "$AAOS_TARGET"
+          mkdir "$RUNNER_TEMP/aaos-native-w04"
+      - name: Compile and inspect exact release-profile Core (locked)
+        id: core
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/aaos-native-w04/cargo-target"
+          cargo build --release --locked --target "$AAOS_TARGET" -p archeaxis-api --bin archeaxis-api
+          binary="$CARGO_TARGET_DIR/$AAOS_TARGET/release/archeaxis-api"
+          test -f "$binary" && test ! -L "$binary"
+          test "$(lipo -archs "$binary")" = x86_64
+          file "$binary"
+          otool -L "$binary"
+          printf 'core_bytes=%s core_sha256=%s\n' "$(stat -f %z "$binary")" "$(shasum -a 256 "$binary" | cut -d ' ' -f 1)"
+      - name: Compile and inspect exact native POSIX supervisor
+        id: supervisor
+        if: ${{ always() && steps.preflight.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+          d="$RUNNER_TEMP/aaos-native-w04/supervisor"
+          mkdir "$d"
+          xcrun --sdk macosx clang -arch x86_64 -std=c11 -Werror=implicit-function-declaration -O2 -c scripts/runtime/macos_posix_supervisor/posix_wait.c -o "$d/posix_wait.o"
+          rustc --edition=2021 --target "$AAOS_TARGET" -C opt-level=2 scripts/runtime/macos_posix_supervisor/main.rs -C "link-arg=$d/posix_wait.o" -o "$d/aaos-posix-supervisor"
+          binary="$d/aaos-posix-supervisor"
+          test -f "$binary" && test ! -L "$binary"
+          test "$(lipo -archs "$binary")" = x86_64
+          file "$binary"
+          otool -L "$binary"
+          printf 'supervisor_bytes=%s supervisor_sha256=%s\n' "$(stat -f %z "$binary")" "$(shasum -a 256 "$binary" | cut -d ' ' -f 1)"
+      - name: Preserve source consistency and honest qualification
+        if: ${{ always() && steps.preflight.outcome == 'success' }}
+        env:
+          CORE_RESULT: ${{ steps.core.outcome }}
+          SUPERVISOR_RESULT: ${{ steps.supervisor.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'core_step=%s supervisor_step=%s\n' "$CORE_RESULT" "$SUPERVISOR_RESULT"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object Cargo.lock)" = "$AAOS_LOCK_BLOB"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/aaos-native-source-final.index"
+          test ! -e "$GIT_INDEX_FILE"
+          git read-tree HEAD
+          git update-index --force-remove -- "$AAOS_DIAGNOSTIC"
+          test "$(git write-tree)" = "$AAOS_PREPARATION_TREE"
+          unset GIT_INDEX_FILE
+          echo 'source_consistency=PASS'
+          echo 'qualification=COMPILE_ONLY; Host=NOT_RUN; ARM64=NOT_RUN; Python.framework/wheels=NOT_STAGED; runtime_seal=NOT_EMITTED; signing/notarization/installation/business=NOT_RUN; binaries=EPHEMERAL_NO_UPLOAD'
+          test "$CORE_RESULT" = success
+          test "$SUPERVISOR_RESULT" = success
