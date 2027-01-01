@@ -1,0 +1,5 @@
+--- a/av/about.py
++++ b/av/about.py
+@@ -1 +1 @@
+-__version__ = "18.0.0"
++__version__ = "18.0.0+aaoslgpl1"
