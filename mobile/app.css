@@ -1,7 +1,7 @@
 /* One visual authority: current desktop palette, surfaces and background
    painting; mobile retains its responsive geometry and real paper readers. */
 /* BEGIN GENERATED DESKTOP APPEARANCE */
-/* GENERATED desktop appearance authority appearance.ts:91f9c24213fd7174cce7f10347b87aaa140dd4314eb996733800552f264df61e material.ts:09b112c4e9954aeab48ca06d4f0c546e79ec772e94d6e9e0e65cf7c0b9415cf2 surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:904e698298ef1566d3d139d4c92a49fc5216127c3934e2ba10ef1d31b237747b materialReadability.ts:52032060d708bf9172e4e8f44ea641216978ce59d76e53111692a0614b401a5e theme.ts:8c2cbe7931ba6754711215490a9bb092e6caaa8246e5ae69a9028ced06df59ad themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:3e2572cf6b5e4cba3a282e4ac07628c19f499284390528bd519c606ae4a9166d builtinWallpapers.ts:d9ae159eedc3ba75bd3005ffe3cb26cec33d4b42238c6f7db2eee20b8f8d2065 sideglass-authority.css:33a9c76112f10f2bda377827dc4954d73c774d10e5ef559070a6dbe31c96bd79 business-glass.css:873de116f9e9da322069c729e2790f9b4a467e239ba05be00c2c5176e381da76 AppearanceEditor.tsx:04b5c802cdda6d9d689d894ad182cd26906c40e89913cf6f4b29a46075215745 MaterialControls.tsx:fe33eeb2f2d7df3261cd22306a8eb3a134cc7a351827b88913a556487b4f2908 */
+/* GENERATED desktop appearance authority appearance.ts:91f9c24213fd7174cce7f10347b87aaa140dd4314eb996733800552f264df61e material.ts:e8a17359ef69ad15c22f66cbba0427dcd87614d623b8e83da915149e82959f21 surfaceAppearance.ts:ec8426b1ce8868d1e6493b2d8b79d2ea4c7dc36148adef6eb56d903d713b914a advancedAppearance.ts:f1b69c2f44bfaf8b3a71abba49f61023822d07baf737edc4f211371237db075a wallReadability.ts:904e698298ef1566d3d139d4c92a49fc5216127c3934e2ba10ef1d31b237747b materialReadability.ts:52032060d708bf9172e4e8f44ea641216978ce59d76e53111692a0614b401a5e theme.ts:8c2cbe7931ba6754711215490a9bb092e6caaa8246e5ae69a9028ced06df59ad themes.css:d07f17e03291d3d448ccd301a7dfc52179eb59c20f2c985f0b532d47dac923fb OpticalLayer.tsx:3e2572cf6b5e4cba3a282e4ac07628c19f499284390528bd519c606ae4a9166d builtinWallpapers.ts:d9ae159eedc3ba75bd3005ffe3cb26cec33d4b42238c6f7db2eee20b8f8d2065 sideglass-authority.css:33a9c76112f10f2bda377827dc4954d73c774d10e5ef559070a6dbe31c96bd79 business-glass.css:873de116f9e9da322069c729e2790f9b4a467e239ba05be00c2c5176e381da76 AppearanceEditor.tsx:04b5c802cdda6d9d689d894ad182cd26906c40e89913cf6f4b29a46075215745 MaterialControls.tsx:fe33eeb2f2d7df3261cd22306a8eb3a134cc7a351827b88913a556487b4f2908 */
 :root{
 --aaos-border: #d9d9d9;
 --sideglass-readable-muted:color-mix(in srgb,var(--aaos-text) 84%,var(--aaos-muted));
@@ -95,7 +95,7 @@ svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:
 .brand img{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:1772/557;object-fit:contain;object-position:center;background:none;border-radius:0;padding:0}
 .tools{margin-left:auto;gap:3px;flex-shrink:0}
 .ib{width:44px;min-width:44px;min-height:44px;border-radius:50%;background:var(--rail);border:1px solid var(--line);box-shadow:var(--bevel)}
-.link,.pill{font-size:13px;color:var(--accent);gap:5px;min-height:44px}
+.link,.pill{font-size:13px;color:var(--accent);gap:5px;min-height:44px;min-width:44px}
 .link{padding-inline:3px}
 .pill{padding:7px 12px;border-radius:30px;box-shadow:var(--bevel);background:var(--rail);color:var(--ink)}
 .pill svg,.link svg{width:16px}
@@ -132,7 +132,9 @@ svg{flex:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:
 .card strong,.row strong,.hero h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .chip{position:absolute;top:8px;left:8px;background:#102136e8;color:white;padding:2px 8px;border-radius:10px;font-size:12px}
 nav{z-index:2;padding:4px;border:1px solid var(--line);border-radius:30px;width:calc(100% - 28px);max-width:404px;
- margin:6px auto calc(10px + env(safe-area-inset-bottom));background:var(--rail);box-shadow:var(--depth);backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
+ /* A centred rail must clear the larger horizontal safe inset on either side. */
+ width:calc(100% - 2 * max(14px,env(safe-area-inset-left),env(safe-area-inset-right)));
+ margin:6px auto calc(10px + env(safe-area-inset-bottom));background:var(--rail);box-shadow:var(--depth);-webkit-backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
 /* Keep label and icon in front of the decorative masked glass rim through
    a browser theme change, a viewport resize and a service-worker restart. */
 body>nav button{position:relative;z-index:2}
@@ -179,7 +181,7 @@ body[data-page=reader] label{margin-top:10px}
 .reader-surface{margin-inline:-5px;padding:8px clamp(10px,3.4vw,16px) 10px}
 .reader-surface>.between:first-child{border-bottom:1px solid var(--inside-line);padding-bottom:4px}
 .reader-surface>.controls{margin-bottom:6px}
-.reader-surface>.original{backdrop-filter:none;box-shadow:none}
+.reader-surface>.original{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .reader-surface>details{background:none;border:0;border-top:1px solid var(--inside-line);border-radius:0;padding:0}
 .reader-surface>details[open]{padding-bottom:8px}
 .reader-surface>.link{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
@@ -234,11 +236,11 @@ body[data-page=reader] #toast:not(:empty){margin-block-end:calc(6px + env(safe-a
 @media(prefers-reduced-transparency:reduce){
  :root,:root[data-theme=dark]{--plane:var(--solid-plane);--rail:var(--solid-rail);--contained:var(--solid-contained);--depth:none;--bevel:none}
  body{background:var(--bg)}
- nav{backdrop-filter:none}
+ nav{-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media(forced-colors:active){
  body{background:Canvas;color:CanvasText}
- .hero,.panel,article,.empty,#capture,.card,.notice,details,nav,.ib,.pill,.home-search,.row.panel,button,input,textarea,select,.subtitle,.original,.reader-surface>blockquote{background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none;backdrop-filter:none}
+ .hero,.panel,article,.empty,#capture,.card,.notice,details,nav,.ib,.pill,.home-search,.row.panel,button,input,textarea,select,.subtitle,.original,.reader-surface>blockquote{background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
  .primary,nav [aria-current]{background:Highlight;color:HighlightText;border-color:Highlight}
  .brand{border:none} .brand img{forced-color-adjust:none}
  :focus-visible{outline:2px solid Highlight}
@@ -341,9 +343,11 @@ input::placeholder,textarea::placeholder{color:var(--sub);opacity:1}
 /* The independent shared desktop backdrop painter is never a document/canvas reader. */
 #appearance-wall{position:fixed;z-index:-1;inset:0 auto 0 50%;width:min(100vw,540px);height:100dvh;transform:translateX(-50%);margin:0;pointer-events:none}
 html[data-mobile-wallpaper-ready=false] #appearance-wall{background:var(--bg)}
-:root[data-aaos-surface-style=sideglass] :is(.panel,.hero,article,.empty,#capture,#appearance-dialog){box-shadow:var(--depth)}
-:root[data-aaos-surface-style=sideglass] :is(.panel,.hero,article,.empty,#capture,#appearance-dialog,.row.panel){backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
-:root[data-aaos-surface-style=classic-flat] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){backdrop-filter:none;box-shadow:none}
+:root[data-aaos-surface-style=sideglass] :is(main>.panel,main>.hero,main>article:not(.original),main>.empty,#capture,#appearance-dialog,#resource-dialog){box-shadow:var(--depth)}
+/* The mounted mobile screens have top-level business surfaces and dialogs.
+   Never frost nested annotation articles, rows or actual reader paper again. */
+:root[data-aaos-surface-style=sideglass] :is(main>.panel,main>.hero,main>article:not(.original),main>.empty,#capture,#appearance-dialog,#resource-dialog){-webkit-backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%);backdrop-filter:blur(var(--sideglass-pane-blur,31px)) saturate(143%)}
+:root[data-aaos-surface-style=classic-flat] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 :root[data-aaos-surface-style=classic-flat] :is(.card,.home-peer .card,.mobile-library-peer article){background:var(--solid-plane);box-shadow:none}
 :root[data-aaos-surface-style=sideglass] .mobile-library-peer article{box-shadow:none}
 :root[data-aaos-surface-style=sideglass] #appearance-dialog{background:var(--plane)}
@@ -354,7 +358,9 @@ main>.link:where([data-aaos-wall-readable]){color:var(--ink);text-decoration:und
 header .brand:has(>.aaos-brand-mark){background:none;box-shadow:none}
 [data-aaos-wall-readable][data-aaos-backdrop-guard=true]{background-color:var(--aaos-wall-readable-fill);border-radius:6px}
 .home-orbit-intro>:is(.home-greeting,h1)[data-aaos-backdrop-guard=true]{border-radius:clamp(4px,.3em,8px)}
-#appearance-dialog{box-sizing:border-box;width:min(calc(100vw - 24px),460px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:24px;padding:16px;color:var(--ink);background:var(--solid-plane);box-shadow:var(--depth)}
+#appearance-dialog{box-sizing:border-box;width:min(calc(100vw - 24px),460px);max-height:calc(100dvh - 24px);
+ width:min(calc(100vw - 2 * max(12px,env(safe-area-inset-left),env(safe-area-inset-right))),460px);
+ max-height:calc(100dvh - 2 * max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom)));overflow:auto;border:1px solid var(--line);border-radius:24px;padding:16px;color:var(--ink);background:var(--solid-plane);box-shadow:var(--depth)}
 #appearance-dialog::backdrop{background:rgb(0 0 0 / .30)}
 #appearance-dialog input,#appearance-dialog select{width:100%;min-height:44px}
 #appearance-dialog [hidden]{display:none!important}
@@ -366,11 +372,14 @@ header .brand:has(>.aaos-brand-mark){background:none;box-shadow:none}
 #appearance-error{color:var(--ink);border:1px solid var(--line);background:var(--field);padding:8px;border-radius:8px}
 @media(prefers-reduced-transparency:reduce){
  #appearance-wall{display:none}
- :root[data-aaos-surface-style=sideglass] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){backdrop-filter:none;box-shadow:none;background:var(--solid-plane)}
+ :root[data-aaos-surface-style=sideglass] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;background:var(--solid-plane)}
 }
 @media(forced-colors:active){
  #appearance-wall{display:none}
- #appearance-dialog{background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;backdrop-filter:none}
+ #appearance-dialog{background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+ /* The theme-specific glass selectors below the first forced-colors rule
+    must not restore the blur, shadow or non-system surface color. */
+ :root[data-aaos-surface-style=sideglass] :is(main>.panel,main>.hero,main>article:not(.original),main>.empty,#capture,#appearance-dialog,#resource-dialog,nav,.home-command){background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 
 /* Same desktop controlled edge: one masked optical-family highlight on the
@@ -386,7 +395,7 @@ header .brand:has(>.aaos-brand-mark){background:none;box-shadow:none}
 /* Existing PC solid-controls preference remains a no-rim/no-blur fallback.
    It is not a third material style and has no new mobile UI switch. */
 :root[data-sideglass-solid=true]{--plane:var(--solid-plane);--rail:var(--solid-rail);--contained:var(--solid-contained);--field:var(--solid-plane);--line:var(--commercial-edge);--depth:none;--bevel:none}
-:root[data-sideglass-solid=true] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){backdrop-filter:none;box-shadow:none}
+:root[data-sideglass-solid=true] :is(.panel,.hero,article,.empty,#capture,nav,.home-command,.row.panel,.ib,.pill,#appearance-dialog){-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 
 /* PC readable-link ink is derived only for complex real wallpaper glass.
    Stock glass/flat and the user's accent fill keep their exact prior values. */
@@ -452,6 +461,8 @@ main>.local-range,main>.local-pages{
 .resource-list[data-columns="2"] .resource-copy strong{min-height:2.8em;font-size:14px;margin-bottom:3px}
 .resource-list[data-columns="2"] .resource-star{position:absolute;top:14px;right:9px}
 #resource-dialog{width:min(calc(100vw - 24px),460px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 28px);
+ width:min(calc(100vw - 2 * max(12px,env(safe-area-inset-left),env(safe-area-inset-right))),460px);
+ max-height:calc(100dvh - 2 * max(14px,env(safe-area-inset-top),env(safe-area-inset-bottom)));
   overflow:auto;overscroll-behavior:contain;padding:16px;color:var(--ink);background-color:var(--paper);scroll-padding:8px}
 #resource-dialog::backdrop{background:rgb(0 0 0 / .30)}
 #resource-dialog .resource-heading{margin:0 0 12px;border-bottom:1px solid var(--inside-line);padding-bottom:8px}
@@ -460,6 +471,7 @@ main>.local-range,main>.local-pages{
 #resource-dialog[open]:has(.resource-filter-fields) {
   display:flex;flex-direction:column;overflow:hidden;
   max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  max-height:calc(100dvh - 2 * max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom)));
 }
 #resource-dialog:has(.resource-filter-fields)>.resource-heading {flex:none;margin-bottom:0;padding-bottom:6px}
 #resource-dialog:has(.resource-filter-fields)>.notice{max-height:18dvh;overflow:auto;flex:none}

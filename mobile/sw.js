@@ -1,5 +1,5 @@
 const version='aaos-mobile-v1'
-const cacheFiles=['/','/app.css','/app.js','/exchange.js','/app.webmanifest','/brand-icon.png','/brand-glass.png','/arch.webp','/leaf.webp','/city.webp','/wave.webp','/pdf.mjs','/pdf.worker.mjs','/NOTICE.txt']
+const cacheFiles=['/','/app.css','/app.js','/exchange.js','/app.webmanifest','/brand-icon.png','/brand-icon-192.png','/brand-icon-512.png','/brand-glass.png','/arch.webp','/leaf.webp','/city.webp','/wave.webp','/pdf.mjs','/pdf.worker.mjs','/NOTICE.txt']
 const buildHeader='X-AAOS-Mobile-Build'
 const validForBuild=response=>response?.ok&&response.headers.get(buildHeader)===version
 async function fetchBuildAsset(path){
@@ -20,6 +20,21 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('aaos-mobile-')&&key!==version)await caches.delete(key)
   await self.clients.claim()
 })()))
+// Only the active controller can describe its own complete verified cache.
+async function offlineCacheStatus(){
+  let verified=0
+  try{
+    const cached=await Promise.all(cacheFiles.map(path=>caches.match(path,{cacheName:version})))
+    verified=cached.filter(validForBuild).length
+  }catch{/* no trustworthy completeness result */}
+  return {type:'AAOS_OFFLINE_CACHE_STATUS',build:version,required:cacheFiles.length,
+    verified,ready:verified===cacheFiles.length}
+}
+self.addEventListener('message',e=>{
+  if(e.data?.type!=='AAOS_OFFLINE_CACHE_STATUS'||!e.ports[0])return
+  const port=e.ports[0]
+  e.waitUntil(offlineCacheStatus().then(result=>port.postMessage(result)).catch(()=>{}).finally(()=>port.close()))
+})
 function unavailable(){
   return new Response('应用缓存缺失或版本已更改，请重新打开应用。',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})
 }

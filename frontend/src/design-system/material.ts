@@ -8,7 +8,9 @@ export type Finish = {
 export const baseFinish: Finish = { kind:'pearl', stop:'#adbddd', angle:125, fit:'cover', x:50, y:50, size:100, veil:75,
   transparency:42, blur:2, refraction:28, light:65, shadow:24, motion:45, solidControls:false };
 /** New stock background; keep baseFinish as the legacy schema basis only. */
-export const defaultWallpaperFinish: Finish = {...baseFinish,kind:'video',builtinWallpaper:'silver',videoPaused:false,veil:35};
+// The new stock design uses the approved glass density. The legacy schema
+// basis above and every explicitly saved user finish remain unmodified.
+export const defaultWallpaperFinish: Finish = {...baseFinish,kind:'video',builtinWallpaper:'silver',videoPaused:false,veil:27,transparency:49,blur:3};
 export function restoreDefaultWallpaperFinish(previous:Finish=defaultWallpaperFinish):Finish {
   const {image:_image,videoId:_id,videoPoster:_poster,videoPaused:_pause,builtinWallpaper:_preset,...material}=previous;
   return {...material,kind:'video',builtinWallpaper:'silver',videoPaused:false,fit:material.fit==='tile'?'cover':material.fit,

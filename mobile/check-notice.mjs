@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
-import {verifiedNoticeRoute, distributedVisualRoutes, REQUIRED_VISUALS, DISTRIBUTED_VISUALS, VISUAL_SLOTS} from './authority.mjs'
+import {verifiedNoticeRoute, verifiedInstallIconRoute, verifiedInstallManifest, INSTALL_ICONS, distributedVisualRoutes, REQUIRED_VISUALS, DISTRIBUTED_VISUALS, VISUAL_SLOTS} from './authority.mjs'
 import {renderPortable} from './portable.mjs'
 
 const read=name=>readFileSync(new URL(name,import.meta.url))
@@ -39,24 +39,64 @@ test('portable actual renderer includes exact PWA notice bytes and data-only URI
 test('PWA cache includes NOTICE on install, exact offline content, no unknown external route',async()=>{
  const events={};const cache=new Map();let online=true
  const serviceWorker=read('sw.js').toString()
- const prior=new Set(['aaos-mobile-previous','aaos-mobile-v1','unrelated-app-cache'])
+ const build='aaos-mobile-v1'
+ const origin='http://127.0.0.1:4178'
+ const prior=new Set(['aaos-mobile-previous',build,'unrelated-app-cache'])
+ const allowed=['/', '/app.css', '/app.js', '/exchange.js', '/app.webmanifest', '/brand-icon.png',
+   ...INSTALL_ICONS.map(icon=>icon.url), '/brand-glass.png',
+   ...DISTRIBUTED_VISUALS.map(k=>VISUAL_SLOTS[k].url), '/pdf.mjs', '/pdf.worker.mjs', '/NOTICE.txt']
  const scope={
- self:{addEventListener:(name,handler)=>{events[name]=handler},skipWaiting:async()=>{},clients:{claim:async()=>{}},location:{origin:'http://127.0.0.1:4178'}},
- caches:{open:async()=>({addAll:async urls=>{for(const u of urls)cache.set(u,u==='/NOTICE.txt'?notice:Buffer.from(u))},match:async url=>cache.get(url)}),keys:async()=>[...prior],delete:async key=>prior.delete(key)},
- URL,fetch:async()=>{if(!online)throw Error('offline');throw Error('unexpected network')}
+ self:{addEventListener:(name,handler)=>{events[name]=handler},skipWaiting:async()=>{},clients:{claim:async()=>{}},location:{origin}},
+ caches:{open:async()=>({put:async(url,value)=>cache.set(url,value.clone()),match:async url=>cache.get(url)?.clone()}),
+   keys:async()=>[...prior],delete:async key=>prior.delete(key)},
+ URL,Response,fetch:async(url,options)=>{
+   if(!online)throw Error('offline')
+   const path=new URL(url).pathname
+   assert.ok(allowed.includes(path)&&url===origin+path&&options.redirect==='error')
+   const icon=INSTALL_ICONS.find(i=>i.url===path)
+   return new Response(path==='/NOTICE.txt'?notice:icon?read(icon.file):Buffer.from(path),
+     {headers:{'X-AAOS-Mobile-Build':build}})
+ }
  }
  vm.runInNewContext(serviceWorker,scope)
  let ready;events.install({waitUntil:p=>ready=p});await ready
- assert.equal(cache.size,14);assert.deepEqual(cache.get('/NOTICE.txt'),notice)
+ assert.deepEqual([...cache.keys()].sort(),[...allowed].sort())
+ assert.equal(cache.size,16)
+ assert.deepEqual(Buffer.from(await cache.get('/NOTICE.txt').clone().arrayBuffer()),notice)
+ for(const icon of INSTALL_ICONS)assert.deepEqual(Buffer.from(await cache.get(icon.url).clone().arrayBuffer()),read(icon.file))
  events.activate({waitUntil:p=>ready=p});await ready
- assert.deepEqual([...prior],['aaos-mobile-v1','unrelated-app-cache'])
+ assert.deepEqual([...prior],[build,'unrelated-app-cache'])
  for(const k of ['lake','sea','night'])assert.ok(!cache.has('/'+k+'.webp'))
- online=false;let response;events.fetch({request:{method:'GET',url:'http://127.0.0.1:4178/NOTICE.txt'},respondWith:p=>response=p})
- assert.deepEqual(await response,notice)
- for(const url of ['https://outside.invalid/NOTICE.txt','http://127.0.0.1:4178/not-allowed.txt','http://127.0.0.1:4178/lake.webp','http://127.0.0.1:4178/sea.webp','http://127.0.0.1:4178/night.webp']){
+ online=false;let response;events.fetch({request:{method:'GET',url:origin+'/NOTICE.txt'},respondWith:p=>response=p})
+ assert.deepEqual(Buffer.from(await (await response).arrayBuffer()),notice)
+ for(const icon of INSTALL_ICONS){
+   let reply;events.fetch({request:{method:'GET',url:origin+icon.url},respondWith:p=>reply=p})
+   assert.deepEqual(Buffer.from(await (await reply).arrayBuffer()),read(icon.file))
+ }
+ for(const url of ['https://outside.invalid/NOTICE.txt',origin+'/not-allowed.txt',origin+'/lake.webp',origin+'/sea.webp',origin+'/night.webp',origin+'/brand-icon-192.png?x=1']){
    response=undefined;events.fetch({request:{method:'GET',url},respondWith:p=>{response=p}})
    assert.equal(response,undefined)
  }
+})
+
+test('install sizes are pinned exact user brand derivatives and manifest matches both',()=>{
+ const manifest=read('app.webmanifest')
+ assert.deepEqual(verifiedInstallManifest(manifest),['application/manifest+json',manifest])
+ const json=JSON.parse(manifest)
+ assert.deepEqual(json.icons.map(i=>i.sizes).sort(),['192x192','512x512','639x639'])
+ for(const icon of INSTALL_ICONS){
+   const data=read(icon.file)
+   assert.deepEqual(verifiedInstallIconRoute(icon,data),['image/png',data])
+   assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[icon.size,icon.size])
+   assert.throws(()=>verifiedInstallIconRoute(icon,Buffer.concat([data,Buffer.from('x')])),e=>e.code==='INSTALL_ICON_MISMATCH')
+   assert.ok(json.icons.some(i=>i.src===icon.url&&i.sizes===icon.size+'x'+icon.size&&i.type==='image/png'))
+ }
+ const withInstallIcons=new Map(routes)
+ for(const icon of INSTALL_ICONS)withInstallIcons.set(icon.url,verifiedInstallIconRoute(icon,read(icon.file)))
+ const portable=JSON.parse(renderPortable(withInstallIcons).match(/globalThis\.AAOS_BUNDLE=(\{[^\n]+\});/)[1])
+ for(const icon of INSTALL_ICONS)assert.ok(!Object.hasOwn(portable,icon.file),'portable uses only original brand')
+ json.icons.pop()
+ assert.throws(()=>verifiedInstallManifest(Buffer.from(JSON.stringify(json))),e=>e.code==='INSTALL_MANIFEST_MISMATCH')
 })
 
 test('actual appearance handler sets textContent, toggles and reports fetch error; stale output ignored',async()=>{
