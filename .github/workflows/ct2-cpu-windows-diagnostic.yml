@@ -1,0 +1,31 @@
+name: CT2 CPU-only Windows diagnostic (byte-preserving once)
+on:
+  push:
+    branches:
+      - diagnostic/aaos-ct2-cpu-win-eol-once-20270102
+    paths:
+      - .github/workflows/ct2-cpu-windows-diagnostic.yml
+permissions:
+  contents: read
+concurrency:
+  group: ct2-cpu-win-eol-once-20270102
+  cancel-in-progress: false
+jobs:
+  cpu-only:
+    if: github.repository == 'DTALEX66/ArcheAxis-Knowledge-OS' && github.event_name == 'push' && github.ref == 'refs/heads/diagnostic/aaos-ct2-cpu-win-eol-once-20270102' && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout diagnostic only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            /.github/workflows/ct2-cpu-windows-diagnostic.yml
+            /diagnostic/ct2/
+          sparse-checkout-cone-mode: false
+          submodules: false
+      - name: Verify exact sources, build CPU-only wheel, and smoke test
+        shell: powershell
+        run: .\diagnostic\ct2\run_once.ps1
