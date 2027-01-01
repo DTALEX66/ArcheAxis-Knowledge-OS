@@ -272,6 +272,10 @@ def tree_inventory(root: Path) -> dict:
     return result
 
 
+NSIS_GUARD = "installer-legacy-pdf.nsh"
+NSIS_GUARD_SHA256 = "40df222fcaa0ddf3fa2bef90af447c61362e0c58da4e9456398eefb20334031d"
+
+
 def bundle_consumer_inventory(root: Path, node: Path) -> dict:
     """Actual bundle-only inputs; frontendDist is not a bundler consumer.
 
@@ -295,14 +299,18 @@ def bundle_consumer_inventory(root: Path, node: Path) -> dict:
     require(manifest["release"]["status"] == "unreleased" and manifest["release"]["public"] is False,
             "only private unreleased inputs are supported")
     require(windows.get("webviewInstallMode", {}).get("type") == "skip", "unexpected WebView downloader")
-    require(not windows.get("signCommand") and not windows.get("nsis", {}).get("template")
-            and not windows.get("nsis", {}).get("installerHooks"), "unbound signing/template/hooks")
+    nsis = windows.get("nsis", {})
+    require(not windows.get("signCommand") and not nsis.get("template")
+            and nsis.get("installerHooks") == NSIS_GUARD, "missing required PDF guard or unbound signing/template/hooks")
+    guard = file_row(source_path(root / "src-tauri", NSIS_GUARD))
+    require(guard["sha256"] == NSIS_GUARD_SHA256, "unrecognized NSIS guard bytes")
     icons = config.get("bundle", {}).get("icon", [])
     require(isinstance(icons, list) and icons, "missing icons")
     tools = {"cli": root / "frontend/node_modules/@tauri-apps/cli",
              "native_cli": root / "frontend/node_modules/@tauri-apps/cli-win32-x64-msvc",
              "nsis": candidate.project_local_root(root) / "build/tauri/.tauri/NSIS"}
     return {"schema": "local-pinned-bundle-consumers/v1", "config": file_row(config_path),
+            "nsis_guard": {"path": NSIS_GUARD, **guard},
             "product": {"version": version, "channel": channel},
             "icons": {name: file_row(source_path(root / "src-tauri", name)) for name in icons},
             "node": {"path": str(node), **file_row(node)},

@@ -670,7 +670,8 @@ def test_windows_real_long_directory_payload_copy(tmp_path, monkeypatch):
     test_bundle_wrapper_only_runs_bundle_and_preserves_failures(tmp_path, monkeypatch, None)
 
 
-@pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external", "implicit", "downgrade", "version"])
+@pytest.mark.parametrize("mutation", [None, "icon", "tool", "hook", "external", "implicit", "downgrade", "version",
+                                     "missing_guard", "foreign_hook", "guard_byte", "template"])
 def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mutation):
     config = {"version": "0.1.0", "build": {"frontendDist": "not-present"}, "bundle": {"icon": ["icons/icon.ico"],
               "useLocalToolsDir": True, "windows": {"allowDowngrades": False, "webviewInstallMode": {"type": "skip"}}}}
@@ -687,7 +688,14 @@ def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mu
                       ".project-local/build/tauri/.tauri/NSIS"):
         put(tmp_path / directory / "tool.bin")
     put(config_path, json.dumps(config).encode())
+    config["bundle"]["windows"]["nsis"] = {"installerHooks": local.NSIS_GUARD}
+    guard = tmp_path / "src-tauri" / local.NSIS_GUARD
+    original = (Path(__file__).resolve().parents[1] / "src-tauri" / local.NSIS_GUARD).read_bytes()
+    put(guard, original)
+    put(config_path, json.dumps(config).encode())
     expected = local.bundle_consumer_inventory(tmp_path, node)
+    assert expected["nsis_guard"] == {"path": local.NSIS_GUARD, "bytes": len(original),
+                                      "sha256": hashlib.sha256(original).hexdigest()}
     assert expected["frontendDist"] == "CONFIG_PATH_ONLY_NOT_REBUILT"
     if mutation == "icon":
         put(icon, b"changed")
@@ -703,7 +711,17 @@ def test_real_bundle_consumer_inventory_binds_icons_tools_and_hooks(tmp_path, mu
         config["bundle"]["windows"]["allowDowngrades"] = True
     elif mutation == "version":
         config["version"] = "0.1.1"
-    if mutation in {"hook", "external", "implicit", "downgrade", "version"}:
+    elif mutation == "missing_guard":
+        del config["bundle"]["windows"]["nsis"]["installerHooks"]
+    elif mutation == "foreign_hook":
+        put(tmp_path / "src-tauri/other.nsh", original)
+        config["bundle"]["windows"]["nsis"]["installerHooks"] = "other.nsh"
+    elif mutation == "guard_byte":
+        put(guard, original + b" ")
+    elif mutation == "template":
+        config["bundle"]["windows"]["nsis"]["template"] = "other.nsi"
+    if mutation in {"hook", "external", "implicit", "downgrade", "version",
+                    "missing_guard", "foreign_hook", "guard_byte", "template"}:
         put(config_path, json.dumps(config).encode())
         with pytest.raises(ValueError):
             local.bundle_consumer_inventory(tmp_path, node)

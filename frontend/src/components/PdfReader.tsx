@@ -64,15 +64,30 @@ export function PdfReader({ bytes, page, onPageChange, onSavePage, onRendered, f
     if (!Number.isSafeInteger(page) || page<1 || page>document.numPages) return;
     setDrawn(undefined);setDrawFailure(undefined);
     const identity = {bytes,attempt:loadAttempt,page,scale,drawAttempt,focusRequest};
-    document.getPage(page).then((loaded) => {
+    document.getPage(page).then(async (loaded) => {
       if (!alive || !canvas.current) return;
+      const display = canvas.current;
       const viewport = loaded.getViewport({ scale });
-      canvas.current.width = viewport.width;
-      canvas.current.height = viewport.height;
-      const context = canvas.current.getContext("2d");
-      if (!context) throw new Error("canvas unavailable");
-      rendering = loaded.render({ canvasContext: context, canvas: canvas.current, viewport });
-      return rendering.promise;
+      // Render away from the reader's inherited typography. WebView2 otherwise
+      // rasterizes identical PDF text differently in the library and pinned views.
+      const surface = window.document.createElement("canvas");
+      surface.width = viewport.width;
+      surface.height = viewport.height;
+      const options: CanvasRenderingContext2DSettings = { alpha: false, willReadFrequently: true };
+      try {
+        const context = surface.getContext("2d", options);
+        if (!context) throw new Error("canvas unavailable");
+        rendering = loaded.render({ canvasContext: context, canvas: surface, viewport });
+        await rendering.promise;
+        if (!alive || canvas.current !== display) return;
+        display.width = surface.width;
+        display.height = surface.height;
+        const output = display.getContext("2d", options);
+        if (!output) throw new Error("display canvas unavailable");
+        output.drawImage(surface, 0, 0);
+      } finally {
+        surface.width = surface.height = 0;
+      }
     }).then(() => {
       if (alive && rendering) setDrawn(identity);
       if (alive && rendering && intent === focusIntent.current && intent.pending) {

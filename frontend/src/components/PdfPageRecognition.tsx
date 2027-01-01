@@ -67,6 +67,10 @@ function pagesShape(value: unknown, sourceId: string): Pages {
   return item as unknown as Pages;
 }
 
+/** Compare every persisted relationship field, not merely the raster digest. */
+function samePageRegistration(a:Page,b:Page):boolean {
+ return a.page===b.page&&a.origin_ref===b.origin_ref&&a.source_id===b.source_id&&a.sha256===b.sha256&&a.job_id===b.job_id;
+}
 export function PdfPageRecognition({ sourceId,onPageSelect,currentPage }: { sourceId: string;currentPage?:number;onPageSelect?:(page:number)=>void }) {
   const [pages, setPages] = useState<Pages | null>(null);
   const [open, setOpen] = useState<Page | null>(null);
@@ -150,6 +154,29 @@ export function PdfPageRecognition({ sourceId,onPageSelect,currentPage }: { sour
     finally{if(current===epoch.current)setImageBusy(false);}
   }
 
+  async function verifyRegistered(target:Page,owner:number){
+    const stale=()=>epoch.current!==owner;
+    if(stale()||target.page===null||!target.job_id||target.origin_ref!==`${sourceId}#page-${target.page}`)throw new Error("此页登记关系已变化");
+    const read=pagesShape(await coreCommand<unknown>("source_pages",{source_id:sourceId}),sourceId);
+    if(stale()||!read.pages.some(page=>samePageRegistration(page,target)))throw new Error("此页登记关系已经更新；请重新读取页面");
+    const original=await coreCommand<OriginalDto>("source_original",{source_id:target.source_id});
+    if(stale()||original.source_id!==target.source_id||original.sha256!==target.sha256||!original.media_type.startsWith("image/")||typeof original.content_base64!=="string")throw new Error("此页原图身份未核对");
+    const bytes=Uint8Array.from(atob(original.content_base64),c=>c.charCodeAt(0));
+    if(await sha256(bytes)!==target.sha256||stale())throw new Error("此页原图字节未核对或页面已关闭");
+  }
+  async function refreshRegistered(target:Page,owner:number){
+    if(epoch.current!==owner)return;
+    try{
+      const read=pagesShape(await coreCommand<unknown>("source_pages",{source_id:sourceId}),sourceId);
+      if(epoch.current!==owner)return;
+      setPages(read);
+      const next=read.pages.find(page=>samePageRegistration(page,target));
+      if(!next){epoch.current++;setOpen(null);setImage(null);setImageError("");setImageBusy(false);setRecognitionOpen(false);setMessage("此页的登记关系已更新；旧任务结果保留，未替换为新页面的结果。");return;}
+      setOpen(next);
+      setMessage(next.recognised?`第 ${next.page} 页的已登记识别回写已核对。`:"此页任务结果已读取，但关联识别回写尚未确认；未把其他任务文本当作本页结果。");
+    }catch{if(epoch.current===owner)setMessage("页面识别回写读取失败；保留已读取内容。");}
+  }
+  const registrationOwner=epoch.current;
   return (
     <section aria-label="PDF 页面识别回写">
       <h4>PDF 页面识别回写</h4>
@@ -191,7 +218,7 @@ export function PdfPageRecognition({ sourceId,onPageSelect,currentPage }: { sour
         {imageError?<p role="alert">{imageError}</p>:null}
         {image?<OcrImageReader key={open.origin_ref} sourceId={open.source_id} revision={open.sha256} name={open.original_name} original={image.original} anchors={image.anchors}/>:null}
         {open.job_id ? <button onClick={() => setRecognitionOpen(true)}>处理此页识别文本</button> : null}
-        {recognitionOpen && open.job_id ? <JobContent key={`${open.origin_ref}:${open.job_id}`} sourceId={open.source_id} sourceRevision={open.sha256} name={open.original_name} pinnedJobId={open.job_id} onAnchor={anchor=>{if(image&&anchor.source_id===open.source_id&&anchor.source_revision===open.sha256)setImage({...image,anchors:[...image.anchors.filter(a=>a.anchor_id!==anchor.anchor_id),anchor]});}} /> : null}
+        {recognitionOpen && open.job_id ? <JobContent key={`${open.origin_ref}:${open.job_id}`} sourceId={open.source_id} sourceRevision={open.sha256} name={open.original_name} pinnedJobId={open.job_id} registeredPdfPage={{verify:()=>verifyRegistered(open,registrationOwner),onVerifiedResult:()=>void refreshRegistered(open,registrationOwner)}} onAnchor={anchor=>{if(image&&anchor.source_id===open.source_id&&anchor.source_revision===open.sha256)setImage({...image,anchors:[...image.anchors.filter(a=>a.anchor_id!==anchor.anchor_id),anchor]});}} /> : null}
       </div> : null}
     </section>
   );

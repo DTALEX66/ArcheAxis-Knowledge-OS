@@ -36,6 +36,7 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "installer-legacy-pdf.nsh",
         "compression": "lzma"
       }
     },

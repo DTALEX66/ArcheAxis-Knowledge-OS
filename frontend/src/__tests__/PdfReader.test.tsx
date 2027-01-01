@@ -8,9 +8,10 @@ vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: {}, getDocument: pdf.load })
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "local-worker.mjs" }));
 
 describe("local PDF reading", () => {
+  const blit = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({drawImage:blit} as unknown as CanvasRenderingContext2D);
     pdf.render.mockReturnValue({ promise: Promise.resolve(), cancel: vi.fn() });
     pdf.page.mockResolvedValue({ getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }), render: pdf.render });
     pdf.load.mockReturnValue({ promise: Promise.resolve({ numPages: 3, getPage: pdf.page }), destroy: pdf.destroy });
@@ -45,6 +46,13 @@ describe("local PDF reading", () => {
     await waitFor(()=>expect(rendered).toHaveBeenCalledWith(second,2));
     await act(async()=>resolvePrior());
     expect(rendered.mock.calls).toEqual([[second,2]]);
+    const [stale, current] = pdf.render.mock.calls.map(([request]) => request.canvas);
+    expect(stale).not.toBe(current);
+    expect(current.isConnected).toBe(false);
+    expect(current).not.toBe(screen.getByLabelText("PDF 第 2 页"));
+    expect(blit.mock.calls).toEqual([[current,0,0]]);
+    expect([stale.width,stale.height,current.width,current.height]).toEqual([0,0,0,0]);
+    expect(screen.getByLabelText("PDF 第 2 页")).toHaveAttribute("width","600");
   });
   it("reports rejected PDF instead of a blank successful reader", async () => {
     pdf.load.mockReturnValue({ promise: Promise.reject(new Error("broken PDF")), destroy: pdf.destroy });

@@ -29,6 +29,46 @@ function fixture(options:{lost?:boolean;wrongAck?:boolean;state?:string;kind?:st
 const view=(extra:Record<string,unknown>={})=><JobContent sourceId="source" sourceRevision={revision} name="report.xlsx" {...extra}/>;
 describe("SIMULATED manual finite execution boundaries",()=>{
  beforeEach(()=>{resetDiagnostics();bridge.call.mockReset();vi.stubGlobal("crypto",webcrypto);});
+ it("executes exactly the selected registered image job once and reopens it read-only",async()=>{
+   const id="pdf-original-page-4", row={kind:"image",job_id:id,input_ref:"source",error:null,attempts_capped:false};
+   const hooks={verify:vi.fn().mockResolvedValue(undefined),onVerifiedResult:vi.fn()};
+   let request:string|undefined;
+   const budget={deadline_ms:60000,split:false,words:false};
+   const state=()=>request?{...row,state:"succeeded",attempt:1,request_id:request,
+     attempts:[{state:"succeeded",attempt:1,request_id:request,budget}]}:
+     {...row,state:"queued",attempt:null,request_id:null,attempts:[]};
+   bridge.call.mockImplementation(async(op:string,p:Record<string,unknown>={})=>{
+     if(op==="capabilities_list")return {};
+     if(op==="job_execution_status"||op==="jobs_get")return state();
+     if(op==="job_execute"){
+       request=String(p.request_id);
+       return {job_id:id,request_id:request,state:"running",replayed:false};
+     }
+     if(op==="job_output")return outputReceipt(p.kind,p.kind==="text"?content:p.kind==="document_structure"?"[]":"{}");
+     if(op==="source_job_transform")return {source_id:"source",job_id:id,raw_sha256:revision,transform_id:1,content};
+     if(op==="job_quality")return {job_id:id,engine:"SIMULATED",engine_version:"fixture",loss_count:0};
+     throw new Error("Unexpected "+op);
+   });
+   const ui=<JobContent sourceId="source" sourceRevision={revision} name="page.png" pinnedJobId={id} registeredPdfPage={hooks}/>;
+   const first=render(ui);
+   const button=screen.getByRole("button",{name:"执行此页已登记识别任务"});
+   await waitFor(()=>expect(button).toBeEnabled());
+   expect(request).toBeUndefined();
+   expect(screen.queryByRole("button",{name:"执行真实内容转换"})).toBeNull();
+   fireEvent.click(button);
+   await waitFor(()=>expect(hooks.onVerifiedResult).toHaveBeenCalledTimes(1));
+   expect(request).toMatch(/^read_run_/);
+   expect(button).toBeDisabled();
+   first.unmount();
+   render(ui);
+   await waitFor(()=>expect(hooks.onVerifiedResult).toHaveBeenCalledTimes(2));
+   expect(screen.getByRole("button",{name:"执行此页已登记识别任务"})).toBeDisabled();
+   expect(bridge.call.mock.calls.filter(([op])=>op==="job_execute"||op==="job_enqueue")).toEqual([
+     ["job_execute",{job_id:id,request_id:request,body:budget}]
+   ]);
+   expect(bridge.call.mock.calls.filter(([op])=>op==="job_execution_status").every(([,p])=>p.job_id===id)).toBe(true);
+ });
+
  it("enables beside the frozen request, then explicitly resumes its exact identity",async()=>{
   fixture();const previous=bridge.call.getMockImplementation()!;let disabled=true;
   const row=()=>({capability:"office.structure",enabled:!disabled,enabled_basis:"the workspace's capability record; an absent record means enabled"});
